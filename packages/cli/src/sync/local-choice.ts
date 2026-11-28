@@ -8,11 +8,9 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { ProjectLayout } from '../common/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { AgentFiles } from './agent-files.ts';
-import { SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
-
-const NO_CHANGE = (): void => {};
 
 /** The file an earlier release wrote for `claude --settings`; nothing writes or reads it now. */
 const LEGACY_LAUNCH_FILE = `${ProjectLayout.LOCAL_DIRECTORY}/claude.launch.settings.json`;
@@ -68,7 +66,7 @@ export class LocalPlan {
         path,
         status: SyncStatuses.SKIPPED,
         note: `${LOCAL_AGENTS_FILE} (or .agents/local) is a symlink: the choice was not written`,
-        apply: NO_CHANGE,
+        apply: SyncActions.noChange,
       };
     }
 
@@ -76,7 +74,7 @@ export class LocalPlan {
     const text = LocalChoice.render({ agents: opts.agents, previous: before });
 
     if (before === text) {
-      return { path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE };
+      return { path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange };
     }
 
     return {
@@ -154,7 +152,7 @@ export class LocalPlan {
           path,
           status: SyncStatuses.SKIPPED,
           note: `${LOCAL_AGENTS_FILE} (or .agents/local) is a symlink: its keys were not moved`,
-          apply: NO_CHANGE,
+          apply: SyncActions.noChange,
         },
       ];
     }
@@ -196,7 +194,7 @@ export class LocalPlan {
             moved.failed === 'old'
               ? `${AgentConstants.LEGACY_LOCAL_FILE} cannot be read as JSON: fix or delete it, its keys belong in ${LOCAL_AGENTS_FILE}`
               : `${LOCAL_AGENTS_FILE} cannot be read as JSON, so the keys of ${AgentConstants.LEGACY_LOCAL_FILE} were not moved: fix the profile, then run sync again`,
-          apply: NO_CHANGE,
+          apply: SyncActions.noChange,
         },
       ];
     }
@@ -207,7 +205,7 @@ export class LocalPlan {
           path: target,
           status: SyncStatuses.SKIPPED,
           note: `${LOCAL_AGENTS_FILE} (or .agents/local) is a symlink: nothing was moved or written`,
-          apply: NO_CHANGE,
+          apply: SyncActions.noChange,
         },
       ];
     }
@@ -316,7 +314,7 @@ export class LocalPlan {
             state === 'tracked'
               ? `the Claude Code launch file is no longer used and git tracks it: run git rm --cached ${LEGACY_LAUNCH_FILE}, then delete it`
               : `the Claude Code launch file is no longer used, but git could not say whether it tracks it: remove it by hand`,
-          apply: NO_CHANGE,
+          apply: SyncActions.noChange,
         },
       ];
     }

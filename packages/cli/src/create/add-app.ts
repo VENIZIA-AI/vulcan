@@ -1,7 +1,6 @@
-import { StderrLogger } from '@venizia/vulcan-okf';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, ProjectFileReader } from '../common/index.ts';
 import { LayoutFolder, LayoutKeys } from '../common/layout-folder.ts';
 import type { IOfficialPreset } from '@venizia/vulcan-atlas';
 import { ConfigLoader, LibraryTypes, PackageTypes, ProjectPackages } from '../config/index.ts';
@@ -12,11 +11,11 @@ import { AddKindRegistry } from './add-kind.ts';
 import { LibraryScaffold } from './add-lib.ts';
 import { ApiProxyResolver } from './api-proxy.ts';
 import { AppChecks } from './checks.ts';
+import { ClosingWrites } from './closing-writes.ts';
 import { AddFailure, AddKinds, AppSides, AppsBlockProblems, CreateFlags } from './common/index.ts';
 import type { IAppsBlock, ILocatedPreset, IPresetSpec, TAddKind } from './common/index.ts';
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
-import { ManifestJson } from './manifest-json.ts';
 import { TerminalCapability } from '../ui/index.ts';
 import { PresetMenu } from './preset-menu.ts';
 import { ABORTED, WritePlan } from './plan.ts';
@@ -28,27 +27,8 @@ import { PresetScratch } from './scratch.ts';
 import { PortRegistry, PresetRecord, WorkspaceManifest } from './workspace.ts';
 import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
 
-type TRootManifest = Record<string, unknown>;
-
-const KNOWLEDGE_DIRECTORY = '.agents/knowledge';
 const ROOT_HINT =
   'run it at the root of a monorepo vulcan project init created (no layout in .configs/vulcan.config.*)';
-
-const readRootManifest = (opts: { path: string }): TRootManifest | undefined => {
-  if (!existsSync(opts.path)) {
-    return undefined;
-  }
-
-  try {
-    return JSON.parse(readFileSync(opts.path, 'utf8'));
-  } catch (error) {
-    StderrLogger.note(
-      `[readRootManifest] ${opts.path} | ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    return undefined;
-  }
-};
 
 /** The lines a user adds by hand when the apps block cannot be extended: only what is new. */
 const literal = (opts: {
@@ -119,7 +99,7 @@ export class AppScaffold {
     const config: TVulcanConfigOutput = loaded.config;
     const configPath = relative(cwd, loaded.file);
     const manifestPath = join(cwd, 'package.json');
-    const manifest = readRootManifest({ path: manifestPath });
+    const manifest = ProjectFileReader.loggedJson({ file: manifestPath });
 
     if (config.layout === undefined || manifest === undefined) {
       return AddFailure.fail({ message: ROOT_HINT });
@@ -469,35 +449,20 @@ export class AppScaffold {
       },
     });
 
-    ProjectFile.write({
+    ClosingWrites.write({
       root: cwd,
-      path: 'package.json',
-      content: ManifestJson.render({ value: nextManifest }),
-    });
-    ProjectFile.write({ root: cwd, path: blockPath, content: nextConfig });
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/packages/${app}.md`,
-      content: WorkspaceDocs.renderAppConcept({
-        app: { name: app, side, folder },
+      manifest: nextManifest,
+      config: { path: blockPath, content: nextConfig },
+      added: {
+        name: app,
         summary: preset.summary,
-        presetPackage: packageName,
-      }),
-    });
-    const indexPath = join(cwd, KNOWLEDGE_DIRECTORY, 'index.md');
-
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/index.md`,
-      content: existsSync(indexPath)
-        ? AppsBlock.addBullet({
-            source: readFileSync(indexPath, 'utf8'),
-            app: { name: app, summary: preset.summary },
-          })
-        : WorkspaceDocs.renderKnowledgeIndex({
-            project,
-            apps: [{ name: app, summary: preset.summary }],
-          }),
+        concept: WorkspaceDocs.renderAppConcept({
+          app: { name: app, side, folder },
+          summary: preset.summary,
+          presetPackage: packageName,
+        }),
+      },
+      project,
     });
 
     for (const step of [

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MACHINE_KEYS, REMOVED_MACHINE_KEYS } from '../agents/local.ts';
+import { RemovedKeySchema } from '../config/common/schema.ts';
 import {
   OwnerConstants,
   OwnerDetails,
@@ -44,15 +45,6 @@ const DetailSchema = choice({
   isValid: (value) => OwnerDetails.isValid(value),
   set: OwnerDetails.values(),
 });
-
-/** A key that was removed: optional, and refused when present with what to do, instead of a bare "unrecognized key". */
-const REMOVED_KEY = (opts: { fix: string }) =>
-  z
-    .unknown()
-    .superRefine((_value, context) => {
-      context.addIssue({ code: 'custom', message: `removed: ${opts.fix}` });
-    })
-    .optional();
 
 /** The words of one language: the minimap header, the six statuses and five labels. A closed list. */
 export const OwnerLabelSetSchema = z.strictObject({
@@ -130,7 +122,9 @@ export const ProfileSchema = z.strictObject({
   /** Own enforcement level: `off`, `advise` or `block`; only counts when stricter than the project's, else the project's wins. */
   enforce: EnforceSchema.optional(),
   /** Removed with the reply check, the only thing that read it. */
-  shortReplyWords: REMOVED_KEY({ fix: 'delete this key; the reply check that read it is gone' }),
+  shortReplyWords: RemovedKeySchema.of({
+    message: 'removed: delete this key; the reply check that read it is gone',
+  }),
   /** The label set of each language the person uses, keyed by language code. */
   labels: z.record(LanguageSchema, OwnerLabelSetSchema).default({}),
 });

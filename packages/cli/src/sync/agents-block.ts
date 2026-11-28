@@ -2,20 +2,15 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
 import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
-import { SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 
-const NO_CHANGE = (): void => {};
-
 const AGENTS_FILE = 'AGENTS.md';
-
-const readText = (opts: { file: string }): string =>
-  existsSync(opts.file) ? readFileSync(opts.file, 'utf8') : '';
 
 export class AgentsBlockPlan {
   /** The rules block of this project: the base rules and the project's own, the slot choices and the config's often-dropped list. */
@@ -24,7 +19,7 @@ export class AgentsBlockPlan {
       rows: [
         ...Object.values(BaseRules.read({ packs: opts.config.packs })),
         ...RuleParser.extractRows({
-          markdown: readText({ file: join(opts.root, '.agents', 'rules.md') }),
+          markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
         }),
       ],
       packs: opts.config.packs.map((name) => ({
@@ -89,7 +84,7 @@ export class AgentsBlockPlan {
     }
 
     if (!merged.changed) {
-      return [{ path: merged.path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path: merged.path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     return [

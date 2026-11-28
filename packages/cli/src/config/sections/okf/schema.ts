@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REMOVED_OKF_KEY } from '../../common/schema.ts';
+import { RemovedKeySchema } from '../../common/schema.ts';
 
 /** A renderer by id: a built-in, or a project module (`module`); a bare string is the id alone. */
 const OkfRendererSchema = z.union([
@@ -48,11 +48,14 @@ export const OKF_SECTION = {
       /** How the project's name is written in prose, for the brand rule of `okf check`; absent means the root package name without scope, upper-cased. */
       brand: z.string().optional(),
       /** Removed with `vulcan okf viz`: the key is refused with what to do. */
-      viz: REMOVED_OKF_KEY({
-        fix: 'delete this key; `vulcan okf viz` and `make okf-viz` are gone with no replacement, and the brand it carried is now `knowledge.okf.brand`',
+      viz: RemovedKeySchema.of({
+        message:
+          'removed: delete this key; `vulcan okf viz` and `make okf-viz` are gone with no replacement, and the brand it carried is now `knowledge.okf.brand`',
       }),
       /** Removed with the explorer, the only thing that read it. */
-      sections: REMOVED_OKF_KEY({ fix: 'delete this key; only the removed explorer read it' }),
+      sections: RemovedKeySchema.of({
+        message: 'removed: delete this key; only the removed explorer read it',
+      }),
     })
     .default({
       renderers: [],

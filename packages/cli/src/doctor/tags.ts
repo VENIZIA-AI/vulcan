@@ -12,7 +12,7 @@ const tagPatternOf = (opts: { template: string }): RegExp =>
       .map((part) => {
         switch (part) {
           case '<dir>': {
-            return '(?<dir>[a-z0-9][a-z0-9.-]*)';
+            return '(?<dir>[a-z0-9][a-z0-9./-]*)';
           }
 
           case '<version>': {

@@ -1,7 +1,7 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import { LayoutKeys, LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProjectPackages, WorkspacePackages, pathKeyOf } from '../config/index.ts';
@@ -116,7 +116,7 @@ export class WorkspaceChecks {
 
       for (const file of found) {
         if (
-          !DoctorCheckUtility.readText({ file: join(opts.root, file) }).includes(
+          !ProjectFileReader.text({ file: join(opts.root, file) }).includes(
             ProjectLayout.STYLE_PACKAGE,
           )
         ) {
@@ -169,7 +169,7 @@ export class WorkspaceChecks {
     const index = join(opts.config.knowledge.bundle, 'index.md');
 
     if (
-      DoctorCheckUtility.readText({ file: join(opts.root, index) }).includes(
+      ProjectFileReader.text({ file: join(opts.root, index) }).includes(
         ProjectLayout.SCAFFOLD_MARKER,
       )
     ) {
@@ -305,7 +305,7 @@ export class WorkspaceChecks {
   static checkFormat(opts: ICheckContext): IViolation[] {
     const warnings: IViolation[] = [];
     const bunfig = join(opts.root, 'bunfig.toml');
-    const bunfigText = DoctorCheckUtility.readText({ file: bunfig });
+    const bunfigText = ProjectFileReader.text({ file: bunfig });
 
     if (!existsSync(bunfig)) {
       warnings.push(
@@ -353,7 +353,7 @@ export class WorkspaceChecks {
       if (
         owner !== '.' &&
         DoctorConstants.BUNFIG_FMT_SECTION.test(
-          DoctorCheckUtility.readText({ file: join(opts.root, copy) }),
+          ProjectFileReader.text({ file: join(opts.root, copy) }),
         )
       ) {
         warnings.push(
