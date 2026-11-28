@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { ProjectConfig } from '@/common/project-config';
 import { SourcePins } from '@/common/constants';
+import { TextValue } from '@/common/text';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { SourceCache } from './cache';
 import { CacheSets } from './cache-sets';
@@ -272,9 +273,7 @@ const resolveAtInstalled = async (opts: {
       pin: { ref: decision.tag, pinned: true, reason: decision.basis },
     };
   } catch (error) {
-    return atRef(
-      `could not read ${decision.tag}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    return atRef(`could not read ${decision.tag}: ${TextValue.messageOf({ error })}`);
   }
 };
 
@@ -371,7 +370,7 @@ export class SourceResolver {
       } catch (error) {
         unavailable.push({
           source,
-          reason: error instanceof Error ? error.message : String(error),
+          reason: TextValue.messageOf({ error }),
         });
       }
     }

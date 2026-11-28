@@ -12,6 +12,8 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { SourceCache } from '@/sources/cache';
 import { PinPolicy } from '@/sources/pin';
 import { SourcePins } from '@/common/constants';
+import { TextValue } from '@/common/text';
+import { ProcessProbe } from '@/common/process';
 import { InstalledPackages } from '@/sources/installed';
 import { SourceResolver } from '@/sources/resolver';
 import type { IAtlasSource, IResolvedSource } from '@/sources/common';
@@ -69,16 +71,6 @@ const FILE_NAME = 'status.json';
 /** A source still building after this long by a server that is alive has most likely hung. */
 export const STUCK_MS = 10 * 60 * 1000;
 
-const isAlive = (opts: { pid: number }): boolean => {
-  try {
-    process.kill(opts.pid, 0);
-
-    return true;
-  } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM';
-  }
-};
-
 /**
  * What a server remembers about its sources between starts, in one small file beside the cache (`atlas/status.json`),
  * so a server that starts can answer from the last good index while it checks the remote again, and `vulcan atlas
@@ -106,7 +98,7 @@ export class SourceStatus {
       StderrLogger.get('SourceStatus').warn(
         'the cache folder could not be remembered | file: %s | error: %s',
         pointer,
-        error instanceof Error ? error.message : String(error),
+        TextValue.messageOf({ error }),
       );
     }
   }
@@ -141,7 +133,7 @@ export class SourceStatus {
       StderrLogger.get('SourceStatus').warn(
         'the record of the sources cannot be read, it is ignored | file: %s | error: %s',
         opts.file,
-        error instanceof Error ? error.message : String(error),
+        TextValue.messageOf({ error }),
       );
 
       return {};
@@ -163,7 +155,7 @@ export class SourceStatus {
       StderrLogger.get('SourceStatus').warn(
         'the record of the sources cannot be written | file: %s | error: %s',
         opts.file,
-        error instanceof Error ? error.message : String(error),
+        TextValue.messageOf({ error }),
       );
     }
   }
@@ -208,7 +200,7 @@ export class SourceStatus {
     now: number;
     alive?: (opts: { pid: number }) => boolean;
   }): ISourceProblem[] {
-    const alive = opts.alive ?? isAlive;
+    const alive = opts.alive ?? ProcessProbe.isAlive;
 
     return opts.declared.flatMap((name): ISourceProblem[] => {
       const entry = opts.records[name];
@@ -326,7 +318,7 @@ export class FileSourceMemory implements ISourceMemory {
       StderrLogger.get('FileSourceMemory').warn(
         'the docs pin could not be checked, the last good index is not served | source: %s | error: %s',
         opts.source.name,
-        error instanceof Error ? error.message : String(error),
+        TextValue.messageOf({ error }),
       );
 
       return false;

@@ -2,15 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { Resolve } from '@/changelogs/resolve';
-import { VersionFolders } from '@/changelogs/version-folder';
+import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import { FRONTMATTER_PATTERN } from '@/corpus/frontmatter';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import type { IAtlasProject } from '@/common/project-config';
 import { ReleaseCompute } from '@/releases/compute';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IChangelogProblem } from './check';
-
-const DATED_NAME = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */
 const git = (opts: { root: string; args: string[] }): string | undefined => {
@@ -261,7 +259,7 @@ export class ChangelogHistory {
       .filter((file): file is string => file !== undefined && file !== '')
       .filter((file) => dirname(file) === opts.at)
       .map((file) => basename(file))
-      .filter((name) => DATED_NAME.test(name))
+      .filter((name) => DATED_ENTRY.test(name))
       .filter(
         (name) =>
           opts.project.knowledge.datedUntil === undefined ||

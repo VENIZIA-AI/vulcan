@@ -8,9 +8,9 @@
 import { TypeScriptCompiler } from '@/common/compiler';
 import { DeclarationProgram } from '@/common/declaration-program';
 import { BunFormatter } from '@/common/format';
+import { TextValue } from '@/common/text';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { PackageEntries } from '@/common/package-entries';
-import type { IPackageMapEntry } from '@/common/package-map';
 import type { IPackageEntries } from '@/common/types';
 import { ProjectConfig } from '@/common/project-config';
 import { PROJECT_ROOT } from '@/common/project';
@@ -18,7 +18,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import type TypeScript from 'typescript';
 import { PublicSurface } from '@/surface';
-import type { ISymbolRecord } from './common';
+import type { ISymbolRecord, ISymbolTable } from './common';
 import { DeclarationText } from './declaration-text';
 import { NamespaceText } from './namespace-text';
 import { SymbolShape } from './shape';
@@ -26,13 +26,6 @@ import { SourceSignature } from './source-signature';
 import { ThirdPartyUtility } from './utilities/third-party.utility';
 
 const SIGNATURE_MAX_CHARS = 300;
-
-interface ISymbolTable {
-  generatedFrom: string;
-  packages: string[];
-  symbols: ISymbolRecord[];
-  packageMap: IPackageMapEntry[];
-}
 
 interface ILocation {
   file: string;
@@ -206,7 +199,7 @@ export class AtlasSymbols {
             });
           } catch (error) {
             AtlasSymbols.warnOnce({
-              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${error instanceof Error ? error.message : String(error)}`,
+              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
             });
 
             return [];

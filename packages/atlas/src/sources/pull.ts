@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 import { AtlasConstants } from '@/common/constants';
+import { TextValue } from '@/common/text';
 import type { IAtlasProject } from '@/common/project-config';
 import type { IReleaseTable } from '@/releases/common';
 import { ReleaseCompute } from '@/releases/compute';
@@ -149,7 +150,7 @@ export class SourcePull {
       } catch (error) {
         StderrLogger.get('fetchPublishedSymbols').warn(
           `no symbols for ${entry.name}@${version} yet, the next start asks npm again | source: ${opts.source.name} | error: %s`,
-          error instanceof Error ? error.message : String(error),
+          TextValue.messageOf({ error }),
         );
       }
     }
@@ -292,7 +293,7 @@ export class SourcePull {
     } catch (error) {
       StderrLogger.get('refreshReleases').warn(
         `kept the releases the pull computed | source: ${opts.source.name} | error: %s`,
-        error instanceof Error ? error.message : String(error),
+        TextValue.messageOf({ error }),
       );
     }
   }

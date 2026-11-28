@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { CodemodRunner } from './codemod-runner';
+import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
 import { GitArgument } from './git-argument';
 import { AtlasLimits } from './limits';
 import { SiteUrl } from './site-url';
@@ -23,8 +23,6 @@ const ROOT_ENV = 'VULCAN_PROJECT_ROOT';
 /** The manifest versions this atlas reads (V2); outside it, it says which VULCAN to upgrade to. */
 const MANIFEST_SCHEMA_VERSION = 1;
 
-/** An npm package name, lower case: every character is safe in a path and a URL. */
-const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 const NPM_NAME_MAX_LENGTH = 214;
 
 const DEFAULT_TAG_PATTERN = '<dir>-v<version>';

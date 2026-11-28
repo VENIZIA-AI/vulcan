@@ -109,7 +109,7 @@ export class SymbolStore extends BaseHelper {
       this.index({ symbols: loaded.symbols });
       this.loadedFingerprint = fingerprint;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = TextValue.messageOf({ error });
 
       if (!this.loggedErrors.has(message)) {
         this.loggedErrors.add(message);

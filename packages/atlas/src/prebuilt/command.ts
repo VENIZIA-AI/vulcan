@@ -9,29 +9,6 @@ import { IndexPublish } from './publish';
 import { PrebuiltConstants } from './constants';
 import { PrebuiltKeys } from './keys';
 
-/** A flag's value, in both spellings (`--out dir`, `--out=dir`); `undefined` when absent. */
-const flagValue = (opts: { argv: string[]; name: string }): string | undefined => {
-  const joined = opts.argv.find((argument) => argument.startsWith(`${opts.name}=`));
-
-  if (joined !== undefined) {
-    return joined.slice(opts.name.length + 1);
-  }
-
-  const index = opts.argv.indexOf(opts.name);
-
-  if (index === -1) {
-    return undefined;
-  }
-
-  const value = opts.argv[index + 1];
-
-  if (value === undefined || value.startsWith('--')) {
-    throw new ModeUsageError(`${opts.name} requires a value`);
-  }
-
-  return value;
-};
-
 export class IndexKeygen {
   /**
    * A key pair for a repository's index: the private key into `.agents/local/` (mode 0600, only while
@@ -101,9 +78,11 @@ export const runIndexCommand = async (opts: {
     const result = await IndexPublish.publish({
       root,
       env: process.env,
-      keyEnv: flagValue({ argv: opts.argv, name: '--key-env' }) ?? PrebuiltConstants.KEY_ENV,
+      keyEnv:
+        ModeArguments.readFlag({ argv: opts.argv, name: '--key-env', allowEmpty: true }) ??
+        PrebuiltConstants.KEY_ENV,
       atlasVersion: opts.version,
-      ref: flagValue({ argv: opts.argv, name: '--ref' }),
+      ref: ModeArguments.readFlag({ argv: opts.argv, name: '--ref', allowEmpty: true }),
     });
 
     console.log(
@@ -115,17 +94,19 @@ export const runIndexCommand = async (opts: {
     return 0;
   }
 
-  const out = flagValue({ argv: opts.argv, name: '--out' });
+  const out = ModeArguments.readFlag({ argv: opts.argv, name: '--out', allowEmpty: true });
 
   if (out === undefined) {
     throw new ModeUsageError('index requires --out <dir>');
   }
 
-  const keyEnv = flagValue({ argv: opts.argv, name: '--key-env' }) ?? PrebuiltConstants.KEY_ENV;
+  const keyEnv =
+    ModeArguments.readFlag({ argv: opts.argv, name: '--key-env', allowEmpty: true }) ??
+    PrebuiltConstants.KEY_ENV;
   const built = IndexPair.build({
     root,
     out,
-    repo: flagValue({ argv: opts.argv, name: '--repo' }),
+    repo: ModeArguments.readFlag({ argv: opts.argv, name: '--repo', allowEmpty: true }),
     privateKey: process.env[keyEnv],
     atlasVersion: opts.version,
   });

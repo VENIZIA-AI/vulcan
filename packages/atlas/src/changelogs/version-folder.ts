@@ -110,6 +110,8 @@ type TFail = (opts: { file: string; message: string }) => void;
 
 /** A stable version: the name of a version folder and the form of a version cutover. */
 export const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+/** The name of a dated changelog entry file; the group is its date. */
+export const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
 /** Up to three spaces of indent, a run of three or more backticks or tildes, then the rest of the line. */
 /** The part of a version after its stable: `-3` of `0.4.8-3`. */
 export const PRERELEASE_PART = /-.+$/;

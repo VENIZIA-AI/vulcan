@@ -1,6 +1,7 @@
 import { basename, relative } from 'node:path';
 import { PRERELEASE_PART, VersionFolders } from '@/changelogs/version-folder';
 import { GitLocal } from '@/common/git-local';
+import { TextValue } from '@/common/text';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IAtlasProject } from '@/common/project-config';
 import { ReleaseTemplate } from '@/releases/template';
@@ -97,7 +98,7 @@ export class FolderBlobs {
       return FolderBlobs.failed({
         wanted,
         fetched,
-        message: error instanceof Error ? error.message : String(error),
+        message: TextValue.messageOf({ error }),
       });
     }
 
