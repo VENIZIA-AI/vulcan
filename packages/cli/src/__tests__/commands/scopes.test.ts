@@ -221,6 +221,7 @@ describe('help of a scope', () => {
     }
   });
 
+  // Two processes for every scope: on a loaded machine they take longer than the default limit of a test.
   test("`--help` and `-h` after a scope print that scope's usage and exit 0; okf and atlas keep passing the flag to the tool", () => {
     for (const scope of CommandScopes.scopes().filter((name) => !['okf', 'atlas'].includes(name))) {
       for (const flag of ['--help', '-h']) {
@@ -231,5 +232,5 @@ describe('help of a scope', () => {
         expect(result.stdout, `${scope} ${flag}`).toContain(`  vulcan ${scope} `);
       }
     }
-  });
+  }, 30_000);
 });
