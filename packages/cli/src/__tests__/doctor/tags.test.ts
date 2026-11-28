@@ -66,3 +66,18 @@ test('a template with <package> is a config violation that names the placeholder
   expect(violations[0]?.message).toContain('<package> is not a placeholder of a release template');
   expect(violations[0]?.message).toContain('<dir> replaces <package>');
 });
+
+test('a nested directory in a tag is read whole: an alias that names it passes, an unknown one is named', async () => {
+  // A `dir` key holds no slash; a tag that names a folder is declared through an alias.
+  const config = `export default { project: { packages: [
+    { dir: 'core', name: '@a/core', path: 'apps/core', aliases: ['apps/core'] },
+  ] }, knowledge: { atlas: { tagPattern: '<dir>-v<version>' } } };
+`;
+  const root = projectWithTags({ config, tags: ['apps/core-v1.0.0', 'apps/other-v1.0.0'] });
+
+  const violations = await tagViolations({ root });
+
+  expect(violations.map((violation) => violation.message)).toEqual([
+    expect.stringContaining("tag apps/other-v1.0.0 reads as a release of 'apps/other'"),
+  ]);
+});
