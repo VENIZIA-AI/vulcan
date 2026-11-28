@@ -6,6 +6,7 @@ import { WorkspaceGlobs } from './common/index.ts';
 import type { IProjectPackage } from './packages.ts';
 import { VulcanConfigSchema } from './schema.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { TextValue } from '../common/text.ts';
 
 /** A workspace member that is not a package of the derived list, and why. */
 export interface ISkippedMember {
@@ -58,9 +59,7 @@ export class WorkspacePackages {
       return {
         packages: [],
         skipped,
-        errors: [
-          `workspaces: cannot read the members (${error instanceof Error ? error.message : String(error)})`,
-        ],
+        errors: [`workspaces: cannot read the members (${TextValue.messageOf({ error })})`],
       };
     }
 

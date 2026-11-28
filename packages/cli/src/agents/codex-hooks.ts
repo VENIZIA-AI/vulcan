@@ -1,6 +1,7 @@
 import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /** The script every VULCAN entry runs: it is how an entry of ours is told from a hook of the user's. */
 const GUARD_SCRIPT = 'codex-guards.ts';
@@ -73,7 +74,7 @@ const parseFile = (opts: { text: string | undefined }): IParsedFile | { reason: 
       : { reason: 'the hooks file has a hooks or PreToolUse value that is not what Codex reads' };
   } catch (error) {
     return {
-      reason: `the hooks file is not JSON (${error instanceof Error ? error.message : String(error)})`,
+      reason: `the hooks file is not JSON (${TextValue.messageOf({ error })})`,
     };
   }
 };

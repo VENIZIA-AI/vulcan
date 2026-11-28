@@ -12,6 +12,7 @@ import { StderrLogger } from '../common/stderr-logger.ts';
 import { PRUNE_DIRS, RESERVED_FILES } from '../common/config.ts';
 import { OkfProject } from '../project/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
+import { TextValue } from '../common/text.ts';
 
 export type TConcept = {
   id: string; // bundle-relative, leading slash, no extension - e.g. "/packages/core-server"
@@ -179,7 +180,7 @@ export class ConceptLoader {
     try {
       return ConceptLoader.load();
     } catch (error) {
-      StderrLogger.note(`okf: ${error instanceof Error ? error.message : String(error)}`);
+      StderrLogger.note(`okf: ${TextValue.messageOf({ error })}`);
       process.exit(1);
     }
   }

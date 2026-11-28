@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
+import { TextValue } from '../common/text.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 const VERSION_FOLDER = /^\d+\.\d+\.\d+$/;
@@ -79,7 +80,7 @@ export class ChangelogCheck {
         frontmatter = frontmatterOf({ text: readFileSync(join(directory, file), 'utf8') });
       } catch (error) {
         problems.push(
-          `changelog: ${path}: the frontmatter is not valid YAML (${error instanceof Error ? error.message : String(error)})`,
+          `changelog: ${path}: the frontmatter is not valid YAML (${TextValue.messageOf({ error })})`,
         );
         continue;
       }

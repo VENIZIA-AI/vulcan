@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigFormat } from '../config/format.ts';
 import { ConfigImports } from '../config/imports.ts';
 import { DoctorChecks } from './common/index.ts';
@@ -35,7 +35,7 @@ export class ConfigOrderCheck {
         {
           check: DoctorChecks.CONFIG_ORDER,
           file: opts.configFile,
-          message: `the order of the keys was not checked: ${error instanceof Error ? error.message : String(error)}`,
+          message: `the order of the keys was not checked: ${TextValue.messageOf({ error })}`,
         },
       ];
     }

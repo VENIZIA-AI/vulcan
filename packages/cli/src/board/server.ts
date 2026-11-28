@@ -6,6 +6,7 @@ import type { IBoardData, TBoardRoute } from './common/index.ts';
 import { BoardOpenFile } from './open-file.ts';
 import { BoardPage } from './page.ts';
 import { BoardWatch } from './watch.ts';
+import { TextValue } from '../common/text.ts';
 
 interface IBoardServerOptions {
   port: number;
@@ -235,7 +236,7 @@ export class BoardServer {
       return path;
     } catch (error) {
       process.stderr.write(
-        `board: cannot write the page that opens the browser: ${error instanceof Error ? error.message : String(error)}\n`,
+        `board: cannot write the page that opens the browser: ${TextValue.messageOf({ error })}\n`,
       );
 
       return undefined;
@@ -256,7 +257,7 @@ export class BoardServer {
       BoardOpenFile.remove({ directory: file.directory });
     } catch (error) {
       process.stderr.write(
-        `board: cannot remove ${file.directory}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `board: cannot remove ${file.directory}: ${TextValue.messageOf({ error })}\n`,
       );
     }
   }
@@ -300,9 +301,7 @@ export class BoardServer {
     try {
       return opts.collect();
     } catch (error) {
-      process.stderr.write(
-        `board: cannot read the board: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      process.stderr.write(`board: cannot read the board: ${TextValue.messageOf({ error })}\n`);
 
       return undefined;
     }

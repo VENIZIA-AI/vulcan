@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { LocalScan } from '../local/index.ts';
 import { VisualizeLimits } from './constants.ts';
 import { PageGate } from './gate.ts';
@@ -51,9 +51,7 @@ export class SpecPage {
     } catch (error) {
       return {
         ok: false,
-        problems: [
-          `the spec is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-        ],
+        problems: [`the spec is not valid JSON: ${TextValue.messageOf({ error })}`],
       };
     }
 
@@ -200,9 +198,7 @@ export class SpecPage {
 
       return { ok: true, path };
     } catch (error) {
-      return refusal(
-        `could not write the page: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      return refusal(`could not write the page: ${TextValue.messageOf({ error })}`);
     }
   }
 }

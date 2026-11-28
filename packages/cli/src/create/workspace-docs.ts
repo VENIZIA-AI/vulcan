@@ -6,6 +6,7 @@ import { LibraryTypes, PackageTypes } from '../config/index.ts';
 import type { TLibraryType } from '../config/index.ts';
 import { AppsBlockProblems, CreateConstants } from './common/index.ts';
 import type { IApp, IAppsBlock, IPresetSpec, TAppSide, TAppsBlockProblem } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /** A newline inside a list item or a paragraph would split it. */
 const oneLine = (opts: { text: string }): string => opts.text.replace(/\s+/g, ' ').trim();
@@ -184,7 +185,7 @@ export class AppsBlock {
         : { ok: false, reason: AppsBlockProblems.INVALID };
     } catch (error) {
       StderrLogger.note(
-        `[AppsBlock.parse] the vulcan:apps block is not JSON | ${error instanceof Error ? error.message : String(error)}`,
+        `[AppsBlock.parse] the vulcan:apps block is not JSON | ${TextValue.messageOf({ error })}`,
       );
 
       return { ok: false, reason: AppsBlockProblems.INVALID };

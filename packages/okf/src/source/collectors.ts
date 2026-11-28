@@ -5,6 +5,7 @@ import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
 import type { TBindingClass, TMakeTarget, TSourceMapEntry } from './common/types.ts';
 import { SourceScanner } from './scanner.ts';
+import { TextValue } from '../common/text.ts';
 
 /** A path under the project root. */
 const projectPath = (opts: { path: string }): string => join(OkfProject.read().root, opts.path);
@@ -64,7 +65,7 @@ export class SourceCollector {
       });
     } catch (error) {
       throw VulcanError.of({
-        message: `okf: make is not on PATH - the Makefile targets page needs it (${error instanceof Error ? error.message : String(error)})`,
+        message: `okf: make is not on PATH - the Makefile targets page needs it (${TextValue.messageOf({ error })})`,
         cause: error,
       });
     }

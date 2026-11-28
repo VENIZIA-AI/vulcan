@@ -1,7 +1,7 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout, TextValue } from '../common/index.ts';
 import { LayoutKeys, LayoutFolder } from '../common/layout-folder.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { ProjectPackages, WorkspacePackages, pathKeyOf } from '../config/index.ts';
@@ -36,9 +36,7 @@ const readScriptNames = (opts: { file: string }): string[] | undefined => {
 
     return typeof scripts === 'object' && scripts !== null ? Object.keys(scripts) : [];
   } catch (error) {
-    StderrLogger.note(
-      `[readScriptNames] ${opts.file} | ${error instanceof Error ? error.message : String(error)}`,
-    );
+    StderrLogger.note(`[readScriptNames] ${opts.file} | ${TextValue.messageOf({ error })}`);
 
     return undefined;
   }

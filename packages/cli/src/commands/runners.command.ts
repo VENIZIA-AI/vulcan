@@ -1,4 +1,4 @@
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { RunnersCheck } from '../runners/check.ts';
 
@@ -20,9 +20,7 @@ export const runRunnersCommand = (opts: ICommandContext): Promise<number> => {
   try {
     scan = RunnersCheck.scan({ root: opts.cwd });
   } catch (error) {
-    process.stderr.write(
-      `vulcan check runners: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
+    process.stderr.write(`vulcan check runners: ${TextValue.messageOf({ error })}\n`);
 
     return Promise.resolve(ExitCodes.USAGE);
   }

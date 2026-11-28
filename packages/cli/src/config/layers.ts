@@ -6,6 +6,7 @@ import { RulePacks } from '../rules/packs.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ConfigGroups } from './groups.ts';
 import { VulcanConfigSchema } from './schema.ts';
+import { TextValue } from '../common/text.ts';
 
 /** One layer of the config: the shipped defaults, a pack's config, or the project's own file. */
 export interface IConfigLayer {
@@ -102,7 +103,7 @@ export class ConfigLayers {
       } catch (error) {
         problems.push({
           file: given.file,
-          message: `not readable (${error instanceof Error ? error.message : String(error)})`,
+          message: `not readable (${TextValue.messageOf({ error })})`,
         });
       }
     };

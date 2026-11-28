@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ExitCodes, PACKAGE_ROOT, ProjectLayout, VulcanTools } from '../common/index.ts';
+import { ExitCodes, PACKAGE_ROOT, ProjectLayout, VulcanTools, TextValue } from '../common/index.ts';
 import { ConfigLoader, ProjectPackages } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import type { ICommandContext, IToolPackage } from '../common/index.ts';
@@ -31,7 +31,7 @@ export class ToolRunner {
       manifestPath = Bun.resolveSync(`${tool.packageName}/package.json`, PACKAGE_ROOT);
     } catch (error) {
       process.stderr.write(
-        `vulcan x: ${tool.packageName} is not resolvable - ${error instanceof Error ? error.message : String(error)}\n`,
+        `vulcan x: ${tool.packageName} is not resolvable - ${TextValue.messageOf({ error })}\n`,
       );
 
       return undefined;

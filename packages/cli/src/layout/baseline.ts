@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
 import type { ILayoutFinding, TLayoutRule } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 const LayoutBaselineEntrySchema = z.strictObject({
   rule: z.custom<TLayoutRule>((value) => LayoutRules.isValid(value), {
@@ -49,7 +50,7 @@ export class LayoutBaseline {
       parsed = JSON.parse(readFileSync(file, 'utf8'));
     } catch (error) {
       return {
-        error: `${LayoutConstants.BASELINE_FILE} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
+        error: `${LayoutConstants.BASELINE_FILE} is not JSON: ${TextValue.messageOf({ error })}`,
       };
     }
 

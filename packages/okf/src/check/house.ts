@@ -13,6 +13,7 @@ import { DocsCodeCheck } from './docs-code.ts';
 import { GeneratedPages, ManagedRegion } from '../generate/index.ts';
 import type { ILoadedRegion, ILoadedRenderer } from '../generate/index.ts';
 import { SourceCollector, SourceScanner } from '../source/index.ts';
+import { TextValue } from '../common/text.ts';
 
 // --- docs style ---
 
@@ -62,9 +63,7 @@ export class HouseCheck {
     try {
       concepts = ConceptLoader.load();
     } catch (error) {
-      StderrLogger.note(
-        `check: links skipped - ${error instanceof Error ? error.message : String(error)}`,
-      );
+      StderrLogger.note(`check: links skipped - ${TextValue.messageOf({ error })}`);
     }
 
     const ids = new Set(concepts.map((concept) => concept.id));
@@ -129,9 +128,7 @@ export class HouseCheck {
           file: SourceScanner.repoRelative({ path: region.file }),
         });
       } catch (error) {
-        problems.push(
-          `freshness: ${(error instanceof Error ? error.message : String(error)).replace(/^okf: /, '')}`,
-        );
+        problems.push(`freshness: ${TextValue.messageOf({ error }).replace(/^okf: /, '')}`);
         continue;
       }
 

@@ -1,4 +1,5 @@
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/;
 
@@ -25,7 +26,7 @@ export class OkfFrontmatter {
     try {
       value = Bun.YAML.parse(opts.yaml);
     } catch (error) {
-      return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      return { ok: false, reason: TextValue.messageOf({ error }) };
     }
 
     if (value === null || value === undefined) {

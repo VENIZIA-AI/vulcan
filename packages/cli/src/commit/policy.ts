@@ -6,6 +6,7 @@ import { ProjectGuards } from '../hooks/project-guards.ts';
 import { CommitAgents } from './agents.ts';
 import { AgentSignaturePolicies } from './common/index.ts';
 import type { ICommitPolicy, ICommitSubject, TAgentSignaturePolicy } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 const MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
@@ -39,7 +40,7 @@ export class CommitPolicy {
       manifest = JSON.parse(readFileSync(file, 'utf8'));
     } catch (error) {
       StderrLogger.note(
-        `[CommitPolicy.read] ${MANIFEST_FILE} is not JSON | ${error instanceof Error ? error.message : String(error)}`,
+        `[CommitPolicy.read] ${MANIFEST_FILE} is not JSON | ${TextValue.messageOf({ error })}`,
       );
 
       return undefined;

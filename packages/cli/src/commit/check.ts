@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { AgentSignaturePolicies, CommitCheckFlags } from './common/index.ts';
 import type { ICommentStyle, ICommitPolicy } from './common/index.ts';
@@ -129,7 +129,7 @@ export class CommitCheck {
     } catch (error) {
       return {
         ok: false,
-        error: `cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`,
+        error: `cannot read ${value}: ${TextValue.messageOf({ error })}`,
       };
     }
   }
