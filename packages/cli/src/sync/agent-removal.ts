@@ -21,13 +21,11 @@ import {
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
 import { AgentFiles } from './agent-files.ts';
-import { BASE_DIRECTORY, BaseDirectory } from '../common/index.ts';
-import { SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
-import type { ISyncAction, TSettings } from './common/index.ts';
-import { isSettingsObject, ProjectSettings } from './settings.ts';
+import { BASE_DIRECTORY, BaseDirectory, ProjectFileReader } from '../common/index.ts';
+import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
+import type { ISyncAction } from './common/index.ts';
+import { ProjectSettings } from './settings.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
-
-const NO_CHANGE = (): void => {};
 
 /** Parents sync may delete once empty: its own agent folders, never `.agents` or the project. */
 const OWN_FOLDERS = new Set(['.cursor', '.codex', '.pi', '.omp', '.vscode', '.claude']);
@@ -40,17 +38,6 @@ const removeIfEmpty = (opts: { path: string }): void => {
         rmdirSync(opts.path);
       }
     },
-  });
-};
-
-const readJsonObject = (opts: { path: string }): TSettings | undefined => {
-  return FallbackUtility.of({
-    read: () => {
-      const parsed = { value: JSON.parse(readFileSync(opts.path, 'utf8')) };
-
-      return isSettingsObject(parsed) ? parsed.value : undefined;
-    },
-    otherwise: undefined,
   });
 };
 
@@ -98,7 +85,9 @@ const planSharedMcpRemoval = (opts: { root: string }): ISyncAction[] => {
   const removed = McpConfig.removeEntry({ text: readFileSync(path, 'utf8'), key: 'mcpServers' });
 
   if (!removed.ok) {
-    return [{ path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: NO_CHANGE }];
+    return [
+      { path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: SyncActions.noChange },
+    ];
   }
 
   if (removed.outcome === RemoveOutcomes.ABSENT) {
@@ -111,7 +100,7 @@ const planSharedMcpRemoval = (opts: { root: string }): ISyncAction[] => {
         path,
         status: SyncStatuses.SKIPPED,
         note: 'tracked by git - left alone',
-        apply: NO_CHANGE,
+        apply: SyncActions.noChange,
       },
     ];
   }
@@ -149,7 +138,12 @@ const planGuardHookRemoval = (opts: {
 
   if (!removed.ok) {
     return [
-      { path: opts.path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: NO_CHANGE },
+      {
+        path: opts.path,
+        status: SyncStatuses.SKIPPED,
+        note: removed.reason,
+        apply: SyncActions.noChange,
+      },
     ];
   }
 
@@ -163,7 +157,7 @@ const planGuardHookRemoval = (opts: {
         path: opts.path,
         status: SyncStatuses.SKIPPED,
         note: 'tracked by git - left alone',
-        apply: NO_CHANGE,
+        apply: SyncActions.noChange,
       },
     ];
   }
@@ -209,7 +203,12 @@ const planGuardsRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAct
 
   if (AgentFiles.isTracked({ root: opts.root, path: opts.entry.guards.path })) {
     return [
-      { path, status: SyncStatuses.SKIPPED, note: 'tracked by git - left alone', apply: NO_CHANGE },
+      {
+        path,
+        status: SyncStatuses.SKIPPED,
+        note: 'tracked by git - left alone',
+        apply: SyncActions.noChange,
+      },
     ];
   }
 
@@ -275,7 +274,9 @@ const planMcpRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAction
   const removed = McpConfig.removeEntry({ text, key });
 
   if (!removed.ok) {
-    return [{ path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: NO_CHANGE }];
+    return [
+      { path, status: SyncStatuses.SKIPPED, note: removed.reason, apply: SyncActions.noChange },
+    ];
   }
 
   if (removed.outcome === RemoveOutcomes.ABSENT) {
@@ -332,8 +333,8 @@ const planClaudeRemoval = (opts: { root: string }): ISyncAction[] => {
   const directory = join(opts.root, SyncConstants.CLAUDE_DIRECTORY);
   const settingsPath = join(directory, SyncConstants.SETTINGS_FILE);
   const managedPath = join(directory, SyncConstants.MANAGED_FILE);
-  const settings = readJsonObject({ path: settingsPath });
-  const managed = readJsonObject({ path: managedPath });
+  const settings = ProjectFileReader.jsonObject({ file: settingsPath });
+  const managed = ProjectFileReader.jsonObject({ file: managedPath });
 
   if (settings !== undefined && managed !== undefined) {
     const remaining = ProjectSettings.removeManaged({ settings, managed });

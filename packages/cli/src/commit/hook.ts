@@ -6,7 +6,7 @@ import type { ISyncAction } from '../sync/common/index.ts';
 import { SyncStatuses } from '../sync/common/index.ts';
 import { AgentSignaturePolicies, CommitHookStates } from './common/index.ts';
 import type { ICommitHookStatus } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { GitAnswer } from '../common/index.ts';
 
 const HOOK_NAME = 'commit-msg';
 const MARKER = '# vulcan:commit-msg';
@@ -25,21 +25,6 @@ const ESCAPE = /%(25|5D|[01][0-9A-F]|7F|[89][0-9A-F])/g;
 const COMMAND = 'bun "$dir/node_modules/.bin/vulcan" check commit "$1"';
 /** What a developer adds to a hook of their own, run from the project folder. */
 const ADVICE_COMMAND = 'bun node_modules/.bin/vulcan check commit "$1"';
-
-const git = (opts: { root: string; args: string[] }): string | undefined => {
-  return FallbackUtility.of({
-    read: () => {
-      const result = Bun.spawnSync(['git', ...opts.args], {
-        cwd: opts.root,
-        stdout: 'pipe',
-        stderr: 'ignore',
-      });
-
-      return result.exitCode === 0 ? result.stdout.toString().trim() : undefined;
-    },
-    otherwise: undefined,
-  });
-};
 
 export class CommitHook {
   static isWanted(opts: { config: TVulcanConfigOutput }): boolean {
@@ -145,11 +130,11 @@ exit "$status"
 
   /** A project that sets `core.hooksPath` owns its hooks: this only reads them. */
   static stateOf(opts: { root: string; config: TVulcanConfigOutput }): ICommitHookStatus {
-    const location = git({
+    const location = GitAnswer.trimmed({
       root: opts.root,
       args: ['rev-parse', '--git-path', `hooks/${HOOK_NAME}`],
     });
-    const prefix = git({ root: opts.root, args: ['rev-parse', '--show-prefix'] });
+    const prefix = GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] });
     const isWanted = CommitHook.isWanted({ config: opts.config });
 
     if (location === undefined || location === '' || prefix === undefined) {
@@ -157,7 +142,10 @@ exit "$status"
     }
 
     const path = resolve(opts.root, location);
-    const hooksPath = git({ root: opts.root, args: ['config', '--get', 'core.hooksPath'] });
+    const hooksPath = GitAnswer.trimmed({
+      root: opts.root,
+      args: ['config', '--get', 'core.hooksPath'],
+    });
     const entry = lstatSync(path, { throwIfNoEntry: false });
     const text = entry?.isFile() === true ? readFileSync(path, 'utf8') : undefined;
     const folder = CommitHook.folderOf({ prefix });
@@ -252,7 +240,8 @@ exit "$status"
 export class CommitHookPlan {
   static plan(opts: { root: string; config: TVulcanConfigOutput }): ISyncAction[] {
     const status = CommitHook.stateOf(opts);
-    const prefix = git({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
+    const prefix =
+      GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
     const { path } = status;
     const write = (): void => CommitHook.write({ path, prefix });
 

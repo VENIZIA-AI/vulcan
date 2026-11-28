@@ -6,6 +6,7 @@ import { ReplySwitch, OwnerConstants, OwnerReplySwitch, OwnerProfile } from '../
 import { DoctorChecks, PrivateValueKinds } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { DoctorCheckUtility } from './utilities/doctor-check.utility.ts';
+import { ProjectFileReader } from '../common/index.ts';
 
 /** The checks of what is personal or private: the owner profile, the owner reply switch and private values in committed files. */
 export class OwnerChecks {
@@ -73,7 +74,7 @@ export class OwnerChecks {
   /** A Claude Code settings file of the project sets `VULCAN_OWNER_REPLY=off` in `env`: every session of the project then gets no owner shape card. A warning, never a failure. */
   static checkOwnerReplySettings(opts: { root: string }): IViolation[] {
     return ['.claude/settings.json', '.claude/settings.local.json'].flatMap((file) => {
-      const env = DoctorCheckUtility.readJsonObject({ file: join(opts.root, file) })?.['env'];
+      const env = ProjectFileReader.jsonObject({ file: join(opts.root, file) })?.['env'];
 
       return typeof env === 'object' &&
         env !== null &&

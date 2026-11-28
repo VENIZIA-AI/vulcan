@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
@@ -6,11 +6,11 @@ import { LibraryTypes, PackageTypes } from '../config/index.ts';
 import type { IProjectPackage, TLibraryType, TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { AppChecks } from './checks.ts';
+import { ClosingWrites } from './closing-writes.ts';
 import { AddFailure, AppsBlockProblems, CreateConstants, CreateFlags } from './common/index.ts';
 import type { IAppsBlock, ILocatedPreset, IPresetSpec } from './common/index.ts';
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
-import { ManifestJson } from './manifest-json.ts';
 import type { TLibPreset } from './lib-preset.ts';
 import { ABORTED, WritePlan } from './plan.ts';
 import { askInTerminal, ProjectNames, SCOPE_PATTERN } from './names.ts';
@@ -19,7 +19,6 @@ import { SubProcess } from './process.ts';
 import { WorkspaceManifest } from './workspace.ts';
 import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
 
-const KNOWLEDGE_DIRECTORY = '.agents/knowledge';
 const DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** A folder from the root, written with slashes, never climbing out or absolute. */
@@ -318,38 +317,22 @@ export class LibraryScaffold {
       additions: { ...lib.dependencies, ...lib.devDependencies, ...lib.peerDependencies },
     });
 
-    ProjectFile.write({
+    ClosingWrites.write({
       root: cwd,
-      path: 'package.json',
-      content: ManifestJson.render({ value: nextManifest }),
-    });
-    ProjectFile.write({ root: cwd, path: blockPath, content: nextConfig });
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/packages/${libName}.md`,
-      content: WorkspaceDocs.renderLibConcept({
+      manifest: nextManifest,
+      config: { path: blockPath, content: nextConfig },
+      added: {
         name: libName,
-        path,
         summary: lib.summary,
-        presetPackage: located.packageName,
-        kind,
-      }),
-    });
-
-    const indexPath = join(cwd, KNOWLEDGE_DIRECTORY, 'index.md');
-
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/index.md`,
-      content: existsSync(indexPath)
-        ? AppsBlock.addBullet({
-            source: readFileSync(indexPath, 'utf8'),
-            app: { name: libName, summary: lib.summary },
-          })
-        : WorkspaceDocs.renderKnowledgeIndex({
-            project,
-            apps: [{ name: libName, summary: lib.summary }],
-          }),
+        concept: WorkspaceDocs.renderLibConcept({
+          name: libName,
+          path,
+          summary: lib.summary,
+          presetPackage: located.packageName,
+          kind,
+        }),
+      },
+      project,
     });
 
     for (const step of [

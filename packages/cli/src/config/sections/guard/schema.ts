@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GuardDecisions } from '../../../hooks/common/constants.ts';
-import { REMOVED_OKF_KEY } from '../../common/schema.ts';
+import { RemovedKeySchema } from '../../common/schema.ts';
 import { FallbackUtility } from '../../../common/utilities/fallback.utility.ts';
 
 const compiles = (value: string): boolean => {
@@ -63,8 +63,9 @@ export const GUARD_SECTION = {
       writes: z
         .strictObject({
           /** Removed with the script reading of guard-writes: the key is refused with what to do. */
-          trustedScripts: REMOVED_OKF_KEY({
-            fix: 'delete this key; guard-writes no longer reads scripts, it asks only for the commands of its table and of guard.writes.commands',
+          trustedScripts: RemovedKeySchema.of({
+            message:
+              'removed: delete this key; guard-writes no longer reads scripts, it asks only for the commands of its table and of guard.writes.commands',
           }),
           /** The project's own deploy and migrate commands guard-writes asks about; default `[]`. */
           commands: z.array(GuardCommandSchema).default([]),

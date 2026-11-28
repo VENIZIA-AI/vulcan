@@ -5,6 +5,7 @@ import { LibraryTypes } from '../config/index.ts';
 import type { TLibraryType } from '../config/index.ts';
 import { CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IRecordedPreset } from './common/index.ts';
+import { PresetSchemaChecks } from './preset-schema-checks.ts';
 
 /** `package.json` fields a lib preset may pass through; anything else it generates itself or does not support. */
 const PACKAGE_FIELDS = ['type', 'sideEffects', 'browser', 'engines'];
@@ -36,24 +37,11 @@ const LibSchema = z
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
   .superRefine((value, context) => {
-    value.checks.forEach((check, index) => {
-      if (!Object.hasOwn(value.scripts, check)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checks', index],
-          message: `"${check}" is not a key of scripts`,
-        });
-      }
-    });
-
-    for (const key of Object.keys(value.imports)) {
-      if (!key.startsWith('#')) {
-        context.addIssue({
-          code: 'custom',
-          path: ['imports', key],
-          message: `"${key}" is not a subpath import: a key starts with #`,
-        });
-      }
+    for (const issue of [
+      ...PresetSchemaChecks.checkIssues(value),
+      ...PresetSchemaChecks.importIssues(value),
+    ]) {
+      context.addIssue({ code: 'custom', ...issue });
     }
 
     for (const key of Object.keys(value.packageFields)) {

@@ -5,5 +5,7 @@ export * from './types.ts';
 export * from './json.ts';
 export * from './format.ts';
 export * from './git-files.ts';
+export * from './git-answer.ts';
+export * from './file-reader.ts';
 export * from './record.ts';
 export * from './text.ts';

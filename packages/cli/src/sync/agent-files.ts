@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/index.ts';
 import {
   AgentConstants,
@@ -12,11 +12,9 @@ import {
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
-import { SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TGitTrackState } from './common/index.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
-
-const NO_CHANGE = (): void => {};
 
 const merge = (opts: { entry: TAgentEntry; root: string; text: string | undefined }) => {
   const server = McpConfig.atlasServerEntry({ root: opts.root });
@@ -53,17 +51,15 @@ export class AgentFiles {
 
     if (!merged.ok) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: `${merged.reason} - left untouched; fix it, then re-run sync`,
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
     if (!merged.changed) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     if (
@@ -71,25 +67,14 @@ export class AgentFiles {
       AgentFiles.isTracked({ root: opts.root, path: opts.entry.mcp.path })
     ) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: `tracked by git - left alone; add the atlas server by hand: bun ${join(opts.root, 'node_modules', '.bin', 'vulcan')} x atlas mcp --root ${opts.root}`,
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
-    return [
-      {
-        path,
-        status: text === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => {
-          mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, merged.text);
-        },
-      },
-    ];
+    return [SyncActions.write({ path, existing: text, content: merged.text })];
   }
 
   /**
@@ -108,12 +93,10 @@ export class AgentFiles {
 
     if (!merged.ok) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: `${merged.reason} - left untouched; fix it, then re-run sync`,
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
@@ -122,7 +105,7 @@ export class AgentFiles {
       (text !== undefined &&
         AgentFiles.isTracked({ root: opts.root, path: AgentConstants.SHARED_MCP_FILE }))
     ) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     return [
@@ -152,17 +135,15 @@ export class AgentFiles {
     const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
 
     if (before === text) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     if (before !== undefined && !before.startsWith(AgentConstants.GUARD_EXTENSION_MARKER)) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: `a file of your own is there - left alone; copy node_modules/@venizia/vulcan/base/${AgentConstants.GUARD_EXTENSION_TEMPLATE} over it to add the guards`,
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
@@ -171,25 +152,14 @@ export class AgentFiles {
       AgentFiles.isTracked({ root: opts.root, path: opts.entry.guards.path })
     ) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: 'tracked by git - left alone; copy the shipped extension over it to update the guards',
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
-    return [
-      {
-        path,
-        status: before === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => {
-          mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, text);
-        },
-      },
-    ];
+    return [SyncActions.write({ path, existing: before, content: text })];
   }
 
   /**
@@ -210,17 +180,15 @@ export class AgentFiles {
 
     if (!merged.ok) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: `${merged.reason} - left untouched; fix it, then re-run sync`,
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
     if (!merged.changed) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     if (
@@ -228,25 +196,14 @@ export class AgentFiles {
       AgentFiles.isTracked({ root: opts.root, path: opts.entry.guards.path })
     ) {
       return [
-        {
+        SyncActions.skipped({
           path,
-          status: SyncStatuses.SKIPPED,
           note: 'tracked by git - left alone; add the VULCAN guard hook by hand (see the hooks reference)',
-          apply: NO_CHANGE,
-        },
+        }),
       ];
     }
 
-    return [
-      {
-        path,
-        status: text === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => {
-          mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, merged.text);
-        },
-      },
-    ];
+    return [SyncActions.write({ path, existing: text, content: merged.text })];
   }
 
   private static planAgentGuards(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
