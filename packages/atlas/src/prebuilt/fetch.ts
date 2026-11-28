@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { AtlasConstants, AtlasTimeouts } from '@/common/constants';
+import { BoundedBody } from '@/common/limits';
+import { TextValue } from '@/common/text';
 import { ChunkStore } from '@/search/store';
 import { MissReasons, PrebuiltConstants, PairNames } from './constants';
 import { Envelope } from './envelope';
@@ -49,44 +51,6 @@ const miss = (opts: { reason: string; detail?: string }): IPrebuiltMiss => ({
   reason: opts.reason,
   ...(opts.detail === undefined ? {} : { detail: opts.detail }),
 });
-
-/** The body, or `undefined` when it is longer than `cap`: a stream is cut at the cap, never read whole. */
-const readCapped = async (opts: {
-  response: Response;
-  cap: number;
-}): Promise<Uint8Array | undefined> => {
-  const announced = Number(opts.response.headers.get('content-length'));
-
-  if (Number.isFinite(announced) && announced > opts.cap) {
-    await opts.response.body?.cancel();
-
-    return undefined;
-  }
-
-  const reader = opts.response.body?.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (reader !== undefined) {
-    const { done, value } = await reader.read();
-
-    if (done) {
-      break;
-    }
-
-    total += value.length;
-
-    if (total > opts.cap) {
-      await reader.cancel();
-
-      return undefined;
-    }
-
-    chunks.push(value);
-  }
-
-  return Buffer.concat(chunks);
-};
 
 type TReply =
   | { kind: 'ok'; body: Uint8Array }
@@ -147,7 +111,7 @@ const get = async (opts: {
       return { kind: 'status', status: response.status };
     }
 
-    const body = await readCapped({ response, cap: opts.cap });
+    const body = await BoundedBody.read({ response, cap: opts.cap });
 
     return body === undefined ? { kind: 'too-large' } : { kind: 'ok', body };
   }
@@ -382,7 +346,7 @@ export class PrebuiltFetch {
     } catch (error) {
       return miss({
         reason: MissReasons.UNREACHABLE,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: TextValue.messageOf({ error }),
       });
     }
   }

@@ -70,50 +70,29 @@ export class ModeArguments {
     return found;
   }
 
-  /** `--root`'s value from `argv`; cwd when absent. Throws when the flag is present with no value. */
-  static readRoot(opts: { argv: string[] }): IRootArgument {
-    const joined = opts.argv.find((argument) => argument.startsWith('--root='));
+  /**
+   * A flag's value in both spellings (`--name value`, `--name=value`); `undefined` when absent. Throws on a flag
+   * with no value, and on an empty `--name=` unless `allowEmpty` is set.
+   */
+  static readFlag(opts: {
+    argv: string[];
+    name: string;
+    allowEmpty?: boolean;
+  }): string | undefined {
+    const prefix = `${opts.name}=`;
+    const joined = opts.argv.find((argument) => argument.startsWith(prefix));
 
     if (joined !== undefined) {
-      const value = joined.slice('--root='.length);
+      const value = joined.slice(prefix.length);
 
-      if (value.length === 0) {
-        throw new ModeUsageError('--root requires a value');
-      }
-
-      return { value, explicit: true };
-    }
-
-    const index = opts.argv.indexOf('--root');
-
-    if (index === -1) {
-      return { value: process.cwd(), explicit: false };
-    }
-
-    const value = opts.argv[index + 1];
-
-    if (value === undefined || value.startsWith('--')) {
-      throw new ModeUsageError('--root requires a value');
-    }
-
-    return { value, explicit: true };
-  }
-
-  /** `--cache-dir`'s value from `argv`; `undefined` when absent, so the project's `.agents/local/cache` applies. */
-  static readCacheDir(opts: { argv: string[] }): string | undefined {
-    const joined = opts.argv.find((argument) => argument.startsWith('--cache-dir='));
-
-    if (joined !== undefined) {
-      const value = joined.slice('--cache-dir='.length);
-
-      if (value.length === 0) {
-        throw new ModeUsageError('--cache-dir requires a value');
+      if (value.length === 0 && !opts.allowEmpty) {
+        throw new ModeUsageError(`${opts.name} requires a value`);
       }
 
       return value;
     }
 
-    const index = opts.argv.indexOf('--cache-dir');
+    const index = opts.argv.indexOf(opts.name);
 
     if (index === -1) {
       return undefined;
@@ -122,9 +101,23 @@ export class ModeArguments {
     const value = opts.argv[index + 1];
 
     if (value === undefined || value.startsWith('--')) {
-      throw new ModeUsageError('--cache-dir requires a value');
+      throw new ModeUsageError(`${opts.name} requires a value`);
     }
 
     return value;
+  }
+
+  /** `--root`'s value from `argv`; cwd when absent. Throws when the flag is present with no value. */
+  static readRoot(opts: { argv: string[] }): IRootArgument {
+    const value = ModeArguments.readFlag({ argv: opts.argv, name: '--root' });
+
+    return value === undefined
+      ? { value: process.cwd(), explicit: false }
+      : { value, explicit: true };
+  }
+
+  /** `--cache-dir`'s value from `argv`; `undefined` when absent, so the project's `.agents/local/cache` applies. */
+  static readCacheDir(opts: { argv: string[] }): string | undefined {
+    return ModeArguments.readFlag({ argv: opts.argv, name: '--cache-dir' });
   }
 }

@@ -3,6 +3,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CodemodRunner } from '@/common/codemod-runner';
 import { AtlasGit } from '@/common/constants';
+import { TextValue } from '@/common/text';
 import { MigrateDirections } from './directions';
 import type { TStepDirection } from './directions';
 import { MIGRATION_NAME_PATTERN } from './schema';
@@ -341,9 +342,7 @@ export class MigrateApply {
       try {
         words = runnerOf({ plan });
       } catch (error) {
-        opts.err(
-          `vulcan migrate apply: ${error instanceof Error ? error.message : String(error)}; refusing to run it\n`,
-        );
+        opts.err(`vulcan migrate apply: ${TextValue.messageOf({ error })}; refusing to run it\n`);
 
         return 1;
       }

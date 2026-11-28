@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Resolve } from '@/changelogs/resolve';
-import { VersionFolders } from '@/changelogs/version-folder';
+import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import type { IAtlasPackage, IAtlasProject } from '@/common/project-config';
 import { CodemodRunner } from '@/common/codemod-runner';
 import { TextValue } from '@/common/text';
@@ -10,7 +10,6 @@ import { BreakingBadge } from './badges';
 import { MigrationSchema } from './schema';
 import { VersionCheck } from './version-check';
 
-const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
 const BREAKING = BreakingBadge.CANONICAL;
 const BREAKING_SHORT = BreakingBadge.SHORT;
 const DEVZ_TIMEOUT_MS = 30_000;

@@ -1,4 +1,5 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
+import { TextValue } from '@/common/text';
 
 const DEFAULT_INTERVAL_MS = 300_000;
 
@@ -45,7 +46,7 @@ export class Refresher {
       } catch (error) {
         StderrLogger.get('Refresher').warn(
           `kept what it served | error: %s`,
-          error instanceof Error ? error.message : String(error),
+          TextValue.messageOf({ error }),
         );
       }
     }
