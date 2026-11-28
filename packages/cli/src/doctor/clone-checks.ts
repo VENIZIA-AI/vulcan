@@ -1,5 +1,5 @@
 import { join, relative } from 'node:path';
-import { ProjectLayout, RecordValue } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants } from '../agents/common/index.ts';
 import { AgentSelection, LocalChoice } from '../agents/index.ts';
 import { CommitHook, CommitHookStates } from '../commit/index.ts';
@@ -160,7 +160,7 @@ export class CloneChecks {
    * for a project that has a root `package.json`.
    */
   static checkPrepareScript(opts: ICheckContext): IViolation[] {
-    const manifest = DoctorCheckUtility.readJsonObject({ file: join(opts.root, 'package.json') });
+    const manifest = ProjectFileReader.jsonObject({ file: join(opts.root, 'package.json') });
 
     if (manifest === undefined) {
       return [];

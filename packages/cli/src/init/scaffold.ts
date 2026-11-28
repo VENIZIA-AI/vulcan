@@ -1,8 +1,7 @@
-import { StderrLogger } from '@venizia/vulcan-okf';
 import { Glob } from 'bun';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
+import { BASE_DIRECTORY, ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import { ConfigConstants, ConfigLoader, WorkspaceGlobs } from '../config/index.ts';
 import { InitConstants, InitStatuses } from './common/index.ts';
 import { Bunfig } from '../create/bunfig.ts';
@@ -41,25 +40,11 @@ interface IRootManifest {
   devDependencies?: Record<string, string>;
 }
 
-const readManifest = (opts: { root: string }): IRootManifest | undefined => {
-  const file = join(opts.root, 'package.json');
-
-  if (!existsSync(file)) {
-    return undefined;
-  }
-
-  try {
-    const manifest: IRootManifest = JSON.parse(readFileSync(file, 'utf8'));
-
-    return manifest;
-  } catch (error) {
-    StderrLogger.note(
-      `[readManifest] ${file} is not valid JSON - using the directory name | ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    return undefined;
-  }
-};
+const readManifest = (opts: { root: string }): IRootManifest | undefined =>
+  ProjectFileReader.loggedJson<IRootManifest>({
+    file: join(opts.root, 'package.json'),
+    note: 'is not valid JSON - using the directory name',
+  });
 
 /** The `package.json` name, or the directory name when there is none. */
 const resolveProjectName = (opts: { root: string }): string => {

@@ -7,7 +7,7 @@ import {
   SectionSchema,
   TextSchema,
 } from '../../../owner/schema.ts';
-import { REMOVED_OKF_KEY } from '../../common/schema.ts';
+import { RemovedKeySchema } from '../../common/schema.ts';
 
 const DEFAULTS = OwnerConstants.DEFAULT_LABELS;
 
@@ -45,12 +45,12 @@ export const OwnerConfigSchema = z
         /** Whether the session digest shows the shape card: `off` leaves it out, `advise` and `block` show it; default `advise`. */
         enforce: EnforceSchema.default(OwnerEnforcement.ADVISE),
         /** Removed with the reply check, the only thing that read it. */
-        claimWords: REMOVED_OKF_KEY({
-          fix: 'delete this key; the reply check that read it is gone',
+        claimWords: RemovedKeySchema.of({
+          message: 'removed: delete this key; the reply check that read it is gone',
         }),
         /** Removed with the reply check, the only thing that read it. */
-        shortReplyWords: REMOVED_OKF_KEY({
-          fix: 'delete this key; the reply check that read it is gone',
+        shortReplyWords: RemovedKeySchema.of({
+          message: 'removed: delete this key; the reply check that read it is gone',
         }),
       })
       .prefault({}),

@@ -18,11 +18,9 @@ import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { RuleSlots } from '../rules/index.ts';
 import { AgentFiles } from './agent-files.ts';
-import { SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TSettings } from './common/index.ts';
 import { isSettingsObject, ProjectSettings } from './settings.ts';
-
-const NO_CHANGE = (): void => {};
 
 /** `CLAUDE.md` holds only `@AGENTS.md`: sync writes it when absent and leaves any other file alone. */
 const planClaudeImport = (opts: { root: string }): ISyncAction => {
@@ -36,14 +34,14 @@ const planClaudeImport = (opts: { root: string }): ISyncAction => {
   const content = readFileSync(path, 'utf8');
 
   if (content.trim() === SyncConstants.CLAUDE_IMPORT_LINE) {
-    return { path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE };
+    return { path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange };
   }
 
   return {
     path,
     status: SyncStatuses.SKIPPED,
     note: `hand-written - delete it to let sync write '${SyncConstants.CLAUDE_IMPORT_LINE}'`,
-    apply: NO_CHANGE,
+    apply: SyncActions.noChange,
   };
 };
 
@@ -113,7 +111,7 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
       path,
       status: SyncStatuses.SKIPPED,
       note: 'not valid JSON (or not an object) - left untouched; fix it, then re-run sync',
-      apply: NO_CHANGE,
+      apply: SyncActions.noChange,
     };
   }
 
@@ -132,7 +130,7 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   const managedBefore = existsSync(managedPath) ? readFileSync(managedPath, 'utf8') : undefined;
 
   if (before === text && managedBefore === managedText) {
-    return { path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE };
+    return { path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange };
   }
 
   return {
@@ -180,7 +178,7 @@ const planSkillLinks = (opts: {
         path: target,
         status: SyncStatuses.SKIPPED,
         note: 'a symlink - left untouched',
-        apply: NO_CHANGE,
+        apply: SyncActions.noChange,
       },
     ];
   }
@@ -203,7 +201,7 @@ const planSkillLinks = (opts: {
       path: source,
       status: SyncStatuses.SKIPPED,
       note: "shadows a shipped skill - rename it ('vulcan project doctor' reports it)",
-      apply: NO_CHANGE,
+      apply: SyncActions.noChange,
     }));
   const sources = [...shipped, ...project.filter((source) => !shippedNames.has(basename(source)))];
 
@@ -217,7 +215,7 @@ const planSkillLinks = (opts: {
 
     if (SyncLinks.isSymlink({ path })) {
       return readlinkSync(path) === resolve(source)
-        ? { path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }
+        ? { path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }
         : {
             path,
             status: SyncStatuses.REPLACED,
@@ -233,7 +231,7 @@ const planSkillLinks = (opts: {
           path,
           status: SyncStatuses.SKIPPED,
           note: 'a real directory - left untouched',
-          apply: NO_CHANGE,
+          apply: SyncActions.noChange,
         }
       : { path, status: SyncStatuses.CREATED, apply: link };
   });
@@ -291,7 +289,7 @@ export class SyncPlanner {
     }
 
     return readFileSync(path, 'utf8') === opts.text
-      ? { path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }
+      ? { path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }
       : { path, status: SyncStatuses.REPLACED, apply: write };
   }
 

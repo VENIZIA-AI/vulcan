@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TConstValue } from '../common/index.ts';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, ProjectFileReader } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import type { ILayout } from '../common/layout-folder.ts';
 import { ConfigLoader, LibraryTypes, PackageTypes, ProjectPackages } from '../config/index.ts';
@@ -16,6 +16,7 @@ import { LibPreset } from './lib-preset.ts';
 import { ProjectNames } from './names.ts';
 import { Preset } from './preset.ts';
 import type { IRenderedPresetFile } from './preset.ts';
+import { RecordedMatch } from './recorded-match.ts';
 import { PresetScratch } from './scratch.ts';
 import { PortRegistry } from './workspace.ts';
 
@@ -56,7 +57,7 @@ const packageNameOf = (opts: { spec: string; root: string }): string | undefined
     return parsed.packageName;
   }
 
-  const name = Preset.readJson({
+  const name = ProjectFileReader.loggedJson({
     file: join(parsed.range.slice(CreateConstants.PRESET_FILE_PREFIX.length), 'package.json'),
   })?.['name'];
 
@@ -206,8 +207,6 @@ const locateAndCompare = async (opts: {
   });
 };
 
-const PRESET_HINT = `say which with ${CreateFlags.PRESET} <name|file:path>`;
-
 const MANIFEST_FILE = 'package.json';
 
 /**
@@ -234,21 +233,12 @@ const detectLibraryPreset = (opts: {
     }
   }
 
-  const [only] = [...matching.values()];
-
-  if (matching.size === 1 && only !== undefined) {
-    return { ok: true, spec: only };
-  }
-
-  const known =
-    opts.recorded.length === 0
-      ? 'the config records no preset'
-      : `recorded: ${opts.recorded.map((preset) => preset.spec).join(', ')}`;
-
-  return {
-    ok: false,
-    error: `${matching.size === 0 ? `no recorded preset ships the ${opts.kind} kind` : `more than one recorded preset ships the ${opts.kind} kind`} (${known}) - ${PRESET_HINT}`,
-  };
+  return RecordedMatch.only({
+    matching,
+    recorded: opts.recorded,
+    none: `no recorded preset ships the ${opts.kind} kind`,
+    many: `more than one recorded preset ships the ${opts.kind} kind`,
+  });
 };
 
 /** The refusal for a name that is no package of the config: it lists the apps and the libraries there are. */
@@ -303,7 +293,7 @@ export class PresetDiff {
       return fail({ message: detected.error });
     }
 
-    const rootManifest = Preset.readJson({ file: join(cwd, MANIFEST_FILE) });
+    const rootManifest = ProjectFileReader.loggedJson({ file: join(cwd, MANIFEST_FILE) });
     const rootName = rootManifest?.['name'];
     const project = opts.configName ?? (typeof rootName === 'string' ? rootName : library.dir);
     const directory = join(cwd, library.path);
@@ -368,21 +358,12 @@ export class PresetDiff {
       }
     }
 
-    const [only] = [...matching.values()];
-
-    if (matching.size === 1 && only !== undefined) {
-      return { ok: true, spec: only };
-    }
-
-    const known =
-      opts.recorded.length === 0
-        ? 'the config records no preset'
-        : `recorded: ${opts.recorded.map((preset) => preset.spec).join(', ')}`;
-
-    return {
-      ok: false,
-      error: `${matching.size === 0 ? "no recorded preset of the app's side is a dependency of the app" : 'more than one recorded preset fits the app'} (${known}) - say which with ${CreateFlags.PRESET} <name|file:path>`,
-    };
+    return RecordedMatch.only({
+      matching,
+      recorded: opts.recorded,
+      none: "no recorded preset of the app's side is a dependency of the app",
+      many: 'more than one recorded preset fits the app',
+    });
   }
 
   /** Each file the preset makes, set against the file the app has at the same path. Reads only. */
@@ -482,7 +463,7 @@ export class PresetDiff {
     }
 
     const appDirectory = join(cwd, app.path);
-    const appManifest = Preset.readJson({ file: join(appDirectory, 'package.json') });
+    const appManifest = ProjectFileReader.loggedJson({ file: join(appDirectory, 'package.json') });
 
     if (appManifest === undefined) {
       return fail({ message: `${app.path}/package.json is missing or not JSON` });
@@ -505,7 +486,7 @@ export class PresetDiff {
       return fail({ message: detected.error });
     }
 
-    const rootManifest = Preset.readJson({ file: join(cwd, 'package.json') });
+    const rootManifest = ProjectFileReader.loggedJson({ file: join(cwd, 'package.json') });
     const project =
       config.name ?? (typeof rootManifest?.['name'] === 'string' ? rootManifest['name'] : app.dir);
     const envFile = join(appDirectory, '.env.example');

@@ -1,7 +1,7 @@
 import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
+import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
 import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncPlanner, SyncStatuses } from '../sync/index.ts';
@@ -30,7 +30,7 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
     found.push(file);
 
     for (const pattern of Makefile.parseMakeIncludes({
-      makefile: DoctorCheckUtility.readText({ file: join(opts.root, file) }),
+      makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
     })) {
       const matches = [...new Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })].sort();
 
@@ -63,7 +63,7 @@ export class RuleChecks {
     const base = BaseRules.read({ packs: opts.config.packs });
 
     return RuleParser.parseBaseReferences({
-      markdown: DoctorCheckUtility.readText({ file: join(opts.root, '.agents', 'rules.md') }),
+      markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
     })
       .filter((id) => base[id] === undefined)
       .map((id) => {
@@ -142,7 +142,7 @@ export class RuleChecks {
   }
 
   static checkMake(opts: ICheckContext): IViolation[] {
-    const makefile = DoctorCheckUtility.readText({ file: join(opts.root, 'Makefile') });
+    const makefile = ProjectFileReader.text({ file: join(opts.root, 'Makefile') });
     const violations: IViolation[] = [];
 
     if (!DoctorConstants.MAKE_INCLUDE_PATTERN.test(makefile)) {
@@ -157,13 +157,13 @@ export class RuleChecks {
 
     const shipped = new Set(
       Makefile.parseMakeTargets({
-        makefile: DoctorCheckUtility.readText({ file: join(BASE_DIRECTORY, 'make', 'vulcan.mk') }),
+        makefile: ProjectFileReader.text({ file: join(BASE_DIRECTORY, 'make', 'vulcan.mk') }),
       }),
     );
 
     for (const file of findProjectMakefiles({ root: opts.root })) {
       const targets = Makefile.parseMakeTargets({
-        makefile: DoctorCheckUtility.readText({ file: join(opts.root, file) }),
+        makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
       });
 
       for (const target of targets.filter((name) => shipped.has(name))) {
@@ -236,7 +236,7 @@ export class RuleChecks {
         (name) => VersionFolders.isName({ name }) && existsSync(join(directory, name, 'log.md')),
       );
     const installedAt = join(opts.root, 'node_modules', '@venizia', 'vulcan');
-    const installed = DoctorCheckUtility.readJsonObject({
+    const installed = ProjectFileReader.jsonObject({
       file: join(installedAt, 'package.json'),
     })?.['version'];
 

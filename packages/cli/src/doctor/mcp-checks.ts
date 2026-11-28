@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectLayout, RecordValue } from '../common/index.ts';
+import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { MCP_SERVER_HINT } from '../init/index.ts';
 import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { DoctorChecks } from './common/index.ts';
@@ -71,7 +71,7 @@ export class McpChecks {
         );
       }
 
-      const parsed = DoctorCheckUtility.readJsonObject({ file });
+      const parsed = ProjectFileReader.jsonObject({ file });
 
       if (parsed === undefined) {
         warnings.push(
@@ -140,7 +140,7 @@ export class McpChecks {
 
     const settings = join(opts.root, CLAUDE_SETTINGS_FILE);
     const enabled = existsSync(settings)
-      ? DoctorCheckUtility.readJsonObject({ file: settings })?.['enabledMcpjsonServers']
+      ? ProjectFileReader.jsonObject({ file: settings })?.['enabledMcpjsonServers']
       : undefined;
 
     if (existsSync(settings) && !(Array.isArray(enabled) && enabled.includes(ATLAS_SERVER))) {

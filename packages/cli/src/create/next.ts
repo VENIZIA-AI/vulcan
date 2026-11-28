@@ -1,7 +1,6 @@
-import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RecordValue } from '../common/index.ts';
+import { ProjectFileReader, RecordValue } from '../common/index.ts';
 import { PortRegistry } from './workspace.ts';
 
 /** One app of the monorepo as `make dev` serves it: its port, and the paths worth opening. */
@@ -10,22 +9,10 @@ interface INextApp {
   urls: string[];
 }
 
-const readJson = (opts: { file: string }): Record<string, unknown> | undefined => {
-  try {
-    return JSON.parse(readFileSync(opts.file, 'utf8'));
-  } catch (error) {
-    StderrLogger.note(
-      `[readJson] ${opts.file} | ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    return undefined;
-  }
-};
-
 /** The urls the preset recorded in the app's package.json at creation; none for an app made before. */
 const readRecordedUrls = (opts: { directory: string }): string[] => {
   const file = join(opts.directory, 'package.json');
-  const recorded = existsSync(file) ? readJson({ file })?.vulcan : undefined;
+  const recorded = ProjectFileReader.loggedJson({ file })?.vulcan;
   const urls = RecordValue.isRecord(recorded) ? recorded.urls : undefined;
 
   return Array.isArray(urls) ? urls.filter((url) => typeof url === 'string') : [];

@@ -1,4 +1,3 @@
-import { StderrLogger } from '@venizia/vulcan-okf';
 import { Glob } from 'bun';
 import {
   chmodSync,
@@ -12,9 +11,10 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { JsonValue } from '../common/index.ts';
+import { JsonValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
+import { PresetSchemaChecks } from './preset-schema-checks.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 const PresetSchema = z
@@ -35,27 +35,13 @@ const PresetSchema = z
     files: z.string(),
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
-  // A check is run as `bun run <check>`; an entry that is not a script could be a bun flag.
   .superRefine((value, context) => {
-    for (const key of Object.keys(value.imports)) {
-      if (!key.startsWith('#')) {
-        context.addIssue({
-          code: 'custom',
-          path: ['imports', key],
-          message: `"${key}" is not a subpath import: a key starts with #`,
-        });
-      }
+    for (const issue of [
+      ...PresetSchemaChecks.importIssues(value),
+      ...PresetSchemaChecks.checkIssues(value),
+    ]) {
+      context.addIssue({ code: 'custom', ...issue });
     }
-
-    value.checks.forEach((check, index) => {
-      if (!Object.hasOwn(value.scripts, check)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checks', index],
-          message: `"${check}" is not a key of scripts`,
-        });
-      }
-    });
   });
 
 const TOKEN = /\{\{(\w+)\}\}/g;
@@ -123,28 +109,12 @@ export class Preset {
     return { packageName, range };
   }
 
-  static readJson(opts: { file: string }): Record<string, unknown> | undefined {
-    if (!existsSync(opts.file)) {
-      return undefined;
-    }
-
-    try {
-      return JSON.parse(readFileSync(opts.file, 'utf8'));
-    } catch (error) {
-      StderrLogger.note(
-        `[Preset.readJson] ${opts.file} | ${error instanceof Error ? error.message : String(error)}`,
-      );
-
-      return undefined;
-    }
-  }
-
   static locate(opts: { spec: IPresetSpec; root: string }): TPresetResult {
     const packageRoot =
       opts.spec.packageName === undefined
         ? opts.spec.range.slice(CreateConstants.PRESET_FILE_PREFIX.length)
         : join(opts.root, 'node_modules', opts.spec.packageName);
-    const manifest = Preset.readJson({ file: join(packageRoot, 'package.json') });
+    const manifest = ProjectFileReader.loggedJson({ file: join(packageRoot, 'package.json') });
 
     if (manifest === undefined) {
       return { ok: false, error: `no package at ${packageRoot} - was it installed?` };
@@ -178,7 +148,7 @@ export class Preset {
       };
     }
 
-    const raw = Preset.readJson({ file: presetFile });
+    const raw = ProjectFileReader.loggedJson({ file: presetFile });
 
     if (raw === undefined) {
       return { ok: false, error: `${shown}: ${field} is missing or not JSON` };

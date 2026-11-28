@@ -1,28 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { AgentExclude } from '../agents/index.ts';
-import { BASE_DIRECTORY } from '../common/index.ts';
+import { BASE_DIRECTORY, GitAnswer } from '../common/index.ts';
 import { LocalSettings } from '../common/local-settings.ts';
-import { SyncConstants, SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncConstants, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
-
-const NO_CHANGE = (): void => {};
-
-const git = (opts: { root: string; args: string[] }): string | undefined => {
-  return FallbackUtility.of({
-    read: () => {
-      const result = Bun.spawnSync(['git', ...opts.args], {
-        cwd: opts.root,
-        stdout: 'pipe',
-        stderr: 'ignore',
-      });
-
-      return result.exitCode === 0 ? result.stdout.toString().trim() : undefined;
-    },
-    otherwise: undefined,
-  });
-};
 
 export class ExcludePlan {
   static shippedSkillNames(): string[] {
@@ -48,19 +30,23 @@ export class ExcludePlan {
    * repository nothing is written.
    */
   static plan(opts: { root: string; agents: string[] }): ISyncAction[] {
-    const location = git({ root: opts.root, args: ['rev-parse', '--git-path', 'info/exclude'] });
+    const location = GitAnswer.trimmed({
+      root: opts.root,
+      args: ['rev-parse', '--git-path', 'info/exclude'],
+    });
 
     if (location === undefined || location === '') {
       return [];
     }
 
     // A project directory git already ignores (scratch under .agents/local/) needs no entries of its own.
-    if (git({ root: opts.root, args: ['check-ignore', '-q', '.'] }) !== undefined) {
+    if (GitAnswer.trimmed({ root: opts.root, args: ['check-ignore', '-q', '.'] }) !== undefined) {
       return [];
     }
 
     const path = resolve(opts.root, location);
-    const prefix = git({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
+    const prefix =
+      GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
     const ownTmp = LocalSettings.read({ root: opts.root }).tmp;
     const anchored = [
       ...AgentExclude.excludePathsOf({
@@ -80,7 +66,7 @@ export class ExcludePlan {
       .filter((item) => !item.endsWith('/'));
     const tracked = new Set(
       (
-        git({
+        GitAnswer.trimmed({
           root: opts.root,
           args: ['ls-files', '--', ...candidates.map((item) => item.slice(`/${prefix}`.length))],
         }) ?? ''
@@ -100,18 +86,9 @@ export class ExcludePlan {
     });
 
     if (!merged.changed) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
-    return [
-      {
-        path,
-        status: before === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => {
-          mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, merged.text);
-        },
-      },
-    ];
+    return [SyncActions.write({ path, existing: before, content: merged.text })];
   }
 }

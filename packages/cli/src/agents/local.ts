@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { LayoutFolder } from '../common/layout-folder.ts';
+import { RemovedKeySchema } from '../config/common/schema.ts';
 import { RecordValue } from '../common/record.ts';
 import { BoardAgentsSchema } from '../board/schema.ts';
 import { EventSettings } from '../events/settings.ts';
@@ -15,18 +16,6 @@ export const LOCAL_AGENTS_FILE = AgentConstants.LOCAL_FILE;
 
 /** The keys `sync --agents` owns in the profile; every other key of the file is kept as it is. */
 const OWNED_KEYS = ['schemaVersion'];
-
-/** A key of the old shape: optional, and refused when present with where it went, instead of a bare "unrecognized key". */
-const REMOVED_KEY = (opts: { to: string }) =>
-  z
-    .unknown()
-    .superRefine((_value, context) => {
-      context.addIssue({
-        code: 'custom',
-        message: `removed: it is ${opts.to} now; run vulcan project sync to move it`,
-      });
-    })
-    .optional();
 
 /** The machine's keys of the profile, in the groups of the config: the shape the owner's `ProfileSchema` and the reader of the choice share. */
 export const MACHINE_KEYS = {
@@ -53,7 +42,9 @@ export const MACHINE_KEYS = {
         .optional(),
       /** `serve.autoStart` starts the board at session start on this machine; personal, so a teammate's commit cannot start a listener here. */
       serve: z.strictObject({ autoStart: z.boolean().optional() }).optional(),
-      agents: REMOVED_KEY({ to: 'board.page.agents' }),
+      agents: RemovedKeySchema.of({
+        message: 'removed: it is board.page.agents now; run vulcan project sync to move it',
+      }),
     })
     .optional(),
   /** `local.tmp` replaces `common.local.tmp` of the committed config. */
@@ -79,9 +70,15 @@ export const MACHINE_KEYS = {
 
 /** The top-level keys of the old shape, each refused by name; kept out of `MACHINE_KEYS`, which a reset reads as the keys to keep. */
 export const REMOVED_MACHINE_KEYS = {
-  agents: REMOVED_KEY({ to: 'agent.list' }),
-  events: REMOVED_KEY({ to: 'board.events' }),
-  local: REMOVED_KEY({ to: 'common.local' }),
+  agents: RemovedKeySchema.of({
+    message: 'removed: it is agent.list now; run vulcan project sync to move it',
+  }),
+  events: RemovedKeySchema.of({
+    message: 'removed: it is board.events now; run vulcan project sync to move it',
+  }),
+  local: RemovedKeySchema.of({
+    message: 'removed: it is common.local now; run vulcan project sync to move it',
+  }),
 };
 
 const LocalSchema = z.object({
