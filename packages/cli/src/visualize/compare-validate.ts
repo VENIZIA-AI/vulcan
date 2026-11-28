@@ -6,7 +6,7 @@ export interface ICompareSpec {
   compare?: TCompare | undefined;
 }
 
-interface ICell {
+export interface ICell {
   row: number;
   col: number;
 }
@@ -14,11 +14,7 @@ interface ICell {
 /** What a schema cannot say about the compare view: ids, ends of arrows, the grid, and that something differs. */
 export class CompareChecks {
   /** The boxes an arrow would cross: along the source's row to the target's column, then along that column. */
-  private static blockersOf(opts: {
-    from: ICell;
-    to: ICell;
-    cells: Map<string, string>;
-  }): string[] {
+  static blockersOf(opts: { from: ICell; to: ICell; cells: Map<string, string> }): string[] {
     const { from, to, cells } = opts;
     const crossed: ICell[] = [];
 

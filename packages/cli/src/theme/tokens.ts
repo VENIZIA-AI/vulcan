@@ -107,8 +107,6 @@ const MARK_PAIRS: [string, string][] = [
   ['fail', 'bg'],
   ['info', 'bg'],
 ];
-const TEXT_RATIO = 4.5;
-const MARK_RATIO = 3;
 /** The text tokens a surface of the board carries; each is checked on each surface of the mode. */
 const SURFACE_TEXT = ['ink', 'body', 'muted', 'accent-text'];
 const SURFACE_NAMES = ['head', 'soft', 'sunk'];
@@ -274,8 +272,8 @@ export class ThemeTokens {
     const mode = { ...opts.mode, ...ThemeTokens.SURFACES[opts.name] };
 
     for (const [pairs, needed, role] of [
-      [[...TEXT_PAIRS, ...SURFACE_PAIRS], TEXT_RATIO, 'text'],
-      [MARK_PAIRS, MARK_RATIO, 'a mark'],
+      [[...TEXT_PAIRS, ...SURFACE_PAIRS], Theme.TEXT_RATIO, 'text'],
+      [MARK_PAIRS, Theme.MARK_RATIO, 'a mark'],
     ] as const) {
       for (const [text, on] of pairs) {
         const ratio = ThemeTokens.ratio({ mode, text, on });

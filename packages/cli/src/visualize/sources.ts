@@ -1,14 +1,10 @@
 import { z } from 'zod';
 import type { TChrome } from './constants.ts';
 import { FigureLayout } from './layout.ts';
+import { SpecPrimitives } from './primitives.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}‪-‮⁦-⁩]+$/u, 'one line of text, not blank');
+const { text } = SpecPrimitives;
 
 /** The limits of the sources and the terms. */
 export class SourceLimits {
@@ -23,18 +19,18 @@ export class SourceLimits {
  * is checked by `SourceRefs.check` (a commit is 40 lowercase hex characters, a path is relative), so the refusal says why.
  */
 export const SourceSchema = z.strictObject({
-  repo: text(100).describe('the repository, like owner/name'),
-  commit: text(64).describe('the full commit: exactly 40 lowercase hex characters'),
-  path: text(200).describe('a path inside the repository: relative, without ..'),
-  lines: text(16).optional().describe('12 or 12-30, the start not after the end'),
+  repo: text({ max: 100 }).describe('the repository, like owner/name'),
+  commit: text({ max: 64 }).describe('the full commit: exactly 40 lowercase hex characters'),
+  path: text({ max: 200 }).describe('a path inside the repository: relative, without ..'),
+  lines: text({ max: 16 }).optional().describe('12 or 12-30, the start not after the end'),
 });
 
 /** The words of the page that a reader may not know, each with what it means here. */
 export const TermsSchema = z
   .array(
     z.strictObject({
-      term: text(SourceLimits.MAX_TERM),
-      meaning: text(SourceLimits.MAX_MEANING),
+      term: text({ max: SourceLimits.MAX_TERM }),
+      meaning: text({ max: SourceLimits.MAX_MEANING }),
     }),
   )
   .min(1)

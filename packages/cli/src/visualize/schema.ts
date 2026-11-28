@@ -19,38 +19,22 @@ import {
   SequenceSchema,
   TreeSchema,
 } from './kinds-schema.ts';
+import { SpecPrimitives } from './primitives.ts';
 import { SourceSchema, TermsSchema } from './sources.ts';
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}\u202A-\u202E\u2066-\u2069]+$/u, 'one line of text, not blank');
+const { text, choice, ID: IdSchema, GRID: GridSchema } = SpecPrimitives;
+
 /**
  * A question or an option label is read, not parsed: no backtick, arrow function, snake_case name, dotted call, flag, brace or angle bracket. What needs code goes in the detail of the decision or in a code block.
  */
 const CODE_LIKE = /`|=>|\w_\w|\.\w+\(|(?:^|\s)--\w|[<>{}]/;
-const plain = (max: number) =>
-  text(max).refine((value) => !CODE_LIKE.test(value), 'no code here: put it in the detail');
+const plain = (opts: { max: number }) =>
+  text(opts).refine((value) => !CODE_LIKE.test(value), 'no code here: put it in the detail');
 /** One line of a code block: it may be indented or empty, and holds no control character. */
 const CodeLineSchema = z
   .string()
   .max(VisualizeLimits.MAX_CODE_LINE)
   .regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u, 'one line of code');
-/** A closed set as a pattern, so the printed JSON Schema says the same as the renderer. */
-const choice = (opts: { set: Iterable<string> }) =>
-  z
-    .string()
-    .regex(new RegExp(`^(${[...opts.set].join('|')})$`), `one of: ${[...opts.set].join(', ')}`);
-const IdSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{0,31}$/, 'lowercase letters, digits and -, at most 32');
-const GridSchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(VisualizeLimits.MAX_GRID - 1);
 /** A link is https and nothing else: no script, no data, no relative path to guess at. */
 const HttpsSchema = z
   .string()
@@ -66,9 +50,9 @@ const StateSchema = choice({ set: NodeStates.SCHEME_SET });
 
 const NodeSchema = z.strictObject({
   id: IdSchema,
-  label: text(VisualizeLimits.MAX_LABEL),
-  sublabel: text(VisualizeLimits.MAX_LABEL).optional(),
-  detail: text(VisualizeLimits.MAX_DETAIL).optional(),
+  label: text({ max: VisualizeLimits.MAX_LABEL }),
+  sublabel: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+  detail: text({ max: VisualizeLimits.MAX_DETAIL }).optional(),
   row: GridSchema,
   col: GridSchema,
   type: choice({ set: NodeKinds.values() }).optional(),
@@ -81,13 +65,13 @@ const EdgeSchema = z.strictObject({
   from: IdSchema,
   to: IdSchema,
   /** Every arrow says what it does: a verb. */
-  label: text(VisualizeLimits.MAX_EDGE_LABEL),
+  label: text({ max: VisualizeLimits.MAX_EDGE_LABEL }),
   variant: choice({ set: EdgeVariants.values() }).optional(),
 });
 
 const StepSchema = z.strictObject({
-  title: text(VisualizeLimits.MAX_LABEL),
-  note: text(VisualizeLimits.MAX_SENTENCE),
+  title: text({ max: VisualizeLimits.MAX_LABEL }),
+  note: text({ max: VisualizeLimits.MAX_SENTENCE }),
   nodes: z.array(IdSchema).max(VisualizeLimits.MAX_NODES).default([]),
   /** An edge is named `from>to`. */
   edges: z
@@ -99,26 +83,32 @@ const StepSchema = z.strictObject({
 
 const SIDE = (changed: TChangeKind) =>
   z.strictObject({
-    title: text(VisualizeLimits.MAX_LABEL),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
     items: rows(
       z.strictObject({
-        text: text(VisualizeLimits.MAX_SENTENCE),
+        text: text({ max: VisualizeLimits.MAX_SENTENCE }),
         change: choice({ set: new Set(['same', changed]) }).optional(),
       }),
     ),
   });
 
 const LIST = (max = VisualizeLimits.MAX_LIST) =>
-  z.array(text(VisualizeLimits.MAX_SENTENCE)).min(1).max(max);
+  z
+    .array(text({ max: VisualizeLimits.MAX_SENTENCE }))
+    .min(1)
+    .max(max);
 const NumberSchema = z.number().finite().min(-1_000_000_000).max(1_000_000_000);
 
 const ComparisonSchema = z.strictObject({
-  criteria: z.array(text(VisualizeLimits.MAX_LABEL)).min(1).max(VisualizeLimits.MAX_CRITERIA),
+  criteria: z
+    .array(text({ max: VisualizeLimits.MAX_LABEL }))
+    .min(1)
+    .max(VisualizeLimits.MAX_CRITERIA),
   options: z
     .array(
       z.strictObject({
-        name: text(VisualizeLimits.MAX_LABEL),
-        line: text(VisualizeLimits.MAX_SENTENCE).optional(),
+        name: text({ max: VisualizeLimits.MAX_LABEL }),
+        line: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
         /** One score from 1 to 5 per criterion, in the order of `criteria`. */
         scores: z.array(z.number().int().min(1).max(5)).min(1).max(VisualizeLimits.MAX_CRITERIA),
         pros: LIST().optional(),
@@ -128,20 +118,20 @@ const ComparisonSchema = z.strictObject({
     )
     .min(2)
     .max(VisualizeLimits.MAX_COMPARE_OPTIONS),
-  note: text(VisualizeLimits.MAX_SENTENCE).optional(),
+  note: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
 });
 
 const IdeaMapSchema = z.strictObject({
-  center: text(VisualizeLimits.MAX_LABEL),
+  center: text({ max: VisualizeLimits.MAX_LABEL }),
   branches: z
     .array(
       z.strictObject({
-        label: text(VisualizeLimits.MAX_LABEL),
+        label: text({ max: VisualizeLimits.MAX_LABEL }),
         items: z
-          .array(text(VisualizeLimits.MAX_LABEL))
+          .array(text({ max: VisualizeLimits.MAX_LABEL }))
           .min(1)
           .max(VisualizeLimits.MAX_BRANCH_ITEMS),
-        note: text(VisualizeLimits.MAX_SENTENCE).optional(),
+        note: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
       }),
     )
     .min(2)
@@ -154,22 +144,28 @@ const DiagramSchema = z.discriminatedUnion('type', [
     nodes: z
       .array(
         z.strictObject({
-          label: text(VisualizeLimits.MAX_LABEL),
-          sub: text(VisualizeLimits.MAX_LABEL).optional(),
+          label: text({ max: VisualizeLimits.MAX_LABEL }),
+          sub: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
         }),
       )
       .min(2)
       .max(5),
     /** Labels of the arrows between consecutive boxes; one fewer than the boxes. */
-    arrows: z.array(text(VisualizeLimits.MAX_EDGE_LABEL)).max(4).optional(),
+    arrows: z
+      .array(text({ max: VisualizeLimits.MAX_EDGE_LABEL }))
+      .max(4)
+      .optional(),
   }),
   z.strictObject({
     type: z.literal('layers'),
     layers: z
       .array(
         z.strictObject({
-          label: text(VisualizeLimits.MAX_LABEL),
-          items: z.array(text(VisualizeLimits.MAX_LABEL)).min(1).max(5),
+          label: text({ max: VisualizeLimits.MAX_LABEL }),
+          items: z
+            .array(text({ max: VisualizeLimits.MAX_LABEL }))
+            .min(1)
+            .max(5),
         }),
       )
       .min(2)
@@ -181,8 +177,8 @@ const ExplainerSchema = z.strictObject({
   steps: z
     .array(
       z.strictObject({
-        title: text(VisualizeLimits.MAX_LABEL),
-        text: text(VisualizeLimits.MAX_SENTENCE),
+        title: text({ max: VisualizeLimits.MAX_LABEL }),
+        text: text({ max: VisualizeLimits.MAX_SENTENCE }),
         diagram: DiagramSchema.optional(),
       }),
     )
@@ -194,13 +190,13 @@ const ArchitectureSchema = z.strictObject({
   layers: z
     .array(
       z.strictObject({
-        label: text(VisualizeLimits.MAX_LABEL),
+        label: text({ max: VisualizeLimits.MAX_LABEL }),
         boxes: z
           .array(
             z.strictObject({
               id: IdSchema,
-              label: text(VisualizeLimits.MAX_LABEL),
-              sub: text(VisualizeLimits.MAX_LABEL).optional(),
+              label: text({ max: VisualizeLimits.MAX_LABEL }),
+              sub: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
               state: StateSchema.optional(),
             }),
           )
@@ -215,7 +211,7 @@ const ArchitectureSchema = z.strictObject({
       z.strictObject({
         from: IdSchema,
         to: IdSchema,
-        label: text(VisualizeLimits.MAX_EDGE_LABEL).optional(),
+        label: text({ max: VisualizeLimits.MAX_EDGE_LABEL }).optional(),
       }),
     )
     .max(VisualizeLimits.MAX_LINKS)
@@ -226,9 +222,9 @@ const TimelineSchema = z.strictObject({
   items: z
     .array(
       z.strictObject({
-        date: text(VisualizeLimits.MAX_LABEL),
-        title: text(VisualizeLimits.MAX_LABEL),
-        text: text(VisualizeLimits.MAX_SENTENCE).optional(),
+        date: text({ max: VisualizeLimits.MAX_LABEL }),
+        title: text({ max: VisualizeLimits.MAX_LABEL }),
+        text: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
         state: StateSchema.optional(),
       }),
     )
@@ -236,24 +232,24 @@ const TimelineSchema = z.strictObject({
     .max(VisualizeLimits.MAX_TIMELINE),
 });
 
-const CellSchema = text(VisualizeLimits.MAX_CELL);
+const CellSchema = text({ max: VisualizeLimits.MAX_CELL });
 const TOO_MANY_POINTS = `at most ${VisualizeLimits.MAX_POINTS} points: more than that is a table`;
 
 /** The charts that need no choice of form from the agent: the page draws them as the data says. */
 const MORE_CHARTS = [
   z.strictObject({
     type: z.literal('stack'),
-    title: text(VisualizeLimits.MAX_LABEL),
-    unit: text(16).optional(),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
+    unit: text({ max: 16 }).optional(),
     groups: z
-      .array(text(VisualizeLimits.MAX_LABEL))
+      .array(text({ max: VisualizeLimits.MAX_LABEL }))
       .min(2)
       .max(VisualizeLimits.MAX_POINTS, TOO_MANY_POINTS),
     /** One value per group, from zero up; the series past the fifth are added up into "Other". */
     series: z
       .array(
         z.strictObject({
-          name: text(VisualizeLimits.MAX_LABEL),
+          name: text({ max: VisualizeLimits.MAX_LABEL }),
           values: z.array(NumberSchema.min(0)).min(2).max(VisualizeLimits.MAX_POINTS),
         }),
       )
@@ -262,15 +258,15 @@ const MORE_CHARTS = [
   }),
   z.strictObject({
     type: z.literal('meter'),
-    title: text(VisualizeLimits.MAX_LABEL),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
     rows: z
       .array(
         z.strictObject({
-          label: text(VisualizeLimits.MAX_LABEL),
+          label: text({ max: VisualizeLimits.MAX_LABEL }),
           value: NumberSchema.min(0),
           /** The limit or the whole the value is read against. */
           of: NumberSchema.positive(),
-          unit: text(16).optional(),
+          unit: text({ max: 16 }).optional(),
         }),
       )
       .min(1)
@@ -278,8 +274,11 @@ const MORE_CHARTS = [
   }),
   z.strictObject({
     type: z.literal('table'),
-    title: text(VisualizeLimits.MAX_LABEL),
-    columns: z.array(text(VisualizeLimits.MAX_LABEL)).min(2).max(VisualizeLimits.MAX_TABLE_COLUMNS),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
+    columns: z
+      .array(text({ max: VisualizeLimits.MAX_LABEL }))
+      .min(2)
+      .max(VisualizeLimits.MAX_TABLE_COLUMNS),
     rows: z.array(z.array(CellSchema)).min(1).max(VisualizeLimits.MAX_TABLE_ROWS),
   }),
 ] as const;
@@ -288,10 +287,10 @@ const ChartSchema = z.discriminatedUnion('type', [
   ...MORE_CHARTS,
   z.strictObject({
     type: z.literal('bar'),
-    title: text(VisualizeLimits.MAX_LABEL),
-    unit: text(16).optional(),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
+    unit: text({ max: 16 }).optional(),
     labels: z
-      .array(text(VisualizeLimits.MAX_LABEL))
+      .array(text({ max: VisualizeLimits.MAX_LABEL }))
       .min(2)
       .max(VisualizeLimits.MAX_POINTS, TOO_MANY_POINTS),
     /** One value per label. A negative value draws the bars around a zero line. */
@@ -299,32 +298,32 @@ const ChartSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('line'),
-    title: text(VisualizeLimits.MAX_LABEL),
-    unit: text(16).optional(),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
+    unit: text({ max: 16 }).optional(),
     labels: z
-      .array(text(VisualizeLimits.MAX_LABEL))
+      .array(text({ max: VisualizeLimits.MAX_LABEL }))
       .min(3)
       .max(VisualizeLimits.MAX_POINTS, TOO_MANY_POINTS),
     series: z
       .array(
         z.strictObject({
-          name: text(VisualizeLimits.MAX_LABEL),
+          name: text({ max: VisualizeLimits.MAX_LABEL }),
           values: z.array(NumberSchema).min(3).max(VisualizeLimits.MAX_POINTS),
         }),
       )
       .min(1)
       .max(VisualizeLimits.MAX_SERIES),
     /** The name of the one series that is the point: it takes the accent, the others turn gray. */
-    emphasis: text(VisualizeLimits.MAX_LABEL).optional(),
+    emphasis: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
   }),
   z.strictObject({
     type: z.literal('donut'),
-    title: text(VisualizeLimits.MAX_LABEL),
-    unit: text(16).optional(),
+    title: text({ max: VisualizeLimits.MAX_LABEL }),
+    unit: text({ max: 16 }).optional(),
     parts: z
       .array(
         z.strictObject({
-          label: text(VisualizeLimits.MAX_LABEL),
+          label: text({ max: VisualizeLimits.MAX_LABEL }),
           value: NumberSchema.min(0),
           state: StateSchema.optional(),
         }),
@@ -336,8 +335,8 @@ const ChartSchema = z.discriminatedUnion('type', [
 
 /** What a written section holds: a small typed list, never markup. `code` spans inside a text are shown as code. */
 const BlockSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('p'), text: text(VisualizeLimits.MAX_SENTENCE) }),
-  z.strictObject({ type: z.literal('quote'), text: text(VisualizeLimits.MAX_SENTENCE) }),
+  z.strictObject({ type: z.literal('p'), text: text({ max: VisualizeLimits.MAX_SENTENCE }) }),
+  z.strictObject({ type: z.literal('quote'), text: text({ max: VisualizeLimits.MAX_SENTENCE }) }),
   z.strictObject({
     type: z.literal('code'),
     lines: z.array(CodeLineSchema).min(1).max(VisualizeLimits.MAX_CODE_LINES),
@@ -350,8 +349,8 @@ const FindingsSchema = z.strictObject({
   numbers: z
     .array(
       z.strictObject({
-        value: text(16),
-        label: text(VisualizeLimits.MAX_LABEL),
+        value: text({ max: 16 }),
+        label: text({ max: VisualizeLimits.MAX_LABEL }),
         state: StateSchema.optional(),
         /** Where the figure is heading: a small line beside it, no axis. */
         trend: z.array(NumberSchema).min(3).max(VisualizeLimits.MAX_POINTS).optional(),
@@ -363,7 +362,10 @@ const FindingsSchema = z.strictObject({
   charts: z.array(ChartSchema).min(1).max(VisualizeLimits.MAX_CHARTS).optional(),
   callouts: z
     .array(
-      z.strictObject({ text: text(VisualizeLimits.MAX_SENTENCE), state: StateSchema.optional() }),
+      z.strictObject({
+        text: text({ max: VisualizeLimits.MAX_SENTENCE }),
+        state: StateSchema.optional(),
+      }),
     )
     .min(1)
     .max(4)
@@ -371,18 +373,18 @@ const FindingsSchema = z.strictObject({
 });
 
 const DecisionRecordSchema = z.strictObject({
-  context: text(VisualizeLimits.MAX_SENTENCE),
+  context: text({ max: VisualizeLimits.MAX_SENTENCE }),
   options: z
     .array(
       z.strictObject({
-        name: text(VisualizeLimits.MAX_LABEL),
-        summary: text(VisualizeLimits.MAX_SENTENCE),
+        name: text({ max: VisualizeLimits.MAX_LABEL }),
+        summary: text({ max: VisualizeLimits.MAX_SENTENCE }),
         chosen: z.boolean().optional(),
       }),
     )
     .min(2)
     .max(5),
-  decision: text(VisualizeLimits.MAX_SENTENCE),
+  decision: text({ max: VisualizeLimits.MAX_SENTENCE }),
   consequences: LIST(),
 });
 
@@ -392,50 +394,50 @@ const ChromeSchema = z
     ...Object.fromEntries(
       Object.entries(DEFAULT_CHROME)
         .filter(([, value]) => typeof value === 'string')
-        .map(([key]) => [key, text(VisualizeLimits.MAX_LABEL).optional()]),
+        .map(([key]) => [key, text({ max: VisualizeLimits.MAX_LABEL }).optional()]),
     ),
     statusStates: z
       .strictObject({
-        ok: text(VisualizeLimits.MAX_LABEL).optional(),
-        warn: text(VisualizeLimits.MAX_LABEL).optional(),
-        blocked: text(VisualizeLimits.MAX_LABEL).optional(),
-        info: text(VisualizeLimits.MAX_LABEL).optional(),
+        ok: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        warn: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        blocked: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        info: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
       })
       .optional(),
     minimapStates: z
       .strictObject({
-        done: text(VisualizeLimits.MAX_LABEL).optional(),
-        'in-progress': text(VisualizeLimits.MAX_LABEL).optional(),
-        waiting: text(VisualizeLimits.MAX_LABEL).optional(),
-        'not-started': text(VisualizeLimits.MAX_LABEL).optional(),
-        blocked: text(VisualizeLimits.MAX_LABEL).optional(),
-        dropped: text(VisualizeLimits.MAX_LABEL).optional(),
-        info: text(VisualizeLimits.MAX_LABEL).optional(),
+        done: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        'in-progress': text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        waiting: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        'not-started': text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        blocked: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        dropped: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        info: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
       })
       .optional(),
     evidenceLabels: z
       .strictObject({
-        verified: text(VisualizeLimits.MAX_LABEL).optional(),
-        inferred: text(VisualizeLimits.MAX_LABEL).optional(),
-        guess: text(VisualizeLimits.MAX_LABEL).optional(),
+        verified: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        inferred: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        guess: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
       })
       .optional(),
     nodeKinds: z
       .strictObject({
-        step: text(VisualizeLimits.MAX_LABEL).optional(),
-        service: text(VisualizeLimits.MAX_LABEL).optional(),
-        store: text(VisualizeLimits.MAX_LABEL).optional(),
-        actor: text(VisualizeLimits.MAX_LABEL).optional(),
-        external: text(VisualizeLimits.MAX_LABEL).optional(),
+        step: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        service: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        store: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        actor: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        external: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
       })
       .optional(),
     edgeVariants: z
       .strictObject({
-        main: text(VisualizeLimits.MAX_LABEL).optional(),
-        branch: text(VisualizeLimits.MAX_LABEL).optional(),
-        return: text(VisualizeLimits.MAX_LABEL).optional(),
-        fanout: text(VisualizeLimits.MAX_LABEL).optional(),
-        error: text(VisualizeLimits.MAX_LABEL).optional(),
+        main: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        branch: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        return: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        fanout: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
+        error: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
       })
       .optional(),
   })
@@ -445,7 +447,7 @@ const ChromeSchema = z
 export const VisualizeSpecSchema = z.strictObject({
   schemaVersion: z.literal(VisualizeLimits.SCHEMA_VERSION),
   /** The takeaway, not a topic. */
-  title: text(VisualizeLimits.MAX_TITLE),
+  title: text({ max: VisualizeLimits.MAX_TITLE }),
   /** The accent of this page; it wins over the project's `theme`. A six-digit hex colour. */
   accent: HexColourSchema.optional(),
   /** The accent on dark grounds; derived from `accent` when absent. */
@@ -454,29 +456,29 @@ export const VisualizeSpecSchema = z.strictObject({
   accentText: HexColourSchema.optional(),
   status: z.strictObject({
     state: choice({ set: StatusStates.values() }),
-    label: text(VisualizeLimits.MAX_LABEL).optional(),
+    label: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
   }),
   asOf: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  scope: text(VisualizeLimits.MAX_SENTENCE).optional(),
+  scope: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
   /** The verdict: one sentence the reader can stop at. */
-  verdict: text(VisualizeLimits.MAX_SENTENCE),
+  verdict: text({ max: VisualizeLimits.MAX_SENTENCE }),
   strip: z
     .strictObject({
-      healthy: text(VisualizeLimits.MAX_SENTENCE).optional(),
-      blockedBy: text(VisualizeLimits.MAX_SENTENCE).optional(),
-      changed: text(VisualizeLimits.MAX_SENTENCE).optional(),
-      next: text(VisualizeLimits.MAX_SENTENCE),
+      healthy: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
+      blockedBy: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
+      changed: text({ max: VisualizeLimits.MAX_SENTENCE }).optional(),
+      next: text({ max: VisualizeLimits.MAX_SENTENCE }),
     })
     .optional(),
   /** Where each task stands, one row each: the owner's map of the work. */
   minimap: rows(
     z.strictObject({
-      task: text(VisualizeLimits.MAX_STEP_NAME),
+      task: text({ max: VisualizeLimits.MAX_STEP_NAME }),
       status: choice({ set: MinimapStates.values() }),
-      note: text(VisualizeLimits.MAX_STEP_NOTE).optional(),
+      note: text({ max: VisualizeLimits.MAX_STEP_NOTE }).optional(),
     }),
   ).optional(),
   /** What the owner has to do, in order: shown as a numbered checklist under `strip.next`. */
@@ -509,19 +511,22 @@ export const VisualizeSpecSchema = z.strictObject({
   decisions: z
     .array(
       z.strictObject({
-        question: plain(VisualizeLimits.MAX_QUESTION).regex(/\?$/, 'a question ends with ?'),
+        question: plain({ max: VisualizeLimits.MAX_QUESTION }).regex(
+          /\?$/,
+          'a question ends with ?',
+        ),
         options: z
           .array(
             z.strictObject({
-              label: plain(VisualizeLimits.MAX_OPTION_LABEL),
-              effect: text(VisualizeLimits.MAX_OPTION_EFFECT),
+              label: plain({ max: VisualizeLimits.MAX_OPTION_LABEL }),
+              effect: text({ max: VisualizeLimits.MAX_OPTION_EFFECT }),
               recommended: z.boolean().optional(),
             }),
           )
           .min(2)
           .max(3),
-        why: text(VisualizeLimits.MAX_WHY),
-        detail: text(VisualizeLimits.MAX_DECISION_DETAIL).optional(),
+        why: text({ max: VisualizeLimits.MAX_WHY }),
+        detail: text({ max: VisualizeLimits.MAX_DECISION_DETAIL }).optional(),
       }),
     )
     .min(1)
@@ -531,7 +536,7 @@ export const VisualizeSpecSchema = z.strictObject({
   sections: z
     .array(
       z.strictObject({
-        title: text(VisualizeLimits.MAX_LABEL),
+        title: text({ max: VisualizeLimits.MAX_LABEL }),
         blocks: z.array(BlockSchema).min(1).max(VisualizeLimits.MAX_BLOCKS),
       }),
     )
@@ -540,28 +545,28 @@ export const VisualizeSpecSchema = z.strictObject({
     .optional(),
   evidence: rows(
     z.strictObject({
-      claim: text(VisualizeLimits.MAX_SENTENCE),
-      probe: text(VisualizeLimits.MAX_SENTENCE),
-      result: text(VisualizeLimits.MAX_SENTENCE),
+      claim: text({ max: VisualizeLimits.MAX_SENTENCE }),
+      probe: text({ max: VisualizeLimits.MAX_SENTENCE }),
+      result: text({ max: VisualizeLimits.MAX_SENTENCE }),
       label: choice({ set: EvidenceLabels.values() }),
     }),
   ).optional(),
   risks: rows(
     z.strictObject({
-      risk: text(VisualizeLimits.MAX_SENTENCE),
-      impact: text(VisualizeLimits.MAX_SENTENCE),
-      fallback: text(VisualizeLimits.MAX_SENTENCE),
+      risk: text({ max: VisualizeLimits.MAX_SENTENCE }),
+      impact: text({ max: VisualizeLimits.MAX_SENTENCE }),
+      fallback: text({ max: VisualizeLimits.MAX_SENTENCE }),
     }),
   ).optional(),
   /** Newest first. */
   log: rows(
     z.strictObject({
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-      text: text(VisualizeLimits.MAX_SENTENCE),
+      text: text({ max: VisualizeLimits.MAX_SENTENCE }),
     }),
   ).optional(),
   links: rows(
-    z.strictObject({ label: text(VisualizeLimits.MAX_LABEL), href: HttpsSchema }),
+    z.strictObject({ label: text({ max: VisualizeLimits.MAX_LABEL }), href: HttpsSchema }),
   ).optional(),
   chrome: ChromeSchema,
 });
