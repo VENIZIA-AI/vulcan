@@ -3,6 +3,7 @@ import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { VulcanError } from '@venizia/vulcan-okf';
+import { TextValue } from '@/common/text';
 import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
 import type { TConstValue } from '@/common/types';
 import type { ISourceMemory } from './status';
@@ -429,7 +430,7 @@ export class SourceBoot {
           StderrLogger.get('SourceBoot').warn(
             'the last good index could not be opened, the source is built again | source: %s | error: %s',
             source.name,
-            error instanceof Error ? error.message : String(error),
+            TextValue.messageOf({ error }),
           );
           this.stale.delete(source.name);
           this.staleAt.delete(source.name);
@@ -456,7 +457,7 @@ export class SourceBoot {
         });
         this.handlers.onReady?.({ resolved, isReplacement: last !== undefined });
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = TextValue.messageOf({ error });
 
         this.running.delete(source.name);
         memory?.record({ source, entry: { state: 'failed', since: Date.now(), error: reason } });

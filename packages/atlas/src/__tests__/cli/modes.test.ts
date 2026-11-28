@@ -70,6 +70,27 @@ describe('ModeArguments.readCacheDir', () => {
   });
 });
 
+describe('ModeArguments.readFlag', () => {
+  test('both spellings, and undefined when absent', () => {
+    expect(ModeArguments.readFlag({ argv: ['--out', 'dist'], name: '--out' })).toBe('dist');
+    expect(ModeArguments.readFlag({ argv: ['--out=dist'], name: '--out' })).toBe('dist');
+    expect(ModeArguments.readFlag({ argv: ['index'], name: '--out' })).toBeUndefined();
+  });
+
+  test('an empty --name= is refused unless allowEmpty is set', () => {
+    expect(() => ModeArguments.readFlag({ argv: ['--out='], name: '--out' })).toThrow(
+      '--out requires a value',
+    );
+    expect(ModeArguments.readFlag({ argv: ['--out='], name: '--out', allowEmpty: true })).toBe('');
+  });
+
+  test('a flag followed by another flag is refused even with allowEmpty', () => {
+    expect(() =>
+      ModeArguments.readFlag({ argv: ['--out', '--repo'], name: '--out', allowEmpty: true }),
+    ).toThrow(ModeUsageError);
+  });
+});
+
 describe('ModeArguments.readRoot (M11)', () => {
   test('--root=<dir> is the same as --root <dir>; an empty value or a following flag is a usage error', () => {
     expect(ModeArguments.readRoot({ argv: ['--root=/srv/ignis'] })).toEqual({

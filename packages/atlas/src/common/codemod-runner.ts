@@ -3,8 +3,8 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { WireValue } from './wire';
 
-/** An npm package name, lower case: the same shape `ProjectConfig` validates a manifest's package names with. */
-const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
+/** An npm package name, lower case: every character is safe in a path and a URL. */
+export const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 
 /** The command that runs a project's codemods: a bare binary name, then fixed words. */
 export class CodemodRunner {

@@ -1,11 +1,9 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
+import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import { VulcanError } from '@venizia/vulcan-okf';
 import type { IAtlasProject } from '@/common/project-config';
 import type { IReleaseTable } from '@/releases';
-
-const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 
 /**
  * A fetched source is not served with a release table that lost its changelog: the table is built from
