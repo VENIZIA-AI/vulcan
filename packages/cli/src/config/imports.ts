@@ -7,6 +7,7 @@ import { ConfigConstants } from './common/index.ts';
 import { ImportSpecifiers } from './import-specifiers.ts';
 import { ConfigLoader } from './loader.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
 const EXTENSIONS = ['.mts', '.ts', '.mjs', '.js', '.cts', '.cjs', '.json'];
@@ -93,9 +94,6 @@ const readJson = (opts: { path: string }): unknown => {
   });
 };
 
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 /** A specifier mapped through a `*` pattern (`@/*` to `src/*`), or `undefined` when the pattern does not match. */
 const mapPattern = (opts: {
   pattern: string;
@@ -161,7 +159,7 @@ export class ConfigImports {
       } catch (error) {
         problems.push({
           file: shown(path),
-          message: `cannot be resolved (${errorText(error)}): the guard cannot tell where it is`,
+          message: `cannot be resolved (${TextValue.messageOf({ error })}): the guard cannot tell where it is`,
         });
 
         return undefined;
@@ -188,7 +186,7 @@ export class ConfigImports {
       } catch (error) {
         problems.push({
           file: shown(current),
-          message: `cannot be read (${errorText(error)}): the guard cannot tell what it imports`,
+          message: `cannot be read (${TextValue.messageOf({ error })}): the guard cannot tell what it imports`,
         });
         continue;
       }

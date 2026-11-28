@@ -2,7 +2,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, rmSync, unlinkSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
@@ -44,7 +44,7 @@ const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string |
 
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return TextValue.messageOf({ error });
   }
 };
 
@@ -87,7 +87,7 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
 
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return TextValue.messageOf({ error });
   }
 };
 

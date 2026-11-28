@@ -10,6 +10,7 @@ import { ConfigLayers } from './layers.ts';
 import { WorkspacePackages } from './workspaces.ts';
 import { ConfigGroups } from './groups.ts';
 import type { IConfigLayer, IConfigMerge, IShippedProblem } from './layers.ts';
+import { TextValue } from '../common/text.ts';
 
 type TLoadResult =
   | {
@@ -24,9 +25,6 @@ type TLoadResult =
       };
     }
   | { ok: false; file?: string; error: string };
-
-const describeError = (opts: { error: unknown }): string =>
-  opts.error instanceof Error ? opts.error.message : String(opts.error);
 
 /** Finds and loads the project `vulcan.config.*` file and reports an unreadable one; used by `vulcan project sync`, `vulcan project doctor` and the session hooks. */
 export class ConfigLoader {
@@ -133,7 +131,11 @@ export class ConfigLoader {
 
       loaded = imported;
     } catch (error) {
-      return { ok: false, file, error: `${shown}: failed to load - ${describeError({ error })}` };
+      return {
+        ok: false,
+        file,
+        error: `${shown}: failed to load - ${TextValue.messageOf({ error })}`,
+      };
     }
 
     if (loaded.default === undefined) {

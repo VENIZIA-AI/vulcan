@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventLog } from '../events/log.ts';
@@ -90,9 +90,7 @@ export class BoardCommand {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, BoardPage.render({ data, tokens }));
     } catch (error) {
-      process.stderr.write(
-        `board: cannot write ${file}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      process.stderr.write(`board: cannot write ${file}: ${TextValue.messageOf({ error })}\n`);
 
       return ExitCodes.FAILURE;
     }
@@ -275,9 +273,7 @@ export class BoardCommand {
         process.stderr.write(`board: could not open it; open ${url} yourself\n`);
       }
     } catch (error) {
-      process.stderr.write(
-        `board: cannot serve: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      process.stderr.write(`board: cannot serve: ${TextValue.messageOf({ error })}\n`);
 
       return ExitCodes.FAILURE;
     }

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { TNullable } from '@venizia/vulcan-okf';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import {
   EventConstants,
@@ -240,7 +240,7 @@ export class EventCommand {
       EventLog.append({ dir, event });
     } catch (error) {
       process.stderr.write(
-        `event: cannot write the log in ${dir}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `event: cannot write the log in ${dir}: ${TextValue.messageOf({ error })}\n`,
       );
 
       return ExitCodes.FAILURE;
@@ -456,7 +456,7 @@ export class EventCommand {
       EventLog.append({ dir, event });
     } catch (error) {
       process.stderr.write(
-        `event: cannot write the log in ${dir}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `event: cannot write the log in ${dir}: ${TextValue.messageOf({ error })}\n`,
       );
 
       return ExitCodes.FAILURE;

@@ -5,6 +5,7 @@ import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { BaseRules } from '../rules/index.ts';
 import { BaseRuleChanges } from './common/index.ts';
 import type { IBaseRuleChange } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /** `| V-W-02 | Never write ... | HARD |` gives `Never write ... | HARD`. */
 const toRuleText = (opts: { row: string }): string =>
@@ -33,9 +34,7 @@ const readSyncedHashes = (opts: { root: string }): Record<string, unknown> => {
 
     return manifest.rules?.base ?? {};
   } catch (error) {
-    StderrLogger.note(
-      `[readSyncedHashes] ${file} | ${error instanceof Error ? error.message : String(error)}`,
-    );
+    StderrLogger.note(`[readSyncedHashes] ${file} | ${TextValue.messageOf({ error })}`);
 
     return {};
   }

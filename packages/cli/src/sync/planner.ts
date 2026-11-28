@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { AgentTable } from '../agents/index.ts';
-import { BASE_DIRECTORY, BaseDirectory } from '../common/index.ts';
+import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
 import { CodingAgents } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
@@ -55,9 +55,7 @@ const readSettingsFile = (opts: { path: string }): TSettings | undefined => {
 
     return isSettingsObject(parsed) ? parsed.value : undefined;
   } catch (error) {
-    StderrLogger.note(
-      `[readSettingsFile] ${opts.path} | ${error instanceof Error ? error.message : String(error)}`,
-    );
+    StderrLogger.note(`[readSettingsFile] ${opts.path} | ${TextValue.messageOf({ error })}`);
 
     return undefined;
   }

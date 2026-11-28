@@ -1,6 +1,7 @@
 import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
 export const GUARD_HOOK_NAME = 'vulcan-guards';
@@ -75,7 +76,7 @@ const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
   } catch (error) {
     return {
       ok: false,
-      reason: `the hooks file is not JSON (${error instanceof Error ? error.message : String(error)})`,
+      reason: `the hooks file is not JSON (${TextValue.messageOf({ error })})`,
     };
   }
 };

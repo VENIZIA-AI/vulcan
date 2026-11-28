@@ -1,5 +1,6 @@
 import type { ICommentStyle, ICommitSubject, ISubjectProblem } from './common/index.ts';
 import { CommitMessage } from './message.ts';
+import { TextValue } from '../common/text.ts';
 
 const GENERATED_SUBJECT = /^(?:Merge |Revert "|(?:fixup|squash|amend)! )/;
 
@@ -34,7 +35,7 @@ export class SubjectShape {
 
       return undefined;
     } catch (error) {
-      return `not a regular expression: ${error instanceof Error ? error.message : String(error)}`;
+      return `not a regular expression: ${TextValue.messageOf({ error })}`;
     }
   }
 }

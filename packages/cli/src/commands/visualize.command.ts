@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { OwnerProfile } from '../owner/profile.ts';
 import { ProjectTheme, SpecPage } from '../visualize/index.ts';
@@ -70,7 +70,7 @@ export const runVisualizeCommand = async (opts: ICommandContext): Promise<number
     text = readFileSync(specFile, 'utf8');
   } catch (error) {
     process.stderr.write(
-      `vulcan page new: cannot read ${specArgument}: ${error instanceof Error ? error.message : String(error)}\n`,
+      `vulcan page new: cannot read ${specArgument}: ${TextValue.messageOf({ error })}\n`,
     );
 
     return ExitCodes.FAILURE;

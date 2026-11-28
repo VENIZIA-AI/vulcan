@@ -2,6 +2,7 @@ import { relative, resolve, sep } from 'node:path';
 import { VulcanError } from '../common/error.ts';
 import type { IRenderedFile } from './define.ts';
 import type { ILoadedRenderer } from './registry.ts';
+import { TextValue } from '../common/text.ts';
 
 /** One page a renderer owns, rendered in memory: `path` is absolute, inside the bundle. */
 interface IRenderedPage {
@@ -9,9 +10,6 @@ interface IRenderedPage {
   path: string;
   content: string;
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export class GeneratedPages {
   /**
@@ -34,7 +32,7 @@ export class GeneratedPages {
         rendered = renderer.render({ context, facts: renderer.collect({ context }) });
       } catch (error) {
         throw VulcanError.of({
-          message: `okf: renderer '${renderer.id}' failed: ${messageOf(error)}`,
+          message: `okf: renderer '${renderer.id}' failed: ${TextValue.messageOf({ error })}`,
           cause: error,
         });
       }

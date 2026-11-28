@@ -2,6 +2,7 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { RecordValue } from './record.ts';
 import { FallbackUtility } from './utilities/fallback.utility.ts';
+import { TextValue } from './text.ts';
 
 export class ProjectFileReader {
   /** The text of a file, empty when there is none. */
@@ -41,7 +42,7 @@ export class ProjectFileReader {
       const note = opts.note === undefined ? '' : ` ${opts.note}`;
 
       StderrLogger.note(
-        `[ProjectFileReader.loggedJson] ${opts.file}${note} | ${error instanceof Error ? error.message : String(error)}`,
+        `[ProjectFileReader.loggedJson] ${opts.file}${note} | ${TextValue.messageOf({ error })}`,
       );
 
       return undefined;

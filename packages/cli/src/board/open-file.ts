@@ -11,6 +11,7 @@ import {
 import { join } from 'node:path';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { BoardServe } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /**
  * The page `--open` gives the program that opens the browser, so the address with the token is in no argument list. It
@@ -104,7 +105,7 @@ export class BoardOpenFile {
       }
     } catch (error) {
       process.stderr.write(
-        `board: cannot clear old pages in ${opts.folder}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `board: cannot clear old pages in ${opts.folder}: ${TextValue.messageOf({ error })}\n`,
       );
     }
   }

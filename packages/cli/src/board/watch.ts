@@ -3,6 +3,7 @@ import type { FSWatcher } from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants } from '../events/common/index.ts';
 import { BoardServe } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
 /** Tells `vulcan board serve` when the event log changed; the log reader decides what the change means. */
 export class BoardWatch {
@@ -23,9 +24,7 @@ export class BoardWatch {
         })
         .join('|');
     } catch (error) {
-      process.stderr.write(
-        `board: cannot read ${opts.dir}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      process.stderr.write(`board: cannot read ${opts.dir}: ${TextValue.messageOf({ error })}\n`);
 
       return '';
     }
@@ -69,7 +68,7 @@ export class BoardWatch {
         });
       } catch (error) {
         process.stderr.write(
-          `board: cannot watch ${opts.dir} (${error instanceof Error ? error.message : String(error)}); polling only\n`,
+          `board: cannot watch ${opts.dir} (${TextValue.messageOf({ error })}); polling only\n`,
         );
       }
     };

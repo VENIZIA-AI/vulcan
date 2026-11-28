@@ -1,10 +1,12 @@
+import { TextValue } from '../common/text.ts';
+
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
 const parseYaml = (opts: { text: string }): { value?: unknown; error?: string } => {
   try {
     return { value: Bun.YAML.parse(opts.text) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    return { error: TextValue.messageOf({ error }) };
   }
 };
 
