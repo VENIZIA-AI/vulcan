@@ -1,14 +1,10 @@
 import { z } from 'zod';
 import type { TChrome } from './constants.ts';
 import { FigureLayout } from './layout.ts';
+import { SpecPrimitives } from './primitives.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}‪-‮⁦-⁩]+$/u, 'one line of text, not blank');
+const { text } = SpecPrimitives;
 
 /** The limits of the sources and the terms. */
 export class SourceLimits {

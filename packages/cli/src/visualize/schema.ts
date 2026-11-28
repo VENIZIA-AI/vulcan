@@ -19,14 +19,11 @@ import {
   SequenceSchema,
   TreeSchema,
 } from './kinds-schema.ts';
+import { SpecPrimitives } from './primitives.ts';
 import { SourceSchema, TermsSchema } from './sources.ts';
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}\u202A-\u202E\u2066-\u2069]+$/u, 'one line of text, not blank');
+const { text, choice, ID: IdSchema, GRID: GridSchema } = SpecPrimitives;
+
 /**
  * A question or an option label is read, not parsed: no backtick, arrow function, snake_case name, dotted call, flag, brace or angle bracket. What needs code goes in the detail of the decision or in a code block.
  */
@@ -38,19 +35,6 @@ const CodeLineSchema = z
   .string()
   .max(VisualizeLimits.MAX_CODE_LINE)
   .regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u, 'one line of code');
-/** A closed set as a pattern, so the printed JSON Schema says the same as the renderer. */
-const choice = (opts: { set: Iterable<string> }) =>
-  z
-    .string()
-    .regex(new RegExp(`^(${[...opts.set].join('|')})$`), `one of: ${[...opts.set].join(', ')}`);
-const IdSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{0,31}$/, 'lowercase letters, digits and -, at most 32');
-const GridSchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(VisualizeLimits.MAX_GRID - 1);
 /** A link is https and nothing else: no script, no data, no relative path to guess at. */
 const HttpsSchema = z
   .string()

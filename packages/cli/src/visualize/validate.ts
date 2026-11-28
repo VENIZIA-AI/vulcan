@@ -1,47 +1,8 @@
 import { CompareChecks } from './compare-validate.ts';
+import type { ICell } from './compare-validate.ts';
 import { KindsValidate } from './kinds-validate.ts';
 import type { TVisualizeSpec } from './schema.ts';
 import { SourceRefs } from './sources.ts';
-
-interface ICell {
-  row: number;
-  col: number;
-}
-
-/** The boxes an arrow would cross: along the source's row to the target's column, then along that column. */
-const blockersOf = (opts: { from: ICell; to: ICell; cells: Map<string, string> }): string[] => {
-  const { from, to, cells } = opts;
-  const crossed: ICell[] = [];
-
-  const step = (start: number, end: number): number[] => {
-    if (start === end) {
-      return [];
-    }
-
-    const sign = end > start ? 1 : -1;
-    const between: number[] = [];
-
-    for (let at = start + sign; at !== end; at += sign) {
-      between.push(at);
-    }
-
-    return between;
-  };
-
-  for (const col of step(from.col, to.col)) {
-    crossed.push({ row: from.row, col });
-  }
-
-  if (from.row !== to.row && from.col !== to.col) {
-    crossed.push({ row: from.row, col: to.col });
-  }
-
-  for (const row of step(from.row, to.row)) {
-    crossed.push({ row, col: to.col });
-  }
-
-  return crossed.flatMap((cell) => cells.get(`${cell.row},${cell.col}`) ?? []);
-};
 
 /** The flow: ids are unique, every edge and step points at something that exists, a cell holds one box. */
 const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[] => {
@@ -103,7 +64,7 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
     const to = positions.get(edge.to);
 
     if (from !== undefined && to !== undefined && edge.from !== edge.to) {
-      for (const blocker of blockersOf({ from: from.cell, to: to.cell, cells })) {
+      for (const blocker of CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells })) {
         problems.push(`flow.edges: '${name}' would be drawn through box '${blocker}' - move a box`);
       }
     }

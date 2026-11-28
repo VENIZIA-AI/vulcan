@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NodeStates, VisualizeLimits } from './constants.ts';
+import { SpecPrimitives } from './primitives.ts';
 import { ConstClass } from '../common/types.ts';
 
 /** How a message in a sequence is drawn: a call, the reply to it, or a call that does not wait. */
@@ -29,20 +30,7 @@ export class NewKindLimits {
   static readonly MAX_TREE_NODES = VisualizeLimits.MAX_NODES;
 }
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}‪-‮⁦-⁩]+$/u, 'one line of text, not blank');
-/** A closed set as a pattern, so the printed JSON Schema says the same as the renderer. */
-const choice = (opts: { set: Iterable<string> }) =>
-  z
-    .string()
-    .regex(new RegExp(`^(${[...opts.set].join('|')})$`), `one of: ${[...opts.set].join(', ')}`);
-const IdSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{0,31}$/, 'lowercase letters, digits and -, at most 32');
+const { text, choice, ID: IdSchema } = SpecPrimitives;
 
 /** Who talks to whom over time: lanes for the participants, one arrow per message, in order. */
 export const SequenceSchema = z.strictObject({

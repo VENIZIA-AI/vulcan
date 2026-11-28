@@ -51,9 +51,6 @@ export interface IResolvedTheme {
 export type TThemeResult = { ok: true; theme: IResolvedTheme } | { ok: false; problems: string[] };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-/** WCAG: text 4.5 to 1, a mark 3 to 1. */
-const TEXT_RATIO = 4.5;
-const MARK_RATIO = 3;
 const MAX_MIX = 0.6;
 const MIX_STEP = 0.05;
 /** A state hue the accent must keep away from: the blocked red and the done green of the page. */
@@ -109,6 +106,10 @@ const luminance = (hex: string): number => {
 };
 
 export class Theme {
+  /** WCAG: text 4.5 to 1, a mark 3 to 1. */
+  static readonly TEXT_RATIO = 4.5;
+  static readonly MARK_RATIO = 3;
+
   static contrastOf(opts: { foreground: string; background: string }): number {
     const a = luminance(opts.foreground);
     const b = luminance(opts.background);
@@ -217,9 +218,9 @@ export class ProjectTheme {
     ] as const) {
       const mark = Theme.contrastOf({ foreground: given.accent, background: ground });
 
-      if (mark < MARK_RATIO) {
+      if (mark < Theme.MARK_RATIO) {
         problems.push(
-          `accent ${given.accent} as a mark on ${name} (${ground}) is ${ratioText(mark)}; a mark needs ${MARK_RATIO}:1`,
+          `accent ${given.accent} as a mark on ${name} (${ground}) is ${ratioText(mark)}; a mark needs ${Theme.MARK_RATIO}:1`,
         );
       }
     }
@@ -231,11 +232,11 @@ export class ProjectTheme {
     ] as const) {
       const text = Theme.contrastOf({ foreground: accentText, background: ground });
 
-      if (text < TEXT_RATIO) {
+      if (text < Theme.TEXT_RATIO) {
         const which = given.accentText === undefined ? 'accent' : 'accentText';
 
         problems.push(
-          `${which} ${accentText} as text on ${name} (${ground}) is ${ratioText(text)}; text needs ${TEXT_RATIO}:1${
+          `${which} ${accentText} as text on ${name} (${ground}) is ${ratioText(text)}; text needs ${Theme.TEXT_RATIO}:1${
             given.accentText === undefined ? ' - give a darker accentText' : ''
           }`,
         );
@@ -256,7 +257,7 @@ export class ProjectTheme {
     const darkNeeds = [darkGrounds.bg, darkGrounds.bgSoft, ...slabs];
     const darkPasses = (color: string): boolean =>
       darkNeeds.every(
-        (ground) => Theme.contrastOf({ foreground: color, background: ground }) >= TEXT_RATIO,
+        (ground) => Theme.contrastOf({ foreground: color, background: ground }) >= Theme.TEXT_RATIO,
       );
     let dark = given.accentDark;
 
@@ -276,16 +277,16 @@ export class ProjectTheme {
         );
       } else if (dark !== given.accent) {
         notes.push(
-          `accentDark ${dark} derived from ${given.accent} (mixed toward white until it passes ${TEXT_RATIO}:1)`,
+          `accentDark ${dark} derived from ${given.accent} (mixed toward white until it passes ${Theme.TEXT_RATIO}:1)`,
         );
       }
     } else {
       for (const ground of darkNeeds) {
         const value = Theme.contrastOf({ foreground: dark, background: ground });
 
-        if (value < TEXT_RATIO) {
+        if (value < Theme.TEXT_RATIO) {
           problems.push(
-            `accentDark ${dark} on ${ground} is ${ratioText(value)}; text needs ${TEXT_RATIO}:1`,
+            `accentDark ${dark} on ${ground} is ${ratioText(value)}; text needs ${Theme.TEXT_RATIO}:1`,
           );
         }
       }
@@ -300,12 +301,14 @@ export class ProjectTheme {
 
     if (accentInk === undefined) {
       problems.push(
-        `no black or white text reads at ${TEXT_RATIO}:1 on an accent fill ${given.accent}`,
+        `no black or white text reads at ${Theme.TEXT_RATIO}:1 on an accent fill ${given.accent}`,
       );
     }
 
     if (hotInk === undefined) {
-      problems.push(`no black or white text reads at ${TEXT_RATIO}:1 on an accent fill ${dark}`);
+      problems.push(
+        `no black or white text reads at ${Theme.TEXT_RATIO}:1 on an accent fill ${dark}`,
+      );
     }
 
     if (problems.length > 0 || accentInk === undefined || hotInk === undefined) {
@@ -366,7 +369,7 @@ export class ProjectTheme {
     const candidates = ['#ffffff', '#0e0e0f'];
 
     return candidates.find(
-      (ink) => Theme.contrastOf({ foreground: ink, background: opts.fill }) >= TEXT_RATIO,
+      (ink) => Theme.contrastOf({ foreground: ink, background: opts.fill }) >= Theme.TEXT_RATIO,
     );
   }
 
