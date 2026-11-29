@@ -4,7 +4,7 @@
  * notes the command prints cannot differ.
  */
 export class VersionNotes {
-  /** The frontmatter block at the top of a markdown file. */
+  /** The frontmatter block at the top of a markdown file; its own pattern, because this file imports nothing. */
   static readonly FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
   /** The notes of a version whose `log.md` says nothing: the changelog records what affects users, and nothing did. */

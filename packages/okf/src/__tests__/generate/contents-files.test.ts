@@ -147,3 +147,15 @@ test('a file named by both a glob and a literal path is listed once', () => {
     ),
   ).toHaveLength(1);
 });
+
+test('a generated page whose fence lines end in spaces is left alone', () => {
+  const root = project();
+  const spaced = GENERATED.replace(/^---$/gm, '--- ');
+
+  writeFileSync(join(root, '.agents/knowledge/reference/gen.md'), spaced);
+
+  expect(ContentsFiles.write({ skip: new Set() })).not.toContain(
+    '.agents/knowledge/reference/gen.md',
+  );
+  expect(readFileSync(join(root, '.agents/knowledge/reference/gen.md'), 'utf8')).toBe(spaced);
+});

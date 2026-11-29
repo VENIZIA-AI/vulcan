@@ -330,3 +330,18 @@ config-type-names:
       - 'Run `bun node_modules/.bin/vulcan config codemod config-types . --write --reverse` while the new `@venizia/vulcan` is still installed (`vulcan migrate apply --to <old version>` runs it), then pin the earlier version.'
       - 'Rename back by hand the other files you changed.'
   data: 'None: only type names change.'
+frontmatter-one-reader:
+  symbols:
+    - OkfFrontmatter.split
+    - ContentsList.withContents
+    - BundleConformance.check
+  upgrade:
+    steps:
+      - 'Close every frontmatter block with a line that is three dashes; only spaces or tabs may follow them. A line with more text, a fourth dash or any other character no longer closes a block. In a `log.md`, keep both lines exactly `---`: `vulcan migrate notes` reads no other.'
+      - 'Run `bun node_modules/.bin/vulcan okf check --strict` and `make wiki-links-check`, and fix the files they name. `vulcan check changelog` does not name every such entry: it names a dated one only where `knowledge.migrationFrom` is not a version, and, where it is a date, only one dated on or after it.'
+      - 'Give a nested index.md no frontmatter, an empty block of two `---` lines included.'
+      - 'Where your code needs an LF body from `OkfFrontmatter.split`, convert it: `body.replace(/\r\n/g, "\n")`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier packages, remove the CRLF conversion you added, and take the spaces and tabs off the `---` lines: earlier releases do not read a block opened with them, and `okf` and the doctor do not read one closed with them.'
+  data: 'The upgrade rewrites no file. In a long file whose block is now read (spaces or tabs after `---`, or an empty block), `vulcan okf gen` and `vulcan project sync` move its contents list below the block, and `vulcan okf check --strict` names it until then.'

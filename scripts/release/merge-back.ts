@@ -36,7 +36,7 @@ export class MergeBackConstants {
   /** The top-level `version` of a `package.json`, as the repository formats it (two-space indent). */
   static readonly VERSION_LINE = /^( {2}"version": ")([^"]+)(")/m;
 
-  /** The frontmatter of a `log.md`: the opening fence, the lines, the closing fence. */
+  /** A `log.md` block: opening fence, lines, closing fence. The workflow runs a copy of this file alone, so it imports nothing. */
   static readonly FRONT_MATTER = /^(---\r?\n)([\s\S]*?)(\r?\n---\r?\n)/;
 
   /** The `released:` line of a frontmatter. */

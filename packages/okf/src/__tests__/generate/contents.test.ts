@@ -103,6 +103,17 @@ describe('ContentsList.withContents', () => {
     expect(ContentsList.withContents({ text: prose })).toBe(prose);
   });
 
+  test.each([
+    ['fence lines ending in spaces', '--- \ntype: Concept\n---\t\n'],
+    ['an empty block', '---\n---\n'],
+  ])('the list goes after a frontmatter of %s', (_name, head) => {
+    const text = `${head}\n# Title\n\n## One\n\n${filler({ lines: 110 })}\n`;
+
+    expect(ContentsList.withContents({ text })).toStartWith(
+      `${head}\n# Title\n\n<!-- okf:generated:contents start -->\n`,
+    );
+  });
+
   test('a CRLF file keeps its frontmatter first and its CRLF endings', () => {
     const crlf = LONG.replace(/\n/g, '\r\n');
     const result = ContentsList.withContents({ text: crlf });

@@ -3,11 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { Resolve } from '@/changelogs/resolve';
 import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import { FRONTMATTER_PATTERN } from '@/corpus/frontmatter';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import type { IAtlasProject } from '@/common/project-config';
 import { ReleaseCompute } from '@/releases/compute';
-import { StderrLogger } from '@venizia/vulcan-okf';
+import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
 import type { IChangelogProblem } from './check';
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */
@@ -176,14 +175,15 @@ export class ChangelogHistory {
 
   /** `text` without the `summary:` and `highlights:` keys of its frontmatter, each with the lines that belong to it. */
   private static withoutDisplayKeys(opts: { text: string }): string {
-    const matched = opts.text.match(FRONTMATTER_PATTERN);
+    const { yaml, body } = OkfFrontmatter.split(opts);
 
-    if (matched === null) {
+    if (yaml === undefined) {
       return opts.text;
     }
 
+    const head = opts.text.slice(0, opts.text.length - body.length);
     let isSkipping = false;
-    const kept = matched[1].split('\n').filter((line) => {
+    const kept = head.split('\n').filter((line) => {
       if (/^(summary|highlights)\s*:/.test(line)) {
         isSkipping = true;
 
@@ -200,10 +200,7 @@ export class ChangelogHistory {
       return true;
     });
 
-    // by position: a replacement pattern in the frontmatter (`$&`, `$$`) is text, never a pattern
-    const start = matched[0].indexOf('\n') + 1;
-
-    return `${opts.text.slice(0, start)}${kept.join('\n')}${opts.text.slice(start + matched[1].length)}`;
+    return `${kept.join('\n')}${body}`;
   }
 
   /** Whether a `log.md` carries a `released:` date; one that cannot be read is not released (the default check reports it). */

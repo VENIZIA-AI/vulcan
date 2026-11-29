@@ -45,12 +45,33 @@ describe('SkillLint.lint', () => {
     expect(problems[0]).toContain('line 4');
   });
 
+  test.each([
+    ['CRLF line endings', (text: string) => text.replace(/\n/g, '\r\n')],
+    ['fence lines ending in spaces', (text: string) => text.replace(/^---$/gm, '--- ')],
+  ])('the frontmatter of a skill with %s is read', (_name, written) => {
+    expect(lintOf({ files: { 'skill/SKILL.md': written(SKILL({})) } })).toEqual([]);
+  });
+
+  test('a frontmatter closed at the end of the file is read', () => {
+    const text = '---\nname: checking-links\ndescription: Checks links.\n---';
+
+    expect(lintOf({ files: { 'skill/SKILL.md': text } })).toEqual([]);
+  });
+
   test('SKILL.md stays under 500 lines', () => {
     expect(lintOf({ files: { 'skill/SKILL.md': SKILL({ body: lines({ count: 520 }) }) } })).toEqual(
       [
         'SKILL.md: the body is 523 lines - keep it under 500, move detail into reference files',
         'SKILL.md: 527 lines and no contents list in its first 30 lines - an agent may read only the first lines',
       ],
+    );
+  });
+
+  test('the lines of a CRLF frontmatter are not counted in the body', () => {
+    const text = SKILL({ body: lines({ count: 520 }) }).replace(/\n/g, '\r\n');
+
+    expect(lintOf({ files: { 'skill/SKILL.md': text } })[0]).toBe(
+      'SKILL.md: the body is 523 lines - keep it under 500, move detail into reference files',
     );
   });
 

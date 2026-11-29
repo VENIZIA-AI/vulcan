@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { SkillFrontmatter } from '../skills/index.ts';
@@ -21,7 +22,6 @@ const CONTENTS_MARK = /^(\*\*Contents\*\*|#{2,3} Contents|<!-- okf:generated:con
 const MARKDOWN_LINK = /\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g;
 const SCRIPT = /\.(js|mjs|ts|py|sh)$/;
 const REQUIREMENTS = /^## (Requirements|Prerequisites)\b/m;
-const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
 const filesOf = (opts: { directory: string }): string[] =>
   readdirSync(opts.directory).flatMap((name) => {
@@ -66,7 +66,7 @@ export class SkillLint {
       problems.push('SKILL.md: the description must be 1-1024 characters with no XML tags');
     }
 
-    const body = text.slice(FRONTMATTER.exec(text)?.[0].length ?? 0);
+    const { body } = OkfFrontmatter.split({ text });
     const bodyLines = lineCountOf({ text: body });
 
     if (bodyLines >= MAX_BODY_LINES) {
