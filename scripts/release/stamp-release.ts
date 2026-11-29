@@ -17,6 +17,11 @@ export class ReleaseStampConstants {
   static readonly VERSION = /^\d+\.\d+\.\d+$/;
   static readonly DATE = /^\d{4}-\d{2}-\d{2}$/;
   static readonly USAGE = 'stamp-release: --version <X.Y.Z> --date <YYYY-MM-DD>';
+  static readonly NO_BLOCK =
+    'no frontmatter block to write released: into: start the file with a line ---, then the fields, then a closing line ---';
+  static readonly WRONG_BLOCK = 'the release cannot write released: into this frontmatter';
+  static readonly BLOCK_FIX =
+    'both lines must be exactly ---, each followed by a line break, with at least one line between them';
 }
 
 export class ReleaseStamp {
@@ -25,16 +30,22 @@ export class ReleaseStamp {
    * (nothing to write); an error when it says another, has no frontmatter to put the line in, or the release and
    * the other readers would not end the block at the same line.
    */
-  static stamped(opts: { text: string; date: string }): string | undefined {
+  static stamped(opts: { text: string; date: string; file?: string }): string | undefined {
+    const file = opts.file ?? MergeBackConstants.LOG_FILE;
     const matched = MergeBackConstants.FRONT_MATTER.exec(opts.text);
+    const { yaml, body } = OkfFrontmatter.split(opts);
 
-    if (matched === null) {
-      throw new Error('log.md has no frontmatter to write released: into');
+    if (yaml === undefined) {
+      throw new Error(`${file}: ${ReleaseStampConstants.NO_BLOCK}`);
     }
 
-    if (matched[0].length !== opts.text.length - OkfFrontmatter.split(opts).body.length) {
+    const block = opts.text.slice(0, opts.text.length - body.length);
+
+    if (matched === null || matched[0].length !== block.length) {
+      const causes = ReleaseStamp.faultsOf({ block }).join(', ');
+
       throw new Error(
-        'log.md: the first and the closing line of the frontmatter must be exactly ---, with a line break after',
+        `${file}: ${ReleaseStampConstants.WRONG_BLOCK} (${causes}): ${ReleaseStampConstants.BLOCK_FIX}`,
       );
     }
 
@@ -51,6 +62,20 @@ export class ReleaseStamp {
     return ReleaseMergeBack.withReleased({ text: opts.text, date: opts.date });
   }
 
+  /** Why the release cannot read a frontmatter block the other readers read: `block` is its text, fences included. */
+  static faultsOf(opts: { block: string }): string[] {
+    const lines = opts.block.split(/\r?\n/);
+    const isEnded = lines[lines.length - 1] === '';
+    const inner = isEnded ? lines.slice(0, -1) : lines;
+
+    return [
+      inner[0] === '---' ? [] : ['the first line has spaces or tabs after ---'],
+      inner[inner.length - 1] === '---' ? [] : ['the closing line has spaces or tabs after ---'],
+      isEnded ? [] : ['no line break follows the closing line'],
+      inner.length > 2 ? [] : ['nothing is between the two lines'],
+    ].flat();
+  }
+
   /**
    * Writes the stamp into the version folder of `version` under `cwd` and returns the file it wrote, or `undefined`
    * when the project keeps no folder for that version. The merge-back trial calls it on its copy of main.
@@ -62,7 +87,11 @@ export class ReleaseStamp {
       return undefined;
     }
 
-    const next = ReleaseStamp.stamped({ text: readFileSync(file, 'utf8'), date: opts.date });
+    const next = ReleaseStamp.stamped({
+      text: readFileSync(file, 'utf8'),
+      date: opts.date,
+      file,
+    });
 
     if (next !== undefined) {
       writeFileSync(file, next);

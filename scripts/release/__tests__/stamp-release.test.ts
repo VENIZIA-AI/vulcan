@@ -73,10 +73,66 @@ describe('ReleaseStamp.stamped', () => {
     expect(() => ReleaseStamp.stamped({ text, date: '2026-11-20' })).toThrow();
   });
 
+  const FIX =
+    'both lines must be exactly ---, each followed by a line break, with at least one line between them';
+  const OPENING = 'the first line has spaces or tabs after ---';
+  const CLOSING = 'the closing line has spaces or tabs after ---';
+  const NO_BREAK = 'no line break follows the closing line';
+  const EMPTY = 'nothing is between the two lines';
+
+  test.each([
+    ['spaces after the opening line', '--- \nversion: 0.4.8\n---\n', OPENING],
+    ['a tab after the closing line', '---\nversion: 0.4.8\n---\t\n', CLOSING],
+    [
+      'spaces after the closing line and a later rule',
+      '---\nversion: 0.4.8\n--- \nB.\n---\n',
+      CLOSING,
+    ],
+    ['a block closed at the end of the file', '---\nversion: 0.4.8\n---', NO_BREAK],
+    ['a CRLF block closed at the end of the file', '---\r\nversion: 0.4.8\r\n---', NO_BREAK],
+    ['an empty block', '---\n---\nBody.\n', EMPTY],
+    ['an empty block and a later rule', '---\r\n---\r\nBody.\r\n---\r\n', EMPTY],
+    ['every fault at once', '--- \n--- ', [OPENING, CLOSING, NO_BREAK, EMPTY].join(', ')],
+  ])('the refusal names the file, the cause and the fix: %s', (_name, text, cause) => {
+    expect(() =>
+      ReleaseStamp.stamped({ text, date: '2026-11-20', file: 'c/0.4.8/log.md' }),
+    ).toThrow(
+      new Error(
+        `c/0.4.8/log.md: the release cannot write released: into this frontmatter (${cause}): ${FIX}`,
+      ),
+    );
+  });
+
+  test.each([
+    ['plain text', 'no frontmatter\n'],
+    ['an opening line with no closing line', '---\nversion: 0.4.8\n'],
+  ])('a log with no block says so: %s', (_name, text) => {
+    expect(() =>
+      ReleaseStamp.stamped({ text, date: '2026-11-20', file: 'c/0.4.8/log.md' }),
+    ).toThrow(
+      new Error(
+        'c/0.4.8/log.md: no frontmatter block to write released: into: start the file with a line ---, then the fields, then a closing line ---',
+      ),
+    );
+  });
+
   test('a log with no frontmatter is refused', () => {
     expect(() => ReleaseStamp.stamped({ text: 'no frontmatter\n', date: '2026-11-20' })).toThrow(
       'no frontmatter',
     );
+  });
+});
+
+describe('ReleaseStamp.stampFolder', () => {
+  test('a refusal names the log.md of the version folder, and the file is left as it was', () => {
+    const text = '---\nversion: 0.4.8\n---';
+    const root = project({ log: text });
+    const file = join(root, 'docs', 'changelogs', '0.4.8', 'log.md');
+
+    expect(() =>
+      ReleaseStamp.stampFolder({ cwd: root, version: '0.4.8', date: '2026-11-20' }),
+    ).toThrow(`${file}: the release cannot write`);
+    expect(readFileSync(file, 'utf8')).toBe(text);
   });
 });
 

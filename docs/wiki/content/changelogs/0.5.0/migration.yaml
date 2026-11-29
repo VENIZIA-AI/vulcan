@@ -338,7 +338,7 @@ frontmatter-one-reader:
   upgrade:
     steps:
       - 'Close every frontmatter block with a line that is three dashes; only spaces or tabs may follow them. A line with more text, a fourth dash or any other character no longer closes a block. In a `log.md`, keep both lines exactly `---`: `vulcan migrate notes` reads no other.'
-      - 'Run `bun node_modules/.bin/vulcan check changelog` and `make wiki-links-check`, and fix the files they name.'
+      - 'Run `bun node_modules/.bin/vulcan okf check --strict` and `make wiki-links-check`, and fix the files they name. `vulcan check changelog` does not name every such entry: it names a dated one only where `knowledge.migrationFrom` is not a version, and, where it is a date, only one dated on or after it.'
       - 'Give a nested index.md no frontmatter, an empty block of two `---` lines included.'
       - 'Where your code needs an LF body from `OkfFrontmatter.split`, convert it: `body.replace(/\r\n/g, "\n")`.'
   downgrade:
