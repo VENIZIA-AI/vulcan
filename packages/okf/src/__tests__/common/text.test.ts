@@ -11,6 +11,13 @@ describe('TextValue.escapeLiteral', () => {
     expect(TextValue.escapeLiteral({ text: '-/<>' })).toBe('-/<>');
     expect(TextValue.escapeLiteral({ text: 'v1.2+' })).toBe('v1\\.2\\+');
   });
+
+  // A lone brace or bracket still matches unescaped without the `u` flag, so the output is compared.
+  test('escapes both braces and the closing bracket', () => {
+    expect(TextValue.escapeLiteral({ text: '{' })).toBe('\\{');
+    expect(TextValue.escapeLiteral({ text: '}' })).toBe('\\}');
+    expect(TextValue.escapeLiteral({ text: ']' })).toBe('\\]');
+  });
 });
 
 describe('TextValue.messageOf', () => {

@@ -340,7 +340,7 @@ export class VersionFolders {
       }
     };
 
-    body.split('\n').forEach((text, index) => {
+    body.split(/\r?\n/).forEach((text, index) => {
       const line = index + 1 + offset;
 
       // A code block shows an example: its bullets and `## ` lines are not items and sections.
