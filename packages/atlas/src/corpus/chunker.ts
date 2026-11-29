@@ -357,7 +357,7 @@ export class Chunker extends BaseHelper {
   }
 
   chunk(opts: { document: IDocument }): IChunk[] {
-    const { document } = opts;
+    const document = { ...opts.document, body: opts.document.body.replaceAll('\r\n', '\n') };
     const version = versionLogOf({ corpus: document.corpus, path: document.path });
 
     if (version !== undefined) {

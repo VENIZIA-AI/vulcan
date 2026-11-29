@@ -27,6 +27,7 @@ const CASES: { name: string; lines: string[]; isCode: boolean; isOpenAtEnd?: boo
   { name: 'three spaces of indent', lines: ['   ```', 'PROBE', '   ```'], isCode: true },
   { name: 'four spaces of indent', lines: ['    ```', 'PROBE'], isCode: false },
   { name: 'two backticks', lines: ['``', 'PROBE'], isCode: false },
+  { name: 'two tildes', lines: ['~~', 'PROBE'], isCode: false },
   {
     name: 'a backtick in the info string of a backtick fence',
     lines: ['``` a`b', 'PROBE'],
@@ -41,13 +42,12 @@ const CASES: { name: string; lines: string[]; isCode: boolean; isOpenAtEnd?: boo
   { name: 'an unclosed tilde fence', lines: ['~~~ts', 'PROBE'], isCode: true, isOpenAtEnd: true },
 ];
 
-/** With CRLF line ends no line reads as a fence, so every probe is read as text outside code. */
 const ENDINGS = [
-  { ending: 'LF', separator: '\n', hasFences: true },
-  { ending: 'CRLF', separator: '\r\n', hasFences: false },
+  { ending: 'LF', separator: '\n' },
+  { ending: 'CRLF', separator: '\r\n' },
 ];
 
-describe.each(ENDINGS)('fences with $ending line ends', ({ separator, hasFences }) => {
+describe.each(ENDINGS)('fences with $ending line ends', ({ separator }) => {
   test.each(CASES)('Chunker: $name', ({ lines, isCode, isOpenAtEnd }) => {
     const body = [
       '## Before',
@@ -61,8 +61,8 @@ describe.each(ENDINGS)('fences with $ending line ends', ({ separator, hasFences 
     });
     const titles = chunks.map((chunk) => chunk.title);
 
-    expect(titles.includes('Inside')).toBe(!(hasFences && isCode));
-    expect(titles.includes('After')).toBe(!(hasFences && isOpenAtEnd === true));
+    expect(titles.includes('Inside')).toBe(!isCode);
+    expect(titles.includes('After')).toBe(isOpenAtEnd !== true);
   });
 
   test.each(CASES)('VersionFolders: $name', ({ lines, isCode, isOpenAtEnd }) => {
@@ -81,8 +81,8 @@ describe.each(ENDINGS)('fences with $ending line ends', ({ separator, hasFences 
 
     expect(folder.items.map((item) => item.id)).toEqual([
       'before-item',
-      ...(hasFences && isCode ? [] : ['inside-item']),
-      ...(hasFences && isOpenAtEnd === true ? [] : ['after-item']),
+      ...(isCode ? [] : ['inside-item']),
+      ...(isOpenAtEnd === true ? [] : ['after-item']),
     ]);
     expect(folder.problems).toEqual([]);
   });
