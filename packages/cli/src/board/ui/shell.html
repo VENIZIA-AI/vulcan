@@ -910,9 +910,11 @@
       .w-pr {
         width: 88px;
       }
-      .w-read,
+      .w-read {
+        width: 170px;
+      }
       .w-written {
-        width: 150px;
+        width: 156px;
       }
       .t-work td.t-tk {
         line-height: 16px;
@@ -921,7 +923,7 @@
         display: block;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 11px;
+        font-size: 13px;
         color: var(--muted);
       }
       /* Order and Code stay at the left while the table scrolls sideways. */
@@ -1470,7 +1472,7 @@
       }
       .d-tokens small {
         display: block;
-        font-size: 11px;
+        font-size: 13px;
         color: var(--muted);
       }
       .d-fields {
@@ -1499,7 +1501,7 @@
       .d-fields dt {
         overflow-wrap: anywhere;
         font-family: var(--mono);
-        font-size: 12px;
+        font-size: 13px;
       }
       .d-fields dd {
         margin: 0;
@@ -1933,6 +1935,44 @@
           padding: 0 10px;
           height: 32px;
         }
+        /* A control that draws smaller than 44px takes a touch over 44px of height. */
+        .since,
+        .seg button,
+        .f-btn,
+        .c-tg,
+        .d-all,
+        .btn.chip,
+        .d-fields summary,
+        .d-list a,
+        .ev .lk {
+          position: relative;
+        }
+        .since::after,
+        .seg button::after,
+        .f-btn::after,
+        .c-tg::after,
+        .d-all::after,
+        .btn.chip::after,
+        .d-fields summary::after,
+        .d-list a::after,
+        .ev .lk::after {
+          content: '';
+          position: absolute;
+          inset: calc(50% - 22px) 0;
+        }
+        .btn.chip,
+        .d-list a,
+        .ev .lk {
+          min-width: 44px;
+        }
+        .d-list a,
+        .ev .lk {
+          display: inline-block;
+        }
+        /* Two lines with a control each keep 44px between their middles. */
+        .d-list li:has(> a, > .btn.chip) {
+          padding: 11px 0;
+        }
         .ib.more {
           display: inline-flex;
           min-width: 44px;
@@ -1978,7 +2018,7 @@
         }
         .seg button {
           height: 36px;
-          min-width: 40px;
+          min-width: 44px;
           justify-content: center;
         }
         .f-btn {
@@ -1994,6 +2034,9 @@
           border-width: 1px 0 0;
         }
         .c-tools.open .pill {
+          height: 44px;
+        }
+        .c-tools.open .pill select {
           height: 44px;
         }
         .c-tools.open .btn-text {
