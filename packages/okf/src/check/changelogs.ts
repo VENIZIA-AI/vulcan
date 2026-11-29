@@ -22,12 +22,12 @@ const frontmatterOf = (opts: { text: string }): TRecord => {
 
 /** The tag a release override names, by one template of the project; a `<date>` part matches any date. */
 const tagPatternOf = (opts: { template: string; dir: string; version: string }): RegExp => {
-  const escaped = opts.template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = TextValue.escapeLiteral({ text: opts.template });
 
   return new RegExp(
     `^${escaped
       .replace(/<dir>/g, opts.dir)
-      .replace(/<version>/g, opts.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .replace(/<version>/g, TextValue.escapeLiteral({ text: opts.version }))
       .replace(/<date>/g, '\\d{4}-\\d{2}-\\d{2}')}$`,
   );
 };

@@ -1,4 +1,5 @@
 import { Corpora } from '@/common';
+import { FenceTracker } from '@/common/fence-tracker';
 import type { TCorpus } from '@/common';
 import { Authorities, Stopwords } from '@/search/common';
 import { VersionFolders } from '@/changelogs/version-folder';
@@ -10,8 +11,6 @@ const TINY_CHUNK_MAX_CHARS = 200;
 const OVERSIZED_CHUNK_MAX_CHARS = 6000;
 
 const HEADING_PATTERN = /^(#{2,3})\s+(.+?)\s*$/;
-/** Up to three spaces of indent, a run of three or more backticks or tildes, then the rest of the line. */
-const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const CODE_SPAN_PATTERN = /`([^`\n]+)`/g;
 const IDENTIFIER_PATTERN = /[A-Za-z_][A-Za-z0-9_.]*/g;
 const CAMEL_BOUNDARY_PATTERN = /(?<=[a-z0-9])(?=[A-Z])/;
@@ -27,63 +26,13 @@ interface IRawSection {
   body: string;
 }
 
-/**
- * Tracks whether the current line sits inside a ``` or ~~~ fence - a heading marker inside one is
- * text. CommonMark's rule, as okf's `unfencedLines` reads it: a fence closes only on a run of the
- * same character, at least as long, with nothing after it.
- */
-class FenceTracker {
-  private open = '';
-  private consumed = 0;
-  private openedAt = 0;
-
-  consume(line: string): boolean {
-    const fence = FENCE_PATTERN.exec(line);
-
-    this.consumed += 1;
-
-    if (this.open !== '') {
-      if (
-        fence !== null &&
-        fence[1][0] === this.open[0] &&
-        fence[1].length >= this.open.length &&
-        fence[2].trim() === ''
-      ) {
-        this.open = '';
-      }
-
-      return true;
-    }
-
-    // A backtick fence's info string holds no backtick; a line that does is inline code.
-    if (fence === null || (fence[1][0] === '`' && fence[2].includes('`'))) {
-      return false;
-    }
-
-    this.open = fence[1];
-    this.openedAt = this.consumed;
-
-    return true;
-  }
-
-  /** Whether a fence opened earlier has not yet closed, as of the last `consume()` call - unlike `consume()`'s own return value, this reads `false` again on the very line that closes it. */
-  isOpen(): boolean {
-    return this.open !== '';
-  }
-
-  /** The 1-based line, counted over every line consumed, the fence still open was opened on. */
-  openedOn(): number | undefined {
-    return this.isOpen() ? this.openedAt : undefined;
-  }
-}
-
 /** The 1-based body line of a fence the body never closes - a source bug - or `undefined`. */
 const unclosedFenceLineOf = (opts: { body: string }): number | undefined => {
   const fence = new FenceTracker();
   const lines = opts.body.split('\n');
 
   for (const line of lines) {
-    fence.consume(line);
+    fence.consume({ line });
   }
 
   return fence.openedOn();
@@ -139,7 +88,7 @@ const splitIntoSections = (opts: { document: IDocument }): IRawSection[] => {
   const lines = document.body.split('\n');
 
   for (const line of lines) {
-    const inFence = fence.consume(line);
+    const inFence = fence.consume({ line });
     const heading = inFence ? null : line.match(HEADING_PATTERN);
 
     if (!heading) {
@@ -211,7 +160,7 @@ const splitOversized = (opts: { body: string }): string[] => {
     const lines = paragraph.split('\n');
 
     for (const line of lines) {
-      fence.consume(line);
+      fence.consume({ line });
     }
   }
 
@@ -282,7 +231,7 @@ const symbolsOf = (opts: { body: string }): string => {
   const lines = opts.body.split('\n');
 
   for (const line of lines) {
-    const inFence = fence.consume(line);
+    const inFence = fence.consume({ line });
     const isFenceOpenLine = inFence && !wasFenced;
 
     wasFenced = inFence;

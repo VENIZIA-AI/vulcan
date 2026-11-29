@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import type { TConstValue } from '@/common/types';
+import { FenceTracker } from '@/common/fence-tracker';
 import { DirectoryPath } from '@/common/paths';
 import { RecordValue } from '@/common/record';
 import { TextValue } from '@/common/text';
@@ -112,10 +113,8 @@ type TFail = (opts: { file: string; message: string }) => void;
 export const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 /** The name of a dated changelog entry file; the group is its date. */
 export const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
-/** Up to three spaces of indent, a run of three or more backticks or tildes, then the rest of the line. */
 /** The part of a version after its stable: `-3` of `0.4.8-3`. */
 export const PRERELEASE_PART = /-.+$/;
-const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
 const BULLET_LINE = /^[-*] /;
 const SECTION_LINE = /^## (.+?)\s*$/;
@@ -318,7 +317,7 @@ export class VersionFolders {
     let section: TVersionSection | undefined;
     let previous = -1;
     const seen = new Set<string>();
-    let fence = '';
+    const fence = new FenceTracker();
     let isBeforeSections = true;
     const introLines: string[] = [];
     let current: IVersionItem | undefined;
@@ -344,27 +343,8 @@ export class VersionFolders {
     body.split('\n').forEach((text, index) => {
       const line = index + 1 + offset;
 
-      // A code block shows an example: its bullets and `## ` lines are not items and sections. A fence closes only on
-      // a run of the same character, at least as long, with nothing after it.
-      const marker = FENCE_LINE.exec(text);
-
-      if (fence !== '') {
-        if (
-          marker !== null &&
-          marker[1][0] === fence[0] &&
-          marker[1].length >= fence.length &&
-          marker[2].trim() === ''
-        ) {
-          fence = '';
-        }
-
-        keep(text);
-
-        return;
-      }
-
-      if (marker !== null && !(marker[1][0] === '`' && marker[2].includes('`'))) {
-        fence = marker[1];
+      // A code block shows an example: its bullets and `## ` lines are not items and sections.
+      if (fence.consume({ line: text })) {
         keep(text);
 
         return;

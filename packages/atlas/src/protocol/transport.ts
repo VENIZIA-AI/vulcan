@@ -1,12 +1,10 @@
 import { AtlasConstants } from '@/common';
 import { BaseHelper } from '@/common/helper';
+import { RecordValue } from '@/common/record';
 import { TextValue } from '@/common/text';
 import type { TNullable } from '@venizia/vulcan-okf';
 import { RpcError, RpcErrorCodes } from './common';
 import type { IRpcRequest, IRpcResponse, IToolDefinition, IToolHandler } from './common';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const readString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -14,16 +12,14 @@ const readString = (value: unknown): string | undefined =>
 const readId = (value: unknown): number | string | undefined =>
   typeof value === 'number' || typeof value === 'string' ? value : undefined;
 
-/** Tolerant by design: a field of the wrong shape reads as absent rather than throwing. */
+/** Tolerant by design: a field of the wrong shape reads as absent (`params` as empty) rather than throwing. */
 const readRequest = (parsed: unknown): IRpcRequest => {
-  if (!isRecord(parsed)) {
-    return {};
-  }
+  const request = RecordValue.orEmpty({ value: parsed });
 
   return {
-    id: readId(parsed.id),
-    method: readString(parsed.method),
-    params: isRecord(parsed.params) ? parsed.params : undefined,
+    id: readId(request.id),
+    method: readString(request.method),
+    params: RecordValue.orEmpty({ value: request.params }),
   };
 };
 

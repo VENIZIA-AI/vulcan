@@ -40,7 +40,7 @@ export const ATLAS_SECTION = {
   atlas: z
     .strictObject({
       /** Template of a release tag; must hold `<version>`, and `<dir>` for per-package tags. Default `<dir>-v<version>`. */
-      tagPattern: ReleaseTemplateSchema.default('<dir>-v<version>'),
+      tagPattern: ReleaseTemplateSchema.default(AtlasSectionConstants.DEFAULT_TAG_PATTERN),
       /**
        * Templates of an earlier tag layout that are still releases: atlas and the changelog check read a tag
        * through `tagPattern` first and then through each of these, so a rename of the tags keeps the old
@@ -114,7 +114,7 @@ export const ATLAS_SECTION = {
         .optional(),
     })
     .default({
-      tagPattern: '<dir>-v<version>',
+      tagPattern: AtlasSectionConstants.DEFAULT_TAG_PATTERN,
       sources: [],
     }),
 };

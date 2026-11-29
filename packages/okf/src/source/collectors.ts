@@ -98,7 +98,7 @@ export class SourceCollector {
 
       for (const name of row[1].split(' / ')) {
         const bare = name.replace(/ ARGS=.*$/, '').trim();
-        const escaped = bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('<pkg>', pkgPattern);
+        const escaped = TextValue.escapeLiteral({ text: bare }).replace('<pkg>', pkgPattern);
 
         help.push({ pattern: new RegExp(`^${escaped}$`), description });
       }

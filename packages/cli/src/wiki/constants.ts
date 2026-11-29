@@ -1,4 +1,5 @@
 import type { TConstValue } from '../common/index.ts';
+import { ConfigConstants } from '../config/common/index.ts';
 
 /** Why a wiki link is broken: its page does not exist, or the page has no such fragment. */
 export class AnchorProblems {
@@ -12,7 +13,7 @@ export type TAnchorProblem = TConstValue<typeof AnchorProblems>;
 export class WikiDefaults {
   static readonly CONTENT_DIRECTORY = 'docs/wiki/content';
   static readonly DIST_DIRECTORY = 'docs/wiki/site/.vitepress/dist';
-  static readonly KNOWLEDGE_DIRECTORY = '.agents/knowledge';
+  static readonly KNOWLEDGE_DIRECTORY = ConfigConstants.DEFAULT_KNOWLEDGE_BUNDLE;
   static readonly CHANGELOG_DIRECTORY = 'docs/wiki/content/changelogs';
 }
 
