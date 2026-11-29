@@ -4,17 +4,17 @@ import { join, relative } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
 import { TextValue } from '../common/text.ts';
+import { OkfFrontmatter } from '../spec/frontmatter.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 const VERSION_FOLDER = /^\d+\.\d+\.\d+$/;
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 /** `'<npm name>@<version>'` - the name may be scoped, so the version is after the LAST `@`. */
 const RELEASE_OVERRIDE = /^(.+)@([^@]+)$/;
 
 type TRecord = Record<string, unknown>;
 
 const frontmatterOf = (opts: { text: string }): TRecord => {
-  const block = FRONTMATTER.exec(opts.text)?.[1];
+  const block = OkfFrontmatter.split(opts).yaml;
   const parsed = { value: block === undefined ? undefined : Bun.YAML.parse(block) };
 
   return RecordValue.isRecord(parsed) ? parsed.value : {};

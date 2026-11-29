@@ -1,6 +1,5 @@
+import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import { TextValue } from '../common/text.ts';
-
-const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
 const parseYaml = (opts: { text: string }): { value?: unknown; error?: string } => {
   try {
@@ -17,7 +16,7 @@ export class SkillFrontmatter {
    * is the first one at which the block stops parsing - counted in the file, the opening `---` is 1.
    */
   static frontmatterOf(opts: { text: string }): { data: Record<string, unknown>; error?: string } {
-    const block = FRONTMATTER.exec(opts.text)?.[1];
+    const block = OkfFrontmatter.split(opts).yaml;
 
     if (block === undefined) {
       return { data: {} };

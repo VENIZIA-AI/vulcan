@@ -45,6 +45,19 @@ describe('SkillLint.lint', () => {
     expect(problems[0]).toContain('line 4');
   });
 
+  test.each([
+    ['CRLF line endings', (text: string) => text.replace(/\n/g, '\r\n')],
+    ['fence lines ending in spaces', (text: string) => text.replace(/^---$/gm, '--- ')],
+  ])('the frontmatter of a skill with %s is read', (_name, written) => {
+    expect(lintOf({ files: { 'skill/SKILL.md': written(SKILL({})) } })).toEqual([]);
+  });
+
+  test('a frontmatter closed at the end of the file is read', () => {
+    const text = '---\nname: checking-links\ndescription: Checks links.\n---';
+
+    expect(lintOf({ files: { 'skill/SKILL.md': text } })).toEqual([]);
+  });
+
   test('SKILL.md stays under 500 lines', () => {
     expect(lintOf({ files: { 'skill/SKILL.md': SKILL({ body: lines({ count: 520 }) }) } })).toEqual(
       [

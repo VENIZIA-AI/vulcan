@@ -2,14 +2,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OkfProject } from '../project/index.ts';
 import { SourceScanner } from '../source/index.ts';
+import { OkfFrontmatter } from '../spec/frontmatter.ts';
 import { ContentsList } from './contents.ts';
-
-/** The frontmatter block, LF or CRLF. */
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
 /** A generator's output owns the whole file, so no list is written into it - said by its own frontmatter. */
 const isGenerated = (opts: { text: string }): boolean =>
-  /^generated:/m.test(FRONTMATTER.exec(opts.text)?.[1] ?? '');
+  /^generated:/m.test(OkfFrontmatter.split(opts).yaml ?? '');
 
 /** The bundle's log is append-only: a list of every entry would grow with it and churn each commit. */
 const LOG_FILE = 'log.md';

@@ -1,7 +1,8 @@
 import { RecordValue } from '../common/record.ts';
 import { TextValue } from '../common/text.ts';
 
-const FRONTMATTER = /^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/;
+/** Matched in linear time: each closing candidate backtracks only over its own spaces and tabs. */
+const FRONTMATTER = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)/;
 
 /** A parsed front matter block: a YAML mapping with string keys. */
 export type TYamlMapping = Record<string, unknown>;
@@ -11,12 +12,21 @@ export type TParsedYaml = { ok: true; data: TYamlMapping } | { ok: false; reason
 
 /** Splits the YAML front matter from the body of a bundle file and parses it as a mapping (OKF v0.2 §4). */
 export class OkfFrontmatter {
-  /** §4: the block between the first two `---` lines. Line endings are normalized, so CRLF files parse too. */
+  /**
+   * §4: the block opening on the first line with `---` and closing at the next `---` line; spaces and tabs may
+   * end both. `yaml` has LF line endings and is `''` for an empty block; `body` is the rest of `text`, as written.
+   */
   static split(opts: { text: string }): { yaml: string | undefined; body: string } {
-    const text = opts.text.replace(/\r\n/g, '\n');
-    const match = FRONTMATTER.exec(text);
+    const match = FRONTMATTER.exec(opts.text);
 
-    return match ? { yaml: match[1], body: match[2] } : { yaml: undefined, body: text };
+    if (!match) {
+      return { yaml: undefined, body: opts.text };
+    }
+
+    return {
+      yaml: (match[1] ?? '').replace(/\r\n/g, '\n'),
+      body: opts.text.slice(match[0].length),
+    };
   }
 
   /** A frontmatter block must be a YAML mapping; an empty block is an empty mapping. */

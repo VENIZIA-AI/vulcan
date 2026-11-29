@@ -1,9 +1,6 @@
 import { RecordValue } from '@/common/record';
 import { TextValue } from '@/common/text';
-import { VulcanError } from '@venizia/vulcan-okf';
-
-/** A leading `---` block; a page saved with CRLF line endings carries the same block. */
-export const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/;
+import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 
 export class CorpusFrontmatter {
   /**
@@ -16,16 +13,16 @@ export class CorpusFrontmatter {
     body: string;
   } {
     const { text, path } = opts;
-    const match = text.match(FRONTMATTER_PATTERN);
+    const { yaml, body } = OkfFrontmatter.split({ text });
 
-    if (!match) {
+    if (yaml === undefined) {
       return { data: {}, body: text };
     }
 
     let parsed: unknown;
 
     try {
-      parsed = Bun.YAML.parse(match[1]);
+      parsed = Bun.YAML.parse(yaml);
     } catch (error) {
       throw VulcanError.of({
         message: `[CorpusFrontmatter.parse] invalid YAML frontmatter | file: ${path} | ${TextValue.messageOf({ error })}`,
@@ -33,6 +30,6 @@ export class CorpusFrontmatter {
       });
     }
 
-    return { data: RecordValue.orEmpty({ value: parsed }), body: text.slice(match[0].length) };
+    return { data: RecordValue.orEmpty({ value: parsed }), body };
   }
 }
