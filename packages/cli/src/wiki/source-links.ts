@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
+import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 import { GitFiles } from '../common/git-files.ts';
 import { LayoutFolder, LayoutKeys } from '../common/layout-folder.ts';
 import type { ILayout } from '../common/layout-folder.ts';
@@ -132,30 +132,22 @@ const extractPaths = (opts: {
 
 /** The `resource:` line of a concept's frontmatter, or none when it has no tracked prefix. */
 const extractResource = (opts: {
-  lines: string[];
+  text: string;
   roots: string[];
 }): { line: number; path: string } | undefined => {
-  const { lines, roots } = opts;
+  const { roots } = opts;
+  const block = OkfFrontmatter.split(opts).yaml?.split('\n') ?? [];
 
-  if (lines[0] !== '---') {
-    return undefined;
-  }
-
-  const close = lines.indexOf('---', 1);
-
-  if (close === -1) {
-    return undefined;
-  }
-
-  for (let index = 1; index < close; index += 1) {
-    const match = RESOURCE_LINE_PATTERN.exec(lines[index] ?? '');
+  for (const [index, text] of block.entries()) {
+    const match = RESOURCE_LINE_PATTERN.exec(text);
     const value = match?.[1]
       ?.trim()
       .replace(/^["']|["']$/g, '')
       .replace(/\/+$/, '');
 
     if (value !== undefined && value !== '' && roots.some((root) => value.startsWith(root))) {
-      return { line: index + 1, path: value };
+      // the opening line of the block is line 1 of the file
+      return { line: index + 2, path: value };
     }
   }
 
@@ -195,9 +187,10 @@ export class SourceLinkCheck {
         }
 
         const skipProse = skipProseUnder.some((skip) => isUnder({ path, directory: skip }));
-        const lines = readFileSync(file, 'utf8').split('\n');
+        const content = readFileSync(file, 'utf8');
+        const lines = content.split('\n');
         const resource = isUnder({ path, directory: WikiDefaults.KNOWLEDGE_DIRECTORY })
-          ? extractResource({ lines, roots })
+          ? extractResource({ text: content, roots })
           : undefined;
 
         if (resource !== undefined) {

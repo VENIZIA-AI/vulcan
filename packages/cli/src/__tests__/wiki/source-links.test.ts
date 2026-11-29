@@ -206,3 +206,43 @@ describe('SourceLinkCheck.check with the roots of a layout', () => {
     expect(run({ roots: [] }).checked).toBe(0);
   });
 });
+
+describe('SourceLinkCheck.check: the frontmatter of a concept', () => {
+  const concept = (opts: { opening?: string; closing?: string; ending?: string }): string =>
+    [
+      opts.opening ?? '---',
+      'title: Concept',
+      'resource: packages/x/removed.ts',
+      opts.closing ?? '---',
+      '',
+    ].join(opts.ending ?? '\n');
+
+  test.each([
+    ['LF', concept({})],
+    ['CRLF', concept({ ending: '\r\n' })],
+    ['spaces after both fence lines', concept({ opening: '--- ', closing: '---\t ' })],
+    ['spaces after the closing line only', concept({ closing: '--- ' })],
+    ['a block closed at the end of the file', concept({}).trimEnd()],
+  ])('a wrong resource is reported: %s', (_name, text) => {
+    const root = mkdtempSync(join(tmpdir(), 'vulcan-wiki-source-block-'));
+
+    roots.push(root);
+    git({ cwd: root, args: ['init', '--quiet'] });
+    mkdirSync(join(root, '.agents/knowledge'), { recursive: true });
+    writeFileSync(join(root, '.agents/knowledge/concept.md'), text);
+    git({ cwd: root, args: ['add', '-A'] });
+
+    expect(
+      SourceLinkCheck.check({
+        root,
+        repo: 'VENIZIA-AI/acme',
+        directories: ['.agents/knowledge'],
+        skipProseUnder: [],
+        skipFiles: [],
+      }),
+    ).toEqual({
+      checked: 1,
+      missing: [{ file: '.agents/knowledge/concept.md', line: 3, path: 'packages/x/removed.ts' }],
+    });
+  });
+});

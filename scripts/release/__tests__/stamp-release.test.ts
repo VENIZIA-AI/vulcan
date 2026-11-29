@@ -50,6 +50,29 @@ describe('ReleaseStamp.stamped', () => {
     expect(() => ReleaseStamp.stamped({ text: stamped, date: '2026-11-21' })).toThrow('frozen');
   });
 
+  test.each([
+    ['trailing spaces on the closing line', '---\nversion: 0.4.8\n--- \nBody.\n\n---\nMore.\n'],
+    ['an empty block', '---\n---\nBody.\n\n---\nMore.\n'],
+  ])('%s and a later rule: nothing is written into the body', (_name, text) => {
+    expect(() => ReleaseStamp.stamped({ text, date: '2026-11-20' })).toThrow('must be exactly ---');
+  });
+
+  test('a CRLF log is stamped inside its block, whatever rules follow', () => {
+    const text = '---\r\nversion: 0.4.8\r\n---\r\nBody.\r\n\r\n---\r\n';
+
+    expect(ReleaseStamp.stamped({ text, date: '2026-11-20' })).toBe(
+      '---\r\nversion: 0.4.8\r\nreleased: 2026-11-20\r\n---\r\nBody.\r\n\r\n---\r\n',
+    );
+  });
+
+  test.each([
+    ['spaces after the opening line', '--- \nversion: 0.4.8\n---\n'],
+    ['spaces after the closing line', '---\nversion: 0.4.8\n--- \n'],
+    ['a block closed at the end of the file', '---\nversion: 0.4.8\n---'],
+  ])('a log the release cannot read is refused: %s', (_name, text) => {
+    expect(() => ReleaseStamp.stamped({ text, date: '2026-11-20' })).toThrow();
+  });
+
   test('a log with no frontmatter is refused', () => {
     expect(() => ReleaseStamp.stamped({ text: 'no frontmatter\n', date: '2026-11-20' })).toThrow(
       'no frontmatter',

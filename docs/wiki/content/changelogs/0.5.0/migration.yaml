@@ -337,7 +337,8 @@ frontmatter-one-reader:
     - BundleConformance.check
   upgrade:
     steps:
-      - 'Close every frontmatter block with a line that is three dashes; only spaces or tabs may follow them. A line with more text or a fourth dash no longer closes a block. In a `log.md`, keep both lines exactly `---`: `vulcan migrate notes` reads no other.'
+      - 'Close every frontmatter block with a line that is three dashes; only spaces or tabs may follow them. A line with more text, a fourth dash or any other character no longer closes a block. In a `log.md`, keep both lines exactly `---`: `vulcan migrate notes` reads no other.'
+      - 'Run `bun node_modules/.bin/vulcan check changelog` and `make wiki-links-check`, and fix the files they name.'
       - 'Give a nested index.md no frontmatter, an empty block of two `---` lines included.'
       - 'Where your code needs an LF body from `OkfFrontmatter.split`, convert it: `body.replace(/\r\n/g, "\n")`.'
   downgrade:

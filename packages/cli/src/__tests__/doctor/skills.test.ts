@@ -67,6 +67,14 @@ describe('SkillLint.lint', () => {
     );
   });
 
+  test('the lines of a CRLF frontmatter are not counted in the body', () => {
+    const text = SKILL({ body: lines({ count: 520 }) }).replace(/\n/g, '\r\n');
+
+    expect(lintOf({ files: { 'skill/SKILL.md': text } })[0]).toBe(
+      'SKILL.md: the body is 523 lines - keep it under 500, move detail into reference files',
+    );
+  });
+
   test('a file over 100 lines opens with a contents list', () => {
     const long = `# Long\n\n${lines({ count: 120 })}\n`;
 

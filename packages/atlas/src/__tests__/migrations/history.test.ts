@@ -63,13 +63,12 @@ describe.each([
     'released: 2026-11-01\nhighlights:\n  - One',
   );
 
-  test('highlights as the last key are not a change of the release', () => {
-    expect(problemsOf({ before: written(RELEASED), after: written(withHighlights) })).toEqual([]);
-  });
+  // Both answers together: a folder the reader does not see as released reports no change at all.
+  test('highlights as the last key are not a change of the release, a body edit beside them is', () => {
+    const before = written(RELEASED);
+    const edited = written(withHighlights.replace('a.\n', 'changed.\n'));
 
-  test('a body edit beside them is a change', () => {
-    const after = written(withHighlights.replace('a.\n', 'changed.\n'));
-
-    expect(problemsOf({ before: written(RELEASED), after }).join()).toContain('is frozen');
+    expect(problemsOf({ before, after: written(withHighlights) })).toEqual([]);
+    expect(problemsOf({ before, after: edited }).join()).toContain('is frozen');
   });
 });

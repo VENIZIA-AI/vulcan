@@ -1,5 +1,8 @@
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
 import { OkfFrontmatter } from '../../spec/frontmatter.ts';
+import { FrontmatterShapes } from '../helpers/frontmatter-timing.helper.ts';
 
 const split = (text: string) => OkfFrontmatter.split({ text });
 
@@ -19,6 +22,7 @@ describe('OkfFrontmatter.split: what is a block', () => {
     ['an empty block, a later rule', '---\n---\nbody\n\n---\nmore\n', '', 'body\n\n---\nmore\n'],
     ['a block of one blank line', '---\n\n---\nbody', '', 'body'],
     ['a second block', '---\na: 1\n---\n---\nb: 2\n---\n', 'a: 1', '---\nb: 2\n---\n'],
+    ['a blank line after the closing line', '---\na: 1\n---\n\nbody', 'a: 1', '\nbody'],
     ['text after dashes inside', '---\na: 1\n---x\n---\nbody', 'a: 1\n---x', 'body'],
   ])('a block: %s', (_name, text, yaml, body) => {
     expect(split(text)).toEqual({ yaml, body });
@@ -37,39 +41,38 @@ describe('OkfFrontmatter.split: what is a block', () => {
     ['a leading blank line', '\n---\na: 1\n---\n'],
     ['a leading space', ' ---\na: 1\n---\n'],
     ['one line', '---'],
+    ['a lone CR after the opening line', '---\ra: 1\n---\n'],
+    ['lone CR line endings', '---\ra: 1\r---\rbody'],
+    ['a lone CR after the closing line', '---\na: 1\n---\rbody\n'],
+    ['a comment after the closing dashes', '---\na: 1\n--- #comment\nbody'],
+    ['a no-break space after the closing dashes', '---\na: 1\n---\u{a0}\nbody'],
+    ['a form feed after the closing dashes', '---\na: 1\n---\f\nbody'],
+    ['a line separator after the closing dashes', '---\na: 1\n---\u{2028}\nbody'],
+    ['a NUL after the closing dashes', '---\na: 1\n---\0\nbody'],
   ])('no block: %s', (_name, text) => {
     expect(split(text)).toEqual({ yaml: undefined, body: text });
   });
 });
 
 describe('OkfFrontmatter.split: time on a large file', () => {
-  const SIZE = 4_000_000;
-  const BOUND_MS = 2_000;
-  const filled = (unit: string): string => unit.repeat(Math.ceil(SIZE / unit.length));
-  const spaces = ' '.repeat(SIZE);
+  const HELPER = join(import.meta.dir, '..', 'helpers', 'frontmatter-timing.helper.ts');
 
-  test.each([
-    ['a long run of spaces on an unfinished opening line', `---${spaces}x`],
-    ['a long run of spaces after the opening line', `---\n${spaces}`],
-    ['near-closing lines with long runs of spaces', `---\n${filled(`---${' '.repeat(1_000)}x\n`)}`],
-    ['one near-closing line with a very long run', `---\n---${spaces}x`],
-    ['many near-closing lines', `---\n${filled('---x\n----\n--- x\n')}`],
-    ['many CRLF blank lines', `---\r\n${filled('\r\n')}`],
-    ['one very long line of dashes', `---\n${filled('-')}`],
-  ])('no block, in linear time: %s', (_name, text) => {
-    const started = performance.now();
-    const { yaml } = split(text);
+  // A running regular expression cannot be stopped in its own process: the child's timeout is the time bound.
+  const answerOf = (opts: { name: string }): string =>
+    SpawnUtility.spawnSyncBounded({
+      cmd: [process.execPath, HELPER, opts.name],
+      timeout: 5_000,
+    }).stdout.toString();
 
-    expect(performance.now() - started).toBeLessThan(BOUND_MS);
-    expect(yaml).toBeUndefined();
-  });
+  test.each(Object.keys(FrontmatterShapes.NO_BLOCK))(
+    'no block, in linear time: %s',
+    (name) => {
+      expect(answerOf({ name })).toBe('no block');
+    },
+    15_000,
+  );
 
   test('a very large block is still found', () => {
-    const text = `---\n${filled('a: 1\n')}---\nbody`;
-    const started = performance.now();
-    const { body } = split(text);
-
-    expect(performance.now() - started).toBeLessThan(BOUND_MS);
-    expect(body).toBe('body');
-  });
+    expect(answerOf({ name: FrontmatterShapes.LARGE_BLOCK })).toBe('body');
+  }, 15_000);
 });

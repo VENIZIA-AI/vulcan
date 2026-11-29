@@ -9,6 +9,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { OkfFrontmatter } from '../../packages/okf/src/spec/frontmatter.ts';
 import { GithubRelease } from './github-release.ts';
 import { MergeBackConstants, ReleaseMergeBack } from './merge-back.ts';
 
@@ -21,11 +22,20 @@ export class ReleaseStampConstants {
 export class ReleaseStamp {
   /**
    * `text` with `released: <date>` as the last line of its frontmatter. `undefined` when it already says that date
-   * (nothing to write); an error when it says another, or has no frontmatter to put the line in.
+   * (nothing to write); an error when it says another, has no frontmatter to put the line in, or the release and
+   * the other readers would not end the block at the same line.
    */
   static stamped(opts: { text: string; date: string }): string | undefined {
-    if (!MergeBackConstants.FRONT_MATTER.test(opts.text)) {
+    const matched = MergeBackConstants.FRONT_MATTER.exec(opts.text);
+
+    if (matched === null) {
       throw new Error('log.md has no frontmatter to write released: into');
+    }
+
+    if (matched[0].length !== opts.text.length - OkfFrontmatter.split(opts).body.length) {
+      throw new Error(
+        'log.md: the first and the closing line of the frontmatter must be exactly ---, with a line break after',
+      );
     }
 
     const existing = ReleaseMergeBack.releasedOf({ text: opts.text });
