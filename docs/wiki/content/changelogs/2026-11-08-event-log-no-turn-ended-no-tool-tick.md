@@ -21,4 +21,4 @@ packages: ['@venizia/vulcan']
 
 ## Who is affected
 
-A project with `events.log` on (BANA, today): run `vulcan sync` after you update, and the log shrinks to roughly half. Nothing to do otherwise.
+A project with `events.log` on: run `vulcan sync` after you update, and the log shrinks to roughly half. Nothing to do otherwise.

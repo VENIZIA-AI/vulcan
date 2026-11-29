@@ -152,7 +152,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
   });
 
   test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long holder leaves the columns fixed', async () => {
-    const longIds = ['VULZ-BANA-140', 'VULZ-BANA-175', 'VULZ-VULCAN-1234'];
+    const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
     const wide = {
       ...data,
       flows: data.flows.slice(0, longIds.length).map((flow, index) => ({
