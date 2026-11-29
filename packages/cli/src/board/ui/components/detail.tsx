@@ -103,7 +103,19 @@ export const Tokens = (props: { tokens: IBoardTokens | undefined }) => {
             <dl>
               {TOKEN_FIELDS.map((field) => (
                 <Fragment key={field.api}>
-                  <dt>{field.api}</dt>
+                  {/* A long name breaks after its dot, not inside a word. */}
+                  <dt>
+                    {field.api.split('.').map((part, index) => (
+                      <Fragment key={part}>
+                        {index > 0 ? (
+                          <>
+                            .<wbr />
+                          </>
+                        ) : null}
+                        {part}
+                      </Fragment>
+                    ))}
+                  </dt>
                   <dd>{count(row[field.key])}</dd>
                 </Fragment>
               ))}
