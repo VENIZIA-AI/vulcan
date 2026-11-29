@@ -17,7 +17,7 @@ describe('project.key: the key a flow is named by', () => {
     expect(keyOf(key).success).toBe(true);
   });
 
-  test.each(['A', 'ABCDEFGHI', 'acme', 'Bana', 'BA-NA', 'BA NA', 'ACME!', '', 5, null])(
+  test.each(['A', 'ABCDEFGHI', 'acme', 'Acme', 'BA-NA', 'BA NA', 'ACME!', '', 5, null])(
     '%p is refused',
     (key) => {
       expect(keyOf(key).success).toBe(false);

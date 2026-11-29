@@ -20,5 +20,5 @@ packages: ['@venizia/vulcan-atlas', '@venizia/vulcan']
 
 ## Who is affected
 
-- **A project on a 0.4.10 prerelease that set `graph` in its config** must delete the key: the config is strict, so `vulcan` refuses a `graph` key it no longer knows. IGNIS, ARDOR and BANA do not set it; VULCAN did, and dropped it in the same change.
+- **A project on a 0.4.10 prerelease that set `graph` in its config** must delete the key: the config is strict, so `vulcan` refuses a `graph` key it no longer knows. IGNIS, ARDOR and a downstream project do not set it; VULCAN did, and dropped it in the same change.
 - **A project that ran `graph build`** can delete `.agents/local/graph/`; `vulcan clean` removes it with the rest of `.agents/local/`.
