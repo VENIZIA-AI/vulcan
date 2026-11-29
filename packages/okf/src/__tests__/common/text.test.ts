@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { TextValue } from '../../common/text.ts';
 
+describe('TextValue.escapeLiteral', () => {
+  test('writes a regular expression that matches exactly the text', () => {
+    const text = 'a.b*c+d?e^f$g{h}i(j)k|l[m]n\\o-p/<q>';
+    const pattern = new RegExp(`^${TextValue.escapeLiteral({ text })}$`);
+
+    expect(pattern.test(text)).toBe(true);
+    expect(pattern.test(text.replace('.', 'x'))).toBe(false);
+    expect(TextValue.escapeLiteral({ text: '-/<>' })).toBe('-/<>');
+    expect(TextValue.escapeLiteral({ text: 'v1.2+' })).toBe('v1\\.2\\+');
+  });
+});
+
 describe('TextValue.messageOf', () => {
   test('reads the message of an Error and of a subclass', () => {
     expect(TextValue.messageOf({ error: Error('plain') })).toBe('plain');

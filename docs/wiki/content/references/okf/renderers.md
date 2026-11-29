@@ -357,6 +357,11 @@ okf places the contents list immediately after frontmatter and the `# ` document
 
 Under `vulcan okf check --strict`, missing or stale contents lists fail verification.
 
+Known limit: for some headings the anchor of a list link differs from GitHub's. Three cases are known.
+A double-backtick code span keeps its inner padding as hyphens at the ends of the anchor.
+`[text][label]` with no label definition is read as a link, so the anchor holds only `text`.
+A tag-like word outside a code span, such as `<T>`, stays in the anchor.
+
 ## brand
 
 `knowledge.okf.brand` is how the project's name is written in prose. When it is all capitals of two letters or more, `okf check --strict` flags its title-case spelling, and lifted `package.json` descriptions take the brand spelling.
