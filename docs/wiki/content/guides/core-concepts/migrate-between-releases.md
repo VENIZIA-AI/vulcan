@@ -14,7 +14,7 @@ The plan lists the steps between the two versions. A step with no mention in you
 - The `@venizia/*` packages installed in the app, at exact versions.
 - atlas serving the repositories that publish them: a project lists them in `knowledge.atlas.sources` of its config. `vulcan atlas tools` must list `migrate`.
 - For `apply`, the `devz` command of `@venizia/dev-configs` in the app or a parent folder up to the root of its git work tree. This is the default runner; the project that serves the package can set another with `knowledge.codemodCommand`. The runner is needed only when a step links a codemod.
-- For `apply`, the app under git, so the rewrite is a diff of its own. `--force` skips this check, and also the refusals of an incomplete plan (see [Run the codemods](#run-the-codemods)). When no step links a codemod, git is not checked.
+- For `apply`, the app under git, so the rewrite is a diff of its own. Git can undo only tracked changes, so that diff is not a complete backup. `--force` skips this check, and also the refusals of an incomplete plan (see [Run the codemods](#run-the-codemods)). When no step links a codemod, git is not checked.
 
 ## Plan an upgrade
 

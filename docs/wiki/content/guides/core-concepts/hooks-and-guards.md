@@ -22,7 +22,7 @@ The reason is shown to you. This answer carries `permissionDecision` twice, unde
 
 - It asks about, for example, a database write, a migration, a deploy, a cloud resource change or an HTTP request that sends data. Your project adds its own commands in `guard.writes.commands`.
 - It does not read the scripts a command runs.
-- It also asks about hook input it cannot read. [Where every ask is held](#when-every-ask-is-held), it denies.
+- How unreadable input is handled depends on the agent integration; do not rely on an ask.
 
 The rule IDs are `V-W-02` and `V-W-03`. The [guard-writes reference](/references/hooks/#guard-writes) has more.
 
@@ -49,7 +49,7 @@ The [guard-git reference](/references/hooks/#guard-git) has more.
 
 - It asks (`V-B-08`), or denies when `guard.outside` or `guard.asks` is `deny`.
 - It denies, for example, a part of a call that it reports as unreadable, a recognised write into the agent tool's scratchpad folder, and a write it reads to a file the guards take their policy from.
-- It asks about hook input it cannot read. Where every ask is held, it denies.
+- How unreadable input is handled depends on the agent integration; do not rely on an ask.
 
 The [guard-outside reference](/references/hooks/#guard-outside) has more.
 
@@ -63,7 +63,7 @@ The [guard-outside reference](/references/hooks/#guard-outside) has more.
 
 ### When every ask is held
 
-An ask becomes a denial in each of these cases: `guard.asks` is `deny`; `VULCAN_GUARD_ASKS=deny` is set in the environment the agent starts from; the local manifest cannot be read; or a project with a config has no local manifest. Under Cursor, an ask is answered as a denial.
+An ask becomes a denial in each of these cases: `guard.asks` is `deny`; `VULCAN_GUARD_ASKS=deny` is set in the environment the agent starts from; the local manifest cannot be read; or a project with a config has no local manifest. VULCAN is built to turn some asks into denials under Cursor. This is **NOT VERIFIED** and does not cover every failure.
 
 `VULCAN_GUARD_OUTSIDE=deny`, and a missing manifest in such a project, also make `guard-outside` deny an outside write.
 
@@ -77,7 +77,7 @@ How to write them, and a Claude Code only second layer through `permissions.ask`
 
 ## What the guards are not
 
-They are meant for accidental and drifting commands: a force-push because a flag looked right, or a write outside the project because a path was relative. They are not a sandbox. A shell is a language no hand-written parser reads completely, and each review of the parser has found spellings it missed (the [reference lists those found against `guard-git`](/references/hooks/#what-the-guards-are-and-are-not)).
+They are meant for accidental and drifting commands: a force-push because a flag looked right, or a write outside the project because a path was relative. They are not a sandbox. A shell is a language no hand-written parser reads completely, and each review of the parser has found spellings it missed. See the [Hooks reference](/references/hooks/).
 
 When `guard-git` or `guard-outside` cannot read a line in full, it denies the command. `guard-writes` asks only for the commands it can name.
 
@@ -89,9 +89,9 @@ A guard that cannot run may not protect a call. What happens depends on the guar
 
 Run `vulcan project doctor` after an install, a sync or an upgrade. Read what it reports, and check each suggested command before you run it: some change or remove files. Doctor checks the files in your project, such as the generated agent settings and the manifest. It does not show that your agent runs the hooks.
 
-The Hooks reference describes [how the hooks fail](/references/hooks/#how-the-hooks-fail) in Claude Code, and has sections for [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). Behaviour marked **NOT VERIFIED** has not been checked.
+The [Hooks reference](/references/hooks/) has sections for [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). Some failure details depend on the agent and may be out of date, so do not rely on them for protection. Behaviour marked **NOT VERIFIED** has not been checked.
 
-`VULCAN_GUARDS=off` switches `guard-git` and `guard-outside` off for one session.
+`VULCAN_GUARDS=off` can switch off guard protection for a session; the effect depends on the agent. Do not rely on any guard while it is set. Set it only for the command that needs it.
 
 ## Which agents run them
 

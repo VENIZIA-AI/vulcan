@@ -36,7 +36,7 @@ Most of what an agent creates while it works goes here, inside the project and o
 
 `vulcan project sync` creates `worktrees/`, `clones/`, `cache/`, `reports/` and `prototypes/` under `.agents/local/`. The other folders appear when something first writes to them.
 
-`vulcan project clean` lists what an agent left behind (a dry run) and removes it with `--yes`. Without a scope flag it covers scratch only. `vulcan project doctor` warns about what has outlived its use and about entries it does not know.
+`vulcan project clean` lists what an agent left behind (a dry run) and removes it with `--yes`. Without a scope flag it covers the `tmp` scope only. `vulcan project doctor` warns about what has outlived its use and about entries it does not know.
 
 ## AGENTS.md is routing only
 
@@ -93,7 +93,7 @@ Details:
 - `packages` entries carry `name`, `dir`, `path`, `aliases`, `retired`, and, when set, `type` and `presetType`; `type: "lib"` marks a library other apps import, made by `vulcan package add --lib`.
 - `other` holds folders the layout does not manage, such as docs.
 - `migrationFrom` is the cutover of the migration gate: a date (`2026-11-13`) from which dated Breaking Change entries carry a migration block, or a version (`0.4.5`) from which version folders `changelogs/<X.Y.Z>/` are the changelog and dated files are history.
-- `codemodCommand` is the runner of the project's migration codemods: a bare binary name looked up in `node_modules/.bin`, then fixed words, such as `['tool', 'codemod']`; the default is `['devz', 'codemod']`. A migration names a codemod and never a command.
+- `codemodCommand` is the runner of the project's migration codemods: a bare binary name looked up in `node_modules/.bin`, then fixed words, such as `['tool', 'codemod']`; the default is `['devz', 'codemod']`. Each word may hold only letters, digits, `.`, `_` and `-`, and must start with a letter or digit. A word that is not allowed is an error; it is never dropped. A migration names a codemod and never a command.
 - `datedUntil` is the last date (`YYYY-MM-DD`) a dated changelog file may carry; a later one fails `vulcan check changelog`.
 - `siteUrl` is the address of the project's wiki (`https://wiki.example.com`): https, or http on localhost; no credentials, query, fragment, space or control character. It is stored without its trailing slash. With it, `vulcan migrate plan` prints `Guide: <siteUrl>/changelogs/<version>/upgrade#<id>` under each step of a version folder; without it the plan prints no link.
 

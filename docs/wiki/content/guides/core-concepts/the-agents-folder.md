@@ -17,7 +17,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
 ├── vulcan.manifest.json      tracked   publishing repository only; a temporary copy for older atlas
 ├── plans/                    ignored   plans an agent saved for you
 ├── specs/                    tracked   lane-L cards from plan-a-change (optional)
-├── tmp/                      ignored   scratch for one task
+├── tmp/                      ignored   default scratch folder
 └── local/                    ignored   what an agent creates while it works
     ├── tmp/                            scratch folder of earlier releases
     ├── worktrees/                      git worktrees, one per branch
@@ -63,8 +63,8 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 
 | Folder | Created | Goes when | Taken by |
 |---|---|---|---|
-| `tmp/` | by a release before this one; scratch now goes to `.agents/tmp` | The task ends. `doctor` warns after a day | `vulcan project clean --tmp` (the default) |
-| `worktrees/` | by `sync` | Its branch is merged or gone. `doctor` warns | `vulcan project clean --worktrees` (limits in the [clean reference](/references/commands/clean)) |
+| `tmp/` | by a release before this one; scratch now goes to the configured scratch folder (`.agents/tmp` by default) | The task ends. `doctor` warns after a day | `vulcan project clean --tmp` (the default) |
+| `worktrees/` | by `sync` | See the limits below. `doctor` warns | `vulcan project clean --worktrees` (limits in the [clean reference](/references/commands/clean)) |
 | `clones/` | by `sync` | The research is reported. `doctor` warns after 14 days | `vulcan project clean --clones` |
 | `cache/` | by `sync` | You ask; it rebuilds | `vulcan project clean --cache` |
 | `reports/` | by `sync` | You delete it | `vulcan project clean --reports` |
@@ -73,18 +73,18 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `events/` | on first write | You delete it, or the automatic clean takes the day files past its limits | `vulcan project clean --events` (day files past the limits) |
 | `release-candidates/` | on first write | The release ships | `vulcan project clean --release-candidates`, tagged versions only |
 
-`.agents/tmp` is not a folder of `local/`, so it has no row: `clean --tmp` covers it and `local/tmp/`. It keeps an entry changed in the last day unless you add `--include-fresh`; the same holds for a clone younger than 14 days.
+The scratch folder has no row here. Clean covers the configured scratch folder (`.agents/tmp` by default) and the old `local/tmp/`. Use a folder that holds only scratch. Clean keeps an entry changed in the last day unless you add `--include-fresh`; the same holds for a clone younger than 14 days.
 
 About two of these rows:
 
 - `agents/` holds one folder per agent, `agents/<name>/`: its notes, staged copies and per-session scratch that outlives a session. `doctor` never warns about it.
 - `release-candidates/` holds one folder per version, and `doctor` warns when that version is tagged.
 
-`--all` takes `tmp/`, `worktrees/`, `clones/` and `cache/`. For `reports/`, `prototypes/`, `events/`, `release-candidates/` or the profile, name the flag.
+`--all` takes the configured scratch folder, `local/tmp/`, `worktrees/`, `clones/` and `cache/`. For `reports/`, `prototypes/`, `events/`, `release-candidates/` or the profile, name the flag.
 
-Before any removal, commit and push your work. Then run `vulcan project clean` with the same flags but without `--yes`, and look at what it would remove.
+Commit and push work git tracks, and copy anything else you need, including ignored files, somewhere safe. Check the dry run (`vulcan project clean` with the same flags but without `--yes`). Neither step makes removal risk-free.
 
-`clean` removes a worktree only when its branch is merged into the branch checked out at the project root, into `origin/develop` or into the default branch of origin, or when its branch is gone.
+`--worktrees` can remove worktrees and other folders in `worktrees/`. The checks differ by item, so this is not a backup. Read the limits in the [clean reference](/references/commands/clean), save anything you need elsewhere, and check the dry run before you add `--yes`.
 
 A folder in `release-candidates/` counts only when its name is a version (`1.2.3`, `v1.2.3`, `1.2.3-rc.1`) and a tag of that name exists, with or without the `v`: the folder `1.0.0` is removed when the tag `v1.0.0` exists, and `v1.0.0` when the tag `1.0.0` exists.
 
@@ -94,18 +94,18 @@ The [clean reference](/references/commands/clean) has the details.
 
 In Claude Code you do not have to run `vulcan project clean` for the items below. At most once a day per project, the session-start hook starts a clean in a process of its own, so the session never waits.
 
-The hook reads the stamp `auto-clean.json` and a manifest, and it also writes the stamp: it marks there what was reported and today's date. It removes four things:
+The hook reads the stamp `auto-clean.json` and a manifest, and it also writes the stamp: it marks there what was reported and today's date. The clean process can remove four kinds of item, and records what it removed in the stamp.
 
 | What | When |
 |---|---|
-| `.agents/tmp` and `local/tmp/` entries | older than a day, unless the folder has a `.git` inside it (see below) |
+| Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless the folder has a `.git` inside it (see below) |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
 | Event day files | past `maxAgeDays`, `maxFiles` or `maxSize`; never today's or a later day's |
 | `release-candidates/` folders | whose version is tagged |
 
 The `.git` that keeps an entry can be a folder or a file, at any depth. One inside `node_modules` does not count.
 
-It does not scan `worktrees/` or `clones/`. For those, commit and push your work first. Then run `vulcan project clean --worktrees --clones` without `--yes`, and look at what it would remove. Read the warnings of `vulcan project doctor` too.
+It does not scan `worktrees/` or `clones/`. Before you remove from those: commit and push work git tracks, and copy anything else you need, including ignored files, somewhere safe. Check the dry run (`vulcan project clean --worktrees --clones` without `--yes`). Neither step makes removal risk-free. Read the warnings of `vulcan project doctor` too.
 
 When a run freed some space, the next session prints one line on stderr, such as `vulcan: cleaned 12.0 MB from .agents/local`.
 
@@ -118,7 +118,7 @@ The automatic clean can also remove day files from a shared events folder outsid
 `vulcan project doctor` warns about:
 
 - an entry that has outlived its use (old `tmp/`, a worktree of a merged branch, an old clone, a shipped release candidate), with the command that takes it;
-- an entry directly under `.agents/local/` that is not one it knows. It knows the folders and files of the tree above, and a browser's scratch folders. Put scratch in `.agents/tmp`, what you want to keep in `reports/`, and what one agent keeps for itself in `agents/<name>/`. A script the team relies on does not belong here: put it in the tracked tree (`scripts/`), where it gets review and history;
+- an entry directly under `.agents/local/` that is not one it knows. It knows the folders and files of the tree above, and a browser's scratch folders. Put scratch in the configured scratch folder, what you want to keep in `reports/`, and what one agent keeps for itself in `agents/<name>/`. A script the team relies on does not belong here: put it in the tracked tree (`scripts/`), where it gets review and history;
 - today's event file when it alone is over `board.events.maxSize`.
 
 ## A browser's scratch folders
