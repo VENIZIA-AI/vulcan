@@ -2,13 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
-import {
-  BoardConstants,
-  BoardKinds,
-  BoardSources,
-  BoardStages,
-  BoardStatuses,
-} from './common/index.ts';
+import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
 import type { IBoardEvent } from './common/index.ts';
 
 const PR_FIELDS =
@@ -139,7 +133,6 @@ export class BoardGithub {
         id: id('pr'),
         ts: text({ value: pr.createdAt }),
         kind: BoardKinds.PR,
-        stage: BoardStages.PR_AND_CI,
         actor: author,
         status: BoardStatuses.OPEN,
         summary: `#${number} ${text({ value: pr.title })}`,
@@ -166,7 +159,6 @@ export class BoardGithub {
           id: id(`review-${index}`),
           ts: text({ value: review.submittedAt }),
           kind: BoardKinds.REVIEW,
-          stage: BoardStages.REVIEW,
           actor: RecordValue.isRecord(review.author)
             ? text({ value: review.author.login })
             : 'reviewer',
@@ -185,7 +177,6 @@ export class BoardGithub {
         id: id('merge'),
         ts: merged,
         kind: BoardKinds.MERGE,
-        stage: BoardStages.MERGE,
         actor: author,
         status: BoardStatuses.DONE,
         summary: 'merged',
@@ -196,7 +187,6 @@ export class BoardGithub {
         id: id('closed'),
         ts: closed,
         kind: BoardKinds.PR,
-        stage: BoardStages.PR_AND_CI,
         actor: author,
         status: BoardStatuses.CLOSED,
         summary: 'closed without merge',
@@ -236,7 +226,6 @@ export class BoardGithub {
       id: opts.id(`ci-${opts.index}`),
       ts: at,
       kind: BoardKinds.CI,
-      stage: BoardStages.PR_AND_CI,
       actor: BoardConstants.CI_ACTOR,
       check: name,
       status: FAILED.has(outcome) ? BoardStatuses.FAIL : BoardStatuses.PASS,

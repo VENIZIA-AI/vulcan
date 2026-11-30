@@ -27,7 +27,7 @@ export const WORK_COLUMNS: TWorkColumn[] = [
   'order',
   'code',
   'title',
-  'stage',
+  'step',
   'state',
   'holder',
   'steps',
@@ -46,10 +46,8 @@ export interface IWorkFilter {
   staleOnly: boolean;
 }
 
-/** States where a quiet flow is expected: it waits on the owner, or it is over. */
-const NEVER_STALE: string[] = [BoardStates.YOU, BoardStates.DONE, BoardStates.PARKED];
-/** States whose flows keep their number but sort after the active ones. */
-const SETTLED: string[] = [BoardStates.DONE, BoardStates.PARKED];
+/** States where a quiet flow is expected: it waits on the owner, or is not started. */
+const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
 /** Columns whose first click sorts the largest or newest first. */
 const DESCENDING_FIRST = new Set<TWorkColumn>(['read', 'written', 'updated']);
 const DEFAULT_SORT = 'default';
@@ -78,13 +76,51 @@ export class BoardWork {
     return BoardWork.lastAt({ flow: opts.view.flow }) || opts.view.last.ts;
   }
 
-  /** A flow that does not wait on the owner, is not over, has a step still open and no line for `STALE_HOURS`. */
+  /** The first step still open, as `3: test (2/7)`, its number first; the last one with all done; `undefined` with no steps. */
+  static stepOf(opts: { flow: IBoardFlow }): { at: number; text: string } | undefined {
+    const steps = opts.flow.steps ?? [];
+    const open = steps.findIndex((step) => !step.done);
+    const at = open === -1 ? steps.length : open + 1;
+    const step = steps[at - 1];
+
+    const count = `${at}/${steps.length}`;
+
+    return step === undefined
+      ? undefined
+      : {
+          at,
+          text:
+            step.n === undefined ? `${count}: ${step.text}` : `${step.n}: ${step.text} (${count})`,
+        };
+  }
+
+  /** Who stated the state and how long ago; a state read from the lines says it is a guess. */
+  static saidNote(opts: { flow: IBoardFlow; now: number; t: TTranslate }): string {
+    const { said } = opts.flow;
+
+    if (said === undefined) {
+      return opts.t('st.guessed');
+    }
+
+    const at = BoardTime.statedAt(said);
+
+    return at === undefined
+      ? said.by
+      : `${said.by} · ${BoardTime.ago({ iso: at, now: opts.now, translate: opts.t })}`;
+  }
+
+  /**
+   * A flow with a step still open and no line for `STALE_HOURS`, where that is not expected: it is not over, does not
+   * ask the owner, is not merely planned, and nobody stated that it waits.
+   */
   static isStale(opts: { flow: IBoardFlow; now: number }): boolean {
     const { flow } = opts;
     const last = BoardWork.lastAt({ flow });
 
     return (
+      !flow.closed &&
       !NEVER_STALE.includes(flow.state) &&
+      !(flow.state === BoardStates.WAITING && flow.said !== undefined) &&
       (flow.steps ?? []).some((step) => !step.done) &&
       last !== '' &&
       opts.now - Date.parse(last) >= STALE_MS
@@ -137,7 +173,7 @@ export class BoardWork {
     ].sort();
   }
 
-  /** The work items: no Unsorted, Done only for `DONE_DAYS`, then the filter. */
+  /** The work items: no Unsorted, done only for `DONE_DAYS`, dropped only when filtered for, then the filter. */
   static listOf(opts: { views: IFlowView[]; filter: IWorkFilter; now: number }): IFlowView[] {
     const { filter, now } = opts;
 
@@ -145,7 +181,13 @@ export class BoardWork {
       (view) =>
         view.flow.id !== BoardConstants.UNSORTED &&
         (view.flow.state !== BoardStates.DONE ||
-          BoardTime.isWithin({ iso: view.last.ts, now, days: BoardUiConstants.DONE_DAYS })) &&
+          BoardTime.isWithin({
+            // A flow just stated done may have had no other line for long.
+            iso: [view.last.ts, view.flow.said?.at ?? ''].sort().at(-1) ?? view.last.ts,
+            now,
+            days: BoardUiConstants.DONE_DAYS,
+          })) &&
+        (view.flow.state !== BoardStates.DROPPED || filter.state === BoardStates.DROPPED) &&
         (filter.agent === null || BoardView.involves({ view, name: filter.agent })) &&
         (filter.repo === null || view.flow.repo === filter.repo) &&
         (filter.state === null || view.flow.state === filter.state) &&
@@ -170,8 +212,8 @@ export class BoardWork {
         return flow.title;
       }
 
-      case 'stage': {
-        return opts.view.noWork ? undefined : flow.cur;
+      case 'step': {
+        return BoardWork.stepOf({ flow })?.text;
       }
 
       case 'state': {
@@ -224,15 +266,15 @@ export class BoardWork {
     const byDefault = opts.views
       .map((view) => ({
         view,
-        settled: Number(SETTLED.includes(view.flow.state)),
-        order: view.flow.order ?? Number.POSITIVE_INFINITY,
-        you: Number(view.flow.state === BoardStates.YOU),
+        settled: Number(view.flow.closed),
+        place: view.flow.place ?? Number.POSITIVE_INFINITY,
+        you: Number(view.flow.state === BoardStates.ASK),
         updated: BoardWork.updatedAt({ view }),
       }))
       .sort(
         (left, right) =>
           left.settled - right.settled ||
-          (left.order === right.order ? 0 : left.order < right.order ? -1 : 1) ||
+          (left.place === right.place ? 0 : left.place < right.place ? -1 : 1) ||
           right.you - left.you ||
           right.updated.localeCompare(left.updated),
       )

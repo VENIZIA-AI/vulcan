@@ -27,15 +27,15 @@ describe('the lists of a flow line', () => {
     const result = flow({
       root,
       extra: [
-        '--step-done',
+        '--step',
         'Socket takes the token',
         '--step',
         'Refresh in the network service',
-        '--step-done',
+        '--step',
         'Logout clears the session',
         '--check',
         'Sign in, and the token renews on its own',
-        '--check-done',
+        '--check',
         'Sign out leaves no old session',
         '--app',
         'web-sale',
@@ -50,16 +50,24 @@ describe('the lists of a flow line', () => {
 
     expect(result.code, result.stderr).toBe(0);
 
-    const [line] = EventLog.read({ dir: events(root) }).events;
+    const done = runCli({
+      args: ['flow', 'set', result.stdout.trim(), '--done', '1', '--done', '3', '--done', '5'],
+      cwd: root,
+      env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
+    });
+
+    expect(done.code, done.stderr).toBe(0);
+
+    const line = EventLog.read({ dir: events(root) }).events[1];
 
     expect(line.steps).toEqual([
-      { text: 'Socket takes the token', done: true },
-      { text: 'Refresh in the network service', done: false },
-      { text: 'Logout clears the session', done: true },
+      { text: 'Socket takes the token', done: true, n: 1 },
+      { text: 'Refresh in the network service', done: false, n: 2 },
+      { text: 'Logout clears the session', done: true, n: 3 },
     ]);
     expect(line.checks).toEqual([
-      { text: 'Sign in, and the token renews on its own', done: false },
-      { text: 'Sign out leaves no old session', done: true },
+      { text: 'Sign in, and the token renews on its own', done: false, n: 4 },
+      { text: 'Sign out leaves no old session', done: true, n: 5 },
     ]);
     expect(line.apps).toEqual(['web-sale', 'admin']);
     expect(line.due).toBe('2026-11-08');
@@ -82,7 +90,7 @@ describe('the lists of a flow line', () => {
   test.each([
     ['a step that is blank', ['--step', '   ']],
     ['a step over 200 characters', ['--step', 'x'.repeat(201)]],
-    ['a check over 200 characters', ['--check-done', 'x'.repeat(201)]],
+    ['a check over 200 characters', ['--check', 'x'.repeat(201)]],
     ['an app over 40 characters', ['--app', 'x'.repeat(41)]],
     ['31 steps', Array.from({ length: 31 }, (_, index) => ['--step', `s${index}`]).flat()],
     ['13 apps', Array.from({ length: 13 }, (_, index) => ['--app', `a${index}`]).flat()],
@@ -90,7 +98,7 @@ describe('the lists of a flow line', () => {
     ['a due date that does not exist', ['--due', '2026-02-30']],
     ['a flag with no value', ['--step']],
     ['a text of control characters only', ['--step', '\u0001\u0002']],
-    ['a flag where a list text should be', ['--step', '--step-done', 'x']],
+    ['a flag where a list text should be', ['--step', '--check', 'x']],
     ['a flag where an app name should be', ['--app', '--due']],
   ])('%s is refused, and nothing is written', (_name, extra) => {
     const root = project();
@@ -115,7 +123,7 @@ describe('the lists of a flow line', () => {
 
     for (const extra of [
       ['--step', 'x'],
-      ['--check-done', 'x'],
+      ['--check', 'x'],
       ['--app', 'x'],
       ['--due', '2026-11-08'],
     ]) {
@@ -141,15 +149,7 @@ describe('the usage of the command', () => {
   test('a flow line says its lists, its due day and its tracker id', () => {
     const result = runCli({ args: ['flow'], cwd: project(), env: hermeticEnv() });
 
-    for (const flag of [
-      '--step',
-      '--step-done',
-      '--check',
-      '--check-done',
-      '--app',
-      '--due',
-      '--ref',
-    ]) {
+    for (const flag of ['--step', '--check', '--app', '--due', '--ref']) {
       expect(result.stderr, flag).toContain(flag);
     }
   });

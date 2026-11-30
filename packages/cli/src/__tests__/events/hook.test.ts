@@ -66,8 +66,8 @@ describe('EventHook.map', () => {
     ).toEqual({ type: 'subagent-stop', summary: 'Explore a1-b2' });
   });
 
-  test('Notification: needs-owner for a prompt, nothing for a login that worked; the title, never the message', () => {
-    for (const type of ['permission_prompt', 'idle_prompt', 'elicitation_dialog']) {
+  test('Notification: not an event, whatever its type, title or message', () => {
+    for (const type of ['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'auth_success']) {
       expect(
         map({
           hookEventName: 'Notification',
@@ -75,21 +75,9 @@ describe('EventHook.map', () => {
           title: 'Claude needs you',
           message: 'rm -rf /',
         }),
-      ).toEqual({
-        type: 'needs-owner',
-        summary: 'Claude needs you',
-        notification: type,
-      });
+      ).toBeUndefined();
     }
 
-    expect(map({ hookEventName: 'Notification', notificationType: 'idle_prompt' })).toEqual({
-      type: 'needs-owner',
-      summary: 'idle_prompt',
-      notification: 'idle_prompt',
-    });
-    expect(
-      map({ hookEventName: 'Notification', notificationType: 'auth_success', title: 't' }),
-    ).toBeUndefined();
     expect(map({ hookEventName: 'Notification' })).toBeUndefined();
   });
 
@@ -342,7 +330,7 @@ describe('EventHook.run', () => {
       .map((name) => readFileSync(join(dir, name), 'utf8'))
       .join('');
 
-    expect(text.trim().split('\n')).toHaveLength(4);
+    expect(text.trim().split('\n')).toHaveLength(3);
 
     for (const secret of [...secrets, '/home/me/private', 'secret-dir', '/run/user']) {
       expect(text).not.toContain(secret);
@@ -423,7 +411,7 @@ describe('the hook script', () => {
 });
 
 describe('EventHook.run: the notification type is kept, so a title does not hide where the line came from', () => {
-  test('a needs-owner line from the hook carries its notification type; one written by hand carries none', () => {
+  test('the hook writes none; an old needs-owner line keeps its notification type, one written by hand carries none', () => {
     const root = createProject({
       files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ events: { log: true } }) },
     });
@@ -437,8 +425,23 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
       }),
       env: { VULCAN_ACTOR: 'pnt-vulcan-1' },
     });
+    const dir = join(root, '.agents/local/events');
 
-    expect(written).toMatchObject({
+    expect(written).toBeUndefined();
+    expect(eventsOf({ dir })).toHaveLength(0);
+
+    EventLog.append({
+      dir,
+      event: EventLog.build({
+        type: 'needs-owner',
+        summary: 'Claude needs your permission to use Bash',
+        actor: 'pnt-vulcan-1',
+        source: 'claude-hook',
+        notification: 'permission_prompt',
+      }),
+    });
+
+    expect(eventsOf({ dir })[0]).toMatchObject({
       type: 'needs-owner',
       summary: 'Claude needs your permission to use Bash',
       notification: 'permission_prompt',

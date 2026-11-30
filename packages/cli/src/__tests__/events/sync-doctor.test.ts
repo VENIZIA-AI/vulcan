@@ -16,7 +16,6 @@ const HOOK_EVENTS = [
   'SessionStart',
   'SubagentStart',
   'SubagentStop',
-  'Notification',
   'PostToolUse',
   'Stop',
   'UserPromptSubmit',
@@ -97,7 +96,7 @@ describe('the manifest', () => {
 });
 
 describe('vulcan project sync and the event hooks', () => {
-  test('log: true installs one entry per event, SendMessage, TodoWrite, Bash and the edit tools only on PostToolUse, fast and fail-open', () => {
+  test('log: true installs one entry per event, SendMessage, Bash and the edit tools only on PostToolUse, fast and fail-open', () => {
     const root = projectWith({ events: '{ log: true }' });
     const result = sync({ root });
 
@@ -107,21 +106,28 @@ describe('vulcan project sync and the event hooks', () => {
 
     expect(found.map((item) => item.name).sort()).toEqual([...HOOK_EVENTS].sort());
     expect(found.find((item) => item.name === 'PostToolUse')?.entry.matcher).toBe(
-      'SendMessage|TodoWrite|Bash|Write|Edit|MultiEdit|NotebookEdit',
+      'SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit',
     );
 
     for (const { entry, name } of found) {
-      const [hook] = entry.hooks;
-
-      expect(hook.timeout).toBe(name === 'Stop' ? 10 : 5);
-      expect(hook.command).toEndWith('exit 0');
+      for (const hook of entry.hooks) {
+        expect(hook.timeout).toBe(name === 'Stop' ? 10 : 5);
+        expect(hook.command).toEndWith('exit 0');
+      }
     }
+
+    const startCommands = found
+      .filter((item) => item.name === 'SessionStart')
+      .flatMap((item) => item.entry.hooks.map((hook) => hook.command));
+
+    expect(startCommands.some((command) => command.includes(HOOK))).toBe(true);
+    expect(startCommands.some((command) => command.includes(CONTEXT_HOOK))).toBe(true);
 
     expect(sync({ root }).code).toBe(0);
     expect(eventEntries({ root })).toHaveLength(HOOK_EVENTS.length);
   });
 
-  test('an old install, whose PostToolUse entry has no matcher and which has a Stop entry that ran the event script, is replaced by the new one: a matcher for SendMessage, TodoWrite, Bash and the edit tools, and the board Stop hook', () => {
+  test('an old install, whose PostToolUse entry has no matcher and which has a Stop entry that ran the event script, is replaced by the new one: a matcher for SendMessage, Bash and the edit tools, no Notification entry, and the board Stop hook', () => {
     const root = projectWith({ events: '{ log: true }' });
 
     sync({ root });
@@ -135,6 +141,9 @@ describe('vulcan project sync and the event hooks', () => {
       );
 
       delete entry.matcher;
+      settings.hooks.Notification = [
+        { hooks: [{ type: 'command', command: entry.hooks[0].command, timeout: 5 }] },
+      ];
       settings.hooks.Stop = [
         { hooks: [{ type: 'command', command: entry.hooks[0].command, timeout: 5 }] },
       ];
@@ -142,13 +151,15 @@ describe('vulcan project sync and the event hooks', () => {
     }
 
     expect(eventEntries({ root }).find((item) => item.name === 'Stop')).toBeDefined();
+    expect(eventEntries({ root }).find((item) => item.name === 'Notification')).toBeDefined();
     expect(sync({ root }).code).toBe(0);
 
     const after = eventEntries({ root });
 
     expect(after.filter((item) => item.name === 'PostToolUse')).toHaveLength(1);
+    expect(after.filter((item) => item.name === 'Notification')).toHaveLength(0);
     expect(after.find((item) => item.name === 'PostToolUse')?.entry.matcher).toBe(
-      'SendMessage|TodoWrite|Bash|Write|Edit|MultiEdit|NotebookEdit',
+      'SendMessage|Bash|Write|Edit|MultiEdit|NotebookEdit',
     );
     // The old Stop entry ran the event script; the one now installed is the board's own, and there is only one.
     const stops = after.filter((item) => item.name === 'Stop');

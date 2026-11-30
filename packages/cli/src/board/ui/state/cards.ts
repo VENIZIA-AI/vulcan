@@ -69,7 +69,7 @@ export class BoardCards {
     return {
       now: BoardCards.sentenceOf({ text: flow.next ?? flow.why }),
       waiting:
-        flow.state === 'you' || flow.state === 'blocked'
+        flow.state === 'ask' || flow.state === 'waiting'
           ? (flow.next ?? view.lastAsk?.summary)
           : undefined,
       steps: count(flow.steps),

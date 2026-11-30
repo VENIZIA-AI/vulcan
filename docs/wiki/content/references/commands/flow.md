@@ -1,0 +1,154 @@
+---
+title: vulcan flow
+description: Keep the board true - make a flow, state where it is, tick its steps, ask the owner, and find out why a commit was refused.
+---
+
+# vulcan flow
+
+A **flow** is one piece of work on [the board](/references/commands/board): a title, steps and a state. The board shows what you state and guesses nothing. Every command here starts with `bun node_modules/.bin/vulcan`.
+
+## The states
+
+`vulcan flow set <id> <state>` states where a flow is. Only a newer statement changes it: a commit, a merge or a deploy is shown on the timeline and changes nothing.
+
+| State | Meaning | A commit passes | The flow is over |
+|---|---|---|---|
+| `todo` | planned, not started | no | no |
+| `doing` | being worked on now | yes | no |
+| `waiting` | paused, or waiting for something else | no | no |
+| `ask` | waiting for the owner to answer | yes | no |
+| `done` | all of it is live | no | yes |
+| `dropped` | will not be done | no | yes |
+
+A new flow is `todo`. A flow with no stated state, made by an earlier release, is still read from its lines, and the page says its state is a guess.
+
+## Who writes
+
+The session that works on a flow states it itself, also when another session made the flow: find its id on the board and run `vulcan flow set` on it. Do not make a second flow for the same work. A project may agree on its own way of working.
+
+| What is true | Say it with |
+|---|---|
+| ready, and someone else checks next | `waiting` (or `doing`) with `--next "ready, X checks it next"` |
+| blocked on someone | `waiting --next "blocked on X by Y"` |
+| the owner has to decide | `ask --next "<question>"` |
+
+Long evidence, hashes and logs belong in a report, not on the board. Two commands that change the same flow at the same time can lose one change: each writes the whole line from what it read. A command that sees such a line after writing fails and says so: read the flow again and run what is missing. It does not repeat the change itself. The report can be false (the other writer may already have seen this line), and it cannot see a line that is written after it looked. A change of steps does not undo a state stated in the meantime: the newest statement holds.
+
+A statement carries the time it was made. One whose time is before 1970 or in or after the year 9999 can refuse a commit and never open one: `todo`, `waiting`, `done` or `dropped` holds only when the flow has no statement with a good time (of two such, the later line holds), and the page shows no age for it. `doing` or `ask` with such a time is ignored, so the flow is read from its other lines and a question stated that way is not shown: state it again with `vulcan flow set`. An older `ask` with a good time stays until a newer good statement answers it.
+
+## Tasks
+
+Each example uses the id the first one printed.
+
+### Start a piece of work
+
+```sh
+vulcan flow add --title "Sign in with a token" --step "Token" --step "Refresh" --step "Tests"
+vulcan flow set VULZ-ACME-1 doing
+```
+
+### Change the order
+
+The board keeps one list of the open flows. Flows the list does not name come after those it names, by the number in their id (then by the id), so a new flow of the project goes last; `done` and `dropped` ones leave the list. Before the first move, flows with an order number of an earlier release come first, by that number. Flows to do or being done are numbered; one that waits or asks keeps its place without a number. A move writes the whole list, and the command prints it. A flow that was done or dropped and is stated open again takes its earlier place while the list still names it, else the place its number gives it. The command reads no pull requests: a flow that only GitHub or GitLab shows as merged still has a number in the printed order and none on the page. Two moves at once both stay in the order: a move that finds an order line it did not work with is made again on the newest one. When both asked for the same place, or moved the same flow, the one made again last takes it, even if the other was written later. The order a command printed may have changed since: read the list again if the place matters. If a move cannot settle it fails and says what it wrote.
+
+```sh
+vulcan flow add --title "Docs for the token"
+vulcan flow set VULZ-ACME-2 --top
+vulcan flow set VULZ-ACME-2 --after VULZ-ACME-1
+vulcan flow set VULZ-ACME-2 --end
+```
+
+### Finish a step
+
+Every step and check has a number. One sequence runs over both, VULCAN gives it, and a number that was given is not given again. `flow add` and `flow set` print the numbers, the board and the reminder show them. Name an item by its number, or by the full id `VULZ-ACME-1.2`.
+
+```sh
+vulcan flow set VULZ-ACME-1 --done 1
+vulcan flow set VULZ-ACME-1 --open 1
+```
+
+### Add a step, or remove one that is no longer needed
+
+`--step` and `--check` add an item with the next number. `--drop` removes one; the earlier lines of the log keep it. Do not mark a step done to get rid of it. A done flow takes an open step only with a new state, such as `doing`, in the same command.
+
+```sh
+vulcan flow set VULZ-ACME-1 --step "Logout"
+vulcan flow set VULZ-ACME-1 --drop 4
+```
+
+A line of an earlier release carries no numbers: its items are numbered by their place, steps first, and the first command of this release stores those numbers. While projects that share an events folder run different releases, a line an earlier release writes drops the numbers, so a number may then name another item, and once every line that used a higher number has been removed by the age limit it can be given again: upgrade them together.
+
+### Ask the owner, then record the answer
+
+`ask` needs the question in `--next`.
+
+```sh
+vulcan flow set VULZ-ACME-1 ask --next "Keep the old cookie, yes or no?"
+vulcan flow set VULZ-ACME-1 doing --next "No cookie: remove it"
+```
+
+### Pause the work
+
+```sh
+vulcan flow set VULZ-ACME-1 waiting --next "Waiting for the new key"
+```
+
+### A part is deployed
+
+Nothing changes: the flow stays `doing` until all of it is live. Log the deploy for the timeline and tick the step.
+
+```sh
+vulcan flow set VULZ-ACME-1 doing --done 2
+vulcan event add --type deploy --flow VULZ-ACME-1 --summary "refresh is live"
+```
+
+### Change the title or another field
+
+Only what you give changes. An empty value clears a field (not the title).
+
+```sh
+vulcan flow set VULZ-ACME-1 --title "Sign in with a short token" --why "Cookies leak" --due 2026-12-01
+vulcan flow set VULZ-ACME-1 --due ""
+```
+
+### What writes a line it need not
+
+A `--title` or another field set to the value it has, after the last step of a flow was removed, still writes a line. A done flow whose newest line, from an earlier release, has an open step refuses a change of its title alone: state it `doing`, or finish the step, in the same command.
+
+### Close it
+
+`done` is refused while a step is open, and lists the open ones. Work that will not be done is `dropped`.
+
+```sh
+vulcan flow set VULZ-ACME-1 done --done 1 --done 3
+vulcan flow set VULZ-ACME-1 dropped --next "Replaced by the vendor's sign-in"
+```
+
+## A commit was refused (V-P-13)
+
+In a project that logs events, `git commit`, `gh pr create` and `glab mr create` need a flow:
+
+- the branch names it, such as `feature/VULZ-ACME-1-sign-in`, or
+- the message or the body carries `Flow: VULZ-ACME-1`, or
+- a flow this session wrote is in `doing` or `ask`.
+
+If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event#a-commit-or-a-pull-request-needs-a-flow).
+
+## Refusals
+
+A refused command exits `2`, writes nothing and says what to run (two cases write and still exit `2`: a change that may have met another one, and a move that did not settle; the message says which): a text over its limit (title, why and next 200 characters, context 600, a step or check 200), a number that no step or check has, `ask` without `--next`, `done` with open steps, an unknown state or flow.
+
+## What reminds you
+
+In Claude Code, with the event log on:
+
+- **A line at each prompt and session start**, also after a compaction: your flow, its state, its current step and the command. With no open flow it says how to start one. A flow in `ask` says to record the answer.
+- **One reminder at the end of a turn**, when you edited files more than 30 minutes after your last flow line and your last reminder.
+- **A refused commit** until a flow is found (above).
+
+Nothing checks that what you state is true, notices a question asked only in chat, or sees files changed by shell commands. Other tools have the refused commit and the error messages only.
+
+## See also
+
+- [vulcan event](/references/commands/event) - the log under the board
+- [vulcan board show](/references/commands/board) - the page

@@ -345,3 +345,49 @@ frontmatter-one-reader:
     steps:
       - 'Pin the earlier packages, remove the CRLF conversion you added, and take the spaces and tabs off the `---` lines: earlier releases do not read a block opened with them, and `okf` and the doctor do not read one closed with them.'
   data: 'The upgrade rewrites no file. In a long file whose block is now read (spaces or tabs after `---`, or an empty block), `vulcan okf gen` and `vulcan project sync` move its contents list below the block, and `vulcan okf check --strict` names it until then.'
+flow-set-state:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'State where each flow you work on is: `bun node_modules/.bin/vulcan flow set <id> doing` before work (without it a commit is refused unless the branch or `Flow: <id>` names the flow), `ask --next "<question>"` for a question to the owner, `done` when all of it is live, `dropped` when it will not be done.'
+      - 'In scripts, prompts and rules of yours, replace `vulcan event add --type needs-owner --flow <id> --summary "<question>"` with `vulcan flow set <id> ask --next "<question>"`, and `event add --type decision --flow <id>` with `flow set <id> doing`, `waiting` or `dropped`.'
+      - 'A script that writes a flow title, reason or next step longer than 200 characters, a context longer than 600 or a ref longer than 120 now exits 2: shorten the text.'
+      - 'An `event add --type needs-owner` or `decision` with no `--flow` is refused too when the branch names the flow: use `flow set <id>`.'
+      - 'Name a step or check by its number: `flow add` and `flow set` print the numbers, and `flow set <id> --done <number>`, `--open <number>` and `--drop <number>` use them. A script that passed a text reads the number from that output. `--step` and `--check` only add.'
+      - 'The board has no stages; its states are ask, doing, waiting, todo, done and dropped. A flow with no stated state is shown as a guess from its lines.'
+      - 'Upgrade every project that writes to one shared events folder together: an earlier release does not read the stated state, and a line it writes drops the numbers of the steps, so a number may then name another step, and one that was used can be given again.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`: it ignores the stated state and reads the flows from their lines. A flow whose last step was removed shows its older steps again, because the earlier release reads an empty list as no list.'
+      - 'Put back the `event add` lines you replaced.'
+      - 'An earlier release ignores the numbers of the steps: its commands name a step by text.'
+  data: 'No line of the log is rewritten. Lines written by this release carry `said` and `removed`, and `n` on each step and check with `used` on the line, which earlier releases ignore.'
+flow-queue-order:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'In scripts, prompts and rules of yours, replace `vulcan flow step --flow <id> --done "<step>"` (and `event step`) with `vulcan flow set <id> --done <number of the step>`, `--todo "<step>"` with `--open <number>` (a new step: `--step "<step>"`), and `--next` or `--context` with the same flag of `flow set`.'
+      - 'Replace `flow add --flow <id> ...` with `flow set <id> ...` (`--title`, `--why`, `--context`, `--next`, `--step`, `--check`, `--app`, `--due`, `--ref`). `flow set` adds the steps, checks and apps you give and keeps the rest, where `flow add --flow` replaced the lists and dropped the fields left out: remove an item with `--drop <number>`, clear a field with an empty value, and open a done step again with `--open <number>`.'
+      - '`flow set` always needs the flow id: it does not take it from the branch as `flow step` did. A `--done` number that no step or check has is refused. `--order none` has no replacement: a flow is moved, not unnumbered.'
+      - 'Upgrade every project that writes to one shared events folder together: an earlier release does not read the order lines, and a step or an order number it leaves out of the newest line of a flow may be missing from the board.'
+      - 'Flows the order does not name now follow by the number in their id, not by when they began: move one with `flow set <id> --top`, `--after <id>` or `--end` where the new place is wrong.'
+      - 'Replace `--order <n>` with `flow set <id> --top`, `--after <id>` or `--end`. A number an earlier release wrote orders the flows until the first move.'
+      - 'Instead of `--step-done` or `--check-done`, add the step and then set it done with `flow set <id> --done <number>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and put the earlier commands back. It counts a `queue` line as a line it cannot read and shows no order for the moves; the `--order` numbers written before apply again.'
+  data: 'No line of the log is rewritten. A move writes a new `queue` line, which earlier releases skip.'
+flow-one-reminder:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync` in every clone: it changes the Claude Code hooks it installed.'
+      - 'A task list of your tool no longer becomes the steps of a flow: add and tick steps with `vulcan flow set <id> --step "<text>"` and `--done <number>`.'
+      - 'A rule or prompt of yours that relies on the earlier Stop holds (after a commit, a merge, or two quiet hours) states the flow itself: `vulcan flow set <id> <state>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync` again.'
+  data: 'No line of the log is rewritten; the lines the removed hooks wrote are read as before.'

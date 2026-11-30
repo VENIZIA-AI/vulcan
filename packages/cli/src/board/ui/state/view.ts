@@ -7,13 +7,22 @@ import { BoardTime } from './time.ts';
 
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {
-  /** Older first; lines of one moment by stage. */
+  /** Older first; lines of one moment keep their order. */
   static byTime(left: IBoardEvent, right: IBoardEvent): number {
-    if (left.ts !== right.ts) {
-      return left.ts < right.ts ? -1 : 1;
+    if (left.ts === right.ts) {
+      return 0;
     }
 
-    return left.stage - right.stage;
+    return left.ts < right.ts ? -1 : 1;
+  }
+
+  /** What a flow that asks the owner asks: its next step where the state is stated, else the line that asked. */
+  static askOf(opts: { view: IFlowView | undefined }): string | undefined {
+    const { view } = opts;
+
+    return view?.lastAsk === undefined
+      ? undefined
+      : ((view.flow.said === undefined ? undefined : view.flow.next) ?? view.lastAsk.summary);
   }
 
   /** Whether an agent holds the flow or has a line in it. */
@@ -94,11 +103,19 @@ export class BoardView {
           .at(-1);
         const youFlow = flows.find(
           (view) =>
-            view.flow.state === 'you' &&
-            view.evs.findLast((event) => event.actor !== data.owner)?.actor === name,
+            view.flow.state === 'ask' &&
+            (view.flow.said?.by ??
+              view.evs.findLast((event) => event.actor !== data.owner)?.actor) === name,
         );
-        const blockedFlow = flows.find((v) => v.flow.state === 'blocked' && v.holder === name);
-        const runFlow = flows.find((v) => v.flow.state === 'running' && v.holder === name);
+        // Only the rules of the lines block an agent: a failed check on a flow nobody stated a state for.
+        const blockedFlow = flows.find(
+          (v) =>
+            v.flow.said === undefined &&
+            v.flow.state === 'waiting' &&
+            !v.flow.closed &&
+            v.holder === name,
+        );
+        const runFlow = flows.find((v) => v.flow.state === 'doing' && v.holder === name);
         const lastAt =
           [doc?.checkedAt, lastLine?.ts]
             .filter((one) => one !== undefined)
@@ -114,7 +131,7 @@ export class BoardView {
           n: name,
           lastAt,
           st,
-          ...(st === 'you' && youFlow?.lastAsk ? { ask: youFlow.lastAsk.summary } : {}),
+          ...(st === 'you' && youFlow?.lastAsk ? { ask: BoardView.askOf({ view: youFlow }) } : {}),
           flow: (blockedFlow ?? youFlow)?.flow.id ?? runFlow?.flow.id ?? lastLine?.flowId ?? null,
           ...said,
           key: `${lastLine?.id ?? lastLine?.ts ?? ''}|${doc?.checkedAt ?? ''}|${doc?.current ?? ''}`,
@@ -159,7 +176,18 @@ export class BoardView {
     let said: Pick<IAgentRow, 'text' | 'ts' | 'approx'>;
 
     if (st === 'you' && youFlow?.lastAsk) {
-      said = line(youFlow.lastAsk, `${translate('chờ anh: ')}${youFlow.lastAsk.summary}`);
+      const asked = line(
+        youFlow.lastAsk,
+        `${translate('chờ anh: ')}${BoardView.askOf({ view: youFlow })}`,
+      );
+
+      // A stated question began when it was stated: the line shown may be a later one that repeats it.
+      const stated = youFlow.flow.said;
+
+      said = {
+        ...asked,
+        ts: stated === undefined ? asked.ts : (BoardTime.statedAt(stated) ?? null),
+      };
     } else if (doc?.current && (!lastLine || time(doc.checkedAt) > time(lastLine.ts))) {
       said = { text: doc.current, ts: doc.since, approx: false };
     } else if (lastLine) {

@@ -25,14 +25,21 @@ const cli = (opts: { root: string; args: string[] }) =>
   });
 const linesOf = (root: string) => EventLog.read({ dir: join(root, '.agents/local/events') }).events;
 
+const set = (opts: { root: string; args: string[] }) =>
+  runCli({
+    args: ['flow', 'set', ...opts.args],
+    cwd: opts.root,
+    env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
+  });
+
 const branch = (opts: { root: string; name: string }): void => {
   mkdirSync(join(opts.root, '.git'), { recursive: true });
   writeFileSync(join(opts.root, '.git/HEAD'), `ref: refs/heads/${opts.name}\n`);
 };
 
 describe('a flow line with no --flow is always a new flow', () => {
-  const open = (root: string): string =>
-    cli({
+  const open = (root: string): string => {
+    const id = cli({
       root,
       args: [
         'add',
@@ -44,10 +51,15 @@ describe('a flow line with no --flow is always a new flow', () => {
         'the reason',
         '--step',
         'one',
-        '--step-done',
+        '--step',
         'two',
       ],
     }).stdout.trim();
+
+    set({ root, args: [id, '--done', '2'] });
+
+    return id;
+  };
 
   test('on a branch named after an open flow it makes a new flow and leaves the open one as it was', () => {
     const root = project();
@@ -67,11 +79,12 @@ describe('a flow line with no --flow is always a new flow', () => {
 
     expect(flows.map((line) => [line.flowId, line.summary])).toEqual([
       [first, 'First flow'],
+      [first, 'First flow'],
       [second, 'Second flow'],
     ]);
-    expect(flows[0]?.steps).toEqual([
-      { text: 'one', done: false },
-      { text: 'two', done: true },
+    expect(flows[1]?.steps).toEqual([
+      { text: 'one', done: false, n: 1 },
+      { text: 'two', done: true, n: 2 },
     ]);
   });
 
@@ -86,42 +99,37 @@ describe('a flow line with no --flow is always a new flow', () => {
     );
   });
 
-  test('an explicit --flow still updates that flow, and the other lines still follow the branch', () => {
+  test('flow set updates the flow it names, and the other lines still follow the branch', () => {
     const root = project();
     const first = open(root);
 
     branch({ root, name: `feature/${first}-first` });
-    cli({
+    const renamed = set({
       root,
-      args: [
-        'add',
-        '--type',
-        'flow',
-        '--flow',
-        first,
-        '--title',
-        'First flow, renamed',
-        '--step-done',
-        'one',
-      ],
+      args: [first, '--title', 'First flow, renamed', '--done', '1'],
     });
+
+    expect(renamed.code, renamed.stderr).toBe(0);
     cli({ root, args: ['add', '--type', 'commit', '--summary', 'a commit'] });
 
     const lines = linesOf(root);
 
     expect(lines.filter((line) => line.type === 'flow').map((line) => line.summary)).toEqual([
       'First flow',
+      'First flow',
       'First flow, renamed',
     ]);
     expect(lines.find((line) => line.type === 'commit')?.flowId).toBe(first);
   });
 
-  test('the step command still names the flow of the branch', () => {
+  test('flow set does not take the flow of the branch: the id is required', () => {
     const root = project();
     const first = open(root);
 
     branch({ root, name: `feature/${first}-first` });
-    expect(cli({ root, args: ['step', '--done', 'one'] }).code).toBe(0);
-    expect(linesOf(root).at(-1)?.steps?.[0]).toEqual({ text: 'one', done: true });
+    const before = linesOf(root).length;
+
+    expect(set({ root, args: ['--done', 'one'] }).code).toBe(2);
+    expect(linesOf(root)).toHaveLength(before);
   });
 });

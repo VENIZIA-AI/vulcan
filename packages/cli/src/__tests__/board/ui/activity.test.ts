@@ -106,7 +106,6 @@ describe('a message not replied yet: delivered when the receiver logged it', () 
     flowId: 'F-1',
     ts: commit.ts,
     kind: 'msg',
-    stage: -1,
     actor: 'web-lead',
     to: 'api-lead',
     summary: 'ready?',

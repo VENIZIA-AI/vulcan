@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { join } from 'node:path';
-import { EventHook, EventLog, FlowState, FlowSteps } from '../../events/index.ts';
+import { EventHook, EventLog, FlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -31,8 +31,15 @@ const cli = (opts: { root: string; args: string[] }) =>
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1', CLAUDE_CODE_SESSION_ID: SESSION },
   });
-const open = (root: string): string =>
-  cli({
+const flow = (opts: { root: string; args: string[] }) =>
+  runCli({
+    args: ['flow', ...opts.args],
+    cwd: opts.root,
+    env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1', CLAUDE_CODE_SESSION_ID: SESSION },
+  });
+
+const open = (root: string): string => {
+  const id = cli({
     root,
     args: [
       'add',
@@ -48,7 +55,7 @@ const open = (root: string): string =>
       'review',
       '--due',
       '2026-12-01',
-      '--step-done',
+      '--step',
       'Token',
       '--step',
       'Refresh',
@@ -61,50 +68,43 @@ const open = (root: string): string =>
     ],
   }).stdout.trim();
 
-describe('vulcan flow step', () => {
+  flow({ root, args: ['set', id, '--done', '1'] });
+
+  return id;
+};
+
+describe('vulcan flow set: what it does not name stays', () => {
+  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
+
   test('changes one step and keeps every other field of the flow line', () => {
     const root = project();
     const id = open(root);
-    const done = cli({ root, args: ['step', '--flow', id, '--done', 'Refresh'] });
+
+    expect(set(root, id, '--done', '2').code).toBe(0);
+
     const last = linesOf(root).at(-1);
 
-    expect(done.code).toBe(0);
     expect(last?.type).toBe('flow');
     expect(last?.summary).toBe('Sign in');
     expect(last?.flowId).toBe(id);
     expect(last?.steps).toEqual([
-      { text: 'Token', done: true },
-      { text: 'Refresh', done: true },
+      { text: 'Token', done: true, n: 1 },
+      { text: 'Refresh', done: true, n: 2 },
     ]);
     expect(last?.why).toBe('Users cannot sign in');
     expect(last?.context).toBe('Half done');
     expect(last?.next).toBe('review');
     expect(last?.due).toBe('2026-12-01');
-    expect(last?.checks).toEqual([{ text: 'Signs in', done: false }]);
+    expect(last?.checks).toEqual([{ text: 'Signs in', done: false, n: 3 }]);
     expect(last?.apps).toEqual(['web']);
     expect(last?.ref).toBe('TRK-9');
   });
 
-  test('--todo reopens a step, and a step that is not there is added; repeating one adds no line of its own meaning', () => {
+  test('--next alone is a line, and the steps stay', () => {
     const root = project();
     const id = open(root);
 
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Token'] });
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Logout'] });
-
-    expect(linesOf(root).at(-1)?.steps).toEqual([
-      { text: 'Token', done: false },
-      { text: 'Refresh', done: false },
-      { text: 'Logout', done: false },
-    ]);
-  });
-
-  test('--next and --context alone are a line, and the steps stay', () => {
-    const root = project();
-    const id = open(root);
-    const result = cli({ root, args: ['step', '--flow', id, '--next', 'merge it'] });
-
-    expect(result.code).toBe(0);
+    expect(set(root, id, '--next', 'merge it').code).toBe(0);
     expect(linesOf(root).at(-1)?.next).toBe('merge it');
     expect(linesOf(root).at(-1)?.steps).toHaveLength(2);
   });
@@ -113,75 +113,39 @@ describe('vulcan flow step', () => {
     const root = project();
     const id = open(root);
     const before = linesOf(root).length;
-    const result = cli({ root, args: ['step', '--flow', id, '--done', 'Token'] });
+    const result = set(root, id, '--done', '1');
 
-    expect(result.code).toBe(0);
+    expect(result.code, result.stderr).toBe(0);
     expect(result.stdout.trim()).toBe(linesOf(root).at(-1)?.id as string);
     expect(linesOf(root)).toHaveLength(before);
-    cli({ root, args: ['step', '--flow', id, '--next', 'review'] });
+    expect(set(root, id, '--next', 'review').code).toBe(0);
     expect(linesOf(root)).toHaveLength(before);
   });
 
-  test('a step of 201 characters and a 31st step are refused, not cut', () => {
+  test('a 31st step is refused, not cut', () => {
     const root = project();
     const id = open(root);
-    const long = cli({ root, args: ['step', '--flow', id, '--todo', 'x'.repeat(201)] });
+    const more = Array.from({ length: 28 }, (_, at) => ['--step', `s${at}`]).flat();
+    const full = set(root, id, ...more);
+    const many = set(root, id, '--step', 'one too many');
 
-    expect(long.code).not.toBe(0);
-    expect(long.stderr).toContain('200');
-
-    const full = cli({
-      root,
-      args: [
-        'add',
-        '--type',
-        'flow',
-        '--flow',
-        id,
-        '--title',
-        'Sign in',
-        ...Array.from({ length: 30 }, (_, at) => ['--step', `s${at}`]).flat(),
-      ],
-    });
-    const many = cli({ root, args: ['step', '--flow', id, '--todo', 'one too many'] });
-
-    expect(full.code).toBe(0);
-    expect(many.code).not.toBe(0);
-    expect(many.stderr).toContain('at most 30');
+    expect(full.code, full.stderr).toBe(0);
+    expect(many.code).toBe(2);
+    expect(many.stderr).toContain('at most 30 steps, got 31');
     expect(linesOf(root).at(-1)?.steps).toHaveLength(30);
   });
 
-  test('--json and a blank --next are refused', () => {
+  test('--json is refused, and nothing is written', () => {
     const root = project();
     const id = open(root);
+    const before = linesOf(root).length;
 
-    expect(cli({ root, args: ['step', '--flow', id, '--done', 'Token', '--json'] }).code).not.toBe(
-      0,
-    );
-    expect(cli({ root, args: ['step', '--flow', id, '--next', '  '] }).code).not.toBe(0);
+    expect(set(root, id, '--done', '2', '--json').code).toBe(2);
+    expect(linesOf(root)).toHaveLength(before);
   });
 
-  test.each([
-    [['step', '--flow', 'VULZ-ACME-1'], 'needs'],
-    [['step', '--flow', 'VULZ-ACME-1', '--done', 'a', '--todo', 'b'], 'not both'],
-    [['step', '--flow', 'VULZ-ACME-1', '--done', ''], 'text'],
-    [['step', '--flow', 'VULZ-ACME-1', '--done', 'a', '--title', 'x'], 'does not take'],
-    [['step', '--flow', 'VULZ-ACME-1', '--step', 'a'], 'usage'],
-  ])('%j is refused', (args, word) => {
+  test('a flow with no flow line is refused', () => {
     const root = project();
-    const result = cli({ root, args });
-
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toContain(word);
-    expect(linesOf(root)).toHaveLength(0);
-  });
-
-  test('a flow with no flow line, and a flow that does not exist, say what to run', () => {
-    const root = project();
-    const unknown = cli({ root, args: ['step', '--flow', 'VULZ-ACME-7', '--done', 'a'] });
-
-    expect(unknown.code).not.toBe(0);
-    expect(unknown.stderr).toContain('no flow VULZ-ACME-7');
 
     EventLog.append({
       dir: dirOf(root),
@@ -194,136 +158,65 @@ describe('vulcan flow step', () => {
       }),
     });
 
-    const bare = cli({ root, args: ['step', '--flow', 'VULZ-ACME-7', '--done', 'a'] });
+    const bare = set(root, 'VULZ-ACME-7', '--done', 'a');
 
-    expect(bare.code).not.toBe(0);
-    expect(bare.stderr).toContain('has no flow line yet');
+    expect(bare.code).toBe(2);
+    expect(bare.stderr).toContain('VULZ-ACME-7');
+    expect(linesOf(root)).toHaveLength(1);
   });
 });
 
-describe('FlowSteps', () => {
-  const steps = [
-    { text: 'a', done: false },
-    { text: 'b', done: true },
-  ];
+describe('the removed flow step', () => {
+  test.each([
+    [['step', '--flow', 'VULZ-ACME-1']],
+    [['step', '--flow', 'VULZ-ACME-1', '--done', 'a', '--todo', 'b']],
+    [['step', '--flow', 'VULZ-ACME-1', '--done', '']],
+    [['step', '--flow', 'VULZ-ACME-1', '--done', 'a', '--title', 'x']],
+    [['step', '--flow', 'VULZ-ACME-1', '--step', 'a']],
+  ])('%j is refused and names flow set', (args) => {
+    const root = project();
+    const result = cli({ root, args });
 
-  test('withStep sets, reopens and appends, matching the text as the log keeps it', () => {
-    expect(FlowSteps.withStep({ steps, text: ' a ', done: true })[0]).toEqual({
-      text: 'a',
-      done: true,
-    });
-    expect(FlowSteps.withStep({ steps, text: 'b', done: false })[1]).toEqual({
-      text: 'b',
-      done: false,
-    });
-    expect(FlowSteps.withStep({ steps, text: 'c', done: false })).toHaveLength(3);
-  });
-
-  test('isSame compares text, state and order', () => {
-    expect(FlowSteps.isSame({ first: steps, second: [...steps] })).toBe(true);
-    expect(FlowSteps.isSame({ first: steps, second: [...steps].reverse() })).toBe(false);
-    expect(FlowSteps.isSame({ first: steps, second: steps.slice(0, 1) })).toBe(false);
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain('flow set');
+    expect(linesOf(root)).toHaveLength(0);
   });
 });
 
-describe('the TodoWrite mirror', () => {
-  const call = (opts: {
-    root: string;
-    todos: unknown[];
-    env?: Record<string, string>;
-    extra?: Record<string, unknown>;
-    now?: number;
-  }) =>
+describe('the flow a hook writes a commit on', () => {
+  const call = (opts: { root: string; extra?: Record<string, unknown>; now?: number }) =>
     EventHook.run({
       root: opts.root,
       input: wire({
         hookEventName: 'PostToolUse',
-        toolName: 'TodoWrite',
+        toolName: 'Bash',
         sessionId: SESSION,
         cwd: opts.root,
-        toolInput: { todos: opts.todos },
+        toolInput: { command: 'git commit -m x' },
         ...opts.extra,
       }),
-      env: { VULCAN_ACTOR: 'pnt-vulcan-1', ...opts.env },
-      isOver: FlowState.isOver,
+      env: { VULCAN_ACTOR: 'pnt-vulcan-1' },
+      activity: 'commit',
+      isOver: FlowState.isClosed,
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
-  const task = (content: string, status = 'pending') => ({ content, status, activeForm: 'x' });
-
-  test('a task that is not a step is added, a completed one marks its step done, the rest copied forward', () => {
-    const root = project();
-    const id = open(root);
-    const line = call({
-      root,
-      todos: [task('Refresh', 'completed'), task('Docs'), task('Done already', 'completed')],
-    });
-
-    expect(line?.flowId).toBe(id);
-    expect(line?.source).toBe('claude-hook');
-    expect(line?.steps).toEqual([
-      { text: 'Token', done: true },
-      { text: 'Refresh', done: true },
-      { text: 'Docs', done: false },
-      { text: 'Done already', done: true },
-    ]);
-    expect(line?.why).toBe('Users cannot sign in');
-    expect(line?.checks).toEqual([{ text: 'Signs in', done: false }]);
-    expect(line?.ref).toBe('TRK-9');
-  });
-
-  test('nothing is removed and no step is reopened, so what event step wrote stays', () => {
-    const root = project();
-    const id = open(root);
-
-    cli({ root, args: ['step', '--flow', id, '--done', 'Extra by hand'] });
-
-    const line = call({ root, todos: [task('Token'), task('Only this one')] });
-
-    expect(line?.steps).toEqual([
-      { text: 'Token', done: true },
-      { text: 'Refresh', done: false },
-      { text: 'Extra by hand', done: true },
-      { text: 'Only this one', done: false },
-    ]);
-  });
-
-  test('the same list again writes nothing, and an empty one writes nothing', () => {
-    const root = project();
-
-    open(root);
-
-    const todos = [task('Brand new')];
-
-    expect(call({ root, todos })).toBeDefined();
-    expect(call({ root, todos })).toBeUndefined();
-    expect(call({ root, todos: [] })).toBeUndefined();
-    expect(linesOf(root).filter((line) => line.source === 'claude-hook')).toHaveLength(1);
-  });
-
-  test('a call of a subagent writes nothing', () => {
-    const root = project();
-
-    open(root);
-    expect(
-      call({ root, todos: [task('Review item')], extra: { agentId: 'agent-1' } }),
-    ).toBeUndefined();
-    expect(call({ root, todos: [task('Review item')] })).toBeDefined();
-  });
 
   test('the flow of the branch is used by any session, and a flow that is over is not written', () => {
     const root = project();
     const id = open(root);
     const other = { sessionId: 'another-session' };
+    const unplaced = call({ root, extra: other });
 
-    expect(call({ root, todos: [task('A')], extra: other })).toBeUndefined();
+    expect(unplaced?.type).toBe('commit');
+    expect(unplaced?.flowId).toBeUndefined();
 
     mkdirSync(join(root, '.git'));
     writeFileSync(join(root, '.git/HEAD'), `ref: refs/heads/feature/${id}-sign-in\n`);
-    expect(call({ root, todos: [task('A')], extra: other })?.flowId).toBe(id);
+    expect(call({ root, extra: other })?.flowId).toBe(id);
 
-    cli({ root, args: ['add', '--type', 'deploy', '--flow', id, '--summary', 'live'] });
-    expect(call({ root, todos: [task('B')], extra: other })).toBeUndefined();
-    expect(call({ root, todos: [task('B')] })).toBeUndefined();
+    flow({ root, args: ['set', id, 'dropped'] });
+    expect(call({ root, extra: other })).toBeUndefined();
+    expect(call({ root })).toBeUndefined();
   });
 
   test('a flow this session opened that is over is skipped, and the search takes the one before it open', () => {
@@ -331,62 +224,78 @@ describe('the TodoWrite mirror', () => {
     const first = open(root);
     const second = open(root);
 
-    cli({ root, args: ['add', '--type', 'deploy', '--flow', second, '--summary', 'live'] });
+    flow({ root, args: ['set', second, 'dropped'] });
 
-    expect(call({ root, todos: [task('C')] })?.flowId).toBe(first);
+    expect(call({ root })?.flowId).toBe(first);
   });
 
-  test('the window is three days: an older flow line is not found, for the branch and for the session', () => {
+  test('the window is three days: an older flow line is not found, for the session', () => {
     const day = 24 * 60 * 60 * 1000;
     const fresh = project();
     const stale = project();
+    const id = open(fresh);
 
-    open(fresh);
     open(stale);
-    expect(call({ root: fresh, todos: [task('D')], now: Date.now() + 2 * day })).toBeDefined();
-    expect(call({ root: stale, todos: [task('E')], now: Date.now() + 4 * day })).toBeUndefined();
+    expect(call({ root: fresh, now: Date.now() + 2 * day })?.flowId).toBe(id);
+
+    const late = call({ root: stale, now: Date.now() + 4 * day });
+
+    expect(late?.type).toBe('commit');
+    expect(late?.flowId).toBeUndefined();
   });
 
-  test('an actor that is not known, a log that is off, no flow and malformed calls write nothing and never throw', () => {
+  test('an actor that is not known, a log that is off, no flow and malformed task lists write nothing and never throw', () => {
     const none = project();
     const off = project({ log: false });
     const unknown = project();
+    const todos = (root: string, list: unknown[]) =>
+      call({ root, extra: { toolName: 'TodoWrite', toolInput: { todos: list } } });
 
     open(off);
     open(unknown);
 
-    expect(call({ root: none, todos: [task('a')] })).toBeUndefined();
-    expect(call({ root: off, todos: [task('a')] })).toBeUndefined();
+    const before = linesOf(unknown).length;
+
+    expect(call({ root: none })?.flowId).toBeUndefined();
+    expect(call({ root: off })).toBeUndefined();
+    expect(todos(none, [{ content: 'a', status: 'pending' }])).toBeUndefined();
+    expect(todos(off, [{ content: 'a', status: 'pending' }])).toBeUndefined();
     expect(
       EventHook.run({
         root: unknown,
         input: wire({
           hookEventName: 'PostToolUse',
           toolName: 'TodoWrite',
-          toolInput: { todos: [task('a')] },
+          toolInput: { todos: [{ content: 'a' }] },
         }),
         env: {},
-        isOver: FlowState.isOver,
+        isOver: FlowState.isClosed,
       }),
     ).toBeUndefined();
-    expect(call({ root: unknown, todos: ['x', 4, null, { content: 7 }] })).toBeUndefined();
+    expect(todos(unknown, ['x', 4, null, { content: 7 }])).toBeUndefined();
+    expect(linesOf(unknown)).toHaveLength(before);
   });
 
   test('a step text with a secret is redacted like every text of the log', () => {
     const root = project();
+    const id = open(root);
+    const result = flow({ root, args: ['set', id, '--step', 'use password=hunter2hunter2 here'] });
+    const steps = linesOf(root).at(-1)?.steps;
 
-    open(root);
-
-    const line = call({ root, todos: [task('use password=hunter2hunter2 here')] });
-
-    expect(JSON.stringify(line?.steps)).not.toContain('hunter2');
+    expect(result.code, result.stderr).toBe(0);
+    expect(steps).toHaveLength(3);
+    expect(steps?.at(-1)?.text).toStartWith('use password=');
+    expect(JSON.stringify(linesOf(root))).not.toContain('hunter2');
   });
 });
 
 describe('the hook script with a task list', () => {
-  test('the script loads the flow check itself, writes the merged steps and prints nothing', () => {
+  test('the script writes nothing for it and prints nothing', () => {
     const root = project();
-    const id = open(root);
+
+    open(root);
+
+    const before = linesOf(root).length;
     const child = SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts')],
       cwd: root,
@@ -405,67 +314,59 @@ describe('the hook script with a task list', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const last = linesOf(root).at(-1);
 
     expect(child.exitCode).toBe(0);
     expect(child.stdout.toString()).toBe('');
-    expect(last?.flowId).toBe(id);
-    expect(last?.steps?.at(-1)).toEqual({ text: 'From the script', done: true });
+    expect(linesOf(root)).toHaveLength(before);
   });
 });
 
-describe('vulcan flow step with several steps', () => {
-  test('--done given twice marks both in one line; a new text is added', () => {
+describe('vulcan flow set with several steps', () => {
+  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
+
+  test('several changes are one line; a new text is added', () => {
     const root = project();
     const id = open(root);
     const before = linesOf(root).length;
-    const result = cli({
-      root,
-      args: ['step', '--flow', id, '--done', 'Refresh', '--done', 'Docs'],
-    });
+    const result = set(root, id, '--step', 'Docs', '--done', '2', '--done', '4');
 
     expect(result.code, result.stderr).toBe(0);
     expect(linesOf(root)).toHaveLength(before + 1);
     expect(linesOf(root).at(-1)?.steps).toEqual([
-      { text: 'Token', done: true },
-      { text: 'Refresh', done: true },
-      { text: 'Docs', done: true },
+      { text: 'Token', done: true, n: 1 },
+      { text: 'Refresh', done: true, n: 2 },
+      { text: 'Docs', done: true, n: 4 },
     ]);
   });
 
-  test('--todo given twice opens both', () => {
+  test('--step with the text of a done step adds another one and opens nothing', () => {
     const root = project();
     const id = open(root);
 
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Token', '--todo', 'Docs'] });
+    set(root, id, '--step', 'Token', '--step', 'Docs');
 
     expect(
       linesOf(root)
         .at(-1)
         ?.steps?.map((step) => step.done),
-    ).toEqual([false, false, false]);
+    ).toEqual([true, false, false, false]);
   });
 
-  test('one bad text refuses the whole call, and --done with --todo stays refused', () => {
+  test('one bad text refuses the whole call', () => {
     const root = project();
     const id = open(root);
     const before = linesOf(root).length;
+    const result = set(root, id, '--done', '2', '--step', '');
 
-    for (const args of [
-      ['--done', 'Refresh', '--done', ''],
-      ['--done', 'Refresh', '--done', 'x', '--todo', 'Token'],
-    ]) {
-      expect(cli({ root, args: ['step', '--flow', id, ...args] }).code).toBe(2);
-    }
-
+    expect(result.code).toBe(2);
     expect(linesOf(root)).toHaveLength(before);
   });
 
-  test('the same text twice marks its step once', () => {
+  test('the same number twice marks its step once', () => {
     const root = project();
     const id = open(root);
 
-    cli({ root, args: ['step', '--flow', id, '--done', 'Docs', '--done', 'Docs'] });
+    set(root, id, '--step', 'Docs', '--done', '4', '--done', '4');
 
     expect(
       linesOf(root)
@@ -477,23 +378,10 @@ describe('vulcan flow step with several steps', () => {
   test('a refusal names the value that was refused', () => {
     const root = project();
     const id = open(root);
-    const long = 'x'.repeat(201);
-    const result = cli({ root, args: ['step', '--flow', id, '--done', 'Refresh', '--done', long] });
+    const result = set(root, id, '--done', '2', '--done', '99');
 
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain(`got '${'x'.repeat(100)}`);
-  });
-
-  test('marks that would pass 30 steps write nothing', () => {
-    const root = project();
-    const id = open(root);
-    const before = linesOf(root).length;
-    const marks = Array.from({ length: 29 }, (_, at) => ['--done', `new ${at}`]).flat();
-    const result = cli({ root, args: ['step', '--flow', id, ...marks] });
-
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain('at most 30 steps, got 31');
-    expect(linesOf(root)).toHaveLength(before);
+    expect(result.stderr).toContain('--done 99');
   });
 
   test('flow add still refuses a repeated --done', () => {
@@ -506,62 +394,73 @@ describe('vulcan flow step with several steps', () => {
   });
 });
 
-describe('a flow step keeps the steps it does not name', () => {
+describe('a flow keeps the steps it does not name', () => {
+  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
   const FIVE = ['One', 'Two', 'Three', 'Four', 'Five'];
-  const openFive = (root: string): string =>
-    cli({
+
+  const openFive = (root: string): string => {
+    const id = cli({
       root,
-      args: [
-        'add',
-        '--type',
-        'flow',
-        '--title',
-        'Sign in',
-        '--step-done',
-        'One',
-        '--step-done',
-        'Two',
-        '--step',
-        'Three',
-        '--step',
-        'Four',
-        '--step',
-        'Five',
-      ],
+      args: ['add', '--type', 'flow', '--title', 'Sign in', ...FIVE.flatMap((s) => ['--step', s])],
     }).stdout.trim();
+
+    set(root, id, '--done', '1', '--done', '2');
+
+    return id;
+  };
+
+  /** A flow line the command no longer makes: written to the log as it is. */
+  const append = (opts: { root: string; id: string; title: string; steps?: string[] }): void => {
+    // Two lines of one millisecond have no order a reader can rely on.
+    Bun.sleepSync(2);
+    EventLog.append({
+      dir: dirOf(opts.root),
+      event: EventLog.build({
+        type: 'flow',
+        summary: opts.title,
+        actor: 'pnt-vulcan-1',
+        source: 'cli',
+        flowId: opts.id,
+        ...(opts.steps === undefined
+          ? {}
+          : { steps: opts.steps.map((text) => ({ text, done: false })) }),
+      }),
+    });
+  };
+
   const stepsOf = (root: string): string[] | undefined =>
     linesOf(root)
       .filter((line) => line.type === 'flow')
       .at(-1)
       ?.steps?.map((step) => step.text);
 
-  test('--todo with a new text appends it after five steps and keeps the rest in order', () => {
+  test('--step with a new text appends it after five steps and keeps the rest in order', () => {
     const root = project();
     const id = openFive(root);
 
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Six'] });
+    set(root, id, '--step', 'Six');
 
     expect(stepsOf(root)).toEqual([...FIVE, 'Six']);
   });
 
-  test('--done with a new text appends it done, and --todo with an old text only opens it', () => {
+  test('a new step set done by its number is appended done, and --open opens an old one', () => {
     const root = project();
     const id = openFive(root);
 
-    cli({ root, args: ['step', '--flow', id, '--done', 'Six'] });
-    cli({ root, args: ['step', '--flow', id, '--todo', 'One'] });
+    set(root, id, '--step', 'Six', '--done', '6');
+    set(root, id, '--open', '1');
 
     const last = linesOf(root)
       .filter((line) => line.type === 'flow')
       .at(-1);
 
     expect(last?.steps).toEqual([
-      { text: 'One', done: false },
-      { text: 'Two', done: true },
-      { text: 'Three', done: false },
-      { text: 'Four', done: false },
-      { text: 'Five', done: false },
-      { text: 'Six', done: true },
+      { text: 'One', done: false, n: 1 },
+      { text: 'Two', done: true, n: 2 },
+      { text: 'Three', done: false, n: 3 },
+      { text: 'Four', done: false, n: 4 },
+      { text: 'Five', done: false, n: 5 },
+      { text: 'Six', done: true, n: 6 },
     ]);
   });
 
@@ -569,9 +468,9 @@ describe('a flow step keeps the steps it does not name', () => {
     const root = project();
     const id = openFive(root);
 
-    cli({ root, args: ['add', '--type', 'flow', '--flow', id, '--title', 'Sign in again'] });
-    cli({ root, args: ['add', '--type', 'flow', '--flow', id, '--title', 'Sign in once more'] });
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Six'] });
+    append({ root, id, title: 'Sign in again' });
+    append({ root, id, title: 'Sign in once more' });
+    set(root, id, '--step', 'Six');
 
     const last = linesOf(root)
       .filter((line) => line.type === 'flow')
@@ -586,12 +485,9 @@ describe('a flow step keeps the steps it does not name', () => {
     const root = project();
     const id = openFive(root);
 
-    cli({
-      root,
-      args: ['add', '--type', 'flow', '--flow', id, '--title', 'Sign in', '--step', 'Only'],
-    });
-    cli({ root, args: ['add', '--type', 'flow', '--flow', id, '--title', 'Sign in v2'] });
-    cli({ root, args: ['step', '--flow', id, '--todo', 'Next'] });
+    append({ root, id, title: 'Sign in', steps: ['Only'] });
+    append({ root, id, title: 'Sign in v2' });
+    set(root, id, '--step', 'Next');
 
     expect(stepsOf(root)).toEqual(['Only', 'Next']);
   });

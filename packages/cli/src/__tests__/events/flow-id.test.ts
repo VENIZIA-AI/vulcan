@@ -121,12 +121,13 @@ describe('--flow must name a flow that exists', () => {
     expect(asOld.code, asOld.stderr).toBe(0);
   });
 
-  test('a flow named only by the branch is taken as it is, as the hooks take it', () => {
+  test('a flow named only by the branch and not in the log is not taken: the line carries no flow', () => {
     const root = project({ key: 'ACME', branch: 'feature/VULZ-ACME-5-x' });
     const result = cli({ root, args: ['add', '--type', 'commit', '--summary', 'x'] });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(EventLog.read({ dir: events(root) }).events[0].flowId).toBe('VULZ-ACME-5');
+    expect(result.stderr).toContain('VULZ-ACME-5');
+    expect(EventLog.read({ dir: events(root) }).events[0].flowId).toBeUndefined();
   });
 });
 
@@ -333,7 +334,7 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
     },
   );
 
-  test('--flow names a flow that is over on purpose, and is taken', () => {
+  test('event add --flow names a flow that is over on purpose, and is taken', () => {
     const root = createProject({
       files: {
         '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }),
@@ -342,7 +343,7 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
     });
     const result = cli({
       root,
-      args: ['add', '--type', 'flow', '--flow', 'VULZ-ACME-4', '--title', 'T'],
+      args: ['add', '--type', 'commit', '--flow', 'VULZ-ACME-4', '--summary', 'T'],
     });
 
     expect(result.code, result.stderr).toBe(0);

@@ -65,7 +65,7 @@ const PIECES = [
 ];
 
 describe('EventTypes', () => {
-  test('the fourteen kinds a board reads, and isValid', () => {
+  test('the fifteen kinds of line, and isValid', () => {
     expect(EventTypes.values()).toEqual([
       'session-start',
       'session-stop',
@@ -81,6 +81,7 @@ describe('EventTypes', () => {
       'deploy',
       'tool-tick',
       'usage',
+      'queue',
     ]);
     expect(EventTypes.isValid('commit')).toBe(true);
     expect(EventTypes.isValid('rollout')).toBe(false);

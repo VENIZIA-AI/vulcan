@@ -14,6 +14,8 @@ import { GitActivity } from '../../hooks/git-activity.ts';
 import type { TGitActivity } from '../../events/index.ts';
 import { BoardStop, EventHook, EventLog, FlowState } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
+import { SessionMark } from '../../events/session-mark.ts';
+import { EventConstants } from '../../events/common/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
@@ -83,6 +85,7 @@ const line = (opts: {
 const editCall = (opts: {
   root: string;
   actor?: string;
+  session?: string;
   at: number;
   tool?: string;
   result?: Record<string, unknown>;
@@ -92,7 +95,7 @@ const editCall = (opts: {
     input: wire({
       hookEventName: 'PostToolUse',
       toolName: opts.tool ?? 'Edit',
-      sessionId: SESSION,
+      sessionId: opts.session ?? SESSION,
       cwd: opts.root,
       toolInput: {
         filePath: join(opts.root, 'a.txt'),
@@ -107,21 +110,20 @@ const editCall = (opts: {
 const stop = (opts: {
   root: string;
   active?: boolean;
-  edited?: boolean;
   actor?: string;
+  session?: string;
   now?: number;
 }) =>
   BoardStop.decide({
     root: opts.root,
     input: wire({
       hookEventName: 'Stop',
-      sessionId: 'abcdef12-3456-7890-abcd-ef1234567890',
+      sessionId: opts.session ?? SESSION,
       cwd: opts.root,
       stopHookActive: opts.active ?? false,
     }),
     env: { VULCAN_ACTOR: opts.actor ?? ACTOR },
-    isOver: FlowState.isOver,
-    edited: () => opts.edited ?? false,
+    isOver: FlowState.isClosed,
     now: opts.now ?? T0 + 60_000,
   });
 
@@ -136,34 +138,19 @@ describe('the Stop hook decides', () => {
     expect(stop({ root })).toBeUndefined();
   });
 
-  test('a commit or a pull request since the flow line holds the turn with the exact commands', () => {
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    line({ root, type: 'commit', summary: 'commit', at: T0 + 1000 });
-
-    const held = stop({ root });
-
-    expect(held?.decision).toBe('block');
-    expect(held?.reason).toBe(
-      `The board is out of step for ${FLOW}: run bun node_modules/.bin/vulcan flow step --flow '${FLOW}' --next '<what is done, what comes next>'`,
-    );
-    expect(held?.reason).not.toContain('--done');
-
-    const pr = project();
-
-    flowLine({ root: pr, at: T0 });
-    line({ root: pr, type: 'pr', summary: 'pull request opened', at: T0 + 1000 });
-    expect(stop({ root: pr })?.decision).toBe('block');
-  });
-
-  test('an edit of tracked files since the flow line, after an edit tool of the session, holds it, and no edit does not', () => {
+  test('a late edit holds the turn with the exact command', () => {
     const root = project();
 
     flowLine({ root, at: T0 });
     editCall({ root, at: T0 + 31 * MINUTE });
-    expect(stop({ root, edited: true, now: T0 + 32 * MINUTE })?.decision).toBe('block');
-    expect(stop({ root, edited: false, now: T0 + 32 * MINUTE })).toBeUndefined();
+
+    const held = stop({ root, now: T0 + 32 * MINUTE });
+
+    expect(held?.decision).toBe('block');
+    expect(held?.reason).toBe(
+      `The board has not heard from this work on ${FLOW}: say where it is, for example bun node_modules/.bin/vulcan flow set '${FLOW}' doing --next '<what is done, what comes next>' (states: todo, doing, waiting, ask, done, dropped)`,
+    );
+    expect(held?.reason).not.toContain('--done');
   });
 
   test('an edit within 30 minutes of the last flow update does not hold, one after 31 minutes does', () => {
@@ -171,97 +158,76 @@ describe('the Stop hook decides', () => {
 
     flowLine({ root: soon, at: T0 });
     editCall({ root: soon, at: T0 + 10 * MINUTE });
-    expect(stop({ root: soon, edited: true, now: T0 + 11 * MINUTE })).toBeUndefined();
+    expect(stop({ root: soon, now: T0 + 11 * MINUTE })).toBeUndefined();
 
     const late = project();
 
     flowLine({ root: late, at: T0 });
     editCall({ root: late, at: T0 + 31 * MINUTE });
-    expect(stop({ root: late, edited: true, now: T0 + 32 * MINUTE })?.decision).toBe('block');
+    expect(stop({ root: late, now: T0 + 32 * MINUTE })?.decision).toBe('block');
   });
 
-  test('a merge with steps still open holds it', () => {
-    const root = project();
+  test('never twice in a turn, never with the log off, never for another actor or an unknown one; a flow that is over is not asked for its state', () => {
+    const now = T0 + 32 * MINUTE;
 
-    flowLine({ root, at: T0 });
-    line({ root, type: 'pr', summary: 'pull request merge', at: T0 + 1000 });
+    const edited = (): string => {
+      const root = project();
 
-    const held = stop({ root });
+      flowLine({ root, at: T0 });
+      editCall({ root, at: T0 + 31 * MINUTE });
 
-    expect(held?.reason).toContain(`flow step --flow '${FLOW}' --next`);
-    expect(held?.reason).not.toContain('--done');
-  });
+      return root;
+    };
 
-  test('never twice in a turn, never with the log off, never for another actor or an unknown one, never on a flow that is over', () => {
-    const root = project();
+    const root = edited();
 
-    flowLine({ root, at: T0 });
-    line({ root, type: 'commit', summary: 'commit', at: T0 + 1000 });
-    expect(stop({ root, active: true })).toBeUndefined();
-    expect(stop({ root, actor: 'someone-else' })).toBeUndefined();
+    expect(stop({ root, active: true, now })).toBeUndefined();
+    expect(stop({ root, actor: 'someone-else', session: 'another-session', now })).toBeUndefined();
+    // A mark exists for the unknown actor, so only the actor rule can keep it quiet.
+    SessionMark.write({
+      dir: dirOf(root),
+      folder: EventConstants.OWN_EDIT_DIR,
+      actor: EventConstants.UNKNOWN_ACTOR,
+      now: T0 + 31 * MINUTE,
+    });
     expect(
       BoardStop.decide({
         root,
         input: wire({ hookEventName: 'Stop', cwd: root }),
         env: {},
-        isOver: FlowState.isOver,
-        edited: () => true,
-        now: T0 + 60_000,
+        isOver: FlowState.isClosed,
+        now,
       }),
     ).toBeUndefined();
+    expect(stop({ root, now })?.decision).toBe('block');
+    expect(stop({ root, now: now + MINUTE })).toBeUndefined();
 
-    const off = project({ log: false });
+    const off = edited();
 
-    flowLine({ root: off, at: T0 });
-    line({ root: off, type: 'commit', summary: 'commit', at: T0 + 1000 });
-    expect(stop({ root: off })).toBeUndefined();
+    writeFileSync(
+      join(off, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ project: { key: 'ACME' }, events: { log: false } }),
+    );
+    expect(stop({ root: off, now })).toBeUndefined();
 
-    line({ root, type: 'deploy', summary: 'live', at: T0 + 2000 });
-    expect(stop({ root })).toBeUndefined();
+    const over = edited();
+
+    line({ root: over, type: 'deploy', summary: 'live', at: T0 + 2000 });
+
+    const reason = stop({ root: over, now })?.reason;
+
+    expect(reason).toContain('no open flow was found');
+    expect(reason).not.toContain('has not heard from this work');
   });
 
-  test('no flow, no flow line, and a broken input end the turn without throwing', () => {
+  test('no flow and no edit, and a broken input, end the turn without throwing', () => {
     const none = project();
 
     line({ root: none, type: 'commit', summary: 'commit', at: T0 + 1000 });
-    expect(stop({ root: none, edited: true })).toBeUndefined();
+    expect(stop({ root: none })).toBeUndefined();
     expect(
       BoardStop.decide({ root: none, input: 'x', env: {}, isOver: FlowState.isOver }),
     ).toBeUndefined();
-    expect(BoardStop.editedSince({ root: join(none, 'nope'), since: 0 })).toBe(false);
-  });
-});
-
-describe('the edit signal belongs to a session that is in the flow', () => {
-  const branch = (root: string): void => {
-    mkdirSync(join(root, '.git'));
-    writeFileSync(join(root, '.git/HEAD'), `ref: refs/heads/feature/${FLOW}-sign-in\n`);
-  };
-
-  test('dirty files in a shared checkout do not hold a session that has no line in the flow', () => {
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    branch(root);
-    editCall({ root, actor: 'assistant-1', at: T0 + 31 * MINUTE });
-    editCall({ root, at: T0 + 31 * MINUTE });
-
-    const now = T0 + 32 * MINUTE;
-
-    expect(stop({ root, actor: 'assistant-1', edited: true, now })).toBeUndefined();
-    expect(stop({ root, actor: ACTOR, edited: true, now })?.decision).toBe('block');
-  });
-
-  test('a branch flow of another actor holds a session only on its own commit or pull request lines', () => {
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    branch(root);
-    line({ root, type: 'commit', summary: 'commit', at: T0 + 1000, actor: ACTOR });
-    expect(stop({ root, actor: 'assistant-1' })).toBeUndefined();
-
-    line({ root, type: 'commit', summary: 'commit', at: T0 + 2000, actor: 'assistant-1' });
-    expect(stop({ root, actor: 'assistant-1' })?.decision).toBe('block');
   });
 });
 
@@ -270,8 +236,16 @@ describe('an edit counts only when an edit tool of this session ran', () => {
     const root = project();
 
     flowLine({ root, at: T0 });
-    editCall({ root, actor: 'assistant-1', at: T0 + 1000 });
-    expect(stop({ root, edited: true })).toBeUndefined();
+    mkdirSync(join(root, '.git'));
+    writeFileSync(join(root, '.git/HEAD'), `ref: refs/heads/feature/${FLOW}-sign-in\n`);
+    editCall({ root, actor: 'assistant-1', session: 'another-session', at: T0 + 31 * MINUTE });
+
+    const now = T0 + 32 * MINUTE;
+
+    expect(stop({ root, now })).toBeUndefined();
+    expect(stop({ root, actor: 'assistant-1', session: 'another-session', now })?.decision).toBe(
+      'block',
+    );
   });
 
   test('an edit of this session with no step after it holds once; a step line after it does not hold', () => {
@@ -279,30 +253,29 @@ describe('an edit counts only when an edit tool of this session ran', () => {
 
     flowLine({ root, at: T0 });
     editCall({ root, at: T0 + 31 * MINUTE });
-    expect(stop({ root, edited: true, now: T0 + 32 * MINUTE })?.decision).toBe('block');
-    expect(stop({ root, edited: true, active: true, now: T0 + 32 * MINUTE })).toBeUndefined();
+    expect(stop({ root, active: true, now: T0 + 32 * MINUTE })).toBeUndefined();
+    expect(stop({ root, now: T0 + 32 * MINUTE })?.decision).toBe('block');
+    expect(stop({ root, now: T0 + 32 * MINUTE })).toBeUndefined();
 
-    flowLine({ root, at: T0 + 33 * MINUTE });
-    expect(stop({ root, edited: true, now: T0 + 34 * MINUTE })).toBeUndefined();
+    const stepped = project();
+
+    flowLine({ root: stepped, at: T0 });
+    editCall({ root: stepped, at: T0 + 31 * MINUTE });
+    flowLine({ root: stepped, at: T0 + 33 * MINUTE });
+    expect(stop({ root: stepped, now: T0 + 34 * MINUTE })).toBeUndefined();
   });
 
-  test('no mark, a mark older than the flow line, or an edit tool but no dirty tracked file does not hold', () => {
+  test('no mark, or a mark older than the flow line, does not hold', () => {
     const none = project();
 
     flowLine({ root: none, at: T0 });
-    expect(stop({ root: none, edited: true })).toBeUndefined();
+    expect(stop({ root: none })).toBeUndefined();
 
     const older = project();
 
     editCall({ root: older, at: T0 - 1000 });
     flowLine({ root: older, at: T0 });
-    expect(stop({ root: older, edited: true })).toBeUndefined();
-
-    const clean = project();
-
-    flowLine({ root: clean, at: T0 });
-    editCall({ root: clean, at: T0 + 1000 });
-    expect(stop({ root: clean, edited: false })).toBeUndefined();
+    expect(stop({ root: older })).toBeUndefined();
   });
 
   test('every edit tool marks the session in a private file of the events folder, and logs no line and no path', () => {
@@ -312,16 +285,16 @@ describe('an edit counts only when an edit tool of this session ran', () => {
       const root = project();
 
       expect(editCall({ root, tool, at: T0 })).toBeUndefined();
-      expect(readFileSync(join(folder(root), ACTOR), 'utf8')).toBe(String(T0));
-      expect(statSync(join(folder(root), ACTOR)).mode % 0o1000).toBe(0o600);
-      expect(readdirSync(folder(root))).toEqual([ACTOR]);
+      expect(readFileSync(join(folder(root), SESSION), 'utf8')).toBe(String(T0));
+      expect(statSync(join(folder(root), SESSION)).mode % 0o1000).toBe(0o600);
+      expect(readdirSync(folder(root))).toEqual([SESSION]);
       expect(EventLog.read({ dir: dirOf(root) }).events).toHaveLength(0);
     }
   });
 
   test('a failed call, an unknown actor and the log off mark nothing', () => {
     const root = project();
-    const file = join(dirOf(root), '.own-edits', ACTOR);
+    const file = join(dirOf(root), '.own-edits', SESSION);
 
     editCall({ root, at: T0, result: { success: false } });
     expect(existsSync(file)).toBe(false);
@@ -340,33 +313,21 @@ describe('an edit counts only when an edit tool of this session ran', () => {
   });
 });
 
-describe('a stale flow is reminded once per two hours', () => {
-  const HOUR = 60 * 60 * 1000;
-
-  test('open steps and no work line for two hours hold the turn with the one command', () => {
+describe('the reminder is remembered', () => {
+  test('once reminded, the session is left alone until an edit more than 30 minutes after the reminder', () => {
     const root = project();
 
     flowLine({ root, at: T0 });
-
-    const held = stop({ root, now: T0 + 3 * HOUR });
-
-    expect(held?.decision).toBe('block');
-    expect(held?.reason).toContain(`flow step --flow '${FLOW}' --next`);
-    expect(held?.reason).not.toContain('--done');
-    expect(stop({ root, now: T0 + HOUR })).toBeUndefined();
+    editCall({ root, at: T0 + 31 * MINUTE });
+    expect(stop({ root, now: T0 + 32 * MINUTE })?.decision).toBe('block');
+    expect(stop({ root, now: T0 + 33 * MINUTE })).toBeUndefined();
+    editCall({ root, at: T0 + 50 * MINUTE });
+    expect(stop({ root, now: T0 + 51 * MINUTE })).toBeUndefined();
+    editCall({ root, at: T0 + 63 * MINUTE });
+    expect(stop({ root, now: T0 + 64 * MINUTE })?.decision).toBe('block');
   });
 
-  test('no nag: once reminded, the session is left alone for two hours, then reminded again', () => {
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    expect(stop({ root, now: T0 + 3 * HOUR })?.decision).toBe('block');
-    expect(stop({ root, now: T0 + 3 * HOUR + 60_000 })).toBeUndefined();
-    expect(stop({ root, now: T0 + 4 * HOUR })).toBeUndefined();
-    expect(stop({ root, now: T0 + 5 * HOUR + 60_000 })?.decision).toBe('block');
-  });
-
-  test('a line of work resets it; a usage line, which the Stop hook writes itself, does not', () => {
+  test('only a flow line says where the work is: a usage or a commit line does not reset the time', () => {
     const root = project();
 
     flowLine({ root, at: T0 });
@@ -378,31 +339,22 @@ describe('a stale flow is reminded once per two hours', () => {
         actor: ACTOR,
         source: 'claude-hook',
         flowId: FLOW,
-        now: T0 + 2 * HOUR + 59 * 60_000,
+        now: T0 + 35 * MINUTE,
       }),
     });
-    expect(stop({ root, now: T0 + 3 * HOUR })?.decision).toBe('block');
+    line({ root, type: 'commit', summary: 'commit', at: T0 + 36 * MINUTE });
+    editCall({ root, at: T0 + 40 * MINUTE });
+    expect(stop({ root, now: T0 + 41 * MINUTE })?.decision).toBe('block');
 
-    const worked = project();
+    const said = project();
 
-    flowLine({ root: worked, at: T0 });
-    line({ root: worked, type: 'commit', summary: 'commit', at: T0 + 2 * HOUR });
-    flowLine({ root: worked, at: T0 + 2 * HOUR + 1000 });
-    expect(stop({ root: worked, now: T0 + 3 * HOUR })).toBeUndefined();
+    flowLine({ root: said, at: T0 });
+    flowLine({ root: said, at: T0 + 35 * MINUTE });
+    editCall({ root: said, at: T0 + 40 * MINUTE });
+    expect(stop({ root: said, now: T0 + 41 * MINUTE })).toBeUndefined();
   });
 
-  test('a commit alone counts as work: a flow whose last work is a commit an hour ago is not stale', () => {
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    line({ root, type: 'commit', summary: 'commit', at: T0 + 2 * HOUR + 30 * 60_000 });
-    // The commit also holds this turn on its own (no flow line since); the stale reminder is not the reason.
-    const held = stop({ root, now: T0 + 3 * HOUR });
-
-    expect(held?.reason ?? '').not.toContain('no update for');
-  });
-
-  test('the reminder file is private, named by the actor, and old ones are removed when a new one is written', () => {
+  test('the reminder file is private, named by the session, and old ones are removed when a new one is written', () => {
     const root = project();
     const folder = join(dirOf(root), '.stale-reminders');
 
@@ -410,57 +362,10 @@ describe('a stale flow is reminded once per two hours', () => {
     writeFileSync(join(folder, 'old-actor'), '1');
     utimesSync(join(folder, 'old-actor'), 1, 1);
     flowLine({ root, at: T0 });
-    expect(stop({ root, now: T0 + 3 * HOUR })?.decision).toBe('block');
-    expect(statSync(join(folder, ACTOR)).mode % 0o1000).toBe(0o600);
+    editCall({ root, at: T0 + 31 * MINUTE });
+    expect(stop({ root, now: T0 + 32 * MINUTE })?.decision).toBe('block');
+    expect(statSync(join(folder, SESSION)).mode % 0o1000).toBe(0o600);
     expect(existsSync(join(folder, 'old-actor'))).toBe(false);
-  });
-
-  test('no open step, a session with no line in the flow, and an active hook are left alone', () => {
-    const done = project({});
-
-    flowLine({ root: done, at: T0, steps: [{ text: 'A', done: true }] });
-    expect(stop({ root: done, now: T0 + 3 * HOUR })).toBeUndefined();
-
-    const root = project();
-
-    flowLine({ root, at: T0 });
-    expect(stop({ root, actor: 'assistant-1', now: T0 + 3 * HOUR })).toBeUndefined();
-    expect(stop({ root, active: true, now: T0 + 3 * HOUR })).toBeUndefined();
-  });
-});
-
-describe('BoardStop.editedSince in a real repository', () => {
-  const git = (root: string, ...args: string[]) =>
-    Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-      cwd: root,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-
-  test('a tracked file changed after the time counts, an untouched tree and an older time do not', () => {
-    const root = createProject({ files: { 'a.txt': 'one\n', 'sub/b.txt': 'two\n' } });
-
-    git(root, 'init', '-q');
-    git(root, 'add', '.');
-    git(root, 'commit', '-q', '-m', 'first');
-    expect(BoardStop.editedSince({ root, since: 0 })).toBe(false);
-
-    writeFileSync(join(root, 'a.txt'), 'changed\n');
-    expect(BoardStop.editedSince({ root, since: 0 })).toBe(true);
-    expect(BoardStop.editedSince({ root, since: Date.now() + 60_000 })).toBe(false);
-    // An untracked file is not an edit of the project's tracked files.
-    git(root, 'checkout', '-q', '--', 'a.txt');
-    writeFileSync(join(root, 'new.txt'), 'x\n');
-    expect(BoardStop.editedSince({ root, since: 0 })).toBe(false);
-  });
-
-  test('a folder that is not a repository, or one with no commit, is no edit', () => {
-    const plain = createProject({ files: { 'a.txt': 'x\n' } });
-    const empty = createProject({ files: {} });
-
-    git(empty, 'init', '-q');
-    expect(BoardStop.editedSince({ root: plain, since: 0 })).toBe(false);
-    expect(BoardStop.editedSince({ root: empty, since: 0 })).toBe(false);
   });
 });
 
@@ -513,7 +418,7 @@ describe('the Bash line of the event hook', () => {
         ...(opts.result === undefined ? {} : { toolResponse: opts.result }),
       }),
       env: { VULCAN_ACTOR: ACTOR, ...opts.env },
-      isOver: FlowState.isOver,
+      isOver: FlowState.isClosed,
       ...(opts.activity === undefined ? {} : { activity: opts.activity }),
     });
 
@@ -604,55 +509,55 @@ describe('the scripts', () => {
     expect(EventLog.read({ dir: dirOf(root) }).events).toHaveLength(1);
   });
 
+  const stopInput = (root: string) => ({
+    hookEventName: 'Stop',
+    sessionId: SESSION,
+    cwd: root,
+  });
+  const editInput = (root: string) => ({
+    hookEventName: 'PostToolUse',
+    toolName: 'Edit',
+    sessionId: SESSION,
+    cwd: root,
+    toolInput: { filePath: join(root, 'a.txt') },
+  });
+
   test('the stop script prints the block, once, and prints nothing for a quiet turn or an active hook', () => {
     const root = project();
-    const now = Date.now();
 
-    flowLine({ root, at: now - 5000 });
-    line({ root, type: 'commit', summary: 'commit', at: now - 1000 });
+    flowLine({ root, at: Date.now() - 40 * MINUTE });
 
-    const input = {
-      hookEventName: 'Stop',
-      sessionId: 'abcdef12-3456-7890-abcd-ef1234567890',
-      cwd: root,
-    };
-    const held = run({ script: 'board-stop.ts', root, input: { ...input, stopHookActive: false } });
-    const again = run({ script: 'board-stop.ts', root, input: { ...input, stopHookActive: true } });
+    const stopRun = (active: boolean) =>
+      run({ script: 'board-stop.ts', root, input: { ...stopInput(root), stopHookActive: active } });
+    const quiet = stopRun(false);
+
+    run({ script: 'event.ts', root, input: editInput(root) });
+
+    const active = stopRun(true);
+    const held = stopRun(false);
+    const again = stopRun(false);
     const parsed = JSON.parse(held.stdout.toString());
 
+    expect(quiet.stdout.toString()).toBe('');
+    expect(active.stdout.toString()).toBe('');
     expect(held.exitCode).toBe(0);
     expect(parsed.decision).toBe('block');
-    expect(parsed.reason).toContain(`flow step --flow '${FLOW}'`);
+    expect(parsed.reason).toContain(`flow set '${FLOW}'`);
     expect(again.stdout.toString()).toBe('');
     expect(run({ script: 'board-stop.ts', root, input: 'not an object' }).exitCode).toBe(0);
   });
 
-  test('an edit through the event script, then a dirty tracked file, holds the stop script; a dirty file alone does not', () => {
+  test('an edit through the event script holds the stop script; a changed file alone does not', () => {
     const root = project();
-    const git = (...args: string[]) =>
-      Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
-    const stopInput = { hookEventName: 'Stop', sessionId: SESSION, cwd: root };
 
-    writeFileSync(join(root, 'a.txt'), 'one\n');
-    git('init', '-q');
-    git('add', 'a.txt');
-    git('commit', '-q', '-m', 'first');
     flowLine({ root, at: Date.now() - 40 * MINUTE });
     writeFileSync(join(root, 'a.txt'), 'two\n');
-    expect(run({ script: 'board-stop.ts', root, input: stopInput }).stdout.toString()).toBe('');
+    expect(run({ script: 'board-stop.ts', root, input: stopInput(root) }).stdout.toString()).toBe(
+      '',
+    );
 
-    const edit = run({
-      script: 'event.ts',
-      root,
-      input: {
-        hookEventName: 'PostToolUse',
-        toolName: 'Edit',
-        sessionId: SESSION,
-        cwd: root,
-        toolInput: { filePath: join(root, 'a.txt') },
-      },
-    });
-    const held = run({ script: 'board-stop.ts', root, input: stopInput });
+    const edit = run({ script: 'event.ts', root, input: editInput(root) });
+    const held = run({ script: 'board-stop.ts', root, input: stopInput(root) });
 
     expect(edit.exitCode).toBe(0);
     expect(edit.stdout.toString()).toBe('');

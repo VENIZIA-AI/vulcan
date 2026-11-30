@@ -4,7 +4,6 @@ import { dirname, resolve } from 'node:path';
 import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
-import { EventLog } from '../events/log.ts';
 import { EventSettings } from '../events/settings.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ThemeTokens } from '../theme/index.ts';
@@ -17,10 +16,10 @@ import {
   ProviderTypes,
 } from './common/index.ts';
 import type { IBoardData, IBoardEvent, IBoardProvider, IBoardTokens } from './common/index.ts';
-import { BoardFold } from './fold.ts';
 import { BoardGithub } from './github.ts';
 import { BoardGitlab } from './gitlab.ts';
 import { BoardSettings } from './settings.ts';
+import { StatedLines } from './stated-lines.ts';
 import { BoardPage } from './page.ts';
 import { BoardServer } from './server.ts';
 
@@ -130,8 +129,13 @@ export class BoardCommand {
     /** The git user name, when the caller already has it; otherwise it is read from git. */
     readGitUser?: () => string | undefined;
   }): IBoardData {
-    const read = EventLog.read({ dir: opts.dir, since: opts.since });
-    const fromLog = BoardFold.fromLog({ events: read.events });
+    // An older `F-n` is shown as `VULZ-<key>-n`; the log itself is never rewritten.
+    const key = EventSettings.keyOf({ root: opts.root });
+    const read = StatedLines.read({
+      dir: opts.dir,
+      since: opts.since,
+      ...(key === undefined ? {} : { key }),
+    });
     const settings = BoardSettings.read({
       root: opts.root,
       ...(opts.readGitUser === undefined ? {} : { readGitUser: opts.readGitUser }),
@@ -146,20 +150,19 @@ export class BoardCommand {
             since: opts.since,
             provider: settings.provider,
           }));
-    // An older `F-n` is shown as `VULZ-<key>-n`; the log itself is never rewritten.
-    const key = EventSettings.keyOf({ root: opts.root });
-    const { flows, decisions } = BoardFold.fold({
-      events: [...fromLog.events, ...github.events].map((event) => ({
-        ...event,
-        flowId: FlowId.canon({ id: event.flowId, key }),
-      })),
+    const shown = StatedLines.shown({
+      events: read.events,
+      since: opts.since,
       owner: settings.owner,
+      host: github.events,
+      ...(key === undefined ? {} : { key }),
     });
+    const { flows, decisions } = shown;
 
     // The tokens are keyed by the flow id as the log carries it; the page shows the same id as the flow does.
     const tokens = new Map<string, IBoardTokens>();
 
-    for (const [id, found] of Object.entries(fromLog.tokens)) {
+    for (const [id, found] of Object.entries(shown.tokens)) {
       tokens.set(FlowId.canon({ id, key }), found);
     }
 
@@ -186,9 +189,9 @@ export class BoardCommand {
             left.id.localeCompare(right.id),
         ),
       decisions,
-      agents: fromLog.agents,
+      agents: shown.agents,
       sources: [
-        `event log: ${read.events.length} line(s) in ${opts.dir}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
+        `event log: ${read.count} line(s) in ${opts.dir}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
         github.note,
         ...settings.notes,
       ],

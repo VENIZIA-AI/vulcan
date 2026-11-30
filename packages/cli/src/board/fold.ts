@@ -1,12 +1,12 @@
-import { EventStatuses } from '../events/common/index.ts';
-import type { IEvent } from '../events/common/index.ts';
+import { EventStatuses, FlowStateRules } from '../events/common/index.ts';
+import type { IEvent, IFlowSaid } from '../events/common/index.ts';
+import { FlowSteps } from '../events/flow-steps.ts';
 import { BoardLineReader } from './line-reader.ts';
 import { BoardTokens } from './tokens.ts';
 import {
   BoardConstants,
   BoardKinds,
   BoardSources,
-  BoardStages,
   BoardStates,
   BoardStatuses,
 } from './common/index.ts';
@@ -20,13 +20,32 @@ import type {
   TBoardState,
 } from './common/index.ts';
 
-/** Kinds that take the stage the flow is at when they happen: a message belongs to the stage it was sent in. */
-const CARRY_KINDS: string[] = [BoardKinds.MSG, BoardKinds.NOTE];
-
 /** By time only: lines of one moment keep the order they were given in (the order of the log), which `sort` keeps. */
 const byTime = (left: IBoardEvent, right: IBoardEvent): number => left.ts.localeCompare(right.ts);
 
-/** The rules that turn lines of the event log, and of GitHub, into flows with a state, a stage, a holder and attempts. Pure: no clock, no file, no network. */
+const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+
+/** The digits that end a flow id, without leading zeros; none counts as 0. */
+const numberIn = (id: string): string => (/-(\d+)$/.exec(id)?.[1] ?? '').replace(/^0+/, '');
+
+/** By the number in the id, of any length, then by the id itself: the same on every machine and for any days shown. */
+const byNumber = (left: IBoardFlow, right: IBoardFlow): number => {
+  const first = numberIn(left.id);
+  const second = numberIn(right.id);
+
+  return first.length - second.length || byText(first, second) || byText(left.id, right.id);
+};
+
+/** The states whose flows the work order numbers. */
+const NUMBERED: string[] = [BoardStates.TODO, BoardStates.DOING];
+
+/** What the lines of a flow with no stated state say of it. */
+interface ILineState {
+  state: TBoardState;
+  closed: boolean;
+}
+
+/** The rules that turn lines of the event log, and of GitHub, into flows with a state, a holder and attempts. Pure: no clock, no file, no network. */
 export class BoardFold {
   /**
    * The lines of the event log as the page draws them, and what the session lines say of each agent. A session
@@ -37,6 +56,8 @@ export class BoardFold {
     agents: Record<string, IBoardAgent>;
     /** The tokens by flow id as the lines carry it (`Unsorted` for a line with none): see `BoardTokens`. */
     tokens: Record<string, IBoardTokens>;
+    /** The newest work order the log states; absent when none does. */
+    queue?: string[];
   } {
     const events: IBoardEvent[] = [];
     const agents: Record<string, IBoardAgent> = {};
@@ -52,19 +73,23 @@ export class BoardFold {
       }
     }
 
+    const queue = sorted.findLast((line) => line.queue !== undefined)?.queue;
+
     return {
       events,
       agents,
       tokens: BoardTokens.of({ events: opts.events, unflowed: BoardConstants.UNSORTED }),
+      ...(queue === undefined ? {} : { queue }),
     };
   }
 
   /**
-   * The flows of a set of lines and the last decision of each. A flow is waiting on the owner while its last ask
-   * has no later decision and no later progress. It is blocked while its newest CI run or review failed and nothing
-   * was committed since. Otherwise it is parked, done or running by its last line.
+   * The flows of a set of lines and the last decision of each. A stated state holds over every other line: only a
+   * newer statement changes it. A flow with none is read from its lines: it asks the owner while its last ask has no
+   * later decision and no later progress, waits while its newest CI run or review failed and nothing was committed
+   * since, and otherwise is waiting, dropped, done or being done by its last line.
    */
-  static fold(opts: { events: IBoardEvent[]; owner: string }): {
+  static fold(opts: { events: IBoardEvent[]; owner: string; queue?: string[] }): {
     flows: IBoardFlow[];
     decisions: Record<string, IBoardDecision>;
   } {
@@ -79,8 +104,8 @@ export class BoardFold {
 
     for (const [id, lines] of byFlow) {
       // Plumbing (a session, a subagent, the harness waiting) and the lines that name the flow are carried along as
-      // lines of the flow; they never move it: not its state, stage, holder or last line. A `flow` line only sets the
-      // title and the reason, the newest by time winning.
+      // lines of the flow; they never move it by being there. A `flow` line sets the title and the rest of the heading,
+      // the newest by time winning, and carries the stated state.
       const quiet = lines.filter((event) => event.plumbing === true || event.isTitle === true);
       const core = lines.filter((event) => event.plumbing !== true && event.isTitle !== true);
       const titles = [...lines].sort(byTime).filter((event) => event.isTitle === true);
@@ -97,8 +122,10 @@ export class BoardFold {
               ...(order === undefined ? {} : { order }),
             };
 
+      const stated = BoardFold.statedOf({ lines: titles, owner: opts.owner });
+
       if (core.length === 0) {
-        flows.push(BoardFold.quietFlow({ id, lines: quiet, named }));
+        flows.push({ ...BoardFold.quietFlow({ id, lines: quiet, named }), ...stated });
         continue;
       }
 
@@ -114,33 +141,95 @@ export class BoardFold {
       flows.push({
         ...flow,
         ...BoardFold.headingOf({ named }),
-        ...(quiet.length === 0
-          ? {}
-          : { events: BoardFold.withQuiet({ events: flow.events, quiet }) }),
+        ...(quiet.length === 0 ? {} : { events: [...flow.events, ...quiet].sort(byTime) }),
+        ...stated,
       });
     }
 
-    return { flows, decisions };
+    return { flows: BoardFold.ordered({ flows, queue: opts.queue }), decisions };
   }
 
-  /** Sorts a flow's lines, gives every carried line the stage of the one before it, and every CI run and review its attempt. */
+  /**
+   * The ids of the open flows in their work order: the order the log states, then the flows it does not name, by the
+   * number in their id. With none stated, the numbers older `flow` lines gave come first. A flow that is over has no place.
+   */
+  static orderOf(opts: { flows: IBoardFlow[]; queue?: string[] }): string[] {
+    const open = opts.flows.filter((flow) => flow.named && !flow.closed);
+    const listed =
+      opts.queue ??
+      open
+        .filter((flow) => flow.order !== undefined)
+        .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || byNumber(left, right))
+        .map((flow) => flow.id);
+    const known = new Set(open.map((flow) => flow.id));
+    const kept = listed.filter((id) => known.has(id));
+    const rest = open
+      .filter((flow) => !kept.includes(flow.id))
+      .sort(byNumber)
+      .map((flow) => flow.id);
+
+    return [...kept, ...rest];
+  }
+
+  /** Every flow with its place in the work order, and a number for those to do or being done. */
+  private static ordered(opts: { flows: IBoardFlow[]; queue?: string[] }): IBoardFlow[] {
+    const places = new Map(BoardFold.orderOf(opts).map((id, place) => [id, place]));
+    const numbered = opts.flows
+      .filter((flow) => places.has(flow.id) && NUMBERED.includes(flow.state))
+      .sort((left, right) => (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0))
+      .map((flow) => flow.id);
+
+    return opts.flows.map(({ order: _old, ...flow }) => {
+      const place = places.get(flow.id);
+      const number = numbered.indexOf(flow.id) + 1;
+
+      return {
+        ...flow,
+        ...(place === undefined ? {} : { place }),
+        ...(number === 0 ? {} : { order: number }),
+      };
+    });
+  }
+
+  /**
+   * What a stated state sets on its flow, over what the lines say; nothing for a flow with none. The holder is who
+   * stated `doing` last, else who stated the state; a flow that asks is held by the owner, and its ask is the line
+   * that states it.
+   */
+  private static statedOf(opts: { lines: IBoardEvent[]; owner: string }): Partial<IBoardFlow> {
+    const said = FlowSteps.newestSaid({ lines: opts.lines });
+
+    if (said === undefined) {
+      return {};
+    }
+
+    const doing = FlowSteps.newestSaid({
+      lines: opts.lines.filter((line) => line.said?.state === BoardStates.DOING),
+    });
+    const isAsk = said.state === BoardStates.ASK;
+    const asked = isAsk ? BoardFold.statingLine({ lines: opts.lines, said }) : undefined;
+
+    return {
+      said,
+      state: said.state,
+      closed: FlowStateRules.OF[said.state].isClosed,
+      holder: isAsk ? opts.owner : (doing ?? said).by,
+      askId: asked,
+    };
+  }
+
+  /** The id of the first line that carries a statement: the one that made it. */
+  private static statingLine(opts: { lines: IBoardEvent[]; said: IFlowSaid }): string | undefined {
+    return opts.lines.find((line) => line.said?.at === opts.said.at)?.id;
+  }
+
+  /** Sorts a flow's lines and gives every CI run and review its attempt. */
   private static prepare(opts: { lines: IBoardEvent[] }): IBoardEvent[] {
-    const sorted = [...opts.lines].sort(byTime);
     const runs = new Map<string, number>();
-    let stage: number = BoardStages.REQUEST;
 
-    return sorted.map((event) => {
-      const own =
-        event.stage >= 0
-          ? event.stage
-          : CARRY_KINDS.includes(event.kind)
-            ? stage
-            : BoardStages.REQUEST;
-
-      stage = own;
-
+    return [...opts.lines].sort(byTime).map((event) => {
       if (event.kind !== BoardKinds.CI && event.kind !== BoardKinds.REVIEW) {
-        return { ...event, stage: own };
+        return event;
       }
 
       const key = `${event.kind}:${event.check ?? ''}`;
@@ -148,7 +237,7 @@ export class BoardFold {
 
       runs.set(key, attempt);
 
-      return { ...event, stage: own, attempt };
+      return { ...event, attempt };
     });
   }
 
@@ -174,28 +263,25 @@ export class BoardFold {
   private static flowOf(opts: { id: string; events: IBoardEvent[]; owner: string }): IBoardFlow {
     const { id, events } = opts;
     // A CI line after its pull request was closed is noise.
-    const closed = new Map<string, string>();
+    const closedPrs = new Map<string, string>();
 
     for (const event of events) {
       if (event.status === BoardStatuses.CLOSED && event.ref?.pr !== undefined) {
-        closed.set(`${event.ref.repo ?? ''}#${event.ref.pr}`, event.ts);
+        closedPrs.set(`${event.ref.repo ?? ''}#${event.ref.pr}`, event.ts);
       }
     }
 
     const live = events.filter((event) => {
       const at =
         event.kind === BoardKinds.CI && event.ref?.pr !== undefined
-          ? closed.get(`${event.ref.repo ?? ''}#${event.ref.pr}`)
+          ? closedPrs.get(`${event.ref.repo ?? ''}#${event.ref.pr}`)
           : undefined;
 
       return at === undefined || event.ts <= at;
     });
     const last = live.at(-1) ?? events[events.length - 1];
     const ask = [...events].reverse().find((event) => event.needsOwner === true);
-    const state = BoardFold.stateOf({ events, live, last, ask });
-    const stages = [...new Set(events.map((event) => event.stage))].sort(
-      (left, right) => left - right,
-    );
+    const { state, closed } = BoardFold.stateOf({ events, live, last, ask });
     const repo = events.find((event) => event.ref?.repo !== undefined)?.ref?.repo;
 
     return {
@@ -204,9 +290,8 @@ export class BoardFold {
       named: false,
       ...(repo === undefined ? {} : { repo }),
       state,
+      closed,
       holder: BoardFold.holderOf({ events, state, owner: opts.owner }),
-      stages,
-      cur: last.stage,
       lastId: last.id,
       ...(ask === undefined ? {} : { askId: ask.id }),
       ciRuns: events.filter((event) => event.kind === BoardKinds.CI).length,
@@ -253,27 +338,25 @@ export class BoardFold {
   }
 
   /**
-   * A flow with no line of work: only plumbing and `flow` lines. It is running (a closed group would hide what was just
-   * asked for), held by whoever wrote last; plumbing shows only when the page shows all events, a `flow` line always.
+   * A flow with no line of work: only plumbing and `flow` lines. With no stated state it is being done (a closed group
+   * would hide what was just asked for), held by whoever wrote last; plumbing shows only when the page shows all
+   * events, a `flow` line always.
    */
   private static quietFlow(opts: {
     id: string;
     lines: IBoardEvent[];
     named: IBoardEvent | undefined;
   }): IBoardFlow {
-    const events = [...opts.lines]
-      .sort(byTime)
-      .map((event) => ({ ...event, stage: BoardStages.REQUEST }));
+    const events = [...opts.lines].sort(byTime);
     const last = events[events.length - 1];
 
     return {
       id: opts.id,
       title: opts.id,
       ...BoardFold.headingOf({ named: opts.named }),
-      state: BoardStates.RUNNING,
+      state: BoardStates.DOING,
+      closed: false,
       holder: last.actor,
-      stages: [BoardStages.REQUEST],
-      cur: BoardStages.REQUEST,
       lastId: last.id,
       ciRuns: 0,
       reviewRounds: 0,
@@ -281,22 +364,12 @@ export class BoardFold {
     };
   }
 
-  /** The quiet lines among the lines of a flow, each at the stage the flow was at when it happened. */
-  private static withQuiet(opts: { events: IBoardEvent[]; quiet: IBoardEvent[] }): IBoardEvent[] {
-    const placed = opts.quiet.map((event) => ({
-      ...event,
-      stage: opts.events.findLast((core) => core.ts <= event.ts)?.stage ?? BoardStages.REQUEST,
-    }));
-
-    return [...opts.events, ...placed].sort(byTime);
-  }
-
   private static stateOf(opts: {
     events: IBoardEvent[];
     live: IBoardEvent[];
     last: IBoardEvent;
     ask: IBoardEvent | undefined;
-  }): TBoardState {
+  }): ILineState {
     const { events, live, last, ask } = opts;
 
     // Positions in the sorted lines, not times: an ask and its answer written in the same moment keep their order.
@@ -310,7 +383,7 @@ export class BoardFold {
         );
 
       if (!isAnswered) {
-        return BoardStates.YOU;
+        return { state: BoardStates.ASK, closed: false };
       }
     }
 
@@ -323,7 +396,7 @@ export class BoardFold {
     );
 
     if (merged >= 0 && !events.slice(merged + 1).some((event) => BoardFold.reopens({ event }))) {
-      return BoardStates.DONE;
+      return { state: BoardStates.DONE, closed: true };
     }
 
     // A park or reject holds until work starts again after it.
@@ -338,26 +411,35 @@ export class BoardFold {
       events.findLastIndex((event) => event.kind === BoardKinds.DECISION) === parked &&
       !events.slice(parked + 1).some((event) => BoardConstants.PROGRESS_KINDS.includes(event.kind))
     ) {
-      return BoardStates.PARKED;
+      return {
+        state:
+          events[parked].status === BoardStatuses.DROPPED
+            ? BoardStates.DROPPED
+            : BoardStates.WAITING,
+        closed: true,
+      };
     }
 
     if (BoardFold.isBlocked({ live })) {
-      return BoardStates.BLOCKED;
+      return { state: BoardStates.WAITING, closed: false };
     }
 
     switch (last.status) {
-      case BoardStatuses.PARKED:
+      case BoardStatuses.PARKED: {
+        return { state: BoardStates.WAITING, closed: true };
+      }
+
       case BoardStatuses.DROPPED: {
-        return BoardStates.PARKED;
+        return { state: BoardStates.DROPPED, closed: true };
       }
 
       case BoardStatuses.FAIL:
       case BoardStatuses.BLOCKED: {
-        return BoardStates.BLOCKED;
+        return { state: BoardStates.WAITING, closed: false };
       }
 
       default: {
-        return BoardStates.RUNNING;
+        return { state: BoardStates.DOING, closed: false };
       }
     }
   }
@@ -398,7 +480,7 @@ export class BoardFold {
     state: TBoardState;
     owner: string;
   }): string {
-    if (opts.state === BoardStates.YOU) {
+    if (opts.state === BoardStates.ASK) {
       return opts.owner;
     }
 

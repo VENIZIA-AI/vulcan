@@ -1,18 +1,50 @@
 import type { TConstValue } from '../../common/index.ts';
-import type { EventTypes, EventStatuses, GitActivities, TranscriptSides } from './constants.ts';
+import type {
+  EventTypes,
+  EventStatuses,
+  FlowStates,
+  GitActivities,
+  TranscriptSides,
+} from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
 export type TEventStatus = TConstValue<typeof EventStatuses>;
 export type TGitActivity = TConstValue<typeof GitActivities>;
 export type TTranscriptSide = TConstValue<typeof TranscriptSides>;
+export type TFlowState = TConstValue<typeof FlowStates>;
 
-/** Whether the board would show a flow as over (Done or Parked): `FlowState.isOver`, given to the hooks that need it. */
+/** What a stated state means and does. */
+export interface IFlowStateRule {
+  meaning: string;
+  /** Whether a commit or a pull request of the session may go on a flow in this state. */
+  passesCommit: boolean;
+  /** Whether the flow is over: the hooks stop writing to it and reminding of it. */
+  isClosed: boolean;
+}
+
+/** The state of a flow as someone stated it: which, who, and when (ISO 8601). A later line repeats it unchanged. */
+export interface IFlowSaid {
+  state: TFlowState;
+  by: string;
+  at: string;
+}
+
+/** A text of a flow the command takes: its flag, its longest length, and whether an empty value clears it. */
+export interface IFlowText {
+  flag: string;
+  max: number;
+  clears: boolean;
+}
+
+/** A question about a flow of the log, given to what needs it: `FlowState.isOver` to the git guard, `isClosed` to the other hooks. */
 export type TIsOver = (opts: { events: IEvent[]; flowId: string; key?: string }) => boolean;
 
 /** One entry of a list on a flow line: a step or an acceptance check, and whether it is done. */
 export interface IEventItem {
   text: string;
   done: boolean;
+  /** Its number in the flow; a line of an earlier release has none. */
+  n?: number;
 }
 
 /** The tokens of a `usage` line: four counts, the thinking part of the output when reported, the model that used them, and the subagent type when a subagent did. */
@@ -56,12 +88,20 @@ export interface IEvent {
   steps?: IEventItem[];
   /** Only a `flow` has them: the acceptance checks, as `steps`. */
   checks?: IEventItem[];
+  /** Only a `flow` has one: the highest number a step or check of the flow was given. */
+  used?: number;
   /** Only a `flow` has them: the apps or modules it touches. */
   apps?: string[];
   /** Only a `flow` has one: the day it is due, `YYYY-MM-DD`. */
   due?: string;
   /** Only a `flow` has one: its place in the work order, a positive whole number; `null` clears it, and a line without it keeps the earlier one. */
   order?: number | null;
+  /** Only a `flow` has one: its stated state. The one with the newest `at` among a flow's lines holds. */
+  said?: IFlowSaid;
+  /** Only a `queue` has it: the flow ids in their work order. */
+  queue?: string[];
+  /** Only a `flow` has it: the steps and checks this line removed. Not repeated on later lines. */
+  removed?: string[];
   /** Only a `session-start` the Claude Code hook wrote has one: the model of the session. */
   model?: string;
   /** Only a `usage` line has them: the tokens, and where the transcript was read to. */
@@ -97,8 +137,6 @@ export interface IHookEvent {
   type: TEventType;
   summary: string;
   ref?: string;
-  /** The notification type of a `needs-owner` line. */
-  notification?: string;
   /** The model of a `session-start` line. */
   model?: string;
   /** Text a flow id may be read from: the first line of a message. */

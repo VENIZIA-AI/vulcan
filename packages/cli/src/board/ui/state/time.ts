@@ -37,6 +37,14 @@ export class BoardTime {
     return `${Math.floor(hours / 24)}${translate(' ngày')}`;
   }
 
+  /**
+   * When a statement was made, or nothing: the log reads one with a time out of range as made before 1970, and such a
+   * time is never shown as an age. The one check for every place that shows when something was stated.
+   */
+  static statedAt(opts: { at: string }): string | undefined {
+    return Date.parse(opts.at) >= 0 ? opts.at : undefined;
+  }
+
   static isSameDay(opts: { iso: string; now: number }): boolean {
     return new Date(opts.iso).toDateString() === new Date(opts.now).toDateString();
   }

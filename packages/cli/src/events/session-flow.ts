@@ -6,21 +6,24 @@ import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 
-/** The flow a session works on, with what the hooks that read it need. */
+/** What a hook knows of its session: who it is, the log it reads, and the flow it works on. */
 export interface ISessionFlow {
   actor: string;
+  /** The session id of the hook input; absent when it has none. */
+  session: string | undefined;
   key: string | undefined;
-  /** The log of the mirror window. */
+  /** The log of the last `MIRROR_DAYS`. */
   known: IEvent[];
-  flowId: string;
-  /** The newest `flow` line of the flow. */
-  last: IEvent;
+  /** The flow being worked on, with its newest `flow` line; absent when there is none or it is over. */
+  flow: { id: string; last: IEvent } | undefined;
+  /** The flow this session wrote last, over or not. */
+  own: string | undefined;
 }
 
 /**
- * The flow of a hook's session, resolved once for every hook that reads it (the Stop hold and the prompt context): the
+ * The flow of a hook's session, resolved once for every hook that reads it (the Stop reminder and the prompt line): the
  * branch's flow, else the one the session (its id, never its name) last opened or updated, and not over. `undefined`
- * with `events.log` off, with no actor, no flow or a flow that is over; it never throws on what a hook input holds.
+ * with `events.log` off or an unknown actor; it never throws on what a hook input holds.
  */
 export class SessionFlow {
   static of(opts: {
@@ -51,25 +54,23 @@ export class SessionFlow {
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const cwd = typeof input.cwd === 'string' && input.cwd !== '' ? input.cwd : opts.root;
-    const flowId = FlowSteps.flowOf({
-      events: known,
-      cwd,
-      session,
-      isOver: (id) => opts.isOver({ events: known, flowId: id, key }),
-    });
+    const isOver = (id: string): boolean => opts.isOver({ events: known, flowId: id, key });
+    const found = FlowSteps.flowOf({ events: known, cwd, session, isOver });
+    const own = FlowSteps.lastOpenedBy({ events: known, session, isOver: () => false });
     const last =
-      flowId === undefined ? undefined : FlowSteps.lastLine({ events: known, flowId, key });
+      found === undefined ? undefined : FlowSteps.lastLine({ events: known, flowId: found, key });
+    // An id goes into a command the agent may run: only a well-formed flow id is ever named.
+    const named = (id: string | undefined): string | undefined =>
+      id !== undefined && EventConstants.FLOW_EXACT.test(id) ? id : undefined;
+    const id = named(found);
 
-    // The id goes into a command the agent may run: only a well-formed flow id is ever named.
-    if (
-      flowId === undefined ||
-      !EventConstants.FLOW_EXACT.test(flowId) ||
-      last === undefined ||
-      opts.isOver({ events: known, flowId, key })
-    ) {
-      return undefined;
-    }
-
-    return { actor, key, known, flowId, last };
+    return {
+      actor,
+      session,
+      key,
+      known,
+      flow: id === undefined || last === undefined || isOver(id) ? undefined : { id, last },
+      own: named(own),
+    };
   }
 }

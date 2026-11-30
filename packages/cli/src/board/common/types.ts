@@ -1,5 +1,5 @@
 import type { TConstValue } from '../../common/index.ts';
-import type { IEventItem } from '../../events/common/index.ts';
+import type { IEventItem, IFlowSaid } from '../../events/common/index.ts';
 import type {
   AutoStartOutcomes,
   BoardAgentStates,
@@ -35,8 +35,6 @@ export interface IBoardEvent {
   flowId: string;
   ts: string;
   kind: string;
-  /** -1 until the fold gives a message or an ask the stage its flow was at. */
-  stage: number;
   actor: string;
   to?: string;
   /** A message the actor got, not sent (`msg-received`). */
@@ -69,6 +67,8 @@ export interface IBoardEvent {
   due?: string;
   /** Its place in the work order, from the flow line; `null` clears it. */
   order?: number | null;
+  /** Only a title line has one: the state it states, or repeats. */
+  said?: IFlowSaid;
   tracker?: string;
   summary: string;
   source: string;
@@ -118,15 +118,19 @@ export interface IBoardFlow {
   checks?: TBoardItem[];
   apps?: string[];
   due?: string;
+  /** Its number in the work order: only a flow to do or being done has one. */
   order?: number;
+  /** Where it stands in the work order, 0 first; absent once the flow is over. */
+  place?: number;
   tracker?: string;
   repo?: string;
   state: TBoardState;
   /** Who has it now. */
   holder: string;
-  /** The stages reached, ascending, and the one it is at. */
-  stages: number[];
-  cur: number;
+  /** The flow is over: its stated state says so, or, with none stated, the rules of the lines do. */
+  closed: boolean;
+  /** The stated state, with who stated it and when; absent when `state` is read from the lines of the flow. */
+  said?: IFlowSaid;
   /** The newest line that counts, and the ask that is waiting, by id. */
   lastId: string;
   askId?: string;

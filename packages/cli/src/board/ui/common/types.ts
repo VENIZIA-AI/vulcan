@@ -31,7 +31,7 @@ export interface IFlowView {
   evs: TBoardViewEvent[];
   last: TBoardViewEvent;
   lastAsk?: TBoardViewEvent;
-  /** Only `flow` lines and plumbing: no work, no stage to show. */
+  /** Only `flow` lines and plumbing: no work logged yet. */
   noWork: boolean;
   newCount: number;
 }

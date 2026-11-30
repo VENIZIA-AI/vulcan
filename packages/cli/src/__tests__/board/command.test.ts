@@ -57,7 +57,7 @@ describe('vulcan board show', () => {
       'F-5',
       'Unsorted',
     ]);
-    expect(data.flows[0].state).toBe('you');
+    expect(data.flows[0].state).toBe('ask');
     expect(result.stderr).toContain('event log: 18 line(s)');
     expect(result.stderr).toContain('github: left out (--no-github)');
   });

@@ -5,7 +5,7 @@ import {
   EventStatuses,
 } from '../events/common/index.ts';
 import type { IEvent } from '../events/common/index.ts';
-import { BoardConstants, BoardKinds, BoardStages, BoardStatuses } from './common/index.ts';
+import { BoardConstants, BoardKinds, BoardStatuses } from './common/index.ts';
 import type { IBoardActivity, IBoardAgent, IBoardEvent } from './common/index.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
@@ -42,7 +42,7 @@ export class BoardLineReader {
 
     switch (line.type) {
       case EventTypes.COMMIT: {
-        return { ...base, kind: BoardKinds.COMMIT, stage: BoardStages.CODE };
+        return { ...base, kind: BoardKinds.COMMIT };
       }
 
       case EventTypes.PR: {
@@ -52,7 +52,6 @@ export class BoardLineReader {
           return {
             ...base,
             kind: BoardKinds.MERGE,
-            stage: BoardStages.MERGE,
             status: BoardStatuses.DONE,
             ref: { pr: Number(merged) },
           };
@@ -63,7 +62,6 @@ export class BoardLineReader {
         return {
           ...base,
           kind: BoardKinds.PR,
-          stage: BoardStages.PR_AND_CI,
           ...(number === undefined ? {} : { ref: { pr: Number(number) } }),
         };
       }
@@ -84,7 +82,6 @@ export class BoardLineReader {
         return {
           ...base,
           kind: BoardKinds.MSG,
-          stage: -1,
           ...(to === undefined ? {} : { to }),
           ...(isIncoming ? { incoming: true } : {}),
           ...(from === undefined || from === '' ? {} : { from }),
@@ -94,15 +91,19 @@ export class BoardLineReader {
       case EventTypes.NEEDS_OWNER: {
         // The harness waiting for a prompt is not a person asking: it is shown only on request and never makes a flow wait.
         return BoardLineReader.isHarnessAsk({ line })
-          ? { ...base, kind: BoardKinds.NOTE, stage: -1, plumbing: true }
-          : { ...base, kind: BoardKinds.NOTE, stage: -1, needsOwner: true };
+          ? { ...base, kind: BoardKinds.NOTE, plumbing: true }
+          : { ...base, kind: BoardKinds.NOTE, needsOwner: true };
+      }
+
+      // The work order is not a line of any flow: `BoardFold.fromLog` takes it apart.
+      case EventTypes.QUEUE: {
+        return undefined;
       }
 
       case EventTypes.FLOW: {
         return {
           ...base,
           kind: BoardKinds.FLOW,
-          stage: BoardStages.REQUEST,
           isTitle: true,
           ...(line.why === undefined ? {} : { why: line.why }),
           ...(line.context === undefined ? {} : { context: line.context }),
@@ -112,19 +113,21 @@ export class BoardLineReader {
           ...(line.apps === undefined ? {} : { apps: line.apps }),
           ...(line.due === undefined ? {} : { due: line.due }),
           ...(line.order === undefined ? {} : { order: line.order }),
+          // A line with no flow id is grouped under a name a flow may have: what it states is of no flow.
+          ...(line.said === undefined || line.flowId === undefined ? {} : { said: line.said }),
           ...(line.ref === undefined ? {} : { tracker: line.ref }),
         };
       }
 
       case EventTypes.DEPLOY: {
-        return { ...base, kind: BoardKinds.RELEASE, stage: BoardStages.RELEASE };
+        return { ...base, kind: BoardKinds.RELEASE };
       }
 
       case EventTypes.USAGE: {
         // The tokens are summed by `BoardTokens` and not drawn as lines of a flow; a line with no flow keeps the group of
         // such lines on the page, so the tokens that belong to no flow have a place to be shown.
         return line.flowId === undefined
-          ? { ...base, kind: BoardKinds.AGENT, stage: -1, plumbing: true }
+          ? { ...base, kind: BoardKinds.AGENT, plumbing: true }
           : undefined;
       }
 
@@ -132,14 +135,13 @@ export class BoardLineReader {
       case EventTypes.SESSION_STOP:
       case EventTypes.SUBAGENT_START:
       case EventTypes.SUBAGENT_STOP: {
-        return { ...base, kind: BoardKinds.AGENT, stage: -1, plumbing: true };
+        return { ...base, kind: BoardKinds.AGENT, plumbing: true };
       }
 
       case EventTypes.DECISION: {
         return {
           ...base,
           kind: BoardKinds.DECISION,
-          stage: BoardStages.APPROVAL,
           ...(line.status === EventStatuses.PARK ? { status: BoardStatuses.PARKED } : {}),
           ...(line.status === EventStatuses.REJECT ? { status: BoardStatuses.DROPPED } : {}),
           ...(line.status === undefined ? {} : { choice: line.status }),
@@ -177,7 +179,12 @@ export class BoardLineReader {
 
     // A session with no name of its own is no agent: its lines stay in their flows, and it has no card.
     // The harness waiting for a prompt is not something the agent did.
-    if (!EventActorNames.isNamed({ actor: line.actor }) || BoardLineReader.isHarnessAsk({ line })) {
+    // Nor is the order a move writes work the agent card should tell.
+    if (
+      !EventActorNames.isNamed({ actor: line.actor }) ||
+      BoardLineReader.isHarnessAsk({ line }) ||
+      line.type === EventTypes.QUEUE
+    ) {
       return;
     }
 

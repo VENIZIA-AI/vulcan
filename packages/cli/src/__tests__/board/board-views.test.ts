@@ -9,7 +9,7 @@ afterAll(() => BrowserPage.close());
 
 const data = sampleData({ base: Date.now() - 100 * 60_000 });
 const RUNNING = data.flows.filter(
-  (flow) => flow.state === 'running' && flow.id !== 'Unsorted',
+  (flow) => flow.state === 'doing' && flow.id !== 'Unsorted',
 ).length;
 const html = BoardPage.render({ data }).replace(
   '<script type="application/json"',
@@ -364,7 +364,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
       'Order',
       'Code',
       'Title',
-      'Stage',
+      'Current step',
       'State',
       'Holder',
       'Steps',
@@ -401,7 +401,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
         await wait();
         const all = document.querySelectorAll('#groups .row').length;
         const select = [...document.querySelectorAll('.c-field')].find((field) => /State/.test(field.textContent)).querySelector('select');
-        select.value = 'running';
+        select.value = 'doing';
         select.dispatchEvent(new Event('change', { bubbles: true }));
         await wait();
         const running = document.querySelectorAll('#groups .row').length;
@@ -473,12 +473,13 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     expect(result.sheetShown).toBe(true);
     expect(result.sheetBottom).toBe(result.innerHeight);
     expect(result.states).toEqual([
-      'sm s-you',
-      'sm s-blocked',
-      'sm s-running',
-      'sm s-parked',
+      'sm s-ask',
+      'sm s-doing',
+      'sm s-waiting',
+      'sm s-todo',
       'sm s-done',
     ]);
+    // The day has no dropped flow, and an empty group of them is not drawn.
   });
 
   test('the table sort is kept: across a reload, a switch of view and an empty list; a third click goes back to the default', async () => {
@@ -520,7 +521,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
         stale.click();
         await wait();
         const state = [...document.querySelectorAll('.c-field')].find((field) => /State/.test(field.textContent)).querySelector('select');
-        state.value = 'parked';
+        state.value = 'waiting';
         state.dispatchEvent(new Event('change', { bubbles: true }));
         await wait();
         [...document.querySelectorAll('.c-tools button')].find((button) => /Clear/.test(button.textContent)).click();
@@ -645,7 +646,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
       ...base,
       id: 'F-90',
       title: 'Only plumbing',
-      state: 'running',
+      state: 'doing',
       steps: undefined,
       events: base.events
         .slice(0, 1)

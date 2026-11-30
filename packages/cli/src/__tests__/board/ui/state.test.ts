@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { IBoardAgent, IBoardData } from '../../../board/common/index.ts';
+import type { IBoardAgent, IBoardData, IBoardFlow } from '../../../board/common/index.ts';
 import { BoardLanguages } from '../../../board/ui/common/constants.ts';
 import type { TBoardViewEvent } from '../../../board/ui/common/types.ts';
 import { DICTIONARY } from '../../../board/ui/i18n/dictionary.ts';
@@ -7,6 +7,7 @@ import { BoardI18n } from '../../../board/ui/i18n/translate.ts';
 import { BoardLatest } from '../../../board/ui/state/latest.ts';
 import { BoardTime } from '../../../board/ui/state/time.ts';
 import { BoardView } from '../../../board/ui/state/view.ts';
+import { BoardWork } from '../../../board/ui/state/work.ts';
 
 const en = (key: string): string => BoardI18n.translate({ language: BoardLanguages.EN, key });
 const line = (opts: Partial<TBoardViewEvent>): TBoardViewEvent => ({
@@ -14,7 +15,6 @@ const line = (opts: Partial<TBoardViewEvent>): TBoardViewEvent => ({
   flowId: 'F-1',
   ts: '2026-11-03T10:00:00.000Z',
   kind: 'note',
-  stage: 0,
   actor: 'ana',
   summary: 'did it',
   source: 'cli',
@@ -44,11 +44,9 @@ const data = (opts: Partial<IBoardData>): IBoardData => ({
 
 describe('BoardI18n', () => {
   test('English translates a Vietnamese source text, Vietnamese keeps it, and a key with no entry is itself', () => {
-    expect(en('Anh duyệt')).toBe('Approval');
-    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'Anh duyệt' })).toBe(
-      'Anh duyệt',
-    );
-    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'g.you' })).toBe('Cần anh');
+    expect(en('Chờ anh')).toBe('Waiting on you');
+    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'Chờ anh' })).toBe('Chờ anh');
+    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'st.ask' })).toBe('Cần anh');
     expect(en('no such key')).toBe('no such key');
   });
 });
@@ -69,6 +67,75 @@ describe('BoardTime', () => {
     expect(BoardTime.isApproximate({ source: 'git (ước lượng)' })).toBe(true);
     expect(BoardTime.isApproximate({ source: 'cli' })).toBe(false);
     expect(BoardTime.isApproximate({})).toBe(false);
+  });
+});
+
+describe('a stated question on an agent card', () => {
+  test('its time is when it was stated, not the time of the oldest line kept', () => {
+    const stated = '2026-10-01T10:00:00.000Z';
+    const kept = line({ id: 'k', kind: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
+    const board = data({
+      flows: [
+        {
+          id: 'F-1',
+          title: 't',
+          named: true,
+          state: 'ask',
+          closed: false,
+          holder: 'Ana',
+          lastId: 'k',
+          askId: 'k',
+          next: 'A or B?',
+          said: { state: 'ask', by: 'ana', at: stated },
+          ciRuns: 0,
+          reviewRounds: 0,
+          events: [kept],
+        },
+      ],
+    });
+    const flows = BoardView.flowsOf({ data: board, showAll: false, lastSeen: stated });
+    const [row] = BoardView.rowsOf({
+      data: board,
+      flows,
+      events: BoardView.eventsOf({ data: board, showAll: false }),
+      translate: en,
+      now: Date.parse('2026-10-28T10:00:00.000Z'),
+    });
+
+    expect(row).toMatchObject({ n: 'ana', ask: 'A or B?', ts: stated });
+  });
+
+  test('a time the log read as out of range is not shown as an age, in either place', () => {
+    const said = { state: 'ask' as const, by: 'ana', at: '1969-12-31T23:59:59.999Z' };
+    const kept = line({ id: 'k', kind: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
+    const flow: IBoardFlow = {
+      id: 'F-1',
+      title: 't',
+      named: true,
+      state: 'ask',
+      closed: false,
+      holder: 'Ana',
+      lastId: 'k',
+      askId: 'k',
+      next: 'A or B?',
+      said,
+      ciRuns: 0,
+      reviewRounds: 0,
+      events: [kept],
+    };
+    const now = Date.parse('2026-10-28T10:00:00.000Z');
+    const board = data({ flows: [flow] });
+    const flows = BoardView.flowsOf({ data: board, showAll: false, lastSeen: said.at });
+    const [row] = BoardView.rowsOf({
+      data: board,
+      flows,
+      events: BoardView.eventsOf({ data: board, showAll: false }),
+      translate: en,
+      now,
+    });
+
+    expect(row).toMatchObject({ n: 'ana', ask: 'A or B?', ts: null });
+    expect(BoardWork.saidNote({ flow, now, t: en })).toBe('ana');
   });
 });
 

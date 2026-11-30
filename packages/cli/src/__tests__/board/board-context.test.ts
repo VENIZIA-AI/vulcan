@@ -153,8 +153,9 @@ interface IPane {
   heading: string;
   context: string | null;
   meta: string;
-  stages: number;
-  current: string | null;
+  state: string | null;
+  said: string | null;
+  step: string | null;
   milestones: string[];
   noWork: string | null;
   text: string;
@@ -164,7 +165,7 @@ interface IPane {
 
 interface IRow {
   title: string;
-  badge: string;
+  badge: string | null;
   now: string | null;
 }
 
@@ -196,8 +197,9 @@ const EXPRESSION = `(async () => {
       heading: document.querySelector('#dBody h2').firstChild.textContent,
       context: text('#dBody .d-sec p'),
       meta: text('#dBody .d-meta'),
-      stages: document.querySelectorAll('#dBody .d-stages .st').length,
-      current: text('#dBody .d-stl b'),
+      state: text('#dBody .d-state b'),
+      said: text('#dBody .d-state small'),
+      step: text('#dBody .d-state span'),
       milestones: [...document.querySelectorAll('#dBody .d-u')].map((u) => u.textContent),
       noWork: text('#dBody .d-empty'),
       text: document.getElementById('dBody').textContent,
@@ -215,7 +217,7 @@ const EXPRESSION = `(async () => {
     for (const row of document.querySelectorAll('.row')) {
       rows[row.dataset.id] = {
         title: row.querySelector('.c-title').firstChild.textContent,
-        badge: row.querySelector('.c-badge').textContent,
+        badge: row.querySelector('.b-step') ? row.querySelector('.b-step').textContent : null,
         now: row.querySelector('.c-now') ? row.querySelector('.c-now').textContent : null,
       };
     }
@@ -271,15 +273,16 @@ describe.skipIf(!hasBrowser)(
 
     for (const width of [1440, 390]) {
       for (const dark of [false, true]) {
-        test(`${width}px, ${dark ? 'dark' : 'light'}: the title, the stage bar, what it is, and nothing sticks out`, async () => {
+        test(`${width}px, ${dark ? 'dark' : 'light'}: the title, the state, what it is, and nothing sticks out`, async () => {
           const { one, errors } = await run({ dark, width });
 
           expect(errors).toEqual([]);
           expect(one.heading).toBe('Show the context of a flow');
           expect(one.context).toBe(CONTEXT);
           expect(one.meta).toContain('F-1');
-          expect(one.stages).toBe(9);
-          expect(one.current).toBe('Code');
+          expect(one.state).toBe('Doing');
+          expect(one.said).toBe('guessed from the lines');
+          expect(one.step).toBe('');
           expect(one.overflow).toBe(false);
         });
       }
@@ -289,7 +292,7 @@ describe.skipIf(!hasBrowser)(
       const { rows } = await run({ dark: false, width: 1440 });
 
       expect(rows['F-1']).toMatchObject({
-        badge: 'Code',
+        badge: null,
         now: 'Now: agent-a-1 opens the pull request',
       });
       expect(rows['F-2']).toEqual({
@@ -308,13 +311,14 @@ describe.skipIf(!hasBrowser)(
       });
     });
 
-    test('a flow with only a flow line says no work is logged, and shows no stage bar', async () => {
+    test('a flow with only a flow line says no work is logged, and its state is a guess', async () => {
       const { two } = await run({ dark: false, width: 1440 });
 
       expect(two.heading).toBe('Only a title so far');
       expect(two.context).toBe('Nothing has started.');
       expect(two.noWork).toBe('No work logged yet');
-      expect(two.stages).toBe(0);
+      expect(two.state).toBe('Doing');
+      expect(two.said).toBe('guessed from the lines');
       expect(two.text).not.toContain('Proposal');
     });
 

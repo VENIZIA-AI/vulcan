@@ -23,11 +23,9 @@ export class EventHook {
   /**
    * The event a payload stands for, or `undefined` when the payload is not one to log. Only these fields are
    * read: `source` and `model` of a session start, `agent_type` and `agent_id` of a subagent stop,
-   * `notification_type` and `title` of a notification, and `to` and `summary` of a SendMessage call (the label the
-   * sender gave it, or a fixed one). A turn that ends and a tool that is used are not events.
-   * `last_assistant_message`, the text of a message, `tool_response`, every command and every other part of a tool's
-   * input stay unread. The one exception is the step text of a `TodoWrite` call (`mirrorTodos`): the `content` and
-   * `status` of each task, cleaned and redacted like every text of the log.
+   * and `to` and `summary` of a SendMessage call (the label the sender gave it, or a fixed one). A turn that ends,
+   * a notification and a tool that is used are not events. `last_assistant_message`, the text of a message,
+   * `tool_response`, every command and every other part of a tool's input stay unread.
    */
   static map(opts: { input: unknown }): IHookEvent | undefined {
     const { input } = opts;
@@ -63,18 +61,6 @@ export class EventHook {
             .filter((word) => word !== '')
             .join(' '),
         };
-      }
-
-      case ClaudeHookEvents.NOTIFICATION: {
-        const type = text({ value: input.notification_type });
-
-        return ClaudeHookEvents.OWNER_NOTIFICATIONS.has(type)
-          ? {
-              type: EventTypes.NEEDS_OWNER,
-              summary: text({ value: input.title }) || type,
-              notification: type,
-            }
-          : undefined;
       }
 
       case ClaudeHookEvents.POST_TOOL_USE: {
@@ -135,89 +121,6 @@ export class EventHook {
   }
 
   /**
-   * The task list of a `TodoWrite` call merged into the steps of the flow, never replacing them: a task that is not yet
-   * a step is added, a completed one marks its step done, and nothing is removed or reopened, so what an agent wrote
-   * with `vulcan flow step` stays. The flow is the branch's at the payload's `cwd`, else the one this session (its id,
-   * never its name) last opened or updated, both only within `MIRROR_DAYS` of the log; a flow that is over, a flow
-   * with no flow line yet, an actor that is not known and a call of a subagent (its payload carries `agent_id`, and
-   * it would write its own list over its parent's flow) write nothing. The rest of the last flow line is copied
-   * forward. A call that changes no step writes nothing, so a burst of calls is one line. Two writers of one flow at the
-   * same moment can lose one change: the log has no lock, and the next call restates the whole merge.
-   */
-  private static mirrorTodos(opts: {
-    dir: string;
-    root: string;
-    input: Record<string, unknown>;
-    env: Record<string, string | undefined>;
-    now?: number;
-    isOver?: TIsOver;
-  }): IEvent | undefined {
-    const call = opts.input.tool_input;
-    const todos = RecordValue.isRecord(call) && Array.isArray(call.todos) ? call.todos : [];
-    const tasks = EventText.items({
-      items: todos.flatMap((todo: unknown) =>
-        RecordValue.isRecord(todo)
-          ? [{ text: text({ value: todo.content }), done: todo.status === 'completed' }]
-          : [],
-      ),
-      max: EventConstants.ITEM_TEXT_MAX,
-      count: EventConstants.ITEM_COUNT_MAX,
-    });
-    const session = text({ value: opts.input.session_id });
-    const actor = EventActor.resolve({
-      sessionId: session,
-      env: opts.env,
-    });
-
-    // No checker, no write: a flow that may be over is never written to.
-    if (
-      opts.isOver === undefined ||
-      tasks.length === 0 ||
-      text({ value: opts.input.agent_id }) !== '' ||
-      actor === EventConstants.UNKNOWN_ACTOR
-    ) {
-      return undefined;
-    }
-
-    const key = EventSettings.keyOf({ root: opts.root });
-    const known = EventLog.read({
-      dir: opts.dir,
-      since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
-    }).events;
-    const flowId = FlowSteps.flowOf({
-      events: known,
-      cwd: text({ value: opts.input.cwd }) || opts.root,
-      session,
-      isOver: (id) => opts.isOver?.({ events: known, flowId: id, key }) ?? true,
-    });
-    const last =
-      flowId === undefined ? undefined : FlowSteps.lastLine({ events: known, flowId, key });
-
-    if (last === undefined || opts.isOver({ events: known, flowId: flowId ?? '', key })) {
-      return undefined;
-    }
-
-    const steps = FlowSteps.merged({ steps: last.steps ?? [], tasks });
-
-    if (FlowSteps.isSame({ first: steps, second: last.steps ?? [] })) {
-      return undefined;
-    }
-
-    const event = FlowSteps.continued({
-      last,
-      steps,
-      actor,
-      source: EventSources.CLAUDE_HOOK,
-      session,
-      ...(opts.now === undefined ? {} : { now: opts.now }),
-    });
-
-    EventLog.append({ dir: opts.dir, event });
-
-    return event;
-  }
-
-  /**
    * Whether the tool result says the call failed or was interrupted. Claude Code runs a failed tool through
    * `PostToolUseFailure`, so this is only a second guard for a result that carries a flag or an exit code.
    */
@@ -258,10 +161,13 @@ export class EventHook {
       return;
     }
 
+    // Kept per session, not per name: two sessions may share a name.
+    const session = text({ value: opts.input.session_id });
+
     SessionMark.write({
       dir: opts.dir,
       folder: EventConstants.OWN_EDIT_DIR,
-      actor,
+      actor: session === '' ? actor : session,
       now: opts.now ?? Date.now(),
     });
   }
@@ -279,6 +185,7 @@ export class EventHook {
     now?: number;
     activity?: TGitActivity;
     isOver?: TIsOver;
+    refuses?: TIsOver;
   }): IEvent | undefined {
     const labels: Record<TGitActivity, { type: TEventType; summary: string }> = {
       [GitActivities.COMMIT]: { type: EventTypes.COMMIT, summary: EventConstants.COMMIT_LABEL },
@@ -305,15 +212,18 @@ export class EventHook {
       dir: opts.dir,
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
-    const { isOver } = opts;
-    const flowId = FlowSteps.flowOf({
-      events: known,
-      cwd: text({ value: opts.input.cwd }) || opts.root,
-      session: text({ value: opts.input.session_id }),
-      isOver: (id) => isOver({ events: known, flowId: id, key }),
-    });
+    const { isOver, refuses } = opts;
+    const find = (skips: TIsOver): string | undefined =>
+      FlowSteps.flowOf({
+        events: known,
+        cwd: text({ value: opts.input.cwd }) || opts.root,
+        session: text({ value: opts.input.session_id }),
+        isOver: (id) => skips({ events: known, flowId: id, key }),
+      });
+    // A flow a commit may go on comes first, as the git guard sees it; else the newest that is not over.
+    const flowId = (refuses === undefined ? undefined : find(refuses)) ?? find(isOver);
 
-    // Work on a flow that is over is not logged on it, as for the task list.
+    // Work on a flow that is over is not logged on it.
     if (flowId !== undefined && isOver({ events: known, flowId, key })) {
       return undefined;
     }
@@ -342,8 +252,10 @@ export class EventHook {
     input: unknown;
     env: Record<string, string | undefined>;
     now?: number;
-    /** `FlowState.isOver`, given by the script only for a `TodoWrite` call or a commit, a pull request: it reaches the board, which the other calls do not load. */
+    /** `FlowState.isClosed`, given by the script only for a commit or a pull request: it reaches the board, which the other calls do not load. */
     isOver?: TIsOver;
+    /** `FlowState.isOver`, given with `isOver`: a commit or a pull request goes first on a flow it does not name. */
+    refuses?: TIsOver;
     /** What a `Bash` call did, as `GitActivity.classify` says it (the script reads the command and passes only the class). */
     activity?: TGitActivity;
   }): IEvent | undefined {
@@ -376,17 +288,7 @@ export class EventHook {
         ...(opts.now === undefined ? {} : { now: opts.now }),
         ...(opts.activity === undefined ? {} : { activity: opts.activity }),
         ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
-      });
-    }
-
-    if (RecordValue.isRecord(opts.input) && opts.input.tool_name === ClaudeHookEvents.TODO_TOOL) {
-      return EventHook.mirrorTodos({
-        dir: EventSettings.dirOf({ root: opts.root, settings }),
-        root: opts.root,
-        input: opts.input,
-        env: opts.env,
-        ...(opts.now === undefined ? {} : { now: opts.now }),
-        ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
+        ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
       });
     }
 
@@ -410,7 +312,6 @@ export class EventHook {
       source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
       ...(mapped.ref === undefined ? {} : { ref: mapped.ref }),
-      ...(mapped.notification === undefined ? {} : { notification: mapped.notification }),
       ...(mapped.model === undefined ? {} : { model: mapped.model }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });

@@ -1,13 +1,11 @@
 /**
- * Event log hook (SessionStart, SubagentStart, SubagentStop, Notification and PostToolUse of SendMessage, TodoWrite, Bash
- * and the edit tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says
- * `events.log` is on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last
- * edit, for the Stop hook. It stores names and short labels only -
- * never a message body, the last reply, a command, a path or anything of a tool's input or result, except
- * the step text of a `TodoWrite` call, which becomes the steps of the flow (cleaned and redacted), and the class
- * of a `Bash` call (a commit, a pull request opened or merged: the command is read here only to classify it and never
- * logged), and, at a subagent's stop, the transcript of that subagent, of which only the ids, the model and the token
- * counts are read and stored.
+ * Event log hook (SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
+ * tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says `events.log` is
+ * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
+ * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
+ * anything of a tool's input or result, except the class of a `Bash` call (a commit, a pull request opened or merged:
+ * the command is read here only to classify it and never logged), and, at a subagent's stop, the transcript of that
+ * subagent, of which only the ids, the model and the token counts are read and stored.
  *
  * It fails OPEN and says nothing on stdout: input it cannot read, a missing module or a write that fails
  * pass with a note on stderr, and the agent is never held. It imports only the events module, no config and
@@ -25,15 +23,10 @@ try {
   const { EventHook } = await import('../../src/events/hook.ts');
   const stdin = await Bun.stdin.text();
   const input = JSON.parse(stdin);
-  // The board's fold is loaded only for a task list, the one call that must know whether a flow is over.
+  // The board's fold is loaded only for a commit or a pull request, the calls that must know whether a flow is over.
   let isOver;
+  let refuses;
   let activity;
-
-  if (input?.tool_name === 'TodoWrite') {
-    const state = await import('../../src/events/flow-state.ts');
-
-    isOver = state.FlowState.isOver;
-  }
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
   const command = input?.tool_input?.command;
@@ -50,7 +43,8 @@ try {
     if (activity !== undefined) {
       const state = await import('../../src/events/flow-state.ts');
 
-      isOver = state.FlowState.isOver;
+      isOver = state.FlowState.isClosed;
+      refuses = state.FlowState.isOver;
     }
   }
 
@@ -61,6 +55,7 @@ try {
     input,
     env: process.env,
     ...(isOver === undefined ? {} : { isOver }),
+    ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
   });
 

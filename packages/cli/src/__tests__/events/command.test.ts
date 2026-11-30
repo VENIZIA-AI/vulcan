@@ -40,6 +40,7 @@ const cli = (opts: { root: string; args: string[]; env?: Record<string, string> 
 /** The lines the command wrote: the ones that seed a flow are not its output. */
 const lines = (opts: { dir: string }) =>
   readdirSync(opts.dir)
+    .filter((name) => name.endsWith('.jsonl'))
     .flatMap((name) => readFileSync(join(opts.dir, name), 'utf8').trim().split('\n'))
     .filter((line) => !line.includes('"summary":"seed"'));
 
@@ -57,12 +58,13 @@ describe('vulcan event add', () => {
     const event = JSON.parse(line);
 
     expect(result.stdout.trim()).toBe(event.id);
+    // The branch names a flow the log does not have: the line carries none.
+    expect(event.flowId).toBeUndefined();
     expect(event).toMatchObject({
       type: 'commit',
       summary: 'fixed the lock',
       ref: 'abc1234',
       actor: 'pnt-vulcan-1',
-      flowId: 'F-7',
       source: 'cli',
     });
   });
@@ -115,26 +117,27 @@ describe('vulcan event add', () => {
 
   test('a decision carries its status; nothing else may', () => {
     const root = project({ flows: ['F-4'] });
-    const ok = cli({
-      root,
-      args: [
-        'add',
-        '--type',
-        'decision',
-        '--status',
-        'approve',
-        '--flow',
-        'F-4',
-        '--summary',
-        'Phat approved the design',
-      ],
-    });
+    const approve = [
+      'add',
+      '--type',
+      'decision',
+      '--status',
+      'approve',
+      '--summary',
+      'Phat approved the design',
+    ];
+    const onFlow = cli({ root, args: [...approve, '--flow', 'F-4'] });
+
+    expect(onFlow.code, onFlow.stderr).toBe(2);
+    expect(onFlow.stderr).toContain('F-4 has no flow line');
+    expect(onFlow.stderr).toContain('flow set <the id flow add prints> ask');
+
+    const ok = cli({ root, args: approve });
 
     expect(ok.code, ok.stderr).toBe(0);
     expect(JSON.parse(lines({ dir: join(root, '.agents/local/events') })[0])).toMatchObject({
       type: 'decision',
       status: 'approve',
-      flowId: 'F-4',
     });
 
     for (const status of ['park', 'reject']) {
@@ -370,15 +373,13 @@ describe('vulcan flow add', () => {
   const dir = (root: string): string => join(root, '.agents/local/events');
 
   test('writes a flow line: the title is its summary, the reason is why, in the words given', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
     const result = cli({
       root,
       args: [
         'add',
         '--type',
         'flow',
-        '--flow',
-        'F-12',
         '--title',
         'Bảng việc cho anh',
         '--why',
@@ -392,7 +393,7 @@ describe('vulcan flow add', () => {
 
     expect(event).toMatchObject({
       type: 'flow',
-      flowId: 'F-12',
+      flowId: 'VULZ-ACME-14',
       summary: 'Bảng việc cho anh',
       why: 'để anh thấy việc chờ anh',
       source: 'cli',
@@ -401,7 +402,7 @@ describe('vulcan flow add', () => {
   });
 
   test('context and next are written as given, in the words of the owner, and read back whole', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
     const context =
       'Bảng chỉ hiện tên luồng. Việc này thêm bối cảnh: luồng là gì, đã xong gì, còn gì. Phần fold xong; còn trang và tài liệu.';
     const result = cli({
@@ -410,8 +411,6 @@ describe('vulcan flow add', () => {
         'add',
         '--type',
         'flow',
-        '--flow',
-        'F-12',
         '--title',
         'Bảng việc',
         '--context',
@@ -429,23 +428,30 @@ describe('vulcan flow add', () => {
     expect(EventLog.parse({ line: lines({ dir: dir(root) })[0] })).toEqual(event);
   });
 
-  test('context keeps up to 600 characters on one line, next 200; a secret in either is redacted', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
-    const long = 'word '.repeat(200);
+  test('context takes up to 600 characters on one line, next 200, longer is refused; a secret in either is redacted', () => {
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
+    const add = ['add', '--type', 'flow', '--title', 'T'];
+
+    for (const [flag, max] of [
+      ['--context', 600],
+      ['--next', 200],
+    ] as const) {
+      const refused = cli({ root, args: [...add, flag, 'x'.repeat(max + 1)] });
+
+      expect(refused.code, refused.stderr).toBe(2);
+      expect(refused.stderr).toContain(`${flag} is ${max + 1} characters, at most ${max}`);
+    }
+
+    expect(lines({ dir: dir(root) }).filter((line) => line !== '')).toHaveLength(0);
+
     const result = cli({
       root,
       args: [
-        'add',
-        '--type',
-        'flow',
-        '--flow',
-        'F-12',
-        '--title',
-        'T',
+        ...add,
         '--context',
-        `${long}\nsecond line token=abcdef123456`,
+        `${'word '.repeat(100)}\nsecond line token=abcdef123456`,
         '--next',
-        long,
+        'x'.repeat(200),
       ],
     });
 
@@ -454,42 +460,27 @@ describe('vulcan flow add', () => {
     const event = JSON.parse(lines({ dir: dir(root) })[0]);
 
     expect(Array.from(event.context as string).length).toBeLessThanOrEqual(600);
-    expect(Array.from(event.next as string).length).toBeLessThanOrEqual(200);
+    expect(Array.from(event.next as string)).toHaveLength(200);
     expect(event.context).not.toContain('\n');
+    expect(event.context).toContain('second line');
 
-    const short = cli({
-      root,
-      args: [
-        'add',
-        '--type',
-        'flow',
-        '--flow',
-        'F-13',
-        '--title',
-        'T',
-        '--context',
-        'a b\nc token=abcdef123456',
-      ],
-    });
+    const short = cli({ root, args: [...add, '--context', 'a b\nc token=abcdef123456'] });
 
     expect(short.code, short.stderr).toBe(0);
     expect(lines({ dir: dir(root) }).join('\n')).not.toContain('abcdef123456');
   });
 
-  test('the reason is optional, and a flow line needs a title and a flow', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+  test('the reason is optional, a flow line needs a title, and flow add takes no --flow', () => {
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
 
-    expect(
-      cli({ root, args: ['add', '--type', 'flow', '--flow', 'F-12', '--title', 'Only a title'] })
-        .code,
-    ).toBe(0);
+    expect(cli({ root, args: ['add', '--type', 'flow', '--title', 'Only a title'] }).code).toBe(0);
     expect(JSON.parse(lines({ dir: dir(root) })[0])).not.toHaveProperty('why');
 
     for (const args of [
-      ['add', '--type', 'flow', '--flow', 'F-12'],
-      ['add', '--type', 'flow', '--flow', 'F-12', '--title', '  '],
-      ['add', '--type', 'flow', '--title', 'No flow'],
-      ['add', '--type', 'flow', '--flow', 'F-12', '--summary', 'the old way', '--title', 'Both'],
+      ['add', '--type', 'flow'],
+      ['add', '--type', 'flow', '--title', '  '],
+      ['add', '--type', 'flow', '--summary', 'the old way', '--title', 'Both'],
+      ['add', '--type', 'flow', '--flow', 'F-12', '--title', 'A flow named'],
       ['add', '--type', 'flow', '--flow', 'bad', '--title', 'Not a flow id'],
     ]) {
       const result = cli({ root, args });
@@ -502,7 +493,7 @@ describe('vulcan flow add', () => {
   });
 
   test('an empty or blank --context or --next is refused like an empty --title, and nothing is written', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
 
     for (const extra of [
       ['--context', ''],
@@ -510,20 +501,17 @@ describe('vulcan flow add', () => {
       ['--next', ''],
       ['--next', ' \t '],
     ]) {
-      const result = cli({
-        root,
-        args: ['add', '--type', 'flow', '--flow', 'F-12', '--title', 'T', ...extra],
-      });
+      const result = cli({ root, args: ['add', '--type', 'flow', '--title', 'T', ...extra] });
 
       expect(result.code, extra.join(' ')).toBe(2);
-      expect(result.stderr).toContain(extra[0]);
+      expect(result.stderr).toContain(`${extra[0]} needs a short text`);
     }
 
     expect(lines({ dir: dir(root) })).toEqual([]);
   });
 
   test('--title, --why, --context and --next belong to a flow line only', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
 
     for (const extra of [
       ['--title', 'x'],
@@ -544,7 +532,7 @@ describe('vulcan flow add', () => {
   });
 
   test('a secret in the title or the reason never reaches the log', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
 
     cli({
       root,
@@ -552,8 +540,6 @@ describe('vulcan flow add', () => {
         'add',
         '--type',
         'flow',
-        '--flow',
-        'F-3',
         '--title',
         'token=ghp_abcdefghijklmnopqrstuvwxyz0123',
         '--why',
@@ -568,27 +554,14 @@ describe('vulcan flow add', () => {
   });
 
   test('tail shows a flow line with its title', () => {
-    const root = project({ flows: ['F-12', 'F-13', 'F-3'] });
+    const root = project({ key: 'ACME', flows: ['F-12', 'F-13', 'F-3'] });
 
-    cli({
-      root,
-      args: [
-        'add',
-        '--type',
-        'flow',
-        '--flow',
-        'F-12',
-        '--title',
-        'Named flow',
-        '--why',
-        'because',
-      ],
-    });
+    cli({ root, args: ['add', '--type', 'flow', '--title', 'Named flow', '--why', 'because'] });
 
     const tail = cli({ root, args: ['tail'] });
 
     expect(tail.stdout).toContain('flow');
-    expect(tail.stdout).toContain('F-12 Named flow');
+    expect(tail.stdout).toContain('VULZ-ACME-14 Named flow');
     expect(JSON.parse(cli({ root, args: ['tail', '--json'] }).stdout.trim()).why).toBe('because');
   });
 });

@@ -14,6 +14,7 @@ import { BoardUrl } from '../app/url.ts';
 import { AGENT_TONES } from './agents.tsx';
 import { Bar, Checklist, EventItem, Mark } from './bits.tsx';
 import { BoardFace, Mascot } from './face.tsx';
+import { StatusMark } from './icons.tsx';
 
 const MILESTONES: Record<string, string> = {
   decision: 'ms.decision',
@@ -22,15 +23,6 @@ const MILESTONES: Record<string, string> = {
 };
 const RECENT_LINES = 5;
 const LOOSE_LINES = 200;
-
-/** `cur` for the stage a flow is at, `done` for those before it. */
-const stageClass = (opts: { stage: number; cur: number }): string => {
-  if (opts.stage === opts.cur) {
-    return 'st cur';
-  }
-
-  return opts.stage < opts.cur ? 'st done' : 'st';
-};
 
 const Section = (props: { title: string; children: ReactNode }) => (
   <div className="d-sec">
@@ -175,7 +167,7 @@ const FlowDetail = (props: {
   everything: boolean;
   onEverything: (value: boolean) => void;
 }) => {
-  const { t } = useUi();
+  const { t, now } = useUi();
   const { view } = props;
   const { flow } = view;
   const card = BoardCards.itemOf({ view });
@@ -191,20 +183,14 @@ const FlowDetail = (props: {
           {t('it.holder')}: <span className="d-who">{view.holder}</span>
         </span>
       </div>
-      {view.noWork ? null : (
-        <>
-          <div className="d-stages">
-            {BoardTables.STAGES.map((name, stage) => (
-              <span key={name} title={t(name)} className={stageClass({ stage, cur: flow.cur })} />
-            ))}
-          </div>
-          <div className="d-stl">
-            <span>{t(BoardTables.STAGES[0])}</span>
-            <b>{t(BoardTables.STAGES[flow.cur])}</b>
-            <span>{t(BoardTables.STAGES[BoardTables.STAGES.length - 1])}</span>
-          </div>
-        </>
-      )}
+      <div className="d-state">
+        <b className={`state st-${flow.state}`}>
+          <StatusMark state={flow.state} />
+          {t(BoardTables.STATE_TEXT[flow.state])}
+        </b>
+        <small>{BoardWork.saidNote({ flow, now, t })}</small>
+        <span>{BoardWork.stepOf({ flow })?.text}</span>
+      </div>
       {flow.context || flow.apps ? (
         <Section title={t('dt.whatItIs')}>
           {flow.context ? <p>{flow.context}</p> : null}
@@ -234,7 +220,7 @@ const FlowDetail = (props: {
           <span>{card.waiting}</span>
         </div>
       ) : null}
-      {view.noWork ? <p className="d-empty">{t('nw.empty')}</p> : null}
+      {view.noWork && flow.said === undefined ? <p className="d-empty">{t('nw.empty')}</p> : null}
       <Tokens tokens={flow.tokens} />
       <Section title={t('dt.milestones')}>
         <Milestones view={view} />

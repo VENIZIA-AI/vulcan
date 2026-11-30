@@ -1,13 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
-import {
-  BoardConstants,
-  BoardKinds,
-  BoardSources,
-  BoardStages,
-  BoardStatuses,
-} from './common/index.ts';
+import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
 import type { IBoardEvent } from './common/index.ts';
 import { BoardGithub } from './github.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
@@ -280,7 +274,6 @@ export class BoardGitlab {
         id: id('mr'),
         ts: text({ value: mr.created_at }),
         kind: BoardKinds.PR,
-        stage: BoardStages.PR_AND_CI,
         actor: author,
         status: BoardStatuses.OPEN,
         summary: `!${iid} ${text({ value: mr.title })}`,
@@ -297,7 +290,6 @@ export class BoardGitlab {
         id: id(`review-${index}`),
         ts: approvedAt,
         kind: BoardKinds.REVIEW,
-        stage: BoardStages.REVIEW,
         actor:
           RecordValue.isRecord(approval) && RecordValue.isRecord(approval.user)
             ? text({ value: approval.user.username }) || 'reviewer'
@@ -313,7 +305,6 @@ export class BoardGitlab {
         id: id('merge'),
         ts: merged,
         kind: BoardKinds.MERGE,
-        stage: BoardStages.MERGE,
         actor: author,
         status: BoardStatuses.DONE,
         summary: 'merged',
@@ -324,7 +315,6 @@ export class BoardGitlab {
         id: id('closed'),
         ts: closed,
         kind: BoardKinds.PR,
-        stage: BoardStages.PR_AND_CI,
         actor: author,
         status: BoardStatuses.CLOSED,
         summary: 'closed without merge',
@@ -369,7 +359,6 @@ export class BoardGitlab {
         id: `gl:${project}:${part.id}`,
         ts: part.ts,
         kind: BoardKinds.CI,
-        stage: BoardStages.PR_AND_CI,
         actor: BoardConstants.CI_ACTOR,
         check: part.check,
         status: part.status === 'success' ? BoardStatuses.PASS : BoardStatuses.FAIL,
@@ -426,7 +415,6 @@ export class BoardGitlab {
           BoardConstants.UNSORTED,
         ts: text({ value: commit.committed_date }),
         kind: BoardKinds.COMMIT,
-        stage: BoardStages.CODE,
         actor: text({ value: commit.author_name }),
         source: BoardSources.GITLAB,
         ref: { repo: opts.project },

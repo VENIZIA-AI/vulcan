@@ -18,7 +18,7 @@ interface IResult {
   groups: Record<string, string>;
   rowIds: string[];
   loose: string | null;
-  looseDetail: { heading: string; lines: number; stageBars: number } | null;
+  looseDetail: { heading: string; lines: number; stateRows: number } | null;
   groupsText: string;
   scrollsSideways: boolean;
   errors: string[];
@@ -51,7 +51,7 @@ const EXPRESSION = `(async () => {
     out.looseDetail = {
       heading: document.querySelector('#dBody h2').textContent,
       lines: document.querySelectorAll('#dBody .evs li').length,
-      stageBars: document.querySelectorAll('#dBody .d-stages').length,
+      stateRows: document.querySelectorAll('#dBody .d-state').length,
     };
   }
   out.scrollsSideways = document.documentElement.scrollWidth > window.innerWidth + 1;
@@ -112,12 +112,12 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
     }
   });
 
-  test('closed flows are in Done and Parked, not Running: a merge, a deploy, a park; a stale merge is past the week', async () => {
+  test('closed flows are in Done and Waiting, not Doing: a merge, a deploy, a park; a stale merge is past the week', async () => {
     const { groups, rowIds, itemCount } = await run(1440);
 
     expect(groups['Needs you']).toContain('· 1');
-    expect(groups['Running']).toContain('· 4');
-    expect(groups['Parked']).toContain('· 1');
+    expect(groups['Doing']).toContain('· 4');
+    expect(groups['Waiting']).toContain('· 1');
     expect(groups['Done this week']).toContain('· 3');
     // The count is the cards listed: five open, three done this week; the stale one and Unsorted are not counted.
     expect(itemCount).toBe('9');
@@ -132,7 +132,7 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
     expect(loose).toBe(`Unsorted · ${REAL_DAY.UNSORTED + REAL_DAY.TO_SOCKETS}`);
     expect(looseDetail?.heading).toBe('Unsorted');
     expect(looseDetail?.lines).toBe(REAL_DAY.UNSORTED + REAL_DAY.TO_SOCKETS);
-    expect(looseDetail?.stageBars).toBe(0);
+    expect(looseDetail?.stateRows).toBe(0);
   });
 
   test('the Details toggle of the agents pane: full cards by default, one compact row each when off, and the choice is kept', async () => {
@@ -202,7 +202,7 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
 
     for (const flow of blockedData.flows) {
       if (flow.id === REAL_DAY.CART) {
-        flow.state = 'blocked';
+        flow.state = 'waiting';
       }
     }
 

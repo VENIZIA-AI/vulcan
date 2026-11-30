@@ -10,10 +10,9 @@
       "id": "Unsorted",
       "title": "Unsorted",
       "named": false,
-      "state": "running",
+      "state": "doing",
+      "closed": false,
       "holder": "pnt-vulcan-1",
-      "stages": [3],
-      "cur": 3,
       "lastId": "Unsorted:2026-11-03T09:30:00.000Z:agent",
       "ciRuns": 0,
       "reviewRounds": 0,
@@ -26,7 +25,6 @@
           "summary": "startup claude-sonnet-5-5",
           "source": "cli",
           "kind": "agent",
-          "stage": 0,
           "plumbing": true
         },
         {
@@ -37,7 +35,6 @@
           "summary": "resume claude-sonnet-5-5",
           "source": "cli",
           "kind": "agent",
-          "stage": 0,
           "plumbing": true
         },
         {
@@ -48,7 +45,6 @@
           "summary": "startup claude-opus-5-5",
           "source": "cli",
           "kind": "agent",
-          "stage": 0,
           "plumbing": true
         },
         {
@@ -58,8 +54,7 @@
           "actor": "pnt-vulcan-1",
           "summary": "fix a typo in the docs",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         },
         {
           "id": "Unsorted:2026-11-03T09:30:00.000Z:agent",
@@ -69,7 +64,6 @@
           "summary": "turn ended",
           "source": "cli",
           "kind": "agent",
-          "stage": 3,
           "plumbing": true
         }
       ]
@@ -78,10 +72,9 @@
       "id": "F-1",
       "title": "event log: the kinds and the log file",
       "named": false,
-      "state": "running",
+      "state": "doing",
+      "closed": false,
       "holder": "veni-forge",
-      "stages": [3, 4],
-      "cur": 4,
       "lastId": "F-1:2026-11-03T08:12:00.000Z:msg",
       "ciRuns": 0,
       "reviewRounds": 0,
@@ -93,8 +86,7 @@
           "actor": "pnt-vulcan-1",
           "summary": "event log: the kinds and the log file",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         },
         {
           "id": "F-1:2026-11-03T08:09:00.000Z:pr",
@@ -104,7 +96,6 @@
           "summary": "event log PR",
           "source": "cli",
           "kind": "pr",
-          "stage": 4,
           "ref": {
             "pr": 662
           }
@@ -117,7 +108,6 @@
           "summary": "PR open, ready for review",
           "source": "cli",
           "kind": "msg",
-          "stage": 4,
           "to": "veni-forge"
         }
       ]
@@ -126,10 +116,9 @@
       "id": "F-2",
       "title": "pagination cursor design",
       "named": false,
-      "state": "you",
+      "state": "ask",
+      "closed": false,
       "holder": "Ana",
-      "stages": [3],
-      "cur": 3,
       "lastId": "F-2:2026-11-03T08:25:00.000Z:note",
       "askId": "F-2:2026-11-03T08:25:00.000Z:note",
       "ciRuns": 0,
@@ -142,8 +131,7 @@
           "actor": "pnt-ignis-1",
           "summary": "pagination cursor design",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         },
         {
           "id": "F-2:2026-11-03T08:25:00.000Z:note",
@@ -153,7 +141,6 @@
           "summary": "Choose cursor or offset pagination",
           "source": "cli",
           "kind": "note",
-          "stage": 3,
           "needsOwner": true
         }
       ]
@@ -162,10 +149,9 @@
       "id": "F-3",
       "title": "Approve the retry design",
       "named": false,
-      "state": "running",
+      "state": "doing",
+      "closed": false,
       "holder": "pnt-ardor-1",
-      "stages": [0, 1, 3],
-      "cur": 3,
       "lastId": "F-3:2026-11-03T08:40:00.000Z:commit",
       "askId": "F-3:2026-11-03T08:30:00.000Z:note",
       "ciRuns": 0,
@@ -179,7 +165,6 @@
           "summary": "Approve the retry design",
           "source": "cli",
           "kind": "note",
-          "stage": 0,
           "needsOwner": true
         },
         {
@@ -190,7 +175,6 @@
           "summary": "Phat approved the retry design",
           "source": "cli",
           "kind": "decision",
-          "stage": 1,
           "choice": "approve"
         },
         {
@@ -200,8 +184,7 @@
           "actor": "pnt-ardor-1",
           "summary": "retry with backoff",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         }
       ]
     },
@@ -210,9 +193,8 @@
       "title": "ci affected",
       "named": false,
       "state": "done",
+      "closed": true,
       "holder": "pnt-vulcan-1",
-      "stages": [3, 4, 6],
-      "cur": 6,
       "lastId": "F-4:2026-11-03T09:10:00.000Z:merge",
       "ciRuns": 0,
       "reviewRounds": 0,
@@ -224,8 +206,7 @@
           "actor": "pnt-vulcan-1",
           "summary": "ci affected",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         },
         {
           "id": "F-4:2026-11-03T08:50:00.000Z:pr",
@@ -235,7 +216,6 @@
           "summary": "ci affected PR",
           "source": "cli",
           "kind": "pr",
-          "stage": 4,
           "ref": {
             "pr": 666
           }
@@ -248,7 +228,6 @@
           "summary": "merged ci affected",
           "source": "cli",
           "kind": "merge",
-          "stage": 6,
           "status": "done",
           "ref": {
             "pr": 666
@@ -260,10 +239,9 @@
       "id": "F-5",
       "title": "spike: edge cache",
       "named": false,
-      "state": "parked",
+      "state": "waiting",
+      "closed": true,
       "holder": "pnt-ignis-1",
-      "stages": [1, 3],
-      "cur": 1,
       "lastId": "F-5:2026-11-03T09:20:00.000Z:decision",
       "ciRuns": 0,
       "reviewRounds": 0,
@@ -275,8 +253,7 @@
           "actor": "pnt-ignis-1",
           "summary": "spike: edge cache",
           "source": "cli",
-          "kind": "commit",
-          "stage": 3
+          "kind": "commit"
         },
         {
           "id": "F-5:2026-11-03T09:20:00.000Z:decision",
@@ -286,7 +263,6 @@
           "summary": "Phat parked the edge cache spike",
           "source": "cli",
           "kind": "decision",
-          "stage": 1,
           "status": "parked",
           "choice": "park"
         }

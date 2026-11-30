@@ -1,12 +1,20 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
-import { ClaudeHookEvents, EventConstants, EventTypes, EventStatuses } from './common/index.ts';
+import {
+  ClaudeHookEvents,
+  EventConstants,
+  EventTypes,
+  EventStatuses,
+  FlowStateRules,
+  FlowStates,
+} from './common/index.ts';
 import type {
   IEvent,
   IEventItem,
   IEventMark,
   IEventRead,
+  IFlowSaid,
   IEventUsage,
   TEventType,
   TEventStatus,
@@ -55,6 +63,10 @@ export class EventLog {
     apps?: string[];
     due?: string;
     order?: number | null;
+    said?: IFlowSaid;
+    removed?: string[];
+    queue?: string[];
+    used?: number;
     model?: string;
     notification?: string;
     usage?: IEventUsage;
@@ -80,16 +92,8 @@ export class EventLog {
         ? ''
         : EventText.oneLine({ text: opts.next, max: EventConstants.SUMMARY_MAX });
 
-    const steps = EventText.items({
-      items: opts.steps ?? [],
-      max: EventConstants.ITEM_TEXT_MAX,
-      count: EventConstants.ITEM_COUNT_MAX,
-    });
-    const checks = EventText.items({
-      items: opts.checks ?? [],
-      max: EventConstants.ITEM_TEXT_MAX,
-      count: EventConstants.ITEM_COUNT_MAX,
-    });
+    const steps = EventLog.keptItems({ items: opts.steps ?? [] });
+    const checks = EventLog.keptItems({ items: opts.checks ?? [] });
     const placed = EventLog.orderOf({ value: opts.order });
     const apps = EventText.items({
       items: (opts.apps ?? []).map((text) => ({ text, done: false })),
@@ -100,6 +104,12 @@ export class EventLog {
       opts.model === undefined
         ? ''
         : EventText.oneLine({ text: opts.model, max: EventConstants.MODEL_MAX });
+
+    const used = EventLog.itemNumberOf({ value: opts.used });
+    const said = EventLog.saidOf({ value: opts.said });
+    const removed = EventLog.textsOf({ value: opts.removed });
+    // A line that removed items writes the emptied list: left out, the reader would take the older list back.
+    const isEmptied = removed.length > 0;
 
     return {
       id: EventLog.newId({ now }),
@@ -113,11 +123,15 @@ export class EventLog {
       ...(why === '' ? {} : { why }),
       ...(context === '' ? {} : { context }),
       ...(next === '' ? {} : { next }),
-      ...(steps.length === 0 ? {} : { steps }),
+      ...(steps.length === 0 && !isEmptied ? {} : { steps }),
       ...(checks.length === 0 ? {} : { checks }),
+      ...(used === undefined ? {} : { used }),
       ...(apps.length === 0 ? {} : { apps }),
       ...(opts.due !== undefined && EventText.isDay({ value: opts.due }) ? { due: opts.due } : {}),
       ...(opts.order === null ? { order: null } : placed === undefined ? {} : { order: placed }),
+      ...(said === undefined ? {} : { said }),
+      ...(removed.length === 0 ? {} : { removed }),
+      ...(opts.queue === undefined ? {} : { queue: EventLog.queueOf({ value: opts.queue }) }),
       ...(model === '' ? {} : { model }),
       ...(opts.usage === undefined ? {} : { usage: EventLog.usageOf({ value: opts.usage }) }),
       ...(opts.mark === undefined ? {} : { mark: EventLog.markOf({ value: opts.mark }) }),
@@ -257,21 +271,122 @@ export class EventLog {
     };
   }
 
+  /** A stated state as the log keeps it; `undefined` when a part is missing or is not one. */
+  private static saidOf(opts: { value: unknown }): IFlowSaid | undefined {
+    const { value } = opts;
+
+    if (
+      !RecordValue.isRecord(value) ||
+      !FlowStates.isValid(value.state) ||
+      typeof value.by !== 'string' ||
+      typeof value.at !== 'string' ||
+      !Number.isFinite(Date.parse(value.at))
+    ) {
+      return undefined;
+    }
+
+    // A time out of range may refuse a commit, never open one: such a statement is moved to the moment just before the
+    // range, where it holds only if no valid one exists, and one whose state passes a commit is no statement.
+    const at = Date.parse(value.at);
+    const isInRange = EventLog.isLineTime({ time: at });
+
+    if (!isInRange && FlowStateRules.OF[value.state].passesCommit) {
+      return undefined;
+    }
+
+    return {
+      state: value.state,
+      by: EventText.oneLine({ text: value.by, max: EventConstants.ACTOR_MAX }),
+      at: new Date(isInRange ? at : -1).toISOString(),
+    };
+  }
+
+  /**
+   * A time a statement or a new line may carry: one that reads, from 1970 to before the year 9999, so that a later one
+   * still writes with a 4-digit year.
+   */
+  static isLineTime(opts: { time: string | number }): boolean {
+    const time = typeof opts.time === 'number' ? opts.time : Date.parse(opts.time);
+
+    return time >= 0 && time < Date.UTC(9999, 0, 1);
+  }
+
+  /**
+   * The time of a line this release writes after another one: now, or 1 ms past that one where its clock was ahead, so
+   * the newer line is the later one.
+   */
+  static timeAfter(opts: { now: number; ts: string | undefined }): number {
+    const before = Date.parse(opts.ts ?? '');
+
+    return Number.isNaN(before) ? opts.now : Math.max(opts.now, before + 1);
+  }
+
+  /** The texts of the removed items, cleaned like the items they were. */
+  private static textsOf(opts: { value: unknown }): string[] {
+    return Array.isArray(opts.value)
+      ? EventText.items({
+          items: opts.value.flatMap((text): IEventItem[] =>
+            typeof text === 'string' ? [{ text, done: false }] : [],
+          ),
+          max: EventConstants.ITEM_TEXT_MAX,
+          count: EventConstants.ITEM_COUNT_MAX,
+        }).map((item) => item.text)
+      : [];
+  }
+
+  /** The flow ids of a queue as the log keeps them: only well-formed ids, each once. */
+  private static queueOf(opts: { value: unknown }): string[] {
+    const ids = Array.isArray(opts.value) ? opts.value : [];
+
+    return [
+      ...new Set(
+        ids.filter(
+          (id): id is string => typeof id === 'string' && EventConstants.FLOW_EXACT.test(id),
+        ),
+      ),
+    ];
+  }
+
+  /** The number of a step or check as the log keeps it: a whole number from 1 to the limit; anything else is none. */
+  private static itemNumberOf(opts: { value: unknown }): number | undefined {
+    const { value } = opts;
+
+    return typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= EventConstants.ITEM_NUMBER_MAX
+      ? value
+      : undefined;
+  }
+
   /** The items of a list as a reader keeps them: what is not a `{ text, done }` is dropped, the rest cleaned and cut. */
   private static itemsOf(opts: { value: unknown }): IEventItem[] {
     if (!Array.isArray(opts.value)) {
       return [];
     }
 
-    return EventText.items({
-      items: opts.value.flatMap((item): IEventItem[] =>
-        RecordValue.isRecord(item) && typeof item.text === 'string'
-          ? [{ text: item.text, done: item.done === true }]
-          : [],
-      ),
-      max: EventConstants.ITEM_TEXT_MAX,
-      count: EventConstants.ITEM_COUNT_MAX,
+    return EventLog.keptItems({
+      items: opts.value.flatMap((item): IEventItem[] => {
+        if (!RecordValue.isRecord(item) || typeof item.text !== 'string') {
+          return [];
+        }
+
+        const n = EventLog.itemNumberOf({ value: item.n });
+
+        return [{ text: item.text, done: item.done === true, ...(n === undefined ? {} : { n }) }];
+      }),
     });
+  }
+
+  /** The items as a line holds them: each text cleaned and cut like every text of the log, with its number. */
+  private static keptItems(opts: { items: IEventItem[] }): IEventItem[] {
+    return opts.items
+      .flatMap(({ n, ...item }) =>
+        EventText.items({ items: [item], max: EventConstants.ITEM_TEXT_MAX, count: 1 }).map(
+          (kept) => (n === undefined ? kept : { ...kept, n }),
+        ),
+      )
+      .slice(0, EventConstants.ITEM_COUNT_MAX);
   }
 
   private static appsOf(opts: { value: unknown }): string[] {
@@ -321,6 +436,10 @@ export class EventLog {
       notification,
       session,
       source,
+      said,
+      removed,
+      queue,
+      used,
     } = value;
 
     if (
@@ -356,6 +475,9 @@ export class EventLog {
     const kept = EventLog.orderOf({ value: order });
     const keptUsage = EventLog.usageOf({ value: usage });
     const keptMark = EventLog.markOf({ value: mark });
+    const keptSaid = EventLog.saidOf({ value: said });
+    const keptRemoved = EventLog.textsOf({ value: removed });
+    const keptUsed = EventLog.itemNumberOf({ value: used });
 
     return {
       id: clean(id),
@@ -369,13 +491,17 @@ export class EventLog {
       ...(why === undefined ? {} : { why: text(why, EventConstants.SUMMARY_MAX) }),
       ...(context === undefined ? {} : { context: text(context, EventConstants.CONTEXT_MAX) }),
       ...(next === undefined ? {} : { next: text(next, EventConstants.SUMMARY_MAX) }),
-      ...(keptSteps.length === 0 ? {} : { steps: keptSteps }),
+      ...(keptSteps.length === 0 && keptRemoved.length === 0 ? {} : { steps: keptSteps }),
       ...(keptChecks.length === 0 ? {} : { checks: keptChecks }),
+      ...(keptUsed === undefined ? {} : { used: keptUsed }),
       ...(keptApps.length === 0 ? {} : { apps: keptApps }),
       // A due day that is no day is dropped, and only it: the line is still a line.
       ...(typeof due === 'string' && EventText.isDay({ value: due }) ? { due } : {}),
       // An order that is not a positive whole number is dropped, and only it.
       ...(order === null ? { order: null } : kept === undefined ? {} : { order: kept }),
+      ...(keptSaid === undefined ? {} : { said: keptSaid }),
+      ...(keptRemoved.length === 0 ? {} : { removed: keptRemoved }),
+      ...(type === EventTypes.QUEUE ? { queue: EventLog.queueOf({ value: queue }) } : {}),
       ...(model === undefined ? {} : { model: text(model, EventConstants.MODEL_MAX) }),
       ...(keptUsage === undefined ? {} : { usage: keptUsage }),
       ...(keptMark === undefined ? {} : { mark: keptMark }),

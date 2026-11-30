@@ -523,7 +523,6 @@ describe('the page', () => {
         flowId: 'F-1',
         ts: '2026-11-02T08:00:00Z',
         kind: 'pr',
-        stage: 4,
         actor: 'ana',
         summary: '!7 Add the cart',
         source: 'gitlab',

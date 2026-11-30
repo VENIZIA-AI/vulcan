@@ -1,12 +1,9 @@
 /**
- * Board hook (Stop): first records the tokens of the turn as `usage` lines (src/events/usage.ts; numbers and a model only),
- * then holds the end of a turn once when the board is out of step with the work of the turn (a commit, a
- * pull request, or an edit tool of this session and an edit of tracked files, since the flow's last line, or a merge with
- * steps still open) and prints the
- * exact `vulcan flow step` command to run (src/events/stop.ts). Only with `events.log` on.
+ * Board hook (Stop): records the tokens of the turn (src/events/usage.ts), then reminds the session once when it edited
+ * files long after it last said where its work is (src/events/stop.ts). Only with `events.log` on.
  *
- * It fails OPEN: input it cannot read, a missing module, a git that is slow or absent, any error passes with a note on
- * stderr and no block. `VULCAN_GUARDS=off` switches it off.
+ * It fails OPEN: input it cannot read, a missing module or any error passes with a note on stderr, and the turn ends.
+ * `VULCAN_GUARDS=off` switches it off.
  */
 
 // A module, so the awaits below are top-level; it has no static import, by design.
@@ -39,7 +36,7 @@ try {
     root,
     input,
     env: process.env,
-    isOver: FlowState.isOver,
+    isOver: FlowState.isClosed,
   });
 
   if (decision !== undefined) {

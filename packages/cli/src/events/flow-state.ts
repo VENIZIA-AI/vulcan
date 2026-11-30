@@ -1,24 +1,45 @@
-import { BoardStates } from '../board/common/index.ts';
 import { BoardFold } from '../board/fold.ts';
+import type { IBoardFlow } from '../board/common/index.ts';
+import { FlowStateRules } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
 
-/** What the board says of a flow, asked of the log. It reaches the board's fold, so the event hook loads it only when it needs it. */
+/**
+ * What the board's own fold says of a flow, asked of the log, so the command, the hooks and the page cannot disagree.
+ * It reaches the board, so the event hook loads it only when it needs it. A merge only the GitHub reader sees is not
+ * in the log, so it is not seen here.
+ */
 export class FlowState {
   /**
-   * Whether the board would show the flow as Done or Parked: the board's own fold decides, so the command, the hooks
-   * and the page cannot disagree. A merge only the GitHub reader sees is not in the log, so it is not seen here.
+   * Whether a commit or a pull request may not go on this flow: its stated state does not pass one, or, for a flow with
+   * no stated state, the old rules show it as over. The git guard asks this (V-P-13).
    */
   static isOver(opts: { events: IEvent[]; flowId: string; key?: string }): boolean {
+    const flow = FlowState.flowOf(opts);
+
+    if (flow?.said !== undefined) {
+      return !FlowStateRules.OF[flow.said.state].passesCommit;
+    }
+
+    return flow?.closed === true;
+  }
+
+  /** Whether the flow is over: done or dropped as stated, or as the old rules say. The other hooks ask this. */
+  static isClosed(opts: { events: IEvent[]; flowId: string; key?: string }): boolean {
+    return FlowState.flowOf(opts)?.closed === true;
+  }
+
+  private static flowOf(opts: {
+    events: IEvent[];
+    flowId: string;
+    key?: string;
+  }): IBoardFlow | undefined {
     const wanted = FlowId.canon({ id: opts.flowId, key: opts.key });
     const lines = BoardFold.fromLog({ events: opts.events }).events.map((event) => ({
       ...event,
       flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
     }));
-    const state = BoardFold.fold({ events: lines, owner: '' }).flows.find(
-      (flow) => flow.id === wanted,
-    )?.state;
 
-    return state === BoardStates.DONE || state === BoardStates.PARKED;
+    return BoardFold.fold({ events: lines, owner: '' }).flows.find((flow) => flow.id === wanted);
   }
 }

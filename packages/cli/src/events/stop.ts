@@ -1,11 +1,7 @@
-import { statSync } from 'node:fs';
-import { join } from 'node:path';
 import { ProjectLayout } from '../common/constants.ts';
-import { GitQueries } from '../hooks/git-queries.ts';
 import { RecordValue } from '../common/record.ts';
-import { EventConstants, EventTypes } from './common/index.ts';
+import { EventConstants, EventTypes, FlowStates } from './common/index.ts';
 import type { TIsOver } from './common/index.ts';
-import { FlowId } from './flow-id.ts';
 import { EventText } from './text.ts';
 import { SessionFlow } from './session-flow.ts';
 import type { ISessionFlow } from './session-flow.ts';
@@ -13,25 +9,12 @@ import { SessionMark } from './session-mark.ts';
 import { EventSettings } from './settings.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
-/** Whether a tracked file of the project was modified after a time (milliseconds). */
-type TEdited = (opts: { root: string; since: number }) => boolean;
-
-/** The kinds that are work on a flow: usage and session lines say nothing of it. */
-const WORK_KINDS = new Set<string>([
-  EventTypes.FLOW,
-  EventTypes.COMMIT,
-  EventTypes.PR,
-  EventTypes.DECISION,
-  EventTypes.DEPLOY,
-]);
-
 /**
- * The `Stop` hook: it holds the end of a turn once when the board is out of step with the work of the turn, and says
- * the one `vulcan flow step --next` command that puts it right. Out of step means, for the flow of the session (the
- * branch's, else the one it last opened or updated, and not over), that since the flow's last `flow` line the session
- * committed or opened a pull request, or an edit tool of the session ran on tracked files more than `EDIT_HOLD_MS`
- * after that line, or a pull request of the flow was merged while steps are still open. It never blocks twice in a turn (`stop_hook_active`), never
- * with `events.log` off, and any problem reading the log, the edit mark, the clock or git is no block.
+ * The `Stop` hook's one reminder. It holds the end of a turn once when the session edited a file with a tool and its
+ * last edit is more than `EDIT_HOLD_MS` after both the newest `flow` line the session wrote and its last reminder; a
+ * session that has written no flow line and has not been reminded is held at its first edit. It never blocks twice in a
+ * turn (`stop_hook_active`), never with `events.log` off or for an unknown actor, and any problem is no block. Edits
+ * made through shell commands are not seen.
  */
 export class BoardStop {
   /** The JSON the hook prints to hold the turn, or `undefined` to let it end. */
@@ -40,7 +23,6 @@ export class BoardStop {
     input: unknown;
     env: Record<string, string | undefined>;
     isOver: TIsOver;
-    edited?: TEdited;
     now?: number;
   }): { decision: 'block'; reason: string } | undefined {
     const { input } = opts;
@@ -49,114 +31,33 @@ export class BoardStop {
       return undefined;
     }
 
-    const found = SessionFlow.of({
-      root: opts.root,
-      input,
-      env: opts.env,
-      isOver: opts.isOver,
-      ...(opts.now === undefined ? {} : { now: opts.now }),
-    });
+    const found = SessionFlow.of(opts);
 
     if (found === undefined) {
       return undefined;
     }
 
-    const { actor, key, known, flowId, last } = found;
-
-    const since = Date.parse(last.ts);
-    const wanted = FlowId.canon({ id: flowId, key });
-    const acts = known.filter(
-      (event) =>
-        event.actor === actor &&
-        (event.type === EventTypes.COMMIT || event.type === EventTypes.PR) &&
-        event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key }) === wanted &&
-        Date.parse(event.ts) > since,
-    );
-    const open = (last.steps ?? []).filter((step) => !step.done);
-    const isMerged = acts.some((event) => event.summary === EventConstants.PR_MERGE_LABEL);
-    const edited = opts.edited ?? BoardStop.editedSince;
-
-    if (isMerged && open.length > 0) {
-      return {
-        decision: 'block',
-        reason: BoardStop.reasonOf({ flow: flowId }),
-      };
-    }
-
-    const isInFlow = known.some(
-      (event) =>
-        event.actor === actor &&
-        event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key }) === wanted,
-    );
-    // The working tree is shared by every session of a checkout: a dirty file counts only after an edit tool of this session ran.
-    const ownEdit = SessionMark.read({
-      dir: EventSettings.dirOf({ root: opts.root }),
-      folder: EventConstants.OWN_EDIT_DIR,
-      actor,
-    });
-    const isEdited =
-      isInFlow &&
-      ownEdit !== undefined &&
-      ownEdit - since > EventConstants.EDIT_HOLD_MS &&
-      edited({ root: opts.root, since });
-
-    if (acts.length > 0 || isEdited) {
-      return {
-        decision: 'block',
-        reason: BoardStop.reasonOf({ flow: flowId }),
-      };
-    }
-
-    return BoardStop.staleHold({ ...opts, found, open, isInFlow, wanted });
-  }
-
-  /**
-   * A flow of this session with open steps and no line of work (a flow, commit, pull request, decision or deploy line, by
-   * anyone) for `STALE_FLOW_MS` holds the turn once, and then not again for `STALE_FLOW_MS` for this session: the time of the
-   * reminder is kept in a small file of the events folder, because the hook writes no line to the log.
-   */
-  private static staleHold(opts: {
-    root: string;
-    now?: number;
-    found: ISessionFlow;
-    open: { text: string }[];
-    isInFlow: boolean;
-    wanted: string;
-  }): { decision: 'block'; reason: string } | undefined {
-    const { actor, key, known, flowId, last } = opts.found;
-    const now = opts.now ?? Date.now();
-
-    if (opts.open.length === 0 || !opts.isInFlow) {
-      return undefined;
-    }
-
-    const newest = known
-      .filter(
-        (event) =>
-          WORK_KINDS.has(event.type) &&
-          event.flowId !== undefined &&
-          FlowId.canon({ id: event.flowId, key }) === opts.wanted,
-      )
-      .reduce((latest, event) => Math.max(latest, Date.parse(event.ts)), Date.parse(last.ts));
-
-    if (now - newest < EventConstants.STALE_FLOW_MS) {
-      return undefined;
-    }
-
+    // The marks are the session's own; only a hook with no session id goes by the name.
+    const actor = found.session === undefined || found.session === '' ? found.actor : found.session;
     const dir = EventSettings.dirOf({ root: opts.root });
-    const before = SessionMark.read({ dir, folder: EventConstants.STALE_REMINDER_DIR, actor });
+    const now = opts.now ?? Date.now();
+    const edit = SessionMark.read({ dir, folder: EventConstants.OWN_EDIT_DIR, actor });
+    const reminded = SessionMark.read({ dir, folder: EventConstants.REMINDER_DIR, actor });
+    const since = Math.max(BoardStop.writtenAt({ found }), reminded ?? 0);
 
-    if (before !== undefined && now - before < EventConstants.STALE_FLOW_MS) {
+    // An edit older than the days the hook reads is not judged: the flow lines written after it may be out of view.
+    const isOld =
+      edit !== undefined && now - edit > EventConstants.MIRROR_DAYS * EventConstants.DAY_MS;
+
+    if (edit === undefined || isOld || edit - since <= EventConstants.EDIT_HOLD_MS) {
       return undefined;
     }
 
     // A reminder that cannot be remembered would repeat every turn: no reminder.
     const isRemembered = FallbackUtility.of({
       read: () => {
-        SessionMark.write({ dir, folder: EventConstants.STALE_REMINDER_DIR, actor, now });
-        SessionMark.prune({ dir, folder: EventConstants.STALE_REMINDER_DIR, now });
+        SessionMark.write({ dir, folder: EventConstants.REMINDER_DIR, actor, now });
+        SessionMark.prune({ dir, folder: EventConstants.REMINDER_DIR, now });
         SessionMark.prune({ dir, folder: EventConstants.OWN_EDIT_DIR, now });
 
         return true;
@@ -164,43 +65,34 @@ export class BoardStop {
       otherwise: false,
     });
 
-    if (!isRemembered) {
-      return undefined;
+    return isRemembered ? { decision: 'block', reason: BoardStop.reasonOf({ found }) } : undefined;
+  }
+
+  /** When this session last wrote a `flow` line in the days the hook reads; 0 when it wrote none. */
+  private static writtenAt(opts: { found: ISessionFlow }): number {
+    const { session, known } = opts.found;
+    const own = known.findLast(
+      (event) =>
+        event.type === EventTypes.FLOW && session !== undefined && event.session === session,
+    );
+
+    return own === undefined ? 0 : Date.parse(own.ts);
+  }
+
+  private static reasonOf(opts: { found: ISessionFlow }): string {
+    const { flow, own } = opts.found;
+    const command = `${ProjectLayout.VULCAN_COMMAND} flow`;
+    const quoted = (id: string): string => EventText.shellQuote({ text: id });
+
+    if (flow !== undefined) {
+      return `The board has not heard from this work on ${flow.id}: say where it is, for example ${command} set ${quoted(flow.id)} ${FlowStates.DOING} --next '<what is done, what comes next>' (states: ${FlowStates.values().join(', ')})`;
     }
 
-    return {
-      decision: 'block',
-      reason: BoardStop.reasonOf({ flow: flowId }),
-    };
-  }
+    const ended =
+      own === undefined
+        ? ''
+        : `, or if work on ${own} goes on: ${command} set ${quoted(own)} ${FlowStates.DOING}`;
 
-  private static reasonOf(opts: { flow: string }): string {
-    const command = `${ProjectLayout.VULCAN_COMMAND} flow step --flow ${EventText.shellQuote({ text: opts.flow })}`;
-
-    return `The board is out of step for ${opts.flow}: run ${command} --next '<what is done, what comes next>'`;
-  }
-
-  /**
-   * Whether a tracked file of the project was modified after `since` (milliseconds): one inert `git diff` (`GitQueries`: no
-   * file system monitor, no filter, no inherited `GIT_DIR`, no lock) and a stat of each path. A failure reads as no edit.
-   */
-  static editedSince(opts: { root: string; since: number }): boolean {
-    const names = GitQueries.run({
-      args: ['diff', '--name-only', '--relative', 'HEAD'],
-      cwd: opts.root,
-    });
-
-    return (
-      names !== undefined &&
-      names
-        .split('\n')
-        .filter((path) => path !== '')
-        .some((path) => {
-          return FallbackUtility.of({
-            read: () => statSync(join(opts.root, path)).mtimeMs > opts.since,
-            otherwise: false,
-          });
-        })
-    );
+    return `This session edited files and no open flow was found for it. If this work already has one (named by the branch, older than ${EventConstants.MIRROR_DAYS} days, or made by another session): ${command} set <its id> ${FlowStates.DOING}${ended}; only if it has none: ${command} add --title '<what this work is>'`;
   }
 }

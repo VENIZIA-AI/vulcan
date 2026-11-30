@@ -24,7 +24,6 @@ const PAIRS: { old: string; now: string; run: string[] }[] = [
   { old: 'changelog check', now: 'check changelog', run: ['changelog', 'check'] },
   { old: 'changelog notes', now: 'migrate notes', run: ['changelog', 'notes'] },
   { old: 'event add --type flow', now: 'flow add', run: ['event', 'add', '--type', 'flow'] },
-  { old: 'event step', now: 'flow step', run: ['event', 'step'] },
   { old: 'event add', now: 'event add', run: ['event', 'add'] },
   { old: 'event tail', now: 'event tail', run: ['event', 'tail'] },
   { old: 'board', now: 'board show', run: ['board'] },
@@ -145,10 +144,7 @@ const listed = (scope: string): string[] => {
     okf: ['<command>'],
     atlas: ['<command>'],
   };
-  // `event step` is `flow step` under its older words: the help of `flow step` says so.
-  const actions = CommandScopes.actionsOf({ scope }).filter(
-    (action) => !(scope === 'event' && action === 'step'),
-  );
+  const actions = CommandScopes.actionsOf({ scope });
 
   return [...new Set([...actions, ...(native[scope] ?? [])])];
 };
