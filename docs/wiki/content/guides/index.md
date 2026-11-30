@@ -5,7 +5,7 @@ description: Learn how to adopt VULCAN, set the rules and guards your coding age
 
 # Guides
 
-VULCAN is the rules and workflow centre for the coding agents in your repository. These guides walk you through adopting it and show what each part does today. Follow the setup path to install it, then read the core concepts you need.
+VULCAN is the rules and workflow centre for the coding agents in your repository. These guides show you how to adopt it and explain what each part does. Start with the setup path to install it, then read the core concepts you need.
 
 <WhereToStart :items="[
   { title: 'What is VULCAN', text: 'See what VULCAN offers today, how mature each part is, and what it does not do.', href: '/guides/get-started/what-is-vulcan' },
@@ -19,22 +19,22 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
 
 <a href="/guides/core-concepts/the-project-layer" class="guide-card">
 <h3>The project layer</h3>
-<p>Distinguish authored project files from generated agent adapters.</p>
+<p>Tell the difference between files you write yourself and adapters generated for your agents.</p>
 </a>
 
 <a href="/guides/core-concepts/rules-and-slots" class="guide-card">
 <h3>Rules and slots</h3>
-<p>Choose a slot, add your own rules.</p>
+<p>Choose an option where a base rule leaves the choice to your project, and add your own rules.</p>
 </a>
 
 <a href="/guides/core-concepts/hooks-and-guards" class="guide-card">
 <h3>Hooks and guards</h3>
-<p>Make the agent ask before it writes to a database, deploys, force-pushes or reaches unlisted hosts, and see which agents run the guards.</p>
+<p>Make the agent ask before a database write or deploy command that VULCAN lists, refuse a force-push to <code>develop</code> or <code>main</code>, ask before any other force-push, and see which agents run the guards.</p>
 </a>
 
 <a href="/guides/core-concepts/owner-and-replies" class="guide-card">
 <h3>The owner and the reply shape</h3>
-<p>Get answers in a fixed shape and your language, and let another agent get the plain format.</p>
+<p>Tell the agent to answer in a fixed shape and your language, and let another agent get the plain format.</p>
 </a>
 
 <a href="/guides/core-concepts/work-items" class="guide-card">
@@ -102,4 +102,4 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
 </div>
 
 > [!TIP]
-> Looking for an exact option or message? Check [References](/references/) for complete configuration schemas, command flags, and error messages.
+> Looking for an exact option or message? Check [References](/references/) for configuration schemas, command flags, and messages.
