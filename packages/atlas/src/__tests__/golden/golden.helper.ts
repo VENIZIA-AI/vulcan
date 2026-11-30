@@ -134,6 +134,12 @@ export class GoldenRunner {
     const reply = await GoldenRunner.callOf({ project, tool: ask.tool, args: ask.args });
 
     if (ask.tool !== 'search') {
+      if (opts.question.firstPage !== undefined) {
+        throw new Error(
+          `${opts.question.id}: firstPage is read for a search only, not for ${ask.tool}`,
+        );
+      }
+
       return [reply];
     }
 

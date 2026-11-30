@@ -99,7 +99,7 @@ vulcan flow set VULZ-ACME-1 waiting --next "Waiting for the new key"
 
 After a compaction, or in a new session, go on with the same flow: do not make a second one. In Claude Code with the event log on, a line at the session start shows the flow your branch names, else the open flow this session wrote last, with its state and current step, or the question it asks the owner. It reads the last three days only, and shows no done or dropped flow; other tools have no such line. When your flow is not shown, find its id on the board (`vulcan board show`) or with `vulcan event tail --since <date>` (without `--since` it shows the last 24 hours).
 
-If you go on with the work now, state it. Otherwise keep its state: a flow in `ask` stays in `ask` until the owner has answered.
+Keep a flow in `ask` until the owner has answered, even if you go on meanwhile. For any other open flow, state `doing` only if you go on with it now:
 
 ```sh
 vulcan flow set VULZ-ACME-1 doing

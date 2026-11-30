@@ -94,6 +94,23 @@ describe('golden questions: the mechanism, on the acme fixture', () => {
     expect(result).toBe(GoldenVerdicts.REGRESSED);
   });
 
+  test('a first page on a tool that is not a search is refused, not ignored', async () => {
+    const question: IGoldenQuestion = {
+      ...acmeQuestion({ firstPage: 'okf:overview/core.md', holds: [] }),
+      ask: { tool: 'get', args: { id: 'okf:overview/core.md#' } },
+    };
+
+    let failure = '';
+
+    try {
+      await GoldenRunner.verdictOf({ question });
+    } catch (error) {
+      failure = String(error);
+    }
+
+    expect(failure).toContain('firstPage is read for a search only, not for get');
+  });
+
   test('a tool that fails makes the question fail loudly', async () => {
     const question: IGoldenQuestion = {
       ...acmeQuestion({ holds: ['x'] }),
