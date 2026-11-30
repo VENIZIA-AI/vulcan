@@ -7,7 +7,7 @@ description: VULCAN is the rules and workflow centre for coding agents in a repo
 import { COUNTS } from '../../../site/.vitepress/theme/home-content'
 
 const glance = [
-  { title: `${COUNTS.rules} base rules`, text: 'In five groups, read by the agent at session start.' },
+  { title: `${COUNTS.rules} base rules`, text: 'In five groups. A block in AGENTS.md summarises the ones that must not be skipped.' },
   { title: `${COUNTS.skills} skills`, text: 'Workflows an agent loads when the task matches.' },
   { title: `${COUNTS.agents} coding agents`, text: 'Each developer chooses theirs on their own machine.' },
   { title: `${COUNTS.tools} atlas tools`, text: 'An MCP server that searches your docs, changelogs and symbols.' },
@@ -16,7 +16,9 @@ const glance = [
 
 # What is VULCAN
 
-Coding agents start every session with no memory of your rules and facts, and every project rebuilds that setup alone. VULCAN is the rules and workflow centre for the coding agents in your repository: one pinned devDependency and one config file give every project the same rules, guards, skills, project knowledge and search. It is not a tooling OS: it does not build, deploy or run your code, and it does not replace your tools.
+Coding agents start every session with no memory of your rules and project facts, so every project rebuilds that setup alone. VULCAN is the rules and workflow centre for the coding agents in your repository: install it once per project, and the project gets the same rules, guards, skills, project knowledge and search. It is built for [VENIZIA](https://venizia.ai) projects whose teams want that setup written once and shared.
+
+Install it with four commands:
 
 ```bash
 bun add -d --exact @venizia/vulcan
@@ -25,12 +27,15 @@ bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
 
+- `bun add -d --exact @venizia/vulcan` installs VULCAN as a dev dependency pinned to an exact version.
+- `vulcan project init` writes the project layer - the set of files VULCAN manages for the project, including the config and the knowledge root. Run it where a `package.json` exists; it also installs the shared style package and, in a single-package project, the lint tools it lacks, as pinned dev dependencies ([init reference](/references/commands/init)).
+- `vulcan project sync` writes the files your agents read.
+- `vulcan project doctor` checks the result.
+
 `doctor` fails with `[scaffold]` until you describe the project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
-`init` writes the project layer, `sync` writes the files your agents read, and `doctor` checks the result. Upgrades are one version bump and another `sync` (`vulcan project upgrade` does both).
-
 > [!NOTE]
-> VULCAN needs Bun 1.4.4 or newer and is built for [VENIZIA](https://venizia.ai) projects.
+> VULCAN needs Bun 1.4 or newer.
 > It sets up seven coding agents: Claude Code, omp, Codex, Cursor, Copilot (CLI and in VS Code), Antigravity and Pi. Each developer chooses theirs on their own machine ([Coding agents](/references/agents)).
 
 <AtAGlance :items="glance" />
@@ -39,45 +44,55 @@ bun node_modules/.bin/vulcan project doctor
 
 | Part | What it does | Where to read more |
 |---|---|---|
-| [Base rules](/guides/core-concepts/rules-and-slots) | 36 rules in five groups that the agent reads at session start | `node_modules/@venizia/vulcan/base/rules.md`, `.agents/rules.md` |
-| [Guards](/guides/core-concepts/hooks-and-guards) | Hooks that ask or refuse before a risky command | `vulcan project sync` and `guard` in the config |
-| [Skills](/references/skills) | 11 workflows an agent loads when the task matches | `vulcan project sync` links them |
-| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent answers its owner in a fixed shape, in the owner's language | `owner` in the config, `vulcan profile` |
+| [Base rules](/guides/core-concepts/rules-and-slots) | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most | `node_modules/@venizia/vulcan/base/rules.md`, `.agents/rules.md` |
+| [Guards](/guides/core-concepts/hooks-and-guards) | Hooks that ask or refuse before certain risky actions | `vulcan project sync` and `guard` in the config |
+| [Skills](/references/skills) | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship | `vulcan project sync` links them |
+| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile` |
 | [Work items](/guides/core-concepts/work-items) | A template for a unit of work a person can read and a fresh agent can do | `base/references/work-item.md` |
 | [Knowledge bundle](/guides/core-concepts/knowledge-bundle) | Markdown facts about your project, checked in Open Knowledge Format v0.2 | `vulcan okf` |
 | [atlas](/guides/core-concepts/atlas) | An MCP server with 7 tools that searches your docs, changelogs and symbols | `vulcan atlas mcp` |
 | [doctor](/references/commands/doctor) | Checks that the repository follows the contract | `vulcan project doctor` |
+| Presets for apps and libraries | `vulcan package add` creates an app or a shared library from a framework preset | [commands](/references/commands/) |
+| Housekeeping | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them | [commands](/references/commands/) |
+| Pages | `vulcan page new` makes a small HTML page from a JSON spec | [commands](/references/commands/) |
 
-More on the rows:
+On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project.
 
-- Base rules: the five groups are write boundaries, security, process, build and coding style. A project picks a wording for a few and adds its own.
-- Guards: they ask or refuse before a database write, a deploy, a force-push to `develop` or `main` or a file outside the project. Your own commands can be added to the ones the guard asks about.
-- The owner and the reply shape: another agent gets the plain format it asked for.
-- Skills: plan, build, fix, review, report, ship, research, retro, docs.
-- atlas: it also searches the docs, changelogs and symbols of other projects.
+The base rules fall into five groups: write boundaries, security, process, build and coding style.
 
-Also in the box: `vulcan package add` makes an app or a library other apps import from a framework preset, `vulcan package diff` shows where an app drifted from its preset, `vulcan project clean` removes what agents left under `.agents/local/`, and `vulcan page new` makes a small HTML page from a JSON spec ([commands](/references/commands/)).
+MCP, the protocol of the atlas server, is how a coding agent calls outside tools. atlas can also search the docs, changelogs and symbols of other projects.
+
+A framework preset is a ready-made setup for a framework. `vulcan package diff` shows where an app drifted from its preset.
+
+`vulcan project clean` removes nothing without `--yes`. In Claude Code, the start of a session also clears stale temporary files and some other leftovers on its own, at most once a day ([what clean covers](/references/commands/clean)).
+
+## What VULCAN does not do
+
+- It is not a tooling OS: it has no deploy command, and it does not replace your tools. It does run some commands for you during setup: `package add` and `init --preset` run `bun install` at the repository root and the preset's check scripts (`bun run <check>`, such as `typecheck` or `test`) in the new app or library.
+- It does not write to your database. On the agents they run on, the guards ask or refuse before an agent runs a database write command that VULCAN lists. In an auto mode an ask can be approved with no person answering; [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and `vulcan project sync` make it a refusal.
+- The guards are not a sandbox. They catch many accidental commands, not all of them, and they do not stop a determined one.
+- The atlas server does not read `vulcan.config.*` itself: `vulcan atlas` loads (runs) the config and hands atlas a manifest. atlas does not execute your source files. To read symbols it loads the project's own TypeScript from `node_modules`, and `atlas migrate apply` runs the codemod binaries from the app's `node_modules`. It reads the manifest, the files the manifest lists, installed packages, and remote sources and npm tarballs it fetches.
 
 ## How mature it is
 
-VULCAN is on the 0.4 line. The config schema and the commands still change between releases, and every release is a patch release, breaking ones included, so each changelog entry says who is affected and what to do. Run `vulcan project sync` after every upgrade.
+VULCAN is on the 0.5.0 prerelease line: the config schema and the commands can still change between releases, breaking changes included, so run `vulcan project sync` after every upgrade. 0.5.0 refuses the old flat config shape until you move it into the new groups: run `bun node_modules/.bin/vulcan config codemod config-groups . --write` (without `--write` it only lists what it would write; see [the config command](/references/commands/config)). It has other breaking changes with their own steps, and not every changelog entry says what to do: read the [changelog](/changelogs/) before you upgrade.
 
 What has been run, and what has not:
 
 | Part | Checked | Not checked |
 |---|---|---|
-| Guards | Claude Code, omp (with a real model) and Antigravity; pi through its SDK | **NOT VERIFIED**: Codex, Cursor and Copilot guards (see below) |
+| Guards | Claude Code, omp (with a real model), Antigravity; pi through its SDK with a scripted provider, not a real model | **NOT VERIFIED**: Codex, Cursor and Copilot guards; the ask prompt in interactive use on omp, pi and Antigravity |
 | Rules, skills, doctor | Covered by the test suite and the release gates | The shipped skills have no measured effect on the quality of an agent's work |
 | atlas, okf | Tests, and a smoke that installs the packed tarball and talks to it | Windows |
 | Owner reply shape | Tests and daily use on Claude Code | Languages other than English with real transcripts |
 
-The Codex, Cursor and Copilot guards were built from their documentation and unit tests and never run. The guards are not a sandbox.
+The Codex, Cursor and Copilot guards were built from their documentation and unit tests and were never run. The checks on omp, pi and Antigravity saw refusals; they did not cover the guard that asks before the commands VULCAN lists.
 
-The [changelog](/changelogs/) lists what each release verified and left open.
+The [changelog](/changelogs/) lists what changed in each release; it does not systematically say what was verified or left open.
 
 ## Three packages, one install
 
-A project installs only `@venizia/vulcan`. The other two ship inside it as dependencies, and all three share one version.
+Of these three, a project installs only `@venizia/vulcan`. The other two ship inside it as dependencies, and all three share one version.
 
 | Package | What it provides |
 |---|---|
@@ -87,43 +102,30 @@ A project installs only `@venizia/vulcan`. The other two ship inside it as depen
 
 ## What a project looks like
 
-`vulcan project init` and `vulcan project sync` add these files to a single-package repository. The list drops `bun.lock`, `package.json` and the `.claude/skills/*` links, and `sync` also edits the atlas block of `AGENTS.md`.
+These are the main files of a single-package repository after `vulcan project init` and `vulcan project sync` with Claude Code. The [init reference](/references/commands/init) lists what `init` writes.
 
 ```text
-./.agents/knowledge/index.md            # committed: root of the knowledge bundle
-./AGENTS.md                             # committed: agent instruction router
-./.agents/rules.md                      # committed: project-specific rules
-./.agents/atlas.manifest.json                # committed: what atlas reads, written by sync
-./.agents/local/vulcan.manifest.json         # gitignored: what the hooks read, written by sync
-./.agents/local/profile.json             # gitignored: the coding agents you chose on this machine
-./.agents/local/                        # gitignored: scratch, worktrees, reports, profile (vulcan project clean)
-./CLAUDE.md                             # gitignored: agent adapter pointing to AGENTS.md
-./.claude/settings.json                 # gitignored: merged settings and registered hooks
-./.claude/vulcan-managed.json           # gitignored: record of applied settings
-./.configs/lints/eslint.config.mjs      # committed: shared ESLint configuration
-./.configs/lints/oxlint.config.mts      # committed: shared oxlint configuration
-./.configs/vulcan.config.mts            # committed: project configuration
-./bunfig.toml                           # committed: bun fmt settings (oxfmt flavor)
-./.dockerignore                         # committed: what a Docker build leaves out
-./Makefile                              # committed: includes vulcan.mk
-./.mcp.json                             # git-excluded: the atlas MCP entry, written by sync for Claude Code, omp and Copilot CLI
+./AGENTS.md                      # committed: points agents to the rules and facts
+./.agents/rules.md               # committed: your project's own rules
+./.agents/knowledge/index.md     # committed: your project's facts
+./.configs/vulcan.config.mts     # committed: configuration, with its modules in .configs/vulcan/
+./CLAUDE.md                      # gitignored: written by sync for Claude Code
+./.claude/                       # gitignored: written by sync for Claude Code
+./.agents/local/                 # gitignored: files of this machine
+./.agents/tmp/                   # gitignored: scratch files
 ```
 
-A monorepo keeps the lint configs in each app instead of the root. Each agent you add also gets its own files (omp, pi, Antigravity and Codex get a guard file). See the [project layer guide](/guides/core-concepts/the-project-layer) for the full contract.
+A single-package repository also gets lint configs in `.configs/lints/`; a monorepo keeps them in each app. What else `sync` writes depends on the agents you choose (omp, pi, Antigravity and Codex get a guard file). See the [project layer guide](/guides/core-concepts/the-project-layer) for the full contract.
 
 ## The loop
 
+Day to day, you edit the config and re-run two commands:
+
 ```bash
-# edit .configs/vulcan.config.mts
+# edit the config: .configs/vulcan.config.mts or its modules in .configs/vulcan/
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
 ```
-
-## What VULCAN does not do
-
-- It does not run, build or deploy your code, and it does not write to your database. The guards ask before an agent does.
-- It is not a sandbox. A guard stops accidental commands, not a determined one.
-- atlas does not read `vulcan.config.*` and does not run project code. It reads a project through its manifest, the files the manifest lists, and remote sources it fetches.
 
 ## Where next
 
