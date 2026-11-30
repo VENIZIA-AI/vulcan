@@ -63,6 +63,11 @@ export interface IGoldenQuestion {
   ask: { tool: string; args: Record<string, unknown> };
   /** For a `search` the served texts are the bodies of its top hits, each alone; otherwise the reply. */
   holds: string[];
+  /**
+   * For a `search`: the page (a hit id without its anchor) the first hit must be of, and then the first hit's own
+   * text must hold the phrases. Without it any of the top hits may hold them.
+   */
+  firstPage?: string;
   /** The improvement that answers it (a `GoldenImprovements` value). Present while the question is open; removing it is part of that improvement. */
   closedBy?: string;
 }
@@ -129,11 +134,22 @@ export class GoldenRunner {
     const reply = await GoldenRunner.callOf({ project, tool: ask.tool, args: ask.args });
 
     if (ask.tool !== 'search') {
+      if (opts.question.firstPage !== undefined) {
+        throw new Error(
+          `${opts.question.id}: firstPage is read for a search only, not for ${ask.tool}`,
+        );
+      }
+
       return [reply];
     }
 
     const found: ISearchReply = JSON.parse(reply);
-    const ids = (found.hits ?? []).slice(0, GoldenRunner.TOP_HITS).map((hit) => hit.id);
+    const { firstPage } = opts.question;
+    const top = firstPage === undefined ? GoldenRunner.TOP_HITS : 1;
+    const ids = (found.hits ?? [])
+      .slice(0, top)
+      .map((hit) => hit.id)
+      .filter((id) => firstPage === undefined || id.split('#')[0] === firstPage);
 
     return Promise.all(
       ids.map(async (id) => {

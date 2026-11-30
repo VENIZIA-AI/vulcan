@@ -1,13 +1,15 @@
 ---
 title: vulcan flow
-description: Keep the board true - make a flow, state where it is, tick its steps, ask the owner, and find out why a commit was refused.
+description: How to update the board - make a flow, state where it is, tick its steps, ask the owner, and find out why a commit was refused.
 ---
 
 # vulcan flow
 
-A **flow** is one piece of work on [the board](/references/commands/board): a title, steps and a state. The board shows what you state and guesses nothing. Every command here starts with `bun node_modules/.bin/vulcan`.
+A **flow** is one piece of work on [the board](/references/commands/board): a title, steps and a state. The board shows what you state and guesses nothing. Every command here starts with `bun node_modules/.bin/vulcan`. With atlas, search for this page with `source: vulcan`, or a page of another source can come first.
 
-## The states
+To update the board, state what changed on your flow: `vulcan flow set <id> <state>`, with `--done <number>` for a finished step and `--next "<what comes next>"`.
+
+## Which flow state to set
 
 `vulcan flow set <id> <state>` states where a flow is. Only a newer statement changes it: a commit, a merge or a deploy is shown on the timeline and changes nothing.
 
@@ -78,9 +80,9 @@ vulcan flow set VULZ-ACME-1 --drop 4
 
 A line of an earlier release carries no numbers: its items are numbered by their place, steps first, and the first command of this release stores those numbers. While projects that share an events folder run different releases, a line an earlier release writes drops the numbers, so a number may then name another item, and once every line that used a higher number has been removed by the age limit it can be given again: upgrade them together.
 
-### Ask the owner, then record the answer
+### Ask the owner a question, then record the answer
 
-`ask` needs the question in `--next`.
+To ask the owner a question on the board, state `ask` with the question in `--next` (it is refused without one). When the answer comes, state the flow again with the answer in `--next`.
 
 ```sh
 vulcan flow set VULZ-ACME-1 ask --next "Keep the old cookie, yes or no?"
@@ -91,6 +93,16 @@ vulcan flow set VULZ-ACME-1 doing --next "No cookie: remove it"
 
 ```sh
 vulcan flow set VULZ-ACME-1 waiting --next "Waiting for the new key"
+```
+
+### Continue a flow after a compaction
+
+After a compaction, or in a new session, go on with the same flow: do not make a second one. In Claude Code with the event log on, a line at the session start shows the flow your branch names, else the open flow this session wrote last, with its state and current step, or the question it asks the owner. It reads the last three days only, and shows no done or dropped flow; other tools have no such line. When your flow is not shown, find its id on the board (`vulcan board show`) or with `vulcan event tail --since <date>` (without `--since` it shows the last 24 hours).
+
+Keep a flow in `ask` until the owner has answered, even if you go on meanwhile. For any other open flow, state `doing` only if you go on with it now:
+
+```sh
+vulcan flow set VULZ-ACME-1 doing
 ```
 
 ### A part is deployed
@@ -115,22 +127,22 @@ vulcan flow set VULZ-ACME-1 --due ""
 
 A `--title` or another field set to the value it has, after the last step of a flow was removed, still writes a line. A done flow whose newest line, from an earlier release, has an open step refuses a change of its title alone: state it `doing`, or finish the step, in the same command.
 
-### Close it
+### Finish or drop a flow
 
-`done` is refused while a step is open, and lists the open ones. Work that will not be done is `dropped`.
+When the work is dropped, because it will not be done, state `dropped` and say why in `--next`. When all of it is live, state `done`: it is refused while a step is open, and lists the open ones.
 
 ```sh
 vulcan flow set VULZ-ACME-1 done --done 1 --done 3
 vulcan flow set VULZ-ACME-1 dropped --next "Replaced by the vendor's sign-in"
 ```
 
-## A commit was refused (V-P-13)
+## A commit was refused: no flow
 
-In a project that logs events, `git commit`, `gh pr create` and `glab mr create` need a flow:
+A commit is refused when no flow that allows it is found. In a project that logs events, `git commit`, `gh pr create` and `glab mr create` need one (V-P-13):
 
 - the branch names it, such as `feature/VULZ-ACME-1-sign-in`, or
 - the message or the body carries `Flow: VULZ-ACME-1`, or
-- a flow this session wrote is in `doing` or `ask`.
+- a flow this session wrote in the last three days is in `doing` or `ask`.
 
 If you really go on with the work, state it: `vulcan flow set <id> doing`. Do not state it only to get a commit through. See [A commit or a pull request needs a flow](/references/commands/event#a-commit-or-a-pull-request-needs-a-flow).
 
