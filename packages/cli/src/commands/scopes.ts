@@ -1,5 +1,6 @@
 import { VulcanError } from '@venizia/vulcan-okf';
 import { VulcanCommands } from '../common/index.ts';
+import { RemovedFlowForms } from '../events/common/index.ts';
 
 /** One public command: `vulcan <scope> <action>`, run by the handler of `command` with `prefix` in front of the rest of the arguments. */
 interface IScopedCommand {
@@ -55,10 +56,8 @@ export class CommandScopes {
       command: VulcanCommands.EVENT,
       prefix: ['add', '--type', 'flow'],
     },
-    { scope: 'flow', action: 'step', command: VulcanCommands.EVENT, prefix: ['step'] },
+    { scope: 'flow', action: 'set', command: VulcanCommands.EVENT, prefix: ['set'] },
     { scope: 'event', action: 'add', command: VulcanCommands.EVENT, prefix: ['add'] },
-    // `event step` stays beside `flow step`: it is the same line of the log, and `event add --type flow` works as `flow add`.
-    { scope: 'event', action: 'step', command: VulcanCommands.EVENT, prefix: ['step'] },
     { scope: 'event', action: 'tail', command: VulcanCommands.EVENT, prefix: ['tail'] },
     { scope: 'board', action: 'show', command: VulcanCommands.BOARD },
     { scope: 'board', action: 'serve', command: VulcanCommands.BOARD, prefix: ['serve'] },
@@ -73,6 +72,11 @@ export class CommandScopes {
    * The old top-level names and what replaces them. `forwards` marks a name that still runs for one release, with a notice: a
    * machine-installed call site (the `prepare` script, the commit-msg hook, the `.mcp.json` entry of `vulcan x atlas mcp`) runs it before anyone has run `project sync` once.
    */
+  static readonly REMOVED: Record<string, string> = {
+    'flow step': RemovedFlowForms.STEP,
+    'event step': RemovedFlowForms.STEP,
+  };
+
   static readonly RETIRED: Record<string, { replacement: string; forwards?: true }> = {
     init: { replacement: 'project init' },
     sync: { replacement: 'project sync', forwards: true },
@@ -158,6 +162,16 @@ export class CommandScopes {
       // `migrate plan` and `migrate apply` are the handler's own words.
       if (found === undefined && CommandScopes.NATIVE_SCOPES.has(first)) {
         return undefined;
+      }
+
+      const removed = CommandScopes.REMOVED[`${first} ${second}`];
+
+      if (found === undefined && removed !== undefined) {
+        return {
+          type: 'refused',
+          exit: 2,
+          message: `vulcan ${first} ${second} is gone, use: ${removed}`,
+        };
       }
 
       if (found === undefined) {

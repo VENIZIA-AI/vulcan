@@ -91,10 +91,10 @@ export const ICONS = {
   ),
 };
 
-/** Where a flow is, as a shape as well as a colour: waiting, blocked, running, parked, done. */
+/** The state of a flow as a shape as well as a colour; an agent's `blocked` and `you` have their own. */
 export const StatusMark = (props: { state: string }) => (
   <svg className={`sm s-${props.state}`} viewBox="0 0 14 14" aria-hidden="true">
-    {props.state === 'you' ? (
+    {props.state === 'ask' || props.state === 'you' ? (
       <>
         <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <circle cx="7" cy="7" r="2.5" fill="currentColor" />
@@ -103,13 +103,19 @@ export const StatusMark = (props: { state: string }) => (
     {props.state === 'blocked' ? (
       <rect x="2.2" y="2.2" width="9.6" height="9.6" rx="2" fill="currentColor" />
     ) : null}
-    {props.state === 'running' ? (
+    {props.state === 'doing' ? (
       <>
         <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M7 3.2a3.8 3.8 0 0 1 0 7.6Z" fill="currentColor" />
       </>
     ) : null}
-    {props.state === 'parked' ? (
+    {props.state === 'todo' ? (
+      <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    ) : null}
+    {props.state === 'dropped' ? (
+      <path d="m4 4 6 6M10 4l-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    ) : null}
+    {props.state === 'waiting' ? (
       <circle
         cx="7"
         cy="7"

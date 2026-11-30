@@ -1,0 +1,446 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BoardCommand } from '../../board/command.ts';
+import { StatedLines } from '../../board/stated-lines.ts';
+import type { IBoardEvent, IBoardFlow } from '../../board/common/index.ts';
+import { EventLog, FlowOrder } from '../../events/index.ts';
+import type { IEvent, TFlowState } from '../../events/index.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+
+afterAll(removeProjects);
+setDefaultTimeout(30_000);
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.now();
+const SINCE = NOW - 7 * DAY;
+const A = 'VULZ-ACME-1';
+const B = 'VULZ-ACME-2';
+const C = 'VULZ-ACME-3';
+
+interface ILineOptions {
+  ago: number;
+  id?: string;
+  type?: IEvent['type'];
+  state?: TFlowState;
+  saidAt?: string;
+  by?: string;
+  title?: string;
+  next?: string;
+  steps?: IEvent['steps'];
+  order?: number;
+  queue?: string[];
+}
+
+const line = (opts: ILineOptions): IEvent => {
+  const now = NOW - opts.ago;
+  const by = opts.by ?? 'a';
+
+  return EventLog.build({
+    type: opts.type ?? 'flow',
+    summary: opts.title ?? 't',
+    actor: by,
+    source: 'cli',
+    now,
+    ...(opts.id === undefined ? {} : { flowId: opts.id }),
+    ...(opts.next === undefined ? {} : { next: opts.next }),
+    ...(opts.steps === undefined ? {} : { steps: opts.steps }),
+    ...(opts.order === undefined ? {} : { order: opts.order }),
+    ...(opts.queue === undefined ? {} : { queue: opts.queue }),
+    ...(opts.state === undefined
+      ? {}
+      : { said: { state: opts.state, by, at: opts.saidAt ?? new Date(now).toISOString() } }),
+  });
+};
+
+const hostLine = (opts: {
+  ago: number;
+  id: string;
+  kind: string;
+  status?: string;
+}): IBoardEvent => ({
+  id: `gh:${opts.id}:${opts.ago}`,
+  flowId: opts.id,
+  ts: new Date(NOW - opts.ago).toISOString(),
+  kind: opts.kind,
+  actor: 'CI',
+  summary: 'host',
+  source: 'github',
+  ...(opts.status === undefined ? {} : { status: opts.status }),
+});
+
+const project = (events: IEvent[] = []): { root: string; dir: string } => {
+  const root = createProject({
+    files: {
+      '.agents/local/vulcan.manifest.json': JSON.stringify({
+        project: { key: 'ACME' },
+        events: { log: true },
+      }),
+    },
+  });
+  const dir = join(root, '.agents/local/events');
+
+  mkdirSync(dir, { recursive: true });
+
+  for (const event of events) {
+    EventLog.append({ dir, event });
+  }
+
+  return { root, dir };
+};
+
+/** The real path of the page, over the day files. */
+const page = (at: { root: string; dir: string }, host: IBoardEvent[] = []): IBoardFlow[] =>
+  BoardCommand.collect({
+    root: at.root,
+    dir: at.dir,
+    since: SINCE,
+    args: { repos: [], noGithub: false },
+    github: { events: host, note: '' },
+    readGitUser: () => undefined,
+  }).flows;
+
+const flowOf = (flows: IBoardFlow[], id: string): IBoardFlow | undefined =>
+  flows.find((flow) => flow.id === id);
+
+const visible = (flows: IBoardFlow[]) =>
+  flows
+    .filter((flow) => flow.place !== undefined)
+    .sort((left, right) => (left.place ?? 0) - (right.place ?? 0))
+    .map((flow) => [flow.id, flow.state, flow.order]);
+
+/** A real move; returns the order it printed. */
+const move = (at: { root: string }, ...args: string[]): { code: number; order: string } => {
+  const result = runCli({
+    args: ['flow', 'set', ...args],
+    cwd: at.root,
+    env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' },
+  });
+
+  return { code: result.code, order: /order: (.*)/.exec(result.stderr)?.[1] ?? result.stderr };
+};
+
+const numbered = (flows: IBoardFlow[]): string =>
+  flows
+    .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
+    .sort((left, right) => left.order - right.order)
+    .map(({ id, order }) => `${order} ${id}`)
+    .join(', ');
+
+describe('a stated flow does not age out', () => {
+  test('its newest older line gives state, title and steps', () => {
+    const at = project([
+      line({ id: A, ago: 20 * DAY, title: 'Old', state: 'todo' }),
+      line({
+        id: A,
+        ago: 9 * DAY,
+        title: 'New title',
+        steps: [{ text: 's', done: false }],
+        state: 'waiting',
+        by: 'boss',
+      }),
+    ]);
+    const flow = flowOf(page(at), A);
+
+    expect(flow).toMatchObject({ title: 'New title', state: 'waiting' });
+    expect(flow?.steps).toHaveLength(1);
+  });
+
+  test('the holder comes from the lines kept: an older doing line is not read', () => {
+    const lines = [
+      line({ id: A, ago: 10 * DAY, state: 'doing', by: 'lane' }),
+      line({ id: A, ago: 9 * DAY, state: 'waiting', by: 'boss' }),
+    ];
+
+    expect(flowOf(page(project(lines)), A)?.holder).toBe('boss');
+    expect(flowOf(page(project(lines.slice(0, 1))), A)?.holder).toBe('lane');
+  });
+
+  test('a newest line with no statement keeps the older statement', () => {
+    const at = project([
+      line({ id: A, ago: 10 * DAY, state: 'waiting' }),
+      line({ id: A, ago: 9 * DAY, title: 'by an older release' }),
+    ]);
+
+    expect(flowOf(page(at), A)).toMatchObject({
+      state: 'waiting',
+      title: 'by an older release',
+    });
+  });
+
+  test('older lines under the old and the present id are lines of one flow', () => {
+    const at = project([
+      line({ id: 'F-1', ago: 10 * DAY, state: 'waiting' }),
+      line({ id: A, ago: 9 * DAY, title: 'by an older release' }),
+    ]);
+
+    expect(page(at)).toHaveLength(1);
+    expect(flowOf(page(at), A)).toMatchObject({
+      state: 'waiting',
+      title: 'by an older release',
+    });
+  });
+
+  test('an ask older than the days shown points at the oldest line kept, not the first one', () => {
+    const said = new Date(NOW - 20 * DAY).toISOString();
+    const first = line({ id: A, ago: 20 * DAY, state: 'ask', saidAt: said, next: 'A or B?' });
+    const last = line({ id: A, ago: 9 * DAY, state: 'ask', saidAt: said, next: 'A or B?' });
+    const flow = flowOf(page(project([first, last])), A);
+
+    expect(flow).toMatchObject({ state: 'ask', next: 'A or B?', askId: last.id });
+    expect(flow?.events.map((event) => event.id)).toEqual([last.id]);
+  });
+
+  test.each(['done', 'dropped'] as const)(
+    'a %s flow is hidden, and shows closed with a new host line or a line under its old id',
+    (state) => {
+      const closed = line({ id: A, ago: 10 * DAY, state });
+
+      expect(page(project([closed]))).toEqual([]);
+      expect(
+        flowOf(page(project([closed]), [hostLine({ id: A, ago: DAY, kind: 'ci' })]), A),
+      ).toMatchObject({ state, closed: true });
+      expect(
+        flowOf(page(project([closed, line({ type: 'commit', id: 'F-1', ago: DAY })])), A),
+      ).toMatchObject({ state, closed: true });
+    },
+  );
+
+  test('a flow with no stated state ages out, and an older line of it changes nothing', () => {
+    const old = line({ id: A, ago: 9 * DAY });
+    const recent = [line({ id: B, ago: DAY }), line({ type: 'commit', id: B, ago: 1000 })];
+
+    expect(page(project([old, ...recent])).map((flow) => flow.id)).toEqual([B]);
+
+    const [flow] = page(project([line({ id: B, ago: 9 * DAY, title: 'older' }), ...recent]));
+
+    expect(flow).toMatchObject({ state: 'doing', title: 't' });
+    expect(flow?.events).toHaveLength(2);
+  });
+});
+
+describe('reading older lines', () => {
+  const read = (dir: string) => StatedLines.read({ dir, since: SINCE, key: 'ACME' });
+
+  test('of each stated flow at most two flow lines, and the newest order; nothing else', () => {
+    const statement = line({ id: A, ago: 12 * DAY, state: 'todo' });
+    const newest = line({ id: A, ago: 10 * DAY, title: 'by an older release' });
+    const queue = line({ type: 'queue', ago: 11 * DAY, queue: [A] });
+    const recent = line({ type: 'commit', id: A, ago: DAY });
+    const { dir } = project([
+      line({ id: A, ago: 20 * DAY, state: 'todo' }),
+      statement,
+      newest,
+      line({ type: 'queue', ago: 15 * DAY, queue: [B] }),
+      queue,
+      line({ type: 'commit', id: A, ago: 9 * DAY }),
+      line({ id: B, ago: 9 * DAY }),
+      recent,
+    ]);
+    const found = read(dir);
+
+    expect(found.events.map((event) => event.id)).toEqual(
+      [statement, queue, newest, recent].map((event) => event.id),
+    );
+    expect(found.count).toBe(1);
+  });
+
+  test('a picked line that is no line is passed over for the next one', () => {
+    const good = line({ id: A, ago: 12 * DAY, state: 'waiting' });
+    const { dir } = project([good]);
+    const bad = line({ id: A, ago: 9 * DAY, state: 'done' });
+    const day = join(dir, `${EventLog.dayOf({ time: Date.parse(bad.ts) })}.jsonl`);
+
+    writeFileSync(day, `${JSON.stringify({ ...bad, actor: 7 })}\n`);
+
+    expect(read(dir).events.map((event) => event.id)).toEqual([good.id]);
+  });
+
+  test('odd ids and long values neither throw nor keep a good line out', () => {
+    const good = line({ id: A, ago: 9 * DAY, state: 'waiting' });
+    const { dir } = project([good]);
+    const odd = ['__proto__', 'constructor', 'x'.repeat(100_000)].map((flowId, at) =>
+      JSON.stringify({ ...good, id: `odd${at}`, flowId }),
+    );
+    const day = join(dir, `${EventLog.dayOf({ time: Date.parse(good.ts) })}.jsonl`);
+
+    appendFileSync(day, `${odd.join('\n')}\n{"__proto__":{"type":"flow"}}\nnull\n[]\n`);
+
+    expect(read(dir).events.some((event) => event.id === good.id)).toBe(true);
+  });
+
+  test('the same day files as the log reader, and its count of bad lines', () => {
+    const { dir } = project([line({ id: A, ago: DAY, state: 'waiting' })]);
+    const today = join(dir, `${EventLog.dayOf({ time: NOW - DAY })}.jsonl`);
+    const odd = JSON.stringify(line({ id: B, ago: 9 * DAY, state: 'waiting' }));
+
+    appendFileSync(today, 'not json\n');
+
+    for (const name of ['notes.jsonl', '2026-01-01.json', '2026-01-01.jsonl.bak']) {
+      writeFileSync(join(dir, name), `${odd}\n`);
+    }
+
+    const found = read(dir);
+    const plain = EventLog.read({ dir, since: SINCE });
+
+    expect(found.events).toEqual(plain.events);
+    expect(found.skipped).toBe(plain.skipped);
+    expect(read(join(dir, 'missing'))).toEqual({ events: [], skipped: 0, count: 0 });
+  });
+});
+
+describe('one order for the page and the command line', () => {
+  const lines = (): IEvent[] => [
+    line({ id: A, ago: 20 * DAY, state: 'doing' }),
+    line({ id: B, ago: 3 * DAY, state: 'waiting' }),
+    line({ id: C, ago: 2 * DAY, state: 'todo' }),
+    line({ id: 'VULZ-ACME-4', ago: 9 * DAY }),
+    line({ id: 'VULZ-ACME-5', ago: DAY }),
+  ];
+
+  test('the same day files give the same flows, order, numbers and states', () => {
+    const at = project(lines());
+    const expected = [
+      [A, 'doing', 1],
+      [B, 'waiting', undefined],
+      [C, 'todo', 2],
+      ['VULZ-ACME-5', 'doing', 3],
+    ];
+
+    expect(visible(page(at))).toEqual(expected);
+    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual(expected);
+  });
+
+  test('a move prints the order the page then shows', () => {
+    const at = project(lines());
+    const moved = move(at, C, '--top');
+
+    expect(moved.code).toBe(0);
+    expect(moved.order).toBe(numbered(page(at)));
+    expect(visible(page(at))[0]).toEqual([C, 'todo', 1]);
+  });
+
+  test('a commit older than the first line of a stated flow reaches neither', () => {
+    const at = project([
+      line({ type: 'commit', id: B, ago: 30 * DAY }),
+      line({ type: 'decision', id: B, ago: 30 * DAY }),
+      line({ id: A, ago: 20 * DAY, state: 'doing' }),
+      line({ id: B, ago: 10 * DAY, state: 'doing' }),
+    ]);
+    const expected = [
+      [A, 'doing', 1],
+      [B, 'doing', 2],
+    ];
+
+    expect(visible(page(at))).toEqual(expected);
+    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual(expected);
+    expect(move(at, B, '--top').order).toBe(`1 ${B}, 2 ${A}`);
+  });
+
+  test('a flow closed before the days shown is reopened and moved in one command', () => {
+    const at = project([
+      line({ id: A, ago: 20 * DAY, state: 'doing' }),
+      line({ id: B, ago: 19 * DAY, state: 'done' }),
+    ]);
+    const moved = move(at, B, 'doing', '--top');
+
+    expect(moved.code).toBe(0);
+    expect(moved.order).toBe(`1 ${B}, 2 ${A}`);
+    expect(moved.order).toBe(numbered(page(at)));
+  });
+
+  test('older order numbers hold until the first move', () => {
+    const at = project([
+      line({ id: A, ago: 9 * DAY, order: 2, state: 'doing' }),
+      line({ id: B, ago: 8 * DAY, order: 1, state: 'doing' }),
+    ]);
+
+    expect(visible(page(at))).toEqual([
+      [B, 'doing', 1],
+      [A, 'doing', 2],
+    ]);
+  });
+
+  test('a flow only the host sees as merged is numbered by the command line, not by the page', () => {
+    const at = project([line({ id: A, ago: 2 * DAY }), line({ id: B, ago: DAY })]);
+    const merged = hostLine({ id: A, ago: 1000, kind: 'merge', status: 'done' });
+
+    expect(visible(page(at, [merged]))).toEqual([[B, 'doing', 1]]);
+    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual([
+      [A, 'doing', 1],
+      [B, 'doing', 2],
+    ]);
+  });
+});
+
+describe('flows the order does not name go by the number in their id', () => {
+  const ids = [
+    'VULZ-ACME-100000000000000000000',
+    'VULZ-ZED-2',
+    'VULZ-ACME-99999999999999999999',
+    'VULZ-ACME-10',
+    'VULZ-ACME-02',
+    'VULZ-ACME-2',
+  ];
+  const sorted = [
+    'VULZ-ACME-02',
+    'VULZ-ACME-2',
+    'VULZ-ZED-2',
+    'VULZ-ACME-10',
+    'VULZ-ACME-99999999999999999999',
+    'VULZ-ACME-100000000000000000000',
+  ];
+  const order = (events: IEvent[]) => FlowOrder.idsOf({ dir: project(events).dir, key: 'ACME' });
+
+  test('by number of any length, then by the id', () => {
+    expect(order(ids.map((id, at) => line({ id, ago: DAY - at, state: 'todo' })))).toEqual(sorted);
+  });
+
+  test('older order numbers come first, and equal ones go by the same rule', () => {
+    const events = [
+      line({ id: 'VULZ-ACME-1', ago: DAY, state: 'todo' }),
+      line({ id: 'VULZ-ACME-10', ago: 2 * DAY, state: 'todo', order: 1 }),
+      line({ id: 'VULZ-ACME-9', ago: DAY, state: 'todo', order: 1 }),
+    ];
+
+    expect(order(events)).toEqual(['VULZ-ACME-9', 'VULZ-ACME-10', 'VULZ-ACME-1']);
+  });
+});
+
+describe('the times a statement may carry', () => {
+  const text = (said: string): string =>
+    JSON.stringify({
+      id: 'i',
+      ts: new Date().toISOString(),
+      actor: 'a',
+      type: 'flow',
+      summary: 's',
+      source: 'cli',
+      said: { state: 'done', by: 'a', at: said },
+    });
+
+  test.each(['1970-01-01T00:00:00.000Z', '9998-12-31T23:59:59.999Z'])('%s is read', (at) => {
+    expect(EventLog.parse({ line: text(at) })?.said?.at).toBe(at);
+  });
+
+  const stated = (at: number) =>
+    project([line({ id: A, ago: DAY, state: 'waiting', saidAt: new Date(at).toISOString() })]);
+
+  test('after the last moment a change is refused and writes nothing', () => {
+    const at = stated(Date.UTC(9999, 0, 1) - 1);
+    const result = move(at, A, 'dropped');
+
+    expect(result.code).toBe(2);
+    expect(result.order).toContain('no later time is left');
+    expect(EventLog.read({ dir: at.dir }).events).toHaveLength(1);
+  });
+
+  test('one moment earlier the change is written and read', () => {
+    const at = stated(Date.UTC(9999, 0, 1) - 2);
+
+    expect(move(at, A, 'dropped').code).toBe(0);
+    expect(flowOf(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }), A)?.state).toBe('dropped');
+  });
+});

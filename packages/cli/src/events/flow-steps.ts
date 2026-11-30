@@ -1,9 +1,8 @@
 import { EventConstants, EventTypes } from './common/index.ts';
-import type { IEvent, IEventItem } from './common/index.ts';
+import type { IEvent, IEventItem, IFlowSaid } from './common/index.ts';
 import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
-import { EventText } from './text.ts';
 
 /**
  * The steps of a flow, changed without restating its lists. A flow line is whole (the newest wins and a field left
@@ -33,11 +32,26 @@ export class FlowSteps {
     const steps = last.steps ?? lines.findLast((event) => event.steps !== undefined)?.steps;
     const order = last.order ?? lines.findLast((event) => event.order !== undefined)?.order;
 
+    const said = FlowSteps.newestSaid({ lines });
+
     return {
       ...last,
       ...(steps === undefined ? {} : { steps }),
       ...(order === undefined ? {} : { order }),
+      ...(said === undefined ? {} : { said }),
     };
+  }
+
+  /**
+   * The stated state that holds among lines of one flow: the one stated last, whatever line carries it. A line that
+   * repeats an older statement, or one written by a release that knows no state, never takes its place.
+   */
+  static newestSaid(opts: { lines: { said?: IFlowSaid }[] }): IFlowSaid | undefined {
+    return opts.lines.reduce<IFlowSaid | undefined>(
+      (best, { said }) =>
+        said !== undefined && (best === undefined || said.at >= best.at) ? said : best,
+      undefined,
+    );
   }
 
   /**
@@ -141,47 +155,6 @@ export class FlowSteps {
     return undefined;
   }
 
-  /** The steps with `text` set done or open; a step that is not there is added at the end. The text is matched as the log keeps it. */
-  static withStep(opts: { steps: IEventItem[]; text: string; done: boolean }): IEventItem[] {
-    const text = EventText.oneLine({ text: opts.text, max: EventConstants.ITEM_TEXT_MAX });
-    const has = opts.steps.some((step) => step.text === text);
-
-    return has
-      ? opts.steps.map((step) => (step.text === text ? { ...step, done: opts.done } : step))
-      : [...opts.steps, { text, done: opts.done }];
-  }
-
-  /**
-   * A task list merged into the steps, never replacing them: a task that is not a step is added (done when it is
-   * completed), a completed task marks its step done (matched by the cleaned text). Nothing is removed and nothing
-   * is reopened, so what `vulcan flow step` or the agent wrote stays. At most `ITEM_COUNT_MAX` steps are kept.
-   */
-  static merged(opts: { steps: IEventItem[]; tasks: IEventItem[] }): IEventItem[] {
-    const steps = opts.steps.map((step) => ({ ...step }));
-
-    for (const task of opts.tasks) {
-      const found = steps.find((step) => step.text === task.text);
-
-      if (found === undefined) {
-        steps.push({ ...task });
-      } else if (task.done) {
-        found.done = true;
-      }
-    }
-
-    return steps.slice(0, EventConstants.ITEM_COUNT_MAX);
-  }
-
-  /** Whether two lists hold the same steps in the same order, each done or not. */
-  static isSame(opts: { first: IEventItem[]; second: IEventItem[] }): boolean {
-    return (
-      opts.first.length === opts.second.length &&
-      opts.first.every(
-        (step, at) => step.text === opts.second[at]?.text && step.done === opts.second[at]?.done,
-      )
-    );
-  }
-
   /** A flow line that repeats `last` whole with `steps` (and `next` or `context` when given): what the log keeps as the change. */
   static continued(opts: {
     last: IEvent;
@@ -190,36 +163,53 @@ export class FlowSteps {
     source: string;
     next?: string;
     context?: string;
-    /** A new place in the work order; `null` clears it; left out, the line keeps its own. */
-    order?: number | null;
+    /** The other fields of the flow, each only when it changes; an empty value clears it. */
+    title?: string;
+    why?: string;
+    ref?: string;
+    checks?: IEventItem[];
+    apps?: string[];
+    due?: string;
+    /** A newly stated state; left out, the line repeats the one of `last`. */
+    said?: IFlowSaid;
+    /** The steps and checks this change removes. */
+    removed?: string[];
+    /** The highest number a step or check of the flow was given; left out, the one `last` carries. */
+    used?: number;
     /** The agent session that writes this line; never the one of `last`. */
     session?: string;
     now?: number;
   }): IEvent {
     const { last } = opts;
-    let order = opts.order === undefined ? last.order : opts.order;
-
-    // Nothing to clear when the flow has no order.
-    if (order === null && (last.order === undefined || last.order === null)) {
-      order = undefined;
-    }
+    const ref = opts.ref ?? last.ref;
+    const why = opts.why ?? last.why;
+    const context = opts.context ?? last.context;
+    const next = opts.next ?? last.next;
+    const checks = opts.checks ?? last.checks;
+    const apps = opts.apps ?? last.apps;
+    const due = opts.due ?? last.due;
+    const said = opts.said ?? last.said;
+    const used = opts.used ?? last.used;
+    // A number an earlier release gave is copied: it orders the flows until the first move writes the order.
+    const order = last.order;
 
     return EventLog.build({
       type: EventTypes.FLOW,
-      summary: last.summary,
+      summary: opts.title ?? last.summary,
       actor: opts.actor,
       source: opts.source,
       ...(last.flowId === undefined ? {} : { flowId: last.flowId }),
-      ...(last.ref === undefined ? {} : { ref: last.ref }),
-      ...(last.why === undefined ? {} : { why: last.why }),
-      ...((opts.context ?? last.context) === undefined
-        ? {}
-        : { context: opts.context ?? last.context }),
-      ...((opts.next ?? last.next) === undefined ? {} : { next: opts.next ?? last.next }),
+      ...(ref === undefined ? {} : { ref }),
+      ...(why === undefined ? {} : { why }),
+      ...(context === undefined ? {} : { context }),
+      ...(next === undefined ? {} : { next }),
       steps: opts.steps,
-      ...(last.checks === undefined ? {} : { checks: last.checks }),
-      ...(last.apps === undefined ? {} : { apps: last.apps }),
-      ...(last.due === undefined ? {} : { due: last.due }),
+      ...(checks === undefined ? {} : { checks }),
+      ...(apps === undefined ? {} : { apps }),
+      ...(due === undefined ? {} : { due }),
+      ...(said === undefined ? {} : { said }),
+      ...(opts.removed === undefined ? {} : { removed: opts.removed }),
+      ...(used === undefined ? {} : { used }),
       ...(order === undefined ? {} : { order }),
       ...(opts.session === undefined ? {} : { session: opts.session }),
       ...(opts.now === undefined ? {} : { now: opts.now }),

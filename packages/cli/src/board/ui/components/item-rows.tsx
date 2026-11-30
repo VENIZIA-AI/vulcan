@@ -55,15 +55,26 @@ const Due = (props: { due: string | undefined }) => {
   );
 };
 
-const Stage = (props: { view: IFlowView }) => {
+/** The current step of a flow; with no steps, only whether any work is logged. */
+const Step = (props: { view: IFlowView }) => {
   const { t } = useUi();
   const { view } = props;
+  const step = BoardWork.stepOf({ flow: view.flow });
+  const idle = view.noWork && view.flow.said === undefined ? t('nw.chip') : undefined;
+  const text = step?.text ?? idle;
 
-  return (
-    <span className="c-badge b-stage">
-      {view.noWork ? t('nw.chip') : t(BoardTables.STAGES[view.flow.cur])}
+  return text === undefined ? null : (
+    <span className="c-badge b-step" title={text}>
+      {text}
     </span>
   );
+};
+
+/** Who stated the state and how long ago, or that it is a guess. */
+const Said = (props: { view: IFlowView }) => {
+  const { t, now } = useUi();
+
+  return <small className="c-said">{BoardWork.saidNote({ flow: props.view.flow, now, t })}</small>;
 };
 
 /** The state of a flow as a mark and a word, the same in every view. */
@@ -175,7 +186,8 @@ export const ItemCard = (props: IRowProps & { card: IItemCard }) => {
           {flow.id}
         </span>
         {flow.tracker ? <span className="c-ref">{flow.tracker}</span> : null}
-        <Stage view={view} />
+        <Step view={view} />
+        <Said view={view} />
         {BoardWork.isStale({ flow, now }) ? <Stale /> : null}
         {view.newCount > 0 ? (
           <span className="unread" title={`${view.newCount}${t(' sự kiện mới')}`} />
@@ -252,7 +264,7 @@ const Updated = (props: { view: IFlowView }) => {
   );
 };
 
-/** One line per flow: code, title, stage, steps and when it last moved. */
+/** One line per flow: code, title, current step, steps and when it last moved. */
 export const CompactRow = (props: IRowProps) => {
   const { t, now } = useUi();
   const { view } = props;
@@ -271,7 +283,7 @@ export const CompactRow = (props: IRowProps) => {
       </span>
       <span className="c-lm">
         {BoardWork.isStale({ flow: view.flow, now }) ? <Stale /> : null}
-        <Stage view={view} />
+        <Step view={view} />
       </span>
       <span className="c-ls" title={t('fl.steps')}>
         {steps.total > 0 ? (
@@ -319,11 +331,12 @@ export const TableRow = (props: IRowProps) => {
           {BoardWork.isStale({ flow, now }) ? <Stale /> : null}
         </div>
       </td>
-      <td>
-        <Stage view={view} />
+      <td className="t-step">
+        <Step view={view} />
       </td>
       <td>
         <State state={flow.state} />
+        <Said view={view} />
       </td>
       <td>
         <Who name={view.holder} />

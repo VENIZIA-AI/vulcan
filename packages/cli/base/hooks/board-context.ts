@@ -1,11 +1,10 @@
 /**
- * Board hook (UserPromptSubmit): adds a short block to the turn that a user prompt starts: the flow of the session, its
- * open steps and the exact `vulcan flow step` command that ticks one (src/events/prompt-context.ts). Only with `events.log`
- * on, and it never reads the prompt. The turn that a peer or cross-session message starts may not fire this hook, so the
- * Stop hook stays the guarantee.
+ * Board hook (UserPromptSubmit and SessionStart, a compaction included): adds one line to what the agent sees - the
+ * state and current step of the session's flow with the exact `vulcan flow set` command, or the commands that start a
+ * flow (src/events/prompt-context.ts). Only with `events.log` on, and it never reads the prompt.
  *
- * It fails OPEN and prints nothing when there is no flow: input it cannot read, a missing module or any error passes with a
- * note on stderr. `VULCAN_GUARDS=off` switches it off.
+ * It fails OPEN: input it cannot read, a missing module or any error passes with a note on stderr.
+ * `VULCAN_GUARDS=off` switches it off.
  */
 
 // A module, so the awaits below are top-level; it has no static import, by design.
@@ -24,7 +23,7 @@ try {
     root: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
     input,
     env: process.env,
-    isOver: FlowState.isOver,
+    isOver: FlowState.isClosed,
   });
 
   if (block !== undefined) {

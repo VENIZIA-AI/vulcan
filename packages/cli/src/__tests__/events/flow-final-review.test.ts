@@ -1,0 +1,372 @@
+import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
+import { mkdirSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { BoardCommand } from '../../board/command.ts';
+import {
+  BoardStop,
+  EventConstants,
+  EventLog,
+  FlowOrder,
+  FlowState,
+  PromptContext,
+} from '../../events/index.ts';
+import type { IEvent, TFlowState } from '../../events/index.ts';
+import { SessionMark } from '../../events/session-mark.ts';
+import { FlowGuard } from '../../hooks/flow-guard.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { wire } from './wire.helper.ts';
+
+afterAll(removeProjects);
+setDefaultTimeout(30_000);
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.now();
+const A = 'VULZ-ACME-1';
+const B = 'VULZ-ACME-2';
+const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
+
+const project = (): string =>
+  createProject({
+    files: {
+      '.agents/local/vulcan.manifest.json': JSON.stringify({
+        project: { key: 'ACME' },
+        events: { log: true },
+      }),
+    },
+  });
+const dirOf = (root: string): string => join(root, '.agents/local/events');
+const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const run = (root: string, ...args: string[]) =>
+  runCli({
+    args,
+    cwd: root,
+    env: { ...hermeticEnv(), VULCAN_ACTOR: 'a', CLAUDE_CODE_SESSION_ID: SESSION },
+  });
+
+/** Lines as they are, hand-written ones included, in the day file of their time. */
+const raw = (root: string, ...lines: Record<string, unknown>[]): void => {
+  mkdirSync(dirOf(root), { recursive: true });
+
+  for (const [index, line] of lines.entries()) {
+    const ts = typeof line.ts === 'string' ? line.ts : new Date(NOW - 60_000 + index).toISOString();
+
+    writeFileSync(
+      join(dirOf(root), `${EventLog.dayOf({ time: Date.parse(ts) })}.jsonl`),
+      `${JSON.stringify({ id: `r${index}`, ts, actor: 'a', summary: 's', source: 'cli', ...line })}\n`,
+      { flag: 'a' },
+    );
+  }
+};
+
+const guard = (root: string): string[] =>
+  FlowGuard.inspect({
+    root,
+    command: 'git commit -m x',
+    cwd: '/',
+    sessionId: SESSION,
+    env: { VULCAN_ACTOR: 'a' },
+    isOver: FlowState.isOver,
+  }).map((hit) => hit.decision);
+const stated = (state: TFlowState, at: number): Record<string, unknown> => ({
+  state,
+  by: 'a',
+  at: new Date(at).toISOString(),
+});
+
+describe('a line with no flow id states nothing', () => {
+  test.each(['doing', 'ask'] as const)(
+    'its %s neither opens nor overrides a flow named Unsorted',
+    (state) => {
+      const parked = project();
+
+      raw(
+        parked,
+        { type: 'flow', flowId: 'Unsorted', session: SESSION },
+        { type: 'decision', flowId: 'Unsorted', status: 'park' },
+        { type: 'flow', said: stated(state, NOW - 50_000) },
+      );
+      expect(guard(parked)).toEqual(['deny']);
+
+      const dropped = project();
+
+      raw(
+        dropped,
+        {
+          type: 'flow',
+          flowId: 'Unsorted',
+          session: SESSION,
+          said: stated('dropped', NOW - 60_000),
+        },
+        { type: 'flow', said: stated(state, NOW - 50_000) },
+      );
+      expect(guard(dropped)).toEqual(['deny']);
+    },
+  );
+});
+
+describe('old reminder marks', () => {
+  test('are still removed after seven days', () => {
+    const dir = dirOf(project());
+
+    SessionMark.write({ dir, folder: EventConstants.REMINDER_DIR, actor: 'a', now: NOW });
+
+    const file = join(dir, EventConstants.REMINDER_DIR, 'a');
+    const old = new Date(NOW - 8 * DAY);
+
+    utimesSync(file, old, old);
+    SessionMark.prune({ dir, folder: EventConstants.REMINDER_DIR, now: NOW });
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
+describe('the page holds the statement the log reader holds', () => {
+  const page = (root: string) =>
+    BoardCommand.collect({
+      root,
+      dir: dirOf(root),
+      since: NOW - 7 * DAY,
+      args: { repos: [], noGithub: true },
+      readGitUser: () => undefined,
+    }).flows;
+  const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => ({
+    id: `o${ago}`,
+    type: 'flow',
+    flowId: A,
+    ts: new Date(NOW - ago * DAY).toISOString(),
+    said: { state, by: 'a', at },
+  });
+
+  test.each([
+    ['a later done with a time out of range', '+010000-01-01T00:00:00.000Z', true],
+    ['two times before 1970, the later line first in time', '1960-01-01T00:00:00.000Z', false],
+  ])('%s', (_name, bad, hasGood) => {
+    const root = project();
+    const good = new Date(NOW - 12 * DAY).toISOString();
+
+    raw(
+      root,
+      older(12, hasGood ? 'doing' : 'waiting', hasGood ? good : '1969-01-01T00:00:00.000Z'),
+      older(10, 'done', bad),
+      // The newest line, of an earlier release, states nothing.
+      { id: 'plain', type: 'flow', flowId: A, ts: new Date(NOW - 9 * DAY).toISOString() },
+    );
+
+    const over = FlowState.isOver({ events: linesOf(root), flowId: A, key: 'ACME' });
+
+    expect(over).toBe(!hasGood);
+    expect(page(root).some((flow) => flow.id === A)).toBe(hasGood);
+    expect(FlowOrder.shownOf({ dir: dirOf(root), key: 'ACME' }).some((flow) => flow.id === A)).toBe(
+      hasGood,
+    );
+  });
+});
+
+describe('two moves in one millisecond', () => {
+  const three = (): string => {
+    const root = project();
+
+    for (const title of ['A', 'B', 'C']) {
+      run(root, 'flow', 'add', '--title', title);
+    }
+
+    return root;
+  };
+
+  const move = (root: string, id: string, onWritten?: () => void) =>
+    FlowOrder.write({
+      dir: dirOf(root),
+      id,
+      move: { flag: '--top' },
+      command: 'x',
+      key: 'ACME',
+      actor: 'a',
+      source: 'cli',
+      ...(onWritten === undefined ? {} : { onWritten }),
+    });
+  const queues = (root: string): IEvent[] => linesOf(root).filter((line) => line.type === 'queue');
+
+  test('three moves all hold, each timed after the one before', () => {
+    const root = three();
+    const spy = spyOn(Date, 'now').mockReturnValue(NOW + 1000);
+
+    try {
+      move(root, B);
+      move(root, 'VULZ-ACME-3');
+      move(root, A);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(new Set(queues(root).map((line) => line.ts)).size).toBe(3);
+    expect(queues(root).at(-1)?.queue).toEqual([A, 'VULZ-ACME-3', B]);
+  });
+
+  test('a repeated move is timed after its own first line, and the last line in the log holds both', () => {
+    const root = three();
+    const spy = spyOn(Date, 'now').mockReturnValue(NOW + 1000);
+    let calls = 0;
+
+    try {
+      move(root, B, () => {
+        calls++;
+
+        if (calls === 1) {
+          EventLog.append({
+            dir: dirOf(root),
+            event: EventLog.build({
+              type: 'queue',
+              summary: 'other',
+              actor: 'o',
+              source: 'cli',
+              queue: ['VULZ-ACME-3', A, B],
+              now: NOW + 999,
+            }),
+          });
+        }
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    const [first, ...rest] = queues(root).filter((line) => line.actor === 'a');
+
+    expect(Date.parse(rest.at(-1)?.ts ?? '')).toBeGreaterThan(Date.parse(first?.ts ?? ''));
+    expect(queues(root).at(-1)?.queue).toEqual([B, 'VULZ-ACME-3', A]);
+  });
+});
+
+describe('nothing is announced before it is written', () => {
+  test('a refused move says nothing was added', () => {
+    const root = project();
+
+    run(root, 'flow', 'add', '--title', 'A');
+    run(root, 'flow', 'set', A, 'dropped');
+
+    const count = linesOf(root).length;
+    const result = run(root, 'flow', 'set', A, '--step', 'x', '--top');
+
+    expect(result.code).toBe(2);
+    expect(linesOf(root)).toHaveLength(count);
+    expect(result.stderr).not.toContain('added:');
+  });
+});
+
+describe('no suggestion changes a step nobody named', () => {
+  const made = (state: TFlowState): string => {
+    const root = project();
+
+    run(root, 'flow', 'add', '--title', 'A', '--step', 'one', '--step', 'two');
+    run(root, 'flow', 'set', A, state, '--next', 'q');
+
+    return root;
+  };
+
+  const reminder = (root: string): string =>
+    PromptContext.build({
+      root,
+      input: wire({ sessionId: SESSION, cwd: root, hookEventName: 'UserPromptSubmit' }),
+      env: { VULCAN_ACTOR: 'a' },
+      isOver: FlowState.isClosed,
+    })?.hookSpecificOutput.additionalContext ?? '';
+  const NAMED = /--(done|drop|open) [0-9]/;
+
+  test.each(['todo', 'waiting', 'doing'] as const)('the reminder of a %s flow', (state) => {
+    const text = reminder(made(state));
+
+    expect(text).toContain('--done <number>');
+    expect(text).not.toMatch(NAMED);
+  });
+
+  test.each([[['--done', '9']], [['--drop', '9']], [['done']]])('the refusal of %j', (args) => {
+    const result = run(made('doing'), 'flow', 'set', A, ...args);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('<number>');
+    expect(
+      result.stderr
+        .split('\n')
+        .filter((line) => line.includes('bun node_modules'))
+        .join(),
+    ).not.toMatch(NAMED);
+  });
+
+  test('opening a step of a done flow suggests opening it with a new state', () => {
+    const root = made('doing');
+
+    run(root, 'flow', 'set', A, 'done', '--done', '1', '--done', '2');
+
+    const result = run(root, 'flow', 'set', A, '--open', '1');
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(`flow set ${A} doing --open <number>`);
+  });
+
+  test('an unknown flow id of event add suggests flow add', () => {
+    const result = run(
+      made('doing'),
+      'event',
+      'add',
+      '--type',
+      'deploy',
+      '--flow',
+      B,
+      '--summary',
+      's',
+    );
+
+    expect(result.stderr).toContain('flow add --title');
+    expect(result.stderr).not.toContain('--type flow');
+  });
+});
+
+describe('reminders that cannot see the flow of the work', () => {
+  const texts = (root: string): string[] => {
+    const input = (event: string) => wire({ sessionId: SESSION, cwd: root, hookEventName: event });
+
+    SessionMark.write({
+      dir: dirOf(root),
+      folder: EventConstants.OWN_EDIT_DIR,
+      actor: SESSION,
+      now: NOW,
+    });
+
+    return [
+      PromptContext.build({
+        root,
+        input: input('SessionStart'),
+        env: { VULCAN_ACTOR: 'a' },
+        isOver: FlowState.isClosed,
+      })?.hookSpecificOutput.additionalContext ?? '',
+      BoardStop.decide({
+        root,
+        input: input('Stop'),
+        env: { VULCAN_ACTOR: 'a' },
+        isOver: FlowState.isClosed,
+        now: NOW,
+      })?.reason ?? '',
+    ];
+  };
+
+  test.each([
+    ['an own flow line from four days ago', { session: SESSION, ago: 4 }],
+    ['the flow of another session', { session: 'another', ago: 0 }],
+  ])('%s: both say to state that flow, and to add one only if there is none', (_name, opts) => {
+    const root = project();
+
+    raw(root, {
+      type: 'flow',
+      flowId: A,
+      session: opts.session,
+      ts: new Date(NOW - opts.ago * DAY - 60_000).toISOString(),
+      said: stated('doing', NOW - opts.ago * DAY - 60_000),
+    });
+
+    for (const text of texts(root)) {
+      expect(text).toContain('flow set <its id> doing');
+      expect(text).toContain('only if');
+      expect(text.indexOf('flow set <its id>')).toBeLessThan(text.indexOf('flow add'));
+    }
+  });
+});

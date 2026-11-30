@@ -62,6 +62,7 @@ const hook = (opts: {
   session: string;
   call: Record<string, unknown>;
   activity?: TGitActivity;
+  now?: number;
 }) =>
   EventHook.run({
     root: opts.root,
@@ -72,8 +73,8 @@ const hook = (opts: {
       ...opts.call,
     }),
     env: { VULCAN_ACTOR: NAME },
-    isOver: FlowState.isOver,
-    now: T0 + 60_000,
+    isOver: FlowState.isClosed,
+    now: opts.now ?? T0 + 60_000,
     ...(opts.activity === undefined ? {} : { activity: opts.activity }),
   });
 const context = (opts: { root: string; session: string }): string | undefined =>
@@ -81,14 +82,21 @@ const context = (opts: { root: string; session: string }): string | undefined =>
     root: opts.root,
     input: wire({ hookEventName: 'UserPromptSubmit', sessionId: opts.session, cwd: opts.root }),
     env: { VULCAN_ACTOR: NAME },
-    isOver: FlowState.isOver,
+    isOver: FlowState.isClosed,
     now: T0 + 60_000,
   })?.hookSpecificOutput.additionalContext;
 const commit = { toolName: 'Bash', toolInput: { command: 'git commit -m x' } };
-const todos = {
-  toolName: 'TodoWrite',
-  toolInput: { todos: [{ content: 'A task of this session', status: 'pending' }] },
-};
+const edit = { toolName: 'Edit', toolInput: {} };
+/** More than 30 minutes after both flow lines. */
+const LATE = T0 + 40 * 60_000;
+const stop = (opts: { root: string; session: string }) =>
+  BoardStop.decide({
+    root: opts.root,
+    input: wire({ hookEventName: 'Stop', sessionId: opts.session, cwd: opts.root }),
+    env: { VULCAN_ACTOR: NAME },
+    isOver: FlowState.isClosed,
+    now: LATE + 60_000,
+  });
 const guard = (opts: { root: string; session?: string; actor?: string }) =>
   FlowGuard.inspect({
     root: opts.root,
@@ -107,35 +115,33 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
     expect(context({ root, session: FIRST })).toContain(`flow ${OWN} `);
     expect(context({ root, session: FIRST })).not.toContain(OTHER);
     expect(context({ root, session: SECOND })).toContain(`flow ${OTHER} `);
-    expect(context({ root, session: 'a-third-session' })).toBeUndefined();
+    const third = context({ root, session: 'a-third-session' });
+
+    expect(third).toContain('no flow found for this session');
+    expect(third).not.toContain(OWN);
+    expect(third).not.toContain(OTHER);
   });
 
-  test('the Stop hold names the flow the session committed on, never the newer one of the other', () => {
+  test('the Stop hold names the flow of the session that edited, never the newer one of the other', () => {
     const root = project();
-    const stop = (session: string) =>
-      BoardStop.decide({
-        root,
-        input: wire({ hookEventName: 'Stop', sessionId: session, cwd: root }),
-        env: { VULCAN_ACTOR: NAME },
-        isOver: FlowState.isOver,
-        edited: () => false,
-        now: T0 + 120_000,
-      });
 
-    hook({ root, session: FIRST, call: commit, activity: 'commit' });
-    expect(stop(FIRST)?.reason).toContain(OWN);
-    expect(stop(SECOND)).toBeUndefined();
-    expect(stop('a-third-session')).toBeUndefined();
+    hook({ root, session: FIRST, call: edit, now: LATE });
+
+    const held = stop({ root, session: FIRST });
+
+    expect(held?.reason).toContain(OWN);
+    expect(held?.reason).not.toContain(OTHER);
   });
 
-  test('a task list is merged into the flow of the session that wrote it', () => {
+  test('an edit of one session holds neither the other of the same name nor a third one', () => {
     const root = project();
-    const written = hook({ root, session: FIRST, call: todos });
 
-    expect(written?.flowId).toBe(OWN);
-    expect(written?.session).toBe(FIRST);
-    expect(hook({ root, session: 'a-third-session', call: todos })).toBeUndefined();
-    expect(log(root).filter((event) => event.flowId === OTHER)).toHaveLength(1);
+    hook({ root, session: FIRST, call: edit, now: LATE });
+
+    // The others stop first: a reminder given to one of them must not be what keeps the next quiet.
+    expect(stop({ root, session: SECOND })).toBeUndefined();
+    expect(stop({ root, session: 'a-third-session' })).toBeUndefined();
+    expect(stop({ root, session: FIRST })?.reason).toContain(OWN);
   });
 
   test('a commit line goes to the flow of its session, and to none for a session with no flow', () => {
@@ -181,9 +187,14 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
     const root = project();
     const written = hook({ root, session: '', call: commit, activity: 'commit' });
 
+    expect(written?.type).toBe('commit');
     expect(written?.flowId).toBeUndefined();
-    expect(hook({ root, session: '', call: todos })).toBeUndefined();
-    expect(context({ root, session: '' })).toBeUndefined();
+
+    const text = context({ root, session: '' });
+
+    expect(text).toContain('no flow found for this session');
+    expect(text).not.toContain(OWN);
+    expect(text).not.toContain(OTHER);
   });
 
   test.each([undefined, ''])(

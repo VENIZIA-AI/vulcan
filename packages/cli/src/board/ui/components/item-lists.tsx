@@ -27,7 +27,7 @@ export const Groups = (props: {
         const items = props.views
           .filter((view) => view.flow.state === group.key)
           .sort((left, right) =>
-            group.key === 'you' || group.key === 'blocked'
+            group.key === 'ask' || group.key === 'waiting'
               ? BoardWork.updatedAt({ view: left }).localeCompare(
                   BoardWork.updatedAt({ view: right }),
                 )
@@ -36,6 +36,11 @@ export const Groups = (props: {
                 ),
           );
         const open = props.open[group.key] ?? group.open;
+
+        // Dropped flows are left out until the filter asks for them: an empty group would only say there are none.
+        if (group.key === 'dropped' && items.length === 0) {
+          return null;
+        }
 
         return (
           <section key={group.key} className="c-group">
@@ -52,7 +57,7 @@ export const Groups = (props: {
             </button>
             {open && items.length === 0 ? (
               <p className="c-empty">
-                {group.key === 'you' ? t('Không có gì chờ anh.') : t('Trống.')}
+                {group.key === 'ask' ? t('Không có gì chờ anh.') : t('Trống.')}
               </p>
             ) : null}
             {open

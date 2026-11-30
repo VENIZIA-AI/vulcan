@@ -53,6 +53,7 @@ export const Checklist = (props: { items: TBoardItem[] | undefined }) => {
       <ul>
         {items.map((item, index) => (
           <li key={`${index}:${item.text}`} className={item.done ? 'on' : undefined}>
+            {item.n === undefined ? null : <b className="num">{item.n} </b>}
             {item.text}
           </li>
         ))}

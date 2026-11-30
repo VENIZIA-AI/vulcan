@@ -159,15 +159,23 @@ migrate: moving packages between releases
 
 flow: the pieces of work on the board
 
-  vulcan flow add --title <text> [--flow <flow id>] [--why <text>] [--context <text>]
-      [--next <text>] [--step <text>]... [--step-done <text>]... [--check <text>]...
-      [--check-done <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--order <n>|none]
-      [--ref <ref>] [--actor <name>] [--dir <folder>]
-      Open a flow and print its id; with --flow, write a new line for that flow.
-  vulcan flow step [--done <step>... | --todo <step>...] [--next <text>] [--context <text>]
-      [--order <n>|none] [--flow <flow id>] [--actor <name>] [--dir <folder>]
-      Change steps, the next step, the context or the order of a flow (--flow, else the branch's
-      flow) and keep the rest; give at least one change. The event scope also takes it, as step.
+  vulcan flow add --title <text> [--why <text>] [--context <text>] [--next <text>]
+      [--step <text>]... [--check <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--ref <ref>]
+      [--actor <name>] [--dir <folder>]
+      Open a flow, to do and last in the work order, and print its id.
+  vulcan flow set <flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]...
+      [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>]
+      [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>]
+      [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]
+      State where a flow is and change it; give at least one change, and only what is given changes.
+      The states: todo (planned, not started), doing (being worked on now, a commit passes), waiting
+      (paused, or waiting for something else), ask (waiting for the owner to answer, a commit
+      passes), done (all of it is live), dropped (will not be done). ask needs --next; done is
+      refused while a step is open. Every step and check has a number, printed by flow add and flow
+      set and shown on the board; --step and --check add one with the next number, and --done,
+      --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change
+      and writes nothing, except when another change may have met this one or a move did not settle:
+      then it says what was written.
 
 event: the agent event log
 
@@ -255,7 +263,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
   Exit codes: `0` when clean or when no check is configured; `1` on a problem; `2` on bad input.
 - `board` ([vulcan board show](/references/commands/board)): Fold the event log, and GitHub or GitLab pull requests when `gh` or `glab` can read them, into flows and write one read-only HTML page, by default `.agents/local/reports/board.html`.
   Exit codes: `0` written; `1` the file cannot be written, or `board serve` cannot start; `2` on bad input.
-- `event` ([vulcan event](/references/commands/event)): `flow add` and `flow step` keep the flows of the board, `event add` writes a line to the agent event log and `event tail` reads it; with `board.events.log` on, `sync` installs the Claude Code hooks that write it.
+- `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)), `event add` writes a line to the agent event log and `event tail` reads it; with `board.events.log` on, `sync` installs the Claude Code hooks that write it.
   Exit codes: `0` on success; `1` when the log cannot be written; `2` on bad input.
 - `doctor` ([vulcan project doctor](/references/commands/doctor)): Check the project against the VULCAN contract and report violations.
   Exit codes: `0` when conformant; `1` on any contract violation or unknown argument.

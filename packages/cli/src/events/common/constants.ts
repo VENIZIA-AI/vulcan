@@ -1,5 +1,6 @@
 import { EventActorNames } from './actor-names.ts';
 import { ConstClass } from '../../common/types.ts';
+import type { IFlowStateRule, IFlowText, TFlowState } from './types.ts';
 
 /** What happened. A board reads these; add one only when a reader needs to tell it apart. */
 export class EventTypes extends ConstClass {
@@ -24,6 +25,8 @@ export class EventTypes extends ConstClass {
   static readonly TOOL_TICK = 'tool-tick';
   /** The tokens a Claude Code session or subagent used since the last such line, as numbers and a model: never a price. */
   static readonly USAGE = 'usage';
+  /** The work order: the ids of the flows in their order, whole on every line; the newest wins. Only `flow set` writes it. */
+  static readonly QUEUE = 'queue';
 }
 
 /** What a `decision` line says: the owner approved, parked or rejected the flow. */
@@ -81,23 +84,46 @@ export class EventStoreConstants {
     EventStoreConstants.MIGRATIONS.length;
 }
 
+/** The state of a flow, as `vulcan flow set` states it. */
+export class FlowStates extends ConstClass {
+  static readonly TODO = 'todo';
+  static readonly DOING = 'doing';
+  static readonly WAITING = 'waiting';
+  static readonly ASK = 'ask';
+  static readonly DONE = 'done';
+  static readonly DROPPED = 'dropped';
+}
+
+/** What a state means and does. The command's help and errors, the guard, the board and the docs go by this list. */
+export class FlowStateRules {
+  static readonly OF: Record<TFlowState, IFlowStateRule> = {
+    todo: { meaning: 'planned, not started', passesCommit: false, isClosed: false },
+    doing: { meaning: 'being worked on now', passesCommit: true, isClosed: false },
+    waiting: {
+      meaning: 'paused, or waiting for something else',
+      passesCommit: false,
+      isClosed: false,
+    },
+    ask: { meaning: 'waiting for the owner to answer', passesCommit: true, isClosed: false },
+    done: { meaning: 'all of it is live', passesCommit: false, isClosed: true },
+    dropped: { meaning: 'will not be done', passesCommit: false, isClosed: true },
+  };
+}
+
 export class EventSubcommands {
+  static readonly SET = 'set';
   static readonly ADD = 'add';
   static readonly TAIL = 'tail';
+  /** Removed: kept to answer with what replaces it. */
   static readonly STEP = 'step';
 }
 
 export class EventFlags {
   /** The lists of a flow line, each given again in full on every line: the last line wins as a whole. */
   static readonly STEP = '--step';
-  static readonly STEP_DONE = '--step-done';
   static readonly CHECK = '--check';
-  static readonly CHECK_DONE = '--check-done';
   static readonly APP = '--app';
   static readonly DUE = '--due';
-  /** Only a `flow`: its place in the work order, a positive whole number, or `none` to clear it. */
-  static readonly ORDER = '--order';
-  static readonly ORDER_NONE = 'none';
   static readonly TYPE = '--type';
   static readonly SUMMARY = '--summary';
   static readonly FLOW = '--flow';
@@ -111,19 +137,23 @@ export class EventFlags {
   static readonly DIR = '--dir';
   static readonly SINCE = '--since';
   static readonly JSON = '--json';
-  /** `vulcan flow step`: a step's text, set done or open; each may be given several times. */
+  /** `vulcan flow set`: moves the flow to the front, behind another one, or to the end of the work order. */
+  static readonly TOP = '--top';
+  static readonly AFTER = '--after';
+  static readonly END = '--end';
+  /** `vulcan flow set`: the number of a step or check to remove; may be given several times. */
+  static readonly DROP = '--drop';
+  /** `vulcan flow set`: the number of a step or check to set done; may be given several times. */
   static readonly DONE = '--done';
-  static readonly TODO = '--todo';
+  /** `vulcan flow set`: the number of a done step or check to open again; may be given several times. */
+  static readonly OPEN = '--open';
 
   /** Every flag the command knows: a list value that is one of them is a flag with its value missing. */
   static readonly KNOWN = new Set<string>([
     this.STEP,
-    this.STEP_DONE,
     this.CHECK,
-    this.CHECK_DONE,
     this.APP,
     this.DUE,
-    this.ORDER,
     this.TYPE,
     this.SUMMARY,
     this.FLOW,
@@ -138,7 +168,11 @@ export class EventFlags {
     this.SINCE,
     this.JSON,
     this.DONE,
-    this.TODO,
+    this.DROP,
+    this.OPEN,
+    this.TOP,
+    this.AFTER,
+    this.END,
   ]);
 }
 
@@ -147,17 +181,14 @@ export class ClaudeHookEvents {
   static readonly SESSION_START = 'SessionStart';
   static readonly SUBAGENT_START = 'SubagentStart';
   static readonly SUBAGENT_STOP = 'SubagentStop';
-  static readonly NOTIFICATION = 'Notification';
   static readonly POST_TOOL_USE = 'PostToolUse';
   /** The cross-session tool whose calls are logged as `msg-sent`. */
   static readonly SEND_MESSAGE_TOOL = 'SendMessage';
-  /** The task-list tool whose list is mirrored into the steps of the flow. */
-  static readonly TODO_TOOL = 'TodoWrite';
   /** The shell tool: only its class of command (a commit, a pull request opened or merged) is logged, never the command. */
   static readonly BASH_TOOL = 'Bash';
   /** The file-editing tools: a call marks that the session edited, for the Stop hook; the path and the content stay unread. */
   static readonly EDIT_TOOLS = new Set<string>(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
-  /** The notification types that mean an agent waits for a person; `auth_success` does not. */
+  /** The notification types earlier releases logged as waiting for a person; read so their lines keep their meaning. */
   static readonly OWNER_NOTIFICATIONS = new Set<string>([
     'permission_prompt',
     'idle_prompt',
@@ -209,7 +240,9 @@ export class EventConstants {
   static readonly REF_MAX = 120;
   /** A flow line's lists: how many items, and how long one is. */
   static readonly ITEM_COUNT_MAX = 30;
-  /** How far back the task-list mirror looks for the flow's last line: it reads the log on every `TodoWrite`. */
+  /** The highest number a step or check can have. */
+  static readonly ITEM_NUMBER_MAX = 999_999_999;
+  /** How far back the hooks look for a session's flow: they read the log on every prompt. */
   static readonly MIRROR_DAYS = 3;
   /** How many of a session's flows are checked for being over before the search gives up. */
   static readonly LAST_OPENED_CHECKS = 5;
@@ -244,16 +277,45 @@ export class EventConstants {
   static readonly SESSION_ENV = 'CLAUDE_CODE_SESSION_ID';
   static readonly CONFIG_DIR_ENV = 'CLAUDE_CONFIG_DIR';
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
-  /** A flow with open steps and no line of work for this long gets a reminder from the Stop hook, once per period per session. */
-  static readonly STALE_FLOW_MS = 2 * 60 * 60 * 1000;
-  /** The Stop hook holds on the session's own edits only when the flow has had no update for this long before the edit. */
+  /** The Stop hook holds on an edit of the session only this long after its newest flow line and its last reminder. */
   static readonly EDIT_HOLD_MS = 30 * 60 * 1000;
-  /** The folder of the events folder that holds, per session, when it was last reminded of a stale flow. */
-  static readonly STALE_REMINDER_DIR = '.stale-reminders';
+  /** The folder of the events folder that holds, per session, when the Stop hook last reminded it. */
+  static readonly REMINDER_DIR = '.stale-reminders';
   /** A reminder file this old (by its modified time) is removed the next time one is written. */
   static readonly STALE_REMINDER_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
   /** The folder of the events folder that holds, per session, when it last edited a file with a tool. */
   static readonly OWN_EDIT_DIR = '.own-edits';
+}
+
+/** The texts of a flow that `flow add` and `flow set` both take, with the longest each may be: one definition for both. */
+export class FlowQueue {
+  /** How often a move is made again on a newer order that came in while it was written. */
+  static readonly TRIES = 3;
+}
+
+/** The commands this release removed, each with what replaces it. */
+export class RemovedFlowForms {
+  static readonly STEP =
+    'vulcan flow set <flow id> --done <number of the step> (also --step, --drop, --open, --next, --context)';
+
+  static readonly OF: Record<string, string> = {
+    '--order': 'vulcan flow set <flow id> --top, --after <flow id> or --end',
+    '--step-done':
+      "vulcan flow add --title '<what this work is>' --step '<text>', then vulcan flow set <flow id> --done <number>",
+    '--check-done':
+      "vulcan flow add --title '<what this work is>' --check '<text>', then vulcan flow set <flow id> --done <number>",
+    '--flow': 'vulcan flow set <flow id> --title, --why, --context, --next, --step',
+  };
+}
+
+export class FlowFields {
+  static readonly TEXTS: readonly IFlowText[] = [
+    { flag: EventFlags.TITLE, max: EventConstants.SUMMARY_MAX, clears: false },
+    { flag: EventFlags.WHY, max: EventConstants.SUMMARY_MAX, clears: true },
+    { flag: EventFlags.CONTEXT, max: EventConstants.CONTEXT_MAX, clears: true },
+    { flag: EventFlags.NEXT, max: EventConstants.SUMMARY_MAX, clears: true },
+    { flag: EventFlags.REF, max: EventConstants.REF_MAX, clears: true },
+  ];
 }
 
 /**

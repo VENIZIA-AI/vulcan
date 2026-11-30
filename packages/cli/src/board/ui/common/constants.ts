@@ -22,24 +22,13 @@ export class BoardUiConstants {
 
 /** The words and the order of the tables the page draws; each word is a key of the dictionary. */
 export class BoardTables {
-  static readonly STAGES = [
-    'Đề xuất',
-    'Anh duyệt',
-    'Thiết kế',
-    'Code',
-    'PR + CI',
-    'Review',
-    'Merge',
-    'Phát hành',
-    'Bàn giao',
-  ];
-
   static readonly STATE_TEXT: Record<string, string> = {
-    you: 'Cần anh',
-    blocked: 'Bị chặn',
-    running: 'Đang chạy',
-    parked: 'st.parked',
-    done: 'Xong',
+    ask: 'st.ask',
+    doing: 'st.doing',
+    waiting: 'st.waiting',
+    todo: 'st.todo',
+    done: 'st.done',
+    dropped: 'st.dropped',
   };
 
   static readonly KIND_TEXT: Record<string, string> = {
@@ -63,15 +52,13 @@ export class BoardTables {
 
   /** The groups of the list, in order, with the swatch colour and whether they start open. */
   static readonly GROUPS = [
-    { key: 'you', label: 'g.you', swatch: 'var(--ink)', open: true },
-    { key: 'blocked', label: 'g.blocked', swatch: 'var(--fail)', open: true },
-    { key: 'running', label: 'g.running', swatch: 'var(--accent)', open: true },
-    { key: 'parked', label: 'g.parked', swatch: 'var(--line-2)', open: false },
+    { key: 'ask', label: 'st.ask', swatch: 'var(--ink)', open: true },
+    { key: 'doing', label: 'st.doing', swatch: 'var(--accent)', open: true },
+    { key: 'waiting', label: 'st.waiting', swatch: 'var(--line-2)', open: true },
+    { key: 'todo', label: 'st.todo', swatch: 'var(--line-2)', open: true },
     { key: 'done', label: 'g.done', swatch: 'var(--ok)', open: false },
+    { key: 'dropped', label: 'st.dropped', swatch: 'var(--line-2)', open: false },
   ];
-
-  /** How the board view orders the cards of a stage. */
-  static readonly STATE_ORDER = ['you', 'blocked', 'running', 'parked', 'done'];
 }
 
 /** How an agent's state is said: as a pill and as a word in a sentence. */
@@ -124,7 +111,7 @@ export class BoardWorkColumns {
   static readonly ORDER = 'order';
   static readonly CODE = 'code';
   static readonly TITLE = 'title';
-  static readonly STAGE = 'stage';
+  static readonly STEP = 'step';
   static readonly STATE = 'state';
   static readonly HOLDER = 'holder';
   static readonly STEPS = 'steps';

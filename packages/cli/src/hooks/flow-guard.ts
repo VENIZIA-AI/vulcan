@@ -1,7 +1,7 @@
 import { ProjectLayout } from '../common/constants.ts';
 import { EventActor } from '../events/actor.ts';
-import { EventConstants, GitActivities } from '../events/common/index.ts';
-import type { TIsOver } from '../events/common/index.ts';
+import { EventConstants, FlowStateRules, GitActivities } from '../events/common/index.ts';
+import type { IEvent, TIsOver } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
 import { FlowSteps } from '../events/flow-steps.ts';
 import { EventLog } from '../events/log.ts';
@@ -84,17 +84,42 @@ export class FlowGuard {
         }
 
         const looked = hasSession ? 'this session has' : `the actor name '${actor}' has`;
+        // Only for the message: the flow this session last wrote, whatever its state.
+        const own = FlowGuard.lastFlowOf({ events: known, sessionId: opts.sessionId, key });
 
         return [
           {
             decision: GuardDecisions.DENY,
             rule: 'V-P-13',
-            message: `${detail.activity === GitActivities.COMMIT ? 'a commit' : 'a pull request'} with no flow: the branch does not name one and ${looked} no open flow, so the board cannot place the work`,
-            fix: `if this work already has a flow, put "Flow: <id>" in the message (or name the branch with its id); otherwise make one first with: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>' (it prints the id), then name the branch with that id (for example feature/<id>-<topic>) or put "Flow: <id>" in the message or the pull request body`,
+            message: `${detail.activity === GitActivities.COMMIT ? 'a commit' : 'a pull request'} with no flow: the branch does not name one and ${looked} no open flow in doing or ask, so the board cannot place the work`,
+            fix: `if this work already has a flow, put "Flow: <id>" in the message (or name the branch with its id); otherwise make one first with: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>' (it prints the id), then name the branch with that id (for example feature/<id>-<topic>) or put "Flow: <id>" in the message or the pull request body. If you really go on with a flow that is not in doing or ask, state it first (not just to get a commit through): ${ProjectLayout.VULCAN_COMMAND} flow set ${own ?? '<id>'} doing`,
           },
         ];
       },
       otherwise: [],
     });
+  }
+
+  /** The id for the refusal's command: the session's newest flow, unless it states it is over; never one by name. */
+  private static lastFlowOf(opts: {
+    events: IEvent[];
+    sessionId: string | undefined;
+    key: string;
+  }): string | undefined {
+    const { events, key } = opts;
+    const found = FlowSteps.lastOpenedBy({
+      events,
+      session: opts.sessionId,
+      isOver: () => false,
+    });
+
+    // The id goes into a command the agent may run: only a well-formed flow id is ever named.
+    if (found === undefined || !EventConstants.FLOW_EXACT.test(found)) {
+      return undefined;
+    }
+
+    const said = FlowSteps.lastLine({ events, flowId: found, key })?.said;
+
+    return said !== undefined && FlowStateRules.OF[said.state].isClosed ? undefined : found;
   }
 }

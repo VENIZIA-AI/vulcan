@@ -3,7 +3,12 @@ import { BoardFlags } from '../board/common/index.ts';
 import { CommitCheckFlags } from '../commit/common/index.ts';
 import { ExitCodes, UpgradeFlags, VULCAN_VERSION, VulcanCommands } from '../common/index.ts';
 import { CreateFlags } from '../create/common/index.ts';
-import { EventFlags, EventTypes } from '../events/common/index.ts';
+import {
+  EventFlags,
+  EventTypes,
+  FlowStateRules,
+  RemovedFlowForms,
+} from '../events/common/index.ts';
 import { HelpText } from './help-text.ts';
 import { CommandScopes } from './scopes.ts';
 
@@ -231,13 +236,22 @@ export class CommandTable {
       usage: [
         {
           command: 'flow add',
-          args: '--title <text> [--flow <flow id>] [--why <text>] [--context <text>] [--next <text>] [--step <text>]... [--step-done <text>]... [--check <text>]... [--check-done <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--order <n>|none] [--ref <ref>] [--actor <name>] [--dir <folder>]',
-          text: 'Open a flow and print its id; with --flow, write a new line for that flow.',
+          args: '--title <text> [--why <text>] [--context <text>] [--next <text>] [--step <text>]... [--check <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--ref <ref>] [--actor <name>] [--dir <folder>]',
+          text: 'Open a flow, to do and last in the work order, and print its id.',
         },
         {
-          command: 'flow step',
-          args: '[--done <step>... | --todo <step>...] [--next <text>] [--context <text>] [--order <n>|none] [--flow <flow id>] [--actor <name>] [--dir <folder>]',
-          text: "Change steps, the next step, the context or the order of a flow (--flow, else the branch's flow) and keep the rest; give at least one change. The event scope also takes it, as step.",
+          command: 'flow set',
+          args: '<flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]... [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]',
+          text: `State where a flow is and change it; give at least one change, and only what is given changes. The states: ${Object.entries(
+            FlowStateRules.OF,
+          )
+            .map(
+              ([state, rule]) =>
+                `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`,
+            )
+            .join(
+              ', ',
+            )}. ask needs --next; done is refused while a step is open. Every step and check has a number, printed by flow add and flow set and shown on the board; --step and --check add one with the next number, and --done, --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change and writes nothing, except when another change may have met this one or a move did not settle: then it says what was written.`,
         },
         {
           command: 'event add',
@@ -245,7 +259,7 @@ export class CommandTable {
           text: `Write one line to the event log (.agents/local/events/<day>.jsonl). Types: ${Object.values(
             EventTypes,
           )
-            .filter((value) => typeof value === 'string')
+            .filter((value) => typeof value === 'string' && value !== EventTypes.QUEUE)
             .join(
               ', ',
             )}. --status is required on a decision and refused elsewhere. With board.events.log on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
@@ -256,23 +270,28 @@ export class CommandTable {
           text: 'Print the events since a time (default: the last 24 hours); --json prints each as JSON.',
         },
       ],
+      // Removed flags the command still reads, to say what replaces them.
+      ignored: {
+        flags: [],
+        values: Object.keys(RemovedFlowForms.OF).filter((flag) => flag !== EventFlags.FLOW),
+      },
       flags: {
         [EventFlags.JSON]: 'tail only: print each event as JSON',
+        [EventFlags.TOP]: 'set only: put the flow first in the work order',
+        [EventFlags.END]: 'set only: put the flow last in the work order',
       },
       values: {
         [EventFlags.TYPE]: 'One of the fourteen event kinds',
         [EventFlags.SUMMARY]: 'A short label, cut to one line of 200 characters',
         [EventFlags.FLOW]: 'The id of a flow the log already has',
-        [EventFlags.DONE]: 'step: set this step of the flow done (added when it is not there)',
-        [EventFlags.TODO]: 'step: set this step of the flow open (added when it is not there)',
+        [EventFlags.DONE]: 'set only: the number of a step or check to set done',
+        [EventFlags.OPEN]: 'set only: the number of a done step or check to open again',
+        [EventFlags.DROP]: 'set only: the number of a step or check to remove',
+        [EventFlags.AFTER]: 'set only: put the flow behind this one in the work order',
         [EventFlags.STEP]: 'Flow only, repeatable: a step still to do',
-        [EventFlags.STEP_DONE]: 'Flow only, repeatable: a step done',
         [EventFlags.CHECK]: 'Flow only, repeatable: an acceptance check still open',
-        [EventFlags.CHECK_DONE]: 'Flow only, repeatable: an acceptance check done',
         [EventFlags.APP]: 'Flow only, repeatable: an app or module the flow touches',
         [EventFlags.DUE]: 'Flow only: the day it is due, YYYY-MM-DD',
-        [EventFlags.ORDER]:
-          'Flow only: its place in the work order, a positive whole number; none clears it',
         [EventFlags.REF]: 'A commit, a PR number, a recipient, or a tracker id',
         [EventFlags.STATUS]: 'approve, park or reject; required on a decision',
         [EventFlags.TITLE]: 'Flow only, required: the title of the flow',
@@ -283,7 +302,7 @@ export class CommandTable {
         [EventFlags.DIR]: 'The events folder for this call, over board.events.dir',
         [EventFlags.SINCE]: 'tail only: print events at or after this time; default 24 hours',
       },
-      positionals: 1,
+      positionals: 3,
       unknownExit: ExitCodes.USAGE,
       exits:
         '0 when written, printed or already so; 1 when the log cannot be written or read; 2 on bad input.',

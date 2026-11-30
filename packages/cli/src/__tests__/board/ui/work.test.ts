@@ -12,7 +12,6 @@ const event = (opts: Partial<IBoardEvent> & { ts: string }): IBoardEvent => ({
   id: `${opts.ts}:${opts.kind ?? 'commit'}`,
   flowId: 'F-1',
   kind: 'commit',
-  stage: 3,
   actor: 'api-lead',
   summary: 'work',
   source: 'cli',
@@ -21,10 +20,9 @@ const event = (opts: Partial<IBoardEvent> & { ts: string }): IBoardEvent => ({
 const flowOf = (opts: Partial<IBoardFlow> & { id: string; events: IBoardEvent[] }): IBoardFlow => ({
   title: opts.id,
   named: true,
-  state: 'running',
+  state: 'doing',
+  closed: false,
   holder: 'api-lead',
-  stages: [3],
-  cur: 3,
   lastId: opts.events.at(-1)?.id ?? '',
   ciRuns: 0,
   reviewRounds: 0,
@@ -70,16 +68,22 @@ describe('BoardWork.isStale: a flow with an open step and no line for two hours'
       BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, steps: undefined }), now: NOW }),
     ).toBe(false);
     expect(
-      BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'done' }), now: NOW }),
+      BoardWork.isStale({
+        flow: flowOf({ id: 'F-1', events, state: 'done', closed: true }),
+        now: NOW,
+      }),
     ).toBe(false);
     expect(
-      BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'parked' }), now: NOW }),
+      BoardWork.isStale({
+        flow: flowOf({ id: 'F-1', events, state: 'waiting', closed: true }),
+        now: NOW,
+      }),
     ).toBe(false);
-    expect(BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'you' }), now: NOW })).toBe(
+    expect(BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'ask' }), now: NOW })).toBe(
       false,
     );
     expect(
-      BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'blocked' }), now: NOW }),
+      BoardWork.isStale({ flow: flowOf({ id: 'F-1', events, state: 'waiting' }), now: NOW }),
     ).toBe(true);
   });
 
@@ -104,7 +108,7 @@ describe('BoardWork.isStale: a flow with an open step and no line for two hours'
 describe('BoardWork.sortOf: the table order', () => {
   const views = [
     viewOf(flowOf({ id: 'F-2', title: 'Beta', events: [event({ ts: at(1) })], due: '2026-11-30' })),
-    viewOf(flowOf({ id: 'F-10', title: 'alpha', state: 'you', events: [event({ ts: at(3) })] })),
+    viewOf(flowOf({ id: 'F-10', title: 'alpha', state: 'ask', events: [event({ ts: at(3) })] })),
     viewOf(
       flowOf({ id: 'F-3', title: 'Gamma', events: [event({ ts: at(0.2) })], due: '2026-11-25' }),
     ),
@@ -117,13 +121,29 @@ describe('BoardWork.sortOf: the table order', () => {
 
   test('by order: active before parked and done, the order ascending with none last, then needs you, then the latest update', () => {
     const ordered = [
-      viewOf(flowOf({ id: 'F-1', order: 2, events: [event({ ts: at(5) })] })),
+      viewOf(flowOf({ id: 'F-1', order: 2, place: 2, events: [event({ ts: at(5) })] })),
       viewOf(flowOf({ id: 'F-2', events: [event({ ts: at(1) })] })),
-      viewOf(flowOf({ id: 'F-3', order: 1, state: 'parked', events: [event({ ts: at(1) })] })),
-      viewOf(flowOf({ id: 'F-4', order: 1, events: [event({ ts: at(9) })] })),
-      viewOf(flowOf({ id: 'F-5', order: 1, events: [event({ ts: at(2) })] })),
-      viewOf(flowOf({ id: 'F-6', state: 'you', events: [event({ ts: at(8) })] })),
-      viewOf(flowOf({ id: 'F-7', order: 9, state: 'done', events: [event({ ts: at(1) })] })),
+      viewOf(
+        flowOf({
+          id: 'F-3',
+          order: 1,
+          state: 'waiting',
+          closed: true,
+          events: [event({ ts: at(1) })],
+        }),
+      ),
+      viewOf(flowOf({ id: 'F-4', order: 1, place: 1, events: [event({ ts: at(9) })] })),
+      viewOf(flowOf({ id: 'F-5', order: 1, place: 1, events: [event({ ts: at(2) })] })),
+      viewOf(flowOf({ id: 'F-6', state: 'ask', events: [event({ ts: at(8) })] })),
+      viewOf(
+        flowOf({
+          id: 'F-7',
+          order: 9,
+          state: 'done',
+          closed: true,
+          events: [event({ ts: at(1) })],
+        }),
+      ),
     ];
 
     expect(ids(BoardWork.sortOf({ views: ordered, sort: undefined }))).toEqual([
@@ -200,12 +220,12 @@ describe('BoardWork.listOf: one set for every view, then the filters', () => {
       flowOf({
         id: 'F-2',
         repo: 'shop/web',
-        state: 'blocked',
+        state: 'waiting',
         holder: 'web-lead',
         events: [event({ ts: at(0.5), actor: 'web-lead', flowId: 'F-2' })],
       }),
     ),
-    viewOf(flowOf({ id: 'F-3', state: 'done', events: [event({ ts: at(24 * 8) })] })),
+    viewOf(flowOf({ id: 'F-3', state: 'done', closed: true, events: [event({ ts: at(24 * 8) })] })),
     viewOf(flowOf({ id: 'Unsorted', events: [event({ ts: at(1) })] })),
   ];
   const ids = (filter: IWorkFilter): string[] =>
@@ -218,7 +238,7 @@ describe('BoardWork.listOf: one set for every view, then the filters', () => {
   test('by agent, repo, state and stale', () => {
     expect(ids({ ...NONE, agent: 'web-lead' })).toEqual(['F-2']);
     expect(ids({ ...NONE, repo: 'shop/api' })).toEqual(['F-1']);
-    expect(ids({ ...NONE, state: 'blocked' })).toEqual(['F-2']);
+    expect(ids({ ...NONE, state: 'waiting' })).toEqual(['F-2']);
     expect(ids({ ...NONE, staleOnly: true })).toEqual(['F-1']);
     expect(BoardWork.reposOf({ views })).toEqual(['shop/api', 'shop/web']);
   });
@@ -236,13 +256,19 @@ describe('BoardWork: the table order, more', () => {
   });
   const views = [
     viewOf(
-      flowOf({ id: 'F-1', state: 'done', tokens: tokens(50), events: [event({ ts: at(4) })] }),
+      flowOf({
+        id: 'F-1',
+        state: 'done',
+        closed: true,
+        tokens: tokens(50),
+        events: [event({ ts: at(4) })],
+      }),
     ),
-    viewOf(flowOf({ id: 'F-2', state: 'blocked', events: [event({ ts: at(1) })] })),
+    viewOf(flowOf({ id: 'F-2', state: 'waiting', events: [event({ ts: at(1) })] })),
     viewOf(
-      flowOf({ id: 'F-3', state: 'you', tokens: tokens(900), events: [event({ ts: at(2) })] }),
+      flowOf({ id: 'F-3', state: 'ask', tokens: tokens(900), events: [event({ ts: at(2) })] }),
     ),
-    viewOf(flowOf({ id: 'F-4', state: 'blocked', holder: '', events: [event({ ts: at(3) })] })),
+    viewOf(flowOf({ id: 'F-4', state: 'waiting', holder: '', events: [event({ ts: at(3) })] })),
   ];
 
   test('read sorts by its total; a flow with none is last', () => {
@@ -299,5 +325,20 @@ describe('BoardWork: the table order, more', () => {
 
     expect(BoardWork.lastAt({ flow: quiet.flow })).toBe('');
     expect(BoardWork.updatedAt({ view: quiet })).toBe(at(1));
+  });
+});
+
+describe('the current step of a numbered flow', () => {
+  test('shows its number, its text and its place among the steps', () => {
+    const flow = flowOf({
+      id: 'F-1',
+      events: [event({ ts: at(0) })],
+      steps: [
+        { text: 'Token', done: true, n: 1 },
+        { text: 'Docs', done: false, n: 4 },
+      ],
+    });
+
+    expect(BoardWork.stepOf({ flow })).toEqual({ at: 2, text: '4: Docs (2/2)' });
   });
 });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { AgentConstants } from '../../agents/common/constants.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { SettingsChecks } from '../../doctor/settings-checks.ts';
-import { BoardStop, EventLog, FlowState } from '../../events/index.ts';
+import { BoardStop, EventHook, EventLog, FlowState } from '../../events/index.ts';
 import { HookConstants } from '../../hooks/common/constants.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { LocalClean } from '../../local/index.ts';
@@ -118,9 +118,10 @@ describe('the other readers of the local folder', () => {
     expect(existsSync(join(dir, `${day({ ago: 0 })}.jsonl`))).toBe(true);
   });
 
-  test('the Stop hook reads the flow and the commit lines from it', () => {
+  test('the Stop hook reads the flow line from it and keeps its marks there', () => {
     const { root, dir } = setup();
-    const at = Date.now() - 60_000;
+    const now = Date.now();
+    const session = 'abcdef12-3456-7890-abcd-ef1234567890';
 
     EventLog.append({
       dir,
@@ -130,37 +131,37 @@ describe('the other readers of the local folder', () => {
         actor: ACTOR,
         source: 'cli',
         flowId: 'VULZ-ACME-1',
-        session: 'abcdef12-3456-7890-abcd-ef1234567890',
+        session,
         steps: [{ text: 'Refresh', done: false }],
-        now: at,
+        now: now - 40 * 60_000,
       }),
     });
-    EventLog.append({
-      dir,
-      event: EventLog.build({
-        type: 'commit',
-        summary: 'commit',
-        actor: ACTOR,
-        source: 'claude-hook',
-        flowId: 'VULZ-ACME-1',
-        now: at + 1000,
-      }),
-    });
-
-    const held = BoardStop.decide({
+    EventHook.run({
       root,
       input: wire({
-        hookEventName: 'Stop',
-        sessionId: 'abcdef12-3456-7890-abcd-ef1234567890',
+        hookEventName: 'PostToolUse',
+        toolName: 'Edit',
+        sessionId: session,
         cwd: root,
       }),
       env: { VULCAN_ACTOR: ACTOR },
-      isOver: FlowState.isOver,
-      edited: () => false,
+      now: now - 60_000,
+    });
+
+    expect(existsSync(join(dir, '.own-edits', session))).toBe(true);
+
+    const held = BoardStop.decide({
+      root,
+      input: wire({ hookEventName: 'Stop', sessionId: session, cwd: root }),
+      env: { VULCAN_ACTOR: ACTOR },
+      isOver: FlowState.isClosed,
+      now,
     });
 
     expect(held?.decision).toBe('block');
-    expect(held?.reason).toContain("flow step --flow 'VULZ-ACME-1'");
+    expect(held?.reason).toContain("flow set 'VULZ-ACME-1'");
+    expect(existsSync(join(dir, '.stale-reminders', session))).toBe(true);
+    expect(existsSync(join(root, '.agents/local/events/.stale-reminders'))).toBe(false);
   });
 });
 

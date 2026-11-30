@@ -4,7 +4,8 @@ import { BoardCards } from '../../../board/ui/state/cards.ts';
 import { BoardView } from '../../../board/ui/state/view.ts';
 import { REAL_DAY, realDayData } from '../real-day.helper.ts';
 
-const NOW = Date.now();
+// Local noon of a fixed day: the cards count the lines of today, and the day's lines run for two hours before now.
+const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
 const flows = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
 const events = BoardView.eventsOf({ data, showAll: false });
@@ -98,16 +99,17 @@ describe('a busy multi-agent day: the agents', () => {
 
 describe('a busy multi-agent day: the flows', () => {
   test('the fold sorts them: an ask, a merge or a deploy, a park, and the rest running; an approval alone closes nothing', () => {
-    expect(stateOf(REAL_DAY.YOU)).toBe('you');
+    expect(stateOf(REAL_DAY.YOU)).toBe('ask');
     expect(stateOf(REAL_DAY.DONE_TODAY)).toBe('done');
     expect(stateOf(REAL_DAY.DONE_OLD)).toBe('done');
     expect(stateOf(REAL_DAY.DONE_STALE)).toBe('done');
     expect(stateOf(REAL_DAY.DEPLOYED)).toBe('done');
-    expect(stateOf(REAL_DAY.PARKED)).toBe('parked');
-    expect(stateOf(REAL_DAY.RUNNING)).toBe('running');
-    expect(stateOf(REAL_DAY.PLAIN)).toBe('running');
-    expect(stateOf(REAL_DAY.CART)).toBe('running');
-    expect(stateOf(REAL_DAY.UNTITLED)).toBe('running');
+    expect(stateOf(REAL_DAY.PARKED)).toBe('waiting');
+    expect(flows.find((view) => view.flow.id === REAL_DAY.PARKED)?.flow.closed).toBe(true);
+    expect(stateOf(REAL_DAY.RUNNING)).toBe('doing');
+    expect(stateOf(REAL_DAY.PLAIN)).toBe('doing');
+    expect(stateOf(REAL_DAY.CART)).toBe('doing');
+    expect(stateOf(REAL_DAY.UNTITLED)).toBe('doing');
   });
 
   test('a flow with no lists at all still classifies and has no counts', () => {

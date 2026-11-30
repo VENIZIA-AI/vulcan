@@ -1,14 +1,18 @@
 import { ConstClass } from '../../common/types.ts';
 
-/** The states a flow is in, in the order the board lists them. */
+/**
+ * The states a flow is in, in the order the board lists them: the ones `vulcan flow set` states (`FlowStates`, spelt
+ * out because the page bundle must not take the events constants; a test holds the two equal).
+ */
 export class BoardStates {
-  static readonly YOU = 'you';
-  static readonly BLOCKED = 'blocked';
-  static readonly RUNNING = 'running';
-  static readonly PARKED = 'parked';
+  static readonly ASK = 'ask';
+  static readonly DOING = 'doing';
+  static readonly WAITING = 'waiting';
+  static readonly TODO = 'todo';
   static readonly DONE = 'done';
+  static readonly DROPPED = 'dropped';
 
-  static readonly ORDER = [this.YOU, this.BLOCKED, this.RUNNING, this.PARKED, this.DONE];
+  static readonly ORDER = [this.ASK, this.DOING, this.WAITING, this.TODO, this.DONE, this.DROPPED];
 }
 
 /** What happened, in the words of the board page. The event log's own kinds are mapped to these. */
@@ -31,19 +35,6 @@ export class BoardKinds {
   static readonly FLOW = 'flow';
   /** What the harness does around the work: a session starting or ending, a subagent stopping, a prompt waiting. */
   static readonly AGENT = 'agent';
-}
-
-/** The stages of a flow, in the order of the page's strip. */
-export class BoardStages {
-  static readonly REQUEST = 0;
-  static readonly APPROVAL = 1;
-  static readonly DESIGN = 2;
-  static readonly CODE = 3;
-  static readonly PR_AND_CI = 4;
-  static readonly REVIEW = 5;
-  static readonly MERGE = 6;
-  static readonly RELEASE = 7;
-  static readonly HANDOFF = 8;
 }
 
 /** How an event came out; `pass` and `fail` are for CI and reviews. */
