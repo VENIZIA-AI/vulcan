@@ -12,7 +12,7 @@ Two terms come up throughout. A *hook* is a small script that the agent runs at 
 The four steps:
 
 - **1. Start an agent session** - the session-start hook and `AGENTS.md`. In Claude Code, a short digest prints to session context; the rules block of `AGENTS.md` reaches every agent that reads it.
-- **2. Watch a guard work** - the guard-writes hook. It asks for your approval before a command that VULCAN lists, such as a database write or a deploy, or one your project adds (Claude Code, omp, pi; see [Which agents are guarded](#which-agents-are-guarded)).
+- **2. Watch a guard work** - the guard-writes hook. It answers with an ask before a command that VULCAN lists, such as a database write or a deploy, or one your project adds (wired for Claude Code, omp, pi and Antigravity; this guard's ask was not part of the omp, pi and Antigravity checks; see [Which agents are guarded](#which-agents-are-guarded)).
 - **3. Write one knowledge page** - the OKF conformance gate. A new concept page passes the strict check.
 - **4. Ask atlas** - the atlas MCP server. A search returns hits with a short snippet; the full body comes from `get`.
 
@@ -22,7 +22,7 @@ In Claude Code, the session-start hook runs by itself at session start. It injec
 
 The rules themselves are described after the sample below; for the guards on other agents, see [Which agents are guarded](#which-agents-are-guarded).
 
-You can run the hook yourself to see the digest. It does more than print: like a real session start, it may start the daily automatic clean of stale files under `.agents/local/` and the scratch folder, and the board if you turned its auto start on. Run it from the project root. The hook uses `CLAUDE_PROJECT_DIR` or the working directory. The output is under 2 KB:
+You can run the hook yourself to see the digest. It does more than print. Like a real session start, it may start the daily [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean): it removes old temporary files, browser leftovers, tagged release candidates, and event files past their limits. An events folder can be outside the project. That section says how to turn it off. The hook may also start the board, when both `board.serve.autoStart` and the event log are on. Run it from the project root. The hook uses `CLAUDE_PROJECT_DIR` or the working directory. The output is under 2 KB:
 
 ```text
 $ bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
@@ -42,7 +42,7 @@ To inspect hook configuration and events, see [Hooks](/references/hooks/).
 
 ## 2. Watch a guard work
 
-The guard-writes hook inspects commands before execution. In Claude Code, the guard asks for your approval before the database, deploy, cloud, migration and request commands that VULCAN lists, and those your project adds. The other agents differ; see [Which agents are guarded](#which-agents-are-guarded).
+The guard-writes hook inspects commands before execution. In Claude Code, the guard answers with an ask for the database, deploy, cloud, migration and request commands that VULCAN lists, and those your project adds. The other agents differ; see [Which agents are guarded](#which-agents-are-guarded).
 
 To test a cluster deployment command, run the guard against `kubectl apply`:
 
@@ -53,7 +53,7 @@ $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yam
 
 The output is shortened with `...`. The guard matched rule V-W-03 and returned an ask decision. The second pair of keys repeats the first for Copilot.
 
-In Claude Code the agent pauses, and you decide whether to allow the run. An ask is not a ban, but a project that sets `guard.asks: 'deny'` gets a refusal instead. The guards are not a sandbox.
+When Claude Code shows you the ask, you decide whether to allow the run. In an auto mode an ask can be approved with no person answering. Set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make the guard refuse instead. The guards are not a sandbox.
 
 To test a database write, run the guard against a SQL statement:
 
@@ -94,7 +94,7 @@ description: demo-app is a small invoicing service that bills in euros and sends
 demo-app turns an order into an invoice. The invoice is numbered per calendar year and mailed as a PDF.
 ```
 
-To register the concept, add this line to `.agents/knowledge/index.md`. Replace the `vulcan:scaffold` line if it is still there:
+To register the concept, add this line to `.agents/knowledge/index.md`. If the `vulcan:scaffold` line is still there, replace it with this line:
 
 ```md
 - [What demo-app is](/overview/what-is-demo-app.md) - the product in one page.
@@ -182,6 +182,8 @@ The session digest from step 1 runs only in Claude Code. The write guard from st
 | Copilot (CLI, VS Code) | reads Claude's `.claude/settings.json`, no file written | NOT VERIFIED |
 
 NOT VERIFIED means built from the agent's documentation and unit tests, never run in that agent. Do not rely on those guards yet.
+
+For omp, pi and Antigravity, "checked" means a refusal was seen: a force-push to `main` on all three, and a write outside the project on omp and pi. The write guard from step 2 was not part of those checks, and the prompt an ask opens was not verified in interactive use.
 
 ## See also
 

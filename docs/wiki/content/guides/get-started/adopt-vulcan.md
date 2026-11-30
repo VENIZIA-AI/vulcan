@@ -77,7 +77,7 @@ bun x @venizia/vulcan project init --preset ignis --project my-product --backend
 | Project key (flow ids) | `--key MYPROD` (made from the project name when left out) |
 | Package scope (optional) | `--scope @acme` (a plain terminal never asks; leave it out for none) |
 
-A name with fewer than 2 letters or digits is an error that asks for `--key`; otherwise the key is made from the project name, with a note.
+When you leave `--key` out, the key is made from the project name, with a note. A project name with fewer than 2 letters or digits cannot make a key: the command then fails and asks for `--key`.
 
 A missing flag is an error that names it (`vulcan project init: missing --app (Name of the first app) - names are never chosen for you`). Without a terminal there is no agents question either: `sync` writes the Claude files and prints one line saying how to choose (`vulcan project sync --agents claude,omp`).
 
@@ -153,7 +153,7 @@ bun node_modules/.bin/vulcan package add --preset ignis --app api2
 bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 ```
 
-In a terminal `add` asks what to create. Without one, give `--app`, `--lib` or `--shared` (a package any side imports, when the preset ships that kind). A library goes into the shared code folder. If you skipped that folder, a terminal asks for one; without a terminal, pass `--dir <folder>` for the first library. A frontend also needs `--api <backend app>` or `--no-api` when there is no terminal, for example:
+In a terminal `add` asks what to create. Without one, give `--app`, `--lib` or `--shared` (a package any side imports, when the preset ships that kind). A library goes into the shared code folder. Without `--dir`, a terminal always asks for the library folder. It offers a default when there is one: the single shared folder, or, when none is configured, the one folder your libraries already share. With several shared folders there is no default. Without a terminal that default is used; when there is none, or the config names several shared folders, pass `--dir <folder>`. A frontend also needs `--api <backend app>` or `--no-api` when there is no terminal, for example:
 
 ```bash
 bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
@@ -255,7 +255,7 @@ A `CLAUDE.md` that already exists, one `bun init` wrote included, is left alone 
 
 `init` already added `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, `.agents/plans` and `.agents/local/` to `.gitignore`, and `sync` lists the files it wrote for your agents in `.git/info/exclude`. These adapter files stay local on each machine.
 
-Commit the Atlas and rules blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`; an app in a git repository has neither file. `.agents/local/vulcan.manifest.json` stays on your machine.
+Commit the Atlas and rules blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`. `sync` treats a repository as publishing when `knowledge.atlas.index.keys` lists at least one key, when git already tracks `.agents/atlas.manifest.json`, or when git cannot answer; it then keeps both files up to date, so commit their changes. Any other app in a git repository gets neither file. In such an app, a tracked old `.agents/vulcan.manifest.json` is left as it is, and `sync` does not create the new one. `.agents/local/vulcan.manifest.json` stays on your machine.
 
 For details on adapter generation, see the [sync reference](/references/commands/sync).
 
@@ -335,7 +335,7 @@ bun node_modules/.bin/vulcan project upgrade --nightly
 
 One exception: if a prerelease is installed and `latest` is older or cannot be read, a plain `upgrade` installs nothing and fails with `nothing was installed`. `--stable` installs `latest` even then. When `latest` is older, that is a downgrade, and a release from before the grouped config, such as 0.4.7, cannot read the config this page describes. `--nightly` keeps the prerelease line.
 
-The command installs the target release and runs `vulcan project sync` with the newly installed CLI. For a publishing repository, commit `.agents/atlas.manifest.json` and `.agents/vulcan.manifest.json` if they changed. An app in a git repository does not have these files.
+The command installs the target release and runs `vulcan project sync` with the newly installed CLI. For a publishing repository, commit `.agents/atlas.manifest.json` and `.agents/vulcan.manifest.json` if they changed. A repository counts as publishing when `knowledge.atlas.index.keys` lists at least one key, git tracks `.agents/atlas.manifest.json`, or git cannot answer.
 
 For all available commands, see the [commands reference](/references/commands/).
 

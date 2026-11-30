@@ -56,7 +56,7 @@ bun node_modules/.bin/vulcan project doctor
 | Housekeeping | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them | [commands](/references/commands/) |
 | Pages | `vulcan page new` makes a small HTML page from a JSON spec | [commands](/references/commands/) |
 
-On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or a file write outside the project.
+On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project.
 
 The base rules fall into five groups: write boundaries, security, process, build and coding style.
 
@@ -68,9 +68,9 @@ A framework preset is a ready-made setup for a framework. `vulcan package diff` 
 
 ## What VULCAN does not do
 
-- It is not a tooling OS: it has no deploy command, and it does not replace your tools. It does run some commands for you during setup: `package add` and `init --preset` run `bun install` and the preset's check scripts (`bun run <check>`, such as `typecheck` or `test`) in the new app.
-- It does not write to your database. On the agents they run on, the guards ask before an agent runs a database write command that VULCAN lists.
-- The guards are not a sandbox. A guard stops accidental commands, not a determined one.
+- It is not a tooling OS: it has no deploy command, and it does not replace your tools. It does run some commands for you during setup: `package add` and `init --preset` run `bun install` at the repository root and the preset's check scripts (`bun run <check>`, such as `typecheck` or `test`) in the new app or library.
+- It does not write to your database. On the agents they run on, the guards ask or refuse before an agent runs a database write command that VULCAN lists. In an auto mode an ask can be approved with no person answering; [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and `vulcan project sync` make it a refusal.
+- The guards are not a sandbox. They catch many accidental commands, not all of them, and they do not stop a determined one.
 - The atlas server does not read `vulcan.config.*` itself: `vulcan atlas` loads (runs) the config and hands atlas a manifest. atlas does not execute your source files. To read symbols it loads the project's own TypeScript from `node_modules`, and `atlas migrate apply` runs the codemod binaries from the app's `node_modules`. It reads the manifest, the files the manifest lists, installed packages, and remote sources and npm tarballs it fetches.
 
 ## How mature it is
@@ -81,12 +81,12 @@ What has been run, and what has not:
 
 | Part | Checked | Not checked |
 |---|---|---|
-| Guards | Claude Code, omp (with a real model), Antigravity; pi through its SDK with a scripted provider, not a real model | **NOT VERIFIED**: Codex, Cursor and Copilot guards |
+| Guards | Claude Code, omp (with a real model), Antigravity; pi through its SDK with a scripted provider, not a real model | **NOT VERIFIED**: Codex, Cursor and Copilot guards; the ask prompt in interactive use on omp, pi and Antigravity |
 | Rules, skills, doctor | Covered by the test suite and the release gates | The shipped skills have no measured effect on the quality of an agent's work |
 | atlas, okf | Tests, and a smoke that installs the packed tarball and talks to it | Windows |
 | Owner reply shape | Tests and daily use on Claude Code | Languages other than English with real transcripts |
 
-The Codex, Cursor and Copilot guards were built from their documentation and unit tests and were never run.
+The Codex, Cursor and Copilot guards were built from their documentation and unit tests and were never run. The checks on omp, pi and Antigravity saw refusals; they did not cover the guard that asks before the commands VULCAN lists.
 
 The [changelog](/changelogs/) lists what changed in each release; it does not systematically say what was verified or left open.
 

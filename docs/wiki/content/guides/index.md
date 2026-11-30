@@ -29,7 +29,7 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
 
 <a href="/guides/core-concepts/hooks-and-guards" class="guide-card">
 <h3>Hooks and guards</h3>
-<p>Make the agent ask before a database write or deploy command that VULCAN lists, refuse a force-push to <code>develop</code> or <code>main</code>, ask before any other force-push, and see which agents run the guards.</p>
+<p>Make the agent ask before a database write or deploy command that VULCAN lists, and see which commands the guards ask about, how they handle force-pushes, and which agents run them.</p>
 </a>
 
 <a href="/guides/core-concepts/owner-and-replies" class="guide-card">

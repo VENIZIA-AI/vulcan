@@ -48,7 +48,7 @@ The sample above is not the whole output. With no config yet and no `--key`, `in
 The config comes split: `.configs/vulcan.config.mts` holds no settings of its own; it only joins the seven groups and imports them from the modules of `.configs/vulcan/` (see [one file, or split into modules](/references/configuration/#one-file-or-split-into-modules)). With a config already there, none of them is written.
 
 Run `vulcan project init` in a directory that holds a `package.json` (`bun init` writes one).
-`bun init` can also write a `bunfig.toml`; `init` keeps an existing one, so the `[fmt]` section described below is then not added.
+`init` keeps an existing `bunfig.toml`, and then does not add the `[fmt]` section described below.
 Without a `package.json`, `vulcan project init` writes nothing and exits with code 1, because `bun add` would otherwise install into the nearest parent project:
 
 ```text
@@ -64,7 +64,7 @@ Without `--preset`, `vulcan project init` uses one option, `--key`. The other `i
 |---|---|
 | `--key <KEY>` | The project's flow key: 2 to 8 uppercase letters or digits |
 
-The key is written to `.configs/vulcan/project.mts` as `export const project = { key: 'KEY' }`. A flow is named `VULZ-<key>-<number>`, such as `VULZ-ACME-15`. Without `--key`, a terminal asks (the key made from the project name is the default). With no terminal the key is made from the project name (its letters and digits in capitals, the first 8), `init` says which, and a name that makes fewer than 2 is an error that asks for `--key`. An existing config is kept, and the key is not asked.
+The key is written to `.configs/vulcan/project.mts` as `export const project = { key: 'KEY' }`. A flow is named `VULZ-<key>-<number>`, such as `VULZ-ACME-15`. Without `--key`, a terminal asks (the key made from the project name is the default). With no terminal the key is made from the project name (its letters and digits in capitals, the first 8), `init` says which, and a name that makes fewer than 2 is an error that asks for `--key`. Without `--preset`, a key error (an invalid `--key`, or a name that makes no key) exits with code 2. An existing config is kept, and the key is not asked.
 
 The config file is `.configs/vulcan.config.mts`, a TypeScript module that uses `satisfies VulcanConfigType`.
 
@@ -94,7 +94,7 @@ VULCAN's settings live in seven group modules under `.configs/vulcan/`: `project
 More on the rows:
 
 - `.dockerignore` is the same list `init --preset` writes.
-- `bunfig.toml` holds `telemetry = false`, plus a comment that `bun fmt` also inherits it from a parent folder, so it sits at the root and `[fmt]` applies to every folder below it. The `[fmt]` section has `printWidth = 100`, `singleQuote = true`, `arrowParens = "always"`, the shared style, and `flavor = "oxfmt"`, which keeps oxfmt's output when oxfmt is not a dependency. It is the only formatter configuration: `init` writes no `.configs/formatters/oxfmt.config.mts`. It sets no release-age gate.
+- `bunfig.toml` holds `telemetry = false`, plus a comment that `bun fmt` also inherits it from a parent folder, so it sits at the root and `[fmt]` applies to every folder below it. The `[fmt]` section has `printWidth = 100`, `singleQuote = true`, `arrowParens = "always"`, the shared style, and `flavor = "oxfmt"`, which keeps oxfmt's output when oxfmt is not a dependency. It is the only formatter configuration: `init` writes no `.configs/formatters/oxfmt.config.mts`. It sets no release-age gate: a gate of a few days fails a fresh install whose version floors are the latest releases.
 
 ## Report statuses
 
@@ -203,7 +203,7 @@ Set `VULCAN_NO_INSTALL=1` to print the command as `skipped  bun add -d ... (VULC
 `vulcan project init` ends with `left to do:`, a numbered list.
 Item 1 is always the knowledge index. The note about the `.env` rules in `.gitignore`, when it appears, comes next, then the `add` hints, and the `sync` and `doctor` command is last.
 
-To configure your project, edit the modules in `.configs/vulcan/`.
+To configure your project, edit the modules in `.configs/vulcan/`. You do not need to edit the main file, `.configs/vulcan.config.mts`, because it only joins them:
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -267,7 +267,7 @@ Any npm name works, `name@version` pins a version, and the default is the `lates
 
 In a terminal, `init` asks for every name. With a published preset the side of the app is not known until the package is read, so `init` asks the project name and the key first, fetches the package, then asks the rest with the side named:
 
-This sample is from VULCAN 0.4.8. Newer versions print other lines too, such as the files they create under `.configs/vulcan/`, and some lines differ.
+This sample combines output from several older releases (its install line shows 0.4.8). It shows the order of the questions and steps. Current versions also create the modules in `.configs/vulcan/`, and other lines differ.
 
 ```text
 $ bun x @venizia/vulcan project init --preset ignis
@@ -354,7 +354,7 @@ Done. Next:
 
 The timings, the `detected` line and the install output differ on your machine. The fetch is one line: the output of `bun add` is kept and printed only when the fetch fails, so it never lands between two questions.
 
-The agents question appears because a project made from a preset has no `agents` list in its config for `sync` to take as a suggestion. Your choice is stored in `.agents/local/profile.json` ([Choosing your agents](/references/commands/sync#choosing-your-agents)). Without a terminal, `sync` writes the Claude files and prints one line saying how to choose.
+The agents question appears because a project made from a preset has no `agent.list` in its config for `sync` to take as a suggestion. Your choice is stored in `.agents/local/profile.json` ([Choosing your agents](/references/commands/sync#choosing-your-agents)). Without a terminal, `sync` writes the Claude files and prints one line saying how to choose.
 
 A local preset (`file:<folder>`) works the same, and its side is known at once, so `init` asks the project name, then the key, then the backend or frontend folder, without fetching. The package itself is then written to the catalog as `file:<absolute path>` and `init` prints a `warning:` line about it. With `VULCAN_NO_INSTALL=1` the install, `git init`, `sync` and the checks print as `skipped` instead of running. A preset from npm is refused under it, with `vulcan project init: an npm preset needs an install - use file: in tests`.
 
@@ -458,7 +458,7 @@ The tree includes the files `sync` wrote: `.agents/local/profile.json`, `.agents
 | `.agents/knowledge/` | An index and one concept per app |
 | `<shared>/.gitkeep` | Keeps the shared folder in git |
 
-In a project made from a preset, `name`, `layout` and one `packages` entry per app are in `.configs/vulcan/project.mts`, and the preset's `atlas` sources in `.configs/vulcan/knowledge.mts`.
+In a project made from a preset, `name` and `key` are in `.configs/vulcan/project.mts`. The generated `apps` block in the same file holds `layout`, one `packages` entry per app, `presets` and the preset's `atlas` sources; `.configs/vulcan/knowledge.mts` reads the sources from that block.
 
 More on the rows:
 
