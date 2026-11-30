@@ -25,7 +25,7 @@ description: How the service bills and delivers invoices.
 The service bills in euros and numbers invoices per calendar year.
 ```
 
-Links use bundle-absolute paths with a leading slash and the `.md` extension, such as `[Invoicing](/billing/invoicing.md)`.
+Links can use bundle-absolute paths with a leading slash and the `.md` extension, such as `[Invoicing](/billing/invoicing.md)`.
 
 ## What goes where
 
@@ -39,8 +39,8 @@ The knowledge bundle lives at `.agents/knowledge/` by default:
 
 ## Checking it
 
-Run `vulcan okf check` to validate conformance to the Open Knowledge Format v0.2 specification.
-Both commands exit with code 0 on success and exit with code 1 on errors.
+Run `vulcan okf check` to validate conformance to the Open Knowledge Format v0.2 specification, and add `--strict` for the project house rules.
+Both forms exit with code 0 on success and exit with code 1 on errors. Warnings do not change the exit code.
 
 | Command | What a failure looks like |
 |---|---|
@@ -50,47 +50,60 @@ Both commands exit with code 0 on success and exit with code 1 on errors.
 What each one checks:
 
 - `vulcan okf check` validates OKF conformance. Every concept needs parseable frontmatter with a non-empty `type`. `index.md` carries no frontmatter except `okf_version` at the root. Soft guidance (status, timestamps, actors) prints as warnings and does not fail.
-- `vulcan okf check --strict` adds the project house rules. It checks link resolution, brand casing, hyphen style, structural coverage, and generation freshness.
+- `vulcan okf check --strict` adds eight groups of house rules: broken links, style (hyphens and brand casing), structural coverage, managed regions, generated pages, contents lists, changelog package declarations and code in the wiki. It also prints warnings about wiki tables and `docs-code: off` regions, which never fail it. The brand rule applies only to an all-capitals brand of two or more letters.
 
 ## Generated pages
 
-`vulcan okf gen` derives reference pages from source code, rendering only what `knowledge.okf.renderers` lists (default `[]`).
-To enable `makefile-targets`, add the config line:
+`vulcan okf gen` derives reference pages from source code through renderers, which write whole pages or parts of pages.
+Whole pages come only from the renderers listed in `knowledge.okf.renderers` (default `[]`).
+The command also fills the [regions](/references/okf/renderers#regions) listed in `knowledge.okf.regions`; a region may use a built-in renderer that `renderers` does not list. It writes contents lists even when neither is configured.
+
+To enable `makefile-targets`, add this line inside the `knowledge` object (`.configs/vulcan/knowledge.mts` in a project made by `init`):
 
 ```ts
 okf: { renderers: ['makefile-targets'] }
 ```
 
-Each generated page carries this notice:
+Only pages whose renderer calls `page.note` carry this notice:
 
 ```md
 > Generated from source - do not edit; run `make okf-gen`.
 ```
+
+The built-in renderers that write pages add it (`packages-table` fills only a region).
+A custom module writes its whole content, so it decides whether to add the notice.
+A built-in renderer may add a link to a related concept after the notice.
+Regions get no notice.
 
 For built-in renderers and custom modules, see [okf renderers](/references/okf/renderers).
 
 ## Coverage
 
 `vulcan okf coverage` audits curated concepts against directory axes configured under `knowledge.okf.coverage`.
-With no axes configured (default `[]`), the report prints `structural: 0/0 100%` because zero directories are expected.
+An axis is a named directory pattern in that key; each directory it matches, except excluded or denylisted ones, needs a concept.
+With no axes configured (default `[]`), the report prints `structural: 0/0  100%` because zero directories are expected.
 For axis configuration and threshold gates, see the [okf reference](/references/okf/).
 
 ## Keeping it in step
 
-Rule `V-P-04` requires updating the knowledge bundle whenever code changes a fact.
+Rule `V-P-04`: when a fact changes, update `.agents/knowledge/` in the same change.
 
 To audit concepts against repository code, ask your agent to audit the knowledge bundle.
-The `docs-update` skill does it, and `vulcan project doctor` must pass before starting.
+The `docs-update` skill does it.
 
-The skill audits concepts against code, treating source code as ground truth.
+The skill treats source code as ground truth.
 Every finding cites a `file:line` witness.
 The skill reports confirmed changes and does not commit edits.
 
-Before finishing, the skill runs three validation gates:
+The audit starts by running `vulcan okf gen`.
 
-1. `vulcan okf gen`
+Before finishing, the skill runs closing gates:
+
+1. `vulcan project doctor`
 2. `vulcan okf check --strict`
-3. `vulcan okf coverage --min 100`
+3. the project's docs build, when it has one
+
+Then the skill runs `vulcan okf coverage --min 100`.
 
 ## See also
 
