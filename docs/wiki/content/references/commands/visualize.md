@@ -1,56 +1,102 @@
 ---
 title: vulcan page new
-description: Make one small static HTML page - a status, a flow, a comparison, an explainer, findings with charts - from a JSON spec, in a gitignored folder inside the project, with a slide mode. Nothing is published.
+description: Make one small static HTML page - a status, a flow, a comparison, an explainer, findings with charts - from a JSON spec, in a folder inside the project, with a slide mode. Nothing is published.
 ---
 
 # vulcan page new
 
-`vulcan page new <spec.json>` turns a JSON spec into one self-contained HTML page and writes it to `.agents/local/prototypes/<name>.html` (gitignored, inside the project). The page is for a reader who should understand in one look: a status or a handoff, how something flows or is built, options compared with a pick, a brainstorm, an explanation, a timeline, findings with charts, a decision record. It loads nothing from the network, uses no font file, icon font or image, and is never published; you open the file.
+`vulcan page new <spec.json>` turns a JSON file, called a spec, into one self-contained HTML page. It writes the page to `.agents/local/prototypes/<name>.html`, a folder inside the project. Run it from the project root: the command uses the current folder. Use it when a reader should understand in one look: a status or a handoff, how something flows or is built, options compared with a pick, a brainstorm, an explanation, a timeline, findings with charts, or a decision record. The page is built to load nothing from the network and to use no font file, icon font or image. It is never published; you open the file.
+
+The page's name comes from the spec's file name, or from `--out`. Either way the name is cleaned the same way: any folder part and the extension are dropped, letters become lowercase, each run of other characters becomes one dash, the name is cut to 64 characters, and leading and trailing dashes are removed. When nothing is left after that, the command exits with 1.
 
 | Command | What it does |
 |---|---|
-| `vulcan page new <spec.json>` | Renders the page; the name is the spec's file name |
-| `vulcan page new <spec.json> --out <name>` | Names the page (lowercase letters, digits, dashes) |
+| `vulcan page new <spec.json>` | Renders the page; the name is the spec's file name, cleaned as above |
+| `vulcan page new <spec.json> --out <name>` | Names the page yourself; the name is cleaned the same way (lowercase letters, digits, dashes) |
 | `vulcan page schema` | Prints the spec's JSON Schema; no project is needed |
 
 ## What it checks
 
-The command validates the spec (shape, limits, unique ids, every arrow, step and link pointing at a box, one box per cell, scores that match their criteria, chart values that match their labels), escapes every text, adds a policy that allows only the page's own style and script, and refuses a page over 150 KB (it warns over 80 KB; a typical page is 30 to 60 KB, most of it the page's own style). A last check reads the written markup itself and refuses a page that has a tag or an attribute that loads something, an inline style or handler, a link that is not https, or more than the one style and two scripts its policy names. It also checks the project colour: every text, mark and fill pair has to pass its contrast ratio in both themes, and a colour that fails is refused with the ratio it reached. The page is written whole: a failed render never replaces the last good page. It prints the path, the checks that ran, and that **a browser check was not run here** - looking at the page at 390 and 1280 px is the caller's job and is reported as done or not done.
+The command validates the spec before it writes anything. It checks the shape, the limits, that ids are unique, that every arrow, step and link points at a box, that there is one box per cell, that scores match their criteria, and that chart values match their labels. It is built to escape the text of the spec. It also adds a policy that allows only the page's own style and script.
+
+Size is checked too. A page over 80 KB gets a warning. A page over 150 KB is refused. A typical page is 30 to 60 KB, most of it the page's own style.
+
+Before writing, a last check scans the markup for a fixed list of tags and attributes that can load or run something, for inline styles and handlers, and for links that are neither https nor on the same page. It requires exactly one style block and two executable scripts.
+
+The command checks the chosen accent's contrast as text, as a mark and behind text, against a set of light and dark backgrounds. It does not check every colour pair. A failed contrast check is refused, and most messages show the ratio.
+
+A sentence of more than 30 words in the text of the spec gets a warning. Here `.`, `!`, `?`, `;` and `:` end a sentence. Code lines, links, sources, colours, the `chrome` words and decision details are not checked.
+
+The page is written whole: a failed render never replaces the last good page.
+
+Where the output goes: the page's path is printed on stdout. Warnings, the size of the page, the checks that ran, and the browser note go to stderr. The browser note says that **a browser check was not run here**. Looking at the page at 390 and 1280 px is the caller's job, and it is reported as done or not done.
 
 ## The kinds
 
-A page is one light column about 960 px wide (a part with a figure is up to 1120 px wide), in a fixed order: the head, a contents line with a count for each part, what you need to do, the decisions, the steps, then a flow, the written sections, an architecture, a compare view, a sequence, a lifecycle, a tree, a comparison, an idea map, an explainer, a timeline, findings, grades, metrics, a before and after, a decision record, the evidence, the risks, the log, the terms, the sources and the links. The fields of each are in the [spec reference](/references/skills) of the `visualize-work` skill.
+A page is one column about 960 px wide. A part with a figure can be up to 1120 px wide. The parts come in a fixed order: the head, a contents line, what you need to do, the decisions, the steps, then a flow, the written sections, an architecture, a compare view, a sequence, a lifecycle, a tree, a comparison, an idea map, an explainer, a timeline, findings, grades, metrics, a before and after, a decision record, the evidence, the risks, the log, the terms, the sources and the links. See also the [`visualize-work` skill](/references/skills).
 
-- **Status and handoff**: a head with the state as an icon and a word, the title, one sentence, the date and the scope; your actions as a numbered list with no heading of their own; each decision as a numbered card with a question, two or three options (the recommended one tagged), the reason and, last, a detail in small monospace; the steps as one list of rows (name, note, and an icon, or the number for a step not started) with done rows muted and the next one tinted. Background goes in `sections`: paragraphs, code, quotes and lists.
-- **Flow and architecture**: boxes and labelled arrows on a grid, or layers with links between boxes; a box can carry a state (a colour, an icon and a word); Play animates the arrows and Next steps through the lit boxes.
-- **Compare**: two ways of doing the same thing drawn as one figure. An edge only in the second way is heavy and solid with a `+`, an edge only in the first is dotted with a `-`, and the legend and the phone list say the words, so colour is never the only difference. A compare with no edge that differs is refused.
-- **Sources and terms**: a flow box, a flow step or a compare box can carry a `source` (`repo`, a 40-character `commit`, `path`, `lines`), shown as `repo@commit:path:lines` and listed once in a Sources part; a short commit, an absolute path or a `..` is refused. A `terms` list explains words the reader may not know, and a term that never appears in the page is a warning.
-- **Sequence, lifecycle and tree**: lanes for the participants with one arrow per message (a call, a reply, or a call that does not wait); states with a start, ends and the trigger on each move; a root with children nested up to four levels. Each is drawn as a figure on a wide screen and is a list on a phone.
-- **Comparison**: scores of 1 to 5 per criterion, totalled and drawn as bars, an option card each with pros and cons, and the recommended option tagged.
-- **Idea map, explainer, timeline, decision record**: a centre with clusters of ideas; numbered steps on a rail with a small diagram for each; dated items on a vertical rail; the context, the options, the decision as a pull-quote and the consequences.
-- **Findings**: key numbers (with an optional trend line), and bar, line, donut, stack, meter and table charts drawn from the data as inline SVG in a fixed colour order. The page chooses the form from the data: three values or fewer are a stat line, dates make a line, names make ranked bars, the parts of a whole are one segmented bar (ranked bars past five), and a list of more than eight short items takes two columns. Each chart has its numbers as a table view.
+- **Status and handoff**: a head with the state as an icon and a word, the title, one sentence, the date and the scope. Your actions are a numbered list with no heading of their own. Each decision is a numbered card with a question, two or three options, the reason and, last, an optional detail; the recommended option is tagged, and every decision needs exactly one recommended option. The steps are one list of rows with a name, a note and an icon; a step that is not started shows its number. Done rows are muted and the next one is tinted. Background goes in `sections`: paragraphs, code, quotes and lists. In a `sections` list, more than eight items that are each 40 characters or shorter sit in two columns on a screen wider than 860 px.
+- **Flow and architecture**: boxes and labelled arrows on a grid, or layers with links between boxes. A box can carry a state, shown by a colour and an icon. A flow with more than one step also names its states in the legend, when the figure is shown. Architecture boxes do not show the state word. In a flow, Play starts and pauses the arrow animation. Each step is a button that lights its boxes and arrows; pressing it again clears them, and `All steps` clears them too. There is no `Next` button for steps. Play shows only when the flow has arrows and more than one step. The architecture figure has no Play button.
+- **Compare**: two ways of doing the same thing drawn as one figure. An edge only in the second way is heavy and solid with a `+`. An edge only in the first is dotted with a `-`. The legend and the narrow-screen list say the words, so colour is never the only difference. A compare with no edge that differs is refused.
+- **Sources and terms**: a flow box, a flow step or a compare box can carry a `source`: `repo`, a 40-character `commit`, a `path` and, optionally, `lines`. It is shown as `repo@commit:path[:lines]` and listed once in a Sources part. A short commit is refused, and so is an absolute path. A path that starts with `~`, or contains `..`, `://` or `%`, is refused too. A `terms` list explains words the reader may not know. A term that never appears in the page is a warning; a term listed twice is refused.
+- **Sequence, lifecycle and tree**: lanes for the participants with one arrow per message (a call, a reply, or a call that does not wait); states with a start, ends and the trigger on each move; a root with children nested up to four levels. Each is drawn as a figure; where the screen is too narrow for it, a list takes its place.
+- **Comparison**: scores of 1 to 5 per criterion, totalled and drawn as bars, an option card each with pros and cons. The recommended option is tagged, and a comparison allows only one recommended option.
+- **Idea map, explainer, timeline, decision record**: a centre with clusters of ideas; numbered steps on a rail, each with an optional small diagram; dated items on a vertical rail; the context, the options, the decision as a pull-quote and the consequences.
+- **Findings**: key numbers with an optional trend line, and bar, line, donut, stack, meter and table charts drawn from the data. The page picks the form from the data. For a bar chart, three or more labels that are all dates or times make a line. Otherwise three values or fewer make a stat line. Other data makes bars. Bars are sorted largest first. With more than 8 bars, the largest 7 stay and the rest are added into `Other`. If every label starts with a number or a bound such as `<10`, the bars keep their order and are never folded. A stacked bar keeps its first 5 series and adds the rest into `Other`. A `donut` is drawn as one segmented bar, or as ranked bars when it has more than five parts. Every chart except `table` has a table view with its original data.
 - **Before and after**: two columns, the lines that changed highlighted and marked `+` or `-`.
 
 ## The page
 
-Every state carries an icon and a word, never colour alone: the status, each minimap row (an icon and a word for done, in progress, waiting, blocked and dropped; a step not started is its number) and each evidence tag (verified, inferred, guess). Light and dark follow the system, with a sun and moon switch at the right of the head; the choice is remembered in the browser of the reader. The contents line lists the parts of the page with a count each (decisions, steps done).
+The status and the evidence tags show an icon and a word. Step rows work as described below.
 
-Cards in a row share their rows: the score, the title, each criterion and each pro of one comparison card, the finding tiles, the flow steps, the idea-map branches, the charts and the terms sit at the same height in every card of a row, whatever wraps or is missing (CSS grid with `subgrid`; one column on a phone). A test measures the offsets in headless Chrome.
+On a step row you see the icon. The word is read by screen readers. A key under the list shows the words of the states the list uses, out of done, in progress, waiting, blocked and dropped. A step that is not started shows its number.
 
-The page fits a phone without sideways scrolling. A figure is drawn whole while its text stays at 12 px or more; on a narrower screen it gives way to a list, and tables become one block per row with the column names beside the values.
+The evidence tags are verified, inferred and guess.
 
-A page for the owner (steps, actions or decisions) is read, not presented. On any other page, **Present** (or `?present=1` on the address) turns the sections into slides: the arrow keys, Space, Page Up and Page Down step, Home and End jump, Escape leaves, and the buttons at the foot do the same on a phone. Print gives every section one after another, with the figure and without the phone list. With no script, print or reduced motion, the final state shows.
+Light and dark follow the system, with a sun and moon switch in the top bar. The choice is remembered in the browser of the reader.
 
-The look is the one of this wiki: a system font stack and a monospace one, three type sizes (28, 20 and 16 px, and 13 px for small print), 4 px corners, and one accent colour for what needs the owner. Figures sit in a light window with a hairline frame. Nothing is loaded for it.
+The contents line lists the parts of the page. It shows a count only for decisions, steps (done out of all), evidence and risks.
+
+Cards in a row are laid out to share their rows, with CSS grid `subgrid` where the browser supports it: the score, the title, each criterion and each pro of one comparison card, the finding tiles, the flow steps, the idea-map branches, the charts and the terms. The comparison cards and the idea-map branches share rows only on screens wider than 620 px.
+
+When Chrome or Chromium is available, a repository test measures this on a sample page at 390 and 1280 px. Otherwise the measurement is skipped. The command does not check your page in a browser.
+
+The page is designed to fit a phone. A figure is drawn whole while its text stays at about 12 px or more. On a narrower screen the figure gives way to a list. A figure too wide for its column is shown as a list on every screen size, and print still shows the figure.
+
+On a narrow screen, only the rows of the risks table become blocks, with the column names above the values. Other tables can scroll sideways inside their frame.
+
+A page with `strip`, steps, actions or decisions is read, not presented. On any other page, **Present** turns the sections into slides. At 520 px or less the Present/Exit button is hidden. You can also start with `?present=1` on the address, and leave with Escape on a keyboard.
+
+In slides, the arrow keys, Space, Page Up and Page Down step, and Home and End jump. The buttons at the foot only go to the previous or the next slide.
+
+Print gives every section one after another, with the figure. With no script, in print, or with reduced motion, the final state shows.
+
+The page uses Inter when it is installed, and system fonts when it is not, plus a monospace stack. Text sizes are mainly 28, 20, 16 and 13 px, with some others. Most corners are 4 px, and there is one accent colour. The page is built to load no font file.
 
 ## The colour
 
-The accent is the project's. The page takes the first that exists of: the `accent` of the spec, the [`theme`](/references/configuration/#common-theme) of the project (copied by `vulcan project sync` into `.agents/local/vulcan.manifest.json`, which is the only file the generator reads for it), and the `venizia` preset. A page about another project gives `accent` (and `accentDark`, `accentText`) in its spec. The colours of the states (done, waiting, blocked) are fixed and separate from the accent, and every state also has an icon and a word.
+The accent is the project's. The page takes the first of these that exists:
+
+1. the `accent` of the spec;
+2. the [`theme`](/references/configuration/#common-theme) of the project. `vulcan project sync` copies it into `.agents/local/vulcan.manifest.json`, and the generator reads that file. When that file is missing, or cannot be read as a small regular file, the generator reads `.agents/atlas.manifest.json` instead. A local manifest that can be read but holds bad JSON or no `theme` does not fall back to that second file. A theme that holds only resolved tokens gives the accent from those tokens. A manifest that is not valid JSON, or a theme without a usable hex accent, prints a warning and uses the default colour;
+3. the `venizia` preset.
+
+A page about another project gives `accent` in its spec. `accentDark` and `accentText` work only together with `accent`. Done and blocked have fixed colours. Waiting uses the accent.
 
 ## Words and language
 
-The page takes the language of your [profile](/references/commands/profile) (`vulcan page new` reads it), else English; a spec cannot choose the language. The words of the page are bundled in English and Vietnamese; for any other language a spec replaces any word through a `chrome` object, so the [`visualize-work` skill](/references/skills) writes them in your language.
+The page takes the language of your [profile](/references/commands/profile) (`vulcan page new` reads it), else English. A spec cannot choose the language. The words of the page are bundled in English and Vietnamese. For any other language, a spec replaces words through a `chrome` object.
 
 ## Exit codes
 
-`0` on success. `1` when the spec is missing, not valid JSON or not renderable (nothing is written, every problem is listed), or when `.agents/local/` is missing, a symlink, or outside the project: run `vulcan project sync` first.
+`0` on success.
+
+`1` when:
+
+- no spec file is named, the path is not a file, or the file cannot be read;
+- the spec is not valid JSON or not renderable. Then nothing is written. The problems found by the first check that fails are listed, and fixing them can reveal more;
+- `--out` is given without a name, with a value that starts with a dash, or given twice;
+- nothing is left of the name after cleaning;
+- the page cannot be written;
+- `.agents/local/` is missing, a symlink, or outside the project: run `vulcan project sync` first;
+- the prototypes folder is a symlink or not a folder.
