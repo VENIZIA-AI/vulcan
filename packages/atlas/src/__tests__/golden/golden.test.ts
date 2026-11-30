@@ -6,7 +6,9 @@ import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper';
 
 const FLYWHEEL_SEARCH = { tool: 'search', args: { query: 'flywheel', limit: 10 } };
 
-const acmeQuestion = (opts: Pick<IGoldenQuestion, 'holds' | 'closedBy'>): IGoldenQuestion => ({
+const acmeQuestion = (
+  opts: Pick<IGoldenQuestion, 'holds' | 'closedBy' | 'firstPage'>,
+): IGoldenQuestion => ({
   id: 'A1',
   question: 'What does the core package boot?',
   project: GoldenProjects.ACME,
@@ -56,6 +58,38 @@ describe('golden questions: the mechanism, on the acme fixture', () => {
     expect(served.length).toBeGreaterThan(1);
     expect(served.some((text) => text.includes('boots the flywheel engine'))).toBe(true);
     expect(served.some((text) => text.includes('spins faster'))).toBe(true);
+    const result = await GoldenRunner.verdictOf({ question });
+    expect(result).toBe(GoldenVerdicts.REGRESSED);
+  });
+
+  test('a question with a first page is answered by the first hit of that page', async () => {
+    const question = acmeQuestion({
+      firstPage: 'changelog:2026-01-01-flywheel',
+      holds: ['flywheel'],
+    });
+
+    const result = await GoldenRunner.verdictOf({ question });
+    expect(result).toBe(GoldenVerdicts.ANSWERED);
+  });
+
+  test('a first page that moved down is a regression, even with the phrases in a lower hit', async () => {
+    const lower = { firstPage: 'okf:overview/core.md', holds: ['flywheel'] };
+
+    const anywhere = await GoldenRunner.verdictOf({
+      question: acmeQuestion({ holds: lower.holds }),
+    });
+    expect(anywhere).toBe(GoldenVerdicts.ANSWERED);
+
+    const result = await GoldenRunner.verdictOf({ question: acmeQuestion(lower) });
+    expect(result).toBe(GoldenVerdicts.REGRESSED);
+  });
+
+  test('phrases only a lower hit holds do not answer a question with a first page', async () => {
+    const question = acmeQuestion({
+      firstPage: 'changelog:2026-01-01-flywheel',
+      holds: ['boots the flywheel engine', 'spins faster'],
+    });
+
     const result = await GoldenRunner.verdictOf({ question });
     expect(result).toBe(GoldenVerdicts.REGRESSED);
   });
