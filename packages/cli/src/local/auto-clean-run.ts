@@ -6,8 +6,12 @@ import { CleanScopes, LocalStates } from './constants.ts';
 import { LocalScan } from './scan.ts';
 import { EventLog } from '../events/log.ts';
 import { DirectoryUtility } from './utilities/directory.utility.ts';
+import { TrackedEntriesUtility } from './utilities/tracked-entries.utility.ts';
 
-/** What the automatic clean removes by itself: old tmp items, shipped release candidates and event files past the limits. */
+/**
+ * What the automatic clean removes by itself: old tmp items, shipped release candidates and event files past the limits.
+ * A tmp item or a release candidate that is or holds a file git tracks is kept, and so is one that might (`TrackedEntriesUtility`).
+ */
 export class AutoCleanRun {
   /**
    * Removes: `tmp/` entries past their days and browser leftovers an hour old (scope `tmp`, state stale), release
@@ -24,12 +28,14 @@ export class AutoCleanRun {
     });
     // An entry whose own folder is a repository, or that holds one (a clone, a worktree, a bare one), stays.
     const known = new Map<string, boolean>();
+    const tracked = new Map<string, ReadonlySet<string> | null>();
     const remove = scanned.filter(
       (entry) =>
         entry.removable &&
         (entry.state === LocalStates.STALE || entry.state === LocalStates.SHIPPED) &&
         !DirectoryUtility.isInRepository({ path: entry.path, known }) &&
-        !DirectoryUtility.holdsRepository({ path: entry.path }),
+        !DirectoryUtility.holdsRepository({ path: entry.path }) &&
+        !TrackedEntriesUtility.mightBeTracked({ path: entry.path, known: tracked }),
     );
     const ran = LocalClean.run({ root: opts.root, plan: { remove, keep: [] } });
     let files = ran.removed.length;

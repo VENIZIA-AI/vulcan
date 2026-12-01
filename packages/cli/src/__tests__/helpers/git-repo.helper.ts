@@ -1,14 +1,40 @@
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 
-/** Git without the machine's configuration: no global hook, identity or template reaches a test repository. */
-const GIT_ENV = {
-  ...GitQueries.environment(),
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_TERMINAL_PROMPT: '0',
-};
+export class GitTestEnv {
+  /** Variables that could send a test's git to a real repository, index, object store or template, besides those a query drops. */
+  private static readonly ALSO_DROPPED = [
+    'GIT_COMMON_DIR',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_TEMPLATE_DIR',
+    'GIT_CONFIG',
+  ];
+
+  /** Variables of this prefix can name a file git writes to. */
+  private static readonly TRACE_PREFIX = 'GIT_TRACE';
+
+  /** Git without the machine's configuration: no global hook, identity or template reaches a test repository. */
+  static of(opts: { home?: string } = {}): Record<string, string | undefined> {
+    const env = {
+      ...GitQueries.environment(),
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_SYSTEM: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_TERMINAL_PROMPT: '0',
+      ...(opts.home === undefined ? {} : { HOME: opts.home, XDG_CONFIG_HOME: opts.home }),
+    };
+
+    return Object.fromEntries(
+      Object.entries(env).filter(
+        ([name]) =>
+          !GitTestEnv.ALSO_DROPPED.includes(name) && !name.startsWith(GitTestEnv.TRACE_PREFIX),
+      ),
+    );
+  }
+}
+
+const GIT_ENV = GitTestEnv.of();
 
 /** Runs `git args` in `cwd`; throws with git's own message when it fails. */
 export const git = (opts: { cwd: string; args: string[] }): string => {
