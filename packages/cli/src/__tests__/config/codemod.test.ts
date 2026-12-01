@@ -176,7 +176,10 @@ describe('config-groups: what it refuses, with nothing written', () => {
   test('a spread, a computed key, a typo and no object literal', () => {
     expect(refused('export default {\n  ...base,\n};\n')).toContain('spread');
     expect(refused("export default {\n  ['a' + 'b']: 1,\n};\n")).toContain('computed');
-    expect(refused('export default {\n  nme: 1,\n};\n')).toContain('`nme` is not a key');
+    const typo = refused('export default {\n  nme: 1,\n};\n');
+
+    expect(typo).toContain(`${CONFIG} line 2: a key the config does not have`);
+    expect(typo).not.toContain('nme');
     expect(refused('export default make();\n')).toContain('not an object literal');
   });
 
@@ -566,12 +569,16 @@ export default {
         "export { claude } from './claude.mts';\nexport { doctor } from './doctor.mts';\nexport { okf } from './okf.mts';\nexport { packages } from './packages.mts';\nexport const extra = 1;\n",
     });
 
-    expect(extra.reason).toContain('holds more than the type import and `claude`');
-    expect(extra.reason).toContain('line 3');
-    expect(local.reason).toContain('line 3');
-    expect(local.reason).toContain('const base');
-    expect(reexports.reason).toContain('has more than re-exports');
-    expect(reexports.reason).toContain('line 5');
+    expect(extra.reason).toContain(
+      '.configs/vulcan/claude.mts line 3: the module holds more than the type import',
+    );
+    expect(extra.reason).not.toContain('ALLOW');
+    expect(local.reason).toContain('.configs/vulcan/claude.mts line 3: the module holds more');
+    expect(local.reason).not.toContain('base');
+    expect(reexports.reason).toContain(
+      '.configs/vulcan/index.mts line 5: a statement besides re-exports',
+    );
+    expect(reexports.reason).not.toContain('extra');
   });
 
   test('an index that exports a name the run does not fold is refused', () => {
@@ -580,7 +587,8 @@ export default {
         "export { claude } from './claude.mts';\nexport { doctor } from './doctor.mts';\nexport { okf } from './okf.mts';\nexport { packages } from './packages.mts';\nexport { mine } from './mine.mts';\n",
     });
 
-    expect(reason).toContain('exports `mine`, which this run does not fold');
+    expect(reason).toContain('.configs/vulcan/index.mts line 5: an export this run does not fold');
+    expect(reason).not.toContain('mine');
   });
 
   test('a module file of a group that is already there and is not folded is never overwritten', () => {
@@ -672,8 +680,13 @@ describe('config-groups --split: an index that uses export *', () => {
         "export * from './okf.mts';\nexport * from './packages.mts';\nexport * from './mine.mts';\n",
     });
 
-    expect(inIndex).toContain('.configs/vulcan/mine.mts, which this run does not fold');
-    expect(nested).toContain('.configs/vulcan/mine.mts, which this run does not fold');
+    expect(inIndex).toContain(
+      '.configs/vulcan/index.mts line 5: a re-export of a file this run does not fold',
+    );
+    expect(nested).toContain(
+      '.configs/vulcan/lists.mts line 3: a re-export of a file this run does not fold',
+    );
+    expect(`${inIndex}${nested}`).not.toContain('mine');
   });
 
   test('a star out of .configs/vulcan/, a name two stars export and a namespace star are refused', () => {
@@ -690,9 +703,13 @@ describe('config-groups --split: an index that uses export *', () => {
       '.configs/vulcan/index.mts': `${index}export * as all from './packages.mts';\n`,
     });
 
-    expect(outside).toContain('.configs/shared.mts is not under .configs/vulcan/');
+    expect(outside).toContain(
+      '.configs/vulcan/index.mts line 1: it names a file that is not under .configs/vulcan/',
+    );
+    expect(outside).not.toContain('shared');
     expect(twice).toContain('more than one');
-    expect(namespace).toContain('export * as');
+    expect(namespace).toContain('.configs/vulcan/index.mts line 5: a statement besides re-exports');
+    expect(namespace).not.toContain('packages.mts');
   });
 
   test('two indexes that reach the same module are one binding', () => {
@@ -742,7 +759,10 @@ describe('config-groups --split: an index that uses export *', () => {
         "const one = { name: 'a', path: 'packages/a' };\n\nexport const packages = [one];\n",
     });
 
-    expect(reason).toContain('holds more than the type import and `packages`');
+    expect(reason).toContain(
+      '.configs/vulcan/packages.mts line 1: the module holds more than the type import',
+    );
+    expect(reason).not.toContain('packages/a');
   });
 
   test('two barrels that export each other end in a refusal', () => {
@@ -751,7 +771,9 @@ describe('config-groups --split: an index that uses export *', () => {
       '.configs/vulcan/loop.mts': "export * from './index.mts';\n",
     });
 
-    expect(reason).toContain('does not export');
+    expect(reason).toContain(
+      '.configs/vulcan/index.mts: no value the codemod can read is exported under the name',
+    );
   });
 });
 
@@ -815,7 +837,10 @@ export default {
     });
     const result = ConfigCodemod.run({ root: before.root, read: before.read, split: true });
 
-    expect(result.ok ? '' : result.reason).toContain('const ADDRESS_FILES');
+    const reason = result.ok ? '' : result.reason;
+
+    expect(reason).toContain('.configs/vulcan/doctor.mts line 3: the module holds more');
+    expect(reason).not.toContain('ADDRESS_FILES');
   });
 });
 
@@ -918,12 +943,25 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
   });
 
   test('the block as the first statement: its markers and prettier-ignore do not land in the config', () => {
-    const changes = split(`// The header.\n${BLOCK}\n\n// Above the default.\n${TYPE}\n${DEFAULT}`);
+    const changes = split(`// The header.\n${BLOCK}\n\n${TYPE}\n${DEFAULT}`);
     const config = textOf({ changes, path: CONFIG });
 
     expect(config).not.toContain('vulcan:apps');
     expect(config).not.toContain('prettier-ignore');
     expect(config).toContain('// The header.');
+  });
+
+  test('a comment above the type import after the block would be lost: refused, by its line', () => {
+    const text = `// The header.\n${BLOCK}\n\n// Above the default.\n${TYPE}\n${DEFAULT}`;
+    const result = ConfigCodemod.run({
+      root: '/x',
+      read: (path) => (path === CONFIG ? text : undefined),
+      split: true,
+    });
+    const reason = result.ok ? '' : result.reason;
+
+    expect(reason).toContain(`a comment would be lost (${CONFIG} line 7)`);
+    expect(reason).not.toContain('Above the default');
   });
 
   test('a comment above export default that is not the marker is kept', () => {

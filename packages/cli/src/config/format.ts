@@ -1,5 +1,5 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { ConfigKeyOrder } from './common/index.ts';
+import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
 
 /** What `ConfigFormat.format` gives back: the text with its keys in order, or why it cannot order them. */
 export type TConfigFormatResult =
@@ -66,7 +66,7 @@ export class ConfigFormat {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const parse = (text: string): TSourceFile =>
       typescript.createSourceFile(
-        'vulcan.config.mts',
+        CodemodConstants.CONFIG_PATH,
         text,
         typescript.ScriptTarget.Latest,
         true,
@@ -136,7 +136,7 @@ export class ConfigFormat {
       const keys = keysOf(inner, group);
 
       if ('reason' in keys) {
-        return { ok: false, reason: keys.reason };
+        return { ok: false, reason: ConfigFormat.withoutLine({ reason: keys.reason }) };
       }
 
       const ordered = ConfigFormat.reorder({
@@ -149,7 +149,7 @@ export class ConfigFormat {
       });
 
       if (!ordered.ok) {
-        return ordered;
+        return { ok: false, reason: ConfigFormat.withoutLine({ reason: ordered.reason }) };
       }
 
       text = ordered.text;
@@ -157,6 +157,47 @@ export class ConfigFormat {
     }
 
     return { ok: true, text: moved.length === 0 ? opts.text : text, keys: top.keys, moved };
+  }
+
+  /** The first syntax error TypeScript reports in `text`, by its line: the text is parsed, never run. */
+  static syntaxErrorOf(opts: {
+    typescript: TTypeScript;
+    text: string;
+    fileName: string;
+  }): { line: number } | undefined {
+    const { diagnostics = [] } = opts.typescript.transpileModule(opts.text, {
+      reportDiagnostics: true,
+      fileName: opts.fileName,
+    });
+    const [first] = diagnostics;
+
+    if (first === undefined) {
+      return undefined;
+    }
+
+    const at = first.file?.getLineAndCharacterOfPosition(first.start ?? 0);
+
+    return { line: (at?.line ?? 0) + 1 };
+  }
+
+  /**
+   * Where a refusal points: the file and, with `node`, its line. A refusal never repeats the text of the file, which may hold a
+   * value that must not be printed.
+   */
+  static placeOf(opts: {
+    source: TSourceFile;
+    node?: { getStart: (source: TSourceFile) => number };
+  }): string {
+    const { source, node } = opts;
+
+    return node === undefined
+      ? source.fileName
+      : `${source.fileName} line ${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
+  }
+
+  /** A refusal from inside a group without its line: the text it was read from has the top keys moved, so it is not the file's. */
+  private static withoutLine(opts: { reason: string }): string {
+    return opts.reason.replace(/ line \d+:/, ':');
   }
 
   /** The object literal that is the value of the property `group` of the default export, or `undefined` when it is not a literal. */
@@ -221,16 +262,13 @@ export class ConfigFormat {
       .join('');
 
     const formatted = `${cut.prefix}${body}${cut.suffix}`;
-    const { diagnostics = [] } = typescript.transpileModule(formatted, {
-      reportDiagnostics: true,
-      fileName: 'vulcan.config.mts',
-    });
 
-    if (diagnostics.length > 0) {
+    if (
+      ConfigFormat.syntaxErrorOf({ typescript, text: formatted, fileName: 'vulcan.config.mts' })
+    ) {
       return {
         ok: false,
-        reason:
-          'the keys could not be moved without breaking the file (a comma after a comment?): order them by hand',
+        reason: `${source.fileName}: the keys could not be moved without breaking the file (a comma after a comment?): order them by hand`,
       };
     }
 
@@ -246,7 +284,7 @@ export class ConfigFormat {
     );
 
     if (exported === undefined) {
-      return { reason: 'the file has no `export default`' };
+      return { reason: `${ConfigFormat.placeOf(opts)}: the file has no \`export default\`` };
     }
 
     let expression = exported.expression;
@@ -276,7 +314,9 @@ export class ConfigFormat {
 
     return typescript.isObjectLiteralExpression(expression)
       ? { object: expression }
-      : { reason: 'the default export is not an object literal (`export default { ... }`)' };
+      : {
+          reason: `${ConfigFormat.placeOf({ source: opts.source, node: exported })}: the default export is not an object literal (\`export default { ... }\`)`,
+        };
   }
 
   static keyOf(opts: {
@@ -287,7 +327,7 @@ export class ConfigFormat {
 
     if (typescript.isSpreadAssignment(property)) {
       return {
-        reason: `the object has a spread (\`${property.getText()}\`): its keys are known only when the config runs`,
+        reason: `${ConfigFormat.placeOf({ source: property.getSourceFile(), node: property })}: the object has a spread: its keys are known only when the config runs`,
       };
     }
 
@@ -295,7 +335,7 @@ export class ConfigFormat {
 
     if (typescript.isComputedPropertyName(name)) {
       return {
-        reason: `the object has a computed key (\`${name.getText()}\`): its name is known only when the config runs`,
+        reason: `${ConfigFormat.placeOf({ source: property.getSourceFile(), node: property })}: the object has a computed key: its name is known only when the config runs`,
       };
     }
 
@@ -320,7 +360,9 @@ export class ConfigFormat {
     const firstLineEnd = text.indexOf('\n', object.getStart(source));
 
     if (firstLineEnd === -1 || properties[0].getStart(source) < firstLineEnd) {
-      return { reason: 'the first key is on the line of `{`: put each key on its own line' };
+      return {
+        reason: `${ConfigFormat.placeOf({ source, node: properties[0] })}: the first key is on the line of \`{\`: put each key on its own line`,
+      };
     }
 
     const segments: IPropertySegment[] = [];
@@ -346,7 +388,7 @@ export class ConfigFormat {
 
       if (lineEnd === -1 || lineEnd >= limit) {
         return {
-          reason: `\`${opts.keys[index]}\` shares its line with ${next === undefined ? 'the closing `}`' : `\`${opts.keys[index + 1]}\``}: put each key on its own line`,
+          reason: `${ConfigFormat.placeOf({ source, node: property })}: a key shares its line with ${next === undefined ? 'the closing `}`' : 'the next key'}: put each key on its own line`,
         };
       }
 

@@ -31,4 +31,6 @@ export interface ICodemodItem {
   value?: string;
   /** The identifier the value is, when it is one (a module of the old split). */
   identifier?: string;
+  /** Where the property that names the identifier is, as a refusal gives it. */
+  place?: string;
 }

@@ -16,7 +16,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -24,6 +23,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { RepoTmp } from '@venizia/dev-configs/testing';
+import { PackedTarball } from './packed-tarball.ts';
 import { SmokeEnv } from './smoke-env.ts';
 
 interface IStepResult {
@@ -134,7 +134,7 @@ const runStep = (opts: {
   };
 };
 
-/** The tarball `bun pm pack` leaves in the package directory, or `undefined` when packing failed. */
+/** The tarball `bun pm pack` names, or `undefined` when packing failed or it named none. */
 const packPackage = (opts: { directory: string }): string | undefined => {
   const cwd = join(PACKAGES_DIRECTORY, opts.directory);
   const packed = runStep({
@@ -150,9 +150,7 @@ const packPackage = (opts: { directory: string }): string | undefined => {
     return undefined;
   }
 
-  const tarball = readdirSync(cwd).find((file) => file.endsWith('.tgz'));
-
-  return tarball === undefined ? undefined : join(cwd, tarball);
+  return PackedTarball.of({ directory: cwd, output: packed.stdout });
 };
 
 interface IManifest {

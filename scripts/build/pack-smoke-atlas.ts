@@ -6,9 +6,10 @@
  * dependency the workspace hoists but the manifest never declared - the gate `bun test` cannot see.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { RepoTmp } from '@venizia/dev-configs/testing';
+import { PackedTarball } from './packed-tarball.ts';
 import { SmokeEnv } from './smoke-env.ts';
 
 const PACKAGE_DIRECTORY = resolve(import.meta.dir, '..', '..', 'packages', 'atlas');
@@ -98,13 +99,9 @@ const pack = (opts: { directory: string }): string => {
     fail(`bun pm pack exited ${packed.status}\n${packed.stderr}`);
   }
 
-  const tarball = readdirSync(opts.directory)
-    .filter(name => name.endsWith('.tgz'))
-    .map(name => join(opts.directory, name))
-    .sort()
-    .at(-1);
+  const tarball = PackedTarball.of({ directory: opts.directory, output: packed.stdout });
 
-  return tarball ?? fail(`no tarball produced in ${opts.directory}`);
+  return tarball ?? fail(`bun pm pack named no tarball in ${opts.directory}\n${packed.stdout}`);
 };
 
 const main = (): void => {
