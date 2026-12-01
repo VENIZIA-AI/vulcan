@@ -36,7 +36,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `rule-slots` | Every base rule slot receives a valid choice option in configuration | Provide an allowed choice in `.configs/vulcan.config.mts` under `rules` |
 | `skills` (shipped names) | Project skills avoid names reserved by shipped skills | Rename the colliding skill directory under `.agents/skills/` |
 | `make` | The project `Makefile` includes `vulcan.mk` and avoids shipped target names | Add the `-include` line or rename conflicting project make targets |
-| `adapters` | Generated files, settings and links match configuration; the `AGENTS.md` blocks are present and current | Run `bun node_modules/.bin/vulcan project sync` |
+| `adapters` | Generated files, settings and links match configuration | Run `bun node_modules/.bin/vulcan project sync` |
 | `manifest` | The local manifest, the atlas descriptor and its temporary copy match the project configuration | Run `bun node_modules/.bin/vulcan project sync` and commit the descriptor and the copy |
 | `changelog-folders` | A project with version folders under its changelog directory has a vulcan installed whose atlas reads them | Install the vulcan version the message names |
 | `tags` | Git tags matching `knowledge.atlas.tagPattern` resolve to declared packages | Declare the package, add an alias, or add the tag to `knowledge.atlas.ignoreTags` |
@@ -88,7 +88,7 @@ Full text of the rows that were shortened:
 - `file-layout`: a file name with a plural role (`user.helpers.ts`), a folder that mixes subfolders with loose source files, or a source file over `check.layout.maxLines`, that `.configs/vulcan/layout/baseline.json` does not hold. What the baseline holds is one note.
 - `mcp` fix: use the entry the warning shows; ignore `/.mcp.json` or run `vulcan project sync` at the top level; run `vulcan project sync`.
 
-The `adapters` check reads the Atlas block and the rules block of `AGENTS.md`. The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment. The `mcp` check looks at `.mcp.json` only when a chosen agent reads it, and a release refuses when git lists the file as untracked and not ignored. A `commit-hook` fix for a hook in the `core.hooksPath` folder is the same line. The `profile` fix for a tracked file is `git rm --cached .agents/local/profile.json`. The `local` checks are described in [local](#local).
+A missing or out-of-date Atlas or rules block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line, a note that never fails. The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment. The `mcp` check looks at `.mcp.json` only when a chosen agent reads it, and a release refuses when git lists the file as untracked and not ignored. A `commit-hook` fix for a hook in the `core.hooksPath` folder is the same line. The `profile` fix for a tracked file is `git rm --cached .agents/local/profile.json`. The `local` checks are described in [local](#local).
 
 ### config
 
@@ -126,6 +126,8 @@ $ bun node_modules/.bin/vulcan project doctor
   [rule-ids] .agents/rules.md: V-Z-99 is not a base rule - give the extension a bare ID
 vulcan project doctor: 1 violation(s)
 ```
+
+When the ID belongs to a rule pack the project does not follow, the message is `<id> is in the <pack> pack - add '<pack>' to agent.packs in the config`.
 
 ### rule-slots
 
@@ -211,7 +213,7 @@ $ bun node_modules/.bin/vulcan project doctor
 vulcan project doctor: 1 violation(s)
 ```
 
-When the file is absent, the check reports `missing - run 'bun node_modules/.bin/vulcan project sync' and commit it`.
+When the file is absent, the check reports, for a committed file, `missing - run 'bun node_modules/.bin/vulcan project sync' and commit it`; for the local manifest it is `missing - run 'bun node_modules/.bin/vulcan project sync'`.
 
 ### tags
 
@@ -254,7 +256,7 @@ vulcan project doctor: 1 violation(s)
 ```
 
 For workspaces without declared packages, the file column is the configuration file.
-The check reports `package.json declares workspaces but the config lists no packages - add packages: [{ dir, name, path }] in release order`.
+The check reports `package.json declares workspaces but the config lists no packages and none could be derived - give each workspace member a package.json with a name, or add packages: [{ dir, name, path }] in release order`.
 
 ### agents
 
@@ -270,15 +272,14 @@ vulcan project doctor: 1 violation(s)
 
 A `backend`, `frontend` or `shared` folder of `layout` missing from `package.json` workspaces (`<folder>/*`, `<folder>/**`, the `./` forms and any glob that matches a package there, such as `frontends/*/*`, all count), or a package outside every listed folder, triggers this check. A folder listed under `project.layout.other` need not be a workspace, and a package under it is allowed, so a project can declare its layout while keeping documentation, third-party code or tests outside the sides; a package under no listed folder is still reported. Projects without `layout` skip it.
 
-The following output drops the lines that belong to other checks:
+The following sample shows just one message from this check, with every other line left out:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [apps] package.json: project.layout.frontend 'web' is not in package.json workspaces - add 'web/*'
   [apps] .configs/vulcan.config.mts: package core-api lives at apps/core-api, outside every layout folder (services, web)
 ```
 
-Retired packages are not checked.
+Retired packages are not checked. A library package (type `lib`) does not have to sit in a layout folder; a workspace glob has to cover its folder.
 
 ### mcp
 
@@ -389,7 +390,7 @@ The same folder set in the local file is reported against it:
 Six results share the name `local`.
 
 - **tmp too deep (warning):** the project's tmp folder (`.agents/tmp` under the project path) is too deep for a browser. Chrome and Chromium put a socket below the temp folder, a socket path is 107 characters at most on Linux (104 on macOS, which this check does not count), and past that the browser exits with `Socket path too long`. The warning names the folder, the length and the longest project path that fits. Fix: set `common.local.tmp` to a short folder of the project and run `vulcan project sync`, or check the project out at a shorter path.
-- **tmp still too deep (failure):** `common.local.tmp` names a folder whose browser socket path is still over 107 characters (the checkout path plus the folder plus the longest socket name). Fix: use a shorter folder name or a shorter checkout path.
+- **tmp still too deep (failure):** `common.local.tmp` names a folder whose browser socket path is still over 107 characters (the checkout path plus the folder plus the longest socket name). Fix: use a shorter folder name or a shorter checkout path. The same check of `common.local.tmp` also fails when that folder is a layout folder, holds one, or sits inside one, and when git tracks files in it.
 - **stray entries (warning):** one or more entries directly under `.agents/local/` are not a folder of the layout, a file VULCAN writes or a browser's scratch folder. The warning counts them, gives their size and names the first ten. Nothing removes them. Fix: put scratch in `tmp/`, what you keep in `reports/`, what one agent keeps for itself in `agents/<name>/`, and a script the team relies on in the tracked tree.
 - **owner reply off in the shell (note):** `VULCAN_OWNER_REPLY=off` is set in the shell that runs `doctor`, so sessions started from it get no owner shape card and no profile card. Fix: unset it in a shell the owner works in; a started session gets it on its own command line only.
 - **owner reply off in the settings (warning):** `.claude/settings.json` or `.claude/settings.local.json` sets `VULCAN_OWNER_REPLY=off` in `env`, so every session of the project gets no owner shape card and no profile card. Fix: remove it from `env`.
@@ -422,7 +423,7 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-`path` is a glob relative to the repo root, `types` limits the entry to some types (`private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`) and `reason` is required. A kind that the entry does not name still warns. The count is a note, not a warning, so a project that acknowledged everything still prints a plain OK: `2 files acknowledged in doctor.privateValues.acknowledged`. An entry that covers no value at all (a folder that is gone, a kind no file holds) is a warning, because a stale or broad entry would quietly cover files added later. There is no comment that silences a line. Only regular files are read: a submodule, a link to a folder and a link to a file are skipped and never followed.
+`path` is a glob relative to the repo root, `types` limits the entry to some types (`private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`) and `reason` is required. A kind that the entry does not name still warns. The count is a note, not a warning, so a project that acknowledged everything still prints a plain OK: `2 files acknowledged in check.doctor.privateValues.acknowledged`. An entry that covers no value at all (a folder that is gone, a kind no file holds) is a warning, because a stale or broad entry would quietly cover files added later. There is no comment that silences a line. Only regular files are read: a submodule, a link to a folder and a link to a file are skipped and never followed.
 
 ### file-layout
 
