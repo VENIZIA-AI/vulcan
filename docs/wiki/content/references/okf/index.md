@@ -5,8 +5,20 @@ description: Validate, generate and inspect the coverage of knowledge bundles in
 
 # okf
 
-`okf` manages knowledge bundles in Open Knowledge Format (OKF) v0.2.
-You run commands through `vulcan okf <command>`. Run it at the project root: it reads `.configs/vulcan.config.mts` of the current folder, and without that file `okf` stops with the error `okf: no project config`.
+`okf` manages knowledge bundles in Open Knowledge Format (OKF) v0.2. Read this page when you create or maintain a bundle and want to validate it, refresh its generated content, or see how well it covers the source code.
+
+Run every command through `vulcan okf <command>` from the project root. `okf` reads `.configs/vulcan.config.mts` of the current folder. Without that file, `okf` stops with ``okf: no project config - run through `vulcan okf` ``.
+
+## Quick start
+
+To validate the bundle against the OKF v0.2 conformance rules:
+
+```text
+$ bun node_modules/.bin/vulcan okf check
+check: OK - OKF v0.2 - 2 files, 1 concepts
+```
+
+## Commands
 
 | Command | What it does | Exit codes |
 |---|---|---|
@@ -15,21 +27,7 @@ You run commands through `vulcan okf <command>`. Run it at the project root: it 
 | `vulcan okf gen` | Regenerate source-derived pages, regions, and contents lists | `0` (success), `1` (generation failure) |
 | `vulcan okf coverage [--min <n>]` | Report source coverage and evaluate coverage threshold gates | `0` (pass), `1` (gate failure, project error, bad frontmatter), `2` (invalid `--min`) |
 
-Running an invalid command or omitting the command prints usage and exits with code `2`.
-
-To run the basic conformance check:
-
-```text
-$ bun node_modules/.bin/vulcan okf check
-check: OK - OKF v0.2 - 2 files, 1 concepts
-```
-
-To run conformance checks with house rules:
-
-```text
-$ bun node_modules/.bin/vulcan okf check --strict
-check: OK - OKF v0.2 + house rules - 2 files, 1 concepts
-```
+An invalid command, or no command at all, prints usage and exits with code `2`.
 
 ## The bundle
 
@@ -51,7 +49,6 @@ okf_version: "0.2"
 Facts about demo-app, in the Open Knowledge Format. Rules live in `../rules.md`.
 ```
 
-The scaffold comment line is not shown in the index sample.
 Nested `index.md` files in subdirectories must not carry frontmatter.
 
 ### Concept files
@@ -112,9 +109,17 @@ check: N warning(s):
 To enforce house rules on top of OKF conformance, pass `--strict`.
 House style rules run over every markdown file in the bundle, index and log included.
 
+```text
+$ bun node_modules/.bin/vulcan okf check --strict
+check: OK - OKF v0.2 + house rules - 2 files, 1 concepts
+```
+
 `check --strict` enforces eight groups of house rules:
 
-1. Broken links: Every markdown link target in concept prose must resolve to an existing concept in the bundle:
+1. Broken links: the check covers every markdown file of the bundle, `index.md` and `log.md` included.
+   It checks only link targets that end in `.md` and have no URL scheme.
+   Each such target must point at a file that exists in the bundle:
+
    - `<file>: broken link -> <target>.md`
 
    When concepts fail to load, link checking is skipped and prints to standard error:
@@ -129,7 +134,8 @@ House style rules run over every markdown file in the bundle, index and log incl
 
    The brand rule fires only when the brand is all capitals of 2+ letters (for example VULCAN).
    It rejects the title-case spelling.
-   The brand comes from `knowledge.okf.brand` (default: root package name unscoped and upper-cased).
+   The brand comes from `knowledge.okf.brand`.
+   By default it is the root package name with the npm scope and a trailing `-workspace` removed, in capitals.
 
 3. Structural coverage: Every directory matched by a coverage axis must have a concept or resource mapping:
    - `coverage: <section>/<name> has no concept (<section>/<name>.md)`
@@ -152,17 +158,18 @@ House style rules run over every markdown file in the bundle, index and log incl
    freshness: <path> is stale - run `vulcan okf gen`
    ```
 
-6. Contents lists: Long agent-read files must have fresh contents lists:
+6. Contents lists: A file that needs a contents list must have a fresh one:
 
    ```text
    contents: <file> has no fresh contents list - run `vulcan okf gen`
    ```
 
-   The check covers every bundle `.md` file except `log.md`, generated files, and renderer-owned pages.
-   It also checks entries in `knowledge.okf.contents.files`.
-   The check fails only for files over 100 lines that need a contents list.
+   The check covers every `.md` file of the bundle except the root `log.md`, generated files, and files a renderer writes, plus the files in `knowledge.okf.contents.files` (default `AGENTS.md` and `.agents/rules.md`).
+   A file gets a list when it is over 100 lines and has `##` headings.
+   The check fails when a list is missing or out of date.
+   It also fails when a file that no longer needs a list still has one.
 
-7. Changelog declarations: Dated changelog entries (`YYYY-MM-DD-*.md`) under `knowledge.changelogs` must satisfy package rules:
+7. Changelog declarations: Dated changelog entries (`YYYY-MM-DD-*.md`) and the `log.md` of a version folder named `X.Y.Z` under `knowledge.changelogs` must satisfy package rules:
    - `changelog: <path>: the frontmatter is not valid YAML (<error>)`
    - `changelog: <path> names '<name>', not a declared package's npm name`
    - `changelog: <path>: release '<release>' is not '<declared npm name>@<version>'`
@@ -176,15 +183,30 @@ House style rules run over every markdown file in the bundle, index and log incl
 
    The check runs only when `knowledge.changelogs` is set. A `release:` override lists the tags with `git tag --list`, so `git` must be on the `PATH` and the tags must be in the clone.
 
-8. Code in the wiki: The fenced `ts`, `tsx`, `js`, `jsx`, `mts` and `mjs` blocks of every page under `knowledge.wiki`, changelogs excluded, follow the code rules, because a reader copies them:
+8. Code in the wiki: The fenced `ts`, `tsx`, `typescript`, `js`, `jsx`, `javascript`, `mts`, `cts` and `mjs` blocks of every page under `knowledge.wiki` follow the code rules.
+   Changelogs are excluded.
+   A reader copies these examples, so the rules apply to them:
    - `docs-code: <file>:<line>: an explicit cast (<as ...>) - parse or narrow the value instead (V-C-10)`
-   - `docs-code: <file>:<line>: any or AnyType as a type - type it, or take unknown and narrow it`
+   - ``docs-code: <file>:<line>: `any` or `AnyType` as a type - type it, or take unknown and narrow it``
+   - ``docs-code: <file>:<line>: `AnyType` is imported or exported - type the value, or take unknown and narrow it``
    - `docs-code: <file>:<line>: a conditional spread - build the object, then assign the optional key`
    - `docs-code: <file>:<line>: a string-literal union - a const class and its value type (V-C-08)`
 
-   `as const`, `import { A as B }`, `export { A as B }` and `import * as ns` are not casts. Strings, template literals and comments are taken out before the rules run, so an `as` in a SQL template, a JSDoc comment or prose is not read, and neither is anything outside a fence. The check scans the code rather than parsing it, because an example is often a fragment; code inside a `${}` of a template is still code.
+   `as const`, `import { A as B }`, `export { A as B }` and `import * as ns` are not casts.
+   The check takes strings, template literals and comments out before the rules run.
+   An `as` in a SQL template, a JSDoc comment or prose is therefore not read.
+   Anything outside a fence is not read either.
+   The check scans the code rather than parsing it, because an example is often a fragment.
+   Code inside a `${}` of a template is still code.
 
-   Two kinds of content are left out: a page that carries the note a generator writes (a blockquote that starts `Generated` and ends `do not edit.`, as `vulcan atlas api gen` writes), and everything between `<!-- okf:generated:<id> start -->` and `end` markers. For a signature a page quotes from the source, wrap it in `<!-- docs-code: off -->` and `<!-- docs-code: on -->`. The marker is for a quoted source signature, never an example: the check prints every page that uses it with a count (`check: docs-code off - 3 region(s) in 2 page(s): <page> (2), ...`), and warns about an off region that holds a function body, a call or a statement (`docs-code: <file>:<line>: a docs-code off region holds a function body - off is for a quoted source signature, never an example`).
+   Two kinds of content are left out:
+   - a page that carries the note a generator writes. The note is a blockquote that starts `Generated` and ends `do not edit.`, as `vulcan atlas api gen` writes.
+   - everything between `<!-- okf:generated:<id> start -->` and `end` markers.
+
+   To quote a source signature on a page, wrap it in `<!-- docs-code: off -->` and `<!-- docs-code: on -->`.
+   The marker is for a quoted source signature, never an example.
+   The check prints every page that uses it with a count (`check: docs-code off - 3 region(s) in 2 page(s): <page> (2), ...`), but only when the check passes.
+   It also warns about an off region that holds a function body or a statement (`docs-code: <file>:<line>: a docs-code off region holds a function body - off is for a quoted source signature, never an example`).
 
    The same run prints warnings, which never fail it, about the shape of the tables of the wiki:
    - `docs-table: <file>:<line>: a cell of <n> characters (over 120) - a heading and a short table, or a list`
@@ -206,7 +228,7 @@ gen: wrote .agents/knowledge/reference/makefile-targets.md
 
 1. Whole files: Writes pages registered in `knowledge.okf.renderers` (by default under `reference/`).
 2. Managed regions: Replaces content between `<!-- okf:generated:<id> start -->` and `<!-- okf:generated:<id> end -->` registered in `knowledge.okf.regions`.
-3. Contents lists: Inserts contents lists into files over 100 lines that need one (`knowledge.okf.contents.files`).
+3. Contents lists: `gen` writes contents lists for the same set of files the strict check covers, not only the files in `knowledge.okf.contents.files`. A file gets a list when it is over 100 lines and has `##` headings.
 
 As files are written or skipped, `gen` reports its actions:
 
@@ -228,7 +250,7 @@ When `knowledge.okf.renderers` and `knowledge.okf.regions` are empty and no cont
 gen: nothing configured - knowledge.okf.renderers and knowledge.okf.regions are empty; add a renderer to knowledge.okf.renderers in the vulcan config (built in: source-map, makefile-targets, binding-keys, packages-table)
 ```
 
-Contents lists default to `AGENTS.md` and `.agents/rules.md`.
+By default, `knowledge.okf.contents.files` is `AGENTS.md` and `.agents/rules.md`.
 To configure built-in or custom renderers, see [okf renderers](/references/okf/renderers).
 
 ## coverage
@@ -270,7 +292,8 @@ When structural coverage falls below `<n>`, the command exits with code `1`:
 coverage gate FAILED: structural 80% < 90%
 ```
 
-Code `1` also indicates a coverage axis matching no directory (a project error), or bad bundle frontmatter.
+Code `1` also reports a project error or bad bundle frontmatter.
+A project error is a coverage axis that matches no directory, or an axis left with no directory by exclusions or denylists.
 When `<n>` is missing or not a finite number, the command exits with code `2`:
 
 ```text
@@ -281,21 +304,9 @@ For an invalid value, the message shows `got "<value>"`.
 
 ### Coverage axes
 
-You define structural coverage axes under `knowledge.okf.coverage` in `.configs/vulcan.config.mts`.
-Each axis globs directories under the repository root:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | Section name and concept directory prefix |
-| `path` | `string` | none | Directory glob pattern relative to repository root |
-| `exclude` | `string[]` | `[]` | Globs from repository root excluded from this axis |
-| `denylist` | `string[]` | `[]` | Directory names excluded from this axis |
-
-The global `knowledge.okf.denylist` lists directory names excluded across every axis.
-An axis item is covered when a concept exists at `/<name>/<directory>.md`.
-An item is also covered when a concept declares a matching `resource:` value.
-The covering `resource:` value is the directory path from the repository root.
-To configure renderer coverage rows, see [okf renderers](/references/okf/renderers).
+You set the coverage axes under `knowledge.okf.coverage` in `.configs/vulcan.config.mts`.
+Each axis matches the source directories that need a concept.
+See [okf renderers](/references/okf/renderers#coverage-axes) for how to define them.
 
 ## make targets
 
@@ -307,6 +318,17 @@ The shared Makefile at `packages/cli/base/make/vulcan.mk` defines four `okf-*` t
 | `make okf-check-strict` | okf-check plus the house rules: links, style, coverage, freshness |
 | `make okf-gen` | Regenerate the generated pages and regions of the knowledge bundle |
 | `make okf-coverage` | Report how much of the code the knowledge bundle covers |
+
+## When a command fails
+
+Every command signals failure through its exit code, and messages print to standard error.
+
+- ``okf: no project config - run through `vulcan okf` ``: `okf` found no `.configs/vulcan.config.mts` in the current folder. Run the command through `vulcan okf` from the project root.
+- Exit code `2`: the command was invalid or missing, or `--min` was missing or not a finite number. The usage text or the `--min` message says which.
+- Exit code `1` from `check`: a conformance error, or with `--strict` a house-rule violation. The problems are listed under [check](#check).
+- Exit code `1` from `gen`: an error stopped `gen`. When the error is a failed renderer or broken region markers, `gen` has not written any file.
+- Exit code `1` from `coverage`: the gate failed, or there is a project error or bad frontmatter. See [Threshold gates](#threshold-gates).
+- A message that ends in ``- run `vulcan okf gen` ``: the generated content or contents list is out of date. Run `vulcan okf gen`.
 
 ## See also
 
