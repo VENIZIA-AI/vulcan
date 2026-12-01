@@ -6,7 +6,10 @@ description: Configure built-in and custom renderers, managed regions, sections,
 # okf renderers
 
 okf generates reference documents and managed markdown blocks from source code.
-You configure okf through the `okf` object in `.configs/vulcan.config.mts`.
+This page shows how to configure that generation.
+Use it when you want generated reference pages, managed regions, coverage axes, or contents lists in your bundle.
+
+You configure okf under the `knowledge.okf` key in `.configs/vulcan.config.mts`.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -17,7 +20,7 @@ You configure okf through the `okf` object in `.configs/vulcan.config.mts`.
 | `contents` | `object` | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
 | `brand` | `string` | root package name, unscoped, upper-cased | How the project's name is written in prose |
 
-To configure okf features, export an `okf` section in `.configs/vulcan.config.mts`:
+To configure okf features, export okf settings under `knowledge` in `.configs/vulcan.config.mts`:
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -40,13 +43,22 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
+## Run generation
+
+To write the configured pages and regions, run `vulcan okf gen`:
+
+```text
+$ bun node_modules/.bin/vulcan okf gen
+gen: wrote .agents/knowledge/reference/makefile-targets.md
+```
+
 ## Built-in renderers
 
 okf ships four built-in renderers:
 
 | Id | Writes | Collects from | Options |
 |---|---|---|---|
-| `source-map` | Whole page (`reference/source-map.md`) | `packages/*/src` subsystems and source files | `path`, `seeAlso` |
+| `source-map` | Whole page (`reference/source-map.md`) | The subsystems and source files of each package's `src` folder | `path`, `seeAlso` |
 | `makefile-targets` | Whole page (`reference/makefile-targets.md`) | Root make database targets, prerequisites, and descriptions | `path`, `seeAlso` |
 | `binding-keys` | Whole page (`reference/binding-keys.md`) | Source file configured in `options.source` | `source` (required), `path`, `description`, `seeAlso` |
 | `packages-table` | Managed region only | Package manifests and directories | None |
@@ -62,11 +74,12 @@ Because `binding-keys` requires `options.source`, configure it using the object 
 
 ### source-map
 
-`source-map` documents packages from the top-level `packages` key.
+`source-map` documents packages from the `project.packages` key of the config.
 It skips retired entries and missing directories.
-When no `packages` list is configured, it falls back to every directory under `packages/`.
-The top-level `knowledge.okf.denylist` drops packages too.
-For each package, it scans package directories under `packages/*/src` and counts source files.
+When no `project.packages` list is configured, it falls back to every directory under `packages/`.
+A package whose directory name is listed in `knowledge.okf.denylist` is left out too.
+For each package, it reads the `src` folder and counts source files.
+A package without a `src` folder is left out.
 Subsystems named `__tests__` or with zero files are left out.
 Rows sort by file count.
 
@@ -79,9 +92,11 @@ Rows sort by file count.
 
 `makefile-targets` runs `make -pRrq` and reads make's own database.
 It requires `make` on `PATH`.
+It fails with an error if `make` fails or is missing.
 It lists generated targets too.
 Descriptions come first from `make help` rows in `make/help.mk`, then from a `target: ## description` line.
-It fails with an error if `make` fails or is missing.
+When the project root has no `Makefile`, the page lists no targets.
+There is no error.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -97,6 +112,9 @@ Because `binding-keys` requires `options.source`, declare it using the object fo
 ```ts
 { id: 'binding-keys', options: { source: 'packages/kernel/src/keys.ts' } }
 ```
+
+When the file named by `options.source` does not exist, the page lists no keys.
+There is no error.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -146,13 +164,6 @@ When you omit `seeAlso`, okf appends a default link if that concept exists in th
 
 If you provide an explicit `seeAlso` string, okf prints your text as given.
 
-To run generation, run `vulcan okf gen`:
-
-```text
-$ bun node_modules/.bin/vulcan okf gen
-gen: wrote .agents/knowledge/reference/makefile-targets.md
-```
-
 ## Your own renderer
 
 To declare a custom renderer, provide an object in `knowledge.okf.renderers`:
@@ -183,6 +194,7 @@ Only `id` and `collect` are required.
 - `coverage`: Reports facts to `vulcan okf coverage`. Its signature is `({ facts }) => { name, count }`.
 
 The `context` object provides repository paths, source scanners, and formatting helpers:
+
 - `context.root`: Absolute path to the repository root.
 - `context.bundle`: Absolute path to the knowledge bundle directory.
 - `context.options`: Options object declared in configuration.
@@ -258,6 +270,7 @@ For example, the `packages-table` region uses these markers:
 ```
 
 If markers are malformed, okf halts with an error:
+
 - Missing markers: a region is missing its markers (`okf: <file>: managed region '<id>' is missing its markers - add <start> and <end>`).
 - Duplicate start marker: `okf: <file>: managed region '<id>' is malformed - a duplicate start marker`.
 - Duplicate end marker: `okf: <file>: managed region '<id>' is malformed - a duplicate end marker`.
@@ -283,6 +296,7 @@ Each axis verifies that source directories have corresponding concept documents 
 | `denylist` | `string[]` | `[]` | Directory base names dropped from this axis only |
 
 A directory item is covered when either condition holds:
+
 - A concept exists at `/<name>/<directory>.md`.
 - Any concept declares the item directory in its frontmatter `resource:` property.
 
@@ -299,28 +313,7 @@ If exclusions or denylists remove all matched directories, okf also reports a pr
 coverage: axis '<name>' (<path>) has no directory left after exclude/denylist
 ```
 
-To inspect coverage, run `vulcan okf coverage`:
-
-```text
-$ bun node_modules/.bin/vulcan okf coverage
-
-COVERAGE - 2 curated concepts
-
-STRUCTURAL  (target 100% - one curated concept each)
-
-REFERENCE  (advisory - generated)
-  make targets    14      generated
-
-KNOWLEDGE TYPES  (Diátaxis / arc42)
-  Reference:1  Concept:1
-  how-to (Playbook) 0  (target >= 1)  <- gap
-  tutorial 0  (target 1)  <- gap
-  glossary 0  (target 1)  <- gap
-
-structural: 0/0  100%
-```
-
-The shown outputs come from a project with only `makefile-targets` configured and no coverage axes.
+To run the coverage report, see [okf coverage](/references/okf/#coverage).
 Structural gaps fail under `vulcan okf check --strict`.
 
 ## Contents lists
@@ -342,7 +335,7 @@ A file with no `##` headings gets no list even over 100 lines.
 When a file contains 100 lines or fewer, okf writes no contents list and removes existing contents markers.
 
 okf checks curated bundle markdown files and configured `contents.files`.
-The skip rules (`log.md`, `generated:` files, renderer-owned pages) apply to bundle files only, not to `contents.files` entries.
+The skip rules (the root `log.md`, `generated:` files, renderer-owned pages) apply to bundle files only, not to `contents.files` entries.
 
 okf places the contents list immediately after frontmatter and the `# ` document title:
 
@@ -357,16 +350,26 @@ okf places the contents list immediately after frontmatter and the `# ` document
 
 Under `vulcan okf check --strict`, missing or stale contents lists fail verification.
 
-Known limit: for some headings the anchor of a list link differs from GitHub's. Three cases are known.
-A double-backtick code span keeps its inner padding as hyphens at the ends of the anchor.
-`[text][label]` with no label definition is read as a link, so the anchor holds only `text`.
-A tag-like word outside a code span, such as `<T>`, stays in the anchor.
+Known limit: for some headings the anchor of a list link differs from GitHub's.
+Three cases are known:
+
+- A double-backtick code span keeps its inner padding as hyphens at the ends of the anchor.
+- `[text][label]` with no label definition is read as a link, so the anchor holds only `text`.
+- A tag-like word outside a code span, such as `<T>`, stays in the anchor.
 
 ## brand
 
-`knowledge.okf.brand` is how the project's name is written in prose. When it is all capitals of two letters or more, `okf check --strict` flags its title-case spelling, and lifted `package.json` descriptions take the brand spelling.
+`knowledge.okf.brand` is how the project's name is written in prose.
+When the brand is all capitals and has two letters or more, `okf check --strict` flags its title-case spelling.
+The `packages-table` region copies each description from the package's `package.json` and, in the copied text, replaces the title-case spelling of the name with the brand.
 
-If you omit it, okf derives the brand from the root `package.json`: it strips the npm scope and a `-workspace` suffix, then upper-cases the result. The brand falls back to the directory name when `package.json` has no name.
+If you omit it, okf derives the brand from the root `package.json`:
+
+- It strips the npm scope.
+- It strips a `-workspace` suffix.
+- It upper-cases the result.
+
+The brand falls back to the directory name when `package.json` has no name.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
