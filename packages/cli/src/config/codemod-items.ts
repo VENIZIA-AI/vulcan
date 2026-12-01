@@ -91,7 +91,7 @@ export class CodemodItemReader {
 
         if (inner === undefined || 'reason' in inner) {
           return {
-            reason: `\`project\` is not an object literal the codemod can open${inner === undefined ? '' : `: ${inner.reason}`}`,
+            reason: `\`project\` is not an object literal the codemod can open: ${inner === undefined ? ConfigFormat.placeOf({ source, node: property }) : inner.reason}`,
           };
         }
 
@@ -105,8 +105,7 @@ export class CodemodItemReader {
         if (literal === undefined) {
           if (has('okf') || has('atlas')) {
             return {
-              reason:
-                '`knowledge` is not an object literal and `okf` or `atlas` has to join it: write `knowledge` as a literal first',
+              reason: `${ConfigFormat.placeOf({ source, node: property })}: \`knowledge\` is not an object literal and \`okf\` or \`atlas\` has to join it: write \`knowledge\` as a literal first`,
             };
           }
 
@@ -133,8 +132,7 @@ export class CodemodItemReader {
 
         if (layout === true) {
           return {
-            reason:
-              '`doctor` has a `layout` key: it is `check.layout` now; move it out of `doctor` by hand, then run the codemod',
+            reason: `${ConfigFormat.placeOf({ source, node: property })}: \`doctor\` has a \`layout\` key: it is \`check.layout\` now; move it out of \`doctor\` by hand, then run the codemod`,
           };
         }
 
@@ -160,7 +158,9 @@ export class CodemodItemReader {
       const place = PLACE[key];
 
       if (place === undefined) {
-        return { reason: `\`${key}\` is not a key of the config: fix it first (a typo?)` };
+        return {
+          reason: `${ConfigFormat.placeOf({ source, node: property })}: a key the config does not have: fix it first (a typo?)`,
+        };
       }
 
       items.push({
@@ -209,14 +209,14 @@ export class CodemodItemReader {
 
       if (literal === undefined) {
         return {
-          reason: `\`${group}\` is not an object literal: it is a module or a variable already`,
+          reason: `${ConfigFormat.placeOf({ source, node: property })}: a group is not an object literal: it is a module or a variable already`,
         };
       }
 
       const inner = CodemodItemReader.innerItems({ typescript, source, literal });
 
       if ('reason' in inner) {
-        return { reason: `in \`${group}\`: ${inner.reason}` };
+        return { reason: inner.reason };
       }
 
       items.push(...inner.items.map((entry) => ({ group, ...entry })));
@@ -279,7 +279,9 @@ export class CodemodItemReader {
     // An object on one line (`{ key: 'ACME' }`) has no lines to carry comments: each property becomes a line of its own.
     if (!literalText.includes('\n')) {
       if (/\/\/|\/\*/.test(literalText)) {
-        return { reason: 'an object on one line holds a comment: put each key on its own line' };
+        return {
+          reason: `${ConfigFormat.placeOf({ source: opts.source, node: opts.literal })}: an object on one line holds a comment: put each key on its own line`,
+        };
       }
 
       return {
@@ -359,7 +361,7 @@ export class CodemodItemReader {
     source: TSourceFile;
     property: TObjectElement;
     rename?: string;
-  }): { body: string; identifier?: string } {
+  }): { body: string; identifier?: string; place?: string } {
     const { typescript, source, property } = opts;
     const text = source.text.slice(property.getStart(source), property.end);
     const identifier = typescript.isShorthandPropertyAssignment(property)
@@ -367,7 +369,10 @@ export class CodemodItemReader {
       : typescript.isPropertyAssignment(property) && typescript.isIdentifier(property.initializer)
         ? property.initializer.text
         : undefined;
-    const idPart = identifier === undefined ? {} : { identifier };
+    const idPart =
+      identifier === undefined
+        ? {}
+        : { identifier, place: ConfigFormat.placeOf({ source, node: property }) };
 
     if (opts.rename === undefined) {
       return { body: text, ...idPart };

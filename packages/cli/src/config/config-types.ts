@@ -51,7 +51,9 @@ export class ConfigTypesCodemod {
         isReverse: opts.isReverse,
       });
 
-      notes.push(...result.notes.map((note) => `${path}: ${note}`));
+      const suffix = result.text === text ? '' : CodemodConstants.LINE_BEFORE_RUN;
+
+      notes.push(...result.notes.map((note) => `${note}${suffix}`));
 
       if (result.text !== text) {
         changes.push({ path, text: result.text });

@@ -148,9 +148,12 @@ export default {
   });
 
   test('refuses a spread, a computed key, a default export that is not an object, and keys sharing a line', () => {
-    expect(
-      reasonOf({ text: 'const base = {};\nexport default {\n  ...base,\n  name: "x",\n};\n' }),
-    ).toContain('spread (`...base`)');
+    const spreading = reasonOf({
+      text: 'const base = {};\nexport default {\n  ...base,\n  name: "x",\n};\n',
+    });
+
+    expect(spreading).toContain('.configs/vulcan.config.mts line 3: the object has a spread');
+    expect(spreading).not.toContain('base');
     expect(reasonOf({ text: "export default {\n  ['na' + 'me']: 'x',\n};\n" })).toContain(
       'computed key',
     );
@@ -158,9 +161,10 @@ export default {
       'not an object literal',
     );
     expect(reasonOf({ text: 'export const config = {};\n' })).toContain('no `export default`');
-    expect(reasonOf({ text: 'export default {\n  rules: {}, name: "x",\n};\n' })).toContain(
-      '`rules` shares its line with `name`',
-    );
+    const shared = reasonOf({ text: 'export default {\n  rules: {}, name: "x",\n};\n' });
+
+    expect(shared).toContain('.configs/vulcan.config.mts line 2: a key shares its line with');
+    expect(shared).not.toContain('rules');
     expect(reasonOf({ text: 'export default { rules: {}, name: "x" };\n' })).toContain(
       'the line of `{`',
     );
@@ -312,9 +316,18 @@ describe('a grouped file', () => {
     expect(formatted({ text: module })).toContain('agent: claude');
     expect(
       reasonOf({ text: 'export default {\n  project: { key: "A", name: "a" },\n};\n' }),
-    ).toContain('in `project`: the first key is on the line of `{`');
+    ).toContain('in `project`: .configs/vulcan.config.mts: the first key is on the line of `{`');
     expect(reasonOf({ text: spread })).toContain('in `project`');
     expect(reasonOf({ text: spread })).toContain('spread');
+  });
+
+  test('a refusal inside a group names the file and the group, but no line: the top keys have moved by then', () => {
+    const text =
+      'export default {\n  agent: {\n    list: [],\n  },\n  project: {\n    key: "A",\n    ...rest,\n  },\n};\n';
+    const reason = reasonOf({ text });
+
+    expect(reason).toContain('in `project`: .configs/vulcan.config.mts: the object has a spread');
+    expect(reason).not.toMatch(/ line \d/);
   });
 
   test('the inner orders list every key of every group, and nothing the group does not have', () => {

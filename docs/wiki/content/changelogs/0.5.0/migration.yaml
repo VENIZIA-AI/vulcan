@@ -391,3 +391,13 @@ flow-one-reminder:
     steps:
       - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync` again.'
   data: 'No line of the log is rewritten; the lines the removed hooks wrote are read as before.'
+config-groups-refuses-loss:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config codemod config-groups .` (it writes nothing without `--write`). If it refuses, open the file and line it names.'
+      - 'Move the comment above a key, or put the imported value in the config by hand. Run it again with `--write` and read the diff.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`. It writes the result without these checks, so read the diff.'

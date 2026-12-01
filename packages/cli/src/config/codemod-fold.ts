@@ -1,7 +1,10 @@
 import { posix } from 'node:path';
 import { CodemodConstants } from './common/index.ts';
+import { ConfigFormat } from './format.ts';
 import type { TExportDeclaration, TSourceFile, TTypeScript } from './format.ts';
 import { ConfigTypeRewriter } from './config-types-rewrite.ts';
+
+type TStatement = TSourceFile['statements'][number];
 
 /** The modules of an old split the codemod folds into the groups, and why one cannot be folded or replaced. */
 export class CodemodFoldReader {
@@ -15,20 +18,8 @@ export class CodemodFoldReader {
     );
   }
 
-  private static outsideReason(opts: { path: string }): string {
-    return `${posix.normalize(opts.path)} is not under ${CodemodConstants.MODULES_DIRECTORY}/: the codemod folds and deletes only files there; put its value in the config by hand, or move the file there`;
-  }
-
-  /** The line (1-based) and the first words of a statement: what a refusal names. */
-  private static whereOf(opts: {
-    source: TSourceFile;
-    statement: { getStart: (s: TSourceFile) => number; getText: (s: TSourceFile) => string };
-  }): string {
-    const { line } = opts.source.getLineAndCharacterOfPosition(
-      opts.statement.getStart(opts.source),
-    );
-
-    return `line ${line + 1}: \`${opts.statement.getText(opts.source).split('\n')[0].slice(0, 70)}\``;
+  private static outsideReason(opts: { from: string }): string {
+    return `${opts.from}: it names a file that is not under ${CodemodConstants.MODULES_DIRECTORY}/: the codemod folds and deletes only files there; put its value in the config by hand, or move the file there`;
   }
 
   /**
@@ -42,6 +33,8 @@ export class CodemodFoldReader {
     read: (path: string) => string | undefined;
     path: string;
     name: string;
+    /** The place of the statement that names `path`. */
+    from: string;
     folded: Set<string>;
     /** The files followed only for what they re-export. */
     barrels: Set<string>;
@@ -50,13 +43,15 @@ export class CodemodFoldReader {
     const { typescript } = opts;
 
     if (!CodemodFoldReader.isContained({ path: opts.path })) {
-      return { reason: CodemodFoldReader.outsideReason({ path: opts.path }) };
+      return { reason: CodemodFoldReader.outsideReason({ from: opts.from }) };
     }
 
     const text = opts.read(opts.path);
 
     if (text === undefined || opts.depth > 3) {
-      return { reason: `${opts.path} is not readable, so its value cannot be moved` };
+      return {
+        reason: `${opts.from}: it names a file that is not readable, so its value cannot be moved`,
+      };
     }
 
     const source = typescript.createSourceFile(
@@ -77,7 +72,10 @@ export class CodemodFoldReader {
         statement.exportClause.elements.some((element) => element.name.text === opts.name),
     );
 
-    const follow = (from: string): { text: string; comment: string } | { reason: string } => {
+    const follow = (next: {
+      path: string;
+      statement: TStatement;
+    }): { text: string; comment: string } | { reason: string } => {
       // A file that only re-exports (an index): nothing else may live in it.
       const stray = source.statements.find(
         (statement) =>
@@ -87,20 +85,26 @@ export class CodemodFoldReader {
 
       if (stray !== undefined) {
         return {
-          reason: `${opts.path} has more than re-exports (${CodemodFoldReader.whereOf({ source, statement: stray })}): folding the modules would lose it`,
+          reason: `${ConfigFormat.placeOf({ source, node: stray })}: a statement besides re-exports: folding the modules would lose it`,
         };
       }
 
       opts.folded.add(opts.path);
       opts.barrels.add(opts.path);
 
-      return CodemodFoldReader.moduleValue({ ...opts, path: from, depth: opts.depth + 1 });
+      return CodemodFoldReader.moduleValue({
+        ...opts,
+        path: next.path,
+        from: ConfigFormat.placeOf({ source, node: next.statement }),
+        depth: opts.depth + 1,
+      });
     };
 
     if (exporting !== undefined && typescript.isExportDeclaration(exporting)) {
-      return follow(
-        CodemodFoldReader.targetOf({ typescript, path: opts.path, statement: exporting }),
-      );
+      return follow({
+        path: CodemodFoldReader.targetOf({ typescript, path: opts.path, statement: exporting }),
+        statement: exporting,
+      });
     }
 
     for (const statement of source.statements) {
@@ -120,7 +124,7 @@ export class CodemodFoldReader {
 
       if (stray !== undefined || statement.declarationList.declarations.length !== 1) {
         return {
-          reason: `${opts.path} holds more than the type import and \`${opts.name}\` (${CodemodFoldReader.whereOf({ source, statement: stray ?? statement })}): another export, a local name or a statement would be lost, so it is not folded; move that out by hand first`,
+          reason: `${ConfigFormat.placeOf({ source, node: stray ?? statement })}: the module holds more than the type import and the value the config takes: another export, a local name or a statement would be lost, so it is not folded; move that out by hand first`,
         };
       }
 
@@ -143,33 +147,41 @@ export class CodemodFoldReader {
     }
 
     const stars = CodemodFoldReader.starTargets({ typescript, source, path: opts.path });
-    const outside = stars.find((path) => !CodemodFoldReader.isContained({ path }));
+    const outside = stars.find(({ path }) => !CodemodFoldReader.isContained({ path }));
 
     if (outside !== undefined) {
-      return { reason: CodemodFoldReader.outsideReason({ path: outside }) };
+      return {
+        reason: CodemodFoldReader.outsideReason({
+          from: ConfigFormat.placeOf({ source, node: outside.statement }),
+        }),
+      };
     }
 
-    const providers = stars.flatMap((path) => {
-      const origins = CodemodFoldReader.originsOf({ ...opts, path, seen: new Set([opts.path]) });
+    const providers = stars.flatMap((star) => {
+      const origins = CodemodFoldReader.originsOf({
+        ...opts,
+        path: star.path,
+        seen: new Set([opts.path]),
+      });
 
-      return origins.length === 0 ? [] : [{ path, origins }];
+      return origins.length === 0 ? [] : [{ ...star, origins }];
     });
 
     if (new Set(providers.flatMap((provider) => provider.origins)).size > 1) {
       return {
-        reason: `${opts.path} gets \`${opts.name}\` from more than one \`export *\` (${providers.map((provider) => provider.path).join(', ')}): name the one you mean`,
+        reason: `${providers.map((provider) => ConfigFormat.placeOf({ source, node: provider.statement })).join(', ')}: the value comes from more than one \`export *\`: name the one you mean`,
       };
     }
 
     // Several indexes may reach the one module that declares the name: each is followed, so each is folded.
-    const [value] = providers.map((provider) => follow(provider.path));
+    const [value] = providers.map((provider) => follow(provider));
 
     if (value !== undefined) {
       return value;
     }
 
     return {
-      reason: `${opts.path} does not export \`${opts.name}\` as a value the codemod can read`,
+      reason: `${opts.path}: no value the codemod can read is exported under the name the config imports`,
     };
   }
 
@@ -189,19 +201,24 @@ export class CodemodFoldReader {
     );
   }
 
-  /** The files the `export * from` statements of a module name. */
+  /** The files the `export * from` statements of a module name, each with its statement. */
   private static starTargets(opts: {
     typescript: TTypeScript;
     source: TSourceFile;
     path: string;
-  }): string[] {
+  }): { path: string; statement: TStatement }[] {
     const { typescript } = opts;
 
     return opts.source.statements.flatMap((statement) =>
       typescript.isExportDeclaration(statement) &&
       statement.moduleSpecifier !== undefined &&
       statement.exportClause === undefined
-        ? [CodemodFoldReader.targetOf({ typescript, path: opts.path, statement })]
+        ? [
+            {
+              path: CodemodFoldReader.targetOf({ typescript, path: opts.path, statement }),
+              statement,
+            },
+          ]
         : [],
     );
   }
@@ -265,7 +282,7 @@ export class CodemodFoldReader {
     }
 
     return CodemodFoldReader.starTargets({ typescript, source, path }).flatMap((target) =>
-      CodemodFoldReader.originsOf({ ...opts, path: target, seen }),
+      CodemodFoldReader.originsOf({ ...opts, path: target.path, seen }),
     );
   }
 
@@ -299,13 +316,13 @@ export class CodemodFoldReader {
           statement.exportClause !== undefined &&
           !typescript.isNamedExports(statement.exportClause)
         ) {
-          return `${path} uses \`export * as\` (${CodemodFoldReader.whereOf({ source, statement })}): the name would be lost, so nothing is written`;
+          return `${ConfigFormat.placeOf({ source, node: statement })}: an \`export * as\`: the name would be lost, so nothing is written`;
         }
 
         const target = CodemodFoldReader.targetOf({ typescript, path, statement });
 
         if (!opts.folded.has(target)) {
-          return `${path} re-exports ${target}, which this run does not fold: its exports would be lost, so nothing is written`;
+          return `${ConfigFormat.placeOf({ source, node: statement })}: a re-export of a file this run does not fold: its exports would be lost, so nothing is written`;
         }
       }
     }
@@ -328,7 +345,7 @@ export class CodemodFoldReader {
 
     const { typescript } = opts;
     const source = typescript.createSourceFile(
-      'index.mts',
+      `${CodemodConstants.MODULES_DIRECTORY}/index.mts`,
       opts.text,
       typescript.ScriptTarget.Latest,
       true,
@@ -356,7 +373,7 @@ export class CodemodFoldReader {
         statement.exportClause === undefined ||
         !typescript.isNamedExports(statement.exportClause)
       ) {
-        return `${CodemodConstants.MODULES_DIRECTORY}/index.mts has more than re-exports (${CodemodFoldReader.whereOf({ source, statement })}): it would be replaced, so it is left: merge it by hand`;
+        return `${ConfigFormat.placeOf({ source, node: statement })}: a statement besides re-exports: the file would be replaced, so it is left: merge it by hand`;
       }
 
       const unknown = statement.exportClause.elements.find(
@@ -364,7 +381,7 @@ export class CodemodFoldReader {
       );
 
       if (unknown !== undefined) {
-        return `${CodemodConstants.MODULES_DIRECTORY}/index.mts exports \`${unknown.name.text}\`, which this run does not fold: it would be lost, so nothing is written`;
+        return `${ConfigFormat.placeOf({ source, node: unknown })}: an export this run does not fold: it would be lost, so nothing is written`;
       }
     }
 

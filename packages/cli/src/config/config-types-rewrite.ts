@@ -1,4 +1,5 @@
 import { CodemodConstants } from './common/index.ts';
+import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 
 const PACKAGE = '@venizia/vulcan';
@@ -49,7 +50,7 @@ interface IFileNames {
   bindings: IImportBinding[];
   references: IReference[];
   /** The names the file declares, or imports from another module. */
-  declared: Set<string>;
+  declared: Map<string, TNode>;
   exported: Set<string>;
   namespaceImports: Set<string>;
   notes: string[];
@@ -58,7 +59,7 @@ interface IFileNames {
 export interface IRewrite {
   text: string;
   count: number;
-  /** What the file says that is left as written, one line each, without the path. */
+  /** What is left as written, one line each: the place and the kind, never the words of the file. */
   notes: string[];
 }
 
@@ -175,14 +176,21 @@ export class ConfigTypeRewriter {
     const found: IFileNames = {
       bindings: [],
       references: [],
-      declared: new Set(),
+      declared: new Map(),
       exported: new Set(),
       namespaceImports: new Set(),
       notes: [],
     };
     const isPackage = (node: TNode | undefined): boolean =>
       node !== undefined && typescript.isStringLiteral(node) && node.text === PACKAGE;
-    const quote = (node: TNode): string => `\`${node.getText(source).split('\n')[0]}\``;
+    const place = (node: TNode): string => ConfigFormat.placeOf({ source, node });
+    // The first declaration of a name is the one a refusal points to.
+
+    const declare = (name: string, node: TNode): void => {
+      if (!found.declared.has(name)) {
+        found.declared.set(name, node);
+      }
+    };
 
     const keyOf = (node: TNode): string | undefined => {
       const access = node.parent.parent;
@@ -216,15 +224,19 @@ export class ConfigTypeRewriter {
         const isOurs = isPackage(node.moduleSpecifier);
 
         if (clause?.name !== undefined) {
-          found.declared.add(clause.name.text);
+          declare(clause.name.text, clause.name);
         }
 
         if (named !== undefined && typescript.isNamespaceImport(named)) {
-          (isOurs ? found.namespaceImports : found.declared).add(named.name.text);
+          if (isOurs) {
+            found.namespaceImports.add(named.name.text);
+          } else {
+            declare(named.name.text, named.name);
+          }
         } else if (named !== undefined && typescript.isNamedImports(named)) {
           for (const element of named.elements) {
             if (!isOurs) {
-              found.declared.add(element.name.text);
+              declare(element.name.text, element.name);
               continue;
             }
 
@@ -257,7 +269,7 @@ export class ConfigTypeRewriter {
               found.exported.add(name);
             } else if (isPackage(node.moduleSpecifier) && old.has(name)) {
               found.notes.push(
-                `${quote(node)} is a re-export of ${name}: rename it by hand, with the files that read it`,
+                `${place(node)}: a re-export of ${name}: rename it by hand, with the files that read it`,
               );
             }
           }
@@ -270,7 +282,9 @@ export class ConfigTypeRewriter {
         const argument = node.argument;
 
         if (typescript.isLiteralTypeNode(argument) && isPackage(argument.literal)) {
-          found.notes.push(`${quote(node)} reads a type through import(): check its name by hand`);
+          found.notes.push(
+            `${place(node)}: it reads a type through import(): check its name by hand`,
+          );
         }
       } else if (typescript.isTypeReferenceNode(node)) {
         refer(node.typeName);
@@ -292,7 +306,7 @@ export class ConfigTypeRewriter {
         node.name !== undefined &&
         typescript.isIdentifier(node.name)
       ) {
-        found.declared.add(node.name.text);
+        declare(node.name.text, node.name);
       }
 
       typescript.forEachChild(node, visit);
@@ -303,7 +317,7 @@ export class ConfigTypeRewriter {
     for (const { local, member, node } of found.references) {
       if (member !== undefined && found.namespaceImports.has(local) && old.has(member.text)) {
         found.notes.push(
-          `\`${local}.${member.text}\` is read through \`import * as ${local}\`: rename it by hand (${quote(node.parent)})`,
+          `${place(node)}: ${member.text} is read through \`import * as\`: rename it by hand`,
         );
       }
     }
@@ -325,9 +339,13 @@ export class ConfigTypeRewriter {
       (name) => names.bindings.filter((binding) => binding.imported === name).length > 1,
     );
 
+    const place = (node: TNode | undefined): string => ConfigFormat.placeOf({ source, node });
+
     if (twice !== undefined) {
+      const [, second] = names.bindings.filter((binding) => binding.imported === twice);
+
       return {
-        refusal: `the file imports ${twice} twice, so nothing of it is changed: keep one import, then run the codemod again`,
+        refusal: `${place(second?.specifier)}: the file imports ${twice} twice, so nothing of it is changed: keep one import, then run the codemod again`,
       };
     }
 
@@ -386,20 +404,20 @@ export class ConfigTypeRewriter {
         replace(member.node, renamed);
       } else if (!done.has(member.text)) {
         notes.push(
-          `\`${namespace?.local}.${member.text}\` is not a group type this codemod knows: check it by hand`,
+          `${place(member.node)}: a member that is not a group type this codemod knows: check it by hand`,
         );
       }
     }
 
     const binding = of(wholeBefore);
     const uses = binding === undefined ? [] : bare(binding.local);
-    const flatKey = opts.isReverse
+    const flatUse = opts.isReverse
       ? undefined
-      : uses.map((use) => use.indexed).find((key) => key !== undefined && !GROUP_KEYS.has(key));
+      : uses.find((use) => use.indexed !== undefined && !GROUP_KEYS.has(use.indexed));
 
-    if (flatKey !== undefined) {
+    if (flatUse !== undefined) {
       return {
-        refusal: `\`${binding?.local}['${flatKey}']\` reads a key of the flat shape, so nothing of the file is changed: run \`config-groups\` first, which retypes it`,
+        refusal: `${place(flatUse.node)}: a key of the flat shape is read, so nothing of the file is changed: run \`config-groups\` first, which retypes it`,
       };
     }
 
@@ -434,7 +452,7 @@ export class ConfigTypeRewriter {
 
     if (exported !== undefined) {
       return {
-        refusal: `the file exports ${exported.local} again, so nothing of it is changed: rename it by hand, with the files that read it`,
+        refusal: `${place(exported.specifier)}: the file exports ${exported.imported} again, so nothing of it is changed: rename it by hand, with the files that read it`,
       };
     }
 
@@ -446,11 +464,13 @@ export class ConfigTypeRewriter {
       names.declared.has(name),
     );
 
-    return taken === undefined
-      ? { spans, notes }
-      : {
-          refusal: `the file has its own ${taken}, so nothing of it is changed: rename it, then run the codemod again`,
-        };
+    if (taken === undefined) {
+      return { spans, notes };
+    }
+
+    return {
+      refusal: `${place(names.declared.get(taken))}: a declaration takes a name the codemod needs, so nothing of the file is changed: rename it, then run the codemod again`,
+    };
   }
 
   /** A specifier with its comma, or the whole import when it is the only one. */

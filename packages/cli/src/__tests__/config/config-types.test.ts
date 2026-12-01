@@ -298,15 +298,18 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
     const cases: [string, string][] = [
       [`export type { VulcanConfig } from ${PACKAGE};\n`, 're-export'],
       [`export type T = import(${PACKAGE}).TFlatConfig;\n`, 'import('],
-      [`import type * as v from ${PACKAGE};\nexport type T = v.TFlatConfig;\n`, 'v.TFlatConfig'],
+      [
+        `import type * as v from ${PACKAGE};\nexport type T = v.TFlatConfig;\n`,
+        'TFlatConfig is read through',
+      ],
       [`import type { VulcanConfig } from ${PACKAGE};\nexport type { VulcanConfig };\n`, 'exports'],
       [
         `import type { VulcanConfig } from ${PACKAGE};\ntype VulcanConfigType = 1;\nexport default {} satisfies VulcanConfig;\n`,
-        'VulcanConfigType',
+        'a declaration takes a name the codemod needs',
       ],
       [
         `import type { VulcanConfig } from ${PACKAGE};\nexport type T = VulcanConfig.Other;\n`,
-        'VulcanConfig.Other',
+        'not a group type this codemod knows',
       ],
     ];
 
@@ -315,7 +318,9 @@ export const claude = {} satisfies NonNullable<VulcanConfig['claude']>;
 
       expect(result.changes, text).toEqual([]);
       expect(result.notes.join('\n'), text).toContain(expected);
-      expect(result.notes[0], text).toStartWith(`${CONFIG}: `);
+      expect(result.notes[0], text).toStartWith(`${CONFIG} line `);
+      expect(result.notes.join('\n'), text).not.toContain('v.TFlatConfig');
+      expect(result.notes.join('\n'), text).not.toContain('VulcanConfig.Other');
     }
   });
 });

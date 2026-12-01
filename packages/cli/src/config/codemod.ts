@@ -1,7 +1,8 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
-import { CodemodConstants, ConfigConstants, ConfigKeyOrder } from './common/index.ts';
-import type { TCodemodResult } from './common/index.ts';
+import { CodemodConstants, ConfigKeyOrder } from './common/index.ts';
+import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { CodemodItemReader } from './codemod-items.ts';
+import { CodemodLossReader } from './codemod-loss.ts';
 import { CodemodOutputBuilder } from './codemod-output.ts';
 import { ConfigFormat } from './format.ts';
 import type { TTypeScript } from './format.ts';
@@ -35,7 +36,7 @@ export class ConfigCodemod {
 
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const source = typescript.createSourceFile(
-      ConfigConstants.FILE,
+      CodemodConstants.CONFIG_PATH,
       text,
       typescript.ScriptTarget.Latest,
       true,
@@ -96,9 +97,59 @@ export class ConfigCodemod {
             suffix: cut.suffix,
           });
 
-    return result.ok
+    const planned = result.ok
       ? ConfigCodemod.withTypeNames({ typescript, result, read: opts.read })
       : result;
+
+    if (!planned.ok) {
+      return planned;
+    }
+
+    const broken = ConfigCodemod.syntaxRefusal({ typescript, text, changes: planned.changes });
+
+    if (broken !== undefined) {
+      return { ok: false, reason: broken };
+    }
+
+    const loss = CodemodLossReader.reasonOf({
+      typescript,
+      read: opts.read,
+      changes: planned.changes,
+    });
+
+    return loss === undefined ? planned : { ok: false, reason: loss };
+  }
+
+  /** Why a planned file must not be written: the config already has a syntax error, or the file would have one. */
+  private static syntaxRefusal(opts: {
+    typescript: TTypeScript;
+    text: string;
+    changes: IFileChange[];
+  }): string | undefined {
+    const { typescript } = opts;
+
+    for (const change of opts.changes) {
+      const planned =
+        change.text === undefined
+          ? undefined
+          : ConfigFormat.syntaxErrorOf({ typescript, text: change.text, fileName: change.path });
+
+      if (planned === undefined) {
+        continue;
+      }
+
+      const own = ConfigFormat.syntaxErrorOf({
+        typescript,
+        text: opts.text,
+        fileName: CodemodConstants.CONFIG_PATH,
+      });
+
+      return own === undefined
+        ? `${change.path} would have a syntax error (line ${planned.line} of the planned file): fix the config by hand (a comment before a comma?), then run the codemod again`
+        : `${CodemodConstants.CONFIG_PATH} line ${own.line}: a syntax error: fix it, then run the codemod again`;
+    }
+
+    return undefined;
   }
 
   /** The result with the type names of this release: in every file it writes, and in the modules it keeps. */
@@ -136,7 +187,10 @@ export class ConfigCodemod {
         text: change.text,
       });
 
-      notes.push(...rewrite.notes.map((note) => `${change.path}: ${note}`));
+      const changed = rewrite.text === change.text ? '' : CodemodConstants.LINE_BEFORE_RUN;
+      const suffix = written.has(change.path) ? CodemodConstants.LINE_OF_PLANNED : changed;
+
+      notes.push(...rewrite.notes.map((note) => `${note}${suffix}`));
 
       if (written.has(change.path)) {
         return [{ path: change.path, text: rewrite.text }];

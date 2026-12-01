@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 import { CodemodItemReader } from './codemod-items.ts';
 import { ConfigConstants, ConfigKeyOrder, CodemodConstants } from './common/index.ts';
 import type { ICodemodItem, IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigFormat } from './format.ts';
 import type { TSourceFile, TTypeScript } from './format.ts';
 import { CodemodFoldReader } from './codemod-fold.ts';
 import { ConfigTypeRewriter } from './config-types-rewrite.ts';
@@ -223,21 +224,20 @@ export class CodemodOutputBuilder {
     if (blockText !== undefined && !/^\s*const apps = /m.test(blockText)) {
       return {
         ok: false,
-        reason:
-          'the `vulcan:apps` block does not declare `const apps`: fix the block by hand, then run the codemod again',
+        reason: `${ConfigFormat.placeOf({ source, node: { getStart: () => markerStart } })}: the \`vulcan:apps\` block does not declare \`const apps\`: fix the block by hand, then run the codemod again`,
       };
     }
 
     if (others.length > 0) {
       return {
         ok: false,
-        reason: `the file has a statement besides imports and \`export default\` (\`${others[0].getText(source).split('\n')[0].slice(0, 60)}\`): move it by hand before the groups become modules`,
+        reason: `${ConfigFormat.placeOf({ source, node: others[0] })}: a statement besides imports and \`export default\`: move it by hand before the groups become modules`,
       };
     }
 
     const bindings = new Map<
       string,
-      { statement: string; specifier: string; name: string; isConfigType: boolean }
+      { statement: string; place: string; specifier: string; name: string; isConfigType: boolean }
     >();
 
     for (const statement of imports) {
@@ -262,6 +262,7 @@ export class CodemodOutputBuilder {
       for (const name of names) {
         bindings.set(name, {
           statement: statement.getText(source),
+          place: ConfigFormat.placeOf({ source, node: statement }),
           specifier,
           name,
           isConfigType: ConfigTypeRewriter.isTypeImport({ typescript, statement }),
@@ -294,13 +295,14 @@ export class CodemodOutputBuilder {
           read: opts.opts.read,
           path: posix.join(ConfigConstants.DIRECTORY, binding.specifier),
           name: binding.name,
+          from: binding.place,
           folded,
           barrels,
           depth: 0,
         });
 
         if ('reason' in value) {
-          return { ok: false, reason: `\`${item.key}\`: ${value.reason}` };
+          return { ok: false, reason: `${item.place}: ${value.reason}` };
         }
 
         foldedNames.add(binding.name);
@@ -387,8 +389,7 @@ export class CodemodOutputBuilder {
     if (blockText !== undefined && !written.includes('project')) {
       return {
         ok: false,
-        reason:
-          'the `vulcan:apps` block has no `project` group to sit in: add `project: { ... }` that reads it, then run the codemod again',
+        reason: `${ConfigFormat.placeOf({ source, node: { getStart: () => markerStart } })}: the \`vulcan:apps\` block has no \`project\` group to sit in: add \`project: { ... }\` that reads it, then run the codemod again`,
       };
     }
 

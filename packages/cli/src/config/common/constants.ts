@@ -204,6 +204,9 @@ export class CodemodConstants {
   static readonly LINE_WIDTH = 100;
 
   static readonly CONFIG_PATH = `${ConfigConstants.DIRECTORY}/${ConfigConstants.FILE}`;
+  /** What ends a note whose line is not the one the file has after the run: which text the line counts in. */
+  static readonly LINE_OF_PLANNED = ' (a line of the planned file, before its type names change)';
+  static readonly LINE_BEFORE_RUN = ' (a line of the file before this run)';
   static readonly MODULES_DIRECTORY = `${ConfigConstants.DIRECTORY}/vulcan`;
   /** The modules a split writes (the groups and the earlier names), which can hold a part of the config whether it imports them or not. */
   static readonly STANDARD_MODULE_PATHS: readonly string[] = [
