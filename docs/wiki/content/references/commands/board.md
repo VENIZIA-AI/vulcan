@@ -5,7 +5,13 @@ description: Fold the agent event log, and GitHub or GitLab when gh or glab can 
 
 # vulcan board show
 
-`vulcan board show` shows what your coding agents are doing as one HTML file: each flow, whose turn it is, its current step, and what waits for you. It reads the [event log](/references/commands/event) of the project. When `gh` can read the repository it adds the pull requests, their checks and their reviews; a project on GitLab sets [`provider`](/references/configuration/#board-provider) and gets merge requests, approvals, pipelines and commits through `glab`. It writes the file and prints its path. Nothing is posted or changed anywhere else.
+`vulcan board show` shows what your coding agents are doing as one HTML file: each flow, whose turn it is, its current step, and what waits for you.
+
+It reads the [event log](/references/commands/event) of the project. When `gh` can read the repository it adds the pull requests, their checks and their reviews.
+
+A project on GitLab sets [`provider`](/references/configuration/#board-provider) and gets merge requests, approvals, pipelines and commits through `glab`.
+
+The command writes the file and prints its path. Nothing is posted or changed anywhere else.
 
 ```text
 $ bun node_modules/.bin/vulcan board show --open
@@ -25,13 +31,28 @@ vulcan board serve [--port <n>] [--open] [--since <date>] [--dir <events folder>
 
 - `--out`: The file to write. Default `.agents/local/reports/board.html`, relative to the project.
 - `--open`: Open the file in your browser when it is written (`xdg-open`, `open` or `explorer.exe`).
-- `--since`: Read events and pull requests changed at or after this date, such as `2026-11-03` or `2026-11-03T09:00:00Z`. Default: the last 7 days. A flow with a stated state that is open, or has a line since then, keeps its state, heading and steps however old, as long as the log keeps them (30 days by default). From before the date the page reads only the newest work order and, of each such flow, its newest `flow` line and the line that states its state when that is another one.
+- `--since`: Read events and pull requests changed at or after this date, such as `2026-11-03` or `2026-11-03T09:00:00Z`.
+  - Default: the last 7 days.
+  - A flow with a stated state that is open, or has a line since then, keeps its state, heading and steps however old, as long as the log keeps them (30 days by default).
+  - From before the date the page reads only the newest work order and, of each such flow, its newest `flow` line and the line that states its state when that is another one.
 - `--dir`: The events folder. Default: `board.events.dir` of the config, else `.agents/local/events`.
 - `--repo`: A repository, `owner/name`; on GitLab a project path of any depth, `group/sub/name`. Repeat it to read several, such as three repositories on one board. Default on GitHub: the repository `gh` finds for the project folder (`gh repo view`). Default on GitLab: the project of `git remote get-url origin`, used only when its host is the configured `board.provider.host`. When none is found, the host is skipped with a note.
 - `--no-github`: Do not read GitHub, or GitLab when `board.provider.type` is `gitlab`.
 - `--port`: `serve` only: the port to listen on. Default `4317`; `0` takes any free port.
 
-Exit codes: `0` written, or `serve` stopped with Ctrl+C; `1` the file cannot be written, or `serve` cannot start; `2` bad input (an unknown date, a `--repo` that is not `owner/name` or a longer project path, an unknown flag, or a flag that takes one value given twice, `--port` outside `serve` or not a number from 0 to 65535, `--out` with `serve`). The flags `--open`, `--no-github` and `--repo` may be repeated.
+Exit codes:
+
+- `0` written, or `serve` stopped with Ctrl+C
+- `1` the file cannot be written, or `serve` cannot start
+- `2` bad input:
+  - an unknown date
+  - a `--repo` that is not `owner/name` or a longer project path
+  - an unknown flag
+  - a flag that takes one value given twice
+  - `--port` outside `serve` or not a number from 0 to 65535
+  - `--out` with `serve`
+
+The flags `--open`, `--no-github` and `--repo` may be repeated.
 
 Run in a subfolder, it uses the project of that folder, as [vulcan event](/references/commands/event) does. A shared `board.events.dir` gives the page the events of every project that writes to it.
 
@@ -45,24 +66,60 @@ board: serving; press Ctrl+C to stop. If your browser does not open vulz-board.v
 http://vulz-board.venizia.ai.localhost:4317/?t=4f0c2a9e8b7d41c6a5e3f1d2b0a98c77
 ```
 
-It prints one line on stdout, the address with this run's token; open that address. The name is `vulz-board.venizia.ai.localhost` by default, or the project's own [`board.page.hostname`](#names-logo-and-faces). A browser resolves any name that ends in `.localhost` to your own machine by itself ([RFC 6761](https://www.rfc-editor.org/rfc/rfc6761)), so no DNS entry or hosts file is needed. A line on stderr gives the same address with `127.0.0.1`, for a browser that does not resolve `.localhost` names. Chrome and Firefox load it here, over IPv4 (the server listens on `127.0.0.1` only, and neither tries `::1` first); Edge is documented to; Safari is NOT VERIFIED. When the port is busy it takes a free one and says so on stderr. Ctrl+C or SIGTERM stops it with exit code 0. GitHub is read at most once a minute, whatever the log does. The header says `live`; when the stream drops it says `disconnected, retrying`, keeps showing the board and reconnects with a growing wait (1 s, 2 s, 4 s, up to 30 s). A snapshot over 20 MB is not sent, and the header says to reload. `serve` refuses to start (exit code 1, with the reason on stderr) when the log cannot be read at start; if a later read fails, the page keeps the last board and one line on stderr says why.
+It prints one line on stdout, the address with this run's token; open that address. The name is `vulz-board.venizia.ai.localhost` by default, or the project's own [`board.page.hostname`](#names-logo-and-faces). A browser resolves any name that ends in `.localhost` to your own machine by itself ([RFC 6761](https://www.rfc-editor.org/rfc/rfc6761)), so no DNS entry or hosts file is needed. A line on stderr gives the same address with `127.0.0.1`, for a browser that does not resolve `.localhost` names. Chrome and Firefox load it here, over IPv4 (the server listens on `127.0.0.1` only, and neither tries `::1` first); Edge is documented to; Safari is NOT VERIFIED. When the port is busy it takes a free one and says so on stderr. Ctrl+C or SIGTERM stops it with exit code 0.
 
-**Start it with the session.** On your own machine, `{ "board": { "serve": { "autoStart": true } } }` in `.agents/local/profile.json` (not committed, like `board.events.dir`: one person's choice must not start a listener on a teammate's machine) makes the `SessionStart` hook start `vulcan board serve --port 4317` from the project's own `node_modules`, when `board.events.log` is on and no VULCAN board already answers there. The hook asks the port with one short `GET`: a VULCAN board answers every refusal with an `x-vulcan-board` header, so something else on the port is left alone, with one line in the log and on the hook's stderr. It never waits for the board. The server gets a trimmed environment (`PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`): no session id, actor or key. An explicit `--port` is strict: if the port is busy the server exits with `board: cannot serve`, so two sessions that start in the same moment leave one board and no orphan on another port (without `--port`, a busy port still falls back to a free one). The output, which holds the address with this run's token, goes to `.agents/tmp/board-serve.log` (readable by you only): open the address from there. The board does not stop with the session that started it. The port is always 4317 here. `vulcan project doctor` notes `autoStart` with the log off.
+GitHub is read at most once a minute, whatever the log does.
 
-**What protects it.** It listens on `127.0.0.1` only, with no flag to change that. Every request must carry the token of this run (128 random bits, new on each start, and never written to the event log; with `--open` it is also written for a few seconds to one file, see below), a `Host` of `127.0.0.1`, `localhost` or the configured name, each with the port, and, when the browser sends one, the same origin. Another `.localhost` name is refused: a page on `evil.localhost` cannot read the board. Anything else is refused with 403 and no body, so another web page or a DNS-rebinding page cannot read the board. Only `GET` is answered, on the page and the stream, and the server writes nothing of the project; with `--open` it writes one short-lived page, described below. The board is built by the same code as `vulcan board show`, so it runs `git config user.name` once at start and `gh` at most once a minute (not with `--no-github`). At most 8 pages can listen at once; a page that does not read what it is sent skips messages instead of piling them up. The page is served with a strict Content-Security-Policy, `no-store` and `no-referrer`.
+The header says `live`; when the stream drops it says `disconnected, retrying`, keeps showing the board and reconnects with a growing wait (1 s, 2 s, 4 s, up to 30 s). A snapshot over 20 MB is not sent, and the header says to reload.
 
-**What does not.** The token is in the address, so it is in the history of your browser. `--open` keeps it out of the argument list of the program that opens the browser (`xdg-open`, `open` or `explorer.exe`), which other users of the machine can read. That program is given the path of a small page instead, `index.html` in a new folder `board-open-<random>` of the project's tmp folder (`.agents/tmp` by default). The folder is made for you alone (mode 0700) and the page in it can be read only by you (mode 0600), so another user who can write to the tmp folder cannot put a page of their own under that name. The page sends the browser to the printed address, and the token is in it for a few seconds: the server removes the folder when the first request with the token arrives, after 15 seconds at most, and when it stops. A server that is killed instead of stopped leaves the folder behind; the next `--open` removes one older than a minute, and `vulcan project clean` removes it with the rest of the tmp folder. On Windows the mode bits are not applied: the folder takes the permissions of the project folder, so on a shared Windows machine keep the project in a folder only you can read. Any process of your own user can read your files and reach a local port too. The token stops other web pages; it does not stop your own processes.
+`serve` refuses to start (exit code 1, with the reason on stderr) when the log cannot be read at start; if a later read fails, the page keeps the last board and one line on stderr says why.
 
-**Tested on, and not.** Linux (kernel 7.0) with Bun 1.4.4 and Chrome driven over CDP by the repository's own test helper; the log was written by the Claude Code hooks and by `vulcan event add`. NOT VERIFIED (it cannot run here): macOS and Windows (`fs.watch` and the poll fallback behave differently), Firefox and Safari (`EventSource`), and logs written live by Codex, Cursor, Antigravity or pi (the log format is the same; not exercised against a running agent).
+**Start it with the session.** On your own machine, `{ "board": { "serve": { "autoStart": true } } }` in `.agents/local/profile.json` (not committed, like `board.events.dir`: one person's choice must not start a listener on a teammate's machine) makes the `SessionStart` hook start `vulcan board serve --port 4317` from the project's own `node_modules`, when `board.events.log` is on and no VULCAN board already answers there. The hook asks the port with one short `GET`: a VULCAN board answers every refusal with an `x-vulcan-board` header, so something else on the port is left alone, with one line in the log and on the hook's stderr. It never waits for the board.
+
+The server gets a trimmed environment (`PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`): no session id, actor or key.
+
+An explicit `--port` is strict: if the port is busy the server exits with `board: cannot serve`, so two sessions that start in the same moment leave one board and no orphan on another port (without `--port`, a busy port still falls back to a free one).
+
+The output, which holds the address with this run's token, goes to `.agents/tmp/board-serve.log` (readable by you only): open the address from there. The board does not stop with the session that started it. The port is always 4317 here.
+
+`vulcan project doctor` notes `autoStart` with the log off.
+
+**What protects it.** It listens on `127.0.0.1` only, with no flag to change that.
+
+Every request must carry the token of this run (128 random bits, new on each start, and never written to the event log; with `--open` it is also written for a few seconds to one file, see below), a `Host` of `127.0.0.1`, `localhost` or the configured name, each with the port, and, when the browser sends one, the same origin. Another `.localhost` name is refused: a page on `evil.localhost` cannot read the board. Anything else is refused with 403 and no body, so another web page or a DNS-rebinding page cannot read the board.
+
+Only `GET` is answered, on the page and the stream, and the server writes nothing of the project; with `--open` it writes one short-lived page, described below.
+
+The board is built by the same code as `vulcan board show`, so it runs `git config user.name` once at start and `gh` at most once a minute (not with `--no-github`).
+
+At most 8 pages can listen at once; a page that does not read what it is sent skips messages instead of piling them up. The page is served with a strict Content-Security-Policy, `no-store` and `no-referrer`.
+
+**What does not.** The token is in the address, so it is in the history of your browser. `--open` keeps it out of the argument list of the program that opens the browser (`xdg-open`, `open` or `explorer.exe`), which other users of the machine can read. That program is given the path of a small page instead, `index.html` in a new folder `board-open-<random>` of the project's tmp folder (`.agents/tmp` by default). The folder is made for you alone (mode 0700) and the page in it can be read only by you (mode 0600), so another user who can write to the tmp folder cannot put a page of their own under that name. The page sends the browser to the printed address, and the token is in it for a few seconds: the server removes the folder when the first request with the token arrives, after 15 seconds at most, and when it stops. A server that is killed instead of stopped leaves the folder behind; the next `--open` removes one older than a minute, and `vulcan project clean` removes it with the rest of the tmp folder. On Windows the mode bits are not applied: the folder takes the permissions of the project folder, so on a shared Windows machine keep the project in a folder only you can read.
+
+Any process of your own user can read your files and reach a local port too. The token stops other web pages; it does not stop your own processes.
+
+**Tested on, and not.** Linux (kernel 7.0) with Bun 1.4.4 and Chrome driven over CDP by the repository's own test helper.
+
+The log was written by the Claude Code hooks and by `vulcan event add`.
+
+NOT VERIFIED (it cannot run here):
+
+- macOS and Windows (`fs.watch` and the poll fallback behave differently)
+- Firefox and Safari (`EventSource`)
+- logs written live by Codex, Cursor, Antigravity or pi (the log format is the same; not exercised against a running agent)
 
 ## How a line becomes a flow
 
-An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item: it is one muted line under the groups, **Unsorted · n**, and opens a list of those events, newest first. A pull request is in the flow named by `Flow: VULZ-ACME-12` in its body or by a flow id part of its branch name, else in Unsorted. [A flow id](/references/commands/event#a-flow-id) says how the log finds it.
+An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item. It is one muted line under the groups, **Unsorted · n**, and opens a list of those events, newest first.
+
+A pull request is in the flow named by `Flow: VULZ-ACME-12` in its body or by a flow id part of its branch name, else in Unsorted. [A flow id](/references/commands/event#a-flow-id) says how the log finds it.
 
 - `commit`: a commit on the timeline.
 - `pr`: a pull request on the timeline (with `--ref merged:12` it is the merge).
 - `msg-sent`, `msg-received`: a message; a received one keeps its direction (`got a message from` the sender when its ref is `from:<sender>`).
-- `needs-owner`: an ask: the flow waits on you. Not when the Claude Code hook raised it (its `notification` field says which prompt, whatever the title); a line without that field is judged by its summary being the name of a prompt (`idle_prompt`, `permission_prompt`, `elicitation_dialog`, in any case): that is [agent plumbing](#agent-plumbing).
+- `needs-owner`: an ask: the flow waits on you.
+  - Not when the Claude Code hook raised it (its `notification` field says which prompt, whatever the title).
+  - A line without that field is judged by its summary being the name of a prompt (`idle_prompt`, `permission_prompt`, `elicitation_dialog`, in any case): that is [agent plumbing](#agent-plumbing).
 - `flow`: the flow's title, reason, steps and stated state (the heading of the flow). See [The title of a flow](#the-title-of-a-flow).
 - `decision` (`approve`, `park`, `reject`): your answer on a flow with no stated state. On a flow, state the answer with `vulcan flow set`.
 - `session-start`: the agents pane: working. Also [agent plumbing](#agent-plumbing). A `tool-tick` line written by an earlier release is read the same way until the log's age limit removes it; a `session-stop` line makes the agent idle in the agents pane.
@@ -70,11 +127,30 @@ An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-
 
 From GitHub: each pull request (including one closed without a merge), each finished check (pass or fail), each submitted review (changes requested counts as fail, every other state as pass), and the merge. One call per repository asks for the newest 30 pull requests; the note on stderr says how many of them changed since `--since`.
 
-From GitLab (`board: { provider: { type: 'gitlab' } }`): each merge request, each approval, each finished job of a pipeline (pass or fail), the merge or the close, and each commit of the default branch. A pipeline belongs to the merge request whose source branch is its ref, or whose ref is `refs/merge-requests/<iid>/head`; one on another branch, such as the default branch, belongs to no flow and is listed under Unsorted. A commit joins the flow named by a `Flow: <id>` line in its message. The lines come from `glab api` with GET only; `glab` must be installed and logged in to the host (`glab auth login --hostname <host>`), otherwise GitLab is skipped with a note and the board is built from the event log alone. At most 30 merge requests, 30 pipelines and 30 commits are asked for, and the jobs of the finished pipelines among the first 10 listed, which can be fewer than 10. An approval has no time of its own in GitLab, so it is shown at the time of the merge, the close, or the last update of the merge request.
+From GitLab (`board: { provider: { type: 'gitlab' } }`):
+
+- each merge request
+- each approval
+- each finished job of a pipeline (pass or fail)
+- the merge or the close
+- each commit of the default branch
+
+A pipeline belongs to the merge request whose source branch is its ref, or whose ref is `refs/merge-requests/<iid>/head`. One on another branch, such as the default branch, belongs to no flow and is listed under Unsorted. A commit joins the flow named by a `Flow: <id>` line in its message.
+
+The lines come from `glab api` with GET only. `glab` must be installed and logged in to the host (`glab auth login --hostname <host>`), otherwise GitLab is skipped with a note and the board is built from the event log alone. At most 30 merge requests, 30 pipelines and 30 commits are asked for, and the jobs of the finished pipelines among the first 10 listed, which can be fewer than 10. An approval has no time of its own in GitLab, so it is shown at the time of the merge, the close, or the last update of the merge request.
 
 ### The state of a flow
 
-A flow shows the state someone stated with [`vulcan flow set`](/references/commands/flow): **Needs you** (`ask`), **Doing**, **Waiting**, **To do**, **Done** or **Dropped**, with who stated it and how long ago. No other line changes it. A dropped flow is left out until the state filter asks for it; the done group keeps the last seven days. The **holder** is you while it asks; otherwise who stated `doing` last, else who stated the state. Of the lines older than the days shown only the two named under `--since` are read: a `doing` stated before them is not seen, and the line shown for a question may be a later one that repeats it (its time and author are those of the statement). While projects that share an events folder run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
+A flow shows the state someone stated with [`vulcan flow set`](/references/commands/flow): **Needs you** (`ask`), **Doing**, **Waiting**, **To do**, **Done** or **Dropped**, with who stated it and how long ago. No other line changes it.
+
+A dropped flow is left out until the state filter asks for it. The done group keeps the last seven days.
+
+The **holder** is you while it asks; otherwise who stated `doing` last, else who stated the state. Of the lines older than the days shown only the two named under `--since` are read, so:
+
+- a `doing` stated before them is not seen
+- the line shown for a question may be a later one that repeats it (its time and author are those of the statement)
+
+While projects that share an events folder run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
 
 A flow with no stated state is read from its lines, and the page says the state is a guess:
 
@@ -84,27 +160,79 @@ A flow with no stated state is read from its lines, and the page says the state 
 - **Done**: The pull request was merged, a `deploy` line was written, or a line was given status done. Work after it (a commit, a fix, a pull request) reopens the flow, but a pull request line that says it was closed does not.
 - **Doing**: Anything else.
 
-Its holder is you while it needs you; otherwise the actor of the last piece of work, or the named recipient of a later message (`--ref to:name`). The current step is the first one still open, such as `3: test (2/7)`: its number, its text, and its place among the steps. Steps and checks show their numbers, which [`flow set`](/references/commands/flow) uses.
+Its holder is you while it needs you; otherwise the actor of the last piece of work, or the named recipient of a later message (`--ref to:name`). The current step is the first one still open, such as `3: test (2/7)`: its number, its text and its place among the steps. Steps and checks show their numbers, which [`flow set`](/references/commands/flow) uses.
 
 ### The title of a flow
 
-The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done. Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
+The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done.
+
+Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
 
 ### The detail pane
 
-The right pane opens when you pick a flow or an agent, and closes with the cross or `Esc`. From the top, the pane of a flow shows: the title, a line with the flow id, the tracker id, the due day and the holder, the state with who stated it and the current step, **What it is** (the context of the newest `flow` line, and its apps), the **Steps** and **Acceptance checks** lists with their counts, what the flow waits for (the next step, else the question asked of you), and **Milestones**: when the flow was opened, decided, merged or deployed, newest first. The button **All events** lists every line of the flow, with the time, the actor, who it went to or came from, and what was done.
+The right pane opens when you pick a flow or an agent, and closes with the cross or `Esc`. From the top, the pane of a flow shows:
 
-A flow with only `flow` lines and no stated state shows **No work logged yet**, and its card says **No work yet** only when there is no step to show. The `flow` line is still listed under **All events**. Where a line came from is shown only when it changes how to read it (an estimated time, GitHub, GitLab); the tag of the tool that wrote it, such as `cli`, is not shown.
+- the title
+- a line with the flow id, the tracker id, the due day and the holder
+- the state with who stated it and the current step
+- **What it is** (the context of the newest `flow` line, and its apps)
+- the **Steps** and **Acceptance checks** lists with their counts
+- what the flow waits for (the next step, else the question asked of you)
+- **Milestones**: when the flow was opened, decided, merged or deployed, newest first
+
+The button **All events** lists every line of the flow, with the time, the actor, who it went to or came from, and what was done. A flow with only `flow` lines and no stated state shows **No work logged yet**, and its card says **No work yet** only when there is no step to show. The `flow` line is still listed under **All events**.
+
+Where a line came from is shown only when it changes how to read it (an estimated time, GitHub, GitLab). The tag of the tool that wrote it, such as `cli`, is not shown.
 
 The pane of an agent shows its newest five lines, its open pull requests and at most the newest five messages it has not replied to, each with its direction (`→` to, `←` from) and, when the receiver logged it, **delivered**; the heading counts all of them.
 
 ### Agent plumbing
 
-Session starts and stops, subagent starts and stops and a prompt the harness waits on are not work. By default the page leaves them out of the flows, the cards and the counts, and they never move a flow: an idle prompt does not make a flow wait for you. The button **Show all events** puts them back, as lines of agent activity and, for lines with no flow, in the **Unsorted** list; press it again to hide them. The choice is saved in the browser. A `needs-owner` line that someone wrote with a question stays visible, and still makes the flow wait for you.
+Session starts and stops, subagent starts and stops and a prompt the harness waits on are not work. By default the page leaves them out of the flows, the cards and the counts, and they never move a flow. An idle prompt does not make a flow wait for you.
+
+The button **Show all events** puts them back, as lines of agent activity and, for lines with no flow, in the **Unsorted** list. Press it again to hide them. The choice is saved in the browser. A `needs-owner` line that someone wrote with a question stays visible, and still makes the flow wait for you.
 
 ## What the page shows
 
-Three panes. On the left, **Agents**: the **Details** button in its header switches between a card per agent and a one-line row per agent (name, state and how long, the flow it works on, and a red dot when it asks you); the choice is kept in the browser. A card shows the state, what it is working on, its **Latest** line, the newest message it sent when that is not the latest line (a message shows once, under its sender), its open pull requests, the messages it has **not replied** to yet, and its role, model and harness when they are known. In the middle, **Work items**, in one of three views that a switch in the pane header picks and the browser keeps: **Cards**, the flows grouped by state, each card with its current step, who stated its state, what is happening now, how far its steps are, the people on it, the pull requests, the due day, its order number and what it waits for; **Compact**, the same groups with one line per flow (order, code, title, current step, steps done and the time of the last update); and **Table**, one row per flow with the columns order, code, title, current step, state, holder, steps, PR and CI, tokens, due day and last update. The order is one list ([`flow set --top`, `--after`, `--end`](/references/commands/flow#change-the-order)); the board numbers the flows to do or being done. The table starts with the open flows in that order, then the done and dropped ones, and flows that tie come with the ones that need you first and then the latest update first. Before the first move, the numbers an earlier release gave order the flows. A card and a compact line show the number small, before the code; a click on a column heading sorts by it, a second click the other way and a third goes back to that default order; a flow with nothing in that column stays last, and flows that tie keep the default order. The sort is kept in the browser with the view. Filters for the agent, the repository and the state, and the **Stale** pill, narrow all three views the same way; they sit on the same line as the view switch, and when the pane is narrow (the detail open, a phone) they fold into one **Filters** button that opens them as a panel or, on a phone, a sheet. Each state has one mark and colour in every view: a ringed dot for Needs you, a half-filled circle for Doing, a dashed circle for Waiting, an open circle for To do, a check for Done and a cross for Dropped. On the right, the **Detail** of the flow or the agent you picked. Picking an agent also narrows the work items to the flows it is on; pick it again to undo it. A due day two days away or sooner shows in red. The bar at the top holds the project name, a chip with the number of new events since your last visit (click it to mark them seen), and icon buttons for **Show all events**, the language, the theme and the shortcuts. On a phone the bar is one line and those buttons are in its menu, the work items come first, the agents after them, and the detail opens over the list. It has English and Vietnamese, and a light, dark or system theme (default light), and its keys are `j` and `k` to move, `Enter` to open, `e` to switch the selected flow between its steps and all its events, `c` for compact or cards, and `?` for the list. The page is read-only: it sends nothing and saves nothing but your language, theme, view, table sort and last visit in the browser, plus the **Show all events** and **Details** choices, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
+Three panes. On the left, **Agents**: the **Details** button in its header switches between a card per agent and a one-line row per agent (name, state and how long, the flow it works on, and a red dot when it asks you); the choice is kept in the browser.
+
+A card shows:
+
+- the state
+- what it is working on
+- its **Latest** line
+- the newest message it sent when that is not the latest line (a message shows once, under its sender)
+- its open pull requests
+- the messages it has **not replied** to yet
+- its role, model and harness when they are known
+
+In the middle, **Work items**, in one of three views that a switch in the pane header picks and the browser keeps:
+
+- **Cards**, the flows grouped by state, each card with its current step, who stated its state, what is happening now, how far its steps are, the people on it, the pull requests, the due day, its order number and what it waits for;
+- **Compact**, the same groups with one line per flow (order, code, title, current step, steps done and the time of the last update);
+- **Table**, one row per flow with the columns order, code, title, current step, state, holder, steps, PR and CI, tokens, due day and last update.
+
+The order is one list ([`flow set --top`, `--after`, `--end`](/references/commands/flow#change-the-order)); the board numbers the flows to do or being done. The table starts with the open flows in that order, then the done and dropped ones, and flows that tie come with the ones that need you first and then the latest update first.
+
+Before the first move, the numbers an earlier release gave order the flows. A card and a compact line show the number small, before the code.
+
+A click on a column heading sorts by it, a second click the other way and a third goes back to that default order. A flow with nothing in that column stays last, and flows that tie keep the default order. The sort is kept in the browser with the view.
+
+Filters for the agent, the repository and the state, and the **Stale** pill, narrow all three views the same way. They sit on the same line as the view switch. When the pane is narrow (the detail open, a phone) they fold into one **Filters** button that opens them as a panel or, on a phone, a sheet. Each state has one mark and colour in every view: a ringed dot for Needs you, a half-filled circle for Doing, a dashed circle for Waiting, an open circle for To do, a check for Done and a cross for Dropped.
+
+On the right, the **Detail** of the flow or the agent you picked. Picking an agent also narrows the work items to the flows it is on; pick it again to undo it. A due day two days away or sooner shows in red.
+
+The bar at the top holds the project name, a chip with the number of new events since your last visit (click it to mark them seen), and icon buttons for **Show all events**, the language, the theme and the shortcuts. On a phone the bar is one line and those buttons are in its menu, the work items come first, the agents after them, and the detail opens over the list.
+
+The page has English and Vietnamese, and a light, dark or system theme (default light), and its keys are:
+
+- `j` and `k` to move
+- `Enter` to open
+- `e` to switch the selected flow between its steps and all its events
+- `c` for compact or cards
+- `?` for the list
+
+The page is read-only: it sends nothing and saves nothing but your language, theme, view, table sort and last visit in the browser, plus the **Show all events** and **Details** choices, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
 
 **Stale.** A work item that is being done (or, with no stated state, is waiting on a failed check), has a step still open and has had no line for two hours carries a **Stale** badge. Any line of the flow counts, a `flow` line that ticks a step included; agent plumbing does not. The **Stale** switch shows only those items.
 
@@ -131,7 +259,12 @@ export default {
 
 - `owner`: Who an ask waits on: the flow's holder while it needs you. Default: `git config user.name` of the project, else `Owner`.
 - `title`: The name in the page header and the tab. Default: `<project name> Board`.
-- `logo`: A path inside the project to an `.svg` file, shown next to the title. A path that is absolute, has a `..` segment or does not end in `.svg` is refused, and so is a file that, with links resolved, lies outside the project. It is put in an `img`, so it runs no script. Up to 100 KB. Draw it in a colour that reads on a light and on a dark page. Default: none.
+- `logo`: A path inside the project to an `.svg` file, shown next to the title.
+  - A path that is absolute, has a `..` segment or does not end in `.svg` is refused, and so is a file that, with links resolved, lies outside the project.
+  - It is put in an `img`, so it runs no script.
+  - Up to 100 KB.
+  - Draw it in a colour that reads on a light and on a dark page.
+  - Default: none.
 - `hostname`: The name in the address of `vulcan board serve`. It must be lowercase and end in `.localhost`: a browser resolves such a name to your own machine by itself, while a name that reaches `127.0.0.1` through DNS or a hosts file is what a DNS-rebinding page uses, so it is refused. Default: `vulz-board.venizia.ai.localhost`.
 - `agents`: The agents of the board by name. A value is a face (`bun`, `flame`, `ember`, `rock` or `banana`), or `{ shape?, lane?, role? }` (`role` is free text, up to 60 characters, for the card). The listed names come first; `lane` says whom a helper works under. Default: every agent shows with `bun`; the owner is a person.
 
@@ -145,9 +278,23 @@ export default {
 
 **Not replied yet.** On an agent's card, the messages sent to it after the last one it sent, each counted once. It is not the count of every message it ever got, and it does not mean a message was lost: in the agent's detail a message says **delivered** when the receiver logged it as received.
 
-**Working or idle.** An agent is working when its newest line is less than half an hour old, and either its record says working or it holds a flow that is being done. That newest line can be a session start, a message it sent or got, a flow line, a commit, a pull request, a usage line or a subagent that started or finished. Otherwise the agent is idle. A `session-stop` line sets the record to idle, and a later line of work sets it to working again. Two states come before working and idle: blocked, when it holds a flow with no stated state that is waiting and not closed, then needs you, when a flow asks the owner and the agent stated that, or, with no statement, the agent is the last actor on it other than the owner. The card says since when it is idle, and its **Latest** row says what that newest line was. The hooks do not log a turn that ends or a tool that is used, so a session that works for more than half an hour without any line, a subagent that runs longer than that included, shows as idle.
+**Working or idle.** An agent is working when its newest line is less than half an hour old, and either its record says working or it holds a flow that is being done. That newest line can be a session start, a message it sent or got, a flow line, a commit, a pull request, a usage line or a subagent that started or finished. Otherwise the agent is idle. A `session-stop` line sets the record to idle, and a later line of work sets it to working again.
 
-Each agent also has a solid colour, taken from a hash of its name out of a fixed palette of six, so it is the same on every load. Its mascot is that colour with a thick outline: at work it digs with a hoe, waiting on you it waves under a "?" bubble, idle it sleeps in grey, and stuck it sweats. The motion is plain CSS and stops for `prefers-reduced-motion`. A logo or a name the page cannot use is left out, with a note on stderr.
+Two states come before working and idle:
+
+1. blocked, when it holds a flow with no stated state that is waiting and not closed
+2. needs you, when a flow asks the owner and the agent stated that, or, with no statement, the agent is the last actor on it other than the owner.
+
+The card says since when it is idle, and its **Latest** row says what that newest line was. The hooks do not log a turn that ends or a tool that is used, so a session that works for more than half an hour without any line, a subagent that runs longer than that included, shows as idle.
+
+Each agent also has a solid colour, taken from a hash of its name out of a fixed palette of six, so it is the same on every load. Its mascot is that colour with a thick outline:
+
+- at work it digs with a hoe,
+- waiting on you it waves under a "?" bubble,
+- idle it sleeps in grey,
+- stuck it sweats.
+
+The motion is plain CSS and stops for `prefers-reduced-motion`. A logo or a name the page cannot use is left out, with a note on stderr.
 
 ## Limits of this version
 
