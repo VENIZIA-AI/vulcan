@@ -74,7 +74,12 @@ The config file is `.configs/vulcan.config.mts`, a TypeScript module that uses `
 three agent layer files (`AGENTS.md`, `.agents/rules.md`, `.agents/knowledge/index.md`), the two lint configs, `.configs/vulcan.config.mts` with its eight modules, `.dockerignore`, `bunfig.toml` and the `Makefile`.
 
 The project name in the generated files comes from `package.json` `name`, or from the directory name when there is none.
+
+::: v-pre
+
 It fills the `{{name}}` token in `AGENTS.md`, `rules.md`, the knowledge index and the `Makefile`.
+
+:::
 
 | File | Purpose | What you edit |
 |---|---|---|
