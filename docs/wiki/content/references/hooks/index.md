@@ -10,21 +10,25 @@ When you run `vulcan project sync`, the command configures hook triggers in `.cl
 
 | Hook | Event | Matcher | What it does | When it acts |
 |---|---|---|---|---|
-| Session digest (`session-start`) | `SessionStart` | `startup\|resume\|clear\|compact` | Prints a config problem, where scratch goes and the owner card to stdout, under 2 KB | Fires on session start, resume, clear, or compact |
+| Session digest (`session-start`) | `SessionStart` | `startup\|resume\|clear\|compact` | Prints a config problem, where scratch goes and the owner card to stdout | Fires on session start, resume, clear, or compact |
 | `guard-writes` | `PreToolUse` | `Bash` | Prompts for human confirmation before database writes and cluster deployments | Fires on every Bash tool command |
 | `guard-git` | `PreToolUse` | `Bash` | Refuses some git and gh actions on `develop` and `main`; asks before other risky ones | Fires on every Bash command; only those git and gh actions are flagged |
 | `guard-outside` | `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit\|Bash` | Asks before a file, worktree, clone or temp file is created outside the project | Fires on every one of those tool calls; only a path outside the project that is not a tool-owned store is flagged |
 | `subagent-start` | `SubagentStart` | all | Adds a small rules card (about 250 tokens) to every subagent's context | Fires when a subagent starts |
 | Event log (`event.ts`) | `SessionStart`, `SubagentStart`, `SubagentStop`, `PostToolUse` | `SendMessage`, `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit` for `PostToolUse` | Appends one line to the [agent event log](/references/commands/event) | Only when `board.events.log` is `true`; fails open; `VULCAN_GUARDS=off` switches it off |
-| Automatic clean (`auto-clean.ts`) | Not registered: the session-start hook starts it | None | Removes the safe part of `.agents/local/` (stale scratch) and writes a stamp of what went | At most once a day; off with `local.autoClean: false` or `VULCAN_AUTO_CLEAN=off` |
+| `board-context` | `SessionStart`, `UserPromptSubmit` | all | Tells the agent the state and current step of its flow with the command that changes them, or how to start one | Never reads the prompt; only when `board.events.log` is `true`; fails open; `VULCAN_GUARDS=off` switches it off |
+| `board-stop` | `Stop` | all | Records the tokens of the turn; holds its end once with a reminder when edits are long past the last flow update | Only when `board.events.log` is `true`; fails open; `VULCAN_GUARDS=off` switches it off |
+| Automatic clean (`auto-clean.ts`) | Not registered: the session-start hook starts it | None | Removes stale tmp items, old browser scratch, tagged release candidate folders and old event log files; writes a stamp | At most once a day; off with `common.local.autoClean: false` or `VULCAN_AUTO_CLEAN=off` |
+
+The automatic clean removes items of the project tmp folder (`.agents/tmp`, or the folder `common.local.tmp` names) unchanged for more than a day, browser scratch folders under `.agents/local/` older than an hour, release candidate folders whose version is tagged, and event log day files past the limits of the log. It also covers the older folder `.agents/local/tmp`. It keeps an item that holds a git repository outside `node_modules`, every item of a folder that is itself a repository, and the task output folder of Claude Code. It also keeps a tmp item or release candidate that is or holds a file git tracks, and keeps them when git cannot answer, answers for another folder, or lists nothing. It then writes a stamp of what went. See [the automatic clean](/references/commands/clean#the-automatic-clean).
 
 `guard-git` refuses deleting or force-pushing `develop` or `main`, and `gh pr merge --delete-branch` on a pull request whose head is one of them. It also refuses a command that runs a package fetched by name (`bunx`, `bun x`, `npx`, `npm exec`, `pnpm dlx`, `yarn dlx`, and `bun create`, `npm init` with a name, `pnpm create`, `yarn create` and `bun add -g`, behind `taskset`, `flock`, `runuser`, `parallel`, `su -c`, `script -c` or `find -exec` as well) unless the package is `@venizia/*`, is in `guard.runners.allow`, or the command is the `--no-install` form of bun x for a bin that `node_modules/.bin` holds here or above (rule `V-S-08`; the message says to run `bun node_modules/.bin/<bin>` from the project root). A word in a message, a grep or a heredoc is data, not a command. It denies, with the fix, a blanket stage of more than 50 changed paths and `gh pr create` with no `--base`, and it asks before `git reset --hard`, other force-pushes and `git branch -D` of an unmerged branch. The event log line holds names and short labels, never a message body, a command or a path.
 
 ## Session digest
 
-The session-start hook injects what only this session knows into your agent's context, in under 2 KB: a config problem when the config does not load, one line telling the agent to keep scratch in `$TMPDIR` and not in the scratchpad the tool offers, the shape card "How to answer the owner" built from the [`owner` block](/references/configuration/#agent-owner) (left out when `report.enforce` is `off` or the session has `VULCAN_OWNER_REPLY=off`) and, when the developer has a [profile](/references/configuration/#the-personal-profile), a short "Working with this person" card.
+The session-start hook injects what only this session knows into your agent's context. It prints a config problem when the config does not load, and one line telling the agent to keep scratch in `$TMPDIR` and not in the scratchpad the tool offers. It adds the shape card "How to answer the owner", built from the [`owner` block](/references/configuration/#agent-owner). The card is left out when `report.enforce` is `off` or the session has `VULCAN_OWNER_REPLY=off`. When the developer has a [profile](/references/configuration/#the-personal-profile), it adds a short "Working with this person" card. When the local manifest is missing, the digest prints a note: every call that would need a confirmation is denied until you run `bun node_modules/.bin/vulcan project sync`.
 
-It holds no rule text. The rules are the generated block of the committed `AGENTS.md` (`<!-- vulcan:rules:start ... -->`), which `vulcan project sync` writes: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go, and the rules of `agent.digest.oftenDropped`, one line each with the whole first sentence of the rule, at most 6 KB. Claude Code reads it through `CLAUDE.md`, omp reads `AGENTS.md` itself. The reason is a limit measured in a real Claude Code run: a hook's output reaches the model whole up to about 10,000 bytes (10,001 passed, 10,010 did not), and beyond that the model gets a file path and the first 2 KB. The digest this hook printed before was 23 KB for VULCAN, 148 KB for a project with many rules, so the model saw its first 2 KB (the header and `V-W-01` to `V-W-03`) and nothing else.
+It holds no rule text. The rules are the generated block of the committed `AGENTS.md` (`<!-- vulcan:rules:start ... -->`), which `vulcan project sync` writes: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go, and the rules of `agent.digest.oftenDropped`, one line each with the whole first sentence of the rule, at most 6 KB. Claude Code reads it through `CLAUDE.md`, omp reads `AGENTS.md` itself. The reason is that a long hook output does not reach the model whole.
 
 ```text
 $ echo '{}' | bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
@@ -44,8 +48,10 @@ To change which rules appear, define `agent.digest.oftenDropped` in `.configs/vu
 import { defineConfig } from '@venizia/vulcan';
 
 export default defineConfig({
-  digest: {
-    oftenDropped: ['V-B-03', 'V-P-05', 'V-B-07'],
+  agent: {
+    digest: {
+      oftenDropped: ['V-B-03', 'V-P-05', 'V-B-07'],
+    },
   },
 });
 ```
@@ -385,7 +391,9 @@ When writing `.claude/settings.json`, `vulcan project sync` applies settings in 
 
 1. Shipped default settings from `@venizia/vulcan/base/claude/settings.json`.
 2. Settings generated by rule slots such as `V-W-01`.
-3. Team configuration defined in `agent.claude.settings`, project hooks included.
+3. Empty commit attribution, when agent signatures are denied.
+4. Event log hooks, when `board.events.log` is `true`.
+5. Team configuration defined in `agent.claude.settings`, project hooks included.
 
 These managed layers merge over personal settings in `.claude/settings.json`.
 For details on adapter generation and pruning, see [vulcan project sync](/references/commands/sync).

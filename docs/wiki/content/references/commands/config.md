@@ -46,16 +46,25 @@ That is the order of the flat file of the earlier releases. A file written in th
 | `check` | `doctor`, `commit`, `layout` |
 | `common` | `theme`, `local`, `remove` (last) |
 
-`--check` and `config-order` name an inner key with its group (`agent.list`). A group whose value is an imported module or a variable is not touched; a group with a spread or a computed key is refused with the group named, and so is one whose first key is on the line of `{`.
+A file with any top-level key that is not one of the seven groups is ordered as a flat file, and its inner keys are not ordered.
 
-A key the list does not name (`provider`, or one a newer VULCAN added) goes after the listed keys and before `remove`, in the order the file had it.
+`--check` and `config-order` name an inner key with its group (`agent.list`). A group whose value is an imported module or a variable is not touched. A group with a spread or a computed key is refused with the group named.
+
+In a flat file, a key the list does not name (`provider`, or one a newer VULCAN added) goes after the listed keys and before `remove`, in the order the file had it.
 
 - The file is parsed with TypeScript, never run. The object is the one of `export default { ... }`, also behind `satisfies VulcanConfigType`, `as const`, parentheses or `defineConfig(...)`.
-- A key moves with the comments above it, the blank lines before them and the comment after it on its line. The imports, the statements before the export, and the value of each key (a `readdirSync` call, a variable) are not touched. A last key with no comma keeps having none.
 - A file in order is left as it is, byte for byte, so running it twice changes nothing.
-- It refuses, and exits `2` with the reason, when the object has a spread (`...base`) or a computed key (`[name]: ...`), whose keys are known only when the config runs, when the default export is not an object literal, or when a key that must move shares its line with another.
+- A last key with no comma keeps having none.
+- It refuses, and exits `2` with the reason, when:
+  - the object has a spread (`...base`) or a computed key (`[name]: ...`), whose keys are known only when the config runs
+  - the default export is not an object literal
+  - the file has no `export default`
+  - a key must move and a line of that object is shared with another, which also counts for the first key on the line of `{`
+  - after the move, TypeScript would report a syntax error, for example because of a comma after a comment
 
-`--check` writes nothing. With the keys in order it prints `the keys of the config are in order` and exits `0`; otherwise it names the keys that move (the fewest whose move puts the rest in order) and the order they take, and exits `1`, for CI. For a config whose keys are `name`, `packages`, `remove`, `rules`, `atlas`:
+The reason names the file, and the line where there is one. For a refusal inside a group it names the file and the group, with no line.
+
+`--check` writes nothing to the file. With the keys in order it prints `the keys of the config are in order` and exits `0`. Otherwise it names the keys that move (the fewest whose move puts the rest in order) and the order they take, and exits `1`, for CI. Its two lines go to stderr, and `the order` lists the top-level keys. For a config whose keys are `name`, `packages`, `remove`, `rules`, `atlas`:
 
 ```text
 $ bun node_modules/.bin/vulcan config format --check
@@ -65,13 +74,17 @@ the order: name, rules, packages, atlas, remove
 
 `vulcan project doctor` notes the same as [`config-order`](/references/commands/doctor#config-order).
 
+A writing run that moved keys prints `moved <keys>; the order: <keys>`.
+
 Exit codes: `0` formatted or already in order; `1` with `--check` when a key would move; `2` on bad input, no `.configs/vulcan.config.mts`, or a config whose keys cannot be ordered.
 
 `config format` **writes** the file; `--check` only reports. An agent never runs the writing form (see the guards below).
 
 ## codemod
 
-`vulcan config codemod config-groups` moves the keys of `.configs/vulcan.config.mts` into the seven groups (`project`, `agent`, `guard`, `board`, `knowledge`, `check`, `common`). It is the codemod `vulcan migrate apply` links for the move: `apply` runs `config codemod config-groups . --write` in the app. It reads the file as TypeScript text and never runs it, and every value, comment and import stays as written.
+### config-groups
+
+`vulcan config codemod config-groups` moves the keys of `.configs/vulcan.config.mts` into the seven groups (`project`, `agent`, `guard`, `board`, `knowledge`, `check`, `common`). It is the codemod `vulcan migrate apply` links for the move: `apply` runs `config codemod config-groups . --write` in the app. It reads the file as TypeScript text and never runs it. Review the diff before you commit.
 
 | Option | What it does |
 |---|---|
@@ -81,19 +94,68 @@ Exit codes: `0` formatted or already in order; `1` with `--check` when a key wou
 | `--list` | Names the codemods |
 | `<dir>` | The project folder; default `.` |
 
+It says there is nothing to do and exits `0` when:
+
+- there is no config file
+- the config has no key
+- the file is already in groups and `--split` is not given
+
 With `--split`:
 
 - It writes one module per group under `.configs/vulcan/` (`project.mts`, `agent.mts`, ...) and a config that composes them.
 - The modules of the old split (`claude.mts`, `doctor.mts`, `okf.mts`, `packages.mts`) are folded into the groups and deleted.
 - An import a value uses is carried into the module one folder deeper.
 
-With `--split`, the codemod finds a value through the config's imports: a named re-export (`export { packages } from './packages.mts'`) or `export * from './packages.mts'`, through more than one index.
+With `--split`, the codemod finds a value through the config's imports: a named re-export (`export { packages } from './packages.mts'`) or `export * from './packages.mts'`, through more than one index. A chain of re-exports more than three deep is refused.
 
-Without `--split`, the file stays one file and each module under `.configs/vulcan/` that the config reaches through its imports and re-exports keeps its file; its type becomes the group's (`VulcanConfig['claude']` is `VulcanConfig.AgentType['claude']`, `['doctor']` is `VulcanConfig.CheckType['doctor']`, `['okf']` is `VulcanConfig.KnowledgeType['okf']`, `['packages']` is `VulcanConfig.ProjectType['packages']`). A key moves with the comment above it; a comment after the closing brace of `project` or `knowledge` goes after its last key. The remove paths are renamed to the group paths.
+Without `--split`, the file stays one file.
 
-It refuses, with the reason and nothing written (exit `2`), a config with a spread or a computed key, a key that is not a config key, `doctor` with a `layout` key, `knowledge` as a variable beside `okf` or `atlas`, an object on one line that holds a comment, and, with `--split`: a statement besides the imports and `export default`; a module that is not under `.configs/vulcan/` (or is a link out of it); a module that holds more than the type import and its one exported const (another export, a local name, a statement: the reason names the line); an index (`index.mts`, or another file the run follows) with more than re-exports of what the run folds, with an `export * as`, or with two `export *` that give the same name from different modules; and a `.configs/vulcan/<group>.mts` that is already there and is not what the run writes. With `--split`, the `vulcan:apps` block of a monorepo (markers and `apps`) moves, whole, to `.configs/vulcan/project.mts` as `export const apps`, and a group that reads `apps` imports it from there, so `vulcan package add` works right after; a block without a `project` group to sit in is refused. It deletes only the modules it folded, only under `.configs/vulcan/`, and keeps every comment: the file's header, the one above `export default`, the one above a key, and the one above a folded const.
+- For each module under `.configs/vulcan/` that the config reaches through its imports and re-exports, its type becomes the group's (`VulcanConfig['claude']` is `VulcanConfig.AgentType['claude']`, `['doctor']` is `VulcanConfig.CheckType['doctor']`, `['okf']` is `VulcanConfig.KnowledgeType['okf']`, `['packages']` is `VulcanConfig.ProjectType['packages']`).
+- The quoted remove paths are renamed to the group paths.
+
+It refuses, with the reason and nothing written (exit `2`), with and without `--write`:
+
+- a config with a spread or a computed key
+- a key that is not a config key
+- `doctor` with a `layout` key
+- `knowledge` as a variable beside `okf` or `atlas`
+- an object on one line that holds a comment
+- a `project` that is not an object literal
+- a result that would lose a comment or an import
+- a name that the config imports or declares at the top level, when the result would use it without importing or declaring it
+- a result that would have a syntax error
+- with `--split`:
+  - an import that no value uses
+  - a statement besides the imports and `export default`
+  - a module that is not under `.configs/vulcan/` (or is a link out of it)
+  - a module that holds more than the type import and its one exported const (another export, a local name, a statement: the reason names the line)
+  - an index (`index.mts`, or another file the run follows) with more than re-exports of what the run folds, with an `export * as`, or with two `export *` that give the same name from different modules
+  - a group of a grouped file that is not an object literal
+  - a `vulcan:apps` block without `const apps`
+  - a chain of re-exports more than three deep
+  - a `.configs/vulcan/<group>.mts` that is already there and is not what the run writes
+
+A refusal and a note name the file, the line where there is one, and the kind of problem. They do not repeat the text of the config. When a note's line is not the one the file has after the run, the note says which text the line counts in.
+
+A comment counts as kept when its words appear anywhere in the output. Its place is not checked.
+
+What config-groups does not check:
+
+- relative `import()`, import types, `require` and `import.meta` in a moved value
+- an import with the same name as its group
+- an import with no names (`import {} from`)
+- a name hidden by a nested scope; a name inside a function that matches a top-level name can also be refused by mistake
+- a comment inside an import that is copied into two modules
+
+An object written on one line with `//` or `/*` inside a string is refused as if it held a comment: put each key on its own line.
+
+With `--split`, the `vulcan:apps` block of a monorepo (markers and `apps`) moves to `.configs/vulcan/project.mts` as `export const apps`, and a group that reads `apps` imports it from there. A block without a `project` group to sit in is refused.
+
+It deletes only the modules it folded, only under `.configs/vulcan/`.
 
 There is no way back: the downgrade is to restore the earlier config from git. With `--reverse`, which `vulcan migrate apply` passes on a rollback, `config-groups` and `type-names` change nothing, print `not reversible: restore the config from git` and exit `2`, so `apply` lists the step as manual. Run `vulcan migrate apply --to <old version>` **before** you downgrade `@venizia/vulcan`: an older `config codemod` rejects `--reverse`.
+
+### type-names
 
 `vulcan config codemod type-names` renames the keys that said `kind`: `kind` is `type` and `presetKind` is `presetType` in every package entry of the config (an object with a `dir` and a `name`), and `kinds` is `types` in every acknowledgement of `check.doctor.privateValues.acknowledged` (an object with a `path` and a `reason`). It reads `.configs/vulcan.config.mts`, the modules of `.configs/vulcan/` and the `vulcan:apps` block. Run it once; a second run changes nothing. `--split` is for `config-groups` only.
 
@@ -110,13 +172,26 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 - It reads `.configs/vulcan.config.mts`, the standard modules of `.configs/vulcan/` and every module under that folder they import. It reads no other file of the project: rename the names there by hand.
 - The import changes with the names: `VulcanConfig` stays imported where a group type is read, and `VulcanConfigType` is imported where the file uses the type of the whole file. An alias (`VulcanConfig as C`) keeps working.
-- It prints a note, and leaves the text as written, for a re-export from `@venizia/vulcan`, a type read through `import('@venizia/vulcan')` or `import * as`, a group name it does not know, a file that exports the import again or declares one of the new names itself, and a file that reads a key of the flat shape (`VulcanConfig['claude']`): run `config-groups` first, which retypes it.
-- Without `--write` it lists what it would write. `--reverse` puts the earlier names back.
+- It prints a note, and leaves that text as written, when:
+  - a re-export of `VulcanConfig`, `TFlatConfig` or `TResolvedConfig` from `@venizia/vulcan` is in the file
+  - a type is read through `import('@venizia/vulcan')` or through `import * as` of one of those names
+  - it sees a group name it does not know
+- It also prints a note, and changes nothing in that file, when:
+  - a file exports the import again
+  - a file imports the same name twice
+  - a file declares one of the new names itself where a change would collide with it
+  - a file reads a key of the flat shape (`VulcanConfig['claude']`): run `config-groups` first, which retypes it
+
+Check each noted place by hand.
+
+- Without `--write` it lists what it would write. With `--reverse` it renames in the other direction.
 - `config-groups` writes the new names already.
 
 **Agents do not run it.** The guards deny a `vulcan` command that writes the config or its modules: `config format` without `--check` and `config codemod ... --write`. The read-only forms stay allowed: `config format --check`, `config codemod` without `--write`, `--list`. The owner runs the writing forms.
 
 ## The merge
+
+The old flat shape is refused when the config is loaded.
 
 | Kind | Rule |
 |---|---|
@@ -137,16 +212,17 @@ The `remove` rule:
 
 - `common.remove` of the project file, such as `common: { remove: { 'knowledge.atlas.sources': ['vulcan'] } }`, takes items out of an array after all layers are in, wherever they came from.
 - The keys are the arrays shipped defaults can add to, by their group path: `agent.claude.settings.permissions.allow`, `agent.claude.settings.permissions.deny`, `project.presets`, `knowledge.atlas.sources`, `agent.digest.oftenDropped` and `check.doctor.privateValues.acknowledged`.
-- A flat file still writes `remove: { 'atlas.sources': [...] }` until the release that refuses the flat shape.
 
 ## Where the shipped layers are
 
 - `base/defaults.config.json` in the package: what suits any project.
 - `base/packs/<name>.config.json`: what suits the stack of that rule pack.
 
-Both are written in the groups, and a shipped layer may set only `project.presets`, `agent.claude`, `agent.digest`, `guard`, `check` and `knowledge` without `okf`: a project's own facts (its name, layout, packages, agents, owner, packs, board, theme) are not defaults, and a shipped file that sets one is refused with its group path.
+Both are written in the groups. A shipped layer may set only `project.presets`, `agent.claude`, `agent.digest`, `guard`, `check` and `knowledge` without `okf`: a project's own facts (its name, layout, packages, agents, owner, packs, board, theme) are not defaults, and a shipped file that sets one is refused with its group path.
 
-Only a plain object (a literal or JSON) is merged into; a key named `__proto__` stays a key, which the schema refuses. A shipped layer may set only `claude`, `presets`, `atlas`, `digest`, `guard`, `commit`, `doctor` and `knowledge`, and every value is checked by the schema of the project config; a layer that is not valid stops the command that loads the config and is named by its own file (`base/packs/<name>.config.json`) with the problem; reinstall the package, do not upgrade.
+- Only a plain object (a literal or JSON) is merged into; a key named `__proto__` stays a key, which the schema refuses.
+- Every value is checked by the schema of the project config.
+- A layer that is not valid stops the command that loads the config and is named by its own file (`base/packs/<name>.config.json`) with the problem: reinstall the package, do not upgrade.
 
 ## What the shipped layers hold
 
@@ -160,7 +236,7 @@ Only a plain object (a literal or JSON) is merged into; a key named `__proto__` 
 - the allow list for Claude Code of commands that only read (42 lines: 28 commands and 14 git read subcommands)
 - 14 companion denies for flags of those commands that write a file or run a program the repository names (`date -s`, `rg --pre`, `git ... --output`, `git cat-file --filters`...)
 - the 11 rule ids the session digest repeats (`agent.digest.oftenDropped`)
-- one standing acknowledgement, `**/Dockerfile*` for kind `machine-path` (paths inside a container, under `/home`)
+- one standing acknowledgement, `**/Dockerfile*` with `types: ['machine-path']` (paths inside a container, under `/home`)
 
 `base/packs/venizia.config.json` holds:
 
@@ -168,7 +244,7 @@ Only a plain object (a literal or JSON) is merged into; a key named `__proto__` 
 - the atlas sources `ignis`, `ardor` and `vulcan`
 - five allow lines that run the stack's project scripts: `bun run typecheck`, `bun run test`, `bun run lint`, `bun test`, `bun check`
 - `guard.outside: 'deny'` (a write outside the project is refused, not asked about)
-- `commit.message.agent.signature: 'deny'` (no agent signature in a commit message)
+- `check.commit.message.agent.signature: 'deny'` (no agent signature in a commit message)
 
 The project file overrides both.
 
@@ -181,7 +257,12 @@ The base denies no git write: a project that wants that picks the `read-only` ch
 - The coreutils of some systems (uutils) accept a unique prefix of a long option, so a pattern for a long flag may be sidestepped on them; ripgrep and the git read subcommands reject prefixes, which the patterns rely on. Reads of `/proc/<pid>/environ` and `jq env` can show environment values; restricting which paths a command reads is out of scope for an allow list.
 - The `rg --pre` and `--hostname-bin` denies stop a program being named on the command line (ripgrep does not accept a prefix of those flags).
 
-To take a shipped line out: `remove: { 'claude.settings.permissions.allow': ['Bash(date:*)'] }`, or `deny` for a shipped deny that refuses a command your own allow line used to permit; `vulcan config effective` shows what is in, and `--diff` which of your lines repeat it.
+To take a shipped line out:
+
+- use `common: { remove: ... }`, described under The merge, with the array `agent.claude.settings.permissions.allow` to take a shipped allow line out
+- the same `remove` works on the `deny` array (`agent.claude.settings.permissions.deny`) too, for a shipped deny that refuses a command your own allow line used to permit
+
+`vulcan config effective` shows what is in, and `--diff` which of your lines repeat it.
 
 ## See also
 

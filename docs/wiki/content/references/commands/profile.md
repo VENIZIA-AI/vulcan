@@ -18,8 +18,10 @@ description: Tell VULCAN how you like to work - reply language, how to address y
 - It removes your answers from `.agents/local/profile.json` and keeps this machine's valid keys (`agent`, `board`, `common`).
 - A key of those that is not valid is dropped and named.
 - The file is deleted only when no key is left.
+- When the file cannot be read as JSON, no key can be kept, and `reset --yes` deletes the whole file.
+- When the file, or `.agents/local`, is a symlink, or the profile path is not a regular file, `reset` deletes nothing and exits 1.
 
-`vulcan project init` offers the form once, in a terminal, when the project has no profile. Without a terminal it only prints the command to run.
+`vulcan project init` offers the form once, where menus can be drawn, after it has written its files, when the project has no profile; elsewhere it only prints the command to run.
 
 ## The questions
 
@@ -36,7 +38,7 @@ description: Tell VULCAN how you like to work - reply language, how to address y
 | 9 | Anything about how you like to work, in your own words | none |
 | 10 | Taste in code that no formatter or lint rule enforces | none |
 
-Only English labels ship, and no label is a fixed word. If question 1 is a language other than English, the form asks whether to type the words for the report now (the three column headers, the six statuses and five labels, each defaulting to the English one) or let the agent write them in that language. Typed words are stored in the profile under that language and are held exactly. When you let the agent write them, the session digest tells it to write every label in your language and form of address, and the check looks at the structure only (see [labels follow the reader](/references/configuration/#labels-follow-the-reader)).
+Only English labels ship, and no label is a fixed word. If question 1 is a language other than English, the form asks whether to type the words for the report now (the three column headers, the six statuses and five labels, each defaulting to the English one) or let the agent write them in that language. Typed words are stored in the profile under that language and are held exactly. When you let the agent write them, the session digest tells it to write every label in your language and form of address (see [labels follow the reader](/references/configuration/#labels-follow-the-reader)).
 
 The form runs as menus in a terminal that can draw them and as plain lines otherwise: an empty line takes the default, a value that does not fit is asked again with the reason, and the end of the input cancels with nothing written. When a question already has an answer, an empty line keeps it, and `-` clears an optional one.
 
@@ -52,5 +54,7 @@ The fields, and how a profile combines with the project's [`owner` block](/refer
 
 | Code | When |
 |---|---|
-| `0` | saved, shown, reset, or nothing to reset |
-| `1` | cancelled, an unreadable profile, `.agents/local/` not gitignored, or an unknown argument |
+| `0` | saved, shown, reset, or nothing to reset. `reset` exits 0 on a profile that cannot be read too. |
+| `1` | cancelled, `.agents/local/` not gitignored, or an unknown argument. |
+| `1` | a profile that cannot be read, in the form and in `show`. |
+| `1` | a reset refused because of a symlink or a path that is not a file. |

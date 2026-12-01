@@ -98,10 +98,12 @@ The hook reads the stamp `auto-clean.json` and a manifest, and it also writes th
 
 | What | When |
 |---|---|
-| Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, or the scratch folder it is in is itself one (see below) |
+| Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, its scratch folder is one (see below), or git tracks it or a file in it |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
 | Event day files | past `maxAgeDays`, `maxFiles` or `maxSize`; never today's or a later day's |
 | `release-candidates/` folders | whose version is tagged |
+
+The clean also keeps a release candidate folder that is or holds a file git tracks, and it keeps both kinds when git cannot give a clear answer for a repository. See [the automatic clean](/references/commands/clean#the-automatic-clean) for the limits and the details.
 
 A repository is a folder or file named `.git`, at any depth, or a bare repository (`HEAD`, `objects` and `refs` together). One inside `node_modules` does not count. An entry too large or unreadable for this check is kept, and so is everything in a scratch folder that is itself a repository.
 
