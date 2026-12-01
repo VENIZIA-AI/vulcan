@@ -299,7 +299,7 @@ Where the library goes, and what it is called:
   - With none of those, `add` refuses: `vulcan package add: where should billing go? pass --dir <folder>`. In a terminal it asks `Folder (libs)`, with that default.
 - **The scope** is `--scope @acme`, else the scope the packages in that folder agree on, else the scope of the project's own `package.json` (`@acme/shop` gives `@acme`), else none. If the packages there use more than one scope, `add` refuses and asks for `--scope`.
 - **The workspace** must cover the folder. A new folder is added to `workspaces`, as for an app.
-- **The registration** is a `packages` entry with `kind: "lib"` and an explicit `path`, so `doctor` does not ask a library to live in a backend or frontend folder; it only checks that a `workspaces` glob covers it. The knowledge page is tagged `library`.
+- **The registration** is a `packages` entry with `type: "lib"` and an explicit `path`, so `doctor` does not ask a library to live in a backend or frontend folder; it only checks that a `workspaces` glob covers it. The knowledge page is tagged `library`.
 
 ## Add a shared package
 
@@ -317,7 +317,7 @@ Four things differ from a library:
 
 - **The files** come from the preset's shared kind, not its lib kind. They take the tokens `{{project}}`, `{{shared}}` (the folder name, `common`) and `{{package}}` (the npm name).
 - **The folder** is the same one a library uses. It comes from `--dir` or the project's `layout`, never from the preset or the kind, so a library and a shared package sit side by side in one `shared` folder.
-- **The config entry** carries `presetType: "shared"` next to `kind: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/#project-presets)).
+- **The config entry** carries `presetType: "shared"` next to `type: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/#project-presets)).
 - **No app of the preset is needed.** The command adds no dependency on the preset's package, to the root or to the new package. A project with only frontend apps runs `vulcan package add --preset ignis --shared common` with no IGNIS app and no backend folder; the dependencies it adds are the ones the shared preset file lists.
 
 :::
@@ -325,7 +325,7 @@ Four things differ from a library:
 The package's entry in the `packages` list of the config then reads:
 
 ```json
-{ "dir": "common", "name": "common", "path": "libs/common", "kind": "lib", "presetType": "shared" }
+{ "dir": "common", "name": "common", "path": "libs/common", "type": "lib", "presetType": "shared" }
 ```
 
 [`vulcan package diff`](/references/commands/preset) reads `presetType` to pick the files to compare.
