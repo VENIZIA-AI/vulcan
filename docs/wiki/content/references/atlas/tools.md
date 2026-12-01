@@ -5,8 +5,23 @@ description: Arguments, schemas, and return formats for the seven atlas MCP tool
 
 # atlas tools
 
-atlas provides seven MCP tools for search, retrieval, code inspection, release tracking, migration plans, and creating apps and packages.
+Use this page when you call the atlas tools from an agent or an MCP client. It lists the seven tools, the arguments each one takes, and the shape of its answers.
 Agents call these tools over JSON-RPC 2.0 stdio.
+
+To inspect the tool declarations without an MCP client, run `vulcan atlas tools`:
+
+```text
+$ bun node_modules/.bin/vulcan atlas tools
+search   When the user asks how something works in demo-app, how to build something in it, or about this project's conventions, search here before you answer from memory
+get      After `search`, read the hit here before you rely on it
+symbol   Before you import or call an export of demo-app, get its real signature, import path and source line here instead of recalling it
+version  When a version, an upgrade or an installed @venizia/* package comes up in demo-app, check here
+changes  When the user asks what changed, what a release added or what breaks on upgrade in demo-app, list the entries here
+migrate  When the user asks what to change to upgrade or roll back a @venizia/* package, or how to move an app between two versions of demo-app, plan it here before you answer
+presets  When you are asked to create a new app or package in demo-app, ask here which preset and which exact command to use before you write any file
+```
+
+Each line is the first sentence of the tool's description; the description goes on to say what the tool returns.
 
 | Tool | Required arguments |
 |---|---|
@@ -95,6 +110,7 @@ When the query matches an exported symbol exactly, `search` adds a `symbol` reco
 
 `search` caps the response size at 2,000 characters.
 If hits exceed this budget, `search` trims trailing hits and provides `nextOffset`.
+It always keeps at least one hit when it trims.
 If `query` is missing or under 2 characters, `search` returns error `-32602` naming the field.
 
 ## get
@@ -158,13 +174,18 @@ A record can also carry these fields:
 | `truncated` | `true` when something was left out of `declaration` to stay within that budget |
 | `declarationOf` | The specifier of an earlier match that has the same declaration, which is then not repeated |
 
+`symbol` keeps its reply within 2,000 characters before the declarations are added.
+To fit, it drops documentation chunk ids first, then trailing matches, and always keeps at least one match.
+
 The `origin` field, for a remote source:
 
 - It holds `version`.
 - It holds `installedAt` (the folder the declarations were read from, relative to the project) when the app has the package installed.
 - With no `installedAt`, the newest published release answered because none is installed.
 
-A remote source answers with the declarations of the copy the app has installed, read again when the installed version changes while the server runs (a bump, a `bun install`). Check `origin` when a signature looks old: a different version than the one you run means another copy was read, and `vulcan atlas status` lists every copy.
+A remote source answers with the declarations of the copy the app has installed.
+It reads them again when the installed version changes while the server runs (a bump, a `bun install`).
+Check `origin` when a signature looks old: a different version than the one you run means another copy was read, and `vulcan atlas status` lists every installed copy of each `@venizia/*` package the project declares.
 
 With `external`, `file` points inside `node_modules`, an install detail and not repository source. `declaration` holds its TSDoc, its members, and the declarations of the exported symbols it uses, nearest first.
 
@@ -201,6 +222,8 @@ With several sources, each reason is prefixed `<source>: `.
 - `installed`: Map of package names to resolved version strings, or `null` for uninstalled ranges.
 - `snapshot`: Map of package names to newest versions recorded in the release table.
 - `behind`: Array of packages whose installed versions order below the newest known version.
+
+In a monorepo, `version` also reads the `package.json` of the apps installed beside the root.
 
 Each `behind` entry records `package`, `installed`, and `newest`:
 
@@ -241,12 +264,17 @@ Without a package, `from` defaults to the newest entry date below `to`.
 `to` defaults to the newest recorded release or entry date.
 When you omit `package`, `from` and `to` must be `YYYY-MM-DD` dates.
 When you provide `package`, `from` and `to` must be recorded versions.
-The window excludes entries dated on `from` and includes entries on `to`.
+
+How the window picks its entries depends on the window:
+
+- A window of dates: it excludes entries dated on `from` and includes entries on `to`.
+- A window between two versions of a package: release order decides, so the entries are those after the `from` release, up to the `to` release.
 
 `changes` replies with `package`, `from`, `to`, and `entries`.
 For a date window across all packages, `package` is `null`.
 `from` can be `null` when no earlier boundary exists.
 Each entry carries `id`, `date`, `title`, `badge`, and `packages`.
+An entry of a version folder also carries `migration`: its migration items, when it has them.
 `badge` is the text of the entry's first badge, and the short `Breaking` badge is reported as `Breaking Change`, so one value names a breaking entry.
 `packages` lists npm package names, never directory names:
 
@@ -284,7 +312,8 @@ When entries remain, `changes` sets `truncated` to `true` and `nextOffset` to wh
 An `offset` past the last entry answers an empty page.
 For a declared package with no recorded release, `from` is `null`.
 The reply includes a `note` explaining why no release bounded the window.
-Passing `from` or `to` returns an error: `no release of <pkg> is recorded on this ref`.
+Passing `from` or `to` returns an error.
+It starts `no release of <pkg> is recorded on this ref`, then says what a tag must match, and ends `so there is no version <version> to window by`.
 
 If `package` is unknown, `changes` returns error `-32602` listing known packages:
 
@@ -315,28 +344,66 @@ to must be a YYYY-MM-DD date when no package is given; got '0.2.0-16'
 | `from` | String | The installed version | The version the app runs now |
 | `app` | String | The server's working directory | The app directory to scan |
 
-The reply holds `app`, `plans` (one for each package), `skipped` and, when a source atlas serves could not be served, `notServed`: the sources still indexing or failed, with the reason, and what the answer covers. A plan that holds no entry or no structured step is not a clean result when `notServed` is present. `skipped`: an installed package the release table cannot place (a local build, a version that was never released) is listed there with the reason while the other packages are planned. `unserved` lists the installed packages no atlas source serves, by name (VULCAN itself is one in a project that does not list it as a source); the Markdown plan prints them as one line. Naming such a package with `package` is an error instead, which points to `knowledge.atlas.sources` and `vulcan atlas pull`. A plan holds:
+The reply holds the following top-level fields:
+
+- `app`
+- `plans`: one plan for each package.
+- `skipped`: an installed package the release table cannot place (a local build, a version that was never released) is listed there with the reason while the other packages are planned.
+- `unserved`: the installed packages no atlas source serves, listed by name (VULCAN itself is one in a project that does not list it as a source); the Markdown plan prints them as one line. Naming such a package with `package` is an error instead, which points to `knowledge.atlas.sources` and `vulcan atlas pull`.
+- `notServed`: present only when a source atlas serves is still indexing, failed, or is answered from an older index that could not be or is not yet refreshed. It carries the reason and what the answer covers. A plan that holds no entry or no structured step is not a clean result when `notServed` is present. `vulcan migrate apply` refuses a plan with `notServed` too, unless `--force`.
+
+A plan holds:
 
 - `package`, `from`, `to`: the move.
 - `direction`: `upgrade`, `downgrade`, or `none` when both versions are the same.
 - `target`: `release table` when `to` was `latest` or `next`, else `version`. The version is never taken from the registry: npm is asked only whether the atlas is behind it (below).
 - `apply`: the `vulcan migrate apply` command that runs the codemods the steps link; absent when no step links one. The tool never runs it.
-- `entries`: how many changelog entries of the package fall in the window, with a `migration` block or not. `0` means the release table holds none between the two versions, which proves nothing about the move.
+- `entries`: how many changelog entries of the package fall in the window, with a `migration` block or not; the items of version folders count too. `0` means the release table holds none between the two versions, which proves nothing about the move.
 - `note`: present when the plan needs a warning, for example `latest` is older than the installed prerelease, so the plan is a downgrade; use `next` to stay on the newest release.
-- `steps`: the window's migration items in the order they apply (newest first for a downgrade): `id`, `entry`, `title`, `date`, `symbols`, `change` (the `upgrade` or `downgrade` of the item), `data`, `codemod`, and `touches`, the `file`, `line`, `symbol` and `reach` where the app's code reaches it (empty when no static import of it was found). `reach` is `name` (the code imports or uses the name), `re-export` (`export * from` the package: only the consumers are reached) or `module` (the symbol is a module specifier and the line imports it). The Markdown report counts a `re-export` as "only re-exported" and lists the `module` places only with `--verbose`; the JSON always holds every touch.
+- `steps`: the window's migration items in the order they apply (newest first for a downgrade). With version folders, the steps list first what the app undoes, newest first, then what it applies, oldest first.
+  - A step has `id`, `entry`, `title`, `date`, `direction`, `symbols`, `change` (the `upgrade` or `downgrade` of the item), `data`, `codemod`, and `touches`, the `file`, `line`, `symbol` and `reach` where the app's code reaches it (empty when no static import of it was found).
+  - A step may also have `guide`, a link to the upgrade page of the item when the source has a site, and `changed`.
+  - `reach` is `name` (the code imports or uses the name), `re-export` (`export * from` the package: only the consumers are reached) or `module` (the symbol is a module specifier and the line imports it).
+  - The Markdown report counts a `re-export` as "only re-exported" and lists the `module` places only with `--verbose`; the JSON always holds every touch.
 - `unstructured`: entries of the window with any Breaking or Breaking Change badge and no `migration` block: read each with `get`.
-- `behind`: set when npm publishes a `latest` or `next` the atlas does not know: the ref of the source is behind the registry, so the plan stops short of it. `apply` refuses such a plan unless `--force`. One bounded request per package to the registry of `VULCAN_NPM_REGISTRY` (default `https://registry.npmjs.org`); when it cannot be asked, nothing is claimed. A `to` that is a version npm publishes and the atlas does not know is an error that says so, not "unknown version".
+- `behind`: set only when `to` is `latest` or `next`, and npm publishes such a release the atlas does not know: the ref of the source is behind the registry, so the plan stops short of it. `apply` refuses such a plan unless `--force`.
+  - One bounded request per package to the registry of `VULCAN_NPM_REGISTRY` (default `https://registry.npmjs.org`); when it cannot be asked, nothing is claimed.
+  - A `to` that is a version npm publishes and the atlas does not know is an error that says so, not "unknown version"; that error needs `package`.
 - `unreadable`: files of the app that could not be read; the scan covered the rest.
 
-The scan reads static imports in `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping `node_modules`, `dist`, `build`, `coverage` and folders that start with a dot: named, aliased, namespace and default imports, re-exports and `export *`, and a string `import()` of a module-specifier symbol. It does not scan `require()` calls or destructured namespaces, so an empty `touches` means no static import was found, not that the code is safe. It matches by name, without types, so a local that shadows an import is counted. A missing `app` directory is an error naming it.
+### What the scan reads
+
+The scan reads static imports in `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files.
+It skips `node_modules`, `dist`, `build`, `coverage` and folders that start with a dot.
+It reads:
+
+- named, aliased, namespace and default imports
+- re-exports and `export *`
+- a string `import()` of a module-specifier symbol
+
+It does not scan `require()` calls or destructured namespaces.
+An empty `touches` means no static import was found, not that the code is safe.
+It matches by name, without types, so a local that shadows an import is counted.
+A missing `app` directory is an error naming it.
 
 An entry that names several packages is in the plan of each. `vulcan migrate plan` and `vulcan atlas migrate plan` print the same answer as Markdown or, with `--format json`, as this JSON.
 
 ## presets
 
-`presets` answers "how do I create a new app or package here" from the manifest `vulcan project sync` renders: which preset makes it, which folder it lands in, and the exact `vulcan package add` command. An agent asked to create something calls it before it writes a file.
+`presets` answers "how do I create a new app or package here" from the manifest `vulcan project sync` renders:
 
-The answer lists the presets this project recorded first (`inProject: true`), then the official presets it has not used yet (`inProject: false`): `ignis` (a backend app, a library other apps import) and `ardor` (a frontend app, a feature package other apps import). A shared kind (a side-neutral package) is listed for an official preset only after that preset publishes one. A project that only ever made a backend therefore still learns that an ARDOR frontend exists, with its command.
+- which preset makes it
+- which folder it lands in
+- the exact `vulcan package add` command
+
+An agent asked to create something calls it before it writes a file.
+
+The answer lists:
+
+- first, the presets this project recorded (`inProject: true`)
+- then the official presets it has not used yet (`inProject: false`): `ignis` (a backend app, a library other apps import) and `ardor` (a frontend app, a feature package other apps import)
+
+A shared kind (a side-neutral package) is listed for an official preset only after that preset publishes one. A project that only ever made a backend therefore still learns that an ARDOR frontend exists, with its command.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -346,7 +413,16 @@ The answer lists the presets this project recorded first (`inProject: true`), th
 
 `lib` is a library other apps import; `shared` is a side-neutral package other apps import. Any other `type` word is a type no preset makes.
 
-For `type: "app"` each entry carries `preset`, `side`, `summary`, `folder`, `command` and `inProject`; for `type: "lib"` and `type: "shared"`, `preset`, `summary`, `folder`, `command` and `inProject`. With `kind: "shared"` the entries are the recorded presets that have a shared kind, and the command ends in `--shared <name>`. A side or kind whose layout lists several folders has `folder: null`, a `folders` list, and a command with a folder placeholder (`--frontend-dir <frontends/apps|frontends/guests>`): the agent picks one. A side or kind with no folder in the manifest has `folder: null` and the command carries `--backend-dir <folder>`, `--frontend-dir <folder>` or `--dir <folder>`: the tool never invents a folder. A frontend's command ends with `--api <backend app> | --no-api`.
+| Type | Entry fields |
+|---|---|
+| `type: "app"` | `preset`, `side`, `summary`, `folder`, `command`, `inProject` |
+| `type: "lib"` and `type: "shared"` | `preset`, `summary`, `folder`, `command`, `inProject` |
+
+- With `type: "shared"` the entries are the recorded presets that have a shared kind.
+- For `lib` and `shared`, the command holds `--lib <name>` or `--shared <name>`, followed by `--dir <...>` when there is not exactly one folder.
+- A side or kind whose layout lists several folders has `folder: null`, a `folders` list, and a command with a folder placeholder (`--frontend-dir <frontends/apps|frontends/guests>`): the agent picks one.
+- A side or kind with no folder in the manifest has `folder: null` and the command carries `--backend-dir <folder>`, `--frontend-dir <folder>` or `--dir <folder>`: the tool never invents a folder.
+- A frontend's command ends with `--api <backend app> | --no-api`.
 
 ```json
 {
@@ -379,24 +455,14 @@ A recorded preset of the same package (`ignis`, `@venizia/ignis`, `ignis@0.3.5`)
 - No recorded preset makes the kind or side: `no recorded preset makes a <lib, shared or side>: the entries are the official ones, marked inProject false; ask the user which to use, and do not hand-write package.json, tsconfig or scripts`
 - No preset at all makes the kind (a `shared` ask while no recorded preset has a shared kind and no official one has published it): `no preset makes a shared: ask the user how it should be made; do not hand-write package.json, tsconfig or scripts, and do not use an app preset for it`
 
-## Errors
-
-The following table lists common error messages and fallback responses across tools:
-
-| Tool | Condition | Message or behavior |
-|---|---|---|
-| `search` | Unknown `source` | `unknown source 'x'; known sources: a, b` |
-| `get` | Identifier in multiple sources | `id '...' is in more than one source (a, b) - pass source` |
-| `version`, `changes` | No matching release tags | `no releases: no tag matches <pattern> in this ref's history` |
-| `version`, `changes` | Remote source fetched without git | `no release history: <name> was fetched without git` |
-| `version` | Manifest cannot be parsed | `unreadable package.json: <file path>` |
-| `version` | Missing `package.json` | Answers `{"installed": {}}` |
-
 ## Using the tools from a client
 
 atlas communicates over standard input and standard output using newline-delimited JSON-RPC 2.0.
 All server logs and diagnostic messages go to standard error.
-Every reply is JSON text in `result.content[0].text`; errors are JSON-RPC errors with code `-32602`.
+Every reply is JSON text in `result.content[0].text`.
+
+Errors about a tool's arguments, and errors a tool returns, are JSON-RPC errors with code `-32602`.
+The protocol answers other codes for a line it cannot parse, an unknown method, and an internal failure.
 
 Clients begin communication by sending an `initialize` request.
 atlas speaks MCP protocol version `2025-06-18` only: the `initialize` reply carries it whatever version the client asks for, and the client decides whether it can use it.
@@ -406,22 +472,23 @@ In repository mode, the `initialize` reply names the server `<project>-atlas`:
 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"demo-app-atlas","version":"0.2.0"}}}
 ```
 
+The reply can also carry `instructions`, which the sample leaves out.
+
 An agent discovers available tools by sending a `tools/list` request.
 The server returns tool definitions containing `name`, `description`, and `inputSchema`.
-To inspect tool declarations without an MCP client, run `vulcan atlas tools`:
 
-```text
-$ bun node_modules/.bin/vulcan atlas tools
-search   When the user asks how something works in demo-app, how to build something in it, or about this project's conventions, search here before you answer from memory
-get      After `search`, read the hit here before you rely on it
-symbol   Before you import or call an export of demo-app, get its real signature, import path and source line here instead of recalling it
-version  When a version, an upgrade or an installed @venizia/* package comes up in demo-app, check here
-changes  When the user asks what changed, what a release added or what breaks on upgrade in demo-app, list the entries here
-migrate  When the user asks what to change to upgrade or roll back a @venizia/* package, or how to move an app between two versions of demo-app, plan it here before you answer
-presets  When you are asked to create a new app or package in demo-app, ask here which preset and which exact command to use before you write any file
-```
+## Errors
 
-Each line is the first sentence of the tool's description; the description goes on to say what the tool returns.
+When a call fails, start with this table of common error messages and fallback responses across tools:
+
+| Tool | Condition | Message or behavior |
+|---|---|---|
+| `search` | Unknown `source` | `unknown source 'x'; known sources: a, b` |
+| `get` | Identifier in multiple sources | `id '...' is in more than one source (a, b) - pass source` |
+| `version`, `changes` | No matching release tags | `no releases: no tag matches <pattern> in this ref's history` |
+| `version`, `changes` | Remote source fetched without git | `no release history: <name> was fetched without git` |
+| `version` | Manifest cannot be parsed | `unreadable package.json: <file path>` |
+| `version` | Missing `package.json` | Answers `{"installed": {}}` |
 
 ## See also
 
