@@ -40,10 +40,12 @@ project: this project's VULCAN setup
       [--events] [--release-candidates] [--profile] [--include-fresh] [--yes]
       List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes
       it. --tmp, the default, takes items older than a day; --clones those older than two weeks;
-      --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged
-      or gone, and folders git does not list. --cache is what atlas fetched. --all means tmp,
-      worktrees, clones and cache. --reports, --prototypes, --events, --release-candidates and
-      --profile are taken only when named.
+      --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged,
+      and empty folders or links git does not list; a worktree that is locked or whose branch is
+      gone is kept. A tmp item is kept when it holds a repository or is too large or unreadable for
+      that check, and so is everything in a tmp folder that is itself a repository. --cache is what
+      atlas fetched. --all means tmp, worktrees, clones and cache. --reports, --prototypes,
+      --events, --release-candidates and --profile are taken only when named.
 
 package: the apps and libraries of a monorepo
 

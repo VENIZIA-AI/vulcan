@@ -1,6 +1,7 @@
 import { OwnerProfile } from '../owner/profile.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, rmSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { EventRetention } from '../events/retention.ts';
@@ -9,6 +10,7 @@ import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
 import type { ILocalEntry } from './common/index.ts';
+import { DirectoryUtility } from './utilities/directory.utility.ts';
 
 interface ICleanPlan {
   /** What the chosen scopes would remove. */
@@ -21,6 +23,7 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
   spawnSync('git', opts.args, {
     cwd: opts.cwd,
     timeout: LocalConstants.GIT_TIMEOUT_MS,
+    env: GitQueries.environment(),
   }).status === 0;
 
 /**
@@ -74,11 +77,18 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
       return undefined;
     }
 
-    if (
-      entry.registered &&
-      !git({ cwd: opts.root, args: ['worktree', 'remove', '--force', entry.path] })
-    ) {
-      return 'git worktree remove failed';
+    // A folder in worktrees/ that git does not list was found empty: removed only while it still is.
+    if (entry.scope === CleanScopes.WORKTREES && !entry.registered) {
+      rmdirSync(entry.path);
+
+      return undefined;
+    }
+
+    // Git removes a registered worktree or nothing does: without `--force` it applies its own checks too.
+    if (entry.registered) {
+      return git({ cwd: opts.root, args: ['worktree', 'remove', entry.path] })
+        ? undefined
+        : 'git worktree remove failed';
     }
 
     if (existsSync(entry.path) && !lstatSync(entry.path).isSymbolicLink()) {
@@ -104,8 +114,10 @@ export class LocalClean {
     now?: number;
     includeFresh?: boolean;
   }): ICleanPlan {
+    const known = new Map<string, boolean>();
     const inScope = LocalScan.scan({ root: opts.root, now: opts.now })
       .filter((entry) => opts.scopes.includes(entry.scope))
+      .map((entry) => LocalClean.keepRepository({ entry, known }))
       .map((entry) =>
         entry.removable && opts.includeFresh !== true && LocalClean.isFresh({ entry })
           ? {
@@ -122,6 +134,28 @@ export class LocalClean {
     };
   }
 
+  /** A scratch entry whose own folder is a repository, or that holds one, stays, whatever the flags. */
+  private static keepRepository(opts: {
+    entry: ILocalEntry;
+    known: Map<string, boolean>;
+  }): ILocalEntry {
+    const { entry } = opts;
+
+    if (entry.scope !== CleanScopes.TMP || !entry.removable) {
+      return entry;
+    }
+
+    const reason = DirectoryUtility.isInRepository({ path: entry.path, known: opts.known })
+      ? 'its folder is a repository, or cannot be read'
+      : DirectoryUtility.holdsRepository({ path: entry.path })
+        ? 'holds a repository, or is too large or unreadable to check'
+        : undefined;
+
+    return reason === undefined
+      ? entry
+      : { ...entry, removable: false, note: `${reason}: check it, then remove it by hand` };
+  }
+
   /** An item of a scope that has a stale age, not past it yet. */
   private static isFresh(opts: { entry: ILocalEntry }): boolean {
     const { entry } = opts;
@@ -133,7 +167,7 @@ export class LocalClean {
     );
   }
 
-  /** Removes the plan's entries, then prunes git's worktree list. Returns what went and what failed. */
+  /** Removes the plan's entries. Returns what went and what failed. */
   static run(opts: { root: string; plan: ICleanPlan }): {
     removed: ILocalEntry[];
     failed: { entry: ILocalEntry; error: string }[];
@@ -149,11 +183,6 @@ export class LocalClean {
       } else {
         failed.push({ entry, error });
       }
-    }
-
-    // Pruned after any worktree entry goes, registered or not: git then forgets one whose folder is gone.
-    if (removed.some((entry) => entry.scope === 'worktrees')) {
-      git({ cwd: opts.root, args: ['worktree', 'prune'] });
     }
 
     return { removed, failed };

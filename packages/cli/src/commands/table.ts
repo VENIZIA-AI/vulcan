@@ -399,14 +399,14 @@ export class CommandTable {
         {
           command: 'project clean',
           args: '[--tmp] [--worktrees] [--clones] [--cache] [--all] [--reports] [--prototypes] [--events] [--release-candidates] [--profile] [--include-fresh] [--yes]',
-          text: 'List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes it. --tmp, the default, takes items older than a day; --clones those older than two weeks; --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged or gone, and folders git does not list. --cache is what atlas fetched. --all means tmp, worktrees, clones and cache. --reports, --prototypes, --events, --release-candidates and --profile are taken only when named.',
+          text: 'List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes it. --tmp, the default, takes items older than a day; --clones those older than two weeks; --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged, and empty folders or links git does not list; a worktree that is locked or whose branch is gone is kept. A tmp item is kept when it holds a repository or is too large or unreadable for that check, and so is everything in a tmp folder that is itself a repository. --cache is what atlas fetched. --all means tmp, worktrees, clones and cache. --reports, --prototypes, --events, --release-candidates and --profile are taken only when named.',
         },
       ],
       flags: {
         '--tmp': 'Remove the stale items of tmp/ (older than a day); the default',
         '--include-fresh':
           'Also remove items of tmp/ and clones/ that are not stale yet; a live session may be using them',
-        '--worktrees': 'Remove worktrees whose branch is merged or gone and that are clean',
+        '--worktrees': 'Remove worktrees whose branch is merged and that are clean',
         '--clones': 'Remove stale clones of other repositories (older than two weeks)',
         '--cache': 'Remove what atlas fetched; it rebuilds',
         '--reports': 'Remove reports/; kept unless named',

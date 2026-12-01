@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalConstants, LocalStates } from './constants.ts';
@@ -10,6 +9,8 @@ interface IRegistered {
   branch: string | undefined;
   /** The commit the worktree is at, as git last recorded it. */
   head: string | undefined;
+  /** Set by `git worktree lock`, with a reason or without. */
+  isLocked?: true;
 }
 
 /** What the history of a branch says about its own work. */
@@ -69,7 +70,13 @@ export class WorktreeReader {
         ?.slice('HEAD '.length);
 
       if (path !== undefined) {
-        map.set(existsSync(path) ? realpathSync(path) : path, { branch, head });
+        const isLocked = fields.some((field) => field === 'locked' || field.startsWith('locked '));
+
+        map.set(existsSync(path) ? realpathSync(path) : path, {
+          branch,
+          head,
+          ...(isLocked ? { isLocked: true } : {}),
+        });
       }
     }
 
@@ -146,7 +153,7 @@ export class WorktreeReader {
       ...new Set(
         listed
           .split('\n')
-          .filter((line) => line.trim() !== '' && !WorktreeReader.isRebuildable({ path: line }))
+          .filter((line) => line !== '' && !WorktreeReader.isRebuildable({ path: line }))
           .flatMap((line) =>
             line.endsWith('/')
               ? WorktreeReader.walkIgnored({ real: opts.real, directory: line, budget })
@@ -154,6 +161,22 @@ export class WorktreeReader {
           ),
       ),
     ];
+  }
+
+  /**
+   * Whether every index entry is a plain cached file: `ls-files --stage -v` tags those `H`, writes another letter
+   * for skip-worktree and a small one for assume-unchanged, and gives a submodule the mode 160000.
+   */
+  private static hasPlainIndex(opts: { real: string }): boolean {
+    const listed = GitReader.run({ cwd: opts.real, args: ['ls-files', '--stage', '-v', '-z'] });
+
+    return (
+      listed !== undefined &&
+      listed
+        .split('\0')
+        .filter((record) => record !== '')
+        .every((record) => record.startsWith('H ') && !record.startsWith('H 160000 '))
+    );
   }
 
   private static classifyBranch(opts: {
@@ -173,11 +196,15 @@ export class WorktreeReader {
     const found = opts.registered.get(opts.real);
 
     if (found === undefined) {
+      const removable = DirectoryUtility.isEmptyOrLink({ path: opts.real });
+
       return {
         state: LocalStates.ORPHAN,
-        removable: true,
+        removable,
         registered: false,
-        note: 'not a registered worktree',
+        note: removable
+          ? 'not a registered worktree'
+          : 'not a registered worktree, and not an empty folder: check it, then remove it by hand',
       };
     }
 
@@ -200,9 +227,9 @@ export class WorktreeReader {
     ) {
       return {
         state: LocalStates.GONE,
-        removable: true,
+        removable: false,
         registered: true,
-        note: `branch ${branch} is gone`,
+        note: `branch ${branch} is gone: git cannot tell whether it holds work found nowhere else; check it, then remove it by hand`,
       };
     }
 
@@ -247,11 +274,8 @@ export class WorktreeReader {
   }
 
   /**
-   * A worktree on a merged or gone branch is removable only when it holds nothing uncommitted or
-   * untracked: `git worktree remove --force` would otherwise lose that work without a word. Dirtiness is
-   * judged against the commit git recorded for the worktree, not HEAD: a gone branch leaves HEAD
-   * unresolvable and `status` would then list every file as new. (Work staged but not committed on a gone
-   * branch cannot be told from the checkout's own index.)
+   * A merged worktree is removable only when it is not locked, its files and its index equal the recorded commit, its
+   * index holds no submodule or hidden file, and it has no untracked file and no ignored file a build cannot remake.
    */
   static classify(opts: {
     root: string;
@@ -264,30 +288,45 @@ export class WorktreeReader {
       return verdict;
     }
 
-    const head = opts.registered?.get(opts.real)?.head;
-    // A gone branch has no commit (git records all zeros): the working tree is then compared with the
-    // index, which still catches an edited file and, with the untracked check, a new one.
-    const baseline = head === undefined || /^0+$/.test(head) ? [] : [head];
-    const tracked = spawnSync('git', ['diff', '--quiet', ...baseline], {
-      cwd: opts.real,
-      timeout: LocalConstants.GIT_TIMEOUT_MS,
-    }).status;
+    const found = opts.registered?.get(opts.real);
+    const kept = (why: string): IVerdict => ({
+      state: LocalStates.DIRTY,
+      removable: false,
+      registered: true,
+      note: `${verdict.note}, but ${why}`,
+    });
+
+    if (found?.isLocked === true) {
+      return { ...kept('git holds it locked'), state: verdict.state };
+    }
+
+    const head = found?.head;
+    const isUnchanged =
+      head !== undefined &&
+      [[], ['--cached']].every(
+        (side) =>
+          GitReader.run({
+            cwd: opts.real,
+            args: ['diff', '--no-ext-diff', ...side, '--quiet', head],
+          }) !== undefined,
+      );
     const untracked = GitReader.run({
       cwd: opts.real,
       args: ['ls-files', '--others', '--exclude-standard'],
     });
-    const clean = tracked === 0 && untracked !== undefined && untracked.trim() === '';
 
-    if (!clean) {
-      return {
-        state: LocalStates.DIRTY,
-        removable: false,
-        registered: true,
-        note: `${verdict.note}, but it has uncommitted or untracked files`,
-      };
+    // Compared as git wrote it: a file name can be spaces only.
+    if (!isUnchanged || untracked !== '') {
+      return kept('it has uncommitted or untracked files');
     }
 
-    // `git worktree remove --force` deletes ignored files too: a `.env` or a local database would go with it.
+    if (!WorktreeReader.hasPlainIndex({ real: opts.real })) {
+      return kept(
+        'its index cannot be listed, or holds a submodule or a file git is told not to look at',
+      );
+    }
+
+    // `git worktree remove` deletes ignored files too: a `.env` or a local database would go with it.
     const ignored = WorktreeReader.unrebuildableIgnored({ real: opts.real });
 
     if (ignored === undefined || ignored.length > 0) {

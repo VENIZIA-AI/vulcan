@@ -11,7 +11,7 @@ export interface ILocalEntry {
   /** Whether `clean` may remove it when its scope is chosen. */
   removable: boolean;
   isSymlink: boolean;
-  /** A registered git worktree: removed with `git worktree remove`, then pruned. */
+  /** A registered git worktree: removed with `git worktree remove`, its entry in git going with it. */
   registered: boolean;
   /** A day file of an event log kept outside the project (`events.dir`): removed only after its folder is checked against the settings. */
   outside?: boolean;

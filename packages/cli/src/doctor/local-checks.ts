@@ -4,7 +4,14 @@ import { ProjectLayout } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
 import { AgentConstants } from '../agents/common/index.ts';
 import { LocalPlan, SyncStatuses } from '../sync/index.ts';
-import { BrowserSocket, LocalFormat, LocalScan, LocalStates } from '../local/index.ts';
+import {
+  BrowserSocket,
+  CleanScopes,
+  LocalClean,
+  LocalFormat,
+  LocalScan,
+  LocalStates,
+} from '../local/index.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { HookConstants, ProjectTmp } from '../hooks/index.ts';
 import { DoctorChecks } from './common/index.ts';
@@ -54,17 +61,17 @@ export class LocalChecks {
 
   /**
    * What an agent left under `.agents/local/` that has outlived its use, in one warning: how many in each scope, how
-   * big, and the command that clears them (which, without `--yes`, lists each one).
+   * big, and the command that clears them (which, without `--yes`, lists each one). Only what that command would
+   * remove is counted: what it keeps gets no command here.
    */
   static checkStaleLocal(opts: ICheckContext): IViolation[] {
-    const stale = LocalScan.scan({ root: opts.root }).filter((entry) =>
-      [
-        LocalStates.STALE,
-        LocalStates.MERGED,
-        LocalStates.GONE,
-        LocalStates.ORPHAN,
-        LocalStates.SHIPPED,
-      ].includes(entry.state),
+    const stale = LocalClean.plan({
+      root: opts.root,
+      scopes: [...CleanScopes.values()],
+    }).remove.filter((entry) =>
+      [LocalStates.STALE, LocalStates.MERGED, LocalStates.ORPHAN, LocalStates.SHIPPED].includes(
+        entry.state,
+      ),
     );
 
     if (stale.length === 0) {

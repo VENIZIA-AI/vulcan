@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { GitQueries } from '../hooks/git-queries.ts';
 import { LocalConstants } from './constants.ts';
 
 /** The questions the scan asks git. */
@@ -9,6 +10,8 @@ export class GitReader {
       cwd: opts.cwd,
       encoding: 'utf8',
       timeout: LocalConstants.GIT_TIMEOUT_MS,
+      env: GitQueries.environment(),
+      maxBuffer: LocalConstants.GIT_MAX_BYTES,
     });
 
     return result.status === 0 ? result.stdout : undefined;

@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -10,6 +12,8 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ProjectLayout } from '../../common/index.ts';
+import { GitQueries } from '../../hooks/git-queries.ts';
+import { GitReader } from '../../local/git-reader.ts';
 import { EventLog } from '../../events/log.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { SocketWarning } from '../doctor/socket-warning.helper.ts';
@@ -25,7 +29,10 @@ const CONFIG =
 const DAY = 24 * 60 * 60 * 1000;
 
 const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd });
+  const result = Bun.spawnSync(['git', ...opts.args], {
+    cwd: opts.cwd,
+    env: GitQueries.environment(),
+  });
 
   expect(result.exitCode, `git ${opts.args.join(' ')}: ${result.stderr.toString()}`).toBe(0);
 
@@ -162,7 +169,7 @@ describe('LocalScan.scan', () => {
     expect(state).toEqual({
       'merged-one': ['merged', true],
       'unmerged-one': ['unmerged', false],
-      'gone-one': ['gone', true],
+      'gone-one': ['gone', false],
       'orphan-one': ['orphan', true],
     });
   });
@@ -339,7 +346,7 @@ describe('LocalClean.plan and runClean', () => {
     ]);
   });
 
-  test('removes a merged, a gone and an orphan worktree, keeps an unmerged one, and prunes git', () => {
+  test('removes a merged and an empty orphan worktree, keeps an unmerged and a gone one', () => {
     const root = repository();
 
     worktree({ root, name: 'merged-one', merged: true });
@@ -350,13 +357,12 @@ describe('LocalClean.plan and runClean', () => {
 
     const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
 
-    expect(names({ entries: plan.keep })).toEqual(['worktrees/unmerged-one']);
+    expect(names({ entries: plan.keep })).toEqual(['worktrees/gone-one', 'worktrees/unmerged-one']);
 
     const result = LocalClean.run({ root, plan });
 
     expect(result.failed).toEqual([]);
     expect(names({ entries: result.removed })).toEqual([
-      'worktrees/gone-one',
       'worktrees/merged-one',
       'worktrees/orphan-one',
     ]);
@@ -367,7 +373,7 @@ describe('LocalClean.plan and runClean', () => {
 
     expect(listed).toContain('/worktrees/unmerged-one');
     expect(listed).not.toContain('/worktrees/merged-one');
-    expect(listed).not.toContain('/worktrees/gone-one');
+    expect(listed).toContain('/worktrees/gone-one');
   });
 
   test('a symlink in a scope is unlinked, its target is never followed or touched', () => {
@@ -824,8 +830,8 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     expect(byName.secret.note).toContain('ignored files that are not rebuildable: .env');
     expect(byName.secret.note).not.toContain('node_modules');
     expect(byName.many.note).toContain('and 1 more');
-    expect(byName['gone-secret']).toMatchObject({ state: 'dirty', removable: false });
-    expect(byName['gone-secret'].note).toContain('.env');
+    expect(byName['gone-secret']).toMatchObject({ state: 'gone', removable: false });
+    expect(byName['gone-secret'].note).toContain('check it, then remove it by hand');
 
     const dry = runCli({ args: ['project', 'clean', '--worktrees'], cwd: root }).stderr;
 
@@ -1103,6 +1109,420 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     expect(byName.unmerged).toMatchObject({ state: 'unmerged', removable: false });
     expect(byName.dirty).toMatchObject({ state: 'dirty', removable: false });
+  });
+});
+
+describe('clean keeps gone, changed, locked and repository work', () => {
+  const entryOf = (opts: { root: string; scope: string; name: string }) =>
+    LocalScan.scan({ root: opts.root }).find(
+      (entry) => entry.scope === opts.scope && entry.name === opts.name,
+    );
+
+  test('a worktree whose branch is gone keeps staged work, and the note says how to remove it', () => {
+    const root = repository();
+
+    worktree({ root, name: 'staged' });
+    const inside = join(root, '.agents/local/worktrees/staged');
+
+    writeFileSync(join(inside, 'staged.txt'), 'not committed');
+    git({ cwd: inside, args: ['add', 'staged.txt'] });
+    git({ cwd: root, args: ['update-ref', '-d', 'refs/heads/staged'] });
+
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(existsSync(join(inside, 'staged.txt'))).toBe(true);
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })).toMatchObject({
+      state: 'gone',
+      removable: false,
+    });
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })?.note).toContain(
+      'check it, then remove it by hand',
+    );
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })?.note).not.toContain('--force');
+  });
+
+  test('in worktrees/, only an empty unlisted folder or a link goes; anything else stays', () => {
+    const root = repository();
+    const outside = createProject({ files: { 'keep.txt': 'precious' } });
+    const folder = join(root, '.agents/local/worktrees');
+
+    mkdirSync(join(folder, 'empty'));
+    mkdirSync(join(folder, 'full'));
+    writeFileSync(join(folder, 'full/work.txt'), 'work');
+    mkdirSync(join(folder, 'nested/deeper'), { recursive: true });
+    writeFileSync(join(folder, 'plain-file'), 'x');
+    symlinkSync(outside, join(folder, 'link'));
+
+    const result = LocalClean.run({ root, plan: LocalClean.plan({ root, scopes: ['worktrees'] }) });
+
+    expect(result.failed).toEqual([]);
+    expect(names({ entries: result.removed })).toEqual(['worktrees/empty', 'worktrees/link']);
+
+    for (const name of ['full/work.txt', 'nested/deeper', 'plain-file']) {
+      expect(existsSync(join(folder, name)), name).toBe(true);
+    }
+
+    expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe('precious');
+  });
+
+  test('a folder that filled up after the scan is not removed', () => {
+    const root = repository();
+    const folder = join(root, '.agents/local/worktrees/late');
+
+    mkdirSync(folder);
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    writeFileSync(join(folder, 'work.txt'), 'work');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(existsSync(join(folder, 'work.txt'))).toBe(true);
+  });
+
+  test('a merged worktree with a change staged and then restored in the files is kept', () => {
+    const root = repository();
+
+    worktree({ root, name: 'restaged', merged: true });
+    const inside = join(root, '.agents/local/worktrees/restaged');
+
+    writeFileSync(join(inside, 'restaged.txt'), 'only in the index');
+    git({ cwd: inside, args: ['add', 'restaged.txt'] });
+    writeFileSync(join(inside, 'restaged.txt'), 'new');
+
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(existsSync(inside)).toBe(true);
+    expect(git({ cwd: inside, args: ['show', ':restaged.txt'] })).toBe('only in the index');
+    expect(entryOf({ root, scope: 'worktrees', name: 'restaged' })).toMatchObject({
+      state: 'dirty',
+      removable: false,
+    });
+  });
+
+  test('removing one worktree does not make git forget another whose folder was moved', () => {
+    const root = repository();
+
+    worktree({ root, name: 'moved', commit: true });
+    worktree({ root, name: 'finished', merged: true });
+    const from = join(root, '.agents/local/worktrees/moved');
+
+    writeFileSync(join(from, 'staged.txt'), 'not committed');
+    git({ cwd: from, args: ['add', 'staged.txt'] });
+    renameSync(from, join(root, 'moved-elsewhere'));
+
+    const result = runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(existsSync(join(root, '.agents/local/worktrees/finished'))).toBe(false);
+    const listed = git({ cwd: root, args: ['worktree', 'list', '--porcelain'] });
+
+    expect(listed).not.toContain('/worktrees/finished');
+    expect(listed).toContain('/worktrees/moved');
+    expect(existsSync(join(root, '.git/worktrees/moved/index'))).toBe(true);
+  });
+
+  /** A merged worktree, clean until a test changes it. */
+  const merged = (opts: { root: string; name: string }): string => {
+    worktree({ ...opts, merged: true });
+
+    return join(opts.root, '.agents/local/worktrees', opts.name);
+  };
+
+  const cleanWorktrees = (root: string, env: Record<string, string> = {}) =>
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root, env });
+
+  test('a merged worktree with a submodule is kept, with what only the submodule holds', () => {
+    const root = repository();
+    const lib = createProject({ files: { 'a.txt': 'a' } });
+
+    for (const args of [
+      ['init', '-q', '-b', 'main'],
+      ['config', 'user.email', 'a@example.com'],
+      ['config', 'user.name', 'a'],
+      ['add', '.'],
+      ['commit', '-q', '-m', 'lib'],
+    ]) {
+      git({ cwd: lib, args });
+    }
+
+    worktree({ root, name: 'sub' });
+    const inside = join(root, '.agents/local/worktrees/sub');
+
+    git({
+      cwd: inside,
+      args: ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'vendor'],
+    });
+    git({ cwd: inside, args: ['commit', '-q', '-m', 'vendor'] });
+    git({ cwd: root, args: ['merge', '-q', '--no-ff', '-m', 'merge sub', 'sub'] });
+    const vendor = join(inside, 'vendor');
+
+    git({ cwd: vendor, args: ['config', 'user.email', 'a@example.com'] });
+    git({ cwd: vendor, args: ['config', 'user.name', 'a'] });
+    writeFileSync(join(vendor, 'a.txt'), 'stashed');
+    git({ cwd: vendor, args: ['stash', '-q'] });
+
+    cleanWorktrees(root);
+
+    expect(existsSync(vendor)).toBe(true);
+    expect(git({ cwd: vendor, args: ['stash', 'list'] })).toContain('stash@{0}');
+    expect(entryOf({ root, scope: 'worktrees', name: 'sub' })?.removable).toBe(false);
+  });
+
+  test.each(['--assume-unchanged', '--skip-worktree'])(
+    'a merged worktree with an edited file marked %s is kept',
+    (flag) => {
+      const root = repository();
+      const inside = merged({ root, name: 'marked' });
+
+      git({ cwd: inside, args: ['update-index', flag, 'marked.txt'] });
+      writeFileSync(join(inside, 'marked.txt'), 'edited');
+
+      cleanWorktrees(root);
+
+      expect(existsSync(inside)).toBe(true);
+      expect(readFileSync(join(inside, 'marked.txt'), 'utf8')).toBe('edited');
+    },
+  );
+
+  test('a worktree git refuses to remove keeps its folder', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'refused' });
+
+    writeFileSync(join(inside, 'new.txt'), 'new');
+    const entry = entryOf({ root, scope: 'worktrees', name: 'refused' });
+
+    expect(entry?.registered).toBe(true);
+    const result = LocalClean.run({
+      root,
+      plan: { remove: entry === undefined ? [] : [{ ...entry, removable: true }], keep: [] },
+    });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed[0]?.error).toBe('git worktree remove failed');
+    expect(existsSync(join(inside, 'new.txt'))).toBe(true);
+  });
+
+  test('GIT_INDEX_FILE does not change what clean sees', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'indexed' });
+    const index = git({ cwd: inside, args: ['rev-parse', '--git-path', 'index'] }).trim();
+    const decoy = join(root, 'decoy.index');
+
+    writeFileSync(decoy, readFileSync(index));
+    writeFileSync(join(inside, 'indexed.txt'), 'only in the index');
+    git({ cwd: inside, args: ['add', 'indexed.txt'] });
+    writeFileSync(join(inside, 'indexed.txt'), 'new');
+
+    // The dry run shows what the scan itself decides under the variable: git's own refusal cannot stand in for it.
+    const dry = runCli({
+      args: ['project', 'clean', '--worktrees'],
+      cwd: root,
+      env: { GIT_INDEX_FILE: decoy },
+    });
+
+    expect(dry.stderr).toContain('kept worktrees/indexed');
+
+    cleanWorktrees(root, { GIT_INDEX_FILE: decoy });
+
+    expect(existsSync(inside)).toBe(true);
+  });
+
+  test('an external diff tool of the repository does not hide an edit', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'ext' });
+
+    git({ cwd: root, args: ['config', 'diff.external', 'true'] });
+    git({ cwd: root, args: ['config', 'diff.trustExitCode', 'true'] });
+    writeFileSync(join(inside, 'ext.txt'), 'edited');
+
+    expect(entryOf({ root, scope: 'worktrees', name: 'ext' })).toMatchObject({
+      state: 'dirty',
+      removable: false,
+    });
+
+    cleanWorktrees(root);
+
+    expect(existsSync(inside)).toBe(true);
+  });
+
+  test('a locked worktree is kept, with or without a reason, and doctor does not name it', async () => {
+    const root = repository();
+    const bare = merged({ root, name: 'held' });
+    const reasoned = merged({ root, name: 'kept' });
+
+    git({ cwd: root, args: ['worktree', 'lock', bare] });
+    git({ cwd: root, args: ['worktree', 'lock', '--reason', 'in use', reasoned] });
+
+    for (const name of ['held', 'kept']) {
+      const entry = entryOf({ root, scope: 'worktrees', name });
+
+      expect(entry?.removable, name).toBe(false);
+      expect(entry?.note, name).toContain('locked');
+    }
+
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(warnings.filter((entry) => entry.message.includes('outlived'))).toEqual([]);
+  });
+
+  test.each(['untracked', 'ignored'])(
+    'an %s file whose name is only spaces keeps a merged worktree',
+    (form) => {
+      const root = repository();
+
+      if (form === 'ignored') {
+        writeFileSync(join(root, '.gitignore'), '.agents/local/\n[ ]*\n');
+        git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
+      }
+
+      const inside = merged({ root, name: 'spaces' });
+
+      writeFileSync(join(inside, '  '), 'work');
+
+      expect(entryOf({ root, scope: 'worktrees', name: 'spaces' })).toMatchObject({
+        state: 'dirty',
+        removable: false,
+      });
+
+      cleanWorktrees(root);
+
+      expect(existsSync(join(inside, '  '))).toBe(true);
+    },
+  );
+
+  test.each(['normal', 'bare', 'git-file'])(
+    'manual clean removes nothing from a tmp folder that is itself a repository (%s)',
+    (form) => {
+      const root = repository();
+      const tmp = join(root, '.agents/tmp');
+      const old = new Date(Date.now() - 3 * DAY);
+
+      if (form === 'git-file') {
+        writeFileSync(join(tmp, '.git'), 'gitdir: ../../nowhere\n');
+      } else {
+        git({ cwd: tmp, args: form === 'bare' ? ['init', '-q', '--bare'] : ['init', '-q'] });
+      }
+
+      file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+      const before = readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort();
+
+      for (const name of before) {
+        utimesSync(join(tmp, name), old, old);
+      }
+
+      for (const flags of [[], ['--include-fresh']]) {
+        const result = runCli({
+          args: ['project', 'clean', '--tmp', ...flags, '--yes'],
+          cwd: root,
+        });
+
+        expect(result.code, result.stderr).toBe(0);
+        expect(readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort()).toEqual(before);
+        expect(result.stderr).toContain('is a repository');
+      }
+    },
+  );
+
+  test('a git listing over 1 MiB is read in full', () => {
+    const root = repository();
+    const blob = git({ cwd: root, args: ['hash-object', '-w', 'package.json'] }).trim();
+    const tracked = git({ cwd: root, args: ['ls-files'] })
+      .trim()
+      .split('\n').length;
+    // Index entries only: no file is written for them.
+    const entries = Array.from(
+      { length: 6000 },
+      (_, index) => `100644 ${blob}\t${'d'.repeat(180)}/${index}`,
+    );
+    const added = Bun.spawnSync(['git', 'update-index', '--index-info'], {
+      cwd: root,
+      env: GitQueries.environment(),
+      stdin: Buffer.from(`${entries.join('\n')}\n`),
+    });
+
+    expect(added.exitCode, added.stderr.toString()).toBe(0);
+
+    const listed = GitReader.run({ cwd: root, args: ['ls-files', '--stage', '-v', '-z'] }) ?? '';
+
+    expect(listed.length).toBeGreaterThan(1024 * 1024);
+    expect(listed.split('\0').filter((record) => record !== '')).toHaveLength(
+      entries.length + tracked,
+    );
+  });
+
+  test('doctor names no clean command for what clean would keep', async () => {
+    const root = repository();
+    const stale = new Date(Date.now() - 3 * DAY);
+
+    worktree({ root, name: 'gone-one' });
+    git({ cwd: root, args: ['update-ref', '-d', 'refs/heads/gone-one'] });
+    mkdirSync(join(root, '.agents/local/worktrees/full'));
+    writeFileSync(join(root, '.agents/local/worktrees/full/work.txt'), 'work');
+    mkdirSync(join(root, '.agents/tmp/clone'), { recursive: true });
+    git({ cwd: join(root, '.agents/tmp/clone'), args: ['init', '-q'] });
+
+    for (const path of ['.agents/tmp/clone/.git', '.agents/tmp/clone']) {
+      for (const name of readdirSync(join(root, path), { recursive: true, encoding: 'utf8' })) {
+        utimesSync(join(root, path, name), stale, stale);
+      }
+
+      utimesSync(join(root, path), stale, stale);
+    }
+
+    expect(entryOf({ root, scope: 'tmp', name: 'clone' })?.state).toBe('stale');
+
+    const stalesOf = async (): Promise<string[]> => {
+      const warnings = await DoctorRunner.runWarnings({ root });
+
+      return warnings
+        .filter((entry) => entry.message.includes('outlived'))
+        .map((entry) => entry.message);
+    };
+
+    const none = await stalesOf();
+
+    expect(none).toEqual([]);
+
+    file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+    utimesSync(join(root, '.agents/tmp/plain'), stale, stale);
+
+    const messages = await stalesOf();
+    const [message] = messages;
+
+    expect(message).toContain('1 entry has outlived its use');
+    expect(message).toContain('1 stale in tmp');
+    expect(message).toContain('run: vulcan project clean --tmp --yes');
+  });
+
+  test('clean --tmp --include-fresh keeps a scratch folder that holds a repository', () => {
+    const root = repository();
+    const tmp = join(root, '.agents/tmp');
+
+    for (const name of ['clone', 'outer/inner']) {
+      mkdirSync(join(tmp, name), { recursive: true });
+      git({ cwd: join(tmp, name), args: ['init', '-q'] });
+    }
+
+    mkdirSync(join(tmp, 'mirror'));
+    git({ cwd: join(tmp, 'mirror'), args: ['init', '-q', '--bare'] });
+    git({ cwd: root, args: ['worktree', 'add', '-q', join(tmp, 'wt'), '-b', 'wt'] });
+    file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+
+    const result = runCli({
+      args: ['project', 'clean', '--tmp', '--include-fresh', '--yes'],
+      cwd: root,
+    });
+
+    expect(result.code).toBe(0);
+
+    for (const name of ['clone/.git', 'outer/inner/.git', 'mirror/HEAD', 'wt/.git']) {
+      expect(existsSync(join(tmp, name)), name).toBe(true);
+    }
+
+    expect(existsSync(join(tmp, 'plain'))).toBe(false);
+    expect(result.stderr).toContain('kept tmp/mirror');
+    expect(result.stderr).toContain('holds a repository');
   });
 });
 

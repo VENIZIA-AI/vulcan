@@ -13,7 +13,7 @@ export class LocalStates {
   static readonly UNMERGED = 'unmerged';
   /** A folder in `worktrees/` that git does not list. */
   static readonly ORPHAN = 'orphan';
-  /** A worktree on a merged or gone branch that still holds uncommitted or untracked files: never removed. */
+  /** A worktree on a merged branch kept for what it holds: changes, untracked or ignored files, or an index clean does not judge. */
   static readonly DIRTY = 'dirty';
   /** A release candidate whose version has been tagged: the release shipped, so it can go. */
   static readonly SHIPPED = 'shipped';
@@ -41,6 +41,8 @@ export class LocalConstants {
   /** `doctor` prints the size of `.agents/local/` once it passes this. */
   static readonly NOTE_BYTES = 50 * 1024 * 1024;
   static readonly GIT_TIMEOUT_MS = 10_000;
+  /** The most bytes of an answer read: the listing of a large index passes the 1 MiB default of `spawnSync`. */
+  static readonly GIT_MAX_BYTES = 256 * 1024 * 1024;
   /** Files VULCAN itself writes directly under `.agents/local/`; anything else there that is not a layout folder is unknown. */
   static readonly KNOWN_FILES = new Set([
     'profile.json',
