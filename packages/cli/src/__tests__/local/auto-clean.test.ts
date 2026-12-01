@@ -14,6 +14,7 @@ import { EventLog } from '../../events/log.ts';
 import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { LocalScan } from '../../local/index.ts';
+import { DirectoryUtility } from '../../local/utilities/directory.utility.ts';
 import { git } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -387,6 +388,46 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(has({ root, path: 'tmp/pkg' })).toBe(false);
   });
 
+  test('a bare repository in tmp stays, whatever its name', () => {
+    const root = project();
+    const mirror = join(root, '.agents/tmp/mirror');
+
+    mkdirSync(mirror, { recursive: true });
+    git({ cwd: mirror, args: ['init', '-q', '--bare'] });
+    put({ root, path: 'tmp/plain/a.txt', ago: 3 * DAY });
+
+    for (const path of ['tmp/mirror', 'tmp/plain']) {
+      ageTree({ path: placeOf({ root, path }), ago: 3 * DAY });
+    }
+
+    AutoCleanRun.run({ root, now: NOW });
+
+    expect(has({ root, path: 'tmp/mirror/HEAD' })).toBe(true);
+    expect(has({ root, path: 'tmp/plain' })).toBe(false);
+  });
+
+  test.each(['normal', 'bare', 'git-file'])(
+    'nothing is removed from a tmp folder that is itself a repository (%s)',
+    (form) => {
+      const root = project();
+      const tmp = join(root, '.agents/tmp');
+
+      if (form === 'git-file') {
+        writeFileSync(join(tmp, '.git'), 'gitdir: ../../nowhere\n');
+      } else {
+        git({ cwd: tmp, args: form === 'bare' ? ['init', '-q', '--bare'] : ['init', '-q'] });
+      }
+
+      put({ root, path: 'tmp/plain/a.txt', ago: 3 * DAY });
+      ageTree({ path: tmp, ago: 3 * DAY });
+      const before = readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort();
+
+      AutoCleanRun.run({ root, now: NOW });
+
+      expect(readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort()).toEqual(before);
+    },
+  );
+
   test('a folder too big to look through counts as holding a repository, and one that cannot be read stays', () => {
     const big = createProject({ files: {} });
 
@@ -394,10 +435,10 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     writeFileSync(join(big, 'a', 'one'), 'x');
     writeFileSync(join(big, 'a', 'two'), 'x');
 
-    expect(AutoCleanRun.holdsRepository({ path: big })).toBe(false);
-    expect(AutoCleanRun.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
-    expect(AutoCleanRun.holdsRepository({ path: join(big, 'missing') })).toBe(true);
-    expect(AutoCleanRun.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
+    expect(DirectoryUtility.holdsRepository({ path: big })).toBe(false);
+    expect(DirectoryUtility.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
+    expect(DirectoryUtility.holdsRepository({ path: join(big, 'missing') })).toBe(true);
+    expect(DirectoryUtility.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
   });
 
   test('the scan the clean uses never looks at worktrees: no git call for them, and none of their entries', () => {

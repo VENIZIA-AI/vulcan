@@ -1,8 +1,9 @@
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { GitQueries } from '../../hooks/git-queries.ts';
 
 /** Git without the machine's configuration: no global hook, identity or template reaches a test repository. */
 const GIT_ENV = {
-  ...process.env,
+  ...GitQueries.environment(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',

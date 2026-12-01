@@ -84,7 +84,7 @@ About two of these rows:
 
 Commit and push work git tracks, and copy anything else you need, including ignored files, somewhere safe. Check the dry run (`vulcan project clean` with the same flags but without `--yes`). Neither step makes removal risk-free.
 
-`--worktrees` can remove worktrees and other folders in `worktrees/`. The checks differ by item, so this is not a backup. Read the limits in the [clean reference](/references/commands/clean), save anything you need elsewhere, and check the dry run before you add `--yes`.
+`--worktrees` can remove merged worktrees, and empty folders or links in `worktrees/` that git does not list. The checks differ by item, so this is not a backup. Read the limits in the [clean reference](/references/commands/clean), save anything you need elsewhere, and check the dry run before you add `--yes`.
 
 A folder in `release-candidates/` counts only when its name is a version (`1.2.3`, `v1.2.3`, `1.2.3-rc.1`) and a tag of that name exists, with or without the `v`: the folder `1.0.0` is removed when the tag `v1.0.0` exists, and `v1.0.0` when the tag `1.0.0` exists.
 
@@ -98,12 +98,12 @@ The hook reads the stamp `auto-clean.json` and a manifest, and it also writes th
 
 | What | When |
 |---|---|
-| Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless the folder has a `.git` inside it (see below) |
+| Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, or the scratch folder it is in is itself one (see below) |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
 | Event day files | past `maxAgeDays`, `maxFiles` or `maxSize`; never today's or a later day's |
 | `release-candidates/` folders | whose version is tagged |
 
-The `.git` that keeps an entry can be a folder or a file, at any depth. One inside `node_modules` does not count.
+A repository is a folder or file named `.git`, at any depth, or a bare repository (`HEAD`, `objects` and `refs` together). One inside `node_modules` does not count. An entry too large or unreadable for this check is kept, and so is everything in a scratch folder that is itself a repository.
 
 It does not scan `worktrees/` or `clones/`. Before you remove from those: commit and push work git tracks, and copy anything else you need, including ignored files, somewhere safe. Check the dry run (`vulcan project clean --worktrees --clones` without `--yes`). Neither step makes removal risk-free. Read the warnings of `vulcan project doctor` too.
 
