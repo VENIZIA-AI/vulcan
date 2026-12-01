@@ -5,7 +5,13 @@ description: Set each file a preset makes now for an app, a library or a shared 
 
 # vulcan package diff
 
-`vulcan package add` copies a preset's files into a package once. When the preset improves later (a new nginx header, a script), the package cannot see it. `vulcan package diff <package>` renders the files the package's preset makes now, with the package's own names, and sets each against the file the package has. It works on an app, a library and a shared package. It reads and reports; it writes nothing to the project.
+This page helps you compare the files in one of your packages against the files a preset would create today. You need it when the preset has improved since you ran `vulcan package add`, and you want to see what changed before copying it over by hand.
+
+A **preset** is a set of template files. `vulcan package add` renders the templates with your project's values into a new package. Running `add` again for a folder that already exists is refused. Running it with the name of a listed package is refused as well. So if the preset improves later (a new nginx header, a script), your package cannot see it.
+
+`vulcan package diff <package>` solves that. It renders the files the preset makes now, using your package's own names, and sets each one against the file your package has, as one of three statuses per file: `same`, `differs` or `missing`. It works on an app, a library and a shared package. It reads and reports only; it writes nothing to the project.
+
+Run the command at the monorepo root. `<package>` is the `dir` (or the `path`) of the package in the config `packages` list.
 
 ```text
 $ bun node_modules/.bin/vulcan package diff core-api
@@ -17,15 +23,15 @@ vulcan package diff: services/core-api against @acme/api@1.4.0 (installed in nod
 4 files: 2 same, 1 differ, 1 missing in the app
 ```
 
-Run it at the monorepo root. `<package>` is the `dir` (or the `path`) of the package in the config `packages` list.
+Reading this report: the Dockerfile and `src/index.ts` match the preset exactly. `deploy/nginx.conf` differs, with 12 lines only the preset has and 3 lines only your package has. `deploy/security-headers.conf` does not exist in your package at all.
+
+You can now decide what to take in: copy the new nginx header over by hand, add the missing file, or leave your edits as they are. The command does none of that for you.
 
 A library or a shared package takes the same command. This run compares a shared package, with the preset named because two recorded presets ship a shared kind:
 
 ```bash
 bun node_modules/.bin/vulcan package diff common --preset @acme/kit
 ```
-
-The output for an app names the folder "the app": `missing in the app`, `(the app)` in a `--full` diff. For a library or a shared package it says "the package" in the same places: `4 files: 2 same, 1 differ, 1 missing in the package`.
 
 ## Options
 
@@ -36,8 +42,13 @@ The output for an app names the folder "the app": `missing in the app`, `(the ap
 | `--full` | Print the unified diff under each file that differs: `-` is the package's line, `+` the preset's |
 | `--check` | Exit `1` when a file differs or is missing, for CI; without it the exit code is `0` after any report |
 
-- `--preset` forms: a bare `name` is read from the app's or the monorepo's `node_modules`; `name@range` is fetched into a scratch folder under `.agents/tmp/` (network) and removed afterwards; `file:<path>` reads a checkout.
-- `--api`, `--no-api`: a frontend app whose preset files use the proxy target needs one of them, as it did when `add` made the app; the proxy target cannot be recovered from the app. A library or a shared package has no proxy target, so either flag stops the command.
+- `--preset` forms:
+  - a bare `name` is read from the app's or the monorepo's `node_modules`;
+  - `name@range` is fetched into a scratch folder in the project's tmp folder, `.agents/tmp/` by default (network), and removed afterwards;
+  - `file:<path>` reads a checkout.
+- `--api`, `--no-api`:
+  - a frontend app whose preset files use the proxy target needs one of them, as it did when `add` made the app. The proxy target cannot be recovered from the app.
+  - A library or a shared package has no proxy target, so either flag stops the command.
 
 ## What each line says
 
@@ -53,14 +64,17 @@ A `differs` line can carry a note:
 - `(+N -M)`: the lines only the preset has and the lines only the package has.
 - `(binary)`: a file compared by bytes.
 - `(line endings or the last newline)`: the same lines in another ending.
+- `(too large to diff)`: the file is too large for the command to show a line count.
 
 A `missing` file is new in the preset, or the package deleted it: without the version the package was made from the two cannot be told apart.
 
-Files only the package has are not listed. A `package.json` among the preset's files is not compared: `add` replaces it with a generated one, and the package owns it after creation.
+The output for an app names the folder "the app": `missing in the app`, `(the app)` in a `--full` diff. For a library or a shared package it says "the package" in the same places: `4 files: 2 same, 1 differ, 1 missing in the package`.
+
+Files only the package has are not listed. For a library or a shared package, a `package.json` among the preset's files is not compared: `add` replaces it with a generated one, and the package owns it after creation.
 
 ## Which preset
 
-`add` records no preset per package, so the command reads what `add` left. For an app:
+`add` records no preset per package, so the command reads what `add` left behind. For an app:
 
 1. `--preset`, when given.
 2. The app's `package.json` depends on the preset's package, and the config's recorded `presets` name it. The recorded preset of the app's side (backend or frontend folder) whose package the app depends on is the one.
@@ -74,9 +88,11 @@ A library and a shared package do not depend on their preset, so the kind decide
 
 A shared package never takes a preset's lib kind, and a library never takes a shared kind, whichever preset you name. A project that recorded both IGNIS and ARDOR passes `--preset` for each of its libraries.
 
-The version is the one installed (`node_modules/<package>`, in the app's own folder where bun's isolated linker puts a package only the app depends on, else at the monorepo root), so no network is used: bump the preset's dependency, run `bun install`, then `preset diff` shows what the new version changes. A `file:` preset is read from its folder.
+The version is the one installed: `node_modules/<package>`, in the app's own folder where bun's isolated linker puts a package only the app depends on, else at the monorepo root. So no network is used: bump the preset's dependency, run `bun install`, then `vulcan package diff` shows what the new version changes. A `file:` preset is read from its folder.
 
 ## How the files are rendered
+
+::: v-pre
 
 The same way `add` renders them: dotfile names (`_env.example`), tokens replaced, binary files untouched, symlinks skipped. The tokens come from the package.
 
@@ -90,9 +106,14 @@ For an app, the tokens are the project name (the config `name`, else the root pa
 
 For a library or a shared package, `{{project}}` is the config `name`, else the root package name, else the package's `dir`.
 
+:::
+
 ## What it does not do
 
-Apply a change, merge a change with the package's own edits, report the generated `package.json`, or record a preset per package. These are follow-ups, not part of this command.
+- The command does not apply a change to your package.
+- It does not merge a change with the package's own edits.
+- For a library or a shared package, it does not report the generated `package.json`.
+- It does not record a preset per package.
 
 ## Exit codes
 
@@ -110,6 +131,10 @@ Exit `1` happens on:
 - a refusal from the preset;
 - a missing `--api` or `--no-api` on a frontend app;
 - `--api` or `--no-api` on a library or a shared package;
+- `--preset` or `--api` given twice, or given without a value;
+- an app outside the backend and frontend folders of the layout;
+- an app whose `package.json` is missing or is not JSON;
+- an invalid config;
 - an unknown argument;
 - no monorepo at the working directory.
 
