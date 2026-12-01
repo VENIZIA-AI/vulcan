@@ -26,7 +26,7 @@ Find the exact contract for keys, commands, and messages. The [guides](/guides/)
 
 <a href="/references/prompts" class="guide-card">
 <h3>Interactive prompts</h3>
-<p>The menus init, add and sync draw in a terminal, and what they do without one.</p>
+<p>The menus of init, add, sync, agent setup and profile, and what they do without menus.</p>
 </a>
 
 <a href="/references/rules" class="guide-card">
@@ -41,7 +41,7 @@ Find the exact contract for keys, commands, and messages. The [guides](/guides/)
 
 <a href="/references/okf/" class="guide-card">
 <h3>okf</h3>
-<p>Tooling to validate, generate, and visualize the knowledge bundle.</p>
+<p>Tooling to validate the knowledge bundle, regenerate its generated content and report coverage.</p>
 </a>
 
 <a href="/references/atlas/" class="guide-card">

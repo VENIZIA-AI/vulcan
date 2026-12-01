@@ -14,7 +14,13 @@ bun node_modules/.bin/vulcan package add --preset <name>
 
 > In a terminal that can draw menus, every question is a menu, not a typed answer; see [Interactive prompts](/references/prompts). The samples below show what a plain terminal (`TERM=dumb`) asks.
 
-The command asks what to create (when the preset makes more than one kind), the folder and the name, copies the preset, registers it, then installs and checks.
+The command:
+
+1. Asks what to create (when the preset makes more than one kind), the folder and the name.
+2. Copies the preset.
+3. Registers it.
+4. Then installs and checks.
+
 In a terminal it asks. Without one, the kind and every name come from flags:
 
 ```bash
@@ -23,9 +29,17 @@ bun node_modules/.bin/vulcan package add --preset ignis --lib billing
 bun node_modules/.bin/vulcan package add --preset ignis --shared common
 ```
 
-`--app` makes a runnable app. `--lib` makes a library other apps import, which may use the project's framework; only a preset that ships a library kind accepts it (see [Presets](/references/presets#a-library-kind)). `--shared` makes a side-neutral package that depends on no framework; only a preset that ships a shared kind accepts it (see [Presets](/references/presets#a-shared-kind)).
-A frontend, without a terminal, also needs `--api <backend app>` (the backend `/api` is proxied to) or `--no-api`; without one of them `add` stops with `vulcan package add: missing --api <app> or --no-api` before it downloads anything.
-The kind is never defaulted. With no kind flag, a terminal asks `What do you want to create? (app, lib, shared)`, listing only the kinds the preset offers; a preset with one kind skips that question and asks the folder and the name as it always did.
+- `--app` makes a runnable app.
+- `--lib` makes a library other apps import, which may use the project's framework. Only a preset that ships a library kind accepts it (see [Presets](/references/presets#a-library-kind)).
+- `--shared` makes a side-neutral package that depends on no framework. Only a preset that ships a shared kind accepts it (see [Presets](/references/presets#a-shared-kind)).
+
+A frontend, without a terminal, also needs `--api <backend app>` (the backend `/api` is proxied to) or `--no-api`. Without one of them `add` stops with `vulcan package add: missing --api <app> or --no-api` before it downloads anything.
+
+The kind is never defaulted:
+
+- With no kind flag, a terminal asks `What do you want to create? (app, lib, shared)`, listing only the kinds the preset offers.
+- A preset with one kind skips that question and asks the folder and the name as it always did.
+
 Without a terminal, `add` stops before it downloads or writes anything and prints the command of each kind:
 
 ```text
@@ -42,7 +56,9 @@ This page covers `add`. The first app and the monorepo come from [`vulcan projec
 
 ## Add a frontend
 
-A frontend asks which backend app to proxy `/api` to; without a terminal it needs `--api <app>` or `--no-api`. This run adds the `ardor` frontend `web` in a terminal. `ardor` makes apps and libraries, so `add` asks the kind first:
+A frontend asks which backend app to proxy `/api` to. Without a terminal it needs `--api <app>` or `--no-api`.
+
+This run adds the `ardor` frontend `web` in a terminal. `ardor` makes apps and libraries, so `add` asks the kind first:
 
 ```text
 $ bun node_modules/.bin/vulcan package add --preset ardor
@@ -96,6 +112,7 @@ Done. apps/web is added. Next:
 ```
 
 The output of the install, the lint and the build, and the timings, are cut or differ on your machine. The preset's files are not listed. `add` also first prints the files it copied; they depend on the preset.
+
 Without a terminal, the same run is one command:
 
 ```bash
@@ -109,9 +126,15 @@ $ bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-d
 vulcan package add: missing --api <app> or --no-api
 ```
 
-With a published preset, `add` first prints `Fetching preset <name>@<range> ...`, then asks; the output of `bun add` is printed only when the fetch fails.
+With a published preset, `add` first prints `Fetching preset <name>@<range> ...`, then asks. The output of `bun add` is printed only when the fetch fails.
+
 The last lines list every app of the monorepo, the one just added included: `make dev`, then one `open` line per url its preset declared (see `urls` in [Presets](/references/presets)), or the root of its port when it declared none.
+
+::: v-pre
+
 The frontend's dev server proxies `/api` to the port of the backend you named. A frontend preset writes that through the `{{apiUrl}}` token ([Presets](/references/presets#tokens-in-files)), so a generated `vite.config` holds, for example:
+
+:::
 
 ```ts
 export default defineConfig({
@@ -119,7 +142,7 @@ export default defineConfig({
 });
 ```
 
-With `VULCAN_NO_INSTALL=1` the install, `sync` and the checks print as `skipped` and nothing runs; VULCAN's own tests use that.
+With `VULCAN_NO_INSTALL=1` the install, `sync` and the checks print as `skipped` and nothing runs. VULCAN's own tests use that.
 
 ## Add a backend app
 
@@ -269,14 +292,20 @@ In a terminal, the library questions are the kind, the name and then the folder 
 
 Where the library goes, and what it is called:
 
-- **The folder** is `--dir`, else the one `shared` folder of `layout`, else the one folder the existing libraries share. With several `shared` folders and no `--dir`, `add` refuses and lists them (`pass --dir <folder> (the layout lists 'kits/a', 'kits/b')`); a terminal picks one. A `--dir` the layout does not list yet is added to `project.layout.shared` when it is a valid layout folder that nests with no other. A `--dir` that is not one (uppercase, a dot, more than 4 segments, or nested with a listed folder) is still used, and `add` prints one line saying why it was not recorded (`note: 'libs/UI' is not added to layout.shared (...)`). With none of those, `add` refuses: `vulcan package add: where should billing go? pass --dir <folder>`. In a terminal it asks `Folder (libs)`, with that default.
+- **The folder** is `--dir`, else the one `shared` folder of `layout`, else the one folder the existing libraries share.
+  - With several `shared` folders and no `--dir`, `add` refuses and lists them (`pass --dir <folder> (the layout lists 'kits/a', 'kits/b')`); a terminal picks one.
+  - A `--dir` the layout does not list yet is added to `project.layout.shared` when it is a valid layout folder that nests with no other.
+  - A `--dir` that is not one (uppercase, a dot, more than 4 segments, or nested with a listed folder) is still used, and `add` prints one line saying why it was not recorded (`note: 'libs/UI' is not added to layout.shared (...)`).
+  - With none of those, `add` refuses: `vulcan package add: where should billing go? pass --dir <folder>`. In a terminal it asks `Folder (libs)`, with that default.
 - **The scope** is `--scope @acme`, else the scope the packages in that folder agree on, else the scope of the project's own `package.json` (`@acme/shop` gives `@acme`), else none. If the packages there use more than one scope, `add` refuses and asks for `--scope`.
 - **The workspace** must cover the folder. A new folder is added to `workspaces`, as for an app.
 - **The registration** is a `packages` entry with `kind: "lib"` and an explicit `path`, so `doctor` does not ask a library to live in a backend or frontend folder; it only checks that a `workspaces` glob covers it. The knowledge page is tagged `library`.
 
 ## Add a shared package
 
-A shared package is the third kind a preset can ship. It is side-neutral: it belongs to no backend or frontend framework, and apps of either side import it. `--shared` follows every rule of `--lib` above: the folder, the scope, the workspace, the generated `package.json`, the knowledge page and the checks.
+A shared package is the third kind a preset can ship. It is side-neutral: it belongs to no backend or frontend framework, and apps of either side import it.
+
+`--shared` follows every rule of `--lib` above: the folder, the scope, the workspace, the generated `package.json`, the knowledge page and the checks.
 
 ```bash
 bun node_modules/.bin/vulcan package add --preset <name> --shared common
@@ -284,10 +313,14 @@ bun node_modules/.bin/vulcan package add --preset <name> --shared common
 
 Four things differ from a library:
 
+::: v-pre
+
 - **The files** come from the preset's shared kind, not its lib kind. They take the tokens `{{project}}`, `{{shared}}` (the folder name, `common`) and `{{package}}` (the npm name).
 - **The folder** is the same one a library uses. It comes from `--dir` or the project's `layout`, never from the preset or the kind, so a library and a shared package sit side by side in one `shared` folder.
 - **The config entry** carries `presetType: "shared"` next to `kind: "lib"`; a library carries no `presetType`. The preset's record gains a `shared` summary ([Configuration](/references/configuration/#project-presets)).
 - **No app of the preset is needed.** The command adds no dependency on the preset's package, to the root or to the new package. A project with only frontend apps runs `vulcan package add --preset ignis --shared common` with no IGNIS app and no backend folder; the dependencies it adds are the ones the shared preset file lists.
+
+:::
 
 The package's entry in the `packages` list of the config then reads:
 
@@ -320,8 +353,16 @@ About the flags above:
 - `--scope`: it applies to a library, a shared package and an app. `--app web --scope @acme` names the app `@acme/web`. A library with no flag takes the scope its folder agrees on, as above; an app with no flag stays bare. The folder and the dir registered in the config stay bare. A menu asks for it for an app (empty for none); a plain terminal does not.
 
 A name is lowercase letters, digits and `-`, and starts with a letter or digit.
+
 A name is never invented: without a terminal, no kind flag is an error that prints the command of each kind, and `--lib` or `--shared` alone with no name is an error that names the flag.
-Without a terminal, the flags are checked before the preset is downloaded: no kind flag, a side folder that neither the flag nor `layout` gives (or, when `layout` lists several for the side, the flag is missing), and a frontend with neither `--api` nor `--no-api`. A preset's side is known then only from the flags (`--frontend-dir`, `--api` or `--no-api` mean a frontend, `--backend-dir` alone a backend); with none of them, the side check waits for the download.
+
+Without a terminal, the flags are checked before the preset is downloaded:
+
+- No kind flag.
+- A side folder that neither the flag nor `layout` gives (or, when `layout` lists several for the side, the flag is missing).
+- A frontend with neither `--api` nor `--no-api`.
+
+A preset's side is known then only from the flags: `--frontend-dir`, `--api` or `--no-api` mean a frontend, `--backend-dir` alone a backend. With none of them, the side check waits for the download.
 
 ## The folder
 
@@ -347,12 +388,23 @@ The preset says whether it is a backend or a frontend, and the app goes in one o
 
 More on the rows:
 
+::: v-pre
+
 - `<folder>/<app>/`: a library or shared package goes in `<folder>/<name>/`, from the lib or shared kind. The placeholders are `{{project}}`, `{{app}}`, `{{appPath}}`, `{{devPort}}` and `{{apiUrl}}`.
 - `package.json`: an array stays an array, and the catalog stays where the project keeps it (top level or inside `workspaces`).
 - `.configs/vulcan.config.mts`: the block between `vulcan:apps:start` and `vulcan:apps:end` is extended with `layout`, the new `packages` entry and the preset's `atlas` sources. Everything you added outside the markers is untouched and never copied in.
 - `.agents/knowledge/`: the bullet goes after the last one under `## Apps` in `index.md`. A section is added when there is none; the rest of the file is yours.
 
-Then it runs `bun install`, `vulcan project sync` from the installed CLI, the preset's `checks` in the new app, `vulcan project doctor` and `vulcan okf check --strict`.
+:::
+
+Then it runs:
+
+- `bun install`.
+- `vulcan project sync` from the installed CLI.
+- The preset's `checks` in the new app.
+- `vulcan project doctor`.
+- `vulcan okf check --strict`.
+
 The first failure stops the command, and the files stay for you to inspect.
 
 Two rules keep apps consistent:

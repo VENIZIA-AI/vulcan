@@ -88,7 +88,17 @@ Full text of the rows that were shortened:
 - `file-layout`: a file name with a plural role (`user.helpers.ts`), a folder that mixes subfolders with loose source files, or a source file over `check.layout.maxLines`, that `.configs/vulcan/layout/baseline.json` does not hold. What the baseline holds is one note.
 - `mcp` fix: use the entry the warning shows; ignore `/.mcp.json` or run `vulcan project sync` at the top level; run `vulcan project sync`.
 
-A missing or out-of-date Atlas or rules block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line, a note that never fails. The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment. The `mcp` check looks at `.mcp.json` only when a chosen agent reads it, and a release refuses when git lists the file as untracked and not ignored. A `commit-hook` fix for a hook in the `core.hooksPath` folder is the same line. The `profile` fix for a tracked file is `git rm --cached .agents/local/profile.json`. The `local` checks are described in [local](#local).
+A missing or out-of-date Atlas or rules block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line. It is a note that never fails.
+
+The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment.
+
+The `mcp` check looks at `.mcp.json` only when a chosen agent reads it. A release refuses when git lists the file as untracked and not ignored.
+
+A `commit-hook` fix for a hook in the `core.hooksPath` folder is the same line.
+
+The `profile` fix for a tracked file is `git rm --cached .agents/local/profile.json`.
+
+The `local` checks are described in [local](#local).
 
 ### config
 
@@ -205,7 +215,17 @@ When sync skips a file, it reports the reason or `shadows a shipped skill - rena
 
 ### manifest
 
-A missing or outdated `.agents/local/vulcan.manifest.json`, `.agents/atlas.manifest.json` or `.agents/vulcan.manifest.json` triggers this check. The last is a temporary data-only copy of the descriptor, kept until the stable 0.5.0 release because atlas of 0.5.0-6 and before reads a source's manifest only at that path; the message says so, and the fix is the same: run `vulcan project sync` and commit it. In a repository that publishes nothing (no `knowledge.atlas.index.keys`, and git tracks no descriptor) only the local manifest is checked, and a descriptor left untracked by an earlier sync is a violation that `vulcan project sync` fixes by deleting it. A descriptor git tracks makes the repository a source: it is checked like the rest, and doctor never asks to untrack it. When git cannot say (not a repository, a broken index), the descriptor counts as tracked.
+A missing or outdated `.agents/local/vulcan.manifest.json`, `.agents/atlas.manifest.json` or `.agents/vulcan.manifest.json` triggers this check.
+
+The last one is a temporary data-only copy of the descriptor. It is kept until the stable 0.5.0 release, because atlas of 0.5.0-6 and before reads a source's manifest only at that path. The message says so.
+
+For the temporary copy too, the fix is the same: run `vulcan project sync` and commit it.
+
+In a repository that publishes nothing (no `knowledge.atlas.index.keys`, and git tracks no descriptor), only the local manifest is checked. A descriptor left untracked by an earlier sync is a violation there. `vulcan project sync` fixes it by deleting it.
+
+A descriptor git tracks makes the repository a source. It is checked like the rest, and doctor never asks to untrack it.
+
+When git cannot say (not a repository, a broken index), the descriptor counts as tracked.
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -213,7 +233,10 @@ $ bun node_modules/.bin/vulcan project doctor
 vulcan project doctor: 1 violation(s)
 ```
 
-When the file is absent, the check reports, for a committed file, `missing - run 'bun node_modules/.bin/vulcan project sync' and commit it`; for the local manifest it is `missing - run 'bun node_modules/.bin/vulcan project sync'`.
+When the file is absent, the check reports:
+
+- For a committed file: `missing - run 'bun node_modules/.bin/vulcan project sync' and commit it`
+- For the local manifest: `missing - run 'bun node_modules/.bin/vulcan project sync'`
 
 ### tags
 
@@ -260,7 +283,11 @@ The check reports `package.json declares workspaces but the config lists no pack
 
 ### agents
 
-`.agents/local/profile.json`, the file where `sync` stores your agents, must be valid JSON and name only known agents. A broken file is a violation instead of a silent default. Fix the key it names, then run `vulcan project sync --agents <list>`; the file also holds your profile, so do not delete it for this. The `adapters` check looks at the adapters of the agents you chose, so a machine that chose `omp` is not asked for `CLAUDE.md`.
+`.agents/local/profile.json` is the file where `sync` stores your agents. It must be valid JSON and name only known agents. A broken file is a violation instead of a silent default.
+
+Fix the key it names, then run `vulcan project sync --agents <list>`. The file also holds your profile, so do not delete it for this.
+
+The `adapters` check looks at the adapters of the agents you chose. So a machine that chose `omp` is not asked for `CLAUDE.md`.
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -270,7 +297,14 @@ vulcan project doctor: 1 violation(s)
 
 ### apps
 
-A `backend`, `frontend` or `shared` folder of `layout` missing from `package.json` workspaces (`<folder>/*`, `<folder>/**`, the `./` forms and any glob that matches a package there, such as `frontends/*/*`, all count), or a package outside every listed folder, triggers this check. A folder listed under `project.layout.other` need not be a workspace, and a package under it is allowed, so a project can declare its layout while keeping documentation, third-party code or tests outside the sides; a package under no listed folder is still reported. Projects without `layout` skip it.
+This check is triggered by either of these:
+
+- A `backend`, `frontend` or `shared` folder of `layout` missing from `package.json` workspaces. (`<folder>/*`, `<folder>/**`, the `./` forms and any glob that matches a package there, such as `frontends/*/*`, all count.)
+- A package outside every listed folder.
+
+A folder listed under `project.layout.other` need not be a workspace. A package under it is allowed. So a project can declare its layout while keeping documentation, third-party code or tests outside the sides. A package under no listed folder is still reported.
+
+Projects without `layout` skip it.
 
 The following sample shows just one message from this check, with every other line left out:
 
@@ -279,17 +313,30 @@ $ bun node_modules/.bin/vulcan project doctor
   [apps] .configs/vulcan.config.mts: package core-api lives at apps/core-api, outside every layout folder (services, web)
 ```
 
-Retired packages are not checked. A library package (type `lib`) does not have to sit in a layout folder; a workspace glob has to cover its folder.
+Retired packages are not checked. A library package (type `lib`) does not have to sit in a layout folder, but a workspace glob has to cover its folder.
 
 ### mcp
 
-Warnings (the same level as [format](#format): exit code `0`, `vulcan project doctor: OK with N warning(s)`). Claude Code, omp and Copilot CLI read the root `.mcp.json`, which `vulcan project sync` writes on each machine, and Claude enables a project server on its own only under the name the managed settings list. The check looks at the file only when one of those agents is chosen on this machine, and a missing file is the `adapters` check's (not synced yet). It expects:
+These are warnings, the same level as [format](#format): exit code `0`, `vulcan project doctor: OK with N warning(s)`.
+
+Claude Code, omp and Copilot CLI read the root `.mcp.json`, which `vulcan project sync` writes on each machine.
+
+Claude enables a project server on its own only under the name the managed settings list.
+
+The check looks at the file only when one of those agents is chosen on this machine. A missing file is the `adapters` check's (not synced yet).
+
+The check expects:
 
 - `.mcp.json` holds the entry `sync` writes, a server named `atlas` that runs `bun node_modules/.bin/vulcan atlas mcp --root .`;
-- git does not list it as untracked and not ignored: a clone where nothing hides it gets `untracked and not ignored, so a clean-tree check (a release) refuses to run. Add `/.mcp.json` to .gitignore, or run `vulcan project sync` at the top level of the repository, which lists it in .git/info/exclude.`;
+- git does not list it as untracked and not ignored: a clone where nothing hides it gets ``untracked and not ignored, so a clean-tree check (a release) refuses to run. Add `/.mcp.json` to .gitignore, or run `vulcan project sync` at the top level of the repository, which lists it in .git/info/exclude.``;
 - `.claude/settings.json` (written by `vulcan project sync`, when it exists) lists `atlas` in `enabledMcpjsonServers`.
 
-Anything else is a warning that shows the expected entry: a file that is not JSON, the server under another name (`ignis-atlas`, which Claude does not enable automatically), an `atlas` entry with another root (`--root ../ignis` serves another project's knowledge and only works where the folders sit side by side), or settings that do not enable `atlas`.
+Anything else is a warning that shows the expected entry:
+
+- a file that is not JSON;
+- the server under another name (`ignis-atlas`, which Claude does not enable automatically);
+- an `atlas` entry with another root (`--root ../ignis` serves another project's knowledge and only works where the folders sit side by side);
+- settings that do not enable `atlas`.
 
 ```text
   warning [mcp] .mcp.json: the atlas entry is { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "../ignis"] }, expected "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }
@@ -325,15 +372,63 @@ A warning: today's event file is bigger than `board.events.maxSize` on its own. 
 
 ### atlas-source
 
-A warning: the agents of the project read the `.d.ts` files by hand while an atlas source is not served. The atlas server records what it does with each source in `.agents/local/cache/atlas/status.json` (`building`, `ready` or `failed`, since when, how long a build took, the last error); doctor warns when a declared source is `failed`, failed its last refresh, or has been `building` for over ten minutes in a server whose process is still alive. A build left by a closed session, and the record of a source the config no longer declares, are not warnings. `vulcan atlas status` prints the same record, one line per source, and exits 1 for a source never served or hung.
+This is a warning: the agents of the project read the `.d.ts` files by hand while an atlas source is not served.
+
+The atlas server records what it does with each source in `.agents/local/cache/atlas/status.json`:
+
+- `building`, `ready` or `failed`;
+- since when;
+- how long a build took;
+- the last error.
+
+Doctor warns when a declared source:
+
+- is `failed`;
+- failed its last refresh;
+- has been `building` for over ten minutes in a server whose process is still alive.
+
+Not warnings:
+
+- a build left by a closed session;
+- the record of a source the config no longer declares.
+
+`vulcan atlas status` prints the same record, one line per source, and exits 1 for a source never served or hung.
 
 ### prepare
 
-A note: no install script of the root `package.json` runs `vulcan project sync`. `bun install` runs `prepare` (and `postinstall`), and `.claude/settings.json` is never committed, so a fresh clone has NO hooks at all until sync has run: with the script, `bun install` is enough; without it, someone must run `vulcan project sync`, and until then no guard is active (the first line of the rules block in `AGENTS.md` says so). The script `vulcan project init --preset` writes into a new project (`vulcan project init` in an existing directory leaves your `package.json` alone, so this note prints the line to add) is `bun node_modules/.bin/vulcan project sync --quiet < /dev/null`, guarded: it does nothing when the bin is not installed, prints a note when sync fails, always exits 0, and reads no terminal, so it never stops at the question about agents (a machine that has not chosen takes `claude`; users of Codex, omp or pi run `vulcan project sync --agents <list>` once). Known limit: the script is POSIX `sh`, so on Windows it is untested.
+This is a note: no install script of the root `package.json` runs `vulcan project sync`.
+
+`bun install` runs `prepare` (and `postinstall`), and `.claude/settings.json` is never committed. So a fresh clone has NO hooks at all until sync has run:
+
+- with the script, `bun install` is enough;
+- without it, someone must run `vulcan project sync`.
+
+Until then no guard is active (the first line of the rules block in `AGENTS.md` says so).
+
+The script `vulcan project init --preset` writes into a new project is `bun node_modules/.bin/vulcan project sync --quiet < /dev/null`.
+
+(`vulcan project init` in an existing directory leaves your `package.json` alone, so this note prints the line to add.)
+
+The script is guarded:
+
+- it does nothing when the bin is not installed;
+- it prints a note when sync fails;
+- it always exits 0;
+- it reads no terminal, so it never stops at the question about agents.
+
+A machine that has not chosen takes `claude`; users of Codex, omp or pi run `vulcan project sync --agents <list>` once.
+
+Known limit: the script is POSIX `sh`, so on Windows it is untested.
 
 ### claude-settings
 
-A warning: git tracks `.claude/settings.json`. `vulcan project sync` writes that file in every clone from the shipped hooks and the `agent.claude.settings` of the config, so a committed copy goes stale and shows as a diff. Run `git rm --cached .claude/settings.json`. `sync` adds `/.claude/settings.json` to a committed `.gitignore` that does not already ignore `.claude/`.
+This is a warning: git tracks `.claude/settings.json`.
+
+`vulcan project sync` writes that file in every clone, from the shipped hooks and the `agent.claude.settings` of the config. A committed copy goes stale and shows as a diff.
+
+Run `git rm --cached .claude/settings.json`.
+
+`sync` adds `/.claude/settings.json` to a committed `.gitignore` that does not already ignore `.claude/`.
 
 ### board-autostart
 
@@ -345,7 +440,34 @@ A note: the config states values that the shipped layers (the defaults, and the 
 
 ### config-modules
 
-A warning, also printed by `vulcan project sync`: the guards protect `.configs/vulcan.config.*` and every module under `.configs/` the config imports, and nothing else. A module the config reaches outside `.configs/`, at any depth, through a relative import, an alias of the root `tsconfig.json` `paths` or of the root `package.json` `imports`, or a link whose target is elsewhere, can be edited by an agent to change the policy, and one warning names it. So does a specifier that names no file of the project and no package the project installs or declares: the guard cannot tell what it is. A package whose installed folder is the project's own code (a workspace member, a `file:`, `link:` or `portal:` dependency), or one declared with such a protocol and not installed, is a local module too. The config file is named when it is a link out of `.configs/`, a module reached through an alias when the alias leads into `.configs/` as well (the guard protects the file, the import should say which one: import it by a relative path), and a file that cannot be read or resolved. Only imports that bring a value are read: `import type` and `export type` are left out. The message ends with `move it under .configs/ so the guard protects it`, or `import it by a relative path`.
+This is a warning, also printed by `vulcan project sync`: the guards protect `.configs/vulcan.config.*` and every module under `.configs/` the config imports, and nothing else.
+
+One warning names a module the config reaches outside `.configs/`, at any depth:
+
+- through a relative import;
+- through an alias of the root `tsconfig.json` `paths` or of the root `package.json` `imports`;
+- through a link whose target is elsewhere.
+
+An agent can edit such a module to change the policy.
+
+A warning also names a specifier that names no file of the project and no package it installs or declares: the guard cannot tell what it is.
+
+An installed package whose installed folder is the project's own code is a local module too:
+
+- a workspace member;
+- a `file:`, `link:` or `portal:` dependency.
+
+A package declared with such a protocol but not installed is a local module too.
+
+These are named too:
+
+- the config file, when it is a link out of `.configs/`;
+- a module reached through an alias, when the alias leads into `.configs/` as well (the guard protects the file, the import should say which one: import it by a relative path);
+- a file that cannot be read or resolved.
+
+Only imports that bring a value are read: `import type` and `export type` are left out.
+
+The message ends with `move it under .configs/ so the guard protects it`, or `import it by a relative path`.
 
 ### config-order
 
@@ -357,17 +479,35 @@ A warning: a `remove` entry names an item that is not in the merged array (it wa
 
 ### workspace-packages
 
-A warning with two forms. First: the root `package.json` declares workspaces, the config writes a `packages` list, and a member of those workspaces is not in it. Every table keyed by `packages` (release tags, versions, the atlas) then misses that package. A list that is derived from the workspaces has none, and a retired entry that holds the member's path counts as naming it.
+This is a warning with two forms.
+
+The first form has three conditions:
+
+- The root `package.json` declares workspaces.
+- The config writes a `packages` list.
+- A member of those workspaces is not in that list.
+
+Every table keyed by `packages` (release tags, versions, the atlas) then misses that package. A list derived from the workspaces does not have this problem. A retired entry that holds the member's path counts as naming it.
 
 ```text
   warning [workspace-packages] .configs/vulcan.config.mts: 2 workspace member(s) of the root package.json are not in packages: @x/okf (packages/okf), @x/site (apps/web/site). Add them, or delete `packages` so it is derived from the workspaces
 ```
 
-Add the entries, or delete the `packages` key. A member whose `package.json` says `"private": true` is never published, so it is not asked for: docs, examples and wiki workspaces stay out of the list. Second: a workspace member that cannot be a package (a folder that is not a valid `dir`, such as `apps/WebApp` or `packages/my_lib`, or a `package.json` with no valid `name`) is named with its reason, for a derived list too; nothing is normalised. Rename the folder or the package, or write `packages` with the `dir` you want.
+To fix it: add the missing entries, or delete the `packages` key.
+
+A member whose `package.json` says `"private": true` is never published, so it is not asked for. Docs, examples and wiki workspaces stay out of the list.
+
+The second form concerns a workspace member that cannot be a package. This is either a folder that is not a valid `dir`, such as `apps/WebApp` or `packages/my_lib`, or a `package.json` with no valid `name`. The member is named with its reason, also for a derived list. Nothing is normalised. To fix it, rename the folder or the package, or write `packages` with the `dir` you want.
 
 ### events-dir
 
-A warning, not a violation: the folder belongs to the machine, and a CI checkout may not have it. It appears only when `board.events.dir` ([the event log](/references/commands/event#one-folder-for-every-project)), in the config or in your `.agents/local/profile.json`, is set to a folder outside the project; the line names the file the folder came from. The event hooks fail open, so a folder they cannot write loses every line without a message; this warning is where it shows. A `dir` inside the project is made on the first write and is not checked.
+This is a warning, not a violation: the folder belongs to the machine, and a CI checkout may not have it.
+
+It appears only when `board.events.dir` ([the event log](/references/commands/event#one-folder-for-every-project)), in the config or in your `.agents/local/profile.json`, is set to a folder outside the project.
+
+The line names the file the folder came from.
+
+The event hooks fail open. A folder they cannot write therefore loses every line without a message, and this warning is where it shows. A `dir` inside the project is made on the first write and is not checked.
 
 ```text
   warning [events-dir] .configs/vulcan.config.mts: board.events.dir /home/<user>/work/.agents/local/events does not exist - create it (mkdir -p /home/<user>/work/.agents/local/events), so the event log hooks cannot write there
@@ -389,23 +529,105 @@ The same folder set in the local file is reported against it:
 
 Six results share the name `local`.
 
-- **tmp too deep (warning):** the project's tmp folder (`.agents/tmp` under the project path) is too deep for a browser. Chrome and Chromium put a socket below the temp folder, a socket path is 107 characters at most on Linux (104 on macOS, which this check does not count), and past that the browser exits with `Socket path too long`. The warning names the folder, the length and the longest project path that fits. Fix: set `common.local.tmp` to a short folder of the project and run `vulcan project sync`, or check the project out at a shorter path.
-- **tmp still too deep (failure):** `common.local.tmp` names a folder whose browser socket path is still over 107 characters (the checkout path plus the folder plus the longest socket name). Fix: use a shorter folder name or a shorter checkout path. The same check of `common.local.tmp` also fails when that folder is a layout folder, holds one, or sits inside one, and when git tracks files in it.
-- **stray entries (warning):** one or more entries directly under `.agents/local/` are not a folder of the layout, a file VULCAN writes or a browser's scratch folder. The warning counts them, gives their size and names the first ten. Nothing removes them. Fix: put scratch in `tmp/`, what you keep in `reports/`, what one agent keeps for itself in `agents/<name>/`, and a script the team relies on in the tracked tree.
-- **owner reply off in the shell (note):** `VULCAN_OWNER_REPLY=off` is set in the shell that runs `doctor`, so sessions started from it get no owner shape card and no profile card. Fix: unset it in a shell the owner works in; a started session gets it on its own command line only.
-- **owner reply off in the settings (warning):** `.claude/settings.json` or `.claude/settings.local.json` sets `VULCAN_OWNER_REPLY=off` in `env`, so every session of the project gets no owner shape card and no profile card. Fix: remove it from `env`.
-- **layout and leftovers (warning):** `.agents/local/` must exist with its subdirectories, be gitignored, and hold no launch file of an earlier release (`claude.launch.settings.json`: `sync` removes it). Nothing under it may have outlived its use: `tmp/` older than a day, `clones/` older than two weeks, a worktree on a merged or gone branch, a release candidate whose version is tagged, a browser's `com.google.Chrome.*` folder an hour old. Nothing may sit directly under `.agents/local/` that is neither a folder of [the layout](/guides/core-concepts/the-agents-folder), a file VULCAN writes, nor a browser's folder (one warning lists them with their sizes; nothing removes them). The leftovers are one warning too: how many, in which state and scope, and the one `vulcan project clean` command that clears them (without `--yes` it lists each one). Fix: run `bun node_modules/.bin/vulcan project sync`; for leftovers, run the `vulcan project clean` command it names.
+- **tmp too deep (warning):** the project's tmp folder (`.agents/tmp` under the project path) is too deep for a browser.
+
+  Why this matters:
+
+  - Chrome and Chromium put a socket below the temp folder.
+  - A socket path is 107 characters at most on Linux. On macOS it is 104, which this check does not count.
+  - Past that limit, the browser exits with `Socket path too long`.
+
+  The warning names the folder, the length and the longest project path that fits. Fix: set `common.local.tmp` to a short folder of the project and run `vulcan project sync`, or check the project out at a shorter path.
+
+- **tmp still too deep (failure):** `common.local.tmp` names a folder whose browser socket path is still over 107 characters. That length is the checkout path plus the folder plus the longest socket name. Fix: use a shorter folder name or a shorter checkout path.
+
+  The same check of `common.local.tmp` also fails in these cases:
+
+  - That folder is a layout folder, holds one, or sits inside one.
+  - Git tracks files in it.
+
+- **stray entries (warning):** one or more entries directly under `.agents/local/` are not a folder of the layout, a file VULCAN writes or a browser's scratch folder. The warning counts them, gives their size and names the first ten. Nothing removes them.
+
+  Fix:
+
+  - Put scratch in `tmp/`.
+  - Put what you keep in `reports/`.
+  - Put what one agent keeps for itself in `agents/<name>/`.
+  - Put a script the team relies on in the tracked tree.
+
+- **owner reply off in the shell (note):** `VULCAN_OWNER_REPLY=off` is set in the shell that runs `doctor`. Sessions started from that shell therefore get no owner shape card and no profile card. Fix: unset it in a shell the owner works in. A started session gets it on its own command line only.
+
+- **owner reply off in the settings (warning):** `.claude/settings.json` or `.claude/settings.local.json` sets `VULCAN_OWNER_REPLY=off` in `env`. Every session of the project therefore gets no owner shape card and no profile card. Fix: remove it from `env`.
+
+- **layout and leftovers (warning):**
+
+  The layout. `.agents/local/` must exist with its subdirectories, be gitignored, and hold no launch file of an earlier release (`claude.launch.settings.json`: `sync` removes it).
+
+  Leftovers. Nothing under it may have outlived its use:
+
+  - `tmp/` older than a day.
+  - `clones/` older than two weeks.
+  - A worktree on a merged or gone branch.
+  - A release candidate whose version is tagged.
+  - A browser's `com.google.Chrome.*` folder an hour old.
+
+  Nothing may sit directly under `.agents/local/` that is neither a folder of [the layout](/guides/core-concepts/the-agents-folder), a file VULCAN writes, nor a browser's folder. One warning lists these with their sizes; nothing removes them.
+
+  The leftovers are one warning too: how many, in which state and scope, and the one `vulcan project clean` command that clears them (without `--yes` it lists each one).
+
+  Fix: run `bun node_modules/.bin/vulcan project sync`. For leftovers, run the `vulcan project clean` command it names.
 
 ### private-values
 
-A warning, not a violation: it prints as `warning [private-values]`, the exit code stays `0`. It reads every file git tracks (text files up to 1 MB) and warns about the private values in each file, once per file for a key, a token or a URL credential, and in one line for the files that hold only IPv4 addresses or machine paths (the line names them all): a private-key header, a known token (`ghp_`, `github_pat_`, `npm_`, `sk-`, `AKIA`, `AIza`, `glpat-`, Stripe keys, Hugging Face, DigitalOcean, Shopify and SendGrid tokens, JWTs, `Basic` and `Bearer` credentials, Slack tokens and the path of a Slack webhook, the values of a `Cookie` or `Set-Cookie` header, the value of an `Authorization` header of any other scheme, the signature `sig=` of a shared access URL, a 40-character AWS secret key set to a name that holds `aws` or `secret`), a password on a command line (the value of `--password`, `--http-password`, `--ftp-password`, `--token`, `--secret` or `--api-key` given with a space, a credential-shaped value of `--key` that is not a path or a file name, the password of curl's user flag, `-p` joined to its value for the MySQL and MariaDB clients, `-p` of sshpass and of a docker, podman or az login, `-a` of redis-cli, `-P` of sqlcmd, the secret that `aws configure set` writes; a value that is a variable such as `$NAME` or a placeholder such as `<value>` is not counted), `user:password@` in a URL (the user may be empty, the password may hold `/`, `@` or `:`) and the key of a DSN before its `@`, an IPv4 address (not loopback, `0.0.0.0`, broadcast or the documentation ranges) and a machine path (`/home/<user>/`, `/Users/<user>/`, `C:\Users\<user>\`). The warning gives the kinds and how many; it never prints the value, because a warning that prints a secret leaks it again.
+It is a warning, not a violation: it prints as `warning [private-values]`, and the exit code stays `0`.
+
+It reads every file git tracks (text files up to 1 MB). For each file, it warns about the private values in that file, once per file for a key, a token or a URL credential. For the files that hold only IPv4 addresses or machine paths, it warns in one line, and the line names them all.
+
+It looks for:
+
+- a private-key header
+- a known token: `ghp_`, `github_pat_`, `npm_`, `sk-`, `AKIA`, `AIza`, `glpat-`, Stripe keys, Hugging Face, DigitalOcean, Shopify and SendGrid tokens, JWTs, `Basic` and `Bearer` credentials, Slack tokens and the path of a Slack webhook, the values of a `Cookie` or `Set-Cookie` header, the value of an `Authorization` header of any other scheme, the signature `sig=` of a shared access URL, a 40-character AWS secret key set to a name that holds `aws` or `secret`
+- a password on a command line:
+  - the value of `--password`, `--http-password`, `--ftp-password`, `--token`, `--secret` or `--api-key` given with a space
+  - a credential-shaped value of `--key` that is not a path or a file name
+  - the password of curl's user flag
+  - `-p` joined to its value for the MySQL and MariaDB clients
+  - `-p` of sshpass and of a docker, podman or az login
+  - `-a` of redis-cli
+  - `-P` of sqlcmd
+  - the secret that `aws configure set` writes
+
+  A value that is a variable such as `$NAME` or a placeholder such as `<value>` is not counted.
+- `user:password@` in a URL (the user may be empty, the password may hold `/`, `@` or `:`) and the key of a DSN before its `@`
+- an IPv4 address (not loopback, `0.0.0.0`, broadcast or the documentation ranges)
+- a machine path (`/home/<user>/`, `/Users/<user>/`, `C:\Users\<user>\`)
+
+The warning gives the kinds and how many. It never prints the value, because a warning that prints a secret leaks it again.
 
 ```text
   warning [private-values] env/dev.env: holds private values: 1 private-key, 2 ipv4 (not shown); remove them, or record the decision in check.doctor.privateValues.acknowledged
   warning [private-values] 3 files: 3 files hold only addresses or machine paths: src/policy-a.ts (1 ipv4), src/policy-b.ts (2 ipv4), docs/setup.md (1 machine-path) (not shown); remove them, or record the decision in check.doctor.privateValues.acknowledged
 ```
 
-It does not read lockfiles, `.drawio` diagrams, `.snap` snapshots, or files under `__tests__/`, `fixtures/` and `golden/` or named `*.test.*`: they hold hashes and fake values on purpose. It does not look for host names (it would flag `github.com`, package names and file names) or for a name set to a value (`token = ...`): on a large tree that pattern matched in the order of a hundred thousand lines. The one exception is a 40-character AWS secret key set to a name that holds `aws` or `secret`, a shape specific enough to count. An IPv4 address counts only when it stands on its own: four numbers from 0 to 255 with no letter, digit, `_`, `.`, `-` or `,` touching either end, so a port after an address does not stop it counting: `203.0.113.7:8080` has that shape, and is not reported only because its range is one for documentation. The numbers of SVG path data (`M1.2.3.4`), versions (`1.2.3.4.5`) and placeholders (`192.168.1.x`) do not count. Loopback, `0.*`, `255.*` and the documentation ranges are never reported. A folder that is not a git repository is skipped.
+It does not read:
+
+- lockfiles, `.drawio` diagrams, `.snap` snapshots
+- files under `__tests__/`, `fixtures/` and `golden/` or named `*.test.*`: they hold hashes and fake values on purpose
+
+It does not look for:
+
+- host names (it would flag `github.com`, package names and file names)
+- a name set to a value (`token = ...`): on a large tree that pattern matched in the order of a hundred thousand lines
+
+The one exception is a 40-character AWS secret key set to a name that holds `aws` or `secret`: that shape is specific enough to count.
+
+An IPv4 address counts only when it stands on its own: four numbers from 0 to 255 with no letter, digit, `_`, `.`, `-` or `,` touching either end. A port after an address does not stop it counting: `203.0.113.7:8080` has that shape, and is not reported only because its range is one for documentation.
+
+The numbers of SVG path data (`M1.2.3.4`), versions (`1.2.3.4.5`) and placeholders (`192.168.1.x`) do not count.
+
+Loopback, `0.*`, `255.*` and the documentation ranges are never reported.
+
+A folder that is not a git repository is skipped.
 
 A project that knowingly commits development credentials records the decision, and `doctor` keeps the count in one line instead of one warning per file:
 
@@ -423,7 +645,19 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-`path` is a glob relative to the repo root, `types` limits the entry to some types (`private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`) and `reason` is required. A kind that the entry does not name still warns. The count is a note, not a warning, so a project that acknowledged everything still prints a plain OK: `2 files acknowledged in check.doctor.privateValues.acknowledged`. An entry that covers no value at all (a folder that is gone, a kind no file holds) is a warning, because a stale or broad entry would quietly cover files added later. There is no comment that silences a line. Only regular files are read: a submodule, a link to a folder and a link to a file are skipped and never followed.
+- `path` is a glob relative to the repo root.
+- `types` limits the entry to some types (`private-key`, `token`, `url-credentials`, `ipv4`, `machine-path`).
+- `reason` is required.
+
+A kind that the entry does not name still warns.
+
+The count is a note, not a warning, so a project that acknowledged everything still prints a plain OK: `2 files acknowledged in check.doctor.privateValues.acknowledged`.
+
+An entry that covers no value at all (a folder that is gone, a kind no file holds) is a warning, because a stale or broad entry would quietly cover files added later.
+
+There is no comment that silences a line.
+
+Only regular files are read: a submodule, a link to a folder and a link to a file are skipped and never followed.
 
 ### file-layout
 
@@ -438,14 +672,21 @@ The findings `.configs/vulcan/layout/baseline.json` holds are one note (`info [f
 
 ### format
 
-A warning, not a violation: it is printed as `warning [format]`, the exit code stays `0`, and the last line says `vulcan project doctor: OK with N warning(s)`. `bun fmt` reads the `[fmt]` section of the root `bunfig.toml`; without it, it formats with Bun's defaults (width 80, double quotes) and rewrites a tree the shared style formatted. The warning fires when the root has no `bunfig.toml`, or has one without a `[fmt]` table. It also fires for every `package.json` (the root's and each live package's) that defines a `fmt` script: with a `fmt` script, `bun fmt` runs the script instead of formatting. The standard script names are `lint` and `lint:fix`.
+It is a warning, not a violation: it is printed as `warning [format]`, the exit code stays `0`, and the last line says `vulcan project doctor: OK with N warning(s)`.
+
+- `bun fmt` reads the `[fmt]` section of the root `bunfig.toml`.
+- Without it, `bun fmt` formats with Bun's defaults (width 80, double quotes) and rewrites a tree the shared style formatted.
+- The warning fires when the root has no `bunfig.toml`, or has one without a `[fmt]` table.
+- It also fires for every `package.json` (the root's and each live package's) that defines a `fmt` script.
+- With a `fmt` script, `bun fmt` runs the script instead of formatting.
+- The standard script names are `lint` and `lint:fix`.
 
 ```text
   warning [format] bunfig.toml: no [fmt] section - add a [fmt] section (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun's defaults, not the shared style
   warning [format] package.json: defines a "fmt" script: bun fmt runs it instead of formatting - rename it (the standard names are lint and lint:fix)
 ```
 
-The `[fmt]` section should carry `flavor = "oxfmt"`: without it `bun fmt` uses its default style once oxfmt is not a dependency (a union type's first member moves to its own line, for one), and the output changes.
+The `[fmt]` section should carry `flavor = "oxfmt"`. Without it, `bun fmt` uses its default style once oxfmt is not a dependency (a union type's first member moves to its own line, for one), and the output changes.
 
 ```text
   warning [format] bunfig.toml: [fmt] has no flavor = "oxfmt" - without it bun fmt uses its default style when oxfmt is not a dependency, and the output changes
@@ -453,9 +694,16 @@ The `[fmt]` section should carry `flavor = "oxfmt"`: without it `bun fmt` uses i
   warning [format] .oxfmtrc.json: bun fmt loads it and it overrides the [fmt] section of bunfig.toml - delete it, or move its settings to [fmt]
 ```
 
-The `oxfmt.config.*` that `init` wrote in `.configs/formatters/` is read by nothing now, so it warns to be deleted. `.oxfmtrc.json`, `.oxfmtrc.jsonc` and `oxfmt.config.ts` in the root or a package folder are different: `bun fmt` finds them by itself and they override `[fmt]`. The check looks in the root, `packages/*` and every configured package path. It also warns when a package or app folder has a `bunfig.toml` with a `[fmt]` section of its own: `bun fmt` inherits the root file, the root is the one decider, and a copy can drift from it (`init` writes only the root file; a copy comes from a preset's files).
+- The `oxfmt.config.*` that `init` wrote in `.configs/formatters/` is read by nothing now, so it warns to be deleted.
+- `.oxfmtrc.json`, `.oxfmtrc.jsonc` and `oxfmt.config.ts` in the root or a package folder are different: `bun fmt` finds them by itself and they override `[fmt]`.
+- The check looks in the root, `packages/*` and every configured package path.
+- It also warns when a package or app folder has a `bunfig.toml` with a `[fmt]` section of its own.
+- `bun fmt` inherits the root file: the root is the one decider, and a copy can drift from it.
+- `init` writes only the root file; a copy comes from a preset's files.
 
-Add the section by hand, or let `vulcan project init` write the file in a new project. Always pass the code glob: a bare `bun fmt` also formats Markdown, JSON and YAML.
+Add the section by hand, or let `vulcan project init` write the file in a new project.
+
+Always pass the code glob: a bare `bun fmt` also formats Markdown, JSON and YAML.
 
 ## Run it in CI
 
