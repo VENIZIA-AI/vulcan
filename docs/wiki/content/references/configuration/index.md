@@ -44,9 +44,14 @@ export default defineConfig({
 
 Both shapes load the same way: the config is a module, and what it imports is read with it.
 
-**One file.** Every group in `.configs/vulcan.config.mts`, as above; any project can have this shape.
+**One file.** Put every group in `.configs/vulcan.config.mts`, as above. Any project can have this shape.
 
-**Split.** What `vulcan project init` writes: one module per group in `.configs/vulcan/`, each `satisfies` its group type, re-exported by `.configs/vulcan/index.mts`, and a config that composes them:
+**Split.** This is what `vulcan project init` writes:
+
+- One module per group in `.configs/vulcan/`.
+- Each module `satisfies` its group type.
+- `.configs/vulcan/index.mts` re-exports the modules.
+- A config composes them:
 
 ```text
 .configs/
@@ -77,15 +82,25 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-`vulcan config codemod config-groups --split --write` makes the same shape from an existing config, with its values and comments.
+`vulcan config codemod config-groups --split --write` writes the split form from an existing config, under the limits on the [config page](/references/commands/config#codemod). Review the diff before you commit.
 
-A monorepo made by `vulcan project init --preset` is split too: `project.mts` holds the `vulcan:apps` block (as `export const apps`), and `project`, and `knowledge.mts` read it. `vulcan package add` and `vulcan package diff` find the block in `.configs/vulcan.config.mts` or in `.configs/vulcan/project.mts`, only inside `.configs/` (a link out of it is not read), and refuse with the lines to add by hand when it is in neither.
+A monorepo made by `vulcan project init --preset` is split too:
 
-- A module is typed by its group (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`); a module of the 0.5.0-7 and -8 scaffolds typed `VulcanConfig['claude']` (or `['doctor']`, `['okf']`, `['packages']`) is typed `VulcanConfig.AgentType['claude']`, `VulcanConfig.CheckType['doctor']`, `VulcanConfig.KnowledgeType['okf']`, `VulcanConfig.ProjectType['packages']` now: the old form no longer type-checks, because `VulcanConfig` holds only the group types (the type of the whole file is `VulcanConfigType`). The flat file of the earlier releases is read until the release that refuses it.
+- `project.mts` holds the `vulcan:apps` block (as `export const apps`).
+- `project` and `knowledge.mts` read it.
+
+`vulcan package add` and `vulcan package diff` find the block in `.configs/vulcan.config.mts` or in `.configs/vulcan/project.mts`. They look only inside `.configs/` (a link out of it is not read). They refuse with the lines to add by hand when the block is in neither file.
+
+Further notes on the config modules:
+
+- A module is typed by its group (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`).
+- A module of the 0.5.0-7 and -8 scaffolds typed `VulcanConfig['claude']` (or `['doctor']`, `['okf']`, `['packages']`) is typed `VulcanConfig.AgentType['claude']`, `VulcanConfig.CheckType['doctor']`, `VulcanConfig.KnowledgeType['okf']`, `VulcanConfig.ProjectType['packages']` now.
+- The old form no longer type-checks, because `VulcanConfig` holds only the group types (the type of the whole file is `VulcanConfigType`).
 - A config written with the earlier type names (`satisfies VulcanConfig`, `VulcanConfig.Project`, `TFlatConfig`, `TResolvedConfig`) is renamed by [`vulcan config codemod config-types`](/references/commands/config#config-types).
-- A `packages` that is `undefined` counts as not written: the packages are derived from the workspaces, as when the key is left out.
-- `vulcan config format` orders the keys of the file; the values are names, so the modules are not touched.
-- The guards protect every module under `.configs/vulcan/`, and every other file under `.configs/` the config imports, as they protect the config ([hooks](/references/hooks/#the-files-the-guards-protect)). A module outside `.configs/` is not protected, and `vulcan project sync` and `vulcan project doctor` warn about it: keep the modules there.
+- A `packages` that is `undefined` counts as not written. The packages are derived from the workspaces, as when the key is left out.
+- `vulcan config format` orders the keys of the file. The values are names, so the modules are not touched.
+- The guards protect every module under `.configs/vulcan/`, and every other file under `.configs/` the config imports. They protect these files as they protect the config ([hooks](/references/hooks/#the-files-the-guards-protect)).
+- A module outside `.configs/` is not protected. `vulcan project sync` and `vulcan project doctor` warn about it: keep the modules there.
 
 The schema is strict. An unknown key causes an error during `vulcan project doctor`:
 
@@ -98,9 +113,28 @@ vulcan project doctor: 1 violation(s)
 
 The command exits with code 1.
 
-**Upgrading.** The schema is strict, so a key that a newer release added is an unknown key to an older `vulcan`. Upgrade first: run `bun node_modules/.bin/vulcan project upgrade`, commit the lockfile, make sure every machine and CI job has installed that version, and only then add the new key to the config. While the installed `vulcan` cannot read the config, `vulcan project sync` fails, but the guards keep working: `guard-outside` and `guard-writes` read what the project set (`guard.outside`, `guard.toolOwnedPaths`, `guard.writes.commands`) from the manifest of the last `sync`, so a `deny` stays a `deny`. The session digest names the unreadable key, and so does `vulcan project doctor`, so run it after you pull a change to the config.
+**Upgrading.**
 
-The config has seven groups, each with its own type (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`). A key a group does not have is refused with its path (`project.nme: not a key of project`). The flat shape of the releases before the groups (`name`, `agents`, `rules`, `okf`, `events` at the top level) is refused with the new path of each key; `vulcan config codemod config-groups . --write` rewrites a file (`--split` writes one module per group). The table lists every key by its path in a group:
+- The schema is strict, so a key that a newer release added is an unknown key to an older `vulcan`.
+- Upgrade first:
+  1. Run `bun node_modules/.bin/vulcan project upgrade`.
+  2. Commit the lockfile.
+  3. Make sure every machine and CI job has installed that version.
+  4. Only then add the new key to the config.
+- While the installed `vulcan` cannot read the config:
+  - `vulcan project sync` fails.
+  - The guards keep working: `guard-outside` and `guard-writes` read what the project set (`guard.outside`, `guard.toolOwnedPaths`, `guard.writes.commands`) from the manifest of the last `sync`, so a `deny` stays a `deny`.
+  - The session digest names the unreadable key, and so does `vulcan project doctor`.
+
+Run `vulcan project doctor` after you pull a change to the config.
+
+The config has seven groups, each with its own type (`VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`, `.KnowledgeType`, `.CheckType`, `.CommonType`).
+
+- A key a group does not have is refused with its path (`project.nme: not a key of project`).
+- The flat shape of the releases before the groups (`name`, `agents`, `rules`, `okf`, `events` at the top level) is refused with the new path of each key.
+- `vulcan config codemod config-groups . --write` rewrites a file (`--split` writes one module per group).
+
+The table lists every key by its path in a group:
 
 | Group | Keys |
 |---|---|
@@ -111,7 +145,6 @@ The config has seven groups, each with its own type (`VulcanConfig.ProjectType`,
 | `knowledge` | `bundle`, `wiki`, `changelogs`, `migrationFrom`, `codemodCommand`, `datedUntil`, `siteUrl`, `okf`, `atlas` |
 | `check` | `doctor`, `commit`, `layout` |
 | `common` | `theme`, `local`, `remove` |
-
 
 | Key | Type | Default | What it controls |
 |---|---|---|---|
@@ -144,7 +177,14 @@ Details of two keys:
 - `project.layout`: the folders `vulcan project init` and `vulcan package add` put apps in (a path or a list of paths per side), and the folders left alone.
 - `guard` default: `{ toolOwnedPaths: [], outside: 'ask', asks: 'ask', writes: { commands: [] }, git: { askPush: [] }, runners: { allow: [] } }`. With the `venizia` pack, `outside` is `'deny'`.
 
-The `project.key` is the key a flow is named by: `VULZ-<key>-<number>`, such as `VULZ-ACME-15`. It is uppercase letters and digits, 2 to 8, and is set once. `vulcan project init` writes it (`--key`, a terminal's answer, or one made from the project name). The event log and the board read it from the manifest. `vulcan project doctor` warns when the log is on and it is missing.
+The `project.key` is the key a flow is named by: `VULZ-<key>-<number>`, such as `VULZ-ACME-15`.
+
+- It is uppercase letters and digits, 2 to 8.
+- It is set once.
+- `vulcan project init` writes it (`--key`, a terminal's answer, or one made from the project name).
+- The event log and the board read it from the manifest.
+- `vulcan project doctor` warns when the log is on and it is missing.
+
 ## project.name
 
 The `name` property assigns the project identifier written to `.agents/atlas.manifest.json`. It appears as the `source` of every atlas result and names the server `<name>-atlas`.
@@ -185,7 +225,13 @@ export default {
 
 ## agent.packs
 
-`packs` lists the shipped rule packs the project follows, by name. The only pack today is `venizia`: the rules of the Venizia stack (one script set per app, bun for scripts, verb-first names, const classes, the instance declared before it is awaited). They are not in the base rules; a project that does not list the pack is not held to them. `vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`, and a name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules#rule-packs).
+`packs` lists the shipped rule packs the project follows, by name.
+
+The only pack today is `venizia`. Its rules are the rules of the Venizia stack: one script set per app, bun for scripts, verb-first names, const classes, and the instance declared before it is awaited.
+
+These rules are not in the base rules. A project that does not list the pack is not held to them.
+
+`vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`. A name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules#rule-packs).
 
 ```ts
 export default {
@@ -294,7 +340,15 @@ export default {
 
 ## project.presets
 
-`vulcan project init --preset` and `vulcan package add --preset` record the preset each app came from, so an agent asked for a new app can find the exact command. Each entry is `{ spec, side, summary }`: `spec` is what you gave `--preset` (`ignis`, `@acme/kit@1.2.0`, or a `file:` path made relative to the project), `side` is `backend` or `frontend`, and `summary` is the preset's one sentence. A preset is recorded once however many apps it made.
+`vulcan project init --preset` and `vulcan package add --preset` record the preset each app came from. An agent asked for a new app can then find the exact command.
+
+Each entry is `{ spec, side, summary }`:
+
+- `spec` is what you gave `--preset` (`ignis`, `@acme/kit@1.2.0`, or a `file:` path made relative to the project).
+- `side` is `backend` or `frontend`.
+- `summary` is the preset's one sentence.
+
+A preset is recorded once however many apps it made.
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
@@ -304,9 +358,17 @@ export default {
 | `lib` | `string` | no | The summary of the preset's lib kind, present when the preset can make a library |
 | `shared` | `string` | no | The summary of the preset's shared kind, present when the preset can make a shared package |
 
-The shared kind has no side of its own: `side` stays the app kind's. A record without `lib` or `shared` is valid.
+The shared kind has no side of its own: `side` stays the app kind's.
 
-The entries live in the `vulcan:apps` block that `init` and `add` rewrite, and the config reads them with `presets: apps.presets`. `add` refuses a block that does not hold the `presets` list, because it is not the JSON `vulcan` wrote. `vulcan project sync` renders `layout` and `presets` into `.agents/local/vulcan.manifest.json`, which is what atlas reads. A project whose apps were not made from a preset records none.
+A record without `lib` or `shared` is valid.
+
+The entries live in the `vulcan:apps` block that `init` and `add` rewrite. The config reads them with `presets: apps.presets`.
+
+`add` refuses a block that does not hold the `presets` list, because it is not the JSON `vulcan` wrote.
+
+`vulcan project sync` renders `layout` and `presets` into `.agents/local/vulcan.manifest.json`, which is what atlas reads.
+
+A project whose apps were not made from a preset records none.
 
 ```ts
 export default {
@@ -319,14 +381,43 @@ export default {
 
 ## project.packages
 
-The `packages` array defines monorepo packages in release order. **Leave the key out and VULCAN derives it** from the root `package.json` `workspaces` (an array, or the object form with `packages`) and the `package.json` of each member: an entry is `{ dir, name, path }` with the member's `name`, its folder as `path`, and `dir` that folder with `/` as `-`, in the order of the paths. The patterns are applied in order, so a `!pattern` takes out what the patterns before it gave. In a git repository only members whose `package.json` git tracks count, so an untracked experiment does not change what `vulcan project sync` writes (`git add` a new member first); outside one the folders are read, never entering `node_modules` or a dot folder. A pattern that leaves the project root, or two members that give the same `dir` or `name` (`a/b-c` and `a-b/c` both give `a-b-c`), stop the command with an error naming them. A member with no valid `name`, or whose folder cannot be a `dir` (an upper-case letter, an underscore), is not normalised: `vulcan project doctor` names it and the reason. `vulcan config effective` shows the result and says it came from `workspaces`. **If you tag per package, write the list before the first release**: a derived `dir` follows the folder path, and with the default `tagPattern` (`<dir>-v<version>`) it becomes the tag. Write the key, even as `[]`, and it is the list exactly: use it when the release order matters or a member needs `aliases`, `retired`, `type` or a `dir` of its own. `vulcan project doctor` warns about a workspace member a written list does not name. Manifest rendering, release checks, and atlas symbol searches read this list.
+The `packages` array defines monorepo packages in release order.
 
-`vulcan project sync` writes the package list into `.agents/atlas.manifest.json`. If `package.json` declares workspaces while `packages` is empty and none could be derived, `vulcan project doctor` reports a `[scaffold]` violation. `vulcan project doctor` also runs the `[tags]` check to verify tags against package directories and aliases.
+**Leave the key out and VULCAN derives it.** It reads the root `package.json` `workspaces` (an array, or the object form with `packages`) and the `package.json` of each member.
+
+- Each derived entry is `{ dir, name, path }`.
+- `name` is the member's `name`.
+- `path` is its folder.
+- `dir` is that folder with `/` as `-`.
+- Entries appear in the order of the paths.
+
+The patterns are applied in order. A `!pattern` takes out what the patterns before it gave.
+
+- In a git repository, only members whose `package.json` git tracks count. An untracked experiment does not change what `vulcan project sync` writes (`git add` a new member first).
+- Outside a git repository, the folders are read, never entering `node_modules` or a dot folder.
+
+Two things stop the command with an error naming them:
+
+- A pattern that leaves the project root.
+- Two members that give the same `dir` or `name` (`a/b-c` and `a-b/c` both give `a-b-c`).
+
+A member with no valid `name`, or whose folder cannot be a `dir` (an upper-case letter, an underscore), is not normalised. `vulcan project doctor` names it and the reason. `vulcan config effective` shows the result and says it came from `workspaces`.
+
+**If you tag per package, write the list before the first release.** A derived `dir` follows the folder path. With the default `tagPattern` (`<dir>-v<version>`) it becomes the tag.
+
+Write the key, even as `[]`, and it is the list exactly. Use it when the release order matters, or a member needs `aliases`, `retired`, `type` or a `dir` of its own. `vulcan project doctor` warns about a workspace member a written list does not name. Manifest rendering, release checks, and atlas symbol searches read this list.
+
+`vulcan project sync` writes the package list into `.agents/local/vulcan.manifest.json`. In a repository that publishes, it also writes into `.agents/atlas.manifest.json`.
+
+`vulcan project doctor` includes checks that concern this list:
+
+- If `package.json` declares workspaces while `packages` is empty and none could be derived, doctor reports a `[scaffold]` violation.
+- Doctor also runs the `[tags]` check to verify tags against package directories and aliases.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `dir` | `string` | none | Unique package key matching `/^[a-z0-9][a-z0-9.-]*$/` |
-| `project.name` | `string` | none | The npm package name, with an optional `@scope/`, at most 214 characters |
+| `name` | `string` | none | The npm package name, with an optional `@scope/`, at most 214 characters |
 | `path` | `string` | `packages/<dir>` | Package location relative to the repository root |
 | `aliases` | `string[]` | `[]` | Extra names accepted as the `<dir>` of a release tag |
 | `retired` | `boolean` | `false` | Marks a package as retired to keep historical releases readable |
@@ -334,10 +425,12 @@ The `packages` array defines monorepo packages in release order. **Leave the key
 | `presetType` | `lib` or `shared` | unset | Which preset kind made a package whose `type` is `lib` |
 
 - `name` is lower case (a to z, digits, `. _ ~ -`); a name with a capital letter is refused.
-- `kind: lib` means `doctor` does not ask the package to live in a backend or frontend folder.
+- `type: lib` means `doctor` does not ask the package to live in a backend or frontend folder.
 - `vulcan package add --shared` writes `presetType: shared`; `--lib` writes nothing, and an unset value means `lib`. `vulcan package diff` reads it.
 
-`vulcan package add` writes `type` and `presetType`; you do not set them by hand. The schema is strict. A VULCAN that does not know `presetType` and the `shared` summary cannot read a config that holds them. Upgrade the project's VULCAN before you record a shared package.
+`vulcan package add` writes `type` and `presetType`; you do not set them by hand.
+
+The schema is strict. A VULCAN that does not know `presetType` and the `shared` summary cannot read a config that holds them. Upgrade the project's VULCAN before you record a shared package.
 
 `vulcan project sync` copies `presetType` into the manifest, so atlas reads it too.
 
@@ -363,7 +456,7 @@ export default {
 
 ## knowledge
 
-The `knowledge` object configures paths for knowledge bundles and documentation. `vulcan project sync` writes these paths to `.agents/atlas.manifest.json`.
+The `knowledge` object configures paths for knowledge bundles and documentation. `vulcan project sync` writes these paths to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`.
 
 `vulcan project doctor` verifies that the `bundle` directory exists using the `[layout]` label. Atlas reads `bundle`, `wiki`, and `changelogs` from the manifest to index concepts and release notes.
 
@@ -372,7 +465,12 @@ The `knowledge` object configures paths for knowledge bundles and documentation.
 | `bundle` | `string` | `'.agents/knowledge'` | Location of the Open Knowledge Format bundle |
 | `wiki` | `string` | `undefined` | Location of the documentation wiki content |
 | `changelogs` | `string` | `undefined` | Location of changelog files |
-| `migrationFrom` | `string` (`YYYY-MM-DD`) | `undefined` | The first day whose Breaking Change changelog entries must carry a `migration:` block |
+| `migrationFrom` | `string` (`YYYY-MM-DD`) or `string` (`X.Y.Z`) | `undefined` | The first day whose Breaking Change changelog entries must carry a `migration:` block |
+| `codemodCommand` | `string[]` | `['devz', 'codemod']` | The command that runs the codemods of this project's migrations |
+| `datedUntil` | `string` (`YYYY-MM-DD`) | `undefined` | The last date a dated changelog file may carry |
+| `siteUrl` | `string` | `undefined` | Set to the project wiki's https address; `vulcan migrate plan` links upgrade guides there |
+
+`migrationFrom` with a version - version folders from that version on are the changelog, and dated files are history.
 
 `vulcan check changelog` never reads an entry earlier than `migrationFrom`.
 
@@ -427,7 +525,7 @@ Each entry defines a directory axis checked for concept documentation coverage:
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `project.name` | `string` | none | Unique name for the coverage axis |
+| `name` | `string` | none | Unique name for the coverage axis |
 | `path` | `string` | none | Directory path or pattern to scan |
 | `exclude` | `string[]` | `[]` | Root-relative glob patterns omitted from this axis |
 | `denylist` | `string[]` | `[]` | Directory names omitted from this axis only |
@@ -471,7 +569,7 @@ To configure custom generators and view built-in renderer options, see the [rend
 
 ## knowledge.atlas
 
-The `atlas` object configures release tags and external repository sources. `vulcan project sync` writes `release: { tagPattern, ignoreTags }` and `sources` to `.agents/atlas.manifest.json`. Atlas reads `sources` from the manifest to clone and query knowledge across external repositories.
+The `atlas` object configures release tags and external repository sources. `vulcan project sync` writes `release: { tagPattern, ignoreTags }` and `sources` to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`. Atlas reads `sources` from the manifest to clone and query knowledge across external repositories.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -506,8 +604,11 @@ Unlike `ignoreTags`, a tag a legacy template reads counts as a release. The key 
 ### knowledge.atlas.index and prebuilt
 
 `index.keys`, `prebuilt` and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set: a project that sets neither has the manifest it always had (`schemaVersion` stays 1, and an atlas that does not know the block ignores it).
+
 A key that is not the base64 of 32 bytes fails when the config is read.
+
 Listing keys lets the projects that read this one as a source use the signed index its CI publishes; replacing the list is how a key is rotated.
+
 See [the prebuilt index](/references/atlas/prebuilt-index).
 
 ### knowledge.atlas.tagPattern and the tags check
@@ -530,7 +631,7 @@ The `sources` array lists external repositories indexed by atlas:
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `project.name` | `string` | none | External source identifier in atlas results |
+| `name` | `string` | none | External source identifier in atlas results |
 | `repo` | `string` | none | GitHub repository identifier in `owner/repo` format, or a git URL; it must not start with `-` |
 | `ref` | `string` | `'develop'` | Git branch, tag, or commit reference to index; it must not start with `-` |
 | `pin` | `'installed'` or `'ref'` | `'installed'` | Which version of the docs atlas reads: `installed` or `ref` |
@@ -616,7 +717,15 @@ export default {
 
 ## common.theme
 
-The colours, fonts and corner radius of the pages VULCAN makes. The token names are fixed; the values come from a preset and from your project. `vulcan project sync` resolves the set, checks it, and writes it to `.agents/local/vulcan.manifest.json`, which is where [`vulcan page new`](/references/commands/visualize) and [`vulcan board show`](/references/commands/board) read it. A spec's own `accent` wins over the project's. A project with no `theme` gets the `venizia` preset.
+The colours, fonts and corner radius of the pages VULCAN makes.
+
+The token names are fixed. The values come from a preset and from your project.
+
+`vulcan project sync` resolves the set, checks it, and writes it to `.agents/local/vulcan.manifest.json`. [`vulcan page new`](/references/commands/visualize) and [`vulcan board show`](/references/commands/board) read it from there.
+
+A spec's own `accent` wins over the project's.
+
+A project with no `theme` gets the `venizia` preset.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -629,11 +738,34 @@ The colours, fonts and corner radius of the pages VULCAN makes. The token names 
 | `mono` | `string` | the preset's | The monospace font stack. `vulcan board show` keeps its own and ignores this |
 | `radius` | `string` | `'4px'` | The corner radius: `0`, or a number with `px`, `rem` or `em`, such as `4px` or `0.25rem`; anything else is refused |
 
-The `venizia` preset is the bronze accent (`#8a5a20` light, `#dead6a` dark); `slate` keeps the same grounds, text and states with a slate accent (`#3f5266`, `#9fb4cc`). When `accentDark` is absent, `accent` is mixed toward white (up to 60%) until it passes the contrast check.
+The `venizia` preset is the bronze accent (`#8a5a20` light, `#dead6a` dark).
 
-The tokens are `ground`, `bg`, `line`, `line-strong`, `ink`, `body`, `muted`, `accent`, `accent-ink`, `accent-soft`, `accent-text`, and `ok`, `wait`, `fail`, `info` with a `-soft` tint each. A preset gives every token a value for both the light and the dark mode.
+`slate` keeps the same grounds, text and states with a slate accent (`#3f5266`, `#9fb4cc`).
 
-Text needs a 4.5:1 contrast and marks 3:1, on the light and on the dark ground. That covers `ink`, `body`, `muted` and `accent-text` on `bg` and `ground` (and on the three greys of the board's panes, which are the same in every project), `accent-ink` on `accent`, `ink`, `body` and `muted` on `accent-soft` (the tint of a selected card), each state on its tint, and `accent` and the states as marks. A pair below it is refused when the config loads, with the pair, the colours and the ratio it reached; it is never swapped for another colour. An accent close to the fixed `blocked` red or `done` green of the visualize pages gets a warning, because those state colours do not change. A colour that carries an alpha channel is judged over the ground it sits on.
+When `accentDark` is absent, `accent` is mixed toward white (up to 60%) until it passes the contrast check.
+
+The tokens are:
+
+- `ground`, `bg`, `line`, `line-strong`, `ink`, `body`, `muted`, `accent`, `accent-ink`, `accent-soft`, `accent-text`
+- `ok`, `wait`, `fail`, `info`, with a `-soft` tint each
+
+A preset gives every token a value for both the light and the dark mode.
+
+Text needs a 4.5:1 contrast and marks 3:1, on the light and on the dark ground.
+
+That covers:
+
+- `ink`, `body`, `muted` and `accent-text` on `bg` and `ground` (and on the three greys of the board's panes, which are the same in every project)
+- `accent-ink` on `accent`
+- `ink`, `body` and `muted` on `accent-soft` (the tint of a selected card)
+- each state on its tint
+- `accent` and the states as marks
+
+A pair below it is refused when the config loads. The error carries the pair, the colours and the ratio it reached. The pair is never swapped for another colour.
+
+An accent close to the fixed `blocked` red or `done` green of the visualize pages gets a warning, because those state colours do not change.
+
+A colour that carries an alpha channel is judged over the ground it sits on.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -698,11 +830,34 @@ A person who wants their own exact words types them in the profile form, or a pr
 
 ### A session whose reader is an agent
 
-The shape is for a reader who is the owner. A session another agent starts (a script, `claude -p`, another terminal) is started with `VULCAN_OWNER_REPLY=off` in its environment: it gets no shape card and no profile card. Only the exact value `off` counts; the variable is not a VULCAN config key. Set it on the command that starts the session (`VULCAN_OWNER_REPLY=off claude -p ...`), never with `export` in a shell or terminal multiplexer the owner works in, and never in the `env` of a committed Claude Code settings file: either would take the cards away from the owner's own sessions. `vulcan project doctor` prints a note when it is set in the shell that runs it, and a warning when `.claude/settings.json` or `.claude/settings.local.json` sets it in `env`. Subagents started through the tool's own mechanism are exempt already. See [hooks](/references/hooks/#sessions-whose-reader-is-an-agent).
+The shape is for a reader who is the owner.
+
+A session another agent starts (a script, `claude -p`, another terminal) is started with `VULCAN_OWNER_REPLY=off` in its environment. It gets no shape card and no profile card.
+
+Only the exact value `off` counts. The variable is not a VULCAN config key.
+
+Set the variable on the command that starts the session (`VULCAN_OWNER_REPLY=off claude -p ...`). Never set it with `export` in a shell or terminal multiplexer the owner works in. Never set it in the `env` of a committed Claude Code settings file. Either would take the cards away from the owner's own sessions.
+
+`vulcan project doctor` prints a note when the variable is set in the shell that runs it. It prints a warning when `.claude/settings.json` or `.claude/settings.local.json` sets it in `env`.
+
+Subagents started through the tool's own mechanism are exempt already.
+
+See [hooks](/references/hooks/#sessions-whose-reader-is-an-agent).
 
 ### The personal profile
 
-Each developer has their own settings, in `.agents/local/profile.json` inside the project (gitignored with the rest of `.agents/local/`; nothing is written outside the project). It holds how to address the person, the reply language and its label set, tone, how much detail to report, working habits, and a free line in their own words. The profile changes style and defaults only: it never changes the project's shape or status set, never loosens a base rule, and `enforce` is the stricter of the project's and the person's: a profile cannot turn the shape card off when the project shows it.
+Each developer has their own settings, in `.agents/local/profile.json` inside the project. The file is gitignored with the rest of `.agents/local/`. Nothing is written outside the project.
+
+The profile holds:
+
+- how to address the person
+- the reply language and its label set
+- tone
+- how much detail to report
+- working habits
+- a free line in their own words
+
+The profile changes style and defaults only. It never changes the project's shape or status set. It never loosens a base rule. `enforce` is the stricter of the project's and the person's: a profile cannot turn the shape card off when the project shows it.
 
 | Field | Meaning |
 |---|---|
@@ -719,7 +874,21 @@ Each developer has their own settings, in `.agents/local/profile.json` inside th
 
 A language that is not English with no label set gets labels the agent writes ([labels follow the reader](#labels-follow-the-reader)). `enforce` never leaves the card out for a project that shows it.
 
-Labels and forms of address are one line each (at most 80 characters, no backtick, pipe or quote) because they sit inside a card line; a language is a code such as `en` or `pt-BR`. The file must be a regular file inside the project: a symlink at its place or at `.agents/local` is refused on read and on write. [`vulcan profile`](/references/commands/profile) asks the questions and writes the file; `vulcan project init` offers it once in a terminal. The session digest prints a short "Working with this person" card from it, with the free text cut and quoted as one line. `vulcan project doctor` warns when the file cannot be read, when git would pick it up (`git check-ignore` decides, so a later `!` line counts), and when git tracks it. The file is created with mode 0600 and is never read by atlas, telemetry or any network call.
+Labels and forms of address are one line each, because they sit inside a card line. A line is at most 80 characters and holds no backtick, pipe or quote. A language is a code such as `en` or `pt-BR`.
+
+The file must be a regular file inside the project. A symlink at its place or at `.agents/local` is refused on read and on write.
+
+[`vulcan profile`](/references/commands/profile) asks the questions and writes the file. `vulcan project init` offers it once in a terminal.
+
+The session digest prints a short "Working with this person" card from it, with the free text cut and quoted as one line.
+
+`vulcan project doctor` warns when:
+
+- the file cannot be read
+- git would pick it up (`git check-ignore` decides, so a later `!` line counts)
+- git tracks it
+
+The file is created with mode 0600. It is never read by atlas, telemetry or any network call.
 
 ## guard
 
@@ -734,36 +903,87 @@ The `guard` object configures the write guards.
 | `git.askPush` | `string[]` | `[]` | Branches that a plain `git push` asks about in `guard-git` |
 | `runners.allow` | `string[]` | `[]` | Package names `vulcan check runners` and the runner guard accept besides scoped packages, such as `shadcn` |
 
-`writes.trustedScripts` was removed: guard-writes no longer reads scripts, so it had nothing left to skip. A config that still sets it is refused, and the message says to delete the key.
+`writes.trustedScripts` was removed. guard-writes no longer reads scripts, so it had nothing left to skip. A config that still sets it is refused, and the message says to delete the key.
 
 ### agent.claude.settings.env
 
-`agent.claude.settings` is merged into `.claude/settings.json`. An `env` there that names a `VULCAN_GUARD*` variable (`VULCAN_GUARD_ASKS`, `VULCAN_GUARD_OUTSIDE`, `VULCAN_GUARDS`) is refused, and so is the sync: those variables are the owner's choice and belong in the environment that launches the agent, not in a project file. An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused too: Claude Code gives that `env` to every hook, and bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/#the-loader-variables-the-hooks-remove)). Other variables are not affected.
+`agent.claude.settings` is merged into `.claude/settings.json`.
+
+An `env` there that names a `VULCAN_GUARD*` variable (`VULCAN_GUARD_ASKS`, `VULCAN_GUARD_OUTSIDE`, `VULCAN_GUARDS`) is refused, and so is the sync. Both are refused because those variables are the owner's choice. They belong in the environment that launches the agent, not in a project file.
+
+An `env` that names `BUN_OPTIONS`, `NODE_OPTIONS`, a `BUN_CONFIG_*` or a `BUN_INSPECT*` variable is refused as well, because Claude Code gives that `env` to every hook and Bun loads `BUN_OPTIONS=--preload=...` before a guard runs (see [the loader variables the hooks remove](/references/hooks/#the-loader-variables-the-hooks-remove)).
+
+Other variables are not affected.
 
 ### guard.toolOwnedPaths
 
-Absolute globs, `~` and `$NAME` allowed, of stores a tool in this project manages itself. They extend the built-in list (package manager caches, `$XDG_RUNTIME_DIR`, git config, the agent tool's memory folders). A pattern with an unset variable allows nothing.
+Absolute globs of stores a tool in this project manages itself. `~` and `$NAME` are allowed.
+
+They extend the built-in list:
+
+- package manager caches
+- `$XDG_RUNTIME_DIR`
+- git config
+- the agent tool's memory folders
+
+A pattern with an unset variable allows nothing.
 
 ### guard.outside
 
 - `ask` leaves the call to the owner.
-- `deny` refuses the write and nothing is written; the answer names the path and `.agents/tmp/`.
-- A line the guard cannot read (a program or a redirect target named by a variable it cannot work out) is denied in both modes, never asked, with the way to write it again: a literal path, or the script in a file under `.agents/tmp/<task>/` run by its literal path, with literal paths in its own redirects. Literal assignments of the same line (`S=dir; ... > $S/a`, `export X=dir`, `for i in 1 2`) are worked out first.
-- Set `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it.
-- `VULCAN_GUARD_OUTSIDE=deny` in the launch environment holds it too, and the manifest cannot loosen it.
-- A path in `toolOwnedPaths` still passes in both modes, except a file the guards read their policy from, which is always denied.
+- `deny` refuses the write. Nothing is written. The answer names the path and `.agents/tmp/`.
+- A line the guard cannot read (a program or a redirect target named by a variable it cannot work out) is denied in both modes, never asked. The denial names the way to write it again:
 
-It is a drift guard, not a boundary: an agent that can edit `.configs/vulcan.config.*` can change it, as it can `toolOwnedPaths`. An invalid key anywhere in the config, not only here, fails the load and the hook then asks.
+  - a literal path
+  - or the script in a file under `.agents/tmp/<task>/`, run by its literal path, with literal paths in its own redirects
+
+  Literal assignments of the same line are worked out first:
+
+  - `S=dir; ... > $S/a`
+  - `export X=dir`
+  - `for i in 1 2`
+- Set `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it.
+- `VULCAN_GUARD_OUTSIDE=deny` in the launch environment holds it too. The manifest cannot loosen it.
+- A path in `toolOwnedPaths` still passes in both modes. The exception is a file the guards read their policy from. Such a file is always denied.
+
+It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.config.*` can change it, as it can `toolOwnedPaths`. An invalid key anywhere in the config, not only here, fails the load. The hook then asks.
 
 ### guard.asks
 
 - `ask` leaves the call to the owner, as each guard does by default.
-- `deny` refuses every call that would ask, with the same reason and one line that says the project denies asks. It covers the commands of `guard-writes` (`V-W-02`, `V-W-03`) and of `guard.writes.commands`, a push to a branch of `git.askPush`, `git push --mirror`, `git reset --hard`, a force-push to a branch that is not protected, a force-delete of an unmerged branch, a write outside the project, a hook input that could not be read, and a hook that crashed or timed out. Nothing runs.
+- `deny` refuses every call that would ask. The refusal keeps the same reason and adds one line that says the project denies asks. It covers:
+
+  - the commands of `guard-writes` (`V-W-02`, `V-W-03`)
+  - the commands of `guard.writes.commands`
+  - a push to a branch of `git.askPush`
+  - `git push --mirror`
+  - `git reset --hard`
+  - a force-push to a branch that is not protected
+  - a force-delete of an unmerged branch
+  - a write outside the project
+  - a hook input that could not be read
+  - a hook that crashed or timed out
+
+  Nothing runs.
 - Set `deny` where the agent runs in an auto mode, because an ask was approved there with no person answering.
-- `outside` stays the narrower key for `guard-outside` alone. `vulcan project sync` writes both to the manifest, which the hooks read, so run it after a change.
-- The owner's choice belongs in the launch environment: `VULCAN_GUARD_ASKS=deny` and `VULCAN_GUARD_OUTSIDE=deny`, set in the shell that starts the agent (`VULCAN_GUARD_ASKS=deny claude`, `codex`, `omp`, `pi`), never in the project's `.claude/settings*.json`. The strictest of the environment and the manifest holds, so the manifest can tighten and never loosen; where the environment holds `deny`, the manifest's `toolOwnedPaths` and `runners.allow` are ignored as well, and every hook runs with `bun --no-env-file --config=/dev/null` so a `.env` or `bunfig.toml` in the project cannot switch a guard off.
-- A manifest that exists and cannot be read holds every ask until it is repaired or `vulcan project sync` writes it again.
-- It is a drift guard, not a boundary. `guard-outside` denies an agent's write to the manifest, `.configs/vulcan.config.*`, `.claude/settings.json`, `.claude/settings.local.json` and `node_modules/@venizia/vulcan`, so the config is changed by the owner. See [the files the guards protect](/references/hooks/#the-files-the-guards-protect).
+- `outside` stays the narrower key for `guard-outside` alone. `vulcan project sync` writes both to the manifest, which the hooks read. Run it after a change.
+- The owner's choice belongs in the launch environment:
+
+  - `VULCAN_GUARD_ASKS=deny`
+  - `VULCAN_GUARD_OUTSIDE=deny`
+
+  Set them in the shell that starts the agent (`VULCAN_GUARD_ASKS=deny claude`, `codex`, `omp`, `pi`), never in the project's `.claude/settings*.json`.
+- The strictest of the environment and the manifest holds. The manifest can tighten and never loosen. Where the environment holds `deny`, the manifest's `toolOwnedPaths` and `runners.allow` are ignored as well, and every hook runs with `bun --no-env-file --config=/dev/null` so a `.env` or `bunfig.toml` in the project cannot switch a guard off.
+- A manifest that exists and cannot be read holds every ask. It holds them until it is repaired or until `vulcan project sync` writes it again.
+- It is a drift guard, not a boundary. `guard-outside` denies an agent's write to:
+
+  - the manifest
+  - `.configs/vulcan.config.*`
+  - `.claude/settings.json`
+  - `.claude/settings.local.json`
+  - `node_modules/@venizia/vulcan`
+
+  So the config is changed by the owner. See [the files the guards protect](/references/hooks/#the-files-the-guards-protect).
 
 ### guard.writes.commands
 
@@ -777,11 +997,21 @@ These are commands of this project that `guard-writes` asks about beside its fix
 
 ### guard.runners.allow
 
-Unscoped package names that `bunx`, `bun x`, `npx` or `pnpm dlx` may run in this project, such as `shadcn`. A name is lower-case letters, digits, `.`, `_` and `-`, or a scoped name. A scoped package (`@scope/name`) needs no entry. The name may be followed by a version or a tag (`shadcn@latest`), never by another package (`shadcn@npm:ardor`). Everything else is refused by `vulcan check runners` and, for an agent, by `guard-git` (rule `V-S-08`). `vulcan project sync` writes it to the manifest.
+Unscoped package names that `bunx`, `bun x`, `npx` or `pnpm dlx` may run in this project, such as `shadcn`.
+
+A name is lower-case letters, digits, `.`, `_` and `-`, or a scoped name. A scoped package (`@scope/name`) needs no entry.
+
+The name may be followed by a version or a tag (`shadcn@latest`). It may never be followed by another package (`shadcn@npm:ardor`).
+
+Everything else is refused by `vulcan check runners`. For an agent, it is refused by `guard-git` (rule `V-S-08`).
+
+`vulcan project sync` writes it to the manifest.
 
 ### guard.git.askPush
 
-Branch names, with `*` for any run of characters, that a plain `git push` asks about in `guard-git`. Letters, digits, `. _ / * -` only. `vulcan project sync` writes it to the manifest.
+Branch names, with `*` for any run of characters, that a plain `git push` asks about in `guard-git`. Letters, digits, `. _ / * -` only.
+
+`vulcan project sync` writes it to the manifest.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -858,13 +1088,24 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 
 `vulcan event add` and `tail` work whatever `log` says.
 
-An own `dir` lets one coordinator read the sessions of several repositories. The path is a machine path, so each person sets it in their own `.agents/local/profile.json` (`{ "events": { "dir": "/home/<user>/work/.agents/local/events" } }`), which replaces this key on that machine; see [One folder for every project](/references/commands/event#one-folder-for-every-project).
+An own `dir` lets one coordinator read the sessions of several repositories.
+
+The path is a machine path, so each person sets it in their own `.agents/local/profile.json`. On that machine, the setting `{ "board": { "events": { "dir": "/home/<user>/work/.agents/local/events" } } }` in their file replaces this key. See [One folder for every project](/references/commands/event#one-folder-for-every-project).
 
 - `~` and relative paths are refused.
 - It must be on a local disk (appends are not atomic on NFS).
 - When it is outside the project, `vulcan project doctor` warns if the folder is missing or not writable.
 
-The three limits apply when `log` is `true`, or when you set one of them. Past any of them, whole day files are removed, oldest first: first those older than `maxAgeDays`, then the oldest until the count and the size are within `maxFiles` and `maxSize`. Today's file is never removed and never truncated; when it alone is over `maxSize`, `vulcan project doctor` warns. A shared `dir` is kept by whichever session starts first (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
+The three limits apply when `log` is `true`, or when you set one of them.
+
+Past any of them, whole day files are removed, oldest first:
+
+- First those older than `maxAgeDays`.
+- Then the oldest until the count and the size are within `maxFiles` and `maxSize`.
+
+Today's file is never removed and never truncated. When it alone is over `maxSize`, `vulcan project doctor` warns.
+
+A shared `dir` is kept by whichever session starts first (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 
 `sync` writes the block to the manifest only when `log` is `true`, `dir` or a limit is set.
 
@@ -886,6 +1127,12 @@ The `doctor` object tells [`vulcan project doctor`](/references/commands/doctor#
 |---|---|---|---|
 | `privateValues.acknowledged` | `Array<{ path, types?, reason, standing? }>` | the shipped `**/Dockerfile*` row for `machine-path` | Files that may keep private values, each with a reason |
 
+- `path` is a glob relative to the repo root (no absolute path, no `..`).
+- `types` is some of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` (all when absent).
+- `reason` is required and not blank.
+
+An acknowledged file is counted in one summary line, never dropped silently. A row marked `standing: true`, such as the Dockerfile row VULCAN ships, is not reported when it matches no file and does not start the summary on its own.
+
 ## check.layout
 
 The `layout` object of the `check` group sets what [`vulcan check layout`](/references/commands/layout) reads as a finding. Nothing is required. It is not [`project.layout`](#project-layout), which names the folders of a monorepo.
@@ -896,12 +1143,6 @@ The `layout` object of the `check` group sets what [`vulcan check layout`](/refe
 | `minSubfolders` | `number` | `3` | A folder with at least this many subfolders may keep no loose source file but its index (`mixed-folder`) |
 | `pluralAllow` | `string[]` | `[]` | Role words that end in s and are not plurals, added to the shipped list (`plural-suffix`) |
 | `generated` | `string[]` | `[]` | Globs relative to the repo root of generated files, which `long-file` skips |
-
-- `path` is a glob relative to the repo root (no absolute path, no `..`).
-- `types` is some of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` (all when absent).
-- `reason` is required and not blank.
-
-An acknowledged file is counted in one summary line, never dropped silently. A row marked `standing: true`, such as the Dockerfile row VULCAN ships, is not reported when it matches no file and does not start the summary on its own.
 
 ## common.local
 
@@ -932,15 +1173,15 @@ The `board` object names what [`vulcan board show`](/references/commands/board) 
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `agent.owner` | `string` | `git config user.name`, else `Owner` | Who an ask waits on |
+| `owner` | `string` | `git config user.name`, else `Owner` | Who an ask waits on |
 | `title` | `string` | `<project name> Board` | The name in the header and the tab |
 | `logo` | `string` | none | A path inside the project to an `.svg` file |
 | `hostname` | `string` | `'vulz-board.venizia.ai.localhost'` | The name in the address of `vulcan board serve` |
-| `agent.list` | `Record<string, Face \| { shape?, lane?, role? }>` | `{}` | The agents of the board |
+| `agents` | `Record<string, Face \| { shape?, lane?, role? }>` | `{}` | The agents of the board |
 
 - `logo` has no leading `/` and no `..` segment; the board also refuses a file that, with links resolved, lies outside the project.
 - `hostname` is lowercase and ends in `.localhost` (a browser resolves it to your own machine by itself). See [vulcan board show](/references/commands/board).
-- `agents`: `Face` is `'bun' \| 'flame' \| 'ember' \| 'rock' \| 'banana'`, and `shape` is a `Face`. Every agent has a card; the listed names come first, in the order given; `lane` labels a helper "under" a listed name and the helper keeps its own card. See [vulcan board show](/references/commands/board).
+- `agents`: `Face` is `'bun' | 'flame' | 'ember' | 'rock' | 'banana'`, and `shape` is a `Face`. Every agent has a card; the listed names come first, in the order given; `lane` labels a helper "under" a listed name and the helper keeps its own card. See [vulcan board show](/references/commands/board).
 
 `vulcan project sync` writes the block to the manifest only when something is set, and the command reads it from there.
 
@@ -948,7 +1189,7 @@ The `board` object names what [`vulcan board show`](/references/commands/board) 
 import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
-  board: { owner: 'Ana', title: 'Acme Shop Board', logo: '.configs/board-logo.svg' },
+  board: { page: { owner: 'Ana', title: 'Acme Shop Board', logo: '.configs/board-logo.svg' } },
 } satisfies VulcanConfigType;
 ```
 
