@@ -238,67 +238,163 @@ atlas: a shipped tool
 Also: vulcan help [<scope>], vulcan version
 ```
 
-The `add` entry lists every flag `add` takes: `--app` for an app, `--lib` for a library other apps import and `--shared` for a side-neutral package other apps import (both with `--dir`); `--scope` names the package for any of them; see [vulcan package add](/references/commands/add).
+The `add` entry lists every flag `add` takes:
 
-If you pass an unknown command, `vulcan` prints `vulcan: unknown command 'foo' - run 'bun node_modules/.bin/vulcan help'` and exits with code 1.
+- `--app` for an app.
+- `--lib` for a library other apps import.
+- `--shared` for a side-neutral package other apps import.
+- `--scope` names the package for any of them.
+
+Both `--lib` and `--shared` take `--dir`.
+
+See [vulcan package add](/references/commands/add).
+
+If you pass an unknown command, `vulcan` prints `vulcan: unknown command 'foo' - run 'bun node_modules/.bin/vulcan help'`.
+It exits with code 1.
+
 The following list gives each command, its purpose, its exit codes, and its reference page:
 
-- `init` ([vulcan project init](/references/commands/init)): Scaffold the project layer without overwriting existing files; with `--preset`, create a monorepo with its first app.
-  Exit codes: `0` on success; `1` on a refusal, a missing name flag or unknown argument; `2` on a bad `--key` without `--preset`; otherwise the exit code of the failing install, sync or check.
+- `init` ([vulcan project init](/references/commands/init)): Scaffold the project layer without overwriting existing files.
+  With `--preset`, create a monorepo with its first app.
+  Exit codes:
+  - `0` on success.
+  - `1` on a refusal, a missing name flag or unknown argument.
+  - `2` on a bad `--key` without `--preset`.
+  - Otherwise the exit code of the failing install, sync or check.
+
 - `add` ([vulcan package add](/references/commands/add)): Add an app, a library other apps import with `--lib`, or a side-neutral shared package with `--shared`, from a preset to a monorepo that `init --preset` created.
-  Exit codes: `0` on success; `1` on a refusal, a missing name flag or unknown argument; otherwise the exit code of the failing install, sync or check.
+  Exit codes:
+  - `0` on success.
+  - `1` on a refusal, a missing name flag or unknown argument.
+  - Otherwise the exit code of the failing install, sync or check.
+
 - `preset` ([vulcan package diff](/references/commands/preset)): `package diff <package>`: read-only report of each file the preset of an app, a library or a shared package makes now against the file the package has.
-  Exit codes: `0` after a report (with `--check`, `1` when anything differs or is missing); `1` on a refusal or an unknown argument.
+  Exit codes:
+  - `0` after a report. With `--check`, `1` when anything differs or is missing.
+  - `1` on a refusal or an unknown argument.
+
 - `sync` ([vulcan project sync](/references/commands/sync)): Write agent adapter files and manifest.
-  Exit codes: `0` on success; `1` on invalid configuration, an agent choice that cannot be resolved, a `.claude/settings.json` that is not a JSON object, or an unknown argument.
+  Exit codes:
+  - `0` on success.
+  - `1` on invalid configuration, an agent choice that cannot be resolved, a `.claude/settings.json` that is not a JSON object, or an unknown argument.
+
 - `agents` ([vulcan agent](/references/commands/agents)): Show, add, remove or re-choose the coding agents chosen on this machine, and write or take back their adapters.
-  Exit codes: `0` on success or when nothing needed changing; `1` on an unknown agent or subcommand, a missing list, `setup` without a terminal, or invalid configuration.
-- `visualize` ([vulcan page new](/references/commands/visualize)): Make one small static HTML page from a JSON spec, in `.agents/local/prototypes/`; `page schema` prints the spec's JSON Schema.
-  Exit codes: `0` on success; `1` when the spec is missing or not renderable, nothing is written, or `.agents/local/` is missing.
-- `profile` ([vulcan profile](/references/commands/profile)): Tell VULCAN how you like to work (language, how to address you, tone, habits); `show` prints it, `reset --yes` removes your answers (without `--yes` it previews) and keeps the machine settings.
-  Exit codes: `0` on success; `1` when cancelled, unreadable, not gitignored or on an unknown argument.
-- `config` ([vulcan config](/references/commands/config)): `config effective` shows the config as the commands read it, merged from the shipped defaults, the config of each pack and the project file; `config diff` lists the values the project file repeats; `config format` puts the keys of the config file in the canonical order; `config codemod` moves a config to a new shape.
-  Exit codes: `0` on success; `1` when the config cannot be loaded, or `format --check` finds a key to move; `2` on bad input or a config that cannot be ordered or moved.
+  Exit codes:
+  - `0` on success or when nothing needed changing.
+  - `1` on an unknown agent or subcommand, a missing list, a failed write, `setup` without a terminal, or invalid configuration.
+  - `2` on an unknown action.
+
+- `visualize` ([vulcan page new](/references/commands/visualize)): Make one small static HTML page from a JSON spec, in `.agents/local/prototypes/`.
+  `page schema` prints the spec's JSON Schema.
+  Exit codes:
+  - `0` on success.
+  - `1` when the spec is missing or not renderable, nothing is written, or `.agents/local/` is missing or outside the project.
+
+- `profile` ([vulcan profile](/references/commands/profile)): Tell VULCAN how you like to work (language, how to address you, tone, habits).
+  `show` prints it.
+  `reset --yes` removes your answers (without `--yes` it previews) and keeps the machine settings.
+  Exit codes:
+  - `0` on success.
+  - `1` when cancelled, unreadable, not gitignored or on an unknown argument.
+
+- `config` ([vulcan config](/references/commands/config)): `config effective` shows the config as the commands read it, merged from the shipped defaults, the config of each pack and the project file.
+  `config diff` lists the values the project file repeats.
+  `config format` puts the keys of the config file in the canonical order.
+  `config codemod` moves a config to a new shape.
+  Exit codes:
+  - `0` on success.
+  - `1` when the config cannot be loaded, or `format --check` finds a key to move.
+  - `2` on bad input, when there is no config to format, on `--reverse` of a codemod that is not reversible, or a config that cannot be ordered or moved.
+
 - `clean` ([vulcan project clean](/references/commands/clean)): List what agents left in the tmp folder, `.agents/local/` and the events folder, and remove it with `--yes`.
-  Exit codes: `0` on a dry run, a removal or nothing to remove; `1` when an item cannot be removed or on an unknown flag.
-- `commit-check` ([vulcan check commit](/references/commands/commit-check)): Check a commit message for an agent signature and the project's subject shape, as the `commit-msg` hook that `sync` installs does; nothing is checked until `check.commit.message` turns a check on.
-  Exit codes: `0` when clean or when no check is configured; `1` on a problem; `2` on bad input.
+  Exit codes:
+  - `0` on a dry run, a removal or nothing to remove.
+  - `1` when an item cannot be removed or on an unknown flag.
+
+- `commit-check` ([vulcan check commit](/references/commands/commit-check)): Check a commit message for an agent signature and the project's subject shape, as the `commit-msg` hook that `sync` installs does.
+  Nothing is checked until `check.commit.message` turns a check on.
+  Exit codes:
+  - `0` when clean or when no check is configured.
+  - `1` on a problem.
+  - `2` on bad input.
+
 - `board` ([vulcan board show](/references/commands/board)): Fold the event log, and GitHub or GitLab pull requests when `gh` or `glab` can read them, into flows and write one read-only HTML page, by default `.agents/local/reports/board.html`.
-  Exit codes: `0` written; `1` the file cannot be written, or `board serve` cannot start; `2` on bad input.
-- `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)), `event add` writes a line to the agent event log and `event tail` reads it; with `board.events.log` on, `sync` installs the Claude Code hooks that write it.
-  Exit codes: `0` on success; `1` when the log cannot be written; `2` on bad input.
+  Exit codes:
+  - `0` written or when `board serve` was stopped.
+  - `1` the file cannot be written, or `board serve` cannot start.
+  - `2` on bad input.
+
+- `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)).
+  `event add` writes a line to the agent event log and `event tail` reads it.
+  With `board.events.log` on, `sync` installs the Claude Code hooks that write it.
+  Exit codes:
+  - `0` on success.
+  - `1` when the log cannot be written or read.
+  - `2` on bad input.
+
 - `doctor` ([vulcan project doctor](/references/commands/doctor)): Check the project against the VULCAN contract and report violations.
-  Exit codes: `0` when conformant; `1` on any contract violation or unknown argument.
+  Exit codes:
+  - `0` when conformant.
+  - `1` on any contract violation or unknown argument.
+
 - `upgrade` ([upgrade](#upgrade)): Bump the pinned `@venizia/vulcan` dependency and run sync.
-  Exit codes: `0` on success; `1` on unknown argument or missing binary; otherwise the exit code of `bun add` or child `vulcan project sync`.
-- `check changelog` ([vulcan check changelog](/references/commands/changelog)): `check changelog` is the gate over the changelog (dated entries, version folders, `migration` blocks); `migrate notes --version <X.Y.Z>` prints the release notes of a version.
-  Exit codes: `0` when every entry conforms or the notes are printed; `1` when an entry does not, the codemod names cannot be checked, `notes` finds no version folder, the tool is missing or the configuration is invalid; `2` for arguments that match no form.
-- `migrate` ([vulcan migrate](/references/commands/migrate)): `migrate plan` lists what an app must change to move a package between two releases, newer or older; `migrate apply` runs the codemods the plan links.
-  Exit codes: `0` when a plan is printed or `apply` ran; `1` when the plan cannot be made, `apply` is refused or a codemod fails, or the tool is missing; `2` for a subcommand other than `plan` or `apply`, a missing `--to`, an unknown flag, a flag with no value or a flag of the other subcommand.
+  Exit codes:
+  - `0` on success.
+  - `1` on unknown argument or missing binary.
+  - Otherwise the exit code of `bun add` or child `vulcan project sync`.
+
+- `check changelog` ([vulcan check changelog](/references/commands/changelog)): `check changelog` is the gate over the changelog (dated entries, version folders, `migration` blocks).
+  `migrate notes --version <X.Y.Z>` prints the release notes of a version.
+  Exit codes:
+  - `0` when every entry conforms or the notes are printed.
+  - `1` when an entry does not conform, the codemod names cannot be checked, `notes` finds no version folder, the tool is missing or the configuration is invalid.
+  - `2` for arguments that match no form.
+
+- `migrate` ([vulcan migrate](/references/commands/migrate)): `migrate plan` lists what an app must change to move a package between two releases, newer or older.
+  `migrate apply` runs the codemods the plan links.
+  Exit codes:
+  - `0` when a plan is printed or `apply` ran.
+  - `1` when the plan cannot be made, `apply` is refused or a codemod fails, or the tool is missing.
+  - `2` for a subcommand other than `plan` or `apply`, a missing `--to`, an unknown flag, a flag with no value, a flag of the other subcommand, or when there is nothing to serve.
+
 - `check runners` ([vulcan check runners](/references/commands/runners)): `check runners` lists every tracked file that runs an unscoped package fetched by name (rule `V-S-08`).
-  Exit codes: `0` when there is none; `1` when a file runs one; `2` for any other arguments or when git cannot list the files.
-- `layout` ([vulcan check layout](/references/commands/layout)): `check layout` lists the file names with a plural role, the folders that mix subfolders and loose files and the long source files of the package and layout folders; `--write-baseline` adopts them.
-  Exit codes: `0` when every finding is in the baseline or the baseline was written; `1` on a new finding or when the check cannot run (the config, the baseline, a folder outside git, a listing git does not give); `2` on bad arguments.
+  Exit codes:
+  - `0` when there is none.
+  - `1` when a file runs one.
+  - `2` for any other arguments or when git cannot list the files.
+
+- `layout` ([vulcan check layout](/references/commands/layout)): `check layout` lists the file names with a plural role, the folders that mix subfolders and loose files and the long source files of the package and layout folders.
+  `--write-baseline` adopts them.
+  Exit codes:
+  - `0` when every finding is in the baseline or the baseline was written.
+  - `1` on a new finding or when the check cannot run (the config, the baseline, a folder outside git, a listing git does not give).
+  - `2` on bad arguments.
+
 - `okf` and `atlas` ([okf and atlas](#okf-and-atlas)): Run a shipped tool (`okf` or `atlas`) at the pinned package version.
-  Exit codes: `0` on tool success; `1` on missing or unknown tool, unresolvable package, or invalid configuration; forwarded exit code from tool.
+  Exit codes:
+  - `0` on tool success.
+  - `1` on missing or unknown tool, unresolvable package, or invalid configuration.
+  - Forwarded exit code from tool.
+
 - `help`: Print usage information and available command options (`--help` and `-h` are aliases).
-  Exit codes: `0`.
+  Exit code: `0`.
+
 - `version`: Print the installed VULCAN package version (`--version` and `-v` are aliases).
-  Exit codes: `0`.
+  Exit code: `0`.
 
 ## upgrade
 
 `vulcan project upgrade` updates `@venizia/vulcan` in your project and regenerates agent adapters.
 
 To update the package, `vulcan project upgrade` runs `bun add --dev --exact @venizia/vulcan@<target>`.
-When the installation succeeds, the command spawns `node_modules/.bin/vulcan project sync` as a child process.
+When the installation succeeds, the command runs the sync of the newly installed `node_modules/.bin/vulcan` as a child process.
 Spawning a child process ensures the newly installed version generates adapters matching the new base rules.
 
 Upgrade before you use a new config key. The config schema is strict, so a key from the version you are upgrading to is unreadable to the version you have now; see the Upgrading paragraph of [the configuration page](/references/configuration/) for what the hooks do meanwhile.
 
 ### Argument forms
 
-`--stable` is the default. Choose the channel with a flag, or name a version. The channel is never stored in the config.
+With no flag the command targets `latest`; the table shows when that is refused. Choose the channel with a flag, or name a version. The channel is never stored in the config.
 
 | Syntax | Installs | Behavior |
 |---|---|---|
@@ -399,6 +495,7 @@ The following table lists the targets provided by `vulcan.mk`:
 |---|---|
 | `vulcan-sync` | Write the agent adapters, settings, skill links and manifest from the config |
 | `vulcan-doctor` | Check the project against the VULCAN contract |
+| `runners-check` | Fail when a tracked file runs an unscoped package by name |
 | `okf-check` | Check the knowledge bundle against OKF v0.2 |
 | `okf-check-strict` | okf-check plus the house rules: links, style, coverage, freshness |
 | `okf-gen` | Regenerate the generated pages and regions of the knowledge bundle |
@@ -413,11 +510,34 @@ The following table lists the targets provided by `vulcan.mk`:
 
 ### The wiki gates
 
-Two gates keep a VitePress wiki honest, and they take the same arguments in every repository:
+Three gates keep a VitePress wiki honest.
 
-- `make wiki-links-check` reads every `.md` file under `docs/wiki/content` and `.agents/knowledge`. A GitHub link into your repository (`<owner>/<name>/blob/main/<path>` or `tree/main/<path>`), a backticked path under a source folder, and a concept's `resource:` must each be tracked by git. The source folders are the folders of the config `layout` (`backend`, `frontend`, `shared`, `other`) plus `docs/`, `scripts/` and `.agents/`; with no `layout` they are `packages/`, `examples/`, `scripts/`, `docs/` and `.agents/`. A gitignored file is not on GitHub. Set `WIKI_REPO` (`owner/name`) in your Makefile before the include; without it the gate refuses to run. `WIKI_LINKS_FLAGS` takes `--dirs` (the folders to walk), `--skip-prose` (folders where a backticked path may name history or a file of another project, so only links and resources are checked; the changelogs by default) and `--skip` (generated pages that are never checked).
-- `make conflict-markers-check` reads every file git tracks, code and docs, and fails on a line that starts with `<<<<<<<`, `|||||||` or `>>>>>>>`, or is exactly `=======` (so a setext heading underlined with exactly seven `=` fails too: write it with `#`). Binary files and links are not read. `make wiki-links-check` runs it first, so a project that runs that gate has this one too; `CONFLICT_MARKERS_FLAGS='--skip <path prefix>'` leaves out files that hold markers on purpose.
-- `make wiki-anchors-check` reads the built site (`make docs` first) and fails on a link to a heading, or to a page, that does not exist; it reads the ids VitePress emitted, never a computed slug. `WIKI_ANCHORS_FLAGS` takes `--content` and `--dist`.
+- `make wiki-links-check`
+  - This gate reads every `.md` file under `docs/wiki/content` and `.agents/knowledge`.
+  - Three kinds of references must each be tracked by git:
+    - A GitHub link into your repository (`<owner>/<name>/blob/main/<path>` or `tree/main/<path>`).
+    - A backticked path under a source folder.
+    - A concept's `resource:`.
+  - The source folders are the folders of the config `layout` (`backend`, `frontend`, `shared`, `other`) plus `docs/`, `scripts/` and `.agents/`.
+  - With no `layout` they are `packages/`, `examples/`, `scripts/`, `docs/` and `.agents/`.
+  - A gitignored file is not on GitHub.
+  - Set `WIKI_REPO` (`owner/name`) in your Makefile before the include. Without it the gate refuses to run.
+  - `WIKI_LINKS_FLAGS` takes:
+    - `--dirs` (the folders to walk).
+    - `--skip-prose` (folders where a backticked path may name history or a file of another project, so only links and resources are checked; the changelogs by default).
+    - `--skip` (generated pages that are never checked).
+- `make conflict-markers-check`
+  - This gate reads every file git tracks, code and docs.
+  - It fails on a line that starts with `<<<<<<<`, `|||||||` or `>>>>>>>`, or is exactly `=======`.
+  - So a setext heading underlined with exactly seven `=` fails too: write it with `#`.
+  - Binary files and links are not read.
+  - `make wiki-links-check` runs it first. So a project that runs that gate has this one too.
+  - `CONFLICT_MARKERS_FLAGS='--skip <path prefix>'` leaves out files that hold markers on purpose.
+- `make wiki-anchors-check`
+  - This gate reads the built site. Run `make docs` first.
+  - It fails on a link to a heading, or to a page, that does not exist.
+  - It reads the ids VitePress emitted, never a computed slug.
+  - `WIKI_ANCHORS_FLAGS` takes `--content` and `--dist`.
 
 The entry scripts are `base/checks/wiki-source-links.ts` and `wiki-anchors.ts`, run by bun from the repository root.
 
