@@ -1,7 +1,15 @@
 import { OwnerProfile } from '../owner/profile.ts';
 import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, renameSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+} from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
@@ -9,7 +17,8 @@ import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
-import { LocalScan, newestModifiedAt, sizeOf } from './scan.ts';
+import { LocalScan } from './scan.ts';
+import { WorktreeReader } from './worktree-reader.ts';
 import type { ILocalEntry } from './common/index.ts';
 import { DirectoryUtility } from './utilities/directory.utility.ts';
 
@@ -106,50 +115,51 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
  * A writer that opened a path before the rename can still write into what follows; a writer that opens by path after
  * it finds nothing. Closing that gap needs a lock shared with every writer, which this project does not have.
  */
-const recheckEntry = (opts: {
-  entry: ILocalEntry;
-}): { path: string; error?: undefined } | { path?: undefined; error: string } => {
-  const { entry } = opts;
-  const moved = join(dirname(entry.path), `.${basename(entry.path)}.vulcan-removing`);
-
-  if (existsSync(moved)) {
-    return { error: 'a .vulcan-removing leftover is in the way: kept' };
-  }
-
-  const restore = (error: string): { path?: undefined; error: string } => {
-    const failed = FallbackUtility.of({
-      read: () => {
-        if (!existsSync(entry.path)) {
-          renameSync(moved, entry.path);
-        }
-
-        return undefined;
-      },
-      otherwise: 'the copy stayed at the aside name: check it, then remove it by hand',
-    });
-
-    return { error: failed === undefined ? error : `${error}; ${failed}` };
-  };
-
-  try {
-    renameSync(entry.path, moved);
-    const newestAt = newestModifiedAt({ path: moved });
-
-    if (
-      (entry.newestAt !== undefined && newestAt !== entry.newestAt) ||
-      sizeOf({ path: moved }) !== entry.bytes
-    ) {
-      return restore('changed since it was listed: kept');
-    }
-  } catch (error) {
-    return restore(TextValue.messageOf({ error }));
-  }
-
-  return { path: moved };
-};
-
 /** Plans and runs the removal of old scratch files under `.agents/local`; used by `vulcan project clean` and the automatic clean. */
 export class LocalClean {
+  /** Re-checks one entry's newest time and size after moving it aside. */
+  private static recheckEntry(opts: {
+    entry: ILocalEntry;
+  }): { path: string; error?: undefined } | { path?: undefined; error: string } {
+    const { entry } = opts;
+    const moved = join(dirname(entry.path), `.${basename(entry.path)}.vulcan-removing`);
+
+    if (existsSync(moved)) {
+      return { error: 'a .vulcan-removing leftover is in the way: kept' };
+    }
+
+    const restore = (error: string): { path?: undefined; error: string } => {
+      const failed = FallbackUtility.of({
+        read: () => {
+          if (!existsSync(entry.path)) {
+            renameSync(moved, entry.path);
+          }
+
+          return undefined;
+        },
+        otherwise: 'the copy stayed at the aside name: check it, then remove it by hand',
+      });
+
+      return { error: failed === undefined ? error : `${error}; ${failed}` };
+    };
+
+    try {
+      renameSync(entry.path, moved);
+      const newestAt = LocalScan.newestModifiedAt({ path: moved });
+
+      if (
+        (entry.newestAt !== undefined && newestAt !== entry.newestAt) ||
+        LocalScan.sizeOf({ path: moved }) !== entry.bytes
+      ) {
+        return restore('changed since it was listed: kept');
+      }
+    } catch (error) {
+      return restore(TextValue.messageOf({ error }));
+    }
+
+    return { path: moved };
+  }
+
   /**
    * What the chosen scopes hold: what `clean` would remove and what it keeps, with the reason. An item of a scope that
    * goes stale (`tmp`, `clones`) that is not stale yet may belong to a live session: it is kept unless `includeFresh`
@@ -234,20 +244,22 @@ export class LocalClean {
     }
 
     if (entry.registered) {
-      const fresh = LocalScan.scan({ root: opts.root, only: [CleanScopes.WORKTREES] }).find(
-        (candidate) => candidate.path === entry.path,
-      );
+      const verdict = WorktreeReader.classify({
+        root: opts.root,
+        real: realpathSync(entry.path),
+        registered: WorktreeReader.registeredWorktrees({ root: opts.root }),
+      });
 
-      return fresh?.removable === true
-        ? { entry: fresh }
-        : { entry, error: fresh?.note || 'changed since it was listed: kept' };
+      return verdict.removable
+        ? { entry }
+        : { entry, error: verdict.note || 'changed since it was listed: kept' };
     }
 
     if (entry.scope === CleanScopes.WORKTREES) {
       return { entry };
     }
 
-    const moved = recheckEntry({ entry });
+    const moved = LocalClean.recheckEntry({ entry });
 
     return moved.error === undefined
       ? { entry: { ...entry, path: moved.path } }

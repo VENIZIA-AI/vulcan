@@ -11,42 +11,6 @@ import { DirectoryUtility } from './utilities/directory.utility.ts';
 import { WorktreeReader } from './worktree-reader.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
-/** The newest modification time under `path`, itself included: a folder's own time moves only when its direct children do. */
-export const newestModifiedAt = (opts: { path: string }): number => {
-  const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
-
-  if (stat === undefined) {
-    return 0;
-  }
-
-  if (!stat.isDirectory()) {
-    return stat.mtimeMs;
-  }
-
-  return readdirSync(opts.path).reduce(
-    (newest, name) => Math.max(newest, newestModifiedAt({ path: join(opts.path, name) })),
-    stat.mtimeMs,
-  );
-};
-
-/** The bytes under `path`, symlinks counted as themselves and never followed. */
-export const sizeOf = (opts: { path: string }): number => {
-  const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
-
-  if (stat === undefined) {
-    return 0;
-  }
-
-  if (!stat.isDirectory()) {
-    return stat.size;
-  }
-
-  return readdirSync(opts.path).reduce(
-    (total, name) => total + sizeOf({ path: join(opts.path, name) }),
-    0,
-  );
-};
-
 /** Whether a release version has a tag in the repository: `v<version>` or `<version>`. */
 class ReleaseTags {
   /** Whether `name` is a version (`LocalConstants.RELEASE_VERSION`); any other name is no candidate and never matched against a tag. */
@@ -68,6 +32,43 @@ class ReleaseTags {
 }
 
 export class LocalScan {
+  /** The newest modification time under `path`, itself included: a folder's own time moves only when its direct children do. */
+  static newestModifiedAt(opts: { path: string }): number {
+    const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
+
+    if (stat === undefined) {
+      return 0;
+    }
+
+    if (!stat.isDirectory()) {
+      return stat.mtimeMs;
+    }
+
+    return readdirSync(opts.path).reduce(
+      (newest, name) =>
+        Math.max(newest, LocalScan.newestModifiedAt({ path: join(opts.path, name) })),
+      stat.mtimeMs,
+    );
+  }
+
+  /** The bytes under `path`, symlinks counted as themselves and never followed. */
+  static sizeOf(opts: { path: string }): number {
+    const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
+
+    if (stat === undefined) {
+      return 0;
+    }
+
+    if (!stat.isDirectory()) {
+      return stat.size;
+    }
+
+    return readdirSync(opts.path).reduce(
+      (total, name) => total + LocalScan.sizeOf({ path: join(opts.path, name) }),
+      0,
+    );
+  }
+
   /**
    * The real path of the project's `.agents/local/`, or `undefined` when there is none or it cannot be
    * trusted: `.agents` or `.agents/local` is a symlink, or the folder resolves outside the project. Every
@@ -148,7 +149,7 @@ export class LocalScan {
 
           const path = join(directory, name);
           const stat = lstatSync(path);
-          const newestAt = newestModifiedAt({ path });
+          const newestAt = LocalScan.newestModifiedAt({ path });
           const ageMs = now - newestAt;
           const staleAfter =
             'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
@@ -214,7 +215,7 @@ export class LocalScan {
             // An event log outside `.agents/local` is named by its whole path.
             where: isEvents && isEventsOutside ? path : `${layout.name}/${name}`,
             path,
-            bytes: sizeOf({ path }),
+            bytes: LocalScan.sizeOf({ path }),
             ageMs,
             newestAt,
             state,
@@ -262,7 +263,7 @@ export class LocalScan {
       .map((name) => {
         const path = join(opts.local, name);
         const stat = lstatSync(path);
-        const newestAt = newestModifiedAt({ path });
+        const newestAt = LocalScan.newestModifiedAt({ path });
         const ageMs = opts.now - newestAt;
         const isOld = ageMs > LocalConstants.STRAY_MIN_AGE_MS;
 
@@ -271,7 +272,7 @@ export class LocalScan {
           name,
           where: name,
           path,
-          bytes: sizeOf({ path }),
+          bytes: LocalScan.sizeOf({ path }),
           ageMs,
           newestAt,
           state: isOld ? LocalStates.STALE : LocalStates.OK,
@@ -304,7 +305,7 @@ export class LocalScan {
           !LocalConstants.STRAY_TEMP.some((pattern) => pattern.test(name)),
       )
       .sort()
-      .map((name) => ({ name, bytes: sizeOf({ path: join(local, name) }) }));
+      .map((name) => ({ name, bytes: LocalScan.sizeOf({ path: join(local, name) }) }));
   }
 
   /**

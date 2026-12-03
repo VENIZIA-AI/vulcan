@@ -444,20 +444,24 @@ describe('vulcan project clean', () => {
     ).toBe(false);
   });
 
-  test('a leftover aside name keeps the item and its kept file', () => {
+  test('a leftover aside directory keeps the item and the other items still go', () => {
     const root = repository();
 
     file({ root, path: 'tmp/job/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/other/a.txt', ageDays: 3 });
     const plan = LocalClean.plan({ root, scopes: ['tmp'] });
     const aside = join(root, '.agents/tmp/.job.vulcan-removing');
 
-    writeFileSync(aside, 'keep');
+    mkdirSync(join(aside, 'nested'), { recursive: true });
+    writeFileSync(join(aside, 'nested', 'keep.txt'), 'keep');
     const result = LocalClean.run({ root, plan });
 
-    expect(result.removed).toEqual([]);
+    expect(names({ entries: result.removed })).toEqual(['tmp/other']);
+    expect(result.failed).toHaveLength(1);
     expect(result.failed[0]?.error).toContain('.vulcan-removing leftover is in the way');
-    expect(readFileSync(aside, 'utf8')).toBe('keep');
+    expect(readFileSync(join(aside, 'nested', 'keep.txt'), 'utf8')).toBe('keep');
     expect(readFileSync(join(root, '.agents/tmp/job/a.txt'), 'utf8')).toBe('x');
+    expect(existsSync(join(root, '.agents/tmp/other'))).toBe(false);
   });
 
   test('is a dry run by default: it lists, and removes nothing', () => {
@@ -1374,7 +1378,7 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     },
   );
 
-  test('a worktree git refuses to remove keeps its folder', () => {
+  test('a worktree with files added after the plan is kept by the re-check', () => {
     const root = repository();
     const inside = merged({ root, name: 'refused' });
 
@@ -1390,6 +1394,19 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     expect(result.removed).toEqual([]);
     expect(result.failed[0]?.error).toContain('uncommitted or untracked files');
     expect(existsSync(join(inside, 'new.txt'))).toBe(true);
+  });
+
+  test('a worktree locked after the plan is kept by the re-check', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'locked' });
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    git({ cwd: root, args: ['worktree', 'lock', inside] });
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(existsSync(inside)).toBe(true);
   });
 
   test('GIT_INDEX_FILE does not change what clean sees', () => {
