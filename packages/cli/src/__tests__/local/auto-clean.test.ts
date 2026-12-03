@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -477,18 +478,31 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     );
   });
 
-  test('a shared events.dir outside the project is kept within the same limits', () => {
+  test('a shared events.dir outside the project is never pruned, whatever its age', () => {
     const shared = createProject({ files: {} });
     const root = project({ manifest: { events: { log: true, dir: shared, maxAgeDays: 10 } } });
+    const old = join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
+    const recent = join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`);
 
-    writeFileSync(join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`), 'x');
-    writeFileSync(join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`), 'x');
-    AutoCleanRun.run({ root, now: NOW });
+    writeFileSync(old, 'x');
+    writeFileSync(recent, 'x');
 
-    expect(existsSync(join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`))).toBe(
-      false,
-    );
-    expect(existsSync(join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`))).toBe(true);
+    expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
+    expect(existsSync(old)).toBe(true);
+    expect(existsSync(recent)).toBe(true);
+  });
+
+  test('a symlinked events folder is never pruned, even when its path text is local', () => {
+    const shared = createProject({ files: {} });
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
+    const events = join(root, '.agents/local/events');
+    symlinkSync(shared, events, 'dir');
+    const old = join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
+
+    writeFileSync(old, 'x');
+
+    expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
+    expect(existsSync(old)).toBe(true);
   });
 
   test('the stamp says what went and that nobody has said it yet', () => {

@@ -38,6 +38,10 @@ export class CleanScopes extends ConstClass {
 
 export class LocalConstants {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
+  /** Why an events folder outside this project's `.agents/local` is never pruned. */
+  static readonly SHARED_EVENTS_NOTE =
+    'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand';
+
   /** `doctor` prints the size of `.agents/local/` once it passes this. */
   static readonly NOTE_BYTES = 50 * 1024 * 1024;
   static readonly GIT_TIMEOUT_MS = 10_000;

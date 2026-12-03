@@ -2,10 +2,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
-import { EventRetention } from '../events/retention.ts';
-import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
@@ -26,37 +23,12 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
     env: GitQueries.environment(),
   }).status === 0;
 
-/**
- * Removes one day file of an event log kept outside the project. Only a plain file named `yyyy-mm-dd.jsonl`, directly
- * in the folder the project's settings name, is ever removed; anything else is refused.
- */
-const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
-  const { entry } = opts;
-
-  try {
-    if (
-      entry.scope !== CleanScopes.EVENTS ||
-      !EventRetention.isDayFile({ name: basename(entry.path) }) ||
-      dirname(entry.path) !== EventSettings.dirOf({ root: opts.root }) ||
-      !lstatSync(entry.path).isFile()
-    ) {
-      return 'refused: not a day file in the folder board.events.dir names';
-    }
-
-    unlinkSync(entry.path);
-
-    return undefined;
-  } catch (error) {
-    return TextValue.messageOf({ error });
-  }
-};
-
 /** Removes one entry. Only a path inside `.agents/local/` is touched, and a symlink is unlinked, never followed. */
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;
 
   if (entry.outside === true) {
-    return removeSharedEvent({ root: opts.root, entry });
+    return `refused: ${LocalConstants.SHARED_EVENTS_NOTE}`;
   }
 
   if (!LocalScan.isInside({ root: opts.root, path: entry.path })) {
