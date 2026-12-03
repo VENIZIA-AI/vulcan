@@ -58,7 +58,7 @@ describe('vulcan project clean --events with a local events.dir', () => {
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
     expect(dry).toContain(`${dir}/${day({ ago: 60 })}.jsonl`);
-    expect(dry).toContain('events.dir is outside the project and may be shared');
+    expect(dry).toContain('events.dir is outside .agents/local and may be shared');
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
 
     for (const ago of [60, 5, 0]) {
@@ -110,6 +110,7 @@ describe('the other readers of the local folder', () => {
     const result = AutoCleanRun.run({ root, now: NOW });
 
     expect(result.files).toBe(0);
+
     for (const ago of [60, 3, 0]) {
       expect(existsSync(join(dir, `${day({ ago })}.jsonl`))).toBe(true);
     }

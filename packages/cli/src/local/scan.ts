@@ -94,6 +94,18 @@ export class LocalScan {
     });
   }
 
+  /** Whether an events folder is this project's own `.agents/local` tree: only such a log may be pruned. */
+  static isLocalEventsDir(opts: { root: string; dir: string }): boolean {
+    return FallbackUtility.of({
+      read: () => {
+        const local = LocalScan.localRootOf({ root: opts.root });
+
+        return local !== undefined && realpathSync(opts.dir).startsWith(`${local}${sep}`);
+      },
+      otherwise: false,
+    });
+  }
+
   /** Every entry of `.agents/local/`, with size, age and what may be removed. Nothing is followed outside it. */
   static scan(opts: { root: string; now?: number; only?: string[] }): ILocalEntry[] {
     const local = LocalScan.localRootOf({ root: opts.root });
@@ -112,14 +124,15 @@ export class LocalScan {
     // The event log is where the project's settings put it (`events.dir`, else `.agents/local/events`), with its limits.
     const eventSettings = EventSettings.read({ root: opts.root });
     const eventsDir = EventSettings.dirOf({ root: opts.root, settings: eventSettings });
-    const eventPlan = wants(CleanScopes.EVENTS)
-      ? EventRetention.plan({
-          dir: eventsDir,
-          limits: EventRetention.limitsOf({ settings: eventSettings }),
-          now,
-        })
-      : undefined;
-    const isEventsOutside = !EventSettings.isLocalDir({ root: opts.root, dir: eventsDir });
+    const isEventsOutside = !LocalScan.isLocalEventsDir({ root: opts.root, dir: eventsDir });
+    const eventPlan =
+      wants(CleanScopes.EVENTS) && !isEventsOutside
+        ? EventRetention.plan({
+            dir: eventsDir,
+            limits: EventRetention.limitsOf({ settings: eventSettings }),
+            now,
+          })
+        : undefined;
 
     const homes: Record<string, string> = {
       [CleanScopes.EVENTS]: eventsDir,
@@ -171,7 +184,7 @@ export class LocalScan {
             ({ removable, note } = isEventsOutside
               ? {
                   removable: false,
-                  note: 'events.dir is outside the project and may be shared: old day files are not removed; remove them by hand',
+                  note: 'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand',
                 }
               : goes === undefined
                 ? {

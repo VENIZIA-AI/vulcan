@@ -45,7 +45,7 @@ export class AutoCleanRun {
     if (EventRetention.isActive({ settings })) {
       const dir = EventSettings.dirOf({ root: opts.root, settings });
 
-      if (EventSettings.isLocalDir({ root: opts.root, dir })) {
+      if (LocalScan.isLocalEventsDir({ root: opts.root, dir })) {
         const plan = EventRetention.plan({
           dir,
           limits: EventRetention.limitsOf({ settings }),

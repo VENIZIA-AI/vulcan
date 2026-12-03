@@ -1568,7 +1568,7 @@ describe('vulcan project clean --events and the configured log', () => {
     const { root, dir } = shared({ manifest: { maxAgeDays: 1 }, days: [60, 5, 0] });
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain('events.dir is outside the project and may be shared');
+    expect(dry).toContain('events.dir is outside .agents/local and may be shared');
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
 
     for (const ago of [60, 5, 0]) {

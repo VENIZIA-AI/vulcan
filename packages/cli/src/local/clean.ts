@@ -2,10 +2,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
-import { EventRetention } from '../events/retention.ts';
-import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
@@ -26,32 +23,12 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
     env: GitQueries.environment(),
   }).status === 0;
 
-/** Refuses a day file of an event log kept outside the project: a shared log is never pruned here. */
-const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
-  const { entry } = opts;
-
-  try {
-    if (
-      entry.scope !== CleanScopes.EVENTS ||
-      !EventRetention.isDayFile({ name: basename(entry.path) }) ||
-      dirname(entry.path) !== EventSettings.dirOf({ root: opts.root }) ||
-      !lstatSync(entry.path).isFile()
-    ) {
-      return 'refused: not a day file in the folder board.events.dir names';
-    }
-
-    return 'refused: events.dir is outside the project and may be shared; remove old day files by hand';
-  } catch (error) {
-    return TextValue.messageOf({ error });
-  }
-};
-
 /** Removes one entry. Only a path inside `.agents/local/` is touched, and a symlink is unlinked, never followed. */
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;
 
   if (entry.outside === true) {
-    return removeSharedEvent({ root: opts.root, entry });
+    return 'refused: events.dir is outside .agents/local and may be shared; remove old day files by hand';
   }
 
   if (!LocalScan.isInside({ root: opts.root, path: entry.path })) {

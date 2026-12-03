@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -489,6 +490,19 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
     expect(existsSync(old)).toBe(true);
     expect(existsSync(recent)).toBe(true);
+  });
+
+  test('a symlinked events folder is never pruned, even when its path text is local', () => {
+    const shared = createProject({ files: {} });
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
+    const events = join(root, '.agents/local/events');
+    symlinkSync(shared, events, 'dir');
+    const old = join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
+
+    writeFileSync(old, 'x');
+
+    expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
+    expect(existsSync(old)).toBe(true);
   });
 
   test('the stamp says what went and that nobody has said it yet', () => {
