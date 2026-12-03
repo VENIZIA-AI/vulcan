@@ -51,7 +51,7 @@ const setup = (opts: { days?: number[]; manifestDir?: string } = {}) => {
   return { root, dir };
 };
 
-describe('vulcan project clean --events with a local events.dir', () => {
+describe('vulcan project clean --events with a shared events.dir', () => {
   test('a shared folder outside the project is listed but never pruned, whatever the limits', () => {
     const { root, dir } = setup({ days: [60, 5, 0] });
 
@@ -99,6 +99,11 @@ describe('vulcan project clean --events with a local events.dir', () => {
 
     expect(result.removed).toEqual([]);
     expect(result.failed).toHaveLength(2);
+
+    for (const failure of result.failed) {
+      expect(failure.error).toContain('outside .agents/local and may be shared');
+    }
+
     expect(readFileSync(join(team, `${day({ ago: 60 })}.jsonl`), 'utf8')).toBe('keep');
     expect(existsSync(join(dir, `${day({ ago: 60 })}.jsonl`))).toBe(true);
   });

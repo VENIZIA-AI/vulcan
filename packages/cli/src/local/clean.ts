@@ -3,7 +3,7 @@ import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
 import { ProjectLayout, TextValue } from '../common/index.ts';
-import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
+import { CleanScopes, LocalConstants, LocalStates, SHARED_EVENTS_NOTE } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
 import type { ILocalEntry } from './common/index.ts';
@@ -28,7 +28,7 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
   const { entry } = opts;
 
   if (entry.outside === true) {
-    return 'refused: events.dir is outside .agents/local and may be shared; remove old day files by hand';
+    return `refused: ${SHARED_EVENTS_NOTE}`;
   }
 
   if (!LocalScan.isInside({ root: opts.root, path: entry.path })) {

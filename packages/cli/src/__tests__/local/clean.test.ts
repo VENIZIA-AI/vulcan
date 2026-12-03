@@ -1536,7 +1536,9 @@ describe('vulcan project clean --events and the configured log', () => {
   }): { root: string; dir: string } => {
     const root = repository();
     const dir =
-      opts.inside === true ? join(root, '.agents/local/events') : createProject({ files: {} });
+      opts.inside === true
+        ? join(root, '.agents/local/custom-events')
+        : createProject({ files: {} });
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -1584,19 +1586,22 @@ describe('vulcan project clean --events and the configured log', () => {
     expect([4, 3, 0].filter((ago) => existsSync(join(dir, `${day(ago)}.jsonl`)))).toEqual([0]);
   });
 
-  test('--all never reaches it, and a project folder named events/ is not read when events.dir is set', () => {
+  test('--all never reaches it, and a set events.dir overrides .agents/local/events', () => {
     const { root, dir } = shared({ days: [60], inside: true });
-    const elsewhere = createProject({ files: {} });
-    writeFileSync(join(elsewhere, `${day(60)}.jsonl`), '{}\n');
+    const own = join(root, '.agents/local/events', `${day(60)}.jsonl`);
+
+    mkdirSync(join(root, '.agents/local/events'), { recursive: true });
+    writeFileSync(own, '{}\n');
 
     runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root });
 
     expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
+    expect(existsSync(own)).toBe(true);
 
     runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
     expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
-    expect(existsSync(join(elsewhere, `${day(60)}.jsonl`))).toBe(true);
+    expect(existsSync(own)).toBe(true);
   });
 
   test('a plan that names anything but a day file in that folder is refused', () => {

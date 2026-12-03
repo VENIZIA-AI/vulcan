@@ -5,7 +5,13 @@ import { ProjectLayout } from '../common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import type { ILocalEntry } from './common/index.ts';
-import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './constants.ts';
+import {
+  CleanScopes,
+  LocalConstants,
+  LocalProtected,
+  LocalStates,
+  SHARED_EVENTS_NOTE,
+} from './constants.ts';
 import { GitReader } from './git-reader.ts';
 import { DirectoryUtility } from './utilities/directory.utility.ts';
 import { WorktreeReader } from './worktree-reader.ts';
@@ -184,7 +190,7 @@ export class LocalScan {
             ({ removable, note } = isEventsOutside
               ? {
                   removable: false,
-                  note: 'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand',
+                  note: SHARED_EVENTS_NOTE,
                 }
               : goes === undefined
                 ? {

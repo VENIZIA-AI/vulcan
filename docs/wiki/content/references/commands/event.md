@@ -87,7 +87,7 @@ Today's file (and any later day's) is never removed or truncated. If it alone is
 
 The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`, only for an events folder inside `.agents/local`. A shared folder outside `.agents/local` is never pruned: a project with short limits would otherwise remove lines another project needs. Remove its old day files by hand.
 
-The keys are in the [config reference](/references/configuration/#board-events). A shared `dir` is kept by whichever session of any project starts first; that is fine, the limits are the same. Never point `board.events.dir` into another project's `.agents/local`, because that project's clean would prune it.
+The keys are in the [config reference](/references/configuration/#board-events). Never point `board.events.dir` into another project's `.agents/local`, because that project's clean would prune it.
 
 ### One folder for every project
 
