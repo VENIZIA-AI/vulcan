@@ -70,11 +70,10 @@ export class ConfigCodemod {
         for (const member of property.initializer.properties) {
           const innerKey = ConfigFormat.keyOf({ typescript, property: member });
 
-          if (typeof innerKey !== 'string') {
-            return { ok: false, reason: innerKey.reason };
+          // A spread is not a key the conversion would move: a board whose other keys are grouped stays grouped.
+          if (typeof innerKey === 'string') {
+            inner.push(innerKey);
           }
-
-          inner.push(innerKey);
         }
 
         boardKeys = inner;

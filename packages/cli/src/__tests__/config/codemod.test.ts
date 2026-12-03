@@ -1048,6 +1048,19 @@ describe('config-groups on a config that is in groups already', () => {
     expect(textOf({ changes: result.changes, path: CONFIG })).toContain('page: { owner:');
   });
 
+  test('a grouped board with a spread is still read as grouped', () => {
+    const text = `export default {
+  project: { key: 'DEMO' },
+  board: { page: { owner: 'Ana' }, ...x },
+};
+`;
+    const { root, read } = configOf({ text });
+    const result = ConfigCodemod.run({ root, read });
+
+    expect(result.ok).toBe(true);
+    expect(result.ok ? result.changes : []).toEqual([]);
+  });
+
   test('a half-grouped config is still refused, exit 2, nothing written', () => {
     const cases: { text: string; reason: string }[] = [
       { text: HALF, reason: 'a key the config does not have' },
