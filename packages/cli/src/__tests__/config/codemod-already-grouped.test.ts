@@ -28,6 +28,13 @@ const HALF_ON_BRACE_LINE = `export default { agent: { list: ['claude'] },
 };
 `;
 
+/** Grouped top-level keys, but `board` holds old page keys: the loader calls this flat. */
+const OLD_BOARD = `export default {
+  project: { key: 'DEMO' },
+  board: { owner: 'Ana', title: 'Demo' },
+};
+`;
+
 const codemod = (text: string) => {
   const root = createProject({ files: { [CONFIG]: text, 'package.json': '{}' } });
   const read = (path: string): string | undefined =>
@@ -61,6 +68,19 @@ describe('config-groups on a config that is in groups already', () => {
     }
 
     expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(GROUPED);
+  });
+
+  test('a board holding old page keys is flat, not a grouped no-op', () => {
+    const { result } = codemod(OLD_BOARD);
+
+    expect(result.ok).toBe(true);
+
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0]?.text).toContain('page: { owner:');
   });
 
   test('a half-grouped config is still refused, exit 2, nothing written', () => {

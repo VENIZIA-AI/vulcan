@@ -55,7 +55,7 @@ vulcan project clean: removing
 removed 1 item(s), 2.9 MB
 ```
 
-`vulcan project doctor` warns about an item that has outlived its use (a `tmp/` item older than a day, a clone older than two weeks, a merged worktree), when `clean` would remove it, with the command that clears it.
+`vulcan project doctor` warns about an item that has outlived its use (a `tmp/` item older than a day, a folder under `clones/` older than two weeks that is not a repository, a merged worktree), when `clean` would remove it, with the command that clears it.
 
 ## The automatic clean
 

@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -483,7 +484,21 @@ describe('vulcan project clean', () => {
 
     git({ cwd: root, args: ['clone', '-q', root, clone] });
     writeFileSync(join(clone, 'local.txt'), 'local work');
-    utimesSync(clone, new Date(Date.now() - 20 * DAY), new Date(Date.now() - 20 * DAY));
+
+    // Age every file: the entry's age is its newest change anywhere inside it, not its folder's own time.
+    const then = new Date(Date.now() - 20 * DAY);
+
+    const age = (path: string): void => {
+      utimesSync(path, then, then);
+
+      if (statSync(path).isDirectory()) {
+        for (const name of readdirSync(path)) {
+          age(join(path, name));
+        }
+      }
+    };
+
+    age(clone);
 
     for (const [scopes, includeFresh] of [
       [['clones'], false],

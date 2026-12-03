@@ -172,9 +172,12 @@ export class ConfigKeyOrder {
     common: ['theme', 'local', 'remove'],
   };
 
-  /** Whether the top-level keys are the flat shape's (any key that is not a group). */
-  static isFlatShape(opts: { keys: string[] }): boolean {
-    return opts.keys.some((key) => !ConfigKeyOrder.GROUPS.includes(key));
+  /** Whether the keys are the flat shape's: any top-level key that is not a group, or a `board` holding old page keys. */
+  static isFlatShape(opts: { keys: string[]; boardKeys?: string[] }): boolean {
+    return (
+      opts.keys.some((key) => !ConfigKeyOrder.GROUPS.includes(key)) ||
+      (opts.boardKeys ?? []).some((key) => !ConfigKeyOrder.INNER['board'].includes(key))
+    );
   }
 
   /** Where a top-level key goes in a grouped file. */
