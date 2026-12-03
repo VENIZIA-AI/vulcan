@@ -1529,10 +1529,16 @@ describe('clean keeps gone, changed, locked and repository work', () => {
 describe('vulcan project clean --events and the configured log', () => {
   const day = (ago: number): string => EventLog.dayOf({ time: Date.now() - ago * DAY });
 
-  const shared = (opts: { manifest?: object; days: number[] }): { root: string; dir: string } => {
-    const dir = createProject({ files: {} });
+  const shared = (opts: {
+    manifest?: object;
+    days: number[];
+    inside?: boolean;
+  }): { root: string; dir: string } => {
     const root = repository();
+    const dir =
+      opts.inside === true ? join(root, '.agents/local/events') : createProject({ files: {} });
 
+    mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(root, '.agents/local/vulcan.manifest.json'),
       JSON.stringify({ events: { log: true, dir, ...opts.manifest } }),
@@ -1546,10 +1552,10 @@ describe('vulcan project clean --events and the configured log', () => {
   };
 
   test('the day files of events.dir are listed by their path and removed by the limits of the project', () => {
-    const { root, dir } = shared({ days: [60, 5, 0] });
+    const { root, dir } = shared({ days: [60, 5, 0], inside: true });
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain(`${dir}/${day(60)}.jsonl`);
+    expect(dry).toContain(`events/${day(60)}.jsonl`);
     expect(dry).toContain('older than 30 days');
     expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
@@ -1558,8 +1564,20 @@ describe('vulcan project clean --events and the configured log', () => {
     expect(existsSync(join(dir, `${day(0)}.jsonl`))).toBe(true);
   });
 
+  test('an events.dir outside the project is listed but never pruned, whatever the limits', () => {
+    const { root, dir } = shared({ manifest: { maxAgeDays: 1 }, days: [60, 5, 0] });
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
+
+    expect(dry).toContain('events.dir is outside the project and may be shared');
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+
+    for (const ago of [60, 5, 0]) {
+      expect(existsSync(join(dir, `${day(ago)}.jsonl`))).toBe(true);
+    }
+  });
+
   test('the limits of the manifest apply: maxFiles 1 keeps only today', () => {
-    const { root, dir } = shared({ manifest: { maxFiles: 1 }, days: [4, 3, 0] });
+    const { root, dir } = shared({ manifest: { maxFiles: 1 }, days: [4, 3, 0], inside: true });
 
     runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
@@ -1567,9 +1585,10 @@ describe('vulcan project clean --events and the configured log', () => {
   });
 
   test('--all never reaches it, and a project folder named events/ is not read when events.dir is set', () => {
-    const { root, dir } = shared({ days: [60] });
+    const { root, dir } = shared({ days: [60], inside: true });
+    const elsewhere = createProject({ files: {} });
+    writeFileSync(join(elsewhere, `${day(60)}.jsonl`), '{}\n');
 
-    file({ root, path: `events/${day(60)}.jsonl`, text: '{}\n' });
     runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root });
 
     expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
@@ -1577,7 +1596,7 @@ describe('vulcan project clean --events and the configured log', () => {
     runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
     expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
-    expect(existsSync(join(root, `.agents/local/events/${day(60)}.jsonl`))).toBe(true);
+    expect(existsSync(join(elsewhere, `${day(60)}.jsonl`))).toBe(true);
   });
 
   test('a plan that names anything but a day file in that folder is refused', () => {

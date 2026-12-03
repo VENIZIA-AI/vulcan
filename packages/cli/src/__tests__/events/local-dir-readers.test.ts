@@ -52,24 +52,21 @@ const setup = (opts: { days?: number[]; manifestDir?: string } = {}) => {
 };
 
 describe('vulcan project clean --events with a local events.dir', () => {
-  test('it lists and removes the day files of that folder only, by the limits of the manifest', () => {
+  test('a shared folder outside the project is listed but never pruned, whatever the limits', () => {
     const { root, dir } = setup({ days: [60, 5, 0] });
-    const own = join(root, `.agents/local/events/${day({ ago: 60 })}.jsonl`);
-
-    writeFileSync(own, '{}\n');
 
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
     expect(dry).toContain(`${dir}/${day({ ago: 60 })}.jsonl`);
-    expect(dry).not.toContain(own);
+    expect(dry).toContain('events.dir is outside the project and may be shared');
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-    expect(existsSync(join(dir, `${day({ ago: 60 })}.jsonl`))).toBe(false);
-    expect(existsSync(join(dir, `${day({ ago: 5 })}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day({ ago: 0 })}.jsonl`))).toBe(true);
-    expect(existsSync(own)).toBe(true);
+
+    for (const ago of [60, 5, 0]) {
+      expect(existsSync(join(dir, `${day({ ago })}.jsonl`))).toBe(true);
+    }
   });
 
-  test('a plan that names a day file of the committed folder, or of any other, is refused', () => {
+  test('a plan that names a day file outside the project is refused', () => {
     const team = createProject({ files: {} });
     const { root, dir } = setup({ days: [60], manifestDir: team });
 
@@ -100,22 +97,22 @@ describe('vulcan project clean --events with a local events.dir', () => {
       },
     });
 
-    expect(result.removed).toHaveLength(1);
-    expect(result.failed).toHaveLength(1);
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(2);
     expect(readFileSync(join(team, `${day({ ago: 60 })}.jsonl`), 'utf8')).toBe('keep');
-    expect(existsSync(join(dir, `${day({ ago: 60 })}.jsonl`))).toBe(false);
+    expect(existsSync(join(dir, `${day({ ago: 60 })}.jsonl`))).toBe(true);
   });
 });
 
 describe('the other readers of the local folder', () => {
-  test('the retention of the session start removes only what the limits say, in that folder', () => {
+  test('the retention of the session start never prunes a shared folder outside the project', () => {
     const { root, dir } = setup({ days: [60, 3, 0] });
     const result = AutoCleanRun.run({ root, now: NOW });
 
-    expect(result.files).toBe(1);
-    expect(existsSync(join(dir, `${day({ ago: 60 })}.jsonl`))).toBe(false);
-    expect(existsSync(join(dir, `${day({ ago: 3 })}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day({ ago: 0 })}.jsonl`))).toBe(true);
+    expect(result.files).toBe(0);
+    for (const ago of [60, 3, 0]) {
+      expect(existsSync(join(dir, `${day({ ago })}.jsonl`))).toBe(true);
+    }
   });
 
   test('the Stop hook reads the flow line from it and keeps its marks there', () => {

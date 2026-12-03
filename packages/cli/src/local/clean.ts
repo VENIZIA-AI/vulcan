@@ -26,10 +26,7 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
     env: GitQueries.environment(),
   }).status === 0;
 
-/**
- * Removes one day file of an event log kept outside the project. Only a plain file named `yyyy-mm-dd.jsonl`, directly
- * in the folder the project's settings name, is ever removed; anything else is refused.
- */
+/** Refuses a day file of an event log kept outside the project: a shared log is never pruned here. */
 const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;
 
@@ -43,9 +40,7 @@ const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string |
       return 'refused: not a day file in the folder board.events.dir names';
     }
 
-    unlinkSync(entry.path);
-
-    return undefined;
+    return 'refused: events.dir is outside the project and may be shared; remove old day files by hand';
   } catch (error) {
     return TextValue.messageOf({ error });
   }

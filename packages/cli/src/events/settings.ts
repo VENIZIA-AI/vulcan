@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
@@ -156,5 +156,12 @@ export class EventSettings {
     const settings = opts.settings ?? EventSettings.read({ root: opts.root });
 
     return resolve(opts.root, opts.dir ?? settings.dir ?? EventConstants.DEFAULT_DIRECTORY);
+  }
+
+  /** Whether the log lives in this project's `.agents/local`: only such a log may be pruned. */
+  static isLocalDir(opts: { root: string; dir: string }): boolean {
+    const local = join(opts.root, '.agents', 'local');
+
+    return `${opts.dir}${sep}`.startsWith(`${local}${sep}`);
   }
 }

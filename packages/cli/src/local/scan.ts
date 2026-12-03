@@ -119,7 +119,7 @@ export class LocalScan {
           now,
         })
       : undefined;
-    const isEventsOutside = !`${eventsDir}${sep}`.startsWith(`${local}${sep}`);
+    const isEventsOutside = !EventSettings.isLocalDir({ root: opts.root, dir: eventsDir });
 
     const homes: Record<string, string> = {
       [CleanScopes.EVENTS]: eventsDir,
@@ -168,8 +168,12 @@ export class LocalScan {
             // Day files are removed by the limits of `events` (age, count, size), never all at once and never today's.
             const goes = eventPlan?.remove.find((file) => file.name === name);
 
-            ({ removable, note } =
-              goes === undefined
+            ({ removable, note } = isEventsOutside
+              ? {
+                  removable: false,
+                  note: 'events.dir is outside the project and may be shared: old day files are not removed; remove them by hand',
+                }
+              : goes === undefined
                 ? {
                     removable: false,
                     note: 'within the limits of events (maxSize, maxFiles, maxAgeDays)',
