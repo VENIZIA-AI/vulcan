@@ -351,6 +351,15 @@ describe('a grouped file', () => {
     ]);
     expect([...ConfigKeyOrder.GROUPS]).toEqual(ConfigGroups.names());
   });
+
+  test('a board holding old page keys is flat by the same rule the loader uses', () => {
+    const value = { project: {}, board: { owner: 'Ana', title: 'Demo' } };
+
+    expect(ConfigGroups.isFlat({ value })).toBe(true);
+    expect(
+      ConfigKeyOrder.isFlatShape({ keys: Object.keys(value), boardKeys: ['owner', 'title'] }),
+    ).toBe(true);
+  });
 });
 
 describe('doctor and a grouped file', () => {

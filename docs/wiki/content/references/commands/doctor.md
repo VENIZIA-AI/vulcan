@@ -566,7 +566,7 @@ Six results share the name `local`.
   Leftovers. Nothing under it may have outlived its use:
 
   - `tmp/` older than a day.
-  - `clones/` older than two weeks.
+  - A folder under `clones/` older than two weeks that is not a repository (a git clone is kept).
   - A worktree on a merged or gone branch.
   - A release candidate whose version is tagged.
   - A browser's `com.google.Chrome.*` folder an hour old.
