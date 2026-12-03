@@ -64,6 +64,13 @@ export class ConfigCodemod {
       return { ok: true, changes: [], notes: ['the config has no key: nothing to do'] };
     }
 
+    const isFlat = ConfigKeyOrder.isFlatShape({ keys });
+
+    // Decided from the keys alone: a grouped file is not cut, so its layout cannot refuse it.
+    if (!isFlat && opts.split !== true) {
+      return { ok: true, changes: [], notes: ['the config is in groups already: nothing to do'] };
+    }
+
     const cut = ConfigFormat.cut({ typescript, source, object: found.object, keys });
 
     if ('reason' in cut) {
@@ -71,11 +78,6 @@ export class ConfigCodemod {
     }
 
     const context = { typescript, source, object: found.object, keys, segments: cut.segments };
-    const isFlat = ConfigKeyOrder.isFlatShape({ keys });
-
-    if (!isFlat && opts.split !== true) {
-      return { ok: true, changes: [], notes: ['the config is in groups already: nothing to do'] };
-    }
 
     const items = isFlat
       ? CodemodItemReader.itemsOfFlat(context)

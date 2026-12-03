@@ -1,0 +1,79 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ConfigCodemod } from '../../config/codemod.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+
+afterAll(removeProjects);
+
+const CONFIG = '.configs/vulcan.config.mts';
+
+/** Grouped, with the first key on the line of `{`: the layout `config-groups` cannot cut, and need not. */
+const GROUPED = `export default { project: { key: 'DEMO' },
+  agent: { list: ['claude'] },
+  common: { local: { autoClean: false } },
+};
+`;
+
+/** One group and one key of the flat shape. */
+const HALF = `export default {
+  agent: { list: ['claude'] },
+  okf: { brand: 'Demo' },
+};
+`;
+
+const HALF_ON_BRACE_LINE = `export default { agent: { list: ['claude'] },
+  okf: { brand: 'Demo' },
+};
+`;
+
+const codemod = (text: string) => {
+  const root = createProject({ files: { [CONFIG]: text, 'package.json': '{}' } });
+  const read = (path: string): string | undefined =>
+    existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+
+  return { root, result: ConfigCodemod.run({ root, read }) };
+};
+
+const run = (root: string, args: string[]) =>
+  runCli({ args: ['config', 'codemod', 'config-groups', '.', ...args], cwd: root });
+
+describe('config-groups on a config that is in groups already', () => {
+  test('a grouped config is nothing to change, whatever its layout', () => {
+    const { result } = codemod(GROUPED);
+
+    expect(result).toEqual({
+      ok: true,
+      changes: [],
+      notes: ['the config is in groups already: nothing to do'],
+    });
+  });
+
+  test('the dry run and --write exit 0, say so and leave the file as it was', () => {
+    const { root } = codemod(GROUPED);
+
+    for (const args of [[], ['--write']]) {
+      const result = run(root, args);
+
+      expect(result.code, args.join(' ')).toBe(0);
+      expect(result.stdout, args.join(' ')).toContain('in groups already');
+    }
+
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(GROUPED);
+  });
+
+  test('a half-grouped config is still refused, exit 2, nothing written', () => {
+    for (const text of [HALF, HALF_ON_BRACE_LINE]) {
+      const { root, result } = codemod(text);
+
+      expect(result.ok, text).toBe(false);
+
+      const cli = run(root, ['--write']);
+
+      expect(cli.code, text).toBe(2);
+      expect(cli.stderr, text).toContain('nothing was written');
+      expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(text);
+    }
+  });
+});
