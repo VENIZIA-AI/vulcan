@@ -174,8 +174,8 @@ export class ConfigKeyOrder {
   };
 
   /** Whether the keys are the flat shape's, by the same rule the config loader uses. */
-  static isFlatShape(opts: { keys: string[]; boardKeys?: string[] }): boolean {
-    return ConfigGroups.isFlatKeys({ keys: opts.keys, boardKeys: opts.boardKeys ?? [] });
+  static isFlatShape(opts: { keys: string[]; boardKeys: string[] }): boolean {
+    return ConfigGroups.isFlatKeys({ keys: opts.keys, boardKeys: opts.boardKeys });
   }
 
   /** Where a top-level key goes in a grouped file. */

@@ -49,7 +49,6 @@ export class ConfigCodemod {
     }
 
     const keys: string[] = [];
-    let boardKeys: string[] = [];
 
     for (const property of found.object.properties) {
       const key = ConfigFormat.keyOf({ typescript, property });
@@ -59,32 +58,16 @@ export class ConfigCodemod {
       }
 
       keys.push(key);
-
-      if (
-        key === 'board' &&
-        typescript.isPropertyAssignment(property) &&
-        typescript.isObjectLiteralExpression(property.initializer)
-      ) {
-        const inner: string[] = [];
-
-        for (const member of property.initializer.properties) {
-          const innerKey = ConfigFormat.keyOf({ typescript, property: member });
-
-          // A spread is not a key the conversion would move: a board whose other keys are grouped stays grouped.
-          if (typeof innerKey === 'string') {
-            inner.push(innerKey);
-          }
-        }
-
-        boardKeys = inner;
-      }
     }
 
     if (keys.length === 0) {
       return { ok: true, changes: [], notes: ['the config has no key: nothing to do'] };
     }
 
-    const isFlat = ConfigKeyOrder.isFlatShape({ keys, boardKeys });
+    const isFlat = ConfigKeyOrder.isFlatShape({
+      keys,
+      boardKeys: ConfigFormat.boardKeysOf({ typescript, object: found.object }),
+    });
 
     // Decided from the keys alone: a grouped file is not cut, so its layout cannot refuse it.
     if (!isFlat && opts.split !== true) {
