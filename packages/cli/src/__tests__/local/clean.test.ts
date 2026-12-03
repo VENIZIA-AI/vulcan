@@ -420,6 +420,28 @@ describe('LocalClean.plan and runClean', () => {
 });
 
 describe('vulcan project clean', () => {
+  test('a stale item written after the plan is kept, and an unchanged one still goes', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/late/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/still/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+
+    writeFileSync(join(root, '.agents/tmp/late/new.txt'), 'written after the plan');
+    const result = LocalClean.run({ root, plan });
+
+    expect(names({ entries: result.removed })).toEqual(['tmp/still']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0]?.error).toBe('changed since it was listed: kept');
+    expect(readFileSync(join(root, '.agents/tmp/late/new.txt'), 'utf8')).toBe(
+      'written after the plan',
+    );
+    expect(existsSync(join(root, '.agents/tmp/still'))).toBe(false);
+    expect(
+      readdirSync(join(root, '.agents/tmp')).some((name) => name.includes('.vulcan-removing')),
+    ).toBe(false);
+  });
+
   test('is a dry run by default: it lists, and removes nothing', () => {
     const root = repository();
 
@@ -1211,6 +1233,24 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     expect(existsSync(join(folder, 'work.txt'))).toBe(true);
   });
 
+  test('a merged worktree with an ignored file added after the plan is kept', () => {
+    const root = repository();
+
+    writeFileSync(join(root, '.gitignore'), '.agents/local/\n.env\n');
+    git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
+    worktree({ root, name: 'late-env', merged: true });
+    const inside = join(root, '.agents/local/worktrees/late-env');
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    writeFileSync(join(inside, '.env'), 'SECRET=1');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(readFileSync(join(inside, '.env'), 'utf8')).toBe('SECRET=1');
+    expect(existsSync(inside)).toBe(true);
+  });
+
   test('a merged worktree with a change staged and then restored in the files is kept', () => {
     const root = repository();
 
@@ -1330,7 +1370,7 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     });
 
     expect(result.removed).toEqual([]);
-    expect(result.failed[0]?.error).toBe('git worktree remove failed');
+    expect(result.failed[0]?.error).toContain('uncommitted or untracked files');
     expect(existsSync(join(inside, 'new.txt'))).toBe(true);
   });
 

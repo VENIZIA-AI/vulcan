@@ -12,7 +12,7 @@ import { WorktreeReader } from './worktree-reader.ts';
 import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 /** The newest modification time under `path`, itself included: a folder's own time moves only when its direct children do. */
-const newestModifiedAt = (opts: { path: string }): number => {
+export const newestModifiedAt = (opts: { path: string }): number => {
   const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
 
   if (stat === undefined) {
@@ -30,7 +30,7 @@ const newestModifiedAt = (opts: { path: string }): number => {
 };
 
 /** The bytes under `path`, symlinks counted as themselves and never followed. */
-const sizeOf = (opts: { path: string }): number => {
+export const sizeOf = (opts: { path: string }): number => {
   const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
 
   if (stat === undefined) {
@@ -148,7 +148,8 @@ export class LocalScan {
 
           const path = join(directory, name);
           const stat = lstatSync(path);
-          const ageMs = now - newestModifiedAt({ path });
+          const newestAt = newestModifiedAt({ path });
+          const ageMs = now - newestAt;
           const staleAfter =
             'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
           let state: string = LocalStates.OK;
@@ -208,11 +209,12 @@ export class LocalScan {
           entries.push({
             scope: layout.name,
             name,
-            // An event log kept outside the project is named by its whole path.
+            // An event log outside `.agents/local` is named by its whole path.
             where: isEvents && isEventsOutside ? path : `${layout.name}/${name}`,
             path,
             bytes: sizeOf({ path }),
             ageMs,
+            newestAt,
             state,
             removable,
             isSymlink: stat.isSymbolicLink(),
@@ -236,6 +238,7 @@ export class LocalScan {
         path: profile,
         bytes: stat.size,
         ageMs: now - stat.mtimeMs,
+        newestAt: stat.mtimeMs,
         state: LocalStates.OK,
         removable: true,
         isSymlink: stat.isSymbolicLink(),
@@ -257,7 +260,8 @@ export class LocalScan {
       .map((name) => {
         const path = join(opts.local, name);
         const stat = lstatSync(path);
-        const ageMs = opts.now - newestModifiedAt({ path });
+        const newestAt = newestModifiedAt({ path });
+        const ageMs = opts.now - newestAt;
         const isOld = ageMs > LocalConstants.STRAY_MIN_AGE_MS;
 
         return {
@@ -267,6 +271,7 @@ export class LocalScan {
           path,
           bytes: sizeOf({ path }),
           ageMs,
+          newestAt,
           state: isOld ? LocalStates.STALE : LocalStates.OK,
           removable: isOld,
           isSymlink: stat.isSymbolicLink(),

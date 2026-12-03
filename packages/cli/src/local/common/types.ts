@@ -7,6 +7,8 @@ export interface ILocalEntry {
   path: string;
   bytes: number;
   ageMs: number;
+  /** Newest change time under the path, from the scan; the re-check compares it before removal. */
+  newestAt?: number;
   state: string;
   /** Whether `clean` may remove it when its scope is chosen. */
   removable: boolean;
