@@ -1578,6 +1578,26 @@ describe('vulcan project clean --events and the configured log', () => {
     }
   });
 
+  test('a symlinked events folder is kept by manual clean', () => {
+    const linkedTarget = createProject({ files: {} });
+    const root = repository();
+    const events = join(root, '.agents/local/events');
+
+    symlinkSync(linkedTarget, events, 'dir');
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ events: { log: true, dir: events } }),
+    );
+    writeFileSync(join(linkedTarget, `${day(60)}.jsonl`), '{}\n');
+
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root });
+
+    expect(dry.code).toBe(0);
+    expect(dry.stderr).toContain('nothing to remove in events');
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(existsSync(join(linkedTarget, `${day(60)}.jsonl`))).toBe(true);
+  });
+
   test('the limits of the manifest apply: maxFiles 1 keeps only today', () => {
     const { root, dir } = shared({ manifest: { maxFiles: 1 }, days: [4, 3, 0], inside: true });
 
