@@ -110,7 +110,13 @@ export class LocalClean {
       }
 
       if (lstatSync(entry.path, { throwIfNoEntry: false }) === undefined) {
-        renameSync(moved, entry.path);
+        try {
+          renameSync(moved, entry.path);
+        } catch (restoreError) {
+          return {
+            error: `${TextValue.messageOf({ error: restoreError })}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
+          };
+        }
 
         return { error };
       }
