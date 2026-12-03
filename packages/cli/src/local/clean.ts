@@ -141,7 +141,10 @@ export class LocalClean {
   }): ILocalEntry {
     const { entry } = opts;
 
-    if (entry.scope !== CleanScopes.TMP || !entry.removable) {
+    if (
+      (entry.scope !== CleanScopes.TMP && entry.scope !== CleanScopes.CLONES) ||
+      !entry.removable
+    ) {
       return entry;
     }
 

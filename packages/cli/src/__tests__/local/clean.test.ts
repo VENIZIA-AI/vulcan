@@ -477,6 +477,33 @@ describe('vulcan project clean', () => {
     ]);
   });
 
+  test('a git clone with local work is kept by --clones --yes and --all --yes --include-fresh', () => {
+    const root = repository();
+    const clone = join(root, '.agents/local/clones/work');
+
+    git({ cwd: root, args: ['clone', '-q', root, clone] });
+    writeFileSync(join(clone, 'local.txt'), 'local work');
+    utimesSync(clone, new Date(Date.now() - 20 * DAY), new Date(Date.now() - 20 * DAY));
+
+    for (const [scopes, includeFresh] of [
+      [['clones'], false],
+      [['tmp', 'worktrees', 'clones', 'cache'], true],
+    ] as const) {
+      const plan = LocalClean.plan({ root, scopes: [...scopes], includeFresh });
+
+      expect(names({ entries: plan.remove })).not.toContain('clones/work');
+      expect(names({ entries: plan.keep })).toContain('clones/work');
+      expect(plan.keep.find((entry) => entry.where === 'clones/work')?.note).toContain(
+        'check it, then remove it by hand',
+      );
+    }
+
+    const cli = runCli({ args: ['project', 'clean', '--clones', '--yes'], cwd: root });
+
+    expect(cli.code).toBe(0);
+    expect(readFileSync(join(clone, 'local.txt'), 'utf8')).toBe('local work');
+  });
+
   test("Claude Code's task folder is never removed, stale or not, with or without the flag", () => {
     const root = repository();
 
@@ -779,7 +806,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     expect(readFileSync(join(root, '.agents/local/worktrees/fresh/.env'), 'utf8')).toBe('SECRET=1');
   });
 
-  test('a merged worktree is kept when it holds an ignored file a build cannot make again, and the note names it', () => {
+  test('a merged worktree is kept when it holds any ignored file, and the note names it', () => {
     const root = repository();
 
     writeFileSync(
@@ -825,11 +852,13 @@ describe("the layout: on-demand folders, release candidates, events and a browse
         .map((entry) => [entry.name, entry]),
     );
 
-    expect(byName.rebuildable).toMatchObject({ state: 'merged', removable: true });
+    expect(byName.rebuildable).toMatchObject({ state: 'dirty', removable: false });
+    expect(byName.rebuildable.note).toContain('ignored files:');
+    expect(byName.rebuildable.note).toContain('node_modules/dep/index.js');
+    expect(byName.rebuildable.note).toContain('remove it by hand once checked');
     expect(byName.secret).toMatchObject({ state: 'dirty', removable: false });
-    expect(byName.secret.note).toContain('ignored files that are not rebuildable: .env');
-    expect(byName.secret.note).not.toContain('node_modules');
-    expect(byName.many.note).toContain('and 1 more');
+    expect(byName.secret.note).toContain('.env');
+    expect(byName.many.note).toContain('and 8 more');
     expect(byName['gone-secret']).toMatchObject({ state: 'gone', removable: false });
     expect(byName['gone-secret'].note).toContain('check it, then remove it by hand');
 
@@ -840,7 +869,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
 
-    expect(existsSync(join(root, '.agents/local/worktrees/rebuildable'))).toBe(false);
+    expect(
+      readFileSync(join(root, '.agents/local/worktrees/rebuildable/dist/out.js'), 'utf8'),
+    ).toBe('x');
     expect(readFileSync(join(root, '.agents/local/worktrees/secret/.env'), 'utf8')).toBe(
       'SECRET=1',
     );
@@ -864,9 +895,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     }
 
     const note = LocalScan.scan({ root }).find((entry) => entry.name === 'deep')?.note ?? '';
-    const listed = note.split('not rebuildable: ')[1]?.split(', ') ?? [];
+    const listed = note.split('ignored files: ')[1]?.split(';')[0]?.split(', ') ?? [];
 
-    expect(listed.sort()).toEqual(['.env', 'apps/web/.env']);
+    expect(listed.sort()).toEqual(['.env', 'apps/web/.env', 'apps/web/node_modules/dep/index.js']);
   });
 
   test('either spelling of the tag ships the folder: 3.0.0 goes when only v3.0.0 exists', () => {
