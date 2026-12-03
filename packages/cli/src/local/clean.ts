@@ -12,7 +12,6 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
@@ -99,25 +98,26 @@ export class LocalClean {
       `.${basename(entry.path)}${LocalConstants.REMOVING_SUFFIX}`,
     );
 
-    if (FallbackUtility.of({ read: () => lstatSync(moved), otherwise: undefined }) !== undefined) {
+    if (lstatSync(moved, { throwIfNoEntry: false }) !== undefined) {
       return { error: 'a .vulcan-removing leftover is in the way: kept' };
     }
 
     const restore = (error: string): { path?: undefined; error: string } => {
-      const failed = FallbackUtility.of({
-        read: () => {
-          if (!existsSync(entry.path)) {
-            renameSync(moved, entry.path);
-          }
+      const movedCopy = lstatSync(moved, { throwIfNoEntry: false });
 
-          return undefined;
-        },
-        otherwise: existsSync(moved)
-          ? `the copy stayed at ${basename(moved)}: check it, then remove it by hand`
-          : 'the item is gone',
-      });
+      if (movedCopy === undefined) {
+        return { error: `${error}; the item is gone` };
+      }
 
-      return { error: failed === undefined ? error : `${error}; ${failed}` };
+      if (lstatSync(entry.path, { throwIfNoEntry: false }) === undefined) {
+        renameSync(moved, entry.path);
+
+        return { error };
+      }
+
+      return {
+        error: `${error}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
+      };
     };
 
     try {
@@ -222,18 +222,13 @@ export class LocalClean {
     }
 
     if (entry.registered) {
-      const real = FallbackUtility.of({
-        read: () => realpathSync(entry.path),
-        otherwise: undefined,
-      });
-
-      if (real === undefined) {
+      if (lstatSync(entry.path, { throwIfNoEntry: false }) === undefined) {
         return { entry };
       }
 
       const verdict = WorktreeReader.classify({
         root: opts.root,
-        real,
+        real: realpathSync(entry.path),
         registered: opts.registered,
       });
 

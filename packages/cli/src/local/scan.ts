@@ -34,7 +34,7 @@ class ReleaseTags {
 export class LocalScan {
   /** The newest modification time under `path`, itself included: a folder's own time moves only when its direct children do. */
   static newestModifiedAt(opts: { path: string }): number {
-    const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
+    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
     if (stat === undefined) {
       return 0;
@@ -53,7 +53,7 @@ export class LocalScan {
 
   /** The bytes under `path`, symlinks counted as themselves and never followed. */
   static sizeOf(opts: { path: string }): number {
-    const stat = FallbackUtility.of({ read: () => lstatSync(opts.path), otherwise: undefined });
+    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
     if (stat === undefined) {
       return 0;
