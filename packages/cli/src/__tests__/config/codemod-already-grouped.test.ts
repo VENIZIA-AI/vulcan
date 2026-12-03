@@ -19,12 +19,12 @@ const GROUPED = `export default { project: { key: 'DEMO' },
 /** One group and one key of the flat shape. */
 const HALF = `export default {
   agent: { list: ['claude'] },
-  okf: { brand: 'Demo' },
+  name: 'Demo',
 };
 `;
 
 const HALF_ON_BRACE_LINE = `export default { agent: { list: ['claude'] },
-  okf: { brand: 'Demo' },
+  name: 'Demo',
 };
 `;
 
@@ -64,10 +64,14 @@ describe('config-groups on a config that is in groups already', () => {
   });
 
   test('a half-grouped config is still refused, exit 2, nothing written', () => {
-    for (const text of [HALF, HALF_ON_BRACE_LINE]) {
+    for (const [text, reason] of [
+      [HALF, 'a key the config does not have'],
+      [HALF_ON_BRACE_LINE, 'the first key is on the line of `{`'],
+    ]) {
       const { root, result } = codemod(text);
 
       expect(result.ok, text).toBe(false);
+      expect(result.ok ? '' : result.reason, text).toContain(reason);
 
       const cli = run(root, ['--write']);
 
