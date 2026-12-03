@@ -23,6 +23,32 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
     env: GitQueries.environment(),
   }).status === 0;
 
+||||||| parent of 7e250b5a ([#1322] refactor(cli): fold grouped-config tests and drop NITs)
+/**
+ * Removes one day file of an event log kept outside the project. Only a plain file named `yyyy-mm-dd.jsonl`, directly
+ * in the folder the project's settings name, is ever removed; anything else is refused.
+ */
+const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
+  const { entry } = opts;
+
+  try {
+    if (
+      entry.scope !== CleanScopes.EVENTS ||
+      !EventRetention.isDayFile({ name: basename(entry.path) }) ||
+      dirname(entry.path) !== EventSettings.dirOf({ root: opts.root }) ||
+      !lstatSync(entry.path).isFile()
+    ) {
+      return 'refused: not a day file in the folder board.events.dir names';
+    }
+
+    unlinkSync(entry.path);
+
+    return undefined;
+  } catch (error) {
+    return TextValue.messageOf({ error });
+  }
+};
+
 /** Removes one entry. Only a path inside `.agents/local/` is touched, and a symlink is unlinked, never followed. */
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;

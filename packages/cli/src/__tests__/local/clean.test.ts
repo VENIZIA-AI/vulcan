@@ -500,11 +500,13 @@ describe('vulcan project clean', () => {
 
     age(clone);
 
-    for (const [scopes, includeFresh] of [
-      [['clones'], false],
-      [['tmp', 'worktrees', 'clones', 'cache'], true],
-    ] as const) {
-      const plan = LocalClean.plan({ root, scopes: [...scopes], includeFresh });
+    const cases: { scopes: string[]; includeFresh: boolean }[] = [
+      { scopes: ['clones'], includeFresh: false },
+      { scopes: ['tmp', 'worktrees', 'clones', 'cache'], includeFresh: true },
+    ];
+
+    for (const { scopes, includeFresh } of cases) {
+      const plan = LocalClean.plan({ root, scopes, includeFresh });
 
       expect(names({ entries: plan.remove })).not.toContain('clones/work');
       expect(names({ entries: plan.keep })).toContain('clones/work');
