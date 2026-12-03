@@ -225,7 +225,7 @@ export class LocalScan {
           entries.push({
             scope: layout.name,
             name,
-            // An event log kept outside the project is named by its whole path.
+            // An event log outside `.agents/local` is named by its whole path.
             where: isEvents && isEventsOutside ? path : `${layout.name}/${name}`,
             path,
             bytes: sizeOf({ path }),

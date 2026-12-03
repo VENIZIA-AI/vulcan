@@ -5,7 +5,7 @@ description: List and remove the project tmp folder and what an agent left under
 
 # vulcan project clean
 
-Temporary files live in the project tmp folder, in `.agents/tmp` or in the folder `common.local.tmp` names; the other things an agent creates while it works live under the project's gitignored `.agents/local/` (rule `V-B-08`). `vulcan project clean` lists what is in those places and removes it when its time has come. It is a dry run unless you add `--yes`, and it works on those two places of the project it runs in, and with `--events` on the event log folder, which may be outside the project.
+Temporary files live in the project tmp folder, in `.agents/tmp` or in the folder `common.local.tmp` names; the other things an agent creates while it works live under the project's gitignored `.agents/local/` (rule `V-B-08`). `vulcan project clean` lists what is in those places and removes it when its time has come. It is a dry run unless you add `--yes`, and it works on those two places of the project it runs in, and with `--events` on the event log folder, which may be outside `.agents/local`.
 
 Run it at the project root: it works on the `.agents/local/` of the current folder and does not search upward (`board` and `event` do).
 
