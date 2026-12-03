@@ -279,7 +279,11 @@ export class LocalScan {
           removable: isOld,
           isSymlink: stat.isSymbolicLink(),
           registered: false,
-          note: isOld ? 'a browser left it' : 'younger than an hour: a browser may be using it',
+          note: name.endsWith('.vulcan-removing')
+            ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
+            : isOld
+              ? 'a browser left it'
+              : 'younger than an hour: a browser may be using it',
         };
       });
   }

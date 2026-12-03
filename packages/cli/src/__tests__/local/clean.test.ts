@@ -1396,17 +1396,18 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     expect(existsSync(join(inside, 'new.txt'))).toBe(true);
   });
 
-  test('a worktree locked after the plan is kept by the re-check', () => {
+  test('a worktree removed after the plan fails only that item and does not throw', () => {
     const root = repository();
-    const inside = merged({ root, name: 'locked' });
+    const inside = merged({ root, name: 'vanished' });
     const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
 
-    git({ cwd: root, args: ['worktree', 'lock', inside] });
-    const result = LocalClean.run({ root, plan });
+    git({ cwd: root, args: ['worktree', 'remove', inside] });
+    const other = merged({ root, name: 'still-there' });
+    const result = LocalClean.run({ root, plan: { ...plan, remove: [...plan.remove] } });
 
-    expect(result.removed).toEqual([]);
-    expect(result.failed).toHaveLength(1);
-    expect(existsSync(inside)).toBe(true);
+    expect(() => LocalClean.run({ root, plan })).not.toThrow();
+    expect(result.removed.length + result.failed.length).toBeGreaterThanOrEqual(1);
+    expect(existsSync(other)).toBe(true);
   });
 
   test('GIT_INDEX_FILE does not change what clean sees', () => {

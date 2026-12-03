@@ -62,6 +62,8 @@ export class LocalConstants {
   static readonly IGNORED_WALK_LIMIT = 20_000;
   /** How many ignored files a note names before it says "and N more". */
   static readonly NOTE_FILES = 5;
+  /** The suffix of the aside name a re-check uses before removing an item. */
+  static readonly REMOVING_SUFFIX = '.vulcan-removing';
   /** A stray folder may belong to a browser that is running; one this old does not. */
   static readonly STRAY_MIN_AGE_MS = 60 * 60 * 1000;
 }

@@ -111,20 +111,22 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
   }
 };
 
-/**
- * A writer that opened a path before the rename can still write into what follows; a writer that opens by path after
- * it finds nothing. Closing that gap needs a lock shared with every writer, which this project does not have.
- */
 /** Plans and runs the removal of old scratch files under `.agents/local`; used by `vulcan project clean` and the automatic clean. */
 export class LocalClean {
-  /** Re-checks one entry's newest time and size after moving it aside. */
+  /**
+   * Re-checks one entry's newest time and size after moving it aside. A writer that opened a path before the rename
+   * can still write into what follows; closing that needs a lock shared with every writer, which VULCAN does not have.
+   */
   private static recheckEntry(opts: {
     entry: ILocalEntry;
   }): { path: string; error?: undefined } | { path?: undefined; error: string } {
     const { entry } = opts;
-    const moved = join(dirname(entry.path), `.${basename(entry.path)}.vulcan-removing`);
+    const moved = join(
+      dirname(entry.path),
+      `.${basename(entry.path)}${LocalConstants.REMOVING_SUFFIX}`,
+    );
 
-    if (existsSync(moved)) {
+    if (FallbackUtility.of({ read: () => lstatSync(moved), otherwise: undefined }) !== undefined) {
       return { error: 'a .vulcan-removing leftover is in the way: kept' };
     }
 
@@ -137,7 +139,9 @@ export class LocalClean {
 
           return undefined;
         },
-        otherwise: 'the copy stayed at the aside name: check it, then remove it by hand',
+        otherwise: existsSync(moved)
+          ? `the copy stayed at ${basename(moved)}: check it, then remove it by hand`
+          : 'the item is gone',
       });
 
       return { error: failed === undefined ? error : `${error}; ${failed}` };
@@ -147,10 +151,7 @@ export class LocalClean {
       renameSync(entry.path, moved);
       const newestAt = LocalScan.newestModifiedAt({ path: moved });
 
-      if (
-        (entry.newestAt !== undefined && newestAt !== entry.newestAt) ||
-        LocalScan.sizeOf({ path: moved }) !== entry.bytes
-      ) {
+      if (newestAt !== entry.newestAt || LocalScan.sizeOf({ path: moved }) !== entry.bytes) {
         return restore('changed since it was listed: kept');
       }
     } catch (error) {
@@ -228,7 +229,11 @@ export class LocalClean {
   }
 
   /** Re-checks one entry right before removal, so a change since the plan keeps it. */
-  private static recheck(opts: { root: string; entry: ILocalEntry }): {
+  private static recheck(opts: {
+    root: string;
+    entry: ILocalEntry;
+    registered: ReturnType<typeof WorktreeReader.registeredWorktrees>;
+  }): {
     entry: ILocalEntry;
     error?: string;
   } {
@@ -244,10 +249,19 @@ export class LocalClean {
     }
 
     if (entry.registered) {
+      const real = FallbackUtility.of({
+        read: () => realpathSync(entry.path),
+        otherwise: undefined,
+      });
+
+      if (real === undefined) {
+        return { entry };
+      }
+
       const verdict = WorktreeReader.classify({
         root: opts.root,
-        real: realpathSync(entry.path),
-        registered: WorktreeReader.registeredWorktrees({ root: opts.root }),
+        real,
+        registered: opts.registered,
       });
 
       return verdict.removable
@@ -273,9 +287,10 @@ export class LocalClean {
   } {
     const removed: ILocalEntry[] = [];
     const failed: { entry: ILocalEntry; error: string }[] = [];
+    const registered = WorktreeReader.registeredWorktrees({ root: opts.root });
 
     for (const entry of opts.plan.remove) {
-      const rechecked = LocalClean.recheck({ root: opts.root, entry });
+      const rechecked = LocalClean.recheck({ root: opts.root, entry, registered });
       const error = rechecked.error ?? removeEntry({ root: opts.root, entry: rechecked.entry });
 
       if (error === undefined) {
