@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, renameSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
+import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
@@ -111,15 +112,27 @@ const recheckEntry = (opts: {
   const { entry } = opts;
   const moved = join(dirname(entry.path), `.${basename(entry.path)}.vulcan-removing`);
 
-  renameSync(entry.path, moved);
+  if (existsSync(moved)) {
+    return { error: 'a .vulcan-removing leftover is in the way: kept' };
+  }
 
-  const restore = (error: string) => {
-    renameSync(moved, entry.path);
+  const restore = (error: string): { path?: undefined; error: string } => {
+    const failed = FallbackUtility.of({
+      read: () => {
+        if (!existsSync(entry.path)) {
+          renameSync(moved, entry.path);
+        }
 
-    return { error };
+        return undefined;
+      },
+      otherwise: 'the copy stayed at the aside name: check it, then remove it by hand',
+    });
+
+    return { error: failed === undefined ? error : `${error}; ${failed}` };
   };
 
   try {
+    renameSync(entry.path, moved);
     const newestAt = newestModifiedAt({ path: moved });
 
     if (

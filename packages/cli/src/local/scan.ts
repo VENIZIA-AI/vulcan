@@ -199,7 +199,9 @@ export class LocalScan {
             state = LocalStates.STALE;
           }
 
-          const inUse = LocalProtected.noteOf({ scope: layout.name, name });
+          const inUse = name.endsWith('.vulcan-removing')
+            ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
+            : LocalProtected.noteOf({ scope: layout.name, name });
 
           if (inUse !== undefined) {
             // Not stale either: it is in use, and doctor must not tell anyone to clean what clean never takes.

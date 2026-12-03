@@ -82,6 +82,7 @@ describe('vulcan project clean --events with a local events.dir', () => {
       path,
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,

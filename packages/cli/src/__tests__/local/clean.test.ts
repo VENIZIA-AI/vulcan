@@ -245,6 +245,7 @@ describe('a link can never move clean out of the project', () => {
       path: join(root, '.agents/tmp/x'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -405,6 +406,7 @@ describe('LocalClean.plan and runClean', () => {
       path: join(outside, 'keep.txt'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -440,6 +442,22 @@ describe('vulcan project clean', () => {
     expect(
       readdirSync(join(root, '.agents/tmp')).some((name) => name.includes('.vulcan-removing')),
     ).toBe(false);
+  });
+
+  test('a leftover aside name keeps the item and its kept file', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/job/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+    const aside = join(root, '.agents/tmp/.job.vulcan-removing');
+
+    writeFileSync(aside, 'keep');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed[0]?.error).toContain('.vulcan-removing leftover is in the way');
+    expect(readFileSync(aside, 'utf8')).toBe('keep');
+    expect(readFileSync(join(root, '.agents/tmp/job/a.txt'), 'utf8')).toBe('x');
   });
 
   test('is a dry run by default: it lists, and removes nothing', () => {
@@ -1665,6 +1683,7 @@ describe('vulcan project clean --events and the configured log', () => {
       path,
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
