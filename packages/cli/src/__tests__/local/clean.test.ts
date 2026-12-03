@@ -493,6 +493,9 @@ describe('vulcan project clean', () => {
 
       expect(names({ entries: plan.remove })).not.toContain('clones/work');
       expect(names({ entries: plan.keep })).toContain('clones/work');
+      expect(plan.keep.find((entry) => entry.where === 'clones/work')?.note).toContain(
+        'check it, then remove it by hand',
+      );
     }
 
     const cli = runCli({ args: ['project', 'clean', '--clones', '--yes'], cwd: root });

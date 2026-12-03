@@ -121,7 +121,7 @@ export class WorktreeReader {
     return found;
   }
 
-  /** Ignored files a worktree holds that no build or install makes again: `.env`, a local database, a key. */
+  /** The ignored files a worktree holds. */
   private static ignoredFilesOf(opts: { real: string }): string[] | undefined {
     const listed = GitReader.run({
       cwd: opts.real,
