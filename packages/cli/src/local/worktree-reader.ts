@@ -83,20 +83,10 @@ export class WorktreeReader {
     return map;
   }
 
-  /** Whether a path is something a build or an install makes again, judged by the names in it. */
-  private static isRebuildable(opts: { path: string }): boolean {
-    const parts = opts.path.replace(/\/$/, '').split('/');
-
-    return (
-      parts.some((part) => LocalConstants.REBUILDABLE_DIRECTORIES.includes(part)) ||
-      LocalConstants.REBUILDABLE_SUFFIXES.some((suffix) => (parts.at(-1) ?? '').endsWith(suffix))
-    );
-  }
-
   /**
-   * The files under an ignored directory that are not rebuildable. git lists a directory whose every file is ignored
-   * as one entry (`packages/`), so it is walked here, and a rebuildable folder (`node_modules`) is not entered. A
-   * link is a file and is not followed. A directory too large to walk is reported whole.
+   * The ignored files a directory holds. git lists a directory whose every file is ignored as one entry
+   * (`packages/`), so it is walked here. A link is a file and is not followed. A directory too large to walk is
+   * reported whole.
    */
   private static walkIgnored(opts: {
     real: string;
@@ -121,10 +111,6 @@ export class WorktreeReader {
         return [opts.directory];
       }
 
-      if (WorktreeReader.isRebuildable({ path })) {
-        continue;
-      }
-
       if (DirectoryUtility.isReal({ path: join(opts.real, path) })) {
         found.push(...WorktreeReader.walkIgnored({ ...opts, directory: `${path}/` }));
       } else {
@@ -136,7 +122,7 @@ export class WorktreeReader {
   }
 
   /** Ignored files a worktree holds that no build or install makes again: `.env`, a local database, a key. */
-  private static unrebuildableIgnored(opts: { real: string }): string[] | undefined {
+  private static ignoredFilesOf(opts: { real: string }): string[] | undefined {
     const listed = GitReader.run({
       cwd: opts.real,
       args: ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
@@ -153,7 +139,7 @@ export class WorktreeReader {
       ...new Set(
         listed
           .split('\n')
-          .filter((line) => line !== '' && !WorktreeReader.isRebuildable({ path: line }))
+          .filter((line) => line !== '')
           .flatMap((line) =>
             line.endsWith('/')
               ? WorktreeReader.walkIgnored({ real: opts.real, directory: line, budget })
@@ -327,7 +313,7 @@ export class WorktreeReader {
     }
 
     // `git worktree remove` deletes ignored files too: a `.env` or a local database would go with it.
-    const ignored = WorktreeReader.unrebuildableIgnored({ real: opts.real });
+    const ignored = WorktreeReader.ignoredFilesOf({ real: opts.real });
 
     if (ignored === undefined || ignored.length > 0) {
       const shown = (ignored ?? []).slice(0, LocalConstants.NOTE_FILES).join(', ');
@@ -340,7 +326,7 @@ export class WorktreeReader {
         note:
           ignored === undefined
             ? `${verdict.note}, but git could not list its ignored files`
-            : `${verdict.note}, but it holds ignored files that are not rebuildable: ${shown}${more > 0 ? ` and ${more} more` : ''}`,
+            : `${verdict.note}, but it holds ignored files: ${shown}${more > 0 ? ` and ${more} more` : ''}; remove it by hand once checked`,
       };
     }
 
