@@ -101,7 +101,10 @@ export class ConfigFormat {
       return { ok: false, reason: topKeys.reason };
     }
 
-    const isFlat = ConfigKeyOrder.isFlatShape({ keys: topKeys });
+    const isFlat = ConfigKeyOrder.isFlatShape({
+      keys: topKeys,
+      boardKeys: ConfigFormat.boardKeysOf({ typescript, object: found.object }),
+    });
     const top = ConfigFormat.reorder({
       typescript,
       source,
@@ -345,6 +348,31 @@ export class ConfigFormat {
       typescript.isNoSubstitutionTemplateLiteral(name)
       ? name.text
       : name.getText();
+  }
+
+  /** The readable keys of the `board` object, shared by the codemod and the formatter's shape check. */
+  static boardKeysOf(opts: { typescript: TTypeScript; object: TObjectLiteral }): string[] {
+    const property = opts.object.properties.find(
+      (entry) =>
+        opts.typescript.isPropertyAssignment(entry) &&
+        (opts.typescript.isIdentifier(entry.name) || opts.typescript.isStringLiteral(entry.name)) &&
+        entry.name.text === 'board',
+    );
+
+    if (
+      property === undefined ||
+      !opts.typescript.isPropertyAssignment(property) ||
+      !opts.typescript.isObjectLiteralExpression(property.initializer)
+    ) {
+      return [];
+    }
+
+    return property.initializer.properties.flatMap((member) => {
+      // A spread is not a key the conversion would move.
+      const key = ConfigFormat.keyOf({ typescript: opts.typescript, property: member });
+
+      return typeof key === 'string' ? [key] : [];
+    });
   }
 
   /** The object's text cut into what stays (before the first key, after the last) and one segment per property. */

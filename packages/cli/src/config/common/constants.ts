@@ -1,4 +1,5 @@
 import { ConstClass } from '../../common/types.ts';
+import { ConfigGroups } from '../groups.ts';
 
 /** What a package of the project is: an app, or a library other apps import. */
 export class PackageTypes {
@@ -172,9 +173,9 @@ export class ConfigKeyOrder {
     common: ['theme', 'local', 'remove'],
   };
 
-  /** Whether the top-level keys are the flat shape's (any key that is not a group). */
-  static isFlatShape(opts: { keys: string[] }): boolean {
-    return opts.keys.some((key) => !ConfigKeyOrder.GROUPS.includes(key));
+  /** Whether the keys are the flat shape's, by the same rule the config loader uses. */
+  static isFlatShape(opts: { keys: string[]; boardKeys: string[] }): boolean {
+    return ConfigGroups.isFlatKeys({ keys: opts.keys, boardKeys: opts.boardKeys });
   }
 
   /** Where a top-level key goes in a grouped file. */

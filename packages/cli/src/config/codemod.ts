@@ -64,7 +64,10 @@ export class ConfigCodemod {
       return { ok: true, changes: [], notes: ['the config has no key: nothing to do'] };
     }
 
-    const isFlat = ConfigKeyOrder.isFlatShape({ keys });
+    const isFlat = ConfigKeyOrder.isFlatShape({
+      keys,
+      boardKeys: ConfigFormat.boardKeysOf({ typescript, object: found.object }),
+    });
 
     // Decided from the keys alone: a grouped file is not cut, so its layout cannot refuse it.
     if (!isFlat && opts.split !== true) {

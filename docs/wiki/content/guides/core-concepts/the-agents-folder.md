@@ -113,7 +113,7 @@ When a run freed some space, the next session prints one line on stderr, such as
 
 To turn it off, set `local: { autoClean: false }` inside `common` (in `.configs/vulcan/common.mts`) and run `vulcan project sync` (the hook reads the setting from the local manifest), or set `VULCAN_AUTO_CLEAN=off` for one shell.
 
-The automatic clean can also remove day files from a shared events folder outside the project.
+The automatic clean also removes day files from the project's own events folder under `.agents/local`, by the limits of `events`. A shared folder outside `.agents/local` is never pruned, by hand or automatically: remove its old day files yourself. Do not point `board.events.dir` into another project's `.agents/local`, because that project's clean will prune it.
 
 ## What doctor says
 

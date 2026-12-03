@@ -1,5 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
 import { LocalConstants, LocalStates } from './constants.ts';
 import { GitReader } from './git-reader.ts';
 import { DirectoryUtility } from './utilities/directory.utility.ts';
@@ -83,70 +82,14 @@ export class WorktreeReader {
     return map;
   }
 
-  /**
-   * The ignored files a directory holds. git lists a directory whose every file is ignored as one entry
-   * (`packages/`), so it is walked here. A link is a file and is not followed. A directory too large to walk is
-   * reported whole.
-   */
-  private static walkIgnored(opts: {
-    real: string;
-    directory: string;
-    budget: { left: number };
-  }): string[] {
-    const found: string[] = [];
-    let names: string[];
-
-    try {
-      names = readdirSync(join(opts.real, opts.directory));
-    } catch {
-      return [opts.directory];
-    }
-
-    for (const name of names) {
-      const path = `${opts.directory}${name}`;
-
-      opts.budget.left -= 1;
-
-      if (opts.budget.left < 0) {
-        return [opts.directory];
-      }
-
-      if (DirectoryUtility.isReal({ path: join(opts.real, path) })) {
-        found.push(...WorktreeReader.walkIgnored({ ...opts, directory: `${path}/` }));
-      } else {
-        found.push(path);
-      }
-    }
-
-    return found;
-  }
-
-  /** The ignored files a worktree holds. */
+  /** The ignored entries git lists. A directory whose every file is ignored is named once, with a trailing slash. */
   private static ignoredFilesOf(opts: { real: string }): string[] | undefined {
     const listed = GitReader.run({
       cwd: opts.real,
       args: ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
     });
 
-    if (listed === undefined) {
-      return undefined;
-    }
-
-    const budget = { left: LocalConstants.IGNORED_WALK_LIMIT };
-
-    // git can list a file and the directory that holds it both: each path is named once.
-    return [
-      ...new Set(
-        listed
-          .split('\n')
-          .filter((line) => line !== '')
-          .flatMap((line) =>
-            line.endsWith('/')
-              ? WorktreeReader.walkIgnored({ real: opts.real, directory: line, budget })
-              : [line],
-          ),
-      ),
-    ];
+    return listed === undefined ? undefined : listed.split('\n').filter((line) => line !== '');
   }
 
   /**
@@ -261,7 +204,7 @@ export class WorktreeReader {
 
   /**
    * A merged worktree is removable only when it is not locked, its files and its index equal the recorded commit, its
-   * index holds no submodule or hidden file, and it has no untracked file and no ignored file a build cannot remake.
+   * index holds no submodule or hidden file, and it has no untracked file and no ignored file.
    */
   static classify(opts: {
     root: string;

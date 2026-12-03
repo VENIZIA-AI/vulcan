@@ -181,13 +181,22 @@ export class ConfigGroups {
    * `board` with a key of the old page settings. A config with only keys the two shapes share is read as grouped (it means the same).
    */
   static isFlat(opts: { value: Record<string, unknown> }): boolean {
-    const grouped = ConfigGroups.names();
     const board = opts.value['board'];
-    const oldBoard = RecordValue.isRecord(board)
-      ? Object.keys(board).some((key) => !ConfigGroups.GROUPS['board'][key])
-      : false;
 
-    return Object.keys(opts.value).some((key) => !grouped.includes(key)) || oldBoard;
+    return ConfigGroups.isFlatKeys({
+      keys: Object.keys(opts.value),
+      boardKeys: RecordValue.isRecord(board) ? Object.keys(board) : [],
+    });
+  }
+
+  /** The one shape rule: a top-level key outside the groups, or a `board` holding old page keys. */
+  static isFlatKeys(opts: { keys: string[]; boardKeys: string[] }): boolean {
+    const grouped = ConfigGroups.names();
+
+    return (
+      opts.keys.some((key) => !grouped.includes(key)) ||
+      opts.boardKeys.some((key) => !(key in ConfigGroups.GROUPS['board']))
+    );
   }
 
   /**

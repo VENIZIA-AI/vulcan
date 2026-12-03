@@ -1105,7 +1105,7 @@ Past any of them, whole day files are removed, oldest first:
 
 Today's file is never removed and never truncated. When it alone is over `maxSize`, `vulcan project doctor` warns.
 
-A shared `dir` is kept by whichever session starts first (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
+A `dir` outside `.agents/local` may be shared and is never pruned, by hand or automatically; remove its old day files yourself (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 
 `sync` writes the block to the manifest only when `log` is `true`, `dir` or a limit is set.
 

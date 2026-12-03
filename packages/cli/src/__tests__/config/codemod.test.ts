@@ -984,3 +984,101 @@ const apps = { "layout": {}, "packages": [], "presets": [], "sources": [] };
     );
   });
 });
+
+describe('config-groups on a config that is in groups already', () => {
+  const configOf = (opts: { text: string }) => files({ [CONFIG]: opts.text, 'package.json': '{}' });
+
+  const runGroups = (opts: { root: string; args: string[] }) =>
+    runCli({ args: ['config', 'codemod', 'config-groups', '.', ...opts.args], cwd: opts.root });
+
+  /** Grouped, with the first key on the line of `{`: the layout `config-groups` cannot cut, and need not. */
+  const GROUPED = `export default { project: { key: 'DEMO' },
+  agent: { list: ['claude'] },
+  common: { local: { autoClean: false } },
+};
+`;
+
+  /** One group and one key of the flat shape. */
+  const HALF = `export default {
+  agent: { list: ['claude'] },
+  name: 'Demo',
+};
+`;
+
+  const HALF_ON_BRACE_LINE = `export default { agent: { list: ['claude'] },
+  name: 'Demo',
+};
+`;
+
+  /** Grouped top-level keys, but `board` holds old page keys: the loader calls this flat. */
+  const OLD_BOARD = `export default {
+  project: { key: 'DEMO' },
+  board: { owner: 'Ana', title: 'Demo' },
+};
+`;
+
+  test('a grouped config is nothing to change, whatever its layout', () => {
+    const { root, read } = configOf({ text: GROUPED });
+
+    expect(ConfigCodemod.run({ root, read })).toEqual({
+      ok: true,
+      changes: [],
+      notes: ['the config is in groups already: nothing to do'],
+    });
+  });
+
+  test('the dry run and --write exit 0, say so and leave the file as it was', () => {
+    const { root } = configOf({ text: GROUPED });
+
+    for (const args of [[], ['--write']]) {
+      const result = runGroups({ root, args });
+
+      expect(result.code, args.join(' ')).toBe(0);
+      expect(result.stdout, args.join(' ')).toContain('in groups already');
+    }
+
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(GROUPED);
+  });
+
+  test('a board holding old page keys is flat, not a grouped no-op', () => {
+    const { root, read } = configOf({ text: OLD_BOARD });
+    const result = ok(ConfigCodemod.run({ root, read }));
+
+    expect(result.changes).toHaveLength(1);
+    expect(textOf({ changes: result.changes, path: CONFIG })).toContain('page: { owner:');
+  });
+
+  test('a grouped board with a spread is still read as grouped', () => {
+    const text = `export default {
+  project: { key: 'DEMO' },
+  board: { page: { owner: 'Ana' }, ...x },
+};
+`;
+    const { root, read } = configOf({ text });
+    const result = ConfigCodemod.run({ root, read });
+
+    expect(result.ok).toBe(true);
+    expect(result.ok ? result.changes : []).toEqual([]);
+  });
+
+  test('a half-grouped config is still refused, exit 2, nothing written', () => {
+    const cases: { text: string; reason: string }[] = [
+      { text: HALF, reason: 'a key the config does not have' },
+      { text: HALF_ON_BRACE_LINE, reason: 'the first key is on the line of `{`' },
+    ];
+
+    for (const { text, reason } of cases) {
+      const { root, read } = configOf({ text });
+      const result = ConfigCodemod.run({ root, read });
+
+      expect(result.ok, text).toBe(false);
+      expect(result.ok ? '' : result.reason, text).toContain(reason);
+
+      const cli = runGroups({ root, args: ['--write'] });
+
+      expect(cli.code, text).toBe(2);
+      expect(cli.stderr, text).toContain('nothing was written');
+      expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(text);
+    }
+  });
+});

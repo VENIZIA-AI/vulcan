@@ -38,6 +38,10 @@ export class CleanScopes extends ConstClass {
 
 export class LocalConstants {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
+  /** Why an events folder outside this project's `.agents/local` is never pruned. */
+  static readonly SHARED_EVENTS_NOTE =
+    'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand';
+
   /** `doctor` prints the size of `.agents/local/` once it passes this. */
   static readonly NOTE_BYTES = 50 * 1024 * 1024;
   static readonly GIT_TIMEOUT_MS = 10_000;
@@ -58,8 +62,6 @@ export class LocalConstants {
   static readonly STRAY_TEMP = [/^\.?com\.google\.Chrome\./, /^\.?org\.chromium\.Chromium\./];
   /** The name of a release candidate: a version, with an optional `v`. Any other name in `release-candidates/` is kept. */
   static readonly RELEASE_VERSION = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
-  /** How many entries of an ignored directory are looked at before it is reported whole. */
-  static readonly IGNORED_WALK_LIMIT = 20_000;
   /** How many ignored files a note names before it says "and N more". */
   static readonly NOTE_FILES = 5;
   /** The suffix of the aside name a re-check uses before removing an item. */
