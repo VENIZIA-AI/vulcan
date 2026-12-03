@@ -62,8 +62,6 @@ export class LocalConstants {
   static readonly STRAY_TEMP = [/^\.?com\.google\.Chrome\./, /^\.?org\.chromium\.Chromium\./];
   /** The name of a release candidate: a version, with an optional `v`. Any other name in `release-candidates/` is kept. */
   static readonly RELEASE_VERSION = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
-  /** How many entries of an ignored directory are looked at before it is reported whole. */
-  static readonly IGNORED_WALK_LIMIT = 20_000;
   /** How many ignored files a note names before it says "and N more". */
   static readonly NOTE_FILES = 5;
   /** A stray folder may belong to a browser that is running; one this old does not. */

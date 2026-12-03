@@ -498,10 +498,15 @@ describe('vulcan project clean', () => {
       );
     }
 
-    const cli = runCli({ args: ['project', 'clean', '--clones', '--yes'], cwd: root });
+    for (const args of [
+      ['project', 'clean', '--clones', '--yes'],
+      ['project', 'clean', '--all', '--yes', '--include-fresh'],
+    ]) {
+      const cli = runCli({ args, cwd: root });
 
-    expect(cli.code).toBe(0);
-    expect(readFileSync(join(clone, 'local.txt'), 'utf8')).toBe('local work');
+      expect(cli.code, args.join(' ')).toBe(0);
+      expect(readFileSync(join(clone, 'local.txt'), 'utf8')).toBe('local work');
+    }
   });
 
   test("Claude Code's task folder is never removed, stale or not, with or without the flag", () => {
@@ -814,7 +819,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       '.agents/local/\n.env\n*.db\nnode_modules/\ndist/\n.turbo/\ncoverage/\n.cache/\n*.tsbuildinfo\n',
     );
     git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
-    worktree({ root, name: 'rebuildable', merged: true });
+    worktree({ root, name: 'buildfiles', merged: true });
     worktree({ root, name: 'secret', merged: true });
     worktree({ root, name: 'many', merged: true });
     worktree({ root, name: 'gone-secret' });
@@ -826,7 +831,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       writeFileSync(target, text);
     };
 
-    for (const name of ['rebuildable', 'secret', 'many']) {
+    for (const name of ['buildfiles', 'secret', 'many']) {
       inside(name, 'node_modules/dep/index.js');
       inside(name, 'packages/a/node_modules/x.js');
       inside(name, 'dist/out.js');
@@ -852,13 +857,14 @@ describe("the layout: on-demand folders, release candidates, events and a browse
         .map((entry) => [entry.name, entry]),
     );
 
-    expect(byName.rebuildable).toMatchObject({ state: 'dirty', removable: false });
-    expect(byName.rebuildable.note).toContain('ignored files:');
-    expect(byName.rebuildable.note).toContain('node_modules/dep/index.js');
-    expect(byName.rebuildable.note).toContain('remove it by hand once checked');
+    expect(byName.buildfiles).toMatchObject({ state: 'dirty', removable: false });
+    expect(byName.buildfiles.note).toContain('ignored files:');
+    expect(byName.buildfiles.note).toContain('node_modules/');
+    expect(byName.buildfiles.note).toContain('remove it by hand once checked');
     expect(byName.secret).toMatchObject({ state: 'dirty', removable: false });
     expect(byName.secret.note).toContain('.env');
-    expect(byName.many.note).toContain('and 8 more');
+    // Seven build entries plus two more, .env and five databases: fifteen, of which five are named.
+    expect(byName.many.note).toContain(`and ${15 - 5} more`);
     expect(byName['gone-secret']).toMatchObject({ state: 'gone', removable: false });
     expect(byName['gone-secret'].note).toContain('check it, then remove it by hand');
 
@@ -869,9 +875,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
 
-    expect(
-      readFileSync(join(root, '.agents/local/worktrees/rebuildable/dist/out.js'), 'utf8'),
-    ).toBe('x');
+    expect(readFileSync(join(root, '.agents/local/worktrees/buildfiles/dist/out.js'), 'utf8')).toBe(
+      'x',
+    );
     expect(readFileSync(join(root, '.agents/local/worktrees/secret/.env'), 'utf8')).toBe(
       'SECRET=1',
     );
@@ -897,7 +903,13 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     const note = LocalScan.scan({ root }).find((entry) => entry.name === 'deep')?.note ?? '';
     const listed = note.split('ignored files: ')[1]?.split(';')[0]?.split(', ') ?? [];
 
-    expect(listed.sort()).toEqual(['.env', 'apps/web/.env', 'apps/web/node_modules/dep/index.js']);
+    expect(listed.sort()).toEqual([
+      '.env',
+      'apps/',
+      'apps/web/',
+      'apps/web/.env',
+      'apps/web/node_modules/',
+    ]);
   });
 
   test('either spelling of the tag ships the folder: 3.0.0 goes when only v3.0.0 exists', () => {
