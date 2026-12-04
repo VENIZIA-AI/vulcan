@@ -1,14 +1,14 @@
-import { KindFigureConstants } from '../constants.ts';
-import type { TChrome } from '../constants.ts';
-import { FigureLayout } from '../layout.ts';
+import { FigureSvgConstants } from './constants.ts';
+import type { TChrome } from './constants.ts';
+import { FigureLayout } from './layout.ts';
 
-/** The words, the wrapped text and the SVG pieces the figures of the new kinds are drawn with. */
-export class KindFigureUtility {
-  static wordOf(opts: { chrome: TChrome; key: keyof typeof KindFigureConstants.WORDS }): string {
+/** The words, the wrapped text and the SVG pieces the newer figures are drawn with. */
+export class FigureSvg {
+  static wordOf(opts: { chrome: TChrome; key: keyof typeof FigureSvgConstants.WORDS }): string {
     const given: Record<string, unknown> = opts.chrome;
     const value = given[opts.key];
 
-    return typeof value === 'string' ? value : KindFigureConstants.WORDS[opts.key];
+    return typeof value === 'string' ? value : FigureSvgConstants.WORDS[opts.key];
   }
 
   /** Greedy wrap into lines of at most `chars` characters; a word longer than a line is cut. */

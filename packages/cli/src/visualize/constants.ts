@@ -270,7 +270,7 @@ export const DEFAULT_CHROME = {
 export type TChrome = typeof DEFAULT_CHROME;
 
 /** The sizes and words the figures of the sequence, the lifecycle and the tree share. */
-export class KindFigureConstants {
+export class FigureSvgConstants {
   /** The few words these figures say that the page's words may not have yet: English until the chrome has them. */
   static readonly WORDS = {
     kindCall: 'call',

@@ -1,12 +1,12 @@
 import { lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { Fallback } from '../../common/fallback.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The entries git keeps at the top of a repository that has no work tree, whatever its folder is called. */
 const BARE_REPOSITORY_ENTRIES = ['HEAD', 'objects', 'refs'];
 
 /** Questions about a folder on the disk. */
-export class DirectoryUtility {
+export class Directories {
   /** How many entries are looked at before a tree counts as holding a repository. */
   static readonly LOOK_LIMIT = 20_000;
 
@@ -27,7 +27,7 @@ export class DirectoryUtility {
     const answer =
       opts.known.get(folder) ??
       Fallback.of({
-        read: () => DirectoryUtility.isRepository({ names: readdirSync(folder) }),
+        read: () => Directories.isRepository({ names: readdirSync(folder) }),
         orElse: true,
       });
 
@@ -41,7 +41,7 @@ export class DirectoryUtility {
    * followed. A tree over the limit, or one that cannot be read, counts as holding one.
    */
   static holdsRepository(opts: { path: string; budget?: { left: number } }): boolean {
-    const budget = opts.budget ?? { left: DirectoryUtility.LOOK_LIMIT };
+    const budget = opts.budget ?? { left: Directories.LOOK_LIMIT };
 
     // What cannot be read cannot be judged: it stays. A read can fail for more than a missing entry (EACCES, ENOTDIR).
     return Fallback.of({
@@ -52,7 +52,7 @@ export class DirectoryUtility {
 
         const names = readdirSync(opts.path);
 
-        if (DirectoryUtility.isRepository({ names })) {
+        if (Directories.isRepository({ names })) {
           return true;
         }
 
@@ -65,7 +65,7 @@ export class DirectoryUtility {
 
           if (
             name !== 'node_modules' &&
-            DirectoryUtility.holdsRepository({ path: join(opts.path, name), budget })
+            Directories.holdsRepository({ path: join(opts.path, name), budget })
           ) {
             return true;
           }

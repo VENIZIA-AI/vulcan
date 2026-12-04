@@ -4,7 +4,7 @@ import { dirname, join, sep } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
-import { TrackedEntriesUtility as Check } from '../../local/utilities/tracked-entries.utility.ts';
+import { TrackedEntries as Check } from '../../local/tracked-entries.ts';
 import { GitTestEnv } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -91,7 +91,7 @@ const noGitAnywhere = (path: string): void => {
   throw Object.assign(new Error(`no ${path}`), { code: 'ENOENT' });
 };
 
-describe('TrackedEntriesUtility: what git lists is kept', () => {
+describe('TrackedEntries: what git lists is kept', () => {
   test('a tracked file, and a folder that holds one; an untracked neighbour is not kept', () => {
     const root = repository({
       tracked: ['tmp/notes.md', 'tmp/folder/deep/kept.txt'],
@@ -189,7 +189,7 @@ describe('TrackedEntriesUtility: what git lists is kept', () => {
   });
 });
 
-describe('TrackedEntriesUtility: when git cannot answer', () => {
+describe('TrackedEntries: when git cannot answer', () => {
   const broken = (): string => {
     const root = repository({ loose: ['tmp/loose.txt'] });
 
@@ -319,7 +319,7 @@ describe('the environment of a test git', () => {
   });
 });
 
-describe('TrackedEntriesUtility: an answer about another repository keeps everything', () => {
+describe('TrackedEntries: an answer about another repository keeps everything', () => {
   /** A project inside a valid repository, with a file in its tmp folder; `damage` makes the project's own `.git`. */
   const inside = (damage: (git: string) => void): string => {
     const outer = repository();
@@ -358,7 +358,7 @@ describe('TrackedEntriesUtility: an answer about another repository keeps everyt
   });
 });
 
-describe('TrackedEntriesUtility: an answer that starts from another folder keeps everything', () => {
+describe('TrackedEntries: an answer that starts from another folder keeps everything', () => {
   test('core.bare in a normal checkout', () => {
     const root = repository({ tracked: ['tmp/keep.txt'] });
 
@@ -376,7 +376,7 @@ describe('TrackedEntriesUtility: an answer that starts from another folder keeps
   });
 });
 
-describe('TrackedEntriesUtility: whole paths are compared', () => {
+describe('TrackedEntries: whole paths are compared', () => {
   const staged = (root: string, path: string): void => {
     const blob = git({ cwd: root, args: ['hash-object', '-w', '--stdin'] });
 
@@ -407,7 +407,7 @@ describe('TrackedEntriesUtility: whole paths are compared', () => {
   });
 });
 
-describe('TrackedEntriesUtility: an answer that was cut off keeps everything', () => {
+describe('TrackedEntries: an answer that was cut off keeps everything', () => {
   /** Runs `check` with a made-up `git` first on the path: it names the folder it is in as the top, then prints `listed`. */
   const withGit = (listed: string, check: () => void): void => {
     const bin = createProject({
@@ -465,7 +465,7 @@ describe('the automatic clean and a tracked file in a release candidate', () => 
   });
 });
 
-describe('TrackedEntriesUtility: a repository with no .git entry', () => {
+describe('TrackedEntries: a repository with no .git entry', () => {
   /** A folder that holds a repository's files directly, with `core.worktree` set to `tree` inside it, and one tracked file. */
   const direct = (opts: { folder: string; tree: string }): void => {
     const { folder } = opts;
@@ -505,7 +505,7 @@ describe('TrackedEntriesUtility: a repository with no .git entry', () => {
   }
 });
 
-describe('TrackedEntriesUtility: an empty list keeps everything', () => {
+describe('TrackedEntries: an empty list keeps everything', () => {
   test('a repository whose index is gone', () => {
     const root = repository({ tracked: ['tmp/keep.txt'] });
 

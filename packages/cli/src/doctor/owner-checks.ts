@@ -5,7 +5,7 @@ import { PrivateValues } from './private-values.ts';
 import { ReplySwitch, OwnerConstants, OwnerReplySwitch, OwnerProfile } from '../owner/index.ts';
 import { DoctorChecks, PrivateValueKinds } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
-import { DoctorCheckUtility } from './utilities/doctor-check.utility.ts';
+import { Violations } from './violations.ts';
 import { ProjectFileReader } from '../common/index.ts';
 
 /** The checks of what is personal or private: the owner profile, the owner reply switch and private values in committed files. */
@@ -17,7 +17,7 @@ export class OwnerChecks {
 
     if (!read.ok) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.PROFILE,
           file: OwnerConstants.PROFILE_FILE,
           message: read.error.includes('removed: it is')
@@ -32,7 +32,7 @@ export class OwnerChecks {
       !OwnerProfile.profileIsIgnored({ root: opts.root })
     ) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.PROFILE,
           file: OwnerConstants.PROFILE_FILE,
           message:
@@ -46,7 +46,7 @@ export class OwnerChecks {
       AgentFiles.isTracked({ root: opts.root, path: OwnerConstants.PROFILE_FILE })
     ) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.PROFILE,
           file: OwnerConstants.PROFILE_FILE,
           message:
@@ -62,7 +62,7 @@ export class OwnerChecks {
   static checkOwnerReplySwitch(opts: { env: Record<string, string | undefined> }): IViolation[] {
     return ReplySwitch.isOwnerOff({ env: opts.env })
       ? [
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.LOCAL,
             file: OwnerReplySwitch.ENV,
             message: `set to ${OwnerReplySwitch.OFF} in this shell: a session started from here gets no owner shape card and no profile card in its rules. Unset it for a session whose reader is the owner`,
@@ -80,7 +80,7 @@ export class OwnerChecks {
         env !== null &&
         Reflect.get(env, OwnerReplySwitch.ENV) === OwnerReplySwitch.OFF
         ? [
-            DoctorCheckUtility.createViolation({
+            Violations.createViolation({
               check: DoctorChecks.LOCAL,
               file,
               message: `env sets ${OwnerReplySwitch.ENV}=${OwnerReplySwitch.OFF}: every session of this project gets no owner shape card and no profile card. Remove it and set the variable on the command that starts a session whose reader is an agent`,
@@ -115,7 +115,7 @@ export class OwnerChecks {
       ...findings
         .filter((finding) => !isMild(finding))
         .map((finding) =>
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.PRIVATE_VALUES,
             file: finding.file,
             message: `holds private values: ${kindsOf(finding.counts)} (not shown); remove them, or record the decision in ${where}`,
@@ -124,7 +124,7 @@ export class OwnerChecks {
       ...(mild.length === 0
         ? []
         : [
-            DoctorCheckUtility.createViolation({
+            Violations.createViolation({
               check: DoctorChecks.PRIVATE_VALUES,
               file: mild.length === 1 ? mild[0].file : `${mild.length} files`,
               message: `${mild.length === 1 ? 'holds' : `${mild.length} files hold`} only addresses or machine paths: ${mild.map((finding) => `${finding.file} (${kindsOf(finding.counts)})`).join(', ')} (not shown); remove them, or record the decision in ${where}`,
@@ -133,7 +133,7 @@ export class OwnerChecks {
       ...unmatched
         .filter((entry) => entry.standing !== true)
         .map((entry) =>
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.PRIVATE_VALUES,
             file: opts.configFile,
             message: `${where}: "${entry.path}"${entry.types === undefined ? '' : ` (${entry.types.join(', ')})`} matches no file that holds such a value: remove the entry, or it covers files added later`,
@@ -152,7 +152,7 @@ export class OwnerChecks {
     return acknowledgedFiles === 0
       ? []
       : [
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.PRIVATE_VALUES,
             file: opts.configFile,
             message: `${acknowledgedFiles} ${acknowledgedFiles === 1 ? 'file' : 'files'} acknowledged in check.doctor.privateValues.acknowledged`,

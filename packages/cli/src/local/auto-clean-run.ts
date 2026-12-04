@@ -5,12 +5,12 @@ import { LocalClean } from './clean.ts';
 import { CleanScopes, LocalStates } from './constants.ts';
 import { LocalScan } from './scan.ts';
 import { EventLog } from '../events/log.ts';
-import { DirectoryUtility } from './utilities/directory.utility.ts';
-import { TrackedEntriesUtility } from './utilities/tracked-entries.utility.ts';
+import { Directories } from './directories.ts';
+import { TrackedEntries } from './tracked-entries.ts';
 
 /**
  * What the automatic clean removes by itself: old tmp items, shipped release candidates and event files past the limits.
- * A tmp item or a release candidate that is or holds a file git tracks is kept, and so is one that might (`TrackedEntriesUtility`).
+ * A tmp item or a release candidate that is or holds a file git tracks is kept, and so is one that might (`TrackedEntries`).
  */
 export class AutoCleanRun {
   /**
@@ -33,9 +33,9 @@ export class AutoCleanRun {
       (entry) =>
         entry.removable &&
         (entry.state === LocalStates.STALE || entry.state === LocalStates.SHIPPED) &&
-        !DirectoryUtility.isInRepository({ path: entry.path, known }) &&
-        !DirectoryUtility.holdsRepository({ path: entry.path }) &&
-        !TrackedEntriesUtility.mightBeTracked({ path: entry.path, known: tracked }),
+        !Directories.isInRepository({ path: entry.path, known }) &&
+        !Directories.holdsRepository({ path: entry.path }) &&
+        !TrackedEntries.mightBeTracked({ path: entry.path, known: tracked }),
     );
     const ran = LocalClean.run({ root: opts.root, plan: { remove, keep: [] } });
     let files = ran.removed.length;

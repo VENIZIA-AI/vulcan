@@ -9,7 +9,7 @@ import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';
-import { DoctorCheckUtility } from './utilities/doctor-check.utility.ts';
+import { Violations } from './violations.ts';
 import { Fallback } from '../common/fallback.ts';
 
 /**
@@ -47,7 +47,7 @@ export class RuleChecks {
     return ['AGENTS.md', '.agents/rules.md', opts.config.knowledge.bundle]
       .filter((path) => !existsSync(join(opts.root, path)))
       .map((path) =>
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.LAYOUT,
           file: path,
           message: `missing - run '${ProjectLayout.VULCAN_COMMAND} project init'`,
@@ -69,7 +69,7 @@ export class RuleChecks {
       .map((id) => {
         const pack = RulePacks.holderOf({ id });
 
-        return DoctorCheckUtility.createViolation({
+        return Violations.createViolation({
           check: DoctorChecks.RULE_IDS,
           file: '.agents/rules.md',
           message:
@@ -90,7 +90,7 @@ export class RuleChecks {
 
       if (choice === undefined) {
         violations.push(
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.RULE_SLOTS,
             file: opts.configFile,
             message: `${id} needs a choice: rules: { '${id}': ${options} }`,
@@ -101,7 +101,7 @@ export class RuleChecks {
 
       if (slot.options[choice] === undefined) {
         violations.push(
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.RULE_SLOTS,
             file: opts.configFile,
             message: `${id}: '${choice}' is not an option (${options})`,
@@ -114,7 +114,7 @@ export class RuleChecks {
       (ruleId) => slots[ruleId] === undefined,
     )) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.RULE_SLOTS,
           file: opts.configFile,
           message: `${id} is not a slot - only ${Object.keys(slots).join(', ')} take a choice`,
@@ -127,13 +127,13 @@ export class RuleChecks {
 
   static checkSkills(opts: ICheckContext): IViolation[] {
     const shipped = new Set(
-      DoctorCheckUtility.listDirectories({ directory: join(BASE_DIRECTORY, 'skills') }),
+      Violations.listDirectories({ directory: join(BASE_DIRECTORY, 'skills') }),
     );
 
-    return DoctorCheckUtility.listDirectories({ directory: join(opts.root, '.agents', 'skills') })
+    return Violations.listDirectories({ directory: join(opts.root, '.agents', 'skills') })
       .filter((name) => shipped.has(name))
       .map((name) =>
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
           message: `'${name}' is a shipped skill - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name}'`,
@@ -147,7 +147,7 @@ export class RuleChecks {
 
     if (!DoctorConstants.MAKE_INCLUDE_PATTERN.test(makefile)) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.MAKE,
           file: 'Makefile',
           message: `add: ${ProjectLayout.MAKE_INCLUDE_LINE}`,
@@ -168,7 +168,7 @@ export class RuleChecks {
 
       for (const target of targets.filter((name) => shipped.has(name))) {
         violations.push(
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.MAKE,
             file,
             message: `'${target}' is a shipped target - give the project target another name`,
@@ -198,14 +198,14 @@ export class RuleChecks {
             : '';
 
         if (action.status === SyncStatuses.REMOVED) {
-          return DoctorCheckUtility.createViolation({
+          return Violations.createViolation({
             check: DoctorChecks.MANIFEST,
             file,
             message: `left from an earlier sync: a repository that publishes no package has no descriptor - ${sync}, which deletes it`,
           });
         }
 
-        return DoctorCheckUtility.createViolation({
+        return Violations.createViolation({
           check: DoctorChecks.MANIFEST,
           file,
           message:
@@ -267,7 +267,7 @@ export class RuleChecks {
     return Bun.semver.order(installed, DoctorConstants.CHANGELOG_FOLDERS_FROM) >= 0
       ? []
       : [
-          DoctorCheckUtility.createViolation({
+          Violations.createViolation({
             check: DoctorChecks.CHANGELOG_FOLDERS,
             file: changelogs,
             message: `holds version folders, but the installed @venizia/vulcan is ${installed}: its atlas ignores them. Install ${DoctorConstants.CHANGELOG_FOLDERS_FROM} or later`,
@@ -280,7 +280,7 @@ export class RuleChecks {
     return SkillCatalog.catalogOf({ root: opts.root })
       .filter((entry) => !SkillCatalog.triggerOf({ description: entry.description }).hasUseWhen)
       .map((entry) =>
-        DoctorCheckUtility.createViolation({
+        Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: entry.source === 'project' ? `.agents/skills/${entry.name}/SKILL.md` : entry.name,
           message: `'${entry.name}' has no "Use when" part in its description - atlas cannot say when to load it`,

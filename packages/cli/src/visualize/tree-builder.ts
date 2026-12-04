@@ -1,4 +1,4 @@
-import { KindFigureConstants } from './constants.ts';
+import { FigureSvgConstants } from './constants.ts';
 import type { IKindDrawing } from './common/index.ts';
 import { SpecCharts } from './charts.ts';
 import type { TChrome } from './constants.ts';
@@ -6,7 +6,7 @@ import { FigureLayout } from './layout.ts';
 import type { ITreeNode } from './kinds-schema.ts';
 import type { TTree } from './kinds-schema.ts';
 import { SpecSections } from './sections.ts';
-import { KindFigureUtility } from './utilities/kind-figure.utility.ts';
+import { FigureSvg } from './figure-svg.ts';
 
 // -----------------------------------------------------------------------------------------------------------------
 // Tree
@@ -49,8 +49,8 @@ export class TreeBuilder {
       const icon = row.node.state === undefined ? 0 : 26;
       const wordWidth = word === undefined ? 0 : Math.ceil(word.length * 7.4) + 20;
       const textWidth = Math.max(
-        Math.ceil(row.node.label.length * KindFigureConstants.LABEL_PX) + wordWidth,
-        Math.ceil((row.node.sublabel?.length ?? 0) * KindFigureConstants.SMALL_PX),
+        Math.ceil(row.node.label.length * FigureSvgConstants.LABEL_PX) + wordWidth,
+        Math.ceil((row.node.sublabel?.length ?? 0) * FigureSvgConstants.SMALL_PX),
       );
       const boxWidth = Math.max(160, textWidth + 28 + icon);
 
@@ -58,15 +58,15 @@ export class TreeBuilder {
     });
     let cursor = TREE_TOP;
     const placed = sized.map((row) => {
-      const placement = { ...row, x: KindFigureConstants.MARGIN + row.depth * INDENT, y: cursor };
+      const placement = { ...row, x: FigureSvgConstants.MARGIN + row.depth * INDENT, y: cursor };
 
       cursor += row.boxHeight + ROW_GAP;
 
       return placement;
     });
     const width = Math.max(
-      KindFigureConstants.MIN_WIDTH,
-      Math.max(...placed.map((row) => row.x + row.boxWidth)) + KindFigureConstants.MARGIN,
+      FigureSvgConstants.MIN_WIDTH,
+      Math.max(...placed.map((row) => row.x + row.boxWidth)) + FigureSvgConstants.MARGIN,
     );
     const height = cursor - ROW_GAP + TREE_TOP;
     const guides = placed
@@ -107,12 +107,12 @@ export class TreeBuilder {
     const label = `${chrome.tree}: ${tree.root.label}`;
 
     return {
-      svg: KindFigureUtility.svgOf({ width, height, label, body: `${guides}${boxes}` }),
+      svg: FigureSvg.svgOf({ width, height, label, body: `${guides}${boxes}` }),
       width,
       list: `<ul class="path kl ktr">${outline(tree.root)}</ul>`,
       caption:
         tree.caption ??
-        `${tree.root.label}: ${rows.length} ${KindFigureUtility.wordOf({ chrome, key: 'countItems' })}`,
+        `${tree.root.label}: ${rows.length} ${FigureSvg.wordOf({ chrome, key: 'countItems' })}`,
       label,
     };
   }

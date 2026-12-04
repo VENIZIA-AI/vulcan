@@ -1,10 +1,10 @@
-import { KindFigureConstants } from './constants.ts';
+import { FigureSvgConstants } from './constants.ts';
 import type { IKindDrawing } from './common/index.ts';
 import type { TChrome } from './constants.ts';
 import { FigureLayout } from './layout.ts';
 import { LifecycleKinds } from './kinds-schema.ts';
 import type { TLifecycle } from './kinds-schema.ts';
-import { KindFigureUtility } from './utilities/kind-figure.utility.ts';
+import { FigureSvg } from './figure-svg.ts';
 
 // -----------------------------------------------------------------------------------------------------------------
 // Lifecycle
@@ -98,21 +98,21 @@ export class LifecycleBuilder {
     );
     const wordFor = (state: TState): string | undefined =>
       state.type === LifecycleKinds.START
-        ? KindFigureUtility.wordOf({ chrome, key: 'stateStart' })
+        ? FigureSvg.wordOf({ chrome, key: 'stateStart' })
         : state.type === LifecycleKinds.END
-          ? KindFigureUtility.wordOf({ chrome, key: 'stateEnd' })
+          ? FigureSvg.wordOf({ chrome, key: 'stateEnd' })
           : undefined;
     const contents = order.map((state) => {
-      const labelLines = KindFigureUtility.wrapLines({
+      const labelLines = FigureSvg.wrapLines({
         text: state.label,
-        chars: Math.floor((BOX_WIDTH - 24) / KindFigureConstants.LABEL_PX),
+        chars: Math.floor((BOX_WIDTH - 24) / FigureSvgConstants.LABEL_PX),
       });
       const subLines =
         state.sublabel === undefined
           ? []
-          : KindFigureUtility.wrapLines({
+          : FigureSvg.wrapLines({
               text: state.sublabel,
-              chars: Math.floor((BOX_WIDTH - 24) / KindFigureConstants.SMALL_PX),
+              chars: Math.floor((BOX_WIDTH - 24) / FigureSvgConstants.SMALL_PX),
             });
       const word = wordFor(state);
       const first = 24;
@@ -174,8 +174,8 @@ export class LifecycleBuilder {
     const rowTop = (row: number): number => topGutter + row * (boxHeight + gapGutter);
     const colX = (col: number): number => LEFT + col * (BOX_WIDTH + GAP);
     const width = Math.max(
-      KindFigureConstants.MIN_WIDTH,
-      LEFT + perRow * BOX_WIDTH + (perRow - 1) * GAP + KindFigureConstants.MARGIN,
+      FigureSvgConstants.MIN_WIDTH,
+      LEFT + perRow * BOX_WIDTH + (perRow - 1) * GAP + FigureSvgConstants.MARGIN,
     );
     const height = topGutter + rows * boxHeight + (rows - 1) * gapGutter + bottomGutter;
     const ports = new Map<string, number>();
@@ -218,7 +218,7 @@ export class LifecycleBuilder {
         const x1 = right ? colX(a.col) + BOX_WIDTH : colX(a.col);
         const x2 = right ? colX(b.col) : colX(b.col) + BOX_WIDTH;
         const sign = right ? 1 : -1;
-        const label = KindFigureUtility.wrapLines({
+        const label = FigureSvg.wrapLines({
           text: route.label,
           chars: Math.floor((GAP - 16) / 6.6),
         });
@@ -226,8 +226,8 @@ export class LifecycleBuilder {
         const labelY = above ? y - 7 - (label.length - 1) * 14 : y + 17;
 
         return {
-          line: `<path class="kline" d="M${x1} ${y}H${x2}"/>${KindFigureUtility.head({ x: x2, y, dx: sign, dy: 0 })}`,
-          text: KindFigureUtility.textLines({
+          line: `<path class="kline" d="M${x1} ${y}H${x2}"/>${FigureSvg.head({ x: x2, y, dx: sign, dy: 0 })}`,
+          text: FigureSvg.textLines({
             cls: labelHalo,
             x: (x1 + x2) / 2,
             y: labelY,
@@ -247,7 +247,7 @@ export class LifecycleBuilder {
         const left = double && down;
 
         return {
-          line: `<path class="kline" d="M${x} ${y1}V${y2}"/>${KindFigureUtility.head({ x, y: y2, dx: 0, dy: down ? 1 : -1 })}`,
+          line: `<path class="kline" d="M${x} ${y1}V${y2}"/>${FigureSvg.head({ x, y: y2, dx: 0, dy: down ? 1 : -1 })}`,
           text: `<text class="${labelHalo}" x="${left ? x - 8 : x + 8}" y="${(y1 + y2) / 2 + 4}" text-anchor="${left ? 'end' : 'start'}">${FigureLayout.escapeText({ value: route.label })}</text>`,
         };
       }
@@ -263,7 +263,7 @@ export class LifecycleBuilder {
         const level = rowTop(0) + boxHeight + 28 + (route.level ?? 0) * LEVEL;
 
         return {
-          line: `<path class="kline" d="M${x1} ${y1}V${level}H${x2}V${y2}"/>${KindFigureUtility.head({ x: x2, y: y2, dx: 0, dy: down ? 1 : -1 })}`,
+          line: `<path class="kline" d="M${x1} ${y1}V${level}H${x2}V${y2}"/>${FigureSvg.head({ x: x2, y: y2, dx: 0, dy: down ? 1 : -1 })}`,
           text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 6}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
         };
       }
@@ -279,7 +279,7 @@ export class LifecycleBuilder {
           : rowTop(rows - 1) + boxHeight + 24 + (route.level ?? 0) * LEVEL;
 
       return {
-        line: `<path class="kline" d="M${x1} ${edge}V${level}H${x2}V${edge}"/>${KindFigureUtility.head({ x: x2, y: edge, dx: 0, dy: side === 'top' ? 1 : -1 })}`,
+        line: `<path class="kline" d="M${x1} ${edge}V${level}H${x2}V${edge}"/>${FigureSvg.head({ x: x2, y: edge, dx: 0, dy: side === 'top' ? 1 : -1 })}`,
         text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 6}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
       };
     });
@@ -297,7 +297,7 @@ export class LifecycleBuilder {
         const y = rowTop(place.row);
         const kind = item.state.type ?? LifecycleKinds.NORMAL;
 
-        return `<g class="kstate kk-${kind}">${item.word === undefined ? '' : `<title>${FigureLayout.escapeText({ value: item.word })}</title>`}<rect class="kbox" x="${x}" y="${y}" width="${BOX_WIDTH}" height="${boxHeight}" rx="4"/>${kind === LifecycleKinds.END ? `<rect class="kinner" x="${x + 5}" y="${y + 5}" width="${BOX_WIDTH - 10}" height="${boxHeight - 10}" rx="2"/>` : ''}${KindFigureUtility.textLines({ cls: 'kt', x: x + 14, y: y + item.first, lines: item.labelLines, step: 17 })}${item.subLines.length === 0 ? '' : KindFigureUtility.textLines({ cls: 'ks', x: x + 14, y: y + item.last + 17, lines: item.subLines, step: 15 })}</g>`;
+        return `<g class="kstate kk-${kind}">${item.word === undefined ? '' : `<title>${FigureLayout.escapeText({ value: item.word })}</title>`}<rect class="kbox" x="${x}" y="${y}" width="${BOX_WIDTH}" height="${boxHeight}" rx="4"/>${kind === LifecycleKinds.END ? `<rect class="kinner" x="${x + 5}" y="${y + 5}" width="${BOX_WIDTH - 10}" height="${boxHeight - 10}" rx="2"/>` : ''}${FigureSvg.textLines({ cls: 'kt', x: x + 14, y: y + item.first, lines: item.labelLines, step: 17 })}${item.subLines.length === 0 ? '' : FigureSvg.textLines({ cls: 'ks', x: x + 14, y: y + item.last + 17, lines: item.subLines, step: 15 })}</g>`;
       })
       .join('');
     const [first] = order;
@@ -308,14 +308,14 @@ export class LifecycleBuilder {
       firstPlace !== undefined &&
       firstPlace.row === 0 &&
       firstPlace.col === 0
-        ? `<g class="klink"><circle class="kdot" cx="14" cy="${rowTop(0) + boxHeight / 2}" r="7"/><path class="kline" d="M22 ${rowTop(0) + boxHeight / 2}H${LEFT - 2}"/>${KindFigureUtility.head({ x: LEFT - 2, y: rowTop(0) + boxHeight / 2, dx: 1, dy: 0 })}</g>`
+        ? `<g class="klink"><circle class="kdot" cx="14" cy="${rowTop(0) + boxHeight / 2}" r="7"/><path class="kline" d="M22 ${rowTop(0) + boxHeight / 2}H${LEFT - 2}"/>${FigureSvg.head({ x: LEFT - 2, y: rowTop(0) + boxHeight / 2, dx: 1, dy: 0 })}</g>`
         : '';
     const nameOf = (id: string): string =>
       lifecycle.states.find((state) => state.id === id)?.label ?? id;
     const label = `${chrome.lifecycle}: ${order.map((state) => state.label).join(', ')}`;
 
     return {
-      svg: KindFigureUtility.svgOf({
+      svg: FigureSvg.svgOf({
         width,
         height,
         label,
@@ -332,7 +332,7 @@ export class LifecycleBuilder {
         .join('')}</ul>`,
       caption:
         lifecycle.caption ??
-        `${order.length} ${KindFigureUtility.wordOf({ chrome, key: 'countStates' })}, ${lifecycle.transitions.length} ${KindFigureUtility.wordOf({ chrome, key: 'countTransitions' })}`,
+        `${order.length} ${FigureSvg.wordOf({ chrome, key: 'countStates' })}, ${lifecycle.transitions.length} ${FigureSvg.wordOf({ chrome, key: 'countTransitions' })}`,
       label,
     };
   }

@@ -1,6 +1,6 @@
 import { relative, resolve, sep } from 'node:path';
 
-export class ThirdPartyUtility {
+export class ThirdParty {
   /**
    * Whether a file belongs to another package: below `node_modules` of `repoRoot`, or outside `repoRoot` in a
    * `node_modules` folder (a hoisted dependency). A sibling source of a linked workspace package is outside every

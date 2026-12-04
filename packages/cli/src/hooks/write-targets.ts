@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { IWriteTarget } from './common/index.ts';
-import { ShellArgumentUtility } from './utilities/shell-argument.utility.ts';
+import { ShellArguments } from './shell-arguments.ts';
 
 /** Options of `git clone` that take the next word, so it is not the URL or the directory. */
 const CLONE_VALUE_FLAGS = new Set([
@@ -52,7 +52,7 @@ export class WriteTargets {
     dir: string | undefined;
   }): IWriteTarget[] {
     const base = opts.dir === undefined ? opts.base : resolve(opts.base, opts.dir);
-    const [sub, second] = ShellArgumentUtility.positional({ args: opts.rest });
+    const [sub, second] = ShellArguments.positional({ args: opts.rest });
 
     if (sub === 'worktree' && second === 'add') {
       const afterAdd = opts.rest.slice(opts.rest.indexOf('add') + 1);
@@ -257,8 +257,8 @@ export class WriteTargets {
     const file =
       isOldStyle && first.includes('f')
         ? args[1]
-        : ShellArgumentUtility.valueOf({ args, long: ['--file'], short: ['f'], valued });
-    const directory = ShellArgumentUtility.valueOf({
+        : ShellArguments.valueOf({ args, long: ['--file'], short: ['f'], valued });
+    const directory = ShellArguments.valueOf({
       args,
       long: ['--directory'],
       short: ['C'],
@@ -292,7 +292,7 @@ export class WriteTargets {
       return;
     }
 
-    const into = ShellArgumentUtility.valueOf({ args, short: ['d'], valued: 'dxP' }) ?? '.';
+    const into = ShellArguments.valueOf({ args, short: ['d'], valued: 'dxP' }) ?? '.';
 
     targets.push({ word: into, base, message: `unzip extracts into ${into}` });
     targets.push({
