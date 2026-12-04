@@ -383,7 +383,7 @@ The counts are folded below the detail under their API names (`input_tokens`, `c
 
 With `board.events.log` on, the git guard (`guard-git`, the same script every agent's guard adapter runs) refuses `git commit`, `gh pr create` and `glab mr create` when no flow can be found for the work.
 
-The refusal says to put `Flow: <id>` in the message when the work already has a flow. Otherwise it prints the command that makes one (`vulcan flow add --title '<what this work is>'`). It says to state `doing` (`vulcan flow set <id> doing`) only when the work really goes on.
+The refusal says to name the branch with the flow's id when the work already has a flow, or to state `doing` (`vulcan flow set <id> doing`) when the work really goes on, never only to get a commit through. Otherwise it prints the command that makes one (`vulcan flow add --title '<what this work is>'`).
 
 A flow is found when:
 

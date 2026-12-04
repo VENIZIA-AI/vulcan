@@ -60,7 +60,8 @@ describe('FlowGuard: a commit or a pull request needs a flow, in a project that 
     expect(hit?.decision).toBe('deny');
     expect(hit?.rule).toBe('V-P-13');
     expect(hit?.fix).toContain('bun node_modules/.bin/vulcan flow add --title');
-    expect(hit?.fix).toContain('Flow: <id>');
+    expect(hit?.fix).toContain('name the branch with its id');
+    expect(hit?.fix).not.toContain('Flow:');
   });
 
   test.each([
@@ -137,7 +138,9 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
     const [hit] = inspect({ root: project(), command: 'git commit -m "fix F-35 gear"' });
 
     expect(hit?.decision).toBe('deny');
-    expect(hit?.fix?.startsWith('if this work already has a flow, put "Flow: <id>"')).toBe(true);
+    expect(
+      hit?.fix?.startsWith('if this work already has a flow, name the branch with its id'),
+    ).toBe(true);
     expect(hit?.fix).toContain("--title '<what this work is>'");
   });
 

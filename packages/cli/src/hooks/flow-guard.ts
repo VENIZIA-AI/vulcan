@@ -92,7 +92,7 @@ export class FlowGuard {
             decision: GuardDecisions.DENY,
             rule: 'V-P-13',
             message: `${detail.activity === GitActivities.COMMIT ? 'a commit' : 'a pull request'} with no flow: the branch does not name one and ${looked} no open flow in doing or ask, so the board cannot place the work`,
-            fix: `if this work already has a flow, put "Flow: <id>" in the message (or name the branch with its id); otherwise make one first with: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>' (it prints the id), then name the branch with that id (for example feature/<id>-<topic>) or put "Flow: <id>" in the message or the pull request body. If you really go on with a flow that is not in doing or ask, state it first (not just to get a commit through): ${ProjectLayout.VULCAN_COMMAND} flow set ${own ?? '<id>'} doing`,
+            fix: `if this work already has a flow, name the branch with its id (for example feature/<id>-<topic>), or, if you really go on with it, state it first (not just to get a commit through): ${ProjectLayout.VULCAN_COMMAND} flow set ${own ?? '<id>'} doing; otherwise make one first with: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>' (it prints the id), then name the branch with that id`,
           },
         ];
       },
