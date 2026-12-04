@@ -7,7 +7,7 @@ import { EventSettings } from '../events/settings.ts';
 import type { ILocalEntry } from './common/index.ts';
 import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './constants.ts';
 import { GitReader } from './git-reader.ts';
-import { DirectoryUtility } from './utilities/directory.utility.ts';
+import { Directories } from './directories.ts';
 import { WorktreeReader } from './worktree-reader.ts';
 import { Fallback } from '../common/fallback.ts';
 
@@ -152,7 +152,7 @@ export class LocalScan {
           homes[layout.name] ?? join(local, layout.name),
           ...(layout.name === CleanScopes.TMP ? [join(local, layout.name)] : []),
         ]),
-      ].filter((path) => DirectoryUtility.isReal({ path }));
+      ].filter((path) => Directories.isReal({ path }));
 
       for (const directory of directories) {
         for (const name of readdirSync(directory)) {

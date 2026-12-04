@@ -1,7 +1,7 @@
-import { ShellConstants } from '../common/index.ts';
+import { ShellConstants } from './common/index.ts';
 
 /** What the scanner reads at one position of a line: an operator, a trailing escape, a second angle bracket, a reserved word. */
-export class ShellScanUtility {
+export class ShellScan {
   /** The heredoc operator at `from` (`<<`, `<<-`, then the delimiter word); `undefined` when there is no word. */
   static operatorAt(opts: {
     text: string;

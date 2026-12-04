@@ -2,8 +2,8 @@ import type { TConstValue } from '../common/types.ts';
 import type { IHeredoc, IShellLayout } from './common/index.ts';
 import { ShellBudget, ShellConstants } from './common/index.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { ShellScanUtility } from './utilities/shell-scan.utility.ts';
-import { ShellWordUtility } from './utilities/shell-word.utility.ts';
+import { ShellScan } from './shell-scan.ts';
+import { ShellWords } from './shell-words.ts';
 
 /** What the scanner can be inside. */
 class ScanKinds {
@@ -76,8 +76,8 @@ export class ShellScanner {
   private static merge(opts: { into: IShellLayout; from: IShellLayout; shift: number }): void {
     const { into, from, shift } = opts;
 
-    ShellWordUtility.pushAll({ target: into.heredocs, items: from.heredocs });
-    ShellWordUtility.pushAll({ target: into.unterminated, items: from.unterminated });
+    ShellWords.pushAll({ target: into.heredocs, items: from.heredocs });
+    ShellWords.pushAll({ target: into.unterminated, items: from.unterminated });
     into.isUncertain ||= from.isUncertain;
 
     for (const [at, heredoc] of from.heredocAt) {
@@ -106,7 +106,7 @@ export class ShellScanner {
     });
 
     return {
-      texts: ShellWordUtility.substitutionsIn({
+      texts: ShellWords.substitutionsIn({
         text: layout.text,
         from: 0,
         to: layout.text.length,
@@ -223,8 +223,7 @@ export class ShellScanner {
           const lineEnd = newline === -1 ? text.length : newline;
           const line = carry + text.slice(index, lineEnd);
           const after = newline === -1 ? text.length : newline + 1;
-          const isJoined =
-            !pending.isQuoted && newline !== -1 && ShellScanUtility.endsEscaped({ line });
+          const isJoined = !pending.isQuoted && newline !== -1 && ShellScan.endsEscaped({ line });
 
           // A joined line longer than the delimiter can never be it: a newline marks it, and costs nothing to carry.
           const isShort = line.length <= pending.delimiter.length + 1;
@@ -472,7 +471,7 @@ export class ShellScanner {
 
       // `case WORD in` opens patterns, each ended by a `)` that closes no substitution; `esac` ends them.
       if (isWordStart && !context.isOuter) {
-        const reserved = ShellScanUtility.reservedAt({ text, index });
+        const reserved = ShellScan.reservedAt({ text, index });
 
         context.cases += reserved === 'case' ? 1 : 0;
         context.cases -= reserved === 'esac' && context.cases > 0 ? 1 : 0;
@@ -484,7 +483,7 @@ export class ShellScanner {
       }
 
       // The second `<` of an operator, past a backslash-newline between the two.
-      const second = char === '<' ? ShellScanUtility.secondAngleAt({ text, index }) : -1;
+      const second = char === '<' ? ShellScan.secondAngleAt({ text, index }) : -1;
 
       if (second !== -1 && text[second + 1] === '<') {
         copy(second + 2 - index);
@@ -493,7 +492,7 @@ export class ShellScanner {
       }
 
       if (second !== -1) {
-        const operator = ShellScanUtility.operatorAt({ text, from: second - 1 });
+        const operator = ShellScan.operatorAt({ text, from: second - 1 });
 
         if (operator === undefined) {
           layout.isUncertain = true;

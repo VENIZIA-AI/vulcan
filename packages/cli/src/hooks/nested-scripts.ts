@@ -1,7 +1,7 @@
 import type { ISimpleCommand, IShellLayout } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { ShellWordUtility } from './utilities/shell-word.utility.ts';
+import { ShellWords } from './shell-words.ts';
 
 /** The programs that run the string their `-c` option gives in a shell. */
 const COMMAND_STRING_PROGRAMS = new Set(['su', 'runuser', 'flock', 'script']);
@@ -36,11 +36,11 @@ export class NestedScripts {
           cursor += 1;
         }
 
-        index = Math.max(ShellWordUtility.readWord({ text, from: cursor, layout }).next, index + 1);
+        index = Math.max(ShellWords.readWord({ text, from: cursor, layout }).next, index + 1);
         continue;
       }
 
-      const word = ShellWordUtility.readWord({ text, from: index, layout });
+      const word = ShellWords.readWord({ text, from: index, layout });
 
       words.push(word.value);
       index = Math.max(word.next, index + 1);

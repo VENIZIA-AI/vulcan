@@ -1,11 +1,11 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { Fallback } from '../../common/fallback.ts';
-import { GitQueries } from '../../hooks/git-queries.ts';
-import { LocalConstants } from '../constants.ts';
+import { Fallback } from '../common/fallback.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
+import { LocalConstants } from './constants.ts';
 
 /** Which items of a folder git tracks, for a removal that must never take a tracked file. Every doubt answers "keep". */
-export class TrackedEntriesUtility {
+export class TrackedEntries {
   /**
    * Whether git lists `path` or a file under it, or might. The repository asked is the one of the nearest `.git` entry at or
    * above the real folder of `path`, and only when git, asked in that folder, names the entry's folder as the top. With no
@@ -28,15 +28,13 @@ export class TrackedEntriesUtility {
 
     if (names === undefined) {
       names = Fallback.of({
-        read: () => TrackedEntriesUtility.namesIn({ folder, lookUp: opts.lookUp ?? lstatSync }),
+        read: () => TrackedEntries.namesIn({ folder, lookUp: opts.lookUp ?? lstatSync }),
         orElse: null,
       });
       opts.known.set(folder, names);
     }
 
-    return (
-      names === null || names.has(TrackedEntriesUtility.comparable({ path: basename(opts.path) }))
-    );
+    return names === null || names.has(TrackedEntries.comparable({ path: basename(opts.path) }));
   }
 
   private static namesIn(opts: {
@@ -44,7 +42,7 @@ export class TrackedEntriesUtility {
     lookUp: (path: string) => void;
   }): ReadonlySet<string> | null {
     const real = realpathSync(opts.folder);
-    const top = TrackedEntriesUtility.nearestWithGit({ folder: real, lookUp: opts.lookUp });
+    const top = TrackedEntries.nearestWithGit({ folder: real, lookUp: opts.lookUp });
     // Asked from the folder itself: a repository can sit on the way with no `.git` entry (its files directly in a folder).
     const named = GitQueries.run({ cwd: real, args: ['rev-parse', '--show-toplevel'], raw: true });
 
@@ -72,7 +70,7 @@ export class TrackedEntriesUtility {
       return null;
     }
 
-    const inside = TrackedEntriesUtility.comparable({
+    const inside = TrackedEntries.comparable({
       path: relative(top, real).split(sep).join('/'),
     });
     const prefix = inside === '' ? '' : `${inside}/`;
@@ -80,7 +78,7 @@ export class TrackedEntriesUtility {
     return new Set(
       listed
         .split('\0')
-        .map((path) => TrackedEntriesUtility.comparable({ path }))
+        .map((path) => TrackedEntries.comparable({ path }))
         .filter((path) => path !== '' && path.startsWith(prefix))
         .map((path) => path.slice(prefix.length).split('/')[0]),
     );

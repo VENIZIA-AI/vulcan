@@ -16,7 +16,7 @@ import { EventLog } from '../../events/log.ts';
 import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { LocalScan } from '../../local/index.ts';
-import { DirectoryUtility } from '../../local/utilities/directory.utility.ts';
+import { Directories } from '../../local/directories.ts';
 import { git } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -437,10 +437,10 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     writeFileSync(join(big, 'a', 'one'), 'x');
     writeFileSync(join(big, 'a', 'two'), 'x');
 
-    expect(DirectoryUtility.holdsRepository({ path: big })).toBe(false);
-    expect(DirectoryUtility.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
-    expect(DirectoryUtility.holdsRepository({ path: join(big, 'missing') })).toBe(true);
-    expect(DirectoryUtility.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
+    expect(Directories.holdsRepository({ path: big })).toBe(false);
+    expect(Directories.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
+    expect(Directories.holdsRepository({ path: join(big, 'missing') })).toBe(true);
+    expect(Directories.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
   });
 
   test('a probe the guard runs never throws where the old catch did not: a missing entry and a file answer, not a throw', () => {
@@ -450,14 +450,14 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     writeFileSync(file, 'x');
 
     // A missing folder is not the only failure: a plain file is not a directory either.
-    expect(DirectoryUtility.holdsRepository({ path: join(root, 'missing') })).toBe(true);
-    expect(DirectoryUtility.isEmptyOrLink({ path: join(root, 'missing') })).toBe(false);
-    expect(DirectoryUtility.isEmptyOrLink({ path: file })).toBe(false);
-    expect(DirectoryUtility.isReal({ path: join(root, 'missing') })).toBe(false);
-    expect(DirectoryUtility.isReal({ path: file })).toBe(false);
-    expect(
-      DirectoryUtility.isInRepository({ path: join(root, 'missing', 'x'), known: new Map() }),
-    ).toBe(true);
+    expect(Directories.holdsRepository({ path: join(root, 'missing') })).toBe(true);
+    expect(Directories.isEmptyOrLink({ path: join(root, 'missing') })).toBe(false);
+    expect(Directories.isEmptyOrLink({ path: file })).toBe(false);
+    expect(Directories.isReal({ path: join(root, 'missing') })).toBe(false);
+    expect(Directories.isReal({ path: file })).toBe(false);
+    expect(Directories.isInRepository({ path: join(root, 'missing', 'x'), known: new Map() })).toBe(
+      true,
+    );
   });
 
   test.skipIf(process.getuid === undefined || process.getuid() === 0)(
@@ -473,11 +473,11 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
 
       try {
         // The old catch answered exactly these: an unreadable tree stays, is not empty, is a real directory.
-        expect(DirectoryUtility.holdsRepository({ path: locked })).toBe(true);
-        expect(DirectoryUtility.isEmptyOrLink({ path: locked })).toBe(false);
-        expect(DirectoryUtility.isEmptyOrLink({ path: join(locked, 'child') })).toBe(false);
-        expect(DirectoryUtility.isReal({ path: locked })).toBe(true);
-        expect(DirectoryUtility.isInRepository({ path: join(locked, 'x'), known: new Map() })).toBe(
+        expect(Directories.holdsRepository({ path: locked })).toBe(true);
+        expect(Directories.isEmptyOrLink({ path: locked })).toBe(false);
+        expect(Directories.isEmptyOrLink({ path: join(locked, 'child') })).toBe(false);
+        expect(Directories.isReal({ path: locked })).toBe(true);
+        expect(Directories.isInRepository({ path: join(locked, 'x'), known: new Map() })).toBe(
           true,
         );
       } finally {

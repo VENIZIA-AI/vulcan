@@ -17,7 +17,7 @@ import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
 import { WorktreeReader } from './worktree-reader.ts';
 import type { ILocalEntry } from './common/index.ts';
-import { DirectoryUtility } from './utilities/directory.utility.ts';
+import { Directories } from './directories.ts';
 
 interface ICleanPlan {
   /** What the chosen scopes would remove. */
@@ -185,9 +185,9 @@ export class LocalClean {
       return entry;
     }
 
-    const reason = DirectoryUtility.isInRepository({ path: entry.path, known: opts.known })
+    const reason = Directories.isInRepository({ path: entry.path, known: opts.known })
       ? 'its folder is a repository, or cannot be read'
-      : DirectoryUtility.holdsRepository({ path: entry.path })
+      : Directories.holdsRepository({ path: entry.path })
         ? 'holds a repository, or is too large or unreadable to check'
         : undefined;
 

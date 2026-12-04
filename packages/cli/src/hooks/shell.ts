@@ -10,7 +10,7 @@ import { ShellBudget, ShellConstants } from './common/index.ts';
 import { NestedScripts } from './nested-scripts.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellScanner } from './shell-scanner.ts';
-import { ShellWordUtility } from './utilities/shell-word.utility.ts';
+import { ShellWords } from './shell-words.ts';
 
 const inputOf = (opts: { command: ISimpleCommand }): ICommandInput => {
   opts.command.input ??= { files: [], texts: [], hasHeredoc: false };
@@ -199,7 +199,7 @@ export class ShellParser {
       if (arithmeticEnd !== undefined) {
         finish();
         nest({
-          texts: ShellWordUtility.substitutionsIn({ text, from: index, to: arithmeticEnd, layout }),
+          texts: ShellWords.substitutionsIn({ text, from: index, to: arithmeticEnd, layout }),
         });
         index = arithmeticEnd + 1;
         continue;
@@ -285,7 +285,7 @@ export class ShellParser {
           cursor += 1;
         }
 
-        const target = ShellWordUtility.readWord({ text, from: cursor, layout });
+        const target = ShellWords.readWord({ text, from: cursor, layout });
 
         if (isAmpersand && /^(?:\d+-?|-)$/.test(target.value)) {
           nest({ texts: target.nested });
@@ -295,7 +295,7 @@ export class ShellParser {
 
         if (target.value !== '') {
           current.redirects.push(target.value);
-          ShellWordUtility.markLiteralDollar({
+          ShellWords.markLiteralDollar({
             command: current,
             value: target.value,
             read: target,
@@ -320,7 +320,7 @@ export class ShellParser {
             cursor += 1;
           }
 
-          const value = ShellWordUtility.readWord({ text, from: cursor, layout });
+          const value = ShellWords.readWord({ text, from: cursor, layout });
 
           inputOf({ command: current }).texts.push(value.value);
           nest({ texts: value.nested });
@@ -354,11 +354,11 @@ export class ShellParser {
         }
 
         // The file stays a word of the command too, where the guards that read words have always found it.
-        const source = ShellWordUtility.readWord({ text, from: cursor, layout });
+        const source = ShellWords.readWord({ text, from: cursor, layout });
 
         if (source.value !== '') {
           inputOf({ command: current }).files.push(source.value);
-          ShellWordUtility.markLiteralDollar({
+          ShellWords.markLiteralDollar({
             command: current,
             value: source.value,
             read: source,
@@ -381,7 +381,7 @@ export class ShellParser {
         continue;
       }
 
-      const word = ShellWordUtility.readWord({ text, from: index, layout });
+      const word = ShellWords.readWord({ text, from: index, layout });
 
       // A digit just before `>` is a descriptor (`2>file`), not a word.
       if (/^\d+$/.test(word.value) && (text[word.next] === '>' || text[word.next] === '<')) {
@@ -400,9 +400,9 @@ export class ShellParser {
         groups.splice(groups.lastIndexOf(CASE_GROUP));
       }
 
-      ShellWordUtility.markLiteralDollar({ command: current, value: word.value, read: word });
+      ShellWords.markLiteralDollar({ command: current, value: word.value, read: word });
 
-      if (isFirst && ShellWordUtility.isAssignment({ word: word.value })) {
+      if (isFirst && ShellWords.isAssignment({ word: word.value })) {
         current.assignments.push(word.value);
       } else {
         current.words.push(word.value);
@@ -424,7 +424,7 @@ export class ShellParser {
     }
 
     for (const body of layout.unterminated) {
-      ShellWordUtility.pushAll({
+      ShellWords.pushAll({
         target: budget.unterminated,
         items: ShellParser.parseWithBudget({ command: body, depth: depth + 1, budget }),
       });

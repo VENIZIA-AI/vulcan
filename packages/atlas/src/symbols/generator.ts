@@ -23,7 +23,7 @@ import { DeclarationText } from './declaration-text';
 import { NamespaceText } from './namespace-text';
 import { SymbolShape } from './shape';
 import { SourceSignature } from './source-signature';
-import { ThirdPartyUtility } from './utilities/third-party.utility';
+import { ThirdParty } from './third-party';
 
 const SIGNATURE_MAX_CHARS = 300;
 
@@ -303,7 +303,7 @@ export class AtlasSymbols {
         ? AtlasSymbols.locationOf({ repoRoot, declaration })
         : { file: repoRelative({ repoRoot, path: file }), line: 1 };
 
-      const isExternal = ThirdPartyUtility.isThirdParty({ repoRoot, path: location.file });
+      const isExternal = ThirdParty.isThirdParty({ repoRoot, path: location.file });
       const text =
         declaration !== undefined &&
         !isExternal &&

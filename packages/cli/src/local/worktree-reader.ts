@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { LocalConstants, LocalStates } from './constants.ts';
 import { GitReader } from './git-reader.ts';
-import { DirectoryUtility } from './utilities/directory.utility.ts';
+import { Directories } from './directories.ts';
 
 interface IRegistered {
   /** `undefined` for a detached HEAD. */
@@ -125,7 +125,7 @@ export class WorktreeReader {
     const found = opts.registered.get(opts.real);
 
     if (found === undefined) {
-      const removable = DirectoryUtility.isEmptyOrLink({ path: opts.real });
+      const removable = Directories.isEmptyOrLink({ path: opts.real });
 
       return {
         state: LocalStates.ORPHAN,

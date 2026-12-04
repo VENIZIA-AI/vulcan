@@ -1,4 +1,4 @@
-import type { IOptionValues } from '../common/index.ts';
+import type { IOptionValues } from './common/index.ts';
 
 /** The most words one word may make of its brace lists before the guard stops expanding it. */
 const MAX_BRACE_WORDS = 64;
@@ -55,7 +55,7 @@ const isPrefixOf = (opts: { name: string; flag: string }): boolean =>
   opts.name.length >= 3 && opts.name.startsWith('--') && opts.flag.startsWith(opts.name);
 
 /** How the write readers take the arguments of a command: brace expansion, positional words, option values. */
-export class ShellArgumentUtility {
+export class ShellArguments {
   /**
    * The words a shell makes of a word with brace lists (`{out,/etc}/x` is `out/x` and `/etc/x`), each branch alone, so a
    * branch outside the project is a target of its own. `{a}` and `{}` stay as written, and a

@@ -5,7 +5,7 @@ import { DeclarationText } from './declaration-text';
 import type { IDeclarationParts } from './declaration-text';
 import { SymbolShape } from './shape';
 import { SourceSignature } from './source-signature';
-import { ThirdPartyUtility } from './utilities/third-party.utility';
+import { ThirdParty } from './third-party';
 
 interface IWalk {
   checker: TypeScript.TypeChecker;
@@ -136,7 +136,7 @@ export class NamespaceText {
     if (
       !file.isDeclarationFile ||
       TypeScriptCompiler.get().isSourceFile(declaration) ||
-      ThirdPartyUtility.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })
+      ThirdParty.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })
     ) {
       return undefined;
     }
@@ -172,7 +172,7 @@ export class NamespaceText {
     return declarations.flatMap((declaration, at) => {
       const file = declaration.getSourceFile();
 
-      if (ThirdPartyUtility.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })) {
+      if (ThirdParty.isThirdParty({ repoRoot: walk.repoRoot, path: file.fileName })) {
         walk.shapes.push(name);
 
         return at === 0 ? note('re-exported from a third-party package') : [];

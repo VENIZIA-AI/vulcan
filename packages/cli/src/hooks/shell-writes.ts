@@ -3,7 +3,7 @@ import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
-import { ShellArgumentUtility } from './utilities/shell-argument.utility.ts';
+import { ShellArguments } from './shell-arguments.ts';
 import { WriteTargets } from './write-targets.ts';
 
 /** The programs an `-exec` of `find` may run that write or move the files they are given, besides the removers. */
@@ -112,7 +112,7 @@ export class ShellWrites {
 
     if (name === 'truncate') {
       return edited(
-        ShellArgumentUtility.positional({
+        ShellArguments.positional({
           args,
           values: { shorts: 'sr', longs: ['--size', '--reference'] },
         }),
@@ -128,9 +128,9 @@ export class ShellWrites {
       )
     ) {
       const values = { shorts: 'efl', longs: ['--expression', '--file', '--line-length'] };
-      const files = ShellArgumentUtility.positional({ args, values });
+      const files = ShellArguments.positional({ args, values });
       const hasScriptOption =
-        ShellArgumentUtility.valueOf({
+        ShellArguments.valueOf({
           args,
           long: ['--expression', '--file'],
           short: ['e', 'f'],
@@ -142,21 +142,21 @@ export class ShellWrites {
     }
 
     if (name === 'perl' && args.some((word) => /^-[a-zA-Z]*i/.test(word))) {
-      const files = ShellArgumentUtility.positional({ args, values: { shorts: 'eEI', longs: [] } });
+      const files = ShellArguments.positional({ args, values: { shorts: 'eEI', longs: [] } });
       const hasCode =
-        ShellArgumentUtility.valueOf({ args, short: ['e', 'E'], valued: 'eEI' }) !== undefined;
+        ShellArguments.valueOf({ args, short: ['e', 'E'], valued: 'eEI' }) !== undefined;
 
       return edited(hasCode ? files : files.slice(1), 'perl edits in place');
     }
 
     if (name === 'mv') {
-      const directory = ShellArgumentUtility.valueOf({
+      const directory = ShellArguments.valueOf({
         args,
         long: ['--target-directory'],
         short: ['t'],
         valued: opts.values?.shorts,
       });
-      const sources = ShellArgumentUtility.positional({ args, values: opts.values });
+      const sources = ShellArguments.positional({ args, values: opts.values });
 
       return named(directory === undefined ? sources.slice(0, -1) : sources, 'mv moves away');
     }
@@ -320,9 +320,9 @@ export class ShellWrites {
     // The shell expands braces before the program sees its words: `{-t,/etc}` is `-t /etc`, so the options are read after.
     const redirected = opts.command.redirects.map((word) => ({
       word,
-      ...ShellArgumentUtility.bracedWordsOf({ word }),
+      ...ShellArguments.bracedWordsOf({ word }),
     }));
-    const braced = program.args.map((word) => ShellArgumentUtility.bracedWordsOf({ word }));
+    const braced = program.args.map((word) => ShellArguments.bracedWordsOf({ word }));
     // Bash drops an empty branch (`{,/etc}` is the one word `/etc`).
     const args = braced.flatMap((entry) =>
       entry.words.length > 1 ? entry.words.filter((word) => word !== '') : entry.words,
@@ -355,11 +355,11 @@ export class ShellWrites {
 
     const values = ShellWrites.VALUES[name];
     const maker = LinkMakers.of({ name, args });
-    const last = ShellArgumentUtility.positional({ args, values }).at(-1);
+    const last = ShellArguments.positional({ args, values }).at(-1);
     const add = (word: string, message: string): number => targets.push({ word, base, message });
 
     if (['mkdir', 'touch'].includes(name)) {
-      for (const word of ShellArgumentUtility.positional({ args })) {
+      for (const word of ShellArguments.positional({ args })) {
         add(word, `${name} creates ${word}`);
       }
     } else if (['cp', 'mv', 'install', 'ln', 'rsync', 'link'].includes(name)) {
@@ -367,7 +367,7 @@ export class ShellWrites {
       const directory =
         name === 'rsync'
           ? undefined
-          : ShellArgumentUtility.valueOf({
+          : ShellArguments.valueOf({
               args,
               long: ['--target-directory'],
               short: ['t'],
@@ -400,7 +400,7 @@ export class ShellWrites {
 
       for (const word of values === undefined
         ? []
-        : ShellArgumentUtility.wordsBeforeUnknownOptions({ args, values })) {
+        : ShellArguments.wordsBeforeUnknownOptions({ args, values })) {
         if (word !== last) {
           add(
             word,
@@ -420,7 +420,7 @@ export class ShellWrites {
       }
 
       // What the command reads may be a link the line made: a copy or a move carries a relative link somewhere else.
-      const words = ShellArgumentUtility.positional({ args, values });
+      const words = ShellArguments.positional({ args, values });
       const readFrom = directory !== undefined || words.length < 2 ? words : words.slice(0, -1);
       const destination = directory ?? last;
 
@@ -432,7 +432,7 @@ export class ShellWrites {
         targets.push({ word, base, message: `${name} reads ${word}`, isLinkRead: true });
       }
     } else if (name === 'tee') {
-      for (const word of ShellArgumentUtility.positional({ args })) {
+      for (const word of ShellArguments.positional({ args })) {
         add(word, `tee writes ${word}`);
       }
     } else if (name === 'tar') {
@@ -448,13 +448,13 @@ export class ShellWrites {
         add(output.slice(3), `dd writes ${output.slice(3)}`);
       }
     } else if (name === 'curl') {
-      const output = ShellArgumentUtility.valueOf({
+      const output = ShellArguments.valueOf({
         args,
         long: ['--output'],
         short: ['o'],
         valued: ShellWrites.CURL_VALUED_SHORT,
       });
-      const directory = ShellArgumentUtility.valueOf({ args, long: ['--output-dir'] });
+      const directory = ShellArguments.valueOf({ args, long: ['--output-dir'] });
 
       if (output !== undefined) {
         add(output, `curl saves to ${output}`);
@@ -465,13 +465,13 @@ export class ShellWrites {
       }
     } else if (name === 'wget') {
       const valued = 'aoeTtwQiBIXARDlUPO';
-      const output = ShellArgumentUtility.valueOf({
+      const output = ShellArguments.valueOf({
         args,
         long: ['--output-document'],
         short: ['O'],
         valued,
       });
-      const directory = ShellArgumentUtility.valueOf({
+      const directory = ShellArguments.valueOf({
         args,
         long: ['--directory-prefix'],
         short: ['P'],
@@ -484,16 +484,14 @@ export class ShellWrites {
         }
       }
     } else if (name === 'mktemp') {
-      const directory = ShellArgumentUtility.valueOf({
+      const directory = ShellArguments.valueOf({
         args,
         long: ['--tmpdir'],
         short: ['p'],
         valued: 'p',
       });
       const inTmpdir = args.some((word) => /^-[a-zA-Z]*t[a-zA-Z]*$/.test(word));
-      const [template] = ShellArgumentUtility.positional({ args }).filter(
-        (word) => word !== directory,
-      );
+      const [template] = ShellArguments.positional({ args }).filter((word) => word !== directory);
 
       if (directory !== undefined) {
         add(directory, 'mktemp creates a temporary file');

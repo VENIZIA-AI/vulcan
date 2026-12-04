@@ -1,5 +1,5 @@
-import type { ISimpleCommand, IShellLayout } from '../common/index.ts';
-import { ShellConstants } from '../common/index.ts';
+import type { ISimpleCommand, IShellLayout } from './common/index.ts';
+import { ShellConstants } from './common/index.ts';
 
 interface IWordRead {
   value: string;
@@ -105,7 +105,7 @@ const unescapeBackticks = (opts: { text: string }): string =>
   opts.text.replace(/\\([\\`$])/g, '$1');
 
 /** How the shell readers read a word: quotes, escapes and the substitutions inside it. */
-export class ShellWordUtility {
+export class ShellWords {
   /** Remembers on `command` that `word` holds a `$` the line quoted or escaped. */
   static markLiteralDollar(opts: {
     command: ISimpleCommand;
@@ -227,9 +227,9 @@ export class ShellWordUtility {
       const arithmeticEnd = quote === "'" ? undefined : layout.ariths.get(index);
 
       if (arithmeticEnd !== undefined) {
-        ShellWordUtility.pushAll({
+        ShellWords.pushAll({
           target: nested,
-          items: ShellWordUtility.substitutionsIn({
+          items: ShellWords.substitutionsIn({
             text,
             from: index + 1,
             to: arithmeticEnd,

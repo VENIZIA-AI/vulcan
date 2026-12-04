@@ -1,6 +1,6 @@
 import type { ISimpleCommand, IShellCall } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
-import { ShellWordUtility } from './utilities/shell-word.utility.ts';
+import { ShellWords } from './shell-words.ts';
 
 /** The long options of a shell that take the next word as their value; every other long option is a switch. */
 const SHELL_LONG_VALUES = new Set(['--rcfile', '--init-file']);
@@ -441,7 +441,7 @@ export class ShellPrograms {
         continue;
       }
 
-      if (ShellWordUtility.isAssignment({ word }) || KEYWORDS.has(word)) {
+      if (ShellWords.isAssignment({ word }) || KEYWORDS.has(word)) {
         index += 1;
         continue;
       }

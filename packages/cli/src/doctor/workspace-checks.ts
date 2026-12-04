@@ -7,7 +7,7 @@ import { ProjectScaffold } from '../init/index.ts';
 import { ProjectPackages, WorkspacePackages, pathKeyOf } from '../config/index.ts';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
-import { DoctorCheckUtility } from './utilities/doctor-check.utility.ts';
+import { DoctorChecksBuilder } from './checks.ts';
 
 const hasStylePackage = (opts: { directory: string }): boolean => {
   const file = join(opts.directory, 'package.json');
@@ -55,7 +55,7 @@ const OXFMT_LOADED_ADVICE =
 const formatOwners = (opts: ICheckContext): string[] => [
   ...new Set([
     '.',
-    ...DoctorCheckUtility.listDirectories({ directory: join(opts.root, 'packages') }).map((name) =>
+    ...DoctorChecksBuilder.listDirectories({ directory: join(opts.root, 'packages') }).map((name) =>
       join('packages', name),
     ),
     ...ProjectPackages.resolve({ config: opts.config })
@@ -76,7 +76,7 @@ export class WorkspaceChecks {
     const owners = [
       ...new Set([
         '.',
-        ...DoctorCheckUtility.listDirectories({ directory: join(opts.root, 'packages') }).map(
+        ...DoctorChecksBuilder.listDirectories({ directory: join(opts.root, 'packages') }).map(
           (name) => join('packages', name),
         ),
         ...ProjectPackages.resolve({ config: opts.config }).map(
@@ -104,7 +104,7 @@ export class WorkspaceChecks {
         !hasStylePackage({ directory: join(opts.root, owner) })
       ) {
         violations.push(
-          DoctorCheckUtility.createViolation({
+          DoctorChecksBuilder.createViolation({
             check: DoctorChecks.STYLE,
             file: join(owner, 'package.json'),
             message: `add ${ProjectLayout.STYLE_PACKAGE} as a devDependency - here, or at the root`,
@@ -119,7 +119,7 @@ export class WorkspaceChecks {
           )
         ) {
           violations.push(
-            DoctorCheckUtility.createViolation({
+            DoctorChecksBuilder.createViolation({
               check: DoctorChecks.STYLE,
               file,
               message: `build on the shared style: import from ${ProjectLayout.STYLE_PACKAGE}`,
@@ -131,7 +131,7 @@ export class WorkspaceChecks {
 
     if (lintConfigs === 0 && !isRootDeclared) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.STYLE,
           file: 'package.json',
           message: `add ${ProjectLayout.STYLE_PACKAGE} as a devDependency`,
@@ -155,7 +155,7 @@ export class WorkspaceChecks {
       ProjectPackages.resolve({ config: opts.config }).length === 0
     ) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.SCAFFOLD,
           file: opts.configFile,
           message:
@@ -172,7 +172,7 @@ export class WorkspaceChecks {
       )
     ) {
       violations.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.SCAFFOLD,
           file: index,
           message: `still the scaffold - describe the project, then delete the ${ProjectLayout.SCAFFOLD_MARKER} line`,
@@ -202,7 +202,7 @@ export class WorkspaceChecks {
           side !== LayoutKeys.OTHER && !ProjectScaffold.coversFolder({ globs, folder }),
       )
       .map(({ side, folder }) =>
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.APPS,
           file: 'package.json',
           message: `layout.${side} '${folder}' is not in package.json workspaces - add '${folder}/*'`,
@@ -223,7 +223,7 @@ export class WorkspaceChecks {
         // A library lives where the project keeps libraries; it only has to be a workspace.
         if (!ProjectScaffold.coversFolder({ globs, folder: parent })) {
           violations.push(
-            DoctorCheckUtility.createViolation({
+            DoctorChecksBuilder.createViolation({
               check: DoctorChecks.APPS,
               file: opts.configFile,
               message: `package ${entry.dir} lives at ${entry.path}, which no workspace glob covers - add '${parent}/*' to workspaces`,
@@ -239,7 +239,7 @@ export class WorkspaceChecks {
         !otherNames.includes(entry.path)
       ) {
         violations.push(
-          DoctorCheckUtility.createViolation({
+          DoctorChecksBuilder.createViolation({
             check: DoctorChecks.APPS,
             file: opts.configFile,
             message: `package ${entry.dir} lives at ${entry.path}, outside every layout folder (${names.join(', ')})`,
@@ -283,7 +283,7 @@ export class WorkspaceChecks {
       text === undefined
         ? []
         : [
-            DoctorCheckUtility.createViolation({
+            DoctorChecksBuilder.createViolation({
               check: DoctorChecks.WORKSPACE_PACKAGES,
               file: opts.configFile,
               message: text,
@@ -307,7 +307,7 @@ export class WorkspaceChecks {
 
     if (!existsSync(bunfig)) {
       warnings.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.FORMAT,
           file: 'bunfig.toml',
           message: `missing - ${FMT_SECTION_ADVICE}`,
@@ -315,7 +315,7 @@ export class WorkspaceChecks {
       );
     } else if (!DoctorConstants.BUNFIG_FMT_SECTION.test(bunfigText)) {
       warnings.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.FORMAT,
           file: 'bunfig.toml',
           message: `no [fmt] section - ${FMT_SECTION_ADVICE}`,
@@ -323,7 +323,7 @@ export class WorkspaceChecks {
       );
     } else if (!DoctorConstants.BUNFIG_FMT_FLAVOR.test(bunfigText)) {
       warnings.push(
-        DoctorCheckUtility.createViolation({
+        DoctorChecksBuilder.createViolation({
           check: DoctorChecks.FORMAT,
           file: 'bunfig.toml',
           message: `[fmt] has no flavor = "oxfmt" - ${FMT_FLAVOR_ADVICE}`,
@@ -337,7 +337,7 @@ export class WorkspaceChecks {
 
       if (readScriptNames({ file: join(opts.root, manifest) })?.includes('fmt')) {
         warnings.push(
-          DoctorCheckUtility.createViolation({
+          DoctorChecksBuilder.createViolation({
             check: DoctorChecks.FORMAT,
             file: manifest,
             message:
@@ -355,7 +355,7 @@ export class WorkspaceChecks {
         )
       ) {
         warnings.push(
-          DoctorCheckUtility.createViolation({
+          DoctorChecksBuilder.createViolation({
             check: DoctorChecks.FORMAT,
             file: copy,
             message:
@@ -367,7 +367,7 @@ export class WorkspaceChecks {
       for (const file of DoctorConstants.OXFMT_AUTOLOADED_FILES) {
         if (existsSync(join(opts.root, owner, file))) {
           warnings.push(
-            DoctorCheckUtility.createViolation({
+            DoctorChecksBuilder.createViolation({
               check: DoctorChecks.FORMAT,
               file: join(owner, file),
               message: OXFMT_LOADED_ADVICE,
@@ -381,7 +381,7 @@ export class WorkspaceChecks {
           DoctorConstants.OXFMT_CONFIG_FILE.test(name),
         )) {
           warnings.push(
-            DoctorCheckUtility.createViolation({
+            DoctorChecksBuilder.createViolation({
               check: DoctorChecks.FORMAT,
               file: join(formatters, file),
               message:
