@@ -13,7 +13,6 @@ import { StatusMark } from './icons.tsx';
 const SOON_DAYS = 2;
 /** Up to this many steps a bar draws one segment each; more draw as one bar. */
 const SEGMENTS_MAX = 12;
-const TOKENS = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 });
 
 /** How far along, one segment a step: `done` of `total` filled. */
 const Segments = (props: { done: number; total: number }) => (
@@ -78,11 +77,11 @@ const Said = (props: { view: IFlowView }) => {
 };
 
 /** The state of a flow as a mark and a word, the same in every view. */
-const State = (props: { state: string }) => {
+const State = (props: { state: string; title?: string }) => {
   const { t } = useUi();
 
   return (
-    <span className={`state st-${props.state}`}>
+    <span className={`state st-${props.state}`} title={props.title}>
       <StatusMark state={props.state} />
       {t(BoardTables.STATE_TEXT[props.state])}
     </span>
@@ -299,24 +298,12 @@ export const CompactRow = (props: IRowProps) => {
   );
 };
 
-/** A token figure of the table: the total, and a second line under it; the full text is the title. Empty with no tokens. */
-const TokenCell = (props: { total: number | undefined; note: string }) =>
-  props.total === undefined ? (
-    <td className="num" />
-  ) : (
-    <td className="num t-tk" title={`${props.total.toLocaleString('en-US')}\n${props.note}`}>
-      {TOKENS.format(props.total)}
-      <small>{props.note}</small>
-    </td>
-  );
-
-/** One row of the table; a cell with nothing to say is empty. */
+/** One row of the table; a cell with nothing to say is empty. The holder and the age are in the title of the state. */
 export const TableRow = (props: IRowProps) => {
   const { t, now } = useUi();
   const { view } = props;
   const { flow } = view;
   const card = BoardCards.itemOf({ view });
-  const { tokens } = flow;
   const pick = usePick({ id: flow.id, selected: props.selected, onSelect: props.onSelect });
 
   return (
@@ -331,45 +318,19 @@ export const TableRow = (props: IRowProps) => {
           {BoardWork.isStale({ flow, now }) ? <Stale /> : null}
         </div>
       </td>
+      <td>
+        <State
+          state={flow.state}
+          title={`${t('it.holder')}: ${view.holder} · ${BoardWork.saidNote({ flow, now, t })}`}
+        />
+      </td>
       <td className="t-step">
         <Step view={view} />
       </td>
-      <td>
-        <State state={flow.state} />
-        <Said view={view} />
+      <td className="num">
+        {card.steps.total > 0 ? `${card.steps.done}/${card.steps.total}` : ''}
       </td>
-      <td>
-        <Who name={view.holder} />
-      </td>
-      <td>
-        {card.steps.total > 0 ? (
-          <span className="t-steps">
-            <Segments {...card.steps} />
-            <span className="num">{`${card.steps.done}/${card.steps.total}`}</span>
-          </span>
-        ) : null}
-      </td>
-      <td>{card.prs.length > 0 ? <PrList prs={card.prs} /> : null}</td>
-      <TokenCell
-        total={tokens === undefined ? undefined : BoardWork.readOf({ counts: tokens })}
-        note={
-          tokens === undefined
-            ? ''
-            : BoardWork.readNote({ counts: tokens, format: TOKENS.format, translate: t })
-        }
-      />
-      <TokenCell
-        total={tokens?.output}
-        note={
-          tokens === undefined
-            ? ''
-            : BoardWork.writtenNote({ counts: tokens, format: TOKENS.format, translate: t })
-        }
-      />
-      <td className="num">{flow.due ?? ''}</td>
-      <td>
-        <Updated view={view} />
-      </td>
+      <td className="t-pr">{card.prs.length > 0 ? <PrList prs={card.prs} /> : null}</td>
     </tr>
   );
 };

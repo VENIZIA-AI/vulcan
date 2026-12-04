@@ -227,3 +227,87 @@ describe('the dictionary', () => {
     expect(Object.entries(DICTIONARY.vi).filter(([key, text]) => key === text)).toEqual([]);
   });
 });
+
+describe('the flow an agent row names', () => {
+  const flowOf = (opts: { id: string; events: TBoardViewEvent[] }): IBoardFlow => ({
+    id: opts.id,
+    title: opts.id,
+    named: true,
+    state: 'done',
+    closed: true,
+    holder: 'Ana',
+    lastId: opts.events.at(-1)?.id ?? '',
+    ciRuns: 0,
+    reviewRounds: 0,
+    events: opts.events,
+  });
+
+  const rowOf = (opts: { flows: IBoardFlow[]; now: string }) => {
+    const board = data({ flows: opts.flows });
+    const [row] = BoardView.rowsOf({
+      data: board,
+      flows: BoardView.flowsOf({ data: board, showAll: false, lastSeen: opts.now }),
+      events: BoardView.eventsOf({ data: board, showAll: false }),
+      translate: en,
+      now: Date.parse(opts.now),
+    });
+
+    return row;
+  };
+
+  test('an agent whose newest line is in an old flow, outside the active gap, names no flow', () => {
+    const old = line({ id: 'o', flowId: 'F-106', ts: '2026-11-03T01:00:00.000Z' });
+
+    expect(
+      rowOf({ flows: [flowOf({ id: 'F-106', events: [old] })], now: '2026-11-03T12:00:00.000Z' })
+        ?.flow,
+    ).toBeNull();
+  });
+
+  test("a recent newest line names its flow, unless someone else wrote that flow's newest line", () => {
+    const mine = line({ id: 'm', flowId: 'F-7', ts: '2026-11-03T11:50:00.000Z' });
+    const theirs = line({ id: 't', flowId: 'F-7', actor: 'bo', ts: '2026-11-03T11:55:00.000Z' });
+    const now = '2026-11-03T12:00:00.000Z';
+
+    expect(rowOf({ flows: [flowOf({ id: 'F-7', events: [mine] })], now })?.flow).toBe('F-7');
+    expect(rowOf({ flows: [flowOf({ id: 'F-7', events: [mine, theirs] })], now })?.flow).toBeNull();
+  });
+});
+
+describe('the new lines by entry type', () => {
+  test('flow, note, decision, msg and review lines have their own type; the rest is other; the parts add up to the total', () => {
+    const kinds = ['flow', 'note', 'note', 'decision', 'msg', 'review', 'commit', 'ci'];
+    const events = kinds.map((kind, index) =>
+      line({ id: String(index), kind, ts: `2026-11-03T10:0${index}:00.000Z` }),
+    );
+    const old = line({ id: 'old', kind: 'note', ts: '2026-11-03T09:00:00.000Z' });
+    const flow: IBoardFlow = {
+      id: 'F-1',
+      title: 't',
+      named: true,
+      state: 'doing',
+      closed: false,
+      holder: 'ana',
+      lastId: '7',
+      ciRuns: 0,
+      reviewRounds: 0,
+      events: [old, ...events],
+    };
+    const board = data({ flows: [flow] });
+    const views = BoardView.flowsOf({
+      data: board,
+      showAll: false,
+      lastSeen: '2026-11-03T09:30:00.000Z',
+    });
+    const entries = BoardView.newByEntry({ views, lastSeen: '2026-11-03T09:30:00.000Z' });
+
+    expect(entries).toEqual([
+      { entryType: 'flows', count: 1 },
+      { entryType: 'notes', count: 2 },
+      { entryType: 'decisions', count: 1 },
+      { entryType: 'comments', count: 2 },
+      { entryType: 'other', count: 2 },
+    ]);
+    expect(entries.reduce((sum, entry) => sum + entry.count, 0)).toBe(views[0]?.newCount);
+  });
+});

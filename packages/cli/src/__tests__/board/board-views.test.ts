@@ -151,7 +151,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     expect(result.shortest).toBeGreaterThan(30);
   });
 
-  test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long holder leaves the columns fixed', async () => {
+  test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long current step leaves the columns fixed', async () => {
     const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
     const wide = {
       ...data,
@@ -203,7 +203,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
 
   for (const width of [1280, 1720, 2560]) {
     for (const dark of [false, true]) {
-      test(`the table at ${width} px, ${dark ? 'dark' : 'light'}: Order and Code stay while it scrolls sideways, the title has room`, async () => {
+      test(`the table at ${width} px, ${dark ? 'dark' : 'light'}: it does not scroll sideways, and the title has room`, async () => {
         const raw = await BrowserPage.measure<string>({
           html: BoardPage.render({ data }),
           width,
@@ -240,16 +240,10 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
           titles: boolean;
         } = JSON.parse(raw);
 
-        // Below 2560 px the table is wider than the pane. At 2560 px whether it scrolls depends on the machine's fonts.
-        if (width < 2560) {
-          expect(result.moved).toBeGreaterThan(0);
-        }
-
+        expect(result.moved).toBe(0);
         expect(result.titleWidth).toBeGreaterThanOrEqual(240);
         expect(result.titles).toBe(true);
-        expect(result.after.order).toBe(result.before.order);
-        expect(result.after.code).toBe(result.before.code);
-        expect(result.after.title).toBe(result.before.title - result.moved);
+        expect(result.after).toEqual(result.before);
       });
     }
 
@@ -267,7 +261,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
           ${WAIT}
           document.querySelector('[data-view="compact"]').click();
           await wait();
-          // The detail open, as when a person reads a flow: the work pane is then at its narrowest.
+          // The detail open, as when a person reads a flow: a drawer over the list, which keeps its width.
           document.querySelector('.c-line').click();
           await wait();
           const shown = (el) => el.offsetParent !== null;
@@ -310,7 +304,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
         sideways: number;
       } = JSON.parse(raw);
 
-      expect(result.narrow).toBe(width === 1280);
+      expect(result.narrow).toBe(false);
       expect(result.misplaced).toBe(0);
 
       expect(result.rows).toBeGreaterThan(0);
@@ -320,7 +314,7 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     });
   }
 
-  test('the table: twelve columns in order, a header click sorts with aria-sort, and j moves through its rows', async () => {
+  test('the table: seven columns in order, a header click sorts with aria-sort, and j moves through its rows', async () => {
     const result = await run<{
       headers: string[];
       rows: number;
@@ -364,15 +358,10 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
       'Order',
       'Code',
       'Title',
-      'Current step',
       'State',
-      'Holder',
+      'Current step',
       'Steps',
       'PR · CI',
-      'Read',
-      'Written',
-      'Due',
-      'Last update',
     ]);
     expect(result.rows).toBe(5);
     expect(result.before).toBeNull();
@@ -384,6 +373,77 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     expect(result.desc.ids).toEqual([...result.asc.ids].reverse());
     expect(result.picked).toBe(result.desc.ids[0]);
     expect(result.title.length).toBeGreaterThan(0);
+  });
+
+  test('at 1280 px the table does not scroll sideways, and the details drawer opens over it without moving it; Esc and a press outside close it', async () => {
+    const result = await run<Record<string, unknown>>({
+      width: 1280,
+      expression: `(async () => {
+        localStorage.clear();
+        ${WAIT}
+        document.querySelector('[data-view="table"]').click();
+        await wait();
+        const table = document.querySelector('.t-work');
+        const wrap = document.querySelector('.t-wrap');
+        const before = table.getBoundingClientRect().width;
+        const out = {
+          pageSideways: document.documentElement.scrollWidth > window.innerWidth + 1,
+          tableSideways: wrap.scrollWidth > wrap.clientWidth + 1,
+        };
+        document.querySelector('tbody tr.row').click();
+        await wait();
+        const detail = document.getElementById('detail');
+        out.open = !detail.hidden;
+        out.drawerWidth = Math.round(detail.getBoundingClientRect().width);
+        out.kept = table.getBoundingClientRect().width === before;
+        out.stateTitle = document.querySelector('tbody tr.row .state').title;
+        out.oneLine = [...document.querySelectorAll('tbody .state')].every((badge) => badge.getBoundingClientRect().height <= 24);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await wait();
+        out.afterEsc = detail.hidden;
+        document.querySelector('tbody tr.row').click();
+        await wait();
+        out.reopened = !document.getElementById('detail').hidden;
+        document.querySelector('header.bar').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await wait();
+        out.afterOutside = document.getElementById('detail').hidden;
+        out.errors = window.__errs;
+        localStorage.clear();
+        return JSON.stringify(out);
+      })()`,
+    });
+
+    expect(result).toEqual({
+      pageSideways: false,
+      tableSideways: false,
+      open: true,
+      drawerWidth: 440,
+      kept: true,
+      stateTitle: expect.stringContaining('Holder: '),
+      oneLine: true,
+      afterEsc: true,
+      reopened: true,
+      afterOutside: true,
+      errors: [],
+    });
+  });
+
+  test('the new-since chip names the new lines by entry type, label then number', async () => {
+    await run({
+      expression: `(() => { localStorage.setItem('board:acme:lastSeen', '2000-01-01T00:00:00.000Z'); return '{}'; })()`,
+    });
+
+    const result = await run<{ text: string }>({
+      expression: `(() => {
+        const text = document.getElementById('bSeen').innerText.replace(/\\s+/g, ' ').trim();
+        localStorage.clear();
+        return JSON.stringify({ text });
+      })()`,
+    });
+
+    expect(result.text).toMatch(
+      /^(Flows|Notes|Decisions|Comments|Other) \d+( · (Notes|Decisions|Comments|Other) \d+)* new since \d\d:\d\d$/,
+    );
   });
 
   test('the filters narrow every view the same way, and clear again', async () => {

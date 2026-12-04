@@ -182,6 +182,10 @@ const FlowDetail = (props: {
         <span>
           {t('it.holder')}: <span className="d-who">{view.holder}</span>
         </span>
+        <span>
+          {t('col.updated')}:{' '}
+          {BoardTime.ago({ iso: BoardWork.updatedAt({ view }), now, translate: t })}
+        </span>
       </div>
       <div className="d-state">
         <b className={`state st-${flow.state}`}>
@@ -191,9 +195,19 @@ const FlowDetail = (props: {
         <small>{BoardWork.saidNote({ flow, now, t })}</small>
         <span>{BoardWork.stepOf({ flow })?.text}</span>
       </div>
-      {flow.context || flow.apps ? (
+      {flow.why || flow.next || flow.context || flow.apps ? (
         <Section title={t('dt.whatItIs')}>
           {flow.context ? <p>{flow.context}</p> : null}
+          {flow.why ? (
+            <p>
+              <span className="k">{t('dt.why')}</span> {flow.why}
+            </p>
+          ) : null}
+          {flow.next ? (
+            <p>
+              <span className="k">{t('dt.next')}</span> {flow.next}
+            </p>
+          ) : null}
           {flow.apps ? (
             <div className="c-chips">
               {flow.apps.map((app) => (

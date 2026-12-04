@@ -113,13 +113,17 @@ export class BoardWorkColumns {
   static readonly TITLE = 'title';
   static readonly STEP = 'step';
   static readonly STATE = 'state';
-  static readonly HOLDER = 'holder';
   static readonly STEPS = 'steps';
   static readonly PR = 'pr';
-  static readonly READ = 'read';
-  static readonly WRITTEN = 'written';
-  static readonly DUE = 'due';
-  static readonly UPDATED = 'updated';
+}
+
+/** What a new line of the log is, for the count in the header; `OTHER` keeps the parts adding up to the total. */
+export class BoardEntryTypes {
+  static readonly FLOWS = 'flows';
+  static readonly NOTES = 'notes';
+  static readonly DECISIONS = 'decisions';
+  static readonly COMMENTS = 'comments';
+  static readonly OTHER = 'other';
 }
 
 /** The direction of a sorted column. */

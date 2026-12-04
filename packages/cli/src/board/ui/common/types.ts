@@ -2,6 +2,7 @@ import type { TConstValue } from '@venizia/vulcan-okf';
 import type { IBoardEvent, IBoardFlow } from '../../common/index.ts';
 import type {
   BoardAgentStatuses,
+  BoardEntryTypes,
   BoardLanguages,
   BoardLiveStates,
   BoardSortOrders,
@@ -19,6 +20,7 @@ export type TWorkView = TConstValue<typeof BoardWorkViews>;
 export type TWorkColumn = TConstValue<typeof BoardWorkColumns>;
 export type TSortOrder = TConstValue<typeof BoardSortOrders>;
 export type TAgentStatus = TConstValue<typeof BoardAgentStatuses>;
+export type TEntryType = TConstValue<typeof BoardEntryTypes>;
 export type TTranslate = (key: string) => string;
 
 /** A line as drawn. */

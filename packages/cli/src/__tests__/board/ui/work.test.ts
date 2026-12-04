@@ -179,36 +179,35 @@ describe('BoardWork.sortOf: the table order', () => {
   });
 
   test('a flow with nothing in the column is last, up and down', () => {
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'due', descending: false } }))).toEqual([
-      'F-3',
-      'F-2',
-      'F-10',
-    ]);
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'due', descending: true } }))).toEqual([
-      'F-2',
-      'F-3',
-      'F-10',
-    ]);
+    const stepped = [
+      viewOf(flowOf({ id: 'F-2', events: [event({ ts: at(1) })] })),
+      viewOf(flowOf({ id: 'F-3', steps: [], events: [event({ ts: at(2) })] })),
+      viewOf(
+        flowOf({
+          id: 'F-10',
+          steps: [{ text: 'one', done: true }],
+          events: [event({ ts: at(3) })],
+        }),
+      ),
+    ];
+
+    expect(
+      ids(BoardWork.sortOf({ views: stepped, sort: { column: 'steps', descending: false } })),
+    ).toEqual(['F-2', 'F-10', 'F-3']);
+    expect(
+      ids(BoardWork.sortOf({ views: stepped, sort: { column: 'steps', descending: true } })),
+    ).toEqual(['F-10', 'F-2', 'F-3']);
   });
 
-  test('read is input, cache reads and cache writes; written is output; each sorts on its own', () => {
-    const flow = flowOf({
-      id: 'F-1',
-      events: [event({ ts: at(1) })],
-      tokens: { input: 1, output: 2, cacheRead: 30, cacheWrite: 400, agents: [], models: [] },
-    });
-    const view = viewOf(flow);
-
-    expect(BoardWork.valueOf({ view, column: 'read' })).toBe(431);
-    expect(BoardWork.valueOf({ view, column: 'written' })).toBe(2);
+  test('read is input, cache reads and cache writes', () => {
+    expect(
+      BoardWork.readOf({ counts: { input: 1, output: 2, cacheRead: 30, cacheWrite: 400 } }),
+    ).toBe(431);
     expect(BoardWork.readOf({ counts: { input: 0, output: 5, cacheRead: 0, cacheWrite: 0 } })).toBe(
       0,
     );
     expect(
       BoardWork.cacheShareOf({ counts: { input: 0, output: 5, cacheRead: 0, cacheWrite: 0 } }),
-    ).toBeUndefined();
-    expect(
-      BoardWork.valueOf({ view: viewOf(flowOf({ id: 'F-2', events: [] })), column: 'read' }),
     ).toBeUndefined();
   });
 });
@@ -271,15 +270,6 @@ describe('BoardWork: the table order, more', () => {
     viewOf(flowOf({ id: 'F-4', state: 'waiting', holder: '', events: [event({ ts: at(3) })] })),
   ];
 
-  test('read sorts by its total; a flow with none is last', () => {
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'read', descending: true } }))).toEqual([
-      'F-3',
-      'F-1',
-      'F-2',
-      'F-4',
-    ]);
-  });
-
   test('state sorts by the order of the groups, and ties keep the default order', () => {
     expect(ids(BoardWork.sortOf({ views, sort: { column: 'state', descending: false } }))).toEqual([
       'F-3',
@@ -289,14 +279,6 @@ describe('BoardWork: the table order, more', () => {
     ]);
   });
 
-  test('an empty holder is last, up and down', () => {
-    for (const descending of [false, true]) {
-      expect(ids(BoardWork.sortOf({ views, sort: { column: 'holder', descending } })).at(-1)).toBe(
-        'F-4',
-      );
-    }
-  });
-
   test('a header click goes one way, the other way, then back to the default order', () => {
     const first = BoardWork.nextSort({ sort: undefined, column: 'code' });
     const second = BoardWork.nextSort({ sort: first, column: 'code' });
@@ -304,10 +286,6 @@ describe('BoardWork: the table order, more', () => {
     expect(first).toEqual({ column: 'code', descending: false });
     expect(second).toEqual({ column: 'code', descending: true });
     expect(BoardWork.nextSort({ sort: second, column: 'code' })).toBeUndefined();
-    expect(BoardWork.nextSort({ sort: undefined, column: 'updated' })).toEqual({
-      column: 'updated',
-      descending: true,
-    });
   });
 
   test('the kept sort reads back as itself, and anything else is the default order', () => {
