@@ -114,7 +114,7 @@ export class LocalClean {
           renameSync(moved, entry.path);
         } catch (restoreError) {
           return {
-            error: `${TextValue.messageOf({ error: restoreError })}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
+            error: `${error}; restoring failed: ${TextValue.messageOf({ error: restoreError })}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
           };
         }
 
