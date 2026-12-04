@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { TEnvironment, TLinkPassage } from './common/index.ts';
 import { ShellConstants } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The links one path may pass through before it is taken for a loop, as the system counts them. */
 const MAX_LINK_HOPS = 40;
@@ -11,7 +11,7 @@ const MAX_LINK_HOPS = 40;
 export class ShellPaths {
   /** The home folder of a user, read from the password file; `undefined` for a name it does not list. */
   private static homeOf(opts: { name: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         for (const line of readFileSync('/etc/passwd', 'utf8').split('\n')) {
           const fields = line.split(':');
@@ -23,7 +23,7 @@ export class ShellPaths {
 
         return undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
@@ -150,9 +150,12 @@ export class ShellPaths {
 
       // A link already on disk is followed where it points: it may lead to a link this line makes, and a link that points at
       // nothing yet, in the middle of a path, is where this line may make the folder it needs.
-      const target = FallbackUtility.of({
-        read: () => (lstatSync(current).isSymbolicLink() ? readlinkSync(current) : undefined),
-        otherwise: undefined,
+      const target = Fallback.of({
+        read: () =>
+          lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink() === true
+            ? readlinkSync(current)
+            : undefined,
+        orElse: undefined,
       });
 
       if (target === undefined) {

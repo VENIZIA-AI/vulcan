@@ -1,3 +1,4 @@
+import { JsonValue } from '../common/json.ts';
 import {
   closeSync,
   existsSync,
@@ -16,7 +17,7 @@ import { EventFlow } from './flow.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The four counts of one iteration or one message, and the thinking part of the output when the message says it. */
 interface ITokens {
@@ -243,7 +244,7 @@ export class UsageMeter {
       return false;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const value: unknown = JSON.parse(opts.line);
 
@@ -254,7 +255,7 @@ export class UsageMeter {
           value.forkedFrom === undefined
         );
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 
@@ -268,7 +269,7 @@ export class UsageMeter {
 
       for (const line of buffer.subarray(0, read).toString('utf8').split('\n')) {
         // A line cut by the end of the head is not JSON either: the next one is tried.
-        const found = FallbackUtility.of({
+        const found = Fallback.of({
           read: () => {
             const value: unknown = JSON.parse(line);
             const time =
@@ -282,7 +283,7 @@ export class UsageMeter {
 
             return undefined;
           },
-          otherwise: undefined,
+          orElse: undefined,
         });
 
         if (found !== undefined) {
@@ -306,7 +307,7 @@ export class UsageMeter {
       return undefined;
     }
 
-    const value = FallbackUtility.parseJson({ text: opts.line });
+    const value = JsonValue.parse({ text: opts.line });
 
     if (value === undefined) {
       return undefined;
@@ -615,7 +616,7 @@ export class UsageMeter {
 
   /** The `agentType` of a subagent's `.meta.json`, or `undefined`. */
   private static agentTypeOf(opts: { file: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const value: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
 
@@ -623,7 +624,7 @@ export class UsageMeter {
           ? value.agentType
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

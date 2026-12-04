@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const SESSION_FILE = /^[\w.-]+\.json$/;
 const SESSION_ID_SHORT = 8;
@@ -48,12 +48,12 @@ export class EventActor {
     const config = opts.env[EventConstants.CONFIG_DIR_ENV] ?? join(homedir(), '.claude');
     const directory = join(config, 'sessions');
 
-    const files = FallbackUtility.of({
+    const files = Fallback.of({
       read: () =>
         readdirSync(directory)
           .filter((name) => SESSION_FILE.test(name))
           .slice(0, MAX_SESSION_FILES),
-      otherwise: undefined,
+      orElse: undefined,
     });
 
     if (files === undefined) {
@@ -78,7 +78,7 @@ export class EventActor {
     file: string;
     sessionId: string;
   }): { name: string; alive: boolean; updatedAt: number }[] | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const entry: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
 
@@ -108,7 +108,7 @@ export class EventActor {
           },
         ];
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

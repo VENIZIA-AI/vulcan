@@ -15,7 +15,7 @@ import { RecordValue } from '../common/record.ts';
 import { OwnerConstants } from './constants.ts';
 import { ProfileSchema } from './schema.ts';
 import type { TProfile } from './schema.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 type TProfileRead = { ok: true; profile: TProfile | undefined } | { ok: false; error: string };
 
@@ -27,10 +27,7 @@ export class OwnerProfile {
   static linkedAt(opts: { root: string }): string | undefined {
     return [join(opts.root, OwnerConstants.PROFILE_FILE), join(opts.root, '.agents', 'local')].find(
       (path) => {
-        return FallbackUtility.of({
-          read: () => lstatSync(path).isSymbolicLink(),
-          otherwise: false,
-        });
+        return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
       },
     );
   }
@@ -105,7 +102,7 @@ export class OwnerProfile {
     kept: Record<string, unknown>;
     dropped: string[];
   } {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const file: unknown = JSON.parse(
           readFileSync(join(opts.root, OwnerConstants.PROFILE_FILE), 'utf8'),
@@ -129,7 +126,7 @@ export class OwnerProfile {
           dropped: checked.filter((item) => !item.isValid).map((item) => item.key),
         };
       },
-      otherwise: { kept: {}, dropped: [] },
+      orElse: { kept: {}, dropped: [] },
     });
   }
 

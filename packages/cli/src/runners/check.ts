@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { ProjectGuards } from '../hooks/project-guards.ts';
 import { RunnerScan } from '../hooks/runner-scan.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** One command in a tracked file that runs a package fetched by name. */
 export interface IRunnerFinding {
@@ -72,12 +72,12 @@ export class RunnersCheck {
       return false;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () =>
         /^released:/m.test(
           readFileSync(join(opts.root, `${version[1] ?? ''}${version[2]}`, 'log.md'), 'utf8'),
         ),
-      otherwise: false,
+      orElse: false,
     });
   }
 

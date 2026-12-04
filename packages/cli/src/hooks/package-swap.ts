@@ -6,7 +6,7 @@ import { PackageRunners } from './package-runners.ts';
 import { ShellFolders } from './shell-folders.ts';
 import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const NAME = '@venizia/vulcan';
 const RULE = 'V-S-05';
@@ -49,13 +49,13 @@ export class PackageSwap {
 
   /** The `name` of the package.json in a folder, or `undefined` when there is none to read. */
   private static nameOfFolder(opts: { folder: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const parsed: unknown = JSON.parse(readFileSync(join(opts.folder, 'package.json'), 'utf8'));
 
         return isRecord(parsed) && typeof parsed['name'] === 'string' ? parsed['name'] : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
@@ -67,7 +67,7 @@ export class PackageSwap {
       return true;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const real = realpathSync(full);
         let folder = opts.base;
@@ -92,7 +92,7 @@ export class PackageSwap {
           folder = parent;
         }
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 

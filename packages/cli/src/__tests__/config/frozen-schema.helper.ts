@@ -32,7 +32,7 @@ import {
   PackageTypes,
   TemplatePlaceholders,
 } from '../../config/common/index.ts';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 const KIND = z.custom<TPrivateValueKind>(
   (value) => typeof value === 'string' && PrivateValueKinds.isValid(value),
@@ -134,9 +134,9 @@ const INDEX_PUBLIC_KEY = z.string().refine(
 );
 
 const compiles = (value: string): boolean => {
-  return FallbackUtility.of({
+  return Fallback.of({
     read: () => new RegExp(value) instanceof RegExp,
-    otherwise: false,
+    orElse: false,
   });
 };
 

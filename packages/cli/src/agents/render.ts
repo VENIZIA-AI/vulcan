@@ -1,7 +1,7 @@
+import { JsonValue } from '../common/index.ts';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { RemoveOutcomes } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 const CODEX_BLOCK_START = '# vulcan:atlas:start';
 const CODEX_BLOCK_END = '# vulcan:atlas:end';
@@ -121,7 +121,7 @@ export class McpConfig {
     let document: Record<string, unknown> = {};
 
     if (opts.text !== undefined) {
-      const parsed = FallbackUtility.parseJson({ text: opts.text });
+      const parsed = JsonValue.parse({ text: opts.text });
 
       if (parsed === undefined) {
         return { ok: false, reason: 'not valid JSON' };
@@ -203,7 +203,7 @@ export class McpConfig {
    * nothing else is left in it; an entry of another shape is the user's and is reported, not removed.
    */
   static removeEntry(opts: { text: string; key: string }): TRemoveResult {
-    const document = FallbackUtility.parseJson({ text: opts.text });
+    const document = JsonValue.parse({ text: opts.text });
 
     if (document === undefined) {
       return { ok: false, reason: 'not valid JSON - left untouched' };

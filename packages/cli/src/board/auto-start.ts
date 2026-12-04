@@ -8,7 +8,7 @@ import { EventSettings } from '../events/settings.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { BoardFlags, BoardServe } from './common/index.ts';
 import type { TAutoStart } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** What answers on the port: a VULCAN board, another program, or nothing. */
 type TPortState = 'board' | 'other' | 'free';
@@ -72,7 +72,7 @@ export class BoardAutoStart {
       return 'running';
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         mkdirSync(folder, { recursive: true });
 
@@ -111,7 +111,7 @@ export class BoardAutoStart {
 
         return 'started';
       },
-      otherwise: 'failed',
+      orElse: 'failed',
     });
   }
 }

@@ -1,3 +1,4 @@
+import { JsonValue } from '../common/json.ts';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
@@ -20,7 +21,6 @@ import type {
   TEventStatus,
 } from './common/index.ts';
 import { EventText } from './text.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 const ID_TIME_WIDTH = 9;
 const ID_RANDOM_BYTES = 4;
@@ -403,7 +403,7 @@ export class EventLog {
 
   /** One line as an event, or `undefined` when it is not the shape this writes. */
   static parse(opts: { line: string }): IEvent | undefined {
-    const value = FallbackUtility.parseJson({ text: opts.line });
+    const value = JsonValue.parse({ text: opts.line });
 
     if (value === undefined) {
       return undefined;

@@ -9,7 +9,7 @@ import { EventSettings } from '../events/settings.ts';
 import { GuardDecisions } from './common/index.ts';
 import type { IGitHit } from './common/index.ts';
 import { GitActivity } from './git-activity.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /**
  * V-P-13, held by the git guard: in a project that logs events, `git commit`, `gh pr create` and `glab mr create` are
@@ -34,7 +34,7 @@ export class FlowGuard {
     now?: number;
   }): IGitHit[] {
     // A log that cannot be read is no hit, never a deny: V-P-13 must not block git on a broken log.
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const settings = EventSettings.read({ root: opts.root });
 
@@ -96,7 +96,7 @@ export class FlowGuard {
           },
         ];
       },
-      otherwise: [],
+      orElse: [],
     });
   }
 

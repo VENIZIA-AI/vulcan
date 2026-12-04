@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { EventConstants } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
@@ -80,7 +80,7 @@ export class EventFlow {
       return undefined;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         if (statSync(path).isDirectory()) {
           return path;
@@ -94,14 +94,14 @@ export class EventFlow {
             ? target
             : resolve(opts.directory, target);
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
   private static headOf(opts: { gitdir: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => HEAD_REF.exec(readFileSync(join(opts.gitdir, 'HEAD'), 'utf8'))?.[1],
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 }

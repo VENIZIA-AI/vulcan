@@ -5,7 +5,7 @@ import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEventSettings } from './common/index.ts';
 import { EventRetention } from './retention.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** Where the log is and whether the Claude Code hooks write it: the `events` block of the manifest `vulcan project sync` wrote. */
 export class EventSettings {
@@ -40,7 +40,7 @@ export class EventSettings {
    */
   static localDir(opts: { root: string }): string | undefined {
     for (const name of [EventConstants.LOCAL_FILE, EventConstants.LEGACY_LOCAL_FILE]) {
-      const found = FallbackUtility.of({
+      const found = Fallback.of({
         read: () => {
           const file: unknown = JSON.parse(readFileSync(join(opts.root, name), 'utf8'));
           const board = RecordValue.isRecord(file) ? file.board : undefined;
@@ -61,7 +61,7 @@ export class EventSettings {
 
           return undefined;
         },
-        otherwise: undefined,
+        orElse: undefined,
       });
 
       if (found !== undefined) {
@@ -79,7 +79,7 @@ export class EventSettings {
       return { log: false };
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'));
         const block = RecordValue.isRecord(manifest) ? manifest.events : undefined;
@@ -109,13 +109,13 @@ export class EventSettings {
             : {}),
         };
       },
-      otherwise: { log: false },
+      orElse: { log: false },
     });
   }
 
   /** The project's flow key from the manifest, or `undefined` when it is missing or is not a key. Never throws. */
   static keyOf(opts: { root: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const manifest: unknown = JSON.parse(
           readFileSync(join(opts.root, EventConstants.MANIFEST_FILE), 'utf8'),
@@ -125,7 +125,7 @@ export class EventSettings {
 
         return ProjectKey.parse({ value: key });
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

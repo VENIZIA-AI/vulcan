@@ -4,7 +4,7 @@ import { EventConstants } from '../events/common/index.ts';
 import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
 import type { IBoardEvent } from './common/index.ts';
 import { BoardGithub } from './github.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const text = RecordValue.textOf;
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);
@@ -66,7 +66,7 @@ export class BoardGitlab {
     let path = scp?.[2] ?? '';
 
     if (scp === null) {
-      const parsed = FallbackUtility.of({ read: () => new URL(opts.url), otherwise: undefined });
+      const parsed = Fallback.of({ read: () => new URL(opts.url), orElse: undefined });
 
       if (parsed === undefined) {
         return undefined;
@@ -111,9 +111,9 @@ export class BoardGitlab {
       return { problem: (result.stderr ?? '').trim().split('\n')[0] || 'glab failed' };
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => ({ data: JSON.parse(result.stdout) }),
-      otherwise: { problem: 'glab did not answer with JSON' },
+      orElse: { problem: 'glab did not answer with JSON' },
     });
   }
 

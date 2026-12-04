@@ -12,7 +12,7 @@ import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { DoctorCheckUtility } from './utilities/doctor-check.utility.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The checks of the settings of the config: the event log, the board, the project key and the shipped layers. */
 export class SettingsChecks {
@@ -46,13 +46,13 @@ export class SettingsChecks {
         return 'is not a folder';
       }
 
-      return FallbackUtility.of({
+      return Fallback.of({
         read: () => {
           accessSync(dir, constants.W_OK);
 
           return undefined;
         },
-        otherwise: 'is not writable by this user',
+        orElse: 'is not writable by this user',
       });
     })();
 

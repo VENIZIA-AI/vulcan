@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /**
  * A time per session, kept in a small private file of a folder of the events folder and named by the actor, for what
@@ -19,13 +19,13 @@ import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 export class SessionMark {
   /** The time in the actor's file, or `undefined` when there is none or it cannot be read. */
   static read(opts: { dir: string; folder: string; actor: string }): number | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const time = Number(readFileSync(SessionMark.fileOf(opts), 'utf8'));
 
         return Number.isFinite(time) ? time : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
@@ -43,16 +43,21 @@ export class SessionMark {
   static prune(opts: { dir: string; folder: string; now: number }): void {
     const folder = join(opts.dir, opts.folder);
 
-    FallbackUtility.attempt({
-      run: () => {
+    Fallback.of({
+      read: () => {
         for (const name of readdirSync(folder)) {
           const path = join(folder, name);
+          const stat = statSync(path, { throwIfNoEntry: false });
 
-          if (opts.now - statSync(path).mtimeMs > EventConstants.STALE_REMINDER_KEEP_MS) {
+          if (
+            stat !== undefined &&
+            opts.now - stat.mtimeMs > EventConstants.STALE_REMINDER_KEEP_MS
+          ) {
             unlinkSync(path);
           }
         }
       },
+      orElse: undefined,
     });
   }
 

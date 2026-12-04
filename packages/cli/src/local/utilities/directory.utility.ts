@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 /** The entries git keeps at the top of a repository that has no work tree, whatever its folder is called. */
 const BARE_REPOSITORY_ENTRIES = ['HEAD', 'objects', 'refs'];
@@ -26,9 +26,9 @@ export class DirectoryUtility {
     const folder = dirname(opts.path);
     const answer =
       opts.known.get(folder) ??
-      FallbackUtility.of({
+      Fallback.of({
         read: () => DirectoryUtility.isRepository({ names: readdirSync(folder) }),
-        otherwise: true,
+        orElse: true,
       });
 
     opts.known.set(folder, answer);
@@ -42,62 +42,60 @@ export class DirectoryUtility {
    */
   static holdsRepository(opts: { path: string; budget?: { left: number } }): boolean {
     const budget = opts.budget ?? { left: DirectoryUtility.LOOK_LIMIT };
+    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
     // What cannot be read cannot be judged: it stays.
-    return FallbackUtility.of({
-      read: () => {
-        if (!lstatSync(opts.path).isDirectory()) {
-          return false;
-        }
+    if (stat === undefined) {
+      return true;
+    }
 
-        const names = readdirSync(opts.path);
+    if (stat.isDirectory() === false) {
+      return false;
+    }
 
-        if (DirectoryUtility.isRepository({ names })) {
-          return true;
-        }
+    const names = Fallback.of({ read: () => readdirSync(opts.path), orElse: undefined });
 
-        for (const name of names) {
-          budget.left -= 1;
+    if (names === undefined || DirectoryUtility.isRepository({ names })) {
+      return true;
+    }
 
-          if (budget.left < 0) {
-            return true;
-          }
+    for (const name of names) {
+      budget.left -= 1;
 
-          if (
-            name !== 'node_modules' &&
-            DirectoryUtility.holdsRepository({ path: join(opts.path, name), budget })
-          ) {
-            return true;
-          }
-        }
+      if (budget.left < 0) {
+        return true;
+      }
 
-        return false;
-      },
-      otherwise: true,
-    });
+      if (
+        name !== 'node_modules' &&
+        DirectoryUtility.holdsRepository({ path: join(opts.path, name), budget })
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /** An empty folder or a link. One that cannot be read is neither. */
   static isEmptyOrLink(opts: { path: string }): boolean {
-    return FallbackUtility.of({
-      read: () => {
-        const stat = lstatSync(opts.path);
+    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
-        return stat.isSymbolicLink() || (stat.isDirectory() && readdirSync(opts.path).length === 0);
-      },
-      otherwise: false,
-    });
+    if (stat?.isSymbolicLink() === true) {
+      return true;
+    }
+
+    if (stat?.isDirectory() !== true) {
+      return false;
+    }
+
+    return Fallback.of({ read: () => readdirSync(opts.path).length === 0, orElse: false });
   }
 
   /** A directory that is really one: not a link, not a file. */
   static isReal(opts: { path: string }): boolean {
-    return FallbackUtility.of({
-      read: () => {
-        const stat = lstatSync(opts.path);
+    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
-        return stat.isDirectory() && !stat.isSymbolicLink();
-      },
-      otherwise: false,
-    });
+    return stat?.isDirectory() === true && stat.isSymbolicLink() === false;
   }
 }

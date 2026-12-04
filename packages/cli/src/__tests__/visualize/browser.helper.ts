@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve as resolvePath } from 'node:path';
 import { RepoTmp } from '@venizia/dev-configs/testing';
 import { ProjectTmp } from '../../hooks/project-tmp.ts';
 import { BrowserSocket } from '../../local/browser-socket.ts';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 /** What a measuring run is asked: the page text, the width of the window, and the colour scheme. */
 export interface IBrowserRun {
@@ -368,7 +368,7 @@ export class BrowserPage {
    * `undefined` when there is no link, or it points anywhere but a scratch folder directly in `short`.
    */
   static scratchOf(opts: { profile: string; short: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const target = readlinkSync(join(opts.profile, 'SingletonSocket'));
         const folder = dirname(resolvePath(opts.profile, target));
@@ -377,7 +377,7 @@ export class BrowserPage {
           ? folder
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

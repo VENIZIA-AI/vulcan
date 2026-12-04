@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TThemeSource } from './constants.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** What a project (or one spec) says about its colour: the colour it is known by, and two optional helpers. */
 export interface IThemeInput {
@@ -411,7 +411,7 @@ export class ProjectTheme {
    * manifest is a small file inside the project, so nothing else is read.
    */
   private static readSmallFile(opts: { directory: string; name: string }): string | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const file = join(opts.directory, opts.name);
         const folder = lstatSync(opts.directory);
@@ -423,7 +423,7 @@ export class ProjectTheme {
           ? readFileSync(file, 'utf8')
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

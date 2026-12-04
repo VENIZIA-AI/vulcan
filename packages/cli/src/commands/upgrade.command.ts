@@ -5,7 +5,7 @@ import { ExitCodes, JsonValue, PACKAGE_NAME, UpgradeFlags } from '../common/inde
 import type { ICommandContext } from '../common/index.ts';
 import { CreateConstants } from '../create/common/index.ts';
 import { SubProcess } from '../create/process.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** `latest` is the stable channel: never a prerelease. */
 const DEFAULT_TARGET = 'latest';
@@ -28,7 +28,7 @@ const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): TNullable<stri
 
 /** The `latest` and `next` tags of a registry answer, or undefined when it is not an object of versions. */
 const parseDistTags = (opts: { text: string }): IDistTags | undefined => {
-  const parsed = FallbackUtility.parseJson({ text: opts.text });
+  const parsed = JsonValue.parse({ text: opts.text });
 
   if (parsed === undefined) {
     return undefined;
@@ -88,7 +88,7 @@ const readInstalledVersion = (opts: { cwd: string }): string | undefined => {
     return undefined;
   }
 
-  return FallbackUtility.of({
+  return Fallback.of({
     read: () => {
       const version = JsonValue.readProperty({
         value: JSON.parse(readFileSync(file, 'utf8')),
@@ -97,7 +97,7 @@ const readInstalledVersion = (opts: { cwd: string }): string | undefined => {
 
       return typeof version === 'string' ? version : undefined;
     },
-    otherwise: undefined,
+    orElse: undefined,
   });
 };
 

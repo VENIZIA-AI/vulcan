@@ -2,7 +2,7 @@ import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PresetPath } from '../create/common/preset-path.ts';
 import { BoardConstants } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The `board.logo` file: which paths the config accepts and the one place that reads the file. */
 export class BoardLogo {
@@ -25,7 +25,7 @@ export class BoardLogo {
       return undefined;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const real = realpathSync(join(opts.root, opts.path));
 
@@ -45,7 +45,7 @@ export class BoardLogo {
           ? `data:image/svg+xml;base64,${svg.toString('base64')}`
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 }

@@ -10,7 +10,7 @@ import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardLogo } from './logo.ts';
 import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 export interface IBoardSettings {
   title: string;
@@ -171,10 +171,10 @@ export class BoardSettings {
 
   /** `resolve` for the project at `root`: its manifest, the git user (read by `readGitUser`, by default from git), and the logo file. */
   static read(opts: { root: string; readGitUser?: () => string | undefined }): IBoardSettings {
-    const manifest = FallbackUtility.of({
+    const manifest = Fallback.of({
       read: (): unknown =>
         JSON.parse(readFileSync(join(opts.root, BoardConstants.MANIFEST_FILE), 'utf8')),
-      otherwise: {},
+      orElse: {},
     });
 
     const own = LocalSettings.read({ root: opts.root }).boardAgents;

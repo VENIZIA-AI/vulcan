@@ -15,7 +15,7 @@ import { JsonValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
 import { PresetSchemaChecks } from './preset-schema-checks.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const PresetSchema = z
   .object({
@@ -87,9 +87,9 @@ export class Preset {
       return undefined;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => UTF8.decode(opts.content),
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

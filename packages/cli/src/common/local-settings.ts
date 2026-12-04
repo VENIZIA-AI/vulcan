@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { AgentConstants } from '../agents/common/constants.ts';
 import { LayoutFolder } from './layout-folder.ts';
 import { RecordValue } from './record.ts';
-import { FallbackUtility } from './utilities/fallback.utility.ts';
+import { Fallback } from './fallback.ts';
 
 /**
  * The config keys a person may set for this checkout in the profile, `.agents/local/profile.json`: `common.local.tmp`, `board.page.agents` and
@@ -34,7 +34,7 @@ export class LocalSettings {
     boardAgents?: unknown;
     autoStart?: boolean;
   } {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const file: unknown = JSON.parse(readFileSync(join(opts.root, opts.file), 'utf8'));
         const common = RecordValue.isRecord(file) ? file['common'] : undefined;
@@ -69,7 +69,7 @@ export class LocalSettings {
           ...(typeof autoStart === 'boolean' ? { autoStart } : {}),
         };
       },
-      otherwise: {},
+      orElse: {},
     });
   }
 }

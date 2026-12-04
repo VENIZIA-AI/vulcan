@@ -1,7 +1,7 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { RecordValue } from './record.ts';
-import { FallbackUtility } from './utilities/fallback.utility.ts';
+import { Fallback } from './fallback.ts';
 import { TextValue } from './text.ts';
 
 export class ProjectFileReader {
@@ -12,13 +12,13 @@ export class ProjectFileReader {
 
   /** The object a JSON file holds; undefined, silently, when it cannot be read or holds anything else. */
   static jsonObject(opts: { file: string }): Record<string, unknown> | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const value: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
 
         return RecordValue.isRecord(value) ? value : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
