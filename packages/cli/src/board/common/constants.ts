@@ -85,6 +85,8 @@ export class BoardServe {
    */
   static readonly IDENTITY_HEADER = 'x-vulcan-board';
   static readonly ROOT_HEADER = 'x-vulcan-board-root';
+  /** The first release whose board sends `ROOT_HEADER` and answers a stop. */
+  static readonly STOP_SINCE = '0.5.0-18';
   /** The header a stop request must carry; a browser page cannot set it cross-origin, and the board answers no CORS. */
   static readonly STOP_HEADER = 'x-vulcan-board-stop';
   static readonly STOP_PATH = '/__vulcan/stop';

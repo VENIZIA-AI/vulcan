@@ -32,6 +32,9 @@ interface IBoardServerOptions {
 
 interface IBoardServerRun {
   server: Server<undefined>;
+  /** Resolved when `stop` has closed the server, by a signal or by the stop route: `serve` waits on it so its process ends. */
+  closed: Promise<void>;
+  close: () => void;
   /** The real path of the project root the board serves: a stop request names it. */
   root: string;
   token: string;
@@ -129,7 +132,7 @@ export class BoardServer {
   /** Starts the server on `port`; when it is busy, on a free one, unless `strictPort` (an explicit `--port`) makes that an error. */
   static async start(
     opts: IBoardServerOptions,
-  ): Promise<{ url: string; fallback: string; note?: string }> {
+  ): Promise<{ url: string; fallback: string; note?: string; closed: Promise<void> }> {
     await BoardServer.stop();
 
     const token = randomBytes(BoardServe.TOKEN_BYTES).toString('hex');
@@ -175,9 +178,12 @@ export class BoardServer {
       note = `port ${opts.port} is busy: using ${server.port}`;
     }
 
+    const ended = Promise.withResolvers<void>();
     const run: IBoardServerRun = {
       server,
       root: opts.root,
+      closed: ended.promise,
+      close: ended.resolve,
       token,
       clients: new Set(),
       latest: BoardServer.frameOf({ data: opts.collect(), max }),
@@ -222,6 +228,7 @@ export class BoardServer {
       url: run.url,
       fallback: `http://${BoardServe.HOST}:${server.port}${path}`,
       ...(note === undefined ? {} : { note }),
+      closed: run.closed,
     };
   }
 
@@ -296,7 +303,11 @@ export class BoardServer {
       client.close();
     }
 
-    await run.server.stop(true);
+    try {
+      await run.server.stop(true);
+    } finally {
+      run.close();
+    }
   }
 
   /** Both sides are hashed, so the comparison is over 32 bytes each whatever the token text is, multibyte included. */

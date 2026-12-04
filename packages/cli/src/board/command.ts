@@ -245,9 +245,10 @@ export class BoardCommand {
     };
 
     const port = args.port === undefined ? BoardServe.DEFAULT_PORT : Number(args.port);
+    let closed: Promise<void>;
 
     try {
-      const { url, fallback, note } = await BoardServer.start({
+      const started = await BoardServer.start({
         port,
         strictPort: args.port !== undefined,
         dir: opts.dir,
@@ -257,6 +258,9 @@ export class BoardCommand {
         tokens: BoardCommand.tokensOf({ root: opts.root }),
         openFolder: ProjectTmp.projectOf({ root: opts.root }),
       });
+      const { url, fallback, note } = started;
+
+      closed = started.closed;
 
       if (note !== undefined) {
         process.stderr.write(`board: ${note}\n`);
@@ -282,10 +286,15 @@ export class BoardCommand {
       return ExitCodes.FAILURE;
     }
 
-    await new Promise<void>((done) => {
-      process.once('SIGINT', () => done());
-      process.once('SIGTERM', () => done());
-    });
+    // A stop request closes the server without a signal: the process ends then too, or it would live on with no port.
+    const signal = Promise.withResolvers<void>();
+    const onSignal = (): void => signal.resolve();
+
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+    await Promise.race([signal.promise, closed]);
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
     await BoardServer.stop();
 
     return ExitCodes.OK;

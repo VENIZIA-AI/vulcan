@@ -1,10 +1,10 @@
-import { VULCAN_VERSION } from '../../common/paths.ts';
 import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardRoutes, BoardServe } from '../../board/common/index.ts';
 import { BoardServer } from '../../board/server.ts';
+import { VULCAN_VERSION } from '../../common/paths.ts';
 import { EventLog } from '../../events/log.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { line, sampleLines } from './log-lines.helper.ts';
@@ -19,6 +19,7 @@ beforeEach(() => {
 afterAll(removeProjects);
 afterEach(() => BoardServer.stop());
 
+const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 const TOKEN = 'a'.repeat(32);
 const PORT = 4317;
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
@@ -774,19 +775,51 @@ describe('vulcan board serve', () => {
 
     expect(good.status).toBe(200);
 
+    // Free means another listener can bind the port, not only that a request fails.
     let freed = false;
 
-    for (let at = 0; at < 40; at += 1) {
+    for (let at = 0; at < 40 && !freed; at += 1) {
       try {
-        await fetch(server.url);
-        await Bun.sleep(50);
-      } catch {
+        Bun.listen({ hostname: '127.0.0.1', port: Number(port), socket: { data() {} } }).stop(true);
         freed = true;
-        break;
+      } catch {
+        await Bun.sleep(50);
       }
     }
 
     expect(freed).toBe(true);
+  });
+
+  test('a stop request ends the real vulcan board serve process, not only its server', async () => {
+    const { root } = projectWithLog();
+    const child = Bun.spawn({
+      cmd: [process.execPath, CLI, 'board', 'serve', '--port', '0', '--no-github'],
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    try {
+      const reader = child.stdout.getReader();
+      const first = await Promise.race([reader.read(), Bun.sleep(10_000).then(() => undefined)]);
+      const url = new TextDecoder().decode(first?.value).trim();
+
+      reader.releaseLock();
+      expect(url).toContain('?t=');
+
+      const stop = await fetch(`http://127.0.0.1:${new URL(url).port}${BoardServe.STOP_PATH}`, {
+        method: 'POST',
+        headers: { 'x-vulcan-board-stop': '1' },
+      });
+
+      expect(stop.status).toBe(200);
+
+      const code = await Promise.race([child.exited, Bun.sleep(5000).then(() => 'alive')]);
+
+      expect(code).toBe(0);
+    } finally {
+      child.kill();
+    }
   });
 
   test('stop closes the port', async () => {
