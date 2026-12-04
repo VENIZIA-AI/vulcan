@@ -221,10 +221,14 @@ export class BoardWork {
           : steps.filter((step) => step.done).length / steps.length;
       }
 
-      default: {
+      case 'pr': {
         return BoardAgentInfo.prsOf({ events: opts.view.evs })
           .map((pr) => BoardAgentInfo.labelOf({ pr }))
           .at(0);
+      }
+
+      default: {
+        return undefined;
       }
     }
   }

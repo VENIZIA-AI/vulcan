@@ -170,13 +170,13 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
         document.querySelector('[data-view="table"]').click();
         await wait();
         const cells = [...document.querySelectorAll('.t-work td.c-id')];
-        const holder = document.querySelector('.t-work th:nth-child(5)');
-        const before = holder.getBoundingClientRect().width;
-        document.querySelector('.t-work tbody tr td:nth-child(5)').append(' a-holder-name-much-longer-than-its-column-can-show');
+        const step = document.querySelector('.t-work th:nth-child(5)');
+        const before = step.getBoundingClientRect().width;
+        document.querySelector('.t-work tbody tr td:nth-child(5)').append(' a-current-step-much-longer-than-its-column-can-show');
         await wait();
-        const holderKept = holder.getBoundingClientRect().width === before;
+        const stepKept = step.getBoundingClientRect().width === before;
         localStorage.clear();
-        return JSON.stringify({ holderKept, cells: cells.map((cell) => ({
+        return JSON.stringify({ stepKept, cells: cells.map((cell) => ({
           text: cell.textContent,
           title: cell.title,
           clipped: cell.scrollWidth > cell.clientWidth,
@@ -185,14 +185,14 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     });
     const {
       cells,
-      holderKept,
+      stepKept,
     }: {
       cells: { text: string; title: string; clipped: boolean }[];
-      holderKept: boolean;
+      stepKept: boolean;
     } = JSON.parse(raw);
 
     expect(cells.length).toBe(longIds.length);
-    expect(holderKept).toBe(true);
+    expect(stepKept).toBe(true);
 
     for (const cell of cells) {
       expect(longIds).toContain(cell.text);
@@ -201,9 +201,9 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
     }
   });
 
-  for (const width of [1280, 1720, 2560]) {
+  for (const width of [960, 1280, 1720, 2560]) {
     for (const dark of [false, true]) {
-      test(`the table at ${width} px, ${dark ? 'dark' : 'light'}: it does not scroll sideways, and the title has room`, async () => {
+      test(`the table at ${width} px, ${dark ? 'dark' : 'light'}: the title has room, and below 1280 px the table scrolls sideways with Order and Code staying`, async () => {
         const raw = await BrowserPage.measure<string>({
           html: BoardPage.render({ data }),
           width,
@@ -240,13 +240,23 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
           titles: boolean;
         } = JSON.parse(raw);
 
-        expect(result.moved).toBe(0);
         expect(result.titleWidth).toBeGreaterThanOrEqual(240);
         expect(result.titles).toBe(true);
-        expect(result.after).toEqual(result.before);
+        expect(result.after.order).toBe(result.before.order);
+        expect(result.after.code).toBe(result.before.code);
+        expect(result.after.title).toBe(result.before.title - result.moved);
+
+        // From 1280 px the table fits its pane; a narrower window keeps the title wide and scrolls.
+        if (width < 1280) {
+          expect(result.moved).toBeGreaterThan(0);
+        } else {
+          expect(result.moved).toBe(0);
+        }
       });
     }
+  }
 
+  for (const width of [1280, 1720, 2560]) {
     test(`the compact view at ${width} px: nothing overlaps, every title shows and the list does not scroll sideways`, async () => {
       const long = {
         ...data,
@@ -390,17 +400,26 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
           pageSideways: document.documentElement.scrollWidth > window.innerWidth + 1,
           tableSideways: wrap.scrollWidth > wrap.clientWidth + 1,
         };
-        document.querySelector('tbody tr.row').click();
+        const row = document.querySelector('tbody tr.row');
+        row.focus();
+        row.click();
         await wait();
         const detail = document.getElementById('detail');
         out.open = !detail.hidden;
+        const other = document.querySelectorAll('tbody tr.row')[1];
+        other.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        other.click();
+        await wait();
+        out.keptByRow = !detail.hidden;
         out.drawerWidth = Math.round(detail.getBoundingClientRect().width);
         out.kept = table.getBoundingClientRect().width === before;
         out.stateTitle = document.querySelector('tbody tr.row .state').title;
         out.oneLine = [...document.querySelectorAll('tbody .state')].every((badge) => badge.getBoundingClientRect().height <= 24);
+        detail.querySelector('.c-x').focus();
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await wait();
         out.afterEsc = detail.hidden;
+        out.focusBack = document.activeElement === row;
         document.querySelector('tbody tr.row').click();
         await wait();
         out.reopened = !document.getElementById('detail').hidden;
@@ -417,11 +436,13 @@ describe.skipIf(!hasBrowser)('the work items as cards, compact lines or a table'
       pageSideways: false,
       tableSideways: false,
       open: true,
+      keptByRow: true,
       drawerWidth: 440,
       kept: true,
       stateTitle: expect.stringContaining('Holder: '),
       oneLine: true,
       afterEsc: true,
+      focusBack: true,
       reopened: true,
       afterOutside: true,
       errors: [],

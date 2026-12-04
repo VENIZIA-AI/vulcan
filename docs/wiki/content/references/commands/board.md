@@ -170,7 +170,7 @@ The heading of a flow is its title, from the newest `flow` line of that flow (`v
 
 Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
 
-### The detail pane
+### The detail drawer
 
 The drawer opens when you pick a flow or an agent, and closes with the cross, `Esc` or a click outside it. From the top, the pane of a flow shows:
 
@@ -201,7 +201,7 @@ Two panes and a drawer. On the left, **Agents**: the **Details** button in its h
 A card shows:
 
 - the state
-- what it is working on: a flow it holds, else the flow it wrote the newest line of within the last half hour; nothing otherwise
+- what it is working on, while it is working: a flow it holds, else the flow it wrote the newest line of within the last half hour; nothing otherwise
 - its **Latest** line
 - the newest message it sent when that is not the latest line (a message shows once, under its sender)
 - its open pull requests

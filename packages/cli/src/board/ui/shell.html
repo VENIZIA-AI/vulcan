@@ -902,6 +902,8 @@
         font-size: 13px;
         /* how far the Code column stays from the left: the width of the Order column */
         --order-width: 64px;
+        /* The fixed columns and 240 px of title: a narrower pane scrolls the table sideways, Order and Code staying. */
+        min-width: 950px;
       }
       .w-order {
         width: var(--order-width);
@@ -1908,10 +1910,6 @@
       @media (max-width: 640px) {
         :root {
           --control: 36px;
-        }
-        /* On a phone the table keeps its columns and scrolls sideways in its frame, Order and Code staying. */
-        .t-work {
-          min-width: 760px;
         }
         .bar {
           position: sticky;

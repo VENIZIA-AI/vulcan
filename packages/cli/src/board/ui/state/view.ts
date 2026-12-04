@@ -1,6 +1,6 @@
 import { EventActorNames } from '../../../events/common/actor-names.ts';
 import type { IBoardAgent, IBoardData, IBoardEvent, IBoardFlow } from '../../common/index.ts';
-import { BoardConstants, BoardSources } from '../../common/index.ts';
+import { BoardConstants, BoardKinds, BoardSources } from '../../common/index.ts';
 import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
 import type {
   IAgentRow,
@@ -9,14 +9,15 @@ import type {
   IFlowView,
   TTranslate,
 } from '../common/types.ts';
+import { BoardTime } from './time.ts';
 
 /** The entry type of a line by its kind; a kind not named here is `OTHER`. */
 const ENTRY_TYPES: Record<string, TEntryType> = {
-  flow: BoardEntryTypes.FLOWS,
-  note: BoardEntryTypes.NOTES,
-  decision: BoardEntryTypes.DECISIONS,
-  msg: BoardEntryTypes.COMMENTS,
-  review: BoardEntryTypes.COMMENTS,
+  [BoardKinds.FLOW]: BoardEntryTypes.FLOWS,
+  [BoardKinds.NOTE]: BoardEntryTypes.NOTES,
+  [BoardKinds.DECISION]: BoardEntryTypes.DECISIONS,
+  [BoardKinds.MSG]: BoardEntryTypes.COMMENTS,
+  [BoardKinds.REVIEW]: BoardEntryTypes.COMMENTS,
 };
 /** The order the header names them in. */
 const ENTRY_ORDER: TEntryType[] = [
@@ -26,7 +27,6 @@ const ENTRY_ORDER: TEntryType[] = [
   BoardEntryTypes.COMMENTS,
   BoardEntryTypes.OTHER,
 ];
-import { BoardTime } from './time.ts';
 
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {

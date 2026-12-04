@@ -113,7 +113,7 @@ export class BoardFold {
       // A flow line with no steps, or no order, keeps those of the newest one before it that has them.
       const steps = last?.steps ?? titles.findLast((event) => event.steps !== undefined)?.steps;
       const order = last?.order ?? titles.findLast((event) => event.order !== undefined)?.order;
-      // The reason and the next step too: `flow set --next` writes a line without the reason, which must not drop it.
+      // The reason and the next step too: a line from `vulcan event --type flow` or an earlier release can leave them out.
       const why = last?.why ?? titles.findLast((event) => event.why !== undefined)?.why;
       const next = last?.next ?? titles.findLast((event) => event.next !== undefined)?.next;
       const named =

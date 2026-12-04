@@ -321,7 +321,12 @@ export const TableRow = (props: IRowProps) => {
       <td>
         <State
           state={flow.state}
-          title={`${t('it.holder')}: ${view.holder} · ${BoardWork.saidNote({ flow, now, t })}`}
+          title={[
+            view.holder ? `${t('it.holder')}: ${view.holder}` : '',
+            BoardWork.saidNote({ flow, now, t }),
+          ]
+            .filter((part) => part !== '')
+            .join(' · ')}
         />
       </td>
       <td className="t-step">

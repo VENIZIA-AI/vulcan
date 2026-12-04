@@ -367,7 +367,7 @@ const AgentDetail = (props: {
 
 export type TDetail = { kind: 'flow'; id: string } | { kind: 'agent'; name: string };
 
-/** The right pane: the flow or the agent that was picked; it opens on a pick and closes with ✕ or Esc. */
+/** The drawer over the work items: the flow or the agent that was picked; it opens on a pick and closes with ✕, Esc or a press outside it. */
 export const Detail = (props: {
   detail: TDetail | null;
   views: IFlowView[];

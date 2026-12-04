@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IBoardData } from '../../common/index.ts';
 import { BoardLanguages, BoardTables } from '../common/constants.ts';
 import type { TBoardLanguage, TSwitch, TTheme, TWorkView } from '../common/types.ts';
@@ -144,6 +144,29 @@ export const App = (props: { data: IBoardData }) => {
   useEffect(() => {
     BoardStorage.set({ key: `${prefix}lastSeen`, value: lastSeen });
   }, [prefix, lastSeen]);
+
+  const opener = useRef<Element | null>(null);
+
+  // Focus stays where it is when the drawer opens, so j and k keep moving through the rows; when the drawer closes
+  // with the focus inside it, the focus goes back to what opened it.
+  useEffect(() => {
+    if (shown) {
+      opener.current = document.activeElement;
+
+      return;
+    }
+
+    const at = document.activeElement;
+
+    if (
+      (at === null || at === document.body || at.closest('#detail') !== null) &&
+      opener.current instanceof HTMLElement
+    ) {
+      opener.current.focus();
+    }
+
+    opener.current = null;
+  }, [shown]);
 
   useEffect(() => {
     if (!shown) {
