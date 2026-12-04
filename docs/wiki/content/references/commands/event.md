@@ -289,7 +289,7 @@ A line carries `flowId` when a flow id is found, in this order:
 2. `Flow: <id>` in the first line of a sent message
 3. a flow id segment in the name of the checked-out branch (`feature/VULZ-ACME-12-events-log`)
 
-The branch is read from `.git/HEAD` without starting git. For a pull request, put `Flow: <id>` in the body and pass `--flow <id>` to `event add --type pr`. Only `vulcan event add` checks that the flow exists. A branch that names an unknown one gives a line with no flow. The hooks log what they read and never block.
+The branch is read from `.git/HEAD` without starting git. For a pull request, name the branch with the flow id and pass `--flow <id>` to `event add --type pr`. Only `vulcan event add` checks that the flow exists. A branch that names an unknown one gives a line with no flow. The hooks log what they read and never block.
 
 A flow id is `VULZ-<key>-<number>`: the key is the project's `project.key`, and VULCAN gives the number. Lines written before that, with `F-12`, are not rewritten. The board shows them as `VULZ-<key>-12`, and `--flow F-12` and `--flow VULZ-ACME-12` name the same flow.
 

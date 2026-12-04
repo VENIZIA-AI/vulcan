@@ -139,7 +139,7 @@ Process rules establish reading requirements, design review gates, scope boundar
   - Enforced by: SOFT
   - Only in a project that logs events (`board.events.log` on); otherwise skip this rule
   - Work that belongs to a flow starts with `vulcan flow add` (no `--flow`), in the owner's language
-  - Every other line of the flow carries the id VULCAN printed (`flow set <id>`, `Flow: <id>` in a commit or pull request body, the branch name); never type an id by hand
+  - Every other line of the flow carries the id VULCAN printed (`flow set <id>`, the branch name, `vulcan event --flow <id>`); never type an id by hand
   - The state of a flow is what you state, never a guess: `vulcan flow set <id> todo|doing|waiting|ask|done|dropped`
     - state `doing` before you work on it
     - state `ask --next "<question>"` when you wait for the owner, then record the answer
