@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, mkdirSync, openSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { request } from 'node:http';
-import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { LocalSettings } from '../common/local-settings.ts';
@@ -28,11 +27,12 @@ const KEPT_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'USER', 'LOGNAME', 'SHELL', 
 
 /**
  * `board.serve.autoStart` (in the person's own `.agents/local/profile.json`) at the start of a session: with the event log on
- * and nothing answering on the board's port, `vulcan board serve --port <port>` is started as a detached process of the
- * project's own install (never a lookup on `PATH`) with a trimmed environment, its output going to
- * `.agents/tmp/board-serve.log`. An explicit `--port` makes a busy port an error, so a second start (two sessions at
- * once) exits and leaves no board on another port. Another program on the port is not touched: one line says so. It never
- * waits for the board and never throws.
+ * and a VULCAN board of this project at the running version answering on the port, nothing is started. A board of this
+ * project at an older version is asked to stop over the header-guarded stop endpoint, and a new `vulcan board serve --port
+ * <port>` (a detached process of the project's own install, never a lookup on `PATH`, a trimmed environment, its output in
+ * `.agents/tmp/board-serve.log`) starts when the port frees; the hook waits up to a few seconds for that. A board of
+ * another project, an old board that cannot be stopped, and another program on the port are left as they are: one line
+ * says so. It never throws.
  */
 export class BoardAutoStart {
   /** Whether this machine asks for it (`board.serve.autoStart` of the local file) and the manifest has the event log on. Never throws. */
@@ -44,7 +44,7 @@ export class BoardAutoStart {
   }
 
   /** What answers on the board's port: a refused connection is `free`; a VULCAN board names its version and project. */
-  static probe(opts: { port: number }): Promise<IProbe> {
+  static probe(opts: { port: number; root: string; version: string }): Promise<IProbe> {
     return new Promise((done) => {
       const call = request(
         { host: BoardServe.HOST, port: opts.port, path: BoardServe.PAGE_PATH, method: 'GET' },
@@ -52,21 +52,31 @@ export class BoardAutoStart {
           response.resume();
 
           const version = response.headers[BoardServe.IDENTITY_HEADER];
-          const root = response.headers[BoardServe.ROOT_HEADER];
 
-          if (typeof version !== 'string' || typeof root !== 'string') {
+          if (typeof version !== 'string') {
             done({ state: 'other' });
 
             return;
           }
 
+          const root = response.headers[BoardServe.ROOT_HEADER];
+
+          // A board of the releases before the root header is a VULCAN board this session cannot stop or keep: stale.
+          if (typeof root !== 'string') {
+            done({ state: 'stale', version });
+
+            return;
+          }
+
+          // The project comes first: several projects share a port, and another project's board is never touched.
+          if (root !== opts.root) {
+            done({ state: 'occupied', version, root });
+
+            return;
+          }
+
           done({
-            state:
-              version === VULCAN_VERSION
-                ? 'board'
-                : root === BoardAutoStart.root
-                  ? 'stale'
-                  : 'occupied',
+            state: version === opts.version ? 'board' : 'stale',
             version,
             root,
           });
@@ -84,8 +94,8 @@ export class BoardAutoStart {
     });
   }
 
-  /** Asks the board on `port` to stop; `stopped` on 200, `absent` on 404 (an older VULCAN has no stop endpoint), else `refused`. */
-  static stop(opts: { port: number }): Promise<'stopped' | 'absent' | 'refused'> {
+  /** Asks the board on `port` to stop; `stopped` on 200, `refused` on any other answer or a connection that fails. */
+  static stop(opts: { port: number }): Promise<'stopped' | 'refused'> {
     return new Promise((done) => {
       const call = request(
         {
@@ -97,13 +107,7 @@ export class BoardAutoStart {
         },
         (response) => {
           response.resume();
-          done(
-            response.statusCode === 200
-              ? 'stopped'
-              : response.statusCode === 404
-                ? 'absent'
-                : 'refused',
-          );
+          done(response.statusCode === 200 ? 'stopped' : 'refused');
         },
       );
 
@@ -116,19 +120,17 @@ export class BoardAutoStart {
     });
   }
 
-  /** Waits for the port to free, or answers `false` when something still holds it after `BoardServe.STOP_MS`. */
-  static async waitFree(opts: { port: number }): Promise<boolean> {
+  /**
+   * Waits for the port to free, or for a board of this project at the running version (another session's start won the
+   * race) to answer. `false` when anything else still holds it after `BoardServe.STOP_MS`.
+   */
+  static async waitFree(opts: { port: number; root: string; version: string }): Promise<boolean> {
     const began = Date.now();
 
     while (Date.now() - began < BoardServe.STOP_MS) {
-      const probe = await BoardAutoStart.probe({ port: opts.port });
+      const probe = await BoardAutoStart.probe(opts);
 
-      if (probe.state === 'free') {
-        return true;
-      }
-
-      if (probe.state === 'board') {
-        // Another session's start won the race: its board serves this project at the new version.
+      if (probe.state === 'free' || probe.state === 'board') {
         return true;
       }
 
@@ -138,60 +140,87 @@ export class BoardAutoStart {
     return false;
   }
 
-  /** The real path of the project root, set by `tick` before anything probes: the root header is compared against it. */
-  private static root = '';
-
   static async tick(opts: { root: string; port?: number }): Promise<TAutoStart> {
     if (!BoardAutoStart.isOn({ root: opts.root })) {
       return 'off';
     }
 
-    BoardAutoStart.root = realpathSync(opts.root);
-
+    const root = realpathSync(opts.root);
     const port = opts.port ?? BoardServe.DEFAULT_PORT;
     const folder = ProjectTmp.projectOf({ root: opts.root });
-    const probe = await BoardAutoStart.probe({ port });
+    const probe = await BoardAutoStart.probe({ port, root, version: VULCAN_VERSION });
 
     if (probe.state === 'board') {
       return 'running';
     }
 
     if (probe.state === 'occupied') {
-      return 'running';
+      const note = `vulcan: [session-start] port ${port} holds a VULCAN board of version ${probe.version} of another project (${probe.root}), so no board was started`;
+
+      return Fallback.of({
+        read: () => {
+          mkdirSync(folder, { recursive: true });
+          appendFileSync(join(folder, BoardServe.AUTO_LOG), `${note}\n`, { mode: 0o600 });
+          StderrLogger.note(note);
+
+          return 'occupied';
+        },
+        orElse: 'occupied',
+      });
     }
 
     if (probe.state === 'stale') {
       const stopped = await BoardAutoStart.stop({ port });
 
+      // A refused or reset stop may mean another session's start already won, or an old board that cannot be stopped:
+      // probe once more before reporting.
       if (stopped !== 'stopped') {
-        const note =
-          stopped === 'absent'
-            ? `vulcan: [session-start] port ${port} holds a VULCAN board of version ${probe.version}; this session runs ${VULCAN_VERSION}: stop the old board by hand, and the next session starts its own`
-            : `vulcan: [session-start] port ${port} holds a VULCAN board of version ${probe.version} that did not answer a stop: stop it by hand`;
+        const again = await BoardAutoStart.probe({ port, root, version: VULCAN_VERSION });
 
-        return Fallback.of({
-          read: () => {
-            mkdirSync(folder, { recursive: true });
-            appendFileSync(join(folder, BoardServe.AUTO_LOG), `${note}\n`, { mode: 0o600 });
-            StderrLogger.note(note);
+        if (again.state === 'free') {
+          // Fall through to the start below.
+        } else if (again.state === 'board') {
+          return 'running';
+        } else {
+          const note =
+            again.state === 'stale'
+              ? `vulcan: [session-start] port ${port} holds a VULCAN board of version ${again.version}; this session runs ${VULCAN_VERSION}: stop the old board by hand (its process is the one running vulcan board serve), and the next session starts its own`
+              : `vulcan: [session-start] port ${port} holds a VULCAN board of version ${probe.version} that did not answer a stop: stop it by hand`;
 
-            return 'stale';
-          },
-          orElse: 'stale',
-        });
-      }
+          return Fallback.of({
+            read: () => {
+              mkdirSync(folder, { recursive: true });
+              appendFileSync(join(folder, BoardServe.AUTO_LOG), `${note}\n`, { mode: 0o600 });
+              StderrLogger.note(note);
 
-      // The winner of a race with another session's start serves the same project at the new version.
-      const freed = await BoardAutoStart.waitFree({ port });
+              return 'stale';
+            },
+            orElse: 'stale',
+          });
+        }
+      } else {
+        const freed = await BoardAutoStart.waitFree({ port, root, version: VULCAN_VERSION });
 
-      if (!freed) {
-        return 'stale';
-      }
+        if (!freed) {
+          const note = `vulcan: [session-start] port ${port} still holds a VULCAN board of version ${probe.version} after a stop: stop it by hand`;
 
-      const again = await BoardAutoStart.probe({ port });
+          return Fallback.of({
+            read: () => {
+              mkdirSync(folder, { recursive: true });
+              appendFileSync(join(folder, BoardServe.AUTO_LOG), `${note}\n`, { mode: 0o600 });
+              StderrLogger.note(note);
 
-      if (again.state === 'board') {
-        return 'running';
+              return 'stale';
+            },
+            orElse: 'stale',
+          });
+        }
+
+        const again = await BoardAutoStart.probe({ port, root, version: VULCAN_VERSION });
+
+        if (again.state === 'board') {
+          return 'running';
+        }
       }
     }
 

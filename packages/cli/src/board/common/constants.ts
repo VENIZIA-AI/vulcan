@@ -80,9 +80,8 @@ export class BoardServe {
   static readonly DEFAULT_PORT = 4317;
   /**
    * Every refusal of the server carries these headers, so a probe can tell a VULCAN board from another listener, name
-   * its version and its project, without a token. The identity value is the running CLI's version, read lazily (the
-   * events hook loads this file, and a version read at import would break it where no package.json sits above): the
-   * root header is the real path of the project root the board serves.
+   * its version and its project, without a token. The identity value is the running CLI's version, and the root header
+   * is the real path of the project root the board serves.
    */
   static readonly IDENTITY_HEADER = 'x-vulcan-board';
   static readonly ROOT_HEADER = 'x-vulcan-board-root';
@@ -204,6 +203,7 @@ export class AutoStartOutcomes {
   static readonly STARTED = 'started';
   static readonly FOREIGN = 'foreign';
   static readonly STALE = 'stale';
+  static readonly OCCUPIED = 'occupied';
   static readonly FAILED = 'failed';
 }
 

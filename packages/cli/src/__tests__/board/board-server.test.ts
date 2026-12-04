@@ -3,7 +3,7 @@ import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:tes
 import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
-import { BoardServe } from '../../board/common/index.ts';
+import { BoardRoutes, BoardServe } from '../../board/common/index.ts';
 import { BoardServer } from '../../board/server.ts';
 import { EventLog } from '../../events/log.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -29,6 +29,7 @@ const check = (opts: {
   host?: string | null;
   origin?: string | null;
   token?: string | null;
+  stopHeader?: boolean;
 }) =>
   BoardServer.check({
     method: opts.method ?? 'GET',
@@ -38,6 +39,7 @@ const check = (opts: {
     port: PORT,
     token: TOKEN,
     hostname: HOSTNAME,
+    ...(opts.stopHeader === undefined ? {} : { stopHeader: opts.stopHeader }),
   });
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -134,6 +136,20 @@ describe('BoardServer.check: who may read the board', () => {
   test('only GET: anything else is 405, after the checks that never leak a route', () => {
     expect(check({ method: 'POST' })).toEqual({ status: 405 });
     expect(check({ method: 'POST', token: null })).toEqual({ status: 403 });
+  });
+
+  test('the stop route answers a POST with its header, and 403 without it, before the token is read', () => {
+    expect(check({ method: 'POST', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 200,
+      route: BoardRoutes.STOP,
+    });
+    expect(check({ method: 'POST', path: BoardServe.STOP_PATH })).toEqual({ status: 403 });
+    expect(check({ method: 'GET', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 403,
+    });
+    expect(check({ method: 'OPTIONS', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 403,
+    });
   });
 
   test('an unknown route is 404, and only for a caller that passed the checks', () => {
@@ -733,6 +749,44 @@ describe('vulcan board serve', () => {
     expect(bare.status).toBe(403);
     expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
     expect(bare.headers.get('x-vulcan-board-root')).toBe(realpathSync(root));
+  });
+
+  test('the stop endpoint: 200 with the header frees the port; 403 without it, and no CORS header anywhere', async () => {
+    const { root, dir } = projectWithLog();
+    const server = await startOn({ root, dir, port: 0 });
+    const port = new URL(server.url).port;
+    const stopUrl = `http://127.0.0.1:${port}${BoardServe.STOP_PATH}`;
+
+    const bare = await fetch(stopUrl, { method: 'POST' });
+    expect(bare.status).toBe(403);
+    expect(bare.headers.get('access-control-allow-origin')).toBeNull();
+
+    const get = await fetch(stopUrl, { headers: { 'x-vulcan-board-stop': '1' } });
+    expect(get.status).toBe(403);
+
+    const options = await fetch(stopUrl, { method: 'OPTIONS' });
+    expect(options.status).toBe(403);
+
+    const good = await fetch(stopUrl, {
+      method: 'POST',
+      headers: { 'x-vulcan-board-stop': '1' },
+    });
+
+    expect(good.status).toBe(200);
+
+    let freed = false;
+
+    for (let at = 0; at < 40; at += 1) {
+      try {
+        await fetch(server.url);
+        await Bun.sleep(50);
+      } catch {
+        freed = true;
+        break;
+      }
+    }
+
+    expect(freed).toBe(true);
   });
 
   test('stop closes the port', async () => {

@@ -1,13 +1,13 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'bun';
 import { BoardRoutes, BoardServe } from './common/index.ts';
-import { VULCAN_VERSION } from '../common/paths.ts';
 import type { IThemeTokens } from '../theme/index.ts';
 import type { IBoardData, TBoardRoute } from './common/index.ts';
 import { BoardOpenFile } from './open-file.ts';
 import { BoardPage } from './page.ts';
 import { BoardWatch } from './watch.ts';
 import { TextValue } from '../common/text.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 
 interface IBoardServerOptions {
   port: number;
@@ -148,7 +148,6 @@ export class BoardServer {
             hostname,
             collect: opts.collect,
             tokens: opts.tokens,
-            root: opts.root,
           }),
         error: (error) => {
           process.stderr.write(`board: a request failed: ${error.message}\n`);
@@ -355,7 +354,6 @@ export class BoardServer {
     hostname: string;
     collect: () => IBoardData;
     tokens?: IThemeTokens;
-    root: string;
   }): Response {
     const { request, server, token } = opts;
     const verdict = BoardServer.check({
@@ -392,9 +390,12 @@ export class BoardServer {
     }
 
     if (verdict.route === BoardRoutes.STOP) {
-      BoardServer.stop().catch((error: unknown) => {
-        process.stderr.write(`board: a stop request failed: ${TextValue.messageOf({ error })}\n`);
-      });
+      // The 200 goes out before the server closes: a stop that closes first resets the caller's connection.
+      setTimeout(() => {
+        BoardServer.stop().catch((error: unknown) => {
+          process.stderr.write(`board: a stop request failed: ${TextValue.messageOf({ error })}\n`);
+        });
+      }, 0);
 
       return new Response(null, { status: 200 });
     }
