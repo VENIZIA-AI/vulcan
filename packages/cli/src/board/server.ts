@@ -7,9 +7,12 @@ import { BoardOpenFile } from './open-file.ts';
 import { BoardPage } from './page.ts';
 import { BoardWatch } from './watch.ts';
 import { TextValue } from '../common/text.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 
 interface IBoardServerOptions {
   port: number;
+  /** The real path of the project root the board serves, named on every refusal. */
+  root: string;
   /** With an explicit `--port`, a busy port is an error and not a fallback to another one. */
   strictPort?: boolean;
   /** The name of the address; default `BoardServe.DEFAULT_HOSTNAME`. The server still listens on 127.0.0.1 only. */
@@ -29,6 +32,11 @@ interface IBoardServerOptions {
 
 interface IBoardServerRun {
   server: Server<undefined>;
+  /** Resolved when `stop` has closed the server, by a signal or by the stop route: `serve` waits on it so its process ends. */
+  closed: Promise<void>;
+  close: () => void;
+  /** The real path of the project root the board serves. */
+  root: string;
   token: string;
   clients: Set<ReadableStreamDefaultController<Uint8Array>>;
   latest: string;
@@ -75,6 +83,8 @@ export class BoardServer {
     port: number;
     token: string;
     hostname: string;
+    /** Whether the request carries `x-vulcan-board-stop: 1`; only a stop request reads it. */
+    stopHeader?: boolean;
   }): { status: number; route?: TBoardRoute } {
     const names = [
       `127.0.0.1:${opts.port}`,
@@ -93,6 +103,12 @@ export class BoardServer {
     }
 
     const url = new URL(opts.url);
+
+    if (url.pathname === BoardServe.STOP_PATH) {
+      return opts.method === 'POST' && opts.stopHeader === true
+        ? { status: 200, route: BoardRoutes.STOP }
+        : { status: 403 };
+    }
 
     const given = url.searchParams.get(BoardServe.TOKEN_PARAM);
 
@@ -116,7 +132,7 @@ export class BoardServer {
   /** Starts the server on `port`; when it is busy, on a free one, unless `strictPort` (an explicit `--port`) makes that an error. */
   static async start(
     opts: IBoardServerOptions,
-  ): Promise<{ url: string; fallback: string; note?: string }> {
+  ): Promise<{ url: string; fallback: string; note?: string; closed: Promise<void> }> {
     await BoardServer.stop();
 
     const token = randomBytes(BoardServe.TOKEN_BYTES).toString('hex');
@@ -162,8 +178,12 @@ export class BoardServer {
       note = `port ${opts.port} is busy: using ${server.port}`;
     }
 
+    const ended = Promise.withResolvers<void>();
     const run: IBoardServerRun = {
       server,
+      root: opts.root,
+      closed: ended.promise,
+      close: ended.resolve,
       token,
       clients: new Set(),
       latest: BoardServer.frameOf({ data: opts.collect(), max }),
@@ -208,6 +228,7 @@ export class BoardServer {
       url: run.url,
       fallback: `http://${BoardServe.HOST}:${server.port}${path}`,
       ...(note === undefined ? {} : { note }),
+      closed: run.closed,
     };
   }
 
@@ -282,7 +303,11 @@ export class BoardServer {
       client.close();
     }
 
-    await run.server.stop(true);
+    try {
+      await run.server.stop(true);
+    } finally {
+      run.close();
+    }
   }
 
   /** Both sides are hashed, so the comparison is over 32 bytes each whatever the token text is, multibyte included. */
@@ -350,6 +375,7 @@ export class BoardServer {
       port: server.port ?? 0,
       token,
       hostname: opts.hostname,
+      stopHeader: request.headers.get(BoardServe.STOP_HEADER) === '1',
     });
 
     if (verdict.route !== undefined) {
@@ -374,9 +400,23 @@ export class BoardServer {
       return BoardServer.openStream({ request, server });
     }
 
+    if (verdict.route === BoardRoutes.STOP) {
+      // The 200 goes out before the server closes: a stop that closes first resets the caller's connection.
+      setTimeout(() => {
+        BoardServer.stop().catch((error: unknown) => {
+          process.stderr.write(`board: a stop request failed: ${TextValue.messageOf({ error })}\n`);
+        });
+      }, 0);
+
+      return new Response(null, { status: 200 });
+    }
+
     return new Response(null, {
       status: verdict.status,
-      headers: { [BoardServe.IDENTITY_HEADER]: BoardServe.IDENTITY_VALUE },
+      headers: {
+        [BoardServe.IDENTITY_HEADER]: VULCAN_VERSION,
+        [BoardServe.ROOT_HEADER]: encodeURI(BoardServer.run?.root ?? ''),
+      },
     });
   }
 

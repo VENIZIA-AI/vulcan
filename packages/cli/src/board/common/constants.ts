@@ -64,6 +64,7 @@ export class BoardFlags {
 export class BoardRoutes {
   static readonly PAGE = 'page';
   static readonly STREAM = 'stream';
+  static readonly STOP = 'stop';
 }
 
 /** `vulcan board serve`: where it listens and how much it keeps open. */
@@ -77,9 +78,20 @@ export class BoardServe {
     /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.localhost$/;
 
   static readonly DEFAULT_PORT = 4317;
-  /** Every refusal of the server carries this header, so a probe can tell a VULCAN board from another listener without a token. */
+  /**
+   * Every refusal of the server carries these headers, so a probe can tell a VULCAN board from another listener, name
+   * its version and its project, without a token. The identity value is the running CLI's version, and the root header
+   * is the real path of the project root the board serves, through `encodeURI`: a header value holds Latin-1 only.
+   */
   static readonly IDENTITY_HEADER = 'x-vulcan-board';
-  static readonly IDENTITY_VALUE = '1';
+  static readonly ROOT_HEADER = 'x-vulcan-board-root';
+  /** The first release whose board sends `ROOT_HEADER` and answers a stop. */
+  static readonly STOP_SINCE = '0.5.0-18';
+  /** The header a stop request must carry; a browser page cannot set it cross-origin, and the board answers no CORS. */
+  static readonly STOP_HEADER = 'x-vulcan-board-stop';
+  static readonly STOP_PATH = '/__vulcan/stop';
+  /** How long replacing a board of another version waits for the port to free after a stop. */
+  static readonly STOP_MS = 2000;
   /** How long the session start waits for something to answer on the port before it starts the board. */
   static readonly PROBE_MS = 300;
   /** The file, under the project's temp folder, that takes the output of a board started by the session. */
@@ -192,7 +204,28 @@ export class AutoStartOutcomes {
   static readonly RUNNING = 'running';
   static readonly STARTED = 'started';
   static readonly FOREIGN = 'foreign';
+  static readonly STALE = 'stale';
+  static readonly OCCUPIED = 'occupied';
   static readonly FAILED = 'failed';
+}
+
+/**
+ * What answers on the board's port: `BOARD`, a VULCAN board of this project at the running version; `STALE`, one of this
+ * project at another version, or one too old to name its project; `OCCUPIED`, a VULCAN board of another project; `OTHER`,
+ * anything else, or no answer in time; `FREE`, nothing listens.
+ */
+export class BoardPortStates {
+  static readonly BOARD = 'board';
+  static readonly STALE = 'stale';
+  static readonly OCCUPIED = 'occupied';
+  static readonly OTHER = 'other';
+  static readonly FREE = 'free';
+}
+
+/** How a board answered a stop request: `STOPPED` on 200, `REFUSED` on any other answer or a failed connection. */
+export class BoardStopReplies {
+  static readonly STOPPED = 'stopped';
+  static readonly REFUSED = 'refused';
 }
 
 /** The owner's answer to a flow, as the page says it. */

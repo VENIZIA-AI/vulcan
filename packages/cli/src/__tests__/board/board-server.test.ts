@@ -1,9 +1,10 @@
 import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
-import { BoardServe } from '../../board/common/index.ts';
+import { BoardRoutes, BoardServe } from '../../board/common/index.ts';
 import { BoardServer } from '../../board/server.ts';
+import { VULCAN_VERSION } from '../../common/paths.ts';
 import { EventLog } from '../../events/log.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { line, sampleLines } from './log-lines.helper.ts';
@@ -18,6 +19,7 @@ beforeEach(() => {
 afterAll(removeProjects);
 afterEach(() => BoardServer.stop());
 
+const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 const TOKEN = 'a'.repeat(32);
 const PORT = 4317;
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
@@ -28,6 +30,7 @@ const check = (opts: {
   host?: string | null;
   origin?: string | null;
   token?: string | null;
+  stopHeader?: boolean;
 }) =>
   BoardServer.check({
     method: opts.method ?? 'GET',
@@ -37,6 +40,7 @@ const check = (opts: {
     port: PORT,
     token: TOKEN,
     hostname: HOSTNAME,
+    ...(opts.stopHeader === undefined ? {} : { stopHeader: opts.stopHeader }),
   });
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -135,6 +139,20 @@ describe('BoardServer.check: who may read the board', () => {
     expect(check({ method: 'POST', token: null })).toEqual({ status: 403 });
   });
 
+  test('the stop route answers a POST with its header, and 403 without it, before the token is read', () => {
+    expect(check({ method: 'POST', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 200,
+      route: BoardRoutes.STOP,
+    });
+    expect(check({ method: 'POST', path: BoardServe.STOP_PATH })).toEqual({ status: 403 });
+    expect(check({ method: 'GET', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 403,
+    });
+    expect(check({ method: 'OPTIONS', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
+      status: 403,
+    });
+  });
+
   test('an unknown route is 404, and only for a caller that passed the checks', () => {
     expect(check({ path: '/admin' })).toEqual({ status: 404 });
     expect(check({ path: '/admin', token: null })).toEqual({ status: 403 });
@@ -158,6 +176,7 @@ const SINCE = Date.parse('2026-11-01');
 
 const startOn = (opts: { root: string; dir: string; port: number; maxSnapshotBytes?: number }) =>
   BoardServer.start({
+    root: realpathSync(opts.root),
     dir: opts.dir,
     collect: () =>
       BoardCommand.collect({
@@ -235,6 +254,7 @@ describe('BoardServer.openFile: the page the program that opens the browser is g
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
       openFolder,
@@ -376,6 +396,7 @@ describe('vulcan board serve', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       hostname: 'my-board.localhost',
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
@@ -544,6 +565,7 @@ describe('vulcan board serve', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () => {
         if (broken) {
           throw new Error('EACCES: permission denied');
@@ -703,6 +725,7 @@ describe('vulcan board serve', () => {
     try {
       const started = await BoardServer.start({
         dir,
+        root: realpathSync(root),
         collect: () =>
           BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
         port,
@@ -725,8 +748,101 @@ describe('vulcan board serve', () => {
     const bare = await fetch(`http://127.0.0.1:${new URL(server.url).port}/`);
 
     expect(bare.status).toBe(403);
-    expect(bare.headers.get('x-vulcan-board')).toBe('1');
+    expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
+    expect(bare.headers.get('x-vulcan-board-root')).toBe(encodeURI(realpathSync(root)));
   });
+
+  test('a project path outside Latin-1 is named on a refusal, not turned into a server error', async () => {
+    const project = projectWithLog();
+    const root = '/home/someone/Dự án/é';
+    const server = await BoardServer.start({
+      root,
+      dir: project.dir,
+      collect: () =>
+        BoardCommand.collect({
+          root: project.root,
+          dir: project.dir,
+          since: SINCE,
+          args: { repos: [], noGithub: true },
+        }),
+      port: 0,
+    });
+    const bare = await fetch(`http://127.0.0.1:${new URL(server.url).port}/`);
+
+    expect(bare.status).toBe(403);
+    expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
+    expect(bare.headers.get('x-vulcan-board-root')).toBe(encodeURI(root));
+  });
+
+  test('the stop endpoint: 200 with the header frees the port; 403 without it, and no CORS header anywhere', async () => {
+    const { root, dir } = projectWithLog();
+    const server = await startOn({ root, dir, port: 0 });
+    const port = new URL(server.url).port;
+    const stopUrl = `http://127.0.0.1:${port}${BoardServe.STOP_PATH}`;
+
+    const bare = await fetch(stopUrl, { method: 'POST' });
+    expect(bare.status).toBe(403);
+    expect(bare.headers.get('access-control-allow-origin')).toBeNull();
+
+    const get = await fetch(stopUrl, { headers: { 'x-vulcan-board-stop': '1' } });
+    expect(get.status).toBe(403);
+
+    const options = await fetch(stopUrl, { method: 'OPTIONS' });
+    expect(options.status).toBe(403);
+
+    const good = await fetch(stopUrl, {
+      method: 'POST',
+      headers: { 'x-vulcan-board-stop': '1' },
+    });
+
+    expect(good.status).toBe(200);
+
+    // Free means another listener can bind the port, not only that a request fails.
+    let freed = false;
+
+    for (let at = 0; at < 40 && !freed; at += 1) {
+      try {
+        Bun.listen({ hostname: '127.0.0.1', port: Number(port), socket: { data() {} } }).stop(true);
+        freed = true;
+      } catch {
+        await Bun.sleep(50);
+      }
+    }
+
+    expect(freed).toBe(true);
+  });
+
+  test('a stop request ends the real vulcan board serve process, not only its server', async () => {
+    const { root } = projectWithLog();
+    const child = Bun.spawn({
+      cmd: [process.execPath, CLI, 'board', 'serve', '--port', '0', '--no-github'],
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    try {
+      const reader = child.stdout.getReader();
+      const first = await Promise.race([reader.read(), Bun.sleep(10_000).then(() => undefined)]);
+      const url = new TextDecoder().decode(first?.value).trim();
+
+      reader.releaseLock();
+      expect(url).toContain('?t=');
+
+      const stop = await fetch(`http://127.0.0.1:${new URL(url).port}${BoardServe.STOP_PATH}`, {
+        method: 'POST',
+        headers: { 'x-vulcan-board-stop': '1' },
+      });
+
+      expect(stop.status).toBe(200);
+
+      const code = await Promise.race([child.exited, Bun.sleep(5000).then(() => 'alive')]);
+
+      expect(code).toBe(0);
+    } finally {
+      child.kill();
+    }
+  }, 20_000);
 
   test('stop closes the port', async () => {
     const { root, dir } = projectWithLog();

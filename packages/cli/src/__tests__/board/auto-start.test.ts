@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { LocalChoice } from '../../agents/local.ts';
 import { BoardAutoStart } from '../../board/auto-start.ts';
+import { VULCAN_VERSION } from '../../common/paths.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
@@ -53,6 +54,11 @@ const freePort = (): number => {
 
   return port;
 };
+
+const boardHeaders = (opts: { root?: string; version?: string }): Record<string, string> => ({
+  'x-vulcan-board': opts.version ?? VULCAN_VERSION,
+  'x-vulcan-board-root': encodeURI(opts.root ?? realpathSync(process.cwd())),
+});
 
 const answering = (opts: { headers?: Record<string, string> }) =>
   Bun.serve({
@@ -127,15 +133,337 @@ describe('the board started by a session', () => {
     expect(statSync(join(root, '.agents/tmp/board-serve.log')).mode % 0o1000).toBe(0o600);
   });
 
-  test('a VULCAN board already answers: nothing is started, twice never', async () => {
+  test('a VULCAN board of this project at this version answers: nothing is started, twice never', async () => {
     const root = project({ autoStart: true });
-    const server = answering({ headers: { 'x-vulcan-board': '1' } });
+    const server = answering({ headers: boardHeaders({ root }) });
 
     const result = await BoardAutoStart.tick({ root, port: server.port });
     expect(result).toBe('running');
     await server.stop(true);
     await Bun.sleep(100);
     expect(existsSync(join(root, 'started.txt'))).toBe(false);
+  });
+
+  test('a board of this project at another version is stopped and a new one is started', async () => {
+    const root = project({ autoStart: true });
+    let stopCalls = 0;
+    let stopped = false;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        const url = new URL(request.url);
+
+        if (url.pathname === '/__vulcan/stop') {
+          stopCalls += 1;
+
+          if (request.headers.get('x-vulcan-board-stop') === '1') {
+            // A stopped board stops answering: the next probe of the tick is refused, which reads free.
+            stopped = true;
+            setTimeout(() => server.stop(true), 50);
+
+            return new Response(null, { status: 200 });
+          }
+
+          return new Response(null, { status: 403 });
+        }
+
+        return stopped
+          ? new Response(null, { status: 503 })
+          : new Response('x', {
+              status: 403,
+              headers: boardHeaders({ root, version: '0.0.1' }),
+            });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+    expect(stopCalls).toBe(1);
+    expect(result).toBe('started');
+    await server.stop(true);
+  });
+
+  test('a board of another project answers: nothing is started and nothing is stopped', async () => {
+    const root = project({ autoStart: true });
+    let stopCalls = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopCalls += 1;
+
+          return new Response(null, { status: 403 });
+        }
+
+        return new Response('x', {
+          status: 403,
+          headers: boardHeaders({ root: '/somewhere/else' }),
+        });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(stopCalls).toBe(0);
+    expect(result).toBe('occupied');
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} holds a VULCAN board of version ${VULCAN_VERSION} of another project (/somewhere/else), so no board was started`,
+      ],
+    });
+    await server.stop(true);
+  });
+
+  test('a board from before the root header is never asked to stop: stale, one line, nothing started', async () => {
+    const root = project({ autoStart: true });
+    let stopCalls = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopCalls += 1;
+        }
+
+        return new Response('x', { status: 403, headers: { 'x-vulcan-board': '1' } });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(result).toBe('stale');
+    expect(stopCalls).toBe(0);
+    await server.stop(true);
+    await Bun.sleep(100);
+    expect(existsSync(join(root, 'started.txt'))).toBe(false);
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] a VULCAN board from before 0.5.0-18 holds port ${port}; stop it with Ctrl+C where it runs, or end its vulcan board serve process; this session runs ${VULCAN_VERSION}`,
+      ],
+    });
+  });
+
+  test('a board of another project that takes the port after the stop ends the wait at once: occupied, nothing started', async () => {
+    const root = project({ autoStart: true });
+    let stopped = false;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopped = request.headers.get('x-vulcan-board-stop') === '1';
+
+          return new Response(null, { status: 200 });
+        }
+
+        return new Response('x', {
+          status: 403,
+          headers: stopped
+            ? boardHeaders({ root: '/somewhere/else' })
+            : boardHeaders({ root, version: '0.0.1' }),
+        });
+      },
+    });
+    const { port } = server;
+    const began = Date.now();
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(result).toBe('occupied');
+    expect(Date.now() - began).toBeLessThan(1500);
+    await server.stop(true);
+    await Bun.sleep(100);
+    expect(existsSync(join(root, 'started.txt'))).toBe(false);
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} holds a VULCAN board of version ${VULCAN_VERSION} of another project (/somewhere/else), so no board was started`,
+      ],
+    });
+  });
+
+  test('a port still held after a stop is reported, and nothing is started on it', async () => {
+    const root = project({ autoStart: true });
+    let stopped = false;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopped = true;
+
+          return new Response(null, { status: 200 });
+        }
+
+        // The board answers the stop and keeps answering as the old board.
+        return new Response('x', {
+          status: 403,
+          headers: boardHeaders({ root, version: '0.0.1' }),
+        });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(result).toBe('stale');
+    expect(stopped).toBe(true);
+    await server.stop(true);
+    await Bun.sleep(100);
+    expect(existsSync(join(root, 'started.txt'))).toBe(false);
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} still holds a VULCAN board of version 0.0.1 after a stop: stop it by hand`,
+      ],
+    });
+  });
+
+  test('something that is not a VULCAN board on the port after the stop is foreign: nothing is started on it', async () => {
+    const root = project({ autoStart: true });
+    let stopped = false;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopped = true;
+
+          return new Response(null, { status: 200 });
+        }
+
+        return stopped
+          ? new Response(null, { status: 503 })
+          : new Response('x', { status: 403, headers: boardHeaders({ root, version: '0.0.1' }) });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(result).toBe('foreign');
+    await server.stop(true);
+    await Bun.sleep(100);
+    expect(existsSync(join(root, 'started.txt'))).toBe(false);
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} is held by something that is not a VULCAN board, so no board was started`,
+      ],
+    });
+  });
+
+  test('a project path outside Latin-1 is read: its own board at this version is running', async () => {
+    const root = '/home/someone/Dự án/é';
+    const server = answering({ headers: boardHeaders({ root }) });
+    const port = server.port ?? 0;
+
+    const result = await BoardAutoStart.probe({ port, root, version: VULCAN_VERSION });
+
+    expect(result.state).toBe('board');
+    await server.stop(true);
+  });
+
+  test('an old board without a stop endpoint is reported, not replaced', async () => {
+    const root = project({ autoStart: true });
+    let stopCalls = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopCalls += 1;
+
+          return new Response(null, { status: 404 });
+        }
+
+        return new Response('x', {
+          status: 403,
+          headers: boardHeaders({ root, version: '0.0.1' }),
+        });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(stopCalls).toBe(1);
+    expect(result).toBe('stale');
+    expect(readFileSync(join(root, '.agents/tmp/board-serve.log'), 'utf8')).toContain(
+      'stop that board by hand',
+    );
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} holds a VULCAN board of version 0.0.1; this session runs ${VULCAN_VERSION}: stop that board by hand (its process is the one running vulcan board serve), and the next session starts its own`,
+      ],
+    });
+    await server.stop(true);
+  });
+
+  test('a start that loses a race to another session reads as running', async () => {
+    const root = project({ autoStart: true });
+    let stopped = false;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        const url = new URL(request.url);
+
+        if (url.pathname === '/__vulcan/stop') {
+          stopped = request.headers.get('x-vulcan-board-stop') === '1';
+
+          return new Response(null, { status: 200 });
+        }
+
+        // After the stop, another session's new board answers: same root, new version.
+        return new Response('x', {
+          status: 403,
+          headers: stopped ? boardHeaders({ root }) : boardHeaders({ root, version: '0.0.1' }),
+        });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+    expect(result).toBe('running');
+    await server.stop(true);
+  });
+
+  test('a stop refused without its header is reported: the board stays, one line says so', async () => {
+    const root = project({ autoStart: true });
+    let stopCalls = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        if (new URL(request.url).pathname === '/__vulcan/stop') {
+          stopCalls += 1;
+
+          return new Response(null, { status: 403 });
+        }
+
+        return new Response('x', {
+          status: 403,
+          headers: boardHeaders({ root, version: '0.0.1' }),
+        });
+      },
+    });
+    const { port } = server;
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(stopCalls).toBe(1);
+    expect(result).toBe('stale');
+    expect(readFileSync(join(root, '.agents/tmp/board-serve.log'), 'utf8')).toContain(
+      'stop that board by hand',
+    );
+    stderr.claim({
+      parts: [
+        `vulcan: [session-start] port ${port} holds a VULCAN board of version 0.0.1; this session runs ${VULCAN_VERSION}: stop that board by hand (its process is the one running vulcan board serve), and the next session starts its own`,
+      ],
+    });
+    await server.stop(true);
   });
 
   test('another program holds the port: nothing is started, and one line says so in the log', async () => {
@@ -170,8 +498,12 @@ describe('the board started by a session', () => {
     const port = typeof address === 'object' && address !== null ? address.port : 0;
     const began = Date.now();
 
-    const result = await BoardAutoStart.portState({ port });
-    expect(result).toBe('other');
+    const result = await BoardAutoStart.probe({
+      port,
+      root: realpathSync(root),
+      version: VULCAN_VERSION,
+    });
+    expect(result.state).toBe('other');
     expect(Date.now() - began).toBeLessThan(3000);
     silent.close();
     expect(existsSync(join(root, 'started.txt'))).toBe(false);
