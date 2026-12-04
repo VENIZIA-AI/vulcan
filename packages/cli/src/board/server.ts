@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'bun';
 import { BoardRoutes, BoardServe } from './common/index.ts';
+import { VULCAN_VERSION } from '../common/paths.ts';
 import type { IThemeTokens } from '../theme/index.ts';
 import type { IBoardData, TBoardRoute } from './common/index.ts';
 import { BoardOpenFile } from './open-file.ts';
@@ -10,6 +11,8 @@ import { TextValue } from '../common/text.ts';
 
 interface IBoardServerOptions {
   port: number;
+  /** The real path of the project root the board serves, stamped on every response. */
+  root: string;
   /** With an explicit `--port`, a busy port is an error and not a fallback to another one. */
   strictPort?: boolean;
   /** The name of the address; default `BoardServe.DEFAULT_HOSTNAME`. The server still listens on 127.0.0.1 only. */
@@ -29,6 +32,8 @@ interface IBoardServerOptions {
 
 interface IBoardServerRun {
   server: Server<undefined>;
+  /** The real path of the project root the board serves: a stop request names it. */
+  root: string;
   token: string;
   clients: Set<ReadableStreamDefaultController<Uint8Array>>;
   latest: string;
@@ -75,6 +80,8 @@ export class BoardServer {
     port: number;
     token: string;
     hostname: string;
+    /** Whether the request carries `x-vulcan-board-stop: 1`; only a stop request reads it. */
+    stopHeader?: boolean;
   }): { status: number; route?: TBoardRoute } {
     const names = [
       `127.0.0.1:${opts.port}`,
@@ -93,6 +100,12 @@ export class BoardServer {
     }
 
     const url = new URL(opts.url);
+
+    if (url.pathname === BoardServe.STOP_PATH) {
+      return opts.method === 'POST' && opts.stopHeader === true
+        ? { status: 200, route: BoardRoutes.STOP }
+        : { status: 403 };
+    }
 
     const given = url.searchParams.get(BoardServe.TOKEN_PARAM);
 
@@ -135,6 +148,7 @@ export class BoardServer {
             hostname,
             collect: opts.collect,
             tokens: opts.tokens,
+            root: opts.root,
           }),
         error: (error) => {
           process.stderr.write(`board: a request failed: ${error.message}\n`);
@@ -164,6 +178,7 @@ export class BoardServer {
 
     const run: IBoardServerRun = {
       server,
+      root: opts.root,
       token,
       clients: new Set(),
       latest: BoardServer.frameOf({ data: opts.collect(), max }),
@@ -340,6 +355,7 @@ export class BoardServer {
     hostname: string;
     collect: () => IBoardData;
     tokens?: IThemeTokens;
+    root: string;
   }): Response {
     const { request, server, token } = opts;
     const verdict = BoardServer.check({
@@ -350,6 +366,7 @@ export class BoardServer {
       port: server.port ?? 0,
       token,
       hostname: opts.hostname,
+      stopHeader: request.headers.get(BoardServe.STOP_HEADER) === '1',
     });
 
     if (verdict.route !== undefined) {
@@ -374,9 +391,20 @@ export class BoardServer {
       return BoardServer.openStream({ request, server });
     }
 
+    if (verdict.route === BoardRoutes.STOP) {
+      BoardServer.stop().catch((error: unknown) => {
+        process.stderr.write(`board: a stop request failed: ${TextValue.messageOf({ error })}\n`);
+      });
+
+      return new Response(null, { status: 200 });
+    }
+
     return new Response(null, {
       status: verdict.status,
-      headers: { [BoardServe.IDENTITY_HEADER]: BoardServe.IDENTITY_VALUE },
+      headers: {
+        [BoardServe.IDENTITY_HEADER]: VULCAN_VERSION,
+        [BoardServe.ROOT_HEADER]: BoardServer.run?.root ?? '',
+      },
     });
   }
 

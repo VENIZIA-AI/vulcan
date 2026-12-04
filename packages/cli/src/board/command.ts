@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -251,6 +252,7 @@ export class BoardCommand {
         port,
         strictPort: args.port !== undefined,
         dir: opts.dir,
+        root: realpathSync(opts.root),
         hostname,
         collect,
         tokens: BoardCommand.tokensOf({ root: opts.root }),

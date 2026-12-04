@@ -1,5 +1,6 @@
+import { VULCAN_VERSION } from '../../common/paths.ts';
 import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardServe } from '../../board/common/index.ts';
@@ -158,6 +159,7 @@ const SINCE = Date.parse('2026-11-01');
 
 const startOn = (opts: { root: string; dir: string; port: number; maxSnapshotBytes?: number }) =>
   BoardServer.start({
+    root: realpathSync(opts.root),
     dir: opts.dir,
     collect: () =>
       BoardCommand.collect({
@@ -235,6 +237,7 @@ describe('BoardServer.openFile: the page the program that opens the browser is g
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
       openFolder,
@@ -376,6 +379,7 @@ describe('vulcan board serve', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       hostname: 'my-board.localhost',
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
@@ -544,6 +548,7 @@ describe('vulcan board serve', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () => {
         if (broken) {
           throw new Error('EACCES: permission denied');
@@ -703,6 +708,7 @@ describe('vulcan board serve', () => {
     try {
       const started = await BoardServer.start({
         dir,
+        root: realpathSync(root),
         collect: () =>
           BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
         port,
@@ -725,7 +731,8 @@ describe('vulcan board serve', () => {
     const bare = await fetch(`http://127.0.0.1:${new URL(server.url).port}/`);
 
     expect(bare.status).toBe(403);
-    expect(bare.headers.get('x-vulcan-board')).toBe('1');
+    expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
+    expect(bare.headers.get('x-vulcan-board-root')).toBe(realpathSync(root));
   });
 
   test('stop closes the port', async () => {

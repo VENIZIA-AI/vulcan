@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardPage } from '../../board/page.ts';
@@ -44,6 +45,7 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
     });
@@ -138,6 +140,7 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
     const server = await BoardServer.start({
       port: 0,
       dir,
+      root: realpathSync(root),
       collect: () =>
         BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
     });
