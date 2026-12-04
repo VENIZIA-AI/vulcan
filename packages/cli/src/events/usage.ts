@@ -1,4 +1,3 @@
-import { JsonValue } from '../common/json.ts';
 import {
   closeSync,
   existsSync,
@@ -13,42 +12,21 @@ import { RecordValue } from '../common/record.ts';
 import { EventConstants, EventTypes, EventSources } from './common/index.ts';
 import type { IEvent, IEventMark, IEventUsage, TTranscriptSide } from './common/index.ts';
 import { EventActor } from './actor.ts';
-import { EventFlow } from './flow.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 import { Fallback } from '../common/fallback.ts';
-
-/** The four counts of one iteration or one message, and the thinking part of the output when the message says it. */
-interface ITokens {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  thinking?: number;
-}
-
-/** One transcript message as counted: its flow, when it was written, and its tokens by model. */
-interface IMessage {
-  flowId?: string;
-  time?: number;
-  byModel: Map<string, ITokens>;
-}
+import { UsageTokens } from './usage-tokens.ts';
+import type { IMessage, ITokens } from './usage-tokens.ts';
 
 /** The transcripts of a session's subagents, beside its own: `<session>/subagents/agent-<id>.jsonl`. */
 const SUBAGENT_FILE = /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
 /** A subagent's transcript written this recently is left to a later read: its own stop may be reading it now. */
 const SUBAGENT_QUIET_MS = 10_000;
 const NEWLINE = 0x0a;
-const ASSISTANT = '"type":"assistant"';
 const CHUNK = 1024 * 1024;
 /** How much of the start of a transcript is read to find its first timestamp. */
 const HEAD = 64 * 1024;
-
-const countOf = (opts: { value: unknown }): number =>
-  typeof opts.value === 'number' && Number.isFinite(opts.value) && opts.value > 0
-    ? Math.floor(opts.value)
-    : 0;
 
 /**
  * The tokens a Claude Code session or subagent used, read from its transcript and written to the log as `usage` lines:
@@ -132,7 +110,7 @@ export class UsageMeter {
             continue;
           }
 
-          const message = UsageMeter.messageOf({ line, side });
+          const message = UsageTokens.messageOf({ line, side });
 
           if (message === undefined) {
             continue;
@@ -155,7 +133,7 @@ export class UsageMeter {
               ? message
               : {
                   ...known,
-                  byModel: UsageMeter.largest({ left: known.byModel, right: message.byModel }),
+                  byModel: UsageTokens.largest({ left: known.byModel, right: message.byModel }),
                 },
           );
         }
@@ -171,8 +149,8 @@ export class UsageMeter {
         const ofFlow = byFlow.get(flowId) ?? new Map<string, ITokens>();
 
         for (const [model, tokens] of message.byModel) {
-          UsageMeter.addTo({ totals: byModel, model, tokens });
-          UsageMeter.addTo({ totals: ofFlow, model, tokens });
+          UsageTokens.addTo({ totals: byModel, model, tokens });
+          UsageTokens.addTo({ totals: ofFlow, model, tokens });
         }
 
         byFlow.set(flowId, ofFlow);
@@ -187,55 +165,6 @@ export class UsageMeter {
     } finally {
       closeSync(descriptor);
     }
-  }
-
-  private static addTo(opts: {
-    totals: Map<string, ITokens>;
-    model: string;
-    tokens: ITokens;
-  }): void {
-    const total = opts.totals.get(opts.model) ?? {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-    };
-
-    total.input += opts.tokens.input;
-    total.output += opts.tokens.output;
-    total.cacheRead += opts.tokens.cacheRead;
-    total.cacheWrite += opts.tokens.cacheWrite;
-
-    if (opts.tokens.thinking !== undefined) {
-      total.thinking = (total.thinking ?? 0) + opts.tokens.thinking;
-    }
-
-    opts.totals.set(opts.model, total);
-  }
-
-  /** The larger of each count, per model: a message repeated over several lines is counted at its largest line, not its first. */
-  private static largest(opts: {
-    left: Map<string, ITokens>;
-    right: Map<string, ITokens>;
-  }): Map<string, ITokens> {
-    const merged = new Map<string, ITokens>();
-
-    for (const model of new Set([...opts.left.keys(), ...opts.right.keys()])) {
-      const a = opts.left.get(model);
-      const b = opts.right.get(model);
-
-      const thinking = [a?.thinking, b?.thinking].filter((count) => count !== undefined);
-
-      merged.set(model, {
-        ...(thinking.length === 0 ? {} : { thinking: Math.max(...thinking) }),
-        input: Math.max(a?.input ?? 0, b?.input ?? 0),
-        output: Math.max(a?.output ?? 0, b?.output ?? 0),
-        cacheRead: Math.max(a?.cacheRead ?? 0, b?.cacheRead ?? 0),
-        cacheWrite: Math.max(a?.cacheWrite ?? 0, b?.cacheWrite ?? 0),
-      });
-    }
-
-    return merged;
   }
 
   /** Whether a line is the first user line of the session `own`, and not one copied from another (`forkedFrom`, or another session id). */
@@ -295,88 +224,6 @@ export class UsageMeter {
     } finally {
       closeSync(descriptor);
     }
-  }
-
-  /** The id, the branch's flow, the time and the tokens of one transcript line, by model; `undefined` when it is not an assistant message with usage, or is of the other side. */
-  private static messageOf(opts: {
-    line: string;
-    side: TTranscriptSide;
-  }): (IMessage & { id: string }) | undefined {
-    // A cheap test first: most lines of a transcript are tool results and user text, and are never parsed.
-    if (!opts.line.includes(ASSISTANT)) {
-      return undefined;
-    }
-
-    const value = JsonValue.parse({ text: opts.line });
-
-    if (value === undefined) {
-      return undefined;
-    }
-
-    const message = RecordValue.isRecord(value) ? value.message : undefined;
-    const usage = RecordValue.isRecord(message) ? message.usage : undefined;
-
-    if (
-      !RecordValue.isRecord(value) ||
-      value.type !== 'assistant' ||
-      (value.isSidechain === true) !== (opts.side === 'sub') ||
-      !RecordValue.isRecord(message) ||
-      !RecordValue.isRecord(usage) ||
-      typeof message.id !== 'string'
-    ) {
-      return undefined;
-    }
-
-    const model = typeof message.model === 'string' ? message.model : EventConstants.USAGE_NO_MODEL;
-    const iterations = Array.isArray(usage.iterations) ? usage.iterations : [];
-    const parts: { model: string; source: unknown }[] =
-      iterations.length === 0
-        ? [{ model, source: usage }]
-        : iterations.map((iteration: unknown) => ({
-            model:
-              RecordValue.isRecord(iteration) && typeof iteration.model === 'string'
-                ? iteration.model
-                : model,
-            source: iteration,
-          }));
-    const byModel = new Map<string, ITokens>();
-
-    for (const part of parts) {
-      if (!RecordValue.isRecord(part.source)) {
-        continue;
-      }
-
-      const total = byModel.get(part.model) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-
-      total.input += countOf({ value: part.source.input_tokens });
-      total.output += countOf({ value: part.source.output_tokens });
-      total.cacheRead += countOf({ value: part.source.cache_read_input_tokens });
-      total.cacheWrite += countOf({ value: part.source.cache_creation_input_tokens });
-      byModel.set(part.model, total);
-    }
-
-    // The thinking count is the message's own, beside the counts of its model; an advisor's iteration reports none.
-    const details = usage.output_tokens_details;
-    const own = byModel.get(model);
-
-    if (
-      own !== undefined &&
-      RecordValue.isRecord(details) &&
-      typeof details.thinking_tokens === 'number'
-    ) {
-      own.thinking = countOf({ value: details.thinking_tokens });
-    }
-
-    const branch = typeof value.gitBranch === 'string' ? value.gitBranch : '';
-    const flowId = branch === '' ? undefined : EventFlow.fromBranchName({ branch });
-    const time = typeof value.timestamp === 'string' ? Date.parse(value.timestamp) : Number.NaN;
-
-    return {
-      id: message.id,
-      byModel,
-      ...(flowId === undefined ? {} : { flowId }),
-      ...(Number.isFinite(time) ? { time } : {}),
-    };
   }
 
   /**
