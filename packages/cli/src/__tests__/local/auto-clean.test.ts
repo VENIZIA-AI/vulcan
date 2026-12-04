@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -458,6 +459,31 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
       DirectoryUtility.isInRepository({ path: join(root, 'missing', 'x'), known: new Map() }),
     ).toBe(true);
   });
+
+  test.skipIf(process.getuid === undefined || process.getuid() === 0)(
+    'an unreadable folder is answered, not thrown over: holdsRepository keeps it, the empty and real checks refuse it',
+    () => {
+      const root = createProject({ files: {} });
+      const locked = join(root, 'locked');
+
+      mkdirSync(join(locked, 'child'), { recursive: true });
+      writeFileSync(join(locked, 'child', 'one'), 'x');
+      // Mode 644 leaves the group read bit here, so the owner could still list it; 000 is the form that denies.
+      chmodSync(locked, 0o000);
+
+      try {
+        // The old catch answered exactly these: an unreadable tree stays, is not empty, is a real directory.
+        expect(DirectoryUtility.holdsRepository({ path: locked })).toBe(true);
+        expect(DirectoryUtility.isEmptyOrLink({ path: locked })).toBe(false);
+        expect(DirectoryUtility.isReal({ path: locked })).toBe(true);
+        expect(DirectoryUtility.isInRepository({ path: join(locked, 'x'), known: new Map() })).toBe(
+          true,
+        );
+      } finally {
+        chmodSync(locked, 0o755);
+      }
+    },
+  );
 
   test('the scan the clean uses never looks at worktrees: no git call for them, and none of their entries', () => {
     const root = week();

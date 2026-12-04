@@ -27,7 +27,7 @@ export class OwnerProfile {
   static linkedAt(opts: { root: string }): string | undefined {
     return [join(opts.root, OwnerConstants.PROFILE_FILE), join(opts.root, '.agents', 'local')].find(
       (path) => {
-        return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+        return Fallback.of({ read: () => lstatSync(path).isSymbolicLink(), orElse: false });
       },
     );
   }

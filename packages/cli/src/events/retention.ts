@@ -150,7 +150,6 @@ export class EventRetention {
 
     for (const file of opts.plan.remove) {
       // Left in place; the next run tries again.
-      // Left in place; the next run tries again.
       Fallback.of({
         read: () => {
           rmSync(join(opts.dir, file.name), { force: true });
@@ -165,6 +164,6 @@ export class EventRetention {
   }
 
   private static sizeOf(opts: { path: string }): number {
-    return statSync(opts.path, { throwIfNoEntry: false })?.size ?? 0;
+    return Fallback.of({ read: () => statSync(opts.path).size, orElse: 0 });
   }
 }

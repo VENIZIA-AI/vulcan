@@ -42,39 +42,39 @@ export class DirectoryUtility {
    */
   static holdsRepository(opts: { path: string; budget?: { left: number } }): boolean {
     const budget = opts.budget ?? { left: DirectoryUtility.LOOK_LIMIT };
-    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
 
-    // What cannot be read cannot be judged: it stays.
-    if (stat === undefined) {
-      return true;
-    }
+    // What cannot be read cannot be judged: it stays. A read can fail for more than a missing entry (EACCES, ENOTDIR).
+    return Fallback.of({
+      read: () => {
+        if (!lstatSync(opts.path).isDirectory()) {
+          return false;
+        }
 
-    if (stat.isDirectory() === false) {
-      return false;
-    }
+        const names = readdirSync(opts.path);
 
-    const names = Fallback.of({ read: () => readdirSync(opts.path), orElse: undefined });
+        if (DirectoryUtility.isRepository({ names })) {
+          return true;
+        }
 
-    if (names === undefined || DirectoryUtility.isRepository({ names })) {
-      return true;
-    }
+        for (const name of names) {
+          budget.left -= 1;
 
-    for (const name of names) {
-      budget.left -= 1;
+          if (budget.left < 0) {
+            return true;
+          }
 
-      if (budget.left < 0) {
-        return true;
-      }
+          if (
+            name !== 'node_modules' &&
+            DirectoryUtility.holdsRepository({ path: join(opts.path, name), budget })
+          ) {
+            return true;
+          }
+        }
 
-      if (
-        name !== 'node_modules' &&
-        DirectoryUtility.holdsRepository({ path: join(opts.path, name), budget })
-      ) {
-        return true;
-      }
-    }
-
-    return false;
+        return false;
+      },
+      orElse: true,
+    });
   }
 
   /** An empty folder or a link. One that cannot be read is neither. */
@@ -94,8 +94,13 @@ export class DirectoryUtility {
 
   /** A directory that is really one: not a link, not a file. */
   static isReal(opts: { path: string }): boolean {
-    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
+    return Fallback.of({
+      read: () => {
+        const stat = lstatSync(opts.path);
 
-    return stat?.isDirectory() === true && stat.isSymbolicLink() === false;
+        return stat.isDirectory() && !stat.isSymbolicLink();
+      },
+      orElse: false,
+    });
   }
 }

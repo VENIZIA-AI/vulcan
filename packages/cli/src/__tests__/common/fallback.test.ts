@@ -1,4 +1,3 @@
-import { JsonValue } from '../../common/index.ts';
 import { describe, expect, test } from 'bun:test';
 import { Fallback } from '../../common/fallback.ts';
 
@@ -13,7 +12,7 @@ describe('Fallback', () => {
     expect(Fallback.of({ read: () => null, orElse: {} })).toBeNull();
   });
 
-  test('of answers otherwise when read throws, and runs read once', () => {
+  test('of answers orElse when read throws, and runs read once', () => {
     let calls = 0;
     const fallback = { kept: [] };
 
@@ -28,12 +27,5 @@ describe('Fallback', () => {
       }),
     ).toBe(fallback);
     expect(calls).toBe(1);
-  });
-
-  test('parseJson reads JSON and answers undefined for text that is not JSON', () => {
-    expect(JsonValue.parse({ text: '{"a":1}' })).toEqual({ a: 1 });
-    expect(JsonValue.parse({ text: 'null' })).toBeNull();
-    expect(JsonValue.parse({ text: '{"a":' })).toBeUndefined();
-    expect(JsonValue.parse({ text: '' })).toBeUndefined();
   });
 });

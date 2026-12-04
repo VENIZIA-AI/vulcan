@@ -50,10 +50,7 @@ export class OutsidePaths {
 
       const next = join(current, part);
       const target = Fallback.of({
-        read: () =>
-          lstatSync(next, { throwIfNoEntry: false })?.isSymbolicLink() === true
-            ? readlinkSync(next)
-            : undefined,
+        read: () => (lstatSync(next).isSymbolicLink() ? readlinkSync(next) : undefined),
         orElse: undefined,
       });
 

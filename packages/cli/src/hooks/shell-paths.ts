@@ -151,10 +151,7 @@ export class ShellPaths {
       // A link already on disk is followed where it points: it may lead to a link this line makes, and a link that points at
       // nothing yet, in the middle of a path, is where this line may make the folder it needs.
       const target = Fallback.of({
-        read: () =>
-          lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink() === true
-            ? readlinkSync(current)
-            : undefined,
+        read: () => (lstatSync(current).isSymbolicLink() ? readlinkSync(current) : undefined),
         orElse: undefined,
       });
 

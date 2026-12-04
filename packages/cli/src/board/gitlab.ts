@@ -1,3 +1,4 @@
+import { JsonValue } from '../common/json.ts';
 import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
@@ -111,10 +112,9 @@ export class BoardGitlab {
       return { problem: (result.stderr ?? '').trim().split('\n')[0] || 'glab failed' };
     }
 
-    return Fallback.of({
-      read: () => ({ data: JSON.parse(result.stdout) }),
-      orElse: { problem: 'glab did not answer with JSON' },
-    });
+    const data = JsonValue.parse({ text: result.stdout });
+
+    return data === undefined ? { problem: 'glab did not answer with JSON' } : { data };
   }
 
   private static listOf(opts: {
