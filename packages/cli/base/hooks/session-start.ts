@@ -20,7 +20,7 @@ try {
   );
 }
 
-// With `board.serve.autoStart` on (and the event log), a board of this project at the running version is left as it is, a board of an older version is stopped and restarted, and a board from before the root header, a board of another project or a stranger on the port is left alone: the session waits up to a few seconds for a replaced board's port to free.
+// With `board.serve.autoStart` on (and the event log), a board of this project at the running version is left as it is, a board of another version is stopped and restarted, and a board from before the root header, a board of another project or a stranger on the port is left alone: the session waits up to a few seconds for a replaced board's port to free.
 try {
   const { BoardAutoStart } = await import('../../src/board/auto-start.ts');
 

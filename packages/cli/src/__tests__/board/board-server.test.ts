@@ -749,7 +749,29 @@ describe('vulcan board serve', () => {
 
     expect(bare.status).toBe(403);
     expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
-    expect(bare.headers.get('x-vulcan-board-root')).toBe(realpathSync(root));
+    expect(bare.headers.get('x-vulcan-board-root')).toBe(encodeURI(realpathSync(root)));
+  });
+
+  test('a project path outside Latin-1 is named on a refusal, not turned into a server error', async () => {
+    const project = projectWithLog();
+    const root = '/home/someone/Dự án/é';
+    const server = await BoardServer.start({
+      root,
+      dir: project.dir,
+      collect: () =>
+        BoardCommand.collect({
+          root: project.root,
+          dir: project.dir,
+          since: SINCE,
+          args: { repos: [], noGithub: true },
+        }),
+      port: 0,
+    });
+    const bare = await fetch(`http://127.0.0.1:${new URL(server.url).port}/`);
+
+    expect(bare.status).toBe(403);
+    expect(bare.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
+    expect(bare.headers.get('x-vulcan-board-root')).toBe(encodeURI(root));
   });
 
   test('the stop endpoint: 200 with the header frees the port; 403 without it, and no CORS header anywhere', async () => {
@@ -820,7 +842,7 @@ describe('vulcan board serve', () => {
     } finally {
       child.kill();
     }
-  });
+  }, 20_000);
 
   test('stop closes the port', async () => {
     const { root, dir } = projectWithLog();

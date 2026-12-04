@@ -81,7 +81,7 @@ export class BoardServe {
   /**
    * Every refusal of the server carries these headers, so a probe can tell a VULCAN board from another listener, name
    * its version and its project, without a token. The identity value is the running CLI's version, and the root header
-   * is the real path of the project root the board serves.
+   * is the real path of the project root the board serves, through `encodeURI`: a header value holds Latin-1 only.
    */
   static readonly IDENTITY_HEADER = 'x-vulcan-board';
   static readonly ROOT_HEADER = 'x-vulcan-board-root';
@@ -207,6 +207,19 @@ export class AutoStartOutcomes {
   static readonly STALE = 'stale';
   static readonly OCCUPIED = 'occupied';
   static readonly FAILED = 'failed';
+}
+
+/**
+ * What answers on the board's port: `BOARD`, a VULCAN board of this project at the running version; `STALE`, one of this
+ * project at another version, or one too old to name its project; `OCCUPIED`, a VULCAN board of another project; `OTHER`,
+ * anything else, or no answer in time; `FREE`, nothing listens.
+ */
+export class BoardPortStates {
+  static readonly BOARD = 'board';
+  static readonly STALE = 'stale';
+  static readonly OCCUPIED = 'occupied';
+  static readonly OTHER = 'other';
+  static readonly FREE = 'free';
 }
 
 /** How a board answered a stop request: `STOPPED` on 200, `REFUSED` on any other answer or a failed connection. */

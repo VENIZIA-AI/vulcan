@@ -11,7 +11,7 @@ import { VULCAN_VERSION } from '../common/paths.ts';
 
 interface IBoardServerOptions {
   port: number;
-  /** The real path of the project root the board serves, stamped on every response. */
+  /** The real path of the project root the board serves, named on every refusal. */
   root: string;
   /** With an explicit `--port`, a busy port is an error and not a fallback to another one. */
   strictPort?: boolean;
@@ -35,7 +35,7 @@ interface IBoardServerRun {
   /** Resolved when `stop` has closed the server, by a signal or by the stop route: `serve` waits on it so its process ends. */
   closed: Promise<void>;
   close: () => void;
-  /** The real path of the project root the board serves: a stop request names it. */
+  /** The real path of the project root the board serves. */
   root: string;
   token: string;
   clients: Set<ReadableStreamDefaultController<Uint8Array>>;
@@ -415,7 +415,7 @@ export class BoardServer {
       status: verdict.status,
       headers: {
         [BoardServe.IDENTITY_HEADER]: VULCAN_VERSION,
-        [BoardServe.ROOT_HEADER]: BoardServer.run?.root ?? '',
+        [BoardServe.ROOT_HEADER]: encodeURI(BoardServer.run?.root ?? ''),
       },
     });
   }

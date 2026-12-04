@@ -5,6 +5,7 @@ import type {
   BoardAgentStates,
   BoardDecisionChoices,
   BoardRoutes,
+  BoardPortStates,
   BoardStates,
   BoardStopReplies,
   ProviderTypes,
@@ -17,6 +18,7 @@ export type TAutoStart = TConstValue<typeof AutoStartOutcomes>;
 export type TBoardDecisionChoice = TConstValue<typeof BoardDecisionChoices>;
 export type TBoardAgentState = TConstValue<typeof BoardAgentStates>;
 export type TBoardStopReply = TConstValue<typeof BoardStopReplies>;
+export type TBoardPortState = TConstValue<typeof BoardPortStates>;
 
 /** The code host the board reads, with the host name GitLab is asked at. */
 export interface IBoardProvider {
