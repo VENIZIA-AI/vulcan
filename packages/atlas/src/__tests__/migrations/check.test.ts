@@ -415,6 +415,24 @@ describe('ChangelogCheck.codemodsOf', () => {
     expect(ChangelogCheck.codemodsOf({ root, packages: ['@a/other'] })).toBeUndefined();
     expect(ChangelogCheck.codemodsOf({ root, packages: [] })).toBeUndefined();
   });
+
+  test('the default runner trusts @venizia/dev-configs without the project declaring it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-devz-default-'));
+
+    roots.push(root);
+    mkdirSync(join(root, 'node_modules', '.bin'), { recursive: true });
+    mkdirSync(join(root, 'node_modules', '@venizia', 'dev-configs', 'bin'), { recursive: true });
+    writeFileSync(
+      join(root, 'node_modules', '@venizia', 'dev-configs', 'bin', 'devz'),
+      '#!/bin/sh\nprintf "namespace-functions\\n"\n',
+    );
+    chmodSync(join(root, 'node_modules', '@venizia', 'dev-configs', 'bin', 'devz'), 0o755);
+    symlinkSync('../@venizia/dev-configs/bin/devz', join(root, 'node_modules', '.bin', 'devz'));
+
+    expect(ChangelogCheck.codemodsOf({ root, packages: ['@a/other'] })).toEqual([
+      'namespace-functions',
+    ]);
+  });
 });
 
 describe('ChangelogCheck.run', () => {

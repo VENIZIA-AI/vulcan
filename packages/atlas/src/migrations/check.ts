@@ -131,9 +131,16 @@ export class ChangelogCheck {
     return [...problems, ...VersionCheck.scan({ project: opts.project, codemods: opts.codemods })];
   }
 
-  /** The packages a runner of the project's own may live in: the project's packages and the tool itself (`vulcan config codemod`). */
-  private static trusted(opts: { packages: readonly string[] }): string[] {
-    return [...opts.packages, CodemodRunner.TOOL_PACKAGE];
+  /**
+   * The packages a runner of the project's own may live in: the project's packages and the tool itself (`vulcan config codemod`).
+   * The default runner (`devz`) ships in `@venizia/dev-configs`, so a project that names no command trusts that package too.
+   */
+  private static trusted(opts: { packages: readonly string[]; defaultRunner: boolean }): string[] {
+    return [
+      ...opts.packages,
+      CodemodRunner.TOOL_PACKAGE,
+      ...(opts.defaultRunner ? [CodemodRunner.DEFAULT_PACKAGE] : []),
+    ];
   }
 
   /** The codemod names the project's codemod runner offers, or `undefined` when it is not installed or cannot list them. */
@@ -156,6 +163,7 @@ export class ChangelogCheck {
     packages: readonly string[];
     workspace?: readonly IAtlasPackage[];
   }): { codemods: string[] } | { reason: string } {
+    const defaultRunner = opts.command === undefined;
     const [name, ...words] = opts.command ?? CodemodRunner.DEFAULT;
     const bin = CodemodRunner.binaryIn({ directory: opts.root, name });
     let command: string[];
@@ -164,7 +172,7 @@ export class ChangelogCheck {
       const refusal = CodemodRunner.refusalOf({
         directory: opts.root,
         name,
-        packages: ChangelogCheck.trusted(opts),
+        packages: ChangelogCheck.trusted({ packages: opts.packages, defaultRunner }),
       });
 
       if (refusal !== undefined) {

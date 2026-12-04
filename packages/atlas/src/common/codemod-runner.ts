@@ -16,6 +16,8 @@ export class CodemodRunner {
    * (`ChangelogCheck`): `apply` runs the command of a remote source, so it never trusts it unless the source declares it.
    */
   static readonly TOOL_PACKAGE = '@venizia/vulcan';
+  /** The package the default runner (`devz`) ships in, trusted when the project names no codemod command. */
+  static readonly DEFAULT_PACKAGE = '@venizia/dev-configs';
 
   /**
    * The words of `knowledge.codemodCommand` from the manifest; empty when the key is absent. A word that is not
