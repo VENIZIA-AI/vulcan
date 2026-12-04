@@ -6,7 +6,7 @@ import { RecordValue } from '../common/record.ts';
 import { ConfigConstants } from './common/index.ts';
 import { ImportSpecifiers } from './import-specifiers.ts';
 import { ConfigLoader } from './loader.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 import { TextValue } from '../common/text.ts';
 
 /** What an import may name without its extension, in the order a runtime tries them. */
@@ -88,9 +88,9 @@ type TResolved =
 const LOCAL_PROTOCOL = /^(?:file|link|workspace|portal):/;
 
 const readJson = (opts: { path: string }): unknown => {
-  return FallbackUtility.of({
+  return Fallback.of({
     read: () => JSON.parse(readFileSync(opts.path, 'utf8')),
-    otherwise: undefined,
+    orElse: undefined,
   });
 };
 

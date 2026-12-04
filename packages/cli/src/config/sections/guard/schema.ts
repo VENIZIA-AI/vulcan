@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { GuardDecisions } from '../../../hooks/common/constants.ts';
 import { RemovedKeySchema } from '../../common/schema.ts';
-import { FallbackUtility } from '../../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../../common/fallback.ts';
 
 const compiles = (value: string): boolean => {
-  return FallbackUtility.of({
+  return Fallback.of({
     read: () => new RegExp(value) instanceof RegExp,
-    otherwise: false,
+    orElse: false,
   });
 };
 

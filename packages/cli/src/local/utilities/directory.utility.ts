@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 /** The entries git keeps at the top of a repository that has no work tree, whatever its folder is called. */
 const BARE_REPOSITORY_ENTRIES = ['HEAD', 'objects', 'refs'];
@@ -26,9 +26,9 @@ export class DirectoryUtility {
     const folder = dirname(opts.path);
     const answer =
       opts.known.get(folder) ??
-      FallbackUtility.of({
+      Fallback.of({
         read: () => DirectoryUtility.isRepository({ names: readdirSync(folder) }),
-        otherwise: true,
+        orElse: true,
       });
 
     opts.known.set(folder, answer);
@@ -43,8 +43,8 @@ export class DirectoryUtility {
   static holdsRepository(opts: { path: string; budget?: { left: number } }): boolean {
     const budget = opts.budget ?? { left: DirectoryUtility.LOOK_LIMIT };
 
-    // What cannot be read cannot be judged: it stays.
-    return FallbackUtility.of({
+    // What cannot be read cannot be judged: it stays. A read can fail for more than a missing entry (EACCES, ENOTDIR).
+    return Fallback.of({
       read: () => {
         if (!lstatSync(opts.path).isDirectory()) {
           return false;
@@ -73,31 +73,31 @@ export class DirectoryUtility {
 
         return false;
       },
-      otherwise: true,
+      orElse: true,
     });
   }
 
   /** An empty folder or a link. One that cannot be read is neither. */
   static isEmptyOrLink(opts: { path: string }): boolean {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const stat = lstatSync(opts.path);
 
         return stat.isSymbolicLink() || (stat.isDirectory() && readdirSync(opts.path).length === 0);
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 
   /** A directory that is really one: not a link, not a file. */
   static isReal(opts: { path: string }): boolean {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const stat = lstatSync(opts.path);
 
         return stat.isDirectory() && !stat.isSymbolicLink();
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 }

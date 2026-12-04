@@ -7,7 +7,7 @@ import { SessionFlow } from './session-flow.ts';
 import type { ISessionFlow } from './session-flow.ts';
 import { SessionMark } from './session-mark.ts';
 import { EventSettings } from './settings.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /**
  * The `Stop` hook's one reminder. It holds the end of a turn once when the session edited a file with a tool and its
@@ -54,7 +54,7 @@ export class BoardStop {
     }
 
     // A reminder that cannot be remembered would repeat every turn: no reminder.
-    const isRemembered = FallbackUtility.of({
+    const isRemembered = Fallback.of({
       read: () => {
         SessionMark.write({ dir, folder: EventConstants.REMINDER_DIR, actor, now });
         SessionMark.prune({ dir, folder: EventConstants.REMINDER_DIR, now });
@@ -62,7 +62,7 @@ export class BoardStop {
 
         return true;
       },
-      otherwise: false,
+      orElse: false,
     });
 
     return isRemembered ? { decision: 'block', reason: BoardStop.reasonOf({ found }) } : undefined;

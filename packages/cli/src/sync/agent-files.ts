@@ -14,7 +14,7 @@ import {
 import type { TAgentEntry } from '../agents/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TGitTrackState } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const merge = (opts: { entry: TAgentEntry; root: string; text: string | undefined }) => {
   const server = McpConfig.atlasServerEntry({ root: opts.root });
@@ -218,7 +218,7 @@ export class AgentFiles {
    * repository, a broken index) or could not run. A caller that deletes asks for `untracked`, never for "not tracked".
    */
   static trackState(opts: { root: string; path: string }): TGitTrackState {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const { exitCode } = Bun.spawnSync(['git', 'ls-files', '--error-unmatch', opts.path], {
           cwd: opts.root,
@@ -228,7 +228,7 @@ export class AgentFiles {
 
         return exitCode === 0 ? 'tracked' : exitCode === 1 ? 'untracked' : 'unknown';
       },
-      otherwise: 'unknown',
+      orElse: 'unknown',
     });
   }
 

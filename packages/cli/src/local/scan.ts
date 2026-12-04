@@ -9,7 +9,7 @@ import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './cons
 import { GitReader } from './git-reader.ts';
 import { DirectoryUtility } from './utilities/directory.utility.ts';
 import { WorktreeReader } from './worktree-reader.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** Whether a release version has a tag in the repository: `v<version>` or `<version>`. */
 class ReleaseTags {
@@ -78,7 +78,7 @@ export class LocalScan {
     const agents = join(opts.root, '.agents');
     const local = join(opts.root, ProjectLayout.LOCAL_DIRECTORY);
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         if (lstatSync(agents).isSymbolicLink() || lstatSync(local).isSymbolicLink()) {
           return undefined;
@@ -91,19 +91,19 @@ export class LocalScan {
           ? real
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
   /** Whether an events folder is this project's own `.agents/local` tree: only such a log may be pruned. */
   static isLocalEventsDir(opts: { root: string; dir: string }): boolean {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const local = LocalScan.localRootOf({ root: opts.root });
 
         return local !== undefined && realpathSync(opts.dir).startsWith(`${local}${sep}`);
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 
@@ -356,7 +356,7 @@ export class LocalScan {
   static tmpRootOf(opts: { root: string }): string | undefined {
     const folder = ProjectTmp.projectOf({ root: opts.root });
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         if (!lstatSync(folder).isDirectory()) {
           return undefined;
@@ -366,7 +366,7 @@ export class LocalScan {
 
         return `${real}${sep}`.startsWith(`${realpathSync(opts.root)}${sep}`) ? real : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 }

@@ -19,7 +19,7 @@ import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import { wire } from './wire.helper.ts';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 afterAll(removeProjects);
 
@@ -44,9 +44,9 @@ const ownLog = (root: string): string => join(root, '.agents/local/events');
 const linesIn = (dir: string) => EventLog.read({ dir }).events;
 
 const readdirSyncSafe = (dir: string): string[] => {
-  return FallbackUtility.of({
+  return Fallback.of({
     read: () => readdirSync(dir),
-    otherwise: [],
+    orElse: [],
   });
 };
 

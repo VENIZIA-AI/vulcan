@@ -1,3 +1,4 @@
+import { Fallback } from '../common/fallback.ts';
 import {
   existsSync,
   readdirSync,
@@ -25,19 +26,20 @@ import { BASE_DIRECTORY, BaseDirectory, ProjectFileReader } from '../common/inde
 import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 import { ProjectSettings } from './settings.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 /** Parents sync may delete once empty: its own agent folders, never `.agents` or the project. */
 const OWN_FOLDERS = new Set(['.cursor', '.codex', '.pi', '.omp', '.vscode', '.claude']);
 
 const removeIfEmpty = (opts: { path: string }): void => {
   // A folder that cannot be removed stays; it is the user's to clean.
-  FallbackUtility.attempt({
-    run: () => {
+  // A folder that cannot be removed stays; it is the user's to clean.
+  Fallback.of({
+    read: () => {
       if (existsSync(opts.path) && readdirSync(opts.path).length === 0) {
         rmdirSync(opts.path);
       }
     },
+    orElse: undefined,
   });
 };
 

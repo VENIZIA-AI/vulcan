@@ -1,9 +1,9 @@
+import { Fallback } from '../common/fallback.ts';
 import { lstatSync, readlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, sep } from 'node:path';
 import { HookConstants } from './common/index.ts';
 import type { TProtectedMode } from './common/index.ts';
 import { ProtectedNames } from './protected-names.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 /** The components of a path, without the empty and `.` ones, last first, so `pop` takes the next. */
 const partsOf = (opts: { path: string }): string[] =>
@@ -49,9 +49,9 @@ export class OutsidePaths {
       }
 
       const next = join(current, part);
-      const target = FallbackUtility.of({
+      const target = Fallback.of({
         read: () => (lstatSync(next).isSymbolicLink() ? readlinkSync(next) : undefined),
-        otherwise: undefined,
+        orElse: undefined,
       });
 
       if (target === undefined) {

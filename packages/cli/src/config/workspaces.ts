@@ -5,7 +5,7 @@ import { RecordValue } from '../common/record.ts';
 import { WorkspaceGlobs } from './common/index.ts';
 import type { IProjectPackage } from './packages.ts';
 import { VulcanConfigSchema } from './schema.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 import { TextValue } from '../common/text.ts';
 
 /** A workspace member that is not a package of the derived list, and why. */
@@ -154,7 +154,7 @@ export class WorkspacePackages {
 
   /** Whether the member's `package.json` says `"private": true`: a package that is never published, so no release table needs it. */
   static isPrivate(opts: { root: string; folder: string }): boolean {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const file: unknown = JSON.parse(
           readFileSync(join(opts.root, opts.folder, PACKAGE_FILE), 'utf8'),
@@ -162,12 +162,12 @@ export class WorkspacePackages {
 
         return RecordValue.isRecord(file) && file.private === true;
       },
-      otherwise: false,
+      orElse: false,
     });
   }
 
   private static nameOf(opts: { root: string; folder: string }): unknown {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const file: unknown = JSON.parse(
           readFileSync(join(opts.root, opts.folder, PACKAGE_FILE), 'utf8'),
@@ -175,7 +175,7 @@ export class WorkspacePackages {
 
         return RecordValue.isRecord(file) ? file.name : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 }

@@ -1,7 +1,7 @@
+import { JsonValue } from '../common/index.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 import { EventConstants, EventTypes } from '../events/common/index.ts';
 import type { IEvent } from '../events/common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
@@ -92,7 +92,7 @@ export class StatedLines {
       }
 
       for (const text of readFileSync(join(opts.dir, name), 'utf8').split('\n')) {
-        const raw = FallbackUtility.parseJson({ text });
+        const raw = JsonValue.parse({ text });
 
         if (!RecordValue.isRecord(raw)) {
           continue;

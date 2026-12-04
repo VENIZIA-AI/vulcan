@@ -10,7 +10,7 @@ import {
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants, EventTypes } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** What one day file holds after the move: its new text, and how many lines changed and were left alone. */
 export interface IEventTypeMove {
@@ -65,7 +65,7 @@ export class EventTypeMover {
 
   /** The day files of `dir` that hold a line of the old shape, each with its move; none when the folder is not there or is a link. */
   static plan(opts: { dir: string }): { path: string; move: IEventTypeMove }[] {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         if (lstatSync(opts.dir).isSymbolicLink()) {
           return [];
@@ -86,7 +86,7 @@ export class EventTypeMover {
             return move.moved === 0 ? [] : [{ path, move }];
           });
       },
-      otherwise: [],
+      orElse: [],
     });
   }
 

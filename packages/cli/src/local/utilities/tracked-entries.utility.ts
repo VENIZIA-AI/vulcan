@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { FallbackUtility } from '../../common/utilities/fallback.utility.ts';
+import { Fallback } from '../../common/fallback.ts';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { LocalConstants } from '../constants.ts';
 
@@ -27,9 +27,9 @@ export class TrackedEntriesUtility {
     let names = opts.known.get(folder);
 
     if (names === undefined) {
-      names = FallbackUtility.of({
+      names = Fallback.of({
         read: () => TrackedEntriesUtility.namesIn({ folder, lookUp: opts.lookUp ?? lstatSync }),
-        otherwise: null,
+        orElse: null,
       });
       opts.known.set(folder, names);
     }

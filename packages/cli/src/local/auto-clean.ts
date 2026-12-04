@@ -6,7 +6,7 @@ import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventLog } from '../events/log.ts';
 import { LocalFormat } from './format.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 export interface IAutoCleanStamp {
   /** The local day of the last run, `2026-11-03`. */
@@ -34,7 +34,7 @@ export class LocalAutoClean {
       return false;
     }
 
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const manifest: unknown = JSON.parse(
           readFileSync(join(opts.root, '.agents/local/vulcan.manifest.json'), 'utf8'),
@@ -43,12 +43,12 @@ export class LocalAutoClean {
 
         return !(RecordValue.isRecord(local) && local.autoClean === false);
       },
-      otherwise: true,
+      orElse: true,
     });
   }
 
   static readStamp(opts: { root: string }): IAutoCleanStamp | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const value: unknown = JSON.parse(
           readFileSync(join(opts.root, LocalAutoClean.STAMP), 'utf8'),
@@ -73,7 +73,7 @@ export class LocalAutoClean {
 
         return undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 

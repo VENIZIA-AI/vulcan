@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GuardDecisions, HookConstants } from './common/index.ts';
 import type { TWriteRule } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** A command the project says is a database write or a deploy: guard-writes asks on a match. */
 export interface IProjectCommandCheck {
@@ -116,10 +116,10 @@ export class ProjectGuards {
 
   /** Whether the project at `root` has a config file (`.configs/vulcan.config.*`): a project with none has no policy to miss. */
   static hasConfig(opts: { root: string }): boolean {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () =>
         readdirSync(join(opts.root, '.configs')).some((name) => name.startsWith('vulcan.config.')),
-      otherwise: false,
+      orElse: false,
     });
   }
 

@@ -1,9 +1,9 @@
+import { Fallback } from '../common/fallback.ts';
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants, EventSizeUnits } from './common/index.ts';
 import type { IEventLimits, IEventSettings } from './common/index.ts';
 import { EventLog } from './log.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
 
 export interface IRetentionFile {
   name: string;
@@ -150,12 +150,13 @@ export class EventRetention {
 
     for (const file of opts.plan.remove) {
       // Left in place; the next run tries again.
-      FallbackUtility.attempt({
-        run: () => {
+      Fallback.of({
+        read: () => {
           rmSync(join(opts.dir, file.name), { force: true });
           files += 1;
           bytes += file.bytes;
         },
+        orElse: undefined,
       });
     }
 
@@ -163,9 +164,6 @@ export class EventRetention {
   }
 
   private static sizeOf(opts: { path: string }): number {
-    return FallbackUtility.of({
-      read: () => statSync(opts.path).size,
-      otherwise: 0,
-    });
+    return Fallback.of({ read: () => statSync(opts.path).size, orElse: 0 });
   }
 }

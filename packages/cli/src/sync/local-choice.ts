@@ -10,7 +10,7 @@ import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** The file an earlier release wrote for `claude --settings`; nothing writes or reads it now. */
 const LEGACY_LAUNCH_FILE = `${ProjectLayout.LOCAL_DIRECTORY}/claude.launch.settings.json`;
@@ -97,7 +97,7 @@ export class LocalPlan {
 
   /** The profile as the move will write it, when it is old and can be read: what a dry run reads instead of the file. */
   static movedProfile(opts: { root: string }): Record<string, unknown> | undefined {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const parsed: unknown = JSON.parse(
           readFileSync(join(opts.root, LOCAL_AGENTS_FILE), 'utf8'),
@@ -107,7 +107,7 @@ export class LocalPlan {
           ? ProfileKeys.toNew({ value: parsed }).value
           : undefined;
       },
-      otherwise: undefined,
+      orElse: undefined,
     });
   }
 
@@ -124,9 +124,9 @@ export class LocalPlan {
       return [];
     }
 
-    const parsed = FallbackUtility.of({
+    const parsed = Fallback.of({
       read: (): unknown => JSON.parse(readFileSync(path, 'utf8')),
-      otherwise: undefined,
+      orElse: undefined,
     });
 
     if (parsed === undefined) {

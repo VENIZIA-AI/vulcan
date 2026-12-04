@@ -10,7 +10,7 @@ import { AgentConstants } from './common/index.ts';
 import type { TLocalChoice, TLocalMigrationFailure } from './common/index.ts';
 import { ProfileKeys } from './profile-keys.ts';
 import { AgentTable } from './table.ts';
-import { FallbackUtility } from '../common/utilities/fallback.utility.ts';
+import { Fallback } from '../common/fallback.ts';
 
 export const LOCAL_AGENTS_FILE = AgentConstants.LOCAL_FILE;
 
@@ -105,7 +105,7 @@ export class LocalChoice {
   }
 
   private static kept(opts: { text: string | undefined }): Record<string, unknown> {
-    return FallbackUtility.of({
+    return Fallback.of({
       read: () => {
         const before: unknown = JSON.parse(opts.text ?? '');
 
@@ -113,7 +113,7 @@ export class LocalChoice {
           ? Object.fromEntries(Object.entries(before).filter(([key]) => !OWNED_KEYS.includes(key)))
           : {};
       },
-      otherwise: {},
+      orElse: {},
     });
   }
 
@@ -154,9 +154,9 @@ export class LocalChoice {
   }): { text: string; kept: string[]; left: string[] } | { failed: TLocalMigrationFailure } {
     const read = (file: string): unknown => {
       // undefined is the unreadable mark: migrate turns it into its failed result.
-      return FallbackUtility.of({
+      return Fallback.of({
         read: () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}),
-        otherwise: undefined,
+        orElse: undefined,
       });
     };
 
