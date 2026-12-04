@@ -475,6 +475,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
         // The old catch answered exactly these: an unreadable tree stays, is not empty, is a real directory.
         expect(DirectoryUtility.holdsRepository({ path: locked })).toBe(true);
         expect(DirectoryUtility.isEmptyOrLink({ path: locked })).toBe(false);
+        expect(DirectoryUtility.isEmptyOrLink({ path: join(locked, 'child') })).toBe(false);
         expect(DirectoryUtility.isReal({ path: locked })).toBe(true);
         expect(DirectoryUtility.isInRepository({ path: join(locked, 'x'), known: new Map() })).toBe(
           true,

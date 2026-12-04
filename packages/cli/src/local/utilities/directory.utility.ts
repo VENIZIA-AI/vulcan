@@ -79,17 +79,14 @@ export class DirectoryUtility {
 
   /** An empty folder or a link. One that cannot be read is neither. */
   static isEmptyOrLink(opts: { path: string }): boolean {
-    const stat = lstatSync(opts.path, { throwIfNoEntry: false });
+    return Fallback.of({
+      read: () => {
+        const stat = lstatSync(opts.path);
 
-    if (stat?.isSymbolicLink() === true) {
-      return true;
-    }
-
-    if (stat?.isDirectory() !== true) {
-      return false;
-    }
-
-    return Fallback.of({ read: () => readdirSync(opts.path).length === 0, orElse: false });
+        return stat.isSymbolicLink() || (stat.isDirectory() && readdirSync(opts.path).length === 0);
+      },
+      orElse: false,
+    });
   }
 
   /** A directory that is really one: not a link, not a file. */
