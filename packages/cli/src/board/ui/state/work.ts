@@ -22,20 +22,15 @@ interface ITokenNote {
  */
 export type TWorkSort = { column: TWorkColumn; descending: boolean } | undefined;
 
-/** The table columns, in their order. */
+/** The table columns, in their order; the holder, the tokens, the due day and the last update are in the detail. */
 export const WORK_COLUMNS: TWorkColumn[] = [
   'order',
   'code',
   'title',
-  'step',
   'state',
-  'holder',
+  'step',
   'steps',
   'pr',
-  'read',
-  'written',
-  'due',
-  'updated',
 ];
 
 export interface IWorkFilter {
@@ -48,8 +43,6 @@ export interface IWorkFilter {
 
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
-/** Columns whose first click sorts the largest or newest first. */
-const DESCENDING_FIRST = new Set<TWorkColumn>(['read', 'written', 'updated']);
 const DEFAULT_SORT = 'default';
 const STALE_MS = BoardUiConstants.STALE_HOURS * BoardConstants.HOUR_MS;
 
@@ -220,10 +213,6 @@ export class BoardWork {
         return BoardStates.ORDER.indexOf(flow.state);
       }
 
-      case 'holder': {
-        return opts.view.holder;
-      }
-
       case 'steps': {
         const steps = flow.steps ?? [];
 
@@ -238,20 +227,8 @@ export class BoardWork {
           .at(0);
       }
 
-      case 'read': {
-        return flow.tokens === undefined ? undefined : BoardWork.readOf({ counts: flow.tokens });
-      }
-
-      case 'written': {
-        return flow.tokens?.output;
-      }
-
-      case 'due': {
-        return flow.due;
-      }
-
       default: {
-        return BoardWork.updatedAt({ view: opts.view });
+        return undefined;
       }
     }
   }
@@ -310,16 +287,15 @@ export class BoardWork {
       .map((entry) => entry.view);
   }
 
-  /** The sort after a click on `column`: its first direction, then the other, then the default order. */
+  /** The sort after a click on `column`: up, then down, then the default order. */
   static nextSort(opts: { sort: TWorkSort; column: TWorkColumn }): TWorkSort {
     const { sort, column } = opts;
-    const first = DESCENDING_FIRST.has(column);
 
     if (sort?.column !== column) {
-      return { column, descending: first };
+      return { column, descending: false };
     }
 
-    return sort.descending === first ? { column, descending: !first } : undefined;
+    return sort.descending ? undefined : { column, descending: true };
   }
 
   /** The sort as the browser keeps it: `column:asc`, `column:desc` or `default`. */

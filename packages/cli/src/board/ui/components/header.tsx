@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { usePopover } from '../app/hooks.ts';
-import type { TLiveState, TTheme } from '../common/types.ts';
+import type { TEntryType, TLiveState, TTheme } from '../common/types.ts';
 import { useT } from '../i18n/context.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardUrl } from '../app/url.ts';
@@ -15,6 +15,8 @@ interface IHeaderProps {
   sources: string[];
   lastSeen: string;
   newCount: number;
+  /** The same lines by entry type: only the types with any. */
+  newEntries: { entryType: TEntryType; count: number }[];
   onSeen: () => void;
   showPlumbing: boolean;
   onPlumbing: () => void;
@@ -74,7 +76,17 @@ export const Header = (props: IHeaderProps) => {
         onClick={props.onSeen}
       >
         <span className="since-dot" aria-hidden="true" />
-        <b className="num">{props.newCount}</b> {t('hd.new')} <span className="num">{clock}</span>
+        {props.newEntries.length === 0 ? (
+          <b className="num">0</b>
+        ) : (
+          props.newEntries.map((entry, index) => (
+            <span key={entry.entryType} className="since-part">
+              {index > 0 ? ' · ' : null}
+              {t(`ne.${entry.entryType}`)} <b className="num">{entry.count}</b>
+            </span>
+          ))
+        )}{' '}
+        {t('hd.new')} <span className="num">{clock}</span>
       </button>
       <button
         ref={moreButton}

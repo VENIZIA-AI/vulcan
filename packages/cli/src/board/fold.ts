@@ -113,6 +113,9 @@ export class BoardFold {
       // A flow line with no steps, or no order, keeps those of the newest one before it that has them.
       const steps = last?.steps ?? titles.findLast((event) => event.steps !== undefined)?.steps;
       const order = last?.order ?? titles.findLast((event) => event.order !== undefined)?.order;
+      // The reason and the next step too: a line from `vulcan event --type flow` or an earlier release can leave them out.
+      const why = last?.why ?? titles.findLast((event) => event.why !== undefined)?.why;
+      const next = last?.next ?? titles.findLast((event) => event.next !== undefined)?.next;
       const named =
         last === undefined
           ? undefined
@@ -120,6 +123,8 @@ export class BoardFold {
               ...last,
               ...(steps === undefined ? {} : { steps }),
               ...(order === undefined ? {} : { order }),
+              ...(why === undefined ? {} : { why }),
+              ...(next === undefined ? {} : { next }),
             };
 
       const stated = BoardFold.statedOf({ lines: titles, owner: opts.owner });
@@ -304,7 +309,7 @@ export class BoardFold {
     };
   }
 
-  /** The heading a `flow` line gives: title, reason, context and next step. The newest line wins as a whole: a newer line that leaves a field out drops the old one, so no stale text outlives the line that wrote it. */
+  /** The heading a `flow` line gives: title, reason, context and next step. The newest line wins as a whole, except the steps, the order, the reason and the next step: each is the newest one stated, so a line that leaves it out keeps it. */
   private static headingOf(opts: { named: IBoardEvent | undefined }): {
     title?: string;
     named: boolean;

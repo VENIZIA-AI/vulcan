@@ -606,7 +606,7 @@ describe('BoardFold.fold: the title of a flow', () => {
     });
   });
 
-  test('the newest flow line wins, title and reason together; a newer one with no reason drops the old reason', () => {
+  test('the newest flow line gives the title; a newer one with no reason keeps the newest reason stated', () => {
     const lines = [
       flowLine({ minute: 1, title: 'First name', why: 'first reason' }),
       flowLine({ minute: 2, title: 'Second name', why: 'second reason' }),
@@ -621,7 +621,7 @@ describe('BoardFold.fold: the title of a flow', () => {
     ).toEqual(expect.objectContaining({ title: 'Third name', named: true }));
     expect(
       flowOf({ id: 'F-1', lines: [...lines, flowLine({ minute: 3, title: 'Third name' })] }).why,
-    ).toBeUndefined();
+    ).toBe('second reason');
   });
 
   test("a flow with no flow line keeps today's heading and says it has no name", () => {
@@ -845,7 +845,7 @@ describe('BoardFold.fold: the context and the next step of a flow', () => {
       ...(opts.next === undefined ? {} : { next: opts.next }),
     });
 
-  test('the newest flow line gives title, context and next together; a newer line that leaves one out drops it', () => {
+  test('the newest flow line gives title and context; a newer line that leaves out the context drops it, and one that leaves out the next step keeps it', () => {
     const first = flowLine({ minute: 1, title: 'A', context: 'old context', next: 'old next' });
     const second = flowLine({ minute: 2, title: 'B', context: 'new context', next: 'new next' });
     const third = flowLine({ minute: 3, title: 'C', next: 'only next' });
@@ -860,6 +860,14 @@ describe('BoardFold.fold: the context and the next step of a flow', () => {
       next: 'only next',
     });
     expect(flowOf({ id: 'F-1', lines: [first, second, third] }).context).toBeUndefined();
+
+    const fourth = flowLine({ minute: 4, title: 'D', context: 'last context' });
+
+    expect(flowOf({ id: 'F-1', lines: [first, second, third, fourth] })).toMatchObject({
+      title: 'D',
+      context: 'last context',
+      next: 'only next',
+    });
   });
 
   test('a flow with work and one with only a flow line both carry them; the flow line stays one line of the flow', () => {

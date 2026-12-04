@@ -166,18 +166,18 @@ Its holder is you while it needs you; otherwise the actor of the last piece of w
 
 ### The title of a flow
 
-The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done.
+The heading of a flow is its title, from the newest `flow` line of that flow (`vulcan flow set VULZ-ACME-12 --title "..." --why "..."`, see [Name a flow](/references/commands/event#name-a-flow)). A `flow` line that states no state changes neither the state, the holder nor the last line, so renaming a merged flow leaves it Done. A `flow` line that leaves out the reason or the next step keeps the one stated before it.
 
 Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
 
-### The detail pane
+### The detail drawer
 
-The right pane opens when you pick a flow or an agent, and closes with the cross or `Esc`. From the top, the pane of a flow shows:
+The drawer opens when you pick a flow or an agent, and closes with the cross, `Esc` or a click outside it. From the top, the pane of a flow shows:
 
 - the title
-- a line with the flow id, the tracker id, the due day and the holder
+- a line with the flow id, the tracker id, the due day, the holder and how long ago the last update was
 - the state with who stated it and the current step
-- **What it is** (the context of the newest `flow` line, and its apps)
+- **What it is**: the context of the newest `flow` line, the newest reason (**Why**) and the newest next step (**Next**) a `flow` line stated, and its apps
 - the **Steps** and **Acceptance checks** lists with their counts
 - what the flow waits for (the next step, else the question asked of you)
 - **Milestones**: when the flow was opened, decided, merged or deployed, newest first
@@ -196,12 +196,12 @@ The button **Show all events** puts them back, as lines of agent activity and, f
 
 ## What the page shows
 
-Three panes. On the left, **Agents**: the **Details** button in its header switches between a card per agent and a one-line row per agent (name, state and how long, the flow it works on, and a red dot when it asks you); the choice is kept in the browser.
+Two panes and a drawer. On the left, **Agents**: the **Details** button in its header switches between a card per agent and a one-line row per agent (name, state and how long, the flow it works on, and a red dot when it asks you); the choice is kept in the browser.
 
 A card shows:
 
 - the state
-- what it is working on
+- what it is working on, while it is working: a flow it holds, else the flow it wrote the newest line of within the last half hour; nothing otherwise
 - its **Latest** line
 - the newest message it sent when that is not the latest line (a message shows once, under its sender)
 - its open pull requests
@@ -212,7 +212,7 @@ In the middle, **Work items**, in one of three views that a switch in the pane h
 
 - **Cards**, the flows grouped by state, each card with its current step, who stated its state, what is happening now, how far its steps are, the people on it, the pull requests, the due day, its order number and what it waits for;
 - **Compact**, the same groups with one line per flow (order, code, title, current step, steps done and the time of the last update);
-- **Table**, one row per flow with the columns order, code, title, current step, state, holder, steps, PR and CI, tokens, due day and last update.
+- **Table**, one row per flow with the columns order, code, title (two lines at most), state, current step, steps done and PR and CI. It fits a window 1280 px wide without scrolling sideways. The state is one short word; point at it for the holder and who stated it, and how long ago. The holder, the tokens, the due day and the last update are in the detail.
 
 The order is one list ([`flow set --top`, `--after`, `--end`](/references/commands/flow#change-the-order)); the board numbers the flows to do or being done. The table starts with the open flows in that order, then the done and dropped ones, and flows that tie come with the ones that need you first and then the latest update first.
 
@@ -220,11 +220,11 @@ Before the first move, the numbers an earlier release gave order the flows. A ca
 
 A click on a column heading sorts by it, a second click the other way and a third goes back to that default order. A flow with nothing in that column stays last, and flows that tie keep the default order. The sort is kept in the browser with the view.
 
-Filters for the agent, the repository and the state, and the **Stale** pill, narrow all three views the same way. They sit on the same line as the view switch. When the pane is narrow (the detail open, a phone) they fold into one **Filters** button that opens them as a panel or, on a phone, a sheet. Each state has one mark and colour in every view: a ringed dot for Needs you, a half-filled circle for Doing, a dashed circle for Waiting, an open circle for To do, a check for Done and a cross for Dropped.
+Filters for the agent, the repository and the state, and the **Stale** pill, narrow all three views the same way. They sit on the same line as the view switch. When the pane is narrow (a small window, a phone) they fold into one **Filters** button that opens them as a panel or, on a phone, a sheet. Each state has one mark and colour in every view: a ringed dot for Needs you, a half-filled circle for Doing, a dashed circle for Waiting, an open circle for To do, a check for Done and a cross for Dropped.
 
-On the right, the **Detail** of the flow or the agent you picked. Picking an agent also narrows the work items to the flows it is on; pick it again to undo it. A due day two days away or sooner shows in red.
+The **Detail** of the flow or the agent you picked opens as a drawer over the right of the work items, so the list does not move; the cross, `Esc` or a click outside it closes it. Picking an agent also narrows the work items to the flows it is on; pick it again to undo it. A due day two days away or sooner shows in red.
 
-The bar at the top holds the project name, a chip with the number of new events since your last visit (click it to mark them seen), and icon buttons for **Show all events**, the language, the theme and the shortcuts. On a phone the bar is one line and those buttons are in its menu, the work items come first, the agents after them, and the detail opens over the list.
+The bar at the top holds the project name, a chip with the new events since your last visit by entry type, each with its number: **Flows**, **Notes**, **Decisions**, **Comments** (messages and reviews) and **Other**, only those with any (click it to mark them seen), and icon buttons for **Show all events**, the language, the theme and the shortcuts. On a phone the bar is one line and those buttons are in its menu, the work items come first, the agents after them, and the detail opens over the list.
 
 The page has English and Vietnamese, and a light, dark or system theme (default light), and its keys are:
 

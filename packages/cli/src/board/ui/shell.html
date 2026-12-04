@@ -387,16 +387,14 @@
         height: 16px;
       }
 
-      /* The three panes, side by side on one surface. */
+      /* The agents and the work side by side; the detail is a drawer over the work. */
       .c-main {
+        position: relative;
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: 288px minmax(0, 1fr) 440px;
-        gap: 12px;
-      }
-      .c-main.closed {
         grid-template-columns: 288px minmax(0, 1fr);
+        gap: 12px;
       }
       .c-pane {
         background: var(--bg);
@@ -413,6 +411,17 @@
       }
       .c-pane[hidden] {
         display: none;
+      }
+      /* Over the right of the work, so the table does not move when it opens. */
+      .c-p3 {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        box-sizing: border-box;
+        width: 440px;
+        z-index: 20;
+        box-shadow: var(--shadow);
       }
       .c-items {
         container-type: inline-size;
@@ -887,13 +896,14 @@
       }
       .t-work {
         width: 100%;
-        min-width: 1500px;
         table-layout: fixed;
         border-collapse: separate;
         border-spacing: 0;
         font-size: 13px;
         /* how far the Code column stays from the left: the width of the Order column */
         --order-width: 64px;
+        /* The fixed columns and 240 px of title: a narrower pane scrolls the table sideways, Order and Code staying. */
+        min-width: 950px;
       }
       .w-order {
         width: var(--order-width);
@@ -902,36 +912,17 @@
         font: 13px var(--mono);
         width: calc(17ch + 24px);
       }
-      .w-step {
-        width: 92px;
-      }
       .w-state {
-        width: 124px;
+        width: 120px;
       }
-      .w-holder {
-        width: 104px;
+      .w-step {
+        width: 180px;
       }
       .w-steps {
-        width: 100px;
+        width: 72px;
       }
       .w-pr {
-        width: 88px;
-      }
-      .w-read {
-        width: 170px;
-      }
-      .w-written {
-        width: 156px;
-      }
-      .t-work td.t-tk {
-        line-height: 16px;
-      }
-      .t-work td.t-tk small {
-        display: block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 13px;
-        color: var(--muted);
+        width: 112px;
       }
       /* Order and Code stay at the left while the table scrolls sideways. */
       .t-work td:nth-child(1),
@@ -957,12 +948,6 @@
       .t-work tr.row:not(.sel):hover td:nth-child(1),
       .t-work tr.row:not(.sel):hover td:nth-child(2) {
         background: linear-gradient(var(--sunk), var(--sunk)), var(--bg);
-      }
-      .w-due {
-        width: 92px;
-      }
-      .w-updated {
-        width: 104px;
       }
       .t-work th {
         position: sticky;
@@ -1032,11 +1017,26 @@
         gap: 8px;
         min-width: 0;
       }
+      /* The title, the step and the pull requests wrap; the title shows two lines at most, its full text in its title. */
+      .t-work td.t-title,
+      .t-work td.t-step,
+      .t-work td.t-pr {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
       .t-title span:first-child {
         min-width: 0;
+        max-height: 3em;
         overflow: hidden;
-        text-overflow: ellipsis;
+        line-height: 1.5;
         font-weight: 500;
+      }
+      .t-work .t-step .b-step {
+        max-width: none;
+        white-space: normal;
+        border-radius: var(--r);
       }
       .t-work .c-pr b {
         font-size: 0;
@@ -1874,8 +1874,7 @@
           height: auto;
           min-height: 100%;
         }
-        .c-main,
-        .c-main.closed {
+        .c-main {
           display: flex;
           flex-direction: column;
           gap: 12px;
@@ -1897,6 +1896,7 @@
         .c-p3 {
           position: fixed;
           inset: 0;
+          width: auto;
           z-index: 25;
           border: 0;
           border-radius: 0;

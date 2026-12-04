@@ -182,6 +182,10 @@ const FlowDetail = (props: {
         <span>
           {t('it.holder')}: <span className="d-who">{view.holder}</span>
         </span>
+        <span>
+          {t('col.updated')}:{' '}
+          {BoardTime.ago({ iso: BoardWork.updatedAt({ view }), now, translate: t })}
+        </span>
       </div>
       <div className="d-state">
         <b className={`state st-${flow.state}`}>
@@ -191,9 +195,19 @@ const FlowDetail = (props: {
         <small>{BoardWork.saidNote({ flow, now, t })}</small>
         <span>{BoardWork.stepOf({ flow })?.text}</span>
       </div>
-      {flow.context || flow.apps ? (
+      {flow.why || flow.next || flow.context || flow.apps ? (
         <Section title={t('dt.whatItIs')}>
           {flow.context ? <p>{flow.context}</p> : null}
+          {flow.why ? (
+            <p>
+              <span className="k">{t('dt.why')}</span> {flow.why}
+            </p>
+          ) : null}
+          {flow.next ? (
+            <p>
+              <span className="k">{t('dt.next')}</span> {flow.next}
+            </p>
+          ) : null}
           {flow.apps ? (
             <div className="c-chips">
               {flow.apps.map((app) => (
@@ -353,7 +367,7 @@ const AgentDetail = (props: {
 
 export type TDetail = { kind: 'flow'; id: string } | { kind: 'agent'; name: string };
 
-/** The right pane: the flow or the agent that was picked; it opens on a pick and closes with ✕ or Esc. */
+/** The drawer over the work items: the flow or the agent that was picked; it opens on a pick and closes with ✕, Esc or a press outside it. */
 export const Detail = (props: {
   detail: TDetail | null;
   views: IFlowView[];

@@ -8,8 +8,6 @@ import type { TWorkSort } from '../state/work.ts';
 import { Chevron, SortArrow, StatusMark } from './icons.tsx';
 import { ItemCard, CompactRow, TableRow } from './item-rows.tsx';
 
-const NUMBER_COLUMNS = new Set<TWorkColumn>(['read', 'written']);
-
 /** The groups of the list, by who the work waits on; each a card or a line per flow. */
 export const Groups = (props: {
   views: IFlowView[];
@@ -118,12 +116,7 @@ export const WorkTable = (props: {
               }
 
               return (
-                <th
-                  key={column}
-                  scope="col"
-                  aria-sort={order}
-                  className={NUMBER_COLUMNS.has(column) ? 'num' : undefined}
-                >
+                <th key={column} scope="col" aria-sort={order}>
                   <button type="button" data-column={column} onClick={() => sortBy(column)}>
                     {t(`col.${column}`)}
                     <SortArrow order={order} />

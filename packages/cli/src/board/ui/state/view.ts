@@ -1,9 +1,32 @@
 import { EventActorNames } from '../../../events/common/actor-names.ts';
 import type { IBoardAgent, IBoardData, IBoardEvent, IBoardFlow } from '../../common/index.ts';
-import { BoardConstants, BoardSources } from '../../common/index.ts';
-import { BoardUiConstants } from '../common/constants.ts';
-import type { IAgentRow, TBoardViewEvent, IFlowView, TTranslate } from '../common/types.ts';
+import { BoardConstants, BoardKinds, BoardSources } from '../../common/index.ts';
+import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
+import type {
+  IAgentRow,
+  TBoardViewEvent,
+  TEntryType,
+  IFlowView,
+  TTranslate,
+} from '../common/types.ts';
 import { BoardTime } from './time.ts';
+
+/** The entry type of a line by its kind; a kind not named here is `OTHER`. */
+const ENTRY_TYPES: Record<string, TEntryType> = {
+  [BoardKinds.FLOW]: BoardEntryTypes.FLOWS,
+  [BoardKinds.NOTE]: BoardEntryTypes.NOTES,
+  [BoardKinds.DECISION]: BoardEntryTypes.DECISIONS,
+  [BoardKinds.MSG]: BoardEntryTypes.COMMENTS,
+  [BoardKinds.REVIEW]: BoardEntryTypes.COMMENTS,
+};
+/** The order the header names them in. */
+const ENTRY_ORDER: TEntryType[] = [
+  BoardEntryTypes.FLOWS,
+  BoardEntryTypes.NOTES,
+  BoardEntryTypes.DECISIONS,
+  BoardEntryTypes.COMMENTS,
+  BoardEntryTypes.OTHER,
+];
 
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {
@@ -23,6 +46,30 @@ export class BoardView {
     return view?.lastAsk === undefined
       ? undefined
       : ((view.flow.said === undefined ? undefined : view.flow.next) ?? view.lastAsk.summary);
+  }
+
+  /** The lines newer than `lastSeen` by entry type, in the header's order; a type with none is left out. */
+  static newByEntry(opts: {
+    views: IFlowView[];
+    lastSeen: string;
+  }): { entryType: TEntryType; count: number }[] {
+    const counts = new Map<TEntryType, number>();
+
+    for (const view of opts.views) {
+      for (const event of view.evs) {
+        if (event.ts > opts.lastSeen) {
+          const entryType = ENTRY_TYPES[event.kind] ?? BoardEntryTypes.OTHER;
+
+          counts.set(entryType, (counts.get(entryType) ?? 0) + 1);
+        }
+      }
+    }
+
+    return ENTRY_ORDER.flatMap((entryType) => {
+      const count = counts.get(entryType) ?? 0;
+
+      return count === 0 ? [] : [{ entryType, count }];
+    });
   }
 
   /** Whether an agent holds the flow or has a line in it. */
@@ -116,6 +163,12 @@ export class BoardView {
             v.holder === name,
         );
         const runFlow = flows.find((v) => v.flow.state === 'doing' && v.holder === name);
+        // With no flow it holds, only a flow it wrote the newest line of within the active gap: never an old line's flow.
+        const recentFlow =
+          lastLine !== undefined &&
+          opts.now - Date.parse(lastLine.ts) <= BoardConstants.ACTIVE_GAP_MS
+            ? flows.find((v) => v.flow.id === lastLine.flowId && v.evs.at(-1)?.actor === name)
+            : undefined;
         const lastAt =
           [doc?.checkedAt, lastLine?.ts]
             .filter((one) => one !== undefined)
@@ -132,7 +185,7 @@ export class BoardView {
           lastAt,
           st,
           ...(st === 'you' && youFlow?.lastAsk ? { ask: BoardView.askOf({ view: youFlow }) } : {}),
-          flow: (blockedFlow ?? youFlow)?.flow.id ?? runFlow?.flow.id ?? lastLine?.flowId ?? null,
+          flow: (blockedFlow ?? youFlow ?? runFlow ?? recentFlow)?.flow.id ?? null,
           ...said,
           key: `${lastLine?.id ?? lastLine?.ts ?? ''}|${doc?.checkedAt ?? ''}|${doc?.current ?? ''}`,
         };

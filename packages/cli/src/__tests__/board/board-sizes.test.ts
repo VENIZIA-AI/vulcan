@@ -63,7 +63,7 @@ const STATES: IState[] = [
     name: 'table',
     open: `await click('[data-view="table"]');`,
     scope: 'body',
-    shows: ['.t-work th button', '.t-tk small'],
+    shows: ['.t-work th button'],
   },
   {
     name: 'flow detail',

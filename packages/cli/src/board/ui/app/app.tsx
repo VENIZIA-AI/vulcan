@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IBoardData } from '../../common/index.ts';
 import { BoardLanguages, BoardTables } from '../common/constants.ts';
 import type { TBoardLanguage, TSwitch, TTheme, TWorkView } from '../common/types.ts';
@@ -30,6 +30,8 @@ const SNAPSHOT_KEYS = [
   'since',
 ] as const;
 const TYPING = 'input,textarea,select,[contenteditable="true"]';
+/** A press on these keeps the drawer: the drawer itself, and what picks another flow or agent for it. */
+const KEEPS_DETAIL = '#detail,.row,.cell,.c-loose';
 
 export const App = (props: { data: IBoardData }) => {
   const [data, setData] = useState(props.data);
@@ -143,6 +145,47 @@ export const App = (props: { data: IBoardData }) => {
     BoardStorage.set({ key: `${prefix}lastSeen`, value: lastSeen });
   }, [prefix, lastSeen]);
 
+  const opener = useRef<Element | null>(null);
+
+  // Focus stays where it is when the drawer opens, so j and k keep moving through the rows; when the drawer closes
+  // with the focus inside it, the focus goes back to what opened it.
+  useEffect(() => {
+    if (shown) {
+      opener.current = document.activeElement;
+
+      return;
+    }
+
+    const at = document.activeElement;
+
+    if (
+      (at === null || at === document.body || at.closest('#detail') !== null) &&
+      opener.current instanceof HTMLElement
+    ) {
+      opener.current.focus();
+    }
+
+    opener.current = null;
+  }, [shown]);
+
+  useEffect(() => {
+    if (!shown) {
+      return undefined;
+    }
+
+    const onPress = (event: PointerEvent): void => {
+      const target = event.target instanceof Element ? event.target : null;
+
+      if (target !== null && !target.closest(KEEPS_DETAIL)) {
+        setDetail(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', onPress);
+
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [shown]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
@@ -195,6 +238,7 @@ export const App = (props: { data: IBoardData }) => {
           sources={data.sources}
           lastSeen={lastSeen}
           newCount={flows.reduce((sum, view) => sum + view.newCount, 0)}
+          newEntries={BoardView.newByEntry({ views: flows, lastSeen })}
           onSeen={() => setLastSeen(new Date().toISOString())}
           showPlumbing={showAll}
           onPlumbing={() => setPlumbing(showAll ? '0' : '1')}
@@ -208,7 +252,7 @@ export const App = (props: { data: IBoardData }) => {
           onKeys={() => setKeysOpen(!keysOpen)}
           live={data.live === undefined ? undefined : live}
         />
-        <main className={`c-main${shown ? '' : ' closed'}`} id="vFlows">
+        <main className="c-main" id="vFlows">
           <AgentPane
             rows={rows}
             cards={cards}
