@@ -246,6 +246,7 @@ describe('a link can never move clean out of the project', () => {
       path: join(root, '.agents/tmp/x'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -406,6 +407,7 @@ describe('LocalClean.plan and runClean', () => {
       path: join(outside, 'keep.txt'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -421,6 +423,48 @@ describe('LocalClean.plan and runClean', () => {
 });
 
 describe('vulcan project clean', () => {
+  test('a stale item written after the plan is kept, and an unchanged one still goes', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/late/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/still/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+
+    writeFileSync(join(root, '.agents/tmp/late/new.txt'), 'written after the plan');
+    const result = LocalClean.run({ root, plan });
+
+    expect(names({ entries: result.removed })).toEqual(['tmp/still']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0]?.error).toBe('changed since it was listed: kept');
+    expect(readFileSync(join(root, '.agents/tmp/late/new.txt'), 'utf8')).toBe(
+      'written after the plan',
+    );
+    expect(existsSync(join(root, '.agents/tmp/still'))).toBe(false);
+    expect(
+      readdirSync(join(root, '.agents/tmp')).some((name) => name.includes('.vulcan-removing')),
+    ).toBe(false);
+  });
+
+  test('a leftover aside directory keeps the item and the other items still go', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/job/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/other/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+    const aside = join(root, '.agents/tmp/.job.vulcan-removing');
+
+    mkdirSync(join(aside, 'nested'), { recursive: true });
+    writeFileSync(join(aside, 'nested', 'keep.txt'), 'keep');
+    const result = LocalClean.run({ root, plan });
+
+    expect(names({ entries: result.removed })).toEqual(['tmp/other']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0]?.error).toContain('.vulcan-removing leftover is in the way');
+    expect(readFileSync(join(aside, 'nested', 'keep.txt'), 'utf8')).toBe('keep');
+    expect(readFileSync(join(root, '.agents/tmp/job/a.txt'), 'utf8')).toBe('x');
+    expect(existsSync(join(root, '.agents/tmp/other'))).toBe(false);
+  });
+
   test('is a dry run by default: it lists, and removes nothing', () => {
     const root = repository();
 
@@ -1240,6 +1284,24 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     expect(existsSync(join(folder, 'work.txt'))).toBe(true);
   });
 
+  test('a merged worktree with an ignored file added after the plan is kept', () => {
+    const root = repository();
+
+    writeFileSync(join(root, '.gitignore'), '.agents/local/\n.env\n');
+    git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
+    worktree({ root, name: 'late-env', merged: true });
+    const inside = join(root, '.agents/local/worktrees/late-env');
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    writeFileSync(join(inside, '.env'), 'SECRET=1');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(readFileSync(join(inside, '.env'), 'utf8')).toBe('SECRET=1');
+    expect(existsSync(inside)).toBe(true);
+  });
+
   test('a merged worktree with a change staged and then restored in the files is kept', () => {
     const root = repository();
 
@@ -1345,7 +1407,7 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     },
   );
 
-  test('a worktree git refuses to remove keeps its folder', () => {
+  test('a worktree with files added after the plan is kept by the re-check', () => {
     const root = repository();
     const inside = merged({ root, name: 'refused' });
 
@@ -1359,8 +1421,22 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     });
 
     expect(result.removed).toEqual([]);
-    expect(result.failed[0]?.error).toBe('git worktree remove failed');
+    expect(result.failed[0]?.error).toContain('uncommitted or untracked files');
     expect(existsSync(join(inside, 'new.txt'))).toBe(true);
+  });
+
+  test('a worktree removed after the plan fails only that item and does not throw', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'vanished' });
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    git({ cwd: root, args: ['worktree', 'remove', inside] });
+    const other = merged({ root, name: 'still-there' });
+    const result = LocalClean.run({ root, plan: { ...plan, remove: [...plan.remove] } });
+
+    expect(() => LocalClean.run({ root, plan })).not.toThrow();
+    expect(result.removed.length + result.failed.length).toBeGreaterThanOrEqual(1);
+    expect(existsSync(other)).toBe(true);
   });
 
   test('GIT_INDEX_FILE does not change what clean sees', () => {
@@ -1698,6 +1774,7 @@ describe('vulcan project clean --events and the configured log', () => {
       path,
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
