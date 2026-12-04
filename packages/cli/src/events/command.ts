@@ -1,5 +1,4 @@
 import { existsSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { ExitCodes, ProjectLayout, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import {
@@ -11,10 +10,11 @@ import {
   EventSubcommands,
   FlowFields,
   FlowStates,
-  RemovedFlowForms,
 } from './common/index.ts';
-import type { IEvent, IEventItem } from './common/index.ts';
+import type { IEvent } from './common/index.ts';
 import { EventActor } from './actor.ts';
+import { EventCommandArgs } from './command-args.ts';
+import type { IListFlag, TFlagValues } from './command-args.ts';
 import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
@@ -24,36 +24,19 @@ import { FlowSet } from './flow-set.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
-import { EventText } from './text.ts';
 
 /** Where the usage is: the command table holds it, and this module is kept free of what the table loads. */
 const USAGE = 'usage: bun node_modules/.bin/vulcan help flow (add, set), or help event (add, tail)';
 
-type TFlagValues = Record<string, string>;
-
 /** The kinds of line that, on a flow, `flow set` replaces. */
 const FLOW_ANSWERS = new Set<string>([EventTypes.NEEDS_OWNER, EventTypes.DECISION]);
 
-/** A flag that may be given again, and the order of the given ones matters: the lists of a flow line. */
-interface IListFlag {
-  flag: string;
-  value: string;
-}
-
-const LIST_FLAGS = new Set<string>([EventFlags.STEP, EventFlags.CHECK, EventFlags.APP]);
 /** The flags of `set` that move the flow; `--top` and `--end` stand alone. */
 const MOVE_FLAGS: string[] = [EventFlags.TOP, EventFlags.AFTER, EventFlags.END];
-const BARE_MOVES = new Set<string>([EventFlags.TOP, EventFlags.END]);
 /** The flags of `set` that change the flow line itself, beside the state and the lists. */
 const CHANGE_FLAGS = new Set<string>([
   ...FlowFields.TEXTS.map((text) => text.flag),
   EventFlags.DUE,
-]);
-const SET_LIST_FLAGS = new Set<string>([
-  ...LIST_FLAGS,
-  EventFlags.DONE,
-  EventFlags.DROP,
-  EventFlags.OPEN,
 ]);
 
 /** `vulcan event`: write a line to the agent event log, or read the log. */
@@ -67,7 +50,7 @@ export class EventCommand {
         ? given.slice(0, flagAt === -1 ? given.length : flagAt)
         : [];
     const rest = given.slice(words.length);
-    const removed = EventCommand.removedOf({ subcommand, args: rest });
+    const removed = EventCommandArgs.removedOf({ subcommand, args: rest });
 
     if (removed !== undefined) {
       process.stderr.write(`event: ${removed}\n`);
@@ -75,7 +58,10 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const parsed = EventCommand.parse({ args: rest, isSet: subcommand === EventSubcommands.SET });
+    const parsed = EventCommandArgs.parse({
+      args: rest,
+      isSet: subcommand === EventSubcommands.SET,
+    });
 
     if (subcommand === EventSubcommands.SET) {
       const [id, state, ...extra] = words;
@@ -95,32 +81,6 @@ export class EventCommand {
     return subcommand === EventSubcommands.ADD
       ? EventCommand.add({ cwd: opts.cwd, values: parsed.values, lists: parsed.lists })
       : EventCommand.tail({ cwd: opts.cwd, values: parsed.values, json: parsed.json });
-  }
-
-  /** The first of `--context` and `--next` that is given and blank. */
-  private static blankFlag(opts: { values: TFlagValues }): string | undefined {
-    return [EventFlags.CONTEXT, EventFlags.NEXT].find(
-      (flag) => opts.values[flag] !== undefined && opts.values[flag].trim() === '',
-    );
-  }
-
-  /** What replaces a removed command or flag the arguments name; `undefined` when none does. */
-  private static removedOf(opts: {
-    subcommand: string | undefined;
-    args: string[];
-  }): string | undefined {
-    if (opts.subcommand !== EventSubcommands.ADD) {
-      return undefined;
-    }
-
-    const isFlow = opts.args[opts.args.indexOf(EventFlags.TYPE) + 1] === EventTypes.FLOW;
-    const flag = opts.args.find(
-      (arg) => Object.hasOwn(RemovedFlowForms.OF, arg) && (arg !== EventFlags.FLOW || isFlow),
-    );
-
-    return flag === undefined
-      ? undefined
-      : `${flag} is gone${flag === EventFlags.FLOW ? ' from flow add' : ''}, use: ${RemovedFlowForms.OF[flag]}`;
   }
 
   private static usage(): number {
@@ -154,7 +114,9 @@ export class EventCommand {
     ]);
     const stray = [
       ...Object.keys(values).filter((flag) => !allowed.has(flag)),
-      ...opts.lists.map((list) => list.flag).filter((flag) => !SET_LIST_FLAGS.has(flag)),
+      ...opts.lists
+        .map((list) => list.flag)
+        .filter((flag) => !EventCommandArgs.SET_LIST_FLAGS.has(flag)),
     ].at(0);
 
     if (stray !== undefined) {
@@ -174,7 +136,7 @@ export class EventCommand {
     const behind = flag === EventFlags.AFTER ? values[flag] : undefined;
     const move =
       flag === undefined ? undefined : { flag, ...(behind === undefined ? {} : { after: behind }) };
-    const dir = EventCommand.dirOf(opts);
+    const dir = EventCommandArgs.dirOf(opts);
     const key = EventSettings.keyOf({ root: EventSettings.rootOf({ cwd: opts.cwd }) });
     const actor = EventCommand.actorOf({ values });
     const events = EventLog.read({ dir }).events;
@@ -335,63 +297,6 @@ export class EventCommand {
     return ExitCodes.OK;
   }
 
-  /** Flags with a value, and `--json`; `undefined` for anything else (the router has already refused unknown flags). */
-  private static parse(opts: {
-    args: string[];
-    /** `set` takes several of each of its list flags, and its moves. */
-    isSet: boolean;
-  }): { values: TFlagValues; lists: IListFlag[]; json: boolean } | undefined {
-    const values: TFlagValues = {};
-    const lists: IListFlag[] = [];
-    let json = false;
-
-    for (let index = 0; index < opts.args.length; index++) {
-      const arg = opts.args[index];
-
-      if (arg === EventFlags.JSON) {
-        json = true;
-        continue;
-      }
-
-      if (opts.isSet && BARE_MOVES.has(arg)) {
-        values[arg] = '';
-        continue;
-      }
-
-      const value = opts.args[index + 1];
-      const isList = LIST_FLAGS.has(arg) || (opts.isSet && SET_LIST_FLAGS.has(arg));
-
-      if (
-        !arg.startsWith('--') ||
-        value === undefined ||
-        (!isList && Object.hasOwn(values, arg)) ||
-        (isList && EventFlags.KNOWN.has(value))
-      ) {
-        return undefined;
-      }
-
-      if (isList) {
-        lists.push({ flag: arg, value });
-      } else {
-        values[arg] = value;
-      }
-
-      index++;
-    }
-
-    return { values, lists, json };
-  }
-
-  /** The folder to use: `--dir`, else the manifest's `events.dir`, else the project's own. */
-  private static dirOf(opts: { cwd: string; values: TFlagValues }): string {
-    return EventSettings.dirOf({
-      root: EventSettings.rootOf({ cwd: opts.cwd }),
-      ...(opts.values[EventFlags.DIR] === undefined
-        ? {}
-        : { dir: resolve(opts.cwd, opts.values[EventFlags.DIR]) }),
-    });
-  }
-
   private static add(opts: { cwd: string; values: TFlagValues; lists: IListFlag[] }): number {
     const { values } = opts;
     const type = values[EventFlags.TYPE];
@@ -435,7 +340,7 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const items = EventCommand.itemsOf({
+    const items = EventCommandArgs.itemsOf({
       lists: opts.lists,
       due: values[EventFlags.DUE],
       isFlow,
@@ -447,7 +352,7 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const blank = EventCommand.blankFlag({ values });
+    const blank = EventCommandArgs.blankFlag({ values });
 
     if (blank !== undefined) {
       process.stderr.write(`event: ${blank} needs a short text, or leave it out\n`);
@@ -488,7 +393,7 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommand.dirOf(opts);
+    const dir = EventCommandArgs.dirOf(opts);
     const key = EventSettings.keyOf({ root: EventSettings.rootOf({ cwd: opts.cwd }) });
     const known = EventLog.read({ dir }).events;
     // A flow line with no `--flow` is a new flow, whatever the branch: the branch id only places the other lines of a flow.
@@ -565,70 +470,6 @@ export class EventCommand {
   }
 
   /**
-   * The lists of a flow line from the flags, in the order given, and the due date. They belong to a flow line only; a text
-   * that is empty or over its limit, too many of them, or a due date that is not a day, is refused (the other texts are
-   * cut, but a list an agent restates in full must not lose a word without a word said).
-   */
-  private static itemsOf(opts: {
-    lists: IListFlag[];
-    due: string | undefined;
-    isFlow: boolean;
-  }):
-    | { ok: true; steps: IEventItem[]; checks: IEventItem[]; apps: string[] }
-    | { ok: false; message: string } {
-    const steps: IEventItem[] = [];
-    const checks: IEventItem[] = [];
-    const apps: string[] = [];
-
-    if (!opts.isFlow && (opts.lists.length > 0 || opts.due !== undefined)) {
-      return {
-        ok: false,
-        message: `${[...LIST_FLAGS, EventFlags.DUE].join(', ')} belong to a flow line only`,
-      };
-    }
-
-    for (const { flag, value } of opts.lists) {
-      const isApp = flag === EventFlags.APP;
-      const max = isApp ? EventConstants.APP_TEXT_MAX : EventConstants.ITEM_TEXT_MAX;
-
-      // The text as it will be kept: a text of control characters only is as empty as a blank one.
-      if (
-        EventText.oneLine({ text: value, max }) === '' ||
-        FlowSet.lengthOf({ text: value }) > max
-      ) {
-        return { ok: false, message: `${flag} needs a text of 1 to ${max} characters` };
-      }
-
-      if (flag === EventFlags.STEP) {
-        steps.push({ text: value, done: false });
-      } else if (flag === EventFlags.CHECK) {
-        checks.push({ text: value, done: false });
-      } else {
-        apps.push(value);
-      }
-    }
-
-    for (const [flag, count, limit] of [
-      [EventFlags.STEP, steps.length, EventConstants.ITEM_COUNT_MAX],
-      [EventFlags.CHECK, checks.length, EventConstants.ITEM_COUNT_MAX],
-      [EventFlags.APP, apps.length, EventConstants.APP_COUNT_MAX],
-    ] as const) {
-      if (count > limit) {
-        return { ok: false, message: `at most ${limit} of ${flag}, got ${count}` };
-      }
-    }
-
-    if (opts.due !== undefined && !EventText.isDay({ value: opts.due })) {
-      return {
-        ok: false,
-        message: `${EventFlags.DUE} must be a day such as 2026-11-08, got '${opts.due}'`,
-      };
-    }
-
-    return { ok: true, steps, checks, apps };
-  }
-
-  /**
    * The flow a line belongs to. A flow named with `--flow` must exist (an id is never made up by hand). A flow line that
    * names none starts a new flow with the next number; any other line without `--flow` goes to the flow its branch names,
    * when that exists. The exit code comes back when the line cannot be written.
@@ -691,7 +532,7 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommand.dirOf(opts);
+    const dir = EventCommandArgs.dirOf(opts);
 
     // A folder named on purpose that is not there is a typo; the default folder does not exist until the first write.
     if (
