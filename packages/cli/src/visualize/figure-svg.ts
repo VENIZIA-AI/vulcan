@@ -2,7 +2,7 @@ import { FigureSvgConstants } from './constants.ts';
 import type { TChrome } from './constants.ts';
 import { FigureLayout } from './layout.ts';
 
-/** The words, the wrapped text and the SVG pieces the figures of the new kinds are drawn with. */
+/** The words, the wrapped text and the SVG pieces the newer figures are drawn with. */
 export class FigureSvg {
   static wordOf(opts: { chrome: TChrome; key: keyof typeof FigureSvgConstants.WORDS }): string {
     const given: Record<string, unknown> = opts.chrome;

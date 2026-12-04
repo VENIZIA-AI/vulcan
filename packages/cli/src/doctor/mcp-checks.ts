@@ -6,7 +6,7 @@ import { MCP_SERVER_HINT } from '../init/index.ts';
 import { AgentScopes, AgentSelection, AgentTable } from '../agents/index.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
-import { DoctorChecksBuilder } from './checks.ts';
+import { Violations } from './violations.ts';
 
 const CANONICAL_ATLAS_ARGS = ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'];
 /** The entry of the release before the scopes: it still runs, so it is out of date and not a different server. */
@@ -32,7 +32,7 @@ const isUntrackedAndVisible = (opts: { root: string; path: string }): boolean =>
 };
 
 const mcpWarning = (opts: { file: string; message: string }): IViolation =>
-  DoctorChecksBuilder.createViolation({
+  Violations.createViolation({
     check: DoctorChecks.MCP,
     file: opts.file,
     message: opts.message,
