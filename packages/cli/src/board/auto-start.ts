@@ -7,8 +7,8 @@ import { LocalSettings } from '../common/local-settings.ts';
 import { EventSettings } from '../events/settings.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { VULCAN_VERSION } from '../common/paths.ts';
-import { AutoStartOutcomes, BoardFlags, BoardServe } from './common/index.ts';
-import type { TAutoStart } from './common/index.ts';
+import { AutoStartOutcomes, BoardFlags, BoardServe, BoardStopReplies } from './common/index.ts';
+import type { TAutoStart, TBoardStopReply } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
 
 /**
@@ -102,7 +102,7 @@ export class BoardAutoStart {
   }
 
   /** Asks the board on `port` to stop; `stopped` on 200, `refused` on any other answer or a connection that fails. */
-  static stop(opts: { port: number }): Promise<'stopped' | 'refused'> {
+  static stop(opts: { port: number }): Promise<TBoardStopReply> {
     return new Promise((done) => {
       const call = request(
         {
@@ -114,15 +114,15 @@ export class BoardAutoStart {
         },
         (response) => {
           response.resume();
-          done(response.statusCode === 200 ? 'stopped' : 'refused');
+          done(response.statusCode === 200 ? BoardStopReplies.STOPPED : BoardStopReplies.REFUSED);
         },
       );
 
       call.setTimeout(BoardServe.PROBE_MS, () => {
         call.destroy();
-        done('refused');
+        done(BoardStopReplies.REFUSED);
       });
-      call.on('error', () => done('refused'));
+      call.on('error', () => done(BoardStopReplies.REFUSED));
       call.end();
     });
   }
@@ -189,7 +189,7 @@ export class BoardAutoStart {
       const stopped = await BoardAutoStart.stop({ port });
       // A refused or reset stop may mean another session's start already won, or a board that cannot be stopped:
       // probe once more before reporting.
-      const after = await (stopped === 'stopped'
+      const after = await (stopped === BoardStopReplies.STOPPED
         ? BoardAutoStart.waitFree(target)
         : BoardAutoStart.probe(target));
 
@@ -207,7 +207,7 @@ export class BoardAutoStart {
 
       if (after.state !== 'free') {
         const line =
-          stopped === 'stopped'
+          stopped === BoardStopReplies.STOPPED
             ? `${prefix} still holds a VULCAN board of version ${probe.version} after a stop: stop it by hand`
             : after.state === 'stale'
               ? `${prefix} holds a VULCAN board of version ${after.version}; this session runs ${VULCAN_VERSION}: stop the old board by hand (its process is the one running vulcan board serve), and the next session starts its own`

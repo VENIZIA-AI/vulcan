@@ -209,6 +209,12 @@ export class AutoStartOutcomes {
   static readonly FAILED = 'failed';
 }
 
+/** How a board answered a stop request: `STOPPED` on 200, `REFUSED` on any other answer or a failed connection. */
+export class BoardStopReplies {
+  static readonly STOPPED = 'stopped';
+  static readonly REFUSED = 'refused';
+}
+
 /** The owner's answer to a flow, as the page says it. */
 export class BoardDecisionChoices {
   static readonly APPROVE = 'approve';
