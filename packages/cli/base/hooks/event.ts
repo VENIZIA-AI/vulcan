@@ -28,6 +28,7 @@ try {
   let refuses;
   let activity;
   let isHeadMoved;
+  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
   const command = input?.tool_input?.command;
@@ -41,8 +42,18 @@ try {
 
     const detail = found.GitActivity.describe({ command });
 
-    // A commit in another repository (`git -C`, a `cd` in the line) is not this project's work: it logs nothing here.
-    activity = detail?.activity === 'commit' && detail.isElsewhere ? undefined : detail?.activity;
+    // A commit outside the project (a `cd` or `git -C` that leaves it, or a place the line does not make clear) is not this project's work, and
+    // an amend adds no new work, as for the flow guard: neither logs a line here.
+    activity =
+      detail?.activity === 'commit' &&
+      (detail.isAmend ||
+        !found.GitActivity.isHere({
+          detail,
+          cwd: typeof input.cwd === 'string' ? input.cwd : root,
+          root,
+        }))
+        ? undefined
+        : detail?.activity;
     isHeadMoved = detail?.isHeadMoved;
 
     if (activity !== undefined) {
@@ -52,8 +63,6 @@ try {
       refuses = state.FlowState.isOver;
     }
   }
-
-  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
   EventHook.run({
     root,
