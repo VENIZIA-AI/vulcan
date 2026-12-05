@@ -1,7 +1,9 @@
 import type { TConstValue } from '../../common/index.ts';
-import type { AgentSignaturePolicies, CommitHookStates } from './constants.ts';
+import type { AgentSignaturePolicies, CommitHookStates, GitHooks } from './constants.ts';
 
 export type TAgentSignaturePolicy = TConstValue<typeof AgentSignaturePolicies>;
+
+export type TGitHook = TConstValue<typeof GitHooks>;
 
 export interface ICommitAgents {
   /** Names that begin a co-author's name when an agent made the commit: "Claude Code", "Cursor Agent". */

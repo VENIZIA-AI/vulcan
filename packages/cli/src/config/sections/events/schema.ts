@@ -42,6 +42,12 @@ export const EVENTS_SECTION = {
       maxFiles: z.number().int().min(1).optional(),
       /** Oldest age, in days, a day file may reach; at least 1, default 30 when `log` is on. */
       maxAgeDays: z.number().int().min(1).optional(),
+      /**
+       * `{ use: true }` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own
+       * shell on the flow of its branch, else on the one flow that is `doing`; it needs `log` on, and it never blocks or slows a commit.
+       * Default `{ use: false }`.
+       */
+      postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })
-    .default({ log: false }),
+    .default({ log: false, postCommit: { use: false } }),
 };

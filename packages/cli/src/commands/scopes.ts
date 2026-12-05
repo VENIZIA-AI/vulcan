@@ -59,6 +59,12 @@ export class CommandScopes {
     { scope: 'flow', action: 'set', command: VulcanCommands.EVENT, prefix: ['set'] },
     { scope: 'event', action: 'add', command: VulcanCommands.EVENT, prefix: ['add'] },
     { scope: 'event', action: 'tail', command: VulcanCommands.EVENT, prefix: ['tail'] },
+    {
+      scope: 'event',
+      action: 'commit-hook',
+      command: VulcanCommands.EVENT,
+      prefix: ['commit-hook'],
+    },
     { scope: 'board', action: 'show', command: VulcanCommands.BOARD },
     { scope: 'board', action: 'serve', command: VulcanCommands.BOARD, prefix: ['serve'] },
     { scope: 'page', action: 'new', command: VulcanCommands.VISUALIZE },

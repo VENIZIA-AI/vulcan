@@ -56,7 +56,7 @@ const eventEntries = (opts: { root: string }) =>
 
 describe('events in the config', () => {
   test('off by default, with no folder', () => {
-    expect(VulcanConfigSchema.parse({}).events).toEqual({ log: false });
+    expect(VulcanConfigSchema.parse({}).events).toEqual({ log: false, postCommit: { use: false } });
   });
 
   test('log and an absolute dir are accepted', () => {

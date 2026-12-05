@@ -2,7 +2,8 @@ import { join, relative } from 'node:path';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants } from '../agents/common/index.ts';
 import { AgentSelection, LocalChoice } from '../agents/index.ts';
-import { CommitHook, CommitHookStates } from '../commit/index.ts';
+import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
+import type { TGitHook } from '../commit/index.ts';
 import { AgentFiles, AgentsBlockPlan, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
@@ -66,64 +67,43 @@ export class CloneChecks {
   }
 
   /**
-   * The `commit-msg` hook of this clone, when the project turned a commit check on: a missing or out-of-date
-   * one is fixed by `vulcan project sync`; one that is not ours and does not call the check, or one a project with
-   * `core.hooksPath` owns, is told the line to add. Per clone, so a warning and never a violation.
+   * The git hook `hook` in this clone (`commit-msg` when the project turned a commit check on, `post-commit` when it turned on
+   * `board.events.postCommit`): a missing or out-of-date one is fixed by `vulcan project sync`; one that is not ours and does not call
+   * vulcan, or one a project with `core.hooksPath` owns, is told the line to add. Per clone, so a warning and never a violation.
    */
-  static checkCommitHook(opts: ICheckContext): IViolation[] {
-    const status = CommitHook.stateOf({ root: opts.root, config: opts.config });
+  static checkCommitHook(opts: ICheckContext & { hook?: TGitHook }): IViolation[] {
+    const hook = opts.hook ?? GitHooks.COMMIT_MSG;
+    const status = CommitHook.stateOf({ root: opts.root, config: opts.config, hook });
     const file = relative(opts.root, status.path);
     const fix = `run '${ProjectLayout.VULCAN_COMMAND} project sync' (make vulcan-sync)`;
+    const effect =
+      hook === GitHooks.POST_COMMIT
+        ? 'your own commits are not logged'
+        : 'commit messages are not checked';
+    const feature = hook === GitHooks.POST_COMMIT ? 'commit log' : 'commit check';
+    const say = (message: string): IViolation[] => [
+      Violations.createViolation({ check: DoctorChecks.COMMIT_HOOK, file, message }),
+    ];
 
     switch (status.state) {
       case CommitHookStates.MISSING: {
-        return [
-          Violations.createViolation({
-            check: DoctorChecks.COMMIT_HOOK,
-            file,
-            message: `the commit-msg hook is not installed, so commit messages are not checked - ${fix}`,
-          }),
-        ];
+        return say(`the ${hook} hook is not installed, so ${effect} - ${fix}`);
       }
 
       case CommitHookStates.STALE: {
-        return [
-          Violations.createViolation({
-            check: DoctorChecks.COMMIT_HOOK,
-            file,
-            message: `the commit-msg hook is out of date - ${fix}`,
-          }),
-        ];
+        return say(`the ${hook} hook is out of date - ${fix}`);
       }
 
       case CommitHookStates.LEGACY: {
-        return [
-          Violations.createViolation({
-            check: DoctorChecks.COMMIT_HOOK,
-            file,
-            message: `the commit-msg hook is out of date: ${status.note ?? fix}`,
-          }),
-        ];
+        return say(`the ${hook} hook is out of date: ${status.note ?? fix}`);
       }
 
       case CommitHookStates.UNWIRED: {
-        return [
-          Violations.createViolation({
-            check: DoctorChecks.COMMIT_HOOK,
-            file,
-            message: `the commit-msg hook does not run the commit check - ${status.note ?? fix}`,
-          }),
-        ];
+        return say(`the ${hook} hook does not run the ${feature} - ${status.note ?? fix}`);
       }
 
       case CommitHookStates.OTHER_PROJECT: {
-        return [
-          Violations.createViolation({
-            check: DoctorChecks.COMMIT_HOOK,
-            file,
-            message: `this project's commit check is not installed: ${status.note ?? fix}`,
-          }),
-        ];
+        return say(`this project's ${feature} is not installed: ${status.note ?? fix}`);
       }
 
       default: {
