@@ -160,5 +160,9 @@ describe('agent.hooksFolder', () => {
     expect(writes.exitCode).toBe(2);
     expect(writes.stderr.toString()).toContain(`${FOLDER}/node_modules/@venizia/vulcan`);
     expect(run({ script: 'guard-writes.ts', command: 'bun install' }).exitCode).toBe(0);
+    expect(
+      run({ script: 'guard-writes.ts', command: 'bun node_modules/.bin/vulcan project sync' })
+        .exitCode,
+    ).toBe(2);
   });
 });

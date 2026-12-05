@@ -40,6 +40,17 @@ describe('ReleasePinGuard', () => {
     ).toContain('no exact devDependency');
   });
 
+  test('a version older than the current pin is refused', () => {
+    expect(
+      ReleasePinGuard.problemOf({
+        text: PINNED,
+        version: '0.4.10',
+        current: '0.5.0-18',
+        isPublished: true,
+      }),
+    ).toContain('pin only moves forward');
+  });
+
   test('a version that is not exact is refused', () => {
     const base = { text: PINNED, current: '0.5.0-18', isPublished: true };
 

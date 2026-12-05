@@ -81,7 +81,7 @@ A prerelease goes through `develop`, `next` and the downstream project first. Th
 
 ## The pinned guard of this repository
 
-This repository runs its hooks from a released copy, not from `packages/cli`: `agent.hooksFolder: '.agents/guard'` in `.configs/vulcan/agent.mts` makes `vulcan project sync` write the hooks from `.agents/guard/node_modules/@venizia/vulcan`. `.agents/guard` is a project of its own (a committed `package.json` that depends on one exact `@venizia/vulcan`, and its own `bun.lock`), not a dependency of the root: an alias of the version `packages/cli` has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. The root `prepare` installs it; CI needs it only where a step runs the guards.
+This repository runs its hooks from a released copy, not from `packages/cli`: `agent.hooksFolder: '.agents/guard'` in `.configs/vulcan/agent.mts` makes `vulcan project sync` write the hooks from `.agents/guard/node_modules/@venizia/vulcan`. `.agents/guard` is a project of its own (a committed `package.json` that depends on one exact `@venizia/vulcan`, and its own `bun.lock`), not a dependency of the root: an alias of the version `packages/cli` has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. The root `prepare` installs it (a project that sets the key adds that line to its own `prepare`: the shipped one does not); CI needs it only where a step runs the guards.
 
 After every release, bump the pin by hand: `make pin-guard VERSION=<released version>`. It prints the old and the new version, refuses a version that is not an exact release on npm or is newer than `packages/cli`, then runs `bun install --cwd .agents/guard` and `vulcan project sync`. Nothing bumps it in CI.
 
@@ -89,7 +89,7 @@ The order for the first use: merge the pull request that adds the key (the key i
 
 - A release that changes the shape of the config or of `.agents/local/vulcan.manifest.json` that the hooks read needs the pin bumped in the same round: the old hooks read what the new sync writes.
 - The guards refuse an agent's write to `.agents/guard/package.json`, `.agents/guard/bun.lock` and `.agents/guard/node_modules` once the pinned release knows those paths (0.5.0-17 does not).
-- With the copy missing (a clone before `bun install`), the guards of Bash calls and of writes deny every call except `bun install` and `vulcan project sync`.
+- With the copy missing (a clone before `bun install`), the guards of Bash calls and of writes deny every call except a plain `bun install`; `vulcan project sync` and `bun install --cwd .agents/guard` are denied too, so after a plain `bun install` (whose `prepare` installs the folder) the owner runs them by hand.
 
 ## GitHub Releases
 

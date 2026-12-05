@@ -38,8 +38,14 @@ export class ReleasePinGuard {
       return `${PACKAGE}@${opts.version} is not on npm`;
     }
 
-    return Bun.semver.order(opts.version, opts.current) > 0
-      ? `${opts.version} is newer than packages/cli (${opts.current}): pin a release that exists in this repository`
+    if (Bun.semver.order(opts.version, opts.current) > 0) {
+      return `${opts.version} is newer than packages/cli (${opts.current}): pin a release that exists in this repository`;
+    }
+
+    const pin = ReleasePinGuard.pinOf({ text: opts.text }) ?? '';
+
+    return Bun.semver.order(opts.version, pin) < 0
+      ? `${opts.version} is older than the current pin ${pin}: the pin only moves forward`
       : undefined;
   }
 
@@ -52,8 +58,9 @@ export class ReleasePinGuard {
   }
 }
 
-const run = (opts: { cmd: string[] }): number =>
-  Bun.spawnSync({ cmd: opts.cmd, stdout: 'inherit', stderr: 'inherit' }).exitCode ?? 1;
+const run = (opts: { cmd: string[]; cwd: string }): number =>
+  Bun.spawnSync({ cmd: opts.cmd, cwd: opts.cwd, stdout: 'inherit', stderr: 'inherit' }).exitCode ??
+  1;
 
 if (import.meta.main) {
   const flag = Bun.argv.indexOf('--version');
@@ -87,12 +94,30 @@ if (import.meta.main) {
     process.exit(1);
   }
 
+  const repinned = ReleasePinGuard.repin({ text, version });
+
+  if (ReleasePinGuard.pinOf({ text: repinned }) !== version) {
+    console.error('pin-guard: .agents/guard/package.json is not in the form this script rewrites');
+    process.exit(1);
+  }
+
   console.log(`pin-guard: ${ReleasePinGuard.pinOf({ text })} -> ${version}`);
-  await Bun.write(path, ReleasePinGuard.repin({ text, version }));
+  await Bun.write(path, repinned);
 
-  const code =
-    run({ cmd: [process.execPath, 'install', '--cwd', '.agents/guard'] }) ||
-    run({ cmd: [process.execPath, 'node_modules/.bin/vulcan', 'project', 'sync'] });
+  const install = run({
+    cmd: [process.execPath, 'install', '--cwd', '.agents/guard'],
+    cwd: root,
+  });
 
-  process.exit(code);
+  if (install !== 0) {
+    await Bun.write(path, text);
+    console.error(
+      'pin-guard: the install failed, the old pin is back in .agents/guard/package.json',
+    );
+    process.exit(install);
+  }
+
+  process.exit(
+    run({ cmd: [process.execPath, 'node_modules/.bin/vulcan', 'project', 'sync'], cwd: root }),
+  );
 }
