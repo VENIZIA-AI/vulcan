@@ -4,8 +4,8 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import type { ISyncAction } from '../sync/common/index.ts';
 import { SyncStatuses } from '../sync/common/index.ts';
-import { AgentSignaturePolicies, CommitHookStates } from './common/index.ts';
-import type { ICommitHookStatus } from './common/index.ts';
+import { AgentSignaturePolicies, CommitHookStates, GitHooks } from './common/index.ts';
+import type { ICommitHookStatus, TGitHook } from './common/index.ts';
 import { GitAnswer } from '../common/index.ts';
 
 /** A hook that calls the check: the old text (`commit-check`) and the one sync writes now (`vulcan" check commit`). */
@@ -23,17 +23,20 @@ const COMMAND = 'bun "$dir/node_modules/.bin/vulcan" check commit "$1"';
 const ADVICE_COMMAND = 'bun node_modules/.bin/vulcan check commit "$1"';
 
 /** What to say of a hook: the file, the marker of ours, and the line that calls vulcan. */
-const KINDS = {
-  'commit-msg': {
-    name: 'commit-msg',
+const HOOK_SPECS: Record<
+  TGitHook,
+  { name: string; marker: string; call: RegExp; legacy: RegExp; advice: string; leftover: string }
+> = {
+  [GitHooks.COMMIT_MSG]: {
+    name: GitHooks.COMMIT_MSG,
     marker: '# vulcan:commit-msg',
     call: CALL,
     legacy: LEGACY_CALL,
     advice: ADVICE_COMMAND,
     leftover: 'no commit check is turned on',
   },
-  'post-commit': {
-    name: 'post-commit',
+  [GitHooks.POST_COMMIT]: {
+    name: GitHooks.POST_COMMIT,
     marker: '# vulcan:post-commit',
     call: /vulcan["']?\s+event\s+commit-hook/,
     legacy: /(?!)/,
@@ -43,16 +46,14 @@ const KINDS = {
   },
 };
 
-export type THookKind = keyof typeof KINDS;
-
 /** The marker line, then the folder of the project that wrote it in brackets; a hook of an earlier release has no brackets. */
-const ownerPattern = (opts: { kind: THookKind }): RegExp =>
-  new RegExp(`^${KINDS[opts.kind].marker}(?: \\[([^\\]]*)\\])?`);
+const ownerPattern = (opts: { hook: TGitHook }): RegExp =>
+  new RegExp(`^${HOOK_SPECS[opts.hook].marker}(?: \\[([^\\]]*)\\])?`);
 
 export class CommitHook {
-  /** Whether the project wants the hook of `kind`: a commit check for `commit-msg`, `board.events.postCommit` for `post-commit`. */
-  static isWanted(opts: { config: TVulcanConfigOutput; kind?: THookKind }): boolean {
-    if (opts.kind === 'post-commit') {
+  /** Whether the project wants the hook of `hook`: a commit check for `commit-msg`, `board.events.postCommit` for `post-commit`. */
+  static isWanted(opts: { config: TVulcanConfigOutput; hook?: TGitHook }): boolean {
+    if (opts.hook === GitHooks.POST_COMMIT) {
       return opts.config.events.postCommit.use;
     }
 
@@ -67,7 +68,7 @@ export class CommitHook {
    * `node_modules/@venizia/vulcan` is found from the project folder up to the git top level, or the installed vulcan has
    * no `check commit` command (an older branch).
    */
-  static template(opts: { prefix: string; kind?: THookKind }): string {
+  static template(opts: { prefix: string; hook?: TGitHook }): string {
     if (!CommitHook.isWritable({ prefix: opts.prefix })) {
       throw VulcanError.of({ message: CommitHook.REFUSAL });
     }
@@ -75,12 +76,12 @@ export class CommitHook {
     const folder = CommitHook.folderOf({ prefix: opts.prefix });
     const enter = folder === '' ? '' : `cd ${CommitHook.quote({ text: folder })} || exit 0\n`;
 
-    if (opts.kind === 'post-commit') {
+    if (opts.hook === GitHooks.POST_COMMIT) {
       return CommitHook.postCommitTemplate({ folder, enter });
     }
 
     return `#!/bin/sh
-${KINDS['commit-msg'].marker} [${CommitHook.encode({ folder })}] - written by vulcan project sync from commit.message in .configs/vulcan.config.mts; do not edit
+${HOOK_SPECS[GitHooks.COMMIT_MSG].marker} [${CommitHook.encode({ folder })}] - written by vulcan project sync from commit.message in .configs/vulcan.config.mts; do not edit
 message="$1"
 case "$message" in /*) ;; *) message="$PWD/$message" ;; esac
 top="$(git rev-parse --show-toplevel)"
@@ -115,7 +116,7 @@ exit "$status"
    */
   private static postCommitTemplate(opts: { folder: string; enter: string }): string {
     return `#!/bin/sh
-${KINDS['post-commit'].marker} [${CommitHook.encode({ folder: opts.folder })}] - written by vulcan project sync from board.events.postCommit in .configs/vulcan.config.mts; do not edit
+${HOOK_SPECS[GitHooks.POST_COMMIT].marker} [${CommitHook.encode({ folder: opts.folder })}] - written by vulcan project sync from board.events.postCommit in .configs/vulcan.config.mts; do not edit
 top="$(git rev-parse --show-toplevel)" || exit 0
 cd "$top" || exit 0
 ${opts.enter}command -v bun >/dev/null 2>&1 || exit 0
@@ -174,8 +175,8 @@ exit 0
    * the file is not ours. A hook of an earlier release carries no folder and is the top level's: it is the only
    * kind there was, and a project below the top level that wrote one is not told apart from it.
    */
-  static ownerOf(opts: { text: string; kind?: THookKind }): string | undefined {
-    const matched = ownerPattern({ kind: opts.kind ?? 'commit-msg' }).exec(
+  static ownerOf(opts: { text: string; hook?: TGitHook }): string | undefined {
+    const matched = ownerPattern({ hook: opts.hook ?? 'commit-msg' }).exec(
       opts.text.split('\n')[1] ?? '',
     );
 
@@ -190,16 +191,16 @@ exit 0
   static stateOf(opts: {
     root: string;
     config: TVulcanConfigOutput;
-    kind?: THookKind;
+    hook?: TGitHook;
   }): ICommitHookStatus {
-    const kind = opts.kind ?? 'commit-msg';
-    const hook = KINDS[kind];
+    const hook = opts.hook ?? GitHooks.COMMIT_MSG;
+    const spec = HOOK_SPECS[hook];
     const location = GitAnswer.trimmed({
       root: opts.root,
-      args: ['rev-parse', '--git-path', `hooks/${hook.name}`],
+      args: ['rev-parse', '--git-path', `hooks/${spec.name}`],
     });
     const prefix = GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] });
-    const isWanted = CommitHook.isWanted({ config: opts.config, kind });
+    const isWanted = CommitHook.isWanted({ config: opts.config, hook });
 
     if (location === undefined || location === '' || prefix === undefined) {
       return { state: isWanted ? CommitHookStates.NOT_GIT : CommitHookStates.OFF, path: '' };
@@ -213,7 +214,7 @@ exit 0
     const entry = lstatSync(path, { throwIfNoEntry: false });
     const text = entry?.isFile() === true ? readFileSync(path, 'utf8') : undefined;
     const folder = CommitHook.folderOf({ prefix });
-    const owner = text === undefined ? undefined : CommitHook.ownerOf({ text, kind });
+    const owner = text === undefined ? undefined : CommitHook.ownerOf({ text, hook });
     // Ours is a hook this project wrote. One another project of the repository wrote is neither removed nor replaced.
     const isOurs = hooksPath === undefined && owner === folder;
     const isOtherProjects = hooksPath === undefined && owner !== undefined && owner !== folder;
@@ -222,12 +223,12 @@ exit 0
       return { state: isOurs ? CommitHookStates.LEFTOVER : CommitHookStates.OFF, path };
     }
 
-    const addLine = `add '${hook.advice}' to its ${hook.name} hook`;
+    const addLine = `add '${spec.advice}' to its ${spec.name} hook`;
 
-    const legacyNote = `it runs vulcan by name through bunx or \`bun x\`, which can run a copy bunx cached: change the line to '${hook.advice}'`;
+    const legacyNote = `it runs vulcan by name through bunx or \`bun x\`, which can run a copy bunx cached: change the line to '${spec.advice}'`;
 
     if (hooksPath !== undefined) {
-      if (text !== undefined && hook.legacy.test(text)) {
+      if (text !== undefined && spec.legacy.test(text)) {
         return {
           state: CommitHookStates.LEGACY,
           path,
@@ -235,7 +236,7 @@ exit 0
         };
       }
 
-      return text !== undefined && hook.call.test(text)
+      return text !== undefined && spec.call.test(text)
         ? { state: CommitHookStates.WIRED, path }
         : {
             state: CommitHookStates.UNWIRED,
@@ -265,18 +266,18 @@ exit 0
       return {
         state: CommitHookStates.OTHER_PROJECT,
         path,
-        note: `the hook belongs to ${owner === '' ? 'the project at the top of the repository' : `the project in ${owner}`}, not touched: a repository has one ${hook.name} hook`,
+        note: `the hook belongs to ${owner === '' ? 'the project at the top of the repository' : `the project in ${owner}`}, not touched: a repository has one ${spec.name} hook`,
       };
     }
 
     if (isOurs) {
       const isCurrent =
-        text === CommitHook.template({ prefix, kind }) && (entry.mode & 0o111) !== 0;
+        text === CommitHook.template({ prefix, hook }) && (entry.mode & 0o111) !== 0;
 
       return { state: isCurrent ? CommitHookStates.WIRED : CommitHookStates.STALE, path };
     }
 
-    if (hook.legacy.test(text)) {
+    if (spec.legacy.test(text)) {
       return {
         state: CommitHookStates.LEGACY,
         path,
@@ -284,7 +285,7 @@ exit 0
       };
     }
 
-    return hook.call.test(text)
+    return spec.call.test(text)
       ? { state: CommitHookStates.WIRED, path }
       : {
           state: CommitHookStates.UNWIRED,
@@ -293,8 +294,8 @@ exit 0
         };
   }
 
-  static write(opts: { path: string; prefix: string; kind?: THookKind }): void {
-    const text = CommitHook.template({ prefix: opts.prefix, kind: opts.kind });
+  static write(opts: { path: string; prefix: string; hook?: TGitHook }): void {
+    const text = CommitHook.template({ prefix: opts.prefix, hook: opts.hook });
 
     mkdirSync(dirname(opts.path), { recursive: true });
     writeFileSync(opts.path, text);
@@ -303,17 +304,13 @@ exit 0
 }
 
 export class CommitHookPlan {
-  static plan(opts: {
-    root: string;
-    config: TVulcanConfigOutput;
-    kind?: THookKind;
-  }): ISyncAction[] {
-    const kind = opts.kind ?? 'commit-msg';
+  static plan(opts: { root: string; config: TVulcanConfigOutput; hook?: TGitHook }): ISyncAction[] {
+    const hook = opts.hook ?? GitHooks.COMMIT_MSG;
     const status = CommitHook.stateOf(opts);
     const prefix =
       GitAnswer.trimmed({ root: opts.root, args: ['rev-parse', '--show-prefix'] }) ?? '';
     const { path } = status;
-    const write = (): void => CommitHook.write({ path, prefix, kind });
+    const write = (): void => CommitHook.write({ path, prefix, hook });
 
     switch (status.state) {
       case CommitHookStates.MISSING: {
@@ -339,7 +336,7 @@ export class CommitHookPlan {
           {
             path,
             status: SyncStatuses.REMOVED,
-            note: KINDS[kind].leftover,
+            note: HOOK_SPECS[hook].leftover,
             apply: () => rmSync(path),
           },
         ];

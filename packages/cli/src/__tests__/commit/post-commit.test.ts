@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { CommitHookPlan, CommitHookStates, CommitHook } from '../../commit/index.ts';
+import { CommitHook, CommitHookPlan, CommitHookStates, GitHooks } from '../../commit/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog } from '../../events/index.ts';
 import { SyncStatuses } from '../../sync/index.ts';
-import { git, initRepo } from '../helpers/git-repo.helper.ts';
+import { GitTestEnv, git, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -18,7 +18,7 @@ const ON = VulcanConfigSchema.parse({ events: { postCommit: { use: true } } });
 const OFF = VulcanConfigSchema.parse({});
 
 const plan = (opts: { root: string; config?: typeof ON }) =>
-  CommitHookPlan.plan({ root: opts.root, config: opts.config ?? ON, kind: 'post-commit' });
+  CommitHookPlan.plan({ root: opts.root, config: opts.config ?? ON, hook: GitHooks.POST_COMMIT });
 const hookFile = (opts: { root: string }): string => join(opts.root, '.git/hooks/post-commit');
 const run = (opts: { root: string; args: string[] }) =>
   runCli({ args: opts.args, cwd: opts.root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'owner-1' } });
@@ -70,6 +70,22 @@ const flow = (opts: { root: string; state?: string }): string => {
 /** Runs the installed hook by hand, as git would. */
 const spawnHook = (opts: { root: string }): void => {
   Bun.spawnSync([hookFile({ root: opts.root })], { cwd: opts.root, env: hermeticEnv() });
+};
+
+/** A git command that may fail, as a conflict does: its exit code, with git's own editor and identity left as the test repository has them. */
+const tryGit = (opts: { root: string; args: string[] }): number =>
+  Bun.spawnSync(['git', '-c', 'core.editor=true', ...opts.args], {
+    cwd: opts.root,
+    env: GitTestEnv.of(),
+    stdout: 'ignore',
+    stderr: 'ignore',
+  }).exitCode;
+
+/** A commit that changes `file`, so two branches can conflict. */
+const save = (opts: { root: string; file: string; text: string }): void => {
+  writeFileSync(join(opts.root, opts.file), opts.text);
+  git({ cwd: opts.root, args: ['add', '-A'] });
+  commit(opts.root);
 };
 
 const waitForCommits = async (opts: { root: string; count: number }) => {
@@ -129,7 +145,7 @@ describe('the post-commit hook file', () => {
     git({ cwd: owned, args: ['init', '--quiet'] });
     git({ cwd: owned, args: ['config', 'core.hooksPath', '.githooks'] });
 
-    const status = CommitHook.stateOf({ root: owned, config: ON, kind: 'post-commit' });
+    const status = CommitHook.stateOf({ root: owned, config: ON, hook: GitHooks.POST_COMMIT });
 
     expect(status.state).toBe(CommitHookStates.UNWIRED);
     expect(status.note).toContain('core.hooksPath is .githooks');
@@ -202,6 +218,53 @@ describe('what the post-commit hook logs', () => {
     commit(root);
     await settle();
     expect(commitsOf(root)).toHaveLength(1);
+  });
+
+  test('the commit that concludes a conflicted merge is logged once', async () => {
+    const root = project();
+
+    flow({ root, state: 'doing' });
+    git({ cwd: root, args: ['branch', '-M', 'main'] });
+    save({ root, file: 'x.txt', text: 'base' });
+    git({ cwd: root, args: ['switch', '-q', '-c', 'topic'] });
+    save({ root, file: 'x.txt', text: 'topic' });
+    git({ cwd: root, args: ['switch', '-q', 'main'] });
+    save({ root, file: 'x.txt', text: 'main' });
+    await waitForCommits({ root, count: 3 });
+
+    expect(tryGit({ root, args: ['merge', 'topic'] })).not.toBe(0);
+    writeFileSync(join(root, 'x.txt'), 'both');
+    git({ cwd: root, args: ['add', '-A'] });
+    git({ cwd: root, args: ['commit', '--quiet', '--no-edit'] });
+    await waitForCommits({ root, count: 4 });
+    await settle();
+
+    expect(commitsOf(root)).toHaveLength(4);
+  });
+
+  test('a rebase, with and without a conflict, and a cherry-pick log nothing', async () => {
+    const root = project();
+
+    flow({ root, state: 'doing' });
+    git({ cwd: root, args: ['branch', '-M', 'main'] });
+    save({ root, file: 'x.txt', text: 'base' });
+    git({ cwd: root, args: ['switch', '-q', '-c', 'topic'] });
+    save({ root, file: 'y.txt', text: 'topic' });
+    save({ root, file: 'z.txt', text: 'topic' });
+    git({ cwd: root, args: ['switch', '-q', 'main'] });
+    save({ root, file: 'y.txt', text: 'main' });
+    await waitForCommits({ root, count: 5 });
+
+    git({ cwd: root, args: ['switch', '-q', 'topic'] });
+    expect(tryGit({ root, args: ['rebase', 'main'] })).not.toBe(0);
+    writeFileSync(join(root, 'y.txt'), 'both');
+    git({ cwd: root, args: ['add', '-A'] });
+    expect(tryGit({ root, args: ['rebase', '--continue'] })).toBe(0);
+    git({ cwd: root, args: ['switch', '-q', 'main'] });
+    expect(tryGit({ root, args: ['cherry-pick', 'topic'] })).toBe(0);
+    await settle();
+
+    expect(commitsOf(root)).toHaveLength(5);
   });
 
   test('a commit in another repository than the project is not logged', async () => {

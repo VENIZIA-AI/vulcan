@@ -220,7 +220,7 @@ The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.g
 
 It logs a `commit` line (the fixed text `commit`, never the message) with the sha `HEAD` points to, on the flow the branch names, else the one flow whose stated state is `doing`. It logs nothing when:
 
-- the repository that committed (`--repo`, its top level) is not the one the project is in, such as a nested repository;
+- the top level of the repository that committed (`--repo`) is not the top level of the repository the project's own folder is in, such as a commit in a nested repository (a project in a subfolder of a monorepo still logs: both top levels are the monorepo's);
 - the commit is an amend, a rebase, a cherry-pick or a revert (git's reflog says `commit:`, `commit (initial):` or `commit (merge):` for the ones that count);
 - that sha is already on a `commit` line, such as one the Claude Code hook logged;
 - the flow is over (`done` or `dropped`), or no flow is found, or two flows are `doing` and the branch names none.

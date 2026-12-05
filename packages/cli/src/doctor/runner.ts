@@ -1,5 +1,6 @@
 import { relative } from 'node:path';
 import { LocalSettings } from '../common/local-settings.ts';
+import { GitHooks } from '../commit/index.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { RuleChecks } from './rule-checks.ts';
 import { CloneChecks } from './clone-checks.ts';
@@ -144,7 +145,7 @@ export class DoctorRunner {
       ...CloneChecks.checkAtlasSources(context),
       ...McpChecks.checkMcpAtlas(context),
       ...CloneChecks.checkCommitHook(context),
-      ...CloneChecks.checkCommitHook({ ...context, kind: 'post-commit' }),
+      ...CloneChecks.checkCommitHook({ ...context, hook: GitHooks.POST_COMMIT }),
       ...SettingsChecks.checkEventsDir(context),
       ...SettingsChecks.checkEventsSize(context),
       ...SettingsChecks.checkProjectKey(context),

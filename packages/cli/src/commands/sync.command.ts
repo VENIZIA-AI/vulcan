@@ -25,7 +25,7 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
-import { CommitHookPlan } from '../commit/index.ts';
+import { CommitHookPlan, GitHooks } from '../commit/index.ts';
 
 const DRY_RUN_FLAG = '--dry-run';
 const QUIET_FLAG = '--quiet';
@@ -178,7 +178,7 @@ export class SyncFlow {
       }),
       ...ExcludePlan.plan({ root: opts.cwd, agents: resolved.agents }),
       ...CommitHookPlan.plan({ root: opts.cwd, config: loaded.config }),
-      ...CommitHookPlan.plan({ root: opts.cwd, config: loaded.config, kind: 'post-commit' }),
+      ...CommitHookPlan.plan({ root: opts.cwd, config: loaded.config, hook: GitHooks.POST_COMMIT }),
     ];
     // Read before the manifest action rewrites the hashes it compares against.
     const changes = BaseRulesDiff.diff({ root: opts.cwd, packs: loaded.config.packs });
