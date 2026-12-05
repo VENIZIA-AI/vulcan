@@ -2,6 +2,7 @@ import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
+import { HooksPackage } from './hooks-package.ts';
 
 /** The script every VULCAN entry runs: it is how an entry of ours is told from a hook of the user's. */
 const GUARD_SCRIPT = 'codex-guards.ts';
@@ -32,9 +33,16 @@ const GUARD_COMMAND = [
 ].join(' ');
 
 /** What the entry holds: one hook on the shell and the patch tool. */
-const guardEntry = (): Record<string, unknown> => ({
+const guardEntry = (opts: { hooksPackage: string | undefined }): Record<string, unknown> => ({
   matcher: 'Bash|apply_patch',
-  hooks: [{ type: 'command', command: GUARD_COMMAND, timeout: 60, statusMessage: 'VULCAN guards' }],
+  hooks: [
+    {
+      type: 'command',
+      command: HooksPackage.rewrite({ text: GUARD_COMMAND, hooksPackage: opts.hooksPackage }),
+      timeout: 60,
+      statusMessage: 'VULCAN guards',
+    },
+  ],
 });
 
 const isGuardEntry = (entry: unknown): boolean =>
@@ -85,14 +93,17 @@ type TCodexHooksMerge =
 
 export class CodexHooks {
   /** The hooks file with VULCAN's PreToolUse entry in it, every other entry as the user wrote it. */
-  static merge(opts: { text: string | undefined }): TCodexHooksMerge {
+  static merge(opts: {
+    text: string | undefined;
+    hooksPackage?: string | undefined;
+  }): TCodexHooksMerge {
     const parsed = parseFile({ text: opts.text });
 
     if ('reason' in parsed) {
       return { ok: false, reason: parsed.reason };
     }
 
-    const entry = guardEntry();
+    const entry = guardEntry({ hooksPackage: opts.hooksPackage });
     const index = parsed.entries.findIndex((item) => isGuardEntry(item));
     const changed = index === -1 || JSON.stringify(parsed.entries[index]) !== JSON.stringify(entry);
     const entries =

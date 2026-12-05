@@ -79,6 +79,13 @@ A prerelease goes through `develop`, `next` and the downstream project first. Th
 6. **The merge back.** `merge-back.ts apply` merges the release commit into a worktree of `develop`, and the step pushes it. The checkout stays on the release commit, so nothing `develop` gained after the gate configures what runs.
 7. **A merge back that stops after the publish** is reported by name in the run: the version is out and tagged on `main`. Finish the merge by hand. Or fix `develop` and run `make release ARGS="--bump none --branch main"`: it publishes nothing, tags nothing and merges back.
 
+## The pinned guard of this repository
+
+This repository runs its hooks from a released copy, not from `packages/cli` (`agent.hooksPackage` in `.configs/vulcan/agent.mts`, the alias `@venizia/vulcan-guard` in the root `package.json`). After every release, bump the pin by hand: `make pin-guard VERSION=<released version>`. It prints the old and the new version, refuses a version that is not on npm or is newer than `packages/cli`, then runs `bun install` and `vulcan project sync`. Nothing bumps it in CI.
+
+- A release that changes the shape of the config or of `.agents/local/vulcan.manifest.json` that the hooks read needs the pin bumped in the same round: the old hooks read the manifest the new sync writes.
+- Until the pin is a release that knows the alias path, writes to `node_modules/@venizia/vulcan-guard` are not protected by the pinned guard (0.5.0-17 does not know it).
+
 ## GitHub Releases
 
 A stable makes one GitHub Release on its tag (`scripts/release/github-release.ts create`, the step "Create the GitHub Release", after the tag). A prerelease makes none: the script says so and exits 0.

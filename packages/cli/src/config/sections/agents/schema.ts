@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LoaderEnvironment } from '../../../hooks/loader-environment.ts';
+import { HOOKS_PACKAGE_NAME } from '../../../agents/hooks-package.ts';
 import { CodingAgents } from '../../common/index.ts';
 
 const CodingAgentSchema = z.string().refine((value) => CodingAgents.isValid(value), {
@@ -9,6 +10,13 @@ const CodingAgentSchema = z.string().refine((value) => CodingAgents.isValid(valu
 export const AGENTS_SECTION = {
   /** The project's suggested agents; each developer's own choice lives in `.agents/local/profile.json`. */
   agents: z.array(CodingAgentSchema).optional(),
+  /**
+   * Run the hooks from a released VULCAN installed under an alias (`"@venizia/vulcan-guard": "npm:@venizia/vulcan@<version>"`) and not from
+   * `node_modules/@venizia/vulcan`: for a repository where that is a link to the source being edited, so a broken file in the hook chain
+   * would deny every call. `vulcan project sync` writes the hook commands of Claude Code, Codex and Antigravity with this package; unset
+   * (the default) they use `@venizia/vulcan`.
+   */
+  hooksPackage: z.literal(HOOKS_PACKAGE_NAME).optional(),
 };
 
 export const CLAUDE_SECTION = {

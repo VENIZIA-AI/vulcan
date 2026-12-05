@@ -166,7 +166,11 @@ export class AgentFiles {
    * The guard hook in an agent's hooks file (Antigravity): one entry under a key of VULCAN's own, merged into
    * what is there, every other hook left as written. A file that is not JSON, or that git tracks, is left alone.
    */
-  private static planGuardHooksJson(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planGuardHooksJson(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksPackage?: string | undefined;
+  }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
     }
@@ -175,8 +179,8 @@ export class AgentFiles {
     const text = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
     const merged =
       opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
-        ? CodexHooks.merge({ text })
-        : GuardHook.merge({ text });
+        ? CodexHooks.merge({ text, hooksPackage: opts.hooksPackage })
+        : GuardHook.merge({ text, hooksPackage: opts.hooksPackage });
 
     if (!merged.ok) {
       return [
@@ -206,7 +210,11 @@ export class AgentFiles {
     return [SyncActions.write({ path, existing: text, content: merged.text })];
   }
 
-  private static planAgentGuards(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planAgentGuards(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksPackage?: string | undefined;
+  }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
       ? AgentFiles.planGuardHooksJson(opts)
@@ -238,13 +246,21 @@ export class AgentFiles {
   }
 
   /** The MCP files and guard files of every chosen agent, in table order; the shared `.mcp.json` once, at its first reader. */
-  static plan(opts: { root: string; agents: string[] }): ISyncAction[] {
+  static plan(opts: {
+    root: string;
+    agents: string[];
+    hooksPackage?: string | undefined;
+  }): ISyncAction[] {
     let sharedPlanned = false;
 
     return AgentTable.read()
       .filter((entry) => opts.agents.includes(entry.id))
       .flatMap((entry) => {
-        const guards = AgentFiles.planAgentGuards({ root: opts.root, entry });
+        const guards = AgentFiles.planAgentGuards({
+          root: opts.root,
+          entry,
+          hooksPackage: opts.hooksPackage,
+        });
 
         if (entry.mcp.scope === AgentScopes.PROJECT) {
           return [...AgentFiles.planAgentMcp({ root: opts.root, entry }), ...guards];

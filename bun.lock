@@ -8,6 +8,7 @@
         "@types/bun": "catalog:",
         "@venizia/dev-configs": "catalog:",
         "@venizia/vulcan": "workspace:*",
+        "@venizia/vulcan-guard": "npm:@venizia/vulcan@0.5.0-17",
       },
     },
     "packages/atlas": {
@@ -212,6 +213,8 @@
     "@venizia/vulcan": ["@venizia/vulcan@workspace:packages/cli"],
 
     "@venizia/vulcan-atlas": ["@venizia/vulcan-atlas@workspace:packages/atlas"],
+
+    "@venizia/vulcan-guard": ["@venizia/vulcan@workspace:packages/cli"],
 
     "@venizia/vulcan-okf": ["@venizia/vulcan-okf@workspace:packages/okf"],
 
