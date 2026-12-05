@@ -5,6 +5,8 @@ import { Fallback } from '../common/fallback.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
+const HEAD_FULL_REF = /^ref:\s*(\S.*?)\s*$/m;
+const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const BRANCH_FLOW = new RegExp(`(?:^|/)(${EventConstants.FLOW_ID})(?=-|/|$)`);
 /** Enough parents for a deep folder inside a project; the walk stops at the filesystem root anyway. */
 const MAX_PARENTS = 40;
@@ -42,6 +44,66 @@ export class EventFlow {
     const gitdir = EventFlow.repositoryOf({ cwd: opts.cwd });
 
     return gitdir !== undefined && existsSync(join(gitdir, 'MERGE_HEAD'));
+  }
+
+  /**
+   * The commit `HEAD` points to in the repository at `cwd`, as the full sha, read from the files like `fromBranch` (a hook
+   * cannot afford to start git). It follows a branch to its loose ref, then to `packed-refs`, and in a linked worktree to the
+   * common folder where the refs live. `undefined` when it cannot tell, such as a branch with no commit yet.
+   */
+  static commitOf(opts: { cwd: string }): string | undefined {
+    const gitdir = EventFlow.repositoryOf({ cwd: opts.cwd });
+
+    if (gitdir === undefined) {
+      return undefined;
+    }
+
+    return Fallback.of({
+      read: () => {
+        const head = readFileSync(join(gitdir, 'HEAD'), 'utf8').trim();
+
+        if (COMMIT_SHA.test(head)) {
+          return head;
+        }
+
+        const name = HEAD_FULL_REF.exec(head)?.[1];
+
+        if (name === undefined) {
+          return undefined;
+        }
+
+        const common = join(gitdir, 'commondir');
+        const folders = existsSync(common)
+          ? [gitdir, resolve(gitdir, readFileSync(common, 'utf8').trim())]
+          : [gitdir];
+
+        for (const folder of folders) {
+          const loose = join(folder, name);
+
+          if (existsSync(loose)) {
+            const sha = readFileSync(loose, 'utf8').trim();
+
+            return COMMIT_SHA.test(sha) ? sha : undefined;
+          }
+
+          const packed = join(folder, 'packed-refs');
+
+          if (existsSync(packed)) {
+            const line = readFileSync(packed, 'utf8')
+              .split(/\r?\n/)
+              .find((entry) => entry.endsWith(` ${name}`));
+            const sha = line?.split(' ')[0];
+
+            if (sha !== undefined && COMMIT_SHA.test(sha)) {
+              return sha;
+            }
+          }
+        }
+
+        return undefined;
+      },
+      orElse: undefined,
+    });
   }
 
   private static branchOf(opts: { cwd: string }): string | undefined {

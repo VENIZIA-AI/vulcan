@@ -27,6 +27,8 @@ try {
   let isOver;
   let refuses;
   let activity;
+  let isHeadMoved;
+  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
   const command = input?.tool_input?.command;
@@ -38,7 +40,21 @@ try {
   ) {
     const found = await import('../../src/hooks/git-activity.ts');
 
-    activity = found.GitActivity.classify({ command });
+    const detail = found.GitActivity.describe({ command });
+
+    // A commit outside the project (a `cd` or `git -C` that leaves it, or a place the line does not make clear) is not this project's work, and
+    // an amend adds no new work, as for the flow guard: neither logs a line here.
+    activity =
+      detail?.activity === 'commit' &&
+      (detail.isAmend ||
+        !found.GitActivity.isHere({
+          detail,
+          cwd: typeof input.cwd === 'string' ? input.cwd : root,
+          root,
+        }))
+        ? undefined
+        : detail?.activity;
+    isHeadMoved = detail?.isHeadMoved;
 
     if (activity !== undefined) {
       const state = await import('../../src/events/flow-state.ts');
@@ -48,8 +64,6 @@ try {
     }
   }
 
-  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
-
   EventHook.run({
     root,
     input,
@@ -57,6 +71,7 @@ try {
     ...(isOver === undefined ? {} : { isOver }),
     ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
+    ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note

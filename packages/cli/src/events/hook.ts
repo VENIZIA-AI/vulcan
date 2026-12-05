@@ -173,8 +173,8 @@ export class EventHook {
   }
 
   /**
-   * A shell call that committed, opened a pull request or merged one: a line of the fixed label for it, on the flow of the
-   * branch, else the one this session last opened or updated (none when neither is found). The command itself is never
+   * A shell call that committed, opened a pull request or merged one: a line of the fixed label for it (a commit's ref is the
+   * sha `HEAD` points to after it), on the flow of the branch, else the one this session last opened or updated (none when neither is found). The command itself is never
    * read here; the script gives only its class, and every other shell call writes nothing.
    */
   private static logActivity(opts: {
@@ -184,6 +184,7 @@ export class EventHook {
     env: Record<string, string | undefined>;
     now?: number;
     activity?: TGitActivity;
+    isHeadMoved?: boolean;
     isOver?: TIsOver;
     refuses?: TIsOver;
   }): IEvent | undefined {
@@ -228,12 +229,21 @@ export class EventHook {
       return undefined;
     }
 
+    const head =
+      opts.activity === GitActivities.COMMIT && opts.isHeadMoved !== true
+        ? EventFlow.commitOf({ cwd: text({ value: opts.input.cwd }) || opts.root })
+        : undefined;
+    // A sha already logged is no new commit (a commit that did nothing and left `HEAD` where it was): no ref is claimed.
+    const commit = known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === head)
+      ? undefined
+      : head;
     const event = EventLog.build({
       type: label.type,
       summary: label.summary,
       actor,
       source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
+      ...(commit === undefined ? {} : { ref: commit }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
@@ -256,8 +266,10 @@ export class EventHook {
     isOver?: TIsOver;
     /** `FlowState.isOver`, given with `isOver`: a commit or a pull request goes first on a flow it does not name. */
     refuses?: TIsOver;
-    /** What a `Bash` call did, as `GitActivity.classify` says it (the script reads the command and passes only the class). */
+    /** What a `Bash` call did, as `GitActivity.describe` says it (the script reads the command and passes only the class). */
     activity?: TGitActivity;
+    /** A later command of the commit's line moves `HEAD`, as `GitActivity.describe` says: the commit line then has no ref. */
+    isHeadMoved?: boolean;
   }): IEvent | undefined {
     const settings = EventSettings.read({ root: opts.root });
 
@@ -287,6 +299,7 @@ export class EventHook {
         env: opts.env,
         ...(opts.now === undefined ? {} : { now: opts.now }),
         ...(opts.activity === undefined ? {} : { activity: opts.activity }),
+        ...(opts.isHeadMoved === undefined ? {} : { isHeadMoved: opts.isHeadMoved }),
         ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
         ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
       });

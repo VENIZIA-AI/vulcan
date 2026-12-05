@@ -500,6 +500,122 @@ describe('the scripts', () => {
     expect(JSON.stringify(EventLog.read({ dir: dirOf(root) }).events)).not.toContain('secret');
   });
 
+  const git = (cwd: string, ...args: string[]): string =>
+    Bun.spawnSync({
+      cmd: ['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+      cwd,
+      stdout: 'pipe',
+    })
+      .stdout.toString()
+      .trim();
+
+  test('a commit line carries the sha of HEAD as its ref, from a loose ref and from packed-refs', () => {
+    const root = project();
+
+    flowLine({ root, at: Date.now() });
+    git(root, 'init', '-q');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+    run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m first') });
+    git(root, 'pack-refs', '--all');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'second');
+    git(root, 'pack-refs', '--all');
+    run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
+
+    const lines = EventLog.read({ dir: dirOf(root) }).events.filter(
+      (event) => event.type === 'commit',
+    );
+
+    expect(lines.map((entry) => entry.ref)).toEqual([
+      git(root, 'rev-parse', 'HEAD~1'),
+      git(root, 'rev-parse', 'HEAD'),
+    ]);
+  });
+
+  test('no ref when a later command moves HEAD or the commit left HEAD where it was; a cd after the commit does not skip it', () => {
+    const root = project();
+
+    flowLine({ root, at: Date.now() });
+    git(root, 'init', '-q');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+
+    for (const command of [
+      'git commit -m first && git checkout -q -b other',
+      'git commit -m first',
+      'git commit -m first',
+      'git commit -m first && cd ..',
+    ]) {
+      run({ script: 'event.ts', root, input: bashCall(root, command) });
+    }
+
+    expect(
+      EventLog.read({ dir: dirOf(root) })
+        .events.filter((event) => event.type === 'commit')
+        .map((event) => event.ref),
+    ).toEqual([undefined, git(root, 'rev-parse', 'HEAD'), undefined, undefined]);
+  });
+
+  test('a commit that runs in the project through -C or a cd is logged; GIT_DIR and an amend are not', () => {
+    const root = project();
+    const sub = join(root, 'sub');
+
+    mkdirSync(sub);
+    flowLine({ root, at: Date.now() });
+    git(root, 'init', '-q');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+
+    const commits = () =>
+      EventLog.read({ dir: dirOf(root) }).events.filter((e) => e.type === 'commit');
+    const counts: number[] = [];
+
+    for (const command of [
+      `git -C ${root} commit -m x`,
+      'git -C . commit -m x',
+      'cd sub && git commit -m x',
+      `GIT_DIR=${root}/.git git commit -m x`,
+      `env GIT_DIR=${root}/.git git commit -m x`,
+      'git commit --amend -m x',
+    ]) {
+      run({ script: 'event.ts', root, input: bashCall(root, command) });
+      counts.push(commits().length);
+    }
+
+    expect(counts).toEqual([1, 2, 3, 3, 3, 3]);
+  });
+
+  test('a detached HEAD records its sha', () => {
+    const root = project();
+
+    flowLine({ root, at: Date.now() });
+    git(root, 'init', '-q');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+    git(root, 'checkout', '-q', '--detach');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'second');
+    run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
+
+    expect(EventLog.read({ dir: dirOf(root) }).events.find((e) => e.type === 'commit')?.ref).toBe(
+      git(root, 'rev-parse', 'HEAD'),
+    );
+  });
+
+  test('a commit in another repository logs nothing here', () => {
+    const root = project();
+    const other = project();
+
+    flowLine({ root, at: Date.now() });
+    git(other, 'init', '-q');
+    git(other, 'commit', '-q', '--allow-empty', '-m', 'x');
+
+    for (const command of [
+      `git -C ${other} commit -m x`,
+      `cd ${other} && git commit -m x`,
+      `git --git-dir=${other}/.git commit -m x`,
+    ]) {
+      run({ script: 'event.ts', root, input: bashCall(root, command) });
+    }
+
+    expect(EventLog.read({ dir: dirOf(root) }).events.some((e) => e.type === 'commit')).toBe(false);
+  });
+
   test('a shell call that is not git writes nothing', () => {
     const root = project();
 
