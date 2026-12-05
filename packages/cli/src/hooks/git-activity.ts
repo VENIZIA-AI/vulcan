@@ -77,7 +77,9 @@ export class GitActivity {
     let isUnclear =
       opts.options.filter((word) => word === '-C').length > 1 ||
       opts.options.some((word) => PLACE_OPTION.test(word)) ||
-      opts.before.some((command) => command.words.some((word) => PLACE_VARIABLE.test(word)));
+      opts.before.some((command) =>
+        [...command.assignments, ...command.words].some((word) => PLACE_VARIABLE.test(word)),
+      );
     const isVague = (target: string): boolean =>
       /[$~`]/.test(target) || target === '-' || target === '';
 
