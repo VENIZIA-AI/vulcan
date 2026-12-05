@@ -11,6 +11,7 @@ tags: [process, release, npm]
 **Contents**
 
 - [A stable from main](#a-stable-from-main)
+- [The pinned guard of this repository](#the-pinned-guard-of-this-repository)
 - [GitHub Releases](#github-releases)
 - [Accepted risks of the stable path](#accepted-risks-of-the-stable-path)
 - [Trusted publishing (no npm token)](#trusted-publishing-no-npm-token)
