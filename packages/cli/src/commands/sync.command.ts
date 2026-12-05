@@ -178,6 +178,7 @@ export class SyncFlow {
       }),
       ...ExcludePlan.plan({ root: opts.cwd, agents: resolved.agents }),
       ...CommitHookPlan.plan({ root: opts.cwd, config: loaded.config }),
+      ...CommitHookPlan.plan({ root: opts.cwd, config: loaded.config, kind: 'post-commit' }),
     ];
     // Read before the manifest action rewrites the hashes it compares against.
     const changes = BaseRulesDiff.diff({ root: opts.cwd, packs: loaded.config.packs });

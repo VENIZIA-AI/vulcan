@@ -23,6 +23,7 @@ import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
+import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
 
 /** Where the usage is: the command table holds it, and this module is kept free of what the table loads. */
@@ -43,6 +44,18 @@ const CHANGE_FLAGS = new Set<string>([
 export class EventCommand {
   static async run(opts: ICommandContext): Promise<number> {
     const [subcommand, ...given] = opts.args;
+
+    // The git hook runs this: it writes nothing to the terminal and its exit code is never a failure.
+    if (subcommand === EventSubcommands.COMMIT_HOOK) {
+      const repo = given[0] === EventFlags.REPO ? given[1] : undefined;
+
+      if (repo !== undefined) {
+        PostCommitEvent.run({ root: opts.cwd, top: repo, env: process.env });
+      }
+
+      return ExitCodes.OK;
+    }
+
     // `set` takes the flow id and the state as words, before any flag.
     const flagAt = given.findIndex((arg) => arg.startsWith('--'));
     const words =

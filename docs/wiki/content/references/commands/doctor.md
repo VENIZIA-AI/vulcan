@@ -47,7 +47,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `apps` | Each `backend`, `frontend`, `shared` folder of `layout` is a workspace; each package is in a listed folder (`other` too) | Add `<folder>/*` to `workspaces`, or move the package or fix `layout` |
 | `agents` | The stored agents file parses and names only known agents | Fix the key it names in `.agents/local/profile.json`, then run `vulcan project sync --agents <list>` |
 | `format` (warning) | Root `bunfig.toml` has `[fmt]` with `flavor = "oxfmt"`; no `package.json` defines `fmt`; no oxfmt config is left | Add the section, rename the script, delete the config or the copy |
-| `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
+| `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check; or `board.events.postCommit.use` is on and the `post-commit` hook is | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
 | `events-size` (warning) | Today's event file alone is over `board.events.maxSize` | Raise `maxSize` or write fewer events |
 | `events-dir` (warning) | `board.events.dir` names a folder outside the project that is missing or unusable | Create it, or fix the path |
 | `profile` (warning) | `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git | Fix or delete the file and run the profile form again; ignore `.agents/local/` or untrack the file |
@@ -75,7 +75,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 Full text of the rows that were shortened:
 
 - `manifest`: `.agents/local/vulcan.manifest.json`, the committed `.agents/atlas.manifest.json` and the temporary data-only copy of it at `.agents/vulcan.manifest.json` match the project configuration. The copy is kept until the stable 0.5.0 release, for atlas of 0.5.0-6 and before.
-- `commit-hook`: `check.commit.message` has a check on and this clone's `commit-msg` hook is missing, stale or skips `vulcan check commit`.
+- `commit-hook`: `check.commit.message` has a check on and this clone's `commit-msg` hook is missing, stale or skips `vulcan check commit`; or `board.events.postCommit.use` is on and this clone's `post-commit` hook is missing, stale or does not run `vulcan event commit-hook`.
 - `events-dir`: `board.events.dir` (from the config, or from `.agents/local/profile.json`, which replaces it) names a folder outside the project and it does not exist, is not a folder, or cannot be written.
 - `profile`: `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git. An unknown key is refused: the file takes the profile keys and `agent`, `board`, `common`. An old key (`agents`, `events`, `local`, `board.agents`) is refused by name until `vulcan project sync` has moved it.
 - `atlas-source`: the last atlas server run recorded a source as failed, as failing its refresh (an older index is served), or as building for over ten minutes in a live server.
