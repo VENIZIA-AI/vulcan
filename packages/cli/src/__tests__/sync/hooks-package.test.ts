@@ -63,9 +63,9 @@ describe('agent.hooksPackage', () => {
     const { settings } = syncSettings({ config: 'export default {};\n' });
 
     expect(commandsOf(settings).length).toBeGreaterThan(0);
-    expect(JSON.stringify(settings)).not.toContain('vulcan-guard');
-    expect(merged({}, 'codex')).not.toContain('vulcan-guard');
-    expect(merged({}, 'antigravity')).not.toContain('vulcan-guard');
+    expect(JSON.stringify(settings)).not.toContain(ALIAS);
+    expect(merged({}, 'codex')).not.toContain(ALIAS);
+    expect(merged({}, 'antigravity')).not.toContain(ALIAS);
     expect(merged({}, 'codex')).toBe(merged({ hooksPackage: undefined }, 'codex'));
   });
 
