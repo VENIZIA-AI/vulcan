@@ -81,7 +81,7 @@ export class CloneChecks {
       kind === 'post-commit'
         ? 'your own commits are not logged'
         : 'commit messages are not checked';
-    const feature = kind === 'post-commit' ? 'the commit log' : 'the commit check';
+    const feature = kind === 'post-commit' ? 'commit log' : 'commit check';
     const say = (message: string): IViolation[] => [
       Violations.createViolation({ check: DoctorChecks.COMMIT_HOOK, file, message }),
     ];
@@ -100,7 +100,7 @@ export class CloneChecks {
       }
 
       case CommitHookStates.UNWIRED: {
-        return say(`the ${hook} hook does not run ${feature} - ${status.note ?? fix}`);
+        return say(`the ${hook} hook does not run the ${feature} - ${status.note ?? fix}`);
       }
 
       case CommitHookStates.OTHER_PROJECT: {

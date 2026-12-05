@@ -219,7 +219,7 @@ describe('what the post-commit hook logs', () => {
     expect(commitsOf(root)).toHaveLength(1);
   });
 
-  test('the command is silent and exits 0 with no --top, and for a folder that is not a repository', () => {
+  test('the command is silent and exits 0 with no --repo, and for a folder that is not a repository', () => {
     const root = createProject({ files: {} });
 
     for (const args of [
