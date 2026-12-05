@@ -65,7 +65,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `workspace-packages` (warning) | A workspace member of the root `package.json` is not named by the `packages` list the config writes | Add it (a member with `"private": true` is not asked for), or delete `packages` so it is derived from the workspaces |
 | `project-key` (warning) | `board.events.log` is on and `project.key` is not set, so no flow can be created | Add `project: { key: 'KEY' }` to the config and run `vulcan project sync` |
 | `private-values` (warning) | A tracked file holds a private key, a token, URL credentials, an IPv4 address or a machine path | Remove it from the file, or record the decision in `check.doctor.privateValues.acknowledged` |
-| `file-layout` (warning, note) | A plural file name, a mixed folder or a long source file that the layout baseline does not hold | Rename, move or split, or adopt the findings with `vulcan check layout --write-baseline` |
+| `file-layout` (warning, note) | A plural file name, a mixed folder or a long source file that the layout baseline does not hold | Rename, move or split, adopt the findings with `vulcan check layout --write-baseline`, or drop the baseline entries that match nothing with `vulcan check layout --prune-baseline` |
 | `mcp` (warning) | `.mcp.json` holds the canonical `atlas` entry, is not untracked and unignored, and the Claude settings enable `atlas` | Use the shown entry; ignore `/.mcp.json` or run `vulcan project sync` (details below) |
 | `local` (warning) | Stray entries directly under `.agents/local/` | Move them to `tmp/`, `reports/` or `agents/<name>/` |
 | `local` (note) | `VULCAN_OWNER_REPLY=off` is set in the shell that runs `doctor` | Unset it in a shell the owner works in |

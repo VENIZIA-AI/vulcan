@@ -111,13 +111,14 @@ config: the config file
 
 check: checks that fail a commit or CI
 
-  vulcan check layout [--write-baseline]
+  vulcan check layout [--write-baseline | --prune-baseline]
       List the layout findings of the package and layout folders (check.layout), or of the src
       folders when none is named: a plural role in a file name, a folder with loose files beside
       check.layout.minSubfolders (default 3) or more subfolders, a source file over
       check.layout.maxLines (default 600; a test file is not counted). A finding in
       .configs/vulcan/layout/baseline.json passes; any other exits 1, except a long file, which is a
-      warning only. --write-baseline writes every finding into that file.
+      warning only. --write-baseline writes every finding into that file; --prune-baseline only
+      drops the entries that match nothing.
   vulcan check commit <message-file> | --range <revs> | --text <message>
       Check a commit message against check.commit.message as the last sync recorded it (an agent
       signature, the subject shape); with no record, agent signatures are refused. sync installs it
@@ -364,9 +365,9 @@ The following list gives each command, its purpose, its exit codes, and its refe
   - `2` for any other arguments or when git cannot list the files.
 
 - `layout` ([vulcan check layout](/references/commands/layout)): `check layout` lists the file names with a plural role, the folders that mix subfolders and loose files and the long source files of the package and layout folders.
-  `--write-baseline` adopts them.
+  `--write-baseline` adopts them, `--prune-baseline` only drops the entries that match nothing any more.
   Exit codes:
-  - `0` when every finding is in the baseline or the baseline was written.
+  - `0` when every finding is in the baseline or `--write-baseline` wrote it; `--prune-baseline` exits as a plain run does.
   - `1` on a new finding or when the check cannot run (the config, the baseline, a folder outside git, a listing git does not give).
   - `2` on bad arguments.
 

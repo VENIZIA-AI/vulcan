@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/schema.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import type { TLayoutSettings } from '../../config/sections/doctor/index.ts';
@@ -381,6 +381,93 @@ describe('vulcan check layout', () => {
     ).toBe(1);
   });
 
+  test('--prune-baseline drops the stale entries, adds no new finding and keeps the exit code of a plain run', () => {
+    const root = repository({ files: PROJECT });
+
+    runCli({ args: ['check', 'layout', '--write-baseline'], cwd: root });
+
+    const file = join(root, '.configs/vulcan/layout/baseline.json');
+    const entries: { rule: string; path: string }[] = JSON.parse(readFileSync(file, 'utf8'));
+
+    writeFileSync(
+      file,
+      JSON.stringify([...entries, { rule: 'plural-suffix', path: 'src/gone.helpers.ts' }]),
+    );
+    writeFileSync(join(root, 'src/new.utils.ts'), '');
+    spawnSync('git', ['add', '-A'], { cwd: root });
+
+    const plain = runCli({ args: ['check', 'layout'], cwd: root });
+
+    expect(plain.stderr).toContain(
+      'src/gone.helpers.ts: in the baseline, no longer found; run with --prune-baseline',
+    );
+    expect(plain.code).toBe(1);
+
+    const prune = runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: root });
+
+    expect(prune.stdout).toContain(
+      'pruned 1 stale entry from .configs/vulcan/layout/baseline.json, 3 kept',
+    );
+    expect(prune.stderr).toContain('1 new, 3 in the baseline, 0 stale baseline entries');
+    expect(prune.stderr).toContain('warning [plural-suffix] src/new.utils.ts');
+    expect(prune.code).toBe(1);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(entries);
+
+    const before = readFileSync(file, 'utf8');
+    const again = runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: root });
+
+    expect(again.stdout).toContain('nothing to prune in .configs/vulcan/layout/baseline.json');
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+
+  test('--prune-baseline: a path variant of an open finding is dropped and not added, an all-stale baseline becomes empty, and a no-op leaves the file untouched', () => {
+    const root = repository({ files: PROJECT });
+    const file = join(root, '.configs/vulcan/layout/baseline.json');
+
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify([
+        { rule: 'plural-suffix', path: './src/user.helpers.ts' },
+        { rule: 'plural-suffix', path: './src/user.helpers.ts' },
+      ]),
+    );
+
+    const prune = runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: root });
+
+    expect(prune.stdout).toContain(
+      'pruned 1 stale entry from .configs/vulcan/layout/baseline.json, 0 kept',
+    );
+    expect(prune.stderr).toContain('warning [plural-suffix] src/user.helpers.ts');
+    expect(readFileSync(file, 'utf8')).toBe('[]\n');
+
+    const before = statSync(file).mtimeMs;
+
+    runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: root });
+
+    expect(statSync(file).mtimeMs).toBe(before);
+  });
+
+  test('--prune-baseline writes nothing for a baseline that is not valid or at the old path, and refuses both flags', () => {
+    const broken = repository({
+      files: { ...PROJECT, '.configs/vulcan/layout/baseline.json': '{' },
+    });
+    const moved = repository({ files: { ...PROJECT, '.configs/layout-baseline.json': '[]' } });
+
+    expect(runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: broken }).code).toBe(1);
+    expect(readFileSync(join(broken, '.configs/vulcan/layout/baseline.json'), 'utf8')).toBe('{');
+
+    const result = runCli({ args: ['check', 'layout', '--prune-baseline'], cwd: moved });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('mv .configs/layout-baseline.json');
+    expect(existsSync(join(moved, '.configs/vulcan/layout/baseline.json'))).toBe(false);
+    expect(
+      runCli({ args: ['check', 'layout', '--prune-baseline', '--write-baseline'], cwd: broken })
+        .code,
+    ).toBe(2);
+  });
+
   test('exits 2 on bad arguments, 1 outside a git work tree and on a baseline that is not valid', () => {
     const root = repository({ files: PROJECT });
     const outside = runCli({
@@ -475,7 +562,7 @@ describe('vulcan check layout', () => {
     const staleNotes = await DoctorRunner.runNotes({ root, env: {} });
 
     expect(ofLayout(staleNotes)).toEqual([
-      '.configs/vulcan/layout/baseline.json: 1 baseline entry matches nothing any more: run `bun node_modules/.bin/vulcan check layout --write-baseline`',
+      '.configs/vulcan/layout/baseline.json: 1 baseline entry matches nothing any more: run `bun node_modules/.bin/vulcan check layout --prune-baseline`',
     ]);
     const openWarnings = await DoctorRunner.runWarnings({ root });
 
