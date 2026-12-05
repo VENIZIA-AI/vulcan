@@ -79,7 +79,7 @@ Full text of the rows that were shortened:
 - `events-dir`: `board.events.dir` (from the config, or from `.agents/local/profile.json`, which replaces it) names a folder outside the project and it does not exist, is not a folder, or cannot be written.
 - `profile`: `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git. An unknown key is refused: the file takes the profile keys and `agent`, `board`, `common`. An old key (`agents`, `events`, `local`, `board.agents`) is refused by name until `vulcan project sync` has moved it.
 - `atlas-source`: the last atlas server run recorded a source as failed, as failing its refresh (an older index is served), or as building for over ten minutes in a live server.
-- `prepare`: no install script (`prepare` or `postinstall`) of the root `package.json` runs `vulcan project sync` (directly or as `make vulcan-sync`), so a fresh clone has no hooks until someone runs it.
+- `prepare`: no install script (`prepare` or `postinstall`) of the root `package.json` runs `vulcan project sync` (directly, or through `make <target>`: doctor reads the Makefile, the files it includes, the prerequisites of the target and the targets its recipes call with `make` or `$(MAKE)`, a few levels deep, and never runs them), so a fresh clone has no hooks until someone runs it. For a `make` script the note asks for the sync line in one of those recipes and keeps the script.
 - `config-modules`: a module of the config the guards cannot protect is one of:
   - the config file or a module that is or leads outside `.configs/` (a relative import, a link, a package of this repository such as a workspace member or a `file:` dependency)
   - a module reached through an alias

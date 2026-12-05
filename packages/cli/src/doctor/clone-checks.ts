@@ -7,6 +7,7 @@ import { AgentFiles, AgentsBlockPlan, SyncPlanner, SyncStatuses } from '../sync/
 import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
+import { Makefile } from './makefile.ts';
 import { Violations } from './violations.ts';
 
 /** The checks of what a clone gets from sync and install: the agent files, the commit hook, the install script and the atlas sources. */
@@ -175,10 +176,19 @@ export class CloneChecks {
     };
 
     const names = ['prepare', 'postinstall'];
+    // A script that runs `make <target>` runs what the Makefile says for it: its recipes, and the targets they call, are read, never run.
+    const isViaMake = (script: string | undefined): boolean =>
+      script !== undefined &&
+      Makefile.reaches({
+        root: opts.root,
+        targets: Makefile.parseMakeCalls({ text: script }),
+        needle: /\bproject\s+sync\b/,
+      });
     const isCurrent = (script: string | undefined): boolean =>
       script !== undefined &&
       (['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
-        /vulcan\s+project\s+sync\b/.test(script));
+        /vulcan\s+project\s+sync\b/.test(script) ||
+        isViaMake(script));
     // The old name still runs in this release, but the script of a project is the form doctor prints now.
     const isOld = (script: string | undefined): boolean =>
       script !== undefined && !isCurrent(script) && /vulcan\s+sync\b/.test(script);
@@ -188,13 +198,19 @@ export class CloneChecks {
       return [];
     }
 
+    const makeCalls = names.flatMap((name) =>
+      Makefile.parseMakeCalls({ text: scriptOf(name) ?? '' }),
+    );
+
     return [
       Violations.createViolation({
         check: DoctorChecks.PREPARE,
         file: 'package.json',
         message: names.some((name) => isOld(scriptOf(name)))
           ? `the install script still uses the old \`sync\` name (no \`project\` before it), which still works in this release and goes in the next: ${fix}`
-          : `no install script runs vulcan project sync: a fresh clone has no hooks until someone runs it; ${fix}`,
+          : makeCalls.length > 0
+            ? `the install script runs make ${makeCalls.join(' ')}, and no recipe it reaches runs vulcan project sync: a fresh clone has no hooks until someone runs it; add \`${ProjectLayout.VULCAN_COMMAND} project sync\` to one of those recipes and keep the rest of the script`
+            : `no install script runs vulcan project sync: a fresh clone has no hooks until someone runs it; ${fix}`,
       }),
     ];
   }
