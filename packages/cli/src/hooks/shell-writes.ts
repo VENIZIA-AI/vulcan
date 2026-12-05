@@ -1,4 +1,5 @@
 import { ConfigConstants } from '../config/common/index.ts';
+import { LayoutConstants } from '../layout/common/index.ts';
 import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
 import { ShellPrograms } from './shell-programs.ts';
@@ -175,7 +176,8 @@ export class ShellWrites {
 
   /**
    * The files a `vulcan` command writes that the guards protect: the config for `config format` (it writes unless it is given `--check`),
-   * for `config codemod ... --write` and for `migrate apply`, with the first module for the codemods. The program is `vulcan` itself, or `bun`, `node` or
+   * for `config codemod ... --write` and for `migrate apply`, with the first module for the codemods, and the layout baseline for
+   * `check layout --write-baseline` (it accepts every finding there is, which is the owner's policy). The program is `vulcan` itself, or `bun`, `node` or
    * `bunx` given a path or a name that ends in `vulcan`.
    */
   private static vulcanWritesOf(opts: { name: string; args: string[] }): string[] {
@@ -201,6 +203,10 @@ export class ShellWrites {
     // `migrate apply` runs the codemods of a migration, which write the config (and stage what they wrote): an owner's command.
     if (scope === 'migrate' && action === 'apply') {
       return [config, `${ConfigConstants.DIRECTORY}/vulcan/index.mts`];
+    }
+
+    if (scope === 'check' && action === 'layout' && rest.includes('--write-baseline')) {
+      return [LayoutConstants.BASELINE_FILE];
     }
 
     if (scope !== 'config') {
