@@ -144,6 +144,7 @@ export class DoctorRunner {
       ...CloneChecks.checkAtlasSources(context),
       ...McpChecks.checkMcpAtlas(context),
       ...CloneChecks.checkCommitHook(context),
+      ...CloneChecks.checkCommitHook({ ...context, kind: 'post-commit' }),
       ...SettingsChecks.checkEventsDir(context),
       ...SettingsChecks.checkEventsSize(context),
       ...SettingsChecks.checkProjectKey(context),

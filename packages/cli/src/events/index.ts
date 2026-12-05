@@ -14,6 +14,7 @@ export * from './session-mark.ts';
 export * from './hook.ts';
 export * from './log.ts';
 export * from './settings.ts';
+export * from './post-commit.ts';
 export * from './store.ts';
 export * from './stop.ts';
 export * from './usage.ts';

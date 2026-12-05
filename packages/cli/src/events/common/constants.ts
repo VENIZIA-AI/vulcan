@@ -40,6 +40,8 @@ export class EventStatuses extends ConstClass {
 export class EventSources {
   static readonly CLAUDE_HOOK = 'claude-hook';
   static readonly CLI = 'cli';
+  /** The git `post-commit` hook of a developer's own shell. */
+  static readonly GIT_HOOK = 'git-hook';
 }
 
 /** What a shell call did that the board should know; the Bash hook writes a fixed line for each. */
@@ -114,11 +116,15 @@ export class EventSubcommands {
   static readonly SET = 'set';
   static readonly ADD = 'add';
   static readonly TAIL = 'tail';
+  /** What the git `post-commit` hook runs: logs the commit just made, and never fails. */
+  static readonly COMMIT_HOOK = 'commit-hook';
   /** Removed: kept to answer with what replaces it. */
   static readonly STEP = 'step';
 }
 
 export class EventFlags {
+  /** `commit-hook` only: the top level of the repository that committed. */
+  static readonly REPO = '--repo';
   /** The lists of a flow line, each given again in full on every line: the last line wins as a whole. */
   static readonly STEP = '--step';
   static readonly CHECK = '--check';
