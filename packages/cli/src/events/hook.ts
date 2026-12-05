@@ -173,8 +173,8 @@ export class EventHook {
   }
 
   /**
-   * A shell call that committed, opened a pull request or merged one: a line of the fixed label for it, on the flow of the
-   * branch, else the one this session last opened or updated (none when neither is found). The command itself is never
+   * A shell call that committed, opened a pull request or merged one: a line of the fixed label for it (a commit's ref is the
+   * sha `HEAD` points to after it), on the flow of the branch, else the one this session last opened or updated (none when neither is found). The command itself is never
    * read here; the script gives only its class, and every other shell call writes nothing.
    */
   private static logActivity(opts: {
@@ -228,12 +228,17 @@ export class EventHook {
       return undefined;
     }
 
+    const commit =
+      opts.activity === GitActivities.COMMIT
+        ? EventFlow.commitOf({ cwd: text({ value: opts.input.cwd }) || opts.root })
+        : undefined;
     const event = EventLog.build({
       type: label.type,
       summary: label.summary,
       actor,
       source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
+      ...(commit === undefined ? {} : { ref: commit }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 

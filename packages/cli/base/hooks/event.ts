@@ -38,7 +38,10 @@ try {
   ) {
     const found = await import('../../src/hooks/git-activity.ts');
 
-    activity = found.GitActivity.classify({ command });
+    const detail = found.GitActivity.describe({ command });
+
+    // A commit in another repository (`git -C`, a `cd` in the line) is not this project's work: it logs nothing here.
+    activity = detail?.activity === 'commit' && detail.isElsewhere ? undefined : detail?.activity;
 
     if (activity !== undefined) {
       const state = await import('../../src/events/flow-state.ts');
