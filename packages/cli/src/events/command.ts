@@ -47,7 +47,12 @@ export class EventCommand {
 
     // The git hook runs this: it writes nothing to the terminal and its exit code is never a failure.
     if (subcommand === EventSubcommands.COMMIT_HOOK) {
-      const value = (flag: string): string | undefined => given[given.indexOf(flag) + 1];
+      const value = (flag: string): string | undefined => {
+        const at = given.indexOf(flag);
+
+        return at === -1 ? undefined : given[at + 1];
+      };
+
       const repo = value(EventFlags.REPO);
       const sha = value(EventFlags.SHA);
 

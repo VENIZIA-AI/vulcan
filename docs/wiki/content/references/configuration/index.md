@@ -1098,7 +1098,7 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 | `maxSize` | `string` | `'50MB'` | The most the events folder may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
 | `maxFiles` | `number` | `30` | The most day files kept |
 | `maxAgeDays` | `number` | `30` | The oldest a day file may be |
-| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `log` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `log` says.
 

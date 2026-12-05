@@ -44,7 +44,8 @@ export const EVENTS_SECTION = {
       maxAgeDays: z.number().int().min(1).optional(),
       /**
        * `{ use: true }` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own
-       * shell on the flow of its branch, else on the one flow that is `doing`; it never blocks or slows a commit. Default `{ use: false }`.
+       * shell on the flow of its branch, else on the one flow that is `doing`; it needs `log` on, and it never blocks or slows a commit.
+       * Default `{ use: false }`.
        */
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })

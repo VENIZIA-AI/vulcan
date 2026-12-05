@@ -216,16 +216,18 @@ It prints the events at or after `--since`, oldest first. `--since` takes anythi
 vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
 ```
 
-The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. The hook starts the command in the background with every stream closed and exits `0` at once, so a commit never waits for it and never fails by it. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
+The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. It needs `board.events.log` on, as the Claude Code hooks do: with the log off, nothing is written.
 
-It logs a `commit` line (the fixed text `commit`, never the message) with the sha `HEAD` points to, on the flow the branch names, else the one flow whose stated state is `doing`. It logs nothing when:
+The hook itself decides which commits count, before it starts anything: only a commit whose reflog line is `commit:`, `commit (initial):` or `commit (merge):`. An amend, and what a rebase, a cherry-pick or a clean merge make on their own, have another line or run no `post-commit` hook, so they log nothing. (A conflicted merge, a conflicted revert, or a stopped rebase finished with a plain `git commit` is a commit and is logged.) It then reads the sha and the branch, starts the command in the background with every stream closed, and exits `0` at once, so a commit never waits for it and never fails by it. Because the hook passes the sha and the branch it saw, a later commit or a branch switch cannot take their place. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
+
+The command logs a `commit` line (the fixed text `commit`, never the message) with that sha, on the flow the branch names, else the one flow whose stated state is `doing`. The writer is `VULCAN_ACTOR` when it is set in your shell, else `unknown`. It logs nothing when:
 
 - the top level of the repository that committed (`--repo`) is not the top level of the repository the project's own folder is in, such as a commit in a nested repository (a project in a subfolder of a monorepo still logs: both top levels are the monorepo's);
-- the commit is an amend, a rebase, a cherry-pick or a revert (git's reflog says `commit:`, `commit (initial):` or `commit (merge):` for the ones that count);
-- that sha is already on a `commit` line, such as one the Claude Code hook logged;
-- the flow is over (`done` or `dropped`), or no flow is found, or two flows are `doing` and the branch names none.
+- the commit was made in a Claude Code session (`CLAUDECODE` is set): the Claude Code hook logs it;
+- that sha is already on a `commit` line;
+- the flow is done or dropped, or no flow is found, or two flows are `doing` and the branch names none.
 
-It prints nothing and exits `0` whatever happens. A project with `core.hooksPath` or a `post-commit` hook of its own is not touched: `vulcan project sync` and `vulcan project doctor` print the line to add to that hook, `(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" --sha "$(git rev-parse HEAD)" --branch "$(git symbolic-ref --short -q HEAD)" </dev/null >/dev/null 2>&1 &)`.
+It prints nothing and exits `0` whatever happens. A project with `core.hooksPath` or a `post-commit` hook of its own is not touched: `vulcan project sync` and `vulcan project doctor` print the line to add to that hook, `(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" --sha "$(git rev-parse HEAD)" --branch "$(git symbolic-ref --short -q HEAD)" </dev/null >/dev/null 2>&1 &)`, run from the project folder. A hook of yours that only mentions `# vulcan:post-commit` is not ours: the marker needs the folder in brackets and the words `written by vulcan project sync`.
 
 ## What the Claude Code hooks log
 

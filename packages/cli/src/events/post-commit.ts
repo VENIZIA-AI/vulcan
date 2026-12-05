@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs';
+import { EnvVariables } from '../common/env-variables.ts';
 import { EventConstants, EventSources, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { EventActor } from './actor.ts';
@@ -9,65 +10,51 @@ import { EventSettings } from './settings.ts';
 import { Fallback } from '../common/fallback.ts';
 import { GitAnswer } from '../common/git-answer.ts';
 
-/** What the reflog says of a commit that adds new work: a plain commit, the first one, or the one that concludes a merge. */
-const NEW_COMMIT = /^commit(?: \((?:initial|merge)\))?:/;
 const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+
+interface IPostCommitOptions {
+  root: string;
+  /** The top level of the repository that committed, as the hook read it. */
+  top: string;
+  /** The commit and the branch as the hook read them, before it started this command: `HEAD` may have moved since. */
+  sha: string;
+  branch: string;
+  env: Record<string, string | undefined>;
+  now?: number;
+}
 
 /** The commit line the git `post-commit` hook writes for a commit made in a developer's own shell. */
 export class PostCommitEvent {
   /**
-   * Logs the commit `HEAD` points to, and returns the line, or `undefined` when it logs nothing: the commit is not in this
-   * project's repository (`top` is the top level of the repository that committed), is an amend, a rebase, a cherry-pick or a revert,
-   * its sha is already logged, or no flow is found. The flow is the one the branch names, else the only one stated `doing`;
-   * a flow that is over takes no commit. Never throws: a commit does not wait for it.
+   * Logs the commit `sha` and returns the line, or `undefined` when it logs nothing: the event log is off (`board.events.log`),
+   * the commit is not in this project's repository (the top level of the repository the project's folder is in is not `top`),
+   * it was made in a Claude Code session (the Claude Code hook logs it), its sha is already logged, or no flow is found. The
+   * flow is the one the branch names, else the only one stated `doing`; a flow that is done or dropped takes no commit.
+   * Which commits count (a commit, the first, the one that concludes a merge) the hook decides before it starts this command.
+   * Never throws: a commit does not wait for it.
    */
-  static run(opts: {
-    root: string;
-    top: string;
-    sha: string;
-    branch: string;
-    env: Record<string, string | undefined>;
-    now?: number;
-  }): IEvent | undefined {
+  static run(opts: IPostCommitOptions): IEvent | undefined {
     return Fallback.of({
       read: () => PostCommitEvent.log(opts),
       orElse: undefined,
     });
   }
 
-  private static log(opts: {
-    root: string;
-    top: string;
-    sha: string;
-    branch: string;
-    env: Record<string, string | undefined>;
-    now?: number;
-  }): IEvent | undefined {
-    const { root } = opts;
+  private static log(opts: IPostCommitOptions): IEvent | undefined {
+    const { root, sha } = opts;
     const own = GitAnswer.trimmed({ root, args: ['rev-parse', '--show-toplevel'] });
-    // The reflog line of this very commit: the command runs after the hook returned, and `HEAD` may have moved since.
-    // A later `checkout` of the same commit has a line of its own, so a line of the commit that counts is looked for.
-    const actions = GitAnswer.trimmed({
-      root,
-      args: ['reflog', 'show', 'HEAD', '--format=%H %gs', '-n', '50'],
-    })
-      ?.split('\n')
-      .filter((line) => line.startsWith(`${opts.sha} `))
-      .map((line) => line.slice(opts.sha.length + 1));
+    const settings = EventSettings.read({ root });
 
     if (
+      !settings.log ||
+      (opts.env[EnvVariables.CLAUDECODE] ?? '') !== '' ||
       own === undefined ||
-      actions === undefined ||
-      realpathSync(own) !== realpathSync(opts.top) ||
-      !COMMIT_SHA.test(opts.sha) ||
-      !actions.some((action) => NEW_COMMIT.test(action))
+      !COMMIT_SHA.test(sha) ||
+      realpathSync(own) !== realpathSync(opts.top)
     ) {
       return undefined;
     }
 
-    const { sha } = opts;
-
-    const settings = EventSettings.read({ root });
     const dir = EventSettings.dirOf({ root, settings });
     const key = EventSettings.keyOf({ root });
     const known = EventLog.read({
@@ -81,7 +68,7 @@ export class PostCommitEvent {
 
     if (
       flowId === undefined ||
-      FlowState.isOver({ events: known, flowId, key }) ||
+      FlowState.isClosed({ events: known, flowId, key }) ||
       known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === sha)
     ) {
       return undefined;

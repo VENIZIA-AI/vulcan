@@ -46,9 +46,16 @@ const HOOK_SPECS: Record<
   },
 };
 
-/** The marker line, then the folder of the project that wrote it in brackets; a hook of an earlier release has no brackets. */
+/**
+ * The marker line, then the folder of the project that wrote it in brackets; a `commit-msg` hook of an earlier release has no brackets.
+ * A `post-commit` hook has them, and the words after them: no release wrote one without.
+ */
 const ownerPattern = (opts: { hook: TGitHook }): RegExp =>
-  new RegExp(`^${HOOK_SPECS[opts.hook].marker}(?: \\[([^\\]]*)\\])?`);
+  opts.hook === GitHooks.POST_COMMIT
+    ? new RegExp(
+        `^${HOOK_SPECS[opts.hook].marker} \\[([^\\]]*)\\] - written by vulcan project sync`,
+      )
+    : new RegExp(`^${HOOK_SPECS[opts.hook].marker}(?: \\[([^\\]]*)\\])?`);
 
 export class CommitHook {
   /** Whether the project wants the hook of `hook`: a commit check for `commit-msg`, `board.events.postCommit` for `post-commit`. */
@@ -117,6 +124,10 @@ exit "$status"
   private static postCommitTemplate(opts: { folder: string; enter: string }): string {
     return `#!/bin/sh
 ${HOOK_SPECS[GitHooks.POST_COMMIT].marker} [${CommitHook.encode({ folder: opts.folder })}] - written by vulcan project sync from board.events.postCommit in .configs/vulcan.config.mts; do not edit
+case "$(git reflog -1 --format=%gs HEAD)" in
+  'commit:'*|'commit (initial):'*|'commit (merge):'*) ;;
+  *) exit 0 ;;
+esac
 top="$(git rev-parse --show-toplevel)" || exit 0
 sha="$(git rev-parse HEAD)" || exit 0
 branch="$(git symbolic-ref --short -q HEAD)"
@@ -130,7 +141,7 @@ while [ ! -d "$dir/node_modules/@venizia/vulcan" ]; do
   dir="$(dirname "$dir")"
 done
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-(bun "$dir/node_modules/.bin/vulcan" event commit-hook --repo "$top" --sha "$sha" --branch "$branch" </dev/null >/dev/null 2>&1 &)
+(bun "$dir/node_modules/.bin/vulcan" event commit-hook --repo "$top" --sha "$sha" --branch "$branch" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &)
 exit 0
 `;
   }
@@ -178,7 +189,7 @@ exit 0
    * kind there was, and a project below the top level that wrote one is not told apart from it.
    */
   static ownerOf(opts: { text: string; hook?: TGitHook }): string | undefined {
-    const matched = ownerPattern({ hook: opts.hook ?? 'commit-msg' }).exec(
+    const matched = ownerPattern({ hook: opts.hook ?? GitHooks.COMMIT_MSG }).exec(
       opts.text.split('\n')[1] ?? '',
     );
 

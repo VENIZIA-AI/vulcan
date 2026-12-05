@@ -18,39 +18,82 @@ const ON = VulcanConfigSchema.parse({ events: { postCommit: { use: true } } });
 const OFF = VulcanConfigSchema.parse({});
 
 const plan = (opts: { root: string; config?: typeof ON }) =>
-  CommitHookPlan.plan({ root: opts.root, config: opts.config ?? ON, hook: GitHooks.POST_COMMIT });
+  CommitHookPlan.plan({
+    root: opts.root,
+    config: opts.config ?? ON,
+    hook: GitHooks.POST_COMMIT,
+  });
 const hookFile = (opts: { root: string }): string => join(opts.root, '.git/hooks/post-commit');
-const run = (opts: { root: string; args: string[] }) =>
-  runCli({ args: opts.args, cwd: opts.root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'owner-1' } });
+
+/** The project's own commands, with no Claude Code session in the environment. */
+const run = (opts: { root: string; args: string[]; env?: Record<string, string> }) =>
+  runCli({
+    args: opts.args,
+    cwd: opts.root,
+    env: { ...hermeticEnv(), VULCAN_ACTOR: 'owner-1', CLAUDECODE: '', ...opts.env },
+  });
 const commitsOf = (root: string) =>
   EventLog.read({ dir: join(root, '.agents/local/events') }).events.filter(
     (event) => event.type === 'commit',
   );
+const refsOf = (root: string): (string | undefined)[] => commitsOf(root).map((event) => event.ref);
+const head = (root: string): string => git({ cwd: root, args: ['rev-parse', 'HEAD'] });
 
 const commit = (root: string, ...more: string[]): void => {
   git({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', 'work', ...more] });
 };
 
-/** A project in a repository whose installed vulcan is a stub that waits `delay` ms, then runs this checkout's CLI with no output. */
-const project = (opts: { delay?: number } = {}): string => {
+interface IProject {
+  root: string;
+  /** The folder the stub vulcan counts its finished runs in, outside the repository so it never dirties it. */
+  runs: string;
+}
+
+/**
+ * A project in a repository whose installed vulcan is a stub: it waits `delay` ms, runs this checkout's CLI with no output and no
+ * Claude Code session in its environment, and then adds one dot to `runs.txt`, so a test can wait for a run instead of for a time.
+ */
+const project = (opts: { delay?: number; isLogOn?: boolean } = {}): IProject => {
+  const runs = createProject({ files: {} });
   const root = createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
-        events: { log: true },
+        events: { log: opts.isLogOn ?? true },
       }),
       'node_modules/@venizia/vulcan/package.json': '{}',
-      'node_modules/.bin/vulcan': `await Bun.sleep(${opts.delay ?? 0});\nBun.spawnSync([${JSON.stringify(process.execPath)}, ${JSON.stringify(CLI)}, ...Bun.argv.slice(2)], { cwd: process.cwd(), stdout: 'ignore', stderr: 'ignore' });\n`,
+      'node_modules/.bin/vulcan': `import { appendFileSync } from 'node:fs';
+await Bun.sleep(${opts.delay ?? 0});
+const env = { ...process.env };
+delete env.CLAUDECODE;
+Bun.spawnSync([${JSON.stringify(process.execPath)}, ${JSON.stringify(CLI)}, ...Bun.argv.slice(2)], { cwd: process.cwd(), env, stdout: 'ignore', stderr: 'ignore' });
+appendFileSync(${JSON.stringify(join(runs, 'runs.txt'))}, '.');
+`,
     },
   });
 
   initRepo({ cwd: root });
+  git({ cwd: root, args: ['branch', '-M', 'main'] });
 
   const [created] = plan({ root });
 
   created?.apply();
 
-  return root;
+  return { root, runs };
+};
+
+const runsOf = (opts: { runs: string }): number => {
+  const file = join(opts.runs, 'runs.txt');
+
+  return existsSync(file) ? readFileSync(file, 'utf8').length : 0;
+};
+
+const waitForRuns = async (opts: { runs: string; count: number }): Promise<number> => {
+  for (let tries = 0; tries < 300 && runsOf(opts) < opts.count; tries++) {
+    await Bun.sleep(50);
+  }
+
+  return runsOf(opts);
 };
 
 const flow = (opts: { root: string; state?: string }): string => {
@@ -67,12 +110,7 @@ const flow = (opts: { root: string; state?: string }): string => {
   return id;
 };
 
-/** Runs the installed hook by hand, as git would. */
-const spawnHook = (opts: { root: string }): void => {
-  Bun.spawnSync([hookFile({ root: opts.root })], { cwd: opts.root, env: hermeticEnv() });
-};
-
-/** A git command that may fail, as a conflict does: its exit code, with git's own editor and identity left as the test repository has them. */
+/** A git command that may fail, as a conflict does: what git answered. */
 const tryGit = (opts: {
   root: string;
   args: string[];
@@ -98,16 +136,18 @@ const save = (opts: { root: string; file: string; text: string }): void => {
   commit(opts.root);
 };
 
-const waitForCommits = async (opts: { root: string; count: number }) => {
-  for (let tries = 0; tries < 150 && commitsOf(opts.root).length < opts.count; tries++) {
-    await Bun.sleep(100);
-  }
+/**
+ * A commit the hook logs, made after a case that must log nothing and awaited: runs start in the order of their commits, so once this
+ * one is logged every run before it has finished, and what is in the log is all there will be.
+ */
+const sentinel = async (opts: { project: IProject; runs: number }): Promise<string> => {
+  commit(opts.project.root);
 
-  return commitsOf(opts.root);
-};
+  const sha = head(opts.project.root);
 
-const settle = async (): Promise<void> => {
-  await Bun.sleep(1500);
+  await waitForRuns({ runs: opts.project.runs, count: opts.runs });
+
+  return sha;
 };
 
 describe('the post-commit hook file', () => {
@@ -136,19 +176,29 @@ describe('the post-commit hook file', () => {
     expect(plan({ root, config: OFF })).toEqual([]);
   });
 
-  test('a hook of yours, or a core.hooksPath, is not touched and is told the line to add', () => {
+  test('a hook of yours, one that only mentions our marker, or a core.hooksPath is not touched', () => {
     const own = createProject({ files: {} });
 
     git({ cwd: own, args: ['init', '--quiet'] });
     mkdirSync(dirname(hookFile({ root: own })), { recursive: true });
-    writeFileSync(hookFile({ root: own }), '#!/bin/sh\necho mine\n');
-    chmodSync(hookFile({ root: own }), 0o755);
 
-    const [skipped] = plan({ root: own });
+    for (const text of [
+      '#!/bin/sh\necho mine\n',
+      '#!/bin/sh\n# vulcan:post-commit is mentioned here\n',
+    ]) {
+      writeFileSync(hookFile({ root: own }), text);
+      chmodSync(hookFile({ root: own }), 0o755);
 
-    expect(skipped?.status).toBe(SyncStatuses.SKIPPED);
-    expect(skipped?.note).toContain('event commit-hook');
-    expect(readFileSync(hookFile({ root: own }), 'utf8')).toBe('#!/bin/sh\necho mine\n');
+      for (const config of [ON, OFF]) {
+        const [skipped] = plan({ root: own, config });
+
+        expect(skipped?.status === SyncStatuses.REMOVED).toBe(false);
+        expect(skipped?.status === SyncStatuses.REPLACED).toBe(false);
+      }
+
+      expect(plan({ root: own })[0]?.note).toContain('event commit-hook');
+      expect(readFileSync(hookFile({ root: own }), 'utf8')).toBe(text);
+    }
 
     const owned = createProject({ files: {} });
 
@@ -163,138 +213,189 @@ describe('the post-commit hook file', () => {
     expect(existsSync(join(owned, '.git/hooks/post-commit'))).toBe(false);
   });
 
-  test('the commit-msg hook and this one do not see each other', () => {
-    const root = createProject({ files: {} });
+  test('the commit-msg hook does not see it, and a second project in the repository does not touch it', () => {
+    const root = createProject({ files: { 'sub/package.json': '{}' } });
 
     git({ cwd: root, args: ['init', '--quiet'] });
     plan({ root })[0]?.apply();
 
     expect(CommitHook.stateOf({ root, config: ON }).state).toBe(CommitHookStates.OFF);
+
+    const other = CommitHook.stateOf({
+      root: join(root, 'sub'),
+      config: ON,
+      hook: GitHooks.POST_COMMIT,
+    });
+
+    expect(other.state).toBe(CommitHookStates.OTHER_PROJECT);
+    expect(plan({ root: join(root, 'sub') })[0]?.status).toBe(SyncStatuses.SKIPPED);
   });
 });
 
 describe('what the post-commit hook logs', () => {
-  test('a commit on a branch that names a flow is logged on it, with the sha, and an amend is not', async () => {
-    const root = project();
+  test('a commit on a branch that names a flow is logged on it, with the sha; an amend is not', async () => {
+    const found = project();
+    const { root } = found;
     const id = flow({ root, state: 'doing' });
 
     git({ cwd: root, args: ['switch', '-q', '-c', `fix/${id}-work`] });
     commit(root);
 
-    const [line, ...rest] = await waitForCommits({ root, count: 1 });
+    const first = head(root);
 
-    expect(rest).toEqual([]);
+    await waitForRuns({ runs: found.runs, count: 1 });
+
+    const [line] = commitsOf(root);
+
     expect(line?.flowId).toBe(id);
-    expect(line?.ref).toBe(git({ cwd: root, args: ['rev-parse', 'HEAD'] }));
+    expect(line?.ref).toBe(first);
     expect(line?.source).toBe('git-hook');
+    expect(line?.summary).toBe('commit');
 
     commit(root, '--amend');
-    await settle();
 
-    expect(commitsOf(root)).toHaveLength(1);
+    const next = await sentinel({ project: found, runs: 2 });
+
+    expect(refsOf(root)).toEqual([first, next]);
   });
 
   test('a branch with no flow in its name takes the one flow that is doing; none or two log nothing', async () => {
-    const root = project();
+    const found = project();
+    const { root } = found;
 
     commit(root);
-    await settle();
+    await waitForRuns({ runs: found.runs, count: 1 });
     expect(commitsOf(root)).toEqual([]);
 
     const first = flow({ root, state: 'doing' });
+    const one = await sentinel({ project: found, runs: 2 });
 
-    commit(root);
-    const [logged] = await waitForCommits({ root, count: 1 });
-
-    expect(logged?.flowId).toBe(first);
+    expect(commitsOf(root).map((event) => [event.flowId, event.ref])).toEqual([[first, one]]);
 
     flow({ root, state: 'doing' });
-    commit(root);
-    await settle();
-    expect(commitsOf(root)).toHaveLength(1);
+    await sentinel({ project: found, runs: 3 });
+    expect(refsOf(root)).toEqual([one]);
   });
 
   test('a flow that is done takes no commit, and the same sha is logged once', async () => {
-    const root = project();
+    const found = project();
+    const { root } = found;
     const id = flow({ root, state: 'doing' });
 
     commit(root);
-    await waitForCommits({ root, count: 1 });
-    spawnHook({ root });
-    await settle();
-    expect(commitsOf(root)).toHaveLength(1);
+
+    const sha = head(root);
+
+    await waitForRuns({ runs: found.runs, count: 1 });
+
+    const args = ['event', 'commit-hook', '--repo', root, '--sha', sha, '--branch', 'main'];
+
+    run({ root, args });
+    expect(refsOf(root)).toEqual([sha]);
 
     run({ root, args: ['flow', 'set', id, 'done'] });
     commit(root);
-    await settle();
-    expect(commitsOf(root)).toHaveLength(1);
+    await waitForRuns({ runs: found.runs, count: 2 });
+    expect(refsOf(root)).toEqual([sha]);
+  });
+
+  test('a commit of another repository, an event log that is off and a Claude Code session log nothing', async () => {
+    const found = project();
+    const { root } = found;
+
+    flow({ root, state: 'doing' });
+    commit(root);
+
+    const sha = head(root);
+
+    await waitForRuns({ runs: found.runs, count: 1 });
+    git({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', 'again'] });
+    await waitForRuns({ runs: found.runs, count: 2 });
+
+    const other = createProject({ files: {} });
+    const again = head(root);
+    const unseen = 'a'.repeat(40);
+    const call = (opts: { repo: string; env?: Record<string, string> }) =>
+      run({
+        root,
+        args: ['event', 'commit-hook', '--repo', opts.repo, '--sha', unseen, '--branch', ''],
+        ...(opts.env === undefined ? {} : { env: opts.env }),
+      });
+
+    git({ cwd: other, args: ['init', '--quiet'] });
+    call({ repo: other });
+    call({ repo: root, env: { CLAUDECODE: '1' } });
+    expect(refsOf(root)).toEqual([sha, again]);
+    call({ repo: root });
+    expect(refsOf(root)).toEqual([sha, again, unseen]);
+
+    const quiet = project({ isLogOn: false });
+
+    flow({ root: quiet.root, state: 'doing' });
+    commit(quiet.root);
+    await waitForRuns({ runs: quiet.runs, count: 1 });
+    expect(commitsOf(quiet.root)).toEqual([]);
   });
 
   test('the commit that concludes a conflicted merge is logged once', async () => {
-    const root = project();
+    const found = project();
+    const { root } = found;
 
     flow({ root, state: 'doing' });
-    git({ cwd: root, args: ['branch', '-M', 'main'] });
     save({ root, file: 'x.txt', text: 'base' });
     git({ cwd: root, args: ['switch', '-q', '-c', 'topic'] });
     save({ root, file: 'x.txt', text: 'topic' });
     git({ cwd: root, args: ['switch', '-q', 'main'] });
     save({ root, file: 'x.txt', text: 'main' });
-    await waitForCommits({ root, count: 3 });
+    await waitForRuns({ runs: found.runs, count: 3 });
 
-    expect(tryGit({ root, args: ['merge', 'topic'] }).code).not.toBe(0);
+    const merging = tryGit({ root, args: ['merge', 'topic'] });
+
+    expect(merging.stdout + merging.stderr).toContain('CONFLICT');
     writeFileSync(join(root, 'x.txt'), 'both');
     git({ cwd: root, args: ['add', '-A'] });
     git({ cwd: root, args: ['commit', '--quiet', '--no-edit'] });
-    await waitForCommits({ root, count: 4 });
-    await settle();
 
+    const merged = head(root);
+
+    await waitForRuns({ runs: found.runs, count: 4 });
     expect(commitsOf(root)).toHaveLength(4);
+    expect(refsOf(root).at(-1)).toBe(merged);
   });
 
   test('a rebase, with and without a conflict, and a cherry-pick log nothing', async () => {
-    const root = project();
+    const found = project();
+    const { root } = found;
 
     flow({ root, state: 'doing' });
-    git({ cwd: root, args: ['branch', '-M', 'main'] });
     save({ root, file: 'x.txt', text: 'base' });
     git({ cwd: root, args: ['switch', '-q', '-c', 'topic'] });
     save({ root, file: 'y.txt', text: 'topic' });
     save({ root, file: 'z.txt', text: 'topic' });
     git({ cwd: root, args: ['switch', '-q', 'main'] });
     save({ root, file: 'y.txt', text: 'main' });
-    await waitForCommits({ root, count: 5 });
+    await waitForRuns({ runs: found.runs, count: 4 });
+
+    const logged = refsOf(root);
 
     git({ cwd: root, args: ['switch', '-q', 'topic'] });
+
     const started = tryGit({ root, args: ['rebase', 'main'] });
 
     expect(started.stdout + started.stderr).toContain('CONFLICT');
     writeFileSync(join(root, 'y.txt'), 'both');
     git({ cwd: root, args: ['add', '-A'] });
+
     const finished = tryGit({ root, args: ['rebase', '--continue'] });
 
     expect(finished.stderr).toBe('');
     expect(finished.code).toBe(0);
     git({ cwd: root, args: ['switch', '-q', 'main'] });
     expect(tryGit({ root, args: ['cherry-pick', 'topic'] }).code).toBe(0);
-    await settle();
 
-    expect(commitsOf(root)).toHaveLength(5);
-  });
+    const next = await sentinel({ project: found, runs: 5 });
 
-  test('a commit in another repository than the project is not logged', async () => {
-    const root = project();
-
-    flow({ root, state: 'doing' });
-    commit(root);
-    await waitForCommits({ root, count: 1 });
-
-    const other = createProject({ files: {} });
-
-    git({ cwd: other, args: ['init', '--quiet'] });
-    run({ root, args: ['event', 'commit-hook', '--repo', other] });
-    await settle();
-    expect(commitsOf(root)).toHaveLength(1);
+    expect(refsOf(root)).toEqual([...logged, next]);
   });
 
   test('the command is silent and exits 0 with no --repo, and for a folder that is not a repository', () => {
@@ -303,6 +404,7 @@ describe('what the post-commit hook logs', () => {
     for (const args of [
       ['event', 'commit-hook'],
       ['event', 'commit-hook', '--repo', root],
+      ['event', 'commit-hook', '--repo', root, '--sha', 'x', '--branch', ''],
     ]) {
       const result = run({ root, args });
 
@@ -314,23 +416,24 @@ describe('what the post-commit hook logs', () => {
 
 describe('the hook never makes a commit wait', () => {
   test('git commit returns long before a slow vulcan finishes, and the line comes afterwards', async () => {
-    const root = project({ delay: 4000 });
+    const found = project({ delay: 4000 });
 
-    flow({ root, state: 'doing' });
+    flow({ root: found.root, state: 'doing' });
 
     const started = performance.now();
 
-    commit(root);
+    commit(found.root);
 
     const took = performance.now() - started;
 
     expect(took).toBeLessThan(3000);
-    expect(commitsOf(root)).toEqual([]);
-    const result2 = await waitForCommits({ root, count: 1 });
-    expect(result2).toHaveLength(1);
+    expect(runsOf(found)).toBe(0);
+    expect(commitsOf(found.root)).toEqual([]);
+    await waitForRuns({ runs: found.runs, count: 1 });
+    expect(commitsOf(found.root)).toHaveLength(1);
   });
 
-  test('with no bun on the path, or no installed vulcan, the commit goes through and prints nothing', () => {
+  test('with no installed vulcan, the commit goes through and the hook prints nothing', () => {
     const root = createProject({ files: {} });
 
     initRepo({ cwd: root });
