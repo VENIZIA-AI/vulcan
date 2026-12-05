@@ -29,14 +29,13 @@
   },
   "type": "module",
   "scripts": {
-    "prepare": "if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0",
+    "prepare": "[ ! -f .agents/guard/package.json ] || bun install --cwd .agents/guard --frozen-lockfile >/dev/null 2>&1 || echo 'vulcan: the pinned guard did not install: run bun install --cwd .agents/guard'; if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0",
     "force-update": "bun run --filter \"@venizia/*\" force-update"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
     "@venizia/dev-configs": "catalog:",
-    "@venizia/vulcan": "workspace:*",
-    "@venizia/vulcan-guard": "npm:@venizia/vulcan@0.5.0-17"
+    "@venizia/vulcan": "workspace:*"
   },
   "engines": {
     "bun": ">=1.4"

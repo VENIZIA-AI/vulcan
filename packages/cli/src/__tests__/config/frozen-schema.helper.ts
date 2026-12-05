@@ -274,7 +274,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
     .strictObject({ key: z.string().regex(ProjectKey.PATTERN, ProjectKey.MESSAGE) })
     .optional(),
   agents: z.array(CODING_AGENT).optional(),
-  hooksPackage: z.literal('@venizia/vulcan-guard').optional(),
+  hooksFolder: z.literal('.agents/guard').optional(),
   rules: z.record(z.string().regex(ConfigConstants.RULE_ID_PATTERN), z.string()).default({}),
   packs: z
     .array(

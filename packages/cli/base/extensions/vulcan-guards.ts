@@ -72,7 +72,7 @@ interface IAnswer {
   reason: string;
 }
 
-// One literal, so `agent.hooksPackage` can switch it when sync copies this file (`HooksPackage.rewrite`).
+// One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
 const TIMEOUT_MS = 30_000;

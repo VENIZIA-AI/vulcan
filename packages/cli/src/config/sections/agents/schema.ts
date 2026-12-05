@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LoaderEnvironment } from '../../../hooks/loader-environment.ts';
-import { HOOKS_PACKAGE_NAME } from '../../../agents/hooks-package.ts';
+import { HOOKS_FOLDER } from '../../../agents/hooks-folder.ts';
 import { CodingAgents } from '../../common/index.ts';
 
 const CodingAgentSchema = z.string().refine((value) => CodingAgents.isValid(value), {
@@ -11,12 +11,13 @@ export const AGENTS_SECTION = {
   /** The project's suggested agents; each developer's own choice lives in `.agents/local/profile.json`. */
   agents: z.array(CodingAgentSchema).optional(),
   /**
-   * Run the hooks from a released VULCAN installed under an alias (`"@venizia/vulcan-guard": "npm:@venizia/vulcan@<version>"`) and not from
-   * `node_modules/@venizia/vulcan`: for a repository where that is a link to the source being edited, so a broken file in the hook chain
-   * would deny every call. `vulcan project sync` writes the hook commands of Claude Code, Codex and Antigravity with this package; unset
-   * (the default) they use `@venizia/vulcan`.
+   * Run the hooks from a released VULCAN installed in a folder of its own (`.agents/guard`: a `package.json` that depends on one exact
+   * `@venizia/vulcan`, and its lock) and not from `node_modules/@venizia/vulcan`: for a repository where that is a link to the source being
+   * edited, so a broken file in the hook chain would deny every call. `vulcan project sync` writes the hook commands of Claude Code, Codex
+   * and Antigravity, and the guard extension of omp and pi, with this folder; unset (the default) they use `node_modules/@venizia/vulcan`.
+   * Set it only when the release installed there knows this key: the pinned hooks read this config.
    */
-  hooksPackage: z.literal(HOOKS_PACKAGE_NAME).optional(),
+  hooksFolder: z.literal(HOOKS_FOLDER).optional(),
 };
 
 export const CLAUDE_SECTION = {

@@ -151,7 +151,7 @@ The table lists every key by its path in a group:
 | `project.name` | `string` | root package name | Project identifier in the manifest and atlas results |
 | `project.key` | `string` | none | The key a flow is named by, such as `VULZ-ACME-15` (see below the table) |
 | `agent.list` | `string[]` | unset | Coding agents the project suggests; each developer's choice is stored locally |
-| `agent.hooksPackage` | `'@venizia/vulcan-guard'` | unset | Run the hooks from a released VULCAN installed under this alias ([agent.hooksPackage](#agent-hookspackage)) |
+| `agent.hooksFolder` | `'.agents/guard'` | unset | Run the hooks from a released VULCAN installed in this folder ([agent.hooksFolder](#agent-hooksfolder)) |
 | `agent.rules` | `Record<string, string>` | `{}` | Base rule slot choices |
 | `agent.packs` | `string[]` | `[]` | The rule packs this project follows (`venizia`) |
 | `project.layout` | `object` | `undefined` | The folders `init` and `add` put apps in, and the folders left alone |
@@ -657,15 +657,17 @@ export default {
 
 To configure external repositories, see the [atlas sources reference](/references/atlas/sources).
 
-## agent.hooksPackage
+## agent.hooksFolder
 
-By default the hooks run from `node_modules/@venizia/vulcan`. In a repository where that is a link to the source being edited (VULCAN itself), a broken file in the hook chain denies every tool call. Setting `agent.hooksPackage` to `@venizia/vulcan-guard` makes `vulcan project sync` write the hook commands of Claude Code, Codex and Antigravity with `node_modules/@venizia/vulcan-guard/base/hooks/...` instead. The package is a released copy installed under an alias:
+By default the hooks run from `node_modules/@venizia/vulcan`. In a repository where that is a link to the source being edited (VULCAN itself), a broken file in the hook chain denies every tool call. Setting `agent.hooksFolder` to `.agents/guard` makes `vulcan project sync` write the hook commands of Claude Code, Codex and Antigravity, and the guard extension it copies for omp and pi, with `.agents/guard/node_modules/@venizia/vulcan/base/hooks/...` instead. The folder is a project of its own, with its own lock, that depends on one exact release:
 
 ```json
-{ "devDependencies": { "@venizia/vulcan-guard": "npm:@venizia/vulcan@0.5.0-17" } }
+{ "devDependencies": { "@venizia/vulcan": "0.5.0-18" } }
 ```
 
-When the copy is not installed, the hooks print `node_modules/@venizia/vulcan-guard is missing - run bun install` and deny `git` and `gh` calls until it is. A project that does not set the key is unchanged.
+A folder and not a dependency of the root project: an alias of the version the workspace has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. The root `prepare` script installs it (`bun install --cwd .agents/guard --frozen-lockfile`).
+
+Set the key only when the release installed there knows the key, or its hooks report a config problem each session. When the copy is not installed, the guards of Bash calls and of writes print `.agents/guard/node_modules/@venizia/vulcan is missing - run bun install` and deny every call except `bun install` and `vulcan project sync`. A project that does not set the key is unchanged, except that the omp and pi extension file is rewritten once with the same behaviour.
 
 ## agent.claude
 

@@ -82,9 +82,11 @@ export class HookConstants {
     '.pi/extensions/vulcan-guards.ts',
     'node_modules/@venizia/vulcan',
     'node_modules/@venizia/vulcan/**',
-    // The released copy a project runs its hooks from (`agent.hooksPackage`).
-    'node_modules/@venizia/vulcan-guard',
-    'node_modules/@venizia/vulcan-guard/**',
+    // The released copy a project runs its hooks from (`agent.hooksFolder`), with the version it is pinned to.
+    '.agents/guard/package.json',
+    '.agents/guard/bun.lock',
+    '.agents/guard/node_modules',
+    '.agents/guard/node_modules/**',
     // Bun's own copy of the package, which the link above points to, and the bin the owner runs.
     'node_modules/.bun/@venizia+vulcan@*',
     'node_modules/.bun/@venizia+vulcan@*/**',

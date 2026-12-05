@@ -9,7 +9,7 @@ import {
   AgentTable,
   CodexHooks,
   GuardHook,
-  HooksPackage,
+  HooksFolder,
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
@@ -126,16 +126,16 @@ export class AgentFiles {
   private static planGuardExtension(opts: {
     root: string;
     entry: TAgentEntry;
-    hooksPackage?: string | undefined;
+    hooksFolder?: string | undefined;
   }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
     }
 
     const path = join(opts.root, opts.entry.guards.path);
-    const text = HooksPackage.rewrite({
+    const text = HooksFolder.rewrite({
       text: readFileSync(join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE), 'utf8'),
-      hooksPackage: opts.hooksPackage,
+      hooksFolder: opts.hooksFolder,
     });
     const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
 
@@ -174,7 +174,7 @@ export class AgentFiles {
   private static planGuardHooksJson(opts: {
     root: string;
     entry: TAgentEntry;
-    hooksPackage?: string | undefined;
+    hooksFolder?: string | undefined;
   }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
@@ -184,8 +184,8 @@ export class AgentFiles {
     const text = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
     const merged =
       opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
-        ? CodexHooks.merge({ text, hooksPackage: opts.hooksPackage })
-        : GuardHook.merge({ text, hooksPackage: opts.hooksPackage });
+        ? CodexHooks.merge({ text, hooksFolder: opts.hooksFolder })
+        : GuardHook.merge({ text, hooksFolder: opts.hooksFolder });
 
     if (!merged.ok) {
       return [
@@ -218,7 +218,7 @@ export class AgentFiles {
   private static planAgentGuards(opts: {
     root: string;
     entry: TAgentEntry;
-    hooksPackage?: string | undefined;
+    hooksFolder?: string | undefined;
   }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
@@ -254,7 +254,7 @@ export class AgentFiles {
   static plan(opts: {
     root: string;
     agents: string[];
-    hooksPackage?: string | undefined;
+    hooksFolder?: string | undefined;
   }): ISyncAction[] {
     let sharedPlanned = false;
 
@@ -264,7 +264,7 @@ export class AgentFiles {
         const guards = AgentFiles.planAgentGuards({
           root: opts.root,
           entry,
-          hooksPackage: opts.hooksPackage,
+          hooksFolder: opts.hooksFolder,
         });
 
         if (entry.mcp.scope === AgentScopes.PROJECT) {

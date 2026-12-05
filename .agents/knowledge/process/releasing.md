@@ -81,10 +81,15 @@ A prerelease goes through `develop`, `next` and the downstream project first. Th
 
 ## The pinned guard of this repository
 
-This repository runs its hooks from a released copy, not from `packages/cli` (`agent.hooksPackage` in `.configs/vulcan/agent.mts`, the alias `@venizia/vulcan-guard` in the root `package.json`). After every release, bump the pin by hand: `make pin-guard VERSION=<released version>`. It prints the old and the new version, refuses a version that is not on npm or is newer than `packages/cli`, then runs `bun install` and `vulcan project sync`. Nothing bumps it in CI.
+This repository runs its hooks from a released copy, not from `packages/cli`: `agent.hooksFolder: '.agents/guard'` in `.configs/vulcan/agent.mts` makes `vulcan project sync` write the hooks from `.agents/guard/node_modules/@venizia/vulcan`. `.agents/guard` is a project of its own (a committed `package.json` that depends on one exact `@venizia/vulcan`, and its own `bun.lock`), not a dependency of the root: an alias of the version `packages/cli` has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. The root `prepare` installs it; CI needs it only where a step runs the guards.
 
-- A release that changes the shape of the config or of `.agents/local/vulcan.manifest.json` that the hooks read needs the pin bumped in the same round: the old hooks read the manifest the new sync writes.
-- Until the pin is a release that knows the alias path, writes to `node_modules/@venizia/vulcan-guard` are not protected by the pinned guard (0.5.0-17 does not know it).
+After every release, bump the pin by hand: `make pin-guard VERSION=<released version>`. It prints the old and the new version, refuses a version that is not an exact release on npm or is newer than `packages/cli`, then runs `bun install --cwd .agents/guard` and `vulcan project sync`. Nothing bumps it in CI.
+
+The order for the first use: merge the pull request that adds the key (the key is not set in this repository by that pull request) → the owner releases the next prerelease (0.5.0-18) → `make pin-guard VERSION=0.5.0-18` → the owner adds `hooksFolder: '.agents/guard'` to `.configs/vulcan/agent.mts` and runs `vulcan project sync`. The pinned hooks read this repository's config (the session digest loads it): a release before `agent.hooksFolder` rejects the key and reports a config problem each session, so the key is set only when the pin is a release that knows it. The pin is -17 until then.
+
+- A release that changes the shape of the config or of `.agents/local/vulcan.manifest.json` that the hooks read needs the pin bumped in the same round: the old hooks read what the new sync writes.
+- The guards refuse an agent's write to `.agents/guard/package.json`, `.agents/guard/bun.lock` and `.agents/guard/node_modules` once the pinned release knows those paths (0.5.0-17 does not).
+- With the copy missing (a clone before `bun install`), the guards of Bash calls and of writes deny every call except `bun install` and `vulcan project sync`.
 
 ## GitHub Releases
 

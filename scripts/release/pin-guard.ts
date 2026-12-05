@@ -1,22 +1,22 @@
 /**
- * Moves the released VULCAN this repository runs its hooks from (the root devDependency `@venizia/vulcan-guard`, an alias of
- * `@venizia/vulcan`; see `agent.hooksPackage`). Never silent: it prints the old and the new version, and refuses a version that is
- * not on npm or is newer than the version in `packages/cli`. Nothing bumps it in CI: run it by hand after each release.
+ * Moves the released VULCAN this repository runs its hooks from: the one exact version `.agents/guard/package.json` depends on
+ * (see `agent.hooksFolder`). Never silent: it prints the old and the new version, and refuses a version that is not an exact
+ * release on npm or is newer than `packages/cli`. Nothing bumps it in CI: run it by hand after each release.
  *
  *   bun scripts/release/pin-guard.ts --version <version>
  */
 import { join } from 'node:path';
 
-const ALIAS = '@venizia/vulcan-guard';
-const TARGET = 'npm:@venizia/vulcan@';
+const PACKAGE = '@venizia/vulcan';
+const EXACT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/;
 
 export class ReleasePinGuard {
-  /** The version the alias pins in the root `package.json` text, or `undefined` when it has none. */
+  /** The version `.agents/guard/package.json` pins, from its text, or `undefined` when it has none. */
   static pinOf(opts: { text: string }): string | undefined {
     const manifest: { devDependencies?: Record<string, string> } = JSON.parse(opts.text);
-    const spec = manifest.devDependencies?.[ALIAS];
+    const spec = manifest.devDependencies?.[PACKAGE];
 
-    return spec?.startsWith(TARGET) === true ? spec.slice(TARGET.length) : undefined;
+    return spec !== undefined && EXACT.test(spec) ? spec : undefined;
   }
 
   /** Why the pin cannot move to `version`, or `undefined` when it can. */
@@ -27,11 +27,15 @@ export class ReleasePinGuard {
     isPublished: boolean;
   }): string | undefined {
     if (ReleasePinGuard.pinOf({ text: opts.text }) === undefined) {
-      return `the root package.json has no devDependency "${ALIAS}": "${TARGET}<version>"`;
+      return `.agents/guard/package.json has no exact devDependency "${PACKAGE}"`;
+    }
+
+    if (!EXACT.test(opts.version)) {
+      return `${opts.version} is not an exact version such as 0.5.0 or 0.5.0-18`;
     }
 
     if (!opts.isPublished) {
-      return `@venizia/vulcan@${opts.version} is not on npm`;
+      return `${PACKAGE}@${opts.version} is not on npm`;
     }
 
     return Bun.semver.order(opts.version, opts.current) > 0
@@ -39,16 +43,17 @@ export class ReleasePinGuard {
       : undefined;
   }
 
-  /** The `package.json` text with the alias at `version`; the rest of the text is kept as it is. */
+  /** The `package.json` text with the dependency at `version`; the rest of the text is kept as it is. */
   static repin(opts: { text: string; version: string }): string {
-    const old = ReleasePinGuard.pinOf({ text: opts.text });
-
-    return opts.text.replace(`"${TARGET}${old}"`, `"${TARGET}${opts.version}"`);
+    return opts.text.replace(
+      `"${PACKAGE}": "${ReleasePinGuard.pinOf({ text: opts.text })}"`,
+      () => `"${PACKAGE}": "${opts.version}"`,
+    );
   }
 }
 
 const run = (opts: { cmd: string[] }): number =>
-  Bun.spawnSync({ cmd: opts.cmd, stdout: 'inherit', stderr: 'inherit' }).exitCode;
+  Bun.spawnSync({ cmd: opts.cmd, stdout: 'inherit', stderr: 'inherit' }).exitCode ?? 1;
 
 if (import.meta.main) {
   const flag = Bun.argv.indexOf('--version');
@@ -59,13 +64,14 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  const path = join(import.meta.dir, '..', '..', 'package.json');
+  const root = join(import.meta.dir, '..', '..');
+  const path = join(root, '.agents', 'guard', 'package.json');
   const text = await Bun.file(path).text();
   const cli: { version: string } = await Bun.file(
-    join(import.meta.dir, '..', '..', 'packages', 'cli', 'package.json'),
+    join(root, 'packages', 'cli', 'package.json'),
   ).json();
   const published = Bun.spawnSync({
-    cmd: [process.execPath, 'pm', 'view', `@venizia/vulcan@${version}`, 'version'],
+    cmd: [process.execPath, 'pm', 'view', `${PACKAGE}@${version}`, 'version'],
     stdout: 'pipe',
     stderr: 'ignore',
   });
@@ -73,7 +79,7 @@ if (import.meta.main) {
     text,
     version,
     current: cli.version,
-    isPublished: published.exitCode === 0 && published.stdout.toString().trim() !== '',
+    isPublished: published.exitCode === 0 && published.stdout.toString().trim() === version,
   });
 
   if (problem !== undefined) {
@@ -85,7 +91,7 @@ if (import.meta.main) {
   await Bun.write(path, ReleasePinGuard.repin({ text, version }));
 
   const code =
-    run({ cmd: [process.execPath, 'install'] }) ||
+    run({ cmd: [process.execPath, 'install', '--cwd', '.agents/guard'] }) ||
     run({ cmd: [process.execPath, 'node_modules/.bin/vulcan', 'project', 'sync'] });
 
   process.exit(code);
