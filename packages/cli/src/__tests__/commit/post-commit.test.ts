@@ -73,15 +73,22 @@ const spawnHook = (opts: { root: string }): void => {
 };
 
 /** A git command that may fail, as a conflict does: its exit code, with git's own editor and identity left as the test repository has them. */
-const tryGit = (opts: { root: string; args: string[] }): { code: number; stderr: string } => {
+const tryGit = (opts: {
+  root: string;
+  args: string[];
+}): { code: number; stderr: string; stdout: string } => {
   const result = Bun.spawnSync(['git', '-c', 'core.editor=true', ...opts.args], {
     cwd: opts.root,
     env: GitTestEnv.of(),
-    stdout: 'ignore',
+    stdout: 'pipe',
     stderr: 'pipe',
   });
 
-  return { code: result.exitCode, stderr: result.stderr.toString() };
+  return {
+    code: result.exitCode,
+    stderr: result.stderr.toString(),
+    stdout: result.stdout.toString(),
+  };
 };
 
 /** A commit that changes `file`, so two branches can conflict. */
@@ -259,10 +266,15 @@ describe('what the post-commit hook logs', () => {
     await waitForCommits({ root, count: 5 });
 
     git({ cwd: root, args: ['switch', '-q', 'topic'] });
-    expect(tryGit({ root, args: ['rebase', 'main'] }).code).not.toBe(0);
+    const started = tryGit({ root, args: ['rebase', 'main'] });
+
+    expect(started.stdout + started.stderr).toContain('CONFLICT');
     writeFileSync(join(root, 'y.txt'), 'both');
     git({ cwd: root, args: ['add', '-A'] });
-    expect(tryGit({ root, args: ['rebase', '--continue'] })).toEqual({ code: 0, stderr: '' });
+    const finished = tryGit({ root, args: ['rebase', '--continue'] });
+
+    expect(finished.stderr).toBe('');
+    expect(finished.code).toBe(0);
     git({ cwd: root, args: ['switch', '-q', 'main'] });
     expect(tryGit({ root, args: ['cherry-pick', 'topic'] }).code).toBe(0);
     await settle();
