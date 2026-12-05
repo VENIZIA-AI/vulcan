@@ -23,6 +23,7 @@ export class ConfigGroups {
     },
     agent: {
       list: { to: 'agents' },
+      hooksFolder: { to: 'hooksFolder' },
       packs: { to: 'packs' },
       rules: { to: 'rules' },
       digest: { to: 'digest' },

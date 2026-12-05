@@ -70,6 +70,7 @@ export declare namespace VulcanConfig {
   };
   type AgentType = {
     list?: TVulcanConfigInput['agents'];
+    hooksFolder?: TVulcanConfigInput['hooksFolder'];
     packs?: TVulcanConfigInput['packs'];
     rules?: TVulcanConfigInput['rules'];
     digest?: TVulcanConfigInput['digest'];

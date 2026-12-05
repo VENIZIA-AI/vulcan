@@ -58,6 +58,7 @@ export class ConfigConstants {
    */
   static readonly LAYERED_ARRAYS: Readonly<Record<string, string | string[] | undefined>> = {
     'claude.settings.permissions.allow': undefined,
+    'claude.settings.permissions.ask': undefined,
     'claude.settings.permissions.deny': undefined,
     presets: 'spec',
     'atlas.sources': 'name',
@@ -100,6 +101,7 @@ export class ConfigKeyOrder {
     'name',
     'project',
     'agents',
+    'hooksFolder',
     'packs',
     'rules',
     'digest',
@@ -156,7 +158,7 @@ export class ConfigKeyOrder {
   /** The keys of each group in order (`guard` is not listed: its keys stay as written); a key not listed goes after them, `remove` last. */
   static readonly INNER: Readonly<Record<string, readonly string[]>> = {
     project: ['name', 'key', 'layout', 'packages', 'presets'],
-    agent: ['list', 'packs', 'rules', 'digest', 'owner', 'claude'],
+    agent: ['list', 'hooksFolder', 'packs', 'rules', 'digest', 'owner', 'claude'],
     board: ['events', 'page', 'provider'],
     knowledge: [
       'bundle',

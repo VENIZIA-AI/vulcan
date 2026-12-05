@@ -11,6 +11,7 @@ tags: [process, release, npm]
 **Contents**
 
 - [A stable from main](#a-stable-from-main)
+- [The pinned guard of this repository](#the-pinned-guard-of-this-repository)
 - [GitHub Releases](#github-releases)
 - [Accepted risks of the stable path](#accepted-risks-of-the-stable-path)
 - [Trusted publishing (no npm token)](#trusted-publishing-no-npm-token)
@@ -78,6 +79,18 @@ A prerelease goes through `develop`, `next` and the downstream project first. Th
 5. **After the publish.** The release commit goes to `main` with no rebase: a refused push means `main` moved, and the run stops and reports. The tag goes on that commit. `next` moves to the stable only where the stable is the higher version.
 6. **The merge back.** `merge-back.ts apply` merges the release commit into a worktree of `develop`, and the step pushes it. The checkout stays on the release commit, so nothing `develop` gained after the gate configures what runs.
 7. **A merge back that stops after the publish** is reported by name in the run: the version is out and tagged on `main`. Finish the merge by hand. Or fix `develop` and run `make release ARGS="--bump none --branch main"`: it publishes nothing, tags nothing and merges back.
+
+## The pinned guard of this repository
+
+This repository runs its hooks from a released copy, not from `packages/cli`: `agent.hooksFolder: '.agents/guard'` in `.configs/vulcan/agent.mts` makes `vulcan project sync` write the hooks from `.agents/guard/node_modules/@venizia/vulcan`. `.agents/guard` is a project of its own (a committed `package.json` that depends on one exact `@venizia/vulcan`, and its own `bun.lock`), not a dependency of the root: an alias of the version `packages/cli` has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. The root `prepare` installs it (a project that sets the key adds that line to its own `prepare`: the shipped one does not); CI needs it only where a step runs the guards.
+
+After every release, bump the pin by hand: `make pin-guard VERSION=<released version>`. It prints the old and the new version, refuses a version that is not an exact release on npm or is newer than `packages/cli`, then runs `bun install --cwd .agents/guard` and `vulcan project sync`. Nothing bumps it in CI.
+
+The order for the first use: merge the pull request that adds the key (the key is not set in this repository by that pull request) → the owner releases the next prerelease (0.5.0-18) → `make pin-guard VERSION=0.5.0-18` → the owner adds `hooksFolder: '.agents/guard'` to `.configs/vulcan/agent.mts` and runs `vulcan project sync`. The pinned hooks read this repository's config (the session digest loads it): a release before `agent.hooksFolder` rejects the key and reports a config problem each session, so the key is set only when the pin is a release that knows it. The pin is -17 until then.
+
+- A release that changes the shape of the config or of `.agents/local/vulcan.manifest.json` that the hooks read needs the pin bumped in the same round: the old hooks read what the new sync writes.
+- The guards refuse an agent's write to `.agents/guard/package.json`, `.agents/guard/bun.lock` and `.agents/guard/node_modules` once the pinned release knows those paths (0.5.0-17 does not).
+- With the copy missing (a clone before `bun install`), the guards of Bash calls and of writes deny every call except a plain `bun install`; `vulcan project sync` and `bun install --cwd .agents/guard` are denied too, so after a plain `bun install` (whose `prepare` installs the folder) the owner runs them by hand.
 
 ## GitHub Releases
 
