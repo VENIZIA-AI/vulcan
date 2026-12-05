@@ -71,18 +71,19 @@ export class LayoutBaseline {
     });
   }
 
-  /** Writes the baseline without its `stale` entries and with nothing new in it; returns how many entries it kept. */
+  /** Writes the baseline without its `stale` entries and with nothing new in it; returns how many distinct entries it dropped and kept. */
   static prune(opts: {
     root: string;
     entries: TLayoutBaselineEntry[];
     stale: TLayoutBaselineEntry[];
-  }): number {
-    const dropped = new Set(opts.stale.map((entry) => keyOf({ entry })));
-
-    return LayoutBaseline.save({
+  }): { dropped: number; kept: number } {
+    const stale = new Set(opts.stale.map((entry) => keyOf({ entry })));
+    const kept = LayoutBaseline.save({
       root: opts.root,
-      entries: opts.entries.filter((entry) => !dropped.has(keyOf({ entry }))),
+      entries: opts.entries.filter((entry) => !stale.has(keyOf({ entry }))),
     });
+
+    return { dropped: stale.size, kept };
   }
 
   private static save(opts: { root: string; entries: TLayoutBaselineEntry[] }): number {

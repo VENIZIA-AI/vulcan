@@ -77,14 +77,14 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
   const isPruning = rest[0] === PRUNE_BASELINE_FLAG && found.stale.length > 0;
 
   if (isPruning) {
-    const kept = LayoutBaseline.prune({
+    const { dropped, kept } = LayoutBaseline.prune({
       root: opts.cwd,
       entries: baseline.entries,
       stale: found.stale,
     });
 
     process.stdout.write(
-      `pruned ${found.stale.length} stale entr${found.stale.length === 1 ? 'y' : 'ies'} from ${LayoutConstants.BASELINE_FILE}, ${kept} kept\n`,
+      `pruned ${dropped} stale entr${dropped === 1 ? 'y' : 'ies'} from ${LayoutConstants.BASELINE_FILE}, ${kept} kept\n`,
     );
   } else if (rest[0] === PRUNE_BASELINE_FLAG) {
     process.stdout.write(`nothing to prune in ${LayoutConstants.BASELINE_FILE}\n`);

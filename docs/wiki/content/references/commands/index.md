@@ -367,7 +367,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
 - `layout` ([vulcan check layout](/references/commands/layout)): `check layout` lists the file names with a plural role, the folders that mix subfolders and loose files and the long source files of the package and layout folders.
   `--write-baseline` adopts them, `--prune-baseline` only drops the entries that match nothing any more.
   Exit codes:
-  - `0` when every finding is in the baseline or the baseline was written.
+  - `0` when every finding is in the baseline or `--write-baseline` wrote it; `--prune-baseline` exits as a plain run does.
   - `1` on a new finding or when the check cannot run (the config, the baseline, a folder outside git, a listing git does not give).
   - `2` on bad arguments.
 
