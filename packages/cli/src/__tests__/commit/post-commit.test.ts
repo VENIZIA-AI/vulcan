@@ -129,10 +129,10 @@ const tryGit = (opts: {
   };
 };
 
-/** A commit that changes `file`, so two branches can conflict. */
+/** A commit that changes `file` and nothing else: the event log under the project is written by the hook while a rebase runs. */
 const save = (opts: { root: string; file: string; text: string }): void => {
   writeFileSync(join(opts.root, opts.file), opts.text);
-  git({ cwd: opts.root, args: ['add', '-A'] });
+  git({ cwd: opts.root, args: ['add', opts.file] });
   commit(opts.root);
 };
 
@@ -353,7 +353,7 @@ describe('what the post-commit hook logs', () => {
 
     expect(merging.stdout + merging.stderr).toContain('CONFLICT');
     writeFileSync(join(root, 'x.txt'), 'both');
-    git({ cwd: root, args: ['add', '-A'] });
+    git({ cwd: root, args: ['add', 'x.txt'] });
     git({ cwd: root, args: ['commit', '--quiet', '--no-edit'] });
 
     const merged = head(root);
@@ -384,7 +384,7 @@ describe('what the post-commit hook logs', () => {
 
     expect(started.stdout + started.stderr).toContain('CONFLICT');
     writeFileSync(join(root, 'y.txt'), 'both');
-    git({ cwd: root, args: ['add', '-A'] });
+    git({ cwd: root, args: ['add', 'y.txt'] });
 
     const finished = tryGit({ root, args: ['rebase', '--continue'] });
 
