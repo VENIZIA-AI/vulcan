@@ -5,7 +5,7 @@ import type { VulcanConfig } from '@venizia/vulcan';
 // `gh api` is an explicit -X POST, PUT, PATCH or DELETE or any body flag (gh turns -f, -F, --field, --raw-field and --input
 // into a POST); a read of the same endpoints asks nothing. Guards ask (guard-outside denies), and they are not a sandbox.
 export const guard = {
-  // modern-web-guidance: the web-platform guides the board redesign reads (bunx modern-web-guidance@latest search/retrieve).
+  // modern-web-guidance: the web-platform guides the board redesign reads (its search and retrieve commands).
   runners: { allow: ['modern-web-guidance'] },
   // A write outside the project (V-B-08) is refused, not asked about (`outside: 'deny'`, from the venizia pack): an ask interrupts the owner, or is approved unseen in an auto mode.
   writes: {
