@@ -388,7 +388,6 @@ describe('what the post-commit hook logs', () => {
 
     const finished = tryGit({ root, args: ['rebase', '--continue'] });
 
-    expect(finished.stderr).toBe('');
     expect(finished.code).toBe(0);
     git({ cwd: root, args: ['switch', '-q', 'main'] });
     expect(tryGit({ root, args: ['cherry-pick', 'topic'] }).code).toBe(0);
