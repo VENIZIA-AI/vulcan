@@ -401,6 +401,10 @@ describe('guard-outside denies a vulcan command that writes the config', () => {
     'bun node_modules/.bin/vulcan config codemod config-types . --write --reverse',
     'ls && bun node_modules/.bin/vulcan config format; ls',
     'bun node_modules/.bin/vulcan migrate apply --to latest',
+    'bun node_modules/.bin/vulcan check layout --write-baseline',
+    'vulcan check layout --write-baseline',
+    'bunx @venizia/vulcan@0.5.0-9 check layout --write-baseline',
+    'ls && bun node_modules/.bin/vulcan check layout --write-baseline; ls',
     'bunx @venizia/vulcan@0.5.0-9 migrate apply --package @venizia/vulcan --to next',
   ])('%s', (command) => {
     expect(protectedHitsOf({ root, command }).length).toBeGreaterThan(0);
@@ -418,11 +422,10 @@ describe('guard-outside denies a vulcan command that writes the config', () => {
     'bun node_modules/.bin/vulcan migrate plan --to latest',
     'bun node_modules/.bin/vulcan project doctor',
     'bun node_modules/.bin/vulcan check layout',
-    'bun node_modules/.bin/vulcan check layout --write-baseline',
     'bun node_modules/.bin/vulcan check layout --prune-baseline',
     'echo config format',
     'bun test config format',
-  ])('the read-only form stays allowed: %s', (command) => {
+  ])('the form that writes nothing stays allowed: %s', (command) => {
     expect(protectedHitsOf({ root, command }), command).toEqual([]);
   });
 });
