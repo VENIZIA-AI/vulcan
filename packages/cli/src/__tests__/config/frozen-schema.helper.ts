@@ -635,8 +635,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         .optional(),
       maxFiles: z.number().int().min(1).optional(),
       maxAgeDays: z.number().int().min(1).optional(),
+      postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })
-    .default({ log: false }),
+    .default({ log: false, postCommit: { use: false } }),
   local: z
     .strictObject({
       autoClean: z.boolean().default(true),

@@ -5,6 +5,12 @@ export class AgentSignaturePolicies extends ConstClass {
   static readonly DENY = 'deny';
 }
 
+/** The git hooks sync can write: the file name each has under `hooks/`. */
+export class GitHooks extends ConstClass {
+  static readonly COMMIT_MSG = 'commit-msg';
+  static readonly POST_COMMIT = 'post-commit';
+}
+
 export class CommitCheckFlags {
   static readonly RANGE = '--range';
   static readonly TEXT = '--text';

@@ -1,0 +1,91 @@
+import { realpathSync } from 'node:fs';
+import { EnvVariables } from '../common/env-variables.ts';
+import { EventConstants, EventSources, EventTypes } from './common/index.ts';
+import type { IEvent } from './common/index.ts';
+import { EventActor } from './actor.ts';
+import { EventFlow } from './flow.ts';
+import { FlowState } from './flow-state.ts';
+import { EventLog } from './log.ts';
+import { EventSettings } from './settings.ts';
+import { Fallback } from '../common/fallback.ts';
+import { GitAnswer } from '../common/git-answer.ts';
+
+const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+
+interface IPostCommitOptions {
+  root: string;
+  /** The top level of the repository that committed, as the hook read it. */
+  top: string;
+  /** The commit and the branch as the hook read them, before it started this command: `HEAD` may have moved since. */
+  sha: string;
+  branch: string;
+  env: Record<string, string | undefined>;
+  now?: number;
+}
+
+/** The commit line the git `post-commit` hook writes for a commit made in a developer's own shell. */
+export class PostCommitEvent {
+  /**
+   * Logs the commit `sha` and returns the line, or `undefined` when it logs nothing: the event log is off (`board.events.log`),
+   * the commit is not in this project's repository (the top level of the repository the project's folder is in is not `top`),
+   * it was made in a Claude Code session (the Claude Code hook logs it), its sha is already logged, or no flow is found. The
+   * flow is the one the branch names, else the only one stated `doing`; a flow that is done or dropped takes no commit.
+   * Which commits count (a commit, the first, the one that concludes a merge) the hook decides before it starts this command.
+   * Never throws: a commit does not wait for it.
+   */
+  static run(opts: IPostCommitOptions): IEvent | undefined {
+    return Fallback.of({
+      read: () => PostCommitEvent.log(opts),
+      orElse: undefined,
+    });
+  }
+
+  private static log(opts: IPostCommitOptions): IEvent | undefined {
+    const { root, sha } = opts;
+    const own = GitAnswer.trimmed({ root, args: ['rev-parse', '--show-toplevel'] });
+    const settings = EventSettings.read({ root });
+
+    if (
+      !settings.log ||
+      (opts.env[EnvVariables.CLAUDECODE] ?? '') !== '' ||
+      own === undefined ||
+      !COMMIT_SHA.test(sha) ||
+      realpathSync(own) !== realpathSync(opts.top)
+    ) {
+      return undefined;
+    }
+
+    const dir = EventSettings.dirOf({ root, settings });
+    const key = EventSettings.keyOf({ root });
+    const known = EventLog.read({
+      dir,
+      since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
+    }).events;
+    const doing = FlowState.doingOf({ events: known, key });
+    const flowId =
+      EventFlow.fromBranchName({ branch: opts.branch }) ??
+      (doing.length === 1 ? doing[0] : undefined);
+
+    if (
+      flowId === undefined ||
+      FlowState.isClosed({ events: known, flowId, key }) ||
+      known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === sha)
+    ) {
+      return undefined;
+    }
+
+    const event = EventLog.build({
+      type: EventTypes.COMMIT,
+      summary: EventConstants.COMMIT_LABEL,
+      actor: EventActor.resolve({ sessionId: '', env: opts.env }),
+      source: EventSources.GIT_HOOK,
+      flowId,
+      ref: sha,
+      ...(opts.now === undefined ? {} : { now: opts.now }),
+    });
+
+    EventLog.append({ dir, event });
+
+    return event;
+  }
+}

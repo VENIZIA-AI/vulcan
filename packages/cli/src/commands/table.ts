@@ -269,6 +269,11 @@ export class CommandTable {
           args: '[--since <time>] [--json] [--dir <folder>]',
           text: 'Print the events since a time (default: the last 24 hours); --json prints each as JSON.',
         },
+        {
+          command: 'event commit-hook',
+          args: '--repo <folder> --sha <sha> --branch <name>',
+          text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a repository other than --repo, a Claude Code session, an event log that is off, or when no flow is found. Prints nothing and exits 0 always.',
+        },
       ],
       // Removed flags the command still reads, to say what replaces them.
       ignored: {
@@ -281,6 +286,9 @@ export class CommandTable {
         [EventFlags.END]: 'set only: put the flow last in the work order',
       },
       values: {
+        [EventFlags.REPO]: 'commit-hook only: the top level of the repository that committed',
+        [EventFlags.SHA]: 'commit-hook only: the commit the hook ran for',
+        [EventFlags.BRANCH]: 'commit-hook only: the branch it was made on, empty when detached',
         [EventFlags.TYPE]: 'One of the fourteen event kinds',
         [EventFlags.SUMMARY]: 'A short label, cut to one line of 200 characters',
         [EventFlags.FLOW]: 'The id of a flow the log already has',
