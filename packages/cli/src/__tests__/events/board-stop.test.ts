@@ -531,6 +531,29 @@ describe('the scripts', () => {
     ]);
   });
 
+  test('no ref when a later command moves HEAD or the commit left HEAD where it was; a cd after the commit does not skip it', () => {
+    const root = project();
+
+    flowLine({ root, at: Date.now() });
+    git(root, 'init', '-q');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+
+    for (const command of [
+      'git commit -m first && git checkout -q -b other',
+      'git commit -m first',
+      'git commit -m first',
+      'git commit -m first && cd ..',
+    ]) {
+      run({ script: 'event.ts', root, input: bashCall(root, command) });
+    }
+
+    expect(
+      EventLog.read({ dir: dirOf(root) })
+        .events.filter((event) => event.type === 'commit')
+        .map((event) => event.ref),
+    ).toEqual([undefined, git(root, 'rev-parse', 'HEAD'), undefined, undefined]);
+  });
+
   test('a commit in another repository logs nothing here', () => {
     const root = project();
     const other = project();

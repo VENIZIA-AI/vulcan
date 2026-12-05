@@ -13,6 +13,19 @@ const ELSEWHERE = new Set(['-C', '--git-dir', '--work-tree']);
 /** Options of `gh` and `glab` that name another repository. */
 const REPOSITORY = new Set(['-R', '--repo']);
 
+/** Subcommands after a commit that move `HEAD`: the sha read at the end of the line is then not the commit's. */
+const MOVES_HEAD = new Set([
+  'checkout',
+  'switch',
+  'reset',
+  'rebase',
+  'merge',
+  'pull',
+  'stash',
+  'cherry-pick',
+  'revert',
+]);
+
 /** `gh pr merge --auto` and `glab mr merge --when-pipeline-succeeds` only ask for a merge later: nothing is merged yet. */
 const MERGE_LATER = new Set([
   '--auto',
@@ -28,6 +41,8 @@ export interface IGitActivityDetail {
   isElsewhere: boolean;
   /** A `git commit --amend`: it rewrites a commit and adds no new work. */
   isAmend: boolean;
+  /** A later command of the line moves `HEAD` (`checkout`, `reset`, `rebase` ...), so the sha at the end of the line is not the commit's. */
+  isHeadMoved: boolean;
 }
 
 export class GitActivity {
@@ -43,12 +58,12 @@ export class GitActivity {
    */
   static describe(opts: { command: string }): IGitActivityDetail | undefined {
     const parsed = ShellParser.parseChecked({ command: opts.command });
-    const hasCd = parsed.commands.some(
-      (command) =>
-        ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd',
-    );
+    const isCd = (command: (typeof parsed.commands)[number]): boolean =>
+      ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd';
 
-    for (const command of parsed.commands) {
+    for (const [index, command] of parsed.commands.entries()) {
+      // A `cd` after the command does not change where it ran.
+      const hasCd = parsed.commands.slice(0, index + 1).some((entry) => isCd(entry));
       const program = ShellPrograms.programOf({ command });
       const name = ShellPrograms.basenameOf({ word: program.name });
 
@@ -62,6 +77,14 @@ export class GitActivity {
               hasCd ||
               program.args.some((word) => ELSEWHERE.has(word) || word.startsWith('--git-dir=')),
             isAmend: call.rest.includes('--amend'),
+            isHeadMoved: parsed.commands.slice(index + 1).some((later) => {
+              const next = ShellPrograms.programOf({ command: later });
+
+              return (
+                ShellPrograms.basenameOf({ word: next.name }) === 'git' &&
+                MOVES_HEAD.has(gitCall({ args: next.args }).sub ?? '')
+              );
+            }),
           };
         }
       }
@@ -74,11 +97,21 @@ export class GitActivity {
 
         if (isRequest && !rest.some((word) => READS.has(word))) {
           if (action === 'create' || action === 'new') {
-            return { activity: GitActivities.PR_OPEN, isElsewhere, isAmend: false };
+            return {
+              activity: GitActivities.PR_OPEN,
+              isElsewhere,
+              isAmend: false,
+              isHeadMoved: false,
+            };
           }
 
           if (action === 'merge' && !rest.some((word) => MERGE_LATER.has(word))) {
-            return { activity: GitActivities.PR_MERGE, isElsewhere, isAmend: false };
+            return {
+              activity: GitActivities.PR_MERGE,
+              isElsewhere,
+              isAmend: false,
+              isHeadMoved: false,
+            };
           }
         }
       }

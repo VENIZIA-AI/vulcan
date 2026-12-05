@@ -184,6 +184,7 @@ export class EventHook {
     env: Record<string, string | undefined>;
     now?: number;
     activity?: TGitActivity;
+    isHeadMoved?: boolean;
     isOver?: TIsOver;
     refuses?: TIsOver;
   }): IEvent | undefined {
@@ -228,10 +229,14 @@ export class EventHook {
       return undefined;
     }
 
-    const commit =
-      opts.activity === GitActivities.COMMIT
+    const head =
+      opts.activity === GitActivities.COMMIT && opts.isHeadMoved !== true
         ? EventFlow.commitOf({ cwd: text({ value: opts.input.cwd }) || opts.root })
         : undefined;
+    // A sha already logged is no new commit (a commit that did nothing and left `HEAD` where it was): no ref is claimed.
+    const commit = known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === head)
+      ? undefined
+      : head;
     const event = EventLog.build({
       type: label.type,
       summary: label.summary,
@@ -261,8 +266,10 @@ export class EventHook {
     isOver?: TIsOver;
     /** `FlowState.isOver`, given with `isOver`: a commit or a pull request goes first on a flow it does not name. */
     refuses?: TIsOver;
-    /** What a `Bash` call did, as `GitActivity.classify` says it (the script reads the command and passes only the class). */
+    /** What a `Bash` call did, as `GitActivity.describe` says it (the script reads the command and passes only the class). */
     activity?: TGitActivity;
+    /** A later command of the commit's line moves `HEAD`, as `GitActivity.describe` says: the commit line then has no ref. */
+    isHeadMoved?: boolean;
   }): IEvent | undefined {
     const settings = EventSettings.read({ root: opts.root });
 
@@ -292,6 +299,7 @@ export class EventHook {
         env: opts.env,
         ...(opts.now === undefined ? {} : { now: opts.now }),
         ...(opts.activity === undefined ? {} : { activity: opts.activity }),
+        ...(opts.isHeadMoved === undefined ? {} : { isHeadMoved: opts.isHeadMoved }),
         ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
         ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
       });

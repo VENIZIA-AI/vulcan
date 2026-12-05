@@ -27,6 +27,7 @@ try {
   let isOver;
   let refuses;
   let activity;
+  let isHeadMoved;
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
   const command = input?.tool_input?.command;
@@ -42,6 +43,7 @@ try {
 
     // A commit in another repository (`git -C`, a `cd` in the line) is not this project's work: it logs nothing here.
     activity = detail?.activity === 'commit' && detail.isElsewhere ? undefined : detail?.activity;
+    isHeadMoved = detail?.isHeadMoved;
 
     if (activity !== undefined) {
       const state = await import('../../src/events/flow-state.ts');
@@ -60,6 +62,7 @@ try {
     ...(isOver === undefined ? {} : { isOver }),
     ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
+    ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note
