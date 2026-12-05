@@ -9,6 +9,7 @@ import {
   AgentTable,
   CodexHooks,
   GuardHook,
+  HooksFolder,
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
@@ -122,16 +123,20 @@ export class AgentFiles {
    * agent loads extensions from. A file that does not start with sync's marker is the user's own, and a file
    * git tracks belongs to the project: both are left alone and the line says so.
    */
-  private static planGuardExtension(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planGuardExtension(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksFolder?: string | undefined;
+  }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
     }
 
     const path = join(opts.root, opts.entry.guards.path);
-    const text = readFileSync(
-      join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE),
-      'utf8',
-    );
+    const text = HooksFolder.rewrite({
+      text: readFileSync(join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE), 'utf8'),
+      hooksFolder: opts.hooksFolder,
+    });
     const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
 
     if (before === text) {
@@ -166,7 +171,11 @@ export class AgentFiles {
    * The guard hook in an agent's hooks file (Antigravity): one entry under a key of VULCAN's own, merged into
    * what is there, every other hook left as written. A file that is not JSON, or that git tracks, is left alone.
    */
-  private static planGuardHooksJson(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planGuardHooksJson(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksFolder?: string | undefined;
+  }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
     }
@@ -175,8 +184,8 @@ export class AgentFiles {
     const text = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
     const merged =
       opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
-        ? CodexHooks.merge({ text })
-        : GuardHook.merge({ text });
+        ? CodexHooks.merge({ text, hooksFolder: opts.hooksFolder })
+        : GuardHook.merge({ text, hooksFolder: opts.hooksFolder });
 
     if (!merged.ok) {
       return [
@@ -206,7 +215,11 @@ export class AgentFiles {
     return [SyncActions.write({ path, existing: text, content: merged.text })];
   }
 
-  private static planAgentGuards(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planAgentGuards(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksFolder?: string | undefined;
+  }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
       ? AgentFiles.planGuardHooksJson(opts)
@@ -238,13 +251,21 @@ export class AgentFiles {
   }
 
   /** The MCP files and guard files of every chosen agent, in table order; the shared `.mcp.json` once, at its first reader. */
-  static plan(opts: { root: string; agents: string[] }): ISyncAction[] {
+  static plan(opts: {
+    root: string;
+    agents: string[];
+    hooksFolder?: string | undefined;
+  }): ISyncAction[] {
     let sharedPlanned = false;
 
     return AgentTable.read()
       .filter((entry) => opts.agents.includes(entry.id))
       .flatMap((entry) => {
-        const guards = AgentFiles.planAgentGuards({ root: opts.root, entry });
+        const guards = AgentFiles.planAgentGuards({
+          root: opts.root,
+          entry,
+          hooksFolder: opts.hooksFolder,
+        });
 
         if (entry.mcp.scope === AgentScopes.PROJECT) {
           return [...AgentFiles.planAgentMcp({ root: opts.root, entry }), ...guards];

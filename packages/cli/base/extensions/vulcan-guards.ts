@@ -72,7 +72,8 @@ interface IAnswer {
   reason: string;
 }
 
-const PACKAGE_DIRECTORY = join('node_modules', '@venizia', 'vulcan');
+// One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
+const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
 const TIMEOUT_MS = 30_000;
 

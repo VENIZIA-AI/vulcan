@@ -17,6 +17,7 @@ const PLACE: Readonly<Record<string, { group: string; key: string }>> = {
   packages: { group: 'project', key: 'packages' },
   presets: { group: 'project', key: 'presets' },
   agents: { group: 'agent', key: 'list' },
+  hooksFolder: { group: 'agent', key: 'hooksFolder' },
   packs: { group: 'agent', key: 'packs' },
   rules: { group: 'agent', key: 'rules' },
   digest: { group: 'agent', key: 'digest' },

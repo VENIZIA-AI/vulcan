@@ -349,6 +349,9 @@ describe('a grouped file', () => {
       'packages',
       'presets',
     ]);
+    expect([...(ConfigKeyOrder.INNER['agent'] ?? [])].sort()).toEqual(
+      Object.keys(ConfigGroups.GROUPS['agent'] ?? {}).sort(),
+    );
     expect([...ConfigKeyOrder.GROUPS]).toEqual(ConfigGroups.names());
   });
 

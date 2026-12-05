@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { AgentTable } from '../agents/index.ts';
+import { AgentTable, HooksFolder } from '../agents/index.ts';
 import { BASE_DIRECTORY, BaseDirectory, TextValue } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
 import { CodingAgents } from '../config/index.ts';
@@ -63,7 +63,9 @@ const readSettingsFile = (opts: { path: string }): TSettings | undefined => {
 
 /** Shipped settings, the chosen slot options, the empty attribution of a project that denies agent signatures, the event log hooks, the project's hooks and `claude.settings` - what sync owns. */
 const buildManagedOverlay = (opts: { config: TVulcanConfigOutput }): TSettings => {
-  let overlay: TSettings = JSON.parse(
+  const hooks = (text: string): TSettings =>
+    JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.config.hooksFolder }));
+  let overlay: TSettings = hooks(
     readFileSync(join(BASE_DIRECTORY, 'claude', SyncConstants.SETTINGS_FILE), 'utf8'),
   );
 
@@ -88,7 +90,7 @@ const buildManagedOverlay = (opts: { config: TVulcanConfigOutput }): TSettings =
   if (opts.config.events.log) {
     overlay = ProjectSettings.merge({
       base: overlay,
-      overlay: JSON.parse(
+      overlay: hooks(
         readFileSync(join(BASE_DIRECTORY, 'claude', SyncConstants.EVENTS_FILE), 'utf8'),
       ),
     });
@@ -383,7 +385,11 @@ export class SyncPlanner {
           withProject: directory === SyncConstants.CLAUDE_SKILLS,
         }),
       ),
-      ...AgentFiles.plan({ root: opts.root, agents: opts.agents }),
+      ...AgentFiles.plan({
+        root: opts.root,
+        agents: opts.agents,
+        hooksFolder: opts.config.hooksFolder,
+      }),
       ...SyncPlanner.planManifest(opts),
     ];
   }

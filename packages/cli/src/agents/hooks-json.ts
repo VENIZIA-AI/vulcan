@@ -2,6 +2,7 @@ import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
+import { HooksFolder } from './hooks-folder.ts';
 
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
 export const GUARD_HOOK_NAME = 'vulcan-guards';
@@ -51,11 +52,17 @@ const GUARD_COMMAND = [
 ].join(' ');
 
 /** What the entry holds: one PreToolUse hook on the tools the guards cover. */
-const guardEntry = (): Record<string, unknown> => ({
+const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => ({
   PreToolUse: [
     {
       matcher: GUARD_MATCHER,
-      hooks: [{ type: 'command', command: GUARD_COMMAND, timeout: 60 }],
+      hooks: [
+        {
+          type: 'command',
+          command: HooksFolder.rewrite({ text: GUARD_COMMAND, hooksFolder: opts.hooksFolder }),
+          timeout: 60,
+        },
+      ],
     },
   ],
 });
@@ -85,14 +92,14 @@ type THooksMerge = { ok: true; changed: boolean; text: string } | { ok: false; r
 
 export class GuardHook {
   /** The hooks file with VULCAN's entry in it, every other hook as the user wrote it. */
-  static merge(opts: { text: string | undefined }): THooksMerge {
+  static merge(opts: { text: string | undefined; hooksFolder?: string | undefined }): THooksMerge {
     const parsed = parseHooks({ text: opts.text });
 
     if (!parsed.ok) {
       return parsed;
     }
 
-    const entry = guardEntry();
+    const entry = guardEntry({ hooksFolder: opts.hooksFolder });
     const changed = JSON.stringify(parsed.hooks[GUARD_HOOK_NAME]) !== JSON.stringify(entry);
 
     return {
