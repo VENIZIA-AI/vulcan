@@ -534,7 +534,7 @@ describe('vulcan check layout', () => {
     const staleNotes = await DoctorRunner.runNotes({ root, env: {} });
 
     expect(ofLayout(staleNotes)).toEqual([
-      '.configs/vulcan/layout/baseline.json: 1 baseline entry matches nothing any more: run `bun node_modules/.bin/vulcan check layout --write-baseline`',
+      '.configs/vulcan/layout/baseline.json: 1 baseline entry matches nothing any more: run `bun node_modules/.bin/vulcan check layout --prune-baseline`',
     ]);
     const openWarnings = await DoctorRunner.runWarnings({ root });
 
