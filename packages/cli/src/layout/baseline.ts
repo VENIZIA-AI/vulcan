@@ -65,14 +65,29 @@ export class LayoutBaseline {
 
   /** Writes every finding as the baseline, sorted by path then rule, one entry per rule and path; returns how many. */
   static write(opts: { root: string; findings: ILayoutFinding[] }): number {
-    const entries = [
-      ...new Map(
-        opts.findings.map((finding) => {
-          const entry = { rule: finding.rule, path: finding.path };
+    return LayoutBaseline.save({
+      root: opts.root,
+      entries: opts.findings.map((finding) => ({ rule: finding.rule, path: finding.path })),
+    });
+  }
 
-          return [keyOf({ entry }), entry];
-        }),
-      ).values(),
+  /** Writes the baseline without its `stale` entries and with nothing new in it; returns how many entries it kept. */
+  static prune(opts: {
+    root: string;
+    entries: TLayoutBaselineEntry[];
+    stale: TLayoutBaselineEntry[];
+  }): number {
+    const dropped = new Set(opts.stale.map((entry) => keyOf({ entry })));
+
+    return LayoutBaseline.save({
+      root: opts.root,
+      entries: opts.entries.filter((entry) => !dropped.has(keyOf({ entry }))),
+    });
+  }
+
+  private static save(opts: { root: string; entries: TLayoutBaselineEntry[] }): number {
+    const entries = [
+      ...new Map(opts.entries.map((entry) => [keyOf({ entry }), entry])).values(),
     ].sort(
       (left, right) => left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule),
     );

@@ -79,7 +79,7 @@ export class FileLayoutCheck {
       notes.push({
         check: DoctorChecks.FILE_LAYOUT,
         file: LayoutConstants.BASELINE_FILE,
-        message: `${split.stale.length} baseline entr${split.stale.length === 1 ? 'y matches' : 'ies match'} nothing any more: run \`${COMMAND} --write-baseline\``,
+        message: `${split.stale.length} baseline entr${split.stale.length === 1 ? 'y matches' : 'ies match'} nothing any more: run \`${COMMAND} --prune-baseline\``,
       });
     }
 

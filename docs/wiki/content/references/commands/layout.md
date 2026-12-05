@@ -12,7 +12,7 @@ This page shows you how to run the layout check and how to read its report. It a
 ## Synopsis
 
 ```text
-vulcan check layout [--write-baseline]
+vulcan check layout [--write-baseline | --prune-baseline]
 ```
 
 Run it from the project root: it reads the files git tracks in the folder it runs in, using the same read-only git query as the hooks.
@@ -105,7 +105,7 @@ Your project may already have findings you cannot fix right away. The baseline l
 
 `vulcan check layout --write-baseline` writes every finding into `.configs/vulcan/layout/baseline.json`, a JSON list of `{ "rule", "path" }` sorted by path, and exits `0`. It prints `wrote <n> finding(s) to .configs/vulcan/layout/baseline.json` on stdout, where `<n>` is the number of findings it wrote. Commit the file.
 
-From then on, a finding the baseline holds is `info`, and a new one is a `warning`. An entry that no longer matches a finding is listed as stale; run `--write-baseline` again to drop it after a rename or a split.
+From then on, a finding the baseline holds is `info`, and a new one is a `warning`. An entry that no longer matches a finding is listed as stale. After a rename or a split, run `vulcan check layout --prune-baseline`: it drops the stale entries from the file, adds none, and then lists the findings as a plain run does, so a new finding stays a `warning` and still exits `1`. It prints `pruned <n> stale entries from .configs/vulcan/layout/baseline.json, <k> kept` on stdout, or `nothing to prune in <file>` and writes nothing when no entry is stale. `--write-baseline` also drops them, but accepts every current finding as well.
 
 A baseline whose entries are not `{ rule, path }` with a known rule stops the check and is named.
 
@@ -122,6 +122,7 @@ mkdir -p .configs/vulcan/layout && mv .configs/layout-baseline.json .configs/vul
 - `0`:
   - Each finding on its own is either in the baseline or a `long-file` one, so the two kinds can be mixed. A `long-file` finding is printed as a warning and never fails the command.
   - Or `--write-baseline` wrote the baseline.
+  - A stale entry never changes the exit code, and neither does `--prune-baseline` that removed it.
 - `1`:
   - At least one `plural-suffix` or `mixed-folder` finding the baseline does not hold.
   - Or the check cannot run:
@@ -129,7 +130,7 @@ mkdir -p .configs/vulcan/layout && mv .configs/layout-baseline.json .configs/vul
     - The baseline is not valid.
     - The folder is not in a git work tree.
     - `git ls-files` gave no listing (git failed, took over 5 s, or listed over 256 MB).
-- `2`: The arguments are not `check [--write-baseline]`.
+- `2`: The arguments are not `check` with at most one of `--write-baseline` and `--prune-baseline`.
 
 ## See also
 

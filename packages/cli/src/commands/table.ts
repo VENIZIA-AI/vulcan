@@ -456,13 +456,15 @@ export class CommandTable {
       usage: [
         {
           command: 'check layout',
-          args: '[--write-baseline]',
-          text: 'List the layout findings of the package and layout folders (check.layout), or of the src folders when none is named: a plural role in a file name, a folder with loose files beside check.layout.minSubfolders (default 3) or more subfolders, a source file over check.layout.maxLines (default 600; a test file is not counted). A finding in .configs/vulcan/layout/baseline.json passes; any other exits 1, except a long file, which is a warning only. --write-baseline writes every finding into that file.',
+          args: '[--write-baseline | --prune-baseline]',
+          text: 'List the layout findings of the package and layout folders (check.layout), or of the src folders when none is named: a plural role in a file name, a folder with loose files beside check.layout.minSubfolders (default 3) or more subfolders, a source file over check.layout.maxLines (default 600; a test file is not counted). A finding in .configs/vulcan/layout/baseline.json passes; any other exits 1, except a long file, which is a warning only. --write-baseline writes every finding into that file; --prune-baseline only drops the entries that match nothing.',
         },
       ],
       flags: {
         '--write-baseline':
           'Write every finding into .configs/vulcan/layout/baseline.json instead of listing them',
+        '--prune-baseline':
+          'Drop the baseline entries that match no finding, add none, then list the findings as a plain run does',
       },
       positionals: 1,
       unknownExit: ExitCodes.USAGE,

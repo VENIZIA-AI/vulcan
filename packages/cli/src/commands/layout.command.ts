@@ -5,12 +5,14 @@ import { LayoutBaseline } from '../layout/baseline.ts';
 import { LayoutCheck } from '../layout/check.ts';
 import { LayoutConstants, LayoutRules } from '../layout/common/index.ts';
 
-const USAGE = 'usage: vulcan check layout [--write-baseline]';
+const USAGE = 'usage: vulcan check layout [--write-baseline | --prune-baseline]';
 const WRITE_BASELINE_FLAG = '--write-baseline';
+const PRUNE_BASELINE_FLAG = '--prune-baseline';
 
 /**
  * `vulcan check layout`: prints every layout finding, a `warning` for one the baseline does not hold and an `info` for
- * one it does, and exits 1 when there is a new one other than a long file. `--write-baseline` writes every finding into the baseline instead.
+ * one it does, and exits 1 when there is a new one other than a long file. `--write-baseline` writes every finding into the baseline instead;
+ * `--prune-baseline` drops the entries that match no finding, adds none, and then reports as a plain run does.
  */
 export const runLayoutCommand = async (opts: ICommandContext): Promise<number> => {
   const [subcommand, ...rest] = opts.args;
@@ -18,7 +20,7 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
   if (
     subcommand !== 'check' ||
     rest.length > 1 ||
-    (rest.length === 1 && rest[0] !== WRITE_BASELINE_FLAG)
+    (rest.length === 1 && rest[0] !== WRITE_BASELINE_FLAG && rest[0] !== PRUNE_BASELINE_FLAG)
   ) {
     process.stderr.write(`${USAGE}\n`);
 
@@ -47,7 +49,7 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
     return ExitCodes.FAILURE;
   }
 
-  if (rest.length === 1) {
+  if (rest[0] === WRITE_BASELINE_FLAG) {
     const moved = LayoutBaseline.movedError({ root: opts.cwd });
 
     if (moved !== undefined) {
@@ -71,7 +73,24 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
     return ExitCodes.FAILURE;
   }
 
-  const split = LayoutBaseline.split({ findings: scan.findings, entries: baseline.entries });
+  const found = LayoutBaseline.split({ findings: scan.findings, entries: baseline.entries });
+  const isPruning = rest[0] === PRUNE_BASELINE_FLAG && found.stale.length > 0;
+
+  if (isPruning) {
+    const kept = LayoutBaseline.prune({
+      root: opts.cwd,
+      entries: baseline.entries,
+      stale: found.stale,
+    });
+
+    process.stdout.write(
+      `pruned ${found.stale.length} stale entr${found.stale.length === 1 ? 'y' : 'ies'} from ${LayoutConstants.BASELINE_FILE}, ${kept} kept\n`,
+    );
+  } else if (rest[0] === PRUNE_BASELINE_FLAG) {
+    process.stdout.write(`nothing to prune in ${LayoutConstants.BASELINE_FILE}\n`);
+  }
+
+  const split = isPruning ? { ...found, stale: [] } : found;
 
   for (const finding of split.open) {
     process.stderr.write(`  warning [${finding.rule}] ${finding.path}: ${finding.message}\n`);
@@ -85,7 +104,7 @@ export const runLayoutCommand = async (opts: ICommandContext): Promise<number> =
 
   for (const entry of split.stale) {
     process.stderr.write(
-      `  info [${entry.rule}] ${entry.path}: in the baseline, no longer found; run with ${WRITE_BASELINE_FLAG} to drop it\n`,
+      `  info [${entry.rule}] ${entry.path}: in the baseline, no longer found; run with ${PRUNE_BASELINE_FLAG} to drop it\n`,
     );
   }
 
