@@ -91,7 +91,7 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     expect(list.map((entry) => entry.reason)).toEqual(['three', 'two']);
   });
 
-  test('an array that is not one of the six is replaced by the later layer, never added to or deduplicated', () => {
+  test('an array that is not a layered one is replaced by the later layer, never added to or deduplicated', () => {
     expect(
       ConfigLayers.merge({
         layers: [
@@ -209,6 +209,57 @@ describe('ConfigLayers.merge: remove', () => {
     });
 
     expect(unmatched).toEqual(['atlas.sources: nope', 'claude.settings.permissions.deny: Bash(x)']);
+  });
+});
+
+describe('claude.settings.permissions: ask is layered like allow and deny', () => {
+  const permissions = (opts: { allow?: string[]; ask?: string[]; deny?: string[] }) => ({
+    claude: { settings: { permissions: opts } },
+  });
+  const layers = [
+    layer('base', permissions({ allow: ['Bash(ls:*)'], deny: ['Bash(rm:*)'] })),
+    layer('pack venizia', permissions({ ask: ['Bash(make deploy:*)', 'Bash(git push:*)'] })),
+    layer(
+      'project',
+      permissions({
+        allow: ['Bash(ls:*)', 'Bash(rg:*)'],
+        ask: ['Bash(git push:*)', 'Bash(npm:*)'],
+      }),
+    ),
+  ];
+  const settingsOf = (value: unknown) => VulcanConfigSchema.parse(value).claude.settings;
+
+  test('a pack ask and the project ask are both kept, with no duplicate, and allow and deny are as before', () => {
+    const { value } = ConfigLayers.merge({ layers });
+
+    expect(settingsOf(value)).toEqual({
+      permissions: {
+        allow: ['Bash(ls:*)', 'Bash(rg:*)'],
+        ask: ['Bash(make deploy:*)', 'Bash(git push:*)', 'Bash(npm:*)'],
+        deny: ['Bash(rm:*)'],
+      },
+    });
+  });
+
+  test('remove takes an item of a pack ask out, and the schema accepts the key', () => {
+    const { value, unmatched } = ConfigLayers.merge({
+      layers,
+      remove: { 'claude.settings.permissions.ask': ['Bash(make deploy:*)'] },
+    });
+
+    expect(settingsOf(value)).toEqual({
+      permissions: {
+        allow: ['Bash(ls:*)', 'Bash(rg:*)'],
+        ask: ['Bash(git push:*)', 'Bash(npm:*)'],
+        deny: ['Bash(rm:*)'],
+      },
+    });
+    expect(unmatched).toEqual([]);
+    expect(
+      VulcanConfigSchema.safeParse({
+        remove: { 'claude.settings.permissions.ask': ['Bash(x)'] },
+      }).success,
+    ).toBe(true);
   });
 });
 

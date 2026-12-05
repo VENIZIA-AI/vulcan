@@ -58,6 +58,7 @@ export class ConfigConstants {
    */
   static readonly LAYERED_ARRAYS: Readonly<Record<string, string | string[] | undefined>> = {
     'claude.settings.permissions.allow': undefined,
+    'claude.settings.permissions.ask': undefined,
     'claude.settings.permissions.deny': undefined,
     presets: 'spec',
     'atlas.sources': 'name',
