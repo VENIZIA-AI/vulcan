@@ -119,6 +119,54 @@ describe('doctor and the prepare script', () => {
     }
   });
 
+  test('a call that points make elsewhere, a comment, an echo and another tool are not a pass; a + prefix and a variable path are', () => {
+    const sync = 'bun node_modules/.bin/vulcan project sync';
+    const cases: Record<string, [string, boolean]> = {
+      'make -C': [`setup:\n\tmake -C sub x\nx:\n\t${sync}\n`, false],
+      'make -f': [`setup:\n\tmake -f other.mk x\nx:\n\t${sync}\n`, false],
+      'after cd': [`setup:\n\tcd tools && make x\nx:\n\t${sync}\n`, false],
+      comment: [`setup:\n\t# ${sync}\n`, false],
+      echo: [`setup:\n\t@echo "run ${sync}"\n`, false],
+      'another tool': ['setup:\n\tnpx other project sync\n', false],
+      'a word after make on the next line': [
+        `setup:\n\t$(MAKE) build\n\t@echo b\nb:\n\t${sync}\nbuild:\n\t@true\n`,
+        false,
+      ],
+      'plus prefix': [`setup:\n\t+$(MAKE) x\nx:\n\t${sync}\n`, true],
+      'variable path': ['setup:\n\t@bun $(VULCAN) project sync\n', true],
+      'conditional recipe': [`setup:\n\tmake x\nifeq (1,2)\nx:\n\t${sync}\nendif\n`, false],
+      continuation: [`setup: \\\n  x\n\techo hi\nx:\n\t${sync}\n`, true],
+    };
+
+    for (const [name, [makefile, isPass]] of Object.entries(cases)) {
+      const root = createProject({
+        files: {
+          Makefile: makefile,
+          'package.json': JSON.stringify({ scripts: { prepare: 'make setup' } }),
+        },
+      });
+
+      expect([name, CloneChecks.checkPrepareScript(context(root)).length === 0]).toEqual([
+        name,
+        isPass,
+      ]);
+    }
+  });
+
+  test('an include outside the project is not read, and only the Makefile make would read counts', () => {
+    const sync = 'bun node_modules/.bin/vulcan project sync';
+    const outside = createProject({ files: { 'x.mk': `x:\n\t${sync}\n` } });
+    const root = createProject({
+      files: {
+        Makefile: `include ${outside}/x.mk\ninclude ../*/x.mk\nsetup:\n\tmake x\n`,
+        GNUmakefile: 'setup:\n\techo hi\n',
+        'package.json': JSON.stringify({ scripts: { prepare: 'make setup' } }),
+      },
+    });
+
+    expect(CloneChecks.checkPrepareScript(context(root))).toHaveLength(1);
+  });
+
   test('a make target that never reaches sync, a target no rule names and a cycle each get a note that keeps the script', () => {
     const cases: Record<string, string> = {
       'never reaches': 'setup:\n\techo hi\n',

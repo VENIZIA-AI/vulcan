@@ -182,7 +182,7 @@ export class CloneChecks {
       Makefile.reaches({
         root: opts.root,
         targets: Makefile.parseMakeCalls({ text: script }),
-        needle: /\bproject\s+sync\b/,
+        needle: /(?:\bvulcan|\$[({]\w+[)}])\s+project\s+sync\b/,
       });
     const isCurrent = (script: string | undefined): boolean =>
       script !== undefined &&
