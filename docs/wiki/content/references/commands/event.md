@@ -213,7 +213,7 @@ It prints the events at or after `--since`, oldest first. `--since` takes anythi
 ## vulcan event commit-hook
 
 ```text
-vulcan event commit-hook --repo <folder>
+vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
 ```
 
 The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. The hook starts the command in the background with every stream closed and exits `0` at once, so a commit never waits for it and never fails by it. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
@@ -225,7 +225,7 @@ It logs a `commit` line (the fixed text `commit`, never the message) with the sh
 - that sha is already on a `commit` line, such as one the Claude Code hook logged;
 - the flow is over (`done` or `dropped`), or no flow is found, or two flows are `doing` and the branch names none.
 
-It prints nothing and exits `0` whatever happens. A project with `core.hooksPath` or a `post-commit` hook of its own is not touched: `vulcan project sync` and `vulcan project doctor` print the line to add to that hook, `(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" </dev/null >/dev/null 2>&1 &)`.
+It prints nothing and exits `0` whatever happens. A project with `core.hooksPath` or a `post-commit` hook of its own is not touched: `vulcan project sync` and `vulcan project doctor` print the line to add to that hook, `(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" --sha "$(git rev-parse HEAD)" --branch "$(git symbolic-ref --short -q HEAD)" </dev/null >/dev/null 2>&1 &)`.
 
 ## What the Claude Code hooks log
 

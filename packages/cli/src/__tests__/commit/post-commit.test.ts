@@ -73,13 +73,16 @@ const spawnHook = (opts: { root: string }): void => {
 };
 
 /** A git command that may fail, as a conflict does: its exit code, with git's own editor and identity left as the test repository has them. */
-const tryGit = (opts: { root: string; args: string[] }): number =>
-  Bun.spawnSync(['git', '-c', 'core.editor=true', ...opts.args], {
+const tryGit = (opts: { root: string; args: string[] }): { code: number; stderr: string } => {
+  const result = Bun.spawnSync(['git', '-c', 'core.editor=true', ...opts.args], {
     cwd: opts.root,
     env: GitTestEnv.of(),
     stdout: 'ignore',
-    stderr: 'ignore',
-  }).exitCode;
+    stderr: 'pipe',
+  });
+
+  return { code: result.exitCode, stderr: result.stderr.toString() };
+};
 
 /** A commit that changes `file`, so two branches can conflict. */
 const save = (opts: { root: string; file: string; text: string }): void => {
@@ -232,7 +235,7 @@ describe('what the post-commit hook logs', () => {
     save({ root, file: 'x.txt', text: 'main' });
     await waitForCommits({ root, count: 3 });
 
-    expect(tryGit({ root, args: ['merge', 'topic'] })).not.toBe(0);
+    expect(tryGit({ root, args: ['merge', 'topic'] }).code).not.toBe(0);
     writeFileSync(join(root, 'x.txt'), 'both');
     git({ cwd: root, args: ['add', '-A'] });
     git({ cwd: root, args: ['commit', '--quiet', '--no-edit'] });
@@ -256,12 +259,12 @@ describe('what the post-commit hook logs', () => {
     await waitForCommits({ root, count: 5 });
 
     git({ cwd: root, args: ['switch', '-q', 'topic'] });
-    expect(tryGit({ root, args: ['rebase', 'main'] })).not.toBe(0);
+    expect(tryGit({ root, args: ['rebase', 'main'] }).code).not.toBe(0);
     writeFileSync(join(root, 'y.txt'), 'both');
     git({ cwd: root, args: ['add', '-A'] });
-    expect(tryGit({ root, args: ['rebase', '--continue'] })).toBe(0);
+    expect(tryGit({ root, args: ['rebase', '--continue'] })).toEqual({ code: 0, stderr: '' });
     git({ cwd: root, args: ['switch', '-q', 'main'] });
-    expect(tryGit({ root, args: ['cherry-pick', 'topic'] })).toBe(0);
+    expect(tryGit({ root, args: ['cherry-pick', 'topic'] }).code).toBe(0);
     await settle();
 
     expect(commitsOf(root)).toHaveLength(5);

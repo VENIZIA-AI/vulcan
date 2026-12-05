@@ -47,10 +47,18 @@ export class EventCommand {
 
     // The git hook runs this: it writes nothing to the terminal and its exit code is never a failure.
     if (subcommand === EventSubcommands.COMMIT_HOOK) {
-      const repo = given[0] === EventFlags.REPO ? given[1] : undefined;
+      const value = (flag: string): string | undefined => given[given.indexOf(flag) + 1];
+      const repo = value(EventFlags.REPO);
+      const sha = value(EventFlags.SHA);
 
-      if (repo !== undefined) {
-        PostCommitEvent.run({ root: opts.cwd, top: repo, env: process.env });
+      if (repo !== undefined && sha !== undefined) {
+        PostCommitEvent.run({
+          root: opts.cwd,
+          top: repo,
+          sha,
+          branch: value(EventFlags.BRANCH) ?? '',
+          env: process.env,
+        });
       }
 
       return ExitCodes.OK;

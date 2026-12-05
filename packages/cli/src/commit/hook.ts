@@ -41,7 +41,7 @@ const HOOK_SPECS: Record<
     call: /vulcan["']?\s+event\s+commit-hook/,
     legacy: /(?!)/,
     advice:
-      '(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" </dev/null >/dev/null 2>&1 &)',
+      '(bun node_modules/.bin/vulcan event commit-hook --repo "$(git rev-parse --show-toplevel)" --sha "$(git rev-parse HEAD)" --branch "$(git symbolic-ref --short -q HEAD)" </dev/null >/dev/null 2>&1 &)',
     leftover: 'board.events.postCommit is off',
   },
 };
@@ -118,6 +118,8 @@ exit "$status"
     return `#!/bin/sh
 ${HOOK_SPECS[GitHooks.POST_COMMIT].marker} [${CommitHook.encode({ folder: opts.folder })}] - written by vulcan project sync from board.events.postCommit in .configs/vulcan.config.mts; do not edit
 top="$(git rev-parse --show-toplevel)" || exit 0
+sha="$(git rev-parse HEAD)" || exit 0
+branch="$(git symbolic-ref --short -q HEAD)"
 cd "$top" || exit 0
 ${opts.enter}command -v bun >/dev/null 2>&1 || exit 0
 dir="$PWD"
@@ -128,7 +130,7 @@ while [ ! -d "$dir/node_modules/@venizia/vulcan" ]; do
   dir="$(dirname "$dir")"
 done
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-(bun "$dir/node_modules/.bin/vulcan" event commit-hook --repo "$top" </dev/null >/dev/null 2>&1 &)
+(bun "$dir/node_modules/.bin/vulcan" event commit-hook --repo "$top" --sha "$sha" --branch "$branch" </dev/null >/dev/null 2>&1 &)
 exit 0
 `;
   }

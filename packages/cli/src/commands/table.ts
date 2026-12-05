@@ -271,7 +271,7 @@ export class CommandTable {
         },
         {
           command: 'event commit-hook',
-          args: '--repo <folder>',
+          args: '--repo <folder> --sha <sha> --branch <name>',
           text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a repository other than --repo, or when no flow is found. Prints nothing and exits 0 always.',
         },
       ],
@@ -287,6 +287,8 @@ export class CommandTable {
       },
       values: {
         [EventFlags.REPO]: 'commit-hook only: the top level of the repository that committed',
+        [EventFlags.SHA]: 'commit-hook only: the commit the hook ran for',
+        [EventFlags.BRANCH]: 'commit-hook only: the branch it was made on, empty when detached',
         [EventFlags.TYPE]: 'One of the fourteen event kinds',
         [EventFlags.SUMMARY]: 'A short label, cut to one line of 200 characters',
         [EventFlags.FLOW]: 'The id of a flow the log already has',

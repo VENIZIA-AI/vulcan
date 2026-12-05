@@ -125,6 +125,10 @@ export class EventSubcommands {
 export class EventFlags {
   /** `commit-hook` only: the top level of the repository that committed. */
   static readonly REPO = '--repo';
+  /** `commit-hook` only: the commit the hook ran for, as it read `HEAD` before it started the command. */
+  static readonly SHA = '--sha';
+  /** `commit-hook` only: the branch the commit was made on, as the hook read it; empty on a detached `HEAD`. */
+  static readonly BRANCH = '--branch';
   /** The lists of a flow line, each given again in full on every line: the last line wins as a whole. */
   static readonly STEP = '--step';
   static readonly CHECK = '--check';
