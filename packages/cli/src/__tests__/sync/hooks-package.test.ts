@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CodexHooks, GuardHook, HooksPackage } from '../../agents/index.ts';
+import { AgentConstants, CodexHooks, GuardHook, HooksPackage } from '../../agents/index.ts';
+import { BASE_DIRECTORY } from '../../common/index.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -86,6 +87,29 @@ describe('agent.hooksPackage', () => {
       expect(text).toContain(`node_modules/${ALIAS}/base/hooks/`);
       expect(text).not.toMatch(/node_modules\/@venizia\/vulcan(?![\w@-])/);
     }
+  });
+
+  test('the omp and pi extension is copied with the alias, and unchanged when the key is unset', () => {
+    const template = readFileSync(
+      join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE),
+      'utf8',
+    );
+
+    const copy = (config: string): string => {
+      const root = createProject({
+        files: { '.configs/vulcan.config.mts': config, 'AGENTS.md': '# x\n' },
+      });
+
+      expect(runCli({ args: ['project', 'sync', '--agents', 'omp'], cwd: root }).code).toBe(0);
+
+      return readFileSync(join(root, '.omp/hooks/pre/vulcan-guards.ts'), 'utf8');
+    };
+
+    const pinned = copy(`export default { agent: { hooksPackage: '${ALIAS}' } };\n`);
+
+    expect(copy('export default {};\n')).toBe(template);
+    expect(pinned).toContain(`node_modules/${ALIAS}`);
+    expect(pinned).not.toMatch(/node_modules\/@venizia\/vulcan(?![\w@-])/);
   });
 
   test('another package name is refused by the config', () => {

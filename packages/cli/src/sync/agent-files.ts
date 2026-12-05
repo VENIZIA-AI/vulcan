@@ -9,6 +9,7 @@ import {
   AgentTable,
   CodexHooks,
   GuardHook,
+  HooksPackage,
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
@@ -122,16 +123,20 @@ export class AgentFiles {
    * agent loads extensions from. A file that does not start with sync's marker is the user's own, and a file
    * git tracks belongs to the project: both are left alone and the line says so.
    */
-  private static planGuardExtension(opts: { root: string; entry: TAgentEntry }): ISyncAction[] {
+  private static planGuardExtension(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksPackage?: string | undefined;
+  }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
     }
 
     const path = join(opts.root, opts.entry.guards.path);
-    const text = readFileSync(
-      join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE),
-      'utf8',
-    );
+    const text = HooksPackage.rewrite({
+      text: readFileSync(join(BASE_DIRECTORY, AgentConstants.GUARD_EXTENSION_TEMPLATE), 'utf8'),
+      hooksPackage: opts.hooksPackage,
+    });
     const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
 
     if (before === text) {
