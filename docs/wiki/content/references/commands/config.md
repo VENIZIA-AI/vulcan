@@ -211,7 +211,7 @@ The "Array listed below" rule:
 The `remove` rule:
 
 - `common.remove` of the project file, such as `common: { remove: { 'knowledge.atlas.sources': ['vulcan'] } }`, takes items out of an array after all layers are in, wherever they came from.
-- The keys are the arrays shipped defaults can add to, by their group path: `agent.claude.settings.permissions.allow`, `agent.claude.settings.permissions.deny`, `project.presets`, `knowledge.atlas.sources`, `agent.digest.oftenDropped` and `check.doctor.privateValues.acknowledged`.
+- The keys are the arrays shipped defaults can add to, by their group path: `agent.claude.settings.permissions.allow`, `agent.claude.settings.permissions.ask`, `agent.claude.settings.permissions.deny`, `project.presets`, `knowledge.atlas.sources`, `agent.digest.oftenDropped` and `check.doctor.privateValues.acknowledged`.
 
 ## Where the shipped layers are
 
@@ -260,7 +260,7 @@ The base denies no git write: a project that wants that picks the `read-only` ch
 To take a shipped line out:
 
 - use `common: { remove: ... }`, described under The merge, with the array `agent.claude.settings.permissions.allow` to take a shipped allow line out
-- the same `remove` works on the `deny` array (`agent.claude.settings.permissions.deny`) too, for a shipped deny that refuses a command your own allow line used to permit
+- the same `remove` works on the `ask` array (`agent.claude.settings.permissions.ask`) and on the `deny` array (`agent.claude.settings.permissions.deny`) too, for a shipped deny that refuses a command your own allow line used to permit
 
 `vulcan config effective` shows what is in, and `--diff` which of your lines repeat it.
 

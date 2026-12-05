@@ -658,7 +658,7 @@ To configure external repositories, see the [atlas sources reference](/reference
 
 ## agent.claude
 
-The `claude` object provides team-shared assistant configuration. VULCAN ships a read-only allow list and its companion denies for every project, and the `venizia` pack adds five script lines (see [vulcan config](/references/commands/config#what-the-shipped-layers-hold)); `permissions.allow` and `permissions.deny` you write are added to them. `vulcan project sync` merges `agent.claude.settings` into `.claude/settings.json` over personal keys.
+The `claude` object provides team-shared assistant configuration. VULCAN ships a read-only allow list and its companion denies for every project, and the `venizia` pack adds five script lines (see [vulcan config](/references/commands/config#what-the-shipped-layers-hold)); `permissions.allow`, `permissions.ask` and `permissions.deny` you write are added to them. `vulcan project sync` merges `agent.claude.settings` into `.claude/settings.json` over personal keys.
 
 `vulcan project sync` records applied settings in `.claude/vulcan-managed.json`. When you remove a key from `agent.claude.settings`, the next run of `vulcan project sync` removes that key from `.claude/settings.json`.
 
