@@ -2,6 +2,7 @@ import type { VulcanConfig } from '@venizia/vulcan';
 
 export const agent = {
   list: ['claude'],
+  hooksFolder: '.agents/guard',
   // The Venizia stack's rules (one script set per app, bun for scripts, verb-first names, const classes, await on its own line).
   packs: ['venizia'],
   rules: { 'V-W-01': 'on-user-word' },
