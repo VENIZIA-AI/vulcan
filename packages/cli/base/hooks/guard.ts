@@ -29,24 +29,50 @@ if (agent === undefined || !AGENTS.includes(agent)) {
 
 const text = await Bun.stdin.text();
 
-try {
-  const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
-  const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
-  const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
-  const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
-  const { dirname } = await import('node:path');
-  const input = GuardInput.parse({ agent, text });
-  const root = GuardRoot.of({
-    env: process.env,
-    // Antigravity names its project in the event; with none, the project is the folder above the hooks file (a `Cwd` is only where the command runs).
-    cwd: input.isReadable
-      ? (input.root ?? (agent === 'antigravity' ? dirname(process.cwd()) : input.cwd))
-      : undefined,
-  });
-  const outcome = await GuardPipeline.run({ input, root, env: process.env });
-  const output = GuardOutput.render({ agent, outcome });
+/** The tool name of an Antigravity event, read from the parsed payload (never a search of the raw text, which carries what the model wrote); `undefined` when there is none. */
+const nameOf = (opts: { text: string }): string | undefined => {
+  try {
+    const payload: unknown = JSON.parse(opts.text);
+    const toolCall: unknown =
+      typeof payload === 'object' && payload !== null
+        ? Reflect.get(payload, 'toolCall')
+        : undefined;
+    const name: unknown =
+      typeof toolCall === 'object' && toolCall !== null ? Reflect.get(toolCall, 'name') : undefined;
 
-  console.log(output ?? ALLOW);
+    return typeof name === 'string' ? name : undefined;
+    // eslint-disable-next-line @venizia/no-silent-catch -- a payload that is not JSON has no name: the pipeline answers it
+  } catch {
+    return undefined;
+  }
+};
+
+try {
+  // Plain data with no import: loaded before the pipeline, so a tool that writes nothing is answered without loading the pipeline, and the crash answer below reads the same list.
+  const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
+  const toolName = agent === 'antigravity' ? nameOf({ text }) : undefined;
+
+  if (toolName !== undefined && AntigravityTools.SAFE.has(toolName)) {
+    console.log(ALLOW);
+  } else {
+    const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
+    const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
+    const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
+    const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
+    const { dirname } = await import('node:path');
+    const input = GuardInput.parse({ agent, text });
+    const root = GuardRoot.of({
+      env: process.env,
+      // Antigravity names its project in the event; with none, the project is the folder above the hooks file (a `Cwd` is only where the command runs).
+      cwd: input.isReadable
+        ? (input.root ?? (agent === 'antigravity' ? dirname(process.cwd()) : input.cwd))
+        : undefined,
+    });
+    const outcome = await GuardPipeline.run({ input, root, env: process.env });
+    const output = GuardOutput.render({ agent, outcome });
+
+    console.log(output ?? ALLOW);
+  }
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
 
@@ -82,16 +108,22 @@ try {
     agent === 'antigravity'
       ? name === 'run_command'
       : name === 'Bash' || name === 'Shell' || name === 'shell' || name === 'bash';
+  // Antigravity: every tool the shared list does not know to be harmless is covered, `run_workflow` and an unknown name included. With the list itself
+  // unloadable nothing is known to be harmless: every named tool is covered.
+  let safe = new Set<string>();
+
+  try {
+    const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
+
+    safe = new Set(AntigravityTools.SAFE);
+    // eslint-disable-next-line @venizia/no-silent-catch -- the list cannot load: no tool is known to be harmless, which is the empty set
+  } catch {
+    safe = new Set<string>();
+  }
+
   const isCovered =
     agent === 'antigravity'
-      ? [
-          'run_command',
-          'write_file',
-          'edit_file',
-          'write_to_file',
-          'replace_file_content',
-          'multi_replace_file_content',
-        ].includes(String(name))
+      ? typeof name === 'string' && !safe.has(name)
       : agent === 'codex'
         ? name === 'Bash' || name === 'apply_patch'
         : ['Bash', 'Shell', 'shell', 'bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(

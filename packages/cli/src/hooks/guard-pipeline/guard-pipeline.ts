@@ -6,6 +6,7 @@ import type { IGuardOutcome, TGuardCall, TGuardInput } from './common/index.ts';
 import { GuardFailure } from './guard-failure.ts';
 import { GitVerdict } from './git-verdict.ts';
 import { OutsideVerdict } from './outside-verdict.ts';
+import { ToolVerdict } from './tool-verdict.ts';
 import { WriteVerdict } from './write-verdict.ts';
 
 type TGuardRun = () => Promise<IGuardOutcome | undefined> | IGuardOutcome | undefined;
@@ -84,6 +85,11 @@ export class GuardPipeline {
       isSilenced: true,
       run: () => OutsideVerdict.of({ input: call, projectRoot: root, policy }),
     };
+
+    if (GuardTools.OPAQUE.has(call.tool)) {
+      // A write path no guard can read: answered whole, and never silenced, as the writes guard.
+      return [{ name: 'tool', isSilenced: false, run: () => ToolVerdict.of({ call, policy }) }];
+    }
 
     if (call.tool !== GuardTools.BASH || call.command === undefined) {
       return [outside];

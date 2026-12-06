@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 /** Where the package sits under a project; its `base/hooks` folder marks the folder as the project of a guard. */
@@ -23,7 +23,7 @@ export class GuardRoot {
       return fromEnv;
     }
 
-    const start = opts.cwd ?? process.cwd();
+    const start = GuardRoot.realOf({ path: opts.cwd ?? process.cwd() });
 
     return (
       GuardRoot.walk({ start, isMarked: (directory) => existsSync(join(directory, MANIFEST)) }) ??
@@ -34,6 +34,22 @@ export class GuardRoot {
       }) ??
       start
     );
+  }
+
+  /**
+   * The folder with its links followed: the walk up climbs a link's own path while the manifest check follows the link, so a `cwd` that is a link
+   * into another project would find the wrong one. A folder that is gone is its nearest existing ancestor, so the walk still starts inside the tree.
+   */
+  private static realOf(opts: { path: string }): string {
+    for (let directory = opts.path; ; directory = dirname(directory)) {
+      if (existsSync(directory)) {
+        return join(realpathSync(directory), opts.path.slice(directory.length));
+      }
+
+      if (dirname(directory) === directory) {
+        return opts.path;
+      }
+    }
   }
 
   private static walk(opts: {

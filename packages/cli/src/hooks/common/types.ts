@@ -38,6 +38,8 @@ export interface IManifestHookInput {
   cwd: string | undefined;
   /** The session of the call, when the host sends one. */
   sessionId?: string | undefined;
+  /** The name the host gave a tool the guards do not know (`GuardTools.UNKNOWN`), for the answer to say. */
+  toolName?: string | undefined;
 }
 
 /** One thing a guard found: how to answer (`ask` or `deny`), the rule it enforces, and what the command does. */

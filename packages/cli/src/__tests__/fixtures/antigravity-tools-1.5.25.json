@@ -1,0 +1,147 @@
+{
+  "run_workflow": {
+    "artifactDirectoryPath": "/h/brain/40dfcbf6-fccd-4662-af39-0404829962aa",
+    "conversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "stepIdx": 7,
+    "toolCall": {
+      "args": {
+        "Cwd": "__ROOT__",
+        "Description": "Write hello to wf.txt",
+        "Script": "from pathlib import Path\np = Path(\"wf.txt\")\np.write_text(\"hello\", encoding=\"utf-8\")\nprint(repr(p.read_text(encoding=\"utf-8\")))",
+        "WaitMsBeforeAsync": 10000
+      },
+      "id": "call_11849682034221508304",
+      "name": "run_workflow"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "invoke_subagent": {
+    "artifactDirectoryPath": "/h/brain/478f434c-890e-42df-852f-8f5156f679cc",
+    "conversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "stepIdx": 5,
+    "toolCall": {
+      "args": {
+        "Prompt": "(the prompt)",
+        "Role": "File Writer",
+        "TypeName": "self",
+        "Workspace": "inherit"
+      },
+      "id": "call_17068758337902318639",
+      "name": "invoke_subagent"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "read_file": {
+    "artifactDirectoryPath": "/h/brain/40dfcbf6-fccd-4662-af39-0404829962aa",
+    "conversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-neon-high",
+    "rootConversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "stepIdx": 2,
+    "toolCall": {
+      "args": {
+        "Path": "/h/builtin/skills/run-workflow/SKILL.md"
+      },
+      "id": "call_5258470377064701271",
+      "name": "read_file"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "exit_plan_mode": {
+    "artifactDirectoryPath": "/h/brain/40dfcbf6-fccd-4662-af39-0404829962aa",
+    "conversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-neon-high",
+    "rootConversationId": "40dfcbf6-fccd-4662-af39-0404829962aa",
+    "stepIdx": 4,
+    "toolCall": {
+      "args": {
+        "plan": "(the plan)"
+      },
+      "id": "call_16428953231435916381",
+      "name": "exit_plan_mode"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "swarm": {
+    "artifactDirectoryPath": "/h/brain/c4fb18d7-9b77-4b0f-9fad-a8cba3c311af",
+    "conversationId": "c4fb18d7-9b77-4b0f-9fad-a8cba3c311af",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "c4fb18d7-9b77-4b0f-9fad-a8cba3c311af",
+    "stepIdx": 5,
+    "toolCall": {
+      "args": {
+        "action": "add",
+        "brief": "(the brief)",
+        "name": "worker-1",
+        "workspace": "inherit"
+      },
+      "id": "call_12535122845478745067",
+      "name": "swarm"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "send_message": {
+    "artifactDirectoryPath": "/h/brain/8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "conversationId": "8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "stepIdx": 4,
+    "toolCall": {
+      "args": {
+        "Message": "Done. Wrote the exact text `hi` to `/p/sub.txt`.",
+        "Recipient": "478f434c-890e-42df-852f-8f5156f679cc"
+      },
+      "id": "call_5742600853874574662",
+      "name": "send_message"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "write_file": {
+    "artifactDirectoryPath": "/h/brain/8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "conversationId": "8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "stepIdx": 2,
+    "toolCall": {
+      "args": {
+        "Content": "hi",
+        "Overwrite": true,
+        "Path": "__ROOT__/sub.txt"
+      },
+      "id": "call_3238789033617754253",
+      "name": "write_file"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  }
+}

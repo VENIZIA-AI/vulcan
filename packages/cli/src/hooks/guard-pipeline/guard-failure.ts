@@ -28,7 +28,11 @@ export class GuardFailure {
           };
     }
 
-    if (call !== undefined && !GuardTools.FILE.has(call.tool)) {
+    if (
+      call !== undefined &&
+      !GuardTools.FILE.has(call.tool) &&
+      !GuardTools.OPAQUE.has(call.tool)
+    ) {
       return undefined;
     }
 

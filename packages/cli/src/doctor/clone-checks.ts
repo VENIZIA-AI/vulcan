@@ -94,6 +94,37 @@ export class CloneChecks {
   }
 
   /**
+   * `guard.antigravity.runWorkflow` is on and Antigravity is in use: `run_workflow` runs Python the guards cannot read, so with the switch on every guard of
+   * the project is advisory for it (V-W-06). A warning that says so, never a violation: the owner chose it.
+   */
+  static checkRunWorkflow(opts: ICheckContext): IViolation[] {
+    const antigravity = AgentTable.read().find(
+      (entry) => entry.guards?.kind === AgentGuardKinds.HOOKS_JSON,
+    );
+    const agents = AgentSelection.resolveQuietly({
+      root: opts.root,
+      configAgents: opts.config.agents,
+    });
+
+    if (
+      !opts.config.guard.antigravity.runWorkflow.use ||
+      antigravity === undefined ||
+      !agents.includes(antigravity.id)
+    ) {
+      return [];
+    }
+
+    return [
+      Violations.createViolation({
+        check: DoctorChecks.RUN_WORKFLOW,
+        file: '.configs/vulcan.config.mts',
+        message:
+          'guard.antigravity.runWorkflow is on: run_workflow is unguarded, its Python can change any file, the guard policy included',
+      }),
+    ];
+  }
+
+  /**
    * With `agent.hooksFolder`: the package the guards run from has no `base/hooks/guard.ts` (an older release). `sync` then writes the three guard entries of the earlier release, which
    * work with that package, so the finding says so; when the settings hold the `guard.ts` entry instead (an earlier sync, or by hand) it cannot run, and every call bar a repair line is denied.
    * A warning, never a violation. A pin that is not installed says nothing here: that is an install to run.

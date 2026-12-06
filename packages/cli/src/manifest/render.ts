@@ -62,7 +62,7 @@ const guardBlockOf = (opts: {
   const { commands } = opts.config.guard.writes;
   const { askPush } = opts.config.guard.git;
   const { allow } = opts.config.guard.runners;
-  const { outside, asks, toolOwnedPaths } = opts.config.guard;
+  const { outside, asks, toolOwnedPaths, antigravity } = opts.config.guard;
   const writes = {
     ...(commands.length === 0
       ? {}
@@ -83,6 +83,7 @@ const guardBlockOf = (opts: {
     ...(Object.keys(writes).length === 0 ? {} : { writes }),
     ...(askPush.length === 0 ? {} : { git: { askPush } }),
     ...(allow.length === 0 ? {} : { runners: { allow } }),
+    ...(antigravity.runWorkflow.use ? { antigravity: { runWorkflow: { use: true } } } : {}),
   };
 
   return Object.keys(block).length === 0 ? {} : { guard: block };

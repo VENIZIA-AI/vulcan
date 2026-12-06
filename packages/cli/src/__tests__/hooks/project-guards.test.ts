@@ -22,6 +22,7 @@ const EMPTY_POLICY = {
   toolOwnedPaths: [],
   configModules: [],
   runnersAllow: [],
+  runWorkflow: false,
 };
 
 afterAll(removeProjects);

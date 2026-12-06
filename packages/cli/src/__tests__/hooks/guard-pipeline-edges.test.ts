@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import {
@@ -140,6 +140,23 @@ describe('GuardRoot', () => {
 
     expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(root);
     expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps') })).toBe(root);
+  });
+
+  test('a cwd that is a link into another project is that project: the walk follows the link', () => {
+    const outer = createProject({ files: { [MANIFEST]: '{}', 'vendor/.keep': '' } });
+    const inner = createProject({ files: { [MANIFEST]: '{}', 'pkg/src/a.ts': '' } });
+
+    symlinkSync(join(inner, 'pkg'), join(outer, 'vendor', 'b'));
+
+    expect(GuardRoot.of({ env: {}, cwd: join(outer, 'vendor', 'b', 'src') })).toBe(
+      realpathSync(inner),
+    );
+  });
+
+  test('a cwd that no longer exists is the nearest folder above it that does, then the project', () => {
+    const root = createProject({ files: { [MANIFEST]: '{}' } });
+
+    expect(GuardRoot.of({ env: {}, cwd: join(root, 'gone', 'deeper') })).toBe(realpathSync(root));
   });
 
   test('every agent: a call from a sub-folder with no CLAUDE_PROJECT_DIR reads the project manifest', () => {

@@ -61,6 +61,21 @@ describe('the guard block of the manifest', () => {
     ).toEqual({ writes: { commands: [GUARD.writes.commands[0]] } });
   });
 
+  test('guard.antigravity.runWorkflow is written only when it is on; the default and off write nothing', () => {
+    expect(
+      JSON.parse(render({ guard: { antigravity: { runWorkflow: { use: true } } } })).guard,
+    ).toEqual({
+      antigravity: { runWorkflow: { use: true } },
+    });
+    expect(
+      JSON.parse(render({ guard: { antigravity: { runWorkflow: { use: false } } } })),
+    ).not.toHaveProperty('guard');
+    expect(JSON.parse(render({}))).not.toHaveProperty('guard');
+    expect(() =>
+      VulcanConfigSchema.parse({ guard: { antigravity: { runWorkflow: { use: 'yes' } } } }),
+    ).toThrow();
+  });
+
   test('guard.runners.allow is written when it lists a name, and a name that is not one is refused', () => {
     expect(JSON.parse(render({ guard: { runners: { allow: ['shadcn'] } } })).guard).toEqual({
       runners: { allow: ['shadcn'] },
