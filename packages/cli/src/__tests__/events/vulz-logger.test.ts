@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 import {
   EventConstants,
@@ -226,5 +226,23 @@ describe('VulzLogger', () => {
     const imports = source.split('\n').filter((line) => /^import .*winston/.test(line));
 
     expect(imports).toEqual(["import type * as Winston from 'winston';"]);
+  });
+
+  test('a hook that cannot write says which event it lost; a cli write rethrows the store error as it was', () => {
+    const root = projectOf({ key: 'ACME' });
+    const spy = spyOn(EventStore.prototype, 'append').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const input = { type: EventTypes.FLOW, actor: 'a', summary: 'x' } as const;
+
+    try {
+      using hook = VulzLogger.open({ root, source: 'claude-hook', console: { use: false } });
+      using cli = VulzLogger.open({ root, source: 'cli', console: { use: false } });
+
+      expect(() => hook.event(input)).toThrow(/database is locked; lost flow [0-9a-f-]+/);
+      expect(() => cli.event(input)).toThrow(/^database is locked$/);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
