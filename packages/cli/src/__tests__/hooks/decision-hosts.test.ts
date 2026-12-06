@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 import { HookDecision, WriteGuard } from '../../hooks/index.ts';
 import { GuardInput } from '../../hooks/guard-pipeline/index.ts';
 
@@ -104,7 +105,10 @@ describe('the shell tool of another host is read as Bash', () => {
 
   test('Write and Edit keep their names', () => {
     for (const tool of ['Write', 'Edit']) {
-      const input = GuardInput.parse({ agent: 'claude', text: eventOf(tool) });
+      const input = GuardInput.parse({
+        agent: 'claude',
+        text: fileToolEvent({ tool, path: '/p/notes.txt', cwd: '/p' }),
+      });
 
       expect(input.isReadable && input.calls[0]?.tool).toBe(tool);
     }

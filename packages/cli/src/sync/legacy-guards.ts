@@ -82,11 +82,11 @@ export class LegacyGuards {
     return { ...opts.settings, hooks: { ...hooks.value, PreToolUse: kept } };
   }
 
-  /** `overlay` with its one guard entry (the one that runs `guard.ts`) replaced by `entries`: the old ones, kept while the pinned package has no `guard.ts`. */
-  static carry(opts: { overlay: TSettings; entries: unknown[] }): TSettings {
+  /** `overlay` without its one guard entry (the one that runs `guard.ts`): the pinned package has none yet, so the old entries already there keep running. */
+  static withoutGuard(opts: { overlay: TSettings }): TSettings {
     const hooks = { value: opts.overlay.hooks };
 
-    if (!isSettingsObject(hooks) || opts.entries.length === 0) {
+    if (!isSettingsObject(hooks)) {
       return opts.overlay;
     }
 
@@ -94,6 +94,6 @@ export class LegacyGuards {
       (entry) => !hooksOf({ entry }).some((hook) => isGuardHook({ hook })),
     );
 
-    return { ...opts.overlay, hooks: { ...hooks.value, PreToolUse: [...kept, ...opts.entries] } };
+    return { ...opts.overlay, hooks: { ...hooks.value, PreToolUse: kept } };
   }
 }

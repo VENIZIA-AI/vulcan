@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { CommandView, GitGuard, ProjectGuards, WriteGuard } from '../../hooks/index.ts';
 import type { TGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 let stderr: CapturedStderr;
 
@@ -25,9 +25,6 @@ const EMPTY_POLICY = {
 };
 
 afterAll(removeProjects);
-
-const WRITES_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-writes.ts');
-const GIT_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 // A downstream project's own commands, which no fixed list could know.
 const MIGRATE: IProjectCommandCheck = {
@@ -500,9 +497,9 @@ describe('ProjectGuards.readPolicy', () => {
   });
 });
 
-const hookRun = (opts: { hook: string; root: string; command: string }) => {
+const hookRun = (opts: { root: string; command: string }) => {
   const child = SpawnUtility.spawnSyncBounded({
-    cmd: [process.execPath, opts.hook],
+    cmd: CLAUDE_GUARD_COMMAND,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '' },
     // The wire names are snake_case: tuples keep them out of our own property names (V-C-14).
     stdin: Buffer.from(
@@ -518,7 +515,11 @@ const hookRun = (opts: { hook: string; root: string; command: string }) => {
     stderr: 'pipe',
   });
 
-  return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+  return {
+    code: child.exitCode,
+    stdout: quiet({ stdout: child.stdout.toString() }),
+    stderr: child.stderr.toString(),
+  };
 };
 
 describe('the hooks read the manifest', () => {
@@ -540,16 +541,15 @@ describe('the hooks read the manifest', () => {
       'make deploy-develop-x',
       'cd a && make deploy-develop-x',
     ]) {
-      const result = hookRun({ hook: WRITES_HOOK, root, command });
+      const result = hookRun({ root, command });
 
       expect(result.code).toBe(0);
       expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
     }
 
-    expect(hookRun({ hook: WRITES_HOOK, root, command: 'make test' }).stdout).toBe('');
+    expect(hookRun({ root, command: 'make test' }).stdout).toBe('');
     expect(
       hookRun({
-        hook: WRITES_HOOK,
         root: manifestWith({ guard: undefined }),
         command: 'make deploy-develop-x',
       }).stdout,
@@ -558,13 +558,12 @@ describe('the hooks read the manifest', () => {
 
   test('guard-git asks for git push origin develop when develop is listed, and not for another branch', () => {
     const root = manifestWith({ guard });
-    const listed = hookRun({ hook: GIT_HOOK, root, command: 'git push origin develop' });
+    const listed = hookRun({ root, command: 'git push origin develop' });
 
     expect(JSON.parse(listed.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
-    expect(hookRun({ hook: GIT_HOOK, root, command: 'git push origin feature/x' }).stdout).toBe('');
+    expect(hookRun({ root, command: 'git push origin feature/x' }).stdout).toBe('');
     expect(
       hookRun({
-        hook: GIT_HOOK,
         root: manifestWith({ guard: undefined }),
         command: 'git push origin develop',
       }).stdout,
@@ -582,7 +581,7 @@ describe('the hooks read the manifest', () => {
         },
       },
     });
-    const result = hookRun({ hook: WRITES_HOOK, root, command: 'make deploy-x' });
+    const result = hookRun({ root, command: 'make deploy-x' });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('ignoring');
@@ -636,10 +635,7 @@ describe('a project with a config and no local manifest is a clone that did not 
     const root = createProject({ files: { [CONFIG]: 'export default {};\n' } });
     const input = fileToolEvent({ tool: 'Write', path: '/srv/vulcan-fixture/x.txt', cwd: root });
     const run = SpawnUtility.spawnSyncBounded({
-      cmd: [
-        process.execPath,
-        join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-outside.ts'),
-      ],
+      cmd: CLAUDE_GUARD_COMMAND,
       cwd: root,
       env: {
         ...process.env,

@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { quiet } from '../helpers/claude-guard.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 const roots: string[] = [];
@@ -69,7 +70,8 @@ const run = async (opts: { hook: string; payload: string }) => {
   const child = Bun.spawn(
     [
       process.execPath,
-      join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks', `${opts.hook}.ts`),
+      join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks', 'guard.ts'),
+      'claude',
     ],
     {
       cwd: root,
@@ -83,7 +85,7 @@ const run = async (opts: { hook: string; payload: string }) => {
   );
   const stdoutResponse = new Response(child.stdout);
   const result = await stdoutResponse.text();
-  const stdout = result.trim();
+  const stdout = quiet({ stdout: result });
   const stderrResponse = new Response(child.stderr);
   const stderr = await stderrResponse.text();
 

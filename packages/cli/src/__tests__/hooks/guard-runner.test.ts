@@ -4,10 +4,9 @@ import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { RunnerGuard } from '../../hooks/guard-runner.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
-
-const GIT_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 /** A project whose `node_modules/.bin` holds the given bins. */
 const projectWithBins = (opts: { bins: string[]; files?: Record<string, string> }): string => {
@@ -196,7 +195,7 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
 describe('the guard-git hook runs it, for every agent that runs that script', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
     const child = SpawnUtility.spawnSyncBounded({
-      cmd: [process.execPath, GIT_HOOK],
+      cmd: CLAUDE_GUARD_COMMAND,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '', ...opts.env },
       stdin: Buffer.from(
         JSON.stringify(
@@ -211,7 +210,7 @@ describe('the guard-git hook runs it, for every agent that runs that script', ()
       stderr: 'pipe',
     });
 
-    return { stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+    return { stdout: quiet({ stdout: child.stdout.toString() }), stderr: child.stderr.toString() };
   };
 
   test('denies a bare bunx with V-S-08 and the way out', () => {

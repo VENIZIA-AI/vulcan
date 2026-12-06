@@ -666,6 +666,8 @@ By default the hooks run from `node_modules/@venizia/vulcan`. In a repository wh
 
 A folder and not a dependency of the root project: an alias of the version the workspace has is linked to the workspace, and any other release would take over `node_modules/.bin/vulcan`. A project that sets the key must add `bun install --cwd .agents/guard --frozen-lockfile` to its own `prepare` script (this repository does); the shipped `prepare` line does not install it.
 
+The release pinned there must have `base/hooks/guard.ts`. A project that already has the old three guard entries keeps them while the pin has none (`vulcan project sync` warns and `vulcan project doctor` reports `guards-pin`); move the pin, then run `sync`, and one entry replaces them.
+
 Set the key only when the release installed there knows the key, or its hooks report a config problem each session. When the copy is not installed, the guards of Bash calls and of writes print `.agents/guard/node_modules/@venizia/vulcan is missing - run bun install` and deny every call except a plain `bun install`; neither `vulcan project sync` nor `bun install --cwd .agents/guard` passes the guards until the copy is there, so the owner runs them. A project that does not set the key is unchanged, except that the omp and pi extension file is rewritten once with the same behaviour.
 
 ## agent.claude

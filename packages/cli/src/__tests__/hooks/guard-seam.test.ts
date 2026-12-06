@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 const GUARDS = ['guard-writes', 'guard-git', 'guard-outside'] as const;
 
 // guard-writes matches its command table only: a program named by a variable is not its case.
@@ -18,7 +18,7 @@ const root = createProject({ files: {} });
 
 /** The real hook, run as the host runs it: its exit code and the decision it printed ('' when silent). */
 const runGuard = async (opts: { guard: TGuard; command: string }) => {
-  const child = Bun.spawn([process.execPath, join(HOOKS, `${opts.guard}.ts`)], {
+  const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
     cwd: root,
     stdin: new TextEncoder().encode(
       `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(root)}}`,
@@ -31,7 +31,7 @@ const runGuard = async (opts: { guard: TGuard; command: string }) => {
   });
   const stdoutResponse = new Response(child.stdout);
   const result = await stdoutResponse.text();
-  const stdout = result.trim();
+  const stdout = quiet({ stdout: result });
   const code = await child.exited;
   const decision = stdout === '' ? '' : JSON.parse(stdout).hookSpecificOutput.permissionDecision;
 

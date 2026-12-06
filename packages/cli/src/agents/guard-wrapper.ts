@@ -77,8 +77,8 @@ export class GuardWrapper {
       'if [ ! -f "$f" ] && [ -f "${f%/*/*/*}/package.json" ]; then',
       'stop "guard.ts is not in this installed node_modules/@venizia/vulcan (an older release): pin a release that has it, then run bun node_modules/.bin/vulcan project sync - the commands that pass until then";',
       'fi;',
-      'command -v bun >/dev/null 2>&1 || stop "bun is not on PATH: put bun on PATH (Claude Code may have started without your shell\'s PATH)";',
-      `stop "node_modules/@venizia/vulcan is missing: run ${install} (the one command that passes until then)"`,
+      'command -v bun >/dev/null 2>&1 || stop "bun is not on PATH - put bun on PATH (Claude Code may have started without your shell\'s PATH)";',
+      `stop "node_modules/@venizia/vulcan is missing - run ${install} (the one command that passes until then)"`,
     ].join(' ');
 
     return HooksFolder.rewrite({ text: shell, hooksFolder: opts.hooksFolder });

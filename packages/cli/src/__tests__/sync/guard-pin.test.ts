@@ -1,0 +1,250 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { GuardWrapper } from '../../agents/guard-wrapper.ts';
+import { HooksFolder, HooksGuardStates } from '../../agents/hooks-folder.ts';
+import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+
+afterAll(removeProjects);
+
+const FOLDER = '.agents/guard';
+const INSTALLED = `${FOLDER}/node_modules/@venizia/vulcan`;
+const SETTINGS = '.claude/settings.json';
+const OLD = JSON.stringify(oldGuards);
+
+interface IEntry {
+  matcher?: string;
+  hooks: { command: string }[];
+}
+interface ISettings {
+  hooks: { PreToolUse: IEntry[] };
+}
+
+/** A project that pins its guards in `.agents/guard`; `pin` says what the pinned package holds (none: not installed). */
+const project = (opts: { pin: 'new' | 'old' | 'none'; settings?: string }): string => {
+  const files: Record<string, string> = {
+    '.configs/vulcan.config.mts': `export default { agent: { hooksFolder: '${FOLDER}' } };\n`,
+    'AGENTS.md': '# x\n',
+  };
+
+  if (opts.pin !== 'none') {
+    files[`${INSTALLED}/package.json`] = '{"name":"@venizia/vulcan","version":"0.0.1"}';
+  }
+
+  if (opts.pin === 'new') {
+    files[`${INSTALLED}/base/hooks/guard.ts`] = '';
+  }
+
+  if (opts.settings !== undefined) {
+    files[SETTINGS] = opts.settings;
+  }
+
+  return createProject({ files });
+};
+
+const sync = (opts: { root: string }): { code: number; stderr: string } => {
+  const result = runCli({ args: ['project', 'sync'], cwd: opts.root });
+
+  return { code: result.code, stderr: result.stderr };
+};
+
+const settingsOf = (opts: { root: string }): ISettings =>
+  JSON.parse(readFileSync(join(opts.root, SETTINGS), 'utf8'));
+const guardsOf = (opts: { root: string }): IEntry[] =>
+  settingsOf(opts).hooks.PreToolUse.filter((entry) =>
+    entry.hooks.some((hook) => hook.command.includes('base/hooks/guard')),
+  );
+/** The settings of the release before this step, as sync of that release left them, with a hook of the user beside the guards. */
+const OLD_SETTINGS = JSON.stringify({
+  hooks: {
+    PreToolUse: [
+      ...oldGuards,
+      { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] },
+    ],
+  },
+});
+
+describe('the pin of the guards, row by row of the sequence table of the design', () => {
+  test('1. the pinned package has guard.ts: one guard entry, a hook of the user stays, a second sync changes nothing', () => {
+    const root = project({
+      pin: 'new',
+      settings: JSON.stringify({
+        hooks: {
+          PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] }],
+        },
+      }),
+    });
+
+    expect(sync({ root }).code).toBe(0);
+
+    const first = readFileSync(join(root, SETTINGS), 'utf8');
+
+    expect(guardsOf({ root })).toHaveLength(1);
+    expect(guardsOf({ root })[0]?.matcher).toBe('Bash|Write|Edit|MultiEdit|NotebookEdit');
+    expect(guardsOf({ root })[0]?.hooks[0]?.command).toBe(
+      GuardWrapper.command({ hooksFolder: FOLDER }),
+    );
+    expect(first).toContain('echo mine');
+    expect(sync({ root }).code).toBe(0);
+    expect(readFileSync(join(root, SETTINGS), 'utf8')).toBe(first);
+  });
+
+  test('1b. the three old entries of the earlier release become one, and a later sync adds none beside them', () => {
+    const root = project({ pin: 'new', settings: OLD_SETTINGS });
+
+    expect(sync({ root }).code).toBe(0);
+    expect(OLD).toContain('guard-outside.ts');
+    expect(JSON.stringify(settingsOf({ root }))).not.toContain('guard-outside');
+    expect(guardsOf({ root })).toHaveLength(1);
+    expect(readFileSync(join(root, SETTINGS), 'utf8')).toContain('echo mine');
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+  });
+
+  test('1c. the old entries are taken back even when the file of what sync managed is gone', () => {
+    const root = project({ pin: 'new', settings: OLD_SETTINGS });
+
+    expect(existsSync(join(root, '.claude', 'vulcan-managed.json'))).toBe(false);
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+  });
+
+  test('6. the pin has no guard.ts and the old entries are there: settings byte-identical, one warning, exit 0, and a second sync changes nothing', () => {
+    const root = project({ pin: 'old', settings: OLD_SETTINGS });
+    const before = readFileSync(join(root, SETTINGS), 'utf8');
+    const first = sync({ root });
+    const after = readFileSync(join(root, SETTINGS), 'utf8');
+
+    expect(first.code).toBe(0);
+    expect(first.stderr).toContain(`guards: ${FOLDER} has no base/hooks/guard.ts`);
+    expect(JSON.parse(after).hooks.PreToolUse).toEqual(JSON.parse(before).hooks.PreToolUse);
+    expect(after).toContain('guard-outside.ts');
+    expect(
+      guardsOf({ root }).some((entry) =>
+        entry.hooks.some((hook) => hook.command.includes('base/hooks/guard.ts')),
+      ),
+    ).toBe(false);
+
+    sync({ root });
+
+    expect(readFileSync(join(root, SETTINGS), 'utf8')).toBe(after);
+  });
+
+  test('7. the pin moves and sync runs: the carried old entries are replaced by one, not added to', () => {
+    const root = project({ pin: 'old', settings: OLD_SETTINGS });
+
+    sync({ root });
+    mkdirSync(join(root, INSTALLED, 'base', 'hooks'), { recursive: true });
+    writeFileSync(join(root, INSTALLED, 'base', 'hooks', 'guard.ts'), '');
+
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+    expect(JSON.stringify(settingsOf({ root }))).not.toContain('guard-outside');
+    expect(readFileSync(join(root, SETTINGS), 'utf8')).toContain('echo mine');
+  });
+
+  test('8. a fresh clone with the old pin gets the new entry, which denies every call bar a repair line and names the pin', () => {
+    const root = project({ pin: 'old' });
+
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+
+    const command = guardsOf({ root })[0]?.hooks[0]?.command ?? '';
+    const run = (text: string) =>
+      Bun.spawnSync(['sh', '-c', command], {
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+        stdin: new TextEncoder().encode(text),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+    const call = (line: string): string =>
+      JSON.stringify(
+        Object.fromEntries([
+          ['tool_name', 'Bash'],
+          ['tool_input', { command: line }],
+        ]),
+      );
+
+    expect(run(call('ls')).exitCode).toBe(2);
+    expect(run(call('ls')).stderr.toString()).toContain('pin a release that has it');
+    expect(run(call('bun node_modules/.bin/vulcan project sync')).exitCode).toBe(0);
+  });
+
+  test('3. the pinned package is not installed: the new entry is written and denies every call bar a repair line, naming the install of the folder', () => {
+    const root = project({ pin: 'none' });
+
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+
+    const command = guardsOf({ root })[0]?.hooks[0]?.command ?? '';
+    const run = (line: string) =>
+      Bun.spawnSync(['sh', '-c', command], {
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+        stdin: new TextEncoder().encode(
+          JSON.stringify(
+            Object.fromEntries([
+              ['tool_name', 'Bash'],
+              ['tool_input', { command: line }],
+            ]),
+          ),
+        ),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+
+    expect(run('ls').exitCode).toBe(2);
+    expect(run('ls').stderr.toString()).toContain(`bun install --cwd ${FOLDER}`);
+    expect(run(`bun install --cwd ${FOLDER}`).exitCode).toBe(0);
+  });
+});
+
+describe('HooksFolder.hasGuard reads the pinned package', () => {
+  const PACKAGE = 'node_modules/@venizia/vulcan';
+
+  test('YES with base/hooks/guard.ts, NO with the package alone, ABSENT with no package', () => {
+    const yes = createProject({
+      files: { [`${PACKAGE}/package.json`]: '{}', [`${PACKAGE}/base/hooks/guard.ts`]: '' },
+    });
+    const no = createProject({ files: { [`${PACKAGE}/package.json`]: '{}' } });
+    const absent = createProject({ files: {} });
+
+    expect(HooksFolder.hasGuard({ root: yes, hooksFolder: undefined })).toBe(HooksGuardStates.YES);
+    expect(HooksFolder.hasGuard({ root: no, hooksFolder: undefined })).toBe(HooksGuardStates.NO);
+    expect(HooksFolder.hasGuard({ root: absent, hooksFolder: undefined })).toBe(
+      HooksGuardStates.ABSENT,
+    );
+  });
+
+  test('with a hooks folder it reads that folder, not the root', () => {
+    const root = createProject({
+      files: {
+        [`${PACKAGE}/package.json`]: '{}',
+        [`${PACKAGE}/base/hooks/guard.ts`]: '',
+        [`${FOLDER}/${PACKAGE}/package.json`]: '{}',
+      },
+    });
+
+    expect(HooksFolder.hasGuard({ root, hooksFolder: FOLDER })).toBe(HooksGuardStates.NO);
+  });
+});
+
+// The old guard entries and the state NO exist only for a pin that predates guard.ts, which no release of 0.6.0 will be pinned to.
+describe('the old guard entries leave at 0.6.0', () => {
+  test('no legacy recognition remains once the package is at 0.6.0', () => {
+    const version = JSON.parse(
+      readFileSync(join(import.meta.dir, '..', '..', '..', 'package.json'), 'utf8'),
+    ).version;
+    const [major = 0, minor = 0] = String(version).split(/[.-]/).map(Number);
+    const isAt060 = major > 0 || minor >= 6;
+    const legacy = join(import.meta.dir, '..', '..', 'sync', 'legacy-guards.ts');
+
+    expect(
+      isAt060 && existsSync(legacy),
+      'delete sync/legacy-guards.ts, HooksGuardStates.NO and the guards-pin check',
+    ).toBe(false);
+  });
+});

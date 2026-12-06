@@ -13,6 +13,7 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { LocalChecks } from '../../doctor/local-checks.ts';
 import { HookConstants, ProjectTmp } from '../../hooks/index.ts';
 import { CleanScopes, LocalScan } from '../../local/index.ts';
+import { CLAUDE_GUARD_COMMAND } from '../helpers/claude-guard.helper.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -260,21 +261,15 @@ describe('the review of local.tmp', () => {
   test('the guard-outside answer names the folder the project uses', async () => {
     const root = projectWith('t');
     const input = `{"tool_name":"Write","tool_input":{"file_path":"/srv/vulcan-fixture/x.txt","content":"x"},"cwd":${JSON.stringify(root)}}`;
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-outside.ts'),
-      ],
-      {
-        cwd: root,
-        stdin: new TextEncoder().encode(input),
-        stdout: 'pipe',
-        stderr: 'pipe',
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-        timeout: SPAWN_TIMEOUT_MS,
-        killSignal: 'SIGKILL',
-      },
-    );
+    const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
+      cwd: root,
+      stdin: new TextEncoder().encode(input),
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
+    });
     const stdoutResponse = new Response(child.stdout);
     const stdout = await stdoutResponse.text();
 

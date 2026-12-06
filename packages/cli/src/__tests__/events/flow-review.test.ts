@@ -1,5 +1,4 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardWork } from '../../board/ui/state/work.ts';
@@ -9,6 +8,7 @@ import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
@@ -18,7 +18,6 @@ const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 const ACTOR = 'a';
 const ID = 'VULZ-ACME-1';
 const DAY = 24 * 60 * 60 * 1000;
-const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 const project = (): string =>
   createProject({
@@ -365,24 +364,26 @@ describe('the page words of a flow', () => {
 
 describe('V-P-13: what the guard script and the message do', () => {
   const guard = (root: string): string =>
-    SpawnUtility.spawnSyncBounded({
-      cmd: [process.execPath, GUARD],
-      cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },
-      stdin: new TextEncoder().encode(
-        JSON.stringify(
-          wire({
-            hookEventName: 'PreToolUse',
-            toolName: 'Bash',
-            sessionId: SESSION,
-            cwd: root,
-            toolInput: { command: 'git commit -m x' },
-          }),
+    quiet({
+      stdout: SpawnUtility.spawnSyncBounded({
+        cmd: CLAUDE_GUARD_COMMAND,
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_ACTOR: ACTOR },
+        stdin: new TextEncoder().encode(
+          JSON.stringify(
+            wire({
+              hookEventName: 'PreToolUse',
+              toolName: 'Bash',
+              sessionId: SESSION,
+              cwd: root,
+              toolInput: { command: 'git commit -m x' },
+            }),
+          ),
         ),
-      ),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    }).stdout.toString();
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }).stdout.toString(),
+    });
 
   test.each(['todo', 'waiting'] as const)(
     'the script refuses a commit on a %s flow, which is not closed',

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
+import { CLAUDE_GUARD } from '../helpers/claude-guard.helper.ts';
 import { RunnersCheck } from '../../runners/check.ts';
 
 afterAll(removeProjects);
@@ -131,7 +132,6 @@ describe('vulcan check runners', () => {
 
 describe('the allow-list of the project, under the launch environment that holds every ask', () => {
   const HELD = { VULCAN_GUARD_ASKS: 'deny', VULCAN_GUARD_OUTSIDE: 'deny' };
-  const GIT_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
   const project = (): string =>
     repository({
       files: {
@@ -182,7 +182,7 @@ describe('the allow-list of the project, under the launch environment that holds
       delete environment.VULCAN_GUARD_OUTSIDE;
       Object.assign(environment, env);
 
-      return spawnSync(process.execPath, [GIT_HOOK], {
+      return spawnSync(process.execPath, [CLAUDE_GUARD, 'claude'], {
         cwd: root,
         env: environment,
         input: event,

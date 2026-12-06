@@ -42,12 +42,12 @@ To inspect hook configuration and events, see [Hooks](/references/hooks/).
 
 ## 2. Watch a guard work
 
-The guard-writes hook inspects commands before execution. In Claude Code, the guard answers with an ask for the database, deploy, cloud, migration and request commands that VULCAN lists, and those your project adds. The other agents differ; see [Which agents are guarded](#which-agents-are-guarded).
+The guard process inspects commands before execution (`guard.ts`; its writes guard is the one that asks here). In Claude Code, the guard answers with an ask for the database, deploy, cloud, migration and request commands that VULCAN lists, and those your project adds. The other agents differ; see [Which agents are guarded](#which-agents-are-guarded).
 
 To test a cluster deployment command, run the guard against `kubectl apply`:
 
 ```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard-writes.ts
+$ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-03: deploying or hot-applying to a cluster\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
 ```
 
@@ -58,7 +58,7 @@ When Claude Code shows you the ask, you decide whether to allow the run. In an a
 To test a database write, run the guard against a SQL statement:
 
 ```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"psql -c \"DELETE FROM invoices\""}}' | bun node_modules/@venizia/vulcan/base/hooks/guard-writes.ts
+$ echo '{"tool_name":"Bash","tool_input":{"command":"psql -c \"DELETE FROM invoices\""}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-02: writing to a database\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
 ```
 
@@ -67,12 +67,12 @@ This command matches rule V-W-02 and returns an ask decision.
 To test a read-only command, run the guard against `ls -la`:
 
 ```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard-writes.ts
+$ echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 ```
 
-The command produces no output and exits with code 0.
+The process prints `{"decision":"allow"}` and exits with code 0; the Claude Code wrapper in `settings.json` turns that into silence. An empty output is never read as an allow.
 
-Other guards run beside it: `guard-git` and `guard-outside` ([Hooks](/references/hooks/)).
+Other guards run in the same process: `guard-git` and `guard-outside` ([Hooks](/references/hooks/)).
 
 ## 3. Write one knowledge page
 

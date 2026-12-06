@@ -80,7 +80,7 @@ describe('agent.hooksFolder', () => {
     }
 
     expect(JSON.stringify(settings)).toContain(
-      `${FOLDER}/node_modules/@venizia/vulcan/base/hooks/guard-git.ts`,
+      `${FOLDER}/node_modules/@venizia/vulcan/base/hooks/guard.ts`,
     );
 
     for (const kind of ['codex', 'antigravity'] as const) {
@@ -125,7 +125,7 @@ describe('agent.hooksFolder', () => {
     expect(runCli({ args: ['project', 'sync'], cwd: root }).code).not.toBe(0);
   });
 
-  test('the pinned copy missing: the Bash guards deny with a message naming the alias, and only the install commands pass', () => {
+  test('the pinned copy missing: every call is denied with a message naming the alias, and only the repair lines pass', () => {
     const { root, settings } = syncSettings({
       config: `export default { agent: { hooksFolder: '${FOLDER}' } };\n`,
     });
@@ -151,18 +151,20 @@ describe('agent.hooksFolder', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
-    const git = run({ script: 'guard-git.ts', command: 'git status' });
-    const writes = run({ script: 'guard-writes.ts', command: 'ls' });
+    const git = run({ script: 'guard.ts', command: 'git status' });
+    const writes = run({ script: 'guard.ts', command: 'ls' });
 
     expect(git.exitCode).toBe(2);
     expect(git.stderr.toString()).toContain(`${FOLDER}/node_modules/@venizia/vulcan`);
-    expect(run({ script: 'guard-git.ts', command: 'ls' }).exitCode).toBe(0);
+    // One wrapper for every call: no git-line rule any more, so a call that names no git is denied too.
     expect(writes.exitCode).toBe(2);
     expect(writes.stderr.toString()).toContain(`${FOLDER}/node_modules/@venizia/vulcan`);
-    expect(run({ script: 'guard-writes.ts', command: 'bun install' }).exitCode).toBe(0);
+    // The repair lines pass: the install of the pinned copy, and sync.
+    expect(run({ script: 'guard.ts', command: 'bun install' }).exitCode).toBe(0);
+    expect(run({ script: 'guard.ts', command: `bun install --cwd ${FOLDER}` }).exitCode).toBe(0);
     expect(
-      run({ script: 'guard-writes.ts', command: 'bun node_modules/.bin/vulcan project sync' })
-        .exitCode,
-    ).toBe(2);
+      run({ script: 'guard.ts', command: 'bun node_modules/.bin/vulcan project sync' }).exitCode,
+    ).toBe(0);
+    expect(run({ script: 'guard.ts', command: 'bun install; rm -rf x' }).exitCode).toBe(2);
   });
 });

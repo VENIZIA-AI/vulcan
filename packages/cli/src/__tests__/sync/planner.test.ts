@@ -177,9 +177,9 @@ describe('.claude/settings.json', () => {
     const settings = readSettings({ root });
 
     expect(settings.hooks.Stop.at(-1).hooks[0].command).toBe('echo bye');
-    // guard-writes, guard-git and guard-outside ship; the config's hook comes after all three.
-    expect(settings.hooks.PreToolUse).toHaveLength(4);
-    expect(settings.hooks.PreToolUse[3].matcher).toBe('Edit');
+    // The one guard entry ships; the config's hook comes after it.
+    expect(settings.hooks.PreToolUse).toHaveLength(2);
+    expect(settings.hooks.PreToolUse[1].matcher).toBe('Edit');
   });
 
   test('switching V-W-01 back to on-user-word removes the deny list sync added', () => {
@@ -275,7 +275,7 @@ describe('.claude/settings.json', () => {
   const guardCommandsOf = (opts: { root: string }): string[] =>
     Object.values(readSettings(opts).hooks as Record<string, { hooks: { command: string }[] }[]>)
       .flatMap((entries) => entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)))
-      .filter((command) => command.includes('guard-writes.ts'));
+      .filter((command) => command.includes('base/hooks/guard.ts'));
 
   test('an upgrade takes back a hand-edited shipped hook by its command; other hooks in its entry stay', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });

@@ -1,12 +1,33 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { ShellParser, ShellPrograms, WriteGuard } from '../../hooks/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
-const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-writes.ts');
+// These lines also meet another guard in the one process (V-S-08 refuses a package fetched by name, V-B-08 a `find` over the policy files), whose deny wins; the writes guard's own verdict is held here.
+describe('the writes guard alone, on lines another guard also answers', () => {
+  test.each([
+    'bunx prisma migrate deploy',
+    'npx prisma migrate deploy',
+    'npx sequelize-cli db:seed:all',
+    'npx knex migrate:rollback',
+    'npx typeorm migration:run',
+    'npx cdk destroy',
+    'bunx prisma migrate resolve --applied 20240101_init',
+  ])('asks for %p', (command) => {
+    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'bunx prisma migrate status',
+    'npx prisma migrate dev --create-only',
+    'find . -type f -exec rm {} +',
+  ])('stays silent for %p', (command) => {
+    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+  });
+});
 
 describe('a shell that reads its commands from stdin, and find -exec, are followed', () => {
   test.each([
@@ -143,7 +164,7 @@ describe("the free text of vulcan's flow and event commands is data, like a comm
 
 /** The real hook, run in `root` with the command as Claude Code sends it: its exit code and its decision. */
 const runHookAt = async (opts: { root: string; command: string }) => {
-  const child = Bun.spawn([process.execPath, HOOK], {
+  const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
     cwd: opts.root,
     stdin: new TextEncoder().encode(
       `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(opts.root)}}`,
@@ -156,7 +177,7 @@ const runHookAt = async (opts: { root: string; command: string }) => {
   });
   const stdoutResponse = new Response(child.stdout);
   const result = await stdoutResponse.text();
-  const stdout = result.trim();
+  const stdout = quiet({ stdout: result });
 
   const code = await child.exited;
 
@@ -510,7 +531,7 @@ describe('WriteGuard.inspectCommand', () => {
 
 describe('the guard-writes hook', () => {
   const runHook = async (opts: { stdin: string }) => {
-    const child = Bun.spawn([process.execPath, HOOK], {
+    const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
       stdin: new TextEncoder().encode(opts.stdin),
       stdout: 'pipe',
       stderr: 'pipe',
@@ -522,7 +543,7 @@ describe('the guard-writes hook', () => {
 
     const result = await child.exited;
 
-    return { code: result, stdout: stdout.trim() };
+    return { code: result, stdout: quiet({ stdout }) };
   };
 
   test('asks the human, naming the rule, for a write', async () => {
@@ -556,7 +577,8 @@ describe('the guard-writes hook', () => {
 
     expect(result.code).toBe(0);
     expect(decision.permissionDecision).toBe('ask');
-    expect(decision.permissionDecisionReason).toContain('the hook input could not be read');
+    expect(decision.permissionDecisionReason).toContain('A VULCAN guard failed (');
+    expect(decision.permissionDecisionReason).toContain('so this call was not checked');
   });
 });
 
@@ -595,7 +617,6 @@ describe('the guard-writes hook, on the forms of the commands it covers', () => 
     'psql -fmigration.sql',
     'mysql app < dump.sql',
     "mongosh --eval 'db.users.deleteMany({})'",
-    'bunx prisma migrate deploy',
     'echo "kubectl -n prod apply -f x" | sh',
     'curl -K request.cfg',
     'curl --config request.cfg https://example.dev/v1/x',
@@ -670,7 +691,6 @@ describe('the guard-writes hook, on the forms of the commands it covers', () => 
     'psql -l',
     "mysql -e 'select 1'",
     "mongosh --eval 'db.users.find()'",
-    'bunx prisma migrate status',
     'bun test',
     'curl -k https://example.dev/v1/x',
     'kubectl rollout status deployment/web',
@@ -723,7 +743,6 @@ describe('the guard-writes hook, on the forms of the commands it covers', () => 
     'curl -X POST --help https://example.dev/v1/x',
     "find . -exec sh -c 'echo x' \\;",
     'find . -name x -exec echo {} \\;',
-    'find . -type f -exec rm {} +',
     "find . -exec bash -c 'echo hi' \\; -exec echo {} \\;",
     "echo a | xargs -n1 bash -c 'echo $0'",
     "ls | xargs -I% sh -c 'echo x'",
@@ -798,7 +817,6 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'aws s3api put-object --bucket b --key k',
     'aws cloudformation deploy --template-file t.yml --stack-name s',
     'cdk deploy',
-    'npx cdk destroy',
     'helmfile apply',
     'helmfile -e prod sync',
     'argocd app sync web',
@@ -874,8 +892,6 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'mongorestore dump/',
     'mongoimport --db app --collection users users.json',
     'knex migrate:latest',
-    'npx knex migrate:rollback',
-    'npx typeorm migration:run',
     'typeorm migration:revert',
     'alembic upgrade head',
     'alembic -c alembic.ini downgrade -1',
@@ -894,8 +910,6 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'drizzle-kit up',
     'drizzle-kit drop',
     'drizzle-kit push --config drizzle.config.ts',
-    'bunx prisma migrate resolve --applied 20240101_init',
-    'npx sequelize-cli db:seed:all',
     'sequelize db:migrate',
     'rails db:drop',
     'bundle exec rails db:seed',
@@ -943,7 +957,6 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'python manage.py shell',
     'python manage.py dbshell',
     'python manage.py migrate',
-    'npx prisma migrate deploy',
     'prisma db push --create-only',
     'prisma migrate deploy --create-only',
     'http :3000/users name=x',
@@ -1068,7 +1081,6 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
     'alembic branches',
     'alembic show head',
     'prisma migrate dev --create-only',
-    'npx prisma migrate dev --create-only',
     'prisma migrate diff --from-empty --to-schema-datamodel schema.prisma',
     'prisma db pull',
     'prisma format',

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { ConfigLoader } from '../../config/index.ts';
 import { SessionDigest } from '../../hooks/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
@@ -9,8 +9,6 @@ import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.he
 
 afterAll(removeProjects);
 isolateOwnerReplySwitch();
-
-const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 /** A config this VULCAN reads: `outside` denies. */
 const READABLE = "export default { guard: { outside: 'deny' } };\n";
@@ -21,7 +19,7 @@ const UNREADABLE = "export default { guard: { outside: 'deny' }, aKeyOfANewerRel
 const NOTE = 'the project config could not be read by this VULCAN, so its defaults apply';
 
 const runHook = async (opts: { hook: string; stdin: string; root: string }) => {
-  const child = Bun.spawn([process.execPath, join(HOOKS, `${opts.hook}.ts`)], {
+  const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
     cwd: opts.root,
     stdin: new TextEncoder().encode(opts.stdin),
     stdout: 'pipe',
@@ -37,7 +35,7 @@ const runHook = async (opts: { hook: string; stdin: string; root: string }) => {
 
   await child.exited;
 
-  return { stdout: stdout.trim(), stderr: stderr.trim() };
+  return { stdout: quiet({ stdout }), stderr: stderr.trim() };
 };
 
 /** The hook input as Claude Code sends it: the wire names stay in a string, not in an object literal. */

@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { PackageSwap } from '../../hooks/package-swap.ts';
 import { toolEvent } from '../helpers/hook-event.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -144,16 +144,17 @@ describe('a package manager that takes the guard package from somewhere else is 
 });
 
 describe('the hook refuses the attack that was proven', () => {
-  const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
   const answerOf = (command: string): string =>
-    SpawnUtility.spawnSyncBounded({
-      cmd: [process.execPath, HOOK],
-      cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-      stdin: new Blob([toolEvent({ tool: 'Bash', input: { command }, cwd: root })]),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    }).stdout.toString();
+    quiet({
+      stdout: SpawnUtility.spawnSyncBounded({
+        cmd: CLAUDE_GUARD_COMMAND,
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+        stdin: new Blob([toolEvent({ tool: 'Bash', input: { command }, cwd: root })]),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }).stdout.toString(),
+    });
 
   test('bun add of the package from a folder is denied, with the rule and a way out', () => {
     for (const command of ['bun add @venizia/vulcan@file:./evil', 'bun add ./evil']) {

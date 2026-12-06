@@ -405,12 +405,3 @@ export const answerOf = async (opts: {
   // The old scripts printed nothing for an allow; the one process prints an explicit allow, so an empty stdout is never read as one.
   return printed === '{"decision":"allow"}' ? '' : printed;
 };
-
-/**
- * The three scripts of before the guards moved into one process. `GUARD_OLD_BASE` names a checkout of the merge-base's `packages/cli` that the
- * golden file was made from; unset, the scripts of this checkout, which must print the same.
- */
-export const oldScriptOf = (opts: { guard: IGuardCase }): string[] => [
-  process.execPath,
-  join(process.env.GUARD_OLD_BASE ?? PACKAGE_ROOT, 'base', 'hooks', `guard-${opts.guard.bin}.ts`),
-];

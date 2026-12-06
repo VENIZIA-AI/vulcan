@@ -66,8 +66,8 @@ const readSettingsFile = (opts: { path: string }): TSettings | undefined => {
 /** Shipped settings, the chosen slot options, the empty attribution of a project that denies agent signatures, the event log hooks, the project's hooks and `claude.settings` - what sync owns. */
 const buildManagedOverlay = (opts: {
   config: TVulcanConfigOutput;
-  /** The old guard entries to keep while the pinned package has no `guard.ts` (see `LegacyGuards`). */
-  carried: unknown[];
+  /** The pinned package has no `guard.ts` yet: the overlay holds no guard entry, and the old ones already in the settings keep running (see `LegacyGuards`). */
+  isOldPin: boolean;
 }): TSettings => {
   const hooks = (text: string): TSettings =>
     JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.config.hooksFolder }));
@@ -75,10 +75,11 @@ const buildManagedOverlay = (opts: {
     readFileSync(join(BASE_DIRECTORY, 'claude', SyncConstants.SETTINGS_FILE), 'utf8'),
   );
 
-  overlay = LegacyGuards.carry({
-    overlay: GuardWrapper.swapCommand({ settings: overlay, hooksFolder: opts.config.hooksFolder }),
-    entries: opts.carried,
-  });
+  overlay = GuardWrapper.swapCommand({ settings: overlay, hooksFolder: opts.config.hooksFolder });
+
+  if (opts.isOldPin) {
+    overlay = LegacyGuards.withoutGuard({ overlay });
+  }
 
   for (const [id, slot] of Object.entries(RuleSlots.read())) {
     const choice = opts.config.rules[id];
@@ -127,13 +128,18 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   }
 
   const previous = readSettingsFile({ path: managedPath }) ?? {};
-  // While the pinned package has no `guard.ts`, the old entries that are there keep running; they go the moment the pin moves.
+  // While the pinned package has no `guard.ts`, the old entries that are there keep running, untouched; they go the moment the pin moves. With none
+  // there (a fresh clone) the new entry is written, and it denies every call bar a repair line.
+  const hasOldEntries = LegacyGuards.entriesOf({ settings: current }).length > 0;
   const isOldPin =
+    hasOldEntries &&
     HooksFolder.hasGuard({ root: opts.root, hooksFolder: opts.config.hooksFolder }) ===
-    HooksGuardStates.NO;
-  const carried = isOldPin ? LegacyGuards.entriesOf({ settings: current }) : [];
-  const overlay = buildManagedOverlay({ config: opts.config, carried });
-  const base = ProjectSettings.removeManaged({ settings: current, managed: previous });
+      HooksGuardStates.NO;
+  const overlay = buildManagedOverlay({ config: opts.config, isOldPin });
+  const base = ProjectSettings.removeManaged({
+    settings: current,
+    managed: isOldPin ? LegacyGuards.strip({ settings: previous }) : previous,
+  });
   const merged = ProjectSettings.merge({
     base: isOldPin ? base : LegacyGuards.strip({ settings: base }),
     overlay,

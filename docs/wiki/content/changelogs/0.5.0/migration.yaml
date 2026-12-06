@@ -292,12 +292,12 @@ guard-runner:
     - '@venizia/vulcan'
   upgrade:
     steps:
-      - 'Run `bun install` (put `bun` on `PATH`), then `bun node_modules/.bin/vulcan project sync`. With `agent.hooksFolder` move the pinned release first (`bun install --cwd .agents/guard` after changing its `package.json`): until the pinned package has `base/hooks/guard.ts`, the Antigravity, Codex and omp guards deny every call except `bun install` and `bun node_modules/.bin/vulcan project sync`.'
+      - 'Run `bun install` (put `bun` on `PATH`), then `bun node_modules/.bin/vulcan project sync`. With `agent.hooksFolder` move the pinned release first (`bun install --cwd .agents/guard` after changing its `package.json`): until the pinned package has `base/hooks/guard.ts`, the Claude Code, Antigravity, Codex and omp guards deny every call except `bun install` and `bun node_modules/.bin/vulcan project sync`. Restart the Claude Code session after `sync`; it reads the hooks at start. A project whose pinned release has no `guard.ts` keeps its old three Claude Code entries until the pin moves (`sync` warns).'
       - 'If you set `VULCAN_GUARDS=off` to get past a prompt about a database write or a deploy (a line that names `kubectl apply`, `terraform apply`, `docker compose up` or a command of `guard.writes.commands`), expect the prompt again: the switch does not silence that guard any more.'
       - 'If a script or an agent sends the hook an event with no tool name or a call with no command or path, it asks (Codex: is denied) where it was allowed; fix the sender.'
   downgrade:
     steps:
-      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`. To get out of a lock-out without an install, remove the `vulcan-guards` entry from `.agents/hooks.json` (Antigravity), the entry that runs `codex-guards.ts` from `.codex/hooks.json` (Codex), or the `vulcan-guards.ts` file of omp or pi by hand.'
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`. To get out of a lock-out without an install, remove the `vulcan-guards` entry from `.agents/hooks.json` (Antigravity), the entry that runs `codex-guards.ts` from `.codex/hooks.json` (Codex), the `PreToolUse` entry of `.claude/settings.json` that runs `guard.ts` (Claude Code), or the `vulcan-guards.ts` file of omp or pi by hand. The earlier release writes its three Claude Code entries back on `sync`, and a project that has the new entry is read by it as a hook of the project and left, so remove that entry by hand first.'
   data: 'None.'
 event-type-field:
   symbols:
