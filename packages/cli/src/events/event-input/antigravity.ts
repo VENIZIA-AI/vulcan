@@ -1,4 +1,4 @@
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import { ClaudeHookEvents } from '../common/index.ts';
@@ -26,18 +26,27 @@ const FIELDS = new Map<string, Record<string, string>>([
  * carries the `conversationId`, so a child is told from its parent in the log.
  */
 export class AntigravityEvent {
+  /** The actor label of a conversation: the same short form the log writes for it, so a recipient joins to its own lines. */
+  static actorOf(opts: { id: string }): string {
+    return `antigravity:${opts.id.slice(0, ACTOR_SHORT)}`;
+  }
+
   static parse(opts: { payload: Record<string, unknown>; hookCwd: string }): IEventInput {
     const { payload } = opts;
     const conversation = text({ value: payload.conversationId });
     const session = text({ value: payload.rootConversationId }) || conversation;
     const workspaces = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
     const workspace = text({ value: workspaces[0] });
-    // An agy hook runs from the folder of the hooks file (`.agents`): with no workspace named, the project is the folder above it.
-    const root = workspace === '' ? dirname(opts.hookCwd) : workspace;
+    // An agy hook runs from the folder of the hooks file (`.agents`), so the project is the folder above it, the one whose sync wrote the entry; the first workspace
+    // (with several, it may be another project) only when the hook runs from somewhere else.
+    const root =
+      basename(opts.hookCwd) === '.agents'
+        ? dirname(opts.hookCwd)
+        : workspace === ''
+          ? opts.hookCwd
+          : workspace;
     const base = {
-      ...(conversation === ''
-        ? {}
-        : { actor: `antigravity:${conversation.slice(0, ACTOR_SHORT)}` }),
+      ...(conversation === '' ? {} : { actor: AntigravityEvent.actorOf({ id: conversation }) }),
       root,
     };
     const toolCall = payload.toolCall;
@@ -59,7 +68,11 @@ export class AntigravityEvent {
       };
     }
 
-    if (payload.hookEventName !== ClaudeHookEvents.POST_TOOL_USE) {
+    // A call agy reports as failed did not do its work: nothing is logged for it.
+    if (
+      payload.hookEventName !== ClaudeHookEvents.POST_TOOL_USE ||
+      text({ value: payload.error }) !== ''
+    ) {
       return { ...base, input: undefined };
     }
 
@@ -99,11 +112,18 @@ export class AntigravityEvent {
         toolName: tool,
         toolInput: Object.fromEntries(
           Object.entries(fields).flatMap(([from, to]) =>
-            text({ value: args[from] }) === '' ? [] : [[to, args[from]]],
+            text({ value: args[from] }) === ''
+              ? []
+              : [
+                  [
+                    to,
+                    to === 'to'
+                      ? AntigravityEvent.actorOf({ id: text({ value: args[from] }) })
+                      : args[from],
+                  ],
+                ],
           ),
         ),
-        // A call agy reports as failed did not do its work: the Claude record says so the way `EventHook` reads it.
-        ...(text({ value: payload.error }) === '' ? {} : { toolResponse: { isError: true } }),
       }),
     };
   }

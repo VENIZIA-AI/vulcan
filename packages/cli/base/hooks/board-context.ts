@@ -38,7 +38,10 @@ try {
     delete env.CLAUDE_PROJECT_DIR;
   }
 
-  env.VULCAN_ACTOR ??= parsed.actor;
+  // The adapter's actor overrides one inherited from the shell that started the agent, or a parent and its children would be written as one.
+  if (parsed.actor !== undefined) {
+    env.VULCAN_ACTOR = parsed.actor;
+  }
 
   const block = PromptContext.build({
     root: parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),

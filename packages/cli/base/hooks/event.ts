@@ -43,7 +43,11 @@ try {
     delete env.CLAUDE_PROJECT_DIR;
   }
 
-  env.VULCAN_ACTOR ??= parsed.actor;
+  // The adapter's actor overrides one inherited from the shell that started the agent, or a parent and its children would be written as one.
+  if (parsed.actor !== undefined) {
+    env.VULCAN_ACTOR = parsed.actor;
+  }
+
   // The flow fold is loaded only for a commit or a pull request, the calls that must know whether a flow is over.
   let isOver;
   let refuses;

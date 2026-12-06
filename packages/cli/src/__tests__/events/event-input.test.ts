@@ -1,6 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
+import {
+  EventActorNames,
+  EventHook,
+  EventLog,
+  EventStore,
+  SessionMark,
+  VulzLogger,
+} from '../../events/index.ts';
 import { EventInput } from '../../events/event-input/index.ts';
 import events from '../fixtures/antigravity-events-1.5.25.json';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -12,6 +19,7 @@ afterAll(removeProjects);
 const PACKAGE = join(import.meta.dir, '../../..');
 const HOOKS = join(PACKAGE, 'base', 'hooks');
 const ROOT = '/work/project';
+const CHILD = '22222222-2222-4222-8222-222222222222';
 
 /** A payload agy 1.5.25 sent, recorded and sanitized (`__ROOT__` is the project); `changes` overrides top-level fields. */
 const recorded = (opts: {
@@ -74,7 +82,6 @@ describe('EventInput maps the events of agy 1.5.25 onto the Claude record', () =
     expect(parsed?.input).toMatchObject(
       WireRecord.of({ hookEventName: 'PostToolUse', toolName: tool }),
     );
-    expect(parsed?.input?.tool_response).toBeUndefined();
 
     if (input !== undefined) {
       expect(parsed?.input?.tool_input).toMatchObject(input);
@@ -87,7 +94,7 @@ describe('EventInput maps the events of agy 1.5.25 onto the Claude record', () =
     expect(parsed?.input).toMatchObject(
       WireRecord.of({
         toolName: 'SendMessage',
-        toolInput: { message: 'a message body', to: events.sendMessage.toolCall.args.Recipient },
+        toolInput: { message: 'a message body', to: 'antigravity:11111111' },
       }),
     );
     expect(EventHook.map({ input: parsed?.input })?.type).toBe('msg-sent');
@@ -100,12 +107,12 @@ describe('EventInput maps the events of agy 1.5.25 onto the Claude record', () =
       WireRecord.of({
         hookEventName: 'SubagentStart',
         agentType: 'File Writer',
-        agentId: '8d3475ad',
+        agentId: '22222222',
       }),
     );
     expect(EventHook.map({ input: parsed?.input })).toMatchObject({
       type: 'subagent-start',
-      summary: 'File Writer 8d3475ad',
+      summary: 'File Writer 22222222',
     });
   });
 
@@ -115,25 +122,45 @@ describe('EventInput maps the events of agy 1.5.25 onto the Claude record', () =
     expect(parse({ name: 'stop' })?.root).toBe(ROOT);
   });
 
-  test('a call agy reports as failed carries the failure the way EventHook reads it', () => {
-    const parsed = parse({ name: 'runCommand', changes: { error: 'exit status 1' } });
+  test.each(['runCommand', 'writeFile', 'sendMessage', 'invokeSubagent'] as const)(
+    'a %s agy reports as failed logs nothing',
+    (name) => {
+      expect(parse({ name, changes: { error: 'exit status 1' } })?.input).toBeUndefined();
+    },
+  );
 
-    expect(parsed?.input?.tool_response).toEqual(WireRecord.of({ isError: true }));
+  test('a recipient joins to its own lines: antigravity: and the start of its id', () => {
+    expect(parse({ name: 'sendMessage' })?.input?.tool_input).toMatchObject({
+      to: `antigravity:${events.sendMessage.rootConversationId.slice(0, 8)}`,
+    });
   });
 
   test("a child's event belongs to its parent's session and is written by the child", () => {
-    const child = '8d3475ad-4b54-4841-87ff-9b8e0990aeb0';
-    const parsed = parse({ name: 'writeFile', changes: { conversationId: child } });
+    const parsed = parse({ name: 'writeFile', changes: { conversationId: CHILD } });
 
     expect(parsed?.input?.session_id).toBe(events.writeFile.rootConversationId);
-    expect(parsed?.actor).toBe('antigravity:8d3475ad');
+    expect(parsed?.actor).toBe('antigravity:22222222');
   });
 
-  test('a Cwd the call names is where it ran; with no workspace the project is the folder above the hooks file', () => {
-    const run = parse({ name: 'runCommand', changes: { workspacePaths: [] } });
+  test('a Cwd the call names is where it ran', () => {
+    const base = events.runCommand;
+    const withCwd = EventInput.parse({
+      agent: 'antigravity',
+      text: JSON.stringify({
+        ...base,
+        toolCall: { ...base.toolCall, args: { ...base.toolCall.args, Cwd: `${ROOT}/sub` } },
+      }).replaceAll('__ROOT__', ROOT),
+      hookCwd: join(ROOT, '.agents'),
+    });
 
-    expect(run?.root).toBe(ROOT);
-    expect(run?.input?.cwd).toBe(ROOT);
+    expect(withCwd?.input?.cwd).toBe(`${ROOT}/sub`);
+    expect(withCwd?.root).toBe(ROOT);
+  });
+
+  test('the project is the folder above the hooks file, not a workspace that may be another project', () => {
+    const parsed = parse({ name: 'runCommand', changes: { workspacePaths: ['/other', ROOT] } });
+
+    expect(parsed?.root).toBe(ROOT);
   });
 
   test('what a tool wrote or said is never in the record', () => {
@@ -149,14 +176,24 @@ describe('EventInput.render', () => {
     hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'a line' },
   };
 
-  test('Claude Code gets the JSON block; Antigravity gets the text', () => {
+  test('Claude Code gets the JSON block; Antigravity gets the injectSteps object its hooks documentation names', () => {
     expect(EventInput.render({ agent: 'claude', block })).toBe(JSON.stringify(block));
-    expect(EventInput.render({ agent: 'antigravity', block })).toBe('a line');
+    expect(JSON.parse(EventInput.render({ agent: 'antigravity', block }))).toEqual({
+      injectSteps: [{ systemMessage: { systemMessage: 'a line' } }],
+    });
+  });
+});
+
+describe('the actor of an agy session', () => {
+  test('is no name: no card on the board for a session or a child agent', () => {
+    expect(EventActorNames.isNamed({ actor: 'antigravity:11111111' })).toBe(false);
+    expect(EventActorNames.isNamed({ actor: 'claude:11111111' })).toBe(false);
+    expect(EventActorNames.isNamed({ actor: 'forge' })).toBe(true);
   });
 });
 
 describe('the hooks run for Antigravity', () => {
-  const project = (): string => {
+  const project = (opts: { git?: boolean } = {}): string => {
     const root = createProject({
       files: {
         '.agents/local/vulcan.manifest.json': JSON.stringify({
@@ -176,11 +213,30 @@ describe('the hooks run for Antigravity', () => {
           actor: 'a',
           source: 'cli',
           flowId: 'VULZ-ACME-1',
-          session: 'x',
+          session: events.runCommand.rootConversationId,
           steps: [{ text: 'Token', done: false }],
         }),
       ],
     });
+
+    if (opts.git === true) {
+      for (const args of [
+        ['init', '-q'],
+        [
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@example.com',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '-m',
+          'first',
+        ],
+      ]) {
+        Bun.spawnSync({ cmd: ['git', ...args], cwd: root, env: hermeticEnv() });
+      }
+    }
 
     return root;
   };
@@ -251,7 +307,7 @@ describe('the hooks run for Antigravity', () => {
     expect(types).not.toContain('session-stop');
   });
 
-  test('board-context.ts antigravity prints the flow line as plain text at SessionStart', () => {
+  test('board-context.ts antigravity prints the flow line as the injectSteps JSON agy reads, at SessionStart', () => {
     const root = project();
     const result = run({
       script: 'board-context.ts',
@@ -262,8 +318,15 @@ describe('the hooks run for Antigravity', () => {
     });
 
     expect(result.code).toBe(0);
-    expect(result.out).toContain('Board status written by agents');
-    expect(result.out.trim().startsWith('{')).toBe(false);
+    expect(JSON.parse(result.out)).toMatchObject({
+      injectSteps: [
+        {
+          systemMessage: {
+            systemMessage: expect.stringContaining('Board status written by agents'),
+          },
+        },
+      ],
+    });
   });
 
   test('an unknown agent or text that is not JSON passes with a note and logs nothing', () => {
@@ -274,5 +337,76 @@ describe('the hooks run for Antigravity', () => {
     expect([unknown.code, junk.code]).toEqual([0, 0]);
     expect(unknown.error).toContain("unknown agent 'nobody'");
     expect(junk.error).toContain('unreadable input');
+  });
+
+  const commit = (root: string, changes: Record<string, unknown> = {}) => {
+    const base = events.runCommand;
+
+    return JSON.stringify({
+      ...base,
+      ...changes,
+      toolCall: { ...base.toolCall, args: { CommandLine: 'git commit --allow-empty -m x' } },
+    }).replaceAll('__ROOT__', root);
+  };
+
+  test('a git commit through run_command is logged as a commit on the flow of the session', () => {
+    const root = project({ git: true });
+
+    expect(
+      run({ script: 'event.ts', args: ['antigravity'], root, stdin: commit(root) }),
+    ).toMatchObject({ code: 0, error: '' });
+
+    const commits = EventStore.readAll({ root, since: 0 }).events.filter(
+      (event) => event.type === 'commit',
+    );
+
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.flowId).toBe('VULZ-ACME-1');
+    expect(commits[0]?.actor).toMatch(/^antigravity:/);
+  });
+
+  test('a git commit that agy reports as failed logs nothing', () => {
+    const root = project({ git: true });
+
+    run({
+      script: 'event.ts',
+      args: ['antigravity'],
+      root,
+      stdin: commit(root, { error: 'exit status 1' }),
+    });
+
+    expect(
+      EventStore.readAll({ root, since: 0 }).events.filter((event) => event.type === 'commit'),
+    ).toHaveLength(0);
+  });
+
+  test("a child's write_file marks the session of its parent, not its own", () => {
+    const root = project();
+    const stdin = recorded({ name: 'writeFile', root, changes: { conversationId: CHILD } });
+
+    run({ script: 'event.ts', args: ['antigravity'], root, stdin });
+
+    const parent = events.writeFile.rootConversationId;
+
+    expect(SessionMark.read({ root, folder: '.own-edits', actor: parent })).toBeNumber();
+    expect(SessionMark.read({ root, folder: '.own-edits', actor: CHILD })).toBeUndefined();
+  });
+
+  test('a VULCAN_ACTOR the shell of agy inherited does not rename the session', () => {
+    const root = project();
+
+    run({
+      script: 'event.ts',
+      args: ['antigravity'],
+      root,
+      stdin: recorded({ name: 'sessionStart', root }),
+      env: { VULCAN_ACTOR: 'forge' },
+    });
+
+    const logged = EventStore.readAll({ root, since: 0 }).events.filter(
+      (event) => event.type === 'session-start',
+    );
+
+    expect(logged.map((event) => event.actor)).toEqual(['antigravity:11111111']);
   });
 });

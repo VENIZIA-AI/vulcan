@@ -1,5 +1,10 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+
+afterAll(removeProjects);
 import { EVENTS_HOOK_NAME, GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 
 const entriesOf = (text: string): Record<string, Record<string, unknown>> => JSON.parse(text);
@@ -105,5 +110,97 @@ describe('the events entry of the Antigravity hooks file', () => {
     );
 
     expect(text).toContain('.agents/guard');
+  });
+
+  test('the file with both keys has no problem for agy', () => {
+    expect(GuardHook.problems({ text: merged({ hasEvents: true }).text })).toEqual([]);
+  });
+
+  test('a flat PreInvocation that is a matcher group, and a grouped PostToolUse that is flat, are problems', () => {
+    const problems = GuardHook.problems({
+      text: JSON.stringify({
+        [GUARD_HOOK_NAME]: {},
+        mine: {
+          PreInvocation: [{ matcher: '*', hooks: [] }],
+          PostToolUse: [{ type: 'command', command: 'true' }],
+        },
+      }),
+    });
+
+    expect(problems).toHaveLength(2);
+    expect(problems.join()).toContain('PreInvocation[0]');
+    expect(problems.join()).toContain('PostToolUse[0]');
+  });
+});
+
+const BUN_DIR = dirname(process.execPath);
+
+describe('the events wrapper fails open', () => {
+  const commands = (): string[] => {
+    const entry = entriesOf(merged({ hasEvents: true }).text)[EVENTS_HOOK_NAME] ?? {};
+    const found: string[] = [];
+
+    JSON.stringify(entry, (_key, value) => {
+      if (typeof value === 'object' && value !== null && 'command' in value) {
+        found.push(String(value.command));
+      }
+
+      return value;
+    });
+
+    return found;
+  };
+
+  const runIn = (opts: { command: string; withPackage: boolean; path: string }) => {
+    const hooks = 'node_modules/@venizia/vulcan/base/hooks';
+    const root = createProject({
+      files: opts.withPackage
+        ? {
+            [`${hooks}/event.ts`]: 'process.exit(3);',
+            [`${hooks}/board-context.ts`]: 'process.exit(3);',
+          }
+        : {},
+    });
+    const agents = join(root, '.agents');
+
+    mkdirSync(agents, { recursive: true });
+
+    const result = Bun.spawnSync({
+      cmd: ['sh', '-c', opts.command],
+      cwd: agents,
+      env: { PATH: opts.path },
+      stdin: new TextEncoder().encode('{}'),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    return { code: result.exitCode, out: result.stdout.toString() };
+  };
+
+  test('with the package missing: exit 0 and no output', () => {
+    for (const command of commands()) {
+      expect(runIn({ command, withPackage: false, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
+        code: 0,
+        out: '',
+      });
+    }
+  });
+
+  test('with bun missing from the path: exit 0 and no output', () => {
+    for (const command of commands()) {
+      expect(runIn({ command, withPackage: true, path: '/usr/bin:/bin' })).toEqual({
+        code: 0,
+        out: '',
+      });
+    }
+  });
+
+  test('with a script that crashes: exit 0 and no output', () => {
+    for (const command of commands()) {
+      expect(runIn({ command, withPackage: true, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
+        code: 0,
+        out: '',
+      });
+    }
   });
 });

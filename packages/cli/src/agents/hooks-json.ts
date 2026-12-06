@@ -12,7 +12,7 @@ export const GUARD_HOOK_NAME = 'vulcan-guards';
 export const EVENTS_HOOK_NAME = 'vulcan-events';
 /** Both keys VULCAN writes: a hooks file is checked, and cleaned, for each. */
 const OWN_KEYS: readonly string[] = [GUARD_HOOK_NAME, EVENTS_HOOK_NAME];
-/** The shell a hook of this entry runs: fail open, since a missing package or bun must never hold the agent. */
+/** Seconds agy waits for an events hook; it kills the hook after that and goes on. */
 const EVENT_TIMEOUT = 5;
 
 /**
@@ -22,9 +22,17 @@ const GUARD_MATCHER = '.*';
 
 /**
  * The events whose hooks Antigravity reads as a flat list of command hooks, not as matcher groups: a group there makes agy
- * ignore the whole hooks file without a word (seen on agy 1.5.25: "SessionStart[0]: command hook must specify 'command'").
+ * ignore the whole hooks file without a word (seen on agy 1.5.25: "SessionStart[0]: command hook must specify 'command'"; the others of the list are
+ * flat by agy's own hooks documentation, in its binary, and were not probed).
  */
-const FLAT_EVENTS: ReadonlySet<string> = new Set(['SessionStart', 'Stop']);
+const FLAT_EVENTS: ReadonlySet<string> = new Set([
+  'SessionStart',
+  'Stop',
+  'PreInvocation',
+  'PostInvocation',
+]);
+/** The events agy's own hooks documentation gives as matcher groups (`{ matcher, hooks: [...] }`). */
+const GROUPED_EVENTS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse']);
 
 const ASK_ON_CRASH = JSON.stringify({
   decision: 'ask',
@@ -108,7 +116,8 @@ const eventCommand = (opts: { script: string; hooksFolder: string | undefined })
 
 /**
  * What the events entry holds: `SessionStart` (a flat list of command hooks, as agy reads it) logs the start and adds the board line, and `PostToolUse`
- * (a matcher group) logs a message, a child agent and the shell and file tools. `UserPromptSubmit`, `Stop` and the subagent events never fire in print mode, so none is wired.
+ * (a matcher group) logs a message, a child agent and the shell and file tools. `UserPromptSubmit` and the subagent events never fired in the
+ * probe runs, and `Stop` fires but not on every run, so none is wired and nothing depends on one. Whether agy shows the board line to the model is not yet confirmed in a live run.
  */
 const eventsEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
   const hook = (script: string): Record<string, unknown> => ({
@@ -144,6 +153,19 @@ const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
   }
 };
 
+/** A flat handler: a record with a `command` that is not empty. */
+const isCommandHook = (opts: { item: unknown }): boolean =>
+  RecordValue.isRecord(opts.item) &&
+  typeof opts.item.command === 'string' &&
+  opts.item.command !== '';
+
+/** A matcher group: a `matcher` string and a `hooks` list of command hooks. */
+const isHookGroup = (opts: { item: unknown }): boolean =>
+  RecordValue.isRecord(opts.item) &&
+  typeof opts.item.matcher === 'string' &&
+  Array.isArray(opts.item.hooks) &&
+  opts.item.hooks.every((hook) => isCommandHook({ item: hook }));
+
 /** Why Antigravity would ignore the whole file, one line per bad entry; empty when every entry it reads is well formed. */
 const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly string[] }): string[] =>
   Object.entries(opts.hooks).flatMap(([name, events]) => {
@@ -151,12 +173,12 @@ const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly stri
       return [];
     }
 
-    return [...FLAT_EVENTS].flatMap((event) => {
+    const flat = [...FLAT_EVENTS].flatMap((event) => {
       const items = events[event];
 
       return Array.isArray(items)
         ? items.flatMap((item, index) =>
-            RecordValue.isRecord(item) && typeof item.command === 'string' && item.command !== ''
+            isCommandHook({ item })
               ? []
               : [
                   `invalid hook "${name}": ${event}[${index}]: command hook must specify 'command' (${event} is a flat list of command hooks, not a matcher group)`,
@@ -164,6 +186,21 @@ const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly stri
           )
         : [];
     });
+    const grouped = [...GROUPED_EVENTS].flatMap((event) => {
+      const items = events[event];
+
+      return Array.isArray(items)
+        ? items.flatMap((item, index) =>
+            isHookGroup({ item })
+              ? []
+              : [
+                  `invalid hook "${name}": ${event}[${index}]: a matcher group needs a 'matcher' and a 'hooks' list of command hooks (${event} is grouped)`,
+                ],
+          )
+        : [];
+    });
+
+    return [...flat, ...grouped];
   });
 
 type THooksMerge =
@@ -171,7 +208,7 @@ type THooksMerge =
   | { ok: false; reason: string };
 
 export class GuardHook {
-  /** The hooks file with VULCAN's entry in it, every other hook as the user wrote it. */
+  /** The hooks file with VULCAN's entries in it, every other hook as the user wrote it and in its order; a rewritten file puts `vulcan-guards` and `vulcan-events` after them. */
   static merge(opts: {
     text: string | undefined;
     hooksFolder?: string | undefined;
