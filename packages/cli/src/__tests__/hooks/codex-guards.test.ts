@@ -5,6 +5,7 @@ import { CodexHooks } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -189,12 +190,12 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     return file.hooks.PreToolUse[0]?.hooks[0]?.command ?? '';
   };
 
-  const runWrapper = (opts: { root: string; stdin: string }) => {
+  const runWrapper = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
     const result = SpawnUtility.spawnSyncBounded({
       cmd: ['/bin/sh', '-c', commandOf()],
       cwd: opts.root,
       // No git repository above the project, so the project is the working directory.
-      env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(opts.root) },
+      env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(opts.root), ...opts.env },
       stdin: new Blob([opts.stdin]),
       stdout: 'pipe',
       stderr: 'pipe',
@@ -238,13 +239,90 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     expect(decisionOf(JSON.parse(result.stdout))).toBe('deny');
   });
 
-  test('with no package it prints nothing, says so on stderr and exits 0', () => {
+  /** A PATH with bun taken out and the tools the wrapper itself uses kept. */
+  const pathWithoutBun = (opts: { root: string }): string => {
+    const directory = join(opts.root, 'tools');
+
+    mkdirSync(directory, { recursive: true });
+
+    for (const tool of ['cat', 'grep', 'sed', 'env', 'git']) {
+      const found = Bun.which(tool);
+
+      if (found !== null) {
+        symlinkSync(found, join(directory, tool));
+      }
+    }
+
+    return directory;
+  };
+
+  /** The package folder is there and the guard script is not: a VULCAN that predates this adapter. */
+  const hollowProject = (): string => {
     const root = createProject({ files: { 'package.json': '{}' } });
-    const result = runWrapper({ root, stdin: eventOf({ root, tool: 'Bash', command: 'ls' }) });
+
+    mkdirSync(join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks'), {
+      recursive: true,
+    });
+
+    return root;
+  };
+
+  const lineOf = (opts: { root: string; line: string; tool?: string }): string =>
+    eventOf({ root: opts.root, tool: opts.tool ?? 'Bash', command: opts.line });
+
+  test('with no package it denies, naming what to do, and exits 0', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+    const result = runWrapper({ root, stdin: lineOf({ root, line: 'ls' }) });
 
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('the guards cannot run');
+    expect(decisionOf(JSON.parse(result.stdout))).toBe('deny');
+    expect(result.stdout).toContain('bun install');
+    expect(result.stdout).toContain('PATH');
+    expect(result.stdout).toContain('codex-guards.ts');
+  });
+
+  test('with no package only a repair line for the shell tool passes', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+
+    for (const line of REPAIRS) {
+      expect(runWrapper({ root, stdin: lineOf({ root, line }) }).stdout, line).toBe('');
+    }
+
+    for (const line of [...NOT_REPAIRS, 'bun install; echo x']) {
+      expect(
+        decisionOf(JSON.parse(runWrapper({ root, stdin: lineOf({ root, line }) }).stdout)),
+        line,
+      ).toBe('deny');
+    }
+
+    expect(
+      decisionOf(
+        JSON.parse(
+          runWrapper({ root, stdin: lineOf({ root, line: 'bun install', tool: 'apply_patch' }) })
+            .stdout,
+        ),
+      ),
+    ).toBe('deny');
+    expect(decisionOf(JSON.parse(runWrapper({ root, stdin: 'not json' }).stdout))).toBe('deny');
+  });
+
+  test('the package present and its guard script gone denies, and a repair line passes', () => {
+    const root = hollowProject();
+
+    expect(
+      decisionOf(JSON.parse(runWrapper({ root, stdin: lineOf({ root, line: 'ls' }) }).stdout)),
+    ).toBe('deny');
+    expect(runWrapper({ root, stdin: lineOf({ root, line: 'bun install' }) }).stdout).toBe('');
+  });
+
+  test('bun missing from PATH denies a line and passes a repair line', () => {
+    const root = installedProject();
+    const env = { PATH: pathWithoutBun({ root }) };
+
+    expect(
+      decisionOf(JSON.parse(runWrapper({ root, env, stdin: lineOf({ root, line: 'ls' }) }).stdout)),
+    ).toBe('deny');
+    expect(runWrapper({ root, env, stdin: lineOf({ root, line: 'bun install' }) }).stdout).toBe('');
   });
 
   test('an adapter that started and crashed is a deny, because Codex cannot ask', () => {

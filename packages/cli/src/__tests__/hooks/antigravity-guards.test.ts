@@ -5,6 +5,7 @@ import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -207,13 +208,99 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     expect(JSON.parse(result.stdout).decision).toBe('deny');
   });
 
-  test('with no package it allows, says so on stderr, and exits 0', () => {
+  /** A PATH with bun taken out and the tools the wrapper itself uses kept. */
+  const pathWithoutBun = (opts: { root: string }): string => {
+    const directory = join(opts.root, 'tools');
+
+    mkdirSync(directory, { recursive: true });
+
+    for (const tool of ['cat', 'grep', 'sed', 'env']) {
+      const found = Bun.which(tool);
+
+      if (found !== null) {
+        symlinkSync(found, join(directory, tool));
+      }
+    }
+
+    return directory;
+  };
+
+  /** The package folder is there and the guard script is not: a VULCAN that predates this adapter. */
+  const hollowProject = (): string => {
     const root = createProject({ files: { 'package.json': '{}' } });
-    const result = runWrapper({ root, stdin: eventOf({ root, name: 'run_command', args: {} }) });
+
+    mkdirSync(join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks'), {
+      recursive: true,
+    });
+
+    return root;
+  };
+
+  const lineOf = (opts: { root: string; line: string; name?: string }): string =>
+    eventOf({
+      root: opts.root,
+      name: opts.name ?? 'run_command',
+      args: { CommandLine: opts.line },
+    });
+
+  test('with no package it denies, naming what to do, and exits 0', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+    const result = runWrapper({ root, stdin: lineOf({ root, line: 'ls' }) });
+    const answer = JSON.parse(result.stdout);
 
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ decision: 'allow' });
-    expect(result.stderr).toContain('the guards cannot run');
+    expect(answer.decision).toBe('deny');
+    expect(answer.reason).toContain('bun install');
+    expect(answer.reason).toContain('PATH');
+    expect(answer.reason).toContain('vulcan-guards');
+  });
+
+  test('with no package only a repair line for the shell tool passes', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+
+    for (const line of REPAIRS) {
+      expect(JSON.parse(runWrapper({ root, stdin: lineOf({ root, line }) }).stdout), line).toEqual({
+        decision: 'allow',
+      });
+    }
+
+    for (const line of [...NOT_REPAIRS, 'bun install; echo x']) {
+      expect(
+        JSON.parse(runWrapper({ root, stdin: lineOf({ root, line }) }).stdout).decision,
+        line,
+      ).toBe('deny');
+    }
+
+    expect(
+      JSON.parse(
+        runWrapper({ root, stdin: lineOf({ root, line: 'bun install', name: 'write_to_file' }) })
+          .stdout,
+      ).decision,
+    ).toBe('deny');
+    expect(JSON.parse(runWrapper({ root, stdin: 'not json' }).stdout).decision).toBe('deny');
+  });
+
+  test('the package present and its guard script gone denies, and a repair line passes', () => {
+    const root = hollowProject();
+
+    expect(
+      JSON.parse(runWrapper({ root, stdin: lineOf({ root, line: 'ls' }) }).stdout).decision,
+    ).toBe('deny');
+    expect(
+      JSON.parse(runWrapper({ root, stdin: lineOf({ root, line: 'bun install' }) }).stdout),
+    ).toEqual({ decision: 'allow' });
+  });
+
+  test('bun missing from PATH denies a line and passes a repair line', () => {
+    const root = installedProject();
+    const env = { PATH: pathWithoutBun({ root }) };
+
+    expect(
+      JSON.parse(runWrapper({ root, env, stdin: lineOf({ root, line: 'ls' }) }).stdout).decision,
+    ).toBe('deny');
+    expect(
+      JSON.parse(runWrapper({ root, env, stdin: lineOf({ root, line: 'bun install' }) }).stdout),
+    ).toEqual({ decision: 'allow' });
   });
 
   test('a .env and a bunfig.toml in the folder of the hooks file do not reach the adapter', () => {
