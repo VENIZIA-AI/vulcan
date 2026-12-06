@@ -36,6 +36,8 @@ export interface IManifestHookInput {
   filePath: string | undefined;
   command: string | undefined;
   cwd: string | undefined;
+  /** The session of the call, when the host sends one. */
+  sessionId?: string | undefined;
 }
 
 /** One thing a guard found: how to answer (`ask` or `deny`), the rule it enforces, and what the command does. */

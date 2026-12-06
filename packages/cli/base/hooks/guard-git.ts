@@ -25,108 +25,24 @@ if (process.env.VULCAN_GUARDS === 'off') {
 const text = await Bun.stdin.text();
 
 try {
-  const { GuardDecisions } = await import('../../src/hooks/common/index.ts');
   const { HookDecision } = await import('../../src/hooks/decision.ts');
-  const { GitGuard } = await import('../../src/hooks/guard-git.ts');
-  const { FlowGuard } = await import('../../src/hooks/flow-guard.ts');
-  const { PackageSwap } = await import('../../src/hooks/package-swap.ts');
-  const { RunnerGuard } = await import('../../src/hooks/guard-runner.ts');
+  const { GitVerdict } = await import('../../src/hooks/guard-pipeline/git-verdict.ts');
   const { WriteGuard } = await import('../../src/hooks/guard-writes.ts');
   const { ProjectGuards } = await import('../../src/hooks/project-guards.ts');
   const hookCommand = WriteGuard.parseHookCommand({ text });
   const cwd = hookCommand?.cwd ?? process.cwd();
   const root = process.env.CLAUDE_PROJECT_DIR ?? cwd;
   const policy = ProjectGuards.readPolicy({ root });
-  // V-P-13 exists only in a project that logs events, and only for a line that names git, gh or glab: a project with the log
-  // off never loads the events module or the flow fold, and a rule that cannot load is no hit, never an ask.
-  let flowHits: Awaited<ReturnType<typeof GitGuard.inspect>> = [];
+  const outcome = await GitVerdict.of({ call: hookCommand, root, policy, env: process.env });
 
-  if (hookCommand && /\b(git|gh|glab)\b/.test(hookCommand.command)) {
-    try {
-      const { EventSettings } = await import('../../src/events/settings.ts');
-
-      if (EventSettings.read({ root }).log) {
-        const state = await import('../../src/events/flow-state.ts');
-
-        flowHits = FlowGuard.inspect({
-          root,
-          command: hookCommand.command,
-          cwd,
-          sessionId: hookCommand.sessionId,
-          env: process.env,
-          isOver: state.FlowState.isOver,
-        });
-      }
-      // eslint-disable-next-line @venizia/no-silent-catch -- a flow rule that cannot load is no hit, never an ask (V-P-13 is advisory); the hook speaks only its protocol
-    } catch {
-      flowHits = [];
-    }
-  }
-
-  const hits = hookCommand
-    ? [
-        ...GitGuard.inspect({ command: hookCommand.command, cwd, askPush: policy.askPush }),
-        ...flowHits,
-        ...RunnerGuard.inspect({ command: hookCommand.command, cwd, allow: policy.runnersAllow }),
-        ...PackageSwap.inspectCommand({ command: hookCommand.command, cwd }),
-      ]
-    : [
-        {
-          rule: 'V-W-01',
-          message: 'the hook input could not be read, so the command was not checked',
-          decision: GuardDecisions.ASK,
-          fix: undefined,
-        },
-      ];
-
-  if (hits.length > 0) {
-    const denied = hits.some((hit) => hit.decision === GuardDecisions.DENY);
-    // A project that sets guard.asks to deny refuses what would ask a human, with the owner to hand it to.
-    const isHeld = !denied && policy.asks === GuardDecisions.DENY;
-    // A denial the agent can repair says how; one that is the owner's to decide is handed to the owner.
-    const fixes = [
-      ...new Set(
-        hits.flatMap((hit) =>
-          hit.decision === GuardDecisions.DENY && hit.fix !== undefined ? [hit.fix] : [],
-        ),
-      ),
-    ];
-    const isOwners = hits.some(
-      (hit) => hit.decision === GuardDecisions.DENY && hit.fix === undefined,
-    );
-
+  if (outcome) {
     console.log(
       JSON.stringify(
         HookDecision.buildTool({
           asks: policy.asks,
           asksNote: policy.asksNote,
-          decision: denied || isHeld ? GuardDecisions.DENY : GuardDecisions.ASK,
-          reason: [
-            denied
-              ? 'This command is refused by the base rules:'
-              : isHeld
-                ? 'This command needs a human to confirm, and every ask is denied here:'
-                : 'This command needs a human to confirm:',
-            ...hits.map((hit) => `  - ${hit.rule}: ${hit.message}`),
-            '',
-            ...(denied
-              ? [
-                  ...(fixes.length > 0
-                    ? [`Nothing was run. Write it again: ${fixes.join('; ')}.`]
-                    : []),
-                  ...(isOwners || fixes.length === 0
-                    ? [
-                        'Hand the exact command to the owner instead (V-W-06); VULCAN_GUARDS=off switches the guards off for a session.',
-                      ]
-                    : []),
-                ]
-              : isHeld
-                ? [
-                    'Nothing was run. Hand the exact command to the owner instead (V-W-06).',
-                    ...(policy.asksNote === undefined ? [] : [policy.asksNote]),
-                  ]
-                : ['Confirm only if the owner asked for exactly this.']),
-          ],
+          decision: outcome.decision,
+          reason: [outcome.reason],
         }),
       ),
     );

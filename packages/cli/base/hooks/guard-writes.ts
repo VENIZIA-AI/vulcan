@@ -14,26 +14,23 @@
 export {};
 
 try {
+  const { HookDecision } = await import('../../src/hooks/decision.ts');
+  const { WriteVerdict } = await import('../../src/hooks/guard-pipeline/write-verdict.ts');
   const { WriteGuard } = await import('../../src/hooks/guard-writes.ts');
   const { ProjectGuards } = await import('../../src/hooks/project-guards.ts');
   const stdin = await Bun.stdin.text();
   const hookCommand = WriteGuard.parseHookCommand({ text: stdin });
   const cwd = hookCommand?.cwd ?? process.cwd();
   const root = process.env.CLAUDE_PROJECT_DIR ?? cwd;
-  const policy = ProjectGuards.readPolicy({ root });
-  const hits = hookCommand
-    ? WriteGuard.inspectCommand({ command: hookCommand.command, extra: policy.commands })
-    : [
-        {
-          rule: 'V-W-02',
-          message: 'the hook input could not be read, so the command was not checked',
-        },
-      ];
+  const outcome = WriteVerdict.of({
+    call: hookCommand,
+    policy: ProjectGuards.readPolicy({ root }),
+  });
 
-  if (hits.length > 0) {
+  if (outcome) {
     console.log(
       JSON.stringify(
-        WriteGuard.buildDecision({ hits, asks: policy.asks, asksNote: policy.asksNote }),
+        HookDecision.buildTool({ decision: outcome.decision, reason: [outcome.reason] }),
       ),
     );
   }
