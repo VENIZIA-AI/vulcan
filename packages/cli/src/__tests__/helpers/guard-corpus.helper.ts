@@ -400,7 +400,10 @@ export const answerOf = async (opts: {
 
   await child.exited;
 
-  return stdout.trim().replaceAll(opts.root, '__ROOT__');
+  const printed = stdout.trim().replaceAll(opts.root, '__ROOT__');
+
+  // The old scripts printed nothing for an allow; the one process prints an explicit allow, so an empty stdout is never read as one.
+  return printed === '{"decision":"allow"}' ? '' : printed;
 };
 
 /**

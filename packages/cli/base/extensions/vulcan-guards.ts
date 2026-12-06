@@ -50,14 +50,18 @@ interface IHost {
 }
 
 interface IAnswer {
-  kind: string;
+  decision: string;
   reason: string;
 }
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
 const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
-const TIMEOUT_MS = 30_000;
+const CAP_MS = 30_000;
+/** The deadline of the guard process; `VULCAN_GUARD_DEADLINE_MS`, a positive integer, may only shorten it (a timeout denies the call). */
+const TIMEOUT_MS = /^[1-9][0-9]*$/.test(process.env.VULCAN_GUARD_DEADLINE_MS ?? '')
+  ? Math.min(Number(process.env.VULCAN_GUARD_DEADLINE_MS), CAP_MS)
+  : CAP_MS;
 
 /** The variables a guard does not inherit: a copy of `src/hooks/loader-environment.ts` (this file imports only node: modules); a test holds them equal. */
 class LoaderNames {
@@ -188,27 +192,22 @@ const claudeEventOf = (opts: {
   return undefined;
 };
 
-/** The decision in the process's stdout (`hookSpecificOutput.permissionDecision`), allow when it printed none, or `undefined` when it printed something that is not an answer. */
+/** The decision in the process's stdout: `{"decision":"allow"}` or `hookSpecificOutput.permissionDecision` of `deny` or `ask`; `undefined` for anything else (empty output included), which is tier 1. */
 const answerOf = (opts: { stdout: string }): IAnswer | undefined => {
-  if (opts.stdout.trim() === '') {
-    return { kind: Answers.ALLOW, reason: '' };
-  }
-
-  if (!opts.stdout.startsWith('{')) {
-    return undefined;
-  }
-
   try {
     const parsed: unknown = JSON.parse(opts.stdout);
+
+    if (isRecord(parsed) && parsed.decision === Answers.ALLOW) {
+      return { decision: Answers.ALLOW, reason: '' };
+    }
+
     const output = isRecord(parsed) ? parsed.hookSpecificOutput : undefined;
     const decision = isRecord(output) ? output.permissionDecision : undefined;
     const reason = isRecord(output) ? output.permissionDecisionReason : undefined;
 
-    if (decision === Answers.DENY || decision === Answers.ASK) {
-      return { kind: decision, reason: typeof reason === 'string' ? reason : '' };
-    }
-
-    return { kind: Answers.ALLOW, reason: '' };
+    return decision === Answers.DENY || decision === Answers.ASK
+      ? { decision, reason: typeof reason === 'string' ? reason : '' }
+      : undefined;
     // eslint-disable-next-line @venizia/no-silent-catch -- an answer that is not JSON is the caller's tier 1 case; a guard speaks only its protocol
   } catch {
     return undefined;
@@ -225,8 +224,8 @@ const unavailableOf = (opts: {
   const isRepair = opts.tool === Tools.BASH && typeof command === 'string' && REPAIR.test(command);
 
   return isRepair
-    ? { kind: Answers.ALLOW, reason: '' }
-    : { kind: Answers.DENY, reason: `VULCAN guards unavailable: ${opts.why}` };
+    ? { decision: Answers.ALLOW, reason: '' }
+    : { decision: Answers.DENY, reason: `VULCAN guards unavailable: ${opts.why}` };
 };
 
 /** What the guards say about one tool call: `deny`, `ask` (the owner decides) or `allow`. */
@@ -235,7 +234,7 @@ const verdictOf = (opts: { event: IToolEvent; cwd: string }): IAnswer => {
   const root = rootOf({ cwd: opts.cwd });
 
   if (![Tools.BASH, Tools.WRITE, Tools.EDIT].includes(event.toolName)) {
-    return { kind: Answers.ALLOW, reason: '' };
+    return { decision: Answers.ALLOW, reason: '' };
   }
 
   const claudeEvent = claudeEventOf({ event, root });
@@ -244,8 +243,8 @@ const verdictOf = (opts: { event: IToolEvent; cwd: string }): IAnswer => {
     const reason = `VULCAN guard could not read the ${event.toolName === Tools.BASH ? 'command' : 'path'} of this ${event.toolName} call, so it was not checked (the tool's arguments may have changed). Confirm only if the owner asked for exactly this.`;
 
     return isHeldIn({ root })
-      ? { kind: Answers.DENY, reason: `${reason}\n\n${HELD_ASK}` }
-      : { kind: Answers.ASK, reason };
+      ? { decision: Answers.DENY, reason: `${reason}\n\n${HELD_ASK}` }
+      : { decision: Answers.ASK, reason };
   }
 
   const script = join(root, HOOKS_DIRECTORY, 'guard.ts');
@@ -314,10 +313,12 @@ export default function vulcanGuards(host: IHost): void {
   host.on('tool_call', async (event, context) => {
     const verdict = verdictOf({ event, cwd: context.cwd });
 
-    if (verdict.kind === Answers.DENY) {
+    if (verdict.decision === Answers.DENY) {
       return { block: true, reason: verdict.reason };
     }
 
-    return verdict.kind === Answers.ASK ? askOwner({ context, reason: verdict.reason }) : undefined;
+    return verdict.decision === Answers.ASK
+      ? askOwner({ context, reason: verdict.reason })
+      : undefined;
   });
 }

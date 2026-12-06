@@ -25,6 +25,8 @@ const decisionOf = (answer: IAnswer): string | undefined =>
 const reasonOf = (answer: IAnswer): string | undefined =>
   answer.reason ?? answer.hookSpecificOutput?.permissionDecisionReason;
 const FILE_PATH = 'file_path';
+/** What `guard.ts` prints for an allow, on every agent. */
+const ALLOW = '{"decision":"allow"}';
 const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard.ts');
 const AGENTS_OF_THE_BIN = ['claude', 'antigravity', 'codex', 'omp'];
 
@@ -192,7 +194,7 @@ describe('the one guard process for the other agents', () => {
     expect(decisionOf(JSON.parse(asked.stdout))).toBe('deny');
     expect(reasonOf(JSON.parse(asked.stdout))).toContain('a human must confirm this');
     expect(decisionOf(JSON.parse(lost.stdout))).toBe('deny');
-    expect(quiet.stdout).toBe('');
+    expect(quiet.stdout).toBe(ALLOW);
   });
 
   test('every agent: input that is not JSON asks (Codex: denies), exit 0', () => {
@@ -220,7 +222,7 @@ describe('the one guard process for the other agents', () => {
       expect(
         spawn({ agent, root, env, stdin: line('git push -f origin main') }).stdout,
         agent,
-      ).toBe('');
+      ).toBe(ALLOW);
       expect(
         reasonOf(
           JSON.parse(spawn({ agent, root, env, stdin: line('kubectl apply -f x.yaml') }).stdout),
@@ -308,9 +310,9 @@ describe('the guard process when its own modules cannot load', () => {
     expect(JSON.parse(shell.stdout).permissionDecision).toBe('deny');
     expect(JSON.parse(write.stdout).permissionDecision).toBe('ask');
     expect(JSON.parse(writeHeld.stdout).permissionDecision).toBe('deny');
-    expect(repair.stdout).toBe('');
+    expect(repair.stdout).toBe(ALLOW);
     expect(JSON.parse(more.stdout).permissionDecision).toBe('deny');
-    expect(other.stdout).toBe('');
+    expect(other.stdout).toBe(ALLOW);
   });
 
   test('Antigravity and Codex get their own shapes from the hand-written answer', () => {

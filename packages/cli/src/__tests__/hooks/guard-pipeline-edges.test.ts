@@ -133,12 +133,12 @@ describe('GuardRoot', () => {
     expect(GuardRoot.of({ env: {}, cwd: join(root, '.agents', 'guard') })).toBe(root);
   });
 
-  test('the nearest folder with the manifest or the package wins', () => {
+  test('the manifest wins over a package installed deeper', () => {
     const root = createProject({
       files: { [MANIFEST]: '{}', 'apps/x/node_modules/@venizia/vulcan/base/hooks/x': '' },
     });
 
-    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(join(root, 'apps', 'x'));
+    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(root);
     expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps') })).toBe(root);
   });
 
@@ -223,7 +223,7 @@ describe('the repair line is one rule in every copy', () => {
   test('GuardRepair and the hand-written fallback pass the same lines and refuse the same lines', () => {
     for (const command of REPAIRS) {
       expect(GuardRepair.isRepair({ command }), command).toBe(true);
-      expect(fallback(command), command).toBe('');
+      expect(fallback(command), command).toBe('{"decision":"allow"}');
     }
 
     for (const command of [...NOT_REPAIRS, 'bun install; rm -rf x']) {

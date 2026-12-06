@@ -55,7 +55,10 @@ const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
 /** A project with the package installed: the real guard scripts run. */
 const installedProject = (opts: { files?: Record<string, string> } = {}): string => {
-  const root = createProject({ files: { 'package.json': '{}', ...opts.files } });
+  // The manifest `vulcan project sync` writes marks the project: the fixtures sit under this repository, which has its own.
+  const root = createProject({
+    files: { 'package.json': '{}', '.agents/local/vulcan.manifest.json': '{}', ...opts.files },
+  });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
 
   mkdirSync(dirname(installed), { recursive: true });
@@ -287,6 +290,34 @@ describe('a guard that cannot answer follows the policy of the Claude wrappers',
 
     expect(result?.block).toBe(true);
     expect(result?.reason).toContain('not an answer');
+  });
+  test('an output that is empty, invalid or has no known decision is tier 1, never an allow', async () => {
+    for (const body of [
+      '',
+      "console.log('{}');\n",
+      "console.log('{bad');\n",
+      'console.log(\'{"decision":"deny"}\');\n',
+      'console.log(\'{"hookSpecificOutput":{}}\');\n',
+      'console.log(\'{"decision":"allow"}\');\nconsole.log(\'trailing log line\');\n',
+    ]) {
+      const root = projectWithBrokenGuard({ broken: 'guard', body });
+      const result = await handlerOf()(
+        bash('ls'),
+        contextOf({ cwd: root, hasUI: true, answer: true }),
+      );
+
+      expect(result?.block, body).toBe(true);
+      expect(result?.reason, body).toContain('not an answer');
+    }
+  });
+  test('an explicit allow of the guard process passes the call', async () => {
+    const root = projectWithBrokenGuard({
+      broken: 'guard',
+      body: 'console.log(\'{"decision":"allow"}\');\n',
+    });
+
+    const result6 = await handlerOf()(bash('ls'), contextOf({ cwd: root }));
+    expect(result6).toBeUndefined();
   });
   test('with guard.asks set to deny, a git line that would ask is blocked even when the owner would confirm', async () => {
     const root = installedProject({

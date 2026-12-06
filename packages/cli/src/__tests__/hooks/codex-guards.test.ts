@@ -19,7 +19,10 @@ const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
 /** A project with the package installed, so the real guard scripts run. */
 const installedProject = (opts: { files?: Record<string, string> } = {}): string => {
-  const root = createProject({ files: { 'package.json': '{}', ...opts.files } });
+  // The manifest `vulcan project sync` writes marks the project: the fixtures sit under this repository, which has its own.
+  const root = createProject({
+    files: { 'package.json': '{}', '.agents/local/vulcan.manifest.json': '{}', ...opts.files },
+  });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
 
   mkdirSync(dirname(installed), { recursive: true });
