@@ -18,6 +18,7 @@ try {
   const { PromptContext } = await import('../../src/events/prompt-context.ts');
   const { FlowState } = await import('../../src/events/flow-state.ts');
   const { EventInput } = await import('../../src/events/event-input.ts');
+  const { EventSettings } = await import('../../src/events/settings.ts');
   const agent = process.argv[2] ?? EventInput.CLAUDE;
 
   if (!EventInput.AGENTS.includes(agent)) {
@@ -44,7 +45,10 @@ try {
   }
 
   const block = PromptContext.build({
-    root: parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+    root: EventSettings.hookRootOf({
+      input: parsed.input,
+      fallback: parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+    }),
     input: parsed.input,
     env,
     isOver: FlowState.isClosed,

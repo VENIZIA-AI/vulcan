@@ -53,7 +53,12 @@ try {
   let refuses;
   let activity;
   let isHeadMoved;
-  const root = parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd();
+  // The project of the payload `cwd` through `rootOf`, as the CLI finds it, else the one the agent named.
+  const { EventSettings } = await import('../../src/events/settings.ts');
+  const root = EventSettings.hookRootOf({
+    input,
+    fallback: parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+  });
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
   const call = input?.tool_input;

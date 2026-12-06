@@ -108,6 +108,18 @@ export class EventSettings {
     }
   }
 
+  /**
+   * The project a hook writes to: the folder of the payload `cwd` (a string that is not empty) through `rootOf`, the one rule the CLI uses, else the
+   * project the agent named (`fallback`: `CLAUDE_PROJECT_DIR`, the folder above an Antigravity hooks file, or the process folder), through `rootOf` too.
+   */
+  static hookRootOf(opts: { input: unknown; fallback: string }): string {
+    const cwd = RecordValue.isRecord(opts.input) ? opts.input.cwd : undefined;
+
+    return EventSettings.rootOf({
+      cwd: typeof cwd === 'string' && cwd !== '' ? cwd : opts.fallback,
+    });
+  }
+
   /** The path with its links followed, from the nearest folder that exists; what does not exist is kept as text. */
   private static realOf(opts: { path: string }): string {
     for (let directory = opts.path; ; directory = dirname(directory)) {
