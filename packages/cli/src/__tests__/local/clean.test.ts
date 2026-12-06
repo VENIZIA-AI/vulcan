@@ -1807,8 +1807,9 @@ describe('vulcan project clean --events and the configured log', () => {
       const yes = runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
       expect(dry.code, dry.stderr).toBe(0);
-      expect(dry.stderr).not.toContain('vulz.db');
+      expect(dry.stderr).toContain('vulz.db cannot be opened: run vulcan project doctor');
       expect(yes.code, yes.stderr).toBe(0);
+      expect(yes.stderr).toContain('vulz.db cannot be opened: run vulcan project doctor');
       expect(LocalScan.scan({ root, only: ['events'] })).toEqual([]);
       expect(readFileSync(dbFile).equals(before)).toBe(true);
     });

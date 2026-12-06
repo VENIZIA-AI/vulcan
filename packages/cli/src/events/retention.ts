@@ -54,6 +54,11 @@ export class EventRetention {
     return settings.log || settings.maxSize !== undefined || settings.maxAgeDays !== undefined;
   }
 
+  /** Whether the database of `root` can be opened; a project with none counts as usable. */
+  static isUsable(opts: { root: string }): boolean {
+    return !EventStore.exists(opts) || EventRetention.openRead(opts) !== undefined;
+  }
+
   /** What the database of `root` holds now, in bytes (pages in use); 0 with no database or one that cannot be used. */
   static liveBytes(opts: { root: string }): number {
     using store = EventRetention.openRead(opts);
