@@ -116,11 +116,23 @@ export class VulzLogger implements Disposable {
       };
     });
 
-    this.store.append({
-      project: this.project,
-      events,
-      ...(opts.cursor === undefined ? {} : { cursor: opts.cursor }),
-    });
+    try {
+      this.store.append({
+        project: this.project,
+        events,
+        ...(opts.cursor === undefined ? {} : { cursor: opts.cursor }),
+      });
+    } catch (error) {
+      // A hook has no one to ask: the line it prints names what was lost, so a busy database is never a silent gap in the log.
+      if (!this.opts.source.endsWith(EventConstants.HOOK_SOURCE_SUFFIX)) {
+        throw error;
+      }
+
+      throw EventStoreError.of({
+        message: `${error instanceof Error ? error.message : String(error)}; lost ${events.map((event) => `${event.type} ${event.id}`).join(', ')}`,
+        cause: error,
+      });
+    }
 
     if (this.opts.console.use) {
       for (const event of events) {

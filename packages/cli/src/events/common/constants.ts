@@ -66,7 +66,7 @@ export class EventStoreConstants {
   static readonly MAJOR = 0;
   /** The wait for a lock held by another process; a hook overrides it with `HOOK_BUSY_TIMEOUT_MS`. */
   static readonly BUSY_TIMEOUT_MS = 5000;
-  static readonly HOOK_BUSY_TIMEOUT_MS = 1000;
+  static readonly HOOK_BUSY_TIMEOUT_MS = 3000;
   /** How long to wait before asking again for the journal mode, which SQLite refuses at once while another process sets it. */
   static readonly RETRY_MS = 20;
   /** The most bytes of one event line, counted in bytes: `length(line)` would count characters. */

@@ -498,7 +498,7 @@ store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: '
 using store = EventStore.open({ root: process.argv[2], hook: process.argv[3] === 'hook' ? true : undefined });
 for (let i = 0; i < 200; i++) {
   store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: 'a', source: 'cli', summary: 'p' + i })] });
-  // A hook only appends; the flow command allocates, at synchronous FULL, so a contended allocation can outwait a hook's 1 s.
+  // A hook only appends; the flow command allocates, at synchronous FULL, so a contended allocation can outwait a hook's 3 s.
   if (process.argv[3] !== 'hook' && i % 2 === 0) console.log(store.flowNext({ project: 'ACME', seed: 0 }));
 }`;
     const reader = `const { Database } = await import('bun:sqlite');
