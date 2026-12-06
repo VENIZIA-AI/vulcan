@@ -299,6 +299,19 @@ event-type-field:
     steps:
       - 'Pin the earlier `@venizia/vulcan`: it reads `kind`, so the lines the new sync moved are not read by it. Rename `type` back to `kind` in the day files of the log.'
   data: 'The event log of a machine is moved by `project sync` in place; a log copied from a machine that has not run it still has `kind` and is not read by the new board.'
+events-vulz-db:
+  symbols:
+    - '@venizia/vulcan'
+  codemod: events-store
+  upgrade:
+    steps:
+      - 'Delete `board.events.maxFiles` from the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod events-store . --write` (without `--write` it lists what it would write). It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`; a config it refuses (an `events` not written out in the file) is named with the line and nothing is written: delete the key by hand.'
+      - 'Run `bun node_modules/.bin/vulcan project sync`. The board starts empty on `.agents/local/vulz.db`: the flows and lines of the day files in `.agents/local/events/` are not on it, and a flow that was open is gone. Start it again with `vulcan flow`, or insert an old line by hand with `sqlite3 .agents/local/vulz.db "insert into event (line) values (...)"`: the line is the JSON of the old line with `project`, `actor` and `type` (not `kind`), its `id` 8 to 64 characters of letters, digits and `-`, and never a `usage` line (the usage cursor would count it twice).'
+      - 'Delete `.agents/local/events/` when you do not need the old lines: nothing reads it, and `vulcan project clean` never removes it.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`. It reads the day files again, which the new version did not touch, and refuses nothing about `maxFiles` (add it back by hand if you want it). Events written to `vulz.db` after the upgrade are not in the day files.'
+  data: 'The event log moves to `.agents/local/vulz.db` and starts empty; the day files stay as they were. Do not copy `vulz.db` to a machine that runs an earlier VULCAN.'
 atlas-ships-esm:
   symbols:
     - '@venizia/vulcan-atlas'

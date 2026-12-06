@@ -32,7 +32,7 @@ Without the key nothing is installed and nothing is written by itself. The [conf
 
 ## The log
 
-One file per local day, one JSON object per line, in `.agents/local/events/<yyyy-mm-dd>.jsonl`. The folder is under `.agents/local/`, which git ignores.
+One row per event, each row one JSON object, in the SQLite database `.agents/local/vulz.db` (WAL mode). The file is under `.agents/local/`, which git ignores. Older versions wrote one file per day in `.agents/local/events/`; nothing reads or writes those files now, and `vulcan project clean` never removes them (see [Old day files](#old-day-files)).
 
 ```json
 {"id":"0y4k2m9xqa1b2c3d4","ts":"2026-11-03T09:30:12.431Z","flowId":"VULZ-ACME-12","actor":"pnt-vulcan-1","type":"commit","summary":"fixed the lock age","ref":"28592dd","source":"cli"}
@@ -75,17 +75,26 @@ Each line is one write, so sessions that write at the same moment do not mix the
 
 ### How much is kept
 
-The log does not grow for ever. Whole day files are removed, oldest first, once any of three limits is passed:
+The log does not grow for ever. Rows are removed, oldest first, once either limit is passed:
 
 - `maxAgeDays`: 30 days by default.
-- `maxFiles`: 30 day files by default.
-- `maxSize`: `50MB` for the folder by default.
+- `maxSize`: `50MB` for what the database holds by default (the pages in use, not the file's size on disk).
 
 The removal runs when `board.events.hooks.use` is on, or when you set a limit.
 
-Today's file (and any later day's) is never removed or truncated. If it alone is over `maxSize`, `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)).
+Some rows are never removed: the `flow-alias` rows, the newest `queue` row, and the newest `flow` row of each flow whose last stated state is not `done` or `dropped`. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk. When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor#events-store).
 
-The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`, only for an events folder inside `.agents/local`. A shared folder outside `.agents/local` is never pruned: a project with short limits would otherwise remove lines another project needs. Remove its old day files by hand.
+The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`.
+
+### Old day files
+
+The day files of an earlier version stay where they are, in `.agents/local/events/`. The board starts empty on the new database, so the flows and lines they held are not on it, and a flow that was open there is gone. To bring a line back, insert it by hand into the table `event`:
+
+```sh
+sqlite3 .agents/local/vulz.db "insert into event (line) values ('<one JSON line>')"
+```
+
+The line is the JSON text of the old line with a `project` (your project key) and an `actor` added, and `type` in place of `kind`; its `id` is 8 to 64 characters of letters, digits and `-`, and the pair (`project`, `id`) must be new. The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice. When you do not need them, delete the folder yourself.
 
 The keys are in the [config reference](/references/configuration/#board-events). Never point `board.events.dir` into another project's `.agents/local`, because that project's clean would prune it.
 

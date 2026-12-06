@@ -1095,9 +1095,8 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 |---|---|---|---|
 | `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
 | `dir` | `string` | `<project>/.agents/local/events` | An absolute folder that takes the log instead of the project's own |
-| `maxSize` | `string` | `'50MB'` | The most the events folder may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
-| `maxFiles` | `number` | `30` | The most day files kept |
-| `maxAgeDays` | `number` | `30` | The oldest a day file may be |
+| `maxSize` | `string` | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
+| `maxAgeDays` | `number` | `30` | The oldest a row may be |
 | `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
@@ -1110,14 +1109,14 @@ The path is a machine path, so each person sets it in their own `.agents/local/p
 - It must be on a local disk (appends are not atomic on NFS).
 - When it is outside the project, `vulcan project doctor` warns if the folder is missing or not writable.
 
-The three limits apply when `hooks.use` is `true`, or when you set one of them.
+The two limits apply when `hooks.use` is `true`, or when you set one of them.
 
-Past any of them, whole day files are removed, oldest first:
+Past either of them, rows are removed, oldest first:
 
 - First those older than `maxAgeDays`.
-- Then the oldest until the count and the size are within `maxFiles` and `maxSize`.
+- Then the oldest until what the database holds is within `maxSize`.
 
-Today's file is never removed and never truncated. When it alone is over `maxSize`, `vulcan project doctor` warns.
+The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
 
 A `dir` outside `.agents/local` may be shared and is never pruned, by hand or automatically; remove its old day files yourself (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 

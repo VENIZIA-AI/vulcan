@@ -26,7 +26,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
     ├── reports/                        reports an agent wrote
     ├── prototypes/                     throwaway prototypes and vulcan page new pages
     ├── agents/                         one agent's own state: notes, staged copies, scratch that outlives a session (on demand)
-    ├── events/                         the agent event log (on demand)
+    ├── events/                         the day files of an earlier version (never written now)
     ├── release-candidates/             builds made to test a release (on demand)
     ├── secrets/                        credentials a transport reads by reference; the guards deny an agent write to it (on demand)
     ├── vulz.db                         the event store; vulz.db-wal, vulz.db-shm and vulz.db-journal are its side files (on demand)
@@ -72,7 +72,8 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `reports/` | by `sync` | You delete it | `vulcan project clean --reports` |
 | `prototypes/` | by `sync` | You delete it | `vulcan project clean --prototypes` |
 | `agents/` | on first write | You delete it | No `clean` flag names it |
-| `events/` | on first write | You delete it, or the automatic clean takes the day files past its limits | `vulcan project clean --events` (day files past the limits) |
+| `events/` | on first write | You delete it; the clean never touches it | none: delete it yourself |
+| `vulz.db` | on first write | The automatic clean removes rows past its limits | `vulcan project clean --events` (rows past the limits) |
 | `release-candidates/` | on first write | The release ships | `vulcan project clean --release-candidates`, tagged versions only |
 | `secrets/` | on first write | You delete it | No `clean` flag names it |
 
@@ -103,7 +104,7 @@ The hook reads the stamp `auto-clean.json` and a manifest, and it also writes th
 |---|---|
 | Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, its scratch folder is one (see below), or git tracks it or a file in it |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
-| Event day files | past `maxAgeDays`, `maxFiles` or `maxSize`; never today's or a later day's |
+| Event rows in `vulz.db` | past `maxAgeDays` or `maxSize`; never the exempt rows (aliases, the newest queue row, an open flow's newest row) |
 | `release-candidates/` folders | whose version is tagged |
 
 The clean also keeps a release candidate folder that is or holds a file git tracks, and it keeps both kinds when git cannot give a clear answer for a repository. See [the automatic clean](/references/commands/clean#the-automatic-clean) for the limits and the details.
@@ -116,7 +117,7 @@ When a run freed some space, the next session prints one line on stderr, such as
 
 To turn it off, set `local: { autoClean: false }` inside `common` (in `.configs/vulcan/common.mts`) and run `vulcan project sync` (the hook reads the setting from the local manifest), or set `VULCAN_AUTO_CLEAN=off` for one shell.
 
-The automatic clean also removes day files from the project's own events folder under `.agents/local`, by the limits of `events`. A shared folder outside `.agents/local` is never pruned, by hand or automatically: remove its old day files yourself. Do not point `board.events.dir` into another project's `.agents/local`, because that project's clean will prune it.
+The automatic clean also removes rows from `vulz.db`, by the limits of `events`. A shared folder outside `.agents/local` is never pruned, by hand or automatically: remove its old day files yourself. Do not point `board.events.dir` into another project's `.agents/local`, because that project's clean will prune it.
 
 ## What doctor says
 
@@ -124,7 +125,7 @@ The automatic clean also removes day files from the project's own events folder 
 
 - an entry that has outlived its use (old `tmp/`, a worktree of a merged branch, an old clone, a shipped release candidate), with the command that takes it;
 - an entry directly under `.agents/local/` that is not one it knows. It knows the folders and files of the tree above, and a browser's scratch folders. Put scratch in the configured scratch folder, what you want to keep in `reports/`, and what one agent keeps for itself in `agents/<name>/`. A script the team relies on does not belong here: put it in the tracked tree (`scripts/`), where it gets review and history;
-- today's event file when it alone is over `board.events.maxSize`.
+- the event database `vulz.db` when it holds more than twice `board.events.maxSize`.
 
 ## A browser's scratch folders
 
