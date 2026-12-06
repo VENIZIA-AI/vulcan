@@ -1,4 +1,5 @@
 import { CodexPatch, PatchedTools } from '../codex-patch.ts';
+import { AntigravityTools } from '../guard-tools.ts';
 import { GuardAgents, GuardTools } from './common/index.ts';
 import type { TGuardCall, TGuardInput } from './common/index.ts';
 
@@ -10,16 +11,6 @@ const textOf = (value: unknown): string | undefined =>
 
 /** The shell tool under the names the hosts give it. */
 const SHELL_NAMES = new Set(['Bash', 'Shell', 'shell', 'bash']);
-
-/** The tools of Antigravity, as the Claude guards name them. `write_file` and `edit_file` are agy 1.5; the other three are the 1.4 names. */
-const ANTIGRAVITY_TOOLS = new Map<string, string>([
-  ['run_command', GuardTools.BASH],
-  ['write_file', GuardTools.WRITE],
-  ['edit_file', GuardTools.EDIT],
-  ['write_to_file', GuardTools.WRITE],
-  ['replace_file_content', GuardTools.EDIT],
-  ['multi_replace_file_content', GuardTools.EDIT],
-]);
 
 export class GuardInput {
   /** The calls an agent's event holds, in the Claude names, or why it could not be read. */
@@ -101,10 +92,26 @@ export class GuardInput {
       return { isReadable: false, why: 'the event names no tool' };
     }
 
-    const tool = ANTIGRAVITY_TOOLS.get(name);
+    const tool = AntigravityTools.COVERED.get(name);
+
+    if (name === AntigravityTools.WORKFLOW) {
+      return {
+        isReadable: true,
+        calls: [GuardInput.call({ tool: GuardTools.WORKFLOW, cwd })],
+        cwd,
+        ...rootField,
+      };
+    }
 
     if (tool === undefined) {
-      return { isReadable: true, calls: [], cwd, ...rootField };
+      return {
+        isReadable: true,
+        calls: AntigravityTools.isSafe({ name, args })
+          ? []
+          : [GuardInput.call({ tool: GuardTools.UNKNOWN, cwd, toolName: name })],
+        cwd,
+        ...rootField,
+      };
     }
 
     if (tool === GuardTools.BASH) {
@@ -177,6 +184,7 @@ export class GuardInput {
     filePath?: string;
     cwd: string | undefined;
     sessionId?: string | undefined;
+    toolName?: string;
   }): TGuardCall {
     return {
       tool: opts.tool,
@@ -184,6 +192,7 @@ export class GuardInput {
       filePath: opts.filePath,
       cwd: opts.cwd,
       ...(opts.sessionId === undefined ? {} : { sessionId: opts.sessionId }),
+      ...(opts.toolName === undefined ? {} : { toolName: opts.toolName }),
     };
   }
 }

@@ -98,9 +98,8 @@ describe('GuardHook.merge', () => {
     };
 
     expect(Object.keys(parse(merged.text))).toEqual([GUARD_HOOK_NAME]);
-    expect(entry.PreToolUse[0]?.matcher).toBe(
-      'run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content',
-    );
+    // Every tool reaches the guards: one the guards have not seen asks (a renamed tool must never go quiet).
+    expect(entry.PreToolUse[0]?.matcher).toBe('.*');
     expect(entry.PreToolUse[0]?.hooks[0]?.type).toBe('command');
     expect(entry.PreToolUse[0]?.hooks[0]?.command).toContain('antigravity-guards.ts');
     expect(entry.PreToolUse[0]?.hooks[0]?.timeout).toBe(60);

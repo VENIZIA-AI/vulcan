@@ -15,6 +15,12 @@ export class GuardTools {
   static readonly EDIT = 'Edit';
   static readonly MULTI_EDIT = 'MultiEdit';
   static readonly NOTEBOOK_EDIT = 'NotebookEdit';
+  /** A tool whose writes no guard can read (Antigravity's `run_workflow`, a Python script). */
+  static readonly WORKFLOW = 'Workflow';
+  /** A tool the guards have never seen. */
+  static readonly UNKNOWN = 'Unknown';
+  /** The tools no guard can read: each is answered as a whole, by `ToolVerdict`. */
+  static readonly OPAQUE = new Set<string>([GuardTools.WORKFLOW, GuardTools.UNKNOWN]);
   /** The tools that write a file; each names it. */
   static readonly FILE = new Set<string>([
     GuardTools.WRITE,

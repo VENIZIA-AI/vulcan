@@ -9,11 +9,9 @@ import { HooksFolder } from './hooks-folder.ts';
 export const GUARD_HOOK_NAME = 'vulcan-guards';
 
 /**
- * The Antigravity tools the guards cover, as a matcher (a regular expression over the tool name). `write_file` and `edit_file` are the
- * file tools of agy 1.5.25 (their path is `args.Path`); the other three are the names of the 1.4 builds, kept for them.
+ * Every Antigravity tool reaches the guards: a tool they have not seen asks (`AntigravityTools`), so a renamed or new tool is never silently open.
  */
-const GUARD_MATCHER =
-  'run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content';
+const GUARD_MATCHER = '.*';
 
 /**
  * The events whose hooks Antigravity reads as a flat list of command hooks, not as matcher groups: a group there makes agy
