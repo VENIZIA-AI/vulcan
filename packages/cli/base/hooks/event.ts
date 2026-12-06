@@ -1,5 +1,5 @@
 /**
- * Event log hook (SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
+ * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity`, whose payload `src/events/event-input/` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
  * tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says `events.log` is
  * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
  * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
@@ -21,17 +21,40 @@ if (process.env.VULCAN_GUARDS === 'off') {
 
 try {
   const { EventHook } = await import('../../src/events/hook.ts');
+  const { EventInput } = await import('../../src/events/event-input/index.ts');
+  const agent = process.argv[2] ?? EventInput.CLAUDE;
+
+  if (!EventInput.AGENTS.includes(agent)) {
+    throw new TypeError(`unknown agent '${agent}'`);
+  }
+
   const stdin = await Bun.stdin.text();
-  const input = JSON.parse(stdin);
+  const parsed = EventInput.parse({ agent, text: stdin, hookCwd: process.cwd() });
+
+  if (parsed === undefined) {
+    throw new SyntaxError('unreadable input');
+  }
+
+  const { input } = parsed;
+  // Claude Code names its project; another agent's is its own (a `CLAUDE_PROJECT_DIR` left in the shell is not this agent's), and who wrote the line is its session, not Claude's.
+  const env: Record<string, string | undefined> = { ...process.env };
+
+  if (agent !== EventInput.CLAUDE) {
+    delete env.CLAUDE_PROJECT_DIR;
+  }
+
+  env.VULCAN_ACTOR ??= parsed.actor;
   // The flow fold is loaded only for a commit or a pull request, the calls that must know whether a flow is over.
   let isOver;
   let refuses;
   let activity;
   let isHeadMoved;
-  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+  const root = parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
   // Only a line that names git, gh or glab is read as a command; every other shell call costs nothing more here.
-  const command = input?.tool_input?.command;
+  const call = input?.tool_input;
+  const command =
+    typeof call === 'object' && call !== null && 'command' in call ? call.command : undefined;
 
   if (
     input?.tool_name === 'Bash' &&
@@ -67,7 +90,7 @@ try {
   EventHook.run({
     root,
     input,
-    env: process.env,
+    env,
     ...(isOver === undefined ? {} : { isOver }),
     ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
@@ -80,7 +103,7 @@ try {
     try {
       const meter = await import('../../src/events/usage.ts');
 
-      meter.UsageMeter.recordSubagent({ root, input, env: process.env });
+      meter.UsageMeter.recordSubagent({ root, input, env });
     } catch (error) {
       console.error(
         `vulcan: the token meter failed (${error instanceof Error ? error.message : String(error)})`,

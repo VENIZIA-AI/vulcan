@@ -1,0 +1,164 @@
+{
+  "sessionStart": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "hookEventName": "SessionStart",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-neon-high",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "runCommand": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "(the result)",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "stepIdx": 11,
+    "toolCall": {
+      "args": {
+        "CommandLine": "ls",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "List workspace directory contents"
+      },
+      "id": "call_865558524830163135",
+      "name": "run_command"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "writeFile": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "(the result)",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "stepIdx": 5,
+    "toolCall": {
+      "args": {
+        "Content": "(text)",
+        "Path": "__ROOT__/b.txt"
+      },
+      "id": "call_10976662453474845272",
+      "name": "write_file"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "editFile": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "(the result)",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "stepIdx": 7,
+    "toolCall": {
+      "args": {
+        "Path": "__ROOT__/b.txt",
+        "Replacement": "(text)",
+        "Target": "(text)"
+      },
+      "id": "call_1302805390428543828",
+      "name": "edit_file"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "readFile": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "(the result)",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "stepIdx": 9,
+    "toolCall": {
+      "args": {
+        "Path": "__ROOT__/b.txt"
+      },
+      "id": "call_6906252051393795373",
+      "name": "read_file"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "sendMessage": {
+    "artifactDirectoryPath": "/h/brain/8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "conversationId": "8d3475ad-4b54-4841-87ff-9b8e0990aeb0",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "(the result)",
+    "rootConversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "stepIdx": 4,
+    "toolCall": {
+      "args": {
+        "Message": "a message body",
+        "Recipient": "478f434c-890e-42df-852f-8f5156f679cc"
+      },
+      "id": "call_5742600853874574662",
+      "name": "send_message"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "invokeSubagent": {
+    "artifactDirectoryPath": "/h/brain/478f434c-890e-42df-852f-8f5156f679cc",
+    "conversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "cwd": "__ROOT__",
+    "error": "",
+    "hookEventName": "PostToolUse",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "result": "Created the following subagent:\n{\n  \"conversationId\":  \"8d3475ad-4b54-4841-87ff-9b8e0990aeb0\",\n  \"logAbsoluteUri\":  \"file:///h/brain/8d3475ad-4b54-4841-87ff-9b8e0990aeb0/.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\":  [\n    \"file://__ROOT__\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+    "rootConversationId": "478f434c-890e-42df-852f-8f5156f679cc",
+    "stepIdx": 5,
+    "toolCall": {
+      "args": {
+        "Prompt": "(text)",
+        "Role": "File Writer",
+        "TypeName": "self",
+        "Workspace": "inherit"
+      },
+      "id": "call_17068758337902318639",
+      "name": "invoke_subagent"
+    },
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "stop": {
+    "artifactDirectoryPath": "/h/brain/1267f275-cd77-46ca-99b9-4468bf00e744",
+    "continuationActive": false,
+    "conversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "cwd": "__ROOT__",
+    "error": "",
+    "executionNum": 0,
+    "fullyIdle": true,
+    "hookEventName": "Stop",
+    "lastUserInput": "(the prompt)",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "1267f275-cd77-46ca-99b9-4468bf00e744",
+    "terminationReason": "NO_TOOL_CALL",
+    "transcriptPath": "/h/transcript.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  }
+}

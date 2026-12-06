@@ -1,5 +1,5 @@
 /**
- * Board hook (UserPromptSubmit and SessionStart, a compaction included): adds one line to what the agent sees - the
+ * Board hook (UserPromptSubmit and SessionStart, a compaction included; `board-context.ts <agent>`, Claude Code when none is given, Antigravity's SessionStart only): adds one line to what the agent sees - the
  * state and current step of the session's flow with the exact `vulcan flow set` command, or the commands that start a
  * flow (src/events/prompt-context.ts). Only with `board.events.hooks.use` on (the manifest's `events.log`), and it never reads the prompt.
  *
@@ -17,17 +17,38 @@ if (process.env.VULCAN_GUARDS === 'off') {
 try {
   const { PromptContext } = await import('../../src/events/prompt-context.ts');
   const { FlowState } = await import('../../src/events/flow-state.ts');
+  const { EventInput } = await import('../../src/events/event-input/index.ts');
+  const agent = process.argv[2] ?? EventInput.CLAUDE;
+
+  if (!EventInput.AGENTS.includes(agent)) {
+    throw new TypeError(`unknown agent '${agent}'`);
+  }
+
   const stdin = await Bun.stdin.text();
-  const input = JSON.parse(stdin);
+  const parsed = EventInput.parse({ agent, text: stdin, hookCwd: process.cwd() });
+
+  if (parsed === undefined) {
+    throw new SyntaxError('unreadable input');
+  }
+
+  // As in event.ts: another agent's project is its own, and its session names the actor.
+  const env: Record<string, string | undefined> = { ...process.env };
+
+  if (agent !== EventInput.CLAUDE) {
+    delete env.CLAUDE_PROJECT_DIR;
+  }
+
+  env.VULCAN_ACTOR ??= parsed.actor;
+
   const block = PromptContext.build({
-    root: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
-    input,
-    env: process.env,
+    root: parsed.root ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+    input: parsed.input,
+    env,
     isOver: FlowState.isClosed,
   });
 
   if (block !== undefined) {
-    process.stdout.write(`${JSON.stringify(block)}\n`);
+    process.stdout.write(`${EventInput.render({ agent, block })}\n`);
   }
 } catch (error) {
   console.error(
