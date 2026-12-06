@@ -20,7 +20,10 @@ const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
 /** A project with the package installed, so the real guard scripts run. */
 const installedProject = (opts: { files?: Record<string, string> } = {}): string => {
-  const root = createProject({ files: { 'package.json': '{}', ...opts.files } });
+  // The manifest `vulcan project sync` writes marks the project: the fixtures sit under this repository, which has its own.
+  const root = createProject({
+    files: { 'package.json': '{}', '.agents/local/vulcan.manifest.json': '{}', ...opts.files },
+  });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
 
   mkdirSync(dirname(installed), { recursive: true });
@@ -173,7 +176,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       const result = run({ root, stdin: eventOf({ root, name: item.name, args: item.args }) });
 
       expect(result.answer.decision, JSON.stringify(item)).toBe('ask');
-      expect(result.answer.reason, JSON.stringify(item)).toContain('could not read');
+      expect(result.answer.reason, JSON.stringify(item)).toContain('was not checked');
     }
 
     expect(
@@ -209,7 +212,7 @@ describe('the Antigravity hook command runs the real guards', () => {
     });
   });
 
-  test('a tool no guard covers, unreadable input and VULCAN_GUARDS=off are allowed', () => {
+  test('a tool no guard covers is allowed; unreadable input and an event with no tool ask; VULCAN_GUARDS=off silences git and never the writes guard', () => {
     const root = installedProject();
     const push = eventOf({
       root,
@@ -223,11 +226,22 @@ describe('the Antigravity hook command runs the real guards', () => {
         stdin: eventOf({ root, name: 'view_file', args: { AbsolutePath: '/etc/passwd' } }),
       }).answer,
     ).toEqual({ decision: 'allow' });
-    expect(run({ root, stdin: 'not json' }).answer).toEqual({ decision: 'allow' });
-    expect(run({ root, stdin: '' }).answer).toEqual({ decision: 'allow' });
+
+    for (const stdin of ['not json', '', '{}', '{"toolCall":{}}', '{"toolCall":{"name":7}}']) {
+      expect(run({ root, stdin }).answer.decision, stdin).toBe('ask');
+    }
+
     expect(run({ root, stdin: push, env: { VULCAN_GUARDS: 'off' } }).answer).toEqual({
       decision: 'allow',
     });
+
+    const deploy = eventOf({
+      root,
+      name: 'run_command',
+      args: { CommandLine: 'kubectl apply -f deploy.yaml' },
+    });
+
+    expect(run({ root, stdin: deploy, env: { VULCAN_GUARDS: 'off' } }).answer.decision).toBe('ask');
   });
 
   test('the command comes from the CommandLine; the Cwd of the call is where the guards look for the install', () => {

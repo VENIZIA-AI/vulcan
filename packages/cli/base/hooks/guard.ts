@@ -5,7 +5,7 @@
  *
  * It never exits non-zero for a call it started: a guard that threw, or an input it could not read, is answered here (a shell call is denied, a write or
  * an edit asks, and is denied where every ask is held), so a non-zero exit means bun or this file did not get that far, which the agent's wrapper answers
- * by denying the call. Stdout is empty (allow) or starts with `{`. A missing or unknown agent exits 2.
+ * by denying the call. Stdout is always one JSON line: the agent's answer, or `{"decision":"allow"}` for an allow, so an empty stdout (a truncated file, an early exit) is never read as one. A missing or unknown agent exits 2.
  *
  * `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard. It is read from the environment by the pipeline.
  * It reads the policy from the manifest `vulcan project sync` wrote, never from the config.
@@ -16,6 +16,8 @@ export {};
 
 /** The agents of `GuardAgents`, spelt out: this file must name them before it loads anything (a test holds the two equal). */
 const AGENTS = ['claude', 'antigravity', 'codex', 'omp'];
+/** What an allow prints for every agent: the agent's supervisor or wrapper turns it into the agent's own allow, and reads an empty stdout as a failure. */
+const ALLOW = '{"decision":"allow"}';
 const agent = process.argv[2];
 
 if (agent === undefined || !AGENTS.includes(agent)) {
@@ -32,17 +34,19 @@ try {
   const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
   const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
   const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
+  const { dirname } = await import('node:path');
   const input = GuardInput.parse({ agent, text });
   const root = GuardRoot.of({
     env: process.env,
-    cwd: input.isReadable ? (input.root ?? input.cwd) : undefined,
+    // Antigravity names its project in the event; with none, the project is the folder above the hooks file (a `Cwd` is only where the command runs).
+    cwd: input.isReadable
+      ? (input.root ?? (agent === 'antigravity' ? dirname(process.cwd()) : input.cwd))
+      : undefined,
   });
   const outcome = await GuardPipeline.run({ input, root, env: process.env });
   const output = GuardOutput.render({ agent, outcome });
 
-  if (output !== undefined) {
-    console.log(output);
-  }
+  console.log(output ?? ALLOW);
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
 
@@ -50,6 +54,7 @@ try {
 
   // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
   const { existsSync, readFileSync, readdirSync } = await import('node:fs');
+  const { dirname } = await import('node:path');
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
   const field = (value: unknown, name: string): unknown =>
@@ -98,10 +103,34 @@ try {
     /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
       command,
     );
-  // The event's own cwd is the best the fallback knows of the project when the agent sets no CLAUDE_PROJECT_DIR.
+  // The project is the event's (Antigravity: its first workspace, else the folder above the hooks file; never a folder the model names), then the nearest
+  // folder up with the manifest, as `GuardRoot` does.
+  const workspaces = field(payload, 'workspacePaths');
+  const workspace = Array.isArray(workspaces) ? workspaces[0] : undefined;
   const eventCwd = field(payload, 'cwd');
-  const root =
-    process.env.CLAUDE_PROJECT_DIR ?? (typeof eventCwd === 'string' ? eventCwd : process.cwd());
+  const seed =
+    typeof workspace === 'string'
+      ? workspace
+      : typeof eventCwd === 'string'
+        ? eventCwd
+        : agent === 'antigravity'
+          ? dirname(process.cwd())
+          : process.cwd();
+  let root = process.env.CLAUDE_PROJECT_DIR ?? seed;
+
+  if (process.env.CLAUDE_PROJECT_DIR === undefined) {
+    for (let directory = seed; ; directory = dirname(directory)) {
+      if (existsSync(`${directory}/.agents/local/vulcan.manifest.json`)) {
+        root = directory;
+        break;
+      }
+
+      if (dirname(directory) === directory) {
+        break;
+      }
+    }
+  }
+
   const manifest = `${root}/.agents/local/vulcan.manifest.json`;
   let isHeld = process.env.VULCAN_GUARD_ASKS === 'deny';
 
@@ -139,11 +168,11 @@ try {
     reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;
   }
 
-  if (agent === 'antigravity') {
-    console.log(
-      JSON.stringify(decision === undefined ? { decision: 'allow' } : { decision, reason }),
-    );
-  } else if (decision !== undefined) {
+  if (decision === undefined) {
+    console.log(ALLOW);
+  } else if (agent === 'antigravity') {
+    console.log(JSON.stringify({ decision, reason }));
+  } else {
     const shown =
       agent === 'codex' && decision === 'ask'
         ? `${reason}\n(Codex cannot ask about a tool call: a human must confirm this)`

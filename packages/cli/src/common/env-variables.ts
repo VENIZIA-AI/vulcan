@@ -12,6 +12,8 @@ export class EnvVariables {
   static readonly VULCAN_GUARD_ASKS = 'VULCAN_GUARD_ASKS';
   /** `deny` makes `guard-outside` refuse a write outside the project; the strictest of this and `guard.outside` holds. Set it where the agent is launched. */
   static readonly VULCAN_GUARD_OUTSIDE = 'VULCAN_GUARD_OUTSIDE';
+  /** A positive integer, in milliseconds: the deadline of the one guard process on Antigravity, Codex (25 s) and omp (30 s). It can only shorten it; a timeout denies the call. */
+  static readonly VULCAN_GUARD_DEADLINE_MS = 'VULCAN_GUARD_DEADLINE_MS';
   /** `1` makes `init`, `add` and `upgrade` print the install, `git init`, `sync` and the checks as skipped; for tests. */
   static readonly VULCAN_NO_INSTALL = 'VULCAN_NO_INSTALL';
   /** Set by `vulcan atlas` or `vulcan okf` for okf and atlas: the resolved project config as JSON. */

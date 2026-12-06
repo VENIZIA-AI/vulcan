@@ -401,6 +401,10 @@ The session is named, in order, by:
 
 With neither a `VULCAN_ACTOR` nor a session id the name is `unknown`, and the guard does not refuse: every such agent would share one identity. A host that sends no session id (Codex, Antigravity, omp, pi: their adapters run this script too) is therefore held only when `VULCAN_ACTOR` is set.
 
+## Known limit: a busy database
+
+A hook waits 3 s for the event database; under extreme load (about 48 writer processes and 14 busy loops on 12 cores) a write can still fail, and the hook's stderr line then names the event type and id it lost.
+
 ## What is never stored
 
 Summaries only. The tool inputs and files it reads are:

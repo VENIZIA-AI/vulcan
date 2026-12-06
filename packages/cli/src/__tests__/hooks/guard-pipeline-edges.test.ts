@@ -139,6 +139,7 @@ describe('GuardRoot', () => {
     });
 
     expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(root);
+    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps') })).toBe(root);
   });
 
   test('every agent: a call from a sub-folder with no CLAUDE_PROJECT_DIR reads the project manifest', () => {
@@ -222,7 +223,7 @@ describe('the repair line is one rule in every copy', () => {
   test('GuardRepair and the hand-written fallback pass the same lines and refuse the same lines', () => {
     for (const command of REPAIRS) {
       expect(GuardRepair.isRepair({ command }), command).toBe(true);
-      expect(fallback(command), command).toBe('');
+      expect(fallback(command), command).toBe('{"decision":"allow"}');
     }
 
     for (const command of [...NOT_REPAIRS, 'bun install; rm -rf x']) {
