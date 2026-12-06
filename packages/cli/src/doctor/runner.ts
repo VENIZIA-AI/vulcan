@@ -142,6 +142,7 @@ export class DoctorRunner {
 
     return [
       ...CloneChecks.checkGuardsPin(context),
+      ...CloneChecks.checkRunWorkflow(context),
       ...SettingsChecks.checkStaleRemove(context),
       ...ConfigModulesCheck.check(context),
       ...CloneChecks.checkClaudeSettingsTracked(context),

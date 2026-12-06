@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { OutsidePaths } from '../outside-paths.ts';
 
 /** Where the package sits under a project; its `base/hooks` folder marks the folder as the project of a guard. */
 const HOOKS_FOLDER = join('node_modules', '@venizia', 'vulcan', 'base', 'hooks');
@@ -14,7 +15,8 @@ export class GuardRoot {
   /**
    * The project: `CLAUDE_PROJECT_DIR` when the agent sets it, else the nearest folder at or above `cwd` that holds the manifest; only when no folder up the
    * tree does, the nearest that has the package installed (never the hooks folder `.agents/guard`), else `cwd`. The manifest comes first so a package
-   * installed in a sub-folder never moves the root off the project whose policy applies. A folder with neither, inside another project, is that project.
+   * installed in a sub-folder never moves the root off the project whose policy applies. The literal path is walked before the real one (links followed), so the project the session
+   * sits in governs and a link out of it never drops its policy; a path that sits in no project but links into one uses that project.
    */
   static of(opts: { env: Record<string, string | undefined>; cwd: string | undefined }): string {
     const fromEnv = opts.env['CLAUDE_PROJECT_DIR'];
@@ -23,16 +25,19 @@ export class GuardRoot {
       return fromEnv;
     }
 
-    const start = opts.cwd ?? process.cwd();
+    const literal = opts.cwd ?? process.cwd();
+    const real = OutsidePaths.realOf({ path: literal }) ?? literal;
+    const hasManifest = (directory: string): boolean => existsSync(join(directory, MANIFEST));
+    const hasPackage = (directory: string): boolean =>
+      !isHooksProject({ directory }) && existsSync(join(directory, HOOKS_FOLDER));
 
+    // The manifest first, over the literal path then the real one, so the session's own project governs and a link never loosens it; the package marker only after both.
     return (
-      GuardRoot.walk({ start, isMarked: (directory) => existsSync(join(directory, MANIFEST)) }) ??
-      GuardRoot.walk({
-        start,
-        isMarked: (directory) =>
-          !isHooksProject({ directory }) && existsSync(join(directory, HOOKS_FOLDER)),
-      }) ??
-      start
+      GuardRoot.walk({ start: literal, isMarked: hasManifest }) ??
+      GuardRoot.walk({ start: real, isMarked: hasManifest }) ??
+      GuardRoot.walk({ start: literal, isMarked: hasPackage }) ??
+      GuardRoot.walk({ start: real, isMarked: hasPackage }) ??
+      literal
     );
   }
 

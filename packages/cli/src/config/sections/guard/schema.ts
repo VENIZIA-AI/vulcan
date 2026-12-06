@@ -59,6 +59,18 @@ export const GUARD_SECTION = {
       outside: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
       /** What every guard does with a call that needs a human to confirm it: `ask` or `deny`; default `ask`. Set `deny` where the agent runs in an auto mode; `VULCAN_GUARD_ASKS=deny` in the launch environment holds it where the project cannot. */
       asks: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
+      /** Antigravity: `runWorkflow` lets its `run_workflow` tool (a Python script the guards cannot read, V-W-06) through when `{ use: true }`; default `{ use: false }`, which denies it. A launch environment that holds deny (`VULCAN_GUARD_ASKS=deny`, `VULCAN_GUARD_OUTSIDE=deny`) ignores it. */
+      antigravity: z
+        .strictObject({
+          /** `{ use: true }` lets `run_workflow` through; `{ use: false }`, the default, denies it (V-W-06). Ignored where the launch environment holds deny. */
+          runWorkflow: z
+            .discriminatedUnion('use', [
+              z.strictObject({ use: z.literal(false) }),
+              z.strictObject({ use: z.literal(true) }),
+            ])
+            .default({ use: false }),
+        })
+        .default({ runWorkflow: { use: false } }),
       /** Write guard list: the project's own deploy and migrate commands; default `[]`. */
       writes: z
         .strictObject({
@@ -93,6 +105,7 @@ export const GUARD_SECTION = {
       toolOwnedPaths: [],
       outside: GuardDecisions.ASK,
       asks: GuardDecisions.ASK,
+      antigravity: { runWorkflow: { use: false } },
       writes: { commands: [] },
       git: { askPush: [] },
       runners: { allow: [] },

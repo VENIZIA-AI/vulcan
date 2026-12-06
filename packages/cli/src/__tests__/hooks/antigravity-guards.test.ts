@@ -212,7 +212,7 @@ describe('the Antigravity hook command runs the real guards', () => {
     });
   });
 
-  test('a tool no guard covers is allowed; unreadable input and an event with no tool ask; VULCAN_GUARDS=off silences git and never the writes guard', () => {
+  test('a tool the guards know is harmless is allowed, one they have not seen asks; unreadable input and an event with no tool ask; VULCAN_GUARDS=off silences git and never the writes guard', () => {
     const root = installedProject();
     const push = eventOf({
       root,
@@ -220,12 +220,13 @@ describe('the Antigravity hook command runs the real guards', () => {
       args: { CommandLine: 'git push -f origin main' },
     });
 
+    // `view_file` is a 1.4 name never seen in a payload: the guards do not know it, so it asks (agy 1.5.25's own read tool is `read_file`).
     expect(
       run({
         root,
         stdin: eventOf({ root, name: 'view_file', args: { AbsolutePath: '/etc/passwd' } }),
-      }).answer,
-    ).toEqual({ decision: 'allow' });
+      }).answer.decision,
+    ).toBe('ask');
 
     for (const stdin of ['not json', '', '{}', '{"toolCall":{}}', '{"toolCall":{"name":7}}']) {
       expect(run({ root, stdin }).answer.decision, stdin).toBe('ask');

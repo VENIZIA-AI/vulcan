@@ -551,6 +551,16 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       toolOwnedPaths: z.array(z.string().min(1)).default([]),
       outside: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
       asks: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
+      antigravity: z
+        .strictObject({
+          runWorkflow: z
+            .discriminatedUnion('use', [
+              z.strictObject({ use: z.literal(false) }),
+              z.strictObject({ use: z.literal(true) }),
+            ])
+            .default({ use: false }),
+        })
+        .default({ runWorkflow: { use: false } }),
       writes: z
         .strictObject({
           trustedScripts: REMOVED_OKF_KEY({
@@ -572,6 +582,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       toolOwnedPaths: [],
       outside: GuardDecisions.ASK,
       asks: GuardDecisions.ASK,
+      antigravity: { runWorkflow: { use: false } },
       writes: { commands: [] },
       git: { askPush: [] },
       runners: { allow: [] },

@@ -333,7 +333,8 @@ describe('the guard process when its own modules cannot load', () => {
     });
 
     expect(JSON.parse(agy.stdout).decision).toBe('deny');
-    expect(agyOther.stdout).toBe('{"decision":"allow"}');
+    // With the list of harmless tools unloadable nothing is known to be harmless: even a read asks, and is never allowed.
+    expect(JSON.parse(agyOther.stdout).decision).toBe('ask');
     expect(decisionOf(JSON.parse(codex.stdout))).toBe('deny');
     expect(reasonOf(JSON.parse(codex.stdout))).toContain('a human must confirm this');
   });

@@ -15,9 +15,10 @@ interface ICodexFile {
  */
 const PINS = new Map<string, string>([
   ['codex', '7f43c877d339367bd53fabae96790f3aaa907a7d8f31f59f6800f52dbb623fa4'],
-  ['antigravity', '83b9e14aaa0904ba3dc13ac763430964e83031aa6b848769d6d6d2b9bb67a1eb'],
+  // The Antigravity entries were re-pinned once, for the matcher `.*` (an unknown tool asks); only the matcher changed.
+  ['antigravity', '1f790ebdfc4459101a71c1296d0285b6a23c5c0c709cad6db0132b9d89797b13'],
   ['codex:.agents/guard', '8bcc2e1d7705e4119d67d3ba9a9f02f41bad9db3a33f92a4ff0cb4196ec1e498'],
-  ['antigravity:.agents/guard', '4dd3ac6fd46cecc50373e7ef71bdf4e7525bbd6aa846219d2e78f622fa4a3c81'],
+  ['antigravity:.agents/guard', 'deed6ce49de104709bb4947f13a59113c7e31154309da50134564f65700ebc04'],
 ]);
 
 const codexCommand = (opts: { hooksFolder: string | undefined }): string => {

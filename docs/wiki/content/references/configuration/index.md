@@ -916,6 +916,7 @@ The `guard` object configures the write guards.
 | `writes.commands` | `Array<{ rule, what, pattern, ignoreCase? }>` | `[]` | Commands of this project that `guard-writes` asks about |
 | `git.askPush` | `string[]` | `[]` | Branches that a plain `git push` asks about in `guard-git` |
 | `runners.allow` | `string[]` | `[]` | Package names `vulcan check runners` and the runner guard accept besides scoped packages, such as `shadcn` |
+| `antigravity.runWorkflow` | `{ use: false }` or `{ use: true }` | `{ use: false }` | Whether Antigravity's `run_workflow` tool (a Python script the guards cannot read) is let through; off denies it |
 
 `writes.trustedScripts` was removed. guard-writes no longer reads scripts, so it had nothing left to skip. A config that still sets it is refused, and the message says to delete the key.
 
@@ -1020,6 +1021,14 @@ The name may be followed by a version or a tag (`shadcn@latest`). It may never b
 Everything else is refused by `vulcan check runners`. For an agent, it is refused by `guard-git` (rule `V-S-08`).
 
 `vulcan project sync` writes it to the manifest.
+
+### guard.antigravity.runWorkflow
+
+`{ use: false }` (the default) makes the guards deny Antigravity's `run_workflow` tool: it runs a Python script the guards cannot read (`V-W-06`). `{ use: true }` lets it through.
+
+The launch environment wins: with `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` the switch is ignored and the tool stays denied. With the switch on, the Python can change any file, the guard policy included, so `vulcan project doctor` warns (`run-workflow`).
+
+`vulcan project sync` writes it to the manifest, and only when it is on. Run it after a change.
 
 ### guard.git.askPush
 

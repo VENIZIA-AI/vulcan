@@ -30,6 +30,8 @@ export interface IGuardPolicy {
   configModules: string[];
   /** `guard.runners.allow`: the package names bunx, `bun x`, npx and `pnpm dlx` may run beyond `@venizia/*`. */
   runnersAllow: string[];
+  /** `guard.antigravity.runWorkflow.use`: the owner lets Antigravity's `run_workflow` through; false where the launch environment holds deny. */
+  runWorkflow: boolean;
 }
 
 /** Spelt out: the blocking hooks import nothing that reads the package. */
@@ -105,6 +107,7 @@ export class ProjectGuards {
       ...policy,
       toolOwnedPaths: isEnvHeld ? [] : policy.toolOwnedPaths,
       runnersAllow: isEnvHeld ? [] : policy.runnersAllow,
+      runWorkflow: isEnvHeld ? false : policy.runWorkflow,
       asks: isAsksDenied ? GuardDecisions.DENY : GuardDecisions.ASK,
       asksNote: isEnvAsks ? HookConstants.HELD_ASK_ENV : policy.asksNote,
       outside:
@@ -134,6 +137,7 @@ export class ProjectGuards {
       toolOwnedPaths: [],
       configModules: [],
       runnersAllow: [],
+      runWorkflow: false,
     };
     const unreadable: IGuardPolicy = {
       ...empty,
@@ -204,7 +208,21 @@ export class ProjectGuards {
       toolOwnedPaths: words(owned),
       configModules: words(guard.value['configModules']),
       runnersAllow: isRecord(runners) ? words(runners.value['allow']) : [],
+      runWorkflow: ProjectGuards.isRunWorkflow({ guard: guard.value }),
     };
+  }
+
+  /** `guard.antigravity.runWorkflow.use` is exactly `true`: anything else, a malformed block included, is off. */
+  private static isRunWorkflow(opts: { guard: Record<string, unknown> }): boolean {
+    const antigravity = { value: opts.guard['antigravity'] };
+
+    if (!isRecord(antigravity)) {
+      return false;
+    }
+
+    const workflow = { value: antigravity.value['runWorkflow'] };
+
+    return isRecord(workflow) && workflow.value['use'] === true;
   }
 
   /** Whether a branch name is one of the listed names; `*` stands for any run of characters, nothing else is special. */

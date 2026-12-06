@@ -7,4 +7,5 @@ export * from './guard-pipeline.ts';
 export * from './guard-repair.ts';
 export * from './guard-root.ts';
 export * from './outside-verdict.ts';
+export * from './tool-verdict.ts';
 export * from './write-verdict.ts';
