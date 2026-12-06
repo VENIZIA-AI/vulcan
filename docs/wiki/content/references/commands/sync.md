@@ -152,11 +152,11 @@ The blocks can make `AGENTS.md` pass 100 lines. When it is one of `knowledge.okf
 
 ## The event hooks
 
-When `board.events.log` is `true`, `sync` adds the Claude Code hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit` and `PostToolUse` (only the `SendMessage`, `Bash`, `Write`, `Edit`, `MultiEdit` and `NotebookEdit` tools, so no process starts for any other tool call). At each prompt and session start one hook adds a line with the session's flow and the command that changes it. The hooks go to `.claude/settings.json`. A `PostToolUse` hook for every tool is not installed, and `sync` removes one it finds.
+When `board.events.hooks.use` is `true`, `sync` adds the Claude Code hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit` and `PostToolUse` (only the `SendMessage`, `Bash`, `Write`, `Edit`, `MultiEdit` and `NotebookEdit` tools, so no process starts for any other tool call). At each prompt and session start one hook adds a line with the session's flow and the command that changes it. The hooks go to `.claude/settings.json`. A `PostToolUse` hook for every tool is not installed, and `sync` removes one it finds.
 
 They write the [agent event log](/references/commands/event). They sit beside the hooks VULCAN already ships, never block the agent, and run with a 5 second limit. The `Stop` hook runs with 10 seconds.
 
-Set `board.events.log` back to `false` and the next `sync` removes those entries and only those. `board.events.dir` alone installs nothing.
+Set `board.events.hooks.use` back to `false` and the next `sync` removes those entries and only those. `board.events.dir` alone installs nothing.
 
 ## The commit-msg hook
 
@@ -337,7 +337,7 @@ Each later source overrides the earlier sources:
 2. Shipped settings: Base settings from VULCAN register [the shipped hooks](/references/hooks/), and approve the project's `atlas` server (`enabledMcpjsonServers: ["atlas"]`), so Claude does not ask you to approve `.mcp.json` the first time. A list of your own approved servers is kept and `atlas` is added to it.
 3. Slot choices: Settings defined for chosen slot options in `base/slots.json`, such as git write restrictions for `V-W-01`.
 4. Commit attribution: With `check.commit.message.agent.signature: 'deny'`, VULCAN sets `attribution` empty so Claude Code adds no signature to commits and pull requests ([the details](/references/commands/commit-check#claude-code-s-own-attribution)).
-5. Event hooks: With `board.events.log: true`, VULCAN adds the event hooks of the [agent event log](/references/commands/event).
+5. Event hooks: With `board.events.hooks: { use: true }`, VULCAN adds the event hooks of the [agent event log](/references/commands/event).
 6. Claude settings: Team settings declared under `agent.claude.settings` in `.configs/vulcan.config.mts`, project hooks (`agent.claude.settings.hooks`) included.
 
 ### Merge behavior

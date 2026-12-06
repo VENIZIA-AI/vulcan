@@ -1,7 +1,7 @@
 import type { VulcanConfig } from '@venizia/vulcan';
 
 export const board = {
-  events: { log: true },
+  events: { hooks: { use: true } },
   // The names on this repository's board page (vulcan board show): the owner who answers asks, the title, the logo, and the faces of the Venizia agents.
   page: {
     owner: 'Phát',

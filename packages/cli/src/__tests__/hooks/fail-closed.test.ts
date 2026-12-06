@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { toolEvent } from '../helpers/hook-event.helper.ts';
+import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SHIPPED_SETTINGS = join(PACKAGE_ROOT, 'base', 'claude', 'settings.json');
@@ -127,18 +128,6 @@ const BASH_INPUT = (command: string): string =>
 // Claude Code blocks a PreToolUse call only on exit 2; any other failure lets the call through.
 describe('the guards that ask on a crash fail closed when the package or bun is missing', () => {
   const GIT_CALLS = ['git status', 'gh pr list', 'cd x && git push'];
-  const REPAIRS = [
-    'bun install',
-    'bun i --frozen-lockfile',
-    'bun node_modules/.bin/vulcan project sync',
-    'bun node_modules/.bin/vulcan project sync --app apps/web',
-  ];
-  const NOT_REPAIRS = [
-    'bun install && git push',
-    'bun node_modules/.bin/vulcan project sync; git push',
-    'bun node_modules/.bin/vulcan project sync $(git push)',
-    'bun node_modules/.bin/vulcan project sync | git apply',
-  ];
 
   const [git] = askingHooks().filter((hook) => hook.command.includes('guard-git.ts'));
   const [outside] = askingHooks().filter((hook) => hook.command.includes('guard-outside.ts'));

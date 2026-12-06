@@ -137,7 +137,7 @@ Process rules establish reading requirements, design review gates, scope boundar
   - The rules digest reaches the subagent through the tool's subagent-start hook where one exists, otherwise in the brief
 - `V-P-13` - Name the flow and state where it is.
   - Enforced by: SOFT
-  - Only in a project that logs events (`board.events.log` on); otherwise skip this rule
+  - Only in a project that logs events (`board.events.hooks.use` on); otherwise skip this rule
   - Work that belongs to a flow starts with `vulcan flow add` (no `--flow`), in the owner's language
   - Every other line of the flow carries the id VULCAN printed (`flow set <id>`, the branch name, `vulcan event --flow <id>`); never type an id by hand
   - The state of a flow is what you state, never a guess: `vulcan flow set <id> todo|doing|waiting|ask|done|dropped`
@@ -198,8 +198,10 @@ Build rules cover test-first work, evidence from real output, the project's lint
 | `.agents/local/agents/<name>/` | one agent's own state | the user deletes it |
 | `.agents/local/events/` | event files | the user deletes it |
 | `.agents/local/release-candidates/` | release candidates | the release ships |
+| `.agents/local/secrets/` | credentials a transport reads by reference; the guards deny an agent write | the user deletes it |
+| `.agents/local/vulz.db` (and its `-wal`, `-shm` files) | the event store; the guards deny an agent write | the user deletes it |
 
-The folders `agents/<name>/`, `events/` and `release-candidates/` are created only when something writes there.
+The folders `agents/<name>/`, `events/`, `release-candidates/` and `secrets/` are created only when something writes there.
 
 For `profile.json`, see [the personal profile](/references/configuration/#the-personal-profile). [`vulcan project clean`](/references/commands/clean) lists and removes what has outlived its use. What the agent tool writes for itself (its task output, its memory) is outside what VULCAN controls. The scratchpad folder it offers is not: it is a system temp directory.
 

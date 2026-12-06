@@ -2,6 +2,7 @@ import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
+import { GuardWrapper } from './guard-wrapper.ts';
 import { HooksFolder } from './hooks-folder.ts';
 
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
@@ -35,21 +36,33 @@ const IS_HELD = [
   `|| grep -Eq '"asks" *: *"deny"' "$m" 2>/dev/null;`,
 ].join(' ');
 
+const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
+  JSON.stringify({
+    decision: 'deny',
+    reason: GuardWrapper.unavailableText({
+      entry: `the ${GUARD_HOOK_NAME} entry`,
+      hooksFolder: opts.hooksFolder,
+    }),
+  });
+
 /**
  * The hook command. Antigravity runs it from the folder of the hooks file (`.agents`), so the install is
- * `../node_modules`. A missing package or bun passes with a note (unlike the Claude wrappers, which block); a script that started
- * and crashed asks, or denies where every ask is held.
+ * `../node_modules`. A missing package or bun denies every call but a repair line (the shell tool running `bun install` or
+ * `vulcan project sync`), so a project without the guards is never an open one; a script that started and crashed asks, or denies
+ * where every ask is held.
  */
-const GUARD_COMMAND = [
-  LoaderEnvironment.shellUnset(),
-  'f="$PWD/../node_modules/@venizia/vulcan/base/hooks/antigravity-guards.ts";',
-  'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then',
-  'in=$(cat); out=$(printf \'%s\' "$in" | bun --no-env-file --config=/dev/null "$f"); s=$?;',
-  `if [ "$s" -eq 0 ]; then printf '%s' "$out"; exit 0; fi;`,
-  `${IS_HELD} if [ $? -eq 0 ]; then printf '%s\\n' '${DENY_ON_CRASH}'; else printf '%s\\n' '${ASK_ON_CRASH}'; fi; exit 0; fi;`,
-  'cat >/dev/null; echo "vulcan: the guards cannot run: node_modules/@venizia/vulcan or bun is missing - the call passes" >&2;',
-  `printf '%s\\n' '{"decision":"allow"}'`,
-].join(' ');
+const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
+  [
+    LoaderEnvironment.shellUnset(),
+    'in=$(cat);',
+    `ok() { ${GuardWrapper.repairTest({ toolKey: 'name', tool: 'run_command', field: 'CommandLine', hooksFolder: opts.hooksFolder })}; };`,
+    'f="$PWD/../node_modules/@venizia/vulcan/base/hooks/antigravity-guards.ts";',
+    'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then',
+    'out=$(printf \'%s\' "$in" | bun --no-env-file --config=/dev/null "$f"); s=$?;',
+    `if [ "$s" -eq 0 ]; then printf '%s' "$out"; exit 0; fi;`,
+    `${IS_HELD} if [ $? -eq 0 ]; then printf '%s\\n' '${DENY_ON_CRASH}'; else printf '%s\\n' '${ASK_ON_CRASH}'; fi; exit 0; fi;`,
+    `if ok; then printf '%s\\n' '{"decision":"allow"}'; else printf '%s\\n' '${unavailableOf({ hooksFolder: opts.hooksFolder })}'; fi`,
+  ].join(' ');
 
 /** What the entry holds: one PreToolUse hook on the tools the guards cover. */
 const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => ({
@@ -59,7 +72,7 @@ const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, u
       hooks: [
         {
           type: 'command',
-          command: HooksFolder.rewrite({ text: GUARD_COMMAND, hooksFolder: opts.hooksFolder }),
+          command: HooksFolder.rewrite({ text: guardCommand(opts), hooksFolder: opts.hooksFolder }),
           timeout: 60,
         },
       ],

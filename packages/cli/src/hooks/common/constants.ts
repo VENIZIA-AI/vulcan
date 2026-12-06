@@ -73,6 +73,12 @@ export class HookConstants {
     // A config split into modules keeps them here: each is policy as much as the config file.
     '.configs/vulcan/**',
     '.agents/local/profile.json',
+    // The event store and its WAL side files, and the folder of the secrets a transport reads: written by VULCAN only.
+    '.agents/local/vulz.db',
+    '.agents/local/vulz.db-wal',
+    '.agents/local/vulz.db-shm',
+    '.agents/local/secrets',
+    '.agents/local/secrets/**',
     '.agents/vulcan.local.json',
     '.claude/settings.json',
     '.claude/settings.local.json',

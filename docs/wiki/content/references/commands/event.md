@@ -1,6 +1,6 @@
 ---
 title: vulcan event
-description: Write a line to the agent event log, or read it. With board.events.log on, vulcan project sync installs the Claude Code hooks that write it.
+description: Write a line to the agent event log, or read it. With board.events.hooks.use on, vulcan project sync installs the Claude Code hooks that write it.
 ---
 
 # vulcan event
@@ -23,7 +23,7 @@ $ bun node_modules/.bin/vulcan event tail --since 2026-11-03
 ```ts
 export default {
   board: {
-    events: { log: true },
+    events: { hooks: { use: true } },
   },
 };
 ```
@@ -81,7 +81,7 @@ The log does not grow for ever. Whole day files are removed, oldest first, once 
 - `maxFiles`: 30 day files by default.
 - `maxSize`: `50MB` for the folder by default.
 
-The removal runs when `board.events.log` is on, or when you set a limit.
+The removal runs when `board.events.hooks.use` is on, or when you set a limit.
 
 Today's file (and any later day's) is never removed or truncated. If it alone is over `maxSize`, `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)).
 
@@ -102,7 +102,7 @@ The folder is a path of one machine. It belongs to the checkout, not to the repo
 }
 ```
 
-`sync` keeps this key when it writes your agents. The team setting stays in the committed config: `board: { events: { log: true } }` turns the hooks on, with no path in it.
+`sync` keeps this key when it writes your agents. The team setting stays in the committed config: `board: { events: { hooks: { use: true } } }` turns the hooks on, with no path in it.
 
 Every reader then follows the local folder:
 
@@ -216,7 +216,7 @@ It prints the events at or after `--since`, oldest first. `--since` takes anythi
 vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
 ```
 
-The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. It needs `board.events.log` on, as the Claude Code hooks do: with the log off, nothing is written.
+The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.git/hooks/post-commit` when `board.events.postCommit` is `{ use: true }` (default `{ use: false }`) and takes it back when the key is off again. It needs `board.events.hooks.use` on, as the Claude Code hooks do: with the log off, nothing is written.
 
 The hook itself decides which commits count, before it starts anything: only a commit whose reflog line is `commit:`, `commit (initial):` or `commit (merge):`. An amend, and what a rebase, a cherry-pick or a clean merge make on their own, have another line or run no `post-commit` hook, so they log nothing. (A conflicted merge, a conflicted revert, or a stopped rebase finished with a plain `git commit` is a commit and is logged.) It then reads the sha and the branch, starts the command in the background with every stream closed, and exits `0` at once, so a commit never waits for it and never fails by it. Because the hook passes the sha and the branch it saw, a later commit or a branch switch cannot take their place. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
 
@@ -298,7 +298,7 @@ $ bun node_modules/.bin/vulcan flow add --title "Sign in with the shared hook" -
 VULZ-ACME-12
 ```
 
-To change a flow that exists, give the id it printed to [`flow set`](#vulcan-flow-set): only what you give changes. A flow with no `flow` line keeps the old heading (the words of its pull request, else of its first line). The rule for agents, which applies only to a project that has `board.events.log` on, is `V-P-13` in the [rules reference](/references/rules#process-p).
+To change a flow that exists, give the id it printed to [`flow set`](#vulcan-flow-set): only what you give changes. A flow with no `flow` line keeps the old heading (the words of its pull request, else of its first line). The rule for agents, which applies only to a project that has `board.events.hooks.use` on, is `V-P-13` in the [rules reference](/references/rules#process-p).
 
 ### A flow id
 
@@ -328,11 +328,11 @@ At each prompt (`UserPromptSubmit`) and at each session start (`SessionStart`: a
 
 With a flow it holds the id, the title, the state, the current step and the `vulcan flow set` command, texts cut to 80 characters. That flow is the branch's, else the one [the session](#whose-flow) last wrote and that is not over. A flow in `ask` shows the question and the command that records the answer.
 
-With no open flow it shows the two commands that start one. It prints nothing when `board.events.log` is off, or when the actor is `unknown`. It never reads the prompt and never fails the turn. Claude Code only: the other agents' hook files are not changed.
+With no open flow it shows the two commands that start one. It prints nothing when `board.events.hooks.use` is off, or when the actor is `unknown`. It never reads the prompt and never fails the turn. Claude Code only: the other agents' hook files are not changed.
 
 ### The Stop hook
 
-With `board.events.log` on, `Stop` has one reminder. It holds the end of a turn **once** when:
+With `board.events.hooks.use` on, `Stop` has one reminder. It holds the end of a turn **once** when:
 
 - the session edited a file with a tool, and
 - its last edit is more than 30 minutes after both the newest `flow` line the session wrote and its last reminder.
@@ -349,7 +349,7 @@ The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` o
 
 ### Token usage
 
-With `board.events.log` on, the tokens a session and its subagents use are recorded as `usage` lines, so the board can show them per flow. Tokens only: a line holds four counts (`input`, `output`, `cacheRead`, `cacheWrite`), `thinking` (the part of the output spent thinking, when the transcript says it), a `model` and, for a subagent, its `agent` type. There is no price, rate or cost anywhere, in the log or on the board.
+With `board.events.hooks.use` on, the tokens a session and its subagents use are recorded as `usage` lines, so the board can show them per flow. Tokens only: a line holds four counts (`input`, `output`, `cacheRead`, `cacheWrite`), `thinking` (the part of the output spent thinking, when the transcript says it), a `model` and, for a subagent, its `agent` type. There is no price, rate or cost anywhere, in the log or on the board.
 
 ```json
 {"type":"usage","summary":"tokens","actor":"pnt-vulcan-1","flowId":"VULZ-ACME-12","ref":"transcript:abcd1234-...","usage":{"model":"claude-sonnet-5-5","input":12,"output":4210,"cacheRead":812345,"cacheWrite":9120},"mark":{"offset":1048576,"message":"msg_01..."},"source":"claude-hook"}
@@ -400,7 +400,7 @@ The counts are folded below the detail under their API names (`input_tokens`, `c
 
 ### A commit or a pull request needs a flow
 
-With `board.events.log` on, the git guard (`guard-git`, the same script every agent's guard adapter runs) refuses `git commit`, `gh pr create` and `glab mr create` when no flow can be found for the work.
+With `board.events.hooks.use` on, the git guard (`guard-git`, the same script every agent's guard adapter runs) refuses `git commit`, `gh pr create` and `glab mr create` when no flow can be found for the work.
 
 The refusal says to name the branch with the flow's id when the work already has a flow, or to state `doing` (`vulcan flow set <id> doing`) when the work really goes on, never only to get a commit through. Otherwise it prints the command that makes one (`vulcan flow add --title '<what this work is>'`).
 
@@ -420,7 +420,7 @@ Not asked about:
 - a commit that concludes a merge (`MERGE_HEAD` exists)
 - a session whose name is not known, and a project with no `project.key` (it cannot make a flow, so the rule asks for nothing it could not give)
 
-The guard fails open: a manifest, a log or a clock that cannot be read, or a rule that cannot load, is no refusal. `VULCAN_GUARDS=off` switches it off for a session, as for every guard. A project with `board.events.log` off never loads the rule.
+The guard fails open: a manifest, a log or a clock that cannot be read, or a rule that cannot load, is no refusal. `VULCAN_GUARDS=off` switches it off for a session, as for every guard. A project with `board.events.hooks.use` off never loads the rule.
 
 The session is named, in order, by:
 

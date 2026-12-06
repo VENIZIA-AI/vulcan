@@ -1,9 +1,18 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+} from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { SkillFrontmatter } from '../skills/index.ts';
+import { SyncLinks } from '../sync/index.ts';
 
 /**
  * Anthropic's skill-authoring rules (platform.claude.com, Agent Skills best practices), as checks:
@@ -23,12 +32,80 @@ const MARKDOWN_LINK = /\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g;
 const SCRIPT = /\.(js|mjs|ts|py|sh)$/;
 const REQUIREMENTS = /^## (Requirements|Prerequisites)\b/m;
 
-const filesOf = (opts: { directory: string }): string[] =>
-  readdirSync(opts.directory).flatMap((name) => {
-    const path = join(opts.directory, name);
+/** What a skills-tree entry is, read without throwing: a broken one says what is wrong with it. */
+type TEntryState =
+  | { state: 'directory' }
+  | { state: 'file' }
+  | { state: 'broken'; code: string; reason: string };
 
-    return statSync(path).isDirectory() ? filesOf({ directory: path }) : [path];
-  });
+const BROKEN_REASONS: Record<string, string> = {
+  ENOENT: 'a link to nothing',
+  ELOOP: 'a link loop',
+  ENOTDIR: 'a link to nothing',
+  EACCES: 'not readable',
+  EPERM: 'not readable',
+};
+
+/** The remedy that goes after the reason: a permission problem is fixed in place, the others by removing the entry. */
+const ownRemedyOf = (opts: { code: string }): string =>
+  opts.code === 'EACCES' || opts.code === 'EPERM'
+    ? 'fix its permissions, or remove it'
+    : 'remove it';
+
+class SkillEntry {
+  /**
+   * `statSync` follows a link, then a directory is listed and a file is checked for read access, so an
+   * entry that a later read would throw on is reported here. The catch reads the error code, which no existence call
+   * gives (ENOENT for a dangling link, ELOOP for a loop, EACCES for a permission); any other error is rethrown.
+   */
+  static stateOf(opts: { path: string }): TEntryState {
+    try {
+      if (statSync(opts.path).isDirectory()) {
+        readdirSync(opts.path);
+
+        return { state: 'directory' };
+      }
+
+      accessSync(opts.path, constants.R_OK);
+
+      return { state: 'file' };
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+      const reason = BROKEN_REASONS[code];
+
+      if (reason === undefined) {
+        throw error;
+      }
+
+      return { state: 'broken', code, reason };
+    }
+  }
+}
+
+const filesOf = (opts: {
+  directory: string;
+}): { files: string[]; broken: Array<{ path: string; code: string; reason: string }> } => {
+  const files: string[] = [];
+  const broken: Array<{ path: string; code: string; reason: string }> = [];
+
+  for (const name of readdirSync(opts.directory)) {
+    const path = join(opts.directory, name);
+    const entry = SkillEntry.stateOf({ path });
+
+    if (entry.state === 'broken') {
+      broken.push({ path, code: entry.code, reason: entry.reason });
+    } else if (entry.state === 'directory') {
+      const inner = filesOf({ directory: path });
+
+      files.push(...inner.files);
+      broken.push(...inner.broken);
+    } else {
+      files.push(path);
+    }
+  }
+
+  return { files, broken };
+};
 
 const lineCountOf = (opts: { text: string }): number =>
   opts.text.replace(/\n$/, '').split('\n').length;
@@ -38,8 +115,18 @@ export class SkillLint {
   static lint(opts: { directory: string }): string[] {
     const skillFile = join(opts.directory, 'SKILL.md');
 
-    if (!existsSync(skillFile)) {
+    if (!SkillLint.hasSkillFile({ directory: opts.directory })) {
       return ['SKILL.md is missing'];
+    }
+
+    const skillState = SkillEntry.stateOf({ path: skillFile });
+
+    if (skillState.state === 'directory') {
+      return ['SKILL.md is not a file: remove it'];
+    }
+
+    if (skillState.state === 'broken') {
+      return [`SKILL.md: ${skillState.reason}: ${ownRemedyOf({ code: skillState.code })}`];
     }
 
     const problems: string[] = [];
@@ -75,8 +162,13 @@ export class SkillLint {
       );
     }
 
-    const files = filesOf({ directory: opts.directory }).sort();
+    const { files: found, broken } = filesOf({ directory: opts.directory });
+    const files = found.sort();
     const shown = (path: string): string => relative(opts.directory, path);
+
+    for (const entry of broken.sort((left, right) => left.path.localeCompare(right.path))) {
+      problems.push(`${shown(entry.path)}: ${entry.reason}: ${ownRemedyOf({ code: entry.code })}`);
+    }
 
     for (const file of files.filter((path) => path.endsWith('.md'))) {
       const content = readFileSync(file, 'utf8');
@@ -113,6 +205,28 @@ export class SkillLint {
     return problems;
   }
 
+  /**
+   * What to do about a broken entry of `.agents/skills`: a dead link into the shipped skills is one `sync` made and
+   * takes back (when this machine syncs that folder, which doctor cannot see, so the message says both); anything
+   * else is the owner's to remove or fix.
+   */
+  private static skillsRemedyOf(opts: { root: string; path: string; code: string }): string {
+    const isShipped =
+      SyncLinks.isSymlink({ path: opts.path }) &&
+      SyncLinks.isShippedSkillTarget({ root: opts.root, destination: readlinkSync(opts.path) });
+
+    return isShipped
+      ? 'run bun node_modules/.bin/vulcan project sync (it removes the links it made), or remove it'
+      : ownRemedyOf({ code: opts.code });
+  }
+
+  /** `SKILL.md` is there, also as a link to nothing (which `existsSync` calls missing). */
+  private static hasSkillFile(opts: { directory: string }): boolean {
+    const path = join(opts.directory, 'SKILL.md');
+
+    return existsSync(path) || SyncLinks.isSymlink({ path });
+  }
+
   /** The project's own skills, linted; a nested one is reported - sync links flat skills only. */
   static check(opts: ICheckContext): IViolation[] {
     const skills = join(opts.root, '.agents', 'skills');
@@ -121,14 +235,43 @@ export class SkillLint {
       return [];
     }
 
+    const root = SkillEntry.stateOf({ path: skills });
+
+    if (root.state !== 'directory') {
+      return [
+        {
+          check: DoctorChecks.SKILLS,
+          file: '.agents/skills',
+          message:
+            root.state === 'broken'
+              ? `.agents/skills is ${root.reason}: ${ownRemedyOf({ code: root.code })}`
+              : '.agents/skills is a file, not a folder: remove it',
+        },
+      ];
+    }
+
     return readdirSync(skills)
-      .filter((name) => statSync(join(skills, name)).isDirectory())
       .sort()
       .flatMap((name) => {
         const directory = join(skills, name);
         const file = `.agents/skills/${name}`;
+        const entry = SkillEntry.stateOf({ path: directory });
 
-        if (!existsSync(join(directory, 'SKILL.md'))) {
+        if (entry.state === 'broken') {
+          return [
+            {
+              check: DoctorChecks.SKILLS,
+              file,
+              message: `${name} is ${entry.reason}: ${SkillLint.skillsRemedyOf({ root: opts.root, path: directory, code: entry.code })}`,
+            },
+          ];
+        }
+
+        if (entry.state === 'file') {
+          return [];
+        }
+
+        if (!SkillLint.hasSkillFile({ directory })) {
           const inner = readdirSync(directory).find((child) =>
             existsSync(join(directory, child, 'SKILL.md')),
           );

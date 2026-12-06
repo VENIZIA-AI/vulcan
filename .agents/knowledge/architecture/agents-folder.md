@@ -11,7 +11,7 @@ tags: [architecture, agents, local, clean]
 
 **`local/` is the one place an agent creates files** (rule V-B-08). `ProjectLayout.LOCAL_LAYOUT` is the single list of its folders, each with a lifetime: `tmp` (task, stale after 1 day), `worktrees` (branch), `clones` (research, 14 days), `cache`, `reports`, `prototypes`, `agents` (kept; `agents/<name>/` is one agent's own state, never cleaned, never warned about), `events` (kept) and `release-candidates` (release). `agents`, `events` and `release-candidates` carry `onDemand`, so `sync` does not create them (`LocalPlan.planWorkspace`). `sync`, `doctor` and `clean` all read that list; the docs page `guides/core-concepts/the-agents-folder.md` repeats it as a table, and a test keeps the two together.
 
-**Files VULCAN writes directly in `local/`:** `profile.json` (`LocalConstants.KNOWN_FILES`).
+**Files VULCAN writes directly in `local/`:** `profile.json`, the manifest, `auto-clean.json` and `vulz.db` with its `-wal` and `-shm` side files (`LocalConstants.KNOWN_FILES`). `vulz.db` and the `secrets/` folder (a layout folder, on demand, kept, never cleaned) are also in `HookConstants.PROTECTED_FILES`: an agent tool cannot write them; flow state goes through the commands.
 
 ## How expiry and cleaning work
 

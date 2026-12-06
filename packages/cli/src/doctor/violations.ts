@@ -11,11 +11,24 @@ export class Violations {
     };
   }
 
+  /** The folder names inside `directory`; none when it is missing, a file or not readable - the check that owns that folder reports it. */
   static listDirectories(opts: { directory: string }): string[] {
-    return existsSync(opts.directory)
-      ? readdirSync(opts.directory, { withFileTypes: true })
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => entry.name)
-      : [];
+    if (!existsSync(opts.directory)) {
+      return [];
+    }
+
+    try {
+      return readdirSync(opts.directory, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+
+      if (code === 'ENOTDIR' || code === 'EACCES' || code === 'EPERM') {
+        return [];
+      }
+
+      throw error;
+    }
   }
 }

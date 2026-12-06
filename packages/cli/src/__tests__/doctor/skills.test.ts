@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
 import { DoctorChecks, DoctorRunner, SkillLint } from '../../doctor/index.ts';
@@ -177,5 +177,164 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
     expect(messages).toContain(
       "'research' is a shipped skill - rename the project skill, for example to 'shop-research'",
     );
+  });
+});
+
+const isRoot = process.getuid?.() === 0;
+
+const skillMessagesOf = async (opts: { root: string }): Promise<string[]> => {
+  const violations = await DoctorRunner.runChecks({ root: opts.root });
+
+  return violations
+    .filter((violation) => violation.check === DoctorChecks.SKILLS)
+    .map((violation) => `${violation.file}: ${violation.message}`);
+};
+
+const projectWithGoodSkill = (): { root: string; skills: string } => {
+  const root = createProject({
+    files: {
+      '.configs/vulcan.config.mts': 'export default {};\n',
+      '.agents/skills/good-skill/SKILL.md': SKILL({ name: 'good-skill' }),
+    },
+  });
+
+  return { root, skills: join(root, '.agents', 'skills') };
+};
+
+describe('doctor [skills] - an entry that cannot be read is a finding, never a crash', () => {
+  test('a link to nothing is reported, and the good skill beside it is still linted', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    symlinkSync('/nonexistent/skill', join(skills, 'ghost'));
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual(['.agents/skills/ghost: ghost is a link to nothing: remove it']);
+  });
+
+  test('a dead link into the shipped skills says sync takes it back, or the owner removes it', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    symlinkSync(join(BASE_DIRECTORY, 'skills', 'retired-skill'), join(skills, 'retired-skill'));
+
+    const result2 = await skillMessagesOf({ root });
+    expect(result2).toEqual([
+      '.agents/skills/retired-skill: retired-skill is a link to nothing: run bun node_modules/.bin/vulcan project sync (it removes the links it made), or remove it',
+    ]);
+  });
+
+  test('a link loop is reported', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    symlinkSync('loop', join(skills, 'loop'));
+
+    const result3 = await skillMessagesOf({ root });
+    expect(result3).toEqual(['.agents/skills/loop: loop is a link loop: remove it']);
+  });
+
+  test.skipIf(isRoot)('a directory the user cannot read is reported', async () => {
+    const { root, skills } = projectWithGoodSkill();
+    const locked = join(skills, 'locked');
+
+    mkdirSync(locked);
+    writeFileSync(join(locked, 'SKILL.md'), SKILL({ name: 'locked' }));
+    chmodSync(locked, 0o000);
+
+    try {
+      const result4 = await skillMessagesOf({ root });
+      expect(result4).toEqual([
+        '.agents/skills/locked: locked is not readable: fix its permissions, or remove it',
+      ]);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+  });
+
+  test.skipIf(isRoot)(
+    'an unreadable SKILL.md and an unreadable reference are one finding each',
+    async () => {
+      const { root, skills } = projectWithGoodSkill();
+      const first = join(skills, 'first');
+      const second = join(skills, 'second');
+
+      mkdirSync(join(second, 'references'), { recursive: true });
+      mkdirSync(first);
+      writeFileSync(join(first, 'SKILL.md'), SKILL({ name: 'first' }));
+      writeFileSync(join(second, 'SKILL.md'), SKILL({ name: 'second' }));
+      writeFileSync(join(second, 'references', 'a.md'), '# A\n');
+      chmodSync(join(first, 'SKILL.md'), 0o000);
+      chmodSync(join(second, 'references', 'a.md'), 0o000);
+
+      try {
+        const result5 = await skillMessagesOf({ root });
+        expect(result5).toEqual([
+          '.agents/skills/first: SKILL.md: not readable: fix its permissions, or remove it',
+          '.agents/skills/second: references/a.md: not readable: fix its permissions, or remove it',
+        ]);
+      } finally {
+        chmodSync(join(first, 'SKILL.md'), 0o644);
+        chmodSync(join(second, 'references', 'a.md'), 0o644);
+      }
+    },
+  );
+
+  test('a link to nothing inside a skill is reported by lint and the other rules still run', () => {
+    const root = createProject({
+      files: { 'skill/SKILL.md': SKILL({ name: 'Bad Name' }), 'skill/references/a.md': '# A\n' },
+    });
+
+    symlinkSync('/nonexistent/file.md', join(root, 'skill', 'references', 'gone.md'));
+
+    expect(SkillLint.lint({ directory: join(root, 'skill') })).toEqual([
+      "SKILL.md: name 'Bad Name' - at most 64 characters of a-z, 0-9 and hyphens, never 'claude' or 'anthropic'",
+      'references/gone.md: a link to nothing: remove it',
+    ]);
+  });
+
+  test('a link through a regular file (ENOTDIR) is a finding, never a crash', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    writeFileSync(join(root, 'some-file'), 'x');
+    symlinkSync(join(root, 'some-file', 'x'), join(skills, 'ghost'));
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual(['.agents/skills/ghost: ghost is a link to nothing: remove it']);
+  });
+
+  test('.agents/skills as a file is one finding', async () => {
+    const root = createProject({
+      files: { '.configs/vulcan.config.mts': 'export default {};\n', '.agents/skills': 'x' },
+    });
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual(['.agents/skills: .agents/skills is a file, not a folder: remove it']);
+  });
+
+  test.skipIf(isRoot)('.agents/skills that cannot be read is one finding', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    chmodSync(skills, 0o000);
+
+    try {
+      const result = await skillMessagesOf({ root });
+      expect(result).toEqual([
+        '.agents/skills: .agents/skills is not readable: fix its permissions, or remove it',
+      ]);
+    } finally {
+      chmodSync(skills, 0o755);
+    }
+  });
+
+  test('a SKILL.md that is a folder, and a SKILL.md link to nothing, are findings', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    mkdirSync(join(skills, 'folder', 'SKILL.md'), { recursive: true });
+    mkdirSync(join(skills, 'dead'));
+    symlinkSync('/nonexistent/SKILL.md', join(skills, 'dead', 'SKILL.md'));
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual([
+      '.agents/skills/dead: SKILL.md: a link to nothing: remove it',
+      '.agents/skills/folder: SKILL.md is not a file: remove it',
+    ]);
   });
 });

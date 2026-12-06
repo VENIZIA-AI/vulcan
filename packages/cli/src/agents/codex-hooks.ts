@@ -2,6 +2,7 @@ import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
+import { GuardWrapper } from './guard-wrapper.ts';
 import { HooksFolder } from './hooks-folder.ts';
 
 /** The script every VULCAN entry runs: it is how an entry of ours is told from a hook of the user's. */
@@ -16,21 +17,36 @@ const DENY_ON_CRASH = JSON.stringify({
   },
 });
 
+const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
+  JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: GuardWrapper.unavailableText({
+        entry: `the entry that runs ${GUARD_SCRIPT}`,
+        hooksFolder: opts.hooksFolder,
+      }),
+    },
+  });
+
 /**
  * The hook command. Codex runs it from the session's folder, which may be below the project, so the project
- * is the git top level. A missing package or bun passes with a note; a script that started and crashed
- * denies, because Codex cannot ask.
+ * is the git top level. A missing package or bun denies every call but a repair line (the shell tool running `bun install` or
+ * `vulcan project sync`); a script that started and crashed denies, because Codex cannot ask.
  */
-const GUARD_COMMAND = [
-  LoaderEnvironment.shellUnset(),
-  'd=$(git rev-parse --show-toplevel 2>/dev/null || pwd);',
-  `f="$d/node_modules/@venizia/vulcan/base/hooks/${GUARD_SCRIPT}";`,
-  'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then',
-  'in=$(cat); out=$(printf \'%s\' "$in" | bun --no-env-file --config=/dev/null "$f"); s=$?;',
-  `if [ "$s" -eq 0 ]; then printf '%s' "$out"; exit 0; fi;`,
-  `printf '%s\\n' '${DENY_ON_CRASH}'; exit 0; fi;`,
-  'cat >/dev/null; echo "vulcan: the guards cannot run: node_modules/@venizia/vulcan or bun is missing - the call passes" >&2',
-].join(' ');
+const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
+  [
+    LoaderEnvironment.shellUnset(),
+    'in=$(cat);',
+    `ok() { ${GuardWrapper.repairTest({ toolKey: 'tool_name', tool: 'Bash', field: 'command', hooksFolder: opts.hooksFolder })}; };`,
+    'd=$(git rev-parse --show-toplevel 2>/dev/null || pwd);',
+    `f="$d/node_modules/@venizia/vulcan/base/hooks/${GUARD_SCRIPT}";`,
+    'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then',
+    'out=$(printf \'%s\' "$in" | bun --no-env-file --config=/dev/null "$f"); s=$?;',
+    `if [ "$s" -eq 0 ]; then printf '%s' "$out"; exit 0; fi;`,
+    `printf '%s\\n' '${DENY_ON_CRASH}'; exit 0; fi;`,
+    `if ok; then exit 0; fi; printf '%s\\n' '${unavailableOf({ hooksFolder: opts.hooksFolder })}'`,
+  ].join(' ');
 
 /** What the entry holds: one hook on the shell and the patch tool. */
 const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => ({
@@ -38,7 +54,7 @@ const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, u
   hooks: [
     {
       type: 'command',
-      command: HooksFolder.rewrite({ text: GUARD_COMMAND, hooksFolder: opts.hooksFolder }),
+      command: HooksFolder.rewrite({ text: guardCommand(opts), hooksFolder: opts.hooksFolder }),
       timeout: 60,
       statusMessage: 'VULCAN guards',
     },

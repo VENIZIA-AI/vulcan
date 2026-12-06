@@ -67,15 +67,16 @@ export class SettingsChecks {
         ];
   }
 
-  /** `board.serve.autoStart` with `events.log` off: the session start starts no board then. A note. */
+  /** `board.serve.autoStart` with `events.hooks.use` off: the session start starts no board then. A note. */
   static checkBoardAutoStart(opts: ICheckContext): IViolation[] {
-    return LocalSettings.read({ root: opts.root }).autoStart === true && !opts.config.events.log
+    return LocalSettings.read({ root: opts.root }).autoStart === true &&
+      !opts.config.events.hooks.use
       ? [
           Violations.createViolation({
             check: DoctorChecks.BOARD_AUTOSTART,
             file: opts.configFile,
             message:
-              'board.serve.autoStart is on in .agents/local/profile.json, but board.events.log is off, so the session start does not start the board: set board.events.log to true',
+              'board.serve.autoStart is on in .agents/local/profile.json, but board.events.hooks.use is off, so the session start does not start the board: set board.events.hooks to { use: true }',
           }),
         ]
       : [];
@@ -117,7 +118,10 @@ export class SettingsChecks {
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
     const own = EventSettings.localDir({ root: opts.root });
-    const settings = { ...opts.config.events, ...(own === undefined ? {} : { dir: own }) };
+    const settings = {
+      ...EventSettings.fromConfig({ events: opts.config.events }),
+      ...(own === undefined ? {} : { dir: own }),
+    };
 
     if (!EventRetention.isActive({ settings })) {
       return [];
@@ -143,7 +147,7 @@ export class SettingsChecks {
    * `VULZ-<key>-<number>`. A warning: the log still takes lines of flows made before.
    */
   static checkProjectKey(opts: ICheckContext): IViolation[] {
-    return opts.config.events.log && opts.config.project === undefined
+    return opts.config.events.hooks.use && opts.config.project === undefined
       ? [
           Violations.createViolation({
             check: DoctorChecks.PROJECT_KEY,

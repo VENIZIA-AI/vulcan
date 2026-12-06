@@ -66,7 +66,7 @@ export class ProjectLayout {
    * never stops at the question about agents.
    */
   static readonly PREPARE_SCRIPT =
-    "if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0";
+    "if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, if it still has board.events.log run bun node_modules/.bin/vulcan config codemod events-use . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0";
 
   /** The default scratch folder of a session: short, so a browser's socket path fits, and outside `.agents/local/`. `local.tmp` replaces it. */
   static readonly TMP_DIRECTORY = '.agents/tmp';
@@ -106,6 +106,8 @@ export class ProjectLayout {
       removedWhen: 'the release ships',
       onDemand: true,
     },
+    // Credentials a transport resolves by reference; the guards deny an agent write to them (nothing yet stops a read).
+    { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
 
   /** What the scaffolded lint configs run; optional peers of dev-configs, so bun never installs them alone. */

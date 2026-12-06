@@ -190,6 +190,7 @@ describe('LocalPlan.planWorkspace', () => {
       agents: 'kept',
       events: 'kept',
       'release-candidates': 'release',
+      secrets: 'kept',
     });
   });
 

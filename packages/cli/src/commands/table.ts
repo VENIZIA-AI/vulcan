@@ -49,6 +49,15 @@ export interface ICommandSpec {
   passthrough?: true;
 }
 
+const FLOW_STATE_LIST = Object.entries(FlowStateRules.OF)
+  .map(
+    ([state, rule]) => `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`,
+  )
+  .join(', ');
+const EVENT_TYPE_LIST = Object.values(EventTypes)
+  .filter((value) => typeof value === 'string' && value !== EventTypes.QUEUE)
+  .join(', ');
+
 /** Every command in one table: `vulcan help` prints its blocks and the router takes its accepted arguments from it; the generated command reference is to read the flag descriptions and exit codes. */
 export class CommandTable {
   static readonly COMMANDS: Record<string, ICommandSpec> = {
@@ -242,27 +251,12 @@ export class CommandTable {
         {
           command: 'flow set',
           args: '<flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]... [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]',
-          text: `State where a flow is and change it; give at least one change, and only what is given changes. The states: ${Object.entries(
-            FlowStateRules.OF,
-          )
-            .map(
-              ([state, rule]) =>
-                `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`,
-            )
-            .join(
-              ', ',
-            )}. ask needs --next; done is refused while a step is open. Every step and check has a number, printed by flow add and flow set and shown on the board; --step and --check add one with the next number, and --done, --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change and writes nothing, except when another change may have met this one or a move did not settle: then it says what was written.`,
+          text: `State where a flow is and change it; give at least one change, and only what is given changes. The states: ${FLOW_STATE_LIST}. ask needs --next; done is refused while a step is open. Every step and check has a number, printed by flow add and flow set and shown on the board; --step and --check add one with the next number, and --done, --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change and writes nothing, except when another change may have met this one or a move did not settle: then it says what was written.`,
         },
         {
           command: 'event add',
           args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>] [--dir <folder>]',
-          text: `Write one line to the event log (.agents/local/events/<day>.jsonl). Types: ${Object.values(
-            EventTypes,
-          )
-            .filter((value) => typeof value === 'string' && value !== EventTypes.QUEUE)
-            .join(
-              ', ',
-            )}. --status is required on a decision and refused elsewhere. With board.events.log on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
+          text: `Write one line to the event log (.agents/local/events/<day>.jsonl). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
         },
         {
           command: 'event tail',
@@ -375,6 +369,11 @@ export class CommandTable {
           command: 'config codemod',
           args: 'type-names [<dir>] [--write] [--reverse]',
           text: 'Rename kind to type and presetKind to presetType in package entries, and kinds to types in acknowledgements, in the config and the standard modules of .configs/vulcan/. Without --write it lists what it would write. --reverse as above.',
+        },
+        {
+          command: 'config codemod',
+          args: 'events-use [<dir>] [--write] [--reverse]',
+          text: 'Change board.events.log to board.events.hooks.use ({ log: true } is { hooks: { use: true } }), in the config and the standard modules of .configs/vulcan/. Exit 2, with nothing written, for an events that is not written out in the file, a log that is not true or false, both keys at once, or a spread in events. Without --write it lists what it would write. --reverse puts log back.',
         },
         {
           command: 'config codemod',

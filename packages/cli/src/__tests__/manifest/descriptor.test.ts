@@ -10,7 +10,7 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG_TEXT = `export default { project: { name: 'acme', packages: [{ dir: 'kernel', name: '@x/kernel' }], key: 'ACME' }, agent: { packs: ['venizia'] }, guard: { outside: 'deny' }, board: { events: { log: true } }, knowledge: { atlas: { index: { keys: ['RO71nPFQIg09uea7CNjO1QwvEOtD85330LwiiD0cPSQ='] } } } };
+const CONFIG_TEXT = `export default { project: { name: 'acme', packages: [{ dir: 'kernel', name: '@x/kernel' }], key: 'ACME' }, agent: { packs: ['venizia'] }, guard: { outside: 'deny' }, board: { events: { hooks: { use: true } } }, knowledge: { atlas: { index: { keys: ['RO71nPFQIg09uea7CNjO1QwvEOtD85330LwiiD0cPSQ='] } } } };
 `;
 const project = (opts: { legacy?: string } = {}): string =>
   createProject({
@@ -26,7 +26,7 @@ const configOf = (root: string) => {
   const parsed = VulcanConfigSchema.parse({
     name: 'acme',
     packages: [{ dir: 'kernel', name: '@x/kernel' }],
-    events: { log: true },
+    events: { hooks: { use: true } },
     project: { key: 'ACME' },
     guard: { outside: 'deny' },
     atlas: { index: { keys: ['RO71nPFQIg09uea7CNjO1QwvEOtD85330LwiiD0cPSQ='] } },

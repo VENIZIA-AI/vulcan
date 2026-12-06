@@ -56,11 +56,24 @@ const eventEntries = (opts: { root: string }) =>
 
 describe('events in the config', () => {
   test('off by default, with no folder', () => {
-    expect(VulcanConfigSchema.parse({}).events).toEqual({ log: false, postCommit: { use: false } });
+    expect(VulcanConfigSchema.parse({}).events).toEqual({
+      hooks: { use: false },
+      postCommit: { use: false },
+    });
   });
 
-  test('log and an absolute dir are accepted', () => {
-    expect(parse({ log: true, dir: '/home/me/work/.agents/local/events' }).success).toBe(true);
+  test('log is refused with where it went and the codemod that moves it', () => {
+    const result = parse({ log: true });
+
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain('hooks: { use: <the same value> }');
+    expect(JSON.stringify(result.error?.issues)).toContain('events-use');
+  });
+
+  test('hooks and an absolute dir are accepted', () => {
+    expect(parse({ hooks: { use: true }, dir: '/home/me/work/.agents/local/events' }).success).toBe(
+      true,
+    );
     expect(parse({ dir: '/shared' }).success).toBe(true);
   });
 
@@ -71,7 +84,8 @@ describe('events in the config', () => {
     expect(JSON.stringify(relative.error?.issues)).toContain('absolute path');
     expect(parse({ dir: '~/events' }).success).toBe(false);
     expect(parse({ dir: '' }).success).toBe(false);
-    expect(parse({ log: 'yes' }).success).toBe(false);
+    expect(parse({ hooks: { use: 'yes' } }).success).toBe(false);
+    expect(parse({ hooks: true }).success).toBe(false);
     expect(parse({ logging: true }).success).toBe(false);
     expect(VulcanConfigSchema.safeParse({ eventLog: true }).success).toBe(false);
   });
@@ -88,16 +102,19 @@ describe('the manifest', () => {
 
   test('carries events only when the log is on or has a folder', () => {
     expect(manifestOf(undefined).events).toBeUndefined();
-    expect(manifestOf({ log: false }).events).toBeUndefined();
-    expect(manifestOf({ log: true }).events).toEqual({ log: true });
+    expect(manifestOf({ hooks: { use: false } }).events).toBeUndefined();
+    expect(manifestOf({ hooks: { use: true } }).events).toEqual({ log: true });
     expect(manifestOf({ dir: '/shared' }).events).toEqual({ log: false, dir: '/shared' });
-    expect(manifestOf({ log: true, dir: '/shared' }).events).toEqual({ log: true, dir: '/shared' });
+    expect(manifestOf({ hooks: { use: true }, dir: '/shared' }).events).toEqual({
+      log: true,
+      dir: '/shared',
+    });
   });
 });
 
 describe('vulcan project sync and the event hooks', () => {
-  test('log: true installs one entry per event, SendMessage, Bash and the edit tools only on PostToolUse, fast and fail-open', () => {
-    const root = projectWith({ events: '{ log: true }' });
+  test('hooks: { use: true } installs one entry per event, SendMessage, Bash and the edit tools only on PostToolUse, fast and fail-open', () => {
+    const root = projectWith({ events: '{ hooks: { use: true } }' });
     const result = sync({ root });
 
     expect(result.code, result.stderr).toBe(0);
@@ -128,7 +145,7 @@ describe('vulcan project sync and the event hooks', () => {
   });
 
   test('an old install, whose PostToolUse entry has no matcher and which has a Stop entry that ran the event script, is replaced by the new one: a matcher for SendMessage, Bash and the edit tools, no Notification entry, and the board Stop hook', () => {
-    const root = projectWith({ events: '{ log: true }' });
+    const root = projectWith({ events: '{ hooks: { use: true } }' });
 
     sync({ root });
 
@@ -192,7 +209,7 @@ describe('vulcan project sync and the event hooks', () => {
 
   test('turning the log off takes exactly our entries back and keeps the project own hooks', () => {
     const own = "{ Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] }";
-    const root = projectWith({ events: '{ log: true }', hooks: own });
+    const root = projectWith({ events: '{ hooks: { use: true } }', hooks: own });
 
     sync({ root });
 
@@ -272,7 +289,7 @@ describe('vulcan project doctor and events.dir', () => {
 
   test('no dir, or a dir inside the project: no warning, even before the folder exists', async () => {
     const plain = await warnings({ root: projectWith({}) });
-    const inside = await warnings({ root: projectWith({ events: '{ log: true }' }) });
+    const inside = await warnings({ root: projectWith({ events: '{ hooks: { use: true } }' }) });
 
     expect(plain).toEqual([]);
     expect(inside).toEqual([]);
@@ -281,7 +298,7 @@ describe('vulcan project doctor and events.dir', () => {
   test('a shared folder that exists and is writable: no warning', async () => {
     const shared = mkdtempSync(join(tmpdir(), 'vulcan-events-'));
     const found = await warnings({
-      root: projectWith({ events: `{ log: true, dir: '${shared}' }` }),
+      root: projectWith({ events: `{ hooks: { use: true }, dir: '${shared}' }` }),
     });
 
     expect(found).toEqual([]);
@@ -298,13 +315,13 @@ describe('vulcan project doctor and events.dir', () => {
     chmodSync(locked, 0o500);
 
     const [gone] = await warnings({
-      root: projectWith({ events: `{ log: true, dir: '${missing}' }` }),
+      root: projectWith({ events: `{ hooks: { use: true }, dir: '${missing}' }` }),
     });
     const [notFolder] = await warnings({
-      root: projectWith({ events: `{ log: true, dir: '${file}' }` }),
+      root: projectWith({ events: `{ hooks: { use: true }, dir: '${file}' }` }),
     });
     const unwritable = await warnings({
-      root: projectWith({ events: `{ log: true, dir: '${locked}' }` }),
+      root: projectWith({ events: `{ hooks: { use: true }, dir: '${locked}' }` }),
     });
 
     expect(gone.message).toContain(`does not exist - create it (mkdir -p ${missing})`);

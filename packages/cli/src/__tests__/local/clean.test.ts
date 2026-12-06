@@ -749,13 +749,15 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     old({ root: opts.root, path: opts.name, hours: opts.hours });
   };
 
-  test('agents, events and release-candidates are layout folders that sync does not create', () => {
+  test('agents, events, release-candidates and secrets are layout folders that sync does not create', () => {
     const layoutNames = ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name);
 
-    expect(layoutNames).toEqual(expect.arrayContaining(['agents', 'events', 'release-candidates']));
+    expect(layoutNames).toEqual(
+      expect.arrayContaining(['agents', 'events', 'release-candidates', 'secrets']),
+    );
     expect(
       ProjectLayout.LOCAL_LAYOUT.filter((entry) => 'onDemand' in entry).map((entry) => entry.name),
-    ).toEqual(['agents', 'events', 'release-candidates']);
+    ).toEqual(['agents', 'events', 'release-candidates', 'secrets']);
   });
 
   test('a release candidate is removable once its version is tagged, kept until then, and never in --all', () => {
@@ -1070,6 +1072,31 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       expect(existsSync(join(root, '.agents/local/vulcan.manifest.json')), args.join(' ')).toBe(
         true,
       );
+    }
+  });
+
+  test('the database files and the secrets folder are known: never unknown, and no clean mode removes them', () => {
+    const root = repository();
+    const databaseFiles = ['vulz.db', 'vulz.db-wal', 'vulz.db-shm'];
+
+    for (const name of databaseFiles) {
+      file({ root, path: name, text: 'x' });
+    }
+
+    file({ root, path: 'secrets/token', text: 'x' });
+    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).toEqual([]);
+
+    for (const args of [
+      ['clean', '--yes'],
+      ['clean', '--all', '--yes'],
+    ]) {
+      runCli({ args, cwd: root });
+
+      for (const path of [...databaseFiles, 'secrets/token']) {
+        expect(existsSync(join(root, '.agents/local', path)), `${args.join(' ')} ${path}`).toBe(
+          true,
+        );
+      }
     }
   });
 

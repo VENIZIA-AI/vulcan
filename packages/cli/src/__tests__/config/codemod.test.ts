@@ -27,7 +27,7 @@ export default {
     owner: 'Owner',
     title: 'Demo Board',
   },
-  events: { log: true },
+  events: { hooks: { use: true } },
   knowledge: {
     bundle: '.agents/knowledge',
     // The changelog folder.
@@ -415,7 +415,9 @@ describe('vulcan config codemod', () => {
   test('--list names the codemod; an unknown name or option is a usage error', () => {
     const root = createProject({ files: {} });
 
-    expect(run(root, ['--list']).stdout).toBe('config-groups\ntype-names\nconfig-types\n');
+    expect(run(root, ['--list']).stdout).toBe(
+      'config-groups\ntype-names\nconfig-types\nevents-use\n',
+    );
     expect(run(root, ['nope']).code).toBe(2);
     expect(run(root, ['type-names', '--split']).code).toBe(2);
     expect(run(root, ['type-names', '--split']).stderr).toContain('--split does not apply');

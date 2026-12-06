@@ -10,7 +10,7 @@ afterAll(removeProjects);
 
 const keyOf = (key: unknown) => VulcanConfigSchema.safeParse({ project: { key } });
 const CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, board: { events: { log: true } }";
+  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, board: { events: { hooks: { use: true } } }";
 
 describe('project.key: the key a flow is named by', () => {
   test.each(['ACME', 'AB', 'A1', 'ABCDEFGH', '12', 'X9Y8Z7'])('%s is accepted', (key) => {

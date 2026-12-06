@@ -263,6 +263,30 @@ type-names:
     steps:
       - 'Pin the earlier `@venizia/vulcan` and restore the config files from git (the earlier VULCAN refuses `type`, `presetType` and `types`).'
   data: 'None: the manifests are rendered by sync with the new key names. An earlier atlas does not read `type` or `presetType` of a package.'
+events-hooks-use:
+  symbols:
+    - '@venizia/vulcan'
+  codemod: events-use
+  upgrade:
+    steps:
+      - 'Change `board.events.log` to `board.events.hooks.use` in the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod events-use . --write` (without `--write` it lists what it would write). `events: { log: true }` becomes `events: { hooks: { use: true } }`; it reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`.'
+      - 'A config the codemod refuses (a `board` or `events` that is not written out in the file, a shorthand, an identifier or a spread, a computed key, a `log` that is not `true` or `false`, both `log` and `hooks`) is named with the line and the reason and nothing is written: change that part by hand, then run it again.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` and `bun node_modules/.bin/vulcan project doctor`, and commit the config.'
+  downgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config codemod events-use . --write --reverse` while the new `@venizia/vulcan` is still installed (`vulcan migrate apply --to <old version>` runs it), then pin the earlier version.'
+  data: 'None: the manifest the hooks read keeps its `events.log`, which sync writes from `hooks.use`.'
+guards-fail-closed:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun install` (put `bun` on `PATH`), then `bun node_modules/.bin/vulcan project sync`. Until the install is back, the Antigravity and Codex guards deny every call except `bun install` and `bun node_modules/.bin/vulcan project sync` run through the shell tool; with `agent.hooksFolder` the repair is `bun install --cwd .agents/guard`.'
+      - 'Codex: the hook command changed, so Codex asks you to trust it again. Open `/hooks` in Codex and approve the hook named "VULCAN guards"; until you do, Codex does not run the guards.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`. To get out of a lock-out without an install, remove the `vulcan-guards` entry from `.agents/hooks.json` (Antigravity) or the entry that runs `codex-guards.ts` from `.codex/hooks.json` (Codex) by hand.'
+  data: 'None.'
 event-type-field:
   symbols:
     - '@venizia/vulcan'

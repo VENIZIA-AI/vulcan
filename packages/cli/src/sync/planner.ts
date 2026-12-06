@@ -87,7 +87,7 @@ const buildManagedOverlay = (opts: { config: TVulcanConfigOutput }): TSettings =
     });
   }
 
-  if (opts.config.events.log) {
+  if (opts.config.events.hooks.use) {
     overlay = ProjectSettings.merge({
       base: overlay,
       overlay: hooks(
@@ -145,9 +145,14 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   };
 };
 
-const findSkillDirectories = (opts: { directory: string }): string[] =>
-  existsSync(opts.directory)
-    ? readdirSync(opts.directory, { withFileTypes: true })
+const findSkillDirectories = (opts: { directory: string }): string[] => {
+  if (!existsSync(opts.directory)) {
+    return [];
+  }
+
+  try {
+    return (
+      readdirSync(opts.directory, { withFileTypes: true })
         .filter(
           (entry) =>
             entry.isDirectory() &&
@@ -156,7 +161,18 @@ const findSkillDirectories = (opts: { directory: string }): string[] =>
         .map((entry) => join(opts.directory, entry.name))
         // readdir order is the filesystem's: the plan lists skills by name, the same on every machine.
         .sort()
-    : [];
+    );
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+
+    // A skills folder that is a file or not readable has no skills to link; doctor reports the folder itself.
+    if (code === 'ENOTDIR' || code === 'EACCES' || code === 'EPERM') {
+      return [];
+    }
+
+    throw error;
+  }
+};
 
 /**
  * Shipped skills, and for Claude the project's too, linked flat into `directory/<name>`; a real
@@ -238,7 +254,6 @@ const planSkillLinks = (opts: {
 
   // A link into the shipped skills whose skill this VULCAN no longer has (a downgrade, a retired
   // skill) is sync's own and dead: taken back. Any other link or directory stays.
-  const shippedRoots = [stableSkills, join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY)];
   // A link into the project's own skills whose folder the user removed is dead the same way.
   const projectRoot = join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY);
   const linked = new Set(sources.map((source) => basename(source)));
@@ -249,7 +264,7 @@ const planSkillLinks = (opts: {
     .map((path) => ({ path, destination: readlinkSync(path) }))
     .filter(
       ({ destination }) =>
-        shippedRoots.some((root) => destination.startsWith(`${root}/`)) ||
+        SyncLinks.isShippedSkillTarget({ root: opts.root, destination }) ||
         (opts.withProject && destination.startsWith(`${projectRoot}/`)),
     )
     .map(({ path, destination }): ISyncAction => ({

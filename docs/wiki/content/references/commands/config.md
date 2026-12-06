@@ -9,7 +9,7 @@ description: Show the config as the commands read it, merged from the shipped de
 vulcan config effective
 vulcan config diff
 vulcan config format [--check]
-vulcan config codemod <config-groups|type-names|config-types> [<dir>] [--write] [--split] [--reverse]
+vulcan config codemod <config-groups|type-names|config-types|events-use> [<dir>] [--write] [--split] [--reverse]
 vulcan config codemod --list
 ```
 
@@ -158,6 +158,10 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 ### type-names
 
 `vulcan config codemod type-names` renames the keys that said `kind`: `kind` is `type` and `presetKind` is `presetType` in every package entry of the config (an object with a `dir` and a `name`), and `kinds` is `types` in every acknowledgement of `check.doctor.privateValues.acknowledged` (an object with a `path` and a `reason`). It reads `.configs/vulcan.config.mts`, the modules of `.configs/vulcan/` and the `vulcan:apps` block. Run it once; a second run changes nothing. `--split` is for `config-groups` only.
+
+### events-use
+
+`vulcan config codemod events-use` changes `board.events.log` to `board.events.hooks.use`: `events: { log: true }` becomes `events: { hooks: { use: true } }`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, keeps the comments around each key and every other key as written (a comment inside the value of `log` goes), and changes nothing else. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file (a shorthand, an identifier or a spread), a computed key, a `log` that is not `true` or `false`, a file that has both `log` and `hooks`, a spread inside `events`, and a config still in the flat shape (run `config-groups` first). `--reverse` turns `hooks: { use: x }` back into `log: x`, and `vulcan migrate apply` passes it on a rollback. Run it once; a second run changes nothing.
 
 ### config-types
 

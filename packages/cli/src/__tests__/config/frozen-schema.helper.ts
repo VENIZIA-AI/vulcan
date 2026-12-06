@@ -5,6 +5,7 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { SiteUrl } from '@venizia/vulcan-atlas';
+import { RemovedKeySchema } from '../../config/common/schema.ts';
 import { LayoutFolder } from '../../common/layout-folder.ts';
 import { PrivateValueKinds } from '../../doctor/common/constants.ts';
 import type { TPrivateValueKind } from '../../doctor/common/types.ts';
@@ -615,7 +616,16 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
     }),
   events: z
     .strictObject({
-      log: z.boolean().default(false),
+      hooks: z
+        .discriminatedUnion('use', [
+          z.strictObject({ use: z.literal(false) }),
+          z.strictObject({ use: z.literal(true) }),
+        ])
+        .default({ use: false }),
+      log: RemovedKeySchema.of({
+        message:
+          'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',
+      }),
       dir: z
         .string()
         .min(1)
@@ -637,7 +647,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       maxAgeDays: z.number().int().min(1).optional(),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })
-    .default({ log: false, postCommit: { use: false } }),
+    .default({ hooks: { use: false }, postCommit: { use: false } }),
   local: z
     .strictObject({
       autoClean: z.boolean().default(true),
