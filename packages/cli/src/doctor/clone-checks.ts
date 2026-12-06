@@ -1,6 +1,7 @@
 import { join, relative } from 'node:path';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants } from '../agents/common/index.ts';
+import { GuardHook } from '../agents/index.ts';
 import { AgentSelection, LocalChoice } from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
@@ -49,6 +50,23 @@ export class CloneChecks {
         }),
       ),
     ];
+  }
+
+  /**
+   * `.agents/hooks.json`: an entry Antigravity cannot read makes it ignore the whole file, our guard entry with it and without a word.
+   * Only what was seen in a real run is checked (`GuardHook.problems`).
+   */
+  static checkAgentHooks(opts: ICheckContext): IViolation[] {
+    const file = join(opts.root, AgentConstants.ANTIGRAVITY_HOOKS_FILE);
+    const text = ProjectFileReader.text({ file });
+
+    return GuardHook.problems({ text }).map((message) =>
+      Violations.createViolation({
+        check: DoctorChecks.AGENT_HOOKS,
+        file: AgentConstants.ANTIGRAVITY_HOOKS_FILE,
+        message: `Antigravity ignores this whole file, so the VULCAN guards do not run: ${message}`,
+      }),
+    );
   }
 
   /** The developer's stored agents must parse and name known agents; a broken file would otherwise hide as a default. */

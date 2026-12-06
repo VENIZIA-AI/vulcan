@@ -1,0 +1,79 @@
+{
+  "run_command": {
+    "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000",
+    "conversationId": "00000000-0000-4000-8000-000000000000",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "<prompt>",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "00000000-0000-4000-8000-000000000000",
+    "toolCall": {
+      "args": {
+        "CommandLine": "ls",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "List workspace directory contents"
+      },
+      "id": "call_1",
+      "name": "run_command"
+    },
+    "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "write_file": {
+    "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000",
+    "conversationId": "00000000-0000-4000-8000-000000000000",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "<prompt>",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "00000000-0000-4000-8000-000000000000",
+    "toolCall": {
+      "args": {
+        "Content": "hi",
+        "Path": "__ROOT__/b.txt"
+      },
+      "id": "call_1",
+      "name": "write_file"
+    },
+    "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "edit_file": {
+    "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000",
+    "conversationId": "00000000-0000-4000-8000-000000000000",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "<prompt>",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "00000000-0000-4000-8000-000000000000",
+    "toolCall": {
+      "args": {
+        "Path": "__ROOT__/b.txt",
+        "Replacement": "bye",
+        "Target": "hi"
+      },
+      "id": "call_1",
+      "name": "edit_file"
+    },
+    "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  },
+  "read_file": {
+    "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000",
+    "conversationId": "00000000-0000-4000-8000-000000000000",
+    "cwd": "__ROOT__",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "<prompt>",
+    "modelName": "gemini-4-hydrogen-high",
+    "rootConversationId": "00000000-0000-4000-8000-000000000000",
+    "toolCall": {
+      "args": {
+        "Path": "__ROOT__/b.txt"
+      },
+      "id": "call_1",
+      "name": "read_file"
+    },
+    "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000000/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": ["__ROOT__"]
+  }
+}

@@ -38,6 +38,8 @@ export class AgentRenderers extends ConstClass {
 }
 
 export class AgentConstants {
+  /** Antigravity's hooks file, the workspace one the CLI, the IDE and the App read. */
+  static readonly ANTIGRAVITY_HOOKS_FILE = '.agents/hooks.json';
   /** The one per-developer file, gitignored with `.agents/local/`: the owner's profile and, in the same file, this machine's `agents`, `board`, `local` and `events` keys. `sync` writes `agents`; a person may add the others by hand, and `sync` keeps them. */
   static readonly LOCAL_FILE = '.agents/local/profile.json';
   /** The file of the releases before 0.5.0 that held those keys; read for one release, and `sync` moves its keys into `LOCAL_FILE`. */

@@ -25,9 +25,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
-/** The Antigravity tools a guard covers, as the tool of the Claude guards. */
+/**
+ * The Antigravity tools a guard covers, as the tool of the Claude guards. `write_file` and `edit_file` are the file tools of agy 1.5.25
+ * (path in `args.Path`); the other three are the names of the 1.4 builds (path in `args.TargetFile`).
+ */
 const TOOLS = new Map([
   ['run_command', 'bash'],
+  ['write_file', 'write'],
+  ['edit_file', 'edit'],
   ['write_to_file', 'write'],
   ['replace_file_content', 'edit'],
   ['multi_replace_file_content', 'edit'],
@@ -56,7 +61,7 @@ if (tool === undefined || !isRecord(args)) {
 } else {
   const { GuardVerdict } = await import('../extensions/vulcan-guards.ts');
   const command = textOf(args.CommandLine);
-  const path = textOf(args.TargetFile);
+  const path = textOf(args.Path) ?? textOf(args.TargetFile);
   const verdict = GuardVerdict.verdictOf({
     toolName: tool,
     input: Object.fromEntries([

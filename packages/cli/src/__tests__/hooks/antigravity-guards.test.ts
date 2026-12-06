@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
+import payloads from '../fixtures/antigravity-pretooluse.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
@@ -54,6 +55,20 @@ const run = (opts: { stdin: string; root: string; env?: Record<string, string> }
       reason?: string;
     },
   };
+};
+
+/**
+ * A PreToolUse payload agy 1.5.25 sent, recorded in a real run (the machine's paths and ids replaced): `__ROOT__` is the project. `path` replaces the
+ * `Path` of a file tool.
+ */
+const recorded = (opts: { name: keyof typeof payloads; root: string; path?: string }): string => {
+  const payload = JSON.parse(JSON.stringify(payloads[opts.name]).replaceAll('__ROOT__', opts.root));
+
+  if (opts.path !== undefined) {
+    payload.toolCall.args.Path = opts.path;
+  }
+
+  return JSON.stringify(payload);
 };
 
 const command = (opts: { root: string; text: string }) =>
@@ -111,6 +126,34 @@ describe('the Antigravity hook command runs the real guards', () => {
       expect(result.answer.decision, name).toBe('ask');
       expect(result.answer.reason, name).toContain('V-B-08');
     }
+  });
+
+  test('the file tools agy 1.5.25 sends (write_file, edit_file, args.Path) are guarded like the old names', () => {
+    const root = installedProject();
+    const outside = '/var/tmp/vulcan-guard-probe-never-created';
+    const manifest = join(root, GUARD_MANIFEST_FILE);
+
+    for (const name of ['write_file', 'edit_file'] as const) {
+      const away = run({ root, stdin: recorded({ name, root, path: outside }) });
+      const policy = run({ root, stdin: recorded({ name, root, path: manifest }) });
+      const inside = run({ root, stdin: recorded({ name, root }) });
+
+      expect(away.answer.decision, name).toBe('ask');
+      expect(away.answer.reason, name).toContain('V-B-08');
+      expect(policy.answer.decision, name).toBe('deny');
+      expect(inside.answer, name).toEqual({ decision: 'allow' });
+    }
+  });
+
+  test('a read_file outside the project and the recorded shell call are not guarded as writes', () => {
+    const root = installedProject();
+
+    expect(
+      run({ root, stdin: recorded({ name: 'read_file', root, path: '/etc/hostname' }) }).answer,
+    ).toEqual({ decision: 'allow' });
+    expect(run({ root, stdin: recorded({ name: 'run_command', root }) }).answer).toEqual({
+      decision: 'allow',
+    });
   });
 
   test('a tool no guard covers, unreadable input and VULCAN_GUARDS=off are allowed', () => {

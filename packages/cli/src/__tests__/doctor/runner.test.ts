@@ -614,6 +614,41 @@ describe('doctor: apps', () => {
   });
 });
 
+describe('doctor: agent-hooks', () => {
+  const hooks = (value: unknown): Record<string, string> => ({
+    ...CONFORMANT,
+    '.agents/hooks.json': JSON.stringify(value),
+  });
+
+  const found = async (files: Record<string, string>) => {
+    const result = await DoctorRunner.runChecks({ root: createSyncedProject({ files }) });
+
+    return result.filter((violation) => violation.check === DoctorChecks.AGENT_HOOKS);
+  };
+
+  const COMMAND = { type: 'command', command: 'true' };
+
+  test('a SessionStart written as a matcher group, which makes agy ignore the whole file, is a violation naming it', async () => {
+    const result = await found(
+      hooks({ 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } }),
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.file).toBe('.agents/hooks.json');
+    expect(result[0]?.message).toContain('my-start');
+    expect(result[0]?.message).toContain('SessionStart[0]');
+    expect(result[0]?.message).toContain('VULCAN guards do not run');
+  });
+
+  test('a flat SessionStart and Stop, a file that is not there and an empty object are clean', async () => {
+    const flat = await found(hooks({ ok: { SessionStart: [COMMAND], Stop: [COMMAND] } }));
+    const none = await found(CONFORMANT);
+    const empty = await found(hooks({}));
+
+    expect([flat, none, empty]).toEqual([[], [], []]);
+  });
+});
+
 describe('doctor: agents', () => {
   test('a broken local choice file is a violation that says how to fix it', async () => {
     const root = createSyncedProject({

@@ -3,6 +3,67 @@ import { GUARD_HOOK_NAME, GuardHook } from '../../agents/index.ts';
 
 const parse = (text: string): Record<string, unknown> => JSON.parse(text);
 
+/** The entry of a user that agy 1.5.25 refuses: SessionStart is a flat list of command hooks, a matcher group there is not one. */
+const BAD_SESSION_START = {
+  'my-start': { SessionStart: [{ matcher: '.*', hooks: [{ type: 'command', command: 'true' }] }] },
+};
+const FLAT_SESSION_START = {
+  'my-start': {
+    SessionStart: [{ type: 'command', command: 'true' }],
+    Stop: [{ type: 'command', command: 'true' }],
+  },
+};
+
+describe('a hooks file Antigravity would ignore as a whole', () => {
+  test('problems names the entry and the event of a SessionStart or Stop that is not a command hook', () => {
+    const problems = GuardHook.problems({ text: JSON.stringify(BAD_SESSION_START) });
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('"my-start"');
+    expect(problems[0]).toContain('SessionStart[0]');
+    expect(problems[0]).toContain("must specify 'command'");
+    expect(
+      GuardHook.problems({
+        text: JSON.stringify({
+          'my-stop': {
+            Stop: [
+              { matcher: '.*', hooks: [] },
+              { type: 'command', command: 'true' },
+            ],
+          },
+        }),
+      }),
+    ).toHaveLength(1);
+  });
+
+  test('a flat SessionStart and Stop, a PreToolUse group, an empty or unreadable file have no problem', () => {
+    expect(GuardHook.problems({ text: JSON.stringify(FLAT_SESSION_START) })).toEqual([]);
+
+    const own = GuardHook.merge({ text: undefined });
+
+    expect(own.ok && GuardHook.problems({ text: own.text })).toEqual([]);
+    expect(GuardHook.problems({ text: '' })).toEqual([]);
+    expect(GuardHook.problems({ text: '{ not json' })).toEqual([]);
+  });
+
+  test('merge refuses to write beside an entry that makes agy ignore the file, and says which', () => {
+    const merged = GuardHook.merge({ text: JSON.stringify(BAD_SESSION_START) });
+
+    expect(merged.ok).toBe(false);
+    expect(!merged.ok && merged.reason).toContain('SessionStart[0]');
+    expect(GuardHook.merge({ text: JSON.stringify(FLAT_SESSION_START) }).ok).toBe(true);
+  });
+
+  test('a broken entry under the key of VULCAN is replaced, not refused', () => {
+    const text = JSON.stringify({
+      [GUARD_HOOK_NAME]: { SessionStart: [{ matcher: '.*', hooks: [] }] },
+    });
+    const merged = GuardHook.merge({ text });
+
+    expect(merged.ok && merged.changed).toBe(true);
+  });
+});
+
 describe('GuardHook.merge', () => {
   test('creates the file with one PreToolUse hook on the tools the guards cover', () => {
     const merged = GuardHook.merge({ text: undefined });
@@ -24,7 +85,7 @@ describe('GuardHook.merge', () => {
 
     expect(Object.keys(parse(merged.text))).toEqual([GUARD_HOOK_NAME]);
     expect(entry.PreToolUse[0]?.matcher).toBe(
-      'run_command|write_to_file|replace_file_content|multi_replace_file_content',
+      'run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content',
     );
     expect(entry.PreToolUse[0]?.hooks[0]?.type).toBe('command');
     expect(entry.PreToolUse[0]?.hooks[0]?.command).toContain('antigravity-guards.ts');

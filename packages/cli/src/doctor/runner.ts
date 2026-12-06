@@ -46,6 +46,7 @@ export class DoctorRunner {
       ...RuleChecks.checkMake(context),
       ...CloneChecks.checkAdapters(context),
       ...CloneChecks.checkAgents(context),
+      ...CloneChecks.checkAgentHooks(context),
       ...RuleChecks.checkManifest(context),
       ...RuleChecks.checkChangelogFolders(context),
       ...TagCheck.check(context),
