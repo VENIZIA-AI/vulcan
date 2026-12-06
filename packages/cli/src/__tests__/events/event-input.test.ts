@@ -64,7 +64,6 @@ describe('EventInput maps the events of agy 1.5.25 onto the Claude record', () =
       WireRecord.of({
         hookEventName: 'SessionStart',
         sessionId: events.sessionStart.rootConversationId,
-        cwd: ROOT,
         model: events.sessionStart.modelName,
       }),
     );

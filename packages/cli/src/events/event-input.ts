@@ -88,7 +88,10 @@ export class AntigravityEvent {
     const toolCall = payload.toolCall;
     const call = RecordValue.isRecord(toolCall) ? toolCall : {};
     const args = RecordValue.isRecord(call.args) ? call.args : {};
-    const cwd = text({ value: args.Cwd }) || text({ value: payload.cwd }) || root;
+    // Only where a command ran counts as a folder of its own (a `Cwd` the call names); the payload `cwd` is the workspace, which with several may be another project,
+    // so the project is the folder above the hooks file.
+    const cwd = text({ value: args.Cwd });
+    const cwdField = cwd === '' ? {} : { cwd };
 
     if (payload.hookEventName === ClaudeHookEvents.SESSION_START) {
       const model = text({ value: payload.modelName });
@@ -98,7 +101,7 @@ export class AntigravityEvent {
         input: WireRecord.of({
           hookEventName: ClaudeHookEvents.SESSION_START,
           sessionId: session,
-          cwd,
+          ...cwdField,
           ...(model === '' ? {} : { model }),
         }),
       };
@@ -121,7 +124,7 @@ export class AntigravityEvent {
         input: WireRecord.of({
           hookEventName: ClaudeHookEvents.SUBAGENT_START,
           sessionId: session,
-          cwd,
+          ...cwdField,
           ...(role === '' ? {} : { agentType: role }),
           ...(id === undefined ? {} : { agentId: id.slice(0, ACTOR_SHORT) }),
         }),
@@ -144,7 +147,7 @@ export class AntigravityEvent {
       input: WireRecord.of({
         hookEventName: ClaudeHookEvents.POST_TOOL_USE,
         sessionId: session,
-        cwd,
+        ...cwdField,
         toolName: tool,
         toolInput: Object.fromEntries(
           Object.entries(fields).flatMap(([from, to]) =>

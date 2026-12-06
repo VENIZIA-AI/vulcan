@@ -19,7 +19,12 @@ try {
   const { UsageMeter } = await import('../../src/events/usage.ts');
   const stdin = await Bun.stdin.text();
   const input = JSON.parse(stdin);
-  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+  const { EventSettings } = await import('../../src/events/settings.ts');
+  // The project of the payload `cwd` through `rootOf`, as the CLI finds it, else the one Claude Code named.
+  const root = EventSettings.hookRootOf({
+    input,
+    fallback: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+  });
 
   // The tokens of the turn go to the log first, whatever the board says next. A meter that fails never holds the turn.
   try {
