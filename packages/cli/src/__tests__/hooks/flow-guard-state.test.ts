@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, FlowState, FlowStateRules, FlowStates } from '../../events/index.ts';
+import { EventLog, FlowState, FlowStateRules, FlowStates, VulzLogger } from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -32,20 +32,23 @@ const add = (opts: {
 }) => {
   const now = Date.now() - (opts.ago ?? 60_000);
 
-  EventLog.append({
-    dir: join(opts.root, '.agents/local/events'),
-    event: EventLog.build({
-      type: opts.kind ?? 'flow',
-      summary: 'Sign in',
-      actor: ACTOR,
-      source: 'cli',
-      flowId: opts.flow ?? FLOW,
-      session: opts.session ?? SESSION,
-      now,
-      ...(opts.state === undefined
-        ? {}
-        : { said: { state: opts.state, by: ACTOR, at: new Date(now).toISOString() } }),
-    }),
+  VulzLogger.commit({
+    source: 'cli',
+    root: opts.root,
+    events: [
+      EventLog.build({
+        type: opts.kind ?? 'flow',
+        summary: 'Sign in',
+        actor: ACTOR,
+        source: 'cli',
+        flowId: opts.flow ?? FLOW,
+        session: opts.session ?? SESSION,
+        now,
+        ...(opts.state === undefined
+          ? {}
+          : { said: { state: opts.state, by: ACTOR, at: new Date(now).toISOString() } }),
+      }),
+    ],
   });
 };
 
@@ -131,9 +134,10 @@ describe('V-P-13 with a stated state', () => {
       JSON.stringify({ project: { key: 'ACME' }, events: { log: false } }),
       JSON.stringify({ events: { log: true } }),
     ]) {
-      const root = project(manifest);
+      const root = project();
 
       add({ root, state: 'done' });
+      writeFileSync(join(root, '.agents/local/vulcan.manifest.json'), manifest);
       expect(inspect(root)).toEqual([]);
     }
 

@@ -1,6 +1,11 @@
+import { Fallback } from '../common/fallback.ts';
 import { ConfigImports } from '../config/imports.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
-import { relative } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { EventConstants } from '../events/common/index.ts';
+import { FlowId } from '../events/flow-id.ts';
+import { EventSettings } from '../events/settings.ts';
 import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { homedir } from 'node:os';
@@ -12,8 +17,6 @@ import {
   AgentsPrompt,
 } from '../agents/index.ts';
 import { ConfigLoader } from '../config/index.ts';
-import { EventSettings } from '../events/settings.ts';
-import { EventTypeMover } from '../events/type-mover.ts';
 import {
   AgentFiles,
   AgentRemoval,
@@ -66,6 +69,30 @@ export class SyncFlow {
    * says so (`vulcan agent remove`); an agent stored before and left out of a new explicit list is
    * taken back too.
    */
+  /**
+   * Makes the flow counter from the day files and claims of an older vulcan, once, so the old folder is not needed again for
+   * numbering. Only a project that has such a folder and a key; a database that cannot be used is left to `project doctor`.
+   */
+  private static seedFlowNumbers(opts: { root: string; width: number }): void {
+    const key = EventSettings.keyOf({ root: opts.root });
+
+    if (key === undefined || !existsSync(join(opts.root, EventConstants.DEFAULT_DIRECTORY))) {
+      return;
+    }
+
+    // An unusable database is not this command's to report: `project doctor` names it.
+    const isSeeded = Fallback.of({
+      read: () => FlowId.seed({ root: opts.root, key }),
+      orElse: false,
+    });
+
+    if (isSeeded) {
+      process.stderr.write(
+        `  ${'seeded'.padEnd(opts.width)} flow numbers of ${key} from ${EventConstants.DEFAULT_DIRECTORY}\n`,
+      );
+    }
+  }
+
   static async run(opts: ICommandContext & { cleanup?: string[] }): Promise<number> {
     const flag = readAgentsFlag({ args: opts.args });
 
@@ -98,30 +125,6 @@ export class SyncFlow {
           `vulcan project sync: ${relative(opts.cwd, move.path)}: ${move.note ?? 'moved'}\n`,
         );
       }
-    }
-
-    // The event lines of the releases before 0.5.0 name their type `kind`: the day files of the log move to `type` once, a dry run only says so.
-    const eventDir = EventSettings.dirOf({
-      root: opts.cwd,
-      settings: {
-        ...EventSettings.fromConfig({ events: loaded.config.events }),
-        ...(EventSettings.localDir({ root: opts.cwd }) === undefined
-          ? {}
-          : { dir: EventSettings.localDir({ root: opts.cwd }) }),
-      },
-    });
-    const eventMoves = EventTypeMover.plan({ dir: eventDir });
-
-    if (eventMoves.length > 0) {
-      const lines = eventMoves.reduce((total, { move }) => total + move.moved, 0);
-
-      if (!isDryRun) {
-        EventTypeMover.apply({ moves: eventMoves });
-      }
-
-      process.stderr.write(
-        `vulcan project sync: ${relative(opts.cwd, eventDir)}: ${isDryRun ? 'would move' : 'moved'} \`kind\` to \`type\` in ${lines} line(s) of ${eventMoves.length} file(s)\n`,
-      );
     }
 
     const resolved = await AgentsPrompt.resolveInTerminal({
@@ -200,6 +203,10 @@ export class SyncFlow {
       const label = (isDryRun ? DRY_RUN_LABELS[action.status] : undefined) ?? action.status;
 
       process.stderr.write(`  ${label.padEnd(width)} ${relative(opts.cwd, action.path)}${note}\n`);
+    }
+
+    if (!isDryRun) {
+      SyncFlow.seedFlowNumbers({ root: opts.cwd, width });
     }
 
     for (const { id, change, text } of changes) {

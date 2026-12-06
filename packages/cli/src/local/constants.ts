@@ -38,9 +38,13 @@ export class CleanScopes extends ConstClass {
 
 export class LocalConstants {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
-  /** Why an events folder outside this project's `.agents/local` is never pruned. */
-  static readonly SHARED_EVENTS_NOTE =
-    'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand';
+  /** A day file of an earlier release: vulcan removes nothing there, and reads it once, to seed the flow numbers. */
+  static readonly EVENTS_ARCHIVE_NOTE =
+    'a day file of an earlier release: vulcan does not remove it; after `vulcan project sync` has run on this version you may delete it by hand';
+
+  /** The flow-number claims: written on every new flow, and an older guard reads them. */
+  static readonly EVENTS_CLAIMS_NOTE =
+    'the flow-number claims: keep this folder, new flows still write it';
 
   /** `doctor` prints the size of `.agents/local/` once it passes this. */
   static readonly NOTE_BYTES = 50 * 1024 * 1024;
@@ -55,6 +59,7 @@ export class LocalConstants {
     // The event store (SQLite in WAL mode keeps the two side files while it is open).
     'vulz.db',
     'vulz.db-wal',
+    'vulz.db-journal',
     'vulz.db-shm',
     '.gitkeep',
   ]);

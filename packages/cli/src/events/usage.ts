@@ -15,6 +15,8 @@ import { EventActor } from './actor.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { Fallback } from '../common/fallback.ts';
 import { UsageTokens } from './usage-tokens.ts';
 import type { IMessage, ITokens } from './usage-tokens.ts';
@@ -236,7 +238,7 @@ export class UsageMeter {
    * its end. A file shorter than its mark was rewritten and is read the same way, as a first sight.
    */
   static record(opts: {
-    dir: string;
+    root: string;
     file: string;
     ref: string;
     actor: string;
@@ -254,7 +256,8 @@ export class UsageMeter {
 
     const now = opts.now ?? Date.now();
     const size = statSync(opts.file).size;
-    const found = UsageMeter.lastMarkOf({ events: opts.known, ref: opts.ref });
+    const store = EventStore.hooked({ root: opts.root });
+    const found = store.usageOffset({ ref: opts.ref });
     const isFresh = found === undefined || found.offset > size;
     const began = isFresh ? UsageMeter.firstTimestamp({ file: opts.file }) : undefined;
 
@@ -274,12 +277,14 @@ export class UsageMeter {
           cacheRead: 0,
           cacheWrite: 0,
         },
-        mark: { offset: size },
       });
 
-      EventLog.append({ dir: opts.dir, event });
-
-      return [event];
+      return VulzLogger.commit({
+        root: opts.root,
+        source: EventSources.CLAUDE_HOOK,
+        events: [event],
+        cursor: { ref: opts.ref, offset: size },
+      });
     }
 
     const { flowSession } = opts;
@@ -313,35 +318,20 @@ export class UsageMeter {
             ...(opts.agent === undefined ? {} : { agent: opts.agent }),
             ...tokens,
           },
-          mark: read.mark,
         });
 
-        EventLog.append({ dir: opts.dir, event });
         written.push(event);
       }
     }
 
-    return written;
-  }
-
-  /**
-   * The mark of the newest `usage` line of a transcript. Lines of one millisecond sort by chance, so among them the
-   * mark further in the transcript is the newer one.
-   */
-  private static lastMarkOf(opts: { events: IEvent[]; ref: string }): IEventMark | undefined {
-    let newest: { ts: string; mark: IEventMark } | undefined;
-
-    for (const { type, ref, ts, mark } of opts.events) {
-      if (type !== EventTypes.USAGE || ref !== opts.ref || mark === undefined) {
-        continue;
-      }
-
-      if (newest === undefined || ts !== newest.ts || mark.offset >= newest.mark.offset) {
-        newest = { ts, mark };
-      }
-    }
-
-    return newest?.mark;
+    return written.length === 0
+      ? written
+      : VulzLogger.commit({
+          root: opts.root,
+          source: EventSources.CLAUDE_HOOK,
+          events: written,
+          cursor: { ref: opts.ref, ...read.mark },
+        });
   }
 
   private static build(opts: {
@@ -349,7 +339,6 @@ export class UsageMeter {
     ref: string;
     flowId?: string;
     usage: IEventUsage;
-    mark: IEventMark;
     now?: number;
   }): IEvent {
     return EventLog.build({
@@ -359,7 +348,6 @@ export class UsageMeter {
       source: EventSources.CLAUDE_HOOK,
       ref: opts.ref,
       usage: opts.usage,
-      mark: opts.mark,
       ...(opts.flowId === undefined ? {} : { flowId: opts.flowId }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
@@ -395,15 +383,11 @@ export class UsageMeter {
     });
     const folder = join(dirname(file), session, 'subagents');
     const names = existsSync(folder) ? readdirSync(folder).sort() : [];
+
     // Only a transcript the log has a mark for is read here: the first read of one is its own stop's. Without a mark the
     // whole file would be counted, however long ago its tokens were used.
-    const marked = new Set(
-      context.known.flatMap((event) =>
-        event.type === EventTypes.USAGE && event.mark !== undefined && event.ref !== undefined
-          ? [event.ref]
-          : [],
-      ),
-    );
+    const isMarked = (ref: string): boolean =>
+      EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
 
     return [
       ...own,
@@ -412,7 +396,7 @@ export class UsageMeter {
 
         if (
           id === undefined ||
-          !marked.has(`transcript:${id}`) ||
+          !isMarked(`transcript:${id}`) ||
           Date.now() - statSync(join(folder, name)).mtimeMs < SUBAGENT_QUIET_MS
         ) {
           return [];
@@ -481,23 +465,27 @@ export class UsageMeter {
     input: Record<string, unknown>;
     env: Record<string, string | undefined>;
     now?: number;
-  }): { dir: string; actor: string; known: IEvent[]; windowDays: number; now: number } | undefined {
+  }):
+    | { root: string; actor: string; known: IEvent[]; windowDays: number; now: number }
+    | undefined {
     const settings = EventSettings.read({ root: opts.root });
 
     if (!settings.log) {
       return undefined;
     }
 
-    const dir = EventSettings.dirOf({ root: opts.root, settings });
     const actor = EventActor.resolve({
       sessionId: typeof opts.input.session_id === 'string' ? opts.input.session_id : undefined,
       env: opts.env,
     });
     const now = opts.now ?? Date.now();
     const windowDays = settings.maxAgeDays ?? EventConstants.DEFAULT_MAX_AGE_DAYS;
-    // The log is read back over the retention window: the marks need all of it.
-    const known = EventLog.read({ dir, since: now - windowDays * EventConstants.DAY_MS }).events;
+    // The log is read back over the retention window: the flow a session last named is found in it.
+    const known = EventStore.readAll({
+      root: opts.root,
+      since: now - windowDays * EventConstants.DAY_MS,
+    }).events;
 
-    return { dir, actor, known, windowDays, now };
+    return { root: opts.root, actor, known, windowDays, now };
   }
 }

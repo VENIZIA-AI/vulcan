@@ -3,7 +3,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSyn
 import { dirname, join } from 'node:path';
 import { CommitHook, CommitHookPlan, CommitHookStates, GitHooks } from '../../commit/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { EventLog } from '../../events/index.ts';
+import { EventStore } from '../../events/index.ts';
 import { SyncStatuses } from '../../sync/index.ts';
 import { GitTestEnv, git, initRepo } from '../helpers/git-repo.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -33,9 +33,7 @@ const run = (opts: { root: string; args: string[]; env?: Record<string, string> 
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'owner-1', CLAUDECODE: '', ...opts.env },
   });
 const commitsOf = (root: string) =>
-  EventLog.read({ dir: join(root, '.agents/local/events') }).events.filter(
-    (event) => event.type === 'commit',
-  );
+  EventStore.readAll({ root }).events.filter((event) => event.type === 'commit');
 const refsOf = (root: string): (string | undefined)[] => commitsOf(root).map((event) => event.ref);
 const head = (root: string): string => git({ cwd: root, args: ['rev-parse', 'HEAD'] });
 

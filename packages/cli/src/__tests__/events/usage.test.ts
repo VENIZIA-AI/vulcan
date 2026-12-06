@@ -12,7 +12,7 @@ import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { FlowTokens } from '../../events/fold/tokens.ts';
 import { RecordValue } from '../../common/record.ts';
-import { EventLog, UsageMeter } from '../../events/index.ts';
+import { EventLog, EventStore, UsageMeter, VulzLogger } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -99,26 +99,35 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
 const usageOf = (root: string) =>
-  EventLog.read({ dir: dirOf(root) }).events.filter((event) => event.type === 'usage');
+  EventStore.readAll({ root }).events.filter((event) => event.type === 'usage');
+
+/** Where the database says the transcript `ref` was read to. */
+const cursorOf = (opts: { root: string; ref: string }) => {
+  using store = EventStore.open({ root: opts.root, readonly: true });
+
+  return store.usageOffset({ ref: opts.ref });
+};
 
 /** A flow line of the log: by default the one `SESSION` opened. */
 const openFlow = (
   root: string,
   opts: { flowId?: string; session?: string; at?: number } = {},
 ): void => {
-  EventLog.append({
-    dir: dirOf(root),
-    event: EventLog.build({
-      type: 'flow',
-      summary: 'Sign in',
-      actor: ACTOR,
-      source: 'cli',
-      flowId: opts.flowId ?? FLOW,
-      session: opts.session ?? SESSION,
-      ...(opts.at === undefined ? {} : { now: opts.at }),
-    }),
+  VulzLogger.commit({
+    source: 'cli',
+    root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: 'Sign in',
+        actor: ACTOR,
+        source: 'cli',
+        flowId: opts.flowId ?? FLOW,
+        session: opts.session ?? SESSION,
+        ...(opts.at === undefined ? {} : { now: opts.at }),
+      }),
+    ],
   });
 };
 
@@ -132,11 +141,11 @@ const record = (opts: {
   side?: 'main' | 'sub';
 }) =>
   UsageMeter.record({
-    dir: dirOf(opts.root),
+    root: opts.root,
     file: opts.file,
     ref: opts.ref ?? 'transcript:t1',
     actor: ACTOR,
-    known: EventLog.read({ dir: dirOf(opts.root) }).events,
+    known: EventStore.readAll({ root: opts.root }).events,
     windowDays: 30,
     ...(opts.session === undefined ? {} : { session: opts.session }),
     ...(opts.side === undefined ? {} : { side: opts.side }),
@@ -334,7 +343,8 @@ describe('UsageMeter.record: the lines and the mark', () => {
       cacheRead: 0,
       cacheWrite: 0,
     });
-    expect(mark?.mark?.offset).toBe(129 * 1024 * 1024);
+    expect(mark?.mark).toBeUndefined();
+    expect(cursorOf({ root, ref: 'transcript:t1' })?.offset).toBe(129 * 1024 * 1024);
 
     appendFileSync(file, `\n${assistant({ id: 'm2', top: { in: 3, out: 30 } })}`);
     expect(record({ root, file }).map((line) => line.usage?.output)).toEqual([30]);
@@ -375,7 +385,8 @@ describe('UsageMeter.record: the lines and the mark', () => {
 
     expect(lines).toHaveLength(1);
     expect(lines[0]?.usage?.model).toBe('none');
-    expect(lines[0]?.mark?.offset).toBe(statSync(file).size);
+    expect(lines[0]?.mark).toBeUndefined();
+    expect(cursorOf({ root, ref: 'transcript:t1' })?.offset).toBe(statSync(file).size);
   });
 
   test('a file shorter than its mark is read again from its start as a first sight', () => {
@@ -524,7 +535,7 @@ describe('the hooks that record', () => {
       cacheRead: 300,
       cacheWrite: 3,
     });
-    expect(JSON.stringify(EventLog.read({ dir: dirOf(root) }).events)).not.toContain('SECRET');
+    expect(JSON.stringify(EventStore.readAll({ root }).events)).not.toContain('SECRET');
   });
 
   test('a hold does not stop the record, and a project with the log off records nothing', () => {
@@ -585,7 +596,7 @@ describe('the hooks that record', () => {
       cacheWrite: 0,
     });
     expect(
-      EventLog.read({ dir: dirOf(root) }).events.some((event) => event.type === 'subagent-stop'),
+      EventStore.readAll({ root }).events.some((event) => event.type === 'subagent-stop'),
     ).toBe(true);
   });
 });
@@ -619,7 +630,7 @@ describe('the flow of each line of a transcript', () => {
       env: { VULCAN_ACTOR: ACTOR },
     });
 
-  test('branch switches inside one Stop window: each line goes to its branch, one usage line per flow and model, one mark', () => {
+  test('branch switches inside one Stop window: each line goes to its branch, one usage line per flow and model, one cursor', () => {
     const root = project();
     const file = join(root, 't.jsonl');
 
@@ -641,7 +652,8 @@ describe('the flow of each line of a transcript', () => {
 
     expect(outputByFlow(lines)).toEqual({ 'VULZ-ACME-1': 50, 'VULZ-ACME-2': 25 });
     expect(lines).toHaveLength(3);
-    expect(new Set(lines.map((line) => JSON.stringify(line.mark))).size).toBe(1);
+    expect(lines.every((line) => line.mark === undefined)).toBe(true);
+    expect(cursorOf({ root, ref: `transcript:${SESSION}` })?.offset).toBe(statSync(file).size);
     expect(stop(root, file)).toEqual([]);
   });
 

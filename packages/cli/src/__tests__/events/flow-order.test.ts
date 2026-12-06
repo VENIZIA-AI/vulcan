@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
-import { EventLog } from '../../events/index.ts';
+import { EventLog, EventStore } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -24,9 +23,7 @@ const cli = (opts: { root: string; args: string[] }) =>
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
 const flowsOf = (root: string) =>
-  EventLog.read({ dir: join(root, '.agents/local/events') }).events.filter(
-    (line) => line.type === 'flow',
-  );
+  EventStore.readAll({ root }).events.filter((line) => line.type === 'flow');
 const open = (root: string): string =>
   cli({ root, args: ['flow', 'add', '--title', 'Sign in', '--step', 'Token'] }).stdout.trim();
 

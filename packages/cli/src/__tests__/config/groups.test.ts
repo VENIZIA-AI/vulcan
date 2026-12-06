@@ -28,7 +28,7 @@ const FLAT = {
   owner: { language: 'en' },
   guard: { outside: 'deny' },
   commit: { message: {} },
-  events: { hooks: { use: true }, maxFiles: 5 },
+  events: { hooks: { use: true }, maxSize: '50MB' },
   local: { autoClean: false },
   remove: { 'atlas.sources': ['ignis'] },
 };

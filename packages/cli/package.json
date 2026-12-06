@@ -47,6 +47,7 @@
     "@clack/prompts": "catalog:",
     "@venizia/vulcan-atlas": "workspace:*",
     "@venizia/vulcan-okf": "workspace:*",
+    "winston": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -55,6 +55,7 @@ export class DoctorRunner {
       ...WorkspaceChecks.checkScaffold(context),
       ...WorkspaceChecks.checkApps(context),
       ...LocalChecks.checkTmpFolder(context),
+      ...SettingsChecks.checkEventsStore(context),
     ];
   }
 
@@ -147,7 +148,6 @@ export class DoctorRunner {
       ...McpChecks.checkMcpAtlas(context),
       ...CloneChecks.checkCommitHook(context),
       ...CloneChecks.checkCommitHook({ ...context, hook: GitHooks.POST_COMMIT }),
-      ...SettingsChecks.checkEventsDir(context),
       ...SettingsChecks.checkEventsSize(context),
       ...SettingsChecks.checkProjectKey(context),
       ...WorkspaceChecks.checkWorkspacePackages(context),

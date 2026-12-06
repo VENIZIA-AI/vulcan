@@ -1,4 +1,3 @@
-import { existsSync, statSync } from 'node:fs';
 import { ExitCodes, ProjectLayout, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import {
@@ -23,6 +22,8 @@ import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
 
@@ -77,6 +78,12 @@ export class EventCommand {
         : [];
     const rest = given.slice(words.length);
     const removed = EventCommandArgs.removedOf({ subcommand, args: rest });
+
+    if (rest.includes(EventFlags.DIR)) {
+      process.stderr.write(`event: ${EventFlags.DIR} is gone: ${EventConstants.DIR_GONE}\n`);
+
+      return ExitCodes.USAGE;
+    }
 
     if (removed !== undefined) {
       process.stderr.write(`event: ${removed}\n`);
@@ -135,7 +142,6 @@ export class EventCommand {
       ...FlowFields.TEXTS.map((text) => text.flag),
       EventFlags.DUE,
       EventFlags.ACTOR,
-      EventFlags.DIR,
       ...MOVE_FLAGS,
     ]);
     const stray = [
@@ -162,10 +168,10 @@ export class EventCommand {
     const behind = flag === EventFlags.AFTER ? values[flag] : undefined;
     const move =
       flag === undefined ? undefined : { flag, ...(behind === undefined ? {} : { after: behind }) };
-    const dir = EventCommandArgs.dirOf(opts);
-    const key = EventSettings.keyOf({ root: EventSettings.rootOf({ cwd: opts.cwd }) });
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const key = EventSettings.keyOf({ root });
     const actor = EventCommand.actorOf({ values });
-    const events = EventLog.read({ dir }).events;
+    const events = EventStore.readAll({ root }).events;
     // A move names flows by the id the board shows; both ids pass the check a change does.
     const named =
       move === undefined ? [] : [opts.id, ...(move.after === undefined ? [] : [move.after])];
@@ -211,7 +217,7 @@ export class EventCommand {
     if (move !== undefined) {
       const pending = changed?.event === undefined ? [] : [changed.event];
       const checked = FlowOrder.moved({
-        ids: FlowOrder.idsOf({ dir, key, pending }),
+        ids: FlowOrder.idsOf({ root, key, pending }),
         id: opts.id,
         move,
         command,
@@ -226,7 +232,7 @@ export class EventCommand {
     }
 
     if (changed?.event !== undefined) {
-      const written = EventCommand.append({ dir, event: changed.event });
+      const written = EventCommand.append({ root, event: changed.event });
 
       if (written !== ExitCodes.OK) {
         return written;
@@ -237,7 +243,7 @@ export class EventCommand {
         process.stderr.write(`${note}\n`);
       }
 
-      const after = EventLog.read({ dir }).events;
+      const after = EventStore.readAll({ root }).events;
 
       if (FlowSet.overlapped({ before: events, after, event: changed.event, key })) {
         const number = changed.notes.length > 0 ? ' and a number said above' : '';
@@ -256,7 +262,7 @@ export class EventCommand {
     }
 
     const moved = FlowOrder.write({
-      dir,
+      root,
       id: opts.id,
       move,
       command,
@@ -272,7 +278,7 @@ export class EventCommand {
     }
 
     // Printed as the page numbers them: flows to do or being done.
-    const numbered = FlowOrder.shownOf({ dir, key })
+    const numbered = FlowOrder.shownOf({ root, key })
       .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
       .sort((left, right) => left.order - right.order);
 
@@ -303,18 +309,18 @@ export class EventCommand {
   }
 
   /** Adds the line to the log and prints `id`. */
-  private static write(opts: { dir: string; event: IEvent; id: string }): number {
+  private static write(opts: { root: string; event: IEvent; id: string }): number {
     const written = EventCommand.append(opts);
 
     return written === ExitCodes.OK ? EventCommand.printed({ id: opts.id }) : written;
   }
 
-  private static append(opts: { dir: string; event: IEvent }): number {
+  private static append(opts: { root: string; event: IEvent }): number {
     try {
-      EventLog.append({ dir: opts.dir, event: opts.event });
+      VulzLogger.commit({ root: opts.root, source: EventSources.CLI, events: [opts.event] });
     } catch (error) {
       process.stderr.write(
-        `event: cannot write the log in ${opts.dir}: ${TextValue.messageOf({ error })}\n`,
+        `event: cannot write the log of ${opts.root}: ${TextValue.messageOf({ error })}\n`,
       );
 
       return ExitCodes.FAILURE;
@@ -419,9 +425,9 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommandArgs.dirOf(opts);
-    const key = EventSettings.keyOf({ root: EventSettings.rootOf({ cwd: opts.cwd }) });
-    const known = EventLog.read({ dir }).events;
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const key = EventSettings.keyOf({ root });
+    const known = EventStore.readAll({ root }).events;
     // A flow line with no `--flow` is a new flow, whatever the branch: the branch id only places the other lines of a flow.
     const named = flow ?? (isFlow ? undefined : EventFlow.fromBranch({ cwd: opts.cwd }));
     const placed = EventCommand.flowOf({
@@ -429,7 +435,7 @@ export class EventCommand {
       known,
       key,
       isFlow,
-      dir,
+      root,
       explicit: flow !== undefined,
     });
 
@@ -483,7 +489,7 @@ export class EventCommand {
 
     const numbered = [...(event.steps ?? []), ...(event.checks ?? [])];
     const written = EventCommand.write({
-      dir,
+      root,
       event,
       id: isFlow && flowId !== undefined ? flowId : event.id,
     });
@@ -505,7 +511,7 @@ export class EventCommand {
     known: IEvent[];
     key: string | undefined;
     isFlow: boolean;
-    dir: string;
+    root: string;
     explicit: boolean;
   }): { ok: true; flowId: string | undefined } | { ok: false; code: number } {
     const { flow, known, key } = opts;
@@ -543,7 +549,7 @@ export class EventCommand {
       return { ok: false, code: ExitCodes.USAGE };
     }
 
-    return { ok: true, flowId: FlowId.next({ dir: opts.dir, key }) };
+    return { ok: true, flowId: FlowId.next({ root: opts.root, key }) };
   }
 
   private static tail(opts: { cwd: string; values: TFlagValues; json: boolean }): number {
@@ -558,19 +564,8 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommandArgs.dirOf(opts);
-
-    // A folder named on purpose that is not there is a typo; the default folder does not exist until the first write.
-    if (
-      values[EventFlags.DIR] !== undefined &&
-      (!existsSync(dir) || !statSync(dir).isDirectory())
-    ) {
-      process.stderr.write(`event: ${dir} is not a folder\n`);
-
-      return ExitCodes.USAGE;
-    }
-
-    const { events, skipped } = EventLog.read({ dir, since });
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const { events, skipped } = EventStore.readAll({ root, since });
 
     for (const event of events) {
       process.stdout.write(

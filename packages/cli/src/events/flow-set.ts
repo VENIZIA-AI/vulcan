@@ -24,7 +24,16 @@ export type TFlowChange =
 const ITEM_NUMBER = /^(?:(.+)\.)?([1-9][0-9]*)$/;
 const CHANGES_OF_ITEMS = new Set<string>([EventFlags.DONE, EventFlags.OPEN, EventFlags.DROP]);
 /** The fields of a line that say who wrote it and when, not what the flow is. */
-const WHO_AND_WHEN = new Set(['id', 'ts', 'actor', 'source', 'session', 'order', 'removed']);
+const WHO_AND_WHEN = new Set([
+  'id',
+  'ts',
+  'project',
+  'actor',
+  'source',
+  'session',
+  'order',
+  'removed',
+]);
 
 /**
  * `vulcan flow set`: one change of a flow, checked whole before anything is written. Every refusal says the command that

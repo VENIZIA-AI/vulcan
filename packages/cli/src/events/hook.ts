@@ -13,6 +13,8 @@ import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { SessionMark } from './session-mark.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { EventText } from './text.ts';
 
 const text = (opts: { value: unknown }): string =>
@@ -147,7 +149,7 @@ export class EventHook {
    * is logged. A subagent's edit marks its parent session, whose work it is. An unknown actor and a failed call mark nothing.
    */
   private static markEdit(opts: {
-    dir: string;
+    root: string;
     input: Record<string, unknown>;
     env: Record<string, string | undefined>;
     now?: number;
@@ -165,7 +167,7 @@ export class EventHook {
     const session = text({ value: opts.input.session_id });
 
     SessionMark.write({
-      dir: opts.dir,
+      root: opts.root,
       folder: EventConstants.OWN_EDIT_DIR,
       actor: session === '' ? actor : session,
       now: opts.now ?? Date.now(),
@@ -178,7 +180,6 @@ export class EventHook {
    * read here; the script gives only its class, and every other shell call writes nothing.
    */
   private static logActivity(opts: {
-    dir: string;
     root: string;
     input: Record<string, unknown>;
     env: Record<string, string | undefined>;
@@ -209,8 +210,8 @@ export class EventHook {
       env: opts.env,
     });
     const key = EventSettings.keyOf({ root: opts.root });
-    const known = EventLog.read({
-      dir: opts.dir,
+    const known = EventStore.readAll({
+      root: opts.root,
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const { isOver, refuses } = opts;
@@ -247,9 +248,13 @@ export class EventHook {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    EventLog.append({ dir: opts.dir, event });
+    const [written] = VulzLogger.commit({
+      root: opts.root,
+      source: EventSources.CLAUDE_HOOK,
+      events: [event],
+    });
 
-    return event;
+    return written;
   }
 
   /**
@@ -282,7 +287,7 @@ export class EventHook {
       ClaudeHookEvents.EDIT_TOOLS.has(text({ value: opts.input.tool_name }))
     ) {
       EventHook.markEdit({
-        dir: EventSettings.dirOf({ root: opts.root, settings }),
+        root: opts.root,
         input: opts.input,
         env: opts.env,
         ...(opts.now === undefined ? {} : { now: opts.now }),
@@ -293,7 +298,6 @@ export class EventHook {
 
     if (RecordValue.isRecord(opts.input) && opts.input.tool_name === ClaudeHookEvents.BASH_TOOL) {
       return EventHook.logActivity({
-        dir: EventSettings.dirOf({ root: opts.root, settings }),
         root: opts.root,
         input: opts.input,
         env: opts.env,
@@ -329,8 +333,12 @@ export class EventHook {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    EventLog.append({ dir: EventSettings.dirOf({ root: opts.root, settings }), event });
+    const [written] = VulzLogger.commit({
+      root: opts.root,
+      source: EventSources.CLAUDE_HOOK,
+      events: [event],
+    });
 
-    return event;
+    return written;
   }
 }

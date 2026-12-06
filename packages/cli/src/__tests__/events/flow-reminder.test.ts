@@ -1,7 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardStop, EventHook, EventLog, FlowState, PromptContext } from '../../events/index.ts';
+import {
+  BoardStop,
+  EventHook,
+  EventLog,
+  EventStore,
+  FlowState,
+  PromptContext,
+  VulzLogger,
+} from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -23,8 +31,7 @@ const project = (log = true): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 
 const flowLine = (opts: {
   root: string;
@@ -35,25 +42,28 @@ const flowLine = (opts: {
 }) => {
   const now = NOW - opts.ago;
 
-  EventLog.append({
-    dir: dirOf(opts.root),
-    event: EventLog.build({
-      type: 'flow',
-      summary: 'Sign in',
-      actor: 'a',
-      source: 'cli',
-      flowId: ID,
-      session: opts.session ?? SESSION,
-      steps: [
-        { text: 'token', done: true },
-        { text: 'test', done: false },
-      ],
-      now,
-      ...(opts.next === undefined ? {} : { next: opts.next }),
-      ...(opts.state === undefined
-        ? {}
-        : { said: { state: opts.state, by: 'a', at: new Date(now).toISOString() } }),
-    }),
+  VulzLogger.commit({
+    source: 'cli',
+    root: opts.root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: 'Sign in',
+        actor: 'a',
+        source: 'cli',
+        flowId: ID,
+        session: opts.session ?? SESSION,
+        steps: [
+          { text: 'token', done: true },
+          { text: 'test', done: false },
+        ],
+        now,
+        ...(opts.next === undefined ? {} : { next: opts.next }),
+        ...(opts.state === undefined
+          ? {}
+          : { said: { state: opts.state, by: 'a', at: new Date(now).toISOString() } }),
+      }),
+    ],
   });
 };
 
@@ -134,15 +144,18 @@ describe('the one reminder', () => {
     const quiet = project();
 
     flowLine({ root: quiet, ago: 5 * 60 * MINUTE, state: 'doing' });
-    EventLog.append({
-      dir: dirOf(quiet),
-      event: EventLog.build({
-        type: 'commit',
-        summary: 'commit',
-        actor: 'a',
-        source: 'cli',
-        flowId: ID,
-      }),
+    VulzLogger.commit({
+      source: 'cli',
+      root: quiet,
+      events: [
+        EventLog.build({
+          type: 'commit',
+          summary: 'commit',
+          actor: 'a',
+          source: 'cli',
+          flowId: ID,
+        }),
+      ],
     });
     expect(stop(quiet)).toBeUndefined();
 

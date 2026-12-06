@@ -1,16 +1,14 @@
 import { z } from 'zod';
 import { RemovedKeySchema } from '../../common/schema.ts';
 import { EventRetention } from '../../../events/retention.ts';
-import { EventSettings } from '../../../events/settings.ts';
+import { EventConstants } from '../../../events/common/constants.ts';
 
 export const EVENTS_SECTION = {
   /**
-   * The agent event log: one JSON line per thing an agent did (a session started, a message sent, an
-   * owner is needed), summaries only, in `.agents/local/events/<day>.jsonl`. `hooks: { use: true }` makes
+   * The agent event log: one row per thing an agent did (a session started, a message sent, an
+   * owner is needed), summaries only, in the database `.agents/local/vulz.db`. `hooks: { use: true }` makes
    * `vulcan project sync` install the Claude Code hooks that write it; `vulcan event add` writes it for any
-   * other agent whatever this says. `dir` is an absolute folder that takes the log instead of the
-   * project's own, so one coordinator can read the events of sessions in different repositories.
-   * Off by default; written to the manifest only when `hooks.use` is true or `dir` is set.
+   * other agent whatever this says. Off by default; written to the manifest only when `hooks.use` is true or a limit is set.
    */
   events: z
     .strictObject({
@@ -26,22 +24,13 @@ export const EVENTS_SECTION = {
         message:
           'moved: write `hooks: { use: <the same value> }` in its place; `bun node_modules/.bin/vulcan config codemod events-use . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file',
       }),
-      /** Absolute folder that takes the event log instead of the project's own; absent means the project's `.agents/local/events`. */
-      dir: z
-        .string()
-        .min(1)
-        .superRefine((value, context) => {
-          const error = EventSettings.dirError({ dir: value });
-
-          if (error !== undefined) {
-            context.addIssue({ code: 'custom', message: `dir must be ${error}` });
-          }
-        })
-        .optional(),
+      /** Gone with the day files: the key is refused with what to do. */
+      dir: RemovedKeySchema.of({
+        message: `gone: ${EventConstants.DIR_GONE}; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on`,
+      }),
       /**
-       * How much of the log is kept, as whole day files removed oldest first (today's never): `maxSize` for the
-       * folder (`50MB`, `200MB`, `1GB`), `maxFiles` for the day files, `maxAgeDays` for their age. The defaults,
-       * when `hooks.use` is on, are 50MB, 30 files and 30 days.
+       * How much of the log is kept, as rows removed oldest first: `maxSize` for what the database holds (`50MB`,
+       * `200MB`, `1GB`), `maxAgeDays` for their age. The defaults, when `hooks.use` is on, are 50MB and 30 days.
        */
       maxSize: z
         .string()
@@ -49,9 +38,12 @@ export const EVENTS_SECTION = {
           message: 'a size such as 50MB, 200MB or 1GB',
         })
         .optional(),
-      /** Most day files kept in the log; at least 1, default 30 when `hooks.use` is on. */
-      maxFiles: z.number().int().min(1).optional(),
-      /** Oldest age, in days, a day file may reach; at least 1, default 30 when `hooks.use` is on. */
+      /** Gone with the day files: the key is refused with what to do. */
+      maxFiles: RemovedKeySchema.of({
+        message:
+          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+      }),
+      /** Oldest age, in days, a row may reach; at least 1, default 30 when `hooks.use` is on. */
       maxAgeDays: z.number().int().min(1).optional(),
       /**
        * `{ use: true }` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own

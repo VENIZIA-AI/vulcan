@@ -1,12 +1,11 @@
 import { JsonValue } from '../../common/index.ts';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
-import { EventConstants, EventTypes } from '../common/index.ts';
+import { EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
 import { FlowId } from '../flow-id.ts';
 import { FlowItems } from '../flow-items.ts';
 import { EventLog } from '../log.ts';
+import { EventStore } from '../store.ts';
 import { EventText } from '../text.ts';
 import type { IFlowEvent, IFoldedFlow } from './types.ts';
 import { FlowFold } from './fold.ts';
@@ -76,61 +75,57 @@ export class StatedLines {
   }
 
   /** The `flow` lines of each flow and the `queue` lines before `since`, grouped by their raw JSON. */
-  private static older(opts: { dir: string; since: number; key?: string; skip?: Set<string> }): {
+  private static older(opts: {
+    store: EventStore;
+    since: number;
+    key?: string;
+    skip?: Set<string>;
+  }): {
     flows: Map<string, IOlderFlow>;
     queue: ILine[];
   } {
     const flows = new Map<string, IOlderFlow>();
     const queue: ILine[] = [];
-    // A day file holds the local day of its lines: one day later covers a writer in another zone.
-    const last = EventLog.dayOf({ time: opts.since + EventConstants.DAY_MS });
-    const names = existsSync(opts.dir) ? readdirSync(opts.dir).sort() : [];
 
-    for (const name of names) {
-      if (!EventConstants.DAY_FILE.test(name) || name.slice(0, last.length) > last) {
+    for (const text of opts.store.olderLines({ before: opts.since })) {
+      const raw = JsonValue.parse({ text });
+
+      if (!RecordValue.isRecord(raw)) {
         continue;
       }
 
-      for (const text of readFileSync(join(opts.dir, name), 'utf8').split('\n')) {
-        const raw = JsonValue.parse({ text });
+      const { type, ts, id, flowId = '', said } = raw;
 
-        if (!RecordValue.isRecord(raw)) {
-          continue;
-        }
+      if (
+        (type !== EventTypes.FLOW && type !== EventTypes.QUEUE) ||
+        typeof ts !== 'string' ||
+        typeof id !== 'string' ||
+        typeof flowId !== 'string' ||
+        !(Date.parse(ts) < opts.since) ||
+        opts.skip?.has(id)
+      ) {
+        continue;
+      }
 
-        const { type, ts, id, flowId = '', said } = raw;
+      const line = { text, ts, id };
 
-        if (
-          (type !== EventTypes.FLOW && type !== EventTypes.QUEUE) ||
-          typeof ts !== 'string' ||
-          typeof id !== 'string' ||
-          typeof flowId !== 'string' ||
-          !(Date.parse(ts) < opts.since) ||
-          opts.skip?.has(id)
-        ) {
-          continue;
-        }
+      if (type === EventTypes.QUEUE) {
+        queue.push(line);
+        continue;
+      }
 
-        const line = { text, ts, id };
+      const flow = FlowId.canon({
+        id: EventText.stripControl({ text: flowId }),
+        key: opts.key,
+      });
+      const group = flows.get(flow) ?? { lines: [], stated: [] };
+      const at = flowId === '' ? undefined : StatedLines.heldAt({ said });
 
-        if (type === EventTypes.QUEUE) {
-          queue.push(line);
-          continue;
-        }
+      flows.set(flow, group);
+      group.lines.push(line);
 
-        const flow = FlowId.canon({
-          id: EventText.stripControl({ text: flowId }),
-          key: opts.key,
-        });
-        const group = flows.get(flow) ?? { lines: [], stated: [] };
-        const at = flowId === '' ? undefined : StatedLines.heldAt({ said });
-
-        flows.set(flow, group);
-        group.lines.push(line);
-
-        if (at !== undefined) {
-          group.stated.push({ ...line, at });
-        }
+      if (at !== undefined) {
+        group.stated.push({ ...line, at });
       }
     }
 
@@ -143,15 +138,21 @@ export class StatedLines {
    * them. They are chosen before they are cleaned; `skipped` and `count` are of the days shown.
    */
   static read(opts: {
-    dir: string;
+    root: string;
     since: number;
     key?: string;
     /** Ids of lines to leave out. */
     skip?: Set<string>;
   }): { events: IEvent[]; skipped: number; count: number } {
-    const read = EventLog.read({ dir: opts.dir, since: opts.since });
+    using store = EventStore.openRead(opts);
+
+    if (store === undefined) {
+      return { events: [], skipped: 0, count: 0 };
+    }
+
+    const read = store.read({ since: opts.since });
     const recent = read.events.filter((event) => opts.skip?.has(event.id) !== true);
-    const older = StatedLines.older(opts);
+    const older = StatedLines.older({ ...opts, store });
     const stated = new Set(
       recent.flatMap(({ said, flowId }) =>
         said === undefined || flowId === undefined

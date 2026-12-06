@@ -1,14 +1,15 @@
 import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
-import { mkdirSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { Database } from 'bun:sqlite';
 import { BoardCommand } from '../../board/command.ts';
 import {
   BoardStop,
   EventConstants,
   EventLog,
+  EventStore,
   FlowOrder,
   FlowState,
   PromptContext,
+  VulzLogger,
 } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
@@ -36,8 +37,7 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const run = (root: string, ...args: string[]) =>
   runCli({
     args,
@@ -45,19 +45,29 @@ const run = (root: string, ...args: string[]) =>
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'a', CLAUDE_CODE_SESSION_ID: SESSION },
   });
 
-/** Lines as they are, hand-written ones included, in the day file of their time. */
+/** Lines as they are, hand-written ones included, in the log of the project. */
 const raw = (root: string, ...lines: Record<string, unknown>[]): void => {
-  mkdirSync(dirOf(root), { recursive: true });
+  EventStore.open({ root }).close();
+
+  const db = new Database(EventStore.fileOf({ root }));
 
   for (const [index, line] of lines.entries()) {
     const ts = typeof line.ts === 'string' ? line.ts : new Date(NOW - 60_000 + index).toISOString();
 
-    writeFileSync(
-      join(dirOf(root), `${EventLog.dayOf({ time: Date.parse(ts) })}.jsonl`),
-      `${JSON.stringify({ id: `r${index}`, ts, actor: 'a', summary: 's', source: 'cli', ...line })}\n`,
-      { flag: 'a' },
+    db.prepare('INSERT INTO event (line) VALUES (?)').run(
+      JSON.stringify({
+        id: `raw-line-${index}`,
+        ts,
+        actor: 'a',
+        summary: 's',
+        source: 'cli',
+        project: 'ACME',
+        ...line,
+      }),
     );
   }
+
+  db.close();
 };
 
 const guard = (root: string): string[] =>
@@ -108,16 +118,22 @@ describe('a line with no flow id states nothing', () => {
 
 describe('old reminder marks', () => {
   test('are still removed after seven days', () => {
-    const dir = dirOf(project());
+    const root = project();
 
-    SessionMark.write({ dir, folder: EventConstants.REMINDER_DIR, actor: 'a', now: NOW });
-
-    const file = join(dir, EventConstants.REMINDER_DIR, 'a');
-    const old = new Date(NOW - 8 * DAY);
-
-    utimesSync(file, old, old);
-    SessionMark.prune({ dir, folder: EventConstants.REMINDER_DIR, now: NOW });
-    expect(existsSync(file)).toBe(false);
+    SessionMark.write({
+      root,
+      folder: EventConstants.REMINDER_DIR,
+      actor: 'a',
+      now: NOW - 8 * DAY,
+    });
+    expect(SessionMark.read({ root, folder: EventConstants.REMINDER_DIR, actor: 'a' })).toBe(
+      NOW - 8 * DAY,
+    );
+    SessionMark.write({ root, folder: EventConstants.REMINDER_DIR, actor: 'b', now: NOW });
+    expect(
+      SessionMark.read({ root, folder: EventConstants.REMINDER_DIR, actor: 'a' }),
+    ).toBeUndefined();
+    expect(SessionMark.read({ root, folder: EventConstants.REMINDER_DIR, actor: 'b' })).toBe(NOW);
   });
 });
 
@@ -125,13 +141,12 @@ describe('the page holds the statement the log reader holds', () => {
   const page = (root: string) =>
     BoardCommand.collect({
       root,
-      dir: dirOf(root),
       since: NOW - 7 * DAY,
       args: { repos: [], noGithub: true },
       readGitUser: () => undefined,
     }).flows;
   const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => ({
-    id: `o${ago}`,
+    id: `older-${ago}`,
     type: 'flow',
     flowId: A,
     ts: new Date(NOW - ago * DAY).toISOString(),
@@ -150,16 +165,14 @@ describe('the page holds the statement the log reader holds', () => {
       older(12, hasGood ? 'doing' : 'waiting', hasGood ? good : '1969-01-01T00:00:00.000Z'),
       older(10, 'done', bad),
       // The newest line, of an earlier release, states nothing.
-      { id: 'plain', type: 'flow', flowId: A, ts: new Date(NOW - 9 * DAY).toISOString() },
+      { id: 'plain-line', type: 'flow', flowId: A, ts: new Date(NOW - 9 * DAY).toISOString() },
     );
 
     const over = FlowState.isOver({ events: linesOf(root), flowId: A, key: 'ACME' });
 
     expect(over).toBe(!hasGood);
     expect(page(root).some((flow) => flow.id === A)).toBe(hasGood);
-    expect(FlowOrder.shownOf({ dir: dirOf(root), key: 'ACME' }).some((flow) => flow.id === A)).toBe(
-      hasGood,
-    );
+    expect(FlowOrder.shownOf({ root, key: 'ACME' }).some((flow) => flow.id === A)).toBe(hasGood);
   });
 });
 
@@ -176,7 +189,7 @@ describe('two moves in one millisecond', () => {
 
   const move = (root: string, id: string, onWritten?: () => void) =>
     FlowOrder.write({
-      dir: dirOf(root),
+      root,
       id,
       move: { flag: '--top' },
       command: 'x',
@@ -213,16 +226,19 @@ describe('two moves in one millisecond', () => {
         calls++;
 
         if (calls === 1) {
-          EventLog.append({
-            dir: dirOf(root),
-            event: EventLog.build({
-              type: 'queue',
-              summary: 'other',
-              actor: 'o',
-              source: 'cli',
-              queue: ['VULZ-ACME-3', A, B],
-              now: NOW + 999,
-            }),
+          VulzLogger.commit({
+            source: 'cli',
+            root,
+            events: [
+              EventLog.build({
+                type: 'queue',
+                summary: 'other',
+                actor: 'o',
+                source: 'cli',
+                queue: ['VULZ-ACME-3', A, B],
+                now: NOW + 999,
+              }),
+            ],
           });
         }
       });
@@ -326,7 +342,7 @@ describe('reminders that cannot see the flow of the work', () => {
     const input = (event: string) => wire({ sessionId: SESSION, cwd: root, hookEventName: event });
 
     SessionMark.write({
-      dir: dirOf(root),
+      root,
       folder: EventConstants.OWN_EDIT_DIR,
       actor: SESSION,
       now: NOW,

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
@@ -32,6 +32,12 @@ const brokenInstall = (): string => {
   cpSync(join(PACKAGE_ROOT, 'base', 'hooks'), join(installed, 'base', 'hooks'), {
     recursive: true,
   });
+
+  // The event store a guard reads imports `@venizia/vulcan-okf`, a dependency of the package, so the copy gets it.
+  symlinkSync(
+    join(PACKAGE_ROOT, '..', 'okf'),
+    join(root, 'node_modules', '@venizia', 'vulcan-okf'),
+  );
 
   // `zod` is made to throw when it loads: the folder may sit inside a repository whose node_modules would
   // otherwise resolve it.

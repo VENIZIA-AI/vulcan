@@ -19,10 +19,11 @@ describe('CommandTable: help, the parser and the generated reference read one ta
 
   test('a flag the parser accepts is in the help block of its command, and the other way round', () => {
     for (const [name, spec] of entries) {
-      const accepted = new Set([
-        ...Object.keys(spec.flags ?? {}),
-        ...Object.keys(spec.values ?? {}),
-      ]);
+      const accepted = new Set(
+        Object.entries({ ...spec.flags, ...spec.values })
+          .filter(([, description]) => !description.startsWith('Gone:'))
+          .map(([flag]) => flag),
+      );
       const help = spec.usage.map((usage) => `${usage.args} ${usage.text}`).join(' ');
       const named = new Set(
         (help.match(FLAG_IN_TEXT) ?? []).filter((flag) => !NOT_A_FLAG.has(flag)),

@@ -32,7 +32,7 @@ Without the key nothing is installed and nothing is written by itself. The [conf
 
 ## The log
 
-One file per local day, one JSON object per line, in `.agents/local/events/<yyyy-mm-dd>.jsonl`. The folder is under `.agents/local/`, which git ignores.
+One row per event, each row one JSON object, in the SQLite database `.agents/local/vulz.db` (WAL mode). The file is under `.agents/local/`, which git ignores. Older versions wrote one file per day in `.agents/local/events/`; nothing reads or writes those files now, and `vulcan project clean` never removes them (see [Old day files](#old-day-files)).
 
 ```json
 {"id":"0y4k2m9xqa1b2c3d4","ts":"2026-11-03T09:30:12.431Z","flowId":"VULZ-ACME-12","actor":"pnt-vulcan-1","type":"commit","summary":"fixed the lock age","ref":"28592dd","source":"cli"}
@@ -75,64 +75,35 @@ Each line is one write, so sessions that write at the same moment do not mix the
 
 ### How much is kept
 
-The log does not grow for ever. Whole day files are removed, oldest first, once any of three limits is passed:
+The log does not grow for ever. Rows are removed, oldest first, once either limit is passed:
 
 - `maxAgeDays`: 30 days by default.
-- `maxFiles`: 30 day files by default.
-- `maxSize`: `50MB` for the folder by default.
+- `maxSize`: `50MB` for what the database holds by default (the pages in use, not the file's size on disk).
 
 The removal runs when `board.events.hooks.use` is on, or when you set a limit.
 
-Today's file (and any later day's) is never removed or truncated. If it alone is over `maxSize`, `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)).
+Some rows are never removed: the `flow-alias` rows, the newest `queue` row, and the newest `flow` row of each flow whose last stated state is not `done` or `dropped`. Rows go in chunks of at most 500 rows or 2 MB, then the file is shrunk. When the database holds more than twice `maxSize`, the cap is marked active and `vulcan project doctor` warns ([events-size](/references/commands/doctor#events-size)); a damaged or newer file fails [events-store](/references/commands/doctor#events-store).
 
-The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`, only for an events folder inside `.agents/local`. A shared folder outside `.agents/local` is never pruned: a project with short limits would otherwise remove lines another project needs. Remove its old day files by hand.
+The removal happens in the [automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean) at session start, and in `vulcan project clean --events`.
 
-The keys are in the [config reference](/references/configuration/#board-events). Never point `board.events.dir` into another project's `.agents/local`, because that project's clean would prune it.
+### Old day files
 
-### One folder for every project
+The day files of an earlier version stay where they are, in `.agents/local/events/`. The board starts empty on the new database, so the flows and lines they held are not on it, and a flow that was open there is gone. To bring a line back, insert it by hand into the table `event`:
 
-By default each project keeps its own log. A coordinator that must read the sessions of several repositories points them all at one absolute folder. For example a hub session above `ignis`, `ardor` and `vulcan`.
-
-The folder is a path of one machine. It belongs to the checkout, not to the repository. Write it in `.agents/local/profile.json`, the gitignored per-checkout file, in each of the repositories:
-
-```json
-{
-  "schemaVersion": 1,
-  "board": { "events": { "dir": "/home/<user>/work/.agents/local/events" } }
-}
+```sh
+sqlite3 .agents/local/vulz.db "insert into event (line) values ('<one JSON line>')"
 ```
 
-`sync` keeps this key when it writes your agents. The team setting stays in the committed config: `board: { events: { hooks: { use: true } } }` turns the hooks on, with no path in it.
+The line is the JSON text of the old line with a `project` (your project key) and an `actor` added, and `type` in place of `kind`; its `id` is 8 to 64 characters of letters, digits and `-`, and the pair (`project`, `id`) must be new. The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice. The day files do double duty once: `vulcan project sync` reads them, and the claims in `.flow-ids/`, to make the flow counter in `vulz.db`, so a new flow never gets a number an old flow had. After `sync` has run on this version you may delete the day files (`*.jsonl`). Keep `.flow-ids/`: new flows still write their claim there. Deleting the day files before `sync` restarts the numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.
 
-Every reader then follows the local folder:
-
-- the hooks
-- `event add` and `event tail` (`--dir` still wins for one call)
-- `vulcan board show`
-- `vulcan project clean --events` and the retention limits
-- the token meter
-- the flow guard and the Stop hook
-
-The local value replaces the committed `board.events.dir` when both exist.
-
-A value that is not an absolute path is not used by the hooks and the other readers. They fall back to the committed folder or the project's own.
-
-`vulcan project sync` refuses to run until it is fixed, and it says the file and the key.
-
-`vulcan project doctor` names them too, and warns when the folder does not exist or cannot be written, against the local file when that is where it came from ([events-dir](/references/commands/doctor#events-dir)).
-
-The manifest, `AGENTS.md` and every other committed output are the same with or without the key. An agent cannot write the file: it is protected like the manifest.
-
-A linked worktree or a clone has its own `.agents/local/profile.json`. It does not follow the main checkout's local `board.events.dir`. Set the key in each checkout that should share the folder.
-
-A committed `board.events.dir` still works for a team that really shares one path. It is a machine path, which `doctor`'s private-values check may flag.
+The keys are in the [config reference](/references/configuration/#board-events).
 
 ## vulcan event add
 
 ```text
-vulcan event add --type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>] [--dir <folder>]
+vulcan event add --type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]
 vulcan flow add --title <text> [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <tracker id>]
-         [--step <text>]... [--check <text>]... [--app <name>]... [--actor <name>] [--dir <folder>]
+         [--step <text>]... [--check <text>]... [--app <name>]... [--actor <name>]
 ```
 
 It prints the id of the line. For a `flow` line it prints the flow id instead. The steps and checks of a `flow` line are also listed on stderr. This is the way in for any coding agent: a hook of Claude Code is only one writer.
@@ -157,7 +128,7 @@ It prints the id of the line. For a `flow` line it prints the flow id instead. T
   - `unknown`
 
   A name that starts with `claude:` is reserved for unnamed sessions: the board shows no agent for it.
-- `--dir`: the folder, for this call: `--dir` over `board.events.dir` over `.agents/local/events`. A relative path is relative to where you run the command.
+- `--dir`: gone. It exits 2 and says so; the log is the database `.agents/local/vulz.db` of the project.
 
 Run from a subfolder, the command uses the project of that folder. That is the nearest folder above it with `.agents/local/vulcan.manifest.json` or `.git`. It reads the same `events` block there as at the top.
 
@@ -185,7 +156,7 @@ Exit codes:
 
 ```text
 vulcan flow set <flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]... [--step <text>]... [--check <text>]... [--app <name>]...
-         [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]
+         [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>]
 ```
 
 States where a flow is and changes it, as one `flow` line. The line copies the flow's last one and changes only what you give. The new state is kept in its `said` field (`state`, `by`, `at`), and the removed steps and checks in `removed`. Each step and check keeps its number (`n`), and the line the highest number given (`used`).
@@ -205,10 +176,10 @@ Exit codes:
 ## vulcan event tail
 
 ```text
-vulcan event tail [--since <time>] [--json] [--dir <folder>]
+vulcan event tail [--since <time>] [--json]
 ```
 
-It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the file. A line that is not an event is skipped, and the count goes to stderr. `--dir` must name a folder that exists (exit `2` otherwise). The default folder may not exist yet, and then there is nothing to print.
+It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the database. A line that is not an event is skipped, and the count goes to stderr. With no database yet there is nothing to print.
 
 ## vulcan event commit-hook
 
@@ -284,7 +255,7 @@ $ bun node_modules/.bin/vulcan flow add --title "Bảng việc cho anh" --why "�
 VULZ-ACME-12
 ```
 
-A number is claimed by creating a small file for it, `.flow-ids/<key>-<number>`, in the events folder. Only one process can create a given file, so two agents asking at the same moment never get the same id. It stays so even after the retention dropped the day the flow was on.
+The number comes from a counter of the project in `vulz.db`, taken in one transaction, so two agents asking at the same moment never get the same id, even after the retention dropped the rows of the flow. A small file `.flow-ids/<key>-<number>` is still made in `.agents/local/events/` for each number, for a guard of an earlier release: keep that folder.
 
 The project needs `project.key` in its config (and `vulcan project sync`). Without it the command refuses and says so. `flow add` always makes a new flow, whatever branch you are on. The branch id only places the other lines (a commit, a pull request) and is what the guards read.
 
@@ -343,7 +314,7 @@ The reason is one line with the command: `flow set <id> doing --next '...'`. For
 
 It never holds a turn twice (`stop_hook_active`), never when the log is off or for an unknown actor, and a log or a clock that cannot be read is no hold.
 
-The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in `.own-edits/<session id>` of the events folder (the name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is in `.stale-reminders/<session id>`. Both are private files, removed a week after their last use. A subagent's edits count for its parent session.
+The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (table `session_mark`, folder `.own-edits`, the session id as actor; a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is in the same table, folder `.stale-reminders`. Both rows are removed a week after their last use. A subagent's edits count for its parent session.
 
 **What it does not see.** Files changed by shell commands, a session that only runs commands, whether what the flow says is true, and an edit older than three days.
 
@@ -471,4 +442,4 @@ The hooks exist for Claude Code only. Any other coding agent reports through `vu
 - [The .agents folder](/guides/core-concepts/the-agents-folder): where `events/` sits and when it goes
 - [vulcan project clean](/references/commands/clean): `--events` removes the log
 - [vulcan project sync](/references/commands/sync#the-event-hooks): when the hooks are written
-- [vulcan project doctor](/references/commands/doctor#events-dir): the folder warning
+- [vulcan project doctor](/references/commands/doctor#events-store): the database check

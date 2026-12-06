@@ -1,72 +1,20 @@
-import { accessSync, constants, existsSync, statSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import { statSync } from 'node:fs';
+import { relative } from 'node:path';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
 import { ProjectKey } from '../events/project-key.ts';
-import { AgentConstants } from '../agents/common/index.ts';
-import { EventConstants } from '../events/common/index.ts';
+import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore, EventStoreError } from '../events/store.ts';
 import { LocalFormat } from '../local/index.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The checks of the settings of the config: the event log, the board, the project key and the shipped layers. */
 export class SettingsChecks {
-  /**
-   * `events.dir` names a folder outside the project: it must exist and be writable by this user, or the
-   * event hooks lose every line without a word (they fail open). A folder inside the project is made
-   * on the first write and is not checked. A warning: the folder belongs to the machine, not to the repository.
-   */
-  static checkEventsDir(opts: ICheckContext): IViolation[] {
-    // The folder of this checkout's local file replaces the committed config's; a problem with it is reported against that file.
-    const own = EventSettings.localDir({ root: opts.root });
-    const isOwn = own !== undefined;
-    const dir = own ?? opts.config.events.dir;
-
-    if (dir === undefined) {
-      return [];
-    }
-
-    const away = relative(opts.root, dir);
-
-    if (away !== '' && !away.startsWith('..') && !isAbsolute(away)) {
-      return [];
-    }
-
-    const problem = ((): string | undefined => {
-      if (!existsSync(dir)) {
-        return `does not exist - create it (mkdir -p ${dir})`;
-      }
-
-      if (!statSync(dir).isDirectory()) {
-        return 'is not a folder';
-      }
-
-      return Fallback.of({
-        read: () => {
-          accessSync(dir, constants.W_OK);
-
-          return undefined;
-        },
-        orElse: 'is not writable by this user',
-      });
-    })();
-
-    return problem === undefined
-      ? []
-      : [
-          Violations.createViolation({
-            check: DoctorChecks.EVENTS_DIR,
-            file: isOwn ? AgentConstants.LOCAL_FILE : opts.configFile,
-            message: `board.events.dir ${dir} ${problem}, so the event log hooks cannot write there`,
-          }),
-        ];
-  }
-
   /** `board.serve.autoStart` with `events.hooks.use` off: the session start starts no board then. A note. */
   static checkBoardAutoStart(opts: ICheckContext): IViolation[] {
     return LocalSettings.read({ root: opts.root }).autoStart === true &&
@@ -113,33 +61,80 @@ export class SettingsChecks {
   }
 
   /**
-   * Today's file of the event log alone is bigger than `events.maxSize`. The retention never truncates a file and never
-   * removes today's, so nothing else will shrink it: the project raises the limit or writes fewer lines. A warning.
+   * The event database holds more than twice `events.maxSize`, or its log file is over `WAL_WARN_BYTES`. Retention runs
+   * with the automatic clean, once a day; `vulcan project clean --events --yes` runs it now. A warning.
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
-    const own = EventSettings.localDir({ root: opts.root });
-    const settings = {
-      ...EventSettings.fromConfig({ events: opts.config.events }),
-      ...(own === undefined ? {} : { dir: own }),
-    };
+    const settings = EventSettings.fromConfig({ events: opts.config.events });
 
-    if (!EventRetention.isActive({ settings })) {
+    if (!EventRetention.isActive({ settings }) || !EventStore.exists(opts)) {
       return [];
     }
 
-    const dir = EventSettings.dirOf({ root: opts.root, settings });
     const limits = EventRetention.limitsOf({ settings });
-    const plan = EventRetention.plan({ dir, limits, now: Date.now() });
+    const live = EventRetention.liveBytes(opts);
+    const wal = statSync(`${EventStore.fileOf(opts)}-wal`, { throwIfNoEntry: false })?.size ?? 0;
+    const file = relative(opts.root, EventStore.fileOf(opts));
 
-    return plan.todayOver
-      ? [
-          Violations.createViolation({
-            check: DoctorChecks.EVENTS_SIZE,
-            file: opts.configFile,
-            message: `today's event file in ${dir} is ${LocalFormat.formatBytes({ bytes: plan.todayBytes })}, over board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}); nothing is truncated and today's file is never removed - raise maxSize or write fewer events`,
-          }),
-        ]
-      : [];
+    return [
+      ...(live > 2 * limits.maxBytes
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `${file} holds ${LocalFormat.formatBytes({ bytes: live })}, more than twice board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}): run vulcan project clean --events --yes, or raise maxSize`,
+            }),
+          ]
+        : []),
+      ...(wal > EventStoreConstants.WAL_WARN_BYTES
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `the log of ${file} is ${LocalFormat.formatBytes({ bytes: wal })}: a process holds it open, so it cannot be folded into the file; close the sessions that use it`,
+            }),
+          ]
+        : []),
+    ];
+  }
+
+  /**
+   * The event database cannot be used: it was written by a newer vulcan, is not a SQLite file, or fails SQLite's own check.
+   * Nothing writes to it then, and every hook loses its line; the file is moved aside by hand and the next event makes a new one.
+   */
+  static checkEventsStore(opts: ICheckContext): IViolation[] {
+    if (!EventStore.exists(opts)) {
+      return [];
+    }
+
+    const file = relative(opts.root, EventStore.fileOf(opts));
+    const found = ((): { text: string; isNewer: boolean } | undefined => {
+      try {
+        using store = EventStore.open({ root: opts.root, readonly: true });
+        const problem = store.problem();
+
+        return problem === undefined ? undefined : { text: problem, isNewer: false };
+      } catch (error) {
+        return {
+          text: TextValue.messageOf({ error }),
+          isNewer: error instanceof EventStoreError && error.isNewer,
+        };
+      }
+    })();
+
+    if (found === undefined) {
+      return [];
+    }
+
+    return [
+      Violations.createViolation({
+        check: DoctorChecks.EVENTS_STORE,
+        file,
+        message: found.isNewer
+          ? `the event database is not usable by this vulcan (${found.text}): upgrade @venizia/vulcan; the file is healthy, do not move it`
+          : `the event database cannot be used (${found.text}): close every session of the project, then move ${file}, ${file}-wal and ${file}-shm aside together (for example into ${file}.broken/), the next event makes a new database; the events in them are not read again`,
+      }),
+    ];
   }
 
   /**

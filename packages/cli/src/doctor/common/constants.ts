@@ -42,10 +42,10 @@ export class DoctorChecks {
   static readonly PROFILE = 'profile';
   /** The clone commit-msg hook when a commit check is on: missing, stale or not calling commit-check; a warning. */
   static readonly COMMIT_HOOK = 'commit-hook';
-  /** The events.dir folder when outside the project: missing, not a folder or not writable; a warning. */
-  static readonly EVENTS_DIR = 'events-dir';
-  /** Today's event file when it alone is over events.maxSize; a warning. */
+  /** The event database over twice events.maxSize, or its log file very large; a warning. */
   static readonly EVENTS_SIZE = 'events-size';
+  /** The event database cannot be used: a newer vulcan wrote it, or it is not SQLite, or it fails its own check. */
+  static readonly EVENTS_STORE = 'events-store';
   /** The event log is on but project.key is unset, so no flow can be created; a warning. */
   static readonly PROJECT_KEY = 'project-key';
   /** An atlas source the last server run could not build, or has been building for over ten minutes; a warning. */

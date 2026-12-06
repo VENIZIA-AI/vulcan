@@ -1,38 +1,30 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { EventLog } from '../../events/log.ts';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { EventRetention } from '../../events/retention.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const DAY = 24 * 60 * 60 * 1000;
-const NOW = Date.parse('2026-11-03T12:00:00');
+const NOW = Date.parse('2026-11-03T12:00:00Z');
 const MB = 1024 * 1024;
-const day = (ago: number): string => EventLog.dayOf({ time: NOW - ago * DAY });
-const LIMITS = { maxBytes: 50 * MB, maxFiles: 30, maxAgeDays: 30 };
+const LIMITS = { maxBytes: 50 * MB, maxAgeDays: 30 };
+const ago = (days: number): number => NOW - days * DAY;
 
-/** A folder with one day file per entry of `days` (days ago to bytes). */
-const folder = (opts: { days: Record<number, number> }): string => {
-  const dir = join(createProject({ files: {} }), 'events');
+const planned = (opts: { root: string; limits?: Partial<typeof LIMITS> }): string[] =>
+  EventRows.idsOfSeqs({
+    root: opts.root,
+    seqs: EventRetention.plan({ root: opts.root, limits: { ...LIMITS, ...opts.limits }, now: NOW })
+      .seqs,
+  });
 
-  mkdirSync(dir, { recursive: true });
+const capMarker = (opts: { root: string }): string | undefined => {
+  using store = EventStore.open({ root: opts.root });
 
-  for (const [ago, bytes] of Object.entries(opts.days)) {
-    writeFileSync(join(dir, `${day(Number(ago))}.jsonl`), 'x'.repeat(bytes));
-  }
-
-  return dir;
+  return store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY });
 };
-
-const names = (opts: { ago: number[] }): string[] => opts.ago.map((ago) => `${day(ago)}.jsonl`);
-const removed = (opts: { dir: string; limits?: Partial<typeof LIMITS> }): string[] =>
-  EventRetention.plan({
-    dir: opts.dir,
-    limits: { ...LIMITS, ...opts.limits },
-    now: NOW,
-  }).remove.map((file) => file.name);
 
 describe('EventRetention.parseSize', () => {
   test('a number with KB, MB or GB, in any case and with or without a space', () => {
@@ -51,165 +43,477 @@ describe('EventRetention.parseSize', () => {
 });
 
 describe('EventRetention.limitsOf and isActive', () => {
-  test('the defaults when the log is on: 50MB, 30 files, 30 days; what the project sets wins', () => {
+  test('the defaults when the log is on: 50MB and 30 days; what the project sets wins', () => {
     expect(EventRetention.limitsOf({ settings: { log: true } })).toEqual({
       maxBytes: 50 * MB,
-      maxFiles: 30,
       maxAgeDays: 30,
     });
     expect(
       EventRetention.limitsOf({
-        settings: { log: true, maxSize: '200MB', maxFiles: 7, maxAgeDays: 3 },
+        settings: { log: true, maxSize: '200MB', maxAgeDays: 3 },
       }),
     ).toEqual({
       maxBytes: 200 * MB,
-      maxFiles: 7,
       maxAgeDays: 3,
     });
   });
 
-  test('a project is kept within limits when the log is on or it set a limit; otherwise not', () => {
+  test('a project is kept within limits when the log is on or it set a size or an age', () => {
     expect(EventRetention.isActive({ settings: { log: false } })).toBe(false);
     expect(EventRetention.isActive({ settings: { log: true } })).toBe(true);
-    expect(EventRetention.isActive({ settings: { log: false, maxFiles: 5 } })).toBe(true);
     expect(EventRetention.isActive({ settings: { log: false, maxSize: '1GB' } })).toBe(true);
     expect(EventRetention.isActive({ settings: { log: false, maxAgeDays: 9 } })).toBe(true);
   });
 });
 
 describe('EventRetention.plan: each limit on its own', () => {
-  test('age: files older than maxAgeDays go, a file exactly that old stays', () => {
-    const dir = folder({ days: { 0: 10, 29: 10, 30: 10, 31: 10, 90: 10 } });
+  test('age: rows older than maxAgeDays go, a row exactly that old stays, a row of the future stays', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [0, 29, 30, 31, 90, -5].map((days) => ({ ts: ago(days) })),
+    });
 
-    expect(removed({ dir })).toEqual(names({ ago: [90, 31] }));
-    expect(removed({ dir, limits: { maxAgeDays: 5 } })).toEqual(names({ ago: [90, 31, 30, 29] }));
+    expect(planned({ root })).toEqual([ids[3], ids[4]]);
+    expect(planned({ root, limits: { maxAgeDays: 5 } })).toEqual([ids[1], ids[2], ids[3], ids[4]]);
   });
 
-  test('count: the oldest files go until at most maxFiles are left, today included in the count', () => {
-    const dir = folder({ days: { 0: 10, 1: 10, 2: 10, 3: 10, 4: 10 } });
+  test('size: the oldest rows go until what the file holds is within maxBytes', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: Array.from({ length: 20 }, () => ({ ts: ago(1), pad: 3000 })),
+    });
+    const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
+    const limits = { maxBytes: liveBytes - 10_000 };
+    const plan = EventRetention.plan({ root, limits: { ...LIMITS, ...limits }, now: NOW });
+    const each = plan.bytes / plan.seqs.length;
 
-    expect(removed({ dir, limits: { maxFiles: 3 } })).toEqual(names({ ago: [4, 3] }));
-    expect(removed({ dir, limits: { maxFiles: 5 } })).toEqual([]);
-    expect(removed({ dir, limits: { maxFiles: 1 } })).toEqual(names({ ago: [4, 3, 2, 1] }));
-  });
-
-  test('size: the oldest files go until the total is within maxBytes', () => {
-    const dir = folder({ days: { 0: 100, 1: 400, 2: 400, 3: 400 } });
-
-    expect(removed({ dir, limits: { maxBytes: 1000 } })).toEqual(names({ ago: [3] }));
-    expect(removed({ dir, limits: { maxBytes: 600 } })).toEqual(names({ ago: [3, 2] }));
-    expect(removed({ dir, limits: { maxBytes: 5000 } })).toEqual([]);
+    expect(planned({ root, limits })).toEqual(ids.slice(0, plan.seqs.length));
+    expect(plan.seqs.length).toBeGreaterThan(0);
+    expect(plan.seqs.length).toBeLessThan(ids.length);
+    expect(plan.bytes).toBeGreaterThanOrEqual(10_000);
+    expect(plan.bytes - each).toBeLessThan(10_000);
+    expect(plan.reason).toBe('over the size limit');
+    expect(planned({ root })).toEqual([]);
   });
 
   test('the reasons say which limit', () => {
-    const dir = folder({ days: { 0: 10, 1: 600, 2: 600, 40: 10 } });
-    const plan = EventRetention.plan({
-      dir,
-      limits: { maxBytes: 700, maxFiles: 30, maxAgeDays: 30 },
-      now: NOW,
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: [{ ts: ago(40) }, { ts: ago(1), pad: 3000 }, { ts: ago(0), pad: 3000 }],
     });
 
-    expect(plan.remove.map((file) => `${file.name} ${file.reason}`)).toEqual([
-      `${day(40)}.jsonl older than 30 days`,
-      `${day(2)}.jsonl over the size limit`,
-    ]);
+    const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
 
-    const crowded = EventRetention.plan({
-      dir: folder({ days: { 0: 1, 1: 1, 2: 1 } }),
-      limits: { ...LIMITS, maxFiles: 2 },
-      now: NOW,
-    });
-
-    expect(crowded.remove[0].reason).toBe('more than 2 files');
-  });
-
-  test('all three together: age first, then the count and the size from the oldest', () => {
-    const dir = folder({ days: { 0: 200, 1: 200, 2: 200, 3: 200, 4: 200, 50: 200 } });
-
-    expect(removed({ dir, limits: { maxBytes: 700, maxFiles: 4, maxAgeDays: 30 } })).toEqual(
-      names({ ago: [50, 4, 3] }),
-    );
-  });
-});
-
-describe('EventRetention.plan: today', () => {
-  test("today's file is never removed, whatever the limits", () => {
-    const dir = folder({ days: { 0: 5000, 1: 10 } });
-
-    expect(removed({ dir, limits: { maxBytes: 1, maxFiles: 1, maxAgeDays: 1 } })).toEqual(
-      names({ ago: [1] }),
-    );
-    expect(removed({ dir, limits: { maxBytes: 1, maxFiles: 1, maxAgeDays: 1 } })).not.toContain(
-      `${day(0)}.jsonl`,
-    );
-  });
-
-  test('a file of a later day than today (a clock that is ahead, a writer past midnight) is never removed either', () => {
-    const dir = folder({ days: { 0: 10, [-1]: 4000, [-5]: 4000, 3: 10 } });
-    const plan = EventRetention.plan({
-      dir,
-      limits: { maxBytes: 1, maxFiles: 1, maxAgeDays: 1 },
-      now: NOW,
-    });
-
-    expect(plan.remove.map((file) => file.name)).toEqual(names({ ago: [3] }));
-    expect(plan.remove.map((file) => file.name)).not.toContain(`${day(-1)}.jsonl`);
-    expect(plan.remove.map((file) => file.name)).not.toContain(`${day(-5)}.jsonl`);
-  });
-
-  test("today's file alone over maxSize is said, and nothing is truncated", () => {
-    const dir = folder({ days: { 0: 5000 } });
-    const plan = EventRetention.plan({ dir, limits: { ...LIMITS, maxBytes: 1000 }, now: NOW });
-
-    expect(plan).toMatchObject({ remove: [], todayOver: true, todayBytes: 5000 });
-    expect(existsSync(join(dir, `${day(0)}.jsonl`))).toBe(true);
-    expect(EventRetention.plan({ dir, limits: LIMITS, now: NOW }).todayOver).toBe(false);
-  });
-
-  test('the day is the local day of now, so a file of yesterday by a minute is not today', () => {
-    const dir = folder({ days: { 1: 10 } });
-
-    expect(removed({ dir, limits: { ...LIMITS, maxAgeDays: 0 } })).toEqual(names({ ago: [1] }));
-  });
-});
-
-describe('EventRetention.plan: what is not a day file or a folder', () => {
-  test('other files in the folder are left alone and not counted', () => {
-    const dir = folder({ days: { 0: 10, 1: 10 } });
-
-    writeFileSync(join(dir, 'notes.txt'), 'x'.repeat(5000));
-    writeFileSync(join(dir, '2026-13-99.json'), 'x');
-
-    expect(removed({ dir, limits: { ...LIMITS, maxBytes: 100 } })).toEqual([]);
-  });
-
-  test('a folder that is not there, or is a file, is an empty plan', () => {
-    const base = createProject({ files: { 'plain.txt': 'x' } });
-
-    expect(EventRetention.plan({ dir: join(base, 'none'), limits: LIMITS, now: NOW })).toEqual({
-      remove: [],
-      todayOver: false,
-      todayBytes: 0,
-    });
     expect(
-      EventRetention.plan({ dir: join(base, 'plain.txt'), limits: LIMITS, now: NOW }).remove,
-    ).toEqual([]);
+      EventRetention.plan({ root, limits: { maxBytes: liveBytes - 100, maxAgeDays: 30 }, now: NOW })
+        .reason,
+    ).toBe('older than 30 days');
+    expect(
+      EventRetention.plan({
+        root,
+        limits: { maxBytes: liveBytes - 100, maxAgeDays: 100 },
+        now: NOW,
+      }).reason,
+    ).toBe('over the size limit');
+    expect(EventRetention.plan({ root, limits: LIMITS, now: NOW }).reason).toBe(
+      'older than 30 days',
+    );
+    expect(
+      EventRetention.plan({ root, limits: { ...LIMITS, maxAgeDays: 100 }, now: NOW }).reason,
+    ).toBe('');
+  });
+
+  test('both together: age first, then the oldest rows by size', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(50), pad: 100 },
+        ...Array.from({ length: 10 }, () => ({ ts: ago(1), pad: 3000 })),
+      ],
+    });
+    const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
+    const found = planned({ root, limits: { maxBytes: liveBytes - 8000 } });
+
+    expect(found[0]).toBe(ids[0]);
+    expect(found.length).toBeGreaterThan(2);
+    expect(found).toEqual(ids.slice(0, found.length));
   });
 });
 
-describe('EventRetention.apply', () => {
-  test('removes exactly the files of the plan and says how many and how much', () => {
-    const dir = folder({ days: { 0: 100, 1: 400, 2: 400, 3: 400 } });
-    const plan = EventRetention.plan({ dir, limits: { ...LIMITS, maxBytes: 600 }, now: NOW });
+describe('EventRetention.plan: what never goes', () => {
+  const OLD = { ts: ago(100) };
 
-    expect(EventRetention.apply({ dir, plan })).toEqual({ files: 2, bytes: 800 });
-    expect(existsSync(join(dir, `${day(0)}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day(1)}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day(2)}.jsonl`))).toBe(false);
-    expect(existsSync(join(dir, `${day(3)}.jsonl`))).toBe(false);
-    // A second run finds nothing more to do.
-    expect(
-      EventRetention.plan({ dir, limits: { ...LIMITS, maxBytes: 600 }, now: NOW }).remove,
-    ).toEqual([]);
+  test('a flow-alias row, the newest queue row and the newest flow row of an open flow stay; everything else old goes', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ...OLD },
+        { ...OLD, type: 'flow-alias' },
+        { ...OLD, type: 'queue', queue: ['F-1'] },
+        { ...OLD, type: 'queue', queue: ['F-2', 'F-1'] },
+        { ...OLD, type: 'flow', flowId: 'F-1', state: 'todo' },
+        { ...OLD, type: 'flow', flowId: 'F-1', state: 'doing' },
+        { ...OLD, type: 'flow', flowId: 'F-1' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[0], ids[2], ids[4], ids[5]]);
   });
+
+  test('the rows of a flow that is done or dropped go, a state carried over to a later row without one included', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ...OLD, type: 'flow', flowId: 'F-1', state: 'doing' },
+        { ...OLD, type: 'flow', flowId: 'F-1', state: 'done' },
+        { ...OLD, type: 'flow', flowId: 'F-1' },
+        { ...OLD, type: 'flow', flowId: 'F-2', state: 'dropped' },
+        { ...OLD, type: 'flow', flowId: 'F-3', state: 'waiting' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual(ids.slice(0, 4));
+  });
+
+  test('they stay under the size limit too, and the rows around them go', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(1), type: 'flow-alias', pad: 3000 },
+        { ts: ago(1), type: 'queue', pad: 3000 },
+        { ts: ago(1), type: 'flow', flowId: 'F-1', state: 'doing', pad: 3000 },
+        { ts: ago(1), pad: 3000 },
+      ],
+    });
+
+    expect(planned({ root, limits: { maxBytes: 1 } })).toEqual([ids[3]]);
+  });
+});
+
+describe('EventRetention.plan: nothing there, and read-only', () => {
+  test('a project with no database has an empty plan, and none is made', () => {
+    const root = createProject({ files: {} });
+
+    expect(EventRetention.plan({ root, limits: LIMITS, now: NOW })).toEqual({
+      seqs: [],
+      bytes: 0,
+      reason: '',
+      liveBytes: 0,
+      isCapped: false,
+    });
+    expect(existsSync(EventStore.fileOf({ root }))).toBe(false);
+  });
+
+  test('a plan changes nothing: not the rows, not the file, not the cap marker', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 30 }, () => ({ ts: ago(60), type: 'flow-alias', pad: 3000 })),
+    });
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 30 }, () => ({ ts: ago(60), pad: 3000 })),
+    });
+
+    const before = EventRows.ids({ root });
+    const file = readFileSync(EventStore.fileOf({ root }));
+    const plan = EventRetention.plan({
+      root,
+      limits: { maxBytes: 10_000, maxAgeDays: 30 },
+      now: NOW,
+    });
+
+    expect(plan.seqs).toHaveLength(30);
+    expect(plan.isCapped).toBe(true);
+    expect(EventRows.ids({ root })).toEqual(before);
+    expect(readFileSync(EventStore.fileOf({ root })).equals(file)).toBe(true);
+    expect(capMarker({ root })).toBeUndefined();
+  });
+});
+
+describe('EventRetention.run', () => {
+  test('removes exactly the rows of the plan and says how many and how much', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [{ ts: ago(60), pad: 500 }, { ts: ago(40), pad: 700 }, { ts: ago(1) }, { ts: ago(0) }],
+    });
+    const plan = EventRetention.plan({ root, limits: LIMITS, now: NOW });
+    const result = EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+    expect(result).toEqual({ rows: 2, bytes: plan.bytes });
+    expect(result.bytes).toBeGreaterThan(1200);
+    expect(EventRows.ids({ root })).toEqual(ids.slice(2));
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    expect(EventRetention.plan({ root, limits: LIMITS, now: NOW }).seqs).toEqual([]);
+  });
+
+  test('exempt rows survive a run, and the others of the same age go', () => {
+    const root = createProject({ files: {} });
+    const [commit, alias, queue, flow] = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(100) },
+        { ts: ago(100), type: 'flow-alias' },
+        { ts: ago(100), type: 'queue', queue: ['F-1'] },
+        { ts: ago(100), type: 'flow', flowId: 'F-1', state: 'todo' },
+      ],
+    });
+
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW }).rows).toBe(1);
+    expect(EventRows.ids({ root })).toEqual([alias, queue, flow]);
+    expect(EventRows.ids({ root })).not.toContain(commit);
+  });
+
+  test('more rows than a chunk go in more than one chunk, and all of them go', () => {
+    const root = createProject({ files: {} });
+    const count = EventStoreConstants.RETENTION_CHUNK_ROWS + 100;
+    const ids = EventRows.insert({
+      root,
+      rows: Array.from({ length: count }, () => ({ ts: ago(60), pad: 50 })),
+    });
+    const keep = EventRows.insert({ root, rows: [{ ts: ago(0) }] });
+    const plan = EventRetention.plan({ root, limits: LIMITS, now: NOW });
+    const spy = spyOn(EventStore.prototype, 'deleteRows');
+
+    try {
+      const result = EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+      expect(result).toEqual({ rows: count, bytes: plan.bytes });
+      expect(spy.mock.calls.map(([call]) => call.seqs.length)).toEqual([
+        EventStoreConstants.RETENTION_CHUNK_ROWS,
+        100,
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(ids).toHaveLength(count);
+    expect(EventRows.ids({ root })).toEqual(keep);
+  });
+
+  test('a project with no database is nothing, and none is made', () => {
+    const root = createProject({ files: {} });
+
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    expect(existsSync(EventStore.fileOf({ root }))).toBe(false);
+  });
+
+  test('the claims folder is not touched', () => {
+    const root = createProject({ files: { '.agents/local/events/.flow-ids/ACME/1': 'x' } });
+
+    EventRows.insert({ root, rows: [{ ts: ago(100) }] });
+    EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+    expect(existsSync(`${root}/.agents/local/events/.flow-ids/ACME/1`)).toBe(true);
+  });
+});
+
+describe('EventRetention.run: the cap marker', () => {
+  const crowded = (): { root: string; live: number } => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), type: 'flow-alias', pad: 3000 })),
+    });
+
+    return { root, live: EventRetention.plan({ root, limits: LIMITS, now: NOW }).liveBytes };
+  };
+
+  test('set when the file holds more than twice maxBytes, and it stays while the rows cannot go', () => {
+    const { root, live } = crowded();
+    const limits = { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 };
+
+    expect(EventRetention.plan({ root, limits, now: NOW }).isCapped).toBe(true);
+    expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    expect(capMarker({ root })).toBe(String(NOW));
+  });
+
+  test('not set between maxBytes and twice maxBytes', () => {
+    const { root, live } = crowded();
+    const limits = { maxBytes: Math.floor(live * 0.7), maxAgeDays: 30 };
+
+    expect(EventRetention.plan({ root, limits, now: NOW }).isCapped).toBe(false);
+    EventRetention.run({ root, limits, now: NOW });
+
+    expect(capMarker({ root })).toBeUndefined();
+  });
+
+  test('cleared when the file holds less than maxBytes again', () => {
+    const { root, live } = crowded();
+
+    EventRetention.run({
+      root,
+      limits: { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 },
+      now: NOW,
+    });
+
+    expect(capMarker({ root })).toBeDefined();
+
+    EventRetention.run({ root, limits: LIMITS, now: NOW + 1 });
+
+    expect(capMarker({ root })).toBeUndefined();
+  });
+});
+
+describe('EventRetention.run: chunks close on bytes too', () => {
+  const PAYLOAD = 60_000;
+
+  test('rows of about 60 KB go in several chunks, none past the byte limit plus one line, none near the row limit', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), pad: PAYLOAD })),
+    });
+    const sizes = new Map<number, number>();
+
+    using reader = EventStore.openRead({ root });
+
+    for (const row of reader?.retentionRows() ?? []) {
+      sizes.set(row.seq, row.bytes);
+    }
+
+    const spy = spyOn(EventStore.prototype, 'deleteRows');
+
+    try {
+      const result = EventRetention.run({
+        root,
+        limits: { maxBytes: 1, maxAgeDays: 30 },
+        now: NOW,
+      });
+      const chunks = spy.mock.calls.map(([call]) => call.seqs);
+
+      expect(result.rows).toBe(ids.length);
+      expect(chunks.length).toBeGreaterThan(1);
+
+      for (const chunk of chunks) {
+        const payload = chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
+
+        expect(payload).toBeLessThanOrEqual(
+          EventStoreConstants.RETENTION_CHUNK_BYTES + EventStoreConstants.MAX_LINE_BYTES,
+        );
+        expect(chunk.length).toBeLessThan(EventStoreConstants.RETENTION_CHUNK_ROWS);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(EventRows.ids({ root })).toEqual([]);
+  });
+
+  test('what the file holds is lower after the run than before', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 40 }, () => ({ ts: ago(60), pad: PAYLOAD })),
+    });
+
+    const before = EventRetention.liveBytes({ root });
+
+    EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+    expect(EventRetention.liveBytes({ root })).toBeLessThan(before);
+  });
+});
+
+describe('EventRetention: the ship bound', () => {
+  const six = (): { root: string; ids: string[]; seqs: number[] } => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: Array.from({ length: 6 }, () => ({ ts: ago(60) })),
+    });
+
+    return { root, ids, seqs: EventRows.stored({ root }).map((row) => row.seq) };
+  };
+
+  test('with no cursor every old row goes, as before', () => {
+    const { root, ids } = six();
+
+    expect(planned({ root })).toEqual(ids);
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW }).rows).toBe(6);
+  });
+
+  test('rows past the position a transport has acknowledged stay, in the plan and in the run', () => {
+    const { root, ids, seqs } = six();
+
+    EventRows.acknowledge({ root, seq: seqs[2] });
+
+    expect(planned({ root })).toEqual(ids.slice(0, 3));
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW }).rows).toBe(3);
+    expect(EventRows.ids({ root })).toEqual(ids.slice(3));
+    expect(EventRetention.run({ root, limits: LIMITS, now: NOW }).rows).toBe(0);
+  });
+
+  test('the lowest cursor of all the transports is the bound', () => {
+    const { root, ids, seqs } = six();
+
+    EventRows.acknowledge({ root, seq: seqs[4], transport: 'parent' });
+    EventRows.acknowledge({ root, seq: seqs[1], transport: 'http' });
+
+    expect(planned({ root })).toEqual(ids.slice(0, 2));
+  });
+
+  test('the bound holds against the size limit too', () => {
+    const { root, ids, seqs } = six();
+
+    EventRows.acknowledge({ root, seq: seqs[0] });
+
+    expect(planned({ root, limits: { maxBytes: 1, maxAgeDays: 1000 } })).toEqual(ids.slice(0, 1));
+  });
+});
+
+describe('EventRetention.run: the cap marker is only touched when it is there', () => {
+  test('a database under the limit with no marker gets no write', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({ root, rows: [{ ts: ago(60) }, { ts: ago(0) }] });
+
+    const spy = spyOn(EventStore.prototype, 'metaWrite');
+
+    try {
+      EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(capMarker({ root })).toBeUndefined();
+  });
+});
+
+describe('EventRetention: a database that cannot be used gives the empty result', () => {
+  const EMPTY = { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false };
+  const kinds: { name: string; make: (root: string) => void }[] = [
+    { name: 'a text file', make: (root) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+  ];
+
+  for (const kind of kinds) {
+    test(`${kind.name}: plan, run and liveBytes do not throw, and the file is left as it is`, () => {
+      const root = createProject({ files: {} });
+
+      kind.make(root);
+
+      const file = readFileSync(EventStore.fileOf({ root }));
+      const limits = { maxBytes: 1, maxAgeDays: 1 };
+
+      expect(EventRetention.plan({ root, limits, now: NOW })).toEqual(EMPTY);
+      expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+      expect(EventRetention.liveBytes({ root })).toBe(0);
+      expect(readFileSync(EventStore.fileOf({ root })).equals(file)).toBe(true);
+    });
+  }
 });

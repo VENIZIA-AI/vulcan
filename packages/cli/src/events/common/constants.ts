@@ -37,11 +37,15 @@ export class EventStatuses extends ConstClass {
 }
 
 /** Who wrote the line: the hook installed for Claude Code, or `vulcan event add`. */
-export class EventSources {
+export class EventSources extends ConstClass {
   static readonly CLAUDE_HOOK = 'claude-hook';
+  static readonly ANTIGRAVITY_HOOK = 'antigravity-hook';
+  static readonly OMP_HOOK = 'omp-hook';
   static readonly CLI = 'cli';
   /** The git `post-commit` hook of a developer's own shell. */
   static readonly GIT_HOOK = 'git-hook';
+  /** The process that ships events to a parent or a server. */
+  static readonly SHIPPER = 'shipper';
 }
 
 /** What a shell call did that the board should know; the Bash hook writes a fixed line for each. */
@@ -51,34 +55,85 @@ export class GitActivities extends ConstClass {
   static readonly PR_MERGE = 'pr-merge';
 }
 
-/** The database of the event log. */
+/** The database of the event log, shared with the shipping tables: `.agents/local/vulz.db`. */
 export class EventStoreConstants {
-  static readonly FILE = 'events.db';
+  static readonly FILE = 'vulz.db';
   /**
    * The schema version in `PRAGMA user_version` is `MAJOR * MAJOR_STEP` plus the number of migrations applied. A migration
    * that an older writer cannot work with raises `MAJOR`; one that only adds leaves it.
    */
   static readonly MAJOR_STEP = 1000;
   static readonly MAJOR = 0;
+  /** The wait for a lock held by another process; a hook overrides it with `HOOK_BUSY_TIMEOUT_MS`. */
   static readonly BUSY_TIMEOUT_MS = 5000;
+  static readonly HOOK_BUSY_TIMEOUT_MS = 1000;
   /** How long to wait before asking again for the journal mode, which SQLite refuses at once while another process sets it. */
   static readonly RETRY_MS = 20;
+  /** The most bytes of one event line, counted in bytes: `length(line)` would count characters. */
+  static readonly MAX_LINE_BYTES = 65_536;
+  /** A retention transaction holds the write lock for a few milliseconds: at most this many rows, and about this many bytes. */
+  static readonly RETENTION_CHUNK_ROWS = 500;
+  static readonly RETENTION_CHUNK_BYTES = 2_000_000;
+  /** A log file (the `-wal` side file) past this size is a warning: a process holds the database open and nothing can fold it in. */
+  static readonly WAL_WARN_BYTES = 128 * 1024 * 1024;
+  /** The `meta` key that holds the moment the live size crossed twice the limit. */
+  static readonly RETENTION_CAP_KEY = 'retention_cap_active';
+  /** The event a later step writes when a temporary flow id gets its number: the only record of the pair in a parent database. */
+  static readonly ALIAS_EVENT = 'flow-alias';
   /**
-   * One entry per schema version, applied in order; an entry, once released, is never changed. The event is stored whole
-   * as one JSON line, its time in one written form, and every column is read from the line, so the two cannot differ.
-   * `seq` never gives a number again, also after rows are deleted: a reader keeps the last one it has seen.
+   * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
+   * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
+   * user's file holds that table. The event is stored whole as one JSON line, its time in one written form, and every
+   * column is read from the line, so the two cannot differ. `seq` never gives a number again, also after rows are
+   * deleted: a reader keeps the last one it has seen.
    */
   static readonly MIGRATIONS: readonly string[] = [
+    // M1: identity
+    `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+     INSERT INTO meta (key, value) VALUES ('origin', lower(hex(randomblob(8)))), ('fingerprint_key', lower(hex(randomblob(32))));
+     CREATE TABLE project (key TEXT PRIMARY KEY CHECK (length(key) BETWEEN 2 AND 8 AND key NOT GLOB '*[^A-Z0-9]*'),
+       name TEXT NOT NULL, created TEXT NOT NULL) STRICT;
+     CREATE TABLE flow_counter (project TEXT PRIMARY KEY REFERENCES project (key), next INTEGER NOT NULL CHECK (next >= 1)) STRICT;
+     CREATE TABLE flow (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES project (key), num INTEGER,
+       is_temp INTEGER NOT NULL CHECK (is_temp IN (0, 1)), created TEXT NOT NULL,
+       CHECK ((is_temp = 1 AND num IS NULL) OR (is_temp = 0 AND num >= 1))) STRICT;
+     CREATE UNIQUE INDEX flow_project_num ON flow (project, num) WHERE num IS NOT NULL;
+     CREATE TABLE flow_alias (alias TEXT PRIMARY KEY, flow_id TEXT NOT NULL REFERENCES flow (id), created TEXT NOT NULL) STRICT;`,
+    // M2: events
     `CREATE TABLE event (
        seq INTEGER PRIMARY KEY AUTOINCREMENT,
-       line TEXT NOT NULL CHECK (json_type(line) = 'object'),
+       line TEXT NOT NULL CHECK (json_type(line) = 'object' AND json_type(line, '$.id') = 'text'
+         AND length(json_extract(line, '$.id')) BETWEEN 8 AND 64
+         AND length(CAST(line AS BLOB)) <= ${EventStoreConstants.MAX_LINE_BYTES}
+         AND json_extract(line, '$.id') NOT GLOB '*[^A-Za-z0-9-]*'),
        id TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.id')) VIRTUAL,
        ts TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.ts')) VIRTUAL,
        type TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.type')) VIRTUAL,
-       actor TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.actor')) VIRTUAL
+       actor TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.actor')) VIRTUAL,
+       project TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.project')) VIRTUAL,
+       flow_id TEXT GENERATED ALWAYS AS (json_extract(line, '$.flowId')) VIRTUAL
      ) STRICT;
-     CREATE UNIQUE INDEX event_id ON event (id);
-     CREATE INDEX event_ts ON event (ts);`,
+     CREATE UNIQUE INDEX event_project_id ON event (project, id);
+     CREATE INDEX event_ts ON event (ts);
+     CREATE INDEX event_project_ts ON event (project, ts);
+     CREATE INDEX event_flow ON event (flow_id, ts);`,
+    // M3: shipping (the outbox is the event table plus one cursor per transport)
+    `CREATE TABLE ship_cursor (transport TEXT PRIMARY KEY CHECK (transport IN ('parent', 'http', 'tcp', 'udp')),
+       destination TEXT NOT NULL, acked_seq INTEGER NOT NULL DEFAULT 0 CHECK (acked_seq >= 0),
+       tries INTEGER NOT NULL DEFAULT 0, next_try_ms INTEGER, last_error TEXT, halted_fingerprint TEXT,
+       bound_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+     CREATE TABLE ship_dead (transport TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT NOT NULL, line TEXT NOT NULL,
+       reason TEXT NOT NULL CHECK (reason IN ('bad_event', 'scope', 'too_big')), ts TEXT NOT NULL,
+       PRIMARY KEY (transport, seq)) STRICT;
+     CREATE TABLE ship_loss (crossed_ms INTEGER NOT NULL, transport TEXT NOT NULL, from_seq INTEGER NOT NULL,
+       to_seq INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (crossed_ms, transport)) STRICT;
+     CREATE TABLE shipper_lock (transport TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL,
+       beat_ms INTEGER NOT NULL) STRICT;`,
+    // M4: the token meter and the session marks
+    `CREATE TABLE usage_cursor (ref TEXT PRIMARY KEY, offset INTEGER NOT NULL CHECK (offset >= 0), message TEXT,
+       ts TEXT NOT NULL) STRICT;
+     CREATE TABLE session_mark (folder TEXT NOT NULL, actor TEXT NOT NULL, at_ms INTEGER NOT NULL,
+       PRIMARY KEY (folder, actor)) STRICT;`,
   ];
 
   static readonly VERSION =
@@ -220,18 +275,16 @@ export class EventSizeUnits {
 export class EventConstants {
   /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
   static readonly DEFAULT_MAX_SIZE = '50MB';
-  static readonly DEFAULT_MAX_FILES = 30;
   static readonly DEFAULT_MAX_AGE_DAYS = 30;
   /** Relative to the project root; the default place of the log. */
   static readonly DEFAULT_DIRECTORY = '.agents/local/events';
   static readonly MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
-  /** The per-checkout file; the same path as `AgentConstants.LOCAL_FILE`, kept here because the event hook loads no other module (a test holds them equal). */
-  static readonly LOCAL_FILE = '.agents/local/profile.json';
-  /** The file of the releases before 0.5.0; read when the profile has no such key, until `vulcan project sync` has moved its keys. */
-  static readonly LEGACY_LOCAL_FILE = '.agents/vulcan.local.json';
   /** A day file of the log: `<local day>.jsonl`; the capture is the day. */
   static readonly DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
-  static readonly FILE_SUFFIX = '.jsonl';
+  /** What `--dir` and `board.events.dir` say now: the log is one database, not a folder to choose. */
+  static readonly DIR_GONE =
+    'the events folder is gone: the event log is the database .agents/local/vulz.db of the project';
+
   static readonly SUMMARY_MAX = 200;
   /** A flow's context is a few sentences, not a summary line. */
   static readonly CONTEXT_MAX = 600;
@@ -268,6 +321,8 @@ export class EventConstants {
   static readonly REDACT_SCAN = { factor: 4, min: 1024 };
   /** A flow is named `VULZ-<key>-<number>`; the older `F-<number>` is still read and shows as the new form. */
   static readonly FLOW_PREFIX = 'VULZ';
+  /** A source that ends so is a hook: it keeps one connection and waits at most a second for a lock. */
+  static readonly HOOK_SOURCE_SUFFIX = '-hook';
   static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-\\d+|F-\\d+';
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);

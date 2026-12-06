@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog } from '../../events/log.ts';
+import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { sampleLines } from './log-lines.helper.ts';
+import { sampleLines, writeEvents } from './log-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -17,9 +17,7 @@ const projectWithLog = (): string => {
     files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'ref: refs/heads/x\n' },
   });
 
-  for (const event of sampleLines()) {
-    EventLog.append({ dir: join(root, '.agents/local/events'), event });
-  }
+  writeEvents({ root, events: sampleLines() });
 
   return root;
 };
@@ -62,32 +60,23 @@ describe('vulcan board show', () => {
     expect(result.stderr).toContain('github: left out (--no-github)');
   });
 
-  test('--out names the file, --dir names the events folder, events.dir from the manifest is the default', () => {
-    const shared = createProject({ files: {} });
+  test('--dir is exit 2 with the gone message, --dir=<folder> is exit 2 too, and no file is written', () => {
+    const root = projectWithLog();
 
-    for (const event of sampleLines()) {
-      EventLog.append({ dir: shared, event });
-    }
+    const result = board({ root, args: ['--dir', '/shared/events'] });
 
-    const configured = createProject({
-      files: {
-        '.agents/local/vulcan.manifest.json': JSON.stringify({
-          events: { log: true, dir: shared },
-        }),
-        '.git/HEAD': 'x',
-      },
-    });
-    const viaManifest = board({ root: configured, args: ['--out', 'out/b.html'] });
+    expect(result.code, result.stderr).toBe(2);
+    expect(result.stderr).toContain('--dir is gone');
+    expect(result.stderr).toContain(EventConstants.DIR_GONE);
+    expect(result.stdout).toBe('');
 
-    expect(viaManifest.code, viaManifest.stderr).toBe(0);
-    expect(dataOf(join(configured, 'out/b.html')).flows).toHaveLength(6);
+    const joined = board({ root, args: ['--dir=/shared/events'] });
 
-    const bare = createProject({
-      files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'x' },
-    });
-    const viaDir = board({ root: bare, args: ['--dir', shared] });
+    expect(joined.code, joined.stderr).toBe(2);
+    expect(joined.stderr).toContain('--dir=/shared/events');
+    expect(joined.stdout).toBe('');
 
-    expect(dataOf(viaDir.stdout.trim()).flows).toHaveLength(6);
+    expect(existsSync(join(root, '.agents/local/reports/board.html'))).toBe(false);
   });
 
   test('--since keeps the lines at or after it; a folder with no log is an empty board, not an error', () => {

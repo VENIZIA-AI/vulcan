@@ -112,21 +112,18 @@ const commitBlockOf = (opts: {
   };
 };
 
-/** The manifest's `events` block, which the hooks and `vulcan event` read: only when the log is on or has a folder. */
+/** The manifest's `events` block, which the hooks and `vulcan event` read: only when the log is on or a limit is set. */
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, dir, maxSize, maxFiles, maxAgeDays } = opts.config.events;
+  const { hooks, maxSize, maxAgeDays } = opts.config.events;
   const log = hooks.use;
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),
-    ...(maxFiles === undefined ? {} : { maxFiles }),
     ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
   };
 
-  return log || dir !== undefined || Object.keys(limits).length > 0
-    ? { events: { log, ...(dir === undefined ? {} : { dir }), ...limits } }
-    : {};
+  return log || Object.keys(limits).length > 0 ? { events: { log, ...limits } } : {};
 };
 
 /** The manifest's `local` block, which the hooks and `vulcan project clean` read: when the automatic clean is off or the project names its tmp folder. */

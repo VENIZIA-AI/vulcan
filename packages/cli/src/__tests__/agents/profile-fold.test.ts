@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { AgentConstants } from '../../agents/common/constants.ts';
 import { LocalChoice } from '../../agents/index.ts';
+import { MACHINE_KEYS } from '../../agents/local.ts';
 import { LocalSettings } from '../../common/local-settings.ts';
-import { EventSettings } from '../../events/index.ts';
 import { OwnerProfile } from '../../owner/index.ts';
 import { OwnerChecks } from '../../doctor/owner-checks.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
@@ -22,7 +22,6 @@ const OLD = {
   agents: ['claude', 'omp'],
   board: { agents: { bun: 'flame' }, serve: { autoStart: true } },
   local: { tmp: 't' },
-  events: { dir: '/srv/vulcan-fixture/events' },
 };
 const PROJECT = {
   '.configs/vulcan.config.mts': "export default { project: { name: 'acme' } };\n",
@@ -37,7 +36,7 @@ const git = (root: string): void => {
 };
 
 describe('the file of the releases before 0.5.0 is still read until sync has moved it', () => {
-  test('the choice, the roster, the tmp folder, autoStart and the events folder come from it when the profile has none', () => {
+  test('the choice, the roster, the tmp folder and autoStart come from it when the profile has none', () => {
     const root = withOld();
 
     expect(LocalChoice.read({ root })).toEqual({ ok: true, agents: ['claude', 'omp'] });
@@ -46,7 +45,6 @@ describe('the file of the releases before 0.5.0 is still read until sync has mov
       boardAgents: { bun: 'flame' },
       autoStart: true,
     });
-    expect(EventSettings.localDir({ root })).toBe('/srv/vulcan-fixture/events');
   });
 
   test('a key the profile has wins over the old file, key by key', () => {
@@ -54,13 +52,37 @@ describe('the file of the releases before 0.5.0 is still read until sync has mov
       [PROFILE]: JSON.stringify({
         schemaVersion: 1,
         common: { local: { tmp: 'other' } },
-        board: { events: { dir: '/srv/own/events' } },
       }),
     });
 
     expect(LocalSettings.read({ root }).tmp).toBe('other');
     expect(LocalSettings.read({ root }).autoStart).toBe(true);
-    expect(EventSettings.localDir({ root })).toBe('/srv/own/events');
+  });
+
+  test('the refusal of board.events.dir says to copy <dir>/.flow-ids into .agents/local/events/ first', () => {
+    const result = MACHINE_KEYS.board.safeParse({ events: { dir: '/srv/own/events' } });
+    const text = JSON.stringify(result.error?.issues);
+
+    expect(result.success).toBe(false);
+    expect(text).toContain('.flow-ids');
+    expect(text).toContain('.agents/local/events/');
+  });
+
+  test('a profile with board.events.dir is read with the key dropped and named', () => {
+    const root = createProject({
+      files: {
+        ...PROJECT,
+        [PROFILE]: JSON.stringify({
+          schemaVersion: 1,
+          common: { local: { tmp: 'other' } },
+          board: { events: { dir: '/srv/own/events' } },
+        }),
+      },
+    });
+    const { kept, dropped } = OwnerProfile.machineKeysOf({ root });
+
+    expect(dropped).toEqual(['board']);
+    expect(kept).toEqual({ common: { local: { tmp: 'other' } } });
   });
 });
 
@@ -85,7 +107,6 @@ describe('sync moves the keys of the old file into the profile', () => {
       board: {
         page: { agents: { bun: 'flame' } },
         serve: { autoStart: true },
-        events: { dir: '/srv/vulcan-fixture/events' },
       },
       common: { local: { tmp: 't' } },
     });
@@ -355,7 +376,6 @@ describe('sync moves the old machine keys of the profile to the groups, once', (
     agents: ['claude'],
     board: { agents: { bun: 'flame' }, serve: { autoStart: true } },
     local: { tmp: 't' },
-    events: { dir: '/srv/vulcan-fixture/events' },
   };
   const withProfile = (profile: unknown): string =>
     createProject({ files: { ...PROJECT, [PROFILE]: JSON.stringify(profile) } });
@@ -378,7 +398,6 @@ describe('sync moves the old machine keys of the profile to the groups, once', (
       board: {
         page: { agents: { bun: 'flame' } },
         serve: { autoStart: true },
-        events: { dir: '/srv/vulcan-fixture/events' },
       },
       common: { local: { tmp: 't' } },
     });
@@ -472,7 +491,6 @@ describe('sync moves the old machine keys of the profile to the groups, once', (
       board: {
         page: { agents: { bun: 'flame' } },
         serve: { autoStart: true },
-        events: { dir: '/srv/vulcan-fixture/events' },
       },
       common: { local: { tmp: 't' } },
     });

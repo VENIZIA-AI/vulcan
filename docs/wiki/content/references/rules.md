@@ -196,7 +196,8 @@ Build rules cover test-first work, evidence from real output, the project's lint
 | `.agents/local/reports/` | long reports a message points to (V-P-11) | the user deletes them |
 | `.agents/local/prototypes/` | static HTML pages a skill writes | the user deletes them |
 | `.agents/local/agents/<name>/` | one agent's own state | the user deletes it |
-| `.agents/local/events/` | event files | the user deletes it |
+| `.agents/local/vulz.db` | the event log | `vulcan project clean --events` removes rows past its limits; the user never deletes it by hand |
+| `.agents/local/events/` | the day files and flow claims of an earlier release | the user may delete the day files after `vulcan project sync`; `.flow-ids/` stays |
 | `.agents/local/release-candidates/` | release candidates | the release ships |
 | `.agents/local/secrets/` | credentials a transport reads by reference; the guards deny an agent write | the user deletes it |
 | `.agents/local/vulz.db` (and its `-wal`, `-shm` files) | the event store; the guards deny an agent write | the user deletes it |

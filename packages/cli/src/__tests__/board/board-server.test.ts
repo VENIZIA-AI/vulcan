@@ -5,9 +5,9 @@ import { BoardCommand } from '../../board/command.ts';
 import { BoardRoutes, BoardServe } from '../../board/common/index.ts';
 import { BoardServer } from '../../board/server.ts';
 import { VULCAN_VERSION } from '../../common/paths.ts';
-import { EventLog } from '../../events/log.ts';
+import { EventStore } from '../../events/store.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { line, sampleLines } from './log-lines.helper.ts';
+import { line, sampleLines, writeEvent, writeEvents } from './log-lines.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
@@ -163,11 +163,9 @@ const projectWithLog = (): { root: string; dir: string } => {
   const root = createProject({
     files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'ref: refs/heads/x\n' },
   });
-  const dir = join(root, '.agents/local/events');
+  const dir = join(root, '.agents/local');
 
-  for (const event of sampleLines()) {
-    EventLog.append({ dir, event });
-  }
+  writeEvents({ root, events: sampleLines() });
 
   return { root, dir };
 };
@@ -181,7 +179,6 @@ const startOn = (opts: { root: string; dir: string; port: number; maxSnapshotByt
     collect: () =>
       BoardCommand.collect({
         root: opts.root,
-        dir: opts.dir,
         since: SINCE,
         args: { repos: [], noGithub: true },
       }),
@@ -256,7 +253,7 @@ describe('BoardServer.openFile: the page the program that opens the browser is g
       dir,
       root: realpathSync(root),
       collect: () =>
-        BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
+        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
       openFolder,
       ...(opts.openFileTtlMs === undefined ? {} : { openFileTtlMs: opts.openFileTtlMs }),
     });
@@ -399,7 +396,7 @@ describe('vulcan board serve', () => {
       root: realpathSync(root),
       hostname: 'my-board.localhost',
       collect: () =>
-        BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
+        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
     });
     const port = new URL(server.url).port;
 
@@ -458,8 +455,8 @@ describe('vulcan board serve', () => {
     expect(stream.status).toBe(200);
     expect(first?.flows.map((flow) => flow.id)).not.toContain('F-9');
 
-    EventLog.append({
-      dir,
+    writeEvent({
+      root,
       event: line({
         minute: 200,
         kind: 'commit',
@@ -478,15 +475,15 @@ describe('vulcan board serve', () => {
 
   test('a log that does not exist yet is an empty board, and the first line of it arrives', async () => {
     const root = createProject({ files: { '.agents/local/vulcan.manifest.json': '{}' } });
-    const dir = join(root, '.agents/local/events');
+    const dir = join(root, '.agents/local');
     const server = await startOn({ root, dir, port: 0 });
     const stream = await openStream({ url: server.url.replace('/?', '/stream?') });
     const first = await stream.next({ ms: 3000 });
 
     expect(first?.flows).toEqual([]);
 
-    EventLog.append({
-      dir,
+    writeEvent({
+      root,
       event: line({
         minute: 1,
         kind: 'commit',
@@ -573,7 +570,6 @@ describe('vulcan board serve', () => {
 
         return BoardCommand.collect({
           root,
-          dir,
           since: SINCE,
           args: { repos: [], noGithub: true },
         });
@@ -595,8 +591,8 @@ describe('vulcan board serve', () => {
     try {
       const page = await fetch(server.url);
 
-      EventLog.append({
-        dir,
+      writeEvent({
+        root,
         event: line({
           minute: 400,
           kind: 'commit',
@@ -631,8 +627,8 @@ describe('vulcan board serve', () => {
   test('a snapshot is capped by bytes, not by characters', async () => {
     const { root, dir } = projectWithLog();
 
-    EventLog.append({
-      dir,
+    writeEvent({
+      root,
       event: line({
         minute: 150,
         kind: 'commit',
@@ -727,7 +723,7 @@ describe('vulcan board serve', () => {
         dir,
         root: realpathSync(root),
         collect: () =>
-          BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
+          BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
         port,
         strictPort: true,
       });
@@ -761,7 +757,6 @@ describe('vulcan board serve', () => {
       collect: () =>
         BoardCommand.collect({
           root: project.root,
-          dir: project.dir,
           since: SINCE,
           args: { repos: [], noGithub: true },
         }),
@@ -863,7 +858,9 @@ describe('vulcan board serve', () => {
 
   test('without --open the token is never written to the project: no file holds it, and the event log is untouched', async () => {
     const { root, dir } = projectWithLog();
-    const before = readdirSync(dir).map((name) => statSync(join(dir, name)).size);
+    const file = EventStore.fileOf({ root });
+    const before = readFileSync(file);
+    const eventsBefore = EventStore.readAll({ root }).events;
     const server = await startOn({ root, dir, port: 0 });
     const token = new URL(server.url).searchParams.get(BoardServe.TOKEN_PARAM) ?? '';
 
@@ -893,7 +890,8 @@ describe('vulcan board serve', () => {
 
     expect(token).toMatch(/^[0-9a-f]{32}$/);
     expect(holders).toEqual([]);
-    expect(readdirSync(dir).map((name) => statSync(join(dir, name)).size)).toEqual(before);
+    expect(readFileSync(file).equals(before)).toBe(true);
+    expect(EventStore.readAll({ root }).events).toEqual(eventsBefore);
   });
 
   test('two runs have two tokens', async () => {

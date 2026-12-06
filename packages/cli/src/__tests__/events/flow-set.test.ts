@@ -1,7 +1,14 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
 import { BoardStates } from '../../board/common/index.ts';
-import { EventLog, FlowState, FlowStateRules, FlowStates, FlowSteps } from '../../events/index.ts';
+import {
+  EventLog,
+  EventStore,
+  FlowState,
+  FlowStateRules,
+  FlowStates,
+  FlowSteps,
+  VulzLogger,
+} from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -21,7 +28,7 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventLog.read({ dir: join(root, '.agents/local/events') }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const lastOf = (root: string) => linesOf(root).at(-1);
 const run = (opts: { root: string; args: string[] }) =>
   runCli({
@@ -121,15 +128,18 @@ describe('vulcan flow set: the stated state', () => {
     const id = open(root);
 
     set(root, id, 'doing');
-    EventLog.append({
-      dir: join(root, '.agents/local/events'),
-      event: EventLog.build({
-        type: 'flow',
-        summary: 'Sign in again',
-        actor: ACTOR,
-        source: 'cli',
-        flowId: id,
-      }),
+    VulzLogger.commit({
+      source: 'cli',
+      root,
+      events: [
+        EventLog.build({
+          type: 'flow',
+          summary: 'Sign in again',
+          actor: ACTOR,
+          source: 'cli',
+          flowId: id,
+        }),
+      ],
     });
     expect(lastOf(root)?.summary).toBe('Sign in again');
     expect(FlowSteps.lastLine({ events: linesOf(root), flowId: id })?.said?.state).toBe('doing');

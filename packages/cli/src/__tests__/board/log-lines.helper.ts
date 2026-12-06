@@ -1,5 +1,19 @@
 import { EventLog } from '../../events/log.ts';
+import { EventStore } from '../../events/store.ts';
 import type { IEvent, TEventType, TEventStatus } from '../../events/common/index.ts';
+
+/**
+ * Commits events to the vulz.db of a project under the key ACME. It does not go through the manifest's project key: a
+ * key there would show the sample's `F-n` ids as `VULZ-ACME-n`, and these tests are of the board as it shows them.
+ */
+export const writeEvents = (opts: { root: string; events: IEvent[] }): void => {
+  using store = EventStore.open({ root: opts.root });
+
+  store.append({ project: 'ACME', events: opts.events });
+};
+
+export const writeEvent = (opts: { root: string; event: IEvent }): void =>
+  writeEvents({ root: opts.root, events: [opts.event] });
 
 export const T0 = Date.parse('2026-11-03T08:00:00Z');
 
