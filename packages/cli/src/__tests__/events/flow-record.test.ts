@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog } from '../../events/index.ts';
+import { EventLog, EventStore } from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -24,25 +24,26 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
 
 const flow = (opts: { root: string; id: string; ago: number; state?: TFlowState }) => {
   const now = Date.now() - opts.ago;
 
-  EventLog.append({
-    dir: dirOf(opts.root),
-    event: EventLog.build({
-      type: 'flow',
-      summary: 't',
-      actor: 'a',
-      source: 'cli',
-      flowId: opts.id,
-      session: SESSION,
-      now,
-      ...(opts.state === undefined
-        ? {}
-        : { said: { state: opts.state, by: 'a', at: new Date(now).toISOString() } }),
-    }),
+  EventStore.commit({
+    root: opts.root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: 't',
+        actor: 'a',
+        source: 'cli',
+        flowId: opts.id,
+        session: SESSION,
+        now,
+        ...(opts.state === undefined
+          ? {}
+          : { said: { state: opts.state, by: 'a', at: new Date(now).toISOString() } }),
+      }),
+    ],
   });
 };
 
@@ -68,7 +69,7 @@ const recorded = (opts: { root: string; command?: string; session?: string }): s
     stderr: 'pipe',
   });
 
-  const line = EventLog.read({ dir: dirOf(opts.root) }).events.findLast(
+  const line = EventStore.readAll({ root: opts.root }).events.findLast(
     (event) => event.type === 'commit' || event.type === 'pr',
   );
 

@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
 import { FlowFold } from '../../events/fold/fold.ts';
-import { EventLog, FlowOrder } from '../../events/index.ts';
+import { EventLog, EventStore, FlowOrder } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -23,8 +22,7 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const run = (root: string, ...args: string[]) =>
   runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
 
@@ -38,7 +36,7 @@ const three = (): string => {
   return root;
 };
 
-const orderOf = (root: string) => FlowOrder.idsOf({ dir: dirOf(root), key: 'ACME' });
+const orderOf = (root: string) => FlowOrder.idsOf({ root, key: 'ACME' });
 const queues = (root: string) => linesOf(root).filter((line) => line.type === 'queue');
 
 const boardOf = (events: IEvent[]) => {
@@ -129,7 +127,7 @@ describe('the work order is one list', () => {
     const root = three();
 
     FlowOrder.write({
-      dir: dirOf(root),
+      root,
       id: B,
       move: { flag: '--top' },
       command: 'x',
@@ -145,16 +143,18 @@ describe('the work order is one list', () => {
             // A line stamped before ours, from a session that moved A behind C while we were reading.
             const ours = queues(root).at(-1);
 
-            EventLog.append({
-              dir: dirOf(root),
-              event: EventLog.build({
-                type: 'queue',
-                summary: 'other',
-                actor: 'other',
-                source: 'cli',
-                queue: [A, C, B],
-                now: Date.parse(ours?.ts ?? '') - 1,
-              }),
+            EventStore.commit({
+              root,
+              events: [
+                EventLog.build({
+                  type: 'queue',
+                  summary: 'other',
+                  actor: 'other',
+                  source: 'cli',
+                  queue: [A, C, B],
+                  now: Date.parse(ours?.ts ?? '') - 1,
+                }),
+              ],
             });
           }
         };

@@ -1,7 +1,12 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
 import { FlowLineReader } from '../../events/fold/line-reader.ts';
-import { EventLog, FlowOrder, FlowSteps, RemovedFlowForms } from '../../events/index.ts';
+import {
+  EventLog,
+  EventStore,
+  FlowOrder,
+  FlowSteps,
+  RemovedFlowForms,
+} from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -23,8 +28,7 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const run = (root: string, ...args: string[]) =>
   runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
 
@@ -38,17 +42,19 @@ const two = (): string => {
 };
 
 const append = (root: string, opts: { type: IEvent['type']; ahead: number; queue?: string[] }) =>
-  EventLog.append({
-    dir: dirOf(root),
-    event: EventLog.build({
-      type: opts.type,
-      summary: 'ahead',
-      actor: 'a',
-      source: 'cli',
-      now: Date.now() + opts.ahead,
-      ...(opts.type === 'flow' ? { flowId: A } : {}),
-      ...(opts.queue === undefined ? {} : { queue: opts.queue }),
-    }),
+  EventStore.commit({
+    root,
+    events: [
+      EventLog.build({
+        type: opts.type,
+        summary: 'ahead',
+        actor: 'a',
+        source: 'cli',
+        now: Date.now() + opts.ahead,
+        ...(opts.type === 'flow' ? { flowId: A } : {}),
+        ...(opts.queue === undefined ? {} : { queue: opts.queue }),
+      }),
+    ],
   });
 
 describe('a line this release writes is later than the ones before it', () => {
@@ -57,7 +63,7 @@ describe('a line this release writes is later than the ones before it', () => {
 
     append(root, { type: 'queue', ahead: DAY, queue: [A, B] });
     expect(run(root, 'flow', 'set', B, '--top').code).toBe(0);
-    expect(FlowOrder.idsOf({ dir: dirOf(root), key: 'ACME' })).toEqual([B, A]);
+    expect(FlowOrder.idsOf({ root, key: 'ACME' })).toEqual([B, A]);
   });
 
   test('a change holds after a flow line stamped by a clock that is ahead', () => {
@@ -74,7 +80,7 @@ describe('a line this release writes is later than the ones before it', () => {
   test('a move that other moves keep replacing fails and says what it wrote', () => {
     const root = two();
     const result = FlowOrder.write({
-      dir: dirOf(root),
+      root,
       id: B,
       move: { flag: '--top' },
       command: 'x',
@@ -87,16 +93,18 @@ describe('a line this release writes is later than the ones before it', () => {
 
         const ours = linesOf(root).findLast((event) => event.type === 'queue');
 
-        EventLog.append({
-          dir: dirOf(root),
-          event: EventLog.build({
-            type: 'queue',
-            summary: 'other',
-            actor: 'other',
-            source: 'cli',
-            queue: [A, B],
-            now: Date.parse(ours?.ts ?? '') - 1,
-          }),
+        EventStore.commit({
+          root,
+          events: [
+            EventLog.build({
+              type: 'queue',
+              summary: 'other',
+              actor: 'other',
+              source: 'cli',
+              queue: [A, B],
+              now: Date.parse(ours?.ts ?? '') - 1,
+            }),
+          ],
         });
       },
     });
@@ -118,9 +126,9 @@ describe('the order is stored whole, and moves name flows as set does', () => {
     const root = two();
 
     expect(run(root, 'flow', 'set', 'F-2', '--top').code).toBe(0);
-    expect(FlowOrder.idsOf({ dir: dirOf(root), key: 'ACME' })).toEqual([B, A]);
+    expect(FlowOrder.idsOf({ root, key: 'ACME' })).toEqual([B, A]);
     expect(run(root, 'flow', 'set', B, '--after', 'F-1').code).toBe(0);
-    expect(FlowOrder.idsOf({ dir: dirOf(root), key: 'ACME' })).toEqual([A, B]);
+    expect(FlowOrder.idsOf({ root, key: 'ACME' })).toEqual([A, B]);
   });
 
   test.each([[['VULZ-ACME-9', '--top']], [[A, '--after', 'VULZ-ACME-9']]])(

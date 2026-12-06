@@ -3,7 +3,7 @@ import { EventConstants } from './common/index.ts';
 import type { IEvent, TIsOver } from './common/index.ts';
 import { EventActor } from './actor.ts';
 import { FlowSteps } from './flow-steps.ts';
-import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
 import { EventSettings } from './settings.ts';
 
 /** What a hook knows of its session: who it is, the log it reads, and the flow it works on. */
@@ -49,8 +49,8 @@ export class SessionFlow {
     }
 
     const key = EventSettings.keyOf({ root: opts.root });
-    const known = EventLog.read({
-      dir: EventSettings.dirOf({ root: opts.root, settings }),
+    const known = EventStore.readAll({
+      root: opts.root,
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const cwd = typeof input.cwd === 'string' && input.cwd !== '' ? input.cwd : opts.root;

@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { join } from 'node:path';
-import { EventLog, FlowState, FlowSteps } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, FlowSteps } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -128,9 +127,9 @@ describe('a statement with a time out of range may refuse a commit, never open o
         }),
       },
     });
-    const dir = join(root, '.agents/local/events');
     const saidOf = () =>
-      FlowSteps.lastLine({ events: EventLog.read({ dir }).events, flowId: A, key: 'ACME' })?.said;
+      FlowSteps.lastLine({ events: EventStore.readAll({ root }).events, flowId: A, key: 'ACME' })
+        ?.said;
     const run = (...args: string[]) =>
       runCli({
         args: ['flow', 'set', A, ...args],
@@ -138,14 +137,14 @@ describe('a statement with a time out of range may refuse a commit, never open o
         env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' },
       }).code;
     const [bad] = read([
-      text({ id: 'e', ts: ago(5), state: 'waiting', at: '+010000-01-01T00:00:00.000Z' }),
+      text({ id: 'bad-line', ts: ago(5), state: 'waiting', at: '+010000-01-01T00:00:00.000Z' }),
     ]);
 
     if (bad === undefined) {
       throw new Error('the line was not read');
     }
 
-    EventLog.append({ dir, event: bad });
+    EventStore.commit({ root, events: [bad] });
     expect(run('--title', 'New')).toBe(0);
     expect(saidOf()).toEqual({ state: 'waiting', by: 'a', at: BEFORE_RANGE });
     expect(run('doing')).toBe(0);

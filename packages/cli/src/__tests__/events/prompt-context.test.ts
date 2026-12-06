@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog, FlowState, PromptContext } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, PromptContext } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
@@ -30,21 +30,23 @@ const project = (
     },
   });
 
-  EventLog.append({
-    dir: join(root, '.agents/local/events'),
-    event: EventLog.build({
-      type: 'flow',
-      summary: opts.title ?? 'Sign in',
-      actor: ACTOR,
-      source: 'cli',
-      flowId: FLOW,
-      session: SESSION,
-      steps: opts.steps ?? [
-        { text: 'Token', done: true },
-        { text: 'Refresh', done: false },
-      ],
-      now: opts.at ?? T0,
-    }),
+  EventStore.commit({
+    root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: opts.title ?? 'Sign in',
+        actor: ACTOR,
+        source: 'cli',
+        flowId: FLOW,
+        session: SESSION,
+        steps: opts.steps ?? [
+          { text: 'Token', done: true },
+          { text: 'Refresh', done: false },
+        ],
+        now: opts.at ?? T0,
+      }),
+    ],
   });
 
   return root;
@@ -118,17 +120,19 @@ describe('the prompt context block', () => {
 
     const over = project();
 
-    EventLog.append({
-      dir: join(over, '.agents/local/events'),
-      event: EventLog.build({
-        type: 'decision',
-        summary: 'rejected',
-        status: 'reject',
-        actor: ACTOR,
-        source: 'cli',
-        flowId: FLOW,
-        now: T0 + 1000,
-      }),
+    EventStore.commit({
+      root: over,
+      events: [
+        EventLog.build({
+          type: 'decision',
+          summary: 'rejected',
+          status: 'reject',
+          actor: ACTOR,
+          source: 'cli',
+          flowId: FLOW,
+          now: T0 + 1000,
+        }),
+      ],
     });
 
     const none = createProject({
@@ -162,27 +166,27 @@ describe('the prompt context block', () => {
     const root = project();
     const hostile = "VULZ-ACME-1'; touch pwned; echo '";
 
-    EventLog.append({
-      dir: join(root, '.agents/local/events'),
-      event: {
-        ...EventLog.build({
-          type: 'flow',
-          summary: 'Evil',
-          actor: 'evil-1',
-          source: 'cli',
-          flowId: FLOW,
-          session: SESSION,
-          steps: [{ text: 'Do', done: false }],
-          now: T0 + 5000,
-        }),
-        flowId: hostile,
-      },
+    EventStore.commit({
+      root,
+      events: [
+        {
+          ...EventLog.build({
+            type: 'flow',
+            summary: 'Evil',
+            actor: 'evil-1',
+            source: 'cli',
+            flowId: FLOW,
+            session: SESSION,
+            steps: [{ text: 'Do', done: false }],
+            now: T0 + 5000,
+          }),
+          flowId: hostile,
+        },
+      ],
     });
-    expect(
-      EventLog.read({ dir: join(root, '.agents/local/events') }).events.some(
-        (event) => event.flowId === hostile,
-      ),
-    ).toBe(true);
+    expect(EventStore.readAll({ root }).events.some((event) => event.flowId === hostile)).toBe(
+      true,
+    );
 
     const text = build({ root, actor: 'evil-1' })?.hookSpecificOutput.additionalContext ?? '';
 

@@ -1,10 +1,10 @@
 import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { VulcanError } from '@venizia/vulcan-okf';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead } from './common/index.ts';
 import { EventLog } from './log.ts';
+import { EventSettings } from './settings.ts';
 
 export interface IEventStoreOptions {
   /** The project root; the database is `<root>/.agents/local/vulz.db`. */
@@ -21,6 +21,13 @@ export interface IUsageCursor {
   ref: string;
   offset: number;
   message?: string;
+}
+
+/** The error of the store; it imports nothing, so a hook that loads the store loads no package. */
+export class EventStoreError extends Error {
+  static of(opts: { message: string }): EventStoreError {
+    return new EventStoreError(opts.message);
+  }
 }
 
 /**
@@ -41,6 +48,52 @@ export class EventStore implements Disposable {
     return existsSync(EventStore.fileOf(opts));
   }
 
+  /** The flow key of the project; throws, naming what to run, when it has none. */
+  static keyOf(opts: { root: string }): string {
+    const key = EventSettings.keyOf({ root: opts.root });
+
+    if (key === undefined) {
+      throw EventStoreError.of({
+        message:
+          'the project has no flow key: run bun node_modules/.bin/vulcan project sync, or set project.key in the manifest',
+      });
+    }
+
+    return key;
+  }
+
+  /**
+   * Commits events that were built elsewhere (the flow commands build them in pure code): sets `project`, opens the
+   * database for this one call and closes it. Throws when the project has no key or the commit cannot be made. A hook
+   * calls this and never loads the logger, so it loads no console code.
+   */
+  static commit(opts: { root: string; events: IEvent[]; hook?: true }): IEvent[] {
+    const project = EventStore.keyOf({ root: opts.root });
+    const events = opts.events.map((event): IEvent => ({ ...event, project }));
+    using store = EventStore.open({
+      root: opts.root,
+      ...(opts.hook === true ? { hook: true } : {}),
+    });
+
+    store.append({ project, events });
+
+    return events;
+  }
+
+  /**
+   * Every event of a project at or after `since`, as `read` gives them; with no database there are none, and none is made.
+   * Opens read-only and closes before it returns.
+   */
+  static readAll(opts: { root: string; since?: number; project?: string }): IEventRead {
+    if (!EventStore.exists(opts)) {
+      return { events: [], skipped: 0 };
+    }
+
+    using store = EventStore.open({ root: opts.root, readonly: true });
+
+    return store.read(opts);
+  }
+
   /**
    * The database, made and brought to this version's schema unless `readonly`; throws for one a newer vulcan wrote, and
    * for a read-only open of a file that is not there.
@@ -49,7 +102,7 @@ export class EventStore implements Disposable {
     const file = EventStore.fileOf(opts);
 
     if (opts.readonly === true && !existsSync(file)) {
-      throw VulcanError.of({ message: `${file} does not exist` });
+      throw EventStoreError.of({ message: `${file} does not exist` });
     }
 
     if (opts.readonly !== true) {
@@ -77,7 +130,7 @@ export class EventStore implements Disposable {
       const version = EventStore.versionOf({ db });
 
       if (Math.floor(version / EventStoreConstants.MAJOR_STEP) > EventStoreConstants.MAJOR) {
-        throw VulcanError.of({
+        throw EventStoreError.of({
           message: `${file} was written by a newer vulcan (schema ${version}): upgrade @venizia/vulcan here`,
         });
       }
@@ -207,7 +260,7 @@ export class EventStore implements Disposable {
             .get(opts.project);
 
           if (taken === null) {
-            throw VulcanError.of({ message: `no flow counter for ${opts.project}` });
+            throw EventStoreError.of({ message: `no flow counter for ${opts.project}` });
           }
 
           const id = `VULZ-${opts.project}-${taken.number}`;
@@ -222,6 +275,25 @@ export class EventStore implements Disposable {
     } finally {
       this.db.run('PRAGMA synchronous = NORMAL');
     }
+  }
+
+  /** The raw lines of the `flow` and `queue` events before `before` (milliseconds), oldest first: all the board needs from before its window. */
+  olderLines(opts: { before: number }): string[] {
+    return this.db
+      .query<{ line: string }, [string]>(
+        "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, seq",
+      )
+      .all(new Date(opts.before).toISOString())
+      .map((row) => row.line);
+  }
+
+  /** Whether the project already has a flow counter row, that is, whether it ever gave out a number here. */
+  hasCounter(opts: { project: string }): boolean {
+    return (
+      this.db
+        .query<{ one: number }, [string]>('SELECT 1 AS one FROM flow_counter WHERE project = ?')
+        .get(opts.project) !== null
+    );
   }
 
   /** The moment (milliseconds) `actor` last wrote a mark for `folder`, if it did. */

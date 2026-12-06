@@ -4,7 +4,7 @@ import { EventConstants, FlowStateRules, GitActivities } from '../events/common/
 import type { IEvent, TIsOver } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
 import { FlowSteps } from '../events/flow-steps.ts';
-import { EventLog } from '../events/log.ts';
+import { EventStore } from '../events/store.ts';
 import { EventSettings } from '../events/settings.ts';
 import { GuardDecisions } from './common/index.ts';
 import type { IGitHit } from './common/index.ts';
@@ -68,8 +68,8 @@ export class FlowGuard {
           return [];
         }
 
-        const known = EventLog.read({
-          dir: EventSettings.dirOf({ root: opts.root, settings }),
+        const known = EventStore.readAll({
+          root: opts.root,
           since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
         }).events;
 

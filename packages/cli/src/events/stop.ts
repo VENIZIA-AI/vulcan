@@ -6,7 +6,6 @@ import { EventText } from './text.ts';
 import { SessionFlow } from './session-flow.ts';
 import type { ISessionFlow } from './session-flow.ts';
 import { SessionMark } from './session-mark.ts';
-import { EventSettings } from './settings.ts';
 import { Fallback } from '../common/fallback.ts';
 
 /**
@@ -39,10 +38,13 @@ export class BoardStop {
 
     // The marks are the session's own; only a hook with no session id goes by the name.
     const actor = found.session === undefined || found.session === '' ? found.actor : found.session;
-    const dir = EventSettings.dirOf({ root: opts.root });
     const now = opts.now ?? Date.now();
-    const edit = SessionMark.read({ dir, folder: EventConstants.OWN_EDIT_DIR, actor });
-    const reminded = SessionMark.read({ dir, folder: EventConstants.REMINDER_DIR, actor });
+    const edit = SessionMark.read({ root: opts.root, folder: EventConstants.OWN_EDIT_DIR, actor });
+    const reminded = SessionMark.read({
+      root: opts.root,
+      folder: EventConstants.REMINDER_DIR,
+      actor,
+    });
     const since = Math.max(BoardStop.writtenAt({ found }), reminded ?? 0);
 
     // An edit older than the days the hook reads is not judged: the flow lines written after it may be out of view.
@@ -56,9 +58,7 @@ export class BoardStop {
     // A reminder that cannot be remembered would repeat every turn: no reminder.
     const isRemembered = Fallback.of({
       read: () => {
-        SessionMark.write({ dir, folder: EventConstants.REMINDER_DIR, actor, now });
-        SessionMark.prune({ dir, folder: EventConstants.REMINDER_DIR, now });
-        SessionMark.prune({ dir, folder: EventConstants.OWN_EDIT_DIR, now });
+        SessionMark.write({ root: opts.root, folder: EventConstants.REMINDER_DIR, actor, now });
 
         return true;
       },

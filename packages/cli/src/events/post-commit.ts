@@ -7,6 +7,7 @@ import { EventFlow } from './flow.ts';
 import { FlowState } from './flow-state.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
+import { EventStore } from './store.ts';
 import { Fallback } from '../common/fallback.ts';
 import { GitAnswer } from '../common/git-answer.ts';
 
@@ -55,10 +56,9 @@ export class PostCommitEvent {
       return undefined;
     }
 
-    const dir = EventSettings.dirOf({ root, settings });
     const key = EventSettings.keyOf({ root });
-    const known = EventLog.read({
-      dir,
+    const known = EventStore.readAll({
+      root,
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const doing = FlowState.doingOf({ events: known, key });
@@ -84,8 +84,8 @@ export class PostCommitEvent {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    EventLog.append({ dir, event });
+    const [written] = EventStore.commit({ root, events: [event], hook: true });
 
-    return event;
+    return written;
   }
 }

@@ -5,7 +5,7 @@ import { EventLog } from '../../events/log.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { sampleLines } from './log-lines.helper.ts';
+import { sampleLines, writeEvents } from './log-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -17,9 +17,7 @@ const projectWithLog = (): string => {
     files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'ref: refs/heads/x\n' },
   });
 
-  for (const event of sampleLines()) {
-    EventLog.append({ dir: join(root, '.agents/local/events'), event });
-  }
+  writeEvents({ root, events: sampleLines() });
 
   return root;
 };

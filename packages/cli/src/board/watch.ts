@@ -1,13 +1,13 @@
 import { existsSync, readdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { join } from 'node:path';
-import { EventConstants } from '../events/common/index.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { BoardServe } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
 
 /** Tells `vulcan board serve` when the event log changed; the log reader decides what the change means. */
 export class BoardWatch {
-  /** The names, sizes and times of the log files as one string: it differs whenever a line was added or a file came or went. */
+  /** The sizes and times of the database and its write-ahead log as one string: it differs whenever an event was committed. */
   static signatureOf(opts: { dir: string }): string {
     if (!existsSync(opts.dir)) {
       return '';
@@ -15,7 +15,9 @@ export class BoardWatch {
 
     try {
       return readdirSync(opts.dir)
-        .filter((name) => EventConstants.DAY_FILE.test(name))
+        .filter(
+          (name) => name === EventStoreConstants.FILE || name === `${EventStoreConstants.FILE}-wal`,
+        )
         .sort()
         .map((name) => {
           const { size, mtimeMs } = statSync(join(opts.dir, name));

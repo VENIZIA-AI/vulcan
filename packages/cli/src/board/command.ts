@@ -5,6 +5,7 @@ import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore } from '../events/store.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ThemeTokens } from '../theme/index.ts';
 import type { IThemeTokens } from '../theme/index.ts';
@@ -68,22 +69,17 @@ export class BoardCommand {
     }
 
     const root = EventSettings.rootOf({ cwd: opts.cwd });
-    const dir = EventSettings.dirOf({
-      root,
-      ...(args.dir === undefined ? {} : { dir: resolve(opts.cwd, args.dir) }),
-    });
 
     if (args.serve) {
       return BoardCommand.serve({
         args,
         root,
-        dir,
         sinceOf,
         opener: opts.opener ?? BoardCommand.open,
       });
     }
 
-    const data = BoardCommand.collect({ root, dir, since, args });
+    const data = BoardCommand.collect({ root, since, args });
     const file = resolve(root, args.out ?? BoardConstants.DEFAULT_OUT);
     const tokens = BoardCommand.tokensOf({ root });
 
@@ -123,7 +119,6 @@ export class BoardCommand {
   /** The folded data of a project: its log since `since`, and GitHub or GitLab (by `provider`) unless it is left out or cannot be read. */
   static collect(opts: {
     root: string;
-    dir: string;
     since: number;
     args: Pick<IBoardArgs, 'repos' | 'noGithub'>;
     /** The GitHub or GitLab lines to use; with none, they are read here (unless `noGithub`). */
@@ -134,7 +129,7 @@ export class BoardCommand {
     // An older `F-n` is shown as `VULZ-<key>-n`; the log itself is never rewritten.
     const key = EventSettings.keyOf({ root: opts.root });
     const read = StatedLines.read({
-      dir: opts.dir,
+      root: opts.root,
       since: opts.since,
       ...(key === undefined ? {} : { key }),
     });
@@ -193,7 +188,7 @@ export class BoardCommand {
       decisions,
       agents: shown.agents,
       sources: [
-        `event log: ${read.count} line(s) in ${opts.dir}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
+        `event log: ${read.count} line(s) in ${EventStore.fileOf({ root: opts.root })}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
         github.note,
         ...settings.notes,
       ],
@@ -215,7 +210,6 @@ export class BoardCommand {
   private static async serve(opts: {
     args: IBoardArgs;
     root: string;
-    dir: string;
     sinceOf: () => number;
     opener: TBoardOpener;
   }): Promise<number> {
@@ -238,7 +232,6 @@ export class BoardCommand {
 
       return BoardCommand.collect({
         root: opts.root,
-        dir: opts.dir,
         since,
         args,
         ...(github === undefined ? {} : { github }),
@@ -253,7 +246,7 @@ export class BoardCommand {
       const started = await BoardServer.start({
         port,
         strictPort: args.port !== undefined,
-        dir: opts.dir,
+        dir: dirname(EventStore.fileOf({ root: opts.root })),
         root: realpathSync(opts.root),
         hostname,
         collect,

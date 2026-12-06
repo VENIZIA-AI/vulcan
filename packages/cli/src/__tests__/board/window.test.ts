@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
 import type { IFlowEvent, IFoldedFlow } from '../../events/fold/types.ts';
-import { EventLog, FlowOrder } from '../../events/index.ts';
+import { EventLog, EventStore, FlowOrder } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -71,7 +71,7 @@ const hostLine = (opts: {
   ...(opts.status === undefined ? {} : { status: opts.status }),
 });
 
-const project = (events: IEvent[] = []): { root: string; dir: string } => {
+const project = (events: IEvent[] = []): { root: string } => {
   const root = createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
@@ -80,22 +80,23 @@ const project = (events: IEvent[] = []): { root: string; dir: string } => {
       }),
     },
   });
-  const dir = join(root, '.agents/local/events');
 
-  mkdirSync(dir, { recursive: true });
+  EventStore.commit({ root, events });
 
-  for (const event of events) {
-    EventLog.append({ dir, event });
-  }
-
-  return { root, dir };
+  return { root };
 };
 
-/** The real path of the page, over the day files. */
-const page = (at: { root: string; dir: string }, host: IFlowEvent[] = []): IFoldedFlow[] =>
+/** A line put into the database as it is, as an older or a damaged writer could have left it. */
+const insertRaw = (opts: { root: string; text: string }): void => {
+  using db = new Database(EventStore.fileOf({ root: opts.root }));
+
+  db.run('INSERT INTO event (line) VALUES (?)', [opts.text]);
+};
+
+/** The real path of the page, over the database. */
+const page = (at: { root: string }, host: IFlowEvent[] = []): IFoldedFlow[] =>
   BoardCommand.collect({
     root: at.root,
-    dir: at.dir,
     since: SINCE,
     args: { repos: [], noGithub: false },
     github: { events: host, note: '' },
@@ -222,14 +223,14 @@ describe('a stated flow does not age out', () => {
 });
 
 describe('reading older lines', () => {
-  const read = (dir: string) => StatedLines.read({ dir, since: SINCE, key: 'ACME' });
+  const read = (root: string) => StatedLines.read({ root, since: SINCE, key: 'ACME' });
 
   test('of each stated flow at most two flow lines, and the newest order; nothing else', () => {
     const statement = line({ id: A, ago: 12 * DAY, state: 'todo' });
     const newest = line({ id: A, ago: 10 * DAY, title: 'by an older release' });
     const queue = line({ type: 'queue', ago: 11 * DAY, queue: [A] });
     const recent = line({ type: 'commit', id: A, ago: DAY });
-    const { dir } = project([
+    const { root } = project([
       line({ id: A, ago: 20 * DAY, state: 'todo' }),
       statement,
       newest,
@@ -239,7 +240,7 @@ describe('reading older lines', () => {
       line({ id: B, ago: 9 * DAY }),
       recent,
     ]);
-    const found = read(dir);
+    const found = read(root);
 
     expect(found.events.map((event) => event.id)).toEqual(
       [statement, queue, newest, recent].map((event) => event.id),
@@ -249,45 +250,59 @@ describe('reading older lines', () => {
 
   test('a picked line that is no line is passed over for the next one', () => {
     const good = line({ id: A, ago: 12 * DAY, state: 'waiting' });
-    const { dir } = project([good]);
+    const { root } = project([good]);
     const bad = line({ id: A, ago: 9 * DAY, state: 'done' });
-    const day = join(dir, `${EventLog.dayOf({ time: Date.parse(bad.ts) })}.jsonl`);
 
-    writeFileSync(day, `${JSON.stringify({ ...bad, actor: 7 })}\n`);
+    insertRaw({ root, text: JSON.stringify({ ...bad, project: 'ACME', actor: 7 }) });
 
-    expect(read(dir).events.map((event) => event.id)).toEqual([good.id]);
+    expect(read(root).events.map((event) => event.id)).toEqual([good.id]);
   });
 
   test('odd ids and long values neither throw nor keep a good line out', () => {
     const good = line({ id: A, ago: 9 * DAY, state: 'waiting' });
-    const { dir } = project([good]);
-    const odd = ['__proto__', 'constructor', 'x'.repeat(100_000)].map((flowId, at) =>
-      JSON.stringify({ ...good, id: `odd${at}`, flowId }),
+    const { root } = project([good]);
+    const odd = ['__proto__', 'constructor', 'x'.repeat(60_000)].map((flowId, at) =>
+      JSON.stringify({ ...good, id: `odd-line-${at}`, project: 'ACME', flowId }),
     );
-    const day = join(dir, `${EventLog.dayOf({ time: Date.parse(good.ts) })}.jsonl`);
+    const protoLine = `{"id":"proto-line","project":"ACME","ts":"${good.ts}","type":"flow","actor":"a","__proto__":{"type":"flow"}}`;
 
-    appendFileSync(day, `${odd.join('\n')}\n{"__proto__":{"type":"flow"}}\nnull\n[]\n`);
-
-    expect(read(dir).events.some((event) => event.id === good.id)).toBe(true);
-  });
-
-  test('the same day files as the log reader, and its count of bad lines', () => {
-    const { dir } = project([line({ id: A, ago: DAY, state: 'waiting' })]);
-    const today = join(dir, `${EventLog.dayOf({ time: NOW - DAY })}.jsonl`);
-    const odd = JSON.stringify(line({ id: B, ago: 9 * DAY, state: 'waiting' }));
-
-    appendFileSync(today, 'not json\n');
-
-    for (const name of ['notes.jsonl', '2026-01-01.json', '2026-01-01.jsonl.bak']) {
-      writeFileSync(join(dir, name), `${odd}\n`);
+    for (const text of [...odd, protoLine]) {
+      insertRaw({ root, text });
     }
 
-    const found = read(dir);
-    const plain = EventLog.read({ dir, since: SINCE });
+    expect(read(root).events.some((event) => event.id === good.id)).toBe(true);
+  });
+
+  test('what is no event line, or is over the size of one, is refused by the database and never read', () => {
+    const { root } = project([line({ id: A, ago: 9 * DAY, state: 'waiting' })]);
+    const huge = JSON.stringify({ id: 'huge-line', project: 'ACME', flowId: 'x'.repeat(100_000) });
+
+    for (const text of ['null', '[]', 'not json', huge]) {
+      expect(() => insertRaw({ root, text }), text.slice(0, 20)).toThrow();
+    }
+
+    expect(read(root).skipped).toBe(0);
+  });
+
+  test('the same events as the log reader, and its count of bad lines', () => {
+    const { root } = project([line({ id: A, ago: DAY, state: 'waiting' })]);
+    const odd = JSON.stringify({
+      id: 'odd-event-1',
+      ts: new Date(NOW - DAY).toISOString(),
+      project: 'ACME',
+      type: 'flow',
+      actor: 'a',
+    });
+
+    insertRaw({ root, text: odd });
+
+    const found = read(root);
+    const plain = EventStore.readAll({ root, since: SINCE });
 
     expect(found.events).toEqual(plain.events);
     expect(found.skipped).toBe(plain.skipped);
-    expect(read(join(dir, 'missing'))).toEqual({ events: [], skipped: 0, count: 0 });
+    expect(found.skipped).toBe(1);
+    expect(read(join(root, 'missing'))).toEqual({ events: [], skipped: 0, count: 0 });
   });
 });
 
@@ -310,7 +325,7 @@ describe('one order for the page and the command line', () => {
     ];
 
     expect(visible(page(at))).toEqual(expected);
-    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual(expected);
+    expect(visible(FlowOrder.shownOf({ root: at.root, key: 'ACME' }))).toEqual(expected);
   });
 
   test('a move prints the order the page then shows', () => {
@@ -335,7 +350,7 @@ describe('one order for the page and the command line', () => {
     ];
 
     expect(visible(page(at))).toEqual(expected);
-    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual(expected);
+    expect(visible(FlowOrder.shownOf({ root: at.root, key: 'ACME' }))).toEqual(expected);
     expect(move(at, B, '--top').order).toBe(`1 ${B}, 2 ${A}`);
   });
 
@@ -368,7 +383,7 @@ describe('one order for the page and the command line', () => {
     const merged = hostLine({ id: A, ago: 1000, action: 'merge', status: 'done' });
 
     expect(visible(page(at, [merged]))).toEqual([[B, 'doing', 1]]);
-    expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual([
+    expect(visible(FlowOrder.shownOf({ root: at.root, key: 'ACME' }))).toEqual([
       [A, 'doing', 1],
       [B, 'doing', 2],
     ]);
@@ -392,7 +407,7 @@ describe('flows the order does not name go by the number in their id', () => {
     'VULZ-ACME-99999999999999999999',
     'VULZ-ACME-100000000000000000000',
   ];
-  const order = (events: IEvent[]) => FlowOrder.idsOf({ dir: project(events).dir, key: 'ACME' });
+  const order = (events: IEvent[]) => FlowOrder.idsOf({ root: project(events).root, key: 'ACME' });
 
   test('by number of any length, then by the id', () => {
     expect(order(ids.map((id, at) => line({ id, ago: DAY - at, state: 'todo' })))).toEqual(sorted);
@@ -434,13 +449,13 @@ describe('the times a statement may carry', () => {
 
     expect(result.code).toBe(2);
     expect(result.order).toContain('no later time is left');
-    expect(EventLog.read({ dir: at.dir }).events).toHaveLength(1);
+    expect(EventStore.readAll({ root: at.root }).events).toHaveLength(1);
   });
 
   test('one moment earlier the change is written and read', () => {
     const at = stated(Date.UTC(9999, 0, 1) - 2);
 
     expect(move(at, A, 'dropped').code).toBe(0);
-    expect(flowOf(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }), A)?.state).toBe('dropped');
+    expect(flowOf(FlowOrder.shownOf({ root: at.root, key: 'ACME' }), A)?.state).toBe('dropped');
   });
 });

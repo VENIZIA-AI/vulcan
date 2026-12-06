@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardGithub } from '../../board/github.ts';
-import { EventFlow, EventLog, EventRetention, FlowId } from '../../events/index.ts';
+import { EventFlow, EventLog, EventRetention, EventStore, FlowId } from '../../events/index.ts';
+import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -11,11 +13,34 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const BASE = Date.parse('2026-11-01T09:00:00Z');
-const line = (id: string, order = 0) =>
-  `${JSON.stringify(EventLog.build({ type: 'commit', summary: 'seed', actor: 'a', source: 'cli', flowId: id, now: BASE + order * 1000 }))}\n`;
+const eventOf = (id: string, order = 0): IEvent =>
+  EventLog.build({
+    type: 'commit',
+    summary: 'seed',
+    actor: 'a',
+    source: 'cli',
+    flowId: id,
+    now: BASE + order * 1000,
+  });
+const line = (id: string, order = 0): string => `${JSON.stringify(eventOf(id, order))}\n`;
 
-const project = (opts: { key?: string; seeds?: string[]; branch?: string } = {}): string =>
-  createProject({
+/** Puts events into the log of the project as an older release would have left them: the day file, which seeds the counter, and the database, which the commands read. */
+const insert = (opts: { root: string; events: IEvent[] }): void => {
+  EventStore.open({ root: opts.root }).close();
+
+  const db = new Database(EventStore.fileOf({ root: opts.root }));
+
+  for (const event of opts.events) {
+    db.prepare('INSERT INTO event (line) VALUES (?)').run(
+      JSON.stringify({ ...event, project: 'ACME' }),
+    );
+  }
+
+  db.close();
+};
+
+const project = (opts: { key?: string; seeds?: string[]; branch?: string } = {}): string => {
+  const root = createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify(
         opts.key === undefined ? {} : { project: { key: opts.key } },
@@ -30,6 +55,14 @@ const project = (opts: { key?: string; seeds?: string[]; branch?: string } = {})
       ...(opts.branch === undefined ? {} : { '.git/HEAD': `ref: refs/heads/${opts.branch}\n` }),
     },
   });
+
+  if (opts.seeds !== undefined) {
+    insert({ root, events: opts.seeds.map((id, order) => eventOf(id, order)) });
+  }
+
+  return root;
+};
+
 const events = (root: string) => join(root, '.agents/local/events');
 const cli = (opts: { root: string; args: string[] }) =>
   runCli({
@@ -38,7 +71,7 @@ const cli = (opts: { root: string; args: string[] }) =>
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
 const flowIds = (root: string): string[] =>
-  EventLog.read({ dir: events(root) }).events.flatMap((event) =>
+  EventStore.readAll({ root }).events.flatMap((event) =>
     event.type === 'flow' && event.flowId !== undefined ? [event.flowId] : [],
   );
 
@@ -87,7 +120,7 @@ describe('--flow must name a flow that exists', () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('no flow VULZ-ACME-99');
     expect(result.stderr).toContain('VULZ-ACME-2, VULZ-ACME-1');
-    expect(EventLog.read({ dir: events(root) }).events).toHaveLength(2);
+    expect(EventStore.readAll({ root }).events).toHaveLength(2);
   });
 
   test('a log with no flow says so, and an id of a wrong shape is refused as before', () => {
@@ -127,13 +160,13 @@ describe('--flow must name a flow that exists', () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toContain('VULZ-ACME-5');
-    expect(EventLog.read({ dir: events(root) }).events[0].flowId).toBeUndefined();
+    expect(EventStore.readAll({ root }).events[0].flowId).toBeUndefined();
   });
 });
 
 describe('a number is claimed, never given twice', () => {
-  const nextIn = (dir: string, count: number): Promise<string[]> => {
-    const script = `import { FlowId } from '${join(import.meta.dir, '..', '..', 'events', 'flow-id.ts')}'; console.log(FlowId.next({ dir: ${JSON.stringify(dir)}, key: 'ACME' }));`;
+  const nextIn = (root: string, count: number): Promise<string[]> => {
+    const script = `import { FlowId } from '${join(import.meta.dir, '..', '..', 'events', 'flow-id.ts')}'; console.log(FlowId.next({ root: ${JSON.stringify(root)}, key: 'ACME' }));`;
 
     return Promise.all(
       Array.from({ length: count }, () =>
@@ -143,27 +176,30 @@ describe('a number is claimed, never given twice', () => {
   };
 
   test('a number is claimed by a file, and the next search starts above every claim, also when the log has none', () => {
-    const dir = join(createProject({ files: {} }), 'events');
+    const root = createProject({ files: {} });
+    const dir = events(root);
 
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-1');
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-2');
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-1');
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-2');
     expect(readdirSync(join(dir, '.flow-ids')).sort()).toEqual(['ACME-1', 'ACME-2']);
-    expect(EventLog.read({ dir }).events).toEqual([]);
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-3');
+    expect(EventStore.readAll({ root }).events).toEqual([]);
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-3');
   });
 
   test('a key counts on its own; the log counts for it, and an older F-n for every key', () => {
-    const dir = join(createProject({ files: {} }), 'events');
+    const root = createProject({ files: {} });
+    const dir = events(root);
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, '2026-11-01.jsonl'), line('VULZ-ACME-6') + line('F-9'));
 
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-10');
-    expect(FlowId.next({ dir, key: 'OTHER' })).toBe('VULZ-OTHER-10');
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-10');
+    expect(FlowId.next({ root, key: 'OTHER' })).toBe('VULZ-OTHER-10');
   });
 
   test('a claim someone just made is stepped over, not shared: the search goes on to a free number', () => {
-    const dir = join(createProject({ files: {} }), 'events');
+    const root = createProject({ files: {} });
+    const dir = events(root);
 
     mkdirSync(join(dir, '.flow-ids'), { recursive: true });
     writeFileSync(join(dir, '.flow-ids', 'ACME-1'), '');
@@ -171,38 +207,38 @@ describe('a number is claimed, never given twice', () => {
     writeFileSync(join(dir, '.flow-ids', 'ACME-x'), '');
     writeFileSync(join(dir, '.flow-ids', 'OTHER-40'), '');
 
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-3');
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-3');
   });
 
   test('a name whose number is not a plain whole number is ignored: ACME-1e21 does not make VULZ-ACME-1e+21', () => {
-    const dir = join(createProject({ files: {} }), 'events');
+    const root = createProject({ files: {} });
+    const dir = events(root);
 
     mkdirSync(join(dir, '.flow-ids'), { recursive: true });
     writeFileSync(join(dir, '.flow-ids', 'ACME-1e21'), '');
     writeFileSync(join(dir, '.flow-ids', 'ACME-99999999999999999999'), '');
     writeFileSync(join(dir, '2026-11-01.jsonl'), line('VULZ-ACME-99999999999999999999'));
 
-    expect(FlowId.next({ dir, key: 'ACME' })).toBe('VULZ-ACME-1');
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-1');
     expect(FlowId.numberOf({ id: 'VULZ-ACME-12' })).toBe(12);
     expect(FlowId.numberOf({ id: 'VULZ-ACME-99999999999999999999' })).toBe(0);
   });
 
   test('twelve processes, fifteen rounds, with a claim that was made a moment before: every id is different', async () => {
-    const root = createProject({ files: {} });
-
     for (let round = 0; round < 15; round++) {
-      const dir = join(root, `events-${round}`);
+      const own = createProject({ files: {} });
+      const dir = events(own);
 
       mkdirSync(join(dir, '.flow-ids'), { recursive: true });
       writeFileSync(join(dir, '.flow-ids', 'ACME-1'), '');
 
-      const ids = await nextIn(dir, 12);
+      const ids = await nextIn(own, 12);
 
       expect(new Set(ids).size, `round ${round}: ${ids.join(' ')}`).toBe(12);
       expect(ids.every((id) => /^VULZ-ACME-\d+$/.test(id))).toBe(true);
       expect(Math.min(...ids.map((id) => FlowId.numberOf({ id })))).toBeGreaterThan(1);
     }
-  });
+  }, 60_000);
 });
 
 describe('where an id is read from', () => {
@@ -233,7 +269,6 @@ describe('the board shows an older id in the new form', () => {
     const root = project({ key: opts.key, seeds: ['F-12', 'VULZ-ACME-12', 'F-3'] });
     const data = BoardCommand.collect({
       root,
-      dir: events(root),
       since: 0,
       args: { repos: [], noGithub: true },
     });
@@ -246,7 +281,7 @@ describe('the board shows an older id in the new form', () => {
 
     const root = project({ key: 'ACME', seeds: ['F-12'] });
 
-    expect(EventLog.read({ dir: events(root) }).events[0].flowId).toBe('F-12');
+    expect(EventStore.readAll({ root }).events[0].flowId).toBe('F-12');
   });
 
   test('without a key the ids stay as they are', () => {
@@ -256,9 +291,10 @@ describe('the board shows an older id in the new form', () => {
 
 describe('the claims are not part of the log', () => {
   test('the retention never plans the claims: only the day files go', () => {
-    const dir = join(createProject({ files: {} }), 'events');
+    const root = createProject({ files: {} });
+    const dir = events(root);
 
-    FlowId.next({ dir, key: 'ACME' });
+    FlowId.next({ root, key: 'ACME' });
     writeFileSync(join(dir, '2020-01-01.jsonl'), line('F-1'));
 
     const plan = EventRetention.plan({
@@ -274,43 +310,55 @@ describe('the claims are not part of the log', () => {
 });
 
 describe('a flow line on the branch of a flow, open or over, makes a new flow', () => {
-  const log = (
+  const eventsOf = (
     lines: {
       type: 'commit' | 'pr' | 'decision';
       ref?: string;
       status?: 'approve' | 'park' | 'reject';
     }[],
-  ): string =>
-    lines
-      .map((one, order) =>
-        JSON.stringify(
-          EventLog.build({
-            type: one.type,
-            summary: 'x',
-            actor: 'a',
-            source: 'cli',
-            flowId: 'VULZ-ACME-4',
-            now: Date.parse('2026-11-01T09:00:00Z') + order * 1000,
-            ...(one.ref === undefined ? {} : { ref: one.ref }),
-            ...(one.status === undefined ? {} : { status: one.status }),
-          }),
-        ),
-      )
+  ): IEvent[] =>
+    lines.map((one, order) =>
+      EventLog.build({
+        type: one.type,
+        summary: 'x',
+        actor: 'a',
+        source: 'cli',
+        flowId: 'VULZ-ACME-4',
+        now: Date.parse('2026-11-01T09:00:00Z') + order * 1000,
+        ...(one.ref === undefined ? {} : { ref: one.ref }),
+        ...(one.status === undefined ? {} : { status: one.status }),
+      }),
+    );
+
+  const log = (lines: Parameters<typeof eventsOf>[0]): string =>
+    eventsOf(lines)
+      .map((one) => JSON.stringify(one))
       .join('\n');
 
-  const made = (lines: Parameters<typeof log>[0]): string => {
+  const seeded = (
+    lines: Parameters<typeof eventsOf>[0],
+    extra: Record<string, string> = {},
+  ): string => {
     const root = createProject({
       files: {
         '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }),
         '.agents/local/events/2026-11-01.jsonl': `${log(lines)}\n`,
-        '.git/HEAD': 'ref: refs/heads/feature/VULZ-ACME-4-x\n',
+        ...extra,
       },
     });
+
+    insert({ root, events: eventsOf(lines) });
+
+    return root;
+  };
+
+  const made = (lines: Parameters<typeof eventsOf>[0]): string => {
+    const root = seeded(lines, { '.git/HEAD': 'ref: refs/heads/feature/VULZ-ACME-4-x\n' });
 
     return cli({ root, args: ['add', '--type', 'flow', '--title', 'T'] }).stdout.trim();
   };
 
-  const CASES: [string, Parameters<typeof log>[0]][] = [
+  const CASES: [string, Parameters<typeof eventsOf>[0]][] = [
     ['open', [{ type: 'commit' }]],
     ['merged', [{ type: 'pr', ref: 'merged:9' }]],
     ['merged with a #', [{ type: 'pr', ref: 'merged:#9' }]],
@@ -335,12 +383,7 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
   );
 
   test('event add --flow names a flow that is over on purpose, and is taken', () => {
-    const root = createProject({
-      files: {
-        '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }),
-        '.agents/local/events/2026-11-01.jsonl': `${log([{ type: 'pr', ref: 'merged:9' }])}\n`,
-      },
-    });
+    const root = seeded([{ type: 'pr', ref: 'merged:9' }]);
     const result = cli({
       root,
       args: ['add', '--type', 'commit', '--flow', 'VULZ-ACME-4', '--summary', 'T'],

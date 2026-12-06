@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { join } from 'node:path';
-import { EventHook, EventLog, FlowState } from '../../events/index.ts';
+import { EventHook, EventLog, EventStore, FlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -23,8 +23,7 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const cli = (opts: { root: string; args: string[] }) =>
   runCli({
     args: ['event', ...opts.args],
@@ -147,15 +146,17 @@ describe('vulcan flow set: what it does not name stays', () => {
   test('a flow with no flow line is refused', () => {
     const root = project();
 
-    EventLog.append({
-      dir: dirOf(root),
-      event: EventLog.build({
-        type: 'commit',
-        summary: 'x',
-        actor: 'a',
-        source: 'cli',
-        flowId: 'VULZ-ACME-7',
-      }),
+    EventStore.commit({
+      root,
+      events: [
+        EventLog.build({
+          type: 'commit',
+          summary: 'x',
+          actor: 'a',
+          source: 'cli',
+          flowId: 'VULZ-ACME-7',
+        }),
+      ],
     });
 
     const bare = set(root, 'VULZ-ACME-7', '--done', 'a');
@@ -413,18 +414,20 @@ describe('a flow keeps the steps it does not name', () => {
   const append = (opts: { root: string; id: string; title: string; steps?: string[] }): void => {
     // Two lines of one millisecond have no order a reader can rely on.
     Bun.sleepSync(2);
-    EventLog.append({
-      dir: dirOf(opts.root),
-      event: EventLog.build({
-        type: 'flow',
-        summary: opts.title,
-        actor: 'pnt-vulcan-1',
-        source: 'cli',
-        flowId: opts.id,
-        ...(opts.steps === undefined
-          ? {}
-          : { steps: opts.steps.map((text) => ({ text, done: false })) }),
-      }),
+    EventStore.commit({
+      root: opts.root,
+      events: [
+        EventLog.build({
+          type: 'flow',
+          summary: opts.title,
+          actor: 'pnt-vulcan-1',
+          source: 'cli',
+          flowId: opts.id,
+          ...(opts.steps === undefined
+            ? {}
+            : { steps: opts.steps.map((text) => ({ text, done: false })) }),
+        }),
+      ],
     });
   };
 

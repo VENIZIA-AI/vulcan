@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog, FlowState } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -22,19 +22,20 @@ const project = (opts: { log?: boolean; manifest?: string } = {}): string =>
         JSON.stringify({ project: { key: 'ACME' }, events: { log: opts.log ?? true } }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
 const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string; at?: number }) =>
-  EventLog.append({
-    dir: dirOf(opts.root),
-    event: EventLog.build({
-      type: opts.kind,
-      summary: 'Sign in',
-      actor: ACTOR,
-      source: 'cli',
-      flowId: FLOW,
-      session: opts.session ?? SESSION,
-      ...(opts.at === undefined ? {} : { now: opts.at }),
-    }),
+  EventStore.commit({
+    root: opts.root,
+    events: [
+      EventLog.build({
+        type: opts.kind,
+        summary: 'Sign in',
+        actor: ACTOR,
+        source: 'cli',
+        flowId: FLOW,
+        session: opts.session ?? SESSION,
+        ...(opts.at === undefined ? {} : { now: opts.at }),
+      }),
+    ],
   });
 const inspect = (opts: { root: string; command: string }) =>
   FlowGuard.inspect({
@@ -198,7 +199,7 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
     const root = project();
 
     mkdirSync(join(root, '.agents/local'), { recursive: true });
-    writeFileSync(join(root, '.agents/local/events'), 'not a folder');
+    writeFileSync(EventStore.fileOf({ root }), 'not a database');
     expect(inspect({ root, command: 'git commit -m x' })).toEqual([]);
   });
 });

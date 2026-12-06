@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
-import { EventLog, FlowSet, PromptContext, FlowState } from '../../events/index.ts';
+import { EventLog, EventStore, FlowSet, FlowState, PromptContext } from '../../events/index.ts';
 import type { IEvent, IEventItem } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -25,8 +26,7 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const run = (root: string, ...args: string[]) =>
   runCli({
     args,
@@ -49,19 +49,20 @@ const made = (): string => {
 
 /** A flow line as an earlier release wrote it: no numbers. */
 const old = (root: string, opts: Record<string, unknown> = {}): void => {
-  mkdirSync(dirOf(root), { recursive: true });
+  EventStore.open({ root }).close();
 
   const ts = new Date(Date.now() - 60_000).toISOString();
+  const db = new Database(EventStore.fileOf({ root }));
 
-  writeFileSync(
-    join(dirOf(root), `${EventLog.dayOf({ time: Date.parse(ts) })}.jsonl`),
-    `${JSON.stringify({
-      id: 'old',
+  db.prepare('INSERT INTO event (line) VALUES (?)').run(
+    JSON.stringify({
+      id: 'old-line',
       ts,
       actor: 'a',
       type: 'flow',
       summary: 'T',
       source: 'cli',
+      project: 'ACME',
       flowId: A,
       session: SESSION,
       steps: [
@@ -71,15 +72,14 @@ const old = (root: string, opts: Record<string, unknown> = {}): void => {
       checks: [{ text: 'Ok', done: false }],
       said: { state: 'doing', by: 'a', at: ts },
       ...opts,
-    })}\n`,
-    { flag: 'a' },
+    }),
   );
+  db.close();
 };
 
 const pageItems = (root: string) => {
   const [flow] = BoardCommand.collect({
     root,
-    dir: dirOf(root),
     since: Date.now() - 86_400_000,
     args: { repos: [], noGithub: true },
     readGitUser: () => undefined,
@@ -224,16 +224,18 @@ describe('lines of an earlier release', () => {
     const root = made();
 
     set(root, '--step', 'Docs');
-    EventLog.append({
-      dir: dirOf(root),
-      event: EventLog.build({
-        type: 'flow',
-        summary: 'T',
-        actor: 'old',
-        source: 'cli',
-        flowId: A,
-        steps: [{ text: 'Token', done: false }],
-      }),
+    EventStore.commit({
+      root,
+      events: [
+        EventLog.build({
+          type: 'flow',
+          summary: 'T',
+          actor: 'old',
+          source: 'cli',
+          flowId: A,
+          steps: [{ text: 'Token', done: false }],
+        }),
+      ],
     });
     set(root, '--step', 'More');
     expect(shortOf(lastOf(root)?.steps)).toEqual(['1 Token', '5 More']);

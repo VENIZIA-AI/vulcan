@@ -1,8 +1,8 @@
-import { closeSync, mkdirSync, openSync, readdirSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
-import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
 
 /** The number of a flow id of either format: `VULZ-ACME-15` or the older `F-15`. */
 const NUMBER = /-(\d+)$/;
@@ -51,39 +51,86 @@ export class FlowId {
   }
 
   /**
-   * The next id for `key`. A number is claimed by creating the file `.flow-ids/<key>-<number>` beside the day files with
-   * `wx`, which only one process can do for a number: two processes never get the same id, and nothing is locked, so
-   * nothing can be left locked by a crash. The search starts above the highest number the log holds for the key (an older
-   * `F-n` counts) and above every claim already made, so a number is not given twice even after the retention dropped the
-   * day it was on; a claim that exists sends the search on to the next number.
+   * The next id for `key`, from the counter in `vulz.db`. The counter starts above the highest number an older vulcan left:
+   * the highest claim `.flow-ids/<key>-<n>` (read every time, because a guard pinned to an older release still makes
+   * claims and nothing else tells the counter) and, when the project has no counter yet, the highest flow number in the old
+   * day files (`seedOf`). The number is claimed with `wx` too, for that same guard; a claim that exists is skipped.
    */
-  static next(opts: { dir: string; key: string }): string {
-    const claims = join(opts.dir, EventConstants.FLOW_CLAIM_DIR);
-    const prefix = `${EventConstants.FLOW_PREFIX}-${opts.key}-`;
+  static next(opts: { root: string; key: string }): string {
+    using store = EventStore.open({ root: opts.root });
 
-    mkdirSync(claims, { recursive: true });
+    const claims = FlowId.claimsOf(opts);
+    const claimed = FlowId.claimedMax({ claims, key: opts.key });
+    const logged = store.hasCounter({ project: opts.key }) ? 0 : FlowId.loggedMax(opts);
 
-    const logged = EventLog.read({ dir: opts.dir }).events.flatMap((event) =>
-      event.flowId !== undefined &&
-      (event.flowId.startsWith(prefix) || EventConstants.FLOW_LEGACY.test(event.flowId))
-        ? [FlowId.numberOf({ id: event.flowId })]
-        : [],
-    );
-    const claimed = readdirSync(claims)
-      .filter((name) => name.startsWith(`${opts.key}-`))
-      .map((name) => FlowId.numberOf({ id: name }))
-      .filter((number) => number > 0);
+    for (let seed = Math.max(claimed, logged); ;) {
+      const id = store.flowNext({ project: opts.key, seed });
 
-    for (let number = Math.max(0, ...logged, ...claimed) + 1; ; number++) {
       try {
-        closeSync(openSync(join(claims, `${opts.key}-${number}`), 'wx'));
+        closeSync(openSync(join(claims, `${opts.key}-${FlowId.numberOf({ id })}`), 'wx'));
 
-        return `${prefix}${number}`;
+        return id;
       } catch (error) {
         if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') {
           throw error;
         }
+
+        seed = FlowId.numberOf({ id });
       }
     }
+  }
+
+  /**
+   * The number the counter of a project must start above: the larger of the highest claim and the highest flow number in the
+   * old day files. Read-only; the claims alone are not complete, so the day files are read too.
+   */
+  static seedOf(opts: { root: string; key: string }): number {
+    return Math.max(
+      FlowId.claimedMax({ claims: FlowId.claimsOf(opts), key: opts.key }),
+      FlowId.loggedMax(opts),
+    );
+  }
+
+  private static claimsOf(opts: { root: string }): string {
+    const claims = join(opts.root, '.agents', 'local', 'events', EventConstants.FLOW_CLAIM_DIR);
+
+    mkdirSync(claims, { recursive: true });
+
+    return claims;
+  }
+
+  private static claimedMax(opts: { claims: string; key: string }): number {
+    return Math.max(
+      0,
+      ...readdirSync(opts.claims)
+        .filter((name) => name.startsWith(`${opts.key}-`))
+        .map((name) => FlowId.numberOf({ id: name })),
+    );
+  }
+
+  /** The highest `"flowId":"VULZ-<key>-<n>"` (or an older `F-<n>`) in the day files, found by a pattern and not by parsing. */
+  private static loggedMax(opts: { root: string; key: string }): number {
+    const dir = join(opts.root, '.agents', 'local', 'events');
+
+    if (!existsSync(dir)) {
+      return 0;
+    }
+
+    const pattern = new RegExp(
+      `"flowId":"(?:${EventConstants.FLOW_PREFIX}-${opts.key}-|F-)(\\d+)"`,
+      'g',
+    );
+    let highest = 0;
+
+    for (const name of readdirSync(dir).filter((one) => EventConstants.DAY_FILE.test(one))) {
+      for (const found of readFileSync(join(dir, name), 'utf8').matchAll(pattern)) {
+        const number = Number(found[1]);
+
+        // A number past what an integer holds is no number a flow was given.
+        highest = Number.isSafeInteger(number) ? Math.max(highest, number) : highest;
+      }
+    }
+
+    return highest;
   }
 }

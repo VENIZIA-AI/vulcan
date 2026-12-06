@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import {
@@ -11,6 +12,7 @@ import {
   EventLog,
   EventSecrets,
   EventSettings,
+  EventStore,
   EventText,
 } from '../../events/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
@@ -19,6 +21,17 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const NOW = Date.parse('2026-11-03T09:30:00.000Z');
+
+/** A project folder whose manifest has the key the events are written under. */
+const keyed = (): string =>
+  createProject({
+    files: {
+      '.agents/local/vulcan.manifest.json': JSON.stringify({
+        project: { key: 'ACME' },
+        events: { log: true },
+      }),
+    },
+  });
 /** Pieces that, repeated, make a long line of names, separators, runs and prefixes for the redaction to read. */
 const PIECES = [
   'key.',
@@ -666,8 +679,8 @@ describe('EventLog', () => {
     expect(Number.parseInt(first.replaceAll('-', '').slice(0, 12), 16)).toBe(NOW);
   });
 
-  test('append writes one line to the file of the local day, creating the folder', () => {
-    const dir = join(createProject({ files: {} }), 'deep', 'events');
+  test('append commits one row with the project of the manifest, creating the database', () => {
+    const root = keyed();
     const event = EventLog.build({
       type: 'pr',
       summary: 'opened',
@@ -675,15 +688,36 @@ describe('EventLog', () => {
       source: 'cli',
       now: NOW,
     });
-    const file = EventLog.append({ dir, event });
 
-    expect(file).toBe(join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`));
-    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(event)}\n`);
-    expect(readdirSync(dir)).toEqual([`${EventLog.dayOf({ time: NOW })}.jsonl`]);
+    expect(EventStore.exists({ root })).toBe(false);
+
+    const [written] = EventStore.commit({ root, events: [event] });
+
+    expect(written).toEqual({ ...event, project: 'ACME' });
+    expect(EventStore.exists({ root })).toBe(true);
+
+    using db = new Database(EventStore.fileOf({ root }), { readonly: true });
+
+    const rows = db.query<{ line: string }, []>('SELECT line FROM event').all();
+
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]?.line ?? '')).toEqual({ ...event, project: 'ACME' });
+    expect(EventStore.readAll({ root }).events).toEqual([{ ...event, project: 'ACME' }]);
+    expect(
+      readdirSync(join(root, '.agents/local')).filter((name) => name.endsWith('.jsonl')),
+    ).toEqual([]);
+  });
+
+  test('append throws, writing nothing, when the project has no key', () => {
+    const root = createProject({ files: {} });
+    const event = EventLog.build({ type: 'pr', summary: 'x', actor: 'a', source: 'cli', now: NOW });
+
+    expect(() => EventStore.commit({ root, events: [event] })).toThrow();
+    expect(EventStore.exists({ root })).toBe(false);
   });
 
   test('read returns the events oldest first, filtered by since, and counts what is not an event', () => {
-    const dir = createProject({ files: {} });
+    const root = keyed();
     const at = (offset: number, type: 'commit' | 'pr') =>
       EventLog.build({
         type,
@@ -694,10 +728,11 @@ describe('EventLog', () => {
       });
 
     for (const event of [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')]) {
-      EventLog.append({ dir, event });
+      EventStore.commit({ root, events: [event] });
     }
 
-    // A day file two days back, a line that is not JSON, a JSON line of another shape, a line of an unknown type.
+    // An event two days back, then rows the database accepts (an id, a time, a type, an actor, a project) that are not an event:
+    // one without a summary, one of an unknown type, one with a status that does not exist.
     const old = EventLog.build({
       type: 'commit',
       summary: 'old',
@@ -706,41 +741,50 @@ describe('EventLog', () => {
       now: NOW - 2 * 86_400_000,
     });
 
-    EventLog.append({ dir, event: old });
-    writeFileSync(
-      join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`),
-      `${readFileSync(join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`), 'utf8')}not json\n{"a":1}\n${JSON.stringify({ ...at(0, 'pr'), type: 'rollout' })}\n\n`,
-    );
+    EventStore.commit({ root, events: [old] });
 
-    const all = EventLog.read({ dir });
+    const db = new Database(EventStore.fileOf({ root }));
+    const bad = [
+      { id: 'bad-shape-1', ts: at(0, 'pr').ts, type: 'commit', actor: 'a', project: 'ACME' },
+      { ...at(0, 'pr'), type: 'rollout', project: 'ACME' },
+      { ...at(0, 'pr'), status: 'bogus', project: 'ACME' },
+    ];
+
+    for (const line of bad) {
+      db.run('INSERT INTO event (line) VALUES (?)', [JSON.stringify(line)]);
+    }
+
+    db.close();
+
+    const all = EventStore.readAll({ root });
 
     expect(all.events.map((event) => event.summary)).toEqual(['old', 'at 0', 'at 1000', 'at 2000']);
     expect(all.skipped).toBe(3);
 
-    const since = EventLog.read({ dir, since: NOW + 500 });
+    const since = EventStore.readAll({ root, since: NOW + 500 });
 
     expect(since.events.map((event) => event.summary)).toEqual(['at 1000', 'at 2000']);
   });
 
-  test('a folder that is not there holds no events', () => {
-    expect(EventLog.read({ dir: join(createProject({ files: {} }), 'none') })).toEqual({
-      events: [],
-      skipped: 0,
-    });
+  test('a project with no database holds no events, and reading makes none', () => {
+    const root = keyed();
+
+    expect(EventStore.readAll({ root })).toEqual({ events: [], skipped: 0 });
+    expect(EventStore.exists({ root })).toBe(false);
   });
 
   test('sessions appending at the same moment do not interleave or lose a line', () => {
-    const dir = createProject({ files: {} });
+    const root = keyed();
     const script = join(import.meta.dir, 'append-many.helper.ts');
     const children = Array.from({ length: 6 }, (_, index) =>
-      Bun.spawn([process.execPath, script, dir, String(index), '150'], {
+      Bun.spawn([process.execPath, script, root, String(index), '150'], {
         stdout: 'pipe',
         stderr: 'pipe',
       }),
     );
 
     return Promise.all(children.map((child) => child.exited)).then(() => {
-      const { events, skipped } = EventLog.read({ dir });
+      const { events, skipped } = EventStore.readAll({ root });
 
       expect(skipped).toBe(0);
       expect(events.length).toBe(6 * 150);

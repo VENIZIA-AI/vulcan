@@ -1,9 +1,8 @@
 import { createRequire } from 'node:module';
-import { LogLevels, VulcanError } from '@venizia/vulcan-okf';
+import { LogLevels } from '@venizia/vulcan-okf';
 import type { TLogLevel } from '@venizia/vulcan-okf';
 import type * as Winston from 'winston';
 import { EventStore } from './store.ts';
-import { EventSettings } from './settings.ts';
 import { EventLog } from './log.ts';
 import type { IEvent, TEventSource } from './common/index.ts';
 
@@ -52,14 +51,7 @@ export class VulzLogger implements Disposable {
 
   /** Opens the database of the project and keeps the handle until `close`; throws when the project has no key. */
   static open(opts: IVulzLoggerOptions): VulzLogger {
-    const project = EventSettings.keyOf({ root: opts.root });
-
-    if (project === undefined) {
-      throw VulcanError.of({
-        message:
-          'the project has no flow key: run bun node_modules/.bin/vulcan project sync, or set project.key in the manifest',
-      });
-    }
+    const project = EventStore.keyOf({ root: opts.root });
 
     const store = EventStore.open({
       root: opts.root,

@@ -4,6 +4,7 @@ import { EventConstants, EventFlags, EventTypes, FlowQueue } from './common/inde
 import type { IEvent } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
 import { FlowFoldConstants } from './fold/constants.ts';
 
 /** Where a flow moves to in the work order. */
@@ -22,7 +23,7 @@ export type TFlowOrder = { ok: true; ids: string[] } | { ok: false; message: str
 export class FlowOrder {
   /** The flows as the board shows them from this log: what a move orders and the command prints. */
   static shownOf(opts: {
-    dir: string;
+    root: string;
     key?: string;
     skip?: Set<string>;
     /** Lines not written yet, read as if they were. */
@@ -90,9 +91,9 @@ export class FlowOrder {
     return { ok: true, ids: [...open.slice(0, at + 1), id, ...open.slice(at + 1)] };
   }
 
-  /** Writes the move to the log of `dir`; returns the order written. */
+  /** Writes the move to the log of the project at `root`; returns the order written. */
   static write(opts: {
-    dir: string;
+    root: string;
     id: string;
     move: IFlowMove;
     command: string;
@@ -102,9 +103,9 @@ export class FlowOrder {
     /** Called after each line is written, before the log is read again: for a test. */
     onWritten?: () => void;
   }): TFlowOrder {
-    const { dir, id, key } = opts;
+    const { root, id, key } = opts;
     // Every line of the log, this move's own included: a new order line is timed after all of them.
-    let all = EventLog.read({ dir }).events;
+    let all = EventStore.readAll({ root }).events;
     const mine = new Set<string>();
     let result: TFlowOrder = { ok: true, ids: [] };
 
@@ -115,7 +116,7 @@ export class FlowOrder {
       );
 
       result = FlowOrder.moved({
-        ids: FlowOrder.idsOf({ dir, key, skip: mine }),
+        ids: FlowOrder.idsOf({ root, key, skip: mine }),
         id,
         move: opts.move,
         command: opts.command,
@@ -148,11 +149,11 @@ export class FlowOrder {
         queue: result.ids,
       });
 
-      EventLog.append({ dir, event: line });
+      EventStore.commit({ root, events: [line] });
       mine.add(line.id);
       opts.onWritten?.();
 
-      const after = EventLog.read({ dir }).events;
+      const after = EventStore.readAll({ root }).events;
       // The move holds when no order line it has not worked with is in the log, wherever its time puts it.
       const isAlone = after.every(
         (event) => event.type !== EventTypes.QUEUE || mine.has(event.id) || seen.has(event.id),

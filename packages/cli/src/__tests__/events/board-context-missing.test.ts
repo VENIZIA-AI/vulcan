@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog } from '../../events/index.ts';
+import { EventLog, EventStore } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -26,17 +26,22 @@ const copied = (): string => {
     cpSync(join(PACKAGE, folder), join(root, 'copy', folder), { recursive: true });
   }
 
-  EventLog.append({
-    dir: join(root, '.agents/local/events'),
-    event: EventLog.build({
-      type: 'flow',
-      summary: 'Sign in',
-      actor: 'a',
-      source: 'cli',
-      flowId: 'VULZ-ACME-1',
-      session: 's1',
-      steps: [{ text: 'Token', done: false }],
-    }),
+  // The copy sits outside node_modules, so the packages its sources import are found through this link.
+  symlinkSync(join(PACKAGE, 'node_modules'), join(root, 'copy', 'node_modules'));
+
+  EventStore.commit({
+    root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: 'Sign in',
+        actor: 'a',
+        source: 'cli',
+        flowId: 'VULZ-ACME-1',
+        session: 's1',
+        steps: [{ text: 'Token', done: false }],
+      }),
+    ],
   });
 
   return root;

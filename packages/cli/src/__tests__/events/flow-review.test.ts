@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardWork } from '../../board/ui/state/work.ts';
-import { EventLog, FlowState, FlowSteps } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, FlowSteps } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -29,8 +29,7 @@ const project = (): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string) => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 const run = (root: string, ...args: string[]) =>
   runCli({
     args,
@@ -43,19 +42,21 @@ const open = (root: string, ...more: string[]): string =>
 const append = (root: string, opts: Partial<IEvent> & { ago?: number; type?: IEvent['type'] }) => {
   const now = Date.now() - (opts.ago ?? 0);
 
-  EventLog.append({
-    dir: dirOf(root),
-    event: EventLog.build({
-      type: opts.type ?? 'flow',
-      summary: 't',
-      actor: opts.actor ?? ACTOR,
-      source: 'cli',
-      flowId: opts.flowId ?? ID,
-      session: opts.session ?? SESSION,
-      now,
-      ...(opts.said === undefined ? {} : { said: opts.said }),
-      ...(opts.steps === undefined ? {} : { steps: opts.steps }),
-    }),
+  EventStore.commit({
+    root,
+    events: [
+      EventLog.build({
+        type: opts.type ?? 'flow',
+        summary: 't',
+        actor: opts.actor ?? ACTOR,
+        source: 'cli',
+        flowId: opts.flowId ?? ID,
+        session: opts.session ?? SESSION,
+        now,
+        ...(opts.said === undefined ? {} : { said: opts.said }),
+        ...(opts.steps === undefined ? {} : { steps: opts.steps }),
+      }),
+    ],
   });
 };
 

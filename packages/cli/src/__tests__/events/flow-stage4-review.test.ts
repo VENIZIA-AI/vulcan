@@ -1,9 +1,8 @@
 import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { Database } from 'bun:sqlite';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { EventCommand } from '../../events/command.ts';
-import { EventLog, FlowOrder } from '../../events/index.ts';
+import { EventLog, EventStore, FlowOrder, VulzLogger } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import type { TFlowOrder } from '../../events/flow-order.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -37,11 +36,10 @@ const project = (): string => {
   return root;
 };
 
-const dirOf = (root: string): string => join(root, '.agents/local/events');
-const linesOf = (root: string): IEvent[] => EventLog.read({ dir: dirOf(root) }).events;
+const linesOf = (root: string): IEvent[] => EventStore.readAll({ root }).events;
 const move = (root: string, id: string, flag: string): TFlowOrder =>
   FlowOrder.write({
-    dir: dirOf(root),
+    root,
     id,
     move: { flag },
     command: 'x',
@@ -58,11 +56,11 @@ describe('two real moves, the second made while the first is about to write', ()
   const both = (root: string, clock: () => number) => {
     let ids = 0;
     let other: TFlowOrder | undefined;
-    const append = EventLog.append.bind(EventLog);
+    const append = EventStore.commit.bind(VulzLogger);
     const spies = [
       spyOn(Date, 'now').mockImplementation(clock),
-      spyOn(EventLog, 'newId').mockImplementation(() => `id-${String(++ids).padStart(4, '0')}`),
-      spyOn(EventLog, 'append').mockImplementation((opts) => {
+      spyOn(EventLog, 'newId').mockImplementation(() => `id-${String(++ids).padStart(6, '0')}`),
+      spyOn(EventStore, 'commit').mockImplementation((opts) => {
         if (other === undefined) {
           other = { ok: false, message: 'running' };
           other = move(root, B, '--end');
@@ -104,16 +102,18 @@ describe('two real moves, the second made while the first is about to write', ()
     const root = project();
     const now = Date.now() + 1000;
 
-    EventLog.append({
-      dir: dirOf(root),
-      event: EventLog.build({
-        type: 'queue',
-        summary: 'ahead',
-        actor: 'z',
-        source: 'cli',
-        queue: [A, B, C],
-        now: now + 60_000,
-      }),
+    EventStore.commit({
+      root,
+      events: [
+        EventLog.build({
+          type: 'queue',
+          summary: 'ahead',
+          actor: 'z',
+          source: 'cli',
+          queue: [A, B, C],
+          now: now + 60_000,
+        }),
+      ],
     });
     expectBoth(
       root,
@@ -141,7 +141,7 @@ describe('two real moves, the second made while the first is about to write', ()
       const root = project();
       let second: TFlowOrder | undefined;
       const first = FlowOrder.write({
-        dir: dirOf(root),
+        root,
         id: C,
         move: { flag: '--top' },
         command: 'x',
@@ -176,19 +176,26 @@ describe('two real moves, the second made while the first is about to write', ()
 });
 
 describe('a hand-written statement nested very deep', () => {
-  test('does not stop the page from reading the log', () => {
+  test('is refused by the database, so it can never stop the page from reading the log', () => {
     const root = project();
     const ts = new Date(Date.now() - 10 * 86_400_000).toISOString();
     const deep = `${'['.repeat(50_000)}${']'.repeat(50_000)}`;
 
-    mkdirSync(dirOf(root), { recursive: true });
-    appendFileSync(
-      join(dirOf(root), `${EventLog.dayOf({ time: Date.parse(ts) })}.jsonl`),
-      `{"id":"deep","ts":"${ts}","actor":"a","type":"flow","summary":"s","source":"cli","flowId":"${A}","said":{"state":"doing","at":"${ts}","by":${deep}}}\n`,
-    );
+    EventStore.open({ root }).close();
+
+    const db = new Database(EventStore.fileOf({ root }));
 
     expect(() =>
-      StatedLines.read({ dir: dirOf(root), since: Date.now() - 86_400_000, key: 'ACME' }),
+      db
+        .prepare('INSERT INTO event (line) VALUES (?)')
+        .run(
+          `{"id":"deep-line","ts":"${ts}","actor":"a","type":"flow","summary":"s","source":"cli","project":"ACME","flowId":"${A}","said":{"state":"doing","at":"${ts}","by":${deep}}}`,
+        ),
+    ).toThrow('malformed JSON');
+    db.close();
+
+    expect(() =>
+      StatedLines.read({ root, since: Date.now() - 86_400_000, key: 'ACME' }),
     ).not.toThrow();
   });
 });
@@ -198,17 +205,19 @@ describe('what a refusal and an overlap say', () => {
     const root = project();
 
     run(root, 'flow', 'set', A, 'done');
-    EventLog.append({
-      dir: dirOf(root),
-      event: EventLog.build({
-        type: 'flow',
-        summary: 'A',
-        actor: 'old',
-        source: 'cli',
-        flowId: A,
-        steps: [{ text: 'left open', done: false }],
-        now: Date.now() + 1000,
-      }),
+    EventStore.commit({
+      root,
+      events: [
+        EventLog.build({
+          type: 'flow',
+          summary: 'A',
+          actor: 'old',
+          source: 'cli',
+          flowId: A,
+          steps: [{ text: 'left open', done: false }],
+          now: Date.now() + 1000,
+        }),
+      ],
     });
 
     const result = run(root, 'flow', 'set', A, '--title', 'New');
@@ -221,7 +230,7 @@ describe('what a refusal and an overlap say', () => {
 
   /** A change of `A` with another line of it appended just before this one; returns what was said. */
   const overlapped = async (root: string, ...args: string[]): Promise<string> => {
-    const append = EventLog.append.bind(EventLog);
+    const append = EventStore.commit.bind(VulzLogger);
     const said: string[] = [];
     let isFirst = true;
     const spies = [
@@ -231,18 +240,20 @@ describe('what a refusal and an overlap say', () => {
         return true;
       }),
       spyOn(process.stdout, 'write').mockImplementation(() => true),
-      spyOn(EventLog, 'append').mockImplementation((opts) => {
+      spyOn(EventStore, 'commit').mockImplementation((opts) => {
         if (isFirst) {
           isFirst = false;
           append({
-            dir: opts.dir,
-            event: EventLog.build({
-              type: 'flow',
-              summary: 'other',
-              actor: 'o',
-              source: 'cli',
-              flowId: A,
-            }),
+            root: opts.root,
+            events: [
+              EventLog.build({
+                type: 'flow',
+                summary: 'other',
+                actor: 'o',
+                source: 'cli',
+                flowId: A,
+              }),
+            ],
           });
         }
 

@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import {
   BoardStop,
   EventHook,
   EventLog,
+  EventStore,
   FlowState,
   FlowSteps,
   PromptContext,
@@ -23,18 +23,20 @@ const OWN = 'VULZ-ACME-1';
 const OTHER = 'VULZ-ACME-2';
 
 const flowLine = (opts: { root: string; flowId: string; at: number; session?: string }): void => {
-  EventLog.append({
-    dir: join(opts.root, '.agents/local/events'),
-    event: EventLog.build({
-      type: 'flow',
-      summary: `Work of ${opts.flowId}`,
-      actor: NAME,
-      source: 'cli',
-      flowId: opts.flowId,
-      steps: [{ text: `Step of ${opts.flowId}`, done: false }],
-      ...(opts.session === undefined ? {} : { session: opts.session }),
-      now: opts.at,
-    }),
+  EventStore.commit({
+    root: opts.root,
+    events: [
+      EventLog.build({
+        type: 'flow',
+        summary: `Work of ${opts.flowId}`,
+        actor: NAME,
+        source: 'cli',
+        flowId: opts.flowId,
+        steps: [{ text: `Step of ${opts.flowId}`, done: false }],
+        ...(opts.session === undefined ? {} : { session: opts.session }),
+        now: opts.at,
+      }),
+    ],
   });
 };
 
@@ -55,8 +57,7 @@ const project = (): string => {
   return root;
 };
 
-const log = (root: string): IEvent[] =>
-  EventLog.read({ dir: join(root, '.agents/local/events') }).events;
+const log = (root: string): IEvent[] => EventStore.readAll({ root }).events;
 const hook = (opts: {
   root: string;
   session: string;
