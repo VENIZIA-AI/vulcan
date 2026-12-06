@@ -51,34 +51,76 @@ export class GitActivities extends ConstClass {
   static readonly PR_MERGE = 'pr-merge';
 }
 
-/** The database of the event log. */
+/** The database of the event log, shared with the shipping tables: `.agents/local/vulz.db`. */
 export class EventStoreConstants {
-  static readonly FILE = 'events.db';
+  static readonly FILE = 'vulz.db';
   /**
    * The schema version in `PRAGMA user_version` is `MAJOR * MAJOR_STEP` plus the number of migrations applied. A migration
    * that an older writer cannot work with raises `MAJOR`; one that only adds leaves it.
    */
   static readonly MAJOR_STEP = 1000;
   static readonly MAJOR = 0;
+  /** The wait for a lock held by another process; a hook overrides it with `HOOK_BUSY_TIMEOUT_MS`. */
   static readonly BUSY_TIMEOUT_MS = 5000;
+  static readonly HOOK_BUSY_TIMEOUT_MS = 1000;
   /** How long to wait before asking again for the journal mode, which SQLite refuses at once while another process sets it. */
   static readonly RETRY_MS = 20;
+  /** The most bytes of one event line, counted in bytes: `length(line)` would count characters. */
+  static readonly MAX_LINE_BYTES = 65_536;
   /**
-   * One entry per schema version, applied in order; an entry, once released, is never changed. The event is stored whole
-   * as one JSON line, its time in one written form, and every column is read from the line, so the two cannot differ.
-   * `seq` never gives a number again, also after rows are deleted: a reader keeps the last one it has seen.
+   * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
+   * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
+   * user's file holds that table. The event is stored whole as one JSON line, its time in one written form, and every
+   * column is read from the line, so the two cannot differ. `seq` never gives a number again, also after rows are
+   * deleted: a reader keeps the last one it has seen.
    */
   static readonly MIGRATIONS: readonly string[] = [
+    // M1: identity
+    `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+     INSERT INTO meta (key, value) VALUES ('origin', lower(hex(randomblob(8)))), ('fingerprint_key', lower(hex(randomblob(32))));
+     CREATE TABLE project (key TEXT PRIMARY KEY CHECK (length(key) BETWEEN 2 AND 8 AND key NOT GLOB '*[^A-Z0-9]*'),
+       name TEXT NOT NULL, created TEXT NOT NULL) STRICT;
+     CREATE TABLE flow_counter (project TEXT PRIMARY KEY REFERENCES project (key), next INTEGER NOT NULL CHECK (next >= 1)) STRICT;
+     CREATE TABLE flow (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES project (key), num INTEGER,
+       is_temp INTEGER NOT NULL CHECK (is_temp IN (0, 1)), created TEXT NOT NULL,
+       CHECK ((is_temp = 1 AND num IS NULL) OR (is_temp = 0 AND num >= 1))) STRICT;
+     CREATE UNIQUE INDEX flow_project_num ON flow (project, num) WHERE num IS NOT NULL;
+     CREATE TABLE flow_alias (alias TEXT PRIMARY KEY, flow_id TEXT NOT NULL REFERENCES flow (id), created TEXT NOT NULL) STRICT;`,
+    // M2: events
     `CREATE TABLE event (
        seq INTEGER PRIMARY KEY AUTOINCREMENT,
-       line TEXT NOT NULL CHECK (json_type(line) = 'object'),
+       line TEXT NOT NULL CHECK (json_type(line) = 'object' AND json_type(line, '$.id') = 'text'
+         AND length(json_extract(line, '$.id')) BETWEEN 8 AND 64
+         AND length(CAST(line AS BLOB)) <= 65536
+         AND json_extract(line, '$.id') NOT GLOB '*[^A-Za-z0-9-]*'),
        id TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.id')) VIRTUAL,
        ts TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.ts')) VIRTUAL,
        type TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.type')) VIRTUAL,
-       actor TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.actor')) VIRTUAL
+       actor TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.actor')) VIRTUAL,
+       project TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.project')) VIRTUAL,
+       flow_id TEXT GENERATED ALWAYS AS (json_extract(line, '$.flowId')) VIRTUAL
      ) STRICT;
-     CREATE UNIQUE INDEX event_id ON event (id);
-     CREATE INDEX event_ts ON event (ts);`,
+     CREATE UNIQUE INDEX event_project_id ON event (project, id);
+     CREATE INDEX event_ts ON event (ts);
+     CREATE INDEX event_project_ts ON event (project, ts);
+     CREATE INDEX event_flow ON event (flow_id, ts);`,
+    // M3: shipping (the outbox is the event table plus one cursor per transport)
+    `CREATE TABLE ship_cursor (transport TEXT PRIMARY KEY CHECK (transport IN ('parent', 'http', 'tcp', 'udp')),
+       destination TEXT NOT NULL, acked_seq INTEGER NOT NULL DEFAULT 0 CHECK (acked_seq >= 0),
+       tries INTEGER NOT NULL DEFAULT 0, next_try_ms INTEGER, last_error TEXT, halted_fingerprint TEXT,
+       bound_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+     CREATE TABLE ship_dead (transport TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT NOT NULL, line TEXT NOT NULL,
+       reason TEXT NOT NULL CHECK (reason IN ('bad_event', 'scope', 'too_big')), ts TEXT NOT NULL,
+       PRIMARY KEY (transport, seq)) STRICT;
+     CREATE TABLE ship_loss (crossed_ms INTEGER NOT NULL, transport TEXT NOT NULL, from_seq INTEGER NOT NULL,
+       to_seq INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (crossed_ms, transport)) STRICT;
+     CREATE TABLE shipper_lock (transport TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL,
+       beat_ms INTEGER NOT NULL) STRICT;`,
+    // M4: the token meter and the session marks
+    `CREATE TABLE usage_cursor (ref TEXT PRIMARY KEY, offset INTEGER NOT NULL CHECK (offset >= 0), message TEXT,
+       ts TEXT NOT NULL) STRICT;
+     CREATE TABLE session_mark (folder TEXT NOT NULL, actor TEXT NOT NULL, at_ms INTEGER NOT NULL,
+       PRIMARY KEY (folder, actor)) STRICT;`,
   ];
 
   static readonly VERSION =

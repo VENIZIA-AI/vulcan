@@ -1,82 +1,76 @@
 import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead } from './common/index.ts';
 import { EventLog } from './log.ts';
 
+export interface IEventStoreOptions {
+  /** The project root; the database is `<root>/.agents/local/vulz.db`. */
+  root: string;
+  /** Open an existing file and never migrate it: a missing file or a newer MAJOR throws. */
+  readonly?: true;
+  /** A hook: the short busy timeout, and no checkpoint inside the connection. */
+  hook?: true;
+  busyTimeoutMs?: number;
+}
+
+/** Where a transcript was read to, written in the same transaction as the usage events it produced. */
+export interface IUsageCursor {
+  ref: string;
+  offset: number;
+  message?: string;
+}
+
 /**
  * The event log in a SQLite database that several processes write at once (WAL: many readers, one writer at a time). The
- * file must be on a local disk. An event is appended and read back in the shape `EventLog` builds and parses.
+ * file must be on a local disk. An event is appended and read back in the shape `EventLog` builds and parses; the project,
+ * flow numbers, session marks and the usage cursor live in the same file.
  */
-export class EventStore {
-  /**
-   * Adds the events in one transaction and returns how many were new: an id that is already there is left as it is, and
-   * an event whose time cannot be read is left out.
-   */
-  static append(opts: { file: string; events: IEvent[] }): number {
-    mkdirSync(dirname(opts.file), { recursive: true });
+export class EventStore implements Disposable {
+  private constructor(private readonly db: Database) {}
 
-    const db = EventStore.open({ file: opts.file });
+  /** The path of the database of a project. */
+  static fileOf(opts: { root: string }): string {
+    return join(opts.root, '.agents', 'local', EventStoreConstants.FILE);
+  }
+
+  /** Whether the project has a database yet. */
+  static exists(opts: { root: string }): boolean {
+    return existsSync(EventStore.fileOf(opts));
+  }
+
+  /**
+   * The database, made and brought to this version's schema unless `readonly`; throws for one a newer vulcan wrote, and
+   * for a read-only open of a file that is not there.
+   */
+  static open(opts: IEventStoreOptions): EventStore {
+    const file = EventStore.fileOf(opts);
+
+    if (opts.readonly === true && !existsSync(file)) {
+      throw VulcanError.of({ message: `${file} does not exist` });
+    }
+
+    if (opts.readonly !== true) {
+      mkdirSync(dirname(file), { recursive: true });
+    }
+
+    const db = opts.readonly === true ? new Database(file, { readonly: true }) : new Database(file);
 
     try {
-      const insert = db.prepare('INSERT INTO event (line) VALUES (?) ON CONFLICT (id) DO NOTHING');
-      const all = db.transaction((events: IEvent[]) =>
-        events.reduce((count, event) => {
-          const time = Date.parse(event.ts);
+      const timeout =
+        opts.busyTimeoutMs ??
+        (opts.hook === true
+          ? EventStoreConstants.HOOK_BUSY_TIMEOUT_MS
+          : EventStoreConstants.BUSY_TIMEOUT_MS);
 
-          if (Number.isNaN(time)) {
-            return count;
-          }
+      db.run(`PRAGMA busy_timeout = ${timeout}`);
 
-          // One written form of a time, so that the order of the text is the order of the moments.
-          const line = JSON.stringify({ ...event, ts: new Date(time).toISOString() });
-
-          return count + insert.run(line).changes;
-        }, 0),
-      );
-
-      try {
-        return all.immediate(opts.events);
-      } finally {
-        insert.finalize();
+      if (opts.readonly !== true) {
+        db.run('PRAGMA synchronous = NORMAL');
       }
-    } finally {
-      db.close();
-    }
-  }
 
-  /**
-   * Every event at or after `since` (milliseconds), oldest first, events of one moment in the order they were written.
-   * A row that is not an event is counted and skipped. With no database there are no events, and none is made.
-   */
-  static read(opts: { file: string; since?: number }): IEventRead {
-    if (!existsSync(opts.file)) {
-      return { events: [], skipped: 0 };
-    }
-
-    const db = EventStore.open({ file: opts.file });
-
-    try {
-      const rows = db
-        .query<{ line: string }, [string]>('SELECT line FROM event WHERE ts >= ? ORDER BY ts, seq')
-        .all(opts.since === undefined ? '' : new Date(opts.since).toISOString());
-      const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
-
-      return { events, skipped: rows.length - events.length };
-    } finally {
-      db.close();
-    }
-  }
-
-  /** The database, made and brought to this version's schema when it needs it; throws for one a newer vulcan broke. */
-  private static open(opts: { file: string }): Database {
-    const db = new Database(opts.file);
-
-    try {
-      db.run(`PRAGMA busy_timeout = ${EventStoreConstants.BUSY_TIMEOUT_MS}`);
-      db.run('PRAGMA synchronous = NORMAL');
       // Set by every version: an older vulcan writes to tables a newer one added references to.
       db.run('PRAGMA foreign_keys = ON');
 
@@ -84,19 +78,196 @@ export class EventStore {
 
       if (Math.floor(version / EventStoreConstants.MAJOR_STEP) > EventStoreConstants.MAJOR) {
         throw VulcanError.of({
-          message: `${opts.file} was written by a newer vulcan (schema ${version}): upgrade @venizia/vulcan here`,
+          message: `${file} was written by a newer vulcan (schema ${version}): upgrade @venizia/vulcan here`,
         });
       }
 
-      if (version < EventStoreConstants.VERSION) {
-        EventStore.migrate({ db });
+      if (opts.readonly !== true) {
+        if (version < EventStoreConstants.VERSION) {
+          EventStore.migrate({ db });
+        }
+
+        if (opts.hook === true) {
+          // The commit that crosses the threshold would run the checkpoint's fsyncs inside a hook.
+          db.run('PRAGMA wal_autocheckpoint = 0');
+        }
       }
 
-      return db;
+      return new EventStore(db);
     } catch (error) {
       db.close();
       throw error;
     }
+  }
+
+  /**
+   * Adds the events in one transaction and returns how many were new: an event whose `(project, id)` is already there is
+   * left as it is, and one whose time cannot be read is left out. The line carries `project` after `id` and `ts`. With a
+   * `cursor` the usage position is saved in the same transaction, so a kill between the two leaves neither.
+   */
+  append(opts: { project: string; events: IEvent[]; cursor?: IUsageCursor }): number {
+    const insert = this.db.prepare(
+      'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
+    );
+    const all = this.db.transaction((events: IEvent[]) => {
+      const count = events.reduce((total, event) => {
+        const time = Date.parse(event.ts);
+
+        if (Number.isNaN(time)) {
+          return total;
+        }
+
+        // One written form of a time, so that the order of the text is the order of the moments.
+        const { id, ts: _ts, ...rest } = event;
+        const line = JSON.stringify({
+          id,
+          ts: new Date(time).toISOString(),
+          project: opts.project,
+          ...rest,
+        });
+
+        return total + insert.run(line).changes;
+      }, 0);
+
+      if (opts.cursor !== undefined) {
+        this.db
+          .prepare(
+            'INSERT INTO usage_cursor (ref, offset, message, ts) VALUES (?, ?, ?, ?) ON CONFLICT (ref) DO UPDATE SET offset = excluded.offset, message = excluded.message, ts = excluded.ts',
+          )
+          .run(
+            opts.cursor.ref,
+            opts.cursor.offset,
+            opts.cursor.message ?? null,
+            new Date().toISOString(),
+          );
+      }
+
+      return count;
+    });
+
+    try {
+      return all.immediate(opts.events);
+    } finally {
+      insert.finalize();
+    }
+  }
+
+  /**
+   * Every event at or after `since` (milliseconds), oldest first, events of one moment in the order they were written;
+   * with `project` only that project's. A row that is not an event is counted and skipped.
+   */
+  read(opts: { since?: number; project?: string }): IEventRead {
+    const from = opts.since === undefined ? '' : new Date(opts.since).toISOString();
+    const rows =
+      opts.project === undefined
+        ? this.db
+            .query<{ line: string }, [string]>(
+              'SELECT line FROM event WHERE ts >= ? ORDER BY ts, seq',
+            )
+            .all(from)
+        : this.db
+            .query<{ line: string }, [string, string]>(
+              'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, seq',
+            )
+            .all(from, opts.project);
+    const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
+
+    return { events, skipped: rows.length - events.length };
+  }
+
+  /**
+   * Gives out the next flow number of a project, `VULZ-<key>-<n>`. `seed` is the highest number the project already used
+   * (read by the caller before this call, from the files an older vulcan wrote); the counter starts above it and never
+   * goes down. The counter, the flow row and the project row are one immediate transaction at `synchronous = FULL`: a
+   * power loss with NORMAL could roll the counter back and give a number out twice.
+   */
+  flowNext(opts: { project: string; seed: number; name?: string }): string {
+    const now = new Date().toISOString();
+
+    this.db.run('PRAGMA synchronous = FULL');
+
+    try {
+      return this.db
+        .transaction(() => {
+          this.db
+            .prepare(
+              'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name',
+            )
+            .run(opts.project, opts.name ?? opts.project, now);
+          this.db
+            .prepare(
+              'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO UPDATE SET next = max(next, excluded.next)',
+            )
+            .run(opts.project, Math.max(0, opts.seed) + 1);
+
+          const taken = this.db
+            .query<{ number: number }, [string]>(
+              'UPDATE flow_counter SET next = next + 1 WHERE project = ? RETURNING next - 1 AS number',
+            )
+            .get(opts.project);
+
+          if (taken === null) {
+            throw VulcanError.of({ message: `no flow counter for ${opts.project}` });
+          }
+
+          const id = `VULZ-${opts.project}-${taken.number}`;
+
+          this.db
+            .prepare('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
+            .run(id, opts.project, taken.number, now);
+
+          return id;
+        })
+        .immediate();
+    } finally {
+      this.db.run('PRAGMA synchronous = NORMAL');
+    }
+  }
+
+  /** The moment (milliseconds) `actor` last wrote a mark for `folder`, if it did. */
+  markRead(opts: { folder: string; actor: string }): number | undefined {
+    return (
+      this.db
+        .query<{ at: number }, [string, string]>(
+          'SELECT at_ms AS at FROM session_mark WHERE folder = ? AND actor = ?',
+        )
+        .get(opts.folder, opts.actor)?.at ?? undefined
+    );
+  }
+
+  /** Records the mark and drops those older than `keepMs`, in one transaction. */
+  markWrite(opts: { folder: string; actor: string; now: number; keepMs: number }): void {
+    this.db
+      .transaction(() => {
+        this.db
+          .prepare(
+            'INSERT INTO session_mark (folder, actor, at_ms) VALUES (?, ?, ?) ON CONFLICT (folder, actor) DO UPDATE SET at_ms = excluded.at_ms',
+          )
+          .run(opts.folder, opts.actor, opts.now);
+        this.db.prepare('DELETE FROM session_mark WHERE at_ms < ?').run(opts.now - opts.keepMs);
+      })
+      .immediate();
+  }
+
+  /** Where the transcript `ref` was read to; none means it was never read. */
+  usageOffset(opts: { ref: string }): { offset: number; message?: string } | undefined {
+    const row = this.db
+      .query<{ offset: number; message: string | null }, [string]>(
+        'SELECT offset, message FROM usage_cursor WHERE ref = ?',
+      )
+      .get(opts.ref);
+
+    return row === null
+      ? undefined
+      : { offset: row.offset, ...(row.message === null ? {} : { message: row.message }) };
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 
   private static migrate(opts: { db: Database }): void {
