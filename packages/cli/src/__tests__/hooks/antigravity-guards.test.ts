@@ -62,13 +62,16 @@ const run = (opts: { stdin: string; root: string; env?: Record<string, string> }
  * `Path` of a file tool.
  */
 const recorded = (opts: { name: keyof typeof payloads; root: string; path?: string }): string => {
-  const payload = JSON.parse(JSON.stringify(payloads[opts.name]).replaceAll('__ROOT__', opts.root));
+  const base = payloads[opts.name];
+  const withPath =
+    opts.path === undefined
+      ? base
+      : {
+          ...base,
+          toolCall: { ...base.toolCall, args: { ...base.toolCall.args, Path: opts.path } },
+        };
 
-  if (opts.path !== undefined) {
-    payload.toolCall.args.Path = opts.path;
-  }
-
-  return JSON.stringify(payload);
+  return JSON.stringify(withPath).replaceAll('__ROOT__', opts.root);
 };
 
 const command = (opts: { root: string; text: string }) =>
@@ -133,7 +136,12 @@ describe('the Antigravity hook command runs the real guards', () => {
     const outside = '/var/tmp/vulcan-guard-probe-never-created';
     const manifest = join(root, GUARD_MANIFEST_FILE);
 
-    for (const name of ['write_file', 'edit_file'] as const) {
+    for (const name of [
+      'write_file',
+      'write_file_overwrite',
+      'edit_file',
+      'edit_file_edits',
+    ] as const) {
       const away = run({ root, stdin: recorded({ name, root, path: outside }) });
       const policy = run({ root, stdin: recorded({ name, root, path: manifest }) });
       const inside = run({ root, stdin: recorded({ name, root }) });
@@ -143,6 +151,51 @@ describe('the Antigravity hook command runs the real guards', () => {
       expect(policy.answer.decision, name).toBe('deny');
       expect(inside.answer, name).toEqual({ decision: 'allow' });
     }
+  });
+
+  test('a covered tool whose path or command cannot be read asks, and denies where every ask is held', () => {
+    const root = installedProject();
+    const held = installedProject({
+      files: {
+        [GUARD_MANIFEST_FILE]: guardManifest({ guard: { asks: 'deny' } }),
+        '.configs/vulcan.config.mts': DENY_OUTSIDE_CONFIG,
+      },
+    });
+    const cases = [
+      { name: 'write_file', args: { Content: 'x' } },
+      { name: 'edit_file', args: { Edits: [] } },
+      { name: 'write_file', args: { Path: '', Content: 'x' } },
+      { name: 'write_file', args: { Path: 7 } },
+      { name: 'run_command', args: { WaitMsBeforeAsync: 5000 } },
+    ];
+
+    for (const item of cases) {
+      const result = run({ root, stdin: eventOf({ root, name: item.name, args: item.args }) });
+
+      expect(result.answer.decision, JSON.stringify(item)).toBe('ask');
+      expect(result.answer.reason, JSON.stringify(item)).toContain('could not read');
+    }
+
+    expect(
+      run({ root: held, stdin: eventOf({ root: held, name: 'write_file', args: {} }) }).answer
+        .decision,
+    ).toBe('deny');
+  });
+
+  test('the project comes from workspacePaths, not from where the hook runs', () => {
+    const root = installedProject();
+    const elsewhere = installedProject();
+    const result = SpawnUtility.spawnSyncBounded({
+      cmd: [process.execPath, SCRIPT],
+      cwd: elsewhere,
+      stdin: new Blob([
+        recorded({ name: 'write_file', root, path: '/var/tmp/vulcan-guard-probe-never-created' }),
+      ]),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    expect(JSON.parse(result.stdout.toString()).decision).toBe('ask');
   });
 
   test('a read_file outside the project and the recorded shell call are not guarded as writes', () => {

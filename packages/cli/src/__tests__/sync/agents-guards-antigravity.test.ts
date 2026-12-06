@@ -44,6 +44,17 @@ describe('the guard hook of Antigravity', () => {
     expect(sync({ root, agents: 'antigravity' }).stderr).toContain(`unchanged ${HOOKS}`);
   });
 
+  test('an entry that makes agy ignore the file does not stop sync writing ours, and the line names it', () => {
+    const bad = { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [] }] } };
+    const root = createProject({ files: { ...PROJECT, [HOOKS]: JSON.stringify(bad) } });
+    const result = sync({ root, agents: 'antigravity' });
+
+    expect(result.code).toBe(0);
+    expect(Object.keys(hooksOf({ root }))).toEqual(['my-start', GUARD_HOOK_NAME]);
+    expect(result.stderr).toContain('agy ignores this whole file until it is mended');
+    expect(result.stderr).toContain('SessionStart[0]');
+  });
+
   test('a hooks file that is not JSON is left alone and the line says so', () => {
     const root = createProject({ files: { ...PROJECT, [HOOKS]: '{ not json' } });
     const result = sync({ root, agents: 'antigravity' });

@@ -615,9 +615,15 @@ describe('doctor: apps', () => {
 });
 
 describe('doctor: agent-hooks', () => {
-  const hooks = (value: unknown): Record<string, string> => ({
+  const hooks = (opts: {
+    value: Record<string, unknown>;
+    agents?: string[];
+  }): Record<string, string> => ({
     ...CONFORMANT,
-    '.agents/hooks.json': JSON.stringify(value),
+    '.agents/local/profile.json': LocalChoice.render({
+      agents: opts.agents ?? ['claude', 'antigravity'],
+    }),
+    '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
   });
 
   const found = async (files: Record<string, string>) => {
@@ -630,7 +636,7 @@ describe('doctor: agent-hooks', () => {
 
   test('a SessionStart written as a matcher group, which makes agy ignore the whole file, is a violation naming it', async () => {
     const result = await found(
-      hooks({ 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } }),
+      hooks({ value: { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } } }),
     );
 
     expect(result).toHaveLength(1);
@@ -641,11 +647,20 @@ describe('doctor: agent-hooks', () => {
   });
 
   test('a flat SessionStart and Stop, a file that is not there and an empty object are clean', async () => {
-    const flat = await found(hooks({ ok: { SessionStart: [COMMAND], Stop: [COMMAND] } }));
+    const flat = await found(
+      hooks({ value: { ok: { SessionStart: [COMMAND], Stop: [COMMAND] } } }),
+    );
     const none = await found(CONFORMANT);
-    const empty = await found(hooks({}));
+    const empty = await found(hooks({ value: {} }));
 
     expect([flat, none, empty]).toEqual([[], [], []]);
+  });
+
+  test('a project that does not use Antigravity is not told about its hooks file', async () => {
+    const bad = { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } };
+
+    const result2 = await found(hooks({ value: bad, agents: ['claude'] }));
+    expect(result2).toEqual([]);
   });
 });
 

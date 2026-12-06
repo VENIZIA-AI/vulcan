@@ -1,8 +1,7 @@
 import { join, relative } from 'node:path';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
-import { AgentConstants } from '../agents/common/index.ts';
-import { GuardHook } from '../agents/index.ts';
-import { AgentSelection, LocalChoice } from '../agents/index.ts';
+import { AgentConstants, AgentGuardKinds } from '../agents/common/index.ts';
+import { AgentSelection, AgentTable, GuardHook, LocalChoice } from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
 import { AgentFiles, AgentsBlockPlan, SyncPlanner, SyncStatuses } from '../sync/index.ts';
@@ -53,17 +52,29 @@ export class CloneChecks {
   }
 
   /**
-   * `.agents/hooks.json`: an entry Antigravity cannot read makes it ignore the whole file, our guard entry with it and without a word.
-   * Only what was seen in a real run is checked (`GuardHook.problems`).
+   * The Antigravity hooks file, when Antigravity is in use and holds our entry: an entry agy cannot read makes it ignore the whole file, ours with it
+   * and without a word. Only what was seen in a real run is checked (`GuardHook.problems`).
    */
   static checkAgentHooks(opts: ICheckContext): IViolation[] {
-    const file = join(opts.root, AgentConstants.ANTIGRAVITY_HOOKS_FILE);
-    const text = ProjectFileReader.text({ file });
+    const antigravity = AgentTable.read().find(
+      (entry) => entry.guards?.kind === AgentGuardKinds.HOOKS_JSON,
+    );
+    const agents = AgentSelection.resolveQuietly({
+      root: opts.root,
+      configAgents: opts.config.agents,
+    });
+
+    if (antigravity?.guards == null || !agents.includes(antigravity.id)) {
+      return [];
+    }
+
+    const file = antigravity.guards.path;
+    const text = ProjectFileReader.text({ file: join(opts.root, file) });
 
     return GuardHook.problems({ text }).map((message) =>
       Violations.createViolation({
         check: DoctorChecks.AGENT_HOOKS,
-        file: AgentConstants.ANTIGRAVITY_HOOKS_FILE,
+        file,
         message: `Antigravity ignores this whole file, so the VULCAN guards do not run: ${message}`,
       }),
     );

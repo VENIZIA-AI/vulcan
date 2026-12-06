@@ -7,6 +7,9 @@ const parse = (text: string): Record<string, unknown> => JSON.parse(text);
 const BAD_SESSION_START = {
   'my-start': { SessionStart: [{ matcher: '.*', hooks: [{ type: 'command', command: 'true' }] }] },
 };
+/** The file as sync leaves it: the entry of VULCAN is in it, and problems are only reported then. */
+const withOwn = (hooks: Record<string, unknown>): string =>
+  JSON.stringify({ ...hooks, [GUARD_HOOK_NAME]: {} });
 const FLAT_SESSION_START = {
   'my-start': {
     SessionStart: [{ type: 'command', command: 'true' }],
@@ -16,7 +19,7 @@ const FLAT_SESSION_START = {
 
 describe('a hooks file Antigravity would ignore as a whole', () => {
   test('problems names the entry and the event of a SessionStart or Stop that is not a command hook', () => {
-    const problems = GuardHook.problems({ text: JSON.stringify(BAD_SESSION_START) });
+    const problems = GuardHook.problems({ text: withOwn(BAD_SESSION_START) });
 
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('"my-start"');
@@ -24,7 +27,7 @@ describe('a hooks file Antigravity would ignore as a whole', () => {
     expect(problems[0]).toContain("must specify 'command'");
     expect(
       GuardHook.problems({
-        text: JSON.stringify({
+        text: withOwn({
           'my-stop': {
             Stop: [
               { matcher: '.*', hooks: [] },
@@ -37,7 +40,7 @@ describe('a hooks file Antigravity would ignore as a whole', () => {
   });
 
   test('a flat SessionStart and Stop, a PreToolUse group, an empty or unreadable file have no problem', () => {
-    expect(GuardHook.problems({ text: JSON.stringify(FLAT_SESSION_START) })).toEqual([]);
+    expect(GuardHook.problems({ text: withOwn(FLAT_SESSION_START) })).toEqual([]);
 
     const own = GuardHook.merge({ text: undefined });
 
@@ -46,12 +49,23 @@ describe('a hooks file Antigravity would ignore as a whole', () => {
     expect(GuardHook.problems({ text: '{ not json' })).toEqual([]);
   });
 
-  test('merge refuses to write beside an entry that makes agy ignore the file, and says which', () => {
+  test('merge writes the entry beside one that makes agy ignore the file, and reports which', () => {
     const merged = GuardHook.merge({ text: JSON.stringify(BAD_SESSION_START) });
 
-    expect(merged.ok).toBe(false);
-    expect(!merged.ok && merged.reason).toContain('SessionStart[0]');
-    expect(GuardHook.merge({ text: JSON.stringify(FLAT_SESSION_START) }).ok).toBe(true);
+    expect(merged.ok && merged.changed).toBe(true);
+    expect(merged.ok && merged.problems.join()).toContain('SessionStart[0]');
+    expect(merged.ok && Object.keys(parse(merged.text))).toContain(GUARD_HOOK_NAME);
+
+    const clean = GuardHook.merge({ text: JSON.stringify(FLAT_SESSION_START) });
+
+    expect(clean.ok && clean.problems).toEqual([]);
+  });
+
+  test('an empty command is a problem, and a file without the entry of VULCAN reports none', () => {
+    const empty = { 'my-start': { Stop: [{ type: 'command', command: '' }] } };
+
+    expect(GuardHook.problems({ text: JSON.stringify(empty) })).toEqual([]);
+    expect(GuardHook.problems({ text: withOwn(empty) })).toHaveLength(1);
   });
 
   test('a broken entry under the key of VULCAN is replaced, not refused', () => {

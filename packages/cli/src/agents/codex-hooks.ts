@@ -104,7 +104,7 @@ const parseFile = (opts: { text: string | undefined }): IParsedFile | { reason: 
 };
 
 type TCodexHooksMerge =
-  | { ok: true; changed: boolean; text: string }
+  | { ok: true; changed: boolean; text: string; problems: string[] }
   | { ok: false; reason: string };
 
 export class CodexHooks {
@@ -130,6 +130,7 @@ export class CodexHooks {
     return {
       ok: true,
       changed,
+      problems: [],
       text: `${JSON.stringify({ ...parsed.file, hooks: { ...parsed.hooks, PreToolUse: entries } }, null, 2)}\n`,
     };
   }
