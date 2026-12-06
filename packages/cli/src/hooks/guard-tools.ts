@@ -23,10 +23,11 @@ export class AntigravityTools {
 
   /**
    * Tools seen in a payload (agy 1.5.25) that write nothing themselves, whatever their arguments. `manage_task`, `schedule`, `define_subagent`,
-   * `manage_subagents`, `ask_question`, `update_steps`, `search_web` and `enter_plan_mode` were never seen in a payload, so they are not here.
+   * `manage_subagents`, `ask_question`, `update_steps` and `search_web` were never seen in a payload, so they are not here.
    */
   static readonly SAFE: ReadonlySet<string> = new Set([
     'read_file',
+    'enter_plan_mode',
     'exit_plan_mode',
     AntigravityTools.SEND_MESSAGE,
     'post_message',
