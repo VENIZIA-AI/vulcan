@@ -12,7 +12,7 @@ export interface IProjectCommandCheck {
 }
 
 /** What the project adds to the guards: the manifest's `guard` block, compiled. */
-interface IGuardPolicy {
+export interface IGuardPolicy {
   commands: IProjectCommandCheck[];
   askPush: string[];
   /** `guard.outside`: what guard-outside does with a write outside the project; the strictest of `VULCAN_GUARD_OUTSIDE` and the manifest, `ask` when neither says `deny`. */
