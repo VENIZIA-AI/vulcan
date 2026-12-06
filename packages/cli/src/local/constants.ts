@@ -52,6 +52,10 @@ export class LocalConstants {
     'profile.json',
     'vulcan.manifest.json',
     'auto-clean.json',
+    // The event store (SQLite in WAL mode keeps the two side files while it is open).
+    'vulz.db',
+    'vulz.db-wal',
+    'vulz.db-shm',
     '.gitkeep',
   ]);
 

@@ -106,6 +106,8 @@ export class ProjectLayout {
       removedWhen: 'the release ships',
       onDemand: true,
     },
+    // Credentials a transport resolves by reference; an agent never reads or writes them.
+    { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
 
   /** What the scaffolded lint configs run; optional peers of dev-configs, so bun never installs them alone. */

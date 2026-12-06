@@ -28,6 +28,8 @@ description: What lives in .agents, which parts git tracks, which parts are loca
     ├── agents/                         one agent's own state: notes, staged copies, scratch that outlives a session (on demand)
     ├── events/                         the agent event log (on demand)
     ├── release-candidates/             builds made to test a release (on demand)
+    ├── secrets/                        credentials a transport reads by reference; no agent reads or writes it (on demand)
+    ├── vulz.db                         the event store; vulz.db-wal and vulz.db-shm are its side files (on demand)
     ├── profile.json                    how you like to work (vulcan profile)
     ├── vulcan.manifest.json            the resolved project, written by sync
     └── auto-clean.json                 when the automatic clean last ran, and what it removed
@@ -37,7 +39,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
 
 `vulcan project init` puts `.agents/plans`, `.agents/local/`, `.agents/tmp/`, `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, and the secret patterns (`**/.env`, `**/.env.*`, with `!**/.env.example` kept) in `.gitignore`. When `.gitignore` already has a `.env` rule, init skips the secret patterns.
 
-`sync` makes the scratch folder and `worktrees/`, `clones/`, `cache/`, `reports/` and `prototypes/` under `local/`, and writes the local manifest. It never creates `local/tmp/`, `agents/`, `events/` or `release-candidates/`.
+`sync` makes the scratch folder and `worktrees/`, `clones/`, `cache/`, `reports/` and `prototypes/` under `local/`, and writes the local manifest. It never creates `local/tmp/`, `agents/`, `events/`, `release-candidates/` or `secrets/`.
 
 ## What is tracked
 
@@ -72,6 +74,7 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `agents/` | on first write | You delete it | No `clean` flag names it |
 | `events/` | on first write | You delete it, or the automatic clean takes the day files past its limits | `vulcan project clean --events` (day files past the limits) |
 | `release-candidates/` | on first write | The release ships | `vulcan project clean --release-candidates`, tagged versions only |
+| `secrets/` | on first write | You delete it | No `clean` flag names it |
 
 The scratch folder has no row here. Clean covers the configured scratch folder (`.agents/tmp` by default) and the old `local/tmp/`. Use a folder that holds only scratch. Clean keeps an entry changed in the last day unless you add `--include-fresh`; the same holds for a clone younger than 14 days.
 
