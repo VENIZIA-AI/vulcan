@@ -66,7 +66,7 @@ describe('events in the config', () => {
     const result = parse({ log: true });
 
     expect(result.success).toBe(false);
-    expect(JSON.stringify(result.error?.issues)).toContain('hooks: { use: true }');
+    expect(JSON.stringify(result.error?.issues)).toContain('hooks: { use: <the same value> }');
     expect(JSON.stringify(result.error?.issues)).toContain('events-use');
   });
 
