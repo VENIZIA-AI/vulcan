@@ -1,5 +1,5 @@
 import type { TConstValue } from '../../common/index.ts';
-import type { IBoardAgent, IBoardDecision, IBoardFlow } from '../../events/fold/types.ts';
+import type { IFlowAgent, IFlowDecision, IFoldedFlow } from '../../events/fold/types.ts';
 import type {
   AutoStartOutcomes,
   BoardRoutes,
@@ -44,9 +44,9 @@ export interface IBoardData {
   live?: { stream: string };
   generatedAt: string;
   since: string;
-  flows: IBoardFlow[];
-  decisions: Record<string, IBoardDecision>;
-  agents: Record<string, IBoardAgent>;
+  flows: IFoldedFlow[];
+  decisions: Record<string, IFlowDecision>;
+  agents: Record<string, IFlowAgent>;
   /** What each source gave, in words: `event log: 12 lines`, `github: skipped, gh is not installed`. */
   sources: string[];
 }

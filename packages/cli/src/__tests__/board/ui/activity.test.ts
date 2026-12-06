@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { IBoardData } from '../../../board/common/index.ts';
-import { BoardFold } from '../../../events/fold/fold.ts';
+import { FlowFold } from '../../../events/fold/fold.ts';
 import { BoardLanguages } from '../../../board/ui/common/constants.ts';
 import type { TBoardViewEvent } from '../../../board/ui/common/types.ts';
 import { BoardI18n } from '../../../board/ui/i18n/translate.ts';
@@ -32,7 +32,7 @@ const usage = EventLog.build({
 
 describe('an agent card: state and latest from the newest line of any type', () => {
   test('a usage line hours after the last summary makes the agent working now, with the usage as its latest', () => {
-    const { agents } = BoardFold.fromLog({ events: [commit, usage] });
+    const { agents } = FlowFold.fromLog({ events: [commit, usage] });
 
     expect(agents['api-lead']).toMatchObject({
       state: 'working',
@@ -53,11 +53,11 @@ describe('an agent card: state and latest from the newest line of any type', () 
       ref: 'to:web-lead',
     });
 
-    expect(BoardFold.fromLog({ events: [commit, stop] }).agents['api-lead'].latest).toMatchObject({
+    expect(FlowFold.fromLog({ events: [commit, stop] }).agents['api-lead'].latest).toMatchObject({
       type: 'subagent-stop',
       summary: 'Explore',
     });
-    expect(BoardFold.fromLog({ events: [commit, stop, sent] }).agents['api-lead']).toMatchObject({
+    expect(FlowFold.fromLog({ events: [commit, stop, sent] }).agents['api-lead']).toMatchObject({
       checkedAt: sent.ts,
       latest: { type: 'msg-sent', peer: 'web-lead', summary: 'ready for review' },
     });
@@ -72,7 +72,7 @@ describe('an agent card: state and latest from the newest line of any type', () 
       summary: 'idle_prompt',
     });
 
-    expect(BoardFold.fromLog({ events: [commit, prompt] }).agents['api-lead']).toMatchObject({
+    expect(FlowFold.fromLog({ events: [commit, prompt] }).agents['api-lead']).toMatchObject({
       checkedAt: commit.ts,
       latest: { type: 'commit' },
     });
@@ -105,7 +105,7 @@ describe('a message not replied yet: delivered when the receiver logged it', () 
     id: 's',
     flowId: 'F-1',
     ts: commit.ts,
-    kind: 'msg',
+    action: 'msg',
     actor: 'web-lead',
     to: 'api-lead',
     summary: 'ready?',
@@ -153,8 +153,8 @@ describe('a message shows once on the agents pane, under its sender', () => {
       summary: 'design review at 3 pm',
       ref: 'to:api-lead',
     });
-    const log = BoardFold.fromLog({ events: [commit, sent] });
-    const { flows } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+    const log = FlowFold.fromLog({ events: [commit, sent] });
+    const { flows } = FlowFold.fold({ events: log.events, owner: 'Ana' });
     const data: IBoardData = {
       title: 't',
       owner: 'Ana',

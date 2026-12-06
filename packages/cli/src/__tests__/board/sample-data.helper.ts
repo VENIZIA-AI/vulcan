@@ -1,13 +1,13 @@
 import type { IBoardData } from '../../board/common/index.ts';
-import { BoardFold } from '../../events/fold/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { sampleLines } from './log-lines.helper.ts';
 
 /** The data of the sample day, with the ids made from the times so that nothing changes between runs. */
 export const sampleData = (opts: { base?: number } = {}): IBoardData => {
-  const log = BoardFold.fromLog({ events: sampleLines(opts) });
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
-  const idOf = (event: { flowId: string; ts: string; kind: string }): string =>
-    `${event.flowId}:${event.ts}:${event.kind}`;
+  const log = FlowFold.fromLog({ events: sampleLines(opts) });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
+  const idOf = (event: { flowId: string; ts: string; action: string }): string =>
+    `${event.flowId}:${event.ts}:${event.action}`;
 
   return {
     title: 'Acme Board',

@@ -8,8 +8,8 @@ import { FlowId } from '../flow-id.ts';
 import { FlowItems } from '../flow-items.ts';
 import { EventLog } from '../log.ts';
 import { EventText } from '../text.ts';
-import type { IBoardEvent, IBoardFlow } from './types.ts';
-import { BoardFold } from './fold.ts';
+import type { IFlowEvent, IFoldedFlow } from './types.ts';
+import { FlowFold } from './fold.ts';
 
 /** An older line not yet cleaned: only what puts it in its group and its place is read from it. */
 interface ILine {
@@ -194,15 +194,15 @@ export class StatedLines {
     owner: string;
     key?: string;
     /** The lines of the code host, read since `since`. */
-    host?: IBoardEvent[];
-  }): ReturnType<typeof BoardFold.fold> &
-    Pick<ReturnType<typeof BoardFold.fromLog>, 'agents' | 'tokens'> {
+    host?: IFlowEvent[];
+  }): ReturnType<typeof FlowFold.fold> &
+    Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens'> {
     const canon = (id: string): string => FlowId.canon({ id, key: opts.key });
-    const recent = BoardFold.fromLog({
+    const recent = FlowFold.fromLog({
       events: opts.events.filter((event) => Date.parse(event.ts) >= opts.since),
     });
-    const all = BoardFold.fromLog({ events: opts.events });
-    const { flows, decisions } = BoardFold.fold({
+    const all = FlowFold.fromLog({ events: opts.events });
+    const { flows, decisions } = FlowFold.fold({
       events: [...all.events, ...(opts.host ?? [])].map((event) => ({
         ...event,
         flowId: canon(event.flowId),
@@ -213,7 +213,7 @@ export class StatedLines {
     const moving = new Set(
       [...recent.events, ...(opts.host ?? [])].map((event) => canon(event.flowId)),
     );
-    const isShown = (flow: IBoardFlow): boolean =>
+    const isShown = (flow: IFoldedFlow): boolean =>
       flow.said === undefined || !flow.closed || moving.has(flow.id);
 
     return {

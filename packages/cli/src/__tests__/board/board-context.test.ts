@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../events/fold/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardPage } from '../../board/page.ts';
 import type { IBoardData } from '../../board/common/index.ts';
 import { BrowserPage } from '../visualize/browser.helper.ts';
@@ -132,8 +132,8 @@ const data = (): IBoardData => {
       summary: 'Only a bare title',
     }),
   ];
-  const log = BoardFold.fromLog({ events: lines });
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+  const log = FlowFold.fromLog({ events: lines });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
 
   return {
     title: 'Acme Board',

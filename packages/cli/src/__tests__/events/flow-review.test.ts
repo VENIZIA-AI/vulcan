@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { BoardFold } from '../../events/fold/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardWork } from '../../board/ui/state/work.ts';
 import { EventLog, FlowState, FlowSteps } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
@@ -259,8 +259,8 @@ describe('the page', () => {
       flowId: ID,
       now: now - 18 * DAY,
     });
-    const [read] = BoardFold.fold({
-      events: BoardFold.fromLog({ events: [commit] }).events,
+    const [read] = FlowFold.fold({
+      events: FlowFold.fromLog({ events: [commit] }).events,
       owner: 'o',
     }).flows;
 
@@ -305,8 +305,8 @@ describe('the page words of a flow', () => {
   const NOW = Date.now();
 
   const flowOf = (lines: IEvent[]) => {
-    const [flow] = BoardFold.fold({
-      events: BoardFold.fromLog({ events: lines }).events,
+    const [flow] = FlowFold.fold({
+      events: FlowFold.fromLog({ events: lines }).events,
       owner: 'o',
     }).flows;
 

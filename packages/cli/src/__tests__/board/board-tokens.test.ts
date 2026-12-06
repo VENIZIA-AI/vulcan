@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../events/fold/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardPage } from '../../board/page.ts';
-import { BoardTokens } from '../../events/fold/tokens.ts';
+import { FlowTokens } from '../../events/fold/tokens.ts';
 import type { IBoardData } from '../../board/common/index.ts';
 import { EventLog } from '../../events/index.ts';
 import { BrowserPage } from '../visualize/browser.helper.ts';
@@ -53,9 +53,9 @@ const data = (): IBoardData => {
     usage({ flow: 'F-1', actor: 'lead', agent: 'Explore', out: 90 }),
     usage({ actor: 'lead', out: 7 }),
   ];
-  const log = BoardFold.fromLog({ events: lines });
+  const log = FlowFold.fromLog({ events: lines });
   const tokens = log.tokens;
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
 
   return {
     title: 'Acme Board',
@@ -110,7 +110,7 @@ const EXPRESSION = `(async () => {
 
 describe('the tokens of a flow in the data', () => {
   test('a flow with no line that reports thinking has none, not zero', () => {
-    const tokens = BoardTokens.of({
+    const tokens = FlowTokens.of({
       events: [usage({ flow: 'F-9', actor: 'lead', out: 5 })],
       unflowed: 'Unsorted',
     });
@@ -133,7 +133,7 @@ describe('the tokens of a flow in the data', () => {
       thinkingOf: 4210,
     });
     expect(flow?.tokens?.agents.map((row) => row.name)).toEqual(['lead', 'lead (Explore)']);
-    expect(BoardTokens.of({ events: [], unflowed: 'Unsorted' })).toEqual({});
+    expect(FlowTokens.of({ events: [], unflowed: 'Unsorted' })).toEqual({});
     expect(JSON.stringify(found)).not.toMatch(/price|cost|usd|dollar|money/i);
   });
 });

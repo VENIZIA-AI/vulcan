@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
-import type { IBoardEvent, IBoardFlow } from '../../events/fold/types.ts';
+import type { IFlowEvent, IFoldedFlow } from '../../events/fold/types.ts';
 import { EventLog, FlowOrder } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -58,13 +58,13 @@ const line = (opts: ILineOptions): IEvent => {
 const hostLine = (opts: {
   ago: number;
   id: string;
-  kind: string;
+  action: string;
   status?: string;
-}): IBoardEvent => ({
+}): IFlowEvent => ({
   id: `gh:${opts.id}:${opts.ago}`,
   flowId: opts.id,
   ts: new Date(NOW - opts.ago).toISOString(),
-  kind: opts.kind,
+  action: opts.action,
   actor: 'CI',
   summary: 'host',
   source: 'github',
@@ -92,7 +92,7 @@ const project = (events: IEvent[] = []): { root: string; dir: string } => {
 };
 
 /** The real path of the page, over the day files. */
-const page = (at: { root: string; dir: string }, host: IBoardEvent[] = []): IBoardFlow[] =>
+const page = (at: { root: string; dir: string }, host: IFlowEvent[] = []): IFoldedFlow[] =>
   BoardCommand.collect({
     root: at.root,
     dir: at.dir,
@@ -102,10 +102,10 @@ const page = (at: { root: string; dir: string }, host: IBoardEvent[] = []): IBoa
     readGitUser: () => undefined,
   }).flows;
 
-const flowOf = (flows: IBoardFlow[], id: string): IBoardFlow | undefined =>
+const flowOf = (flows: IFoldedFlow[], id: string): IFoldedFlow | undefined =>
   flows.find((flow) => flow.id === id);
 
-const visible = (flows: IBoardFlow[]) =>
+const visible = (flows: IFoldedFlow[]) =>
   flows
     .filter((flow) => flow.place !== undefined)
     .sort((left, right) => (left.place ?? 0) - (right.place ?? 0))
@@ -122,7 +122,7 @@ const move = (at: { root: string }, ...args: string[]): { code: number; order: s
   return { code: result.code, order: /order: (.*)/.exec(result.stderr)?.[1] ?? result.stderr };
 };
 
-const numbered = (flows: IBoardFlow[]): string =>
+const numbered = (flows: IFoldedFlow[]): string =>
   flows
     .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
     .sort((left, right) => left.order - right.order)
@@ -200,7 +200,7 @@ describe('a stated flow does not age out', () => {
 
       expect(page(project([closed]))).toEqual([]);
       expect(
-        flowOf(page(project([closed]), [hostLine({ id: A, ago: DAY, kind: 'ci' })]), A),
+        flowOf(page(project([closed]), [hostLine({ id: A, ago: DAY, action: 'ci' })]), A),
       ).toMatchObject({ state, closed: true });
       expect(
         flowOf(page(project([closed, line({ type: 'commit', id: 'F-1', ago: DAY })])), A),
@@ -365,7 +365,7 @@ describe('one order for the page and the command line', () => {
 
   test('a flow only the host sees as merged is numbered by the command line, not by the page', () => {
     const at = project([line({ id: A, ago: 2 * DAY }), line({ id: B, ago: DAY })]);
-    const merged = hostLine({ id: A, ago: 1000, kind: 'merge', status: 'done' });
+    const merged = hostLine({ id: A, ago: 1000, action: 'merge', status: 'done' });
 
     expect(visible(page(at, [merged]))).toEqual([[B, 'doing', 1]]);
     expect(visible(FlowOrder.shownOf({ dir: at.dir, key: 'ACME' }))).toEqual([

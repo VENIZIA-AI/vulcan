@@ -1,5 +1,5 @@
 /** What happened, in the words of the board page. The event log's own kinds are mapped to these. */
-export class BoardKinds {
+export class FlowActions {
   static readonly REQUEST = 'request';
   static readonly DECISION = 'decision';
   static readonly ASSIGN = 'assign';
@@ -21,7 +21,7 @@ export class BoardKinds {
 }
 
 /** How an event came out; `pass` and `fail` are for CI and reviews. */
-export class BoardStatuses {
+export class FlowOutcomes {
   static readonly PASS = 'pass';
   static readonly FAIL = 'fail';
   static readonly DONE = 'done';
@@ -32,7 +32,7 @@ export class BoardStatuses {
   static readonly OPEN = 'open';
 }
 
-export class BoardSources {
+export class FlowSources {
   static readonly GITHUB = 'github';
   static readonly GITLAB = 'gitlab';
   /** The sources that are a code host: their lines carry people and bots that are no agent of the project. */
@@ -40,20 +40,20 @@ export class BoardSources {
 }
 
 /** The owner's answer to a flow, as the page says it. */
-export class BoardDecisionChoices {
+export class FlowDecisionChoices {
   static readonly APPROVE = 'approve';
   static readonly LATER = 'later';
   static readonly REJECT = 'reject';
 }
 
 /** Whether an agent is at work. */
-export class BoardAgentStates {
+export class FlowAgentStates {
   static readonly WORKING = 'working';
   static readonly IDLE = 'idle';
 }
 
 /** What the fold and the page share: the names it gives a line that has no flow or no agent, and the spans it counts in. */
-export class BoardFoldConstants {
+export class FlowFoldConstants {
   /** What the Claude Code hook is called on a card. */
   static readonly HARNESS_CLAUDE = 'Claude Code';
   static readonly CI_ACTOR = 'CI';
@@ -62,7 +62,7 @@ export class BoardFoldConstants {
   static readonly UNSORTED = 'Unsorted';
   static readonly DEFAULT_DAYS = 7;
   static readonly HOUR_MS = 60 * 60 * 1000;
-  static readonly DAY_MS = 24 * BoardFoldConstants.HOUR_MS;
+  static readonly DAY_MS = 24 * FlowFoldConstants.HOUR_MS;
   /** A `needs-owner` line whose whole summary is one of these is the harness waiting, not a person asking. */
   static readonly HARNESS_ASKS = new Set<string>([
     'idle_prompt',
@@ -72,21 +72,21 @@ export class BoardFoldConstants {
 
   /** Kinds that mean someone did work on the flow, for the holder. */
   static readonly WORK_KINDS = [
-    BoardKinds.ASSIGN,
-    BoardKinds.DESIGN,
-    BoardKinds.COMMIT,
-    BoardKinds.PR,
-    BoardKinds.FIX,
-    BoardKinds.NOTE,
+    FlowActions.ASSIGN,
+    FlowActions.DESIGN,
+    FlowActions.COMMIT,
+    FlowActions.PR,
+    FlowActions.FIX,
+    FlowActions.NOTE,
   ];
 
   /** A later line of one of these kinds answers an ask when no decision does. */
   static readonly PROGRESS_KINDS = [
-    BoardKinds.COMMIT,
-    BoardKinds.PR,
-    BoardKinds.FIX,
-    BoardKinds.MERGE,
-    BoardKinds.RELEASE,
-    BoardKinds.HANDOFF,
+    FlowActions.COMMIT,
+    FlowActions.PR,
+    FlowActions.FIX,
+    FlowActions.MERGE,
+    FlowActions.RELEASE,
+    FlowActions.HANDOFF,
   ];
 }

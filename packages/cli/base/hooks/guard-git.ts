@@ -38,7 +38,7 @@ try {
   const root = process.env.CLAUDE_PROJECT_DIR ?? cwd;
   const policy = ProjectGuards.readPolicy({ root });
   // V-P-13 exists only in a project that logs events, and only for a line that names git, gh or glab: a project with the log
-  // off never loads the events module or the board's fold, and a rule that cannot load is no hit, never an ask.
+  // off never loads the events module or the flow fold, and a rule that cannot load is no hit, never an ask.
   let flowHits: Awaited<ReturnType<typeof GitGuard.inspect>> = [];
 
   if (hookCommand && /\b(git|gh|glab)\b/.test(hookCommand.command)) {

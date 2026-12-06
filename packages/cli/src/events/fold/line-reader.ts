@@ -1,8 +1,8 @@
 import { EventActorNames, EventTypes, EventSources, EventStatuses } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
-import { BoardKinds, BoardStatuses } from './constants.ts';
-import type { IBoardActivity, IBoardAgent, IBoardEvent } from './types.ts';
-import { BoardFoldConstants } from './constants.ts';
+import { FlowActions, FlowOutcomes } from './constants.ts';
+import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
+import { FlowFoldConstants } from './constants.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */
@@ -10,8 +10,8 @@ const MERGED_REF = /^merged:#?(\d+)$/;
 const TO_PREFIX = 'to:';
 const FROM_PREFIX = 'from:';
 
-/** What one line of the event log says: the line the page draws for it, and what it tells of its agent. Pure, like `BoardFold`. */
-export class BoardLineReader {
+/** What one line of the event log says: the line the page draws for it, and what it tells of its agent. Pure, like `FlowFold`. */
+export class FlowLineReader {
   /**
    * A `needs-owner` line the harness raised: the hook recorded the notification type (so a title such as "Claude
    * needs your permission" is still the harness). A line without the field is judged by its summary alone, the way
@@ -21,15 +21,15 @@ export class BoardLineReader {
     return (
       opts.line.type === EventTypes.NEEDS_OWNER &&
       (opts.line.notification !== undefined ||
-        BoardFoldConstants.HARNESS_ASKS.has(opts.line.summary.trim().toLowerCase()))
+        FlowFoldConstants.HARNESS_ASKS.has(opts.line.summary.trim().toLowerCase()))
     );
   }
 
-  static eventOf(opts: { line: IEvent }): IBoardEvent | undefined {
+  static eventOf(opts: { line: IEvent }): IFlowEvent | undefined {
     const { line } = opts;
     const base = {
       id: line.id,
-      flowId: line.flowId ?? BoardFoldConstants.UNSORTED,
+      flowId: line.flowId ?? FlowFoldConstants.UNSORTED,
       ts: line.ts,
       actor: line.actor,
       summary: line.summary,
@@ -38,7 +38,7 @@ export class BoardLineReader {
 
     switch (line.type) {
       case EventTypes.COMMIT: {
-        return { ...base, kind: BoardKinds.COMMIT };
+        return { ...base, action: FlowActions.COMMIT };
       }
 
       case EventTypes.PR: {
@@ -47,8 +47,8 @@ export class BoardLineReader {
         if (merged !== undefined) {
           return {
             ...base,
-            kind: BoardKinds.MERGE,
-            status: BoardStatuses.DONE,
+            action: FlowActions.MERGE,
+            status: FlowOutcomes.DONE,
             ref: { pr: Number(merged) },
           };
         }
@@ -57,7 +57,7 @@ export class BoardLineReader {
 
         return {
           ...base,
-          kind: BoardKinds.PR,
+          action: FlowActions.PR,
           ...(number === undefined ? {} : { ref: { pr: Number(number) } }),
         };
       }
@@ -77,7 +77,7 @@ export class BoardLineReader {
 
         return {
           ...base,
-          kind: BoardKinds.MSG,
+          action: FlowActions.MSG,
           ...(to === undefined ? {} : { to }),
           ...(isIncoming ? { incoming: true } : {}),
           ...(from === undefined || from === '' ? {} : { from }),
@@ -86,12 +86,12 @@ export class BoardLineReader {
 
       case EventTypes.NEEDS_OWNER: {
         // The harness waiting for a prompt is not a person asking: it is shown only on request and never makes a flow wait.
-        return BoardLineReader.isHarnessAsk({ line })
-          ? { ...base, kind: BoardKinds.NOTE, plumbing: true }
-          : { ...base, kind: BoardKinds.NOTE, needsOwner: true };
+        return FlowLineReader.isHarnessAsk({ line })
+          ? { ...base, action: FlowActions.NOTE, plumbing: true }
+          : { ...base, action: FlowActions.NOTE, needsOwner: true };
       }
 
-      // The work order is not a line of any flow: `BoardFold.fromLog` takes it apart.
+      // The work order is not a line of any flow: `FlowFold.fromLog` takes it apart.
       case EventTypes.QUEUE: {
         return undefined;
       }
@@ -99,7 +99,7 @@ export class BoardLineReader {
       case EventTypes.FLOW: {
         return {
           ...base,
-          kind: BoardKinds.FLOW,
+          action: FlowActions.FLOW,
           isTitle: true,
           ...(line.why === undefined ? {} : { why: line.why }),
           ...(line.context === undefined ? {} : { context: line.context }),
@@ -116,14 +116,14 @@ export class BoardLineReader {
       }
 
       case EventTypes.DEPLOY: {
-        return { ...base, kind: BoardKinds.RELEASE };
+        return { ...base, action: FlowActions.RELEASE };
       }
 
       case EventTypes.USAGE: {
-        // The tokens are summed by `BoardTokens` and not drawn as lines of a flow; a line with no flow keeps the group of
+        // The tokens are summed by `FlowTokens` and not drawn as lines of a flow; a line with no flow keeps the group of
         // such lines on the page, so the tokens that belong to no flow have a place to be shown.
         return line.flowId === undefined
-          ? { ...base, kind: BoardKinds.AGENT, plumbing: true }
+          ? { ...base, action: FlowActions.AGENT, plumbing: true }
           : undefined;
       }
 
@@ -131,15 +131,15 @@ export class BoardLineReader {
       case EventTypes.SESSION_STOP:
       case EventTypes.SUBAGENT_START:
       case EventTypes.SUBAGENT_STOP: {
-        return { ...base, kind: BoardKinds.AGENT, plumbing: true };
+        return { ...base, action: FlowActions.AGENT, plumbing: true };
       }
 
       case EventTypes.DECISION: {
         return {
           ...base,
-          kind: BoardKinds.DECISION,
-          ...(line.status === EventStatuses.PARK ? { status: BoardStatuses.PARKED } : {}),
-          ...(line.status === EventStatuses.REJECT ? { status: BoardStatuses.DROPPED } : {}),
+          action: FlowActions.DECISION,
+          ...(line.status === EventStatuses.PARK ? { status: FlowOutcomes.PARKED } : {}),
+          ...(line.status === EventStatuses.REJECT ? { status: FlowOutcomes.DROPPED } : {}),
           ...(line.status === undefined ? {} : { choice: line.status }),
         };
       }
@@ -152,8 +152,8 @@ export class BoardLineReader {
 
   /** When the agent's current stretch in `state` began: kept while it stays in the state and the lines come within the active gap. */
   private static sinceOf(opts: {
-    known: IBoardAgent | undefined;
-    state: IBoardAgent['state'] | undefined;
+    known: IFlowAgent | undefined;
+    state: IFlowAgent['state'] | undefined;
     ts: string;
   }): string {
     const { known } = opts;
@@ -161,7 +161,7 @@ export class BoardLineReader {
     if (
       known === undefined ||
       known.state !== opts.state ||
-      Date.parse(opts.ts) - Date.parse(known.checkedAt) > BoardFoldConstants.ACTIVE_GAP_MS
+      Date.parse(opts.ts) - Date.parse(known.checkedAt) > FlowFoldConstants.ACTIVE_GAP_MS
     ) {
       return opts.ts;
     }
@@ -169,7 +169,7 @@ export class BoardLineReader {
     return known.since;
   }
 
-  static moveAgent(opts: { agents: Record<string, IBoardAgent>; line: IEvent }): void {
+  static moveAgent(opts: { agents: Record<string, IFlowAgent>; line: IEvent }): void {
     const { agents, line } = opts;
     const known = agents[line.actor];
 
@@ -178,7 +178,7 @@ export class BoardLineReader {
     // Nor is the order a move writes work the agent card should tell.
     if (
       !EventActorNames.isNamed({ actor: line.actor }) ||
-      BoardLineReader.isHarnessAsk({ line }) ||
+      FlowLineReader.isHarnessAsk({ line }) ||
       line.type === EventTypes.QUEUE
     ) {
       return;
@@ -197,11 +197,11 @@ export class BoardLineReader {
         name: line.actor,
         state,
         current: known?.current ?? '',
-        since: BoardLineReader.sinceOf({ known, state, ts: line.ts }),
+        since: FlowLineReader.sinceOf({ known, state, ts: line.ts }),
         checkedAt: line.ts,
         ...(known?.model === undefined ? {} : { model: known.model }),
         ...(known?.harness === undefined ? {} : { harness: known.harness }),
-        latest: BoardLineReader.activityOf({ line }),
+        latest: FlowLineReader.activityOf({ line }),
       };
 
       return;
@@ -218,18 +218,18 @@ export class BoardLineReader {
       const isHook = line.source === EventSources.CLAUDE_HOOK;
       const model =
         line.type === EventTypes.SESSION_START ? (line.model ?? known?.model) : known?.model;
-      const harness = isHook ? BoardFoldConstants.HARNESS_CLAUDE : known?.harness;
+      const harness = isHook ? FlowFoldConstants.HARNESS_CLAUDE : known?.harness;
 
       agents[line.actor] = {
         name: line.actor,
         state,
         current: known?.current ?? '',
-        since: BoardLineReader.sinceOf({ known, state, ts: line.ts }),
+        since: FlowLineReader.sinceOf({ known, state, ts: line.ts }),
         checkedAt: line.ts,
         ...(model === undefined ? {} : { model }),
         ...(harness === undefined ? {} : { harness }),
         ...(line.type === EventTypes.SESSION_START
-          ? { latest: BoardLineReader.activityOf({ line }) }
+          ? { latest: FlowLineReader.activityOf({ line }) }
           : known?.latest === undefined
             ? {}
             : { latest: known.latest }),
@@ -245,7 +245,7 @@ export class BoardLineReader {
       name: line.actor,
       state: wakes ? 'working' : (known?.state ?? 'working'),
       current: line.summary,
-      since: BoardLineReader.sinceOf({
+      since: FlowLineReader.sinceOf({
         known,
         state: wakes ? 'working' : known?.state,
         ts: line.ts,
@@ -253,11 +253,11 @@ export class BoardLineReader {
       checkedAt: line.ts,
       ...(known?.model === undefined ? {} : { model: known.model }),
       ...(known?.harness === undefined ? {} : { harness: known.harness }),
-      latest: BoardLineReader.activityOf({ line }),
+      latest: FlowLineReader.activityOf({ line }),
     };
   }
 
-  private static activityOf(opts: { line: IEvent }): IBoardActivity {
+  private static activityOf(opts: { line: IEvent }): IFlowActivity {
     const { line } = opts;
     const prefix = line.type === EventTypes.MSG_RECEIVED ? FROM_PREFIX : TO_PREFIX;
     const peer =

@@ -24,7 +24,7 @@ describe('a busy multi-agent day: the agents', () => {
   test('an assistant that wrote lines after its stop is working since its current stretch, not idle since the stop', () => {
     const doc = data.agents['pnt-web-1'];
     const commits = events.filter(
-      (event) => event.actor === 'pnt-web-1' && event.kind === 'commit',
+      (event) => event.actor === 'pnt-web-1' && event.action === 'commit',
     );
 
     expect(doc.state).toBe('working');

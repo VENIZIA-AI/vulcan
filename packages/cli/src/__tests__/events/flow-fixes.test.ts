@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
-import { BoardLineReader } from '../../events/fold/line-reader.ts';
+import { FlowLineReader } from '../../events/fold/line-reader.ts';
 import { EventLog, FlowOrder, FlowSteps, RemovedFlowForms } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -141,7 +141,7 @@ describe('small things', () => {
   test('a queue line is no activity of an agent', () => {
     const agents = {};
 
-    BoardLineReader.moveAgent({
+    FlowLineReader.moveAgent({
       agents,
       line: EventLog.build({
         type: 'queue',

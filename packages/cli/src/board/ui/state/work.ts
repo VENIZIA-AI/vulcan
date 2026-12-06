@@ -1,14 +1,14 @@
 import { BoardStates } from '../../common/index.ts';
-import type { IBoardFlow, IBoardTokenRow } from '../../../events/fold/types.ts';
+import type { IFoldedFlow, IFlowTokenRow } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IFlowView, TTranslate, TWorkColumn } from '../common/types.ts';
 import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
 import { BoardView } from './view.ts';
-import { BoardFoldConstants } from '../../../events/fold/constants.ts';
+import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The four counts of a flow, an agent or a model. */
-type TTokenCounts = Omit<IBoardTokenRow, 'name'>;
+type TTokenCounts = Omit<IFlowTokenRow, 'name'>;
 
 /** What writes a second line under a token figure. */
 interface ITokenNote {
@@ -45,7 +45,7 @@ export interface IWorkFilter {
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
 const DEFAULT_SORT = 'default';
-const STALE_MS = BoardUiConstants.STALE_HOURS * BoardFoldConstants.HOUR_MS;
+const STALE_MS = BoardUiConstants.STALE_HOURS * FlowFoldConstants.HOUR_MS;
 
 /** The work items every view draws: the same set, filtered and ordered the same way. */
 export class BoardWork {
@@ -58,7 +58,7 @@ export class BoardWork {
   }
 
   /** The newest line of the flow that is not plumbing, its own `flow` lines (a step ticked) included. */
-  static lastAt(opts: { flow: IBoardFlow }): string {
+  static lastAt(opts: { flow: IFoldedFlow }): string {
     return opts.flow.events.reduce(
       (newest, event) => (!event.plumbing && event.ts > newest ? event.ts : newest),
       '',
@@ -71,7 +71,7 @@ export class BoardWork {
   }
 
   /** The first step still open, as `3: test (2/7)`, its number first; the last one with all done; `undefined` with no steps. */
-  static stepOf(opts: { flow: IBoardFlow }): { at: number; text: string } | undefined {
+  static stepOf(opts: { flow: IFoldedFlow }): { at: number; text: string } | undefined {
     const steps = opts.flow.steps ?? [];
     const open = steps.findIndex((step) => !step.done);
     const at = open === -1 ? steps.length : open + 1;
@@ -89,7 +89,7 @@ export class BoardWork {
   }
 
   /** Who stated the state and how long ago; a state read from the lines says it is a guess. */
-  static saidNote(opts: { flow: IBoardFlow; now: number; t: TTranslate }): string {
+  static saidNote(opts: { flow: IFoldedFlow; now: number; t: TTranslate }): string {
     const { said } = opts.flow;
 
     if (said === undefined) {
@@ -107,7 +107,7 @@ export class BoardWork {
    * A flow with a step still open and no line for `STALE_HOURS`, where that is not expected: it is not over, does not
    * ask the owner, is not merely planned, and nobody stated that it waits.
    */
-  static isStale(opts: { flow: IBoardFlow; now: number }): boolean {
+  static isStale(opts: { flow: IFoldedFlow; now: number }): boolean {
     const { flow } = opts;
     const last = BoardWork.lastAt({ flow });
 
@@ -173,7 +173,7 @@ export class BoardWork {
 
     return opts.views.filter(
       (view) =>
-        view.flow.id !== BoardFoldConstants.UNSORTED &&
+        view.flow.id !== FlowFoldConstants.UNSORTED &&
         (view.flow.state !== BoardStates.DONE ||
           BoardTime.isWithin({
             // A flow just stated done may have had no other line for long.

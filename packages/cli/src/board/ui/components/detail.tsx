@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { IBoardData } from '../../common/index.ts';
-import type { IBoardTokenRow, IBoardTokens } from '../../../events/fold/types.ts';
+import type { IFlowTokenRow, IFlowTokens } from '../../../events/fold/types.ts';
 import { BoardStateWords, BoardTables } from '../common/constants.ts';
 import type { IAgentRow, TBoardViewEvent, IFlowView } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
@@ -15,7 +15,7 @@ import { AGENT_TONES } from './agents.tsx';
 import { Bar, Checklist, EventItem, Mark } from './bits.tsx';
 import { BoardFace, Mascot } from './face.tsx';
 import { StatusMark } from './icons.tsx';
-import { BoardFoldConstants } from '../../../events/fold/constants.ts';
+import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 const MILESTONES: Record<string, string> = {
   decision: 'ms.decision',
@@ -45,7 +45,7 @@ const TOKEN_FIELDS = [
  * The tokens of a flow, in total, then by agent and by model: what was read, with the part not from the cache and the share
  * that was, and what was written, with the part spent thinking; the counts of the API are folded below. Numbers only.
  */
-export const Tokens = (props: { tokens: IBoardTokens | undefined }) => {
+export const Tokens = (props: { tokens: IFlowTokens | undefined }) => {
   const { t } = useUi();
   const { tokens } = props;
 
@@ -55,7 +55,7 @@ export const Tokens = (props: { tokens: IBoardTokens | undefined }) => {
 
   const count = (value: number | undefined): string =>
     value === undefined ? BoardWork.UNKNOWN : value.toLocaleString('en-US');
-  const rows: IBoardTokenRow[] = [
+  const rows: IFlowTokenRow[] = [
     { ...tokens, name: t('tk.total') },
     ...(tokens.agents.length > 1 ? tokens.agents : []),
     ...(tokens.models.length > 1 ? tokens.models : []),
@@ -124,8 +124,8 @@ export const Tokens = (props: { tokens: IBoardTokens | undefined }) => {
 const Milestones = (props: { view: IFlowView }) => {
   const { t } = useUi();
   const marks = props.view.evs
-    .filter((event, index) => index === 0 || event.kind in MILESTONES)
-    .map((event, index) => ({ event, tag: index === 0 ? 'ms.open' : MILESTONES[event.kind] }))
+    .filter((event, index) => index === 0 || event.action in MILESTONES)
+    .map((event, index) => ({ event, tag: index === 0 ? 'ms.open' : MILESTONES[event.action] }))
     .reverse();
 
   return (
@@ -408,8 +408,8 @@ export const Detail = (props: {
         </button>
       </div>
       <div className="c-scroll">
-        {view && view.flow.id === BoardFoldConstants.UNSORTED ? <LooseDetail view={view} /> : null}
-        {view && view.flow.id !== BoardFoldConstants.UNSORTED ? (
+        {view && view.flow.id === FlowFoldConstants.UNSORTED ? <LooseDetail view={view} /> : null}
+        {view && view.flow.id !== FlowFoldConstants.UNSORTED ? (
           <FlowDetail view={view} everything={props.everything} onEverything={props.onEverything} />
         ) : null}
         {row ? (

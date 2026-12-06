@@ -9,7 +9,7 @@ import type { IWorkFilter, TWorkSort } from '../state/work.ts';
 import { ICONS } from './icons.tsx';
 import { Filters } from './item-filters.tsx';
 import { Groups, WorkTable } from './item-lists.tsx';
-import { BoardFoldConstants } from '../../../events/fold/constants.ts';
+import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 export const WORK_VIEWS: TWorkView[] = ['cards', 'compact', 'table'];
 
@@ -80,7 +80,7 @@ export const ItemPane = (props: {
   });
   const loose = props.views.find(
     (view) =>
-      view.flow.id === BoardFoldConstants.UNSORTED &&
+      view.flow.id === FlowFoldConstants.UNSORTED &&
       (props.agent === null || BoardView.involves({ view, name: props.agent })),
   );
 

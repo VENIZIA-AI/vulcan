@@ -1,21 +1,21 @@
 import { EventStatuses, FlowStateRules, FlowStates } from '../common/index.ts';
 import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
 import { FlowSteps } from '../flow-steps.ts';
-import { BoardLineReader } from './line-reader.ts';
-import { BoardTokens } from './tokens.ts';
-import { BoardKinds, BoardSources, BoardStatuses } from './constants.ts';
+import { FlowLineReader } from './line-reader.ts';
+import { FlowTokens } from './tokens.ts';
+import { FlowActions, FlowSources, FlowOutcomes } from './constants.ts';
 import type {
-  IBoardAgent,
-  IBoardDecision,
-  IBoardEvent,
-  IBoardFlow,
-  IBoardTokens,
-  TBoardItem,
+  IFlowAgent,
+  IFlowDecision,
+  IFlowEvent,
+  IFoldedFlow,
+  IFlowTokens,
+  TFlowItem,
 } from './types.ts';
-import { BoardFoldConstants } from './constants.ts';
+import { FlowFoldConstants } from './constants.ts';
 
 /** By time only: lines of one moment keep the order they were given in (the order of the log), which `sort` keeps. */
-const byTime = (left: IBoardEvent, right: IBoardEvent): number => left.ts.localeCompare(right.ts);
+const byTime = (left: IFlowEvent, right: IFlowEvent): number => left.ts.localeCompare(right.ts);
 
 const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
@@ -23,7 +23,7 @@ const byText = (left: string, right: string): number => (left < right ? -1 : lef
 const numberIn = (id: string): string => (/-(\d+)$/.exec(id)?.[1] ?? '').replace(/^0+/, '');
 
 /** By the number in the id, of any length, then by the id itself: the same on every machine and for any days shown. */
-const byNumber = (left: IBoardFlow, right: IBoardFlow): number => {
+const byNumber = (left: IFoldedFlow, right: IFoldedFlow): number => {
   const first = numberIn(left.id);
   const second = numberIn(right.id);
 
@@ -40,27 +40,27 @@ interface ILineState {
 }
 
 /** The rules that turn lines of the event log, and of GitHub, into flows with a state, a holder and attempts. Pure: no clock, no file, no network. */
-export class BoardFold {
+export class FlowFold {
   /**
    * The lines of the event log as the page draws them, and what the session lines say of each agent. A session
    * line only moves an agent; it is not part of any flow. A line with no flow id is in `Unsorted`.
    */
   static fromLog(opts: { events: IEvent[] }): {
-    events: IBoardEvent[];
-    agents: Record<string, IBoardAgent>;
-    /** The tokens by flow id as the lines carry it (`Unsorted` for a line with none): see `BoardTokens`. */
-    tokens: Record<string, IBoardTokens>;
+    events: IFlowEvent[];
+    agents: Record<string, IFlowAgent>;
+    /** The tokens by flow id as the lines carry it (`Unsorted` for a line with none): see `FlowTokens`. */
+    tokens: Record<string, IFlowTokens>;
     /** The newest work order the log states; absent when none does. */
     queue?: string[];
   } {
-    const events: IBoardEvent[] = [];
-    const agents: Record<string, IBoardAgent> = {};
+    const events: IFlowEvent[] = [];
+    const agents: Record<string, IFlowAgent> = {};
     const sorted = [...opts.events].sort((left, right) => left.ts.localeCompare(right.ts));
 
     for (const line of sorted) {
-      BoardLineReader.moveAgent({ agents, line });
+      FlowLineReader.moveAgent({ agents, line });
 
-      const mapped = BoardLineReader.eventOf({ line });
+      const mapped = FlowLineReader.eventOf({ line });
 
       if (mapped !== undefined) {
         events.push(mapped);
@@ -72,7 +72,7 @@ export class BoardFold {
     return {
       events,
       agents,
-      tokens: BoardTokens.of({ events: opts.events, unflowed: BoardFoldConstants.UNSORTED }),
+      tokens: FlowTokens.of({ events: opts.events, unflowed: FlowFoldConstants.UNSORTED }),
       ...(queue === undefined ? {} : { queue }),
     };
   }
@@ -83,18 +83,18 @@ export class BoardFold {
    * later decision and no later progress, waits while its newest CI run or review failed and nothing was committed
    * since, and otherwise is waiting, dropped, done or being done by its last line.
    */
-  static fold(opts: { events: IBoardEvent[]; owner: string; queue?: string[] }): {
-    flows: IBoardFlow[];
-    decisions: Record<string, IBoardDecision>;
+  static fold(opts: { events: IFlowEvent[]; owner: string; queue?: string[] }): {
+    flows: IFoldedFlow[];
+    decisions: Record<string, IFlowDecision>;
   } {
-    const byFlow = new Map<string, IBoardEvent[]>();
+    const byFlow = new Map<string, IFlowEvent[]>();
 
     for (const event of opts.events) {
       byFlow.set(event.flowId, [...(byFlow.get(event.flowId) ?? []), event]);
     }
 
-    const flows: IBoardFlow[] = [];
-    const decisions: Record<string, IBoardDecision> = {};
+    const flows: IFoldedFlow[] = [];
+    const decisions: Record<string, IFlowDecision> = {};
 
     for (const [id, lines] of byFlow) {
       // Plumbing (a session, a subagent, the harness waiting) and the lines that name the flow are carried along as
@@ -121,38 +121,38 @@ export class BoardFold {
               ...(next === undefined ? {} : { next }),
             };
 
-      const stated = BoardFold.statedOf({ lines: titles, owner: opts.owner });
+      const stated = FlowFold.statedOf({ lines: titles, owner: opts.owner });
 
       if (core.length === 0) {
-        flows.push({ ...BoardFold.quietFlow({ id, lines: quiet, named }), ...stated });
+        flows.push({ ...FlowFold.quietFlow({ id, lines: quiet, named }), ...stated });
         continue;
       }
 
-      const events = BoardFold.prepare({ lines: core });
-      const decision = BoardFold.lastDecision({ events });
+      const events = FlowFold.prepare({ lines: core });
+      const decision = FlowFold.lastDecision({ events });
 
       if (decision !== undefined) {
         decisions[id] = decision;
       }
 
-      const flow = BoardFold.flowOf({ id, events, owner: opts.owner });
+      const flow = FlowFold.flowOf({ id, events, owner: opts.owner });
 
       flows.push({
         ...flow,
-        ...BoardFold.headingOf({ named }),
+        ...FlowFold.headingOf({ named }),
         ...(quiet.length === 0 ? {} : { events: [...flow.events, ...quiet].sort(byTime) }),
         ...stated,
       });
     }
 
-    return { flows: BoardFold.ordered({ flows, queue: opts.queue }), decisions };
+    return { flows: FlowFold.ordered({ flows, queue: opts.queue }), decisions };
   }
 
   /**
    * The ids of the open flows in their work order: the order the log states, then the flows it does not name, by the
    * number in their id. With none stated, the numbers older `flow` lines gave come first. A flow that is over has no place.
    */
-  static orderOf(opts: { flows: IBoardFlow[]; queue?: string[] }): string[] {
+  static orderOf(opts: { flows: IFoldedFlow[]; queue?: string[] }): string[] {
     const open = opts.flows.filter((flow) => flow.named && !flow.closed);
     const listed =
       opts.queue ??
@@ -171,8 +171,8 @@ export class BoardFold {
   }
 
   /** Every flow with its place in the work order, and a number for those to do or being done. */
-  private static ordered(opts: { flows: IBoardFlow[]; queue?: string[] }): IBoardFlow[] {
-    const places = new Map(BoardFold.orderOf(opts).map((id, place) => [id, place]));
+  private static ordered(opts: { flows: IFoldedFlow[]; queue?: string[] }): IFoldedFlow[] {
+    const places = new Map(FlowFold.orderOf(opts).map((id, place) => [id, place]));
     const numbered = opts.flows
       .filter((flow) => places.has(flow.id) && NUMBERED.includes(flow.state))
       .sort((left, right) => (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0))
@@ -195,7 +195,7 @@ export class BoardFold {
    * stated `doing` last, else who stated the state; a flow that asks is held by the owner, and its ask is the line
    * that states it.
    */
-  private static statedOf(opts: { lines: IBoardEvent[]; owner: string }): Partial<IBoardFlow> {
+  private static statedOf(opts: { lines: IFlowEvent[]; owner: string }): Partial<IFoldedFlow> {
     const said = FlowSteps.newestSaid({ lines: opts.lines });
 
     if (said === undefined) {
@@ -206,7 +206,7 @@ export class BoardFold {
       lines: opts.lines.filter((line) => line.said?.state === FlowStates.DOING),
     });
     const isAsk = said.state === FlowStates.ASK;
-    const asked = isAsk ? BoardFold.statingLine({ lines: opts.lines, said }) : undefined;
+    const asked = isAsk ? FlowFold.statingLine({ lines: opts.lines, said }) : undefined;
 
     return {
       said,
@@ -218,20 +218,20 @@ export class BoardFold {
   }
 
   /** The id of the first line that carries a statement: the one that made it. */
-  private static statingLine(opts: { lines: IBoardEvent[]; said: IFlowSaid }): string | undefined {
+  private static statingLine(opts: { lines: IFlowEvent[]; said: IFlowSaid }): string | undefined {
     return opts.lines.find((line) => line.said?.at === opts.said.at)?.id;
   }
 
   /** Sorts a flow's lines and gives every CI run and review its attempt. */
-  private static prepare(opts: { lines: IBoardEvent[] }): IBoardEvent[] {
+  private static prepare(opts: { lines: IFlowEvent[] }): IFlowEvent[] {
     const runs = new Map<string, number>();
 
     return [...opts.lines].sort(byTime).map((event) => {
-      if (event.kind !== BoardKinds.CI && event.kind !== BoardKinds.REVIEW) {
+      if (event.action !== FlowActions.CI && event.action !== FlowActions.REVIEW) {
         return event;
       }
 
-      const key = `${event.kind}:${event.check ?? ''}`;
+      const key = `${event.action}:${event.check ?? ''}`;
       const attempt = event.attempt ?? (runs.get(key) ?? 0) + 1;
 
       runs.set(key, attempt);
@@ -240,8 +240,10 @@ export class BoardFold {
     });
   }
 
-  private static lastDecision(opts: { events: IBoardEvent[] }): IBoardDecision | undefined {
-    const decided = [...opts.events].reverse().find((event) => event.kind === BoardKinds.DECISION);
+  private static lastDecision(opts: { events: IFlowEvent[] }): IFlowDecision | undefined {
+    const decided = [...opts.events]
+      .reverse()
+      .find((event) => event.action === FlowActions.DECISION);
     const choice = decided?.choice;
 
     if (decided === undefined || choice === undefined) {
@@ -259,20 +261,20 @@ export class BoardFold {
     };
   }
 
-  private static flowOf(opts: { id: string; events: IBoardEvent[]; owner: string }): IBoardFlow {
+  private static flowOf(opts: { id: string; events: IFlowEvent[]; owner: string }): IFoldedFlow {
     const { id, events } = opts;
     // A CI line after its pull request was closed is noise.
     const closedPrs = new Map<string, string>();
 
     for (const event of events) {
-      if (event.status === BoardStatuses.CLOSED && event.ref?.pr !== undefined) {
+      if (event.status === FlowOutcomes.CLOSED && event.ref?.pr !== undefined) {
         closedPrs.set(`${event.ref.repo ?? ''}#${event.ref.pr}`, event.ts);
       }
     }
 
     const live = events.filter((event) => {
       const at =
-        event.kind === BoardKinds.CI && event.ref?.pr !== undefined
+        event.action === FlowActions.CI && event.ref?.pr !== undefined
           ? closedPrs.get(`${event.ref.repo ?? ''}#${event.ref.pr}`)
           : undefined;
 
@@ -280,23 +282,23 @@ export class BoardFold {
     });
     const last = live.at(-1) ?? events[events.length - 1];
     const ask = [...events].reverse().find((event) => event.needsOwner === true);
-    const { state, closed } = BoardFold.stateOf({ events, live, last, ask });
+    const { state, closed } = FlowFold.stateOf({ events, live, last, ask });
     const repo = events.find((event) => event.ref?.repo !== undefined)?.ref?.repo;
 
     return {
       id,
-      title: BoardFold.titleOf({ id, events }),
+      title: FlowFold.titleOf({ id, events }),
       named: false,
       ...(repo === undefined ? {} : { repo }),
       state,
       closed,
-      holder: BoardFold.holderOf({ events, state, owner: opts.owner }),
+      holder: FlowFold.holderOf({ events, state, owner: opts.owner }),
       lastId: last.id,
       ...(ask === undefined ? {} : { askId: ask.id }),
-      ciRuns: events.filter((event) => event.kind === BoardKinds.CI).length,
+      ciRuns: events.filter((event) => event.action === FlowActions.CI).length,
       reviewRounds: new Set(
         events
-          .filter((event) => event.kind === BoardKinds.REVIEW)
+          .filter((event) => event.action === FlowActions.REVIEW)
           .map((event) => event.attempt ?? 1),
       ).size,
       events,
@@ -304,14 +306,14 @@ export class BoardFold {
   }
 
   /** The heading a `flow` line gives: title, reason, context and next step. The newest line wins as a whole, except the steps, the order, the reason and the next step: each is the newest one stated, so a line that leaves it out keeps it. */
-  private static headingOf(opts: { named: IBoardEvent | undefined }): {
+  private static headingOf(opts: { named: IFlowEvent | undefined }): {
     title?: string;
     named: boolean;
     why?: string;
     context?: string;
     next?: string;
-    steps?: TBoardItem[];
-    checks?: TBoardItem[];
+    steps?: TFlowItem[];
+    checks?: TFlowItem[];
     apps?: string[];
     due?: string;
     order?: number;
@@ -343,16 +345,16 @@ export class BoardFold {
    */
   private static quietFlow(opts: {
     id: string;
-    lines: IBoardEvent[];
-    named: IBoardEvent | undefined;
-  }): IBoardFlow {
+    lines: IFlowEvent[];
+    named: IFlowEvent | undefined;
+  }): IFoldedFlow {
     const events = [...opts.lines].sort(byTime);
     const last = events[events.length - 1];
 
     return {
       id: opts.id,
       title: opts.id,
-      ...BoardFold.headingOf({ named: opts.named }),
+      ...FlowFold.headingOf({ named: opts.named }),
       state: FlowStates.DOING,
       closed: false,
       holder: last.actor,
@@ -364,10 +366,10 @@ export class BoardFold {
   }
 
   private static stateOf(opts: {
-    events: IBoardEvent[];
-    live: IBoardEvent[];
-    last: IBoardEvent;
-    ask: IBoardEvent | undefined;
+    events: IFlowEvent[];
+    live: IFlowEvent[];
+    last: IFlowEvent;
+    ask: IFlowEvent | undefined;
   }): ILineState {
     const { events, live, last, ask } = opts;
 
@@ -375,10 +377,10 @@ export class BoardFold {
     if (ask !== undefined) {
       const later = events.slice(events.indexOf(ask) + 1);
       const isAnswered =
-        later.some((event) => event.kind === BoardKinds.DECISION) ||
-        later.some((event) => BoardFoldConstants.PROGRESS_KINDS.includes(event.kind)) ||
+        later.some((event) => event.action === FlowActions.DECISION) ||
+        later.some((event) => FlowFoldConstants.PROGRESS_KINDS.includes(event.action)) ||
         later.some(
-          (event) => event.status === BoardStatuses.DONE || event.status === BoardStatuses.PARKED,
+          (event) => event.status === FlowOutcomes.DONE || event.status === FlowOutcomes.PARKED,
         );
 
       if (!isAnswered) {
@@ -389,51 +391,51 @@ export class BoardFold {
     // A merge or a deploy is Done until something reopens it: a commit, a fix or another pull request after it.
     const merged = events.findLastIndex(
       (event) =>
-        event.kind === BoardKinds.MERGE ||
-        event.kind === BoardKinds.RELEASE ||
-        event.status === BoardStatuses.DONE,
+        event.action === FlowActions.MERGE ||
+        event.action === FlowActions.RELEASE ||
+        event.status === FlowOutcomes.DONE,
     );
 
-    if (merged >= 0 && !events.slice(merged + 1).some((event) => BoardFold.reopens({ event }))) {
+    if (merged >= 0 && !events.slice(merged + 1).some((event) => FlowFold.reopens({ event }))) {
       return { state: FlowStates.DONE, closed: true };
     }
 
     // A park or reject holds until work starts again after it.
     const parked = events.findLastIndex(
       (event) =>
-        event.kind === BoardKinds.DECISION &&
-        (event.status === BoardStatuses.PARKED || event.status === BoardStatuses.DROPPED),
+        event.action === FlowActions.DECISION &&
+        (event.status === FlowOutcomes.PARKED || event.status === FlowOutcomes.DROPPED),
     );
 
     if (
       parked >= 0 &&
-      events.findLastIndex((event) => event.kind === BoardKinds.DECISION) === parked &&
+      events.findLastIndex((event) => event.action === FlowActions.DECISION) === parked &&
       !events
         .slice(parked + 1)
-        .some((event) => BoardFoldConstants.PROGRESS_KINDS.includes(event.kind))
+        .some((event) => FlowFoldConstants.PROGRESS_KINDS.includes(event.action))
     ) {
       return {
         state:
-          events[parked].status === BoardStatuses.DROPPED ? FlowStates.DROPPED : FlowStates.WAITING,
+          events[parked].status === FlowOutcomes.DROPPED ? FlowStates.DROPPED : FlowStates.WAITING,
         closed: true,
       };
     }
 
-    if (BoardFold.isBlocked({ live })) {
+    if (FlowFold.isBlocked({ live })) {
       return { state: FlowStates.WAITING, closed: false };
     }
 
     switch (last.status) {
-      case BoardStatuses.PARKED: {
+      case FlowOutcomes.PARKED: {
         return { state: FlowStates.WAITING, closed: true };
       }
 
-      case BoardStatuses.DROPPED: {
+      case FlowOutcomes.DROPPED: {
         return { state: FlowStates.DROPPED, closed: true };
       }
 
-      case BoardStatuses.FAIL:
-      case BoardStatuses.BLOCKED: {
+      case FlowOutcomes.FAIL:
+      case FlowOutcomes.BLOCKED: {
         return { state: FlowStates.WAITING, closed: false };
       }
 
@@ -444,38 +446,38 @@ export class BoardFold {
   }
 
   /** Work that starts again after a merge. */
-  private static reopens(opts: { event: IBoardEvent }): boolean {
+  private static reopens(opts: { event: IFlowEvent }): boolean {
     const { event } = opts;
 
     return (
-      event.kind === BoardKinds.COMMIT ||
-      event.kind === BoardKinds.FIX ||
-      (event.kind === BoardKinds.PR && event.status !== BoardStatuses.CLOSED)
+      event.action === FlowActions.COMMIT ||
+      event.action === FlowActions.FIX ||
+      (event.action === FlowActions.PR && event.status !== FlowOutcomes.CLOSED)
     );
   }
 
   /** The newest CI run or review failed and nothing was committed or merged since. */
-  private static isBlocked(opts: { live: IBoardEvent[] }): boolean {
+  private static isBlocked(opts: { live: IFlowEvent[] }): boolean {
     const judged = [...opts.live]
       .reverse()
-      .find((event) => event.kind === BoardKinds.CI || event.kind === BoardKinds.REVIEW);
+      .find((event) => event.action === FlowActions.CI || event.action === FlowActions.REVIEW);
 
-    if (judged === undefined || judged.status !== BoardStatuses.FAIL) {
+    if (judged === undefined || judged.status !== FlowOutcomes.FAIL) {
       return false;
     }
 
     return !opts.live.some(
       (event) =>
         event.ts > judged.ts &&
-        (event.kind === BoardKinds.COMMIT ||
-          event.kind === BoardKinds.FIX ||
-          event.kind === BoardKinds.MERGE ||
-          event.status === BoardStatuses.DONE),
+        (event.action === FlowActions.COMMIT ||
+          event.action === FlowActions.FIX ||
+          event.action === FlowActions.MERGE ||
+          event.status === FlowOutcomes.DONE),
     );
   }
 
   private static holderOf(opts: {
-    events: IBoardEvent[];
+    events: IFlowEvent[];
     state: TFlowState;
     owner: string;
   }): string {
@@ -485,11 +487,11 @@ export class BoardFold {
 
     const reversed = [...opts.events].reverse();
     const work = reversed.find(
-      (event) => BoardFoldConstants.WORK_KINDS.includes(event.kind) && event.actor !== opts.owner,
+      (event) => FlowFoldConstants.WORK_KINDS.includes(event.action) && event.actor !== opts.owner,
     );
     const named = reversed.find(
       (event) =>
-        event.kind === BoardKinds.MSG &&
+        event.action === FlowActions.MSG &&
         event.to !== undefined &&
         !event.to.includes(':') &&
         event.to !== opts.owner,
@@ -502,22 +504,23 @@ export class BoardFold {
     const fallback =
       work ??
       reversed.find(
-        (event) => event.actor !== BoardFoldConstants.CI_ACTOR && event.kind !== BoardKinds.REVIEW,
+        (event) =>
+          event.actor !== FlowFoldConstants.CI_ACTOR && event.action !== FlowActions.REVIEW,
       ) ??
       reversed[0];
 
-    return fallback.kind === BoardKinds.ASSIGN && fallback.to !== undefined
+    return fallback.action === FlowActions.ASSIGN && fallback.to !== undefined
       ? fallback.to
       : fallback.actor;
   }
 
-  private static titleOf(opts: { id: string; events: IBoardEvent[] }): string {
-    if (opts.id === BoardFoldConstants.UNSORTED) {
-      return BoardFoldConstants.UNSORTED;
+  private static titleOf(opts: { id: string; events: IFlowEvent[] }): string {
+    if (opts.id === FlowFoldConstants.UNSORTED) {
+      return FlowFoldConstants.UNSORTED;
     }
 
     const pr = opts.events.find(
-      (event) => event.kind === BoardKinds.PR && BoardSources.HOSTS.has(event.source),
+      (event) => event.action === FlowActions.PR && FlowSources.HOSTS.has(event.source),
     );
 
     return (pr ?? opts.events[0]).summary;

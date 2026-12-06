@@ -1,10 +1,10 @@
 import type { IBoardData } from '../../common/index.ts';
-import type { IBoardActivity, IBoardAgent } from '../../../events/fold/types.ts';
+import type { IFlowActivity, IFlowAgent } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IAgentRow, TBoardViewEvent, IFlowView } from '../common/types.ts';
 import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
-import { BoardFoldConstants } from '../../../events/fold/constants.ts';
+import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 const SENTENCE_END = /[.!?](\s|$)/;
 const NOW_MAX = 140;
@@ -31,7 +31,7 @@ export interface IItemCard {
 export interface IAgentCard {
   workingOn?: IFlowView;
   /** The newest line of the agent of any type. */
-  activity?: IBoardActivity;
+  activity?: IFlowActivity;
   /** The newest message it sent, when that is not already the activity: a message shows once, under its sender. */
   message?: TBoardViewEvent;
   prs: number;
@@ -79,10 +79,10 @@ export class BoardCards {
         .filter((pr) => !pr.merged && !pr.closed)
         .map((pr) => ({ label: BoardAgentInfo.labelOf({ pr }), ci: pr.ci })),
       people: [...new Set([view.holder, ...who])],
-      updates: view.evs.filter((event) => event.kind === 'flow').length,
+      updates: view.evs.filter((event) => event.action === 'flow').length,
       deploys: [
         ...new Set(
-          view.evs.filter((event) => event.kind === 'release').map((event) => event.summary),
+          view.evs.filter((event) => event.action === 'release').map((event) => event.summary),
         ),
       ].slice(-RECENT_DEPLOYS),
     };
@@ -90,7 +90,7 @@ export class BoardCards {
 
   /** Whether the line is the agent's latest activity: a message line with the same id, or of the same moment. */
   static isActivity(opts: {
-    activity: IBoardActivity | undefined;
+    activity: IFlowActivity | undefined;
     event: TBoardViewEvent | undefined;
   }): boolean {
     const { activity, event } = opts;
@@ -110,7 +110,7 @@ export class BoardCards {
     today.setHours(0, 0, 0, 0);
 
     return Math.round(
-      (new Date(`${opts.due}T00:00:00`).getTime() - today.getTime()) / BoardFoldConstants.DAY_MS,
+      (new Date(`${opts.due}T00:00:00`).getTime() - today.getTime()) / FlowFoldConstants.DAY_MS,
     );
   }
 
@@ -119,7 +119,7 @@ export class BoardCards {
     events: TBoardViewEvent[];
     views: IFlowView[];
     row: IAgentRow;
-    doc: IBoardAgent | undefined;
+    doc: IFlowAgent | undefined;
     now: number;
   }): IAgentCard {
     const { data, events, views, row, doc, now } = opts;
@@ -134,14 +134,14 @@ export class BoardCards {
     const message = newest(
       events.filter((event) => {
         return (
-          event.kind === 'msg' && BoardAgentInfo.endsOf({ data, message: event }).sender === row.n
+          event.action === 'msg' && BoardAgentInfo.endsOf({ data, message: event }).sender === row.n
         );
       }),
     );
 
     return {
       workingOn:
-        row.st === 'idle' || row.flow === BoardFoldConstants.UNSORTED
+        row.st === 'idle' || row.flow === FlowFoldConstants.UNSORTED
           ? undefined
           : views.find((view) => view.flow.id === row.flow),
       activity: doc?.latest,

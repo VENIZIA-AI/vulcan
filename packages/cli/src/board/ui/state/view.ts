@@ -1,7 +1,7 @@
 import { EventActorNames } from '../../../events/common/actor-names.ts';
 import type { IBoardData } from '../../common/index.ts';
-import type { IBoardAgent, IBoardEvent, IBoardFlow } from '../../../events/fold/types.ts';
-import { BoardKinds, BoardSources } from '../../../events/fold/constants.ts';
+import type { IFlowAgent, IFlowEvent, IFoldedFlow } from '../../../events/fold/types.ts';
+import { FlowActions, FlowSources } from '../../../events/fold/constants.ts';
 import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
 import type {
   IAgentRow,
@@ -11,15 +11,15 @@ import type {
   TTranslate,
 } from '../common/types.ts';
 import { BoardTime } from './time.ts';
-import { BoardFoldConstants } from '../../../events/fold/constants.ts';
+import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The entry type of a line by its kind; a kind not named here is `OTHER`. */
 const ENTRY_TYPES: Record<string, TEntryType> = {
-  [BoardKinds.FLOW]: BoardEntryTypes.FLOWS,
-  [BoardKinds.NOTE]: BoardEntryTypes.NOTES,
-  [BoardKinds.DECISION]: BoardEntryTypes.DECISIONS,
-  [BoardKinds.MSG]: BoardEntryTypes.COMMENTS,
-  [BoardKinds.REVIEW]: BoardEntryTypes.COMMENTS,
+  [FlowActions.FLOW]: BoardEntryTypes.FLOWS,
+  [FlowActions.NOTE]: BoardEntryTypes.NOTES,
+  [FlowActions.DECISION]: BoardEntryTypes.DECISIONS,
+  [FlowActions.MSG]: BoardEntryTypes.COMMENTS,
+  [FlowActions.REVIEW]: BoardEntryTypes.COMMENTS,
 };
 /** The order the header names them in. */
 const ENTRY_ORDER: TEntryType[] = [
@@ -33,7 +33,7 @@ const ENTRY_ORDER: TEntryType[] = [
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {
   /** Older first; lines of one moment keep their order. */
-  static byTime(left: IBoardEvent, right: IBoardEvent): number {
+  static byTime(left: IFlowEvent, right: IFlowEvent): number {
     if (left.ts === right.ts) {
       return 0;
     }
@@ -60,7 +60,7 @@ export class BoardView {
     for (const view of opts.views) {
       for (const event of view.evs) {
         if (event.ts > opts.lastSeen) {
-          const entryType = ENTRY_TYPES[event.kind] ?? BoardEntryTypes.OTHER;
+          const entryType = ENTRY_TYPES[event.action] ?? BoardEntryTypes.OTHER;
 
           counts.set(entryType, (counts.get(entryType) ?? 0) + 1);
         }
@@ -83,7 +83,7 @@ export class BoardView {
   }
 
   /** The lines of a flow as drawn: plumbing only when asked for. */
-  static linesOf(opts: { flow: IBoardFlow; showAll: boolean }): TBoardViewEvent[] {
+  static linesOf(opts: { flow: IFoldedFlow; showAll: boolean }): TBoardViewEvent[] {
     return opts.flow.events.filter((event) => opts.showAll || !event.plumbing);
   }
 
@@ -109,7 +109,7 @@ export class BoardView {
         evs,
         last,
         lastAsk: evs.find((event) => event.id === flow.askId),
-        noWork: !evs.some((event) => !event.plumbing && event.kind !== 'flow'),
+        noWork: !evs.some((event) => !event.plumbing && event.action !== 'flow'),
         newCount: evs.filter((event) => event.ts > opts.lastSeen).length,
       });
     }
@@ -139,13 +139,13 @@ export class BoardView {
     const names = new Set([
       ...Object.keys(docs).filter(isShown),
       ...events
-        .filter((e) => !BoardSources.HOSTS.has(e.source) && isShown(e.actor))
+        .filter((e) => !FlowSources.HOSTS.has(e.source) && isShown(e.actor))
         .map((e) => e.actor),
     ]);
 
     return [...names]
       .map((name) => {
-        const doc: IBoardAgent | undefined = docs[name];
+        const doc: IFlowAgent | undefined = docs[name];
         const lastLine = events
           .filter((event) => event.actor === name && !event.incoming)
           .sort(BoardView.byTime)
@@ -168,7 +168,7 @@ export class BoardView {
         // With no flow it holds, only a flow it wrote the newest line of within the active gap: never an old line's flow.
         const recentFlow =
           lastLine !== undefined &&
-          opts.now - Date.parse(lastLine.ts) <= BoardFoldConstants.ACTIVE_GAP_MS
+          opts.now - Date.parse(lastLine.ts) <= FlowFoldConstants.ACTIVE_GAP_MS
             ? flows.find((v) => v.flow.id === lastLine.flowId && v.evs.at(-1)?.actor === name)
             : undefined;
         const lastAt =
@@ -178,7 +178,7 @@ export class BoardView {
             .at(-1) ?? null;
         // Working needs a line within the active gap: after a quiet spell the agent is idle, whatever its record says.
         const quiet =
-          lastAt === null || opts.now - Date.parse(lastAt) > BoardFoldConstants.ACTIVE_GAP_MS;
+          lastAt === null || opts.now - Date.parse(lastAt) > FlowFoldConstants.ACTIVE_GAP_MS;
         const st = BoardView.stateOf({ doc, blockedFlow, youFlow, runFlow, quiet });
         const said = BoardView.saidOf({ st, doc, lastLine, youFlow, translate });
 
@@ -196,7 +196,7 @@ export class BoardView {
   }
 
   private static stateOf(opts: {
-    doc?: IBoardAgent;
+    doc?: IFlowAgent;
     blockedFlow?: IFlowView;
     youFlow?: IFlowView;
     runFlow?: IFlowView;
@@ -216,7 +216,7 @@ export class BoardView {
   /** What a row says and since when: the ask that waits, a newer note of the agent, its last line, or nothing yet. */
   private static saidOf(opts: {
     st: IAgentRow['st'];
-    doc?: IBoardAgent;
+    doc?: IFlowAgent;
     lastLine?: TBoardViewEvent;
     youFlow?: IFlowView;
     translate: TTranslate;

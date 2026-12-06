@@ -1,22 +1,22 @@
 import type { TConstValue } from '../../common/index.ts';
 import type { IEventItem, IFlowSaid, TFlowState } from '../common/index.ts';
-import type { BoardAgentStates, BoardDecisionChoices } from './constants.ts';
+import type { FlowAgentStates, FlowDecisionChoices } from './constants.ts';
 
-export type TBoardDecisionChoice = TConstValue<typeof BoardDecisionChoices>;
-export type TBoardAgentState = TConstValue<typeof BoardAgentStates>;
+export type TFlowDecisionChoice = TConstValue<typeof FlowDecisionChoices>;
+export type TFlowAgentState = TConstValue<typeof FlowAgentStates>;
 
-export interface IBoardRef {
+export interface IFlowRef {
   repo?: string;
   pr?: number;
 }
 
 /** One line of a flow, in the shape the page draws. */
-export interface IBoardEvent {
+export interface IFlowEvent {
   id: string;
   /** `Unsorted` for a line with no flow. */
   flowId: string;
   ts: string;
-  kind: string;
+  action: string;
   actor: string;
   to?: string;
   /** A message the actor got, not sent (`msg-received`). */
@@ -40,11 +40,11 @@ export interface IBoardEvent {
   attempt?: number;
   /** The check a CI line is about. */
   check?: string;
-  ref?: IBoardRef;
+  ref?: IFlowRef;
   link?: string;
   /** Only a title line has them: the lists, the due day and the tracker id the flow line gave. */
-  steps?: TBoardItem[];
-  checks?: TBoardItem[];
+  steps?: TFlowItem[];
+  checks?: TFlowItem[];
   apps?: string[];
   due?: string;
   /** Its place in the work order, from the flow line; `null` clears it. */
@@ -57,10 +57,10 @@ export interface IBoardEvent {
 }
 
 /** One step or acceptance check of a flow, and whether it is done: the same thing the event log carries. */
-export type TBoardItem = IEventItem;
+export type TFlowItem = IEventItem;
 
 /** The tokens of one agent or one model: four counts, and the thinking part of the output where lines report it. */
-export interface IBoardTokenRow {
+export interface IFlowTokenRow {
   name: string;
   input: number;
   output: number;
@@ -73,18 +73,18 @@ export interface IBoardTokenRow {
 }
 
 /** The tokens of a flow, from the `usage` lines of the log: the totals, and the split by agent and by model. */
-export interface IBoardTokens {
+export interface IFlowTokens {
   input: number;
   output: number;
   cacheRead: number;
   cacheWrite: number;
   thinking?: number;
   thinkingOf?: number;
-  agents: IBoardTokenRow[];
-  models: IBoardTokenRow[];
+  agents: IFlowTokenRow[];
+  models: IFlowTokenRow[];
 }
 
-export interface IBoardFlow {
+export interface IFoldedFlow {
   id: string;
   title: string;
   /** The title came from a `flow` line; a flow without one shows the words of its pull request or its first line, with no marker. */
@@ -96,8 +96,8 @@ export interface IBoardFlow {
   /** The next step and who does it; from the same line as the title. */
   next?: string;
   /** The steps, the acceptance checks, the apps, the due day and the tracker id, from the same line as the title: the line lists them in full. */
-  steps?: TBoardItem[];
-  checks?: TBoardItem[];
+  steps?: TFlowItem[];
+  checks?: TFlowItem[];
   apps?: string[];
   due?: string;
   /** Its number in the work order: only a flow to do or being done has one. */
@@ -119,19 +119,19 @@ export interface IBoardFlow {
   ciRuns: number;
   reviewRounds: number;
   /** The tokens the flow's sessions and subagents used; absent when none were recorded. */
-  tokens?: IBoardTokens;
-  events: IBoardEvent[];
+  tokens?: IFlowTokens;
+  events: IFlowEvent[];
 }
 
-export interface IBoardDecision {
-  choice: TBoardDecisionChoice;
+export interface IFlowDecision {
+  choice: TFlowDecisionChoice;
   at: string;
 }
 
 /** What the page shows of one agent. */
-export interface IBoardAgent {
+export interface IFlowAgent {
   name: string;
-  state: TBoardAgentState;
+  state: TFlowAgentState;
   current: string;
   since: string;
   checkedAt: string;
@@ -139,11 +139,11 @@ export interface IBoardAgent {
   model?: string;
   harness?: string;
   /** The newest line of the agent of any kind (a message sent or got, a flow line, a commit, a usage line, a subagent stop). */
-  latest?: IBoardActivity;
+  latest?: IFlowActivity;
 }
 
 /** One line of an agent as its card tells it: the log's type of line, its time and words, and the other end of a message. */
-export interface IBoardActivity {
+export interface IFlowActivity {
   /** The id of the log line. */
   id: string;
   type: string;
