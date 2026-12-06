@@ -75,6 +75,7 @@ const answerOf = (opts: {
 /** Every name of the safe lists, each with a payload recorded from agy 1.5.25. */
 const SAFE_FIXTURES = [
   'read_file',
+  'enter_plan_mode',
   'exit_plan_mode',
   'send_message',
   'post_message',
@@ -134,7 +135,7 @@ describe('GuardInput reads the tools of agy 1.5.25 from recorded payloads', () =
     ]);
   });
 
-  test.each(['ask_question', 'update_steps', 'search_web', 'enter_plan_mode', 'manage_task'])(
+  test.each(['ask_question', 'update_steps', 'search_web', 'manage_task'])(
     '%s was never seen in a payload: it is an unknown call',
     (name) => {
       const input = guardInputOf({ name: 'read_file', as: name });
@@ -326,7 +327,7 @@ describe('the whole Antigravity hook on the new tools', () => {
     },
   );
 
-  test.each(['ask_question', 'update_steps', 'search_web', 'enter_plan_mode'])(
+  test.each(['ask_question', 'update_steps', 'search_web'])(
     '%s was never seen in a payload: it asks',
     (name) => {
       const root = installedProject();
