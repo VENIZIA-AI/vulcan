@@ -12,6 +12,8 @@ import { homedir } from 'node:os';
 import {
   AgentConstants,
   AgentDetection,
+  HooksFolder,
+  HooksGuardStates,
   LocalChoice,
   AgentTable,
   AgentsPrompt,
@@ -215,6 +217,17 @@ export class SyncFlow {
 
     for (const problem of configImports.problems) {
       process.stderr.write(`  ${'warning'.padEnd(width)} ${problem.file}: ${problem.message}\n`);
+    }
+
+    if (
+      HooksFolder.hasGuard({ root: opts.cwd, hooksFolder: loaded.config.hooksFolder }) ===
+      HooksGuardStates.NO
+    ) {
+      const folder = loaded.config.hooksFolder ?? 'node_modules/@venizia/vulcan';
+
+      process.stderr.write(
+        `  ${'warning'.padEnd(width)} guards: ${folder} has no base/hooks/guard.ts; pin a release that has it, then run sync\n`,
+      );
     }
 
     for (const { agent, note } of AgentFiles.agentNotes({ agents: resolved.agents })) {

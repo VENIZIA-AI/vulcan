@@ -1,7 +1,14 @@
 import { join, relative } from 'node:path';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants, AgentGuardKinds } from '../agents/common/index.ts';
-import { AgentSelection, AgentTable, GuardHook, LocalChoice } from '../agents/index.ts';
+import {
+  AgentSelection,
+  AgentTable,
+  GuardHook,
+  HooksFolder,
+  HooksGuardStates,
+  LocalChoice,
+} from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
 import { AgentFiles, AgentsBlockPlan, SyncPlanner, SyncStatuses } from '../sync/index.ts';
@@ -78,6 +85,26 @@ export class CloneChecks {
         message: `Antigravity ignores this whole file, so the VULCAN guards do not run: ${message}`,
       }),
     );
+  }
+
+  /** The package the guards run from has no `guard.ts` (an older release): the earlier release's guard entries keep running, and a sync that wrote the new one would lock every call out. A warning. */
+  static checkGuardsPin(opts: ICheckContext): IViolation[] {
+    if (
+      HooksFolder.hasGuard({ root: opts.root, hooksFolder: opts.config.hooksFolder }) !==
+      HooksGuardStates.NO
+    ) {
+      return [];
+    }
+
+    const folder = opts.config.hooksFolder ?? '.';
+
+    return [
+      Violations.createViolation({
+        check: DoctorChecks.GUARDS_PIN,
+        file: join(folder, 'node_modules', '@venizia', 'vulcan', 'package.json'),
+        message: `${folder === '.' ? 'node_modules/@venizia/vulcan' : folder} has no base/hooks/guard.ts: pin a release that has it, then run \`${ProjectLayout.VULCAN_COMMAND} project sync\`; until then the guard entries of the earlier release keep running`,
+      }),
+    ];
   }
 
   /** The developer's stored agents must parse and name known agents; a broken file would otherwise hide as a default. */
