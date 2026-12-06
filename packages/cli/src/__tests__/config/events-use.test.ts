@@ -81,6 +81,12 @@ describe('the events-use codemod', () => {
     ['a shorthand log', 'board: { events: { log } }', 'not written as a plain key'],
     ['a spread in events', 'board: { events: { ...base, log: true } }', 'holds a spread'],
     ['the flat shape', 'events: { log: true }', 'flat shape'],
+    ['an events shorthand', 'board: { events }', 'events is a shorthand'],
+    ['a spread at the board level', 'board: { ...shared }', 'board holds a spread'],
+    ['a board that is an identifier', 'board: shared', 'board is not an object'],
+    ['a board shorthand', 'board', 'board is a shorthand'],
+    ['a computed log key', "board: { events: { ['log']: true } }", 'computed key'],
+    ['a computed events key', "board: { ['events']: { log: true } }", 'computed key'],
   ])('%s is refused with its line, and nothing is written', (_, body, reason) => {
     const result = run({ files: { [CONFIG]: `export default {\n  ${body},\n};\n` } });
 

@@ -1,7 +1,7 @@
 /**
  * Board hook (UserPromptSubmit and SessionStart, a compaction included): adds one line to what the agent sees - the
  * state and current step of the session's flow with the exact `vulcan flow set` command, or the commands that start a
- * flow (src/events/prompt-context.ts). Only with `events.log` on, and it never reads the prompt.
+ * flow (src/events/prompt-context.ts). Only with `board.events.hooks.use` on (the manifest's `events.log`), and it never reads the prompt.
  *
  * It fails OPEN: input it cannot read, a missing module or any error passes with a note on stderr.
  * `VULCAN_GUARDS=off` switches it off.

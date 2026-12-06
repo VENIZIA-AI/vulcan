@@ -106,7 +106,7 @@ export class ProjectLayout {
       removedWhen: 'the release ships',
       onDemand: true,
     },
-    // Credentials a transport resolves by reference; an agent never reads or writes them.
+    // Credentials a transport resolves by reference; the guards deny an agent write to them (nothing yet stops a read).
     { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
 

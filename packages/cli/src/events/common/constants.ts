@@ -218,7 +218,7 @@ export class EventSizeUnits {
 }
 
 export class EventConstants {
-  /** What the log keeps when `events.log` is on and the project sets no limit. */
+  /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
   static readonly DEFAULT_MAX_SIZE = '50MB';
   static readonly DEFAULT_MAX_FILES = 30;
   static readonly DEFAULT_MAX_AGE_DAYS = 30;

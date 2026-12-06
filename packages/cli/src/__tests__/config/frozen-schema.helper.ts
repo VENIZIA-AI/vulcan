@@ -616,7 +616,12 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
     }),
   events: z
     .strictObject({
-      hooks: z.strictObject({ use: z.boolean() }).default({ use: false }),
+      hooks: z
+        .discriminatedUnion('use', [
+          z.strictObject({ use: z.literal(false) }),
+          z.strictObject({ use: z.literal(true) }),
+        ])
+        .default({ use: false }),
       log: RemovedKeySchema.of({
         message:
           'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',

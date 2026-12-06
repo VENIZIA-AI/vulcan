@@ -15,9 +15,10 @@ interface IEdit {
 /**
  * The codemod `events-use`: `board.events.log: x` of the config is `board.events.hooks: { use: x }`, in the config and in the
  * modules of a split config (`--reverse` puts it back). The files are read as text and never run. A file it cannot change
- * without guessing is refused with the line and the reason, and nothing is written: a non-literal `events`, a `log` or
- * `use` that is not `true` or `false`, both keys at once, a spread inside `events`, and a config still in the flat shape
- * (run `config-groups` first).
+ * without guessing is refused with the line and the reason, and nothing is written: a `board` or `events` that is not an
+ * object written out in the file (a shorthand, an identifier, a spread), a computed key, a `log` or `use` that is not
+ * `true` or `false`, both keys at once, a spread inside `events`, and a config still in the flat shape (run
+ * `config-groups` first). Comments around a key stay; a comment inside the value does not.
  */
 export class ConfigEventsUse {
   static readonly NAME = 'events-use';
@@ -144,7 +145,31 @@ export class ConfigEventsUse {
       }
     }
 
+    let refusal: { reason: string } | undefined;
+
     const collect = (node: TNode): void => {
+      if (refusal !== undefined) {
+        return;
+      }
+
+      if (typescript.isShorthandPropertyAssignment(node) && node.name.text === 'board') {
+        refusal = refuse(node, 'board is a shorthand for a value written elsewhere');
+
+        return;
+      }
+
+      if (
+        typescript.isPropertyAssignment(node) &&
+        ConfigEventsUse.nameOf({ typescript, name: node.name }) === 'board' &&
+        !typescript.isObjectLiteralExpression(
+          ConfigEventsUse.unwrap({ typescript, node: node.initializer }),
+        )
+      ) {
+        refusal = refuse(node, 'board is not an object written out in the file');
+
+        return;
+      }
+
       if (typescript.isObjectLiteralExpression(node)) {
         let parent = node.parent;
 
@@ -173,12 +198,28 @@ export class ConfigEventsUse {
 
     collect(source);
 
+    if (refusal !== undefined) {
+      return refusal;
+    }
+
     for (const board of boards) {
       if (!typescript.isObjectLiteralExpression(board)) {
         continue;
       }
 
       for (const property of board.properties) {
+        if (typescript.isSpreadAssignment(property)) {
+          return refuse(property, 'board holds a spread, which can hold events');
+        }
+
+        if (typescript.isShorthandPropertyAssignment(property) && property.name.text === 'events') {
+          return refuse(property, 'events is a shorthand for a value written elsewhere');
+        }
+
+        if (property.name !== undefined && typescript.isComputedPropertyName(property.name)) {
+          return refuse(property, 'board holds a computed key, which can be events');
+        }
+
         if (
           !typescript.isPropertyAssignment(property) ||
           ConfigEventsUse.nameOf({ typescript, name: property.name }) !== 'events'
@@ -220,6 +261,14 @@ export class ConfigEventsUse {
 
     if (events.properties.some((property) => typescript.isSpreadAssignment(property))) {
       return refuse(events, 'events holds a spread, which can hold log or hooks');
+    }
+
+    const computed = events.properties.find(
+      (property) => property.name !== undefined && typescript.isComputedPropertyName(property.name),
+    );
+
+    if (computed !== undefined) {
+      return refuse(computed, 'events holds a computed key, which can be log or hooks');
     }
 
     const keyed = (name: string) =>

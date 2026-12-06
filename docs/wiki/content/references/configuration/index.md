@@ -1093,14 +1093,14 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `log` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
+| `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
 | `dir` | `string` | `<project>/.agents/local/events` | An absolute folder that takes the log instead of the project's own |
 | `maxSize` | `string` | `'50MB'` | The most the events folder may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
 | `maxFiles` | `number` | `30` | The most day files kept |
 | `maxAgeDays` | `number` | `30` | The oldest a day file may be |
-| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `log` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
 
-`vulcan event add` and `tail` work whatever `log` says.
+`vulcan event add` and `tail` work whatever `hooks.use` says.
 
 An own `dir` lets one coordinator read the sessions of several repositories.
 
@@ -1110,7 +1110,7 @@ The path is a machine path, so each person sets it in their own `.agents/local/p
 - It must be on a local disk (appends are not atomic on NFS).
 - When it is outside the project, `vulcan project doctor` warns if the folder is missing or not writable.
 
-The three limits apply when `log` is `true`, or when you set one of them.
+The three limits apply when `hooks.use` is `true`, or when you set one of them.
 
 Past any of them, whole day files are removed, oldest first:
 
@@ -1121,7 +1121,7 @@ Today's file is never removed and never truncated. When it alone is over `maxSiz
 
 A `dir` outside `.agents/local` may be shared and is never pruned, by hand or automatically; remove its old day files yourself (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 
-`sync` writes the block to the manifest only when `log` is `true`, `dir` or a limit is set.
+`sync` writes the block to the manifest only when `hooks.use` is `true`, `dir` or a limit is set. The manifest keeps its own `log` key for the value; it is not a config key, and nothing in the config is called `log` any more.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';

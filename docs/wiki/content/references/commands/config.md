@@ -161,7 +161,7 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 ### events-use
 
-`vulcan config codemod events-use` changes `board.events.log` to `board.events.hooks.use`: `events: { log: true }` becomes `events: { hooks: { use: true } }`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, keeps every comment and every other key as written, and changes nothing else. It writes nothing, and says which line and why, for an `events` that is not an object written out in the file, a `log` that is not `true` or `false`, a file that has both `log` and `hooks`, a spread inside `events`, and a config still in the flat shape (run `config-groups` first). `--reverse` turns `hooks: { use: x }` back into `log: x`, and `vulcan migrate apply` passes it on a rollback. Run it once; a second run changes nothing.
+`vulcan config codemod events-use` changes `board.events.log` to `board.events.hooks.use`: `events: { log: true }` becomes `events: { hooks: { use: true } }`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, keeps the comments around each key and every other key as written (a comment inside the value of `log` goes), and changes nothing else. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file (a shorthand, an identifier or a spread), a computed key, a `log` that is not `true` or `false`, a file that has both `log` and `hooks`, a spread inside `events`, and a config still in the flat shape (run `config-groups` first). `--reverse` turns `hooks: { use: x }` back into `log: x`, and `vulcan migrate apply` passes it on a rollback. Run it once; a second run changes nothing.
 
 ### config-types
 

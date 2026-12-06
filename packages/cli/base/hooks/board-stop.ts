@@ -1,6 +1,6 @@
 /**
  * Board hook (Stop): records the tokens of the turn (src/events/usage.ts), then reminds the session once when it edited
- * files long after it last said where its work is (src/events/stop.ts). Only with `events.log` on.
+ * files long after it last said where its work is (src/events/stop.ts). Only with `board.events.hooks.use` on (the manifest's `events.log`).
  *
  * It fails OPEN: input it cannot read, a missing module or any error passes with a note on stderr, and the turn ends.
  * `VULCAN_GUARDS=off` switches it off.

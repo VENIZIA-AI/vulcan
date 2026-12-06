@@ -15,11 +15,16 @@ export const EVENTS_SECTION = {
   events: z
     .strictObject({
       /** `{ use: true }` makes `vulcan project sync` install the hooks that write the event log; default `{ use: false }`. */
-      hooks: z.strictObject({ use: z.boolean() }).default({ use: false }),
+      hooks: z
+        .discriminatedUnion('use', [
+          z.strictObject({ use: z.literal(false) }),
+          z.strictObject({ use: z.literal(true) }),
+        ])
+        .default({ use: false }),
       /** Moved to `hooks.use`: the key is refused with what to do. */
       log: RemovedKeySchema.of({
         message:
-          'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',
+          'moved: write `hooks: { use: <the same value> }` in its place; `bun node_modules/.bin/vulcan config codemod events-use . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file',
       }),
       /** Absolute folder that takes the event log instead of the project's own; absent means the project's `.agents/local/events`. */
       dir: z

@@ -16,7 +16,7 @@ type TPromptEvent = 'UserPromptSubmit' | 'SessionStart';
 /**
  * The block the `UserPromptSubmit` and `SessionStart` hooks add to what the agent sees: one line with the state, the
  * current step and the command that changes them, or, with no open flow, the commands that start one. A flow that asks
- * the owner says to record the answer. Only with `events.log` on; any problem is no block.
+ * the owner says to record the answer. Only with `board.events.hooks.use` on (the manifest's `events.log`); any problem is no block.
  */
 export class PromptContext {
   /** The JSON the hook prints, or `undefined` when there is nothing to say. */
