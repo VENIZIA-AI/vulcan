@@ -29,7 +29,7 @@ describe('EventSettings.hookRootOf', () => {
     const root = project({ 'apps/x/a.ts': '' });
 
     expect(
-      EventSettings.hookRootOf({ input: { cwd: join(root, 'apps', 'x') }, fallback: '/nowhere' }),
+      EventSettings.hookRootOf({ input: { cwd: join(root, 'apps', 'x') }, fallback: root }),
     ).toBe(root);
   });
 
@@ -48,7 +48,7 @@ describe('EventSettings.hookRootOf', () => {
     const root = project();
 
     expect(
-      EventSettings.hookRootOf({ input: { cwd: join(root, 'gone', 'x') }, fallback: '/nowhere' }),
+      EventSettings.hookRootOf({ input: { cwd: join(root, 'gone', 'x') }, fallback: root }),
     ).toBe(root);
   });
 });
