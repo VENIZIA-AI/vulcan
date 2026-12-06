@@ -425,6 +425,7 @@ export class SyncPlanner {
         root: opts.root,
         agents: opts.agents,
         hooksFolder: opts.config.hooksFolder,
+        hasEvents: opts.config.events.hooks.use,
       }),
       ...SyncPlanner.planManifest(opts),
     ];
