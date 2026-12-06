@@ -1,5 +1,6 @@
 import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventRetention } from '../events/retention.ts';
 import { CleanScopes, LocalClean, LocalFormat } from '../local/index.ts';
 import type { ILocalEntry } from '../local/index.ts';
 
@@ -28,6 +29,13 @@ export const runCleanCommand = async (opts: ICommandContext): Promise<number> =>
       ? named
       : [CleanScopes.TMP];
   const yes = opts.args.includes(YES_FLAG);
+
+  if (scopes.includes(CleanScopes.EVENTS) && !EventRetention.isUsable({ root: opts.cwd })) {
+    process.stderr.write(
+      'vulcan project clean: vulz.db cannot be opened: run vulcan project doctor\n',
+    );
+  }
+
   const plan = LocalClean.plan({
     root: opts.cwd,
     scopes,

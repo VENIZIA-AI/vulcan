@@ -38,7 +38,7 @@ project: this project's VULCAN setup
       and next.
   vulcan project clean [--tmp] [--worktrees] [--clones] [--cache] [--all] [--reports] [--prototypes]
       [--events] [--release-candidates] [--profile] [--include-fresh] [--yes]
-      List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes
+      List what agents left in the tmp folder, .agents/local/ and the event database; --yes removes
       it. --tmp, the default, takes items older than a day; --clones those older than two weeks;
       --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged,
       and empty folders or links git does not list; a worktree that is locked or whose branch is
@@ -101,6 +101,11 @@ config: the config file
       an events that is not written out in the file, a log that is not true or false, both keys at
       once, or a spread in events. Without --write it lists what it would write. --reverse puts log
       back.
+  vulcan config codemod events-store [<dir>] [--write]
+      Delete board.events.maxFiles, which is gone: the event log is one database whose rows go by
+      maxSize and maxAgeDays. Reads the config and the standard modules of .configs/vulcan/. Without
+      --write it lists what it would write. Exit 2, with nothing written, for an events that is not
+      written out in the file. --reverse says the change is not reversible.
   vulcan config codemod config-types [<dir>] [--write] [--reverse]
       Rename the config types imported from @venizia/vulcan, in the config and the modules of
       .configs/vulcan/: VulcanConfig as the type of the file to VulcanConfigType,
@@ -170,12 +175,12 @@ flow: the pieces of work on the board
 
   vulcan flow add --title <text> [--why <text>] [--context <text>] [--next <text>]
       [--step <text>]... [--check <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--ref <ref>]
-      [--actor <name>] [--dir <folder>]
+      [--actor <name>]
       Open a flow, to do and last in the work order, and print its id.
   vulcan flow set <flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]...
       [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>]
       [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>]
-      [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]
+      [--top | --after <flow id> | --end] [--actor <name>]
       State where a flow is and change it; give at least one change, and only what is given changes.
       The states: todo (planned, not started), doing (being worked on now, a commit passes), waiting
       (paused, or waiting for something else), ask (waiting for the owner to answer, a commit
@@ -189,13 +194,13 @@ flow: the pieces of work on the board
 event: the agent event log
 
   vulcan event add --type <type> --summary <text> [--flow <flow id>] [--ref <ref>]
-      [--status approve|park|reject] [--actor <name>] [--dir <folder>]
-      Write one line to the event log (.agents/local/events/<day>.jsonl). Types: session-start,
+      [--status approve|park|reject] [--actor <name>]
+      Write one row to the event log (the database .agents/local/vulz.db). Types: session-start,
       session-stop, msg-sent, msg-received, needs-owner, subagent-start, subagent-stop, commit, pr,
       decision, flow, deploy, tool-tick, usage. --status is required on a decision and refused
       elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the
       log. Exit 2 on bad input.
-  vulcan event tail [--since <time>] [--json] [--dir <folder>]
+  vulcan event tail [--since <time>] [--json]
       Print the events since a time (default: the last 24 hours); --json prints each as JSON.
   vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
       Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the
@@ -206,14 +211,12 @@ event: the agent event log
 
 board: the page made from the log
 
-  vulcan board show [--out <file>] [--open] [--since <date>] [--dir <events folder>]
-      [--repo <owner/name>]... [--no-github]
+  vulcan board show [--out <file>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]
       Fold the event log, with the pull or merge requests gh or glab can read, into flows and write
       one HTML file (default .agents/local/reports/board.html), from the last 7 days unless --since
       says otherwise. --repo names the repositories to read; --no-github reads neither GitHub nor
       GitLab. Exit 2 on bad input.
-  vulcan board serve [--port <n>] [--open] [--since <date>] [--dir <events folder>]
-      [--repo <owner/name>]... [--no-github]
+  vulcan board serve [--port <n>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]
       Serve the same page on 127.0.0.1 and push new events to it with no reload. The port is 4317,
       or a free one when that is busy; a busy --port fails.
 

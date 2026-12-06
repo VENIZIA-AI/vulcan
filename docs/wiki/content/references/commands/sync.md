@@ -156,7 +156,7 @@ When `board.events.hooks.use` is `true`, `sync` adds the Claude Code hooks for `
 
 They write the [agent event log](/references/commands/event). They sit beside the hooks VULCAN already ships, never block the agent, and run with a 5 second limit. The `Stop` hook runs with 10 seconds.
 
-Set `board.events.hooks.use` back to `false` and the next `sync` removes those entries and only those. `board.events.dir` alone installs nothing.
+Set `board.events.hooks.use` back to `false` and the next `sync` removes those entries and only those.
 
 ## The commit-msg hook
 
@@ -182,7 +182,6 @@ The machine keys of `.agents/local/profile.json` are in the groups of the config
 
 - `agent.list` (the agents you chose)
 - `board.page.agents` (the roster of the board)
-- `board.events.dir` (an absolute events folder)
 - `common.local.tmp` (the tmp folder)
 - `board.serve.autoStart`
 

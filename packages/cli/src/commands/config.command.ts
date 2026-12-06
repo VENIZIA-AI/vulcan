@@ -5,6 +5,7 @@ import type { ICommandContext } from '../common/index.ts';
 import type { TCodemodResult } from '../config/common/index.ts';
 import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
 import { ConfigCodemod } from '../config/codemod.ts';
+import { ConfigEventsStore } from '../config/events-store.ts';
 import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
@@ -20,6 +21,7 @@ const CODEMOD_NAMES: readonly string[] = [
   ConfigTypeNames.NAME,
   ConfigTypesCodemod.NAME,
   ConfigEventsUse.NAME,
+  ConfigEventsStore.NAME,
 ];
 
 /**
@@ -162,6 +164,7 @@ const runCodemod = (opts: ICommandContext): number => {
     [ConfigTypeNames.NAME]: () => ConfigTypeNames.run({ root, read }),
     [ConfigTypesCodemod.NAME]: () => ConfigTypesCodemod.run({ root, read, isReverse }),
     [ConfigEventsUse.NAME]: () => ConfigEventsUse.run({ root, read, isReverse }),
+    [ConfigEventsStore.NAME]: () => ConfigEventsStore.run({ root, read }),
   };
   const result = runners[name]();
 

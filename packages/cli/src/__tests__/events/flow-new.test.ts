@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog } from '../../events/index.ts';
+import { EventStore } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -23,7 +23,7 @@ const cli = (opts: { root: string; args: string[] }) =>
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
-const linesOf = (root: string) => EventLog.read({ dir: join(root, '.agents/local/events') }).events;
+const linesOf = (root: string) => EventStore.readAll({ root }).events;
 
 const set = (opts: { root: string; args: string[] }) =>
   runCli({

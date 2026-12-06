@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { EventLog } from '../../events/index.ts';
+import { EventLog, EventStore } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -11,7 +10,6 @@ const project = (): string =>
   createProject({
     files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }) },
   });
-const events = (root: string) => join(root, '.agents/local/events');
 const cli = (opts: { root: string; args: string[] }) =>
   runCli({
     args: ['event', ...opts.args],
@@ -58,7 +56,7 @@ describe('the lists of a flow line', () => {
 
     expect(done.code, done.stderr).toBe(0);
 
-    const line = EventLog.read({ dir: events(root) }).events[1];
+    const line = EventStore.readAll({ root }).events[1];
 
     expect(line.steps).toEqual([
       { text: 'Socket takes the token', done: true, n: 1 },
@@ -79,7 +77,7 @@ describe('the lists of a flow line', () => {
 
     expect(flow({ root, extra: ['--next', 'agent-a opens the pull request'] }).code).toBe(0);
 
-    const [line] = EventLog.read({ dir: events(root) }).events;
+    const [line] = EventStore.readAll({ root }).events;
 
     expect(line.steps).toBeUndefined();
     expect(line.checks).toBeUndefined();
@@ -105,7 +103,7 @@ describe('the lists of a flow line', () => {
     const result = flow({ root, extra });
 
     expect(result.code).toBe(2);
-    expect(EventLog.read({ dir: events(root) }).events).toEqual([]);
+    expect(EventStore.readAll({ root }).events).toEqual([]);
   });
 
   test('30 steps and 12 apps are the most there is, and are accepted', () => {
@@ -139,7 +137,7 @@ describe('the lists of a flow line', () => {
 
     flow({ root, extra: ['--step', 'rotate ghp_abcdefghijklmnopqrstuvwxyz0123456789 now'] });
 
-    expect(JSON.stringify(EventLog.read({ dir: events(root) }).events[0].steps)).not.toContain(
+    expect(JSON.stringify(EventStore.readAll({ root }).events[0].steps)).not.toContain(
       'ghp_abcdefgh',
     );
   });
@@ -199,7 +197,7 @@ describe('the deploy type and the model of a session', () => {
     });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(EventLog.read({ dir: events(root) }).events.map((event) => event.type)).toEqual([
+    expect(EventStore.readAll({ root }).events.map((event) => event.type)).toEqual([
       'flow',
       'deploy',
     ]);

@@ -119,8 +119,47 @@ export class ConfigEventsUse {
     isReverse: boolean;
     isConfig: boolean;
   }): { edits: IEdit[] } | { reason: string } {
-    const { typescript, source } = opts;
+    const found = ConfigEventsUse.eventObjectsOf(opts);
+
+    if ('reason' in found) {
+      return found;
+    }
+
     const edits: IEdit[] = [];
+
+    for (const events of found.events) {
+      const result = ConfigEventsUse.editOfEvents({
+        typescript: opts.typescript,
+        source: opts.source,
+        isReverse: opts.isReverse,
+        events,
+        refuse: found.refuse,
+      });
+
+      if ('reason' in result) {
+        return result;
+      }
+
+      edits.push(...result.edits);
+    }
+
+    return { edits };
+  }
+
+  /**
+   * The objects written as `board.events` in a file, or the refusal of a file it cannot read without guessing: shared by the
+   * codemods that change the keys of `events`.
+   */
+  static eventObjectsOf(opts: {
+    typescript: TTypeScript;
+    source: TSourceFile;
+    path: string;
+    isConfig: boolean;
+  }):
+    | { events: TNode[]; refuse: (node: TNode, why: string) => { reason: string } }
+    | { reason: string } {
+    const { typescript, source } = opts;
+    const objects: TNode[] = [];
     const refuse = (node: TNode, why: string): { reason: string } => ({
       reason: `${opts.path}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${why}, so nothing of the file is changed`,
     });
@@ -233,17 +272,11 @@ export class ConfigEventsUse {
           return refuse(property, 'events is not an object written out in the file');
         }
 
-        const result = ConfigEventsUse.editOfEvents({ ...opts, events, refuse });
-
-        if ('reason' in result) {
-          return result;
-        }
-
-        edits.push(...result.edits);
+        objects.push(events);
       }
     }
 
-    return { edits };
+    return { events: objects, refuse };
   }
 
   private static editOfEvents(opts: {

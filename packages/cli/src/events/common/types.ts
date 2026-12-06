@@ -1,5 +1,6 @@
 import type { TConstValue } from '../../common/index.ts';
 import type {
+  EventSources,
   EventTypes,
   EventStatuses,
   FlowStates,
@@ -8,6 +9,8 @@ import type {
 } from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
+/** One of the writers of an event line: `EventSources`. */
+export type TEventSource = TConstValue<typeof EventSources>;
 export type TEventStatus = TConstValue<typeof EventStatuses>;
 export type TGitActivity = TConstValue<typeof GitActivities>;
 export type TTranscriptSide = TConstValue<typeof TranscriptSides>;
@@ -71,6 +74,8 @@ export interface IEvent {
   id: string;
   /** ISO 8601, UTC. */
   ts: string;
+  /** The project key; the logger sets it and every row of `vulz.db` has it. */
+  project?: string;
   flowId?: string;
   actor: string;
   type: TEventType;
@@ -115,10 +120,9 @@ export interface IEvent {
 }
 
 /** The manifest's `events` block, as `vulcan project sync` writes it. */
-/** How much of the log is kept: whole day files are removed, oldest first, past any of these. */
+/** How much of the log is kept: rows are removed, oldest first, past any of these. */
 export interface IEventLimits {
   maxBytes: number;
-  maxFiles: number;
   maxAgeDays: number;
 }
 
@@ -126,10 +130,7 @@ export interface IEventSettings {
   log: boolean;
   /** The limits the manifest sets; a missing one takes its default when the log is on. */
   maxSize?: string;
-  maxFiles?: number;
   maxAgeDays?: number;
-  /** An absolute folder; the log goes here instead of `.agents/local/events` of the project. */
-  dir?: string;
 }
 
 /** What a hook payload says happened, before the actor, the flow and the id are added. */

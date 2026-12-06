@@ -104,7 +104,7 @@ vulcan flow set VULZ-ACME-1 --drop 4
 
 A line of an earlier release carries no numbers: its items are numbered by their place, steps first, and the first command of this release stores those numbers.
 
-While projects that share an events folder run different releases, a line an earlier release writes drops the numbers. A number may then name another item. Once every line that used a higher number has been removed by a retention limit (age, number of files or size), that number can be given again. Upgrade them together.
+While projects that share one log run different releases, a line an earlier release writes drops the numbers. A number may then name another item. Once every line that used a higher number has been removed by a retention limit (age, number of files or size), that number can be given again. Upgrade them together.
 
 ### Ask the owner a question, then record the answer
 

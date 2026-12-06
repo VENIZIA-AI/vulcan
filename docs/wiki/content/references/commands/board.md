@@ -15,7 +15,7 @@ The command writes the file and prints its path. Nothing is posted or changed an
 
 ```text
 $ bun node_modules/.bin/vulcan board show --open
-board: event log: 142 line(s) in /path/to/project/.agents/local/events
+board: event log: 142 line(s) in /path/to/project/.agents/local/vulz.db
 board: github: VENIZIA-AI/vulcan 18 pull request(s) since the date (the newest 30 are asked for)
 /path/to/project/.agents/local/reports/board.html
 ```
@@ -25,8 +25,8 @@ The event log is what the board is made of. GitHub or GitLab is a bonus: a proje
 ## Usage
 
 ```text
-vulcan board show [--out <file>] [--open] [--since <date>] [--dir <events folder>] [--repo owner/name]... [--no-github]
-vulcan board serve [--port <n>] [--open] [--since <date>] [--dir <events folder>] [--repo owner/name]... [--no-github]
+vulcan board show [--out <file>] [--open] [--since <date>] [--repo owner/name]... [--no-github]
+vulcan board serve [--port <n>] [--open] [--since <date>] [--repo owner/name]... [--no-github]
 ```
 
 - `--out`: The file to write. Default `.agents/local/reports/board.html`, relative to the project.
@@ -35,7 +35,7 @@ vulcan board serve [--port <n>] [--open] [--since <date>] [--dir <events folder>
   - Default: the last 7 days.
   - A flow with a stated state that is open, or has a line since then, keeps its state, heading and steps however old, as long as the log keeps them (30 days by default).
   - From before the date the page reads only the newest work order and, of each such flow, its newest `flow` line and the line that states its state when that is another one.
-- `--dir`: The events folder. Default: `board.events.dir` of the config, else `.agents/local/events`.
+- `--dir`: gone. It exits 2 and says so; the events are in the database `.agents/local/vulz.db` of the project.
 - `--repo`: A repository, `owner/name`; on GitLab a project path of any depth, `group/sub/name`. Repeat it to read several, such as three repositories on one board. Default on GitHub: the repository `gh` finds for the project folder (`gh repo view`). Default on GitLab: the project of `git remote get-url origin`, used only when its host is the configured `board.provider.host`. When none is found, the host is skipped with a note.
 - `--no-github`: Do not read GitHub, or GitLab when `board.provider.type` is `gitlab`.
 - `--port`: `serve` only: the port to listen on. Default `4317`; `0` takes any free port.
@@ -54,7 +54,7 @@ Exit codes:
 
 The flags `--open`, `--no-github` and `--repo` may be repeated.
 
-Run in a subfolder, it uses the project of that folder, as [vulcan event](/references/commands/event) does. A shared `board.events.dir` gives the page the events of every project that writes to it.
+Run in a subfolder, it uses the project of that folder, as [vulcan event](/references/commands/event) does.
 
 ## Serve it live
 
@@ -74,7 +74,7 @@ The header says `live`; when the stream drops it says `disconnected, retrying`, 
 
 `serve` refuses to start (exit code 1, with the reason on stderr) when the log cannot be read at start; if a later read fails, the page keeps the last board and one line on stderr says why.
 
-**Start it with the session.** On your own machine, `{ "board": { "serve": { "autoStart": true } } }` in `.agents/local/profile.json` (not committed, like `board.events.dir`: one person's choice must not start a listener on a teammate's machine) makes the `SessionStart` hook start `vulcan board serve --port 4317` from the project's own `node_modules`, when `board.events.hooks.use` is on and no VULCAN board already answers there. The hook asks the port with one short `GET`: a VULCAN board answers every refusal with an `x-vulcan-board` header carrying its version and an `x-vulcan-board-root` header naming the project it serves (its real path, through `encodeURI`). A board of this project at the running version is left as it is; a board of this project at another version is asked, over a `POST /__vulcan/stop` that only answers with the `x-vulcan-board-stop` header (a browser page cannot set it cross-origin, and the board answers no CORS), to stop, and a new one is started when the port frees; the hook waits up to a few seconds for that. A board of another project, a board from before 0.5.0-18 (it names no project, so it is never asked to stop), a board that does not answer the stop, and something else on the port are left as they are: one line in the log and on the hook's stderr names what holds the port, and how to stop a board that has to be stopped by hand.
+**Start it with the session.** On your own machine, `{ "board": { "serve": { "autoStart": true } } }` in `.agents/local/profile.json` (not committed: one person's choice must not start a listener on a teammate's machine) makes the `SessionStart` hook start `vulcan board serve --port 4317` from the project's own `node_modules`, when `board.events.hooks.use` is on and no VULCAN board already answers there. The hook asks the port with one short `GET`: a VULCAN board answers every refusal with an `x-vulcan-board` header carrying its version and an `x-vulcan-board-root` header naming the project it serves (its real path, through `encodeURI`). A board of this project at the running version is left as it is; a board of this project at another version is asked, over a `POST /__vulcan/stop` that only answers with the `x-vulcan-board-stop` header (a browser page cannot set it cross-origin, and the board answers no CORS), to stop, and a new one is started when the port frees; the hook waits up to a few seconds for that. A board of another project, a board from before 0.5.0-18 (it names no project, so it is never asked to stop), a board that does not answer the stop, and something else on the port are left as they are: one line in the log and on the hook's stderr names what holds the port, and how to stop a board that has to be stopped by hand.
 
 The server gets a trimmed environment (`PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`): no session id, actor or key.
 
@@ -152,7 +152,7 @@ The **holder** is you while it asks; otherwise who stated `doing` last, else who
 - a `doing` stated before them is not seen
 - the line shown for a question may be a later one that repeats it (its time and author are those of the statement)
 
-While projects that share an events folder run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
+While projects that share one log run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
 
 A flow with no stated state is read from its lines, and the page says the state is a guess:
 

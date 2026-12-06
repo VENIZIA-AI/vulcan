@@ -4,10 +4,9 @@ import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardPage } from '../../board/page.ts';
 import { BoardServer } from '../../board/server.ts';
-import { EventLog } from '../../events/log.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { BrowserPage } from '../visualize/browser.helper.ts';
-import { line, sampleLines } from './log-lines.helper.ts';
+import { line, sampleLines, writeEvent, writeEvents } from './log-lines.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
@@ -34,20 +33,18 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
     const root = createProject({
       files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'ref: refs/heads/x\n' },
     });
-    const dir = join(root, '.agents/local/events');
+    const dir = join(root, '.agents/local');
 
     const base = Date.now() - SAMPLE_SPAN_MINUTES * 60_000;
 
-    for (const event of sampleLines({ base })) {
-      EventLog.append({ dir, event });
-    }
+    writeEvents({ root, events: sampleLines({ base }) });
 
     const server = await BoardServer.start({
       port: 0,
       dir,
       root: realpathSync(root),
       collect: () =>
-        BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
+        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
     });
     const opened = await BrowserPage.measure<string>({
       url: server.url,
@@ -71,8 +68,8 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
     expect(before.fresh).toContain('live');
     expect(before.agents).not.toContain('brand-new-agent');
 
-    EventLog.append({
-      dir,
+    writeEvent({
+      root,
       event: line({
         base,
         minute: 300,
@@ -123,10 +120,10 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
 
   test('when the server stops the page says it is disconnected, and keeps showing the board', async () => {
     const root = createProject({ files: { '.agents/local/vulcan.manifest.json': '{}' } });
-    const dir = join(root, '.agents/local/events');
+    const dir = join(root, '.agents/local');
 
-    EventLog.append({
-      dir,
+    writeEvent({
+      root,
       event: line({
         minute: 1,
         kind: 'commit',
@@ -142,7 +139,7 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
       dir,
       root: realpathSync(root),
       collect: () =>
-        BoardCommand.collect({ root, dir, since: SINCE, args: { repos: [], noGithub: true } }),
+        BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
     });
 
     await BrowserPage.measure<string>({

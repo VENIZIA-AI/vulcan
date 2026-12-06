@@ -25,7 +25,6 @@ import { ProjectTheme } from '../../visualize/theme.ts';
 import { BoardLogo } from '../../board/logo.ts';
 import { BoardAgentsSchema } from '../../board/schema.ts';
 import { EventRetention } from '../../events/retention.ts';
-import { EventSettings } from '../../events/settings.ts';
 import {
   CodingAgents,
   ConfigConstants,
@@ -626,24 +625,20 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         message:
           'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',
       }),
-      dir: z
-        .string()
-        .min(1)
-        .superRefine((value, context) => {
-          const error = EventSettings.dirError({ dir: value });
-
-          if (error !== undefined) {
-            context.addIssue({ code: 'custom', message: `dir must be ${error}` });
-          }
-        })
-        .optional(),
+      dir: RemovedKeySchema.of({
+        message:
+          'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on',
+      }),
       maxSize: z
         .string()
         .refine((value) => EventRetention.parseSize({ text: value }) !== undefined, {
           message: 'a size such as 50MB, 200MB or 1GB',
         })
         .optional(),
-      maxFiles: z.number().int().min(1).optional(),
+      maxFiles: RemovedKeySchema.of({
+        message:
+          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+      }),
       maxAgeDays: z.number().int().min(1).optional(),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })

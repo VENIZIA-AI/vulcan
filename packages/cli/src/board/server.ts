@@ -17,7 +17,7 @@ interface IBoardServerOptions {
   strictPort?: boolean;
   /** The name of the address; default `BoardServe.DEFAULT_HOSTNAME`. The server still listens on 127.0.0.1 only. */
   hostname?: string;
-  /** The events folder to watch; a read of the board happens when it changes. */
+  /** The folder that holds the event database (`vulz.db` and its log files) to watch; a read of the board happens when it changes. */
   dir: string;
   /** The folded board, as `vulcan board show` makes it. */
   collect: () => IBoardData;

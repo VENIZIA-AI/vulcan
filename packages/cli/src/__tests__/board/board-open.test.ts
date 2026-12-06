@@ -42,7 +42,7 @@ const serveWithOpener = async (opts: {
 
   try {
     const done = BoardCommand.run({
-      args: ['serve', '--open', '--port', '0', '--no-github', '--dir', join(cwd, 'events')],
+      args: ['serve', '--open', '--port', '0', '--no-github'],
       cwd,
       opener: ({ target }) => {
         targets.push(target);

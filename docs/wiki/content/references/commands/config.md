@@ -9,7 +9,7 @@ description: Show the config as the commands read it, merged from the shipped de
 vulcan config effective
 vulcan config diff
 vulcan config format [--check]
-vulcan config codemod <config-groups|type-names|config-types|events-use> [<dir>] [--write] [--split] [--reverse]
+vulcan config codemod <config-groups|type-names|config-types|events-use|events-store> [<dir>] [--write] [--split] [--reverse]
 vulcan config codemod --list
 ```
 
@@ -162,6 +162,10 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 ### events-use
 
 `vulcan config codemod events-use` changes `board.events.log` to `board.events.hooks.use`: `events: { log: true }` becomes `events: { hooks: { use: true } }`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, keeps the comments around each key and every other key as written (a comment inside the value of `log` goes), and changes nothing else. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file (a shorthand, an identifier or a spread), a computed key, a `log` that is not `true` or `false`, a file that has both `log` and `hooks`, a spread inside `events`, and a config still in the flat shape (run `config-groups` first). `--reverse` turns `hooks: { use: x }` back into `log: x`, and `vulcan migrate apply` passes it on a rollback. Run it once; a second run changes nothing.
+
+### events-store
+
+`vulcan config codemod events-store` deletes `board.events.maxFiles`, which is gone: the event log is one database whose rows go by `maxSize` and `maxAgeDays`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, takes the key with its comma (and its line, when it stands alone), and keeps every other key and comment as written. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file. `--reverse` is refused: the value of a deleted key is not known. Run it once; a second run changes nothing.
 
 ### config-types
 

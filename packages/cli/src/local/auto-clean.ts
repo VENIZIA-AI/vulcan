@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { EnvVariables } from '../common/env-variables.ts';
 import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
-import { EventLog } from '../events/log.ts';
 import { LocalFormat } from './format.ts';
 import { Fallback } from '../common/fallback.ts';
 
@@ -24,6 +23,15 @@ export interface IAutoCleanStamp {
  * small files, so a session that finds nothing due does not wait.
  */
 export class LocalAutoClean {
+  /** `yyyy-mm-dd` of a moment, in the local time zone: the day of the stamp. */
+  static dayOf(opts: { time: number }): string {
+    const date = new Date(opts.time);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
   static readonly STAMP = '.agents/local/auto-clean.json';
   static readonly OFF_ENV = EnvVariables.VULCAN_AUTO_CLEAN;
   static readonly SCRIPT = join('hooks', 'auto-clean.ts');
@@ -102,7 +110,7 @@ export class LocalAutoClean {
       return undefined;
     }
 
-    const today = EventLog.dayOf({ time: now });
+    const today = LocalAutoClean.dayOf({ time: now });
     const stamp = LocalAutoClean.readStamp({ root: opts.root });
     const pending =
       stamp !== undefined && !stamp.reported && stamp.removedBytes > 0 ? stamp : undefined;

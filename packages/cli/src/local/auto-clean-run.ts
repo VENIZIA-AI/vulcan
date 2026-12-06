@@ -4,18 +4,17 @@ import { LocalAutoClean } from './auto-clean.ts';
 import { LocalClean } from './clean.ts';
 import { CleanScopes, LocalStates } from './constants.ts';
 import { LocalScan } from './scan.ts';
-import { EventLog } from '../events/log.ts';
 import { Directories } from './directories.ts';
 import { TrackedEntries } from './tracked-entries.ts';
 
 /**
- * What the automatic clean removes by itself: old tmp items, shipped release candidates and event files past the limits.
+ * What the automatic clean removes by itself: old tmp items, shipped release candidates and event rows past the limits.
  * A tmp item or a release candidate that is or holds a file git tracks is kept, and so is one that might (`TrackedEntries`).
  */
 export class AutoCleanRun {
   /**
    * Removes: `tmp/` entries past their days and browser leftovers an hour old (scope `tmp`, state stale), release
-   * candidates whose version is tagged (state shipped), and event day files past the limits of `events`. A worktree
+   * candidates whose version is tagged (state shipped), and event rows past the limits of `events` (a run that removed rows counts as one file). A worktree
    * or a clone in `clones/` is never scanned, let alone removed: those stay with `vulcan project clean --yes` and the warnings of `vulcan project doctor`.
    * Writes the stamp with what went, for the next session to say once.
    */
@@ -43,19 +42,14 @@ export class AutoCleanRun {
     const settings = EventSettings.read({ root: opts.root });
 
     if (EventRetention.isActive({ settings })) {
-      const dir = EventSettings.dirOf({ root: opts.root, settings });
+      const events = EventRetention.run({
+        root: opts.root,
+        limits: EventRetention.limitsOf({ settings }),
+        now,
+      });
 
-      if (LocalScan.isLocalEventsDir({ root: opts.root, dir })) {
-        const plan = EventRetention.plan({
-          dir,
-          limits: EventRetention.limitsOf({ settings }),
-          now,
-        });
-        const events = EventRetention.apply({ dir, plan });
-
-        files += events.files;
-        bytes += events.bytes;
-      }
+      files += events.rows > 0 ? 1 : 0;
+      bytes += events.bytes;
     }
 
     const previous = LocalAutoClean.readStamp({ root: opts.root });
@@ -63,7 +57,7 @@ export class AutoCleanRun {
     LocalAutoClean.writeStamp({
       root: opts.root,
       stamp: {
-        day: previous?.day ?? EventLog.dayOf({ time: now }),
+        day: previous?.day ?? LocalAutoClean.dayOf({ time: now }),
         startedAt: previous?.startedAt ?? new Date(now).toISOString(),
         removedFiles: files,
         removedBytes: bytes,

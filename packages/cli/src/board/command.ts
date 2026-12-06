@@ -3,8 +3,10 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventConstants } from '../events/common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore } from '../events/store.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ThemeTokens } from '../theme/index.ts';
 import type { IThemeTokens } from '../theme/index.ts';
@@ -25,7 +27,7 @@ import { BoardPage } from './page.ts';
 import { BoardServer } from './server.ts';
 import { FlowFoldConstants } from '../events/fold/constants.ts';
 
-const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.DIR} <events folder>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
+const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
 
 /** Starts the program that opens the browser; `target` is what it is given, `fallback` what a person is told to open if it fails. */
@@ -37,7 +39,6 @@ interface IBoardArgs {
   out: string | undefined;
   open: boolean;
   since: string | undefined;
-  dir: string | undefined;
   repos: string[];
   noGithub: boolean;
 }
@@ -68,22 +69,17 @@ export class BoardCommand {
     }
 
     const root = EventSettings.rootOf({ cwd: opts.cwd });
-    const dir = EventSettings.dirOf({
-      root,
-      ...(args.dir === undefined ? {} : { dir: resolve(opts.cwd, args.dir) }),
-    });
 
     if (args.serve) {
       return BoardCommand.serve({
         args,
         root,
-        dir,
         sinceOf,
         opener: opts.opener ?? BoardCommand.open,
       });
     }
 
-    const data = BoardCommand.collect({ root, dir, since, args });
+    const data = BoardCommand.collect({ root, since, args });
     const file = resolve(root, args.out ?? BoardConstants.DEFAULT_OUT);
     const tokens = BoardCommand.tokensOf({ root });
 
@@ -123,7 +119,6 @@ export class BoardCommand {
   /** The folded data of a project: its log since `since`, and GitHub or GitLab (by `provider`) unless it is left out or cannot be read. */
   static collect(opts: {
     root: string;
-    dir: string;
     since: number;
     args: Pick<IBoardArgs, 'repos' | 'noGithub'>;
     /** The GitHub or GitLab lines to use; with none, they are read here (unless `noGithub`). */
@@ -134,7 +129,7 @@ export class BoardCommand {
     // An older `F-n` is shown as `VULZ-<key>-n`; the log itself is never rewritten.
     const key = EventSettings.keyOf({ root: opts.root });
     const read = StatedLines.read({
-      dir: opts.dir,
+      root: opts.root,
       since: opts.since,
       ...(key === undefined ? {} : { key }),
     });
@@ -193,7 +188,7 @@ export class BoardCommand {
       decisions,
       agents: shown.agents,
       sources: [
-        `event log: ${read.count} line(s) in ${opts.dir}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
+        `event log: ${read.count} line(s) in ${EventStore.fileOf({ root: opts.root })}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
         github.note,
         ...settings.notes,
       ],
@@ -215,7 +210,6 @@ export class BoardCommand {
   private static async serve(opts: {
     args: IBoardArgs;
     root: string;
-    dir: string;
     sinceOf: () => number;
     opener: TBoardOpener;
   }): Promise<number> {
@@ -238,7 +232,6 @@ export class BoardCommand {
 
       return BoardCommand.collect({
         root: opts.root,
-        dir: opts.dir,
         since,
         args,
         ...(github === undefined ? {} : { github }),
@@ -253,7 +246,7 @@ export class BoardCommand {
       const started = await BoardServer.start({
         port,
         strictPort: args.port !== undefined,
-        dir: opts.dir,
+        dir: dirname(EventStore.fileOf({ root: opts.root })),
         root: realpathSync(opts.root),
         hostname,
         collect,
@@ -309,15 +302,13 @@ export class BoardCommand {
       out: undefined,
       open: false,
       since: undefined,
-      dir: undefined,
       repos: [],
       noGithub: false,
     };
-    const keys: Record<string, 'out' | 'port' | 'since' | 'dir'> = {
+    const keys: Record<string, 'out' | 'port' | 'since'> = {
       [BoardFlags.OUT]: 'out',
       [BoardFlags.PORT]: 'port',
       [BoardFlags.SINCE]: 'since',
-      [BoardFlags.DIR]: 'dir',
     };
 
     const words = opts.args[0] === BoardServe.COMMAND ? opts.args.slice(1) : opts.args;
@@ -335,6 +326,10 @@ export class BoardCommand {
       if (arg === BoardFlags.NO_GITHUB) {
         parsed.noGithub = true;
         continue;
+      }
+
+      if (arg === BoardFlags.DIR) {
+        return `${BoardFlags.DIR} is gone: ${EventConstants.DIR_GONE}`;
       }
 
       if (!arg.startsWith('-')) {

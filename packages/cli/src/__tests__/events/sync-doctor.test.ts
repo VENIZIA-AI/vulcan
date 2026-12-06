@@ -1,9 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -70,20 +68,21 @@ describe('events in the config', () => {
     expect(JSON.stringify(result.error?.issues)).toContain('events-use');
   });
 
-  test('hooks and an absolute dir are accepted', () => {
-    expect(parse({ hooks: { use: true }, dir: '/home/me/work/.agents/local/events' }).success).toBe(
-      true,
-    );
-    expect(parse({ dir: '/shared' }).success).toBe(true);
+  test('hooks are accepted', () => {
+    expect(parse({ hooks: { use: true } }).success).toBe(true);
+    expect(parse({}).success).toBe(true);
   });
 
-  test('a relative dir, ~, an empty dir, a wrong type and an unknown key are refused, with the reason', () => {
-    const relative = parse({ dir: 'events' });
+  test('dir is gone, whatever its value: refused with the reason and nothing moved', () => {
+    for (const dir of ['/shared', '/home/me/work/.agents/local/events', 'events', '~/events', '']) {
+      const result = parse({ dir });
 
-    expect(relative.success).toBe(false);
-    expect(JSON.stringify(relative.error?.issues)).toContain('absolute path');
-    expect(parse({ dir: '~/events' }).success).toBe(false);
-    expect(parse({ dir: '' }).success).toBe(false);
+      expect(result.success, dir).toBe(false);
+      expect(JSON.stringify(result.error?.issues), dir).toContain('gone');
+    }
+  });
+
+  test('a wrong type and an unknown key are refused', () => {
     expect(parse({ hooks: { use: 'yes' } }).success).toBe(false);
     expect(parse({ hooks: true }).success).toBe(false);
     expect(parse({ logging: true }).success).toBe(false);
@@ -100,15 +99,10 @@ describe('the manifest', () => {
       }),
     );
 
-  test('carries events only when the log is on or has a folder', () => {
+  test('carries events only when the log is on', () => {
     expect(manifestOf(undefined).events).toBeUndefined();
     expect(manifestOf({ hooks: { use: false } }).events).toBeUndefined();
     expect(manifestOf({ hooks: { use: true } }).events).toEqual({ log: true });
-    expect(manifestOf({ dir: '/shared' }).events).toEqual({ log: false, dir: '/shared' });
-    expect(manifestOf({ hooks: { use: true }, dir: '/shared' }).events).toEqual({
-      log: true,
-      dir: '/shared',
-    });
   });
 });
 
@@ -185,7 +179,7 @@ describe('vulcan project sync and the event hooks', () => {
     expect(stops[0]?.entry.hooks[0]?.command).toContain('hooks/board-stop.ts');
   });
 
-  test('log off installs none; a dir alone installs none', () => {
+  test('log off installs none', () => {
     expect(
       eventEntries({
         root: (() => {
@@ -196,15 +190,6 @@ describe('vulcan project sync and the event hooks', () => {
         })(),
       }),
     ).toHaveLength(0);
-
-    const dirOnly = projectWith({ events: "{ dir: '/shared/events' }" });
-
-    sync({ root: dirOnly });
-
-    expect(eventEntries({ root: dirOnly })).toHaveLength(0);
-    expect(
-      JSON.parse(readFileSync(join(dirOnly, '.agents/local/vulcan.manifest.json'), 'utf8')).events,
-    ).toEqual({ log: false, dir: '/shared/events' });
   });
 
   test('turning the log off takes exactly our entries back and keeps the project own hooks', () => {
@@ -261,7 +246,7 @@ describe('the hook stays light', () => {
       .map((file) => file.slice(SRC.length + 1))
       .filter((file) => !file.startsWith('events/'));
 
-    // common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
+    // bun:sqlite is the store's one runtime module, and node:module is for the logger's lazy require of winston. common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
     // JsonValue.parse answers a JSON text that does not parse: none imports anything, so the hook still loads no package.
     expect(outside.sort()).toEqual([
       'common/fallback.ts',
@@ -269,7 +254,13 @@ describe('the hook stays light', () => {
       'common/record.ts',
       'common/types.ts',
     ]);
-    expect([...packages].sort()).toEqual(['node:fs', 'node:os', 'node:path']);
+    expect([...packages].sort()).toEqual([
+      'bun:sqlite',
+      'node:fs',
+      'node:module',
+      'node:os',
+      'node:path',
+    ]);
   });
 
   test('the event command reaches atlas through no static import', () => {
@@ -277,62 +268,5 @@ describe('the hook stays light', () => {
 
     expect(packages.has('@venizia/vulcan-atlas')).toBe(false);
     expect(packages.has('zod')).toBe(false);
-  });
-});
-
-describe('vulcan project doctor and events.dir', () => {
-  const warnings = async (opts: { root: string }) => {
-    const all = await DoctorRunner.runWarnings({ root: opts.root });
-
-    return all.filter((item) => item.check === DoctorChecks.EVENTS_DIR);
-  };
-
-  test('no dir, or a dir inside the project: no warning, even before the folder exists', async () => {
-    const plain = await warnings({ root: projectWith({}) });
-    const inside = await warnings({ root: projectWith({ events: '{ hooks: { use: true } }' }) });
-
-    expect(plain).toEqual([]);
-    expect(inside).toEqual([]);
-  });
-
-  test('a shared folder that exists and is writable: no warning', async () => {
-    const shared = mkdtempSync(join(tmpdir(), 'vulcan-events-'));
-    const found = await warnings({
-      root: projectWith({ events: `{ hooks: { use: true }, dir: '${shared}' }` }),
-    });
-
-    expect(found).toEqual([]);
-  });
-
-  test('a shared folder that is missing, a file, or not writable is a warning with the fix', async () => {
-    const base = mkdtempSync(join(tmpdir(), 'vulcan-events-'));
-    const missing = join(base, 'nope');
-    const file = join(base, 'file');
-    const locked = join(base, 'locked');
-
-    writeFileSync(file, 'x');
-    mkdirSync(locked);
-    chmodSync(locked, 0o500);
-
-    const [gone] = await warnings({
-      root: projectWith({ events: `{ hooks: { use: true }, dir: '${missing}' }` }),
-    });
-    const [notFolder] = await warnings({
-      root: projectWith({ events: `{ hooks: { use: true }, dir: '${file}' }` }),
-    });
-    const unwritable = await warnings({
-      root: projectWith({ events: `{ hooks: { use: true }, dir: '${locked}' }` }),
-    });
-
-    expect(gone.message).toContain(`does not exist - create it (mkdir -p ${missing})`);
-    expect(notFolder.message).toContain('is not a folder');
-    expect(gone.file).toBe('.configs/vulcan.config.mts');
-
-    // A superuser writes anywhere, so the locked case holds only for an ordinary user.
-    if (process.getuid?.() !== 0) {
-      expect(unwritable[0]?.message).toContain('is not writable');
-    }
-
-    chmodSync(locked, 0o700);
   });
 });

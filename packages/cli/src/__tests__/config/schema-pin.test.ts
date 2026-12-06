@@ -102,7 +102,7 @@ const VALID: Record<string, unknown> = {
         subject: { pattern: '^\\[#\\d+\\] ', hint: 'start with [#N]' },
       },
     },
-    events: { hooks: { use: true }, maxSize: '50MB', maxFiles: 3, maxAgeDays: 7 },
+    events: { hooks: { use: true }, maxSize: '50MB', maxAgeDays: 7 },
     local: { autoClean: false, tmp: 't' },
   },
 };

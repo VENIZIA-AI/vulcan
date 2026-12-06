@@ -1,18 +1,18 @@
+import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GitActivity } from '../../hooks/git-activity.ts';
 import type { TGitActivity } from '../../events/index.ts';
-import { BoardStop, EventHook, EventLog, FlowState } from '../../events/index.ts';
+import {
+  BoardStop,
+  EventHook,
+  EventLog,
+  EventStore,
+  FlowState,
+  VulzLogger,
+} from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
 import { EventConstants } from '../../events/common/index.ts';
@@ -37,10 +37,24 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
-const dirOf = (root: string): string => join(root, '.agents/local/events');
 
 const write = (opts: { root: string; event: IEvent }): void => {
-  EventLog.append({ dir: dirOf(opts.root), event: opts.event });
+  VulzLogger.commit({ source: 'cli', root: opts.root, events: [opts.event] });
+};
+
+/** Every mark row of the project, as the database holds it; none when it has no database. */
+const marksOf = (root: string): { folder: string; actor: string }[] => {
+  if (!EventStore.exists({ root })) {
+    return [];
+  }
+
+  using db = new Database(EventStore.fileOf({ root }), { readonly: true });
+
+  return db
+    .query<{ folder: string; actor: string }, []>(
+      'SELECT folder, actor FROM session_mark ORDER BY folder, actor',
+    )
+    .all();
 };
 
 const flowLine = (opts: {
@@ -185,7 +199,7 @@ describe('the Stop hook decides', () => {
     expect(stop({ root, actor: 'someone-else', session: 'another-session', now })).toBeUndefined();
     // A mark exists for the unknown actor, so only the actor rule can keep it quiet.
     SessionMark.write({
-      dir: dirOf(root),
+      root,
       folder: EventConstants.OWN_EDIT_DIR,
       actor: EventConstants.UNKNOWN_ACTOR,
       now: T0 + 31 * MINUTE,
@@ -278,38 +292,39 @@ describe('an edit counts only when an edit tool of this session ran', () => {
     expect(stop({ root: older })).toBeUndefined();
   });
 
-  test('every edit tool marks the session in a private file of the events folder, and logs no line and no path', () => {
-    const folder = (root: string) => join(dirOf(root), '.own-edits');
-
+  test('every edit tool marks the session in the database, and logs no line and no path', () => {
     for (const tool of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) {
       const root = project();
 
       expect(editCall({ root, tool, at: T0 })).toBeUndefined();
-      expect(readFileSync(join(folder(root), SESSION), 'utf8')).toBe(String(T0));
-      expect(statSync(join(folder(root), SESSION)).mode % 0o1000).toBe(0o600);
-      expect(readdirSync(folder(root))).toEqual([SESSION]);
-      expect(EventLog.read({ dir: dirOf(root) }).events).toHaveLength(0);
+      expect(SessionMark.read({ root, folder: EventConstants.OWN_EDIT_DIR, actor: SESSION })).toBe(
+        T0,
+      );
+      expect(marksOf(root)).toEqual([{ folder: EventConstants.OWN_EDIT_DIR, actor: SESSION }]);
+      expect(EventStore.readAll({ root }).events).toHaveLength(0);
     }
   });
 
   test('a failed call, an unknown actor and the log off mark nothing', () => {
     const root = project();
-    const file = join(dirOf(root), '.own-edits', SESSION);
 
     editCall({ root, at: T0, result: { success: false } });
-    expect(existsSync(file)).toBe(false);
+    expect(
+      SessionMark.read({ root, folder: EventConstants.OWN_EDIT_DIR, actor: SESSION }),
+    ).toBeUndefined();
+    expect(marksOf(root)).toEqual([]);
     EventHook.run({
       root,
       input: wire({ hookEventName: 'PostToolUse', toolName: 'Edit', cwd: root }),
       env: {},
       now: T0,
     });
-    expect(existsSync(join(dirOf(root), '.own-edits'))).toBe(false);
+    expect(marksOf(root)).toEqual([]);
 
     const off = project({ log: false });
 
     editCall({ root: off, at: T0 });
-    expect(existsSync(join(dirOf(off), '.own-edits'))).toBe(false);
+    expect(marksOf(off)).toEqual([]);
   });
 });
 
@@ -354,18 +369,19 @@ describe('the reminder is remembered', () => {
     expect(stop({ root: said, now: T0 + 41 * MINUTE })).toBeUndefined();
   });
 
-  test('the reminder file is private, named by the session, and old ones are removed when a new one is written', () => {
+  test('the reminder is a mark named by the session, and old ones are removed when a new one is written', () => {
     const root = project();
-    const folder = join(dirOf(root), '.stale-reminders');
 
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'old-actor'), '1');
-    utimesSync(join(folder, 'old-actor'), 1, 1);
+    SessionMark.write({ root, folder: EventConstants.REMINDER_DIR, actor: 'old-actor', now: 1 });
     flowLine({ root, at: T0 });
     editCall({ root, at: T0 + 31 * MINUTE });
     expect(stop({ root, now: T0 + 32 * MINUTE })?.decision).toBe('block');
-    expect(statSync(join(folder, SESSION)).mode % 0o1000).toBe(0o600);
-    expect(existsSync(join(folder, 'old-actor'))).toBe(false);
+    expect(SessionMark.read({ root, folder: EventConstants.REMINDER_DIR, actor: SESSION })).toBe(
+      T0 + 32 * MINUTE,
+    );
+    expect(
+      SessionMark.read({ root, folder: EventConstants.REMINDER_DIR, actor: 'old-actor' }),
+    ).toBeUndefined();
   });
 });
 
@@ -492,12 +508,12 @@ describe('the scripts', () => {
       root,
       input: bashCall(root, 'git commit -m "a secret message"'),
     });
-    const last = EventLog.read({ dir: dirOf(root) }).events.at(-1);
+    const last = EventStore.readAll({ root }).events.at(-1);
 
     expect(child.exitCode).toBe(0);
     expect(child.stdout.toString()).toBe('');
     expect([last?.type, last?.summary, last?.flowId]).toEqual(['commit', 'commit', FLOW]);
-    expect(JSON.stringify(EventLog.read({ dir: dirOf(root) }).events)).not.toContain('secret');
+    expect(JSON.stringify(EventStore.readAll({ root }).events)).not.toContain('secret');
   });
 
   const git = (cwd: string, ...args: string[]): string =>
@@ -521,9 +537,7 @@ describe('the scripts', () => {
     git(root, 'pack-refs', '--all');
     run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
 
-    const lines = EventLog.read({ dir: dirOf(root) }).events.filter(
-      (event) => event.type === 'commit',
-    );
+    const lines = EventStore.readAll({ root }).events.filter((event) => event.type === 'commit');
 
     expect(lines.map((entry) => entry.ref)).toEqual([
       git(root, 'rev-parse', 'HEAD~1'),
@@ -548,7 +562,7 @@ describe('the scripts', () => {
     }
 
     expect(
-      EventLog.read({ dir: dirOf(root) })
+      EventStore.readAll({ root })
         .events.filter((event) => event.type === 'commit')
         .map((event) => event.ref),
     ).toEqual([undefined, git(root, 'rev-parse', 'HEAD'), undefined, undefined]);
@@ -563,8 +577,7 @@ describe('the scripts', () => {
     git(root, 'init', '-q');
     git(root, 'commit', '-q', '--allow-empty', '-m', 'first');
 
-    const commits = () =>
-      EventLog.read({ dir: dirOf(root) }).events.filter((e) => e.type === 'commit');
+    const commits = () => EventStore.readAll({ root }).events.filter((e) => e.type === 'commit');
     const counts: number[] = [];
 
     for (const command of [
@@ -592,7 +605,7 @@ describe('the scripts', () => {
     git(root, 'commit', '-q', '--allow-empty', '-m', 'second');
     run({ script: 'event.ts', root, input: bashCall(root, 'git commit -m second') });
 
-    expect(EventLog.read({ dir: dirOf(root) }).events.find((e) => e.type === 'commit')?.ref).toBe(
+    expect(EventStore.readAll({ root }).events.find((e) => e.type === 'commit')?.ref).toBe(
       git(root, 'rev-parse', 'HEAD'),
     );
   });
@@ -613,7 +626,7 @@ describe('the scripts', () => {
       run({ script: 'event.ts', root, input: bashCall(root, command) });
     }
 
-    expect(EventLog.read({ dir: dirOf(root) }).events.some((e) => e.type === 'commit')).toBe(false);
+    expect(EventStore.readAll({ root }).events.some((e) => e.type === 'commit')).toBe(false);
   });
 
   test('a shell call that is not git writes nothing', () => {
@@ -622,7 +635,7 @@ describe('the scripts', () => {
     flowLine({ root, at: Date.now() });
     run({ script: 'event.ts', root, input: bashCall(root, 'ls -la') });
     run({ script: 'event.ts', root, input: bashCall(root, 'git status') });
-    expect(EventLog.read({ dir: dirOf(root) }).events).toHaveLength(1);
+    expect(EventStore.readAll({ root }).events).toHaveLength(1);
   });
 
   const stopInput = (root: string) => ({

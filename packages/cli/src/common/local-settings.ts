@@ -7,7 +7,7 @@ import { Fallback } from './fallback.ts';
 
 /**
  * The config keys a person may set for this checkout in the profile, `.agents/local/profile.json`: `common.local.tmp`, `board.page.agents` and
- * `board.events.dir` (read by `EventSettings`, which the event hook must load without this module). Read by hooks and the board
+ * `board.serve.autoStart`. Read by hooks and the board
  * page, so it never throws and checks nothing but the shape of a folder: a value it cannot use is left out and the
  * committed one applies. `vulcan project doctor` says what is wrong.
  */
