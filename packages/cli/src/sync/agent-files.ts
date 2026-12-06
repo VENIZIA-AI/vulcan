@@ -10,6 +10,7 @@ import {
   CodexHooks,
   GuardHook,
   HooksFolder,
+  HooksGuardStates,
   McpConfig,
 } from '../agents/index.ts';
 import type { TAgentEntry } from '../agents/index.ts';
@@ -141,6 +142,23 @@ export class AgentFiles {
 
     if (before === text) {
       return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
+    }
+
+    // The pinned package has no `guard.ts` yet: the copy that is there keeps running the guards it ran; the new one would deny every call.
+    if (
+      before !== undefined &&
+      before.startsWith(AgentConstants.GUARD_EXTENSION_MARKER) &&
+      HooksFolder.hasGuard({ root: opts.root, hooksFolder: opts.hooksFolder }) ===
+        HooksGuardStates.NO
+    ) {
+      return [
+        {
+          path,
+          status: SyncStatuses.UNCHANGED,
+          note: 'kept: the pinned package has no guard.ts; pin a release that has it, then run sync',
+          apply: SyncActions.noChange,
+        },
+      ];
     }
 
     if (before !== undefined && !before.startsWith(AgentConstants.GUARD_EXTENSION_MARKER)) {

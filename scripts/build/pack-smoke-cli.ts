@@ -6,8 +6,8 @@
  *
  * It also runs every hook the generated `.claude/settings.json` registers, from the installed tarball:
  * each hook runs one benign call and must exit 0; with `zod` made unresolvable the blocking hooks still
- * work; with a module of the hook path removed a crashed safety hook still lets `bun install` through,
- * and the drift guards pass the call, except that guard-git asks about a git command it could not check.
+ * work; with a module of the hook path removed the one guard process answers by hand: a shell call is denied, a write asks, and a
+ * bare `bun install` still passes.
  * A release whose hooks cannot load stops every tool call in every
  * project that syncs it, so none goes out before this step passes.
  */
@@ -367,8 +367,7 @@ const runHook = (opts: { hook: IHookEntry; sandbox: string; payload: string }) =
   return { code: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 };
 
-const BLOCKING = new Set(['guard-writes', 'guard-git', 'guard-outside']);
-const SAFETY = new Set(['guard-writes']);
+const BLOCKING = new Set(['guard']);
 
 /** A path of the installed package moved aside while `run` executes, then put back. */
 const withoutFile = <T>(opts: { path: string; run: () => T }): T => {
@@ -469,37 +468,34 @@ const smokeHooks = (opts: { sandbox: string }): string | undefined => {
     return `hooks: ${hookNameOf({ hook: withoutZod.hook })} exited ${withoutZod.bad.code} with zod unresolvable: ${withoutZod.bad.stderr.slice(-300)}`;
   }
 
-  // A module of the hook path gone: a safety hook crashes and blocks - except a bare `bun install`,
-  // the escape - and the drift guards pass the call; guard-git asks about a git command it could not check.
+  // A module of the hook path gone: the guard process answers by hand and exits 0 - a shell call is denied, a write asks - except a bare `bun install`,
+  // the escape, which passes with nothing printed.
   return withoutFile({
     path: join(installed, 'src', 'hooks', 'common', 'constants.ts'),
     run: () => {
-      for (const hook of blocking) {
-        const name = hookNameOf({ hook });
-        const expected = SAFETY.has(name) ? 2 : 0;
-        const bad = firstUnexpected({ hook, sandbox, expected });
+      const [guard] = blocking;
 
-        if (bad !== undefined) {
-          return `hooks: with a module of the hook path removed ${name} exited ${bad.code} on a benign call, expected ${expected}`;
-        }
-
-        const install = firstUnexpected({ hook, sandbox, expected: 0, command: 'bun install' });
-
-        if (hook.matcher.includes('Bash') && install !== undefined) {
-          return `hooks: with a module of the hook path removed ${name} blocked a bare bun install (exit ${install.code}) - the agent could not repair the install`;
-        }
+      if (guard === undefined) {
+        return 'hooks: nothing registers the guard';
       }
 
-      const git = blocking.find((hook) => hookNameOf({ hook }) === 'guard-git');
-      const gitStatus = '{"tool_name":"Bash","tool_input":{"command":"git status"},"cwd":"/tmp"}';
+      const send = (tool: string, input: string) =>
+        runHook({
+          hook: guard,
+          sandbox,
+          payload: `{"tool_name":"${tool}","tool_input":${input},"cwd":${JSON.stringify(sandbox)}}`,
+        });
+      const bash = (command: string) => send('Bash', JSON.stringify({ command }));
+      const install = bash('bun install');
+      const write = send('Write', JSON.stringify({ file_path: join(sandbox, 'a.txt') }));
+      const wrong = [
+        ...(install.code === 0 && install.stdout.trim() === '' ? [] : ['let bun install through']),
+        ...['ls', 'git status'].filter((line) => !bash(line).stdout.includes('"permissionDecision":"deny"')).map((line) => `deny ${line}`),
+        ...(write.stdout.includes('"permissionDecision":"ask"') ? [] : ['ask about a write']),
+      ];
 
-      if (
-        git !== undefined &&
-        !runHook({ hook: git, sandbox, payload: gitStatus }).stdout.includes(
-          '"permissionDecision":"ask"',
-        )
-      ) {
-        return 'hooks: with a module of the hook path removed guard-git passed a git command unchecked instead of asking';
+      if (wrong.length > 0) {
+        return `hooks: with a module of the hook path removed the guard did not ${wrong.join(', ')}`;
       }
 
       return undefined;

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentConstants, CodexHooks, GuardHook, HooksFolder } from '../../agents/index.ts';
 import { BASE_DIRECTORY } from '../../common/index.ts';
@@ -23,7 +23,13 @@ const commandsOf = (settings: ISettings): string[] =>
 
 const syncSettings = (opts: { config: string }): { root: string; settings: ISettings } => {
   const root = createProject({
-    files: { '.configs/vulcan.config.mts': opts.config, 'AGENTS.md': '# x\n' },
+    files: {
+      '.configs/vulcan.config.mts': opts.config,
+      'AGENTS.md': '# x\n',
+      // The pinned release has guard.ts, so sync writes the one new entry.
+      [`${FOLDER}/${INSTALLED}/package.json`]: '{}',
+      [`${FOLDER}/${INSTALLED}/base/hooks/guard.ts`]: '',
+    },
   });
   const result = runCli({ args: ['project', 'sync'], cwd: root });
 
@@ -80,7 +86,7 @@ describe('agent.hooksFolder', () => {
     }
 
     expect(JSON.stringify(settings)).toContain(
-      `${FOLDER}/node_modules/@venizia/vulcan/base/hooks/guard-git.ts`,
+      `${FOLDER}/node_modules/@venizia/vulcan/base/hooks/guard.ts`,
     );
 
     for (const kind of ['codex', 'antigravity'] as const) {
@@ -125,10 +131,13 @@ describe('agent.hooksFolder', () => {
     expect(runCli({ args: ['project', 'sync'], cwd: root }).code).not.toBe(0);
   });
 
-  test('the pinned copy missing: the Bash guards deny with a message naming the alias, and only the install commands pass', () => {
+  test('the pinned copy missing: every call is denied with a message naming the alias, and only the repair lines pass', () => {
     const { root, settings } = syncSettings({
       config: `export default { agent: { hooksFolder: '${FOLDER}' } };\n`,
     });
+
+    // The pin is lost after the sync (a clean, a failed install): the wrapper written for it still denies.
+    rmSync(join(root, FOLDER, 'node_modules'), { recursive: true, force: true });
 
     const wrapper = (script: string): string => {
       const found = commandsOf(settings).find((command) => command.includes(script));
@@ -151,18 +160,20 @@ describe('agent.hooksFolder', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
-    const git = run({ script: 'guard-git.ts', command: 'git status' });
-    const writes = run({ script: 'guard-writes.ts', command: 'ls' });
+    const git = run({ script: 'guard.ts', command: 'git status' });
+    const writes = run({ script: 'guard.ts', command: 'ls' });
 
     expect(git.exitCode).toBe(2);
     expect(git.stderr.toString()).toContain(`${FOLDER}/node_modules/@venizia/vulcan`);
-    expect(run({ script: 'guard-git.ts', command: 'ls' }).exitCode).toBe(0);
+    // One wrapper for every call: no git-line rule any more, so a call that names no git is denied too.
     expect(writes.exitCode).toBe(2);
     expect(writes.stderr.toString()).toContain(`${FOLDER}/node_modules/@venizia/vulcan`);
-    expect(run({ script: 'guard-writes.ts', command: 'bun install' }).exitCode).toBe(0);
+    // The repair lines pass: the install of the pinned copy, and sync.
+    expect(run({ script: 'guard.ts', command: 'bun install' }).exitCode).toBe(0);
+    expect(run({ script: 'guard.ts', command: `bun install --cwd ${FOLDER}` }).exitCode).toBe(0);
     expect(
-      run({ script: 'guard-writes.ts', command: 'bun node_modules/.bin/vulcan project sync' })
-        .exitCode,
-    ).toBe(2);
+      run({ script: 'guard.ts', command: 'bun node_modules/.bin/vulcan project sync' }).exitCode,
+    ).toBe(0);
+    expect(run({ script: 'guard.ts', command: 'bun install; rm -rf x' }).exitCode).toBe(2);
   });
 });

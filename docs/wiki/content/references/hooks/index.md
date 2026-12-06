@@ -11,9 +11,7 @@ When you run `vulcan project sync`, the command configures hook triggers in `.cl
 | Hook | Event | Matcher | What it does | When it acts |
 |---|---|---|---|---|
 | Session digest (`session-start`) | `SessionStart` | `startup\|resume\|clear\|compact` | Prints a config problem, where scratch goes and the owner card to stdout | Fires on session start, resume, clear, or compact |
-| `guard-writes` | `PreToolUse` | `Bash` | Prompts for human confirmation before database writes and cluster deployments | Fires on every Bash tool command |
-| `guard-git` | `PreToolUse` | `Bash` | Refuses some git and gh actions on `develop` and `main`; asks before other risky ones | Fires on every Bash command; only those git and gh actions are flagged |
-| `guard-outside` | `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit\|Bash` | Asks before a file, worktree, clone or temp file is created outside the project | Fires on every one of those tool calls; only a path outside the project that is not a tool-owned store is flagged |
+| Guard (`guard.ts claude`) | `PreToolUse` | `Bash\|Write\|Edit\|MultiEdit\|NotebookEdit` | One process that runs three guards on the call. `guard-writes` prompts for human confirmation before database writes and cluster deployments; `guard-git` refuses some git and gh actions on `develop` and `main` and asks before other risky ones; `guard-outside` asks before a file, worktree, clone or temp file is created outside the project. A deny of any guard wins, and the asks join into one | Fires on every one of those tool calls; only what a guard names is flagged |
 | `subagent-start` | `SubagentStart` | all | Adds a small rules card (about 250 tokens) to every subagent's context | Fires when a subagent starts |
 | Event log (`event.ts`) | `SessionStart`, `SubagentStart`, `SubagentStop`, `PostToolUse` | `SendMessage`, `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit` for `PostToolUse` | Appends one line to the [agent event log](/references/commands/event) | Only when `board.events.hooks.use` is `true`; fails open; `VULCAN_GUARDS=off` switches it off |
 | `board-context` | `SessionStart`, `UserPromptSubmit` | all | Tells the agent the state and current step of its flow with the command that changes them, or how to start one | Never reads the prompt; only when `board.events.hooks.use` is `true`; fails open; `VULCAN_GUARDS=off` switches it off |
@@ -108,7 +106,7 @@ The branch checks run read-only `git` and `gh` queries with a five-second limit.
 
 The guards that read a command line stop **accidental and drifting commands**: an agent that force-pushes `develop` because a flag looked right, or writes outside the project because a path was relative. They are not a sandbox and not a security boundary: the agent runs as the same user that owns the settings files, the manifest and the installed package, so it can change them with a program no command line shows. The hard boundary is the owner's: the immutable flag on those files (`chattr +i` on Linux, `chflags uchg` on macOS) or an operating-system sandbox around the session. A shell is a language no hand-written parser reads completely, and each independent review of this one has found another spelling that hides a command; every one found so far is fixed and kept below as a test. What stays out of reach of a static parser is stated, not promised away: the value of a variable or of a command built at run time (a program named that way asks, an argument does not), an alias, a script file that holds the push. Anything that must not happen by any route belongs in the permission settings (`permissions.deny`, the `read-only` slot of `V-W-01`) or in the remote's branch protection, not in a guard.
 
-When a guard cannot read a line in full (it is over a limit above), it asks; `guard-writes` is the exception and checks what was read. When the hook itself crashes or times out, the wrapper in `settings.json` lets the call pass, by design, so a broken install does not block every command.
+When a guard cannot read a line in full (it is over a limit above), it asks; `guard-writes` is the exception and checks what was read. When the guard process cannot answer (it crashed, ran out of memory, or passed 30 seconds), the wrapper in `settings.json` denies the call, bar a repair line; see [How the hooks fail](#how-the-hooks-fail).
 
 **Every bypass found so far.** Each row is a way to hide `git push -f origin main` from `guard-git`; each is denied today and is a test in `guard-regressions.test.ts`.
 
@@ -255,18 +253,18 @@ It asks about commands in categories defined by base write rules `V-W-02` and `V
 
 **What it reads.** The patterns run on what each simple command runs, through the shared parser of `guard-git`, not on the text of the line. The body of a heredoc that is only data (`cat > f <<EOF`, `tee f <<EOF`) is not a command, and the arguments of reading commands and of `git` and `gh` messages are data, but only on a plain line. A plain line is literal words, quoted text, `;`, `&&`, `||`, `|`, comments, and output sent to `/dev/null` or the other descriptor: no variable, substitution, brace, parenthesis, heredoc or other redirect. And every command on it is called by its name, with no assignment or wrapper before it, in a form that neither runs nor writes: `cat`, `cd`, `cut`, `diff`, `echo`, `egrep`, `fgrep`, `grep`, `head`, `ls`, `printf`, `stat`, `tail`, `tr`, `true`, `wc`, `which`; `rg` with short options only; `sort` and `uniq` with a few flags and no file; `git add`, `branch`, `checkout`, `commit`, `diff`, `fetch`, `grep`, `log`, `merge-base`, `pull`, `push`, `rev-parse`, `show`, `status`, `switch` and `gh issue`, `pr`, `release` text commands, each with its listed options written in full. Any other line is checked as written, `xargs` and `find` included. So `rg -n "kubectl apply" docs/` and a commit message that quotes a deploy pass. A `vulcan flow` or `vulcan event` note is data only when that call is the whole line: it starts with exactly `vulcan` or `bun node_modules/.bin/vulcan`, and holds no operator, redirect, parenthesis, brace, comment, expansion or second line outside quotes, and no `$` or backtick inside double quotes. A program of the table run by `xargs` (`... | xargs kubectl`) or named to `rg --pre` or `--hostname-bin` is asked: the line does not show what it is given. So is an `rg --pre` or `--hostname-bin` whose value is not a literal program name (missing, a variable, a substitution, a glob, a brace or an `xargs` placeholder), and a `RIPGREP_CONFIG_PATH` set to a file. A heredoc that a program runs still counts: `bash <<EOF` is read as commands, and the body of `ssh`, `psql`, `mysql`, `mongosh`, `mongo`, `sqlite3`, `python`, `node`, `bun`, `deno`, `ruby`, `perl` and `php` is part of that command. A print or search piped into `sh`, `bash`, `psql` and the like stands as one text, because what it prints is code. A comment (a `#` that starts a word, to the end of its line) is not read.
 
-The hook returns a decision object asking the human for confirmation and never denies a command directly.
+The writes guard answers with an ask and never denies a command by itself; another guard of the same process can deny the same call, and a deny wins.
 
-Safe commands pass inspection silently with exit code 0:
+Safe commands pass inspection with exit code 0. The process prints `{"decision":"allow"}` (an empty output is a failure for every agent), and the Claude Code wrapper turns it into silence:
 
 ```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard-writes.ts
+$ echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 ```
 
 When a command matches a checked category, the hook outputs the decision and exits with code 0:
 
 ```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard-writes.ts
+$ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-03: deploying or hot-applying to a cluster\n\nThe rules reject \"it is only dev\", \"it is only a test row\" and \"it is reversible\".\nProduce the script, the SQL or the manifest and hand it over instead of running it."}}
 ```
 
@@ -319,47 +317,36 @@ export default {
 
 Several kinds of hook run in every session of every project, so each kind has a stated failure mode.
 
-- **Safety hooks** (`guard-writes`): when one cannot run (missing package, missing `bun`, a crash), it fails closed: exit 2, the tool call is blocked; a bare `bun install` still passes. A hook file that is gone from an installed package passes with a note on stderr (see below)
-- **Deny-class guards** (`guard-git`, `guard-outside`): when the package, `bun` or the hook file is missing, the call is blocked (exit 2, "VULCAN guards unavailable"), bar the repair commands `bun install` and `bun node_modules/.bin/vulcan project sync`. `guard-git` blocks only a command that names `git` or `gh`; `guard-outside` blocks every call, a file write included. A hook that started and then crashed, was killed, ran out of memory or past 30 seconds **asks**, or denies where every ask is held (`guard.asks`, `VULCAN_GUARD_ASKS`, or a manifest that cannot be read)
+- **The guard** (`guard.ts claude`, which runs `guard-writes`, `guard-git` and `guard-outside`): there are two tiers. **Tier 1**, the process cannot start or cannot answer (missing package, missing `bun`, a `guard.ts` the installed release does not have, a crash, a kill, past 30 seconds, an answer that is not one JSON line): the wrapper denies every call, a file write included, bar the repair lines `bun install` and `bun node_modules/.bin/vulcan project sync` (with `agent.hooksFolder`, also `bun install --cwd <folder>`). **Tier 2**, `guard.ts` itself caught a failure (a module that does not load, an input it cannot read): it answers by hand and exits 0. A shell call is denied, a write or an edit asks, and the ask is a deny where every ask is held (`guard.asks`, `VULCAN_GUARD_ASKS`, or a manifest that cannot be read)
 
-`subagent-start` never blocks. `VULCAN_GUARDS=off` switches the guards off and is read before any module loads.
+`subagent-start` never blocks. `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard; the hand-written answer of tier 2 does not read it.
 
-**Where the project root comes from.** Claude Code sets `CLAUDE_PROJECT_DIR`, and every wrapper builds its path from `${CLAUDE_PROJECT_DIR:-$PWD}`, so a host that reads `.claude/settings.json` without setting the variable (Cursor and Copilot document that they read it) still finds the install when its hooks run from the project root. A set variable always wins, and a missing install still exits 2 for a safety hook. Without the fallback, an unset variable would point the wrapper at `/node_modules/...`, a missing install, and `guard-writes`, `session-start` and `subagent-start` would exit 2, which a host that treats a non-zero exit as a refusal would apply to every call.
+**Where the project root comes from.** Claude Code sets `CLAUDE_PROJECT_DIR`, and every wrapper builds its path from `${CLAUDE_PROJECT_DIR:-$PWD}`, so a host that reads `.claude/settings.json` without setting the variable (Cursor and Copilot document that they read it) still finds the install when its hooks run from the project root. A set variable always wins, and a missing install still exits 2 for the guard. Without the fallback, an unset variable would point the wrapper at `/node_modules/...`, a missing install, and the guard, `session-start` and `subagent-start` would exit 2, which a host that treats a non-zero exit as a refusal would apply to every call.
 
-**Why the deny-class guards ask.** A guard that refuses must not be switched off by the same input that breaks it: a line that overflows the stack or runs for minutes can crash `guard-git`, and a wrapper that let the call through would switch the guard off. The wrapper of `guard-git` and `guard-outside` runs the hook under `timeout 30` (where `timeout` exists; macOS has none, and a hook that hangs there is bounded by Claude Code's own limit) and, when the hook ends with a non-zero status, prints an `ask` decision and exits 0. A hook that fails inside its own `try` (an internal error, a module that does not load) asks the same way, with the error in the reason. The cost is noise on a broken install: `guard-git` asks about each `git` or `gh` command and `guard-outside` about each call until you run `bun install` or set `VULCAN_GUARDS=off`. A missing package, `bun` or hook file is a different case and blocks (see above): a call that passes while the install is being rebuilt is a call no guard saw, and a `bun install` in one session opens that window for every session that shares the checkout. The repair commands pass, so the first `bun install` of a fresh clone is never blocked. Where every ask is held the crash answer is a deny too: the wrapper reads `VULCAN_GUARD_ASKS` and the manifest by itself (the manifest with `bun`, which must parse it as an object), so a hook that cannot load still honours it.
+**Why the wrapper denies.** A guard that refuses must not be switched off by the same input that breaks it: a line that overflows the stack or runs for minutes can crash the process, and a wrapper that let the call through would switch every guard off. The wrapper runs `guard.ts claude` in the background with a 30 second watcher (no `timeout(1)`: macOS has none), and accepts one answer only: exit 0 and either `{"decision":"allow"}` or a single `hookSpecificOutput` line. Anything else (a non-zero exit, a kill, no output, two lines) is a tier 1 failure and denies the call with exit 2, naming the repair. The cost is a locked-out session on a broken install until you run `bun install` (the repair lines pass, so the first `bun install` of a fresh clone is never blocked) or `bun node_modules/.bin/vulcan project sync`. With `agent.hooksFolder`, the entries `sync` writes depend on the pin alone: a pin that has `guard.ts` gets the one new entry; a pin that has none, or none installed, gets the three entries of release 0.5.0-18 (they work with that release, and fail closed until `bun install`, a repair line), and `sync` warns. The three are deleted in the round after the pin moves past this release.
 
-The safety hooks import only the modules they need, not the config loader, the rules reader or `zod`, so a defect in those cannot stop every tool call. The release pipeline's pack smoke runs every hook of the generated settings from the installed tarball (a benign call each, with every copy of `zod` made unresolvable, and with `src/hooks/common/constants.ts` removed) and refuses to publish if one fails.
+The guard imports only the modules it needs, not the config loader, the rules reader or `zod`, so a defect in those cannot stop every tool call. The release pipeline's pack smoke runs every hook of the generated settings from the installed tarball (a benign call each, with every copy of `zod` made unresolvable, and with `src/hooks/common/constants.ts` removed, where the guard must deny a shell call, ask about a write and pass `bun install`) and refuses to publish if one fails.
 
-A safety hook's command exits 2 when `node_modules/@venizia/vulcan` is absent, `bun` is missing from `PATH` or the hook crashes. When the package is installed (its `package.json` is there) and only this hook's file is missing, because a later release removed the hook, the command exits 0 and prints a note on stderr that names `vulcan project sync`: nothing is left to run, and a release can remove a hook without keeping an empty file for it. `guard-git` and `guard-outside` do not pass there: they block with the same exit 2 and name `vulcan project sync`, which drops the entry of a hook the package no longer has. Claude Code treats exit code 2 as a blocking failure only for a `PreToolUse` hook (the call is blocked); `session-start` also exits 2 but cannot block a session.
+The wrapper exits 2 when `node_modules/@venizia/vulcan` is absent, `bun` is missing from `PATH`, the installed release has no `base/hooks/guard.ts`, or the process fails as above. Claude Code treats exit code 2 as a blocking failure only for a `PreToolUse` hook (the call is blocked); `session-start` also exits 2 but cannot block a session.
 
 If `bun` is missing from `PATH`, the wrapper prints:
 
 ```text
-vulcan: the guard-writes hook cannot run: bun is not on PATH - put bun on PATH (Claude Code may have started without your shell's PATH)
+vulcan: VULCAN guards unavailable: bun is not on PATH - put bun on PATH (Claude Code may have started without your shell's PATH)
 ```
 
-The shipped hook scripts exit 2 on internal errors.
-`guard-writes` reports:
+When `node_modules` or `bun` is missing, or the process fails, the guard lets `bun install` or `bun i` through, and `bun node_modules/.bin/vulcan project sync`; the agent can then repair the install. The `bun install` forms accept the usual flags: `--frozen-lockfile`, `--production`, `-p`, `--no-save`, `--ignore-scripts`, `--force`, `--verbose`, or `--silent`.
+
+When `node_modules` is missing, the wrapper exits 2 on other commands, while `bun install` exits 0:
 
 ```text
-vulcan: the guard-writes hook failed (...) - blocked; run bun install
-```
-
-When `node_modules` or `bun` is missing, or the hook crashes, the Bash safety hooks (`guard-writes`) let `bun install` or `bun i` through; the agent can then repair the install.
-Both forms accept the usual flags: `--frozen-lockfile`, `--production`, `-p`, `--no-save`, `--ignore-scripts`, `--force`, `--verbose`, or `--silent`.
-
-When `node_modules` is missing, `guard-writes` exits 2 on other commands, while `bun install` exits 0:
-
-```text
-$ CLAUDE_PROJECT_DIR=/nonexistent sh -c "<the PreToolUse guard-writes command from .claude/settings.json>"
-vulcan: the guard-writes hook cannot run: node_modules/@venizia/vulcan is missing - run bun install (the one command that passes until then)
+$ CLAUDE_PROJECT_DIR=/nonexistent sh -c "<the PreToolUse command from .claude/settings.json>"
+vulcan: VULCAN guards unavailable: node_modules/@venizia/vulcan is missing - run bun install (the one command that passes until then)
 
 $ same, with the input {"tool_name":"Bash","tool_input":{"command":"bun install"}}
 ```
 
-The parse-failure behavior differs per hook.
-On input that is not JSON, or that carries no command, `guard-writes`, `guard-git` and `guard-outside` ask ("the hook input could not be read"), because nothing was checked, or deny with `guard.asks: 'deny'`.
-An input that is not JSON also logs a line to stderr that begins with `[WriteGuard.parseHookCommand] unreadable hook input`.
+On input that is not JSON, or that carries no command, the guard asks ("A VULCAN guard failed (the input is not JSON), so this call was not checked"), because nothing was checked, or denies with `guard.asks: 'deny'`.
 
 ## Your own hooks
 

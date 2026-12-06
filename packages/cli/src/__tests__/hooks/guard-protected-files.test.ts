@@ -5,10 +5,9 @@ import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { OutsideGuard } from '../../hooks/index.ts';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
-
-const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-outside.ts');
 
 /** The files the guards read their policy from, as the project root sees them. */
 const PROTECTED = [
@@ -277,14 +276,14 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     delete environment.VULCAN_GUARD_OUTSIDE;
 
     const result = SpawnUtility.spawnSyncBounded({
-      cmd: [process.execPath, HOOK],
+      cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: { ...environment, ...opts.env },
       stdin: new Blob([opts.stdin]),
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const text = result.stdout.toString().trim();
+    const text = quiet({ stdout: result.stdout.toString() });
     const parsed: unknown = text === '' ? undefined : JSON.parse(text);
     const specific =
       typeof parsed === 'object' && parsed !== null && 'hookSpecificOutput' in parsed

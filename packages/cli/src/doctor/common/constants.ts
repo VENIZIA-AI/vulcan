@@ -28,6 +28,8 @@ export class DoctorChecks {
   static readonly SCAFFOLD = 'scaffold';
   /** Layout folders are workspaces and every package lives in a listed folder; a miss is an error. */
   static readonly APPS = 'apps';
+  /** The package the guards run from (`agent.hooksFolder`, else `node_modules`) has no `base/hooks/guard.ts`: an older release, so the guard entries written by the earlier release keep running and a new one would deny every call; a warning. Pin a release that has it, then run sync. */
+  static readonly GUARDS_PIN = 'guards-pin';
   /** The Antigravity hooks file, in a project that uses Antigravity and has our entry in it, holding another entry agy cannot read: agy ignores the whole file, the guards with it; an error. */
   static readonly AGENT_HOOKS = 'agent-hooks';
   /** The stored agents file must parse and name known agents (an error); a stale Atlas block in AGENTS.md is a note. */

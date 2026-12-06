@@ -12,6 +12,8 @@ import { homedir } from 'node:os';
 import {
   AgentConstants,
   AgentDetection,
+  HooksFolder,
+  HooksGuardStates,
   LocalChoice,
   AgentTable,
   AgentsPrompt,
@@ -215,6 +217,20 @@ export class SyncFlow {
 
     for (const problem of configImports.problems) {
       process.stderr.write(`  ${'warning'.padEnd(width)} ${problem.file}: ${problem.message}\n`);
+    }
+
+    const hooksFolder = loaded.config.hooksFolder;
+    const pin = HooksFolder.hasGuard({ root: opts.cwd, hooksFolder });
+
+    if (hooksFolder !== undefined && pin !== HooksGuardStates.YES) {
+      const why =
+        pin === HooksGuardStates.NO
+          ? `${hooksFolder} has no base/hooks/guard.ts`
+          : `${hooksFolder} is not installed`;
+
+      process.stderr.write(
+        `  ${'warning'.padEnd(width)} guards: ${why}; the three guard entries of the earlier release are written (they deny every call bar a repair line until bun install). Pin a release that has guard.ts, then run sync\n`,
+      );
     }
 
     for (const { agent, note } of AgentFiles.agentNotes({ agents: resolved.agents })) {

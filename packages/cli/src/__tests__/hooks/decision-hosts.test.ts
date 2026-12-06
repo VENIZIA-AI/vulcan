@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { HookDecision, HookInput, WriteGuard } from '../../hooks/index.ts';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
+import { HookDecision, WriteGuard } from '../../hooks/index.ts';
+import { GuardInput } from '../../hooks/guard-pipeline/index.ts';
 
 const ASK = {
   hookSpecificOutput: {
@@ -95,14 +97,20 @@ describe('the shell tool of another host is read as Bash', () => {
     );
 
   test.each(['Bash', 'Shell', 'shell', 'bash'])('%s: read as Bash, the command kept', (tool) => {
-    const input = HookInput.parse({ text: eventOf(tool) });
+    const input = GuardInput.parse({ agent: 'claude', text: eventOf(tool) });
 
-    expect(input?.tool).toBe('Bash');
-    expect(input?.command).toBe('echo x > notes.txt');
+    expect(input.isReadable && input.calls[0]?.tool).toBe('Bash');
+    expect(input.isReadable && input.calls[0]?.command).toBe('echo x > notes.txt');
   });
 
   test('Write and Edit keep their names', () => {
-    expect(HookInput.parse({ text: eventOf('Write') })?.tool).toBe('Write');
-    expect(HookInput.parse({ text: eventOf('Edit') })?.tool).toBe('Edit');
+    for (const tool of ['Write', 'Edit']) {
+      const input = GuardInput.parse({
+        agent: 'claude',
+        text: fileToolEvent({ tool, path: '/p/notes.txt', cwd: '/p' }),
+      });
+
+      expect(input.isReadable && input.calls[0]?.tool).toBe(tool);
+    }
   });
 });

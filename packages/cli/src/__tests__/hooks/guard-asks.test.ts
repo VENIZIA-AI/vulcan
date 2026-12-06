@@ -1,13 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { fileToolEvent } from '../helpers/hook-event.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
-
-const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 type THook = 'guard-writes' | 'guard-git' | 'guard-outside';
 
@@ -99,7 +98,7 @@ const projectOf = (opts: { guard: Record<string, unknown>; isRepository?: boolea
   return root;
 };
 
-/** What a hook answers to a Bash call (or to whatever `stdin` holds), as the decision and the whole text. */
+/** What a hook answers to a Bash call (or to whatever `stdin` holds), as the decision and the whole text. One guard process answers every guard; `hook` names the guard a case is about. */
 const answerOf = (opts: {
   hook: THook;
   root: string;
@@ -130,14 +129,14 @@ const answerOf = (opts: {
       ]),
     );
   const result = SpawnUtility.spawnSyncBounded({
-    cmd: [process.execPath, join(HOOKS, `${opts.hook}.ts`)],
+    cmd: CLAUDE_GUARD_COMMAND,
     cwd: opts.root,
     env: environment,
     stdin: new Blob([stdin]),
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  const text = result.stdout.toString().trim();
+  const text = quiet({ stdout: result.stdout.toString() });
   const parsed: unknown = text === '' ? undefined : JSON.parse(text);
   const specific =
     typeof parsed === 'object' && parsed !== null && 'hookSpecificOutput' in parsed

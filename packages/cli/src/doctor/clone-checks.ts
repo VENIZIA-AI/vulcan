@@ -1,10 +1,23 @@
 import { join, relative } from 'node:path';
 import { ProjectFileReader, ProjectLayout, RecordValue } from '../common/index.ts';
 import { AgentConstants, AgentGuardKinds } from '../agents/common/index.ts';
-import { AgentSelection, AgentTable, GuardHook, LocalChoice } from '../agents/index.ts';
+import {
+  AgentSelection,
+  AgentTable,
+  GuardHook,
+  HooksFolder,
+  HooksGuardStates,
+  LocalChoice,
+} from '../agents/index.ts';
 import { CommitHook, CommitHookStates, GitHooks } from '../commit/index.ts';
 import type { TGitHook } from '../commit/index.ts';
-import { AgentFiles, AgentsBlockPlan, SyncPlanner, SyncStatuses } from '../sync/index.ts';
+import {
+  AgentFiles,
+  AgentsBlockPlan,
+  LegacyGuards,
+  SyncPlanner,
+  SyncStatuses,
+} from '../sync/index.ts';
 import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
@@ -78,6 +91,41 @@ export class CloneChecks {
         message: `Antigravity ignores this whole file, so the VULCAN guards do not run: ${message}`,
       }),
     );
+  }
+
+  /**
+   * With `agent.hooksFolder`: the package the guards run from has no `base/hooks/guard.ts` (an older release). `sync` then writes the three guard entries of the earlier release, which
+   * work with that package, so the finding says so; when the settings hold the `guard.ts` entry instead (an earlier sync, or by hand) it cannot run, and every call bar a repair line is denied.
+   * A warning, never a violation. A pin that is not installed says nothing here: that is an install to run.
+   */
+  static checkGuardsPin(opts: ICheckContext): IViolation[] {
+    const { hooksFolder } = opts.config;
+    const pin = HooksFolder.hasGuard({ root: opts.root, hooksFolder });
+    const settings = ProjectFileReader.jsonObject({
+      file: join(opts.root, '.claude', 'settings.json'),
+    });
+    const holdsGuardEntry = settings !== undefined && LegacyGuards.hasGuardEntry({ settings });
+
+    if (hooksFolder === undefined || pin === HooksGuardStates.YES) {
+      return [];
+    }
+
+    if (pin === HooksGuardStates.ABSENT && !holdsGuardEntry) {
+      return [];
+    }
+
+    const sync = `${ProjectLayout.VULCAN_COMMAND} project sync`;
+    const message = holdsGuardEntry
+      ? `${hooksFolder} has no base/hooks/guard.ts, but .claude/settings.json holds the entry that runs it: it cannot run, and every call bar a repair line is denied. Run \`${sync}\` to write the guard entries of the earlier release, or pin a release that has guard.ts`
+      : `${hooksFolder} has no base/hooks/guard.ts: the guard entries of the earlier release are the ones in use. Pin a release that has it, then run \`${sync}\``;
+
+    return [
+      Violations.createViolation({
+        check: DoctorChecks.GUARDS_PIN,
+        file: join(hooksFolder, 'node_modules', '@venizia', 'vulcan', 'package.json'),
+        message,
+      }),
+    ];
   }
 
   /** The developer's stored agents must parse and name known agents; a broken file would otherwise hide as a default. */

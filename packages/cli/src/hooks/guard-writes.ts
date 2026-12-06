@@ -1,5 +1,5 @@
 import { HookConstants } from './common/index.ts';
-import type { IHookCommand, ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
+import type { ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
 import { CommandView } from './command-view.ts';
 import type { ICommandView } from './command-view.ts';
 import { HookDecision } from './decision.ts';
@@ -7,9 +7,6 @@ import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
 import { WriteCommands } from './write-commands.ts';
 import { ShellPrograms } from './shell-programs.ts';
-
-const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } =>
-  typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
 
 interface IInspectOptions {
   command: string;
@@ -96,41 +93,6 @@ export class WriteGuard {
     const launched = ScriptRunners.launchedOf(ShellPrograms.programOf({ command: opts.command }));
 
     return { program: ShellPrograms.basenameOf({ word: launched.name }), args: launched.args };
-  }
-
-  /** The Bash command and cwd from the hook's JSON; `undefined` when it is not what Claude Code sends. */
-  static parseHookCommand(opts: { text: string }): IHookCommand | undefined {
-    let payload: unknown;
-
-    try {
-      payload = JSON.parse(opts.text);
-    } catch (error) {
-      console.error(
-        `[WriteGuard.parseHookCommand] unreadable hook input | ${error instanceof Error ? error.message : String(error)}`,
-      );
-
-      return undefined;
-    }
-
-    const holder = { value: payload };
-
-    if (!isRecord(holder)) {
-      return undefined;
-    }
-
-    // The wire names are snake_case; they stay behind string-literal access here, at the boundary (V-C-14).
-    const toolInput = { value: holder.value['tool_input'] };
-    const command = isRecord(toolInput) ? toolInput.value['command'] : undefined;
-    const cwd = holder.value['cwd'];
-    const sessionId = holder.value['session_id'];
-
-    return typeof command === 'string' && command !== ''
-      ? {
-          command,
-          cwd: typeof cwd === 'string' ? cwd : undefined,
-          ...(typeof sessionId === 'string' && sessionId !== '' ? { sessionId } : {}),
-        }
-      : undefined;
   }
 
   /** The hits the reason lists; a line of many commands can find dozens. */

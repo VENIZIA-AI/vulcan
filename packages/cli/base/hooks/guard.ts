@@ -160,7 +160,7 @@ try {
 
   if (isCovered && isRepair) {
     decision = undefined;
-  } else if (isCovered && isShell) {
+  } else if (isCovered && isShell && command !== undefined) {
     decision = 'deny';
     reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;
   } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {

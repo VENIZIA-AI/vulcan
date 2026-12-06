@@ -17,14 +17,16 @@ describe('the Enforced by column says what really enforces a rule', () => {
   });
 
   test.each(CELLS.filter(([, cell]) => cell.startsWith('HARD')))(
-    '%s names only hooks that ship',
+    '%s names only guards that ship (their modules are the one guard process)',
     (_id, cell) => {
       const hooks = [...cell.matchAll(/\bguard-[a-z]+\b/g)].map((match) => match[0]);
 
       expect(hooks.length).toBeGreaterThan(0);
 
       for (const hook of hooks) {
-        expect(existsSync(join(BASE_DIRECTORY, 'hooks', `${hook}.ts`)), hook).toBe(true);
+        expect(existsSync(join(BASE_DIRECTORY, '..', 'src', 'hooks', `${hook}.ts`)), hook).toBe(
+          true,
+        );
       }
     },
   );

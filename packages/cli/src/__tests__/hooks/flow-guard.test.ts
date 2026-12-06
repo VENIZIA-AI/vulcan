@@ -6,13 +6,13 @@ import { EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
 
 const FLOW = 'VULZ-ACME-1';
 const ACTOR = 'pnt-vulcan-1';
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
-const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 const project = (opts: { log?: boolean; manifest?: string } = {}): string =>
   createProject({
@@ -226,7 +226,7 @@ describe('FlowGuard: the refusal says where it looked', () => {
 describe('the git guard script holds the rule', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) =>
     SpawnUtility.spawnSyncBounded({
-      cmd: [process.execPath, GUARD],
+      cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: {
         ...process.env,
@@ -264,21 +264,39 @@ describe('the git guard script holds the rule', () => {
     const open = project();
 
     addLine({ root: open, kind: 'flow' });
-    expect(run({ root: open, command: 'git commit -m "x"' }).stdout.toString()).toBe('');
     expect(
-      run({ root: project({ log: false }), command: 'git commit -m "x"' }).stdout.toString(),
+      quiet({ stdout: run({ root: open, command: 'git commit -m "x"' }).stdout.toString() }),
     ).toBe('');
-    expect(run({ root: project(), command: 'git status' }).stdout.toString()).toBe('');
-    expect(run({ root: project(), command: 'ls' }).stdout.toString()).toBe('');
+    expect(
+      quiet({
+        stdout: run({
+          root: project({ log: false }),
+          command: 'git commit -m "x"',
+        }).stdout.toString(),
+      }),
+    ).toBe('');
+    expect(
+      quiet({ stdout: run({ root: project(), command: 'git status' }).stdout.toString() }),
+    ).toBe('');
+    expect(quiet({ stdout: run({ root: project(), command: 'ls' }).stdout.toString() })).toBe('');
   });
 
   test('a commit in another repository, an amend and a heredoc message with the flow print nothing', () => {
     const root = project();
 
-    expect(run({ root, command: 'git -C ../x commit -m "x"' }).stdout.toString()).toBe('');
-    expect(run({ root, command: 'git commit --amend --no-edit' }).stdout.toString()).toBe('');
     expect(
-      run({ root, command: `git commit -F - <<'EOF'\nx\n\nFlow: ${FLOW}\nEOF` }).stdout.toString(),
+      quiet({ stdout: run({ root, command: 'git -C ../x commit -m "x"' }).stdout.toString() }),
+    ).toBe('');
+    expect(
+      quiet({ stdout: run({ root, command: 'git commit --amend --no-edit' }).stdout.toString() }),
+    ).toBe('');
+    expect(
+      quiet({
+        stdout: run({
+          root,
+          command: `git commit -F - <<'EOF'\nx\n\nFlow: ${FLOW}\nEOF`,
+        }).stdout.toString(),
+      }),
     ).toBe('');
   });
 
@@ -289,6 +307,6 @@ describe('the git guard script holds the rule', () => {
       env: { VULCAN_GUARDS: 'off' },
     });
 
-    expect(child.stdout.toString()).toBe('');
+    expect(quiet({ stdout: child.stdout.toString() })).toBe('');
   });
 });

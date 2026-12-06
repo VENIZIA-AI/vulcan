@@ -141,6 +141,7 @@ export class DoctorRunner {
     const { context } = opts;
 
     return [
+      ...CloneChecks.checkGuardsPin(context),
       ...SettingsChecks.checkStaleRemove(context),
       ...ConfigModulesCheck.check(context),
       ...CloneChecks.checkClaudeSettingsTracked(context),
