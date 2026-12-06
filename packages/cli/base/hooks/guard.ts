@@ -1,0 +1,170 @@
+/**
+ * One process answers every guard for one tool call: `bun guard.ts <agent>`, with the agent's event on stdin. `<agent>` is `claude`, `antigravity`, `codex`
+ * or `omp` (the omp extension hands it the Claude-shaped event it builds). The guards that cover the call run in the order of the three scripts it
+ * replaces (writes V-W-02 and V-W-03, git, outside V-B-08), and the answer is printed in the agent's own shape.
+ *
+ * It never exits non-zero for a call it started: a guard that threw, or an input it could not read, is answered here (a shell call is denied, a write or
+ * an edit asks, and is denied where every ask is held), so a non-zero exit means bun or this file did not get that far, which the agent's wrapper answers
+ * by denying the call. Stdout is empty (allow) or starts with `{`. A missing or unknown agent exits 2.
+ *
+ * `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard. It is read from the environment by the pipeline.
+ * It reads the policy from the manifest `vulcan project sync` wrote, never from the config.
+ */
+
+// A module, so the awaits below are top-level; it has no static import, by design.
+export {};
+
+/** The agents of `GuardAgents`, spelt out: this file must name them before it loads anything (a test holds the two equal). */
+const AGENTS = ['claude', 'antigravity', 'codex', 'omp'];
+const agent = process.argv[2];
+
+if (agent === undefined || !AGENTS.includes(agent)) {
+  console.error(
+    `vulcan: guard.ts needs the agent as its first argument: one of ${AGENTS.join(', ')}`,
+  );
+  process.exit(2);
+}
+
+const text = await Bun.stdin.text();
+
+try {
+  const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
+  const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
+  const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
+  const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
+  const input = GuardInput.parse({ agent, text });
+  const root = GuardRoot.of({
+    env: process.env,
+    cwd: input.isReadable ? (input.root ?? input.cwd) : undefined,
+  });
+  const outcome = await GuardPipeline.run({ input, root, env: process.env });
+  const output = GuardOutput.render({ agent, outcome });
+
+  if (output !== undefined) {
+    console.log(output);
+  }
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+
+  console.error(`vulcan: the guard failed (${message}); run bun install`);
+
+  // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
+  const { existsSync, readFileSync, readdirSync } = await import('node:fs');
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const field = (value: unknown, name: string): unknown =>
+    isRecord(value) ? value[name] : undefined;
+  let payload: unknown;
+
+  try {
+    payload = JSON.parse(text);
+    // eslint-disable-next-line @venizia/no-silent-catch -- an input that is not JSON is an unreadable call, answered below
+  } catch {
+    payload = undefined;
+  }
+
+  const name =
+    agent === 'antigravity'
+      ? field(field(payload, 'toolCall'), 'name')
+      : field(payload, 'tool_name');
+  const args =
+    agent === 'antigravity'
+      ? field(field(payload, 'toolCall'), 'args')
+      : field(payload, 'tool_input');
+  const rawCommand = agent === 'antigravity' ? field(args, 'CommandLine') : field(args, 'command');
+  const command = typeof rawCommand === 'string' ? rawCommand : undefined;
+  const isShell =
+    agent === 'antigravity'
+      ? name === 'run_command'
+      : name === 'Bash' || name === 'Shell' || name === 'shell' || name === 'bash';
+  const isCovered =
+    agent === 'antigravity'
+      ? [
+          'run_command',
+          'write_file',
+          'edit_file',
+          'write_to_file',
+          'replace_file_content',
+          'multi_replace_file_content',
+        ].includes(String(name))
+      : agent === 'codex'
+        ? name === 'Bash' || name === 'apply_patch'
+        : ['Bash', 'Shell', 'shell', 'bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(
+            String(name),
+          );
+  const isRepair =
+    isShell &&
+    command !== undefined &&
+    /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
+      command,
+    );
+  // The event's own cwd is the best the fallback knows of the project when the agent sets no CLAUDE_PROJECT_DIR.
+  const eventCwd = field(payload, 'cwd');
+  const root =
+    process.env.CLAUDE_PROJECT_DIR ?? (typeof eventCwd === 'string' ? eventCwd : process.cwd());
+  const manifest = `${root}/.agents/local/vulcan.manifest.json`;
+  let isHeld = process.env.VULCAN_GUARD_ASKS === 'deny';
+
+  if (!isHeld && !existsSync(manifest)) {
+    // No local manifest in a project that has a config: a clone that did not sync is held like an unreadable manifest.
+    try {
+      isHeld = readdirSync(`${root}/.configs`).some((file) => file.startsWith('vulcan.config.'));
+      // eslint-disable-next-line @venizia/no-silent-catch -- no .configs folder: no config, nothing to hold
+    } catch {
+      isHeld = false;
+    }
+  }
+
+  if (!isHeld && existsSync(manifest)) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
+
+      isHeld = !isRecord(parsed) || field(field(parsed, 'guard'), 'asks') === 'deny';
+      // eslint-disable-next-line @venizia/no-silent-catch -- a manifest that exists and cannot be read holds every ask
+    } catch {
+      isHeld = true;
+    }
+  }
+
+  let decision: string | undefined;
+  let reason = '';
+
+  if (isCovered && isRepair) {
+    decision = undefined;
+  } else if (isCovered && isShell) {
+    decision = 'deny';
+    reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;
+  } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
+    decision = isHeld ? 'deny' : 'ask';
+    reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;
+  }
+
+  if (agent === 'antigravity') {
+    console.log(
+      JSON.stringify(decision === undefined ? { decision: 'allow' } : { decision, reason }),
+    );
+  } else if (decision !== undefined) {
+    const shown =
+      agent === 'codex' && decision === 'ask'
+        ? `${reason}\n(Codex cannot ask about a tool call: a human must confirm this)`
+        : reason;
+    const final = agent === 'codex' ? 'deny' : decision;
+
+    // Codex gets only the nested shape, as from `GuardOutput`; the others also read the top-level fields.
+    const nested = {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: final,
+        permissionDecisionReason: shown,
+      },
+    };
+
+    console.log(
+      JSON.stringify(
+        agent === 'codex'
+          ? nested
+          : { ...nested, permissionDecision: final, permissionDecisionReason: shown },
+      ),
+    );
+  }
+}
