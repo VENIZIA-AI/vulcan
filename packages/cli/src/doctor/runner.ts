@@ -132,7 +132,6 @@ export class DoctorRunner {
       ...SettingsChecks.checkBoardAutoStart(context),
       ...CloneChecks.checkPrepareScript(context),
       ...CloneChecks.checkAtlasBlock(context),
-      ...CloneChecks.checkGuardsPin(context),
       ...OwnerChecks.checkAcknowledgedValues(context),
       ...OwnerChecks.checkOwnerReplySwitch({ env: opts.env ?? process.env }),
     ];
@@ -142,6 +141,7 @@ export class DoctorRunner {
     const { context } = opts;
 
     return [
+      ...CloneChecks.checkGuardsPin(context),
       ...SettingsChecks.checkStaleRemove(context),
       ...ConfigModulesCheck.check(context),
       ...CloneChecks.checkClaudeSettingsTracked(context),

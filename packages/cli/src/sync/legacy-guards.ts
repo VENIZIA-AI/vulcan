@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { HooksFolder } from '../agents/index.ts';
+import { BASE_DIRECTORY } from '../common/index.ts';
 import { isSettingsObject } from './settings.ts';
 import type { TSettings } from './common/index.ts';
 
 /**
- * The three Claude Code guard entries the one guard process replaced (`guard-writes`, `guard-git`, `guard-outside`). They are recognised only so a sync takes them back,
- * or carries them forward while the pinned package has no `guard.ts`. Both go at 0.6.0: a test fails when the package reaches that version while this file exists.
+ * The three Claude Code guard entries the one guard process replaced (`guard-writes`, `guard-git`, `guard-outside`), as release 0.5.0-18 wrote them (`base/claude/legacy-guards.json`). `sync` writes them
+ * while the pin (`agent.hooksFolder`) has no `guard.ts`, so a failed or missing install of the pin gives the guards that worked, not a lock-out, and takes them back once the pin has it.
+ * They are deleted in the round after the pin moves past this release; a test fails when the package reaches 0.6.0 while this file exists.
  */
 const LEGACY = /base\/hooks\/guard-(writes|git|outside)\.ts/;
 
@@ -58,13 +63,7 @@ export class LegacyGuards {
     const entries = preToolUseOf(opts);
     const hooks = { value: opts.settings.hooks };
 
-    if (
-      !isSettingsObject(hooks) ||
-      !entries.some(
-        (entry) =>
-          LegacyGuards.entriesOf({ settings: { hooks: { PreToolUse: [entry] } } }).length > 0,
-      )
-    ) {
+    if (!isSettingsObject(hooks) || LegacyGuards.entriesOf(opts).length === 0) {
       return opts.settings;
     }
 
@@ -82,7 +81,7 @@ export class LegacyGuards {
     return { ...opts.settings, hooks: { ...hooks.value, PreToolUse: kept } };
   }
 
-  /** `overlay` without its one guard entry (the one that runs `guard.ts`): the pinned package has none yet, so the old entries already there keep running. */
+  /** `overlay` without its one guard entry (the one that runs `guard.ts`). */
   static withoutGuard(opts: { overlay: TSettings }): TSettings {
     const hooks = { value: opts.overlay.hooks };
 
@@ -95,5 +94,23 @@ export class LegacyGuards {
     );
 
     return { ...opts.overlay, hooks: { ...hooks.value, PreToolUse: kept } };
+  }
+
+  /** Whether the PreToolUse entries of `settings` hold the entry that runs `guard.ts`. */
+  static hasGuardEntry(opts: { settings: TSettings }): boolean {
+    return preToolUseOf(opts).some((entry) =>
+      hooksOf({ entry }).some((hook) => isGuardHook({ hook })),
+    );
+  }
+
+  /** The three old entries as `overlay` settings, with the folder the hooks run from switched to `hooksFolder`. */
+  static wiring(opts: { hooksFolder: string | undefined }): TSettings {
+    const text = readFileSync(join(BASE_DIRECTORY, 'claude', 'legacy-guards.json'), 'utf8');
+
+    return {
+      hooks: {
+        PreToolUse: JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.hooksFolder })),
+      },
+    };
   }
 }

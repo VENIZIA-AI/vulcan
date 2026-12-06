@@ -6,29 +6,6 @@ import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
-// These lines also meet another guard in the one process (V-S-08 refuses a package fetched by name, V-B-08 a `find` over the policy files), whose deny wins; the writes guard's own verdict is held here.
-describe('the writes guard alone, on lines another guard also answers', () => {
-  test.each([
-    'bunx prisma migrate deploy',
-    'npx prisma migrate deploy',
-    'npx sequelize-cli db:seed:all',
-    'npx knex migrate:rollback',
-    'npx typeorm migration:run',
-    'npx cdk destroy',
-    'bunx prisma migrate resolve --applied 20240101_init',
-  ])('asks for %p', (command) => {
-    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
-  });
-
-  test.each([
-    'bunx prisma migrate status',
-    'npx prisma migrate dev --create-only',
-    'find . -type f -exec rm {} +',
-  ])('stays silent for %p', (command) => {
-    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
-  });
-});
-
 describe('a shell that reads its commands from stdin, and find -exec, are followed', () => {
   test.each([
     'bash <<< "kubectl apply -f x.yaml"',

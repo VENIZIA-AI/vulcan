@@ -48,7 +48,7 @@ A guard is a hook that runs before the agent acts. This one reads a force-push t
 
 ```bash
 echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' \
-  | bun node_modules/@venizia/vulcan/base/hooks/guard-git.ts
+  | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
 ```
 
 ```json

@@ -63,7 +63,7 @@ const run = (opts: {
 
     mkdirSync(tools, { recursive: true });
 
-    for (const tool of ['cat', 'grep', 'sed', 'tail', 'wc', 'sleep', 'env', 'sh']) {
+    for (const tool of ['cat', 'grep', 'sed', 'tail', 'sleep', 'env', 'sh']) {
       const found = Bun.which(tool);
 
       if (found !== null) {
@@ -206,6 +206,40 @@ describe.each(['/bin/sh', '/bin/bash'])('the Claude guard wrapper under %s', (sh
 
       expect(run({ root, shell, stdin: bash('bun install; rm -rf x'), withoutBun }).code).toBe(2);
     }
+  });
+});
+
+describe('the Claude guard wrapper on a system whose tools differ', () => {
+  test('a wc that pads its count (BSD, macOS) changes nothing: the wrapper does not use wc', () => {
+    const stubs = join(createProject({ files: {} }), 'stubs');
+
+    mkdirSync(stubs, { recursive: true });
+    writeFileSync(join(stubs, 'wc'), "#!/bin/sh\ncat >/dev/null\necho '       0'\n", {
+      mode: 0o755,
+    });
+
+    const result = run({
+      root: project(),
+      stdin: bash('git push -f origin main'),
+      env: { PATH: `${stubs}:${process.env.PATH ?? ''}` },
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('"permissionDecision":"deny"');
+    expect(GuardWrapper.command({})).not.toMatch(/\bwc\b/);
+  });
+
+  test.each([
+    ['text after the closing brace', '{"hookSpecificOutput":{"permissionDecision":"allow"}}junk'],
+    ['two lines', '{"hookSpecificOutput":{}}\n{"hookSpecificOutput":{}}'],
+  ])('an answer with %s is not an answer: the call is denied', (_name, printed) => {
+    const root = project({
+      guard: `process.stdout.write(${JSON.stringify(printed)});\n`,
+    });
+    const result = run({ root, stdin: bash('ls') });
+
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe('');
   });
 });
 

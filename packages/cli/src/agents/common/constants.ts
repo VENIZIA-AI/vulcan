@@ -30,6 +30,19 @@ export class AgentGuardKinds extends ConstClass {
   static readonly CODEX_HOOKS = 'codex-hooks';
 }
 
+/** Whether the installed package has the one guard process: `YES`, `NO` (an older release without `base/hooks/guard.ts`) or `ABSENT` (no package at all). */
+export class HooksGuardStates extends ConstClass {
+  static readonly YES = 'yes';
+  static readonly NO = 'no';
+  static readonly ABSENT = 'absent';
+}
+
+/** One value of `HooksGuardStates`. */
+export type THooksGuardState =
+  | typeof HooksGuardStates.YES
+  | typeof HooksGuardStates.NO
+  | typeof HooksGuardStates.ABSENT;
+
 /** The file formats an agent's MCP entry is written in. */
 export class AgentRenderers extends ConstClass {
   static readonly MCP_SERVERS = 'mcpServers';

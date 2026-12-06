@@ -66,8 +66,8 @@ const readSettingsFile = (opts: { path: string }): TSettings | undefined => {
 /** Shipped settings, the chosen slot options, the empty attribution of a project that denies agent signatures, the event log hooks, the project's hooks and `claude.settings` - what sync owns. */
 const buildManagedOverlay = (opts: {
   config: TVulcanConfigOutput;
-  /** The pinned package has no `guard.ts` yet: the overlay holds no guard entry, and the old ones already in the settings keep running (see `LegacyGuards`). */
-  isOldPin: boolean;
+  /** The pin has no `guard.ts`, or is not installed: the overlay holds the three old entries, written as release 0.5.0-18 wrote them, in place of the one new entry (see `LegacyGuards`). */
+  isOldWiring: boolean;
 }): TSettings => {
   const hooks = (text: string): TSettings =>
     JSON.parse(HooksFolder.rewrite({ text, hooksFolder: opts.config.hooksFolder }));
@@ -77,8 +77,11 @@ const buildManagedOverlay = (opts: {
 
   overlay = GuardWrapper.swapCommand({ settings: overlay, hooksFolder: opts.config.hooksFolder });
 
-  if (opts.isOldPin) {
-    overlay = LegacyGuards.withoutGuard({ overlay });
+  if (opts.isOldWiring) {
+    overlay = ProjectSettings.merge({
+      base: LegacyGuards.withoutGuard({ overlay }),
+      overlay: LegacyGuards.wiring({ hooksFolder: opts.config.hooksFolder }),
+    });
   }
 
   for (const [id, slot] of Object.entries(RuleSlots.read())) {
@@ -128,22 +131,17 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   }
 
   const previous = readSettingsFile({ path: managedPath }) ?? {};
-  // While the pinned package has no `guard.ts`, the old entries that are there keep running, untouched; they go the moment the pin moves. With none
-  // there (a fresh clone) the new entry is written, and it denies every call bar a repair line.
-  const hasOldEntries = LegacyGuards.entriesOf({ settings: current }).length > 0;
-  const isOldPin =
-    hasOldEntries &&
-    HooksFolder.hasGuard({ root: opts.root, hooksFolder: opts.config.hooksFolder }) ===
-      HooksGuardStates.NO;
-  const overlay = buildManagedOverlay({ config: opts.config, isOldPin });
-  const base = ProjectSettings.removeManaged({
-    settings: current,
-    managed: isOldPin ? LegacyGuards.strip({ settings: previous }) : previous,
+  // The wiring depends on the pin alone: with `agent.hooksFolder` and a pin that has no `guard.ts` (or none installed) the three old entries are written, which fail closed
+  // until `bun install` and work with the 0.5.0-18 package; a pin that has it, or no hooks folder, gets the one new entry.
+  const isOldWiring =
+    opts.config.hooksFolder !== undefined &&
+    HooksFolder.hasGuard({ root: opts.root, hooksFolder: opts.config.hooksFolder }) !==
+      HooksGuardStates.YES;
+  const overlay = buildManagedOverlay({ config: opts.config, isOldWiring });
+  const base = LegacyGuards.strip({
+    settings: ProjectSettings.removeManaged({ settings: current, managed: previous }),
   });
-  const merged = ProjectSettings.merge({
-    base: isOldPin ? base : LegacyGuards.strip({ settings: base }),
-    overlay,
-  });
+  const merged = ProjectSettings.merge({ base, overlay });
 
   const wanted = ProjectSettings.keepKeyOrder({ settings: merged, reference: current });
 

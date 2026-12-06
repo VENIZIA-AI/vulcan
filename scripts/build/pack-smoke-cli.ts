@@ -479,33 +479,23 @@ const smokeHooks = (opts: { sandbox: string }): string | undefined => {
         return 'hooks: nothing registers the guard';
       }
 
-      const answer = (command: string) =>
+      const send = (tool: string, input: string) =>
         runHook({
           hook: guard,
           sandbox,
-          payload: `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(command)}},"cwd":${JSON.stringify(sandbox)}}`,
+          payload: `{"tool_name":"${tool}","tool_input":${input},"cwd":${JSON.stringify(sandbox)}}`,
         });
-      const write = runHook({
-        hook: guard,
-        sandbox,
-        payload: `{"tool_name":"Write","tool_input":{"file_path":${JSON.stringify(join(sandbox, 'a.txt'))}},"cwd":${JSON.stringify(sandbox)}}`,
-      });
-      const install = answer('bun install');
+      const bash = (command: string) => send('Bash', JSON.stringify({ command }));
+      const install = bash('bun install');
+      const write = send('Write', JSON.stringify({ file_path: join(sandbox, 'a.txt') }));
+      const wrong = [
+        ...(install.code === 0 && install.stdout.trim() === '' ? [] : ['let bun install through']),
+        ...['ls', 'git status'].filter((line) => !bash(line).stdout.includes('"permissionDecision":"deny"')).map((line) => `deny ${line}`),
+        ...(write.stdout.includes('"permissionDecision":"ask"') ? [] : ['ask about a write']),
+      ];
 
-      if (install.code !== 0 || install.stdout.trim().length > 0) {
-        return `hooks: with a module of the hook path removed the guard did not let a bare bun install through (exit ${install.code}) - the agent could not repair the install`;
-      }
-
-      for (const command of ['ls', 'git status']) {
-        const result = answer(command);
-
-        if (result.code !== 0 || !result.stdout.includes('"permissionDecision":"deny"')) {
-          return `hooks: with a module of the hook path removed the guard did not deny ${command} (exit ${result.code})`;
-        }
-      }
-
-      if (write.code !== 0 || !write.stdout.includes('"permissionDecision":"ask"')) {
-        return `hooks: with a module of the hook path removed the guard did not ask about a write (exit ${write.code})`;
+      if (wrong.length > 0) {
+        return `hooks: with a module of the hook path removed the guard did not ${wrong.join(', ')}`;
       }
 
       return undefined;

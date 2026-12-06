@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
-import { HooksFolder, HooksGuardStates } from '../../agents/hooks-folder.ts';
+import { HooksFolder } from '../../agents/hooks-folder.ts';
+import { LegacyGuards } from '../../sync/legacy-guards.ts';
+import { HooksGuardStates } from '../../agents/common/constants.ts';
 import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -12,7 +14,6 @@ afterAll(removeProjects);
 const FOLDER = '.agents/guard';
 const INSTALLED = `${FOLDER}/node_modules/@venizia/vulcan`;
 const SETTINGS = '.claude/settings.json';
-const OLD = JSON.stringify(oldGuards);
 
 interface IEntry {
   matcher?: string;
@@ -66,7 +67,21 @@ const OLD_SETTINGS = JSON.stringify({
   },
 });
 
-describe('the pin of the guards, row by row of the sequence table of the design', () => {
+const OLD_ENTRIES = (opts: { hooksFolder: string | undefined }): IEntry[] =>
+  JSON.parse(
+    HooksFolder.rewrite({ text: JSON.stringify(oldGuards), hooksFolder: opts.hooksFolder }),
+  );
+const MANAGED = '.claude/vulcan-managed.json';
+/** What the release before this step left as its managed file: its guard entries. */
+const OLD_MANAGED = JSON.stringify({ hooks: { PreToolUse: oldGuards } });
+
+describe('the pin of the guards: the wiring depends on the pin alone', () => {
+  test('the old wiring is the one release 0.5.0-18 wrote', () => {
+    expect(LegacyGuards.wiring({ hooksFolder: undefined }).hooks).toEqual({
+      PreToolUse: oldGuards,
+    });
+  });
+
   test('1. the pinned package has guard.ts: one guard entry, a hook of the user stays, a second sync changes nothing', () => {
     const root = project({
       pin: 'new',
@@ -95,7 +110,6 @@ describe('the pin of the guards, row by row of the sequence table of the design'
     const root = project({ pin: 'new', settings: OLD_SETTINGS });
 
     expect(sync({ root }).code).toBe(0);
-    expect(OLD).toContain('guard-outside.ts');
     expect(JSON.stringify(settingsOf({ root }))).not.toContain('guard-outside');
     expect(guardsOf({ root })).toHaveLength(1);
     expect(readFileSync(join(root, SETTINGS), 'utf8')).toContain('echo mine');
@@ -106,33 +120,33 @@ describe('the pin of the guards, row by row of the sequence table of the design'
   test('1c. the old entries are taken back even when the file of what sync managed is gone', () => {
     const root = project({ pin: 'new', settings: OLD_SETTINGS });
 
-    expect(existsSync(join(root, '.claude', 'vulcan-managed.json'))).toBe(false);
+    expect(existsSync(join(root, MANAGED))).toBe(false);
     expect(sync({ root }).code).toBe(0);
     expect(guardsOf({ root })).toHaveLength(1);
   });
 
-  test('6. the pin has no guard.ts and the old entries are there: settings byte-identical, one warning, exit 0, and a second sync changes nothing', () => {
+  test('6. the pin has no guard.ts: the three old entries stay, with the managed file the old release left, a warning, exit 0, a second sync changes nothing', () => {
     const root = project({ pin: 'old', settings: OLD_SETTINGS });
-    const before = readFileSync(join(root, SETTINGS), 'utf8');
+
+    writeFileSync(join(root, MANAGED), OLD_MANAGED);
+
     const first = sync({ root });
     const after = readFileSync(join(root, SETTINGS), 'utf8');
 
     expect(first.code).toBe(0);
     expect(first.stderr).toContain(`guards: ${FOLDER} has no base/hooks/guard.ts`);
-    expect(JSON.parse(after).hooks.PreToolUse).toEqual(JSON.parse(before).hooks.PreToolUse);
-    expect(after).toContain('guard-outside.ts');
-    expect(
-      guardsOf({ root }).some((entry) =>
-        entry.hooks.some((hook) => hook.command.includes('base/hooks/guard.ts')),
-      ),
-    ).toBe(false);
+    expect(guardsOf({ root }).map((entry) => entry.hooks[0]?.command)).toEqual(
+      OLD_ENTRIES({ hooksFolder: FOLDER }).map((entry) => entry.hooks[0]?.command),
+    );
+    expect(after).toContain('echo mine');
+    expect(after).not.toContain('base/hooks/guard.ts');
 
     sync({ root });
 
     expect(readFileSync(join(root, SETTINGS), 'utf8')).toBe(after);
   });
 
-  test('7. the pin moves and sync runs: the carried old entries are replaced by one, not added to', () => {
+  test('7. the pin moves and sync runs: the old entries are replaced by one, not added to', () => {
     const root = project({ pin: 'old', settings: OLD_SETTINGS });
 
     sync({ root });
@@ -145,60 +159,81 @@ describe('the pin of the guards, row by row of the sequence table of the design'
     expect(readFileSync(join(root, SETTINGS), 'utf8')).toContain('echo mine');
   });
 
-  test('8. a fresh clone with the old pin gets the new entry, which denies every call bar a repair line and names the pin', () => {
+  test('8. a fresh clone with the old pin gets the three old entries, pointing into the pin', () => {
     const root = project({ pin: 'old' });
 
     expect(sync({ root }).code).toBe(0);
-    expect(guardsOf({ root })).toHaveLength(1);
+    expect(guardsOf({ root })).toHaveLength(3);
 
-    const command = guardsOf({ root })[0]?.hooks[0]?.command ?? '';
-    const run = (text: string) =>
-      Bun.spawnSync(['sh', '-c', command], {
-        cwd: root,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-        stdin: new TextEncoder().encode(text),
-        stdout: 'pipe',
-        stderr: 'pipe',
-      });
-    const call = (line: string): string =>
-      JSON.stringify(
-        Object.fromEntries([
-          ['tool_name', 'Bash'],
-          ['tool_input', { command: line }],
-        ]),
-      );
+    for (const entry of guardsOf({ root })) {
+      expect(entry.hooks[0]?.command).toContain(`${INSTALLED}/base/hooks/guard-`);
+    }
 
-    expect(run(call('ls')).exitCode).toBe(2);
-    expect(run(call('ls')).stderr.toString()).toContain('pin a release that has it');
-    expect(run(call('bun node_modules/.bin/vulcan project sync')).exitCode).toBe(0);
+    expect(JSON.stringify(settingsOf({ root }))).not.toContain('base/hooks/guard.ts');
   });
 
-  test('3. the pinned package is not installed: the new entry is written and denies every call bar a repair line, naming the install of the folder', () => {
+  test('3. the pin is not installed: the three old entries are written, and an install of the new pin moves them to one', () => {
     const root = project({ pin: 'none' });
+    const first = sync({ root });
+
+    expect(first.code).toBe(0);
+    expect(first.stderr).toContain(`guards: ${FOLDER} is not installed`);
+    expect(guardsOf({ root })).toHaveLength(3);
+
+    mkdirSync(join(root, INSTALLED, 'base', 'hooks'), { recursive: true });
+    writeFileSync(join(root, INSTALLED, 'package.json'), '{}');
+    writeFileSync(join(root, INSTALLED, 'base', 'hooks', 'guard.ts'), '');
 
     expect(sync({ root }).code).toBe(0);
     expect(guardsOf({ root })).toHaveLength(1);
+    expect(JSON.stringify(settingsOf({ root }))).not.toContain('guard-outside');
+  });
 
-    const command = guardsOf({ root })[0]?.hooks[0]?.command ?? '';
-    const run = (line: string) =>
-      Bun.spawnSync(['sh', '-c', command], {
-        cwd: root,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-        stdin: new TextEncoder().encode(
-          JSON.stringify(
-            Object.fromEntries([
-              ['tool_name', 'Bash'],
-              ['tool_input', { command: line }],
-            ]),
-          ),
-        ),
-        stdout: 'pipe',
-        stderr: 'pipe',
-      });
+  test('9. with no hooks folder the one new entry is written, whatever node_modules holds', () => {
+    const root = createProject({
+      files: { 'AGENTS.md': '# x\n', '.configs/vulcan.config.mts': 'export default {};\n' },
+    });
 
-    expect(run('ls').exitCode).toBe(2);
-    expect(run('ls').stderr.toString()).toContain(`bun install --cwd ${FOLDER}`);
-    expect(run(`bun install --cwd ${FOLDER}`).exitCode).toBe(0);
+    expect(sync({ root }).code).toBe(0);
+    expect(guardsOf({ root })).toHaveLength(1);
+    expect(sync({ root }).stderr).not.toContain('guards:');
+  });
+
+  test('the doctor warns about an old pin, never fails on it, and says what is true of the settings', () => {
+    const old = project({ pin: 'old' });
+
+    sync({ root: old });
+
+    const inUse = runCli({ args: ['project', 'doctor'], cwd: old });
+
+    expect(inUse.stdout + inUse.stderr).toContain('warning [guards-pin]');
+    expect(inUse.stdout + inUse.stderr).toContain(
+      'the guard entries of the earlier release are the ones in use',
+    );
+
+    const locked = project({
+      pin: 'old',
+      settings: JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'Bash',
+              hooks: [{ type: 'command', command: GuardWrapper.command({ hooksFolder: FOLDER }) }],
+            },
+          ],
+        },
+      }),
+    });
+    const cannotRun = runCli({ args: ['project', 'doctor'], cwd: locked });
+
+    expect(cannotRun.stdout + cannotRun.stderr).toContain('warning [guards-pin]');
+    expect(cannotRun.stdout + cannotRun.stderr).toContain('it cannot run');
+
+    const fine = project({ pin: 'new' });
+
+    sync({ root: fine });
+
+    expect(runCli({ args: ['project', 'doctor'], cwd: fine }).stdout).not.toContain('guards-pin');
   });
 });
 

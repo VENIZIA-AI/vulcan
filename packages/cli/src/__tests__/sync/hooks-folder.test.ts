@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentConstants, CodexHooks, GuardHook, HooksFolder } from '../../agents/index.ts';
 import { BASE_DIRECTORY } from '../../common/index.ts';
@@ -23,7 +23,13 @@ const commandsOf = (settings: ISettings): string[] =>
 
 const syncSettings = (opts: { config: string }): { root: string; settings: ISettings } => {
   const root = createProject({
-    files: { '.configs/vulcan.config.mts': opts.config, 'AGENTS.md': '# x\n' },
+    files: {
+      '.configs/vulcan.config.mts': opts.config,
+      'AGENTS.md': '# x\n',
+      // The pinned release has guard.ts, so sync writes the one new entry.
+      [`${FOLDER}/${INSTALLED}/package.json`]: '{}',
+      [`${FOLDER}/${INSTALLED}/base/hooks/guard.ts`]: '',
+    },
   });
   const result = runCli({ args: ['project', 'sync'], cwd: root });
 
@@ -129,6 +135,9 @@ describe('agent.hooksFolder', () => {
     const { root, settings } = syncSettings({
       config: `export default { agent: { hooksFolder: '${FOLDER}' } };\n`,
     });
+
+    // The pin is lost after the sync (a clean, a failed install): the wrapper written for it still denies.
+    rmSync(join(root, FOLDER, 'node_modules'), { recursive: true, force: true });
 
     const wrapper = (script: string): string => {
       const found = commandsOf(settings).find((command) => command.includes(script));

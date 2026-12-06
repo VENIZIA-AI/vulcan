@@ -1,7 +1,7 @@
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { HooksFolder } from './hooks-folder.ts';
 
-/** The command lines that pass while the install is missing: they are how it is repaired (`bun install`, `vulcan project sync`). Same set as the Claude wrappers of `base/claude/settings.json`. */
+/** The command lines that pass while the install is missing: they are how it is repaired (`bun install`, `vulcan project sync`). */
 const REPAIR_LINE =
   '(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules/[.]bin/vulcan project sync( --?[a-z][a-z-]*( [[:alnum:]_./@-]+)?)*)';
 
@@ -59,18 +59,18 @@ export class GuardWrapper {
     const shell = [
       LoaderEnvironment.shellUnset(),
       'f="${CLAUDE_PROJECT_DIR:-$PWD}/node_modules/@venizia/vulcan/base/hooks/guard.ts";',
-      'in=$(cat);',
+      "in=$(cat); nl=$(printf '\\n.'); nl=${nl%.};",
       `ok() { ${repair}; };`,
       'stop() { echo "vulcan: VULCAN guards unavailable: $1" >&2; ok && exit 0; exit 2; };',
       'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then',
       'out=$( { printf \'%s\' "$in" | bun --no-env-file --config=/dev/null "$f" "claude" & b=$!;',
-      "( sleep 30 & p=$!; trap 'kill $p; exit' TERM; wait $p; kill -9 $b ) >/dev/null 2>&1 & w=$!;",
+      "( trap 'kill $p 2>/dev/null; exit' TERM; sleep 30 & p=$!; wait $p; kill -9 $b ) >/dev/null 2>&1 & w=$!;",
       'wait $b; s=$?; kill $w >/dev/null 2>&1; printf \'\\n%s\' "$s"; } );',
       "s=$(printf '%s' \"$out\" | tail -n 1); out=$(printf '%s' \"$out\" | sed '$d');",
       'if [ "$s" = 0 ]; then',
       'case "$out" in',
       `'{"decision":"allow"}') exit 0;;`,
-      `'{"hookSpecificOutput":'*) if [ "$(printf '%s' "$out" | wc -l)" = 0 ]; then printf '%s\\n' "$out"; exit 0; fi;;`,
+      `'{"hookSpecificOutput":'*'}') case "$out" in *"$nl"*) ;; *) printf '%s\\n' "$out"; exit 0;; esac;;`,
       'esac; fi;',
       'stop "the guard process (guard.ts) crashed, timed out or printed something that is not an answer (exit $s)";',
       'fi;',
