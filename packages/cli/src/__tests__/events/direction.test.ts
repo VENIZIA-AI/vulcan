@@ -53,12 +53,7 @@ describe('events does not import board', () => {
         (match) => match[1] ?? '',
       );
 
-    expect(
-      valueImports(constants).filter((specifier) => specifier.includes('events/common')),
-    ).toEqual([]);
-    expect(valueImports(constants).filter((specifier) => specifier.startsWith('./common'))).toEqual(
-      [],
-    );
+    expect(valueImports(constants)).toEqual([]);
     expect(valueImports(types)).toEqual([]);
   });
 });

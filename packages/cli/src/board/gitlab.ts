@@ -3,11 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
 import { BoardConstants } from './common/index.ts';
-import { FlowActions, FlowSources, FlowOutcomes } from '../events/fold/constants.ts';
+import {
+  FlowActions,
+  FlowFoldConstants,
+  FlowOutcomes,
+  FlowSources,
+} from '../events/fold/constants.ts';
 import type { IFlowEvent } from '../events/fold/types.ts';
 import { BoardGithub } from './github.ts';
 import { Fallback } from '../common/fallback.ts';
-import { FlowFoldConstants } from '../events/fold/constants.ts';
 
 const text = RecordValue.textOf;
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);

@@ -3,7 +3,7 @@ import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
 import { FlowSteps } from '../flow-steps.ts';
 import { FlowLineReader } from './line-reader.ts';
 import { FlowTokens } from './tokens.ts';
-import { FlowActions, FlowSources, FlowOutcomes } from './constants.ts';
+import { FlowActions, FlowFoldConstants, FlowOutcomes, FlowSources } from './constants.ts';
 import type {
   IFlowAgent,
   IFlowDecision,
@@ -12,7 +12,6 @@ import type {
   IFlowTokens,
   TFlowItem,
 } from './types.ts';
-import { FlowFoldConstants } from './constants.ts';
 
 /** By time only: lines of one moment keep the order they were given in (the order of the log), which `sort` keeps. */
 const byTime = (left: IFlowEvent, right: IFlowEvent): number => left.ts.localeCompare(right.ts);
@@ -378,7 +377,7 @@ export class FlowFold {
       const later = events.slice(events.indexOf(ask) + 1);
       const isAnswered =
         later.some((event) => event.action === FlowActions.DECISION) ||
-        later.some((event) => FlowFoldConstants.PROGRESS_KINDS.includes(event.action)) ||
+        later.some((event) => FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action)) ||
         later.some(
           (event) => event.status === FlowOutcomes.DONE || event.status === FlowOutcomes.PARKED,
         );
@@ -412,7 +411,7 @@ export class FlowFold {
       events.findLastIndex((event) => event.action === FlowActions.DECISION) === parked &&
       !events
         .slice(parked + 1)
-        .some((event) => FlowFoldConstants.PROGRESS_KINDS.includes(event.action))
+        .some((event) => FlowFoldConstants.PROGRESS_ACTIONS.includes(event.action))
     ) {
       return {
         state:
@@ -487,7 +486,8 @@ export class FlowFold {
 
     const reversed = [...opts.events].reverse();
     const work = reversed.find(
-      (event) => FlowFoldConstants.WORK_KINDS.includes(event.action) && event.actor !== opts.owner,
+      (event) =>
+        FlowFoldConstants.WORK_ACTIONS.includes(event.action) && event.actor !== opts.owner,
     );
     const named = reversed.find(
       (event) =>

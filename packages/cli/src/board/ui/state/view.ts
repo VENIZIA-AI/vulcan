@@ -1,7 +1,7 @@
 import { EventActorNames } from '../../../events/common/actor-names.ts';
 import type { IBoardData } from '../../common/index.ts';
 import type { IFlowAgent, IFlowEvent, IFoldedFlow } from '../../../events/fold/types.ts';
-import { FlowActions, FlowSources } from '../../../events/fold/constants.ts';
+import { FlowActions, FlowFoldConstants, FlowSources } from '../../../events/fold/constants.ts';
 import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
 import type {
   IAgentRow,
@@ -11,7 +11,6 @@ import type {
   TTranslate,
 } from '../common/types.ts';
 import { BoardTime } from './time.ts';
-import { FlowFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The entry type of a line by its kind; a kind not named here is `OTHER`. */
 const ENTRY_TYPES: Record<string, TEntryType> = {

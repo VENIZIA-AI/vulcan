@@ -28,7 +28,7 @@ export class FlowOrder {
     /** Lines not written yet, read as if they were. */
     pending?: IEvent[];
   }): IFoldedFlow[] {
-    const since = Date.now() - FlowFoldConstants.DEFAULT_DAYS * FlowFoldConstants.DAY_MS;
+    const since = Date.now() - FlowFoldConstants.DEFAULT_DAYS * EventConstants.DAY_MS;
 
     return StatedLines.shown({
       events: [...StatedLines.read({ ...opts, since }).events, ...(opts.pending ?? [])],

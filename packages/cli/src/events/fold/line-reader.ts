@@ -1,8 +1,7 @@
 import { EventActorNames, EventTypes, EventSources, EventStatuses } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
-import { FlowActions, FlowOutcomes } from './constants.ts';
+import { FlowActions, FlowFoldConstants, FlowOutcomes } from './constants.ts';
 import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
-import { FlowFoldConstants } from './constants.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */

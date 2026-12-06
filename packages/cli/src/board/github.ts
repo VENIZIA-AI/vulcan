@@ -3,9 +3,13 @@ import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
 import { BoardConstants } from './common/index.ts';
-import { FlowActions, FlowSources, FlowOutcomes } from '../events/fold/constants.ts';
+import {
+  FlowActions,
+  FlowFoldConstants,
+  FlowOutcomes,
+  FlowSources,
+} from '../events/fold/constants.ts';
 import type { IFlowEvent } from '../events/fold/types.ts';
-import { FlowFoldConstants } from '../events/fold/constants.ts';
 
 const PR_FIELDS =
   'number,title,author,headRefName,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';

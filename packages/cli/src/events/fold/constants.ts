@@ -1,4 +1,4 @@
-/** What happened, in the words of the board page. The event log's own kinds are mapped to these. */
+/** What happened, in the words of the board page. The event log's own types are mapped to these. */
 export class FlowActions {
   static readonly REQUEST = 'request';
   static readonly DECISION = 'decision';
@@ -70,8 +70,8 @@ export class FlowFoldConstants {
     'elicitation_dialog',
   ]);
 
-  /** Kinds that mean someone did work on the flow, for the holder. */
-  static readonly WORK_KINDS = [
+  /** Actions that mean someone did work on the flow, for the holder. */
+  static readonly WORK_ACTIONS = [
     FlowActions.ASSIGN,
     FlowActions.DESIGN,
     FlowActions.COMMIT,
@@ -80,8 +80,8 @@ export class FlowFoldConstants {
     FlowActions.NOTE,
   ];
 
-  /** A later line of one of these kinds answers an ask when no decision does. */
-  static readonly PROGRESS_KINDS = [
+  /** A later line of one of these actions answers an ask when no decision does. */
+  static readonly PROGRESS_ACTIONS = [
     FlowActions.COMMIT,
     FlowActions.PR,
     FlowActions.FIX,
