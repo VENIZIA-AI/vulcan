@@ -1,5 +1,5 @@
 /**
- * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity`, whose payload `src/events/event-input/` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
+ * Event log hook (`event.ts <agent>`: Claude Code when none is given, or `antigravity`, whose payload `src/events/event-input.ts` maps onto Claude's; SessionStart, SubagentStart, SubagentStop and PostToolUse of SendMessage, Bash and the edit
  * tools): appends at most one line to the agent event log (src/events/hook.ts) when the manifest says `events.log` is
  * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
  * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
@@ -21,7 +21,7 @@ if (process.env.VULCAN_GUARDS === 'off') {
 
 try {
   const { EventHook } = await import('../../src/events/hook.ts');
-  const { EventInput } = await import('../../src/events/event-input/index.ts');
+  const { EventInput } = await import('../../src/events/event-input.ts');
   const agent = process.argv[2] ?? EventInput.CLAUDE;
 
   if (!EventInput.AGENTS.includes(agent)) {

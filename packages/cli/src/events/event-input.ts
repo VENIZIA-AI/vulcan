@@ -1,9 +1,45 @@
 import { basename, dirname } from 'node:path';
-import { RecordValue } from '../../common/record.ts';
-import { AntigravityTools } from '../../hooks/guard-tools.ts';
-import { ClaudeHookEvents } from '../common/index.ts';
-import type { IEventInput } from './types.ts';
-import { WireRecord } from './wire.ts';
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
+import { AntigravityTools } from '../hooks/guard-tools.ts';
+import { GuardAgents } from '../hooks/guard-pipeline/common/constants.ts';
+import { ClaudeHookEvents } from './common/index.ts';
+
+/** What an agent's event is to the events hooks: the Claude-shaped record (or none when there is nothing to log), who wrote it and where its project is. */
+export interface IEventInput {
+  /** The record `EventHook` and `PromptContext` read; `undefined` for an event or a tool that is not logged. */
+  input: Record<string, unknown> | undefined;
+  /** `VULCAN_ACTOR` for this call, when the agent's own session id is not the actor. */
+  actor?: string;
+  /** The project, when the agent names it (every agent but Claude Code, which sets `CLAUDE_PROJECT_DIR`). */
+  root?: string;
+}
+
+const snake = (name: string): string =>
+  name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+/** The record Claude Code sends a hook is snake_case at every depth; the adapter writes camelCase and turns it into that form here. */
+export class WireRecord {
+  static of(value: unknown): Record<string, unknown> {
+    const wired = WireRecord.wire(value);
+
+    return typeof wired === 'object' && wired !== null && !Array.isArray(wired) ? { ...wired } : {};
+  }
+
+  private static wire(value: unknown): unknown {
+    if (Array.isArray(value)) {
+      return value.map((item) => WireRecord.wire(item));
+    }
+
+    if (typeof value === 'object' && value !== null) {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [snake(key), WireRecord.wire(item)]),
+      );
+    }
+
+    return value;
+  }
+}
 
 const ACTOR_SHORT = 8;
 const SUBAGENT_ID = /"conversationId":\s*"([0-9a-f-]{36})"/;
@@ -126,5 +162,43 @@ export class AntigravityEvent {
         ),
       }),
     };
+  }
+}
+
+/** The agents the events hooks read: Claude Code's payload is the record itself; Antigravity's is mapped onto it. */
+export class EventInput {
+  static readonly CLAUDE = GuardAgents.CLAUDE;
+  static readonly ANTIGRAVITY = GuardAgents.ANTIGRAVITY;
+  static readonly AGENTS: readonly string[] = [GuardAgents.CLAUDE, GuardAgents.ANTIGRAVITY];
+
+  /**
+   * `agent`'s event, or `undefined` when `text` is not an object of JSON. `hookCwd` is the folder the hook runs from. A payload that
+   * is JSON and holds nothing to log gives an input of `undefined`.
+   */
+  static parse(opts: { agent: string; text: string; hookCwd: string }): IEventInput | undefined {
+    // Text that is not JSON is unreadable input: the hook says so and passes.
+    const payload: unknown = Fallback.of({ read: () => JSON.parse(opts.text), orElse: undefined });
+
+    if (!RecordValue.isRecord(payload)) {
+      return undefined;
+    }
+
+    return opts.agent === EventInput.ANTIGRAVITY
+      ? AntigravityEvent.parse({ payload, hookCwd: opts.hookCwd })
+      : { input: payload };
+  }
+
+  /** What `board-context` prints for `block` (Claude's shape) on this agent: Claude Code reads the block as it is; Antigravity reads a JSON object whose `injectSteps` add a system message to the session (agy's own hooks documentation: plain text is dropped). */
+  static render(opts: {
+    agent: string;
+    block: { hookSpecificOutput: { additionalContext: string } };
+  }): string {
+    return opts.agent === EventInput.ANTIGRAVITY
+      ? JSON.stringify({
+          injectSteps: [
+            { systemMessage: { systemMessage: opts.block.hookSpecificOutput.additionalContext } },
+          ],
+        })
+      : JSON.stringify(opts.block);
   }
 }

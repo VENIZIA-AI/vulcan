@@ -8,10 +8,9 @@ import {
   SessionMark,
   VulzLogger,
 } from '../../events/index.ts';
-import { EventInput } from '../../events/event-input/index.ts';
+import { EventInput, WireRecord } from '../../events/event-input.ts';
 import events from '../fixtures/antigravity-events-1.5.25.json';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
-import { WireRecord } from '../../events/event-input/wire.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);

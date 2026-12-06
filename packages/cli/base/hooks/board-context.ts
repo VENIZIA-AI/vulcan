@@ -17,7 +17,7 @@ if (process.env.VULCAN_GUARDS === 'off') {
 try {
   const { PromptContext } = await import('../../src/events/prompt-context.ts');
   const { FlowState } = await import('../../src/events/flow-state.ts');
-  const { EventInput } = await import('../../src/events/event-input/index.ts');
+  const { EventInput } = await import('../../src/events/event-input.ts');
   const agent = process.argv[2] ?? EventInput.CLAUDE;
 
   if (!EventInput.AGENTS.includes(agent)) {
