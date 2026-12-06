@@ -1,5 +1,12 @@
-import { EventConstants, EventSizeUnits, EventStoreConstants, FlowStates } from './common/index.ts';
+import {
+  EventConstants,
+  EventSizeUnits,
+  EventStoreConstants,
+  EventTypes,
+  FlowStates,
+} from './common/index.ts';
 import type { IEventLimits, IEventSettings } from './common/index.ts';
+import { Fallback } from '../common/fallback.ts';
 import { EventStore } from './store.ts';
 import type { IRetentionRow } from './store.ts';
 
@@ -47,17 +54,29 @@ export class EventRetention {
     return settings.log || settings.maxSize !== undefined || settings.maxAgeDays !== undefined;
   }
 
+  /** What the database of `root` holds now, in bytes (pages in use); 0 with no database or one that cannot be used. */
+  static liveBytes(opts: { root: string }): number {
+    using store = EventRetention.openRead(opts);
+
+    return store?.liveBytes() ?? 0;
+  }
+
   /**
    * What goes from the database of `root`. First every row older than `maxAgeDays`; then, while what the file holds is
    * over `maxBytes`, the oldest rows. Never in the list: a `flow-alias` row, the newest `queue` row and the newest `flow`
    * row of each flow that is not done or dropped. Read-only; a project with no database has nothing to remove.
    */
   static plan(opts: { root: string; limits: IEventLimits; now: number }): IRetentionPlan {
-    using store = EventStore.openRead(opts);
+    using store = EventRetention.openRead(opts);
 
     return store === undefined
       ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false }
-      : EventRetention.choose({ rows: store.retentionRows(), live: store.liveBytes(), ...opts });
+      : EventRetention.choose({
+          rows: store.retentionRows(),
+          live: store.liveBytes(),
+          bound: store.shipBound(),
+          ...opts,
+        });
   }
 
   /**
@@ -69,46 +88,62 @@ export class EventRetention {
     rows: number;
     bytes: number;
   } {
-    if (!EventStore.exists(opts)) {
+    using store = EventRetention.openWrite(opts);
+
+    if (store === undefined) {
       return { rows: 0, bytes: 0 };
     }
 
-    using store = EventStore.open({ root: opts.root });
-
+    const rows = store.retentionRows();
     const plan = EventRetention.choose({
-      rows: store.retentionRows(),
+      rows,
       live: store.liveBytes(),
+      bound: store.shipBound(),
       ...opts,
     });
-    const sizes = new Map(store.retentionRows().map((row) => [row.seq, row.bytes]));
+    const sizes = new Map(rows.map((row) => [row.seq, row.bytes]));
     const cap = EventStoreConstants.RETENTION_CAP_KEY;
 
     if (plan.isCapped && store.metaRead({ key: cap }) === undefined) {
       store.metaWrite({ key: cap, value: String(opts.now) });
     }
 
-    let rows = 0;
+    let removed = 0;
     let bytes = 0;
 
     for (const chunk of EventRetention.chunks({ seqs: plan.seqs, sizes })) {
-      rows += store.deleteRows({ seqs: chunk });
+      removed += store.deleteRows({ seqs: chunk });
       bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
     }
 
-    if (rows > 0) {
+    if (removed > 0) {
       store.shrink();
     }
 
-    if (store.liveBytes() <= opts.limits.maxBytes) {
+    if (store.liveBytes() <= opts.limits.maxBytes && store.metaRead({ key: cap }) !== undefined) {
       store.metaWrite({ key: cap, value: undefined });
     }
 
-    return { rows, bytes };
+    return { rows: removed, bytes };
+  }
+
+  /** The database to read, or `undefined` when there is none or it cannot be used: `project doctor` reports an unusable file. */
+  private static openRead(opts: { root: string }): EventStore | undefined {
+    return Fallback.of({ read: () => EventStore.openRead(opts), orElse: undefined });
+  }
+
+  private static openWrite(opts: { root: string }): EventStore | undefined {
+    return Fallback.of({
+      read: () => (EventStore.exists(opts) ? EventStore.open({ root: opts.root }) : undefined),
+      orElse: undefined,
+    });
   }
 
   private static choose(opts: {
     rows: IRetentionRow[];
     live: number;
+    /** The lowest position every active transport has acknowledged: no row past it goes. */
+    bound?: number | undefined;
     limits: IEventLimits;
     now: number;
   }): IRetentionPlan {
@@ -116,12 +151,14 @@ export class EventRetention {
     const kept = EventRetention.exempt({ rows });
     const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
     const seqs: number[] = [];
+    // `live` counts pages in use, indexes included, while a row subtracts only its payload: a size cut may remove a little more than
+    // needed to get under the limit, never less.
     let live = opts.live;
     let bytes = 0;
     let reason = '';
 
     for (const row of rows) {
-      if (kept.has(row.seq)) {
+      if (kept.has(row.seq) || (opts.bound !== undefined && row.seq > opts.bound)) {
         continue;
       }
 
@@ -160,9 +197,9 @@ export class EventRetention {
     for (const row of opts.rows) {
       if (row.type === EventStoreConstants.ALIAS_EVENT) {
         kept.add(row.seq);
-      } else if (row.type === EventStoreConstants.QUEUE_EVENT) {
+      } else if (row.type === EventTypes.QUEUE) {
         queue = row.seq;
-      } else if (row.type === EventStoreConstants.FLOW_EVENT && row.flowId !== null) {
+      } else if (row.type === EventTypes.FLOW && row.flowId !== null) {
         newest.set(row.flowId, row.seq);
         state.set(row.flowId, row.state ?? state.get(row.flowId) ?? null);
       }

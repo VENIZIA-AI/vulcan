@@ -80,6 +80,25 @@ export class FlowId {
     }
   }
 
+  /**
+   * Makes the counter of `key` in `vulz.db` from the numbers an older vulcan left, when the project has none yet, so the old day
+   * files are not needed again. Returns whether it made one. `project sync` calls it; the first `next` would do the same.
+   */
+  static seed(opts: { root: string; key: string }): boolean {
+    using store = EventStore.open({ root: opts.root });
+
+    if (store.hasCounter({ project: opts.key })) {
+      return false;
+    }
+
+    const claims = FlowId.claimsOf(opts);
+
+    return store.seedCounter({
+      project: opts.key,
+      seed: Math.max(FlowId.claimedMax({ claims, key: opts.key }), FlowId.loggedMax(opts)),
+    });
+  }
+
   private static claimsOf(opts: { root: string }): string {
     const claims = join(opts.root, EventConstants.DEFAULT_DIRECTORY, EventConstants.FLOW_CLAIM_DIR);
 

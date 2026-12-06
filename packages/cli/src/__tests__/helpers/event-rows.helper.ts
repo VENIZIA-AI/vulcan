@@ -1,11 +1,27 @@
+import { Database } from 'bun:sqlite';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { EventLog } from '../../events/log.ts';
+import { EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/store.ts';
 import type { IEvent, TEventType } from '../../events/common/index.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** One row of the event database a test seeds; `ts` is a moment in milliseconds, `pad` adds that many bytes to the line. */
+export interface ISeedRow {
+  type?: string;
+  ts: number;
+  flowId?: string;
+  state?: string;
+  queue?: string[];
+  pad?: number;
+}
+
 /** Rows in the vulz.db of a test project, for the tests of retention and clean. */
 export class EventRows {
+  private static counter = 0;
+
   /** A commit event `ago` days before `now`, its summary `ago-<ago>`. */
   static aged(opts: { ago: number; now: number; type?: TEventType; flowId?: string }): IEvent {
     return EventLog.build({
@@ -33,8 +49,110 @@ export class EventRows {
     store.append({ project: 'ACME', events: opts.events });
   }
 
+  /** Puts rows into `vulz.db` in the given order, so the order is their position, with no limit on the line; returns their ids. */
+  static insert(opts: { root: string; rows: ISeedRow[] }): string[] {
+    EventStore.open({ root: opts.root }).close();
+
+    const db = new Database(EventStore.fileOf({ root: opts.root }));
+    const insert = db.prepare('INSERT INTO event (line) VALUES (?)');
+    const ids = opts.rows.map(() => {
+      EventRows.counter += 1;
+
+      return `seed-${String(EventRows.counter).padStart(8, '0')}`;
+    });
+
+    db.transaction(() => {
+      opts.rows.forEach((row, index) => {
+        const at = new Date(row.ts).toISOString();
+
+        insert.run(
+          JSON.stringify({
+            id: ids[index],
+            ts: at,
+            project: 'ACME',
+            actor: 'a',
+            type: row.type ?? 'commit',
+            summary: 'x',
+            ...(row.flowId === undefined ? {} : { flowId: row.flowId }),
+            ...(row.state === undefined ? {} : { said: { state: row.state, by: 'a', at } }),
+            ...(row.queue === undefined ? {} : { queue: row.queue }),
+            ...(row.pad === undefined ? {} : { context: 'x'.repeat(row.pad) }),
+          }),
+        );
+      });
+    }).immediate();
+
+    insert.finalize();
+    db.close();
+
+    return ids;
+  }
+
+  /** Records that a transport (one cursor each) has acknowledged every row up to `seq`: retention never goes past the lowest of these. */
+  static acknowledge(opts: {
+    root: string;
+    seq: number;
+    transport?: 'parent' | 'http' | 'tcp' | 'udp';
+  }): void {
+    EventStore.open({ root: opts.root }).close();
+
+    const db = new Database(EventStore.fileOf({ root: opts.root }));
+
+    db.prepare(
+      'INSERT INTO ship_cursor (transport, destination, acked_seq, bound_ms, updated_ms) VALUES (?, ?, ?, 0, 0)',
+    ).run(opts.transport ?? 'parent', 'x', opts.seq);
+    db.close();
+  }
+
+  /** Makes the database file a text file: SQLite cannot open it. */
+  static damage(opts: { root: string }): void {
+    mkdirSync(dirname(EventStore.fileOf(opts)), { recursive: true });
+    writeFileSync(EventStore.fileOf(opts), 'this is not a database, '.repeat(200));
+  }
+
+  /** Makes a healthy database with `count` rows whose schema version is past the newest major this vulcan knows. */
+  static makeNewer(opts: { root: string; count?: number }): void {
+    EventRows.insert({
+      root: opts.root,
+      rows: Array.from({ length: opts.count ?? 3 }, () => ({ ts: Date.now(), pad: 3000 })),
+    });
+
+    const db = new Database(EventStore.fileOf(opts));
+
+    db.run(
+      `PRAGMA user_version = ${(EventStoreConstants.MAJOR + 1) * EventStoreConstants.MAJOR_STEP}`,
+    );
+    db.close();
+  }
+
   /** The summaries of the rows that are left, oldest first. */
   static left(opts: { root: string }): string[] {
     return EventStore.readAll({ root: opts.root }).events.map((event) => event.summary);
+  }
+
+  /** The position and id of every row of the database, by position. */
+  static stored(opts: { root: string }): { seq: number; id: string }[] {
+    const db = new Database(EventStore.fileOf({ root: opts.root }), { readonly: true });
+    const rows = db
+      .query<{ seq: number; id: string }, []>('SELECT seq, id FROM event ORDER BY seq')
+      .all();
+
+    db.close();
+
+    return rows;
+  }
+
+  /** The ids of the rows that are left, by position. */
+  static ids(opts: { root: string }): string[] {
+    return EventRows.stored(opts).map((row) => row.id);
+  }
+
+  /** The ids of the rows at these positions. */
+  static idsOfSeqs(opts: { root: string; seqs: number[] }): string[] {
+    const wanted = new Set(opts.seqs);
+
+    return EventRows.stored(opts)
+      .filter((row) => wanted.has(row.seq))
+      .map((row) => row.id);
   }
 }

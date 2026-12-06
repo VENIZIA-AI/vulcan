@@ -65,7 +65,6 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
       return undefined;
     }
 
-    // Git removes a registered worktree or nothing does: without `--force` it applies its own checks too.
     // The rows of the event database go by the limits of `events`; the file stays.
     if (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) {
       EventRetention.run({
@@ -77,6 +76,7 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
       return undefined;
     }
 
+    // Git removes a registered worktree or nothing does: without `--force` it applies its own checks too.
     if (entry.registered) {
       return git({ cwd: opts.root, args: ['worktree', 'remove', entry.path] })
         ? undefined

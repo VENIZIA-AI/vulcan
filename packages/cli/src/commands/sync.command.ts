@@ -1,6 +1,11 @@
+import { Fallback } from '../common/fallback.ts';
 import { ConfigImports } from '../config/imports.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
-import { relative } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { EventConstants } from '../events/common/index.ts';
+import { FlowId } from '../events/flow-id.ts';
+import { EventSettings } from '../events/settings.ts';
 import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { homedir } from 'node:os';
@@ -64,6 +69,30 @@ export class SyncFlow {
    * says so (`vulcan agent remove`); an agent stored before and left out of a new explicit list is
    * taken back too.
    */
+  /**
+   * Makes the flow counter from the day files and claims of an older vulcan, once, so the old folder is not needed again for
+   * numbering. Only a project that has such a folder and a key; a database that cannot be used is left to `project doctor`.
+   */
+  private static seedFlowNumbers(opts: { root: string; width: number }): void {
+    const key = EventSettings.keyOf({ root: opts.root });
+
+    if (key === undefined || !existsSync(join(opts.root, EventConstants.DEFAULT_DIRECTORY))) {
+      return;
+    }
+
+    // An unusable database is not this command's to report: `project doctor` names it.
+    const isSeeded = Fallback.of({
+      read: () => FlowId.seed({ root: opts.root, key }),
+      orElse: false,
+    });
+
+    if (isSeeded) {
+      process.stderr.write(
+        `  ${'seeded'.padEnd(opts.width)} flow numbers of ${key} from ${EventConstants.DEFAULT_DIRECTORY}\n`,
+      );
+    }
+  }
+
   static async run(opts: ICommandContext & { cleanup?: string[] }): Promise<number> {
     const flag = readAgentsFlag({ args: opts.args });
 
@@ -174,6 +203,10 @@ export class SyncFlow {
       const label = (isDryRun ? DRY_RUN_LABELS[action.status] : undefined) ?? action.status;
 
       process.stderr.write(`  ${label.padEnd(width)} ${relative(opts.cwd, action.path)}${note}\n`);
+    }
+
+    if (!isDryRun) {
+      SyncFlow.seedFlowNumbers({ root: opts.cwd, width });
     }
 
     for (const { id, change, text } of changes) {

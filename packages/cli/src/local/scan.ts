@@ -2,7 +2,7 @@ import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { ProjectLayout } from '../common/index.ts';
-import { EventStoreConstants } from '../events/common/index.ts';
+import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
@@ -166,7 +166,13 @@ export class LocalScan {
 
             ({ state, removable, registered: isRegistered, note } = verdict);
           } else if (layout.name === CleanScopes.EVENTS) {
-            ({ removable, note } = { removable: false, note: LocalConstants.EVENTS_ARCHIVE_NOTE });
+            ({ removable, note } = {
+              removable: false,
+              note:
+                name === EventConstants.FLOW_CLAIM_DIR
+                  ? LocalConstants.EVENTS_CLAIMS_NOTE
+                  : LocalConstants.EVENTS_ARCHIVE_NOTE,
+            });
           } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
             // A candidate is named by its version: once that version is tagged the release has shipped.
             const isShipped =

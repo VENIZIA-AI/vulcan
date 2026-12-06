@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { AgentConstants } from '../../agents/common/constants.ts';
 import { LocalChoice } from '../../agents/index.ts';
+import { MACHINE_KEYS } from '../../agents/local.ts';
 import { LocalSettings } from '../../common/local-settings.ts';
 import { OwnerProfile } from '../../owner/index.ts';
 import { OwnerChecks } from '../../doctor/owner-checks.ts';
@@ -56,6 +57,15 @@ describe('the file of the releases before 0.5.0 is still read until sync has mov
 
     expect(LocalSettings.read({ root }).tmp).toBe('other');
     expect(LocalSettings.read({ root }).autoStart).toBe(true);
+  });
+
+  test('the refusal of board.events.dir says to copy <dir>/.flow-ids into .agents/local/events/ first', () => {
+    const result = MACHINE_KEYS.board.safeParse({ events: { dir: '/srv/own/events' } });
+    const text = JSON.stringify(result.error?.issues);
+
+    expect(result.success).toBe(false);
+    expect(text).toContain('.flow-ids');
+    expect(text).toContain('.agents/local/events/');
   });
 
   test('a profile with board.events.dir is read with the key dropped and named', () => {

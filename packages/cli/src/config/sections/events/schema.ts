@@ -26,7 +26,7 @@ export const EVENTS_SECTION = {
       }),
       /** Gone with the day files: the key is refused with what to do. */
       dir: RemovedKeySchema.of({
-        message: `gone: ${EventConstants.DIR_GONE}; delete the key`,
+        message: `gone: ${EventConstants.DIR_GONE}; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on`,
       }),
       /**
        * How much of the log is kept, as rows removed oldest first: `maxSize` for what the database holds (`50MB`,

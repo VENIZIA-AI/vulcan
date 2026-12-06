@@ -73,13 +73,11 @@ export class EventStoreConstants {
   static readonly MAX_LINE_BYTES = 65_536;
   /** A retention transaction holds the write lock for a few milliseconds: at most this many rows, and about this many bytes. */
   static readonly RETENTION_CHUNK_ROWS = 500;
+  static readonly RETENTION_CHUNK_BYTES = 2_000_000;
   /** A log file (the `-wal` side file) past this size is a warning: a process holds the database open and nothing can fold it in. */
   static readonly WAL_WARN_BYTES = 128 * 1024 * 1024;
-  static readonly RETENTION_CHUNK_BYTES = 2_000_000;
   /** The `meta` key that holds the moment the live size crossed twice the limit. */
   static readonly RETENTION_CAP_KEY = 'retention_cap_active';
-  static readonly FLOW_EVENT = 'flow';
-  static readonly QUEUE_EVENT = 'queue';
   /** The event a later step writes when a temporary flow id gets its number: the only record of the pair in a parent database. */
   static readonly ALIAS_EVENT = 'flow-alias';
   /**

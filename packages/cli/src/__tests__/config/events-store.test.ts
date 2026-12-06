@@ -84,6 +84,34 @@ export default { board: { events } };
 
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.reason).toContain('board.events.dir is gone');
+    expect(result.ok ? '' : result.reason).toContain('.flow-ids');
+    expect(result.ok ? '' : result.reason).toContain('.agents/local/events/');
+  });
+
+  test('a dir of any value or shape is refused, with its line', () => {
+    for (const dir of ["'/shared/events'", "''", '42', 'shared']) {
+      const result = run({
+        files: {
+          [CONFIG]: `const shared = '/x';\nexport default { board: { events: { dir: ${dir} } } };\n`,
+        },
+      });
+
+      expect(result.ok, dir).toBe(false);
+      expect(result.ok ? '' : result.reason, dir).toContain(`${CONFIG}:2:`);
+    }
+  });
+
+  test('a maxFiles written as a shorthand is refused with its line, and nothing is written', () => {
+    const result = run({
+      files: {
+        [CONFIG]: 'const maxFiles = 3;\nexport default { board: { events: { maxFiles } } };\n',
+      },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.reason).toContain(`${CONFIG}:2:`);
+    expect(result.ok ? '' : result.reason).toContain('maxFiles is a shorthand');
+    expect('changes' in result).toBe(false);
   });
 
   test('a second run changes nothing', () => {

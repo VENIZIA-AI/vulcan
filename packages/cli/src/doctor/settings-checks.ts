@@ -6,7 +6,7 @@ import { ProjectKey } from '../events/project-key.ts';
 import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
-import { EventStore } from '../events/store.ts';
+import { EventStore, EventStoreError } from '../events/store.ts';
 import { LocalFormat } from '../local/index.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
@@ -72,17 +72,17 @@ export class SettingsChecks {
     }
 
     const limits = EventRetention.limitsOf({ settings });
-    const plan = EventRetention.plan({ root: opts.root, limits, now: Date.now() });
+    const live = EventRetention.liveBytes(opts);
     const wal = statSync(`${EventStore.fileOf(opts)}-wal`, { throwIfNoEntry: false })?.size ?? 0;
     const file = relative(opts.root, EventStore.fileOf(opts));
 
     return [
-      ...(plan.isCapped
+      ...(live > 2 * limits.maxBytes
         ? [
             Violations.createViolation({
               check: DoctorChecks.EVENTS_SIZE,
               file: opts.configFile,
-              message: `${file} holds ${LocalFormat.formatBytes({ bytes: plan.liveBytes })}, more than twice board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}): run vulcan project clean --events --yes, or raise maxSize`,
+              message: `${file} holds ${LocalFormat.formatBytes({ bytes: live })}, more than twice board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}): run vulcan project clean --events --yes, or raise maxSize`,
             }),
           ]
         : []),
@@ -108,25 +108,33 @@ export class SettingsChecks {
     }
 
     const file = relative(opts.root, EventStore.fileOf(opts));
-    const found = ((): string | undefined => {
+    const found = ((): { text: string; isNewer: boolean } | undefined => {
       try {
         using store = EventStore.open({ root: opts.root, readonly: true });
+        const problem = store.problem();
 
-        return store.problem();
+        return problem === undefined ? undefined : { text: problem, isNewer: false };
       } catch (error) {
-        return TextValue.messageOf({ error });
+        return {
+          text: TextValue.messageOf({ error }),
+          isNewer: error instanceof EventStoreError && error.isNewer,
+        };
       }
     })();
 
-    return found === undefined
-      ? []
-      : [
-          Violations.createViolation({
-            check: DoctorChecks.EVENTS_STORE,
-            file,
-            message: `the event database cannot be used (${found}): move it aside (mv ${file} ${file}.broken), the next event makes a new one; the events in it are not read again`,
-          }),
-        ];
+    if (found === undefined) {
+      return [];
+    }
+
+    return [
+      Violations.createViolation({
+        check: DoctorChecks.EVENTS_STORE,
+        file,
+        message: found.isNewer
+          ? `the event database is not usable by this vulcan (${found.text}): upgrade @venizia/vulcan; the file is healthy, do not move it`
+          : `the event database cannot be used (${found.text}): close every session of the project, then move ${file}, ${file}-wal and ${file}-shm aside together (for example into ${file}.broken/), the next event makes a new database; the events in them are not read again`,
+      }),
+    ];
   }
 
   /**

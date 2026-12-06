@@ -547,6 +547,29 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(EventRows.left({ root })).toEqual(['ago-60']);
   });
 
+  for (const { name, make } of [
+    { name: 'a text file', make: (root: string) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root: string) => EventRows.makeNewer({ root }) },
+  ]) {
+    test(`${name} as vulz.db: the run does not throw, leaves the file, and writes the stamp`, () => {
+      const root = project({ manifest: { events: { log: true, maxAgeDays: 1, maxSize: '1KB' } } });
+
+      make(root);
+
+      const file = join(root, '.agents/local/vulz.db');
+      const before = readFileSync(file);
+
+      expect(LocalAutoClean.readStamp({ root })).toBeUndefined();
+      expect(AutoCleanRun.run({ root, now: NOW })).toEqual({ files: 0, bytes: 0 });
+      expect(LocalAutoClean.readStamp({ root })).toMatchObject({
+        removedFiles: 0,
+        removedBytes: 0,
+        reported: false,
+      });
+      expect(readFileSync(file).equals(before)).toBe(true);
+    });
+  }
+
   test('the folder of the day files of an earlier release is never pruned, whatever its age', () => {
     const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
     const old = join(

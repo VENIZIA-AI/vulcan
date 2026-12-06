@@ -34,11 +34,18 @@ export interface IUsageCursor {
 
 /** The error of the store; it imports nothing, so a hook that loads the store loads no package. */
 export class EventStoreError extends Error {
-  static of(opts: { message: string; cause?: unknown }): EventStoreError {
-    return new EventStoreError(
+  /** The file was written by a newer vulcan: it is healthy, and the fix is to upgrade, not to move it. */
+  isNewer = false;
+
+  static of(opts: { message: string; cause?: unknown; isNewer?: boolean }): EventStoreError {
+    const error = new EventStoreError(
       opts.message,
       opts.cause === undefined ? undefined : { cause: opts.cause },
     );
+
+    error.isNewer = opts.isNewer === true;
+
+    return error;
   }
 }
 
@@ -176,6 +183,7 @@ export class EventStore implements Disposable {
       if (Math.floor(version / EventStoreConstants.MAJOR_STEP) > EventStoreConstants.MAJOR) {
         throw EventStoreError.of({
           message: `${file} was written by a newer vulcan (schema ${version}): upgrade @venizia/vulcan here`,
+          isNewer: true,
         });
       }
 
@@ -401,6 +409,37 @@ export class EventStore implements Disposable {
     const first = this.db.query<[string], []>('PRAGMA quick_check').values()[0]?.[0];
 
     return first === 'ok' ? undefined : String(first ?? 'no answer');
+  }
+
+  /**
+   * Makes the flow counter of `project` when it has none, so the next flow is `seed + 1`; a counter that exists is left as it
+   * is. Returns whether it made one.
+   */
+  seedCounter(opts: { project: string; seed: number }): boolean {
+    const now = new Date().toISOString();
+    const project = this.db.prepare(
+      'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+    );
+    const counter = this.db.prepare(
+      'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO NOTHING',
+    );
+
+    return this.db
+      .transaction(() => {
+        project.run(opts.project, opts.project, now);
+
+        return counter.run(opts.project, Math.max(0, opts.seed) + 1).changes > 0;
+      })
+      .immediate();
+  }
+
+  /** The lowest position every active transport has acknowledged; `undefined` when none is active. Retention never goes past it. */
+  shipBound(): number | undefined {
+    return (
+      this.db
+        .query<{ bound: number | null }, []>('SELECT min(acked_seq) AS bound FROM ship_cursor')
+        .get()?.bound ?? undefined
+    );
   }
 
   /** Whether the project already has a flow counter row, that is, whether it ever gave out a number here. */

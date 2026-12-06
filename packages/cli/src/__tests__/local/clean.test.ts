@@ -1758,6 +1758,62 @@ describe('vulcan project clean --events and the configured log', () => {
     expect(existsSync(old)).toBe(true);
   });
 
+  test('in the old events folder the claims get the keep note and a day file the archive note; neither is removable and neither goes', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [] });
+    const folder = join(root, '.agents/local/events');
+    const claim = join(folder, '.flow-ids');
+    const old = join(folder, `${day(60)}.jsonl`);
+
+    mkdirSync(join(claim, 'ACME'), { recursive: true });
+    writeFileSync(join(claim, 'ACME', '1'), '');
+    writeFileSync(old, '{}\n');
+
+    const found = LocalScan.scan({ root, only: ['events'] });
+    const notes = Object.fromEntries(found.map((entry) => [entry.name, entry.note]));
+
+    expect(found.map((entry) => entry.removable)).toEqual([false, false]);
+    expect(notes).toEqual({
+      '.flow-ids': LocalConstants.EVENTS_CLAIMS_NOTE,
+      [`${day(60)}.jsonl`]: LocalConstants.EVENTS_ARCHIVE_NOTE,
+    });
+
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
+
+    expect(dry).toContain(LocalConstants.EVENTS_CLAIMS_NOTE);
+    expect(dry).toContain(LocalConstants.EVENTS_ARCHIVE_NOTE);
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(existsSync(join(claim, 'ACME', '1'))).toBe(true);
+    expect(existsSync(old)).toBe(true);
+  });
+
+  const unusable: { name: string; make: (root: string) => void }[] = [
+    { name: 'a text file', make: (root) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+  ];
+
+  for (const { name, make } of unusable) {
+    test(`${name} as vulz.db: --events lists nothing for it, the dry run and --yes exit 0, and the file is left as it is`, () => {
+      const root = repository();
+
+      writeFileSync(
+        join(root, '.agents/local/vulcan.manifest.json'),
+        JSON.stringify({ events: { log: true, maxAgeDays: 1, maxSize: '1KB' } }),
+      );
+      make(root);
+
+      const dbFile = join(root, '.agents/local/vulz.db');
+      const before = readFileSync(dbFile);
+      const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root });
+      const yes = runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
+
+      expect(dry.code, dry.stderr).toBe(0);
+      expect(dry.stderr).not.toContain('vulz.db');
+      expect(yes.code, yes.stderr).toBe(0);
+      expect(LocalScan.scan({ root, only: ['events'] })).toEqual([]);
+      expect(readFileSync(dbFile).equals(before)).toBe(true);
+    });
+  }
+
   test('a symlinked events folder is kept by manual clean', () => {
     const linkedTarget = createProject({ files: {} });
     const root = repository();

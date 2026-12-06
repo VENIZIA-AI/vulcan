@@ -29,7 +29,7 @@ export const MACHINE_KEYS = {
       events: z
         .strictObject({
           dir: RemovedKeySchema.of({
-            message: `gone: ${EventConstants.DIR_GONE}; delete the key`,
+            message: `gone: ${EventConstants.DIR_GONE}; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on`,
           }),
         })
         .optional(),

@@ -38,9 +38,13 @@ export class CleanScopes extends ConstClass {
 
 export class LocalConstants {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
-  /** The folder of the day files of earlier releases: vulcan reads and removes nothing there. */
+  /** A day file of an earlier release: vulcan removes nothing there, and reads it once, to seed the flow numbers. */
   static readonly EVENTS_ARCHIVE_NOTE =
-    'a day file or claim of an earlier release: vulcan no longer reads or removes it, delete it by hand';
+    'a day file of an earlier release: vulcan does not remove it; after `vulcan project sync` has run on this version you may delete it by hand';
+
+  /** The flow-number claims: written on every new flow, and an older guard reads them. */
+  static readonly EVENTS_CLAIMS_NOTE =
+    'the flow-number claims: keep this folder, new flows still write it';
 
   /** `doctor` prints the size of `.agents/local/` once it passes this. */
   static readonly NOTE_BYTES = 50 * 1024 * 1024;

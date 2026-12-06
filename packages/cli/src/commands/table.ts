@@ -256,7 +256,7 @@ export class CommandTable {
         {
           command: 'event add',
           args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]',
-          text: `Write one line to the event log (.agents/local/events/<day>.jsonl). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
+          text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
         },
         {
           command: 'event tail',
@@ -411,7 +411,7 @@ export class CommandTable {
         {
           command: 'project clean',
           args: '[--tmp] [--worktrees] [--clones] [--cache] [--all] [--reports] [--prototypes] [--events] [--release-candidates] [--profile] [--include-fresh] [--yes]',
-          text: 'List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes it. --tmp, the default, takes items older than a day; --clones those older than two weeks; --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged, and empty folders or links git does not list; a worktree that is locked or whose branch is gone is kept. A tmp item is kept when it holds a repository or is too large or unreadable for that check, and so is everything in a tmp folder that is itself a repository. --cache is what atlas fetched. --all means tmp, worktrees, clones and cache. --reports, --prototypes, --events, --release-candidates and --profile are taken only when named.',
+          text: 'List what agents left in the tmp folder, .agents/local/ and the event database; --yes removes it. --tmp, the default, takes items older than a day; --clones those older than two weeks; --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged, and empty folders or links git does not list; a worktree that is locked or whose branch is gone is kept. A tmp item is kept when it holds a repository or is too large or unreadable for that check, and so is everything in a tmp folder that is itself a repository. --cache is what atlas fetched. --all means tmp, worktrees, clones and cache. --reports, --prototypes, --events, --release-candidates and --profile are taken only when named.',
         },
       ],
       flags: {

@@ -1,13 +1,12 @@
-import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, truncateSync, writeFileSync } from 'node:fs';
+import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
-import { seedRows } from '../helpers/event-db.helper.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject } from '../helpers/project.helper.ts';
 
 const parse = (events: unknown) => VulcanConfigSchema.safeParse({ events });
@@ -50,6 +49,15 @@ describe('the limits of the event log in the config', () => {
       expect(result.success, String(maxFiles)).toBe(false);
       expect(JSON.stringify(result.error?.issues)).toContain('maxAgeDays');
     }
+  });
+
+  test('board.events.dir is gone: the refusal says to copy <dir>/.flow-ids into .agents/local/events/ first', () => {
+    const result = parse({ dir: '/srv/events' });
+    const text = JSON.stringify(result.error?.issues);
+
+    expect(result.success).toBe(false);
+    expect(text).toContain('.flow-ids');
+    expect(text).toContain('.agents/local/events/');
   });
 
   test('nothing is written to the manifest for the defaults, and only what is set when something is', () => {
@@ -124,7 +132,10 @@ describe('vulcan project doctor and the size of the event database', () => {
   };
 
   const fill = (root: string): void => {
-    seedRows({ root, rows: Array.from({ length: 3 }, () => ({ ts: Date.now(), pad: 3000 })) });
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 3 }, () => ({ ts: Date.now(), pad: 3000 })),
+    });
   };
 
   test('warns when the database holds more than twice maxSize, and says how to get it down', async () => {
@@ -169,37 +180,61 @@ describe('vulcan project doctor and the size of the event database', () => {
     expect(result3).toEqual([]);
   });
 
-  test('a database that is not SQLite fails, and the message says to move it aside', async () => {
+  test('a database that is not SQLite fails, and the message says to close the sessions and move the three files together', async () => {
     const root = project('{ hooks: { use: true } }');
 
-    mkdirSync(join(root, '.agents', 'local'), { recursive: true });
-    writeFileSync(EventStore.fileOf({ root }), 'this is not a database, '.repeat(200));
+    EventRows.damage({ root });
 
     const found = await failures(root);
 
     expect(found).toHaveLength(1);
     expect(found[0].file).toBe(join('.agents', 'local', 'vulz.db'));
-    expect(found[0].message).toContain('move it aside');
+    expect(found[0].message).toContain('close every session');
+
+    for (const name of ['vulz.db', 'vulz.db-wal', 'vulz.db-shm']) {
+      expect(found[0].message, name).toContain(name);
+    }
   });
 
-  test('a database written by a newer vulcan fails, and the message says to move it aside', async () => {
+  test('a database written by a newer vulcan fails, and the message says to upgrade and not to move it', async () => {
     const root = project('{ hooks: { use: true } }');
 
-    fill(root);
-
-    const db = new Database(EventStore.fileOf({ root }));
-
-    db.run(
-      `PRAGMA user_version = ${(EventStoreConstants.MAJOR + 1) * EventStoreConstants.MAJOR_STEP}`,
-    );
-    db.close();
+    EventRows.makeNewer({ root });
 
     const found = await failures(root);
 
     expect(found).toHaveLength(1);
     expect(found[0].message).toContain('newer vulcan');
-    expect(found[0].message).toContain('move it aside');
+    expect(found[0].message).toContain('upgrade');
+    expect(found[0].message).toContain('do not move it');
+    expect(found[0].message).not.toContain('move it aside');
+    expect(found[0].message).not.toContain('-wal');
   });
+
+  const unusable: { name: string; make: (root: string) => void }[] = [
+    { name: 'a file that is not SQLite', make: (root) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+  ];
+
+  for (const { name, make } of unusable) {
+    test(`the report of ${name}, with the log on, names the file, does not throw and has no size warning`, async () => {
+      const root = project("{ hooks: { use: true }, maxSize: '1KB' }");
+
+      make(root);
+
+      const report = await DoctorRunner.runReport({ root });
+
+      expect(
+        report.violations.filter((entry) => entry.check === DoctorChecks.EVENTS_STORE),
+      ).toHaveLength(1);
+      expect(report.warnings.filter((entry) => entry.check === DoctorChecks.EVENTS_SIZE)).toEqual(
+        [],
+      );
+      const quiet = await warnings(root);
+
+      expect(quiet).toEqual([]);
+    });
+  }
 
   test('a healthy database and a project with none are quiet', async () => {
     const healthy = project('{ hooks: { use: true } }');

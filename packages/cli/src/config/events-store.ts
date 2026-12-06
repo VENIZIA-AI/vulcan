@@ -47,20 +47,33 @@ export class ConfigEventsStore {
       }
 
       for (const events of found.events) {
-        const dir = typescript.isObjectLiteralExpression(events)
-          ? events.properties.find(
-              (property) =>
-                typescript.isPropertyAssignment(property) &&
-                (typescript.isIdentifier(property.name) ||
-                  typescript.isStringLiteral(property.name)) &&
-                property.name.text === 'dir',
-            )
-          : undefined;
+        const named = (name: string) =>
+          typescript.isObjectLiteralExpression(events)
+            ? events.properties.find(
+                (property) =>
+                  (typescript.isPropertyAssignment(property) ||
+                    typescript.isShorthandPropertyAssignment(property)) &&
+                  (typescript.isIdentifier(property.name) ||
+                    typescript.isStringLiteral(property.name)) &&
+                  property.name.text === name,
+              )
+            : undefined;
+        const dir = named('dir');
+        const shorthand = named('maxFiles');
+        const line = (position: number): number =>
+          source.getLineAndCharacterOfPosition(position).line + 1;
 
         if (dir !== undefined) {
           return {
             ok: false,
-            reason: `${path}:${source.getLineAndCharacterOfPosition(dir.getStart(source)).line + 1}: board.events.dir is gone (${EventConstants.DIR_GONE}): delete it by hand, then run this again; the events of that folder are not moved, so nothing of the file is changed`,
+            reason: `${path}:${line(dir.getStart(source))}: board.events.dir is gone (${EventConstants.DIR_GONE}): copy \`<dir>/.flow-ids\` into .agents/local/events/ so the flow numbers go on, delete the key by hand, then run this again; the events of that folder are not moved, so nothing of the file is changed`,
+          };
+        }
+
+        if (shorthand !== undefined && typescript.isShorthandPropertyAssignment(shorthand)) {
+          return {
+            ok: false,
+            reason: `${path}:${line(shorthand.getStart(source))}: maxFiles is a shorthand for a value written elsewhere: delete it by hand, then run this again, so nothing of the file is changed`,
           };
         }
       }

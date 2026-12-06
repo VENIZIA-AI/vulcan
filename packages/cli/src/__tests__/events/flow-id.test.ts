@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
 import { BoardGithub } from '../../board/github.ts';
@@ -391,5 +391,164 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
     });
 
     expect(result.code, result.stderr).toBe(0);
+  });
+});
+
+describe('FlowId.seed: the counter from what an older vulcan left', () => {
+  const claim = (opts: { root: string; names: string[] }): void => {
+    mkdirSync(join(events(opts.root), '.flow-ids'), { recursive: true });
+
+    for (const name of opts.names) {
+      writeFileSync(join(events(opts.root), '.flow-ids', name), '');
+    }
+  };
+
+  const dayFile = (opts: { root: string; ids: string[] }): void => {
+    mkdirSync(events(opts.root), { recursive: true });
+    writeFileSync(
+      join(events(opts.root), '2026-11-01.jsonl'),
+      opts.ids.map((id, order) => line(id, order)).join(''),
+    );
+  };
+
+  const removeDayFiles = (root: string): void => {
+    for (const name of readdirSync(events(root)).filter((entry) => entry.endsWith('.jsonl'))) {
+      rmSync(join(events(root), name));
+    }
+  };
+
+  test('claims only: the counter starts above the highest claim of the key', () => {
+    const root = createProject({ files: {} });
+
+    claim({ root, names: ['ACME-4', 'ACME-7', 'OTHER-40'] });
+
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(true);
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-8');
+  });
+
+  test('day files only: the counter starts above the highest number of the files, an older F-n included', () => {
+    const root = createProject({ files: {} });
+
+    dayFile({ root, ids: ['VULZ-ACME-6', 'F-9'] });
+
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(true);
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-10');
+  });
+
+  test('both: the higher of the two wins, whichever it is', () => {
+    const claims = createProject({ files: {} });
+    const files = createProject({ files: {} });
+
+    claim({ root: claims, names: ['ACME-12'] });
+    dayFile({ root: claims, ids: ['VULZ-ACME-6'] });
+    claim({ root: files, names: ['ACME-3'] });
+    dayFile({ root: files, ids: ['VULZ-ACME-9'] });
+
+    expect(FlowId.seed({ root: claims, key: 'ACME' })).toBe(true);
+    expect(FlowId.seed({ root: files, key: 'ACME' })).toBe(true);
+    expect(FlowId.next({ root: claims, key: 'ACME' })).toBe('VULZ-ACME-13');
+    expect(FlowId.next({ root: files, key: 'ACME' })).toBe('VULZ-ACME-10');
+  });
+
+  test('a counter that is already there is left as it is, and seed says so', () => {
+    const root = createProject({ files: {} });
+
+    dayFile({ root, ids: ['F-99'] });
+
+    using store = EventStore.open({ root });
+
+    expect(store.seedCounter({ project: 'ACME', seed: 4 })).toBe(true);
+    expect(store.seedCounter({ project: 'ACME', seed: 50 })).toBe(false);
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(false);
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(false);
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-5');
+  });
+
+  test('no old data seeds zero: the first id is 1, and a second seed does nothing', () => {
+    const root = createProject({ files: {} });
+
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(true);
+    expect(FlowId.seed({ root, key: 'ACME' })).toBe(false);
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-1');
+  });
+
+  test('once seeded, deleting the day files does not bring the numbers back to 1; neither does deleting the claims', () => {
+    const root = createProject({ files: {} });
+
+    claim({ root, names: ['ACME-7'] });
+    dayFile({ root, ids: ['VULZ-ACME-9'] });
+    FlowId.seed({ root, key: 'ACME' });
+    removeDayFiles(root);
+
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-10');
+
+    rmSync(join(events(root), '.flow-ids'), { recursive: true });
+
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-11');
+  });
+});
+
+describe('vulcan project sync seeds the flow numbers', () => {
+  const synced = (opts: { args?: string[]; withKey?: boolean } = {}) => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts':
+          "export default { project: { name: 'acme', key: 'ACME' } };\n",
+        'AGENTS.md': '# x\n',
+        '.agents/local/events/2026-11-01.jsonl': line('VULZ-ACME-7'),
+        ...(opts.withKey === false
+          ? {}
+          : { '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }) }),
+      },
+    });
+    const result = runCli({
+      args: ['project', 'sync', '--agents', 'claude', ...(opts.args ?? [])],
+      cwd: root,
+      env: hermeticEnv(),
+    });
+
+    return { root, result };
+  };
+
+  test('after a sync the day files can go: the next id is the one above the last', () => {
+    const { root, result } = synced();
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toContain('seeded');
+    expect(result.stderr).toContain('flow numbers of ACME');
+
+    rmSync(join(events(root), '2026-11-01.jsonl'));
+
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-8');
+  });
+
+  test('a second sync seeds nothing and says nothing', () => {
+    const { root } = synced();
+    const again = runCli({
+      args: ['project', 'sync', '--agents', 'claude'],
+      cwd: root,
+      env: hermeticEnv(),
+    });
+
+    expect(again.code, again.stderr).toBe(0);
+    expect(again.stderr).not.toContain('seeded');
+  });
+
+  test('a first sync, where the manifest has no key yet, seeds from the key the sync wrote', () => {
+    const { root, result } = synced({ withKey: false });
+
+    expect(result.code, result.stderr).toBe(0);
+
+    rmSync(join(events(root), '2026-11-01.jsonl'));
+
+    expect(FlowId.next({ root, key: 'ACME' })).toBe('VULZ-ACME-8');
+  });
+
+  test('--dry-run seeds nothing and makes no database', () => {
+    const { root, result } = synced({ args: ['--dry-run'] });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain('seeded');
+    expect(existsSync(EventStore.fileOf({ root }))).toBe(false);
   });
 });

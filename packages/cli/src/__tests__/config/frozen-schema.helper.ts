@@ -627,7 +627,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       }),
       dir: RemovedKeySchema.of({
         message:
-          'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; delete the key',
+          'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on',
       }),
       maxSize: z
         .string()
