@@ -176,8 +176,8 @@ describe('the Codex hook command runs the real guards', () => {
 
 describe('the hook command wrapper in .codex/hooks.json', () => {
   /** The command sync writes, as Codex runs it: a shell command from the project, with no git above it. */
-  const commandOf = (): string => {
-    const merged = CodexHooks.merge({ text: undefined });
+  const commandOf = (opts: { hooksFolder?: string } = {}): string => {
+    const merged = CodexHooks.merge({ text: undefined, hooksFolder: opts.hooksFolder });
 
     if (!merged.ok) {
       throw new Error(merged.reason);
@@ -190,9 +190,14 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     return file.hooks.PreToolUse[0]?.hooks[0]?.command ?? '';
   };
 
-  const runWrapper = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
+  const runWrapper = (opts: {
+    root: string;
+    stdin: string;
+    env?: Record<string, string>;
+    hooksFolder?: string;
+  }) => {
     const result = SpawnUtility.spawnSyncBounded({
-      cmd: ['/bin/sh', '-c', commandOf()],
+      cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: opts.root,
       // No git repository above the project, so the project is the working directory.
       env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(opts.root), ...opts.env },
@@ -279,6 +284,43 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     expect(result.stdout).toContain('bun install');
     expect(result.stdout).toContain('PATH');
     expect(result.stdout).toContain('codex-guards.ts');
+  });
+
+  test('with a hooks folder the deny text names its install, and that repair line passes', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+    const hooksFolder = '.agents/guard';
+    const denied = runWrapper({ root, hooksFolder, stdin: lineOf({ root, line: 'ls' }) }).stdout;
+
+    expect(decisionOf(JSON.parse(denied))).toBe('deny');
+    expect(denied).toContain('bun install --cwd .agents/guard');
+
+    for (const line of ['bun install --cwd .agents/guard', 'bun install']) {
+      expect(runWrapper({ root, hooksFolder, stdin: lineOf({ root, line }) }).stdout, line).toBe(
+        '',
+      );
+    }
+
+    for (const line of [
+      'bun install --cwd /etc',
+      'bun install --cwd .agents/guardx',
+      'bun install --cwd .agents/guard; ls',
+    ]) {
+      expect(
+        decisionOf(
+          JSON.parse(runWrapper({ root, hooksFolder, stdin: lineOf({ root, line }) }).stdout),
+        ),
+        line,
+      ).toBe('deny');
+    }
+
+    expect(
+      decisionOf(
+        JSON.parse(
+          runWrapper({ root, stdin: lineOf({ root, line: 'bun install --cwd .agents/guard' }) })
+            .stdout,
+        ),
+      ),
+    ).toBe('deny');
   });
 
   test('with no package only a repair line for the shell tool passes', () => {

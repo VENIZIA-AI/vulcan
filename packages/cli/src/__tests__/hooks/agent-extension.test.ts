@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
+import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
 afterAll(removeProjects);
 
@@ -484,6 +485,17 @@ describe('a guard that cannot answer follows the policy of the Claude wrappers',
     const chained = await handle(bash('bun install && ls'), contextOf({ cwd: root }));
 
     expect(chained?.block).toBe(true);
+
+    // the shared lists hold this copy of the repair lines equal to the Antigravity and Codex wrappers
+    for (const line of REPAIRS) {
+      const result5 = await handle(bash(line), contextOf({ cwd: root }));
+      expect(result5, line).toBeUndefined();
+    }
+
+    for (const line of [...NOT_REPAIRS, 'bun install; echo x']) {
+      const refused = await handle(bash(line), contextOf({ cwd: root }));
+      expect(refused?.block, line).toBe(true);
+    }
 
     const written = await handle(
       { toolName: 'write', input: { path: join(root, 'a.txt'), content: '' } },

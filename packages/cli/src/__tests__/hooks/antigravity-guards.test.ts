@@ -155,8 +155,8 @@ describe('the Antigravity hook command runs the real guards', () => {
 
 describe('the hook command wrapper in .agents/hooks.json', () => {
   /** The command sync writes, as Antigravity runs it: a shell command, with the folder of the hooks file as cwd. */
-  const commandOf = (): string => {
-    const merged = GuardHook.merge({ text: undefined });
+  const commandOf = (opts: { hooksFolder?: string } = {}): string => {
+    const merged = GuardHook.merge({ text: undefined, hooksFolder: opts.hooksFolder });
 
     if (!merged.ok) {
       throw new Error(merged.reason);
@@ -170,7 +170,12 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     return parsed[GUARD_HOOK_NAME]?.PreToolUse[0]?.hooks[0]?.command ?? '';
   };
 
-  const runWrapper = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
+  const runWrapper = (opts: {
+    root: string;
+    stdin: string;
+    env?: Record<string, string>;
+    hooksFolder?: string;
+  }) => {
     mkdirSync(join(opts.root, '.agents'), { recursive: true });
 
     const environment: Record<string, string | undefined> = { ...process.env, ...opts.env };
@@ -180,7 +185,7 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     }
 
     const result = SpawnUtility.spawnSyncBounded({
-      cmd: ['/bin/sh', '-c', commandOf()],
+      cmd: ['/bin/sh', '-c', commandOf({ hooksFolder: opts.hooksFolder })],
       cwd: join(opts.root, '.agents'),
       env: environment,
       stdin: new Blob([opts.stdin]),
@@ -253,6 +258,45 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     expect(answer.reason).toContain('bun install');
     expect(answer.reason).toContain('PATH');
     expect(answer.reason).toContain('vulcan-guards');
+  });
+
+  test('with a hooks folder the deny text names its install, and that repair line passes', () => {
+    const root = createProject({ files: { 'package.json': '{}' } });
+    const hooksFolder = '.agents/guard';
+    const denied = JSON.parse(
+      runWrapper({ root, hooksFolder, stdin: lineOf({ root, line: 'ls' }) }).stdout,
+    );
+
+    expect(denied.decision).toBe('deny');
+    expect(denied.reason).toContain('bun install --cwd .agents/guard');
+    expect(denied.reason).toContain('.agents/guard/node_modules/@venizia/vulcan');
+
+    for (const line of ['bun install --cwd .agents/guard', 'bun install']) {
+      expect(
+        JSON.parse(runWrapper({ root, hooksFolder, stdin: lineOf({ root, line }) }).stdout),
+        line,
+      ).toEqual({ decision: 'allow' });
+    }
+
+    for (const line of [
+      'bun install --cwd /etc',
+      'bun install --cwd .agents/guardx',
+      'bun install --cwd .agents/guard; ls',
+    ]) {
+      expect(
+        JSON.parse(runWrapper({ root, hooksFolder, stdin: lineOf({ root, line }) }).stdout)
+          .decision,
+        line,
+      ).toBe('deny');
+    }
+
+    // Without a hooks folder the --cwd form is not a repair line.
+    expect(
+      JSON.parse(
+        runWrapper({ root, stdin: lineOf({ root, line: 'bun install --cwd .agents/guard' }) })
+          .stdout,
+      ).decision,
+    ).toBe('deny');
   });
 
   test('with no package only a repair line for the shell tool passes', () => {
