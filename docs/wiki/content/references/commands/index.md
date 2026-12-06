@@ -190,6 +190,12 @@ flow: the pieces of work on the board
       --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change
       and writes nothing, except when another change may have met this one or a move did not settle:
       then it says what was written.
+  vulcan flow show [<flow id>] [--json] [--events <n>]
+      Print one flow: its state and since when, owner, reason, context, steps, place in the work
+      order, pull requests and its last events (10, or --events). It reads the log the board reads,
+      so the two agree, and writes nothing. With no id: the flow of this session (Claude Code only),
+      else the flow of the branch, else the only flow being done. Exit 1 when there is no log or
+      none can be told; exit 2 for an unknown flow or bad arguments.
 
 event: the agent event log
 

@@ -169,6 +169,8 @@ export class FlowStateRules {
 
 export class EventSubcommands {
   static readonly SET = 'set';
+  /** `flow show`: reads one flow; `command.ts` hands it on whole. */
+  static readonly SHOW = 'show';
   static readonly ADD = 'add';
   static readonly TAIL = 'tail';
   /** What the git `post-commit` hook runs: logs the commit just made, and never fails. */
@@ -202,6 +204,8 @@ export class EventFlags {
   static readonly DIR = '--dir';
   static readonly SINCE = '--since';
   static readonly JSON = '--json';
+  /** `vulcan flow show`: how many of the flow's last events to print. */
+  static readonly EVENTS = '--events';
   /** `vulcan flow set`: moves the flow to the front, behind another one, or to the end of the work order. */
   static readonly TOP = '--top';
   static readonly AFTER = '--after';
@@ -232,6 +236,7 @@ export class EventFlags {
     this.DIR,
     this.SINCE,
     this.JSON,
+    this.EVENTS,
     this.DONE,
     this.DROP,
     this.OPEN,
