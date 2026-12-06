@@ -1,5 +1,5 @@
 import type { TConstValue } from '@venizia/vulcan-okf';
-import type { IBoardEvent, IBoardFlow } from '../../common/index.ts';
+import type { IBoardEvent, IBoardFlow } from '../../../events/fold/types.ts';
 import type {
   BoardAgentStatuses,
   BoardEntryTypes,

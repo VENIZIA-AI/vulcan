@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../../board/fold.ts';
+import { BoardFold } from '../../../events/fold/fold.ts';
 import { BoardView } from '../../../board/ui/state/view.ts';
 import { line } from '../log-lines.helper.ts';
 

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { BoardPage } from '../../board/page.ts';
-import { BoardTokens } from '../../board/tokens.ts';
+import { BoardTokens } from '../../events/fold/tokens.ts';
 import type { IBoardData } from '../../board/common/index.ts';
 import { EventLog } from '../../events/index.ts';
 import { BrowserPage } from '../visualize/browser.helper.ts';

@@ -15,40 +15,6 @@ export class BoardStates {
   static readonly ORDER = [this.ASK, this.DOING, this.WAITING, this.TODO, this.DONE, this.DROPPED];
 }
 
-/** What happened, in the words of the board page. The event log's own kinds are mapped to these. */
-export class BoardKinds {
-  static readonly REQUEST = 'request';
-  static readonly DECISION = 'decision';
-  static readonly ASSIGN = 'assign';
-  static readonly NOTE = 'note';
-  static readonly DESIGN = 'design';
-  static readonly COMMIT = 'commit';
-  static readonly PR = 'pr';
-  static readonly CI = 'ci';
-  static readonly REVIEW = 'review';
-  static readonly FIX = 'fix';
-  static readonly MERGE = 'merge';
-  static readonly RELEASE = 'release';
-  static readonly HANDOFF = 'handoff';
-  static readonly MSG = 'msg';
-  /** The line that names a flow: its summary is the title. */
-  static readonly FLOW = 'flow';
-  /** What the harness does around the work: a session starting or ending, a subagent stopping, a prompt waiting. */
-  static readonly AGENT = 'agent';
-}
-
-/** How an event came out; `pass` and `fail` are for CI and reviews. */
-export class BoardStatuses {
-  static readonly PASS = 'pass';
-  static readonly FAIL = 'fail';
-  static readonly DONE = 'done';
-  static readonly BLOCKED = 'blocked';
-  static readonly PARKED = 'parked';
-  static readonly DROPPED = 'dropped';
-  static readonly CLOSED = 'closed';
-  static readonly OPEN = 'open';
-}
-
 export class BoardFlags {
   static readonly OUT = '--out';
   static readonly OPEN = '--open';
@@ -125,13 +91,6 @@ export class BoardShapes extends ConstClass {
   static readonly BANANA = 'banana';
 }
 
-export class BoardSources {
-  static readonly GITHUB = 'github';
-  static readonly GITLAB = 'gitlab';
-  /** The sources that are a code host: their lines carry people and bots that are no agent of the project. */
-  static readonly HOSTS = new Set<string>([this.GITHUB, this.GITLAB]);
-}
-
 /** The code host the board reads pull requests and checks from (`provider.type`). */
 export class ProviderTypes {
   static readonly GITHUB = 'github';
@@ -141,20 +100,11 @@ export class ProviderTypes {
 export class BoardConstants {
   /** The longest role a `board.agents` value may give an agent. */
   static readonly ROLE_MAX = 60;
-  /** What the Claude Code hook is called on a card. */
-  static readonly HARNESS_CLAUDE = 'Claude Code';
   /** Who an ask waits on when neither `board.owner` nor `git config user.name` says. */
   static readonly DEFAULT_OWNER = 'Owner';
   static readonly LOGO_MAX_BYTES = 100 * 1024;
   static readonly MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
-  static readonly CI_ACTOR = 'CI';
-  /** A quiet spell this long ends a stretch of work: the next line starts a new one. */
-  static readonly ACTIVE_GAP_MS = 30 * 60 * 1000;
-  static readonly UNSORTED = 'Unsorted';
   static readonly DEFAULT_OUT = '.agents/local/reports/board.html';
-  static readonly DEFAULT_DAYS = 7;
-  static readonly HOUR_MS = 60 * 60 * 1000;
-  static readonly DAY_MS = 24 * BoardConstants.HOUR_MS;
   static readonly TEMPLATE = 'templates/board.html';
   static readonly DATA_MARKER = '<!--BOARD_DATA-->';
   /** Where the page takes the design tokens of the project (a `style` with the custom properties). */
@@ -170,32 +120,6 @@ export class BoardConstants {
 
   /** How many pipelines have their jobs read. */
   static readonly GITLAB_JOB_PIPELINES = 10;
-  /** A `needs-owner` line whose whole summary is one of these is the harness waiting, not a person asking. */
-  static readonly HARNESS_ASKS = new Set<string>([
-    'idle_prompt',
-    'permission_prompt',
-    'elicitation_dialog',
-  ]);
-
-  /** Kinds that mean someone did work on the flow, for the holder. */
-  static readonly WORK_KINDS = [
-    BoardKinds.ASSIGN,
-    BoardKinds.DESIGN,
-    BoardKinds.COMMIT,
-    BoardKinds.PR,
-    BoardKinds.FIX,
-    BoardKinds.NOTE,
-  ];
-
-  /** A later line of one of these kinds answers an ask when no decision does. */
-  static readonly PROGRESS_KINDS = [
-    BoardKinds.COMMIT,
-    BoardKinds.PR,
-    BoardKinds.FIX,
-    BoardKinds.MERGE,
-    BoardKinds.RELEASE,
-    BoardKinds.HANDOFF,
-  ];
 }
 
 /** What the automatic start of the board did. */
@@ -226,17 +150,4 @@ export class BoardPortStates {
 export class BoardStopReplies {
   static readonly STOPPED = 'stopped';
   static readonly REFUSED = 'refused';
-}
-
-/** The owner's answer to a flow, as the page says it. */
-export class BoardDecisionChoices {
-  static readonly APPROVE = 'approve';
-  static readonly LATER = 'later';
-  static readonly REJECT = 'reject';
-}
-
-/** Whether an agent is at work. */
-export class BoardAgentStates {
-  static readonly WORKING = 'working';
-  static readonly IDLE = 'idle';
 }

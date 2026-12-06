@@ -2,10 +2,12 @@ import { JsonValue } from '../common/json.ts';
 import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
-import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
-import type { IBoardEvent } from './common/index.ts';
+import { BoardConstants } from './common/index.ts';
+import { BoardKinds, BoardSources, BoardStatuses } from '../events/fold/constants.ts';
+import type { IBoardEvent } from '../events/fold/types.ts';
 import { BoardGithub } from './github.ts';
 import { Fallback } from '../common/fallback.ts';
+import { BoardFoldConstants } from '../events/fold/constants.ts';
 
 const text = RecordValue.textOf;
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);
@@ -250,7 +252,7 @@ export class BoardGitlab {
         BoardGithub.flowOf({
           body: text({ value: mr.description }),
           branch: text({ value: mr.source_branch }),
-        }) ?? BoardConstants.UNSORTED,
+        }) ?? BoardFoldConstants.UNSORTED,
       source: BoardSources.GITLAB,
       ref: { repo: opts.project, pr: opts.iid },
       link: text({ value: mr.web_url }),
@@ -337,7 +339,7 @@ export class BoardGitlab {
       (request) => request.branch === ref || ref === `refs/merge-requests/${request.iid}/head`,
     );
     const base: TBase = owner?.base ?? {
-      flowId: BoardConstants.UNSORTED,
+      flowId: BoardFoldConstants.UNSORTED,
       source: BoardSources.GITLAB,
       ref: { repo: project },
     };
@@ -359,7 +361,7 @@ export class BoardGitlab {
         id: `gl:${project}:${part.id}`,
         ts: part.ts,
         kind: BoardKinds.CI,
-        actor: BoardConstants.CI_ACTOR,
+        actor: BoardFoldConstants.CI_ACTOR,
         check: part.check,
         status: part.status === 'success' ? BoardStatuses.PASS : BoardStatuses.FAIL,
         summary: part.check,
@@ -412,7 +414,7 @@ export class BoardGitlab {
         id: `gl:${opts.project}:commit-${sha.slice(0, 8)}`,
         flowId:
           EventConstants.FLOW_LINE.exec(text({ value: commit.message }))?.[1] ??
-          BoardConstants.UNSORTED,
+          BoardFoldConstants.UNSORTED,
         ts: text({ value: commit.committed_date }),
         kind: BoardKinds.COMMIT,
         actor: text({ value: commit.author_name }),

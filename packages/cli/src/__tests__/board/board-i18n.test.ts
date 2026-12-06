@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { BoardPage } from '../../board/page.ts';
 import { DICTIONARY } from '../../board/ui/i18n/dictionary.ts';
 import type { IBoardData } from '../../board/common/index.ts';

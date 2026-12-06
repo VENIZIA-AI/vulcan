@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { BoardSettings } from '../../board/settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog } from '../../events/index.ts';

@@ -1,10 +1,11 @@
-import { BoardConstants, BoardStates } from '../../common/index.ts';
-import type { IBoardFlow, IBoardTokenRow } from '../../common/index.ts';
+import { BoardStates } from '../../common/index.ts';
+import type { IBoardFlow, IBoardTokenRow } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IFlowView, TTranslate, TWorkColumn } from '../common/types.ts';
 import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
 import { BoardView } from './view.ts';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The four counts of a flow, an agent or a model. */
 type TTokenCounts = Omit<IBoardTokenRow, 'name'>;
@@ -44,7 +45,7 @@ export interface IWorkFilter {
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
 const DEFAULT_SORT = 'default';
-const STALE_MS = BoardUiConstants.STALE_HOURS * BoardConstants.HOUR_MS;
+const STALE_MS = BoardUiConstants.STALE_HOURS * BoardFoldConstants.HOUR_MS;
 
 /** The work items every view draws: the same set, filtered and ordered the same way. */
 export class BoardWork {
@@ -172,7 +173,7 @@ export class BoardWork {
 
     return opts.views.filter(
       (view) =>
-        view.flow.id !== BoardConstants.UNSORTED &&
+        view.flow.id !== BoardFoldConstants.UNSORTED &&
         (view.flow.state !== BoardStates.DONE ||
           BoardTime.isWithin({
             // A flow just stated done may have had no other line for long.

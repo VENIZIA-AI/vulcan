@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { IBoardAgent, IBoardData, IBoardFlow } from '../../../board/common/index.ts';
+import type { IBoardData } from '../../../board/common/index.ts';
+import type { IBoardAgent, IBoardFlow } from '../../../events/fold/types.ts';
 import { BoardLanguages } from '../../../board/ui/common/constants.ts';
 import type { TBoardViewEvent } from '../../../board/ui/common/types.ts';
 import { DICTIONARY } from '../../../board/ui/i18n/dictionary.ts';

@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { BoardFold } from '../../board/fold.ts';
-import { BoardTokens } from '../../board/tokens.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
+import { BoardTokens } from '../../events/fold/tokens.ts';
 import { RecordValue } from '../../common/record.ts';
 import { EventLog, UsageMeter } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';

@@ -1,4 +1,4 @@
-import type { IBoardActivity } from '../../common/index.ts';
+import type { IBoardActivity } from '../../../events/fold/types.ts';
 import type { TBoardViewEvent, TTranslate } from '../common/types.ts';
 
 /**

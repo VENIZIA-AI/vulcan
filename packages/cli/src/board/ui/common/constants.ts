@@ -1,4 +1,4 @@
-import { BoardConstants } from '../../common/index.ts';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 export class BoardLanguages {
   static readonly EN = 'en';
@@ -7,7 +7,7 @@ export class BoardLanguages {
 
 export class BoardUiConstants {
   /** Names in a flow that are no agent: GitHub's CI and its reviewers. */
-  static readonly NOT_AGENTS = new Set<string>([BoardConstants.CI_ACTOR, 'reviewer']);
+  static readonly NOT_AGENTS = new Set<string>([BoardFoldConstants.CI_ACTOR, 'reviewer']);
   /** A line whose `source` says its time was estimated. */
   static readonly APPROXIMATE_SOURCE = /ước lượng/;
   /** An agent not heard from for this long is listed under Earlier, not as a card of its own. */

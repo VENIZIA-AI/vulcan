@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { IBoardData, IBoardTokenRow, IBoardTokens } from '../../common/index.ts';
-import { BoardConstants } from '../../common/index.ts';
+import type { IBoardData } from '../../common/index.ts';
+import type { IBoardTokenRow, IBoardTokens } from '../../../events/fold/types.ts';
 import { BoardStateWords, BoardTables } from '../common/constants.ts';
 import type { IAgentRow, TBoardViewEvent, IFlowView } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
@@ -15,6 +15,7 @@ import { AGENT_TONES } from './agents.tsx';
 import { Bar, Checklist, EventItem, Mark } from './bits.tsx';
 import { BoardFace, Mascot } from './face.tsx';
 import { StatusMark } from './icons.tsx';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 const MILESTONES: Record<string, string> = {
   decision: 'ms.decision',
@@ -407,8 +408,8 @@ export const Detail = (props: {
         </button>
       </div>
       <div className="c-scroll">
-        {view && view.flow.id === BoardConstants.UNSORTED ? <LooseDetail view={view} /> : null}
-        {view && view.flow.id !== BoardConstants.UNSORTED ? (
+        {view && view.flow.id === BoardFoldConstants.UNSORTED ? <LooseDetail view={view} /> : null}
+        {view && view.flow.id !== BoardFoldConstants.UNSORTED ? (
           <FlowDetail view={view} everything={props.everything} onEverything={props.onEverything} />
         ) : null}
         {row ? (

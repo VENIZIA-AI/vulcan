@@ -1,6 +1,7 @@
 import { EventActorNames } from '../../../events/common/actor-names.ts';
-import type { IBoardAgent, IBoardData, IBoardEvent, IBoardFlow } from '../../common/index.ts';
-import { BoardConstants, BoardKinds, BoardSources } from '../../common/index.ts';
+import type { IBoardData } from '../../common/index.ts';
+import type { IBoardAgent, IBoardEvent, IBoardFlow } from '../../../events/fold/types.ts';
+import { BoardKinds, BoardSources } from '../../../events/fold/constants.ts';
 import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
 import type {
   IAgentRow,
@@ -10,6 +11,7 @@ import type {
   TTranslate,
 } from '../common/types.ts';
 import { BoardTime } from './time.ts';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The entry type of a line by its kind; a kind not named here is `OTHER`. */
 const ENTRY_TYPES: Record<string, TEntryType> = {
@@ -166,7 +168,7 @@ export class BoardView {
         // With no flow it holds, only a flow it wrote the newest line of within the active gap: never an old line's flow.
         const recentFlow =
           lastLine !== undefined &&
-          opts.now - Date.parse(lastLine.ts) <= BoardConstants.ACTIVE_GAP_MS
+          opts.now - Date.parse(lastLine.ts) <= BoardFoldConstants.ACTIVE_GAP_MS
             ? flows.find((v) => v.flow.id === lastLine.flowId && v.evs.at(-1)?.actor === name)
             : undefined;
         const lastAt =
@@ -176,7 +178,7 @@ export class BoardView {
             .at(-1) ?? null;
         // Working needs a line within the active gap: after a quiet spell the agent is idle, whatever its record says.
         const quiet =
-          lastAt === null || opts.now - Date.parse(lastAt) > BoardConstants.ACTIVE_GAP_MS;
+          lastAt === null || opts.now - Date.parse(lastAt) > BoardFoldConstants.ACTIVE_GAP_MS;
         const st = BoardView.stateOf({ doc, blockedFlow, youFlow, runFlow, quiet });
         const said = BoardView.saidOf({ st, doc, lastLine, youFlow, translate });
 

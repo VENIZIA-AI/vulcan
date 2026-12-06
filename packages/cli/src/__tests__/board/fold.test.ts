@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { BoardGithub } from '../../board/github.ts';
-import type { IBoardEvent } from '../../board/common/index.ts';
+import type { IBoardEvent } from '../../events/fold/types.ts';
 import { line, sampleLines } from './log-lines.helper.ts';
 
 /** Who an ask waits on: a name that is nobody's default, to show the fold takes it as an input. */

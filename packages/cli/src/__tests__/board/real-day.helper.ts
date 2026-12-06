@@ -1,5 +1,5 @@
 import type { IBoardData } from '../../board/common/index.ts';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import type { IEvent } from '../../events/common/index.ts';
 import { line } from './log-lines.helper.ts';
 

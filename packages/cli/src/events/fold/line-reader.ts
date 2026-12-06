@@ -1,12 +1,8 @@
-import {
-  EventActorNames,
-  EventTypes,
-  EventSources,
-  EventStatuses,
-} from '../events/common/index.ts';
-import type { IEvent } from '../events/common/index.ts';
-import { BoardConstants, BoardKinds, BoardStatuses } from './common/index.ts';
-import type { IBoardActivity, IBoardAgent, IBoardEvent } from './common/index.ts';
+import { EventActorNames, EventTypes, EventSources, EventStatuses } from '../common/index.ts';
+import type { IEvent } from '../common/index.ts';
+import { BoardKinds, BoardStatuses } from './constants.ts';
+import type { IBoardActivity, IBoardAgent, IBoardEvent } from './types.ts';
+import { BoardFoldConstants } from './constants.ts';
 
 const PR_NUMBER = /^#?(\d+)$/;
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */
@@ -25,7 +21,7 @@ export class BoardLineReader {
     return (
       opts.line.type === EventTypes.NEEDS_OWNER &&
       (opts.line.notification !== undefined ||
-        BoardConstants.HARNESS_ASKS.has(opts.line.summary.trim().toLowerCase()))
+        BoardFoldConstants.HARNESS_ASKS.has(opts.line.summary.trim().toLowerCase()))
     );
   }
 
@@ -33,7 +29,7 @@ export class BoardLineReader {
     const { line } = opts;
     const base = {
       id: line.id,
-      flowId: line.flowId ?? BoardConstants.UNSORTED,
+      flowId: line.flowId ?? BoardFoldConstants.UNSORTED,
       ts: line.ts,
       actor: line.actor,
       summary: line.summary,
@@ -165,7 +161,7 @@ export class BoardLineReader {
     if (
       known === undefined ||
       known.state !== opts.state ||
-      Date.parse(opts.ts) - Date.parse(known.checkedAt) > BoardConstants.ACTIVE_GAP_MS
+      Date.parse(opts.ts) - Date.parse(known.checkedAt) > BoardFoldConstants.ACTIVE_GAP_MS
     ) {
       return opts.ts;
     }
@@ -222,7 +218,7 @@ export class BoardLineReader {
       const isHook = line.source === EventSources.CLAUDE_HOOK;
       const model =
         line.type === EventTypes.SESSION_START ? (line.model ?? known?.model) : known?.model;
-      const harness = isHook ? BoardConstants.HARNESS_CLAUDE : known?.harness;
+      const harness = isHook ? BoardFoldConstants.HARNESS_CLAUDE : known?.harness;
 
       agents[line.actor] = {
         name: line.actor,

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { BoardConstants } from '../../common/index.ts';
 import type { IFlowView, TWorkView } from '../common/types.ts';
 import { usePopover } from '../app/hooks.ts';
 import { useUi } from '../i18n/context.ts';
@@ -10,6 +9,7 @@ import type { IWorkFilter, TWorkSort } from '../state/work.ts';
 import { ICONS } from './icons.tsx';
 import { Filters } from './item-filters.tsx';
 import { Groups, WorkTable } from './item-lists.tsx';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 export const WORK_VIEWS: TWorkView[] = ['cards', 'compact', 'table'];
 
@@ -80,7 +80,7 @@ export const ItemPane = (props: {
   });
   const loose = props.views.find(
     (view) =>
-      view.flow.id === BoardConstants.UNSORTED &&
+      view.flow.id === BoardFoldConstants.UNSORTED &&
       (props.agent === null || BoardView.involves({ view, name: props.agent })),
   );
 

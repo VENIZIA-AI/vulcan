@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { IBoardEvent, IBoardFlow } from '../../../board/common/index.ts';
+import type { IBoardEvent, IBoardFlow } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../../../board/ui/common/constants.ts';
 import type { IFlowView } from '../../../board/ui/common/types.ts';
 import { BoardWork } from '../../../board/ui/state/work.ts';

@@ -1,14 +1,14 @@
-import { JsonValue } from '../common/index.ts';
+import { JsonValue } from '../../common/index.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RecordValue } from '../common/record.ts';
-import { EventConstants, EventTypes } from '../events/common/index.ts';
-import type { IEvent } from '../events/common/index.ts';
-import { FlowId } from '../events/flow-id.ts';
-import { FlowItems } from '../events/flow-items.ts';
-import { EventLog } from '../events/log.ts';
-import { EventText } from '../events/text.ts';
-import type { IBoardEvent, IBoardFlow } from './common/index.ts';
+import { RecordValue } from '../../common/record.ts';
+import { EventConstants, EventTypes } from '../common/index.ts';
+import type { IEvent } from '../common/index.ts';
+import { FlowId } from '../flow-id.ts';
+import { FlowItems } from '../flow-items.ts';
+import { EventLog } from '../log.ts';
+import { EventText } from '../text.ts';
+import type { IBoardEvent, IBoardFlow } from './types.ts';
 import { BoardFold } from './fold.ts';
 
 /** An older line not yet cleaned: only what puts it in its group and its place is read from it. */

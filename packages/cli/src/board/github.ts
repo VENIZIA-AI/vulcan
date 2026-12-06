@@ -2,8 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
-import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
-import type { IBoardEvent } from './common/index.ts';
+import { BoardConstants } from './common/index.ts';
+import { BoardKinds, BoardSources, BoardStatuses } from '../events/fold/constants.ts';
+import type { IBoardEvent } from '../events/fold/types.ts';
+import { BoardFoldConstants } from '../events/fold/constants.ts';
 
 const PR_FIELDS =
   'number,title,author,headRefName,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
@@ -119,7 +121,7 @@ export class BoardGithub {
       BoardGithub.flowOf({
         body: text({ value: pr.body }),
         branch: text({ value: pr.headRefName }),
-      }) ?? BoardConstants.UNSORTED;
+      }) ?? BoardFoldConstants.UNSORTED;
     const base = {
       flowId,
       source: BoardSources.GITHUB,
@@ -226,7 +228,7 @@ export class BoardGithub {
       id: opts.id(`ci-${opts.index}`),
       ts: at,
       kind: BoardKinds.CI,
-      actor: BoardConstants.CI_ACTOR,
+      actor: BoardFoldConstants.CI_ACTOR,
       check: name,
       status: FAILED.has(outcome) ? BoardStatuses.FAIL : BoardStatuses.PASS,
       summary: name,

@@ -1,5 +1,5 @@
 import type { IBoardData } from '../../board/common/index.ts';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { sampleLines } from './log-lines.helper.ts';
 
 /** The data of the sample day, with the ids made from the times so that nothing changes between runs. */

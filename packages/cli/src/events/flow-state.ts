@@ -1,5 +1,5 @@
-import { BoardFold } from '../board/fold.ts';
-import type { IBoardFlow } from '../board/common/index.ts';
+import { BoardFold } from './fold/fold.ts';
+import type { IBoardFlow } from './fold/types.ts';
 import { FlowStateRules, FlowStates } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowId } from './flow-id.ts';

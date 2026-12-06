@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { IBoardData } from '../../../board/common/index.ts';
-import { BoardFold } from '../../../board/fold.ts';
+import { BoardFold } from '../../../events/fold/fold.ts';
 import { BoardLanguages } from '../../../board/ui/common/constants.ts';
 import type { TBoardViewEvent } from '../../../board/ui/common/types.ts';
 import { BoardI18n } from '../../../board/ui/i18n/translate.ts';

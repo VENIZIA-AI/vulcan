@@ -1,4 +1,4 @@
-import { BoardSources } from '../../common/index.ts';
+import { BoardSources } from '../../../events/fold/constants.ts';
 import type { IBoardData } from '../../common/index.ts';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { BoardUrl } from '../app/url.ts';

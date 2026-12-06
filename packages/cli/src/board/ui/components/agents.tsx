@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { BoardConstants } from '../../common/index.ts';
 import { BoardStateWords, BoardUiConstants } from '../common/constants.ts';
 import type { IAgentRow } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
@@ -8,6 +7,7 @@ import { BoardLatest } from '../state/latest.ts';
 import type { IAgentCard } from '../state/cards.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardFace, Mascot } from './face.tsx';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 /** The colour of a state's badge. */
 export const AGENT_TONES: Record<string, string> = {
@@ -149,7 +149,7 @@ export const AgentPane = (props: {
 }) => {
   const { t, now } = useUi();
   const [earlierOpen, setEarlierOpen] = useState(false);
-  const limit = now - BoardUiConstants.EARLIER_HOURS * BoardConstants.HOUR_MS;
+  const limit = now - BoardUiConstants.EARLIER_HOURS * BoardFoldConstants.HOUR_MS;
   const isRecent = (row: IAgentRow): boolean =>
     row.lastAt !== null && Date.parse(row.lastAt) >= limit;
   const recent = props.rows.filter(isRecent);

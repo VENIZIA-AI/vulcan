@@ -1,6 +1,6 @@
-import { BoardConstants } from '../../common/index.ts';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { TTranslate } from '../common/types.ts';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -51,7 +51,7 @@ export class BoardTime {
 
   /** Whether `iso` is within the last `days` days of `now`. */
   static isWithin(opts: { iso: string; now: number; days: number }): boolean {
-    return opts.now - Date.parse(opts.iso) < opts.days * BoardConstants.DAY_MS;
+    return opts.now - Date.parse(opts.iso) < opts.days * BoardFoldConstants.DAY_MS;
   }
 
   /** Whether the line says its own time was estimated. */

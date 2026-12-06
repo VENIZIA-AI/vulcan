@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { EventLog, FlowOrder } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';

@@ -1,9 +1,10 @@
-import { BoardConstants } from '../../common/index.ts';
-import type { IBoardActivity, IBoardAgent, IBoardData } from '../../common/index.ts';
+import type { IBoardData } from '../../common/index.ts';
+import type { IBoardActivity, IBoardAgent } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IAgentRow, TBoardViewEvent, IFlowView } from '../common/types.ts';
 import { BoardAgentInfo } from './agent-info.ts';
 import { BoardTime } from './time.ts';
+import { BoardFoldConstants } from '../../../events/fold/constants.ts';
 
 const SENTENCE_END = /[.!?](\s|$)/;
 const NOW_MAX = 140;
@@ -109,7 +110,7 @@ export class BoardCards {
     today.setHours(0, 0, 0, 0);
 
     return Math.round(
-      (new Date(`${opts.due}T00:00:00`).getTime() - today.getTime()) / BoardConstants.DAY_MS,
+      (new Date(`${opts.due}T00:00:00`).getTime() - today.getTime()) / BoardFoldConstants.DAY_MS,
     );
   }
 
@@ -140,7 +141,7 @@ export class BoardCards {
 
     return {
       workingOn:
-        row.st === 'idle' || row.flow === BoardConstants.UNSORTED
+        row.st === 'idle' || row.flow === BoardFoldConstants.UNSORTED
           ? undefined
           : views.find((view) => view.flow.id === row.flow),
       activity: doc?.latest,

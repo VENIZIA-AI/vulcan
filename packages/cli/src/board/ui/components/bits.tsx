@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { TBoardItem } from '../../common/index.ts';
-import { BoardSources } from '../../common/index.ts';
+import type { TBoardItem } from '../../../events/fold/types.ts';
+import { BoardSources } from '../../../events/fold/constants.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';

@@ -15,13 +15,15 @@ import {
   BoardStates,
   ProviderTypes,
 } from './common/index.ts';
-import type { IBoardData, IBoardEvent, IBoardProvider, IBoardTokens } from './common/index.ts';
+import type { IBoardData, IBoardProvider } from './common/index.ts';
+import type { IBoardEvent, IBoardTokens } from '../events/fold/types.ts';
 import { BoardGithub } from './github.ts';
 import { BoardGitlab } from './gitlab.ts';
 import { BoardSettings } from './settings.ts';
-import { StatedLines } from './stated-lines.ts';
+import { StatedLines } from '../events/fold/stated-lines.ts';
 import { BoardPage } from './page.ts';
 import { BoardServer } from './server.ts';
+import { BoardFoldConstants } from '../events/fold/constants.ts';
 
 const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.DIR} <events folder>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
@@ -53,7 +55,7 @@ export class BoardCommand {
 
     const sinceOf = (): number =>
       args.since === undefined
-        ? Date.now() - BoardConstants.DEFAULT_DAYS * BoardConstants.DAY_MS
+        ? Date.now() - BoardFoldConstants.DEFAULT_DAYS * BoardFoldConstants.DAY_MS
         : Date.parse(args.since);
     const since = sinceOf();
 

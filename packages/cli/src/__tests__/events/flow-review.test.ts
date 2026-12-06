@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { BoardFold } from '../../board/fold.ts';
+import { BoardFold } from '../../events/fold/fold.ts';
 import { BoardWork } from '../../board/ui/state/work.ts';
 import { EventLog, FlowState, FlowSteps } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';

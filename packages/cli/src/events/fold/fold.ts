@@ -1,15 +1,9 @@
-import { EventStatuses, FlowStateRules } from '../events/common/index.ts';
-import type { IEvent, IFlowSaid } from '../events/common/index.ts';
-import { FlowSteps } from '../events/flow-steps.ts';
+import { EventStatuses, FlowStateRules, FlowStates } from '../common/index.ts';
+import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
+import { FlowSteps } from '../flow-steps.ts';
 import { BoardLineReader } from './line-reader.ts';
 import { BoardTokens } from './tokens.ts';
-import {
-  BoardConstants,
-  BoardKinds,
-  BoardSources,
-  BoardStates,
-  BoardStatuses,
-} from './common/index.ts';
+import { BoardKinds, BoardSources, BoardStatuses } from './constants.ts';
 import type {
   IBoardAgent,
   IBoardDecision,
@@ -17,8 +11,8 @@ import type {
   IBoardFlow,
   IBoardTokens,
   TBoardItem,
-  TBoardState,
-} from './common/index.ts';
+} from './types.ts';
+import { BoardFoldConstants } from './constants.ts';
 
 /** By time only: lines of one moment keep the order they were given in (the order of the log), which `sort` keeps. */
 const byTime = (left: IBoardEvent, right: IBoardEvent): number => left.ts.localeCompare(right.ts);
@@ -37,11 +31,11 @@ const byNumber = (left: IBoardFlow, right: IBoardFlow): number => {
 };
 
 /** The states whose flows the work order numbers. */
-const NUMBERED: string[] = [BoardStates.TODO, BoardStates.DOING];
+const NUMBERED: string[] = [FlowStates.TODO, FlowStates.DOING];
 
 /** What the lines of a flow with no stated state say of it. */
 interface ILineState {
-  state: TBoardState;
+  state: TFlowState;
   closed: boolean;
 }
 
@@ -78,7 +72,7 @@ export class BoardFold {
     return {
       events,
       agents,
-      tokens: BoardTokens.of({ events: opts.events, unflowed: BoardConstants.UNSORTED }),
+      tokens: BoardTokens.of({ events: opts.events, unflowed: BoardFoldConstants.UNSORTED }),
       ...(queue === undefined ? {} : { queue }),
     };
   }
@@ -209,9 +203,9 @@ export class BoardFold {
     }
 
     const doing = FlowSteps.newestSaid({
-      lines: opts.lines.filter((line) => line.said?.state === BoardStates.DOING),
+      lines: opts.lines.filter((line) => line.said?.state === FlowStates.DOING),
     });
-    const isAsk = said.state === BoardStates.ASK;
+    const isAsk = said.state === FlowStates.ASK;
     const asked = isAsk ? BoardFold.statingLine({ lines: opts.lines, said }) : undefined;
 
     return {
@@ -359,7 +353,7 @@ export class BoardFold {
       id: opts.id,
       title: opts.id,
       ...BoardFold.headingOf({ named: opts.named }),
-      state: BoardStates.DOING,
+      state: FlowStates.DOING,
       closed: false,
       holder: last.actor,
       lastId: last.id,
@@ -382,13 +376,13 @@ export class BoardFold {
       const later = events.slice(events.indexOf(ask) + 1);
       const isAnswered =
         later.some((event) => event.kind === BoardKinds.DECISION) ||
-        later.some((event) => BoardConstants.PROGRESS_KINDS.includes(event.kind)) ||
+        later.some((event) => BoardFoldConstants.PROGRESS_KINDS.includes(event.kind)) ||
         later.some(
           (event) => event.status === BoardStatuses.DONE || event.status === BoardStatuses.PARKED,
         );
 
       if (!isAnswered) {
-        return { state: BoardStates.ASK, closed: false };
+        return { state: FlowStates.ASK, closed: false };
       }
     }
 
@@ -401,7 +395,7 @@ export class BoardFold {
     );
 
     if (merged >= 0 && !events.slice(merged + 1).some((event) => BoardFold.reopens({ event }))) {
-      return { state: BoardStates.DONE, closed: true };
+      return { state: FlowStates.DONE, closed: true };
     }
 
     // A park or reject holds until work starts again after it.
@@ -414,37 +408,37 @@ export class BoardFold {
     if (
       parked >= 0 &&
       events.findLastIndex((event) => event.kind === BoardKinds.DECISION) === parked &&
-      !events.slice(parked + 1).some((event) => BoardConstants.PROGRESS_KINDS.includes(event.kind))
+      !events
+        .slice(parked + 1)
+        .some((event) => BoardFoldConstants.PROGRESS_KINDS.includes(event.kind))
     ) {
       return {
         state:
-          events[parked].status === BoardStatuses.DROPPED
-            ? BoardStates.DROPPED
-            : BoardStates.WAITING,
+          events[parked].status === BoardStatuses.DROPPED ? FlowStates.DROPPED : FlowStates.WAITING,
         closed: true,
       };
     }
 
     if (BoardFold.isBlocked({ live })) {
-      return { state: BoardStates.WAITING, closed: false };
+      return { state: FlowStates.WAITING, closed: false };
     }
 
     switch (last.status) {
       case BoardStatuses.PARKED: {
-        return { state: BoardStates.WAITING, closed: true };
+        return { state: FlowStates.WAITING, closed: true };
       }
 
       case BoardStatuses.DROPPED: {
-        return { state: BoardStates.DROPPED, closed: true };
+        return { state: FlowStates.DROPPED, closed: true };
       }
 
       case BoardStatuses.FAIL:
       case BoardStatuses.BLOCKED: {
-        return { state: BoardStates.WAITING, closed: false };
+        return { state: FlowStates.WAITING, closed: false };
       }
 
       default: {
-        return { state: BoardStates.DOING, closed: false };
+        return { state: FlowStates.DOING, closed: false };
       }
     }
   }
@@ -482,16 +476,16 @@ export class BoardFold {
 
   private static holderOf(opts: {
     events: IBoardEvent[];
-    state: TBoardState;
+    state: TFlowState;
     owner: string;
   }): string {
-    if (opts.state === BoardStates.ASK) {
+    if (opts.state === FlowStates.ASK) {
       return opts.owner;
     }
 
     const reversed = [...opts.events].reverse();
     const work = reversed.find(
-      (event) => BoardConstants.WORK_KINDS.includes(event.kind) && event.actor !== opts.owner,
+      (event) => BoardFoldConstants.WORK_KINDS.includes(event.kind) && event.actor !== opts.owner,
     );
     const named = reversed.find(
       (event) =>
@@ -508,7 +502,7 @@ export class BoardFold {
     const fallback =
       work ??
       reversed.find(
-        (event) => event.actor !== BoardConstants.CI_ACTOR && event.kind !== BoardKinds.REVIEW,
+        (event) => event.actor !== BoardFoldConstants.CI_ACTOR && event.kind !== BoardKinds.REVIEW,
       ) ??
       reversed[0];
 
@@ -518,8 +512,8 @@ export class BoardFold {
   }
 
   private static titleOf(opts: { id: string; events: IBoardEvent[] }): string {
-    if (opts.id === BoardConstants.UNSORTED) {
-      return BoardConstants.UNSORTED;
+    if (opts.id === BoardFoldConstants.UNSORTED) {
+      return BoardFoldConstants.UNSORTED;
     }
 
     const pr = opts.events.find(

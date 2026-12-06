@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
-import { BoardLineReader } from '../../board/line-reader.ts';
+import { BoardLineReader } from '../../events/fold/line-reader.ts';
 import { EventLog, FlowOrder, FlowSteps, RemovedFlowForms } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';

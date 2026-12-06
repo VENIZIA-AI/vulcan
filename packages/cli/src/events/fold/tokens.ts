@@ -1,6 +1,6 @@
-import type { IEvent } from '../events/common/index.ts';
-import { EventTypes } from '../events/common/index.ts';
-import type { IBoardTokenRow, IBoardTokens } from './common/index.ts';
+import type { IEvent } from '../common/index.ts';
+import { EventTypes } from '../common/index.ts';
+import type { IBoardTokenRow, IBoardTokens } from './types.ts';
 
 const empty = (opts: { name: string }): IBoardTokenRow => ({
   name: opts.name,
