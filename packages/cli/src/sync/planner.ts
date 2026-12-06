@@ -238,7 +238,6 @@ const planSkillLinks = (opts: {
 
   // A link into the shipped skills whose skill this VULCAN no longer has (a downgrade, a retired
   // skill) is sync's own and dead: taken back. Any other link or directory stays.
-  const shippedRoots = [stableSkills, join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY)];
   // A link into the project's own skills whose folder the user removed is dead the same way.
   const projectRoot = join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY);
   const linked = new Set(sources.map((source) => basename(source)));
@@ -249,7 +248,7 @@ const planSkillLinks = (opts: {
     .map((path) => ({ path, destination: readlinkSync(path) }))
     .filter(
       ({ destination }) =>
-        shippedRoots.some((root) => destination.startsWith(`${root}/`)) ||
+        SyncLinks.isShippedSkillTarget({ root: opts.root, destination }) ||
         (opts.withProject && destination.startsWith(`${projectRoot}/`)),
     )
     .map(({ path, destination }): ISyncAction => ({
