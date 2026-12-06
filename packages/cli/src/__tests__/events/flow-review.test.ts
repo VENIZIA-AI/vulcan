@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardWork } from '../../board/ui/state/work.ts';
-import { EventLog, EventStore, FlowState, FlowSteps } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -42,7 +42,8 @@ const open = (root: string, ...more: string[]): string =>
 const append = (root: string, opts: Partial<IEvent> & { ago?: number; type?: IEvent['type'] }) => {
   const now = Date.now() - (opts.ago ?? 0);
 
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root,
     events: [
       EventLog.build({
@@ -424,7 +425,23 @@ describe('V-P-13: what the guard script and the message do', () => {
   test('an id that is not well formed is never put into the command', () => {
     const root = project();
 
-    append(root, { flowId: 'x; rm -rf y', said: stated('todo', Date.now()) });
+    // A line the facade would refuse, as a damaged or an older writer could have left it.
+    using store = EventStore.open({ root });
+
+    store.append({
+      project: 'ACME',
+      events: [
+        EventLog.build({
+          type: 'flow',
+          summary: 't',
+          actor: ACTOR,
+          source: 'cli',
+          flowId: 'x; rm -rf y',
+          session: SESSION,
+          said: stated('todo', Date.now()),
+        }),
+      ],
+    });
     expect(fixOf(root, SESSION)).toContain('flow set <id> doing');
   });
 });

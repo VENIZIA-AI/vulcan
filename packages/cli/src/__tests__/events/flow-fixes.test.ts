@@ -6,6 +6,7 @@ import {
   FlowOrder,
   FlowSteps,
   RemovedFlowForms,
+  VulzLogger,
 } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -42,7 +43,8 @@ const two = (): string => {
 };
 
 const append = (root: string, opts: { type: IEvent['type']; ahead: number; queue?: string[] }) =>
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root,
     events: [
       EventLog.build({
@@ -93,7 +95,8 @@ describe('a line this release writes is later than the ones before it', () => {
 
         const ours = linesOf(root).findLast((event) => event.type === 'queue');
 
-        EventStore.commit({
+        VulzLogger.commit({
+          source: 'cli',
           root,
           events: [
             EventLog.build({

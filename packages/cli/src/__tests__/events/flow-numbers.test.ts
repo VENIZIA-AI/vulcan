@@ -3,7 +3,14 @@ import { Database } from 'bun:sqlite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardCommand } from '../../board/command.ts';
-import { EventLog, EventStore, FlowSet, FlowState, PromptContext } from '../../events/index.ts';
+import {
+  EventLog,
+  EventStore,
+  FlowSet,
+  FlowState,
+  PromptContext,
+  VulzLogger,
+} from '../../events/index.ts';
 import type { IEvent, IEventItem } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -224,7 +231,8 @@ describe('lines of an earlier release', () => {
     const root = made();
 
     set(root, '--step', 'Docs');
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         EventLog.build({

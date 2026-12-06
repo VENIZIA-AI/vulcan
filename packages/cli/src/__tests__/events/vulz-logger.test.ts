@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { EventConstants, EventStore, EventTypes, VulzLogger } from '../../events/index.ts';
+import {
+  EventConstants,
+  EventStore,
+  EventStoreError,
+  EventTypes,
+  VulzLogger,
+} from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -11,7 +17,12 @@ const projectOf = (opts: { key?: string } = {}): string =>
     files:
       opts.key === undefined
         ? {}
-        : { [EventConstants.MANIFEST_FILE]: JSON.stringify({ project: { key: opts.key } }) },
+        : {
+            [EventConstants.MANIFEST_FILE]: JSON.stringify({
+              project: { key: opts.key },
+              events: { log: true },
+            }),
+          },
   });
 const MODULE = join(import.meta.dir, '..', '..', 'events', 'index.ts');
 
@@ -30,9 +41,14 @@ const runChild = async (opts: { script: string; args: string[] }) => {
 const CHILD = `const { VulzLogger } = await import(process.argv[1]);
 const use = process.argv[3] === 'on';
 const level = process.argv[4] ?? 'info';
-using logger = VulzLogger.open({ root: process.argv[2], source: 'cli', console: use ? { use: true, level } : { use: false } });
+using logger = VulzLogger.open({ root: process.argv[2], source: process.argv[5] ?? 'cli', console: use ? { use: true, level } : { use: false } });
 logger.event({ type: 'flow', actor: 'a', summary: 'hello', flowId: 'VULZ-ACME-1' });
-process.stdout.write(String(VulzLogger.hasLoadedConsole()));`;
+process.stdout.write(String(Object.keys(require.cache).some((path) => path.includes('/winston/'))));`;
+
+/** A hook of the real code path: the event hook writes a line, and the module registry is asked whether winston is in it. */
+const HOOK_CHILD = `const { EventHook } = await import(process.argv[1]);
+EventHook.run({ root: process.argv[2], input: { hook_event_name: 'SessionStart', session_id: 'abcdef12-3456-7890', cwd: process.argv[2] }, env: { VULCAN_ACTOR: 'a' } });
+process.stdout.write(String(Object.keys(require.cache).some((path) => path.includes('/winston/'))));`;
 
 describe('VulzLogger', () => {
   test('commits the event before it returns, with id, ts, project and source set', () => {
@@ -88,27 +104,99 @@ describe('VulzLogger', () => {
     ).toThrow('project sync');
   });
 
-  test('it throws when the commit cannot be made', () => {
+  test('it throws when the commit cannot be made: the database is closed under it', () => {
+    const root = projectOf({ key: 'ACME' });
+    const logger = VulzLogger.open({ root, source: 'cli', console: { use: false } });
+
+    logger.close();
+
+    expect(() =>
+      logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x', flowId: 'VULZ-ACME-1' }),
+    ).toThrow();
+  });
+
+  test('a line the database refuses is thrown, as one error type', () => {
     const root = projectOf({ key: 'ACME' });
 
     using logger = VulzLogger.open({ root, source: 'cli', console: { use: false } });
 
     expect(() =>
-      logger.event({
-        type: EventTypes.FLOW,
-        actor: 'a',
-        summary: 'x',
-        flowId: 'VULZ-ACME-1',
-        now: Number.NaN,
+      logger.commit({
+        events: [
+          {
+            id: 'short',
+            ts: '2026-12-01T10:00:00.000Z',
+            type: EventTypes.FLOW,
+            actor: 'a',
+            summary: 'x',
+            source: 'cli',
+          },
+        ],
       }),
-    ).toThrow();
+    ).toThrow(EventStoreError);
   });
 
-  test('a hook (console off) never loads winston and writes nothing to the terminal', async () => {
+  test('a legacy F-n flow id is stored as VULZ-<key>-n, and a flow of another project is refused', () => {
+    const root = projectOf({ key: 'ACME' });
+
+    using logger = VulzLogger.open({ root, source: 'cli', console: { use: false } });
+
+    const legacy = logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x', flowId: 'F-7' });
+
+    expect(legacy.flowId).toBe('VULZ-ACME-7');
+    expect(EventStore.readAll({ root }).events[0]?.flowId).toBe('VULZ-ACME-7');
+    expect(() =>
+      logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x', flowId: 'VULZ-OTHER-5' }),
+    ).toThrow('not a flow of project ACME');
+    expect(EventStore.readAll({ root }).events).toHaveLength(1);
+  });
+
+  test('the source of the logger is the source of every event, whatever the event said', () => {
+    const root = projectOf({ key: 'ACME' });
+    const [written] = VulzLogger.commit({
+      root,
+      source: 'git-hook',
+      events: [
+        {
+          id: 'abcdefgh-1',
+          ts: '2026-12-01T10:00:00.000Z',
+          type: EventTypes.COMMIT,
+          actor: 'a',
+          summary: 'x',
+          source: 'cli',
+        },
+      ],
+    });
+
+    expect(written?.source).toBe('git-hook');
+  });
+
+  test('a hook logger keeps the one connection of the process; a command logger closes its own', () => {
+    const root = projectOf({ key: 'ACME' });
+    const hook = VulzLogger.open({ root, source: 'claude-hook', console: { use: false } });
+
+    hook.event({ type: EventTypes.FLOW, actor: 'a', summary: 'one' });
+    hook.close();
+
+    const again = VulzLogger.open({ root, source: 'claude-hook', console: { use: false } });
+
+    expect(() => again.event({ type: EventTypes.FLOW, actor: 'a', summary: 'two' })).not.toThrow();
+    expect(EventStore.readAll({ root }).events).toHaveLength(2);
+  });
+
+  test('a command (console off) writes nothing to the terminal and loads no winston', async () => {
     const root = projectOf({ key: 'ACME' });
     const result = await runChild({ script: CHILD, args: [root, 'off'] });
 
     expect(result).toEqual({ out: 'false', err: '', code: 0 });
+  });
+
+  test('a hook writes through the logger and loads no winston, in the module registry of the process', async () => {
+    const root = projectOf({ key: 'ACME' });
+    const result = await runChild({ script: HOOK_CHILD, args: [root] });
+
+    expect(result).toEqual({ out: 'false', err: '', code: 0 });
+    expect(EventStore.readAll({ root }).events.length).toBeGreaterThan(0);
   });
 
   test('a console line loads winston on the first event and goes to stderr, never stdout', async () => {

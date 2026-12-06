@@ -9,6 +9,7 @@ import {
   FlowOrder,
   FlowState,
   PromptContext,
+  VulzLogger,
 } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
@@ -225,7 +226,8 @@ describe('two moves in one millisecond', () => {
         calls++;
 
         if (calls === 1) {
-          EventStore.commit({
+          VulzLogger.commit({
+            source: 'cli',
             root,
             events: [
               EventLog.build({

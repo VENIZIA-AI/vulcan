@@ -8,6 +8,7 @@ import {
   EventStore,
   FlowState,
   PromptContext,
+  VulzLogger,
 } from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -41,7 +42,8 @@ const flowLine = (opts: {
 }) => {
   const now = NOW - opts.ago;
 
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root: opts.root,
     events: [
       EventLog.build({
@@ -142,7 +144,8 @@ describe('the one reminder', () => {
     const quiet = project();
 
     flowLine({ root: quiet, ago: 5 * 60 * MINUTE, state: 'doing' });
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root: quiet,
       events: [
         EventLog.build({

@@ -16,6 +16,7 @@ import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { Fallback } from '../common/fallback.ts';
 import { UsageTokens } from './usage-tokens.ts';
 import type { IMessage, ITokens } from './usage-tokens.ts';
@@ -255,9 +256,7 @@ export class UsageMeter {
 
     const now = opts.now ?? Date.now();
     const size = statSync(opts.file).size;
-    using store = EventStore.open({ root: opts.root, hook: true });
-
-    const project = EventStore.keyOf({ root: opts.root });
+    const store = EventStore.hooked({ root: opts.root });
     const found = store.usageOffset({ ref: opts.ref });
     const isFresh = found === undefined || found.offset > size;
     const began = isFresh ? UsageMeter.firstTimestamp({ file: opts.file }) : undefined;
@@ -279,11 +278,13 @@ export class UsageMeter {
           cacheWrite: 0,
         },
       });
-      const first: IEvent = { ...event, project };
 
-      store.append({ project, events: [first], cursor: { ref: opts.ref, offset: size } });
-
-      return [first];
+      return VulzLogger.commit({
+        root: opts.root,
+        source: EventSources.CLAUDE_HOOK,
+        events: [event],
+        cursor: { ref: opts.ref, offset: size },
+      });
     }
 
     const { flowSession } = opts;
@@ -319,19 +320,18 @@ export class UsageMeter {
           },
         });
 
-        written.push({ ...event, project });
+        written.push(event);
       }
     }
 
-    if (written.length > 0) {
-      store.append({
-        project,
-        events: written,
-        cursor: { ref: opts.ref, ...read.mark },
-      });
-    }
-
-    return written;
+    return written.length === 0
+      ? written
+      : VulzLogger.commit({
+          root: opts.root,
+          source: EventSources.CLAUDE_HOOK,
+          events: written,
+          cursor: { ref: opts.ref, ...read.mark },
+        });
   }
 
   private static build(opts: {
@@ -386,11 +386,8 @@ export class UsageMeter {
 
     // Only a transcript the log has a mark for is read here: the first read of one is its own stop's. Without a mark the
     // whole file would be counted, however long ago its tokens were used.
-    const isMarked = (ref: string): boolean => {
-      using store = EventStore.open({ root: opts.root, hook: true });
-
-      return store.usageOffset({ ref }) !== undefined;
-    };
+    const isMarked = (ref: string): boolean =>
+      EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
 
     return [
       ...own,
@@ -483,7 +480,7 @@ export class UsageMeter {
     });
     const now = opts.now ?? Date.now();
     const windowDays = settings.maxAgeDays ?? EventConstants.DEFAULT_MAX_AGE_DAYS;
-    // The log is read back over the retention window: the marks need all of it.
+    // The log is read back over the retention window: the flow a session last named is found in it.
     const known = EventStore.readAll({
       root: opts.root,
       since: now - windowDays * EventConstants.DAY_MS,

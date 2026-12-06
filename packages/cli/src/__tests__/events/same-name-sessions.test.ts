@@ -7,6 +7,7 @@ import {
   FlowState,
   FlowSteps,
   PromptContext,
+  VulzLogger,
 } from '../../events/index.ts';
 import type { IEvent, TGitActivity } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
@@ -23,7 +24,8 @@ const OWN = 'VULZ-ACME-1';
 const OTHER = 'VULZ-ACME-2';
 
 const flowLine = (opts: { root: string; flowId: string; at: number; session?: string }): void => {
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root: opts.root,
     events: [
       EventLog.build({

@@ -1,10 +1,11 @@
 import type { IFoldedFlow } from './fold/types.ts';
 import { StatedLines } from './fold/stated-lines.ts';
 import { EventConstants, EventFlags, EventTypes, FlowQueue } from './common/index.ts';
-import type { IEvent } from './common/index.ts';
+import type { IEvent, TEventSource } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
 import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { FlowFoldConstants } from './fold/constants.ts';
 
 /** Where a flow moves to in the work order. */
@@ -99,7 +100,7 @@ export class FlowOrder {
     command: string;
     key?: string;
     actor: string;
-    source: string;
+    source: TEventSource;
     /** Called after each line is written, before the log is read again: for a test. */
     onWritten?: () => void;
   }): TFlowOrder {
@@ -149,7 +150,7 @@ export class FlowOrder {
         queue: result.ids,
       });
 
-      EventStore.commit({ root, events: [line] });
+      VulzLogger.commit({ root, source: opts.source, events: [line] });
       mine.add(line.id);
       opts.onWritten?.();
 

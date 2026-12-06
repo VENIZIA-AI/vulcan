@@ -12,7 +12,7 @@ import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { FlowFold } from '../../events/fold/fold.ts';
 import { FlowTokens } from '../../events/fold/tokens.ts';
 import { RecordValue } from '../../common/record.ts';
-import { EventLog, EventStore, UsageMeter } from '../../events/index.ts';
+import { EventLog, EventStore, UsageMeter, VulzLogger } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -114,7 +114,8 @@ const openFlow = (
   root: string,
   opts: { flowId?: string; session?: string; at?: number } = {},
 ): void => {
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root,
     events: [
       EventLog.build({

@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { EventLog, EventStore, EventStoreConstants } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -60,7 +60,7 @@ describe('EventStore', () => {
     expect(Object.keys(JSON.parse(line)).slice(0, 3)).toEqual(['id', 'ts', 'project']);
   });
 
-  test('reads oldest first, events of one moment in the order they were written', () => {
+  test('reads oldest first, events of one moment by id, as the central board will order them', () => {
     const root = rootOf();
     const late = eventOf({ summary: 'late', now: NOW + 5 });
     const second = { ...eventOf({ summary: 'second' }), id: 'idid-aaaa' };
@@ -74,7 +74,7 @@ describe('EventStore', () => {
       },
     });
 
-    expect(summaries({ root })).toEqual(['first', 'second', 'late']);
+    expect(summaries({ root })).toEqual(['second', 'first', 'late']);
   });
 
   test('since keeps the events at or after that moment, however their time was written', () => {
@@ -414,21 +414,119 @@ describe('EventStore', () => {
     });
   });
 
-  test('processes that make the database at the same moment all write to it, and allocate distinct flow numbers', async () => {
+  test('a reader that opens while a writer is still migrating sees nothing, and throws nothing', () => {
     const root = rootOf();
+
+    mkdirSync(dirname(EventStore.fileOf({ root })), { recursive: true });
+    new Database(EventStore.fileOf({ root })).close();
+
+    expect(EventStore.openRead({ root })).toBeUndefined();
+    expect(EventStore.readAll({ root })).toEqual({ events: [], skipped: 0 });
+  });
+
+  test('the connection of a hook is kept for the process, survives close, and is made anew for a new file', () => {
+    const root = rootOf();
+    const first = EventStore.hooked({ root });
+
+    first.close();
+
+    expect(EventStore.hooked({ root })).toBe(first);
+    expect(first.append({ project: KEY, events: [eventOf({ summary: 'kept' })] })).toBe(1);
+
+    rmSync(EventStore.fileOf({ root }), { force: true });
+    rmSync(`${EventStore.fileOf({ root })}-wal`, { force: true });
+    rmSync(`${EventStore.fileOf({ root })}-shm`, { force: true });
+
+    const second = EventStore.hooked({ root });
+
+    expect(second).not.toBe(first);
+    expect(summaries({ root })).toEqual([]);
+  });
+
+  test('a mark is written without pruning unless asked to', () => {
+    const root = rootOf();
+
+    withStore({
+      root,
+      run: (store) => {
+        store.markWrite({ folder: '/m', actor: 'old', now: 1000 });
+        store.markWrite({ folder: '/m', actor: 'new', now: 900_000 });
+
+        expect(store.markRead({ folder: '/m', actor: 'old' })).toBe(1000);
+
+        store.markWrite({ folder: '/m', actor: 'new', now: 900_001, keepMs: 1000 });
+
+        expect(store.markRead({ folder: '/m', actor: 'old' })).toBeUndefined();
+      },
+    });
+  });
+
+  test('two fresh starts at once: neither a read nor a write of any of them is lost', async () => {
     const module = join(import.meta.dir, '..', '..', 'events', 'index.ts');
     const script = `const { EventStore, EventLog } = await import(process.argv[1]);
+EventStore.readAll({ root: process.argv[2] });
+using store = EventStore.open({ root: process.argv[2], hook: true });
+store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: 'a', source: 'cli', summary: 'p' + process.argv[3] })] });`;
+
+    for (let round = 0; round < 6; round++) {
+      const root = rootOf();
+      const runs = Array.from({ length: 6 }, (_, index) =>
+        Bun.spawn([process.execPath, '-e', script, module, root, String(index)], {
+          stdout: 'pipe',
+          stderr: 'pipe',
+        }),
+      );
+      const outputs = await Promise.all(
+        runs.map(async (run) => {
+          const err = await Bun.readableStreamToText(run.stderr);
+          const code = await run.exited;
+
+          return { err, code };
+        }),
+      );
+
+      expect(outputs).toEqual(Array(6).fill({ err: '', code: 0 }));
+      expect(summaries({ root }).length).toBe(6);
+    }
+  }, 60_000);
+
+  test('8 processes write 200 events each while a reader reads: no busy error, the reader sees a prefix, 400 flow numbers are consecutive', async () => {
+    const root = rootOf();
+    const stop = join(root, 'stop');
+    const module = join(import.meta.dir, '..', '..', 'events', 'index.ts');
+    const writer = `const { EventStore, EventLog } = await import(process.argv[1]);
 using store = EventStore.open({ root: process.argv[2], hook: process.argv[3] === 'hook' ? true : undefined });
-for (let i = 0; i < 25; i++) {
+for (let i = 0; i < 200; i++) {
   store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: 'a', source: 'cli', summary: 'p' + i })] });
   // A hook only appends; the flow command allocates, at synchronous FULL, so a contended allocation can outwait a hook's 1 s.
-  if (process.argv[3] !== 'hook') console.log(store.flowNext({ project: 'ACME', seed: 0 }));
+  if (process.argv[3] !== 'hook' && i % 2 === 0) console.log(store.flowNext({ project: 'ACME', seed: 0 }));
 }`;
+    const reader = `const { Database } = await import('bun:sqlite');
+const { existsSync } = await import('node:fs');
+let reads = 0;
+let bad = 0;
+while (!existsSync(process.argv[2]) || reads === 0) {
+  const file = process.argv[1];
+  if (existsSync(file)) {
+    const db = new Database(file, { readonly: true });
+    db.run('PRAGMA busy_timeout = 5000');
+    try {
+      const seqs = db.query('SELECT seq FROM event ORDER BY seq').all().map((row) => row.seq);
+      bad += seqs.every((seq, at) => seq === at + 1) ? 0 : 1;
+      reads++;
+    } catch (error) {
+      if (!String(error).includes('no such table')) throw error;
+    }
+    db.close();
+  }
+  await Bun.sleep(5);
+}
+process.stdout.write(JSON.stringify({ reads, bad }));`;
+    const spawn = (args: string[]) =>
+      Bun.spawn([process.execPath, '-e', ...args], { stdout: 'pipe', stderr: 'pipe' });
+    const readerRun = spawn([reader, EventStore.fileOf({ root }), stop]);
     const runs = Array.from({ length: 8 }, (_, index) =>
-      Bun.spawn([process.execPath, '-e', script, module, root, index % 2 === 0 ? 'hook' : 'cli'], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-      }),
+      spawn([writer, module, root, index % 2 === 0 ? 'hook' : 'cli']),
     );
 
     const readOutput = async (run: (typeof runs)[number]) => {
@@ -441,15 +539,23 @@ for (let i = 0; i < 25; i++) {
 
     const outputs = await Promise.all(runs.map(readOutput));
 
+    writeFileSync(stop, '');
+
+    const watched = await readOutput(readerRun);
+
     expect(outputs.map((output) => output.err)).toEqual(Array(8).fill(''));
     expect(outputs.map((output) => output.code)).toEqual(Array(8).fill(0));
+    expect(watched.err).toBe('');
+    expect(JSON.parse(watched.out)).toMatchObject({ bad: 0 });
+    expect(JSON.parse(watched.out).reads).toBeGreaterThan(0);
 
-    const ids = outputs
+    const numbers = outputs
       .flatMap((output) => output.out.trim().split('\n'))
-      .filter((id) => id !== '');
+      .filter((id) => id !== '')
+      .map((id) => Number(id.split('-').at(-1)))
+      .sort((left, right) => left - right);
 
-    expect(ids.length).toBe(100);
-    expect(new Set(ids).size).toBe(100);
-    expect(summaries({ root }).length).toBe(200);
-  }, 60_000);
+    expect(numbers).toEqual(Array.from({ length: 400 }, (_, index) => index + 1));
+    expect(summaries({ root }).length).toBe(1600);
+  }, 120_000);
 });

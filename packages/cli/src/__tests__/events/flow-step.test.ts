@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { join } from 'node:path';
-import { EventHook, EventLog, EventStore, FlowState } from '../../events/index.ts';
+import { EventHook, EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -146,7 +146,8 @@ describe('vulcan flow set: what it does not name stays', () => {
   test('a flow with no flow line is refused', () => {
     const root = project();
 
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         EventLog.build({
@@ -414,7 +415,8 @@ describe('a flow keeps the steps it does not name', () => {
   const append = (opts: { root: string; id: string; title: string; steps?: string[] }): void => {
     // Two lines of one millisecond have no order a reader can rely on.
     Bun.sleepSync(2);
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root: opts.root,
       events: [
         EventLog.build({

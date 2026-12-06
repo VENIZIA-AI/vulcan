@@ -23,6 +23,7 @@ import { FlowSet } from './flow-set.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
 import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
 
@@ -311,7 +312,7 @@ export class EventCommand {
 
   private static append(opts: { root: string; event: IEvent }): number {
     try {
-      EventStore.commit({ root: opts.root, events: [opts.event] });
+      VulzLogger.commit({ root: opts.root, source: EventSources.CLI, events: [opts.event] });
     } catch (error) {
       process.stderr.write(
         `event: cannot write the log of ${opts.root}: ${TextValue.messageOf({ error })}\n`,

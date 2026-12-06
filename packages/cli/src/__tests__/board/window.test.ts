@@ -81,7 +81,10 @@ const project = (events: IEvent[] = []): { root: string } => {
     },
   });
 
-  EventStore.commit({ root, events });
+  // The lines are put in as an older writer left them, flows of other projects among them: no facade is asked.
+  using store = EventStore.open({ root });
+
+  store.append({ project: 'ACME', events });
 
   return { root };
 };

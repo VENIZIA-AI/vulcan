@@ -76,6 +76,7 @@ export class HookConstants {
     // The event store and its WAL side files, and the folder of the secrets a transport reads: written by VULCAN only.
     '.agents/local/vulz.db',
     '.agents/local/vulz.db-wal',
+    '.agents/local/vulz.db-journal',
     '.agents/local/vulz.db-shm',
     '.agents/local/secrets',
     '.agents/local/secrets/**',

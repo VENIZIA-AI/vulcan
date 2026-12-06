@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventHook, EventLog, EventStore } from '../../events/index.ts';
+import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
@@ -244,7 +244,7 @@ describe('EventHook.run', () => {
     expect(event).toMatchObject({
       type: 'session-start',
       actor: 'pnt-vulcan-1',
-      flowId: 'F-33',
+      flowId: 'VULZ-ACME-33',
       summary: 'startup m',
       source: 'claude-hook',
     });
@@ -269,7 +269,7 @@ describe('EventHook.run', () => {
 
     expect(eventsOf({ root })[0]).toMatchObject({
       type: 'msg-sent',
-      flowId: 'F-40',
+      flowId: 'VULZ-ACME-40',
       ref: 'to:veni-forge',
     });
   });
@@ -443,7 +443,8 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
     expect(written).toBeUndefined();
     expect(eventsOf({ root })).toHaveLength(0);
 
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'claude-hook',
       root,
       events: [
         EventLog.build({

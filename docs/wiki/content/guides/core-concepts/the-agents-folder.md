@@ -29,7 +29,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
     ├── events/                         the agent event log (on demand)
     ├── release-candidates/             builds made to test a release (on demand)
     ├── secrets/                        credentials a transport reads by reference; the guards deny an agent write to it (on demand)
-    ├── vulz.db                         the event store; vulz.db-wal and vulz.db-shm are its side files (on demand)
+    ├── vulz.db                         the event store; vulz.db-wal, vulz.db-shm and vulz.db-journal are its side files (on demand)
     ├── profile.json                    how you like to work (vulcan profile)
     ├── vulcan.manifest.json            the resolved project, written by sync
     └── auto-clean.json                 when the automatic clean last ran, and what it removed

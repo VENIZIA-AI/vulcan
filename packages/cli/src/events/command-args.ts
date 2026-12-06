@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import {
   EventConstants,
   EventFlags,
@@ -8,7 +7,6 @@ import {
 } from './common/index.ts';
 import type { IEventItem } from './common/index.ts';
 import { FlowSet } from './flow-set.ts';
-import { EventSettings } from './settings.ts';
 import { EventText } from './text.ts';
 
 export type TFlagValues = Record<string, string>;
@@ -40,6 +38,10 @@ export class EventCommandArgs {
 
   /** What replaces a removed command or flag the arguments name; `undefined` when none does. */
   static removedOf(opts: { subcommand: string | undefined; args: string[] }): string | undefined {
+    if (opts.args.includes(EventFlags.DIR)) {
+      return '--dir is gone: the log is one database, .agents/local/vulz.db of the project';
+    }
+
     if (opts.subcommand !== EventSubcommands.ADD) {
       return undefined;
     }
@@ -100,16 +102,6 @@ export class EventCommandArgs {
     }
 
     return { values, lists, json };
-  }
-
-  /** The folder to use: `--dir`, else the manifest's `events.dir`, else the project's own. */
-  static dirOf(opts: { cwd: string; values: TFlagValues }): string {
-    return EventSettings.dirOf({
-      root: EventSettings.rootOf({ cwd: opts.cwd }),
-      ...(opts.values[EventFlags.DIR] === undefined
-        ? {}
-        : { dir: resolve(opts.cwd, opts.values[EventFlags.DIR]) }),
-    });
   }
 
   /**

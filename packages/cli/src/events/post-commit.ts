@@ -8,6 +8,7 @@ import { FlowState } from './flow-state.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { Fallback } from '../common/fallback.ts';
 import { GitAnswer } from '../common/git-answer.ts';
 
@@ -84,7 +85,11 @@ export class PostCommitEvent {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    const [written] = EventStore.commit({ root, events: [event], hook: true });
+    const [written] = VulzLogger.commit({
+      root,
+      source: EventSources.GIT_HOOK,
+      events: [event],
+    });
 
     return written;
   }

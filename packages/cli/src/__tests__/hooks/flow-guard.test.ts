@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog, EventStore, FlowState } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, VulzLogger } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -23,7 +23,8 @@ const project = (opts: { log?: boolean; manifest?: string } = {}): string =>
     },
   });
 const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string; at?: number }) =>
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root: opts.root,
     events: [
       EventLog.build({

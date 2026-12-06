@@ -11,13 +11,9 @@ export class SessionMark {
   static read(opts: { root: string; folder: string; actor: string }): number | undefined {
     return Fallback.of({
       read: () => {
-        if (!EventStore.exists(opts)) {
-          return undefined;
-        }
+        using store = EventStore.openRead(opts);
 
-        using store = EventStore.open({ root: opts.root, readonly: true });
-
-        return store.markRead(opts);
+        return store?.markRead(opts);
       },
       orElse: undefined,
     });
@@ -25,8 +21,11 @@ export class SessionMark {
 
   /** Writes `now` as the actor's mark and drops the marks nobody touched for `STALE_REMINDER_KEEP_MS`. Throws on failure. */
   static write(opts: { root: string; folder: string; actor: string; now: number }): void {
-    using store = EventStore.open({ root: opts.root, hook: true });
-
-    store.markWrite({ ...opts, keepMs: EventConstants.STALE_REMINDER_KEEP_MS });
+    EventStore.hooked({ root: opts.root }).markWrite({
+      ...opts,
+      ...(opts.folder === EventConstants.REMINDER_DIR
+        ? { keepMs: EventConstants.STALE_REMINDER_KEEP_MS }
+        : {}),
+    });
   }
 }

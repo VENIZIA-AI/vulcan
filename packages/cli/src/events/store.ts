@@ -1,5 +1,5 @@
 import { Database, SQLiteError } from 'bun:sqlite';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead } from './common/index.ts';
@@ -13,7 +13,6 @@ export interface IEventStoreOptions {
   readonly?: true;
   /** A hook: the short busy timeout, and no checkpoint inside the connection. */
   hook?: true;
-  busyTimeoutMs?: number;
 }
 
 /** Where a transcript was read to, written in the same transaction as the usage events it produced. */
@@ -25,9 +24,19 @@ export interface IUsageCursor {
 
 /** The error of the store; it imports nothing, so a hook that loads the store loads no package. */
 export class EventStoreError extends Error {
-  static of(opts: { message: string }): EventStoreError {
-    return new EventStoreError(opts.message);
+  static of(opts: { message: string; cause?: unknown }): EventStoreError {
+    return new EventStoreError(
+      opts.message,
+      opts.cause === undefined ? undefined : { cause: opts.cause },
+    );
   }
+}
+
+/** The one connection a hook process keeps: the file it was opened on (and its inode, so a file made anew is seen), and the store. */
+interface ISharedStore {
+  file: string;
+  inode: number;
+  store: EventStore;
 }
 
 /**
@@ -36,6 +45,10 @@ export class EventStoreError extends Error {
  * flow numbers, session marks and the usage cursor live in the same file.
  */
 export class EventStore implements Disposable {
+  private static shared: ISharedStore | undefined;
+
+  private isShared = false;
+
   private constructor(private readonly db: Database) {}
 
   /** The path of the database of a project. */
@@ -63,35 +76,57 @@ export class EventStore implements Disposable {
   }
 
   /**
-   * Commits events that were built elsewhere (the flow commands build them in pure code): sets `project`, opens the
-   * database for this one call and closes it. Throws when the project has no key or the commit cannot be made. A hook
-   * calls this and never loads the logger, so it loads no console code.
-   */
-  static commit(opts: { root: string; events: IEvent[]; hook?: true }): IEvent[] {
-    const project = EventStore.keyOf({ root: opts.root });
-    const events = opts.events.map((event): IEvent => ({ ...event, project }));
-    using store = EventStore.open({
-      root: opts.root,
-      ...(opts.hook === true ? { hook: true } : {}),
-    });
-
-    store.append({ project, events });
-
-    return events;
-  }
-
-  /**
    * Every event of a project at or after `since`, as `read` gives them; with no database there are none, and none is made.
    * Opens read-only and closes before it returns.
    */
   static readAll(opts: { root: string; since?: number; project?: string }): IEventRead {
+    using store = EventStore.openRead(opts);
+
+    return store === undefined ? { events: [], skipped: 0 } : store.read(opts);
+  }
+
+  /**
+   * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one a writer made and has not
+   * migrated (it has no tables until its first transaction commits). A reader never makes the file and never waits for it.
+   */
+  static openRead(opts: { root: string }): EventStore | undefined {
     if (!EventStore.exists(opts)) {
-      return { events: [], skipped: 0 };
+      return undefined;
     }
 
-    using store = EventStore.open({ root: opts.root, readonly: true });
+    const store = EventStore.open({ root: opts.root, readonly: true });
 
-    return store.read(opts);
+    if (store.version() < EventStoreConstants.VERSION) {
+      store.close();
+
+      return undefined;
+    }
+
+    return store;
+  }
+
+  /**
+   * The one read-write connection of a hook process: opened on first use, kept for the rest of the process, and not closed
+   * by `close`. Each close of the last connection of a database restarts its log and costs a disk sync of a few
+   * milliseconds, inside the write lock; a hook that opened and closed for every read and write would pay it again and again.
+   */
+  static hooked(opts: { root: string }): EventStore {
+    const file = EventStore.fileOf(opts);
+    const held = EventStore.shared;
+    const inode = statSync(file, { throwIfNoEntry: false })?.ino;
+
+    if (held !== undefined && held.file === file && held.inode === inode) {
+      return held.store;
+    }
+
+    held?.store.dispose();
+
+    const store = EventStore.open({ root: opts.root, hook: true });
+
+    store.isShared = true;
+    EventStore.shared = { file, inode: statSync(file).ino, store };
+
+    return store;
   }
 
   /**
@@ -113,10 +148,9 @@ export class EventStore implements Disposable {
 
     try {
       const timeout =
-        opts.busyTimeoutMs ??
-        (opts.hook === true
+        opts.hook === true
           ? EventStoreConstants.HOOK_BUSY_TIMEOUT_MS
-          : EventStoreConstants.BUSY_TIMEOUT_MS);
+          : EventStoreConstants.BUSY_TIMEOUT_MS;
 
       db.run(`PRAGMA busy_timeout = ${timeout}`);
 
@@ -137,7 +171,7 @@ export class EventStore implements Disposable {
 
       if (opts.readonly !== true) {
         if (version < EventStoreConstants.VERSION) {
-          EventStore.migrate({ db });
+          EventStore.migrate({ db, timeout });
         }
 
         if (opts.hook === true) {
@@ -159,54 +193,55 @@ export class EventStore implements Disposable {
    * `cursor` the usage position is saved in the same transaction, so a kill between the two leaves neither.
    */
   append(opts: { project: string; events: IEvent[]; cursor?: IUsageCursor }): number {
+    // Everything that does not need the database is done before the write lock is taken.
+    const lines = opts.events.flatMap((event) => {
+      const time = Date.parse(event.ts);
+
+      if (Number.isNaN(time)) {
+        return [];
+      }
+
+      // One written form of a time, so that the order of the text is the order of the moments.
+      const { id, ts: _ts, ...rest } = event;
+
+      return [
+        JSON.stringify({ id, ts: new Date(time).toISOString(), project: opts.project, ...rest }),
+      ];
+    });
     const insert = this.db.prepare(
       'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
     );
-    const all = this.db.transaction((events: IEvent[]) => {
-      const count = events.reduce((total, event) => {
-        const time = Date.parse(event.ts);
-
-        if (Number.isNaN(time)) {
-          return total;
-        }
-
-        // One written form of a time, so that the order of the text is the order of the moments.
-        const { id, ts: _ts, ...rest } = event;
-        const line = JSON.stringify({
-          id,
-          ts: new Date(time).toISOString(),
-          project: opts.project,
-          ...rest,
-        });
-
-        return total + insert.run(line).changes;
-      }, 0);
-
-      if (opts.cursor !== undefined) {
-        this.db
-          .prepare(
+    const save =
+      opts.cursor === undefined
+        ? undefined
+        : this.db.prepare(
             'INSERT INTO usage_cursor (ref, offset, message, ts) VALUES (?, ?, ?, ?) ON CONFLICT (ref) DO UPDATE SET offset = excluded.offset, message = excluded.message, ts = excluded.ts',
-          )
-          .run(
-            opts.cursor.ref,
-            opts.cursor.offset,
-            opts.cursor.message ?? null,
-            new Date().toISOString(),
           );
-      }
+    const { cursor } = opts;
+    const stamp = new Date().toISOString();
+    const all = this.db.transaction(() => {
+      const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
+
+      save?.run(cursor?.ref ?? '', cursor?.offset ?? 0, cursor?.message ?? null, stamp);
 
       return count;
     });
 
     try {
-      return all.immediate(opts.events);
+      return all.immediate();
+    } catch (error) {
+      throw EventStoreError.of({
+        message: error instanceof Error ? error.message : String(error),
+        cause: error,
+      });
     } finally {
       insert.finalize();
+      save?.finalize();
     }
   }
 
   /**
-   * Every event at or after `since` (milliseconds), oldest first, events of one moment in the order they were written;
+   * Every event at or after `since` (milliseconds), oldest first, events of one moment by id;
    * with `project` only that project's. A row that is not an event is counted and skipped.
    */
   read(opts: { since?: number; project?: string }): IEventRead {
@@ -215,12 +250,12 @@ export class EventStore implements Disposable {
       opts.project === undefined
         ? this.db
             .query<{ line: string }, [string]>(
-              'SELECT line FROM event WHERE ts >= ? ORDER BY ts, seq',
+              'SELECT line FROM event WHERE ts >= ? ORDER BY ts, id',
             )
             .all(from)
         : this.db
             .query<{ line: string }, [string, string]>(
-              'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, seq',
+              'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, id',
             )
             .all(from, opts.project);
     const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
@@ -236,28 +271,28 @@ export class EventStore implements Disposable {
    */
   flowNext(opts: { project: string; seed: number; name?: string }): string {
     const now = new Date().toISOString();
+    const project = this.db.prepare(
+      'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name',
+    );
+    const counter = this.db.prepare(
+      'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO UPDATE SET next = max(next, excluded.next)',
+    );
+    const take = this.db.query<{ number: number }, [string]>(
+      'UPDATE flow_counter SET next = next + 1 WHERE project = ? RETURNING next - 1 AS number',
+    );
+    const row = this.db.prepare(
+      'INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)',
+    );
 
     this.db.run('PRAGMA synchronous = FULL');
 
     try {
       return this.db
         .transaction(() => {
-          this.db
-            .prepare(
-              'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name',
-            )
-            .run(opts.project, opts.name ?? opts.project, now);
-          this.db
-            .prepare(
-              'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO UPDATE SET next = max(next, excluded.next)',
-            )
-            .run(opts.project, Math.max(0, opts.seed) + 1);
+          project.run(opts.project, opts.name ?? opts.project, now);
+          counter.run(opts.project, Math.max(0, opts.seed) + 1);
 
-          const taken = this.db
-            .query<{ number: number }, [string]>(
-              'UPDATE flow_counter SET next = next + 1 WHERE project = ? RETURNING next - 1 AS number',
-            )
-            .get(opts.project);
+          const taken = take.get(opts.project);
 
           if (taken === null) {
             throw EventStoreError.of({ message: `no flow counter for ${opts.project}` });
@@ -265,15 +300,17 @@ export class EventStore implements Disposable {
 
           const id = `VULZ-${opts.project}-${taken.number}`;
 
-          this.db
-            .prepare('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
-            .run(id, opts.project, taken.number, now);
+          row.run(id, opts.project, taken.number, now);
 
           return id;
         })
         .immediate();
     } finally {
       this.db.run('PRAGMA synchronous = NORMAL');
+      project.finalize();
+      counter.finalize();
+      take.finalize();
+      row.finalize();
     }
   }
 
@@ -281,7 +318,7 @@ export class EventStore implements Disposable {
   olderLines(opts: { before: number }): string[] {
     return this.db
       .query<{ line: string }, [string]>(
-        "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, seq",
+        "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, id",
       )
       .all(new Date(opts.before).toISOString())
       .map((row) => row.line);
@@ -307,18 +344,27 @@ export class EventStore implements Disposable {
     );
   }
 
-  /** Records the mark and drops those older than `keepMs`, in one transaction. */
-  markWrite(opts: { folder: string; actor: string; now: number; keepMs: number }): void {
-    this.db
-      .transaction(() => {
-        this.db
-          .prepare(
-            'INSERT INTO session_mark (folder, actor, at_ms) VALUES (?, ?, ?) ON CONFLICT (folder, actor) DO UPDATE SET at_ms = excluded.at_ms',
-          )
-          .run(opts.folder, opts.actor, opts.now);
-        this.db.prepare('DELETE FROM session_mark WHERE at_ms < ?').run(opts.now - opts.keepMs);
-      })
-      .immediate();
+  /** Records the mark; with `keepMs` it also drops the marks older than that, in the same transaction. */
+  markWrite(opts: { folder: string; actor: string; now: number; keepMs?: number }): void {
+    const write = this.db.prepare(
+      'INSERT INTO session_mark (folder, actor, at_ms) VALUES (?, ?, ?) ON CONFLICT (folder, actor) DO UPDATE SET at_ms = excluded.at_ms',
+    );
+    const prune =
+      opts.keepMs === undefined
+        ? undefined
+        : this.db.prepare('DELETE FROM session_mark WHERE at_ms < ?');
+
+    try {
+      this.db
+        .transaction(() => {
+          write.run(opts.folder, opts.actor, opts.now);
+          prune?.run(opts.now - (opts.keepMs ?? 0));
+        })
+        .immediate();
+    } finally {
+      write.finalize();
+      prune?.finalize();
+    }
   }
 
   /** Where the transcript `ref` was read to; none means it was never read. */
@@ -334,7 +380,19 @@ export class EventStore implements Disposable {
       : { offset: row.offset, ...(row.message === null ? {} : { message: row.message }) };
   }
 
+  /** The schema version of the file: 0 for one no writer has migrated yet. */
+  version(): number {
+    return EventStore.versionOf({ db: this.db });
+  }
+
+  /** Closes the connection, unless it is the one a hook process keeps (`hooked`). */
   close(): void {
+    if (!this.isShared) {
+      this.db.close();
+    }
+  }
+
+  private dispose(): void {
     this.db.close();
   }
 
@@ -342,12 +400,12 @@ export class EventStore implements Disposable {
     this.close();
   }
 
-  private static migrate(opts: { db: Database }): void {
-    const { db } = opts;
+  private static migrate(opts: { db: Database; timeout: number }): void {
+    const { db, timeout } = opts;
 
     // Both are settings of the file, and the first only takes while the file is empty.
-    EventStore.whenFree({ run: () => db.run('PRAGMA auto_vacuum = INCREMENTAL') });
-    EventStore.whenFree({ run: () => db.run('PRAGMA journal_mode = WAL') });
+    EventStore.whenFree({ run: () => db.run('PRAGMA auto_vacuum = INCREMENTAL'), timeout });
+    EventStore.whenFree({ run: () => db.run('PRAGMA journal_mode = WAL'), timeout });
 
     // The version is read again under the write lock: another process may have migrated meanwhile.
     db.transaction(() => {
@@ -376,8 +434,8 @@ export class EventStore implements Disposable {
   }
 
   /** Runs a statement that SQLite refuses at once, without waiting, while another process holds the file. */
-  private static whenFree(opts: { run: () => void }): void {
-    const until = Date.now() + EventStoreConstants.BUSY_TIMEOUT_MS;
+  private static whenFree(opts: { run: () => void; timeout: number }): void {
+    const until = Date.now() + opts.timeout;
 
     for (;;) {
       try {

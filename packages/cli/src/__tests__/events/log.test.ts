@@ -14,6 +14,7 @@ import {
   EventSettings,
   EventStore,
   EventText,
+  VulzLogger,
 } from '../../events/index.ts';
 import { git } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -691,7 +692,7 @@ describe('EventLog', () => {
 
     expect(EventStore.exists({ root })).toBe(false);
 
-    const [written] = EventStore.commit({ root, events: [event] });
+    const [written] = VulzLogger.commit({ source: 'cli', root, events: [event] });
 
     expect(written).toEqual({ ...event, project: 'ACME' });
     expect(EventStore.exists({ root })).toBe(true);
@@ -712,7 +713,7 @@ describe('EventLog', () => {
     const root = createProject({ files: {} });
     const event = EventLog.build({ type: 'pr', summary: 'x', actor: 'a', source: 'cli', now: NOW });
 
-    expect(() => EventStore.commit({ root, events: [event] })).toThrow();
+    expect(() => VulzLogger.commit({ source: 'cli', root, events: [event] })).toThrow();
     expect(EventStore.exists({ root })).toBe(false);
   });
 
@@ -728,7 +729,7 @@ describe('EventLog', () => {
       });
 
     for (const event of [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')]) {
-      EventStore.commit({ root, events: [event] });
+      VulzLogger.commit({ source: 'cli', root, events: [event] });
     }
 
     // An event two days back, then rows the database accepts (an id, a time, a type, an actor, a project) that are not an event:
@@ -741,7 +742,7 @@ describe('EventLog', () => {
       now: NOW - 2 * 86_400_000,
     });
 
-    EventStore.commit({ root, events: [old] });
+    VulzLogger.commit({ source: 'cli', root, events: [old] });
 
     const db = new Database(EventStore.fileOf({ root }));
     const bad = [

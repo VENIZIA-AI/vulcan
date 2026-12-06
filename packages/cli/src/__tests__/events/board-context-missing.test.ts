@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { cpSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, EventStore } from '../../events/index.ts';
+import { EventLog, VulzLogger } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
@@ -29,7 +29,8 @@ const copied = (): string => {
   // The copy sits outside node_modules, so the packages its sources import are found through this link.
   symlinkSync(join(PACKAGE, 'node_modules'), join(root, 'copy', 'node_modules'));
 
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root,
     events: [
       EventLog.build({

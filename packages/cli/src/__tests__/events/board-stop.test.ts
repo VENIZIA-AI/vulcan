@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GitActivity } from '../../hooks/git-activity.ts';
 import type { TGitActivity } from '../../events/index.ts';
-import { BoardStop, EventHook, EventLog, EventStore, FlowState } from '../../events/index.ts';
+import {
+  BoardStop,
+  EventHook,
+  EventLog,
+  EventStore,
+  FlowState,
+  VulzLogger,
+} from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
 import { EventConstants } from '../../events/common/index.ts';
@@ -32,7 +39,7 @@ const project = (opts: { log?: boolean } = {}): string =>
   });
 
 const write = (opts: { root: string; event: IEvent }): void => {
-  EventStore.commit({ root: opts.root, events: [opts.event] });
+  VulzLogger.commit({ source: 'cli', root: opts.root, events: [opts.event] });
 };
 
 /** Every mark row of the project, as the database holds it; none when it has no database. */

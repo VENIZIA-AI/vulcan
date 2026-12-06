@@ -95,7 +95,7 @@ export class EventStoreConstants {
        seq INTEGER PRIMARY KEY AUTOINCREMENT,
        line TEXT NOT NULL CHECK (json_type(line) = 'object' AND json_type(line, '$.id') = 'text'
          AND length(json_extract(line, '$.id')) BETWEEN 8 AND 64
-         AND length(CAST(line AS BLOB)) <= 65536
+         AND length(CAST(line AS BLOB)) <= ${EventStoreConstants.MAX_LINE_BYTES}
          AND json_extract(line, '$.id') NOT GLOB '*[^A-Za-z0-9-]*'),
        id TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.id')) VIRTUAL,
        ts TEXT NOT NULL GENERATED ALWAYS AS (json_extract(line, '$.ts')) VIRTUAL,
@@ -314,6 +314,8 @@ export class EventConstants {
   static readonly REDACT_SCAN = { factor: 4, min: 1024 };
   /** A flow is named `VULZ-<key>-<number>`; the older `F-<number>` is still read and shows as the new form. */
   static readonly FLOW_PREFIX = 'VULZ';
+  /** A source that ends so is a hook: it keeps one connection and waits at most a second for a lock. */
+  static readonly HOOK_SOURCE_SUFFIX = '-hook';
   static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-\\d+|F-\\d+';
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);

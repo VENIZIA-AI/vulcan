@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { EventLog, EventStore, FlowState, FlowSteps } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -144,7 +144,7 @@ describe('a statement with a time out of range may refuse a commit, never open o
       throw new Error('the line was not read');
     }
 
-    EventStore.commit({ root, events: [bad] });
+    VulzLogger.commit({ source: 'cli', root, events: [bad] });
     expect(run('--title', 'New')).toBe(0);
     expect(saidOf()).toEqual({ state: 'waiting', by: 'a', at: BEFORE_RANGE });
     expect(run('doing')).toBe(0);

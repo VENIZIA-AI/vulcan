@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog, EventStore, FlowState, PromptContext } from '../../events/index.ts';
+import { EventLog, EventStore, FlowState, PromptContext, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
@@ -30,7 +30,8 @@ const project = (
     },
   });
 
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root,
     events: [
       EventLog.build({
@@ -120,7 +121,8 @@ describe('the prompt context block', () => {
 
     const over = project();
 
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root: over,
       events: [
         EventLog.build({
@@ -166,7 +168,8 @@ describe('the prompt context block', () => {
     const root = project();
     const hostile = "VULZ-ACME-1'; touch pwned; echo '";
 
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         {

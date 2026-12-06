@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, FlowState, FlowStateRules, FlowStates, EventStore } from '../../events/index.ts';
+import { EventLog, FlowState, FlowStateRules, FlowStates, VulzLogger } from '../../events/index.ts';
 import type { TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -32,7 +32,8 @@ const add = (opts: {
 }) => {
   const now = Date.now() - (opts.ago ?? 60_000);
 
-  EventStore.commit({
+  VulzLogger.commit({
+    source: 'cli',
     root: opts.root,
     events: [
       EventLog.build({

@@ -54,7 +54,7 @@ export class FlowId {
    * The next id for `key`, from the counter in `vulz.db`. The counter starts above the highest number an older vulcan left:
    * the highest claim `.flow-ids/<key>-<n>` (read every time, because a guard pinned to an older release still makes
    * claims and nothing else tells the counter) and, when the project has no counter yet, the highest flow number in the old
-   * day files (`seedOf`). The number is claimed with `wx` too, for that same guard; a claim that exists is skipped.
+   * day files. The number is claimed with `wx` too, for that same guard; a claim that exists is skipped.
    */
   static next(opts: { root: string; key: string }): string {
     using store = EventStore.open({ root: opts.root });
@@ -80,19 +80,8 @@ export class FlowId {
     }
   }
 
-  /**
-   * The number the counter of a project must start above: the larger of the highest claim and the highest flow number in the
-   * old day files. Read-only; the claims alone are not complete, so the day files are read too.
-   */
-  static seedOf(opts: { root: string; key: string }): number {
-    return Math.max(
-      FlowId.claimedMax({ claims: FlowId.claimsOf(opts), key: opts.key }),
-      FlowId.loggedMax(opts),
-    );
-  }
-
   private static claimsOf(opts: { root: string }): string {
-    const claims = join(opts.root, '.agents', 'local', 'events', EventConstants.FLOW_CLAIM_DIR);
+    const claims = join(opts.root, EventConstants.DEFAULT_DIRECTORY, EventConstants.FLOW_CLAIM_DIR);
 
     mkdirSync(claims, { recursive: true });
 
@@ -110,7 +99,7 @@ export class FlowId {
 
   /** The highest `"flowId":"VULZ-<key>-<n>"` (or an older `F-<n>`) in the day files, found by a pattern and not by parsing. */
   private static loggedMax(opts: { root: string; key: string }): number {
-    const dir = join(opts.root, '.agents', 'local', 'events');
+    const dir = join(opts.root, EventConstants.DEFAULT_DIRECTORY);
 
     if (!existsSync(dir)) {
       return 0;

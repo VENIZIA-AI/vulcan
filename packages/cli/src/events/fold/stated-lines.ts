@@ -144,11 +144,11 @@ export class StatedLines {
     /** Ids of lines to leave out. */
     skip?: Set<string>;
   }): { events: IEvent[]; skipped: number; count: number } {
-    if (!EventStore.exists(opts)) {
+    using store = EventStore.openRead(opts);
+
+    if (store === undefined) {
       return { events: [], skipped: 0, count: 0 };
     }
-
-    using store = EventStore.open({ root: opts.root, readonly: true });
 
     const read = store.read({ since: opts.since });
     const recent = read.events.filter((event) => opts.skip?.has(event.id) !== true);

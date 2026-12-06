@@ -7,6 +7,7 @@ import {
   FlowStateRules,
   FlowStates,
   FlowSteps,
+  VulzLogger,
 } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -127,7 +128,8 @@ describe('vulcan flow set: the stated state', () => {
     const id = open(root);
 
     set(root, id, 'doing');
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         EventLog.build({

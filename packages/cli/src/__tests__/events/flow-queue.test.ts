@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { FlowFold } from '../../events/fold/fold.ts';
-import { EventLog, EventStore, FlowOrder } from '../../events/index.ts';
+import { EventLog, EventStore, FlowOrder, VulzLogger } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -143,7 +143,8 @@ describe('the work order is one list', () => {
             // A line stamped before ours, from a session that moved A behind C while we were reading.
             const ours = queues(root).at(-1);
 
-            EventStore.commit({
+            VulzLogger.commit({
+              source: 'cli',
               root,
               events: [
                 EventLog.build({

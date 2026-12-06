@@ -14,6 +14,7 @@ import { EventLog } from './log.ts';
 import { SessionMark } from './session-mark.ts';
 import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
 import { EventText } from './text.ts';
 
 const text = (opts: { value: unknown }): string =>
@@ -247,7 +248,11 @@ export class EventHook {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    const [written] = EventStore.commit({ root: opts.root, events: [event], hook: true });
+    const [written] = VulzLogger.commit({
+      root: opts.root,
+      source: EventSources.CLAUDE_HOOK,
+      events: [event],
+    });
 
     return written;
   }
@@ -328,7 +333,11 @@ export class EventHook {
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
 
-    const [written] = EventStore.commit({ root: opts.root, events: [event], hook: true });
+    const [written] = VulzLogger.commit({
+      root: opts.root,
+      source: EventSources.CLAUDE_HOOK,
+      events: [event],
+    });
 
     return written;
   }

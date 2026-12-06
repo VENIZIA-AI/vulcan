@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, EventStore } from '../../events/index.ts';
+import { EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -36,7 +36,8 @@ const project = (
   });
 
   if (opts.flows !== undefined) {
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: opts.flows.map((id) =>
         EventLog.build({
@@ -177,7 +178,7 @@ describe('vulcan event add', () => {
       }).code,
     ).toBe(0);
     expect(JSON.parse(lines({ root })[0] ?? '')).toMatchObject({
-      flowId: 'F-2',
+      flowId: 'VULZ-ACME-2',
       actor: 'someone',
     });
   });
@@ -335,7 +336,8 @@ describe('vulcan event tail', () => {
       [-2000, 'pr', 'second'],
       [-5000, 'commit', 'first'],
     ] as const) {
-      EventStore.commit({
+      VulzLogger.commit({
+        source: 'cli',
         root,
         events: [
           EventLog.build({
@@ -359,8 +361,8 @@ describe('vulcan event tail', () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(out).toHaveLength(2);
-    expect(out[0]).toMatch(/^\S+Z commit {8}a-1 F-1 first$/);
-    expect(out[1]).toMatch(/^\S+Z pr {12}a-1 F-1 second$/);
+    expect(out[0]).toMatch(/^\S+Z commit {8}a-1 VULZ-ACME-1 first$/);
+    expect(out[1]).toMatch(/^\S+Z pr {12}a-1 VULZ-ACME-1 second$/);
   });
 
   test('--since reaches back, --json prints the lines as written', () => {

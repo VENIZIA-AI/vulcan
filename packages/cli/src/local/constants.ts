@@ -55,6 +55,7 @@ export class LocalConstants {
     // The event store (SQLite in WAL mode keeps the two side files while it is open).
     'vulz.db',
     'vulz.db-wal',
+    'vulz.db-journal',
     'vulz.db-shm',
     '.gitkeep',
   ]);

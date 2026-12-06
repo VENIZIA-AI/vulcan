@@ -261,7 +261,7 @@ describe('the hook stays light', () => {
       .map((file) => file.slice(SRC.length + 1))
       .filter((file) => !file.startsWith('events/'));
 
-    // bun:sqlite is the store's one runtime module. common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
+    // bun:sqlite is the store's one runtime module, and node:module is for the logger's lazy require of winston. common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
     // JsonValue.parse answers a JSON text that does not parse: none imports anything, so the hook still loads no package.
     expect(outside.sort()).toEqual([
       'common/fallback.ts',
@@ -269,7 +269,13 @@ describe('the hook stays light', () => {
       'common/record.ts',
       'common/types.ts',
     ]);
-    expect([...packages].sort()).toEqual(['bun:sqlite', 'node:fs', 'node:os', 'node:path']);
+    expect([...packages].sort()).toEqual([
+      'bun:sqlite',
+      'node:fs',
+      'node:module',
+      'node:os',
+      'node:path',
+    ]);
   });
 
   test('the event command reaches atlas through no static import', () => {

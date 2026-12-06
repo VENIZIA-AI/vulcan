@@ -56,11 +56,11 @@ describe('two real moves, the second made while the first is about to write', ()
   const both = (root: string, clock: () => number) => {
     let ids = 0;
     let other: TFlowOrder | undefined;
-    const append = EventStore.commit.bind(VulzLogger);
+    const append = VulzLogger.commit.bind(VulzLogger);
     const spies = [
       spyOn(Date, 'now').mockImplementation(clock),
       spyOn(EventLog, 'newId').mockImplementation(() => `id-${String(++ids).padStart(6, '0')}`),
-      spyOn(EventStore, 'commit').mockImplementation((opts) => {
+      spyOn(VulzLogger, 'commit').mockImplementation((opts) => {
         if (other === undefined) {
           other = { ok: false, message: 'running' };
           other = move(root, B, '--end');
@@ -102,7 +102,8 @@ describe('two real moves, the second made while the first is about to write', ()
     const root = project();
     const now = Date.now() + 1000;
 
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         EventLog.build({
@@ -205,7 +206,8 @@ describe('what a refusal and an overlap say', () => {
     const root = project();
 
     run(root, 'flow', 'set', A, 'done');
-    EventStore.commit({
+    VulzLogger.commit({
+      source: 'cli',
       root,
       events: [
         EventLog.build({
@@ -230,7 +232,7 @@ describe('what a refusal and an overlap say', () => {
 
   /** A change of `A` with another line of it appended just before this one; returns what was said. */
   const overlapped = async (root: string, ...args: string[]): Promise<string> => {
-    const append = EventStore.commit.bind(VulzLogger);
+    const append = VulzLogger.commit.bind(VulzLogger);
     const said: string[] = [];
     let isFirst = true;
     const spies = [
@@ -240,11 +242,12 @@ describe('what a refusal and an overlap say', () => {
         return true;
       }),
       spyOn(process.stdout, 'write').mockImplementation(() => true),
-      spyOn(EventStore, 'commit').mockImplementation((opts) => {
+      spyOn(VulzLogger, 'commit').mockImplementation((opts) => {
         if (isFirst) {
           isFirst = false;
           append({
             root: opts.root,
+            source: 'cli',
             events: [
               EventLog.build({
                 type: 'flow',
