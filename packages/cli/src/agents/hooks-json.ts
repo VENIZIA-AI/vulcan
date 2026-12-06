@@ -8,8 +8,18 @@ import { HooksFolder } from './hooks-folder.ts';
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
 export const GUARD_HOOK_NAME = 'vulcan-guards';
 
-/** The Antigravity tools the guards cover, as a matcher (a regular expression over the tool name). */
-const GUARD_MATCHER = 'run_command|write_to_file|replace_file_content|multi_replace_file_content';
+/**
+ * The Antigravity tools the guards cover, as a matcher (a regular expression over the tool name). `write_file` and `edit_file` are the
+ * file tools of agy 1.5.25 (their path is `args.Path`); the other three are the names of the 1.4 builds, kept for them.
+ */
+const GUARD_MATCHER =
+  'run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content';
+
+/**
+ * The events whose hooks Antigravity reads as a flat list of command hooks, not as matcher groups: a group there makes agy
+ * ignore the whole hooks file without a word (seen on agy 1.5.25: "SessionStart[0]: command hook must specify 'command'").
+ */
+const FLAT_EVENTS: ReadonlySet<string> = new Set(['SessionStart', 'Stop']);
 
 const ASK_ON_CRASH = JSON.stringify({
   decision: 'ask',
@@ -101,7 +111,31 @@ const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
   }
 };
 
-type THooksMerge = { ok: true; changed: boolean; text: string } | { ok: false; reason: string };
+/** Why Antigravity would ignore the whole file, one line per bad entry; empty when every entry it reads is well formed. */
+const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: string }): string[] =>
+  Object.entries(opts.hooks).flatMap(([name, events]) => {
+    if (name === opts.skip || !RecordValue.isRecord(events)) {
+      return [];
+    }
+
+    return [...FLAT_EVENTS].flatMap((event) => {
+      const items = events[event];
+
+      return Array.isArray(items)
+        ? items.flatMap((item, index) =>
+            RecordValue.isRecord(item) && typeof item.command === 'string' && item.command !== ''
+              ? []
+              : [
+                  `invalid hook "${name}": ${event}[${index}]: command hook must specify 'command' (${event} is a flat list of command hooks, not a matcher group)`,
+                ],
+          )
+        : [];
+    });
+  });
+
+type THooksMerge =
+  | { ok: true; changed: boolean; text: string; problems: string[] }
+  | { ok: false; reason: string };
 
 export class GuardHook {
   /** The hooks file with VULCAN's entry in it, every other hook as the user wrote it. */
@@ -112,14 +146,29 @@ export class GuardHook {
       return parsed;
     }
 
+    // Our entry is written whatever else the file holds, so it works the moment the owner mends the entry that makes agy ignore the file.
+    const problems = problemsOf({ hooks: parsed.hooks, skip: GUARD_HOOK_NAME });
     const entry = guardEntry({ hooksFolder: opts.hooksFolder });
     const changed = JSON.stringify(parsed.hooks[GUARD_HOOK_NAME]) !== JSON.stringify(entry);
 
     return {
       ok: true,
       changed,
+      problems,
       text: `${JSON.stringify({ ...parsed.hooks, [GUARD_HOOK_NAME]: entry }, null, 2)}\n`,
     };
+  }
+
+  /**
+   * What makes Antigravity ignore a hooks file that holds VULCAN's entry, per entry: a `SessionStart` or `Stop` item that is not a command
+   * hook with a command. Only what was seen in a real run is checked. Empty for a file that is not JSON or has no entry of ours.
+   */
+  static problems(opts: { text: string }): string[] {
+    const parsed = parseHooks({ text: opts.text });
+
+    return parsed.ok && Object.hasOwn(parsed.hooks, GUARD_HOOK_NAME)
+      ? problemsOf({ hooks: parsed.hooks })
+      : [];
   }
 
   /** The hooks file without VULCAN's entry; `text` is undefined when nothing else was in it. */

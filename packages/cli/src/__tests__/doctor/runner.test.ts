@@ -614,6 +614,56 @@ describe('doctor: apps', () => {
   });
 });
 
+describe('doctor: agent-hooks', () => {
+  const hooks = (opts: {
+    value: Record<string, unknown>;
+    agents?: string[];
+  }): Record<string, string> => ({
+    ...CONFORMANT,
+    '.agents/local/profile.json': LocalChoice.render({
+      agents: opts.agents ?? ['claude', 'antigravity'],
+    }),
+    '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
+  });
+
+  const found = async (files: Record<string, string>) => {
+    const result = await DoctorRunner.runChecks({ root: createSyncedProject({ files }) });
+
+    return result.filter((violation) => violation.check === DoctorChecks.AGENT_HOOKS);
+  };
+
+  const COMMAND = { type: 'command', command: 'true' };
+
+  test('a SessionStart written as a matcher group, which makes agy ignore the whole file, is a violation naming it', async () => {
+    const result = await found(
+      hooks({ value: { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } } }),
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.file).toBe('.agents/hooks.json');
+    expect(result[0]?.message).toContain('my-start');
+    expect(result[0]?.message).toContain('SessionStart[0]');
+    expect(result[0]?.message).toContain('VULCAN guards do not run');
+  });
+
+  test('a flat SessionStart and Stop, a file that is not there and an empty object are clean', async () => {
+    const flat = await found(
+      hooks({ value: { ok: { SessionStart: [COMMAND], Stop: [COMMAND] } } }),
+    );
+    const none = await found(CONFORMANT);
+    const empty = await found(hooks({ value: {} }));
+
+    expect([flat, none, empty]).toEqual([[], [], []]);
+  });
+
+  test('a project that does not use Antigravity is not told about its hooks file', async () => {
+    const bad = { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } };
+
+    const result2 = await found(hooks({ value: bad, agents: ['claude'] }));
+    expect(result2).toEqual([]);
+  });
+});
+
 describe('doctor: agents', () => {
   test('a broken local choice file is a violation that says how to fix it', async () => {
     const root = createSyncedProject({

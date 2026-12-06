@@ -25,9 +25,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
-/** The Antigravity tools a guard covers, as the tool of the Claude guards. */
+/**
+ * The Antigravity tools a guard covers, as the tool of the Claude guards. `write_file` and `edit_file` are the file tools of agy 1.5.25
+ * (path in `args.Path`); the other three are the names of the 1.4 builds (path in `args.TargetFile`).
+ */
 const TOOLS = new Map([
   ['run_command', 'bash'],
+  ['write_file', 'write'],
+  ['edit_file', 'edit'],
   ['write_to_file', 'write'],
   ['replace_file_content', 'edit'],
   ['multi_replace_file_content', 'edit'],
@@ -51,20 +56,29 @@ const tool = toolName === undefined ? undefined : TOOLS.get(toolName);
 const workspaces =
   isRecord(parsed) && Array.isArray(parsed.workspacePaths) ? parsed.workspacePaths : [];
 
-if (tool === undefined || !isRecord(args)) {
+if (tool === undefined) {
   answer({ decision: 'allow' });
 } else {
   const { GuardVerdict } = await import('../extensions/vulcan-guards.ts');
-  const command = textOf(args.CommandLine);
-  const path = textOf(args.TargetFile);
-  const verdict = GuardVerdict.verdictOf({
-    toolName: tool,
-    input: Object.fromEntries([
-      ['command', command],
-      ['path', path],
-    ]),
-    cwd: textOf(args.Cwd) ?? textOf(workspaces[0]) ?? process.cwd(),
-  });
+  // A covered tool whose command or path cannot be read (a renamed field is how the 1.4 to 1.5 change became a silent bypass) asks.
+  const given = isRecord(args) ? args : {};
+  const command = textOf(given.CommandLine);
+  const path = textOf(given.Path) ?? textOf(given.TargetFile);
+  const cwd = textOf(given.Cwd) ?? textOf(workspaces[0]) ?? process.cwd();
+  const verdict =
+    (tool === 'bash' ? command : path) === undefined
+      ? GuardVerdict.unreadableOf({
+          cwd,
+          what: `the ${tool === 'bash' ? 'command' : 'path'} of ${toolName}`,
+        })
+      : GuardVerdict.verdictOf({
+          toolName: tool,
+          input: Object.fromEntries([
+            ['command', command],
+            ['path', path],
+          ]),
+          cwd,
+        });
 
   answer({ decision: verdict.kind, reason: verdict.reason === '' ? undefined : verdict.reason });
 }

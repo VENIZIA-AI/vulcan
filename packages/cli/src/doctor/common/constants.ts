@@ -28,6 +28,8 @@ export class DoctorChecks {
   static readonly SCAFFOLD = 'scaffold';
   /** Layout folders are workspaces and every package lives in a listed folder; a miss is an error. */
   static readonly APPS = 'apps';
+  /** The Antigravity hooks file, in a project that uses Antigravity and has our entry in it, holding another entry agy cannot read: agy ignores the whole file, the guards with it; an error. */
+  static readonly AGENT_HOOKS = 'agent-hooks';
   /** The stored agents file must parse and name known agents (an error); a stale Atlas block in AGENTS.md is a note. */
   static readonly AGENTS = 'agents';
   /** The .mcp.json atlas entry, its git visibility and the Claude settings that enable atlas; a warning. */

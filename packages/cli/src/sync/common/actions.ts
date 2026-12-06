@@ -18,9 +18,15 @@ export class SyncActions {
   }
 
   /** Writes `content`, making its folder first; `existing` (undefined: no file) decides created or replaced. */
-  static write(opts: { path: string; existing: string | undefined; content: string }): ISyncAction {
+  static write(opts: {
+    path: string;
+    existing: string | undefined;
+    content: string;
+    note?: string;
+  }): ISyncAction {
     return {
       path: opts.path,
+      ...(opts.note === undefined ? {} : { note: opts.note }),
       status: opts.existing === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
       apply: () => {
         mkdirSync(dirname(opts.path), { recursive: true });

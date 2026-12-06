@@ -196,8 +196,21 @@ export class AgentFiles {
       ];
     }
 
+    // A hooks file agy ignores whole is still written (the entry works once the owner mends the other one) and says why it does not run yet.
+    const note =
+      merged.problems.length === 0
+        ? undefined
+        : `agy ignores this whole file until it is mended: ${merged.problems.join('; ')}`;
+
     if (!merged.changed) {
-      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
+      return [
+        {
+          path,
+          status: SyncStatuses.UNCHANGED,
+          apply: SyncActions.noChange,
+          ...(note === undefined ? {} : { note }),
+        },
+      ];
     }
 
     if (
@@ -212,7 +225,14 @@ export class AgentFiles {
       ];
     }
 
-    return [SyncActions.write({ path, existing: text, content: merged.text })];
+    return [
+      SyncActions.write({
+        path,
+        existing: text,
+        content: merged.text,
+        ...(note === undefined ? {} : { note }),
+      }),
+    ];
   }
 
   private static planAgentGuards(opts: {

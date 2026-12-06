@@ -306,6 +306,18 @@ export interface IVerdict {
 
 export class GuardVerdict {
   /**
+   * The answer for a covered tool whose command or path could not be read, so nothing was checked: ask, or deny where every ask is held.
+   */
+  static unreadableOf(opts: { cwd: string; what: string }): IVerdict {
+    const root = rootOf({ cwd: opts.cwd });
+    const reason = `VULCAN guard could not read ${opts.what}, so this call was not checked (the tool's arguments may have changed). Confirm only if the owner asked for exactly this.`;
+
+    return isHeldIn({ root })
+      ? { kind: Verdicts.DENY, reason: `${reason}\n\n${HELD_ASK}` }
+      : { kind: Verdicts.ASK, reason };
+  }
+
+  /**
    * What the guards say about one tool call: `deny` (blocked), `ask` (the owner decides; one reason holds every
    * guard that asked) or `allow`. Exported so a host that is not an extension (Antigravity's hook command) can
    * use the same policy.
