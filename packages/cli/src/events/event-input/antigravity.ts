@@ -1,5 +1,6 @@
 import { dirname } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
+import { AntigravityTools } from '../../hooks/guard-tools.ts';
 import { ClaudeHookEvents } from '../common/index.ts';
 import type { IEventInput } from './types.ts';
 import { WireRecord } from './wire.ts';
@@ -10,15 +11,12 @@ const SUBAGENT_ID = /"conversationId":\s*"([0-9a-f-]{36})"/;
 const text = (opts: { value: unknown }): string =>
   typeof opts.value === 'string' ? opts.value : '';
 
-/** Antigravity's tool, as the Claude tool and the field names `EventHook` reads. */
-const TOOLS = new Map<string, { tool: string; fields: Record<string, string> }>([
-  ['run_command', { tool: 'Bash', fields: { CommandLine: 'command' } }],
-  ['write_file', { tool: 'Write', fields: { Path: 'file_path' } }],
-  ['edit_file', { tool: 'Edit', fields: { Path: 'file_path' } }],
-  [
-    'send_message',
-    { tool: ClaudeHookEvents.SEND_MESSAGE_TOOL, fields: { Message: 'message', Recipient: 'to' } },
-  ],
+/** The Claude field each of an agy tool's arguments becomes, per Claude tool. */
+const FIELDS = new Map<string, Record<string, string>>([
+  [ClaudeHookEvents.BASH_TOOL, { CommandLine: 'command' }],
+  ['Write', { Path: 'file_path', TargetFile: 'file_path' }],
+  ['Edit', { Path: 'file_path', TargetFile: 'file_path' }],
+  [ClaudeHookEvents.SEND_MESSAGE_TOOL, { Message: 'message', Recipient: 'to' }],
 ]);
 
 /**
@@ -65,7 +63,7 @@ export class AntigravityEvent {
       return { ...base, input: undefined };
     }
 
-    if (call.name === 'invoke_subagent') {
+    if (call.name === AntigravityTools.INVOKE_SUBAGENT) {
       const id = SUBAGENT_ID.exec(text({ value: payload.result }))?.[1];
       const role = text({ value: args.Role });
 
@@ -81,9 +79,14 @@ export class AntigravityEvent {
       };
     }
 
-    const mapped = TOOLS.get(text({ value: call.name }));
+    const callName = text({ value: call.name });
+    const tool =
+      callName === AntigravityTools.SEND_MESSAGE
+        ? ClaudeHookEvents.SEND_MESSAGE_TOOL
+        : AntigravityTools.COVERED.get(callName);
+    const fields = tool === undefined ? undefined : FIELDS.get(tool);
 
-    if (mapped === undefined) {
+    if (tool === undefined || fields === undefined) {
       return { ...base, input: undefined };
     }
 
@@ -93,9 +96,9 @@ export class AntigravityEvent {
         hookEventName: ClaudeHookEvents.POST_TOOL_USE,
         sessionId: session,
         cwd,
-        toolName: mapped.tool,
+        toolName: tool,
         toolInput: Object.fromEntries(
-          Object.entries(mapped.fields).flatMap(([from, to]) =>
+          Object.entries(fields).flatMap(([from, to]) =>
             text({ value: args[from] }) === '' ? [] : [[to, args[from]]],
           ),
         ),

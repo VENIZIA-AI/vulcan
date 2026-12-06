@@ -1,3 +1,4 @@
+import { AntigravityTools } from '../hooks/guard-tools.ts';
 import { RecordValue } from '../common/record.ts';
 import { LoaderEnvironment } from '../hooks/loader-environment.ts';
 import { RemoveOutcomes } from './common/index.ts';
@@ -7,6 +8,12 @@ import { HooksFolder } from './hooks-folder.ts';
 
 /** The key of VULCAN's entry in Antigravity's hooks file: the file maps a hook name to its events. */
 export const GUARD_HOOK_NAME = 'vulcan-guards';
+/** The key of the entry that logs events and adds the board line (only with `events.hooks.use`): another key, so the guard entry is untouched by it. */
+export const EVENTS_HOOK_NAME = 'vulcan-events';
+/** Both keys VULCAN writes: a hooks file is checked, and cleaned, for each. */
+const OWN_KEYS: readonly string[] = [GUARD_HOOK_NAME, EVENTS_HOOK_NAME];
+/** The shell a hook of this entry runs: fail open, since a missing package or bun must never hold the agent. */
+const EVENT_TIMEOUT = 5;
 
 /**
  * Every Antigravity tool reaches the guards: a tool they have not seen asks (`AntigravityTools`), so a renamed or new tool is never silently open.
@@ -88,6 +95,34 @@ const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, u
   ],
 });
 
+/** An events hook command: the script of the installed package with `antigravity` as its agent; a missing package or bun runs nothing and passes. */
+const eventCommand = (opts: { script: string; hooksFolder: string | undefined }): string =>
+  HooksFolder.rewrite({
+    text: [
+      LoaderEnvironment.shellUnset(),
+      `f="$PWD/../node_modules/@venizia/vulcan/base/hooks/${opts.script}";`,
+      'if [ -f "$f" ] && command -v bun >/dev/null 2>&1; then bun --no-env-file --config=/dev/null "$f" antigravity; fi; exit 0',
+    ].join(' '),
+    hooksFolder: opts.hooksFolder,
+  });
+
+/**
+ * What the events entry holds: `SessionStart` (a flat list of command hooks, as agy reads it) logs the start and adds the board line, and `PostToolUse`
+ * (a matcher group) logs a message, a child agent and the shell and file tools. `UserPromptSubmit`, `Stop` and the subagent events never fire in print mode, so none is wired.
+ */
+const eventsEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
+  const hook = (script: string): Record<string, unknown> => ({
+    type: 'command',
+    command: eventCommand({ script, hooksFolder: opts.hooksFolder }),
+    timeout: EVENT_TIMEOUT,
+  });
+
+  return {
+    SessionStart: [hook('event.ts'), hook('board-context.ts')],
+    PostToolUse: [{ matcher: AntigravityTools.EVENT_TOOLS.join('|'), hooks: [hook('event.ts')] }],
+  };
+};
+
 type TParsedHooks = { ok: true; hooks: Record<string, unknown> } | { ok: false; reason: string };
 
 const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
@@ -110,9 +145,9 @@ const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
 };
 
 /** Why Antigravity would ignore the whole file, one line per bad entry; empty when every entry it reads is well formed. */
-const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: string }): string[] =>
+const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly string[] }): string[] =>
   Object.entries(opts.hooks).flatMap(([name, events]) => {
-    if (name === opts.skip || !RecordValue.isRecord(events)) {
+    if (opts.skip?.includes(name) === true || !RecordValue.isRecord(events)) {
       return [];
     }
 
@@ -137,7 +172,12 @@ type THooksMerge =
 
 export class GuardHook {
   /** The hooks file with VULCAN's entry in it, every other hook as the user wrote it. */
-  static merge(opts: { text: string | undefined; hooksFolder?: string | undefined }): THooksMerge {
+  static merge(opts: {
+    text: string | undefined;
+    hooksFolder?: string | undefined;
+    /** With `events.hooks.use`: the events entry is written; without it, one left by an earlier sync is taken out. */
+    hasEvents?: boolean;
+  }): THooksMerge {
     const parsed = parseHooks({ text: opts.text });
 
     if (!parsed.ok) {
@@ -145,16 +185,21 @@ export class GuardHook {
     }
 
     // Our entry is written whatever else the file holds, so it works the moment the owner mends the entry that makes agy ignore the file.
-    const problems = problemsOf({ hooks: parsed.hooks, skip: GUARD_HOOK_NAME });
+    const problems = problemsOf({ hooks: parsed.hooks, skip: OWN_KEYS });
+    const { [EVENTS_HOOK_NAME]: before, ...others } = parsed.hooks;
+    const events =
+      opts.hasEvents === true ? eventsEntry({ hooksFolder: opts.hooksFolder }) : undefined;
     const entry = guardEntry({ hooksFolder: opts.hooksFolder });
-    const changed = JSON.stringify(parsed.hooks[GUARD_HOOK_NAME]) !== JSON.stringify(entry);
-
-    return {
-      ok: true,
-      changed,
-      problems,
-      text: `${JSON.stringify({ ...parsed.hooks, [GUARD_HOOK_NAME]: entry }, null, 2)}\n`,
+    const changed =
+      JSON.stringify(parsed.hooks[GUARD_HOOK_NAME]) !== JSON.stringify(entry) ||
+      JSON.stringify(before) !== JSON.stringify(events);
+    const wanted = {
+      ...others,
+      [GUARD_HOOK_NAME]: entry,
+      ...(events === undefined ? {} : { [EVENTS_HOOK_NAME]: events }),
     };
+
+    return { ok: true, changed, problems, text: `${JSON.stringify(wanted, null, 2)}\n` };
   }
 
   /**
@@ -164,12 +209,12 @@ export class GuardHook {
   static problems(opts: { text: string }): string[] {
     const parsed = parseHooks({ text: opts.text });
 
-    return parsed.ok && Object.hasOwn(parsed.hooks, GUARD_HOOK_NAME)
+    return parsed.ok && OWN_KEYS.some((key) => Object.hasOwn(parsed.hooks, key))
       ? problemsOf({ hooks: parsed.hooks })
       : [];
   }
 
-  /** The hooks file without VULCAN's entry; `text` is undefined when nothing else was in it. */
+  /** The hooks file without VULCAN's entries (the guards' and the events'); `text` is undefined when nothing else was in it. */
   static remove(opts: { text: string }): THooksRemoval {
     const parsed = parseHooks({ text: opts.text });
 
@@ -177,12 +222,12 @@ export class GuardHook {
       return parsed;
     }
 
-    if (!Object.hasOwn(parsed.hooks, GUARD_HOOK_NAME)) {
+    if (!OWN_KEYS.some((key) => Object.hasOwn(parsed.hooks, key))) {
       return { ok: true, outcome: RemoveOutcomes.ABSENT };
     }
 
     const others = Object.fromEntries(
-      Object.entries(parsed.hooks).filter(([name]) => name !== GUARD_HOOK_NAME),
+      Object.entries(parsed.hooks).filter(([name]) => !OWN_KEYS.includes(name)),
     );
 
     return {

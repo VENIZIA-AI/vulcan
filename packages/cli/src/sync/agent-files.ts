@@ -193,6 +193,7 @@ export class AgentFiles {
     root: string;
     entry: TAgentEntry;
     hooksFolder?: string | undefined;
+    hasEvents?: boolean;
   }): ISyncAction[] {
     if (opts.entry.guards === null) {
       return [];
@@ -203,7 +204,7 @@ export class AgentFiles {
     const merged =
       opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
         ? CodexHooks.merge({ text, hooksFolder: opts.hooksFolder })
-        : GuardHook.merge({ text, hooksFolder: opts.hooksFolder });
+        : GuardHook.merge({ text, hooksFolder: opts.hooksFolder, hasEvents: opts.hasEvents });
 
     if (!merged.ok) {
       return [
@@ -257,6 +258,7 @@ export class AgentFiles {
     root: string;
     entry: TAgentEntry;
     hooksFolder?: string | undefined;
+    hasEvents?: boolean;
   }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
@@ -293,6 +295,8 @@ export class AgentFiles {
     root: string;
     agents: string[];
     hooksFolder?: string | undefined;
+    /** `events.hooks.use`: Antigravity's hooks file gets the events entry. */
+    hasEvents?: boolean;
   }): ISyncAction[] {
     let sharedPlanned = false;
 
@@ -303,6 +307,7 @@ export class AgentFiles {
           root: opts.root,
           entry,
           hooksFolder: opts.hooksFolder,
+          ...(opts.hasEvents === undefined ? {} : { hasEvents: opts.hasEvents }),
         });
 
         if (entry.mcp.scope === AgentScopes.PROJECT) {

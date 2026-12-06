@@ -14,6 +14,10 @@ export class AntigravityTools {
     ['multi_replace_file_content', 'Edit'],
   ]);
 
+  /** The tool that sends a message to another session, and the one that starts a child agent: the events hook logs both. */
+  static readonly SEND_MESSAGE = 'send_message';
+  static readonly INVOKE_SUBAGENT = 'invoke_subagent';
+
   /** `run_workflow` runs a Python script the guards cannot read: it is denied unless the owner allows it (`guard.antigravity.runWorkflow`). */
   static readonly WORKFLOW = 'run_workflow';
 
@@ -24,7 +28,7 @@ export class AntigravityTools {
   static readonly SAFE: ReadonlySet<string> = new Set([
     'read_file',
     'exit_plan_mode',
-    'send_message',
+    AntigravityTools.SEND_MESSAGE,
     'post_message',
     'read_board',
     'swarm_wait',
@@ -34,7 +38,17 @@ export class AntigravityTools {
    * Seen in a payload, safe only for a child that stays in this workspace: what it writes goes through the covered tools, which run the same hook in the
    * child. A child in another workspace may load no hook of this project, so a call that names one is not safe.
    */
-  static readonly SAFE_IN_WORKSPACE: ReadonlySet<string> = new Set(['invoke_subagent', 'swarm']);
+  static readonly SAFE_IN_WORKSPACE: ReadonlySet<string> = new Set([
+    AntigravityTools.INVOKE_SUBAGENT,
+    'swarm',
+  ]);
+
+  /** The tools whose PostToolUse the events hook reads: the shell and file tools, a message and a child agent. */
+  static readonly EVENT_TOOLS: readonly string[] = [
+    ...AntigravityTools.COVERED.keys(),
+    AntigravityTools.SEND_MESSAGE,
+    AntigravityTools.INVOKE_SUBAGENT,
+  ];
 
   /** Whether a call to `name` with these arguments is known to write nothing; false for every other call, an unknown tool included. */
   static isSafe(opts: { name: string; args: unknown }): boolean {
