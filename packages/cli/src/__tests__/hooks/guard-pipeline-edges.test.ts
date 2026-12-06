@@ -133,12 +133,13 @@ describe('GuardRoot', () => {
     expect(GuardRoot.of({ env: {}, cwd: join(root, '.agents', 'guard') })).toBe(root);
   });
 
-  test('the manifest wins over a package installed deeper', () => {
+  test('the nearest folder with the manifest or the package wins', () => {
     const root = createProject({
       files: { [MANIFEST]: '{}', 'apps/x/node_modules/@venizia/vulcan/base/hooks/x': '' },
     });
 
-    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(root);
+    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps', 'x') })).toBe(join(root, 'apps', 'x'));
+    expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps') })).toBe(root);
   });
 
   test('every agent: a call from a sub-folder with no CLAUDE_PROJECT_DIR reads the project manifest', () => {

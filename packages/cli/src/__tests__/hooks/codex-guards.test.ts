@@ -163,14 +163,23 @@ describe('the Codex hook command runs the real guards', () => {
     expect(inside.text).toBe('');
   });
 
-  test('another tool, unreadable input and VULCAN_GUARDS=off print nothing', () => {
+  test('another tool prints nothing; unreadable input and an event with no tool are denied; VULCAN_GUARDS=off silences git and never the writes guard', () => {
     const root = installedProject();
     const push = eventOf({ root, tool: 'Bash', command: 'git push -f origin main' });
 
     expect(run({ root, stdin: eventOf({ root, tool: 'WebSearch', command: 'x' }) }).text).toBe('');
-    expect(run({ root, stdin: 'not json' }).text).toBe('');
-    expect(run({ root, stdin: '' }).text).toBe('');
+
+    for (const stdin of ['not json', '', '{}', '{"tool_name":7}']) {
+      expect(decisionOf(run({ root, stdin }).output), stdin).toBe('deny');
+    }
+
     expect(run({ root, stdin: push, env: { VULCAN_GUARDS: 'off' } }).text).toBe('');
+
+    const deploy = eventOf({ root, tool: 'Bash', command: 'kubectl apply -f deploy.yaml' });
+
+    expect(decisionOf(run({ root, stdin: deploy, env: { VULCAN_GUARDS: 'off' } }).output)).toBe(
+      'deny',
+    );
   });
 });
 

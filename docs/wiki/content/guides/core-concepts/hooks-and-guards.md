@@ -91,7 +91,7 @@ Run `vulcan project doctor` after an install, a sync or an upgrade. Read what it
 
 The [Hooks reference](/references/hooks/) has sections for [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). Some failure details depend on the agent and may be out of date, so do not rely on them for protection. Behaviour marked **NOT VERIFIED** has not been checked.
 
-`VULCAN_GUARDS=off` can switch off guard protection for a session; the effect depends on the agent. Do not rely on any guard while it is set. Set it only for the command that needs it.
+`VULCAN_GUARDS=off` switches off the git, outside, runner and flow guards for a session, on every agent; it does not switch off the guard on database writes and deploys (`V-W-02`, `V-W-03`). Do not rely on the other guards while it is set. Set it only for the command that needs it.
 
 ## Which agents run them
 

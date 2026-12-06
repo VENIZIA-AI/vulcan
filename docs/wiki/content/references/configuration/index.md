@@ -1289,7 +1289,7 @@ The variables the cli reads. The atlas server has variables of its own (`VULCAN_
 - `VULCAN_ACTOR`, read by `vulcan event add`, the event hook: The name of the writer of an event line; it wins over the name Claude Code gave the session (see [vulcan event](/references/commands/event))
 - `VULCAN_AUTO_CLEAN`, read by the session-start hook: `off` turns the daily automatic clean of `.agents/local/` off for the shell (see [local](#common-local))
 - `VULCAN_OWNER_REPLY`, read by the session-start hook: `off` leaves the owner shape card and the profile card out of the session; an agent that starts a session sets it, an owner who exported it by mistake is told by `vulcan project doctor` (see [owner](#agent-owner))
-- `VULCAN_GUARDS`, read by the guard hooks: `off` switches the guards off for one session; set it only for the command that needs it (see [Hooks and guards](/guides/core-concepts/hooks-and-guards))
+- `VULCAN_GUARDS`, read by the guard hooks: `off` switches the git, outside, runner and flow guards off for one session, never the guard on database writes and deploys; set it only for the command that needs it (see [Hooks and guards](/guides/core-concepts/hooks-and-guards))
 - `VULCAN_NO_INSTALL`, read by `init`, `add`, `upgrade`: `1` prints the install, `git init`, `sync` and the checks as `skipped` and writes the files; VULCAN's own tests use it
 - `VULCAN_CONFIG`, `VULCAN_MANIFEST`, `VULCAN_PROJECT_ROOT`, read by `okf` and `atlas`: Set by `vulcan atlas` or `vulcan okf` for the tool it starts: the resolved config as JSON, the manifest rendered fresh, the project root (see [vulcan atlas/okf](/references/commands/#okf-and-atlas))
 - `VULCAN_BUN`, `VULCAN_GIT`, read by `init`, `add`: Replace the `bun` and `git` those commands run; for tests

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import vulcanGuards from '../../../base/extensions/vulcan-guards.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -67,6 +67,8 @@ const installedProject = (opts: { files?: Record<string, string> } = {}): string
 /** A project whose installed guards are the real ones except `broken`, which exits 3. */
 const projectWithBrokenGuard = (opts: {
   broken: string;
+  /** What the broken script runs; it exits 3 when not given. */
+  body?: string;
   files?: Record<string, string>;
 }): string => {
   const root = createProject({ files: { 'package.json': '{}', ...opts.files } });
@@ -78,7 +80,7 @@ const projectWithBrokenGuard = (opts: {
 
   for (const file of readdirSync(join(PACKAGE_ROOT, 'base', 'hooks'))) {
     if (file === `${opts.broken}.ts`) {
-      writeFileSync(join(hooks, file), 'process.exit(3);\n');
+      writeFileSync(join(hooks, file), opts.body ?? 'process.exit(3);\n');
     } else {
       symlinkSync(join(PACKAGE_ROOT, 'base', 'hooks', file), join(hooks, file));
     }
@@ -236,7 +238,7 @@ describe('the omp and pi extension runs the real guards', () => {
     expect(pushed?.block).toBe(true);
   });
 
-  test('VULCAN_GUARDS=off passes everything, as it does in Claude Code', async () => {
+  test('VULCAN_GUARDS=off silences git and outside as in Claude Code, and never the writes guard', async () => {
     const root = installedProject();
     const handle = handlerOf();
     const before = process.env.VULCAN_GUARDS;
@@ -245,7 +247,11 @@ describe('the omp and pi extension runs the real guards', () => {
 
     try {
       const result = await handle(bash('git push -f origin main'), contextOf({ cwd: root }));
+      const deploy = await handle(bash('kubectl apply -f deploy.yaml'), contextOf({ cwd: root }));
+
       expect(result).toBeUndefined();
+      expect(deploy?.block).toBe(true);
+      expect(deploy?.reason).toContain('V-W-03');
     } finally {
       if (before === undefined) {
         delete process.env.VULCAN_GUARDS;
@@ -257,66 +263,65 @@ describe('the omp and pi extension runs the real guards', () => {
 });
 
 describe('a guard that cannot answer follows the policy of the Claude wrappers', () => {
-  test('a broken drift guard (guard-git exits 3) asks: blocked with no UI, put to the owner with one', async () => {
-    const root = projectWithBrokenGuard({ broken: 'guard-git' });
+  test('a guard process that exits 3 is tier 1: every shell call is blocked, UI or not, bar a repair line', async () => {
+    const root = projectWithBrokenGuard({ broken: 'guard' });
     const handle = handlerOf();
     const noUi = await handle(bash('git status'), contextOf({ cwd: root }));
-    const yes = await handle(
-      bash('git status'),
-      contextOf({ cwd: root, hasUI: true, answer: true }),
-    );
+    const yes = await handle(bash('ls'), contextOf({ cwd: root, hasUI: true, answer: true }));
+    const repair = await handle(bash('bun install'), contextOf({ cwd: root }));
+    const more = await handle(bash('bun install; rm -rf x'), contextOf({ cwd: root }));
 
     expect(noUi?.block).toBe(true);
-    expect(noUi?.reason).toContain('guard-git crashed or timed out');
-    expect(yes).toBeUndefined();
+    expect(noUi?.reason).toContain('guard.ts crashed or timed out');
+    expect(yes?.block).toBe(true);
+    expect(repair).toBeUndefined();
+    expect(more?.block).toBe(true);
   });
-
-  test('a broken safety guard (guard-writes exits 3) blocks, UI or not', async () => {
-    const root = projectWithBrokenGuard({ broken: 'guard-writes' });
+  test('a guard process that prints something that is not an answer is tier 1 too', async () => {
+    const root = projectWithBrokenGuard({
+      broken: 'guard',
+      body: "console.log('not an answer');\n",
+    });
     const handle = handlerOf();
     const result = await handle(bash('ls'), contextOf({ cwd: root, hasUI: true, answer: true }));
 
     expect(result?.block).toBe(true);
-    expect(result?.reason).toContain('guard-writes crashed or timed out');
+    expect(result?.reason).toContain('not an answer');
   });
-
-  test('with guard.asks set to deny, a broken drift guard blocks even when the owner would confirm', async () => {
-    const root = projectWithBrokenGuard({
-      broken: 'guard-git',
+  test('with guard.asks set to deny, a git line that would ask is blocked even when the owner would confirm', async () => {
+    const root = installedProject({
       files: { [GUARD_MANIFEST_FILE]: guardManifest({ guard: { asks: 'deny' } }) },
     });
-    const kept = projectWithBrokenGuard({ broken: 'guard-git' });
+    const kept = installedProject();
     const handle = handlerOf();
     const held = await handle(
-      bash('git status'),
+      bash('git reset --hard'),
       contextOf({ cwd: root, hasUI: true, answer: true }),
     );
     const asked = await handle(
-      bash('git status'),
+      bash('git reset --hard'),
       contextOf({ cwd: kept, hasUI: true, answer: true }),
     );
 
     expect(held?.block).toBe(true);
-    expect(held?.reason).toContain('guard-git crashed or timed out');
     expect(held?.reason).toContain('guard.asks: deny');
     expect(asked).toBeUndefined();
   });
-
-  test('VULCAN_GUARD_ASKS=deny in the environment holds a broken drift guard, and only the exact word deny does', async () => {
-    const root = projectWithBrokenGuard({ broken: 'guard-git' });
+  test('VULCAN_GUARD_ASKS=deny in the environment holds an ask, and only the exact word deny does', async () => {
+    const root = installedProject();
     const handle = handlerOf();
     const before = process.env.VULCAN_GUARD_ASKS;
 
     try {
       process.env.VULCAN_GUARD_ASKS = 'deny';
       const held = await handle(
-        bash('git status'),
+        bash('git reset --hard'),
         contextOf({ cwd: root, hasUI: true, answer: true }),
       );
 
       process.env.VULCAN_GUARD_ASKS = 'ask';
       const asked = await handle(
-        bash('git status'),
+        bash('git reset --hard'),
         contextOf({ cwd: root, hasUI: true, answer: true }),
       );
 
@@ -331,25 +336,21 @@ describe('a guard that cannot answer follows the policy of the Claude wrappers',
       }
     }
   });
-
   test.each([
     ['not JSON', '{ nope'],
     ['empty', ''],
     ['merge-conflict markers', '<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> topic\n'],
     ['an array', '[]'],
-  ])('a manifest that is %s holds a broken drift guard', async (_, manifest) => {
-    const root = projectWithBrokenGuard({
-      broken: 'guard-git',
-      files: { [GUARD_MANIFEST_FILE]: manifest },
-    });
+  ])('a manifest that is %s holds every ask', async (_, manifest) => {
+    const root = installedProject({ files: { [GUARD_MANIFEST_FILE]: manifest } });
     const handle = handlerOf();
     const result = await handle(
-      bash('git status'),
+      bash('git reset --hard'),
       contextOf({ cwd: root, hasUI: true, answer: true }),
     );
 
     expect(result?.block).toBe(true);
-    expect(result?.reason).toContain('guard.asks: deny');
+    expect(result?.reason).toContain('manifest');
   });
 
   test('a .env and a bunfig.toml in the project folder do not reach a guard', async () => {
@@ -415,7 +416,7 @@ describe('a guard that cannot answer follows the policy of the Claude wrappers',
     expect(next).toBeUndefined();
   });
 
-  test('a guard-writes that is gone from an installed package passes; guard-outside and guard-git blocks, with no package every guard blocks', async () => {
+  test('a guard.ts that is gone from an installed package blocks every call bar a repair line, and so does no package', async () => {
     const handle = handlerOf();
     const installed = createProject({ files: { 'package.json': '{}' } });
     const hollow = createProject({ files: { 'package.json': '{}' } });
@@ -430,27 +431,16 @@ describe('a guard that cannot answer follows the policy of the Claude wrappers',
 
     const gone = await handle(bash('ls'), contextOf({ cwd: installed }));
     const goneGit = await handle(bash('git status'), contextOf({ cwd: installed }));
+    const repair = await handle(bash('bun install'), contextOf({ cwd: installed }));
     const noPackage = await handle(bash('ls'), contextOf({ cwd: hollow }));
 
-    // every guard is gone: guard-writes passes, guard-outside blocks the call
     expect(gone?.block).toBe(true);
-    expect(gone?.reason).toContain('VULCAN guards unavailable: guard-outside');
+    expect(gone?.reason).toContain('guard.ts is not in the installed package');
     expect(gone?.reason).toContain('vulcan project sync');
     expect(goneGit?.block).toBe(true);
+    expect(repair).toBeUndefined();
     expect(noPackage?.block).toBe(true);
-
-    // only guard-writes gone: the call passes
-    const onlyWrites = projectWithBrokenGuard({ broken: 'none' });
-
-    writeFileSync(join(onlyWrites, 'node_modules', '@venizia', 'vulcan', 'package.json'), '{}');
-    rmSync(
-      join(onlyWrites, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks', 'guard-writes.ts'),
-    );
-
-    const result = await handle(bash('ls'), contextOf({ cwd: onlyWrites }));
-    expect(result).toBeUndefined();
   });
-
   test('with the guard scripts missing, every guard blocks (guard-git on a git line), bar the repair commands', async () => {
     // An install with no scripts in it: the folder is found, the scripts are not (a test folder sits under the
     // repository, whose own install would otherwise be found above it).

@@ -173,7 +173,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       const result = run({ root, stdin: eventOf({ root, name: item.name, args: item.args }) });
 
       expect(result.answer.decision, JSON.stringify(item)).toBe('ask');
-      expect(result.answer.reason, JSON.stringify(item)).toContain('could not read');
+      expect(result.answer.reason, JSON.stringify(item)).toContain('was not checked');
     }
 
     expect(
@@ -209,7 +209,7 @@ describe('the Antigravity hook command runs the real guards', () => {
     });
   });
 
-  test('a tool no guard covers, unreadable input and VULCAN_GUARDS=off are allowed', () => {
+  test('a tool no guard covers is allowed; unreadable input and an event with no tool ask; VULCAN_GUARDS=off silences git and never the writes guard', () => {
     const root = installedProject();
     const push = eventOf({
       root,
@@ -223,11 +223,22 @@ describe('the Antigravity hook command runs the real guards', () => {
         stdin: eventOf({ root, name: 'view_file', args: { AbsolutePath: '/etc/passwd' } }),
       }).answer,
     ).toEqual({ decision: 'allow' });
-    expect(run({ root, stdin: 'not json' }).answer).toEqual({ decision: 'allow' });
-    expect(run({ root, stdin: '' }).answer).toEqual({ decision: 'allow' });
+
+    for (const stdin of ['not json', '', '{}', '{"toolCall":{}}', '{"toolCall":{"name":7}}']) {
+      expect(run({ root, stdin }).answer.decision, stdin).toBe('ask');
+    }
+
     expect(run({ root, stdin: push, env: { VULCAN_GUARDS: 'off' } }).answer).toEqual({
       decision: 'allow',
     });
+
+    const deploy = eventOf({
+      root,
+      name: 'run_command',
+      args: { CommandLine: 'kubectl apply -f deploy.yaml' },
+    });
+
+    expect(run({ root, stdin: deploy, env: { VULCAN_GUARDS: 'off' } }).answer.decision).toBe('ask');
   });
 
   test('the command comes from the CommandLine; the Cwd of the call is where the guards look for the install', () => {

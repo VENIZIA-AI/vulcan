@@ -274,7 +274,7 @@ describe('BUN_OPTIONS and the other loader names do not reach a guard', () => {
 
   test('the omp and pi extension: the guard it starts inherits none of them', async () => {
     const { root, seen, marker, env } = probed({
-      scripts: ['guard-writes', 'guard-git', 'guard-outside'],
+      scripts: ['guard'],
     });
     const handle = handlerOf();
     const before = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
