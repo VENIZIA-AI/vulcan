@@ -18,21 +18,39 @@ export class AntigravityTools {
   static readonly WORKFLOW = 'run_workflow';
 
   /**
-   * Tools seen in a payload (agy 1.5.25) that write nothing themselves: what a child agent writes goes through the covered tools, which
-   * run the same hook in the child. `manage_task`, `schedule`, `define_subagent` and `manage_subagents` were listed by the model and never called, so they are not here.
+   * Tools seen in a payload (agy 1.5.25) that write nothing themselves, whatever their arguments. `manage_task`, `schedule`, `define_subagent`,
+   * `manage_subagents`, `ask_question`, `update_steps`, `search_web` and `enter_plan_mode` were never seen in a payload, so they are not here.
    */
   static readonly SAFE: ReadonlySet<string> = new Set([
     'read_file',
-    'ask_question',
-    'update_steps',
-    'search_web',
-    'enter_plan_mode',
     'exit_plan_mode',
     'send_message',
     'post_message',
     'read_board',
-    'swarm',
     'swarm_wait',
-    'invoke_subagent',
   ]);
+
+  /**
+   * Seen in a payload, safe only for a child that stays in this workspace: what it writes goes through the covered tools, which run the same hook in the
+   * child. A child in another workspace may load no hook of this project, so a call that names one is not safe.
+   */
+  static readonly SAFE_IN_WORKSPACE: ReadonlySet<string> = new Set(['invoke_subagent', 'swarm']);
+
+  /** Whether a call to `name` with these arguments is known to write nothing; false for every other call, an unknown tool included. */
+  static isSafe(opts: { name: string; args: unknown }): boolean {
+    if (AntigravityTools.SAFE.has(opts.name)) {
+      return true;
+    }
+
+    if (!AntigravityTools.SAFE_IN_WORKSPACE.has(opts.name)) {
+      return false;
+    }
+
+    const args: unknown = opts.args;
+    const record = typeof args === 'object' && args !== null ? args : {};
+    const upper: unknown = Reflect.get(record, 'Workspace');
+    const lower: unknown = Reflect.get(record, 'workspace');
+
+    return [upper, lower].every((value) => value === undefined || value === 'inherit');
+  }
 }

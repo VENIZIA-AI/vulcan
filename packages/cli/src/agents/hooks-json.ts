@@ -10,7 +10,6 @@ export const GUARD_HOOK_NAME = 'vulcan-guards';
 
 /**
  * Every Antigravity tool reaches the guards: a tool they have not seen asks (`AntigravityTools`), so a renamed or new tool is never silently open.
- * (agy 1.5.25 renamed the file tools of 1.4 and every file guard went quiet.)
  */
 const GUARD_MATCHER = '.*';
 

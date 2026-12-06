@@ -29,8 +29,8 @@ if (agent === undefined || !AGENTS.includes(agent)) {
 
 const text = await Bun.stdin.text();
 
-/** The tool name of an Antigravity event, read from the parsed payload (never a search of the raw text, which carries what the model wrote); `undefined` when there is none. */
-const nameOf = (opts: { text: string }): string | undefined => {
+/** The tool call of an Antigravity event, read from the parsed payload (never a search of the raw text, which carries what the model wrote); the name is `undefined` when there is none. */
+const callOf = (opts: { text: string }): { name: string | undefined; args: unknown } => {
   try {
     const payload: unknown = JSON.parse(opts.text);
     const toolCall: unknown =
@@ -39,20 +39,22 @@ const nameOf = (opts: { text: string }): string | undefined => {
         : undefined;
     const name: unknown =
       typeof toolCall === 'object' && toolCall !== null ? Reflect.get(toolCall, 'name') : undefined;
+    const args: unknown =
+      typeof toolCall === 'object' && toolCall !== null ? Reflect.get(toolCall, 'args') : undefined;
 
-    return typeof name === 'string' ? name : undefined;
+    return { name: typeof name === 'string' ? name : undefined, args };
     // eslint-disable-next-line @venizia/no-silent-catch -- a payload that is not JSON has no name: the pipeline answers it
   } catch {
-    return undefined;
+    return { name: undefined, args: undefined };
   }
 };
 
 try {
   // Plain data with no import: loaded before the pipeline, so a tool that writes nothing is answered without loading the pipeline, and the crash answer below reads the same list.
   const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
-  const toolName = agent === 'antigravity' ? nameOf({ text }) : undefined;
+  const call = agent === 'antigravity' ? callOf({ text }) : undefined;
 
-  if (toolName !== undefined && AntigravityTools.SAFE.has(toolName)) {
+  if (call?.name !== undefined && AntigravityTools.isSafe({ name: call.name, args: call.args })) {
     console.log(ALLOW);
   } else {
     const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
@@ -79,7 +81,7 @@ try {
   console.error(`vulcan: the guard failed (${message}); run bun install`);
 
   // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
-  const { existsSync, readFileSync, readdirSync } = await import('node:fs');
+  const { existsSync, readFileSync, readdirSync, realpathSync } = await import('node:fs');
   const { dirname } = await import('node:path');
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -110,20 +112,22 @@ try {
       : name === 'Bash' || name === 'Shell' || name === 'shell' || name === 'bash';
   // Antigravity: every tool the shared list does not know to be harmless is covered, `run_workflow` and an unknown name included. With the list itself
   // unloadable nothing is known to be harmless: every named tool is covered.
-  let safe = new Set<string>();
+  let isSafe = (): boolean => false;
+  let workflow: string | undefined;
 
   try {
     const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
 
-    safe = new Set(AntigravityTools.SAFE);
-    // eslint-disable-next-line @venizia/no-silent-catch -- the list cannot load: no tool is known to be harmless, which is the empty set
+    isSafe = () => typeof name === 'string' && AntigravityTools.isSafe({ name, args });
+    workflow = AntigravityTools.WORKFLOW;
+    // eslint-disable-next-line @venizia/no-silent-catch -- the list cannot load: no tool is known to be harmless, which is what the defaults say
   } catch {
-    safe = new Set<string>();
+    isSafe = () => false;
   }
 
   const isCovered =
     agent === 'antigravity'
-      ? typeof name === 'string' && !safe.has(name)
+      ? typeof name === 'string' && !isSafe()
       : agent === 'codex'
         ? name === 'Bash' || name === 'apply_patch'
         : ['Bash', 'Shell', 'shell', 'bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(
@@ -148,17 +152,36 @@ try {
         : agent === 'antigravity'
           ? dirname(process.cwd())
           : process.cwd();
-  let root = process.env.CLAUDE_PROJECT_DIR ?? seed;
+  const fromEnv = process.env.CLAUDE_PROJECT_DIR;
+  const isNamed = fromEnv !== undefined && fromEnv !== '';
+  let root = isNamed ? fromEnv : seed;
 
-  if (process.env.CLAUDE_PROJECT_DIR === undefined) {
+  if (!isNamed) {
+    // The links of the seed followed, from its nearest existing folder (a path that is gone is kept as text), as `GuardRoot` does.
+    let real = seed;
+
     for (let directory = seed; ; directory = dirname(directory)) {
-      if (existsSync(`${directory}/.agents/local/vulcan.manifest.json`)) {
-        root = directory;
+      if (existsSync(directory)) {
+        real = realpathSync(directory) + seed.slice(directory.length);
         break;
       }
 
       if (dirname(directory) === directory) {
         break;
+      }
+    }
+
+    // The manifest over the literal path first, then the real one: the project the session sits in governs, and a link never loosens it.
+    search: for (const start of [seed, real]) {
+      for (let directory = start; ; directory = dirname(directory)) {
+        if (existsSync(`${directory}/.agents/local/vulcan.manifest.json`)) {
+          root = directory;
+          break search;
+        }
+
+        if (dirname(directory) === directory) {
+          break;
+        }
       }
     }
   }
@@ -190,8 +213,13 @@ try {
   let decision: string | undefined;
   let reason = '';
 
+  const isWorkflow = agent === 'antigravity' && workflow !== undefined && name === workflow;
+
   if (isCovered && isRepair) {
     decision = undefined;
+  } else if (isWorkflow) {
+    decision = 'deny';
+    reason = `A VULCAN guard failed (${message}), so run_workflow, which runs Python the guards cannot read, is denied until the guards run. Nothing was run: hand this to the owner (V-W-06).`;
   } else if (isCovered && isShell && command !== undefined) {
     decision = 'deny';
     reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;

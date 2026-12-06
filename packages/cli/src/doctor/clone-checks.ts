@@ -18,6 +18,7 @@ import {
   SyncPlanner,
   SyncStatuses,
 } from '../sync/index.ts';
+import { ProjectGuards } from '../hooks/index.ts';
 import { AtlasStatus } from '@venizia/vulcan-atlas';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
@@ -106,8 +107,12 @@ export class CloneChecks {
       configAgents: opts.config.agents,
     });
 
+    // The guard obeys the manifest `sync` wrote, so a manifest still on after the config was turned off is caught too.
+    const inConfig = opts.config.guard.antigravity.runWorkflow.use;
+    const inManifest = ProjectGuards.readPolicy({ root: opts.root, env: {} }).runWorkflow;
+
     if (
-      !opts.config.guard.antigravity.runWorkflow.use ||
+      (!inConfig && !inManifest) ||
       antigravity === undefined ||
       !agents.includes(antigravity.id)
     ) {
@@ -118,8 +123,7 @@ export class CloneChecks {
       Violations.createViolation({
         check: DoctorChecks.RUN_WORKFLOW,
         file: '.configs/vulcan.config.mts',
-        message:
-          'guard.antigravity.runWorkflow is on: run_workflow is unguarded, its Python can change any file, the guard policy included',
+        message: `guard.antigravity.runWorkflow is on${inConfig === inManifest ? '' : inManifest ? ' in the manifest, which the guards obey, and off in the config: run vulcan project sync' : ' in the config and not yet in the manifest: run vulcan project sync'}: run_workflow is unguarded, its Python can change any file, the guard policy included`,
       }),
     ];
   }

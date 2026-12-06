@@ -88,7 +88,9 @@ export class GuardPipeline {
 
     if (GuardTools.OPAQUE.has(call.tool)) {
       // A write path no guard can read: answered whole, and never silenced, as the writes guard.
-      return [{ name: 'tool', isSilenced: false, run: () => ToolVerdict.of({ call, policy }) }];
+      return [
+        { name: 'tool', isSilenced: false, run: () => ToolVerdict.of({ call, policy, env }) },
+      ];
     }
 
     if (call.tool !== GuardTools.BASH || call.command === undefined) {

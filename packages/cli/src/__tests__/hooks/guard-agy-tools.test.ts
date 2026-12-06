@@ -72,6 +72,32 @@ const answerOf = (opts: {
   return { ...parsed, code: result.exitCode };
 };
 
+/** Every name of the safe lists, each with a payload recorded from agy 1.5.25. */
+const SAFE_FIXTURES = [
+  'read_file',
+  'exit_plan_mode',
+  'send_message',
+  'post_message',
+  'read_board',
+  'swarm_wait',
+  'swarm',
+  'invoke_subagent',
+] as const;
+
+/** A recorded payload whose tool arguments are replaced by `args`. */
+const withArgs = (opts: {
+  name: keyof typeof tools;
+  root: string;
+  args: Record<string, unknown>;
+}): string => {
+  const base = tools[opts.name];
+
+  return JSON.stringify({ ...base, toolCall: { ...base.toolCall, args: opts.args } }).replaceAll(
+    '__ROOT__',
+    opts.root,
+  );
+};
+
 const guardInputOf = (opts: { name: keyof typeof tools; as?: string }) =>
   GuardInput.parse({
     agent: 'antigravity',
@@ -85,14 +111,11 @@ describe('GuardInput reads the tools of agy 1.5.25 from recorded payloads', () =
     expect(input.isReadable && input.calls.map((call) => call.tool)).toEqual([GuardTools.WORKFLOW]);
   });
 
-  test.each(['read_file', 'exit_plan_mode', 'swarm', 'send_message', 'invoke_subagent'] as const)(
-    '%s writes nothing itself: no call, readable',
-    (name) => {
-      const input = guardInputOf({ name });
+  test.each(SAFE_FIXTURES)('%s writes nothing itself: no call, readable', (name) => {
+    const input = guardInputOf({ name });
 
-      expect(input.isReadable && input.calls).toEqual([]);
-    },
-  );
+    expect(input.isReadable && input.calls).toEqual([]);
+  });
 
   test('a covered tool is still read: the child write_file of a subagent is a Write call with its path', () => {
     const input = guardInputOf({ name: 'write_file' });
@@ -111,12 +134,51 @@ describe('GuardInput reads the tools of agy 1.5.25 from recorded payloads', () =
     ]);
   });
 
+  test.each(['ask_question', 'update_steps', 'search_web', 'enter_plan_mode', 'manage_task'])(
+    '%s was never seen in a payload: it is an unknown call',
+    (name) => {
+      const input = guardInputOf({ name: 'read_file', as: name });
+
+      expect(input.isReadable && input.calls).toEqual([
+        expect.objectContaining({ tool: GuardTools.UNKNOWN, toolName: name }),
+      ]);
+    },
+  );
+
+  test.each([
+    ['invoke_subagent', { Role: 'File Writer', Workspace: '/tmp/x' }],
+    ['invoke_subagent', { Role: 'File Writer', Workspace: 7 }],
+    ['swarm', { action: 'add', workspace: '/home/u' }],
+    ['swarm', { action: 'add', workspace: 'inherit', Workspace: '/tmp/x' }],
+  ] as const)('%s with a workspace of its own (%j) is an unknown call', (name, args) => {
+    const input = GuardInput.parse({
+      agent: 'antigravity',
+      text: withArgs({ name, root: '/p', args }),
+    });
+
+    expect(input.isReadable && input.calls).toEqual([
+      expect.objectContaining({ tool: GuardTools.UNKNOWN, toolName: name }),
+    ]);
+  });
+
+  test.each([
+    ['invoke_subagent', { Role: 'File Writer' }],
+    ['swarm', { action: 'add', workspace: 'inherit' }],
+  ] as const)('%s with no workspace, or inherit, writes nothing itself', (name, args) => {
+    const input = GuardInput.parse({
+      agent: 'antigravity',
+      text: withArgs({ name, root: '/p', args }),
+    });
+
+    expect(input.isReadable && input.calls).toEqual([]);
+  });
+
   test('the covered tools stand for the guard tools, and no tool is on two lists', () => {
     const guardTools = new Set<string>([GuardTools.BASH, GuardTools.WRITE, GuardTools.EDIT]);
 
     expect([...AntigravityTools.COVERED.values()].every((tool) => guardTools.has(tool))).toBe(true);
 
-    for (const name of AntigravityTools.SAFE) {
+    for (const name of [...AntigravityTools.SAFE, ...AntigravityTools.SAFE_IN_WORKSPACE]) {
       expect(AntigravityTools.COVERED.has(name) || name === AntigravityTools.WORKFLOW).toBe(false);
     }
   });
@@ -137,6 +199,19 @@ describe('ToolVerdict', () => {
     expect(outcome?.decision).toBe('deny');
     expect(outcome?.reason).toContain('V-W-06');
     expect(outcome?.reason).toContain('guard.antigravity.runWorkflow: { use: true }');
+    expect(outcome?.reason).not.toMatch(/python through the shell|python3|shell/i);
+  });
+
+  test('where the launch environment holds deny the reason does not offer the switch', () => {
+    const outcome = ToolVerdict.of({
+      call: workflow,
+      policy: POLICY,
+      env: { VULCAN_GUARD_ASKS: 'deny' },
+    });
+
+    expect(outcome?.decision).toBe('deny');
+    expect(outcome?.reason).toContain('launch environment');
+    expect(outcome?.reason).not.toContain('{ use: true }');
   });
 
   test('with the switch on it passes', () => {
@@ -228,17 +303,57 @@ describe('the whole Antigravity hook on the new tools', () => {
     ).toBe('deny');
   });
 
-  test.each(['read_file', 'exit_plan_mode', 'swarm', 'send_message', 'invoke_subagent'] as const)(
-    '%s is allowed without a prompt',
+  test.each(SAFE_FIXTURES)('%s is allowed without a prompt', (name) => {
+    const root = installedProject();
+
+    expect(answerOf({ root, stdin: recorded({ name, root }) })).toEqual({
+      decision: 'allow',
+      code: 0,
+    });
+  });
+
+  test.each(['invoke_subagent', 'swarm'] as const)(
+    '%s in a workspace of its own asks, and is denied where asks are held',
+    (name) => {
+      const root = installedProject();
+      const held = installedProject({ manifest: guardManifest({ guard: { asks: 'deny' } }) });
+      const args = name === 'swarm' ? { workspace: '/tmp/x' } : { Role: 'R', Workspace: '/tmp/x' };
+
+      expect(answerOf({ root, stdin: withArgs({ name, root, args }) }).decision).toBe('ask');
+      expect(answerOf({ root: held, stdin: withArgs({ name, root: held, args }) }).decision).toBe(
+        'deny',
+      );
+    },
+  );
+
+  test.each(['ask_question', 'update_steps', 'search_web', 'enter_plan_mode'])(
+    '%s was never seen in a payload: it asks',
     (name) => {
       const root = installedProject();
 
-      expect(answerOf({ root, stdin: recorded({ name, root }) })).toEqual({
-        decision: 'allow',
-        code: 0,
-      });
+      expect(
+        answerOf({ root, stdin: recorded({ name: 'read_file', root, as: name }) }).decision,
+      ).toBe('ask');
     },
   );
+
+  test('a link out of a held project to a folder with no project keeps the project policy: a write to /etc is denied', () => {
+    const root = installedProject({ manifest: guardManifest({ guard: { asks: 'deny' } }) });
+    // A folder of another project that is not held: the root a link moves to when the real path is walked first.
+    const outer = join(createProject({ files: { [GUARD_MANIFEST_FILE]: '{}' } }), 'inner');
+
+    mkdirSync(outer);
+
+    symlinkSync(outer, join(root, 'shared'));
+
+    const stdin = JSON.stringify({
+      ...JSON.parse(recorded({ name: 'write_file', root })),
+      workspacePaths: [join(root, 'shared')],
+      cwd: join(root, 'shared'),
+    }).replace(`${root}/sub.txt`, '/etc/vulcan-probe-outside.txt');
+
+    expect(answerOf({ root, stdin, env: { CLAUDE_PROJECT_DIR: '' } }).decision).toBe('deny');
+  });
 
   test('a child write_file is guarded like any write: outside the project it asks', () => {
     const root = installedProject();
@@ -267,19 +382,40 @@ describe('guard.ts when the guards cannot load never allows what it does not kno
     return folder;
   };
 
-  const run = (opts: { folder: string; stdin: string }) =>
+  const run = (opts: { folder: string; stdin: string; env?: Record<string, string> }) =>
     answerOf({
       script: join(opts.folder, 'guard.ts'),
       args: ['antigravity'],
       root: opts.folder,
       stdin: opts.stdin,
+      ...(opts.env === undefined ? {} : { env: opts.env }),
     });
 
-  test('run_workflow and an unknown tool ask; a tool on the safe list passes', () => {
+  test('a call from a link out of a held project is judged against that project, as the pipeline does', () => {
+    const folder = brokenCopy();
+    const project = createProject({
+      files: { [GUARD_MANIFEST_FILE]: guardManifest({ guard: { asks: 'deny' } }) },
+    });
+    // A folder of another project that is not held: the root a link moves to when the real path is walked first.
+    const outer = join(createProject({ files: { [GUARD_MANIFEST_FILE]: '{}' } }), 'inner');
+
+    mkdirSync(outer);
+
+    symlinkSync(outer, join(project, 'shared'));
+
+    const stdin = JSON.stringify({
+      ...JSON.parse(recorded({ name: 'write_file', root: project })),
+      workspacePaths: [join(project, 'shared')],
+    });
+
+    expect(run({ folder, stdin, env: { CLAUDE_PROJECT_DIR: '' } }).decision).toBe('deny');
+  });
+
+  test('run_workflow is denied, an unknown tool asks, a tool on the safe list passes', () => {
     const folder = brokenCopy();
 
     expect(run({ folder, stdin: recorded({ name: 'run_workflow', root: folder }) }).decision).toBe(
-      'ask',
+      'deny',
     );
     expect(
       run({ folder, stdin: recorded({ name: 'read_file', root: folder, as: 'apply_edit' }) })
@@ -292,12 +428,22 @@ describe('guard.ts when the guards cannot load never allows what it does not kno
 });
 
 describe('one list decides', () => {
-  // `run_command` is the shell tool's name where a repair line is recognised: the wrapper, the supervisor and guard.ts spell it without an import.
+  // `run_command` is the shell tool's name where a repair line is recognised: these files spell it without an import, and a fourth use fails.
+  const SHELL_NAME_FILES = ['antigravity-guards.ts', 'guard.ts', 'hooks-json.ts'];
+  // Words in a message to the owner or the model, or an unrelated shell row: not the tool's name decided on.
+  const PROSE = new Map<string, string[]>([
+    ['clone-checks.ts', ['run_workflow']],
+    ['tool-verdict.ts', ['run_workflow']],
+    ['guard.ts', ['run_workflow']],
+    ['write-command-rows.ts', ['swarm']],
+  ]);
   const NAMES = [
-    ...[...AntigravityTools.COVERED.keys()].filter((name) => name !== 'run_command'),
+    ...AntigravityTools.COVERED.keys(),
     AntigravityTools.WORKFLOW,
     ...AntigravityTools.SAFE,
+    ...AntigravityTools.SAFE_IN_WORKSPACE,
   ];
+  const SOURCE = /\.(ts|mts|js|json)$/;
 
   const sourcesOf = (opts: { directory: string }): string[] =>
     readdirSync(opts.directory).flatMap((entry) => {
@@ -309,22 +455,48 @@ describe('one list decides', () => {
           : sourcesOf({ directory: path });
       }
 
-      return path.endsWith('.ts') ? [path] : [];
+      return SOURCE.test(path) ? [path] : [];
     });
 
-  test('no source outside guard-tools.ts spells a tool of the lists in quotes', () => {
+  /** The text of a file without its comment lines: prose may name a tool, code may not spell it. */
+  const codeOf = (opts: { path: string }): string =>
+    readFileSync(opts.path, 'utf8')
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .join('\n');
+
+  const isSpelled = (opts: { text: string; name: string }): boolean =>
+    new RegExp(`(?<![A-Za-z0-9_])${opts.name}(?![A-Za-z0-9_])`).test(opts.text);
+
+  test('no source outside guard-tools.ts spells a tool of the lists, in quotes, in a matcher, in a regex or in a data file', () => {
     const files = [
       ...sourcesOf({ directory: join(PACKAGE_ROOT, 'src') }),
       ...sourcesOf({ directory: join(PACKAGE_ROOT, 'base') }),
     ].filter((path) => !path.endsWith(join('hooks', 'guard-tools.ts')));
     const spelled = files.flatMap((path) => {
-      const text = readFileSync(path, 'utf8');
+      const text = codeOf({ path });
 
-      return NAMES.filter((name) => text.includes(`'${name}'`) || text.includes(`"${name}"`)).map(
-        (name) => `${path}: ${name}`,
-      );
+      return NAMES.filter(
+        (name) =>
+          isSpelled({ text, name }) &&
+          !(name === 'run_command' && SHELL_NAME_FILES.some((file) => path.endsWith(file))) &&
+          !(PROSE.get(path.split('/').pop() ?? '') ?? []).includes(name),
+      ).map((name) => `${path}: ${name}`);
     });
 
     expect(spelled).toEqual([]);
+  });
+
+  test('the check sees the old matcher, a regex and a data file', () => {
+    const matcher = "const GUARD_MATCHER = 'run_command|write_file|edit_file';";
+
+    for (const text of [matcher, '/^write_file$/', '{ "matcher": "send_message" }']) {
+      expect(
+        NAMES.some((name) => isSpelled({ text, name })),
+        text,
+      ).toBe(true);
+    }
+
+    expect(NAMES.some((name) => isSpelled({ text: 'my_read_file_tool', name }))).toBe(false);
   });
 });

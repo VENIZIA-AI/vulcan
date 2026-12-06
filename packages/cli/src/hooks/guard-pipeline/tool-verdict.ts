@@ -6,8 +6,16 @@ import type { IGuardOutcome, TGuardCall } from './common/index.ts';
 /** What the guards say about a tool they cannot read: Antigravity's `run_workflow` (V-W-06), and a tool they have never seen. */
 export class ToolVerdict {
   /** `undefined` is allow. */
-  static of(opts: { call: TGuardCall; policy: IGuardPolicy }): IGuardOutcome | undefined {
+  static of(opts: {
+    call: TGuardCall;
+    policy: IGuardPolicy;
+    env?: Record<string, string | undefined>;
+  }): IGuardOutcome | undefined {
     const { call, policy } = opts;
+    const env = opts.env ?? {};
+    const isEnvHeld =
+      env[HookConstants.ENV_ASKS] === GuardDecisions.DENY ||
+      env[HookConstants.ENV_OUTSIDE] === GuardDecisions.DENY;
     const isHeld = policy.asks === GuardDecisions.DENY;
 
     if (call.tool === GuardTools.WORKFLOW) {
@@ -15,8 +23,9 @@ export class ToolVerdict {
         ? undefined
         : {
             decision: GuardDecisions.DENY,
-            reason:
-              'V-W-06: run_workflow runs Python the guards cannot read, so it is denied. Python through the shell is not read either. The owner allows it with guard.antigravity.runWorkflow: { use: true } in .configs/vulcan.config.*, then runs vulcan project sync.',
+            reason: isEnvHeld
+              ? 'V-W-06: run_workflow runs Python the guards cannot read, so it is denied. The launch environment holds every ask as a deny, so the owner cannot allow it for this session.'
+              : 'V-W-06: run_workflow runs Python the guards cannot read, so it is denied. Hand this to the owner: it is allowed only with guard.antigravity.runWorkflow: { use: true }.',
           };
     }
 

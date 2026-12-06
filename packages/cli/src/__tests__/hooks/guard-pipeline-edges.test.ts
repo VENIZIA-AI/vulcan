@@ -142,15 +142,14 @@ describe('GuardRoot', () => {
     expect(GuardRoot.of({ env: {}, cwd: join(root, 'apps') })).toBe(root);
   });
 
-  test('a cwd that is a link into another project is that project: the walk follows the link', () => {
+  test("a cwd that is a link into another project is the project it sits in: a link never loosens the session's own policy", () => {
     const outer = createProject({ files: { [MANIFEST]: '{}', 'vendor/.keep': '' } });
     const inner = createProject({ files: { [MANIFEST]: '{}', 'pkg/src/a.ts': '' } });
 
     symlinkSync(join(inner, 'pkg'), join(outer, 'vendor', 'b'));
 
-    expect(GuardRoot.of({ env: {}, cwd: join(outer, 'vendor', 'b', 'src') })).toBe(
-      realpathSync(inner),
-    );
+    expect(GuardRoot.of({ env: {}, cwd: join(outer, 'vendor', 'b', 'src') })).toBe(outer);
+    expect(inner).not.toBe(outer);
   });
 
   test('a cwd that no longer exists is the nearest folder above it that does, then the project', () => {

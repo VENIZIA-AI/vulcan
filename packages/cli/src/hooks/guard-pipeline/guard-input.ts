@@ -106,7 +106,7 @@ export class GuardInput {
     if (tool === undefined) {
       return {
         isReadable: true,
-        calls: AntigravityTools.SAFE.has(name)
+        calls: AntigravityTools.isSafe({ name, args })
           ? []
           : [GuardInput.call({ tool: GuardTools.UNKNOWN, cwd, toolName: name })],
         cwd,
