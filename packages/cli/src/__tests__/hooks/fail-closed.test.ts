@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { GuardWrapper } from '../../agents/guard-wrapper.ts';
+import oldGuards from '../fixtures/claude-guards-0.5.0-18.json';
 import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
 import { REPAIRS } from '../helpers/repair-lines.helper.ts';
 
@@ -379,6 +380,28 @@ describe('a guard process whose modules cannot load answers by the failure rule,
     const stdin = '{"tool_name":"Write","tool_input":{"command":"bun install","file_path":"/x/y"}}';
 
     expect(runHook({ command, root, stdin }).stdout).not.toBe('');
+  });
+});
+
+// Sequence 2 of the design: the package moved to a release without the three scripts, and `sync` has not run, so the settings still hold the old entries.
+describe('the old entries of the earlier release, with the new package installed and sync not run', () => {
+  const oldOutside = oldGuards[2]?.hooks[0]?.command ?? '';
+
+  test('the outside entry blocks every Bash call and passes a repair line; the write is not open', () => {
+    const root = installedRoot();
+
+    expect(oldOutside).toContain('guard-outside.ts');
+    expect(runHook({ command: oldOutside, root, stdin: BASH_INPUT('ls') }).code).toBe(2);
+    expect(
+      runHook({ command: oldOutside, root, stdin: WRITE_INPUT(join(root, 'a.txt')) }).code,
+    ).toBe(2);
+    expect(
+      runHook({
+        command: oldOutside,
+        root,
+        stdin: BASH_INPUT('bun node_modules/.bin/vulcan project sync'),
+      }).code,
+    ).toBe(0);
   });
 });
 
