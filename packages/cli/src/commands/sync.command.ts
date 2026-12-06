@@ -104,7 +104,7 @@ export class SyncFlow {
     const eventDir = EventSettings.dirOf({
       root: opts.cwd,
       settings: {
-        ...loaded.config.events,
+        ...EventSettings.fromConfig({ events: loaded.config.events }),
         ...(EventSettings.localDir({ root: opts.cwd }) === undefined
           ? {}
           : { dir: EventSettings.localDir({ root: opts.cwd }) }),

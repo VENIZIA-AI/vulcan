@@ -54,7 +54,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
 | `local` (warning) | The project's tmp folder is too deep for a browser socket path | Set `common.local.tmp` to a short folder and run `vulcan project sync`, or check out at a shorter path |
 | `local` (failure) | `common.local.tmp` still gives a browser socket path over 107 characters | Use a shorter folder name or a shorter checkout path |
-| `board-autostart` (note) | `board.serve.autoStart` of `.agents/local/profile.json` is on and `board.events.log` is off, so no board is started | Set `board.events.log` to `true`, or turn `autoStart` off |
+| `board-autostart` (note) | `board.serve.autoStart` of `.agents/local/profile.json` is on and `board.events.hooks.use` is off, so no board is started | Set `board.events.hooks.use` to `true`, or turn `autoStart` off |
 | `atlas-source` (warning) | The last atlas server run recorded a source problem | Run `vulcan atlas status` for the record; fix the remote or the network, or `vulcan atlas pull` the source |
 | `prepare` (note) | No install script runs `vulcan project sync`, so a fresh clone has no hooks | Add the `prepare` script the note prints (`vulcan project init --preset` writes it for a new project) |
 | `claude-settings` (warning) | Git tracks `.claude/settings.json`, which `sync` writes in every clone | `git rm --cached .claude/settings.json`; sync keeps it out of git from then on |
@@ -63,7 +63,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `config-order` (note) | The top-level keys of the config are not in the canonical order | Run `vulcan config format` |
 | `config-remove` (warning) | A `remove` entry matches nothing, so it does nothing | Delete the entry |
 | `workspace-packages` (warning) | A workspace member of the root `package.json` is not named by the `packages` list the config writes | Add it (a member with `"private": true` is not asked for), or delete `packages` so it is derived from the workspaces |
-| `project-key` (warning) | `board.events.log` is on and `project.key` is not set, so no flow can be created | Add `project: { key: 'KEY' }` to the config and run `vulcan project sync` |
+| `project-key` (warning) | `board.events.hooks.use` is on and `project.key` is not set, so no flow can be created | Add `project: { key: 'KEY' }` to the config and run `vulcan project sync` |
 | `private-values` (warning) | A tracked file holds a private key, a token, URL credentials, an IPv4 address or a machine path | Remove it from the file, or record the decision in `check.doctor.privateValues.acknowledged` |
 | `file-layout` (warning, note) | A plural file name, a mixed folder or a long source file that the layout baseline does not hold | Rename, move or split, adopt the findings with `vulcan check layout --write-baseline`, or drop the baseline entries that match nothing with `vulcan check layout --prune-baseline` |
 | `mcp` (warning) | `.mcp.json` holds the canonical `atlas` entry, is not untracked and unignored, and the Claude settings enable `atlas` | Use the shown entry; ignore `/.mcp.json` or run `vulcan project sync` (details below) |
@@ -432,7 +432,7 @@ Run `git rm --cached .claude/settings.json`.
 
 ### board-autostart
 
-A note: `board.serve.autoStart` is on in `.agents/local/profile.json`, but the session start starts the board only when the event log is on too. Set `board.events.log` to `true` to get the board, or turn `autoStart` off.
+A note: `board.serve.autoStart` is on in `.agents/local/profile.json`, but the session start starts the board only when the event log is on too. Set `board.events.hooks.use` to `true` to get the board, or turn `autoStart` off.
 
 ### config-defaults
 

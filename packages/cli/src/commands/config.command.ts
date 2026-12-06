@@ -5,6 +5,7 @@ import type { ICommandContext } from '../common/index.ts';
 import type { TCodemodResult } from '../config/common/index.ts';
 import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
 import { ConfigCodemod } from '../config/codemod.ts';
+import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
@@ -18,6 +19,7 @@ const CODEMOD_NAMES: readonly string[] = [
   ConfigCodemod.NAME,
   ConfigTypeNames.NAME,
   ConfigTypesCodemod.NAME,
+  ConfigEventsUse.NAME,
 ];
 
 /**
@@ -72,7 +74,7 @@ const runFormat = async (opts: ICommandContext): Promise<number> => {
 
 /**
  * `vulcan config codemod <name> [<dir>] [--write]`, and `--list`: `config-groups` (the seven groups, with `--split`), `type-names`
- * and `config-types` (the only one with `--reverse`).
+ * and `config-types` and `events-use` (the ones with `--reverse`).
  * Without `--write` it only says what it would write; `migrate apply` runs it with `--write`. It reads and writes under `.configs/` of the
  * folder, and deletes only under `.configs/vulcan/`: a path that leaves them, by `..` or by a link, is refused before a file is touched.
  */
@@ -135,7 +137,7 @@ const runCodemod = (opts: ICommandContext): number => {
   // atlas, which then prints the step as manual.
   const isReverse = flags.includes('--reverse');
 
-  if (isReverse && name !== ConfigTypesCodemod.NAME) {
+  if (isReverse && ![ConfigTypesCodemod.NAME, ConfigEventsUse.NAME].includes(name)) {
     process.stdout.write('not reversible: restore the config from git\n');
 
     return ExitCodes.USAGE;
@@ -159,6 +161,7 @@ const runCodemod = (opts: ICommandContext): number => {
     [ConfigCodemod.NAME]: () => ConfigCodemod.run({ root, read, split: flags.includes('--split') }),
     [ConfigTypeNames.NAME]: () => ConfigTypeNames.run({ root, read }),
     [ConfigTypesCodemod.NAME]: () => ConfigTypesCodemod.run({ root, read, isReverse }),
+    [ConfigEventsUse.NAME]: () => ConfigEventsUse.run({ root, read, isReverse }),
   };
   const result = runners[name]();
 

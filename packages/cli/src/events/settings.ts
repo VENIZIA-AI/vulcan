@@ -9,6 +9,27 @@ import { Fallback } from '../common/fallback.ts';
 
 /** Where the log is and whether the Claude Code hooks write it: the `events` block of the manifest `vulcan project sync` wrote. */
 export class EventSettings {
+  /** The settings of the manifest from the `board.events` of the config: the hooks switch is `log` there, and nothing else is carried over. */
+  static fromConfig(opts: {
+    events: {
+      hooks: { use: boolean };
+      dir?: string | undefined;
+      maxSize?: string | undefined;
+      maxFiles?: number | undefined;
+      maxAgeDays?: number | undefined;
+    };
+  }): IEventSettings {
+    const { hooks, dir, maxSize, maxFiles, maxAgeDays } = opts.events;
+
+    return {
+      log: hooks.use,
+      ...(dir === undefined ? {} : { dir }),
+      ...(maxSize === undefined ? {} : { maxSize }),
+      ...(maxFiles === undefined ? {} : { maxFiles }),
+      ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
+    };
+  }
+
   /** Why `dir` cannot be the shared folder, or `undefined` when it can. */
   static dirError(opts: { dir: string }): string | undefined {
     if (opts.dir.includes('\0')) {

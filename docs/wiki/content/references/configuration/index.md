@@ -170,7 +170,7 @@ The table lists every key by its path in a group:
 | `board.page` | `object` | `{ agents: {} }` | What `vulcan board show` puts on its page: owner, title, host name, logo and the faces of agents ([board](#board-page)) |
 | `board.provider` | `object` | `{ type: 'github' }` | The code host `vulcan board show` reads pull requests from: GitHub or GitLab ([provider](#board-provider)) |
 | `check.commit` | `object` | every check off | The checks of `vulcan check commit` and the `commit-msg` hook ([commit](#check-commit)) |
-| `board.events` | `object` | `{ log: false, postCommit: { use: false } }` | The agent event log: on or off, its folder and its limits ([events](#board-events)) |
+| `board.events` | `object` | `{ hooks: { use: false }, postCommit: { use: false } }` | The agent event log: on or off, its folder and its limits ([events](#board-events)) |
 | `common.local` | `object` | `{ autoClean: true }` | The automatic clean of `.agents/local/` and the project's own tmp folder, `common.local.tmp` ([local](#common-local)) |
 
 Details of two keys:
@@ -1128,7 +1128,7 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
   board: {
-    events: { log: true, dir: '/home/<user>/work/.agents/local/events' },
+    events: { hooks: { use: true }, dir: '/home/<user>/work/.agents/local/events' },
   },
 } satisfies VulcanConfigType;
 ```

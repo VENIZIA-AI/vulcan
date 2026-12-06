@@ -95,6 +95,12 @@ config: the config file
       Rename kind to type and presetKind to presetType in package entries, and kinds to types in
       acknowledgements, in the config and the standard modules of .configs/vulcan/. Without --write
       it lists what it would write. --reverse as above.
+  vulcan config codemod events-use [<dir>] [--write] [--reverse]
+      Change board.events.log to board.events.hooks.use ({ log: true } is { hooks: { use: true } }),
+      in the config and the standard modules of .configs/vulcan/. Exit 2, with nothing written, for
+      an events that is not written out in the file, a log that is not true or false, both keys at
+      once, or a spread in events. Without --write it lists what it would write. --reverse puts log
+      back.
   vulcan config codemod config-types [<dir>] [--write] [--reverse]
       Rename the config types imported from @venizia/vulcan, in the config and the modules of
       .configs/vulcan/: VulcanConfig as the type of the file to VulcanConfigType,
@@ -187,8 +193,8 @@ event: the agent event log
       Write one line to the event log (.agents/local/events/<day>.jsonl). Types: session-start,
       session-stop, msg-sent, msg-received, needs-owner, subagent-start, subagent-stop, commit, pr,
       decision, flow, deploy, tool-tick, usage. --status is required on a decision and refused
-      elsewhere. With board.events.log on, sync installs the Claude Code hooks that write the log.
-      Exit 2 on bad input.
+      elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the
+      log. Exit 2 on bad input.
   vulcan event tail [--since <time>] [--json] [--dir <folder>]
       Print the events since a time (default: the last 24 hours); --json prints each as JSON.
   vulcan event commit-hook --repo <folder> --sha <sha> --branch <name>
@@ -333,7 +339,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
 
 - `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)).
   `event add` writes a line to the agent event log and `event tail` reads it.
-  With `board.events.log` on, `sync` installs the Claude Code hooks that write it; with `board.events.postCommit.use` on, it installs a git `post-commit` hook that logs a commit made in your own shell (`event commit-hook`).
+  With `board.events.hooks.use` on, `sync` installs the Claude Code hooks that write it; with `board.events.postCommit.use` on, it installs a git `post-commit` hook that logs a commit made in your own shell (`event commit-hook`).
   Exit codes:
   - `0` on success.
   - `1` when the log cannot be written or read.

@@ -19,7 +19,9 @@ const manifestOf = (config: object) =>
 
 describe('the limits of the event log in the config', () => {
   test('sizes such as 50MB, 200MB and 1GB, and whole numbers of files and days, are accepted', () => {
-    expect(parse({ log: true, maxSize: '50MB', maxFiles: 30, maxAgeDays: 30 }).success).toBe(true);
+    expect(
+      parse({ hooks: { use: true }, maxSize: '50MB', maxFiles: 30, maxAgeDays: 30 }).success,
+    ).toBe(true);
     expect(parse({ maxSize: '200mb' }).success).toBe(true);
     expect(parse({ maxSize: '1 GB' }).success).toBe(true);
     expect(parse({ maxSize: '512KB' }).success).toBe(true);
@@ -50,9 +52,10 @@ describe('the limits of the event log in the config', () => {
 
   test('nothing is written to the manifest for the defaults, and only what is set when something is', () => {
     expect(manifestOf({}).events).toBeUndefined();
-    expect(manifestOf({ events: { log: true } }).events).toEqual({ log: true });
+    expect(manifestOf({ events: { hooks: { use: true } } }).events).toEqual({ log: true });
     expect(
-      manifestOf({ events: { log: true, maxSize: '200MB', maxFiles: 7, maxAgeDays: 3 } }).events,
+      manifestOf({ events: { hooks: { use: true }, maxSize: '200MB', maxFiles: 7, maxAgeDays: 3 } })
+        .events,
     ).toEqual({
       log: true,
       maxSize: '200MB',
@@ -124,7 +127,7 @@ describe("vulcan project doctor and the size of today's event file", () => {
   const today = (): string => `${EventLog.dayOf({ time: Date.now() })}.jsonl`;
 
   test("warns when today's file alone is over maxSize, and says nothing is truncated", async () => {
-    const { root, dir } = project("{ log: true, dir: DIR, maxSize: '1KB' }");
+    const { root, dir } = project("{ hooks: { use: true }, dir: DIR, maxSize: '1KB' }");
 
     writeFileSync(join(dir, today()), 'x'.repeat(5 * 1024));
 
@@ -137,9 +140,9 @@ describe("vulcan project doctor and the size of today's event file", () => {
   });
 
   test('is quiet when today is within the limit, when the log is off with no limit, and when only old files are big', async () => {
-    const within = project("{ log: true, dir: DIR, maxSize: '1MB' }");
-    const off = project('{ log: false, dir: DIR }');
-    const old = project("{ log: true, dir: DIR, maxSize: '1KB' }");
+    const within = project("{ hooks: { use: true }, dir: DIR, maxSize: '1MB' }");
+    const off = project('{ hooks: { use: false }, dir: DIR }');
+    const old = project("{ hooks: { use: true }, dir: DIR, maxSize: '1KB' }");
 
     writeFileSync(join(within.dir, today()), 'x'.repeat(5 * 1024));
     writeFileSync(join(off.dir, today()), 'x'.repeat(5 * 1024 * 1024));

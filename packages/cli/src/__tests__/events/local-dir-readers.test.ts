@@ -177,7 +177,7 @@ describe('doctor and the local folder', () => {
 
     const [hit] = SettingsChecks.checkEventsSize({
       root,
-      config: VulcanConfigSchema.parse({ events: { log: true, maxSize: '1KB' } }),
+      config: VulcanConfigSchema.parse({ events: { hooks: { use: true }, maxSize: '1KB' } }),
       configFile: '.configs/vulcan.config.mts',
     });
 
@@ -193,7 +193,9 @@ describe('doctor and the local folder', () => {
 
     const [hit] = SettingsChecks.checkEventsSize({
       root,
-      config: VulcanConfigSchema.parse({ events: { log: true, dir: team, maxSize: '1KB' } }),
+      config: VulcanConfigSchema.parse({
+        events: { hooks: { use: true }, dir: team, maxSize: '1KB' },
+      }),
       configFile: '.configs/vulcan.config.mts',
     });
 
@@ -206,7 +208,7 @@ describe('vulcan project sync and an invalid local events.dir', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { project: { name: 'acme' }, board: { events: { log: true } } };\n",
+          "export default { project: { name: 'acme' }, board: { events: { hooks: { use: true } } } };\n",
         [LOCAL]: JSON.stringify({
           schemaVersion: 1,
           board: { events: { dir: 'relative/events' } },

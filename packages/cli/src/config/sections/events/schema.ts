@@ -1,20 +1,26 @@
 import { z } from 'zod';
+import { RemovedKeySchema } from '../../common/schema.ts';
 import { EventRetention } from '../../../events/retention.ts';
 import { EventSettings } from '../../../events/settings.ts';
 
 export const EVENTS_SECTION = {
   /**
    * The agent event log: one JSON line per thing an agent did (a session started, a message sent, an
-   * owner is needed), summaries only, in `.agents/local/events/<day>.jsonl`. `log: true` makes
+   * owner is needed), summaries only, in `.agents/local/events/<day>.jsonl`. `hooks: { use: true }` makes
    * `vulcan project sync` install the Claude Code hooks that write it; `vulcan event add` writes it for any
    * other agent whatever this says. `dir` is an absolute folder that takes the log instead of the
    * project's own, so one coordinator can read the events of sessions in different repositories.
-   * Off by default; written to the manifest only when `log` is true or `dir` is set.
+   * Off by default; written to the manifest only when `hooks.use` is true or `dir` is set.
    */
   events: z
     .strictObject({
-      /** `true` makes `vulcan project sync` install the hooks that write the event log; default `false`. */
-      log: z.boolean().default(false),
+      /** `{ use: true }` makes `vulcan project sync` install the hooks that write the event log; default `{ use: false }`. */
+      hooks: z.strictObject({ use: z.boolean() }).default({ use: false }),
+      /** Moved to `hooks.use`: the key is refused with what to do. */
+      log: RemovedKeySchema.of({
+        message:
+          'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',
+      }),
       /** Absolute folder that takes the event log instead of the project's own; absent means the project's `.agents/local/events`. */
       dir: z
         .string()
@@ -30,7 +36,7 @@ export const EVENTS_SECTION = {
       /**
        * How much of the log is kept, as whole day files removed oldest first (today's never): `maxSize` for the
        * folder (`50MB`, `200MB`, `1GB`), `maxFiles` for the day files, `maxAgeDays` for their age. The defaults,
-       * when `log` is on, are 50MB, 30 files and 30 days.
+       * when `hooks.use` is on, are 50MB, 30 files and 30 days.
        */
       maxSize: z
         .string()
@@ -38,16 +44,16 @@ export const EVENTS_SECTION = {
           message: 'a size such as 50MB, 200MB or 1GB',
         })
         .optional(),
-      /** Most day files kept in the log; at least 1, default 30 when `log` is on. */
+      /** Most day files kept in the log; at least 1, default 30 when `hooks.use` is on. */
       maxFiles: z.number().int().min(1).optional(),
-      /** Oldest age, in days, a day file may reach; at least 1, default 30 when `log` is on. */
+      /** Oldest age, in days, a day file may reach; at least 1, default 30 when `hooks.use` is on. */
       maxAgeDays: z.number().int().min(1).optional(),
       /**
        * `{ use: true }` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own
-       * shell on the flow of its branch, else on the one flow that is `doing`; it needs `log` on, and it never blocks or slows a commit.
+       * shell on the flow of its branch, else on the one flow that is `doing`; it needs `hooks.use` on, and it never blocks or slows a commit.
        * Default `{ use: false }`.
        */
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })
-    .default({ log: false, postCommit: { use: false } }),
+    .default({ hooks: { use: false }, postCommit: { use: false } }),
 };

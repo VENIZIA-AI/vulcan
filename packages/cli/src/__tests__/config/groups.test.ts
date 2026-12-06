@@ -28,7 +28,7 @@ const FLAT = {
   owner: { language: 'en' },
   guard: { outside: 'deny' },
   commit: { message: {} },
-  events: { log: true, maxFiles: 5 },
+  events: { hooks: { use: true }, maxFiles: 5 },
   local: { autoClean: false },
   remove: { 'atlas.sources': ['ignis'] },
 };
@@ -73,7 +73,9 @@ describe('ConfigGroups.isFlat', () => {
 
   test('a file of group keys is grouped, and so is one with only the keys the two shapes share', () => {
     expect(ConfigGroups.isFlat({ value: { agent: { list: [] }, check: {} } })).toBe(false);
-    expect(ConfigGroups.isFlat({ value: { board: { events: { log: true } } } })).toBe(false);
+    expect(ConfigGroups.isFlat({ value: { board: { events: { hooks: { use: true } } } } })).toBe(
+      false,
+    );
     expect(ConfigGroups.isFlat({ value: { guard: {}, knowledge: { bundle: 'x' } } })).toBe(false);
     expect(ConfigGroups.isFlat({ value: {} })).toBe(false);
   });
@@ -176,12 +178,15 @@ describe('the group types', () => {
   test('each group type takes the keys of its group and refuses the keys of another', () => {
     const project: VulcanConfig.ProjectType = { name: 'demo', key: 'DEMO', packages: undefined };
     const agent: VulcanConfig.AgentType = { list: ['claude'], packs: ['venizia'] };
-    const board: VulcanConfig.BoardType = { events: { log: true }, page: { title: 'x' } };
+    const board: VulcanConfig.BoardType = {
+      events: { hooks: { use: true } },
+      page: { title: 'x' },
+    };
     const knowledge: VulcanConfig.KnowledgeType = { bundle: 'b', okf: {}, atlas: {} };
     const check: VulcanConfig.CheckType = { doctor: {}, layout: { maxLines: 10 } };
     const common: VulcanConfig.CommonType = { theme: {}, local: { tmp: 'x' }, remove: {} };
     // @ts-expect-error `events` belongs to board
-    const wrong: VulcanConfig.AgentType = { events: { log: true } };
+    const wrong: VulcanConfig.AgentType = { events: { hooks: { use: true } } };
 
     expect([project, agent, board, knowledge, check, common, wrong].length).toBe(7);
   });

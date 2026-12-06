@@ -262,7 +262,7 @@ export class CommandTable {
             .filter((value) => typeof value === 'string' && value !== EventTypes.QUEUE)
             .join(
               ', ',
-            )}. --status is required on a decision and refused elsewhere. With board.events.log on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
+            )}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
         },
         {
           command: 'event tail',
@@ -375,6 +375,11 @@ export class CommandTable {
           command: 'config codemod',
           args: 'type-names [<dir>] [--write] [--reverse]',
           text: 'Rename kind to type and presetKind to presetType in package entries, and kinds to types in acknowledgements, in the config and the standard modules of .configs/vulcan/. Without --write it lists what it would write. --reverse as above.',
+        },
+        {
+          command: 'config codemod',
+          args: 'events-use [<dir>] [--write] [--reverse]',
+          text: 'Change board.events.log to board.events.hooks.use ({ log: true } is { hooks: { use: true } }), in the config and the standard modules of .configs/vulcan/. Exit 2, with nothing written, for an events that is not written out in the file, a log that is not true or false, both keys at once, or a spread in events. Without --write it lists what it would write. --reverse puts log back.',
         },
         {
           command: 'config codemod',

@@ -169,7 +169,7 @@ describe('the pack gives the stack its guard and commit defaults', () => {
     const autoFound = await DoctorRunner.runNotes({ root: auto });
 
     expect(JSON.stringify(autoFound)).toContain(
-      'board.serve.autoStart is on in .agents/local/profile.json, but board.events.log is off',
+      'board.serve.autoStart is on in .agents/local/profile.json, but board.events.hooks.use is off',
     );
     expect(cleanNotes).not.toContain('autoStart');
     expect(repeatsNotes).toContain('1 value(s) of this config repeat what VULCAN ships');

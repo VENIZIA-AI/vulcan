@@ -87,7 +87,7 @@ const buildManagedOverlay = (opts: { config: TVulcanConfigOutput }): TSettings =
     });
   }
 
-  if (opts.config.events.log) {
+  if (opts.config.events.hooks.use) {
     overlay = ProjectSettings.merge({
       base: overlay,
       overlay: hooks(

@@ -426,7 +426,7 @@ describe('a project object alone, through the merge, is exactly what the schema 
           ],
         },
       },
-      events: { log: true },
+      events: { hooks: { use: true } },
     },
     'duplicate arrays, hooks and atlas sources': {
       digest: { oftenDropped: ['V-P-07', 'V-P-07'] },
