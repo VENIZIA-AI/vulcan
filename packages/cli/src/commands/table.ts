@@ -214,12 +214,12 @@ export class CommandTable {
       usage: [
         {
           command: 'board show',
-          args: '[--out <file>] [--open] [--since <date>] [--dir <events folder>] [--repo <owner/name>]... [--no-github]',
+          args: '[--out <file>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]',
           text: 'Fold the event log, with the pull or merge requests gh or glab can read, into flows and write one HTML file (default .agents/local/reports/board.html), from the last 7 days unless --since says otherwise. --repo names the repositories to read; --no-github reads neither GitHub nor GitLab. Exit 2 on bad input.',
         },
         {
           command: 'board serve',
-          args: '[--port <n>] [--open] [--since <date>] [--dir <events folder>] [--repo <owner/name>]... [--no-github]',
+          args: '[--port <n>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]',
           text: 'Serve the same page on 127.0.0.1 and push new events to it with no reload. The port is 4317, or a free one when that is busy; a busy --port fails.',
         },
       ],
@@ -232,7 +232,7 @@ export class CommandTable {
         [BoardFlags.PORT]: 'serve only: the port to listen on; default 4317',
         [BoardFlags.SINCE]:
           'Read events and pull requests changed at or after this date; default 7 days ago',
-        [BoardFlags.DIR]: 'The events folder; default board.events.dir, else .agents/local/events',
+        [BoardFlags.DIR]: 'Gone: exits 2; the event log is the database .agents/local/vulz.db',
         [BoardFlags.REPO]:
           'A GitHub or GitLab repository, such as owner/name; repeat it to read several',
       },
@@ -245,22 +245,22 @@ export class CommandTable {
       usage: [
         {
           command: 'flow add',
-          args: '--title <text> [--why <text>] [--context <text>] [--next <text>] [--step <text>]... [--check <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--ref <ref>] [--actor <name>] [--dir <folder>]',
+          args: '--title <text> [--why <text>] [--context <text>] [--next <text>] [--step <text>]... [--check <text>]... [--app <name>]... [--due <YYYY-MM-DD>] [--ref <ref>] [--actor <name>]',
           text: 'Open a flow, to do and last in the work order, and print its id.',
         },
         {
           command: 'flow set',
-          args: '<flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]... [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>] [--dir <folder>]',
+          args: '<flow id> [<state>] [--done <number>]... [--open <number>]... [--drop <number>]... [--step <text>]... [--check <text>]... [--app <name>]... [--title <text>] [--why <text>] [--context <text>] [--next <text>] [--due <YYYY-MM-DD>] [--ref <ref>] [--top | --after <flow id> | --end] [--actor <name>]',
           text: `State where a flow is and change it; give at least one change, and only what is given changes. The states: ${FLOW_STATE_LIST}. ask needs --next; done is refused while a step is open. Every step and check has a number, printed by flow add and flow set and shown on the board; --step and --check add one with the next number, and --done, --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change and writes nothing, except when another change may have met this one or a move did not settle: then it says what was written.`,
         },
         {
           command: 'event add',
-          args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>] [--dir <folder>]',
+          args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]',
           text: `Write one line to the event log (.agents/local/events/<day>.jsonl). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
         },
         {
           command: 'event tail',
-          args: '[--since <time>] [--json] [--dir <folder>]',
+          args: '[--since <time>] [--json]',
           text: 'Print the events since a time (default: the last 24 hours); --json prints each as JSON.',
         },
         {
@@ -301,7 +301,7 @@ export class CommandTable {
         [EventFlags.CONTEXT]: 'Flow only: what the flow is, up to 600 characters',
         [EventFlags.NEXT]: 'Flow only: the next step and who does it',
         [EventFlags.ACTOR]: 'Who wrote the event; else VULCAN_ACTOR or the session name',
-        [EventFlags.DIR]: 'The events folder for this call, over board.events.dir',
+        [EventFlags.DIR]: 'Gone: exits 2; the event log is the database .agents/local/vulz.db',
         [EventFlags.SINCE]: 'tail only: print events at or after this time; default 24 hours',
       },
       positionals: 3,

@@ -813,32 +813,16 @@ describe('EventSettings', () => {
     });
   });
 
-  test('log and dir are read; a dir that is not absolute is ignored', () => {
+  test('log is read; a dir in the manifest block is ignored, the folder is gone', () => {
     expect(EventSettings.read({ root: projectWith({ events: { log: true } }) })).toEqual({
       log: true,
     });
     expect(
       EventSettings.read({ root: projectWith({ events: { log: false, dir: '/shared/events' } }) }),
-    ).toEqual({
-      log: false,
-      dir: '/shared/events',
-    });
+    ).toEqual({ log: false });
     expect(
       EventSettings.read({ root: projectWith({ events: { log: true, dir: 'rel/events' } }) }),
-    ).toEqual({
-      log: true,
-    });
-  });
-
-  test('dirOf: the asked folder, else the manifest dir, else the project default', () => {
-    const root = projectWith({ events: { log: true, dir: '/shared/events' } });
-
-    expect(EventSettings.dirOf({ root, dir: '/other' })).toBe('/other');
-    expect(EventSettings.dirOf({ root })).toBe('/shared/events');
-    const plain = projectWith({ events: { log: true } });
-
-    expect(EventSettings.dirOf({ root: plain })).toBe(join(plain, '.agents/local/events'));
-    expect(EventSettings.dirOf({ root: '/p', dir: 'rel' })).toBe('/p/rel');
+    ).toEqual({ log: true });
   });
 
   test('rootOf: the nearest folder above with the manifest or .git, itself included', () => {
@@ -865,13 +849,6 @@ describe('EventSettings', () => {
     expect(EventSettings.rootOf({ cwd: join(both, 'w') })).toBe(both);
     // A repository inside a project is a project of its own.
     expect(EventSettings.rootOf({ cwd: join(nested, 'inner/deep') })).toBe(join(nested, 'inner'));
-  });
-
-  test('dirError names why a folder is refused', () => {
-    expect(EventSettings.dirError({ dir: '/abs/ok' })).toBeUndefined();
-    expect(EventSettings.dirError({ dir: '~/events' })).toContain('absolute');
-    expect(EventSettings.dirError({ dir: 'events' })).toContain('absolute');
-    expect(EventSettings.dirError({ dir: '/a\0b' })).toContain('NUL');
   });
 });
 

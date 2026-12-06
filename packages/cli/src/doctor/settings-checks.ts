@@ -1,9 +1,8 @@
-import { accessSync, constants, existsSync, statSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
+import { statSync } from 'node:fs';
+import { relative } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
 import { ProjectKey } from '../events/project-key.ts';
-import { AgentConstants } from '../agents/common/index.ts';
 import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
@@ -13,61 +12,9 @@ import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 import { Violations } from './violations.ts';
-import { Fallback } from '../common/fallback.ts';
 
 /** The checks of the settings of the config: the event log, the board, the project key and the shipped layers. */
 export class SettingsChecks {
-  /**
-   * `events.dir` names a folder outside the project: it must exist and be writable by this user, or the
-   * event hooks lose every line without a word (they fail open). A folder inside the project is made
-   * on the first write and is not checked. A warning: the folder belongs to the machine, not to the repository.
-   */
-  static checkEventsDir(opts: ICheckContext): IViolation[] {
-    // The folder of this checkout's local file replaces the committed config's; a problem with it is reported against that file.
-    const own = EventSettings.localDir({ root: opts.root });
-    const isOwn = own !== undefined;
-    const dir = own ?? opts.config.events.dir;
-
-    if (dir === undefined) {
-      return [];
-    }
-
-    const away = relative(opts.root, dir);
-
-    if (away !== '' && !away.startsWith('..') && !isAbsolute(away)) {
-      return [];
-    }
-
-    const problem = ((): string | undefined => {
-      if (!existsSync(dir)) {
-        return `does not exist - create it (mkdir -p ${dir})`;
-      }
-
-      if (!statSync(dir).isDirectory()) {
-        return 'is not a folder';
-      }
-
-      return Fallback.of({
-        read: () => {
-          accessSync(dir, constants.W_OK);
-
-          return undefined;
-        },
-        orElse: 'is not writable by this user',
-      });
-    })();
-
-    return problem === undefined
-      ? []
-      : [
-          Violations.createViolation({
-            check: DoctorChecks.EVENTS_DIR,
-            file: isOwn ? AgentConstants.LOCAL_FILE : opts.configFile,
-            message: `board.events.dir ${dir} ${problem}, so the event log hooks cannot write there`,
-          }),
-        ];
-  }
-
   /** `board.serve.autoStart` with `events.hooks.use` off: the session start starts no board then. A note. */
   static checkBoardAutoStart(opts: ICheckContext): IViolation[] {
     return LocalSettings.read({ root: opts.root }).autoStart === true &&

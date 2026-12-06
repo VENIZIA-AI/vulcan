@@ -15,7 +15,5 @@ export interface ILocalEntry {
   isSymlink: boolean;
   /** A registered git worktree: removed with `git worktree remove`, its entry in git going with it. */
   registered: boolean;
-  /** A day file of an event log outside `.agents/local`: listed but never removed, because the folder may be shared. */
-  outside?: boolean;
   note: string;
 }

@@ -281,13 +281,12 @@ export class EventConstants {
   /** Relative to the project root; the default place of the log. */
   static readonly DEFAULT_DIRECTORY = '.agents/local/events';
   static readonly MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
-  /** The per-checkout file; the same path as `AgentConstants.LOCAL_FILE`, kept here so the event hook need not load the agents module (a test holds them equal). */
-  static readonly LOCAL_FILE = '.agents/local/profile.json';
-  /** The file of the releases before 0.5.0; read when the profile has no such key, until `vulcan project sync` has moved its keys. */
-  static readonly LEGACY_LOCAL_FILE = '.agents/vulcan.local.json';
   /** A day file of the log: `<local day>.jsonl`; the capture is the day. */
   static readonly DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
-  static readonly FILE_SUFFIX = '.jsonl';
+  /** What `--dir` and `board.events.dir` say now: the log is one database, not a folder to choose. */
+  static readonly DIR_GONE =
+    'the events folder is gone: the event log is the database .agents/local/vulz.db of the project';
+
   static readonly SUMMARY_MAX = 200;
   /** A flow's context is a few sentences, not a summary line. */
   static readonly CONTEXT_MAX = 600;

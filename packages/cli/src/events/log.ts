@@ -1,6 +1,4 @@
 import { JsonValue } from '../common/json.ts';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import {
   ClaudeHookEvents,
@@ -14,7 +12,6 @@ import type {
   IEvent,
   IEventItem,
   IEventMark,
-  IEventRead,
   IFlowSaid,
   IEventUsage,
   TEventType,
@@ -22,7 +19,7 @@ import type {
 } from './common/index.ts';
 import { EventText } from './text.ts';
 
-/** The append-only log: one JSON line per event, one file per local day, in one folder. */
+/** The events of the log: their ids, their text made safe, and their lines. */
 export class EventLog {
   /**
    * A UUIDv7 (36 characters, with dashes) whose time is `now`, so the id time is the `ts` of the event it names. Ids order by time in
@@ -31,15 +28,6 @@ export class EventLog {
    */
   static newId(opts: { now?: number }): string {
     return Bun.randomUUIDv7('hex', opts.now ?? Date.now());
-  }
-
-  /** `yyyy-mm-dd` of a moment, in the local time zone: the name of the day file. */
-  static dayOf(opts: { time: number }): string {
-    const date = new Date(opts.time);
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${date.getFullYear()}-${month}-${day}`;
   }
 
   /** An event with its text made safe: one line, secrets redacted, limits applied. */
@@ -148,64 +136,6 @@ export class EventLog {
         : EventText.oneLine({ text: opts.value, max: EventConstants.REF_MAX });
 
     return session === '' ? {} : { session };
-  }
-
-  /** Adds the event to the day file of its time as one write, so sessions writing at once do not interleave. */
-  static append(opts: { dir: string; event: IEvent }): string {
-    const file = join(
-      opts.dir,
-      `${EventLog.dayOf({ time: Date.parse(opts.event.ts) })}${EventConstants.FILE_SUFFIX}`,
-    );
-
-    mkdirSync(opts.dir, { recursive: true });
-    appendFileSync(file, `${JSON.stringify(opts.event)}\n`);
-
-    return file;
-  }
-
-  /**
-   * Every event at or after `since` (milliseconds), oldest first. A line that is not an event is counted
-   * and skipped. A folder that does not exist holds no events.
-   */
-  static read(opts: { dir: string; since?: number }): IEventRead {
-    if (!existsSync(opts.dir)) {
-      return { events: [], skipped: 0 };
-    }
-
-    // A day file holds the local day of its events; one day earlier covers a reader in another zone.
-    const first =
-      opts.since === undefined
-        ? undefined
-        : EventLog.dayOf({ time: opts.since - EventConstants.DAY_MS });
-    const files = readdirSync(opts.dir)
-      .filter(
-        (name) => EventConstants.DAY_FILE.test(name) && (first === undefined || name >= first),
-      )
-      .sort();
-    const events: IEvent[] = [];
-    let skipped = 0;
-
-    for (const name of files) {
-      for (const line of readFileSync(join(opts.dir, name), 'utf8').split('\n')) {
-        if (line.trim() === '') {
-          continue;
-        }
-
-        const event = EventLog.parse({ line });
-
-        if (event === undefined) {
-          skipped++;
-        } else if (opts.since === undefined || Date.parse(event.ts) >= opts.since) {
-          events.push(event);
-        }
-      }
-    }
-
-    events.sort((left, right) =>
-      left.ts === right.ts ? left.id.localeCompare(right.id) : left.ts.localeCompare(right.ts),
-    );
-
-    return { events, skipped };
   }
 
   /** A place in the work order as the log keeps it: a positive whole number; anything else is nothing. */

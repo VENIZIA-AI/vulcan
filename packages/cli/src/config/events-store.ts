@@ -1,13 +1,14 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { EventConstants } from '../events/common/constants.ts';
 import { ConfigEventsUse } from './events-use.ts';
 
 /**
  * The codemod `events-store`: `board.events.maxFiles` is gone, because the event log is one database whose rows go by age
  * and size; the codemod deletes the key from the config and from the modules of a split config. The files are read as text
  * and never run. It refuses a file as `events-use` does (an `events` not written out in the file, a spread, a computed key)
- * and writes nothing of it. There is no `--reverse`: the value of a deleted key is not known.
+ * and writes nothing of it, and refuses a `board.events.dir` the same way: the folder is gone and its events are not moved. There is no `--reverse`: the value of a deleted key is not known.
  */
 export class ConfigEventsStore {
   static readonly NAME = 'events-store';
@@ -43,6 +44,25 @@ export class ConfigEventsStore {
 
       if ('reason' in found) {
         return { ok: false, reason: found.reason };
+      }
+
+      for (const events of found.events) {
+        const dir = typescript.isObjectLiteralExpression(events)
+          ? events.properties.find(
+              (property) =>
+                typescript.isPropertyAssignment(property) &&
+                (typescript.isIdentifier(property.name) ||
+                  typescript.isStringLiteral(property.name)) &&
+                property.name.text === 'dir',
+            )
+          : undefined;
+
+        if (dir !== undefined) {
+          return {
+            ok: false,
+            reason: `${path}:${source.getLineAndCharacterOfPosition(dir.getStart(source)).line + 1}: board.events.dir is gone (${EventConstants.DIR_GONE}): delete it by hand, then run this again; the events of that folder are not moved, so nothing of the file is changed`,
+          };
+        }
       }
 
       const ranges = found.events.flatMap((events) =>

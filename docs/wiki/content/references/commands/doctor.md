@@ -50,7 +50,6 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check; or `board.events.postCommit.use` is on and the `post-commit` hook is | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
 | `events-size` (warning) | The event database holds more than twice `board.events.maxSize`, or its `-wal` log file is very large | Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process that holds the database open |
 | `events-store` | `.agents/local/vulz.db` is not SQLite, fails its own check, or was written by a newer VULCAN | Move the file aside; the next write makes a new one |
-| `events-dir` (warning) | `board.events.dir` names a folder outside the project that is missing or unusable | Create it, or fix the path |
 | `profile` (warning) | `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git | Fix or delete the file and run the profile form again; ignore `.agents/local/` or untrack the file |
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
 | `local` (warning) | The project's tmp folder is too deep for a browser socket path | Set `common.local.tmp` to a short folder and run `vulcan project sync`, or check out at a shorter path |
@@ -77,7 +76,7 @@ Full text of the rows that were shortened:
 
 - `manifest`: `.agents/local/vulcan.manifest.json`, the committed `.agents/atlas.manifest.json` and the temporary data-only copy of it at `.agents/vulcan.manifest.json` match the project configuration. The copy is kept until the stable 0.5.0 release, for atlas of 0.5.0-6 and before.
 - `commit-hook`: `check.commit.message` has a check on and this clone's `commit-msg` hook is missing, stale or skips `vulcan check commit`; or `board.events.postCommit.use` is on and this clone's `post-commit` hook is missing, stale or does not run `vulcan event commit-hook`.
-- `events-dir`: `board.events.dir` (from the config, or from `.agents/local/profile.json`, which replaces it) names a folder outside the project and it does not exist, is not a folder, or cannot be written.
+- `events-store`: `.agents/local/vulz.db` is SQLite, passes its own check and was not written by a newer VULCAN.
 - `profile`: `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git. An unknown key is refused: the file takes the profile keys and `agent`, `board`, `common`. An old key (`agents`, `events`, `local`, `board.agents`) is refused by name until `vulcan project sync` has moved it.
 - `atlas-source`: the last atlas server run recorded a source as failed, as failing its refresh (an older index is served), or as building for over ten minutes in a live server.
 - `prepare`: no install script (`prepare` or `postinstall`) of the root `package.json` runs `vulcan project sync` (directly, or through `make <target>`: doctor reads the Makefile, the files it includes, the prerequisites of the target and the targets its recipes call with `make` or `$(MAKE)`, a few levels deep, and never runs them), so a fresh clone has no hooks until someone runs it. For a `make` script the note asks for the sync line in one of those recipes and keeps the script.
@@ -504,32 +503,6 @@ A member whose `package.json` says `"private": true` is never published, so it i
 
 The second form concerns a workspace member that cannot be a package. This is either a folder that is not a valid `dir`, such as `apps/WebApp` or `packages/my_lib`, or a `package.json` with no valid `name`. The member is named with its reason, also for a derived list. Nothing is normalised. To fix it, rename the folder or the package, or write `packages` with the `dir` you want.
 
-### events-dir
-
-This is a warning, not a violation: the folder belongs to the machine, and a CI checkout may not have it.
-
-It appears only when `board.events.dir` ([the event log](/references/commands/event#one-folder-for-every-project)), in the config or in your `.agents/local/profile.json`, is set to a folder outside the project.
-
-The line names the file the folder came from.
-
-The event hooks fail open. A folder they cannot write therefore loses every line without a message, and this warning is where it shows. A `dir` inside the project is made on the first write and is not checked.
-
-```text
-  warning [events-dir] .configs/vulcan.config.mts: board.events.dir /home/<user>/work/.agents/local/events does not exist - create it (mkdir -p /home/<user>/work/.agents/local/events), so the event log hooks cannot write there
-```
-
-The same folder set in the local file is reported against it:
-
-```text
-  warning [events-dir] .agents/local/profile.json: board.events.dir /home/<user>/work/.agents/local/events does not exist - create it (mkdir -p /home/<user>/work/.agents/local/events), so the event log hooks cannot write there
-```
-
-| Message | Fix |
-|---|---|
-| `does not exist` | Run the `mkdir -p` it names |
-| `is not a folder` | Point `dir` at a folder |
-| `is not writable by this user` | Fix the folder's permissions or its owner |
-
 ### local
 
 Six results share the name `local`.
@@ -740,6 +713,6 @@ bun node_modules/.bin/vulcan project doctor 2>&1
 - [vulcan project sync](/references/commands/sync)
 - [vulcan project clean](/references/commands/clean): takes what the `local` warnings name
 - [The .agents folder](/guides/core-concepts/the-agents-folder)
-- [vulcan event](/references/commands/event): the folder behind the `events-dir` warning
+- [vulcan event](/references/commands/event): the database behind the `events-store` check
 - [Configuration](/references/configuration/)
 - [Rules](/references/rules)

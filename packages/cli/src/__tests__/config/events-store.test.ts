@@ -76,6 +76,16 @@ export default { board: { events } };
     expect(result.ok ? '' : result.reason).toContain('events is a shorthand');
   });
 
+  test('a board.events.dir is refused, and nothing is written', () => {
+    const files = {
+      [CONFIG]: "export default { board: { events: { dir: '/shared/events', maxFiles: 2 } } };\n",
+    };
+    const result = run({ files });
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.reason).toContain('board.events.dir is gone');
+  });
+
   test('a second run changes nothing', () => {
     const first = textOf({
       result: run({

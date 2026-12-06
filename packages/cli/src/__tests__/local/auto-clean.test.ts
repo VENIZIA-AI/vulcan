@@ -12,7 +12,6 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { EventLog } from '../../events/log.ts';
 import { EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/store.ts';
 import type { IEvent } from '../../events/common/index.ts';
@@ -32,7 +31,7 @@ const DAY = 24 * HOUR;
 const NOW = new Date().setHours(12, 0, 0, 0);
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'auto-clean.ts');
 const SESSION_START = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
-const day = (ago: number): string => EventLog.dayOf({ time: NOW - ago * DAY });
+const day = (ago: number): string => LocalAutoClean.dayOf({ time: NOW - ago * DAY });
 
 /** A git project with a manifest, the local folders and the files of an agent's week. `old` ages a path. */
 const project = (opts: { manifest?: object } = {}): string => {
@@ -553,12 +552,12 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     const old = join(
       root,
       '.agents/local/events',
-      `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`,
+      `${LocalAutoClean.dayOf({ time: NOW - 20 * DAY })}.jsonl`,
     );
     const recent = join(
       root,
       '.agents/local/events',
-      `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`,
+      `${LocalAutoClean.dayOf({ time: NOW - 2 * DAY })}.jsonl`,
     );
 
     mkdirSync(join(root, '.agents/local/events'), { recursive: true });
@@ -575,7 +574,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
     const events = join(root, '.agents/local/events');
     symlinkSync(shared, events, 'dir');
-    const old = join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
+    const old = join(shared, `${LocalAutoClean.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
 
     writeFileSync(old, 'x');
 

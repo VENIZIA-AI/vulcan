@@ -417,7 +417,6 @@ Write the key, even as `[]`, and it is the list exactly. Use it when the release
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `dir` | `string` | none | Unique package key matching `/^[a-z0-9][a-z0-9.-]*$/` |
 | `name` | `string` | none | The npm package name, with an optional `@scope/`, at most 214 characters |
 | `path` | `string` | `packages/<dir>` | Package location relative to the repository root |
 | `aliases` | `string[]` | `[]` | Extra names accepted as the `<dir>` of a release tag |
@@ -1101,14 +1100,6 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
 
-An own `dir` lets one coordinator read the sessions of several repositories.
-
-The path is a machine path, so each person sets it in their own `.agents/local/profile.json`. On that machine, the setting `{ "board": { "events": { "dir": "/home/<user>/work/.agents/local/events" } } }` in their file replaces this key. See [One folder for every project](/references/commands/event#one-folder-for-every-project).
-
-- `~` and relative paths are refused.
-- It must be on a local disk (appends are not atomic on NFS).
-- When it is outside the project, `vulcan project doctor` warns if the folder is missing or not writable.
-
 The two limits apply when `hooks.use` is `true`, or when you set one of them.
 
 Past either of them, rows are removed, oldest first:
@@ -1118,9 +1109,10 @@ Past either of them, rows are removed, oldest first:
 
 The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
 
-A `dir` outside `.agents/local` may be shared and is never pruned, by hand or automatically; remove its old day files yourself (see [the automatic clean](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 
-`sync` writes the block to the manifest only when `hooks.use` is `true`, `dir` or a limit is set. The manifest keeps its own `log` key for the value; it is not a config key, and nothing in the config is called `log` any more.
+`dir` is gone: the config and the profile refuse it, and name the database `.agents/local/vulz.db` as where the log lives.
+
+`sync` writes the block to the manifest only when `hooks.use` is `true` or a limit is set. The manifest keeps its own `log` key for the value; it is not a config key, and nothing in the config is called `log` any more.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';

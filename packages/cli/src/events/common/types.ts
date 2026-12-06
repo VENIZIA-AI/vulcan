@@ -131,8 +131,6 @@ export interface IEventSettings {
   /** The limits the manifest sets; a missing one takes its default when the log is on. */
   maxSize?: string;
   maxAgeDays?: number;
-  /** An absolute folder; the log goes here instead of `.agents/local/events` of the project. */
-  dir?: string;
 }
 
 /** What a hook payload says happened, before the actor, the flow and the id are added. */

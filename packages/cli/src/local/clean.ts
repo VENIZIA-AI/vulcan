@@ -40,10 +40,6 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;
 
-  if (entry.outside === true) {
-    return `refused: ${LocalConstants.SHARED_EVENTS_NOTE}`;
-  }
-
   if (!LocalScan.isInside({ root: opts.root, path: entry.path })) {
     return 'refused: the path is not inside .agents/local/';
   }
@@ -233,7 +229,6 @@ export class LocalClean {
     const { entry } = opts;
 
     if (
-      entry.outside === true ||
       entry.isSymlink ||
       (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) ||
       entry.scope === CleanScopes.PROFILE ||

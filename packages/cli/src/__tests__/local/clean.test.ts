@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { ProjectLayout } from '../../common/index.ts';
 import { GitQueries } from '../../hooks/git-queries.ts';
 import { GitReader } from '../../local/git-reader.ts';
-import { EventLog } from '../../events/log.ts';
+import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { SocketWarning } from '../doctor/socket-warning.helper.ts';
 import { CleanScopes, LocalClean, LocalConstants, LocalScan } from '../../local/index.ts';
@@ -1691,7 +1691,7 @@ describe('clean keeps gone, changed, locked and repository work', () => {
 });
 
 describe('vulcan project clean --events and the configured log', () => {
-  const day = (ago: number): string => EventLog.dayOf({ time: Date.now() - ago * DAY });
+  const day = (ago: number): string => LocalAutoClean.dayOf({ time: Date.now() - ago * DAY });
 
   const shared = (opts: {
     manifest?: object;

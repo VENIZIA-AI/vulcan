@@ -53,8 +53,8 @@ const assertContained = (opts: { root: string; now: number }): void => {
     }
   }
 
-  if (entries.some((entry) => entry.outside === true) || isEventsActive) {
-    throw new Error('the run would look at an events folder: not part of this test');
+  if (isEventsActive) {
+    throw new Error('the run would prune the event log: not part of this test');
   }
 };
 

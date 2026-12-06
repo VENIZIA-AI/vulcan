@@ -79,6 +79,12 @@ export class EventCommand {
     const rest = given.slice(words.length);
     const removed = EventCommandArgs.removedOf({ subcommand, args: rest });
 
+    if (rest.includes(EventFlags.DIR)) {
+      process.stderr.write(`event: ${EventFlags.DIR} is gone: ${EventConstants.DIR_GONE}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
     if (removed !== undefined) {
       process.stderr.write(`event: ${removed}\n`);
 
@@ -136,7 +142,6 @@ export class EventCommand {
       ...FlowFields.TEXTS.map((text) => text.flag),
       EventFlags.DUE,
       EventFlags.ACTOR,
-      EventFlags.DIR,
       ...MOVE_FLAGS,
     ]);
     const stray = [

@@ -25,7 +25,6 @@ import { ProjectTheme } from '../../visualize/theme.ts';
 import { BoardLogo } from '../../board/logo.ts';
 import { BoardAgentsSchema } from '../../board/schema.ts';
 import { EventRetention } from '../../events/retention.ts';
-import { EventSettings } from '../../events/settings.ts';
 import {
   CodingAgents,
   ConfigConstants,
@@ -626,17 +625,10 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         message:
           'moved: write `hooks: { use: true }` in its place; `vulcan config codemod events-use . --write` (or `vulcan migrate apply`) rewrites the file',
       }),
-      dir: z
-        .string()
-        .min(1)
-        .superRefine((value, context) => {
-          const error = EventSettings.dirError({ dir: value });
-
-          if (error !== undefined) {
-            context.addIssue({ code: 'custom', message: `dir must be ${error}` });
-          }
-        })
-        .optional(),
+      dir: RemovedKeySchema.of({
+        message:
+          'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; delete the key',
+      }),
       maxSize: z
         .string()
         .refine((value) => EventRetention.parseSize({ text: value }) !== undefined, {

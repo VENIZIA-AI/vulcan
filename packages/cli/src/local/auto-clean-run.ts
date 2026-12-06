@@ -4,7 +4,6 @@ import { LocalAutoClean } from './auto-clean.ts';
 import { LocalClean } from './clean.ts';
 import { CleanScopes, LocalStates } from './constants.ts';
 import { LocalScan } from './scan.ts';
-import { EventLog } from '../events/log.ts';
 import { Directories } from './directories.ts';
 import { TrackedEntries } from './tracked-entries.ts';
 
@@ -58,7 +57,7 @@ export class AutoCleanRun {
     LocalAutoClean.writeStamp({
       root: opts.root,
       stamp: {
-        day: previous?.day ?? EventLog.dayOf({ time: now }),
+        day: previous?.day ?? LocalAutoClean.dayOf({ time: now }),
         startedAt: previous?.startedAt ?? new Date(now).toISOString(),
         removedFiles: files,
         removedBytes: bytes,

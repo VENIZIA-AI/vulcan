@@ -5,7 +5,7 @@ import { LayoutFolder } from '../common/layout-folder.ts';
 import { RemovedKeySchema } from '../config/common/schema.ts';
 import { RecordValue } from '../common/record.ts';
 import { BoardAgentsSchema } from '../board/schema.ts';
-import { EventSettings } from '../events/settings.ts';
+import { EventConstants } from '../events/common/constants.ts';
 import { AgentConstants } from './common/index.ts';
 import type { TLocalChoice, TLocalMigrationFailure } from './common/index.ts';
 import { ProfileKeys } from './profile-keys.ts';
@@ -25,19 +25,12 @@ export const MACHINE_KEYS = {
     .strictObject({
       /** `page.agents` is the roster of the board for this checkout; it replaces `board.page.agents` of the committed config. */
       page: z.strictObject({ agents: BoardAgentsSchema.optional() }).optional(),
-      /** `events.dir` replaces `board.events.dir` of the committed config: an absolute folder, such as one shared by several repositories. */
+      /** `events.dir` is gone with the day files: the key is refused, so the profile drops it and names it. */
       events: z
         .strictObject({
-          dir: z
-            .string()
-            .superRefine((dir, context) => {
-              const message = EventSettings.dirError({ dir });
-
-              if (message !== undefined) {
-                context.addIssue({ code: 'custom', message });
-              }
-            })
-            .optional(),
+          dir: RemovedKeySchema.of({
+            message: `gone: ${EventConstants.DIR_GONE}; delete the key`,
+          }),
         })
         .optional(),
       /** `serve.autoStart` starts the board at session start on this machine; personal, so a teammate's commit cannot start a listener here. */

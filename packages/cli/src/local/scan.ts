@@ -97,18 +97,6 @@ export class LocalScan {
     });
   }
 
-  /** Whether an events folder is this project's own `.agents/local` tree: only such a log may be pruned. */
-  static isLocalEventsDir(opts: { root: string; dir: string }): boolean {
-    return Fallback.of({
-      read: () => {
-        const local = LocalScan.localRootOf({ root: opts.root });
-
-        return local !== undefined && realpathSync(opts.dir).startsWith(`${local}${sep}`);
-      },
-      orElse: false,
-    });
-  }
-
   /** Every entry of `.agents/local/`, with size, age and what may be removed. Nothing is followed outside it. */
   static scan(opts: { root: string; now?: number; only?: string[] }): ILocalEntry[] {
     const local = LocalScan.localRootOf({ root: opts.root });

@@ -3,6 +3,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventConstants } from '../events/common/index.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
@@ -26,7 +27,7 @@ import { BoardPage } from './page.ts';
 import { BoardServer } from './server.ts';
 import { FlowFoldConstants } from '../events/fold/constants.ts';
 
-const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.DIR} <events folder>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
+const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
 
 /** Starts the program that opens the browser; `target` is what it is given, `fallback` what a person is told to open if it fails. */
@@ -38,7 +39,6 @@ interface IBoardArgs {
   out: string | undefined;
   open: boolean;
   since: string | undefined;
-  dir: string | undefined;
   repos: string[];
   noGithub: boolean;
 }
@@ -302,15 +302,13 @@ export class BoardCommand {
       out: undefined,
       open: false,
       since: undefined,
-      dir: undefined,
       repos: [],
       noGithub: false,
     };
-    const keys: Record<string, 'out' | 'port' | 'since' | 'dir'> = {
+    const keys: Record<string, 'out' | 'port' | 'since'> = {
       [BoardFlags.OUT]: 'out',
       [BoardFlags.PORT]: 'port',
       [BoardFlags.SINCE]: 'since',
-      [BoardFlags.DIR]: 'dir',
     };
 
     const words = opts.args[0] === BoardServe.COMMAND ? opts.args.slice(1) : opts.args;
@@ -328,6 +326,10 @@ export class BoardCommand {
       if (arg === BoardFlags.NO_GITHUB) {
         parsed.noGithub = true;
         continue;
+      }
+
+      if (arg === BoardFlags.DIR) {
+        return `${BoardFlags.DIR} is gone: ${EventConstants.DIR_GONE}`;
       }
 
       if (!arg.startsWith('-')) {

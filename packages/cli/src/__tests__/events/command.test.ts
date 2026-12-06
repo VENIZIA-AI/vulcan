@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventLog, EventStore, VulzLogger } from '../../events/index.ts';
+import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -88,12 +89,34 @@ const lines = (opts: { root: string }): string[] => {
     .filter((line) => !line.includes('"summary":"seed"'));
 };
 
-/** The lines of the day files of a folder, as an older vulcan wrote them. */
-const dayLines = (opts: { dir: string }) =>
-  readdirSync(opts.dir)
-    .filter((name) => name.endsWith('.jsonl'))
-    .flatMap((name) => readFileSync(join(opts.dir, name), 'utf8').trim().split('\n'))
-    .filter((line) => !line.includes('"summary":"seed"'));
+describe('vulcan event --dir', () => {
+  test('--dir is exit 2 with the gone message, --dir=<folder> is exit 2 too, and nothing is written', () => {
+    const root = project();
+
+    for (const args of [
+      ['add', '--type', 'commit', '--summary', 's', '--dir', '/shared/events'],
+      ['tail', '--dir', '/shared/events'],
+    ]) {
+      const result = cli({ root, args });
+
+      expect(result.code, args.join(' ')).toBe(2);
+      expect(result.stderr, args.join(' ')).toContain('--dir is gone');
+      expect(result.stderr, args.join(' ')).toContain(EventConstants.DIR_GONE);
+      expect(lines({ root }), args.join(' ')).toEqual([]);
+    }
+
+    const joined = cli({
+      root,
+      args: ['add', '--type', 'commit', '--summary', 's', '--dir=/shared/events'],
+    });
+
+    expect(joined.code, joined.stderr).toBe(2);
+    expect(joined.stderr).toContain('--dir=/shared/events');
+    expect(lines({ root })).toEqual([]);
+
+    expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
+  });
+});
 
 describe('vulcan event add', () => {
   test('writes one line to the database and prints its id', () => {
@@ -118,42 +141,6 @@ describe('vulcan event add', () => {
       actor: 'pnt-vulcan-1',
       source: 'cli',
     });
-  });
-
-  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
-
-  test.skip('run from a subfolder it uses the project of that folder: the same events.dir and the same default folder', () => {
-    const shared = createProject({ files: {} });
-    const configured = createProject({
-      files: {
-        '.agents/local/vulcan.manifest.json': JSON.stringify({
-          events: { log: true, dir: shared },
-        }),
-        'packages/api/src/x.ts': 'x',
-      },
-    });
-    const plain = project({
-      files: { '.git/HEAD': 'ref: refs/heads/x\n', 'packages/api/src/x.ts': 'x' },
-    });
-
-    expect(
-      cli({
-        root: join(configured, 'packages/api/src'),
-        args: ['add', '--type', 'pr', '--summary', 's'],
-      }).code,
-    ).toBe(0);
-    expect(dayLines({ dir: shared })).toHaveLength(1);
-    expect(existsSync(join(configured, 'packages/api/src/.agents'))).toBe(false);
-    expect(cli({ root: join(configured, 'packages/api'), args: ['tail'] }).stdout).toContain(
-      ' pr ',
-    );
-
-    expect(
-      cli({ root: join(plain, 'packages/api'), args: ['add', '--type', 'pr', '--summary', 's'] })
-        .code,
-    ).toBe(0);
-    expect(dayLines({ dir: join(plain, '.agents/local/events') })).toHaveLength(1);
-    expect(existsSync(join(plain, 'packages/api/.agents'))).toBe(false);
   });
 
   test('run from a subfolder it writes to the database of the project, and makes no folder there', () => {
@@ -183,20 +170,6 @@ describe('vulcan event add', () => {
       flowId: 'VULZ-ACME-2',
       actor: 'someone',
     });
-  });
-
-  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
-
-  test.skip('a relative --dir is relative to where the command runs', () => {
-    const root = project({ files: { 'sub/x.txt': 'x' } });
-
-    expect(
-      cli({
-        root: join(root, 'sub'),
-        args: ['add', '--type', 'pr', '--summary', 's', '--dir', 'here'],
-      }).code,
-    ).toBe(0);
-    expect(existsSync(join(root, 'sub/here'))).toBe(true);
   });
 
   test('a decision carries its status; nothing else may', () => {
@@ -252,36 +225,6 @@ describe('vulcan event add', () => {
     expect(EventStore.exists({ root })).toBe(true);
   });
 
-  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
-
-  test.skip('--flow and --actor win; the manifest dir and --dir move the log', () => {
-    const shared = createProject({ files: { '2026-11-01.jsonl': seedLine('F-2') } });
-    const other = createProject({ files: {} });
-    const root = createProject({
-      files: {
-        '.agents/local/vulcan.manifest.json': JSON.stringify({
-          events: { log: true, dir: shared },
-        }),
-      },
-    });
-
-    expect(
-      cli({
-        root,
-        args: ['add', '--type', 'pr', '--summary', 's', '--flow', 'F-2', '--actor', 'someone'],
-      }).code,
-    ).toBe(0);
-    expect(JSON.parse(dayLines({ dir: shared })[0])).toMatchObject({
-      flowId: 'F-2',
-      actor: 'someone',
-    });
-    expect(
-      cli({ root, args: ['add', '--type', 'pr', '--summary', 's', '--dir', other] }).code,
-    ).toBe(0);
-    expect(dayLines({ dir: other })).toHaveLength(1);
-    expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
-  });
-
   test('a secret in the summary is redacted and the text is one line', () => {
     const root = project();
 
@@ -317,19 +260,6 @@ describe('vulcan event add', () => {
 
     expect(EventStore.exists({ root })).toBe(false);
     expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
-  });
-
-  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
-
-  test.skip('a folder it cannot write is exit 1 with the reason', () => {
-    const root = project();
-    const result = cli({
-      root,
-      args: ['add', '--type', 'pr', '--summary', 's', '--dir', '/proc/vulcan-no-such/events'],
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain('cannot write the log in /proc/vulcan-no-such/events');
   });
 });
 
@@ -394,22 +324,6 @@ describe('vulcan event tail', () => {
       'summary',
       'source',
     ]);
-  });
-
-  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
-
-  test.skip('--dir reads any folder; one that is not there is exit 2, the default one that is not there is empty', () => {
-    const shared = createProject({ files: {} });
-    const root = project();
-
-    EventLog.append({
-      dir: shared,
-      event: EventLog.build({ type: 'pr', summary: 'elsewhere', actor: 'x', source: 'cli' }),
-    });
-
-    expect(cli({ root, args: ['tail', '--dir', shared] }).stdout).toContain('elsewhere');
-    expect(cli({ root, args: ['tail', '--dir', join(shared, 'missing')] }).code).toBe(2);
-    expect(cli({ root, args: ['tail'] })).toMatchObject({ code: 0, stdout: '' });
   });
 
   test('a time it cannot read is exit 2; lines that are not events are counted on stderr', () => {
