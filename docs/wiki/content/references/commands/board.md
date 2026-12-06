@@ -15,7 +15,7 @@ The command writes the file and prints its path. Nothing is posted or changed an
 
 ```text
 $ bun node_modules/.bin/vulcan board show --open
-board: event log: 142 line(s) in /path/to/project/.agents/local/events
+board: event log: 142 line(s) in /path/to/project/.agents/local/vulz.db
 board: github: VENIZIA-AI/vulcan 18 pull request(s) since the date (the newest 30 are asked for)
 /path/to/project/.agents/local/reports/board.html
 ```
@@ -152,7 +152,7 @@ The **holder** is you while it asks; otherwise who stated `doing` last, else who
 - a `doing` stated before them is not seen
 - the line shown for a question may be a later one that repeats it (its time and author are those of the statement)
 
-While projects that share an events folder run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
+While projects that share one log run different releases, a step or an order number an earlier release left out of its newest line may be missing from the page: upgrade them together.
 
 A flow with no stated state is read from its lines, and the page says the state is a guess:
 

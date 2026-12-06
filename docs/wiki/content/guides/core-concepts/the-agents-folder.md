@@ -26,7 +26,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
     ├── reports/                        reports an agent wrote
     ├── prototypes/                     throwaway prototypes and vulcan page new pages
     ├── agents/                         one agent's own state: notes, staged copies, scratch that outlives a session (on demand)
-    ├── events/                         the day files of an earlier version (never written now)
+    ├── events/                         the flow-number claims `.flow-ids/` (kept), and the day files of an earlier version (read once by `sync`, never written)
     ├── release-candidates/             builds made to test a release (on demand)
     ├── secrets/                        credentials a transport reads by reference; the guards deny an agent write to it (on demand)
     ├── vulz.db                         the event store; vulz.db-wal, vulz.db-shm and vulz.db-journal are its side files (on demand)
@@ -72,7 +72,7 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `reports/` | by `sync` | You delete it | `vulcan project clean --reports` |
 | `prototypes/` | by `sync` | You delete it | `vulcan project clean --prototypes` |
 | `agents/` | on first write | You delete it | No `clean` flag names it |
-| `events/` | on first write | You delete it; the clean never touches it | none: delete it yourself |
+| `events/` | on the first flow | You delete the day files (`*.jsonl`) after `vulcan project sync`; the clean never touches the folder, and `.flow-ids/` stays | none: delete the day files yourself |
 | `vulz.db` | on first write | The automatic clean removes rows past its limits | `vulcan project clean --events` (rows past the limits) |
 | `release-candidates/` | on first write | The release ships | `vulcan project clean --release-candidates`, tagged versions only |
 | `secrets/` | on first write | You delete it | No `clean` flag names it |

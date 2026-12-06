@@ -1093,7 +1093,6 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
-| `dir` | `string` | `<project>/.agents/local/events` | An absolute folder that takes the log instead of the project's own |
 | `maxSize` | `string` | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
 | `maxAgeDays` | `number` | `30` | The oldest a row may be |
 | `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
@@ -1119,7 +1118,7 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
   board: {
-    events: { hooks: { use: true }, dir: '/home/<user>/work/.agents/local/events' },
+    events: { hooks: { use: true }, maxSize: '200MB' },
   },
 } satisfies VulcanConfigType;
 ```
@@ -1160,7 +1159,7 @@ The `local` object configures what VULCAN keeps tidy in `.agents/local/` by itse
 
 ### common.local.autoClean
 
-The safe part is stale `tmp/`, browser folders older than an hour, event day files past their limits, and release candidates whose version is tagged. It never removes a worktree or a clone. `false` turns it off; `sync` then writes `local: { autoClean: false }` to the manifest.
+The safe part is stale `tmp/`, browser folders older than an hour, event rows past their limits, and release candidates whose version is tagged. It never removes a worktree or a clone. `false` turns it off; `sync` then writes `local: { autoClean: false }` to the manifest.
 
 `VULCAN_AUTO_CLEAN=off` in the environment turns it off for one shell.
 

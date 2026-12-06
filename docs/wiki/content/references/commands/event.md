@@ -94,7 +94,7 @@ The day files of an earlier version stay where they are, in `.agents/local/event
 sqlite3 .agents/local/vulz.db "insert into event (line) values ('<one JSON line>')"
 ```
 
-The line is the JSON text of the old line with a `project` (your project key) and an `actor` added, and `type` in place of `kind`; its `id` is 8 to 64 characters of letters, digits and `-`, and the pair (`project`, `id`) must be new. The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice. When you do not need them, delete the folder yourself.
+The line is the JSON text of the old line with a `project` (your project key) and an `actor` added, and `type` in place of `kind`; its `id` is 8 to 64 characters of letters, digits and `-`, and the pair (`project`, `id`) must be new. The database refuses a line that breaks these, or is over 64 KB. Do not insert `usage` lines: the usage cursor would count them twice. The day files do double duty once: `vulcan project sync` reads them, and the claims in `.flow-ids/`, to make the flow counter in `vulz.db`, so a new flow never gets a number an old flow had. After `sync` has run on this version you may delete the day files (`*.jsonl`). Keep `.flow-ids/`: new flows still write their claim there. Deleting the day files before `sync` restarts the numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.
 
 The keys are in the [config reference](/references/configuration/#board-events).
 
@@ -179,7 +179,7 @@ Exit codes:
 vulcan event tail [--since <time>] [--json]
 ```
 
-It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the file. A line that is not an event is skipped, and the count goes to stderr. `--dir` must name a folder that exists (exit `2` otherwise). The default folder may not exist yet, and then there is nothing to print.
+It prints the events at or after `--since`, oldest first. `--since` takes anything `Date.parse` reads, such as `2026-11-03` or `2026-11-03T09:00:00Z`. The default is the last 24 hours. `--json` prints each event as JSON after reading it, so it can differ from the line stored in the database. A line that is not an event is skipped, and the count goes to stderr. With no database yet there is nothing to print.
 
 ## vulcan event commit-hook
 
@@ -255,7 +255,7 @@ $ bun node_modules/.bin/vulcan flow add --title "Bảng việc cho anh" --why "�
 VULZ-ACME-12
 ```
 
-A number is claimed by creating a small file for it, `.flow-ids/<key>-<number>`, in the events folder. Only one process can create a given file, so two agents asking at the same moment never get the same id. It stays so even after the retention dropped the day the flow was on.
+The number comes from a counter of the project in `vulz.db`, taken in one transaction, so two agents asking at the same moment never get the same id, even after the retention dropped the rows of the flow. A small file `.flow-ids/<key>-<number>` is still made in `.agents/local/events/` for each number, for a guard of an earlier release: keep that folder.
 
 The project needs `project.key` in its config (and `vulcan project sync`). Without it the command refuses and says so. `flow add` always makes a new flow, whatever branch you are on. The branch id only places the other lines (a commit, a pull request) and is what the guards read.
 
@@ -314,7 +314,7 @@ The reason is one line with the command: `flow set <id> doing --next '...'`. For
 
 It never holds a turn twice (`stop_hook_active`), never when the log is off or for an unknown actor, and a log or a clock that cannot be read is no hold.
 
-The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in `.own-edits/<session id>` of the events folder (the name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is in `.stale-reminders/<session id>`. Both are private files, removed a week after their last use. A subagent's edits count for its parent session.
+The `PostToolUse` hook keeps the time of the last `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call in a row of `vulz.db` (table `session_mark`, folder `.own-edits`, the session id as actor; a fixed name where a hook has no session id). It keeps no path or content of the edit, and writes no log line. The reminder's time is in the same table, folder `.stale-reminders`. Both rows are removed a week after their last use. A subagent's edits count for its parent session.
 
 **What it does not see.** Files changed by shell commands, a session that only runs commands, whether what the flow says is true, and an edit older than three days.
 

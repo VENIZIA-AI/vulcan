@@ -49,7 +49,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `format` (warning) | Root `bunfig.toml` has `[fmt]` with `flavor = "oxfmt"`; no `package.json` defines `fmt`; no oxfmt config is left | Add the section, rename the script, delete the config or the copy |
 | `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check; or `board.events.postCommit.use` is on and the `post-commit` hook is | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
 | `events-size` (warning) | The event database holds more than twice `board.events.maxSize`, or its `-wal` log file is very large | Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process that holds the database open |
-| `events-store` | `.agents/local/vulz.db` is not SQLite, fails its own check, or was written by a newer VULCAN | Move the file aside; the next write makes a new one |
+| `events-store` | `.agents/local/vulz.db` is not SQLite, fails its own check, or was written by a newer VULCAN | Damaged: close the sessions, move `vulz.db`, `vulz.db-wal` and `vulz.db-shm` aside together. Newer: upgrade `@venizia/vulcan` |
 | `profile` (warning) | `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git | Fix or delete the file and run the profile form again; ignore `.agents/local/` or untrack the file |
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
 | `local` (warning) | The project's tmp folder is too deep for a browser socket path | Set `common.local.tmp` to a short folder and run `vulcan project sync`, or check out at a shorter path |
@@ -372,7 +372,12 @@ A warning: the event database `.agents/local/vulz.db` holds more than twice `boa
 
 ### events-store
 
-A failure: `.agents/local/vulz.db` cannot be used. It is not an SQLite file, it fails `PRAGMA quick_check`, or a newer VULCAN wrote it. Move the file aside (the events in it are lost to this VULCAN); the next write makes a new database.
+A failure: `.agents/local/vulz.db` cannot be used. It is not an SQLite file, it fails `PRAGMA quick_check`, or a newer VULCAN wrote it.
+
+- A damaged file: close every session of the project, then move `vulz.db`, `vulz.db-wal` and `vulz.db-shm` aside together (a leftover log would be replayed into the new file); the next write makes a new database, and the events in the old one are lost to this VULCAN. The flow numbers are made again from `.agents/local/events/` by `vulcan project sync`.
+- A file a newer VULCAN wrote is healthy: upgrade `@venizia/vulcan`, do not move it.
+
+The other checks that read the database (`events-size`, `project clean`, the automatic clean) treat such a file as empty and leave the report to this one.
 
 ### atlas-source
 

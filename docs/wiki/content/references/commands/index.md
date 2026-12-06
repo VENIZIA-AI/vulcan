@@ -38,7 +38,7 @@ project: this project's VULCAN setup
       and next.
   vulcan project clean [--tmp] [--worktrees] [--clones] [--cache] [--all] [--reports] [--prototypes]
       [--events] [--release-candidates] [--profile] [--include-fresh] [--yes]
-      List what agents left in the tmp folder, .agents/local/ and the events folder; --yes removes
+      List what agents left in the tmp folder, .agents/local/ and the event database; --yes removes
       it. --tmp, the default, takes items older than a day; --clones those older than two weeks;
       --include-fresh adds the newer ones. --worktrees takes clean worktrees whose branch is merged,
       and empty folders or links git does not list; a worktree that is locked or whose branch is
@@ -195,7 +195,7 @@ event: the agent event log
 
   vulcan event add --type <type> --summary <text> [--flow <flow id>] [--ref <ref>]
       [--status approve|park|reject] [--actor <name>]
-      Write one line to the event log (.agents/local/events/<day>.jsonl). Types: session-start,
+      Write one row to the event log (the database .agents/local/vulz.db). Types: session-start,
       session-stop, msg-sent, msg-received, needs-owner, subagent-start, subagent-stop, commit, pr,
       decision, flow, deploy, tool-tick, usage. --status is required on a decision and refused
       elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the

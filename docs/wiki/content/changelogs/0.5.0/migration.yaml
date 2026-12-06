@@ -292,12 +292,13 @@ event-type-field:
     - '@venizia/vulcan'
   upgrade:
     steps:
-      - 'Nothing moves the old day files: the event log is the database `.agents/local/vulz.db` (see `events-vulz-db`), which starts empty, and a line you insert by hand must say `type`.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` once: it rewrites `kind` to `type` in every line of the day files of the event log (`.agents/local/events/` or `board.events.dir`), and says how many lines it moved. A line that has a `type` already, or a `kind` that is not an event type, is left as it is, so a second run changes nothing.'
       - 'Change every script, hook and doc that runs `vulcan event add --kind <t>` to `--type <t>`, and every reader of the log that reads the `kind` field to read `type`.'
+      - 'Repos that share one events dir (`board.events.dir`) should upgrade together: until each one is on this release, a session on an earlier one does not see the lines the sync of another has moved.'
   downgrade:
     steps:
-      - 'Pin the earlier `@venizia/vulcan`: it reads `kind` in the day files, which the new version did not touch.'
-  data: 'None: the day files are left as they were; the new log is the database `vulz.db`.'
+      - 'Pin the earlier `@venizia/vulcan`: it reads `kind`, so the lines the new sync moved are not read by it. Rename `type` back to `kind` in the day files of the log.'
+  data: 'The event log of a machine is moved by `project sync` in place; a log copied from a machine that has not run it still has `kind` and is not read by the new board.'
 events-vulz-db:
   symbols:
     - '@venizia/vulcan'
@@ -305,8 +306,9 @@ events-vulz-db:
   upgrade:
     steps:
       - 'Delete `board.events.maxFiles` from the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod events-store . --write` (without `--write` it lists what it would write). It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`; a config it refuses (an `events` not written out in the file, or one with a `board.events.dir`, which is gone: its folder is not read any more) is named with the line and nothing is written: delete the key by hand.'
-      - 'Run `bun node_modules/.bin/vulcan project sync`. The board starts empty on `.agents/local/vulz.db`: the flows and lines of the day files in `.agents/local/events/` are not on it, and a flow that was open is gone. Start it again with `vulcan flow`, or insert an old line by hand with `sqlite3 .agents/local/vulz.db "insert into event (line) values (...)"`: the line is the JSON of the old line with `project`, `actor` and `type` (not `kind`), its `id` 8 to 64 characters of letters, digits and `-`, and never a `usage` line (the usage cursor would count it twice).'
-      - 'Delete `.agents/local/events/` when you do not need the old lines: nothing reads it, and `vulcan project clean` never removes it.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` (it makes the flow counter from the numbers the old log used, so flow ids are not given out again). The board starts empty on `.agents/local/vulz.db`: the flows and lines of the day files in `.agents/local/events/` are not on it, and a flow that was open is gone. Start it again with `vulcan flow`, or insert an old line by hand with `sqlite3 .agents/local/vulz.db "insert into event (line) values (...)"`: the line is the JSON of the old line with `project`, `actor` and `type` (not `kind`), its `id` 8 to 64 characters of letters, digits and `-`, and never a `usage` line (the usage cursor would count it twice).'
+      - 'The step of `event-type-field` that said `project sync` rewrites `kind` to `type` in the day files no longer runs: nothing moves the old lines, the day files are left as they are, and a line you insert by hand must say `type`.'
+      - 'Keep `.agents/local/events/.flow-ids/`: new flows still write their number claims there. After `bun node_modules/.bin/vulcan project sync` has run on this version (it makes the flow counter in `vulz.db` from the claims and the day files), the day files `*.jsonl` may be deleted; until it has, deleting them restarts the flow numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.'
   downgrade:
     steps:
       - 'Pin the earlier `@venizia/vulcan`. It reads the day files again, which the new version did not touch, and refuses nothing about `maxFiles` (add it back by hand if you want it). Events written to `vulz.db` after the upgrade are not in the day files.'

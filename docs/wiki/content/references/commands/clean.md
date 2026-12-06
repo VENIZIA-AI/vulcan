@@ -79,7 +79,7 @@ Not covered:
 
 - [The .agents folder](/guides/core-concepts/the-agents-folder): the tree, what is tracked and what expires
 - [vulcan project doctor](/references/commands/doctor): the warnings that name what `clean` takes
-- [vulcan event](/references/commands/event): the log in `events/`
+- [vulcan event](/references/commands/event): the log in `vulz.db`
 
 ## Exit codes
 
