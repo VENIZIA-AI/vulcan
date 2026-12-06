@@ -15,6 +15,16 @@ export interface IEventStoreOptions {
   hook?: true;
 }
 
+/** A row as retention sees it. */
+export interface IRetentionRow {
+  seq: number;
+  bytes: number;
+  ts: string;
+  type: string;
+  flowId: string | null;
+  state: string | null;
+}
+
 /** Where a transcript was read to, written in the same transaction as the usage events it produced. */
 export interface IUsageCursor {
   ref: string;
@@ -322,6 +332,75 @@ export class EventStore implements Disposable {
       )
       .all(new Date(opts.before).toISOString())
       .map((row) => row.line);
+  }
+
+  /** The size of what the file holds, not of the file: pages in use times the page size. The log file of a database never shrinks, so this is the number retention goes by. */
+  liveBytes(): number {
+    const pages = this.db
+      .query<{ used: number; size: number }, []>(
+        'SELECT (SELECT page_count FROM pragma_page_count) - (SELECT freelist_count FROM pragma_freelist_count) AS used, (SELECT page_size FROM pragma_page_size) AS size',
+      )
+      .get();
+
+    return (pages?.used ?? 0) * (pages?.size ?? 0);
+  }
+
+  /** What retention needs to choose rows: the position, the payload bytes, the time, the type, the flow and, of a `flow` row, the state it states. */
+  retentionRows(): IRetentionRow[] {
+    return this.db
+      .query<IRetentionRow, []>(
+        "SELECT seq, length(CAST(line AS BLOB)) AS bytes, ts, type, flow_id AS flowId, json_extract(line, '$.said.state') AS state FROM event ORDER BY seq",
+      )
+      .all();
+  }
+
+  /** Deletes the rows with these positions in one transaction; returns how many went. */
+  deleteRows(opts: { seqs: number[] }): number {
+    const remove = this.db.prepare('DELETE FROM event WHERE seq = ?');
+
+    try {
+      return this.db
+        .transaction(() => opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0))
+        .immediate();
+    } finally {
+      remove.finalize();
+    }
+  }
+
+  /** A value of the `meta` table. */
+  metaRead(opts: { key: string }): string | undefined {
+    return (
+      this.db
+        .query<{ value: string }, [string]>('SELECT value FROM meta WHERE key = ?')
+        .get(opts.key)?.value ?? undefined
+    );
+  }
+
+  /** Sets a value of the `meta` table, or removes the key when `value` is `undefined`. */
+  metaWrite(opts: { key: string; value: string | undefined }): void {
+    if (opts.value === undefined) {
+      this.db.run('DELETE FROM meta WHERE key = ?', [opts.key]);
+
+      return;
+    }
+
+    this.db.run(
+      'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      [opts.key, opts.value],
+    );
+  }
+
+  /** Gives the pages of deleted rows back to the disk and writes the log into the file, as far as no reader holds it. */
+  shrink(): void {
+    this.db.run('PRAGMA incremental_vacuum(500)');
+    this.db.run('PRAGMA wal_checkpoint(PASSIVE)');
+  }
+
+  /** Whether the file passes SQLite's own check; `undefined` when it does, else what it found. */
+  problem(): string | undefined {
+    const first = this.db.query<[string], []>('PRAGMA quick_check').values()[0]?.[0];
+
+    return first === 'ok' ? undefined : String(first ?? 'no answer');
   }
 
   /** Whether the project already has a flow counter row, that is, whether it ever gave out a number here. */

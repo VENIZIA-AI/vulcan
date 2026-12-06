@@ -12,6 +12,9 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
+import { EventRetention } from '../events/retention.ts';
+import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
@@ -67,6 +70,17 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
     }
 
     // Git removes a registered worktree or nothing does: without `--force` it applies its own checks too.
+    // The rows of the event database go by the limits of `events`; the file stays.
+    if (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) {
+      EventRetention.run({
+        root: opts.root,
+        limits: EventRetention.limitsOf({ settings: EventSettings.read({ root: opts.root }) }),
+        now: Date.now(),
+      });
+
+      return undefined;
+    }
+
     if (entry.registered) {
       return git({ cwd: opts.root, args: ['worktree', 'remove', entry.path] })
         ? undefined
@@ -221,6 +235,7 @@ export class LocalClean {
     if (
       entry.outside === true ||
       entry.isSymlink ||
+      (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) ||
       entry.scope === CleanScopes.PROFILE ||
       !LocalScan.isInside({ root: opts.root, path: entry.path })
     ) {

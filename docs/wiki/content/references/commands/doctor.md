@@ -48,7 +48,8 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `agents` | The stored agents file parses and names only known agents | Fix the key it names in `.agents/local/profile.json`, then run `vulcan project sync --agents <list>` |
 | `format` (warning) | Root `bunfig.toml` has `[fmt]` with `flavor = "oxfmt"`; no `package.json` defines `fmt`; no oxfmt config is left | Add the section, rename the script, delete the config or the copy |
 | `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check; or `board.events.postCommit.use` is on and the `post-commit` hook is | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
-| `events-size` (warning) | Today's event file alone is over `board.events.maxSize` | Raise `maxSize` or write fewer events |
+| `events-size` (warning) | The event database holds more than twice `board.events.maxSize`, or its `-wal` log file is very large | Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process that holds the database open |
+| `events-store` | `.agents/local/vulz.db` is not SQLite, fails its own check, or was written by a newer VULCAN | Move the file aside; the next write makes a new one |
 | `events-dir` (warning) | `board.events.dir` names a folder outside the project that is missing or unusable | Create it, or fix the path |
 | `profile` (warning) | `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git | Fix or delete the file and run the profile form again; ignore `.agents/local/` or untrack the file |
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
@@ -364,11 +365,15 @@ The last message reads `this project's commit check is not installed: the hook b
 
 ### events-size
 
-A warning: today's event file is bigger than `board.events.maxSize` on its own. The retention removes whole old day files and never today's, so nothing else will shrink it; raise `maxSize` or write fewer events. It appears only when the log is on or a limit is set.
+A warning: the event database `.agents/local/vulz.db` holds more than twice `board.events.maxSize`, or its `-wal` log file is over 128 MB. The retention removes rows by age and size in small chunks, so a database this far over means it has not run, or a process keeps the database open and nothing folds the log in. Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process. It appears only when the log is on or a limit is set.
 
 ```text
-  warning [events-size] .configs/vulcan.config.mts: today's event file in /path/.agents/local/events is 61.2 MB, over board.events.maxSize (50MB); nothing is truncated and today's file is never removed - raise maxSize or write fewer events
+  warning [events-size] .configs/vulcan.config.mts: the event database /path/.agents/local/vulz.db holds 121.4 MB, more than twice board.events.maxSize (50MB) - run `vulcan project clean --events --yes` or raise maxSize
 ```
+
+### events-store
+
+A failure: `.agents/local/vulz.db` cannot be used. It is not an SQLite file, it fails `PRAGMA quick_check`, or a newer VULCAN wrote it. Move the file aside (the events in it are lost to this VULCAN); the next write makes a new database.
 
 ### atlas-source
 

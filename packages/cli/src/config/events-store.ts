@@ -1,0 +1,121 @@
+import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { CodemodConstants } from './common/index.ts';
+import type { IFileChange, TCodemodResult } from './common/index.ts';
+import { ConfigEventsUse } from './events-use.ts';
+
+/**
+ * The codemod `events-store`: `board.events.maxFiles` is gone, because the event log is one database whose rows go by age
+ * and size; the codemod deletes the key from the config and from the modules of a split config. The files are read as text
+ * and never run. It refuses a file as `events-use` does (an `events` not written out in the file, a spread, a computed key)
+ * and writes nothing of it. There is no `--reverse`: the value of a deleted key is not known.
+ */
+export class ConfigEventsStore {
+  static readonly NAME = 'events-store';
+
+  static run(opts: {
+    root: string;
+    /** The text of a file by path relative to `root`, or `undefined` when it is not there. */
+    read: (path: string) => string | undefined;
+  }): TCodemodResult {
+    const typescript = TypeScriptCompiler.load({ from: opts.root });
+    const changes: IFileChange[] = [];
+
+    for (const path of [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS]) {
+      const text = opts.read(path);
+
+      if (text === undefined) {
+        continue;
+      }
+
+      const source = typescript.createSourceFile(
+        path,
+        text,
+        typescript.ScriptTarget.Latest,
+        true,
+        typescript.ScriptKind.TS,
+      );
+      const found = ConfigEventsUse.eventObjectsOf({
+        typescript,
+        source,
+        path,
+        isConfig: path === CodemodConstants.CONFIG_PATH,
+      });
+
+      if ('reason' in found) {
+        return { ok: false, reason: found.reason };
+      }
+
+      const ranges = found.events.flatMap((events) =>
+        typescript.isObjectLiteralExpression(events)
+          ? events.properties
+              .filter(
+                (property) =>
+                  typescript.isPropertyAssignment(property) &&
+                  (typescript.isIdentifier(property.name) ||
+                    typescript.isStringLiteral(property.name)) &&
+                  property.name.text === 'maxFiles',
+              )
+              .map((property) =>
+                ConfigEventsStore.rangeOf({
+                  text,
+                  start: property.getStart(source),
+                  end: property.getEnd(),
+                }),
+              )
+          : [],
+      );
+
+      if (ranges.length === 0) {
+        continue;
+      }
+
+      changes.push({
+        path,
+        text: [...ranges]
+          .sort((left, right) => right.start - left.start)
+          .reduce(
+            (result, range) => `${result.slice(0, range.start)}${result.slice(range.end)}`,
+            text,
+          ),
+      });
+    }
+
+    return {
+      ok: true,
+      changes,
+      notes:
+        changes.length === 0
+          ? ['no board.events.maxFiles to delete: nothing to do']
+          : changes.map(({ path }) => `${path}: board.events.maxFiles is deleted`),
+    };
+  }
+
+  /** The key, its comma and, when it stands alone on its line, the line. */
+  private static rangeOf(opts: { text: string; start: number; end: number }): {
+    start: number;
+    end: number;
+  } {
+    const { text } = opts;
+    let { start, end } = opts;
+
+    if (text[end] === ',') {
+      end += 1;
+    }
+
+    const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+    const lineEnd = text.indexOf('\n', end);
+    const isAlone =
+      text.slice(lineStart, start).trim() === '' &&
+      lineEnd !== -1 &&
+      text.slice(end, lineEnd).trim() === '';
+
+    if (isAlone) {
+      start = lineStart;
+      end = lineEnd + 1;
+    } else if (text[end] === ' ' && text[start - 1] === ' ') {
+      end += 1;
+    }
+
+    return { start, end };
+  }
+}

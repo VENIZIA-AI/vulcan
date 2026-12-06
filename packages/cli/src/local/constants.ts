@@ -39,6 +39,10 @@ export class CleanScopes extends ConstClass {
 export class LocalConstants {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
   /** Why an events folder outside this project's `.agents/local` is never pruned. */
+  /** The folder of the day files of earlier releases: vulcan reads and removes nothing there. */
+  static readonly EVENTS_ARCHIVE_NOTE =
+    'a day file or claim of an earlier release: vulcan no longer reads or removes it, delete it by hand';
+
   static readonly SHARED_EVENTS_NOTE =
     'events.dir is outside .agents/local and may be shared: old day files are not removed; remove them by hand';
 

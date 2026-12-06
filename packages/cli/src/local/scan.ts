@@ -2,8 +2,10 @@ import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { ProjectLayout } from '../common/index.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore } from '../events/store.ts';
 import type { ILocalEntry } from './common/index.ts';
 import { CleanScopes, LocalConstants, LocalProtected, LocalStates } from './constants.ts';
 import { GitReader } from './git-reader.ts';
@@ -122,21 +124,18 @@ export class LocalScan {
       ? WorktreeReader.registeredWorktrees({ root: opts.root })
       : undefined;
     const entries: ILocalEntry[] = [];
-    // The event log is where the project's settings put it (`events.dir`, else `.agents/local/events`), with its limits.
+    // The event log is the database `vulz.db`: rows go by the limits of `events`. The folder `events/` holds the day files of
+    // earlier releases and the flow claims, which vulcan no longer reads or removes.
     const eventSettings = EventSettings.read({ root: opts.root });
-    const eventsDir = EventSettings.dirOf({ root: opts.root, settings: eventSettings });
-    const isEventsOutside = !LocalScan.isLocalEventsDir({ root: opts.root, dir: eventsDir });
-    const eventPlan =
-      wants(CleanScopes.EVENTS) && !isEventsOutside
-        ? EventRetention.plan({
-            dir: eventsDir,
-            limits: EventRetention.limitsOf({ settings: eventSettings }),
-            now,
-          })
-        : undefined;
+    const eventPlan = wants(CleanScopes.EVENTS)
+      ? EventRetention.plan({
+          root: opts.root,
+          limits: EventRetention.limitsOf({ settings: eventSettings }),
+          now,
+        })
+      : undefined;
 
     const homes: Record<string, string> = {
-      [CleanScopes.EVENTS]: eventsDir,
       [CleanScopes.TMP]: ProjectTmp.projectOf({ root: opts.root }),
     };
 
@@ -145,7 +144,6 @@ export class LocalScan {
         continue;
       }
 
-      const isEvents = layout.name === CleanScopes.EVENTS;
       // The scratch folder of an earlier release, `.agents/local/tmp`, is listed with the new one until nothing is left in it.
       const directories = [
         ...new Set([
@@ -180,20 +178,7 @@ export class LocalScan {
 
             ({ state, removable, registered: isRegistered, note } = verdict);
           } else if (layout.name === CleanScopes.EVENTS) {
-            // Day files are removed by the limits of `events` (age, count, size), never all at once and never today's.
-            const goes = eventPlan?.remove.find((file) => file.name === name);
-
-            ({ removable, note } = isEventsOutside
-              ? {
-                  removable: false,
-                  note: LocalConstants.SHARED_EVENTS_NOTE,
-                }
-              : goes === undefined
-                ? {
-                    removable: false,
-                    note: 'within the limits of events (maxSize, maxFiles, maxAgeDays)',
-                  }
-                : { removable: true, note: goes.reason });
+            ({ removable, note } = { removable: false, note: LocalConstants.EVENTS_ARCHIVE_NOTE });
           } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
             // A candidate is named by its version: once that version is tagged the release has shipped.
             const isShipped =
@@ -229,8 +214,7 @@ export class LocalScan {
           entries.push({
             scope: layout.name,
             name,
-            // An event log outside `.agents/local` is named by its whole path.
-            where: isEvents && isEventsOutside ? path : `${layout.name}/${name}`,
+            where: `${layout.name}/${name}`,
             path,
             bytes: LocalScan.sizeOf({ path }),
             ageMs,
@@ -240,10 +224,26 @@ export class LocalScan {
             isSymlink: stat.isSymbolicLink(),
             registered: isRegistered,
             note,
-            ...(isEvents && isEventsOutside ? { outside: true } : {}),
           });
         }
       }
+    }
+
+    if (eventPlan !== undefined && eventPlan.seqs.length > 0) {
+      entries.push({
+        scope: CleanScopes.EVENTS,
+        name: EventStoreConstants.FILE,
+        where: EventStoreConstants.FILE,
+        path: EventStore.fileOf({ root: opts.root }),
+        bytes: eventPlan.bytes,
+        ageMs: 0,
+        newestAt: now,
+        state: LocalStates.OK,
+        removable: true,
+        isSymlink: false,
+        registered: false,
+        note: `${eventPlan.seqs.length} event(s) ${eventPlan.reason}`,
+      });
     }
 
     const profile = join(local, 'profile.json');

@@ -290,22 +290,23 @@ describe('the board shows an older id in the new form', () => {
 });
 
 describe('the claims are not part of the log', () => {
-  test('the retention never plans the claims: only the day files go', () => {
+  test('the retention never touches the claims: only rows go', () => {
     const root = createProject({ files: {} });
     const dir = events(root);
 
     FlowId.next({ root, key: 'ACME' });
-    writeFileSync(join(dir, '2020-01-01.jsonl'), line('F-1'));
+    insert({ root, events: [eventOf('F-1')] });
 
-    const plan = EventRetention.plan({
-      dir,
-      limits: { maxBytes: 1, maxFiles: 1, maxAgeDays: 1 },
-      now: Date.now(),
-    });
-    const removed = JSON.stringify(plan);
+    const claims = readdirSync(join(dir, '.flow-ids'), { recursive: true });
+    const limits = { maxBytes: 1, maxAgeDays: 1 };
+    const plan = EventRetention.plan({ root, limits, now: Date.now() });
+    const result = EventRetention.run({ root, limits, now: Date.now() });
 
-    expect(removed).toContain('2020-01-01.jsonl');
-    expect(removed).not.toContain('.flow-ids');
+    expect(plan.seqs).toHaveLength(1);
+    expect(result.rows).toBe(1);
+    expect(EventStore.readAll({ root }).events).toEqual([]);
+    expect(readdirSync(join(dir, '.flow-ids'), { recursive: true })).toEqual(claims);
+    expect(JSON.stringify(plan)).not.toContain('.flow-ids');
   });
 });
 

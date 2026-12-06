@@ -116,11 +116,10 @@ const commitBlockOf = (opts: {
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, dir, maxSize, maxFiles, maxAgeDays } = opts.config.events;
+  const { hooks, dir, maxSize, maxAgeDays } = opts.config.events;
   const log = hooks.use;
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),
-    ...(maxFiles === undefined ? {} : { maxFiles }),
     ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
   };
 

@@ -21,6 +21,7 @@ import { SocketWarning } from '../doctor/socket-warning.helper.ts';
 import { CleanScopes, LocalClean, LocalConstants, LocalScan } from '../../local/index.ts';
 import { WorktreeReader } from '../../local/worktree-reader.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
@@ -987,14 +988,13 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     });
   });
 
-  test('events are removed only when named, never by --all, and then only what the limits say: not today, not a recent day', () => {
+  test('events are removed only when named, never by --all, and then only what the limits say: rows older than the age, never the old events folder', () => {
     const root = repository();
-    const day = (ago: number): string => EventLog.dayOf({ time: Date.now() - ago * DAY });
-    const files = [`events/${day(60)}.jsonl`, `events/${day(5)}.jsonl`, `events/${day(0)}.jsonl`];
+    const now = Date.now();
+    const archived = 'events/2026-01-01.jsonl';
 
-    for (const path of files) {
-      file({ root, path, text: '{}\n' });
-    }
+    EventRows.seed({ root, agos: [60, 5, 0], now });
+    file({ root, path: archived, text: '{}\n' });
 
     const exists = (path: string): boolean => existsSync(join(root, '.agents/local', path));
 
@@ -1002,17 +1002,18 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       LocalClean.plan({ root, scopes: ['tmp', 'worktrees', 'clones', 'cache'] }).remove,
     ).toEqual([]);
     expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
-    expect(files.every(exists)).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-60', 'ago-5', 'ago-0']);
+    expect(exists(archived)).toBe(true);
 
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain(`events/${day(60)}.jsonl`);
-    expect(dry).toContain('older than 30 days');
-    expect(dry).toContain(`kept events/${day(5)}.jsonl`);
+    expect(dry).toContain('vulz.db');
+    expect(dry).toContain('1 event(s) older than 30 days');
+    expect(dry).toContain(`kept ${archived}`);
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-    expect(exists(files[0])).toBe(false);
-    expect(exists(files[1])).toBe(true);
-    expect(exists(files[2])).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-5', 'ago-0']);
+    expect(exists(archived)).toBe(true);
+    expect(exists('vulz.db')).toBe(true);
   });
 
   test("a browser's scratch folder under .agents/local: tmp scope, by its own name, old ones only", () => {
@@ -1716,29 +1717,45 @@ describe('vulcan project clean --events and the configured log', () => {
     return { root, dir };
   };
 
-  test('the day files of events.dir are listed by their path and removed by the limits of the project', () => {
-    const { root, dir } = shared({ days: [60, 5, 0], inside: true });
+  const rows = (opts: { manifest?: object; agos: number[] }): string => {
+    const root = repository();
+
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ events: { log: true, ...opts.manifest } }),
+    );
+    EventRows.seed({ root, agos: opts.agos, now: Date.now() });
+
+    return root;
+  };
+
+  test('the rows of vulz.db are listed as vulz.db and removed by the limits of the project', () => {
+    const root = rows({ manifest: { maxAgeDays: 3 }, agos: [60, 5, 0] });
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain(`events/${day(60)}.jsonl`);
-    expect(dry).toContain('older than 30 days');
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
+    expect(dry).toContain('vulz.db');
+    expect(dry).toContain('2 event(s) older than 3 days');
+    expect(EventRows.left({ root })).toEqual(['ago-60', 'ago-5', 'ago-0']);
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
-    expect(existsSync(join(dir, `${day(5)}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day(0)}.jsonl`))).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-0']);
   });
 
-  test('an events.dir outside the project is listed but never pruned, whatever the limits', () => {
-    const { root, dir } = shared({ manifest: { maxAgeDays: 1 }, days: [60, 5, 0] });
+  test('the old events folder is listed but never removed, whatever the limits', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [] });
+    const folder = join(root, '.agents/local/events');
+    const old = join(folder, `${day(60)}.jsonl`);
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(old, '{}\n');
+
     const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain('events.dir is outside .agents/local and may be shared');
+    expect(dry).toContain(LocalConstants.EVENTS_ARCHIVE_NOTE);
+    expect(
+      LocalScan.scan({ root, only: ['events'] }).map((entry) => [entry.name, entry.removable]),
+    ).toEqual([[`${day(60)}.jsonl`, false]]);
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-
-    for (const ago of [60, 5, 0]) {
-      expect(existsSync(join(dir, `${day(ago)}.jsonl`))).toBe(true);
-    }
+    expect(existsSync(old)).toBe(true);
   });
 
   test('a symlinked events folder is kept by manual clean', () => {
@@ -1761,16 +1778,16 @@ describe('vulcan project clean --events and the configured log', () => {
     expect(existsSync(join(linkedTarget, `${day(60)}.jsonl`))).toBe(true);
   });
 
-  test('the limits of the manifest apply: maxFiles 1 keeps only today', () => {
-    const { root, dir } = shared({ manifest: { maxFiles: 1 }, days: [4, 3, 0], inside: true });
+  test('the limits of the manifest apply: maxAgeDays 1 keeps only the rows of the last day', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [4, 3, 0] });
 
     runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
-    expect([4, 3, 0].filter((ago) => existsSync(join(dir, `${day(ago)}.jsonl`)))).toEqual([0]);
+    expect(EventRows.left({ root })).toEqual(['ago-0']);
   });
 
-  test('--all never reaches it, and a set events.dir overrides .agents/local/events', () => {
-    const { root, dir } = shared({ days: [60], inside: true });
+  test('--all never reaches the rows, and --events removes rows but not the old events folder', () => {
+    const root = rows({ agos: [60] });
     const own = join(root, '.agents/local/events', `${day(60)}.jsonl`);
 
     mkdirSync(join(root, '.agents/local/events'), { recursive: true });
@@ -1778,12 +1795,12 @@ describe('vulcan project clean --events and the configured log', () => {
 
     runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root });
 
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-60']);
     expect(existsSync(own)).toBe(true);
 
     runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
 
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
+    expect(EventRows.left({ root })).toEqual([]);
     expect(existsSync(own)).toBe(true);
   });
 

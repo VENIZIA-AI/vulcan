@@ -643,7 +643,10 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
           message: 'a size such as 50MB, 200MB or 1GB',
         })
         .optional(),
-      maxFiles: z.number().int().min(1).optional(),
+      maxFiles: RemovedKeySchema.of({
+        message:
+          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+      }),
       maxAgeDays: z.number().int().min(1).optional(),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
     })

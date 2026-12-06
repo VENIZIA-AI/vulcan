@@ -54,6 +54,7 @@ export class DoctorRunner {
       ...WorkspaceChecks.checkScaffold(context),
       ...WorkspaceChecks.checkApps(context),
       ...LocalChecks.checkTmpFolder(context),
+      ...SettingsChecks.checkEventsStore(context),
     ];
   }
 

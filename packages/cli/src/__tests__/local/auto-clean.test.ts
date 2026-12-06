@@ -13,11 +13,15 @@ import {
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { EventLog } from '../../events/log.ts';
+import { EventStoreConstants } from '../../events/common/index.ts';
+import { EventStore } from '../../events/store.ts';
+import type { IEvent } from '../../events/common/index.ts';
 import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { LocalScan } from '../../local/index.ts';
 import { Directories } from '../../local/directories.ts';
 import { git } from '../helpers/git-repo.helper.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -268,10 +272,8 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     put({ root, path: 'release-candidates/1.0.0/a.txt' });
     put({ root, path: 'release-candidates/2.0.0/a.txt' });
     put({ root, path: 'release-candidates/notes/a.txt' });
-    // Events: past the age, within the limits, today.
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` });
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 3 * DAY })}.jsonl` });
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW })}.jsonl` });
+    // Event rows: past the age, within the limits, today.
+    EventRows.seed({ root, agos: [60, 3, 0], now: NOW });
     // What it must never touch, however old: reports, prototypes, a clone, the cache, an unknown file, and a worktree.
     put({ root, path: 'reports/r.md', ago: 90 * DAY });
     put({ root, path: 'prototypes/p.html', ago: 90 * DAY });
@@ -295,7 +297,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     return root;
   };
 
-  test('removes stale tmp, old browser folders, shipped candidates and event files past the limits', () => {
+  test('removes stale tmp, old browser folders, shipped candidates and event rows past the limits', () => {
     const root = week();
     const result = AutoCleanRun.run({ root, now: NOW });
 
@@ -303,9 +305,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(has({ root, path: 'com.google.Chrome.old1' })).toBe(false);
     expect(has({ root, path: '.com.google.Chrome.hid1' })).toBe(false);
     expect(has({ root, path: 'release-candidates/1.0.0' })).toBe(false);
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` })).toBe(
-      false,
-    );
+    expect(EventRows.left({ root })).not.toContain('ago-60');
     expect(result.files).toBe(5);
     expect(result.bytes).toBeGreaterThan(4 * 2048);
   });
@@ -319,10 +319,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(has({ root, path: 'com.google.Chrome.young' })).toBe(true);
     expect(has({ root, path: 'release-candidates/2.0.0' })).toBe(true);
     expect(has({ root, path: 'release-candidates/notes' })).toBe(true);
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 3 * DAY })}.jsonl` })).toBe(
-      true,
-    );
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW })}.jsonl` })).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-3', 'ago-0']);
   });
 
   test('never a worktree, a clone, the cache, reports, prototypes or an unknown file, however old and however merged', () => {
@@ -495,39 +492,76 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     );
   });
 
-  test('the limits of the project decide the events: maxFiles 2 keeps the newest two', () => {
-    const root = project({ manifest: { events: { log: true, maxFiles: 2 } } });
+  test('the limits of the project decide the events: maxAgeDays 2 keeps the rows of the last two days', () => {
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 2 } } });
 
-    for (const ago of [4, 3, 2, 1, 0]) {
-      put({ root, path: `events/${EventLog.dayOf({ time: NOW - ago * DAY })}.jsonl` });
-    }
-
+    EventRows.seed({ root, agos: [5, 4, 3, 1, 0], now: NOW });
     AutoCleanRun.run({ root, now: NOW });
 
-    expect(
-      [4, 3, 2, 1, 0].filter((ago) =>
-        has({ root, path: `events/${EventLog.dayOf({ time: NOW - ago * DAY })}.jsonl` }),
-      ),
-    ).toEqual([1, 0]);
+    expect(EventRows.left({ root })).toEqual(['ago-1', 'ago-0']);
+  });
+
+  test('the size limit takes the oldest rows, and never the newest queue row or the newest row of a flow that is not done', () => {
+    const root = project({ manifest: { events: { log: true, maxSize: '1KB', maxAgeDays: 3650 } } });
+    const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => ({
+      ...EventRows.aged({ ago: opts.ago, now: NOW, type: 'flow', flowId: opts.flowId }),
+      summary: `${opts.flowId}-${opts.state}`,
+      said: { state: opts.state, by: 'a-1', at: new Date(NOW).toISOString() },
+    });
+
+    EventRows.append({
+      root,
+      events: [
+        EventRows.aged({ ago: 9, now: NOW, type: 'queue' }),
+        flow({ ago: 8, flowId: 'F-1', state: 'doing' }),
+        flow({ ago: 7, flowId: 'F-2', state: 'done' }),
+        EventRows.aged({ ago: 6, now: NOW }),
+        EventRows.aged({ ago: 5, now: NOW, type: 'queue' }),
+        EventRows.aged({ ago: 0, now: NOW }),
+      ],
+    });
+    AutoCleanRun.run({ root, now: NOW });
+
+    expect(EventRows.left({ root })).toEqual(['F-1-doing', 'ago-5']);
+  });
+
+  test('more rows than one chunk are all removed, and a run over twice the limit leaves the cap marker', () => {
+    const root = project({ manifest: { events: { log: true, maxSize: '1KB' } } });
+    const agos = Array.from({ length: 1200 }, () => 60);
+
+    EventRows.seed({ root, agos, now: NOW });
+
+    const result = AutoCleanRun.run({ root, now: NOW });
+    using store = EventStore.open({ root });
+
+    expect(result.files).toBe(1);
+    expect(EventRows.left({ root })).toEqual([]);
+    expect(store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY })).toBeDefined();
   });
 
   test('events are left alone when the log is off and the project set no limit', () => {
     const root = project({ manifest: {} });
 
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` });
+    EventRows.seed({ root, agos: [60], now: NOW });
     AutoCleanRun.run({ root, now: NOW });
 
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` })).toBe(
-      true,
-    );
+    expect(EventRows.left({ root })).toEqual(['ago-60']);
   });
 
-  test('a shared events.dir outside the project is never pruned, whatever its age', () => {
-    const shared = createProject({ files: {} });
-    const root = project({ manifest: { events: { log: true, dir: shared, maxAgeDays: 10 } } });
-    const old = join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
-    const recent = join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`);
+  test('the folder of the day files of an earlier release is never pruned, whatever its age', () => {
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
+    const old = join(
+      root,
+      '.agents/local/events',
+      `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`,
+    );
+    const recent = join(
+      root,
+      '.agents/local/events',
+      `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`,
+    );
 
+    mkdirSync(join(root, '.agents/local/events'), { recursive: true });
     writeFileSync(old, 'x');
     writeFileSync(recent, 'x');
 

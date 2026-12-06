@@ -15,17 +15,15 @@ export class EventSettings {
       hooks: { use: boolean };
       dir?: string | undefined;
       maxSize?: string | undefined;
-      maxFiles?: number | undefined;
       maxAgeDays?: number | undefined;
     };
   }): IEventSettings {
-    const { hooks, dir, maxSize, maxFiles, maxAgeDays } = opts.events;
+    const { hooks, dir, maxSize, maxAgeDays } = opts.events;
 
     return {
       log: hooks.use,
       ...(dir === undefined ? {} : { dir }),
       ...(maxSize === undefined ? {} : { maxSize }),
-      ...(maxFiles === undefined ? {} : { maxFiles }),
       ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
     };
   }
@@ -111,7 +109,7 @@ export class EventSettings {
 
         const { dir } = block;
 
-        const { maxSize, maxFiles, maxAgeDays } = block;
+        const { maxSize, maxAgeDays } = block;
 
         return {
           log: block.log === true,
@@ -121,9 +119,6 @@ export class EventSettings {
           ...(typeof maxSize === 'string' &&
           EventRetention.parseSize({ text: maxSize }) !== undefined
             ? { maxSize }
-            : {}),
-          ...(typeof maxFiles === 'number' && Number.isInteger(maxFiles) && maxFiles >= 1
-            ? { maxFiles }
             : {}),
           ...(typeof maxAgeDays === 'number' && Number.isInteger(maxAgeDays) && maxAgeDays >= 1
             ? { maxAgeDays }

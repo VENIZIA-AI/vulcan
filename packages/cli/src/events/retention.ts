@@ -1,25 +1,23 @@
-import { Fallback } from '../common/fallback.ts';
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { EventConstants, EventSizeUnits } from './common/index.ts';
+import { EventConstants, EventSizeUnits, EventStoreConstants, FlowStates } from './common/index.ts';
 import type { IEventLimits, IEventSettings } from './common/index.ts';
-import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
+import type { IRetentionRow } from './store.ts';
 
-export interface IRetentionFile {
-  name: string;
-  bytes: number;
-  /** Why it goes: `older than 30 days`, `more than 30 files`, `over the size limit`. */
-  reason: string;
-}
-
+/** What a retention run would remove, or removed. */
 export interface IRetentionPlan {
-  remove: IRetentionFile[];
-  /** Today's file is bigger than `maxSize` alone: nothing is truncated, `doctor` says so. */
-  todayOver: boolean;
-  todayBytes: number;
+  /** The positions of the rows that go, oldest first. */
+  seqs: number[];
+  /** Their payload in bytes. */
+  bytes: number;
+  /** Why the first of them goes: `older than 30 days`, `over the size limit`; empty with nothing to remove. */
+  reason: string;
+  /** What the file holds now, in bytes (pages in use). */
+  liveBytes: number;
+  /** The live size is past twice the limit: the oldest rows go until it is under the limit. */
+  isCapped: boolean;
 }
 
-/** How much of the event log is kept: whole day files go, oldest first, and today's file never does. */
+/** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
 export class EventRetention {
   /** `50MB`, `1.5 GB`, `200mb` as bytes; `undefined` when the text is not a number with KB, MB or GB. */
   static parseSize(opts: { text: string }): number | undefined {
@@ -38,7 +36,6 @@ export class EventRetention {
       maxBytes:
         EventRetention.parseSize({ text: settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE }) ??
         0,
-      maxFiles: settings.maxFiles ?? EventConstants.DEFAULT_MAX_FILES,
       maxAgeDays: settings.maxAgeDays ?? EventConstants.DEFAULT_MAX_AGE_DAYS,
     };
   }
@@ -47,123 +44,164 @@ export class EventRetention {
   static isActive(opts: { settings: IEventSettings }): boolean {
     const { settings } = opts;
 
-    return (
-      settings.log ||
-      settings.maxSize !== undefined ||
-      settings.maxFiles !== undefined ||
-      settings.maxAgeDays !== undefined
-    );
+    return settings.log || settings.maxSize !== undefined || settings.maxAgeDays !== undefined;
   }
 
   /**
-   * What goes from the folder `dir`. First every day file older than `maxAgeDays` days; then the oldest files, one by
-   * one, until the count is within `maxFiles` and the total within `maxBytes`. Today's file (of the local day of `now`)
-   * and a file of a later day are never in the list, even when today's alone is over the size, which `todayOver` then says.
+   * What goes from the database of `root`. First every row older than `maxAgeDays`; then, while what the file holds is
+   * over `maxBytes`, the oldest rows. Never in the list: a `flow-alias` row, the newest `queue` row and the newest `flow`
+   * row of each flow that is not done or dropped. Read-only; a project with no database has nothing to remove.
    */
-  static plan(opts: { dir: string; limits: IEventLimits; now: number }): IRetentionPlan {
-    const empty: IRetentionPlan = { remove: [], todayOver: false, todayBytes: 0 };
+  static plan(opts: { root: string; limits: IEventLimits; now: number }): IRetentionPlan {
+    using store = EventStore.openRead(opts);
 
-    if (!existsSync(opts.dir)) {
-      return empty;
+    return store === undefined
+      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false }
+      : EventRetention.choose({ rows: store.retentionRows(), live: store.liveBytes(), ...opts });
+  }
+
+  /**
+   * Removes what `plan` lists, in chunks that each hold the write lock for a few milliseconds (at most
+   * `RETENTION_CHUNK_ROWS` rows and about `RETENTION_CHUNK_BYTES` bytes), then gives the pages back. Returns what went.
+   * `meta('retention_cap_active')` holds the moment the live size crossed twice the limit, until it is back under the limit.
+   */
+  static run(opts: { root: string; limits: IEventLimits; now: number }): {
+    rows: number;
+    bytes: number;
+  } {
+    if (!EventStore.exists(opts)) {
+      return { rows: 0, bytes: 0 };
     }
 
-    const today = EventLog.dayOf({ time: opts.now });
-    let names: string[];
+    using store = EventStore.open({ root: opts.root });
 
-    try {
-      names = readdirSync(opts.dir);
-    } catch {
-      // Not a folder, or one that cannot be read: nothing to prune, and `doctor` says what is wrong with it.
-      return empty;
-    }
-
-    const files = names
-      .flatMap((name) => {
-        const day = EventConstants.DAY_FILE.exec(name)?.[1];
-
-        return day === undefined
-          ? []
-          : [{ name, day, bytes: EventRetention.sizeOf({ path: join(opts.dir, name) }) }];
-      })
-      .sort((left, right) => left.day.localeCompare(right.day));
-    const todayFile = files.find((file) => file.day === today);
-    const remove: IRetentionFile[] = [];
-    const todayStart = new Date(`${today}T00:00:00`).getTime();
-    const keep = files.filter((file) => {
-      const ageDays = Math.round(
-        (todayStart - new Date(`${file.day}T00:00:00`).getTime()) / EventConstants.DAY_MS,
-      );
-
-      if (file.day < today && ageDays > opts.limits.maxAgeDays) {
-        remove.push({
-          name: file.name,
-          bytes: file.bytes,
-          reason: `older than ${opts.limits.maxAgeDays} days`,
-        });
-
-        return false;
-      }
-
-      return true;
+    const plan = EventRetention.choose({
+      rows: store.retentionRows(),
+      live: store.liveBytes(),
+      ...opts,
     });
-    let total = keep.reduce((sum, file) => sum + file.bytes, 0);
-    let count = keep.length;
+    const sizes = new Map(store.retentionRows().map((row) => [row.seq, row.bytes]));
+    const cap = EventStoreConstants.RETENTION_CAP_KEY;
 
-    for (const file of keep) {
-      // Today's file and any later one (a clock that is ahead, a writer past midnight) are never removed.
-      if (file.day >= today) {
+    if (plan.isCapped && store.metaRead({ key: cap }) === undefined) {
+      store.metaWrite({ key: cap, value: String(opts.now) });
+    }
+
+    let rows = 0;
+    let bytes = 0;
+
+    for (const chunk of EventRetention.chunks({ seqs: plan.seqs, sizes })) {
+      rows += store.deleteRows({ seqs: chunk });
+      bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
+    }
+
+    if (rows > 0) {
+      store.shrink();
+    }
+
+    if (store.liveBytes() <= opts.limits.maxBytes) {
+      store.metaWrite({ key: cap, value: undefined });
+    }
+
+    return { rows, bytes };
+  }
+
+  private static choose(opts: {
+    rows: IRetentionRow[];
+    live: number;
+    limits: IEventLimits;
+    now: number;
+  }): IRetentionPlan {
+    const { rows, limits } = opts;
+    const kept = EventRetention.exempt({ rows });
+    const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
+    const seqs: number[] = [];
+    let live = opts.live;
+    let bytes = 0;
+    let reason = '';
+
+    for (const row of rows) {
+      if (kept.has(row.seq)) {
         continue;
       }
 
-      if (count <= opts.limits.maxFiles && total <= opts.limits.maxBytes) {
-        break;
+      const isOld = row.ts < cutoff;
+
+      if (!isOld && live <= limits.maxBytes) {
+        continue;
       }
 
-      remove.push({
-        name: file.name,
-        bytes: file.bytes,
-        reason:
-          count > opts.limits.maxFiles
-            ? `more than ${opts.limits.maxFiles} files`
-            : 'over the size limit',
-      });
-      total -= file.bytes;
-      count -= 1;
+      reason =
+        reason === ''
+          ? isOld
+            ? `older than ${limits.maxAgeDays} days`
+            : 'over the size limit'
+          : reason;
+      seqs.push(row.seq);
+      live -= row.bytes;
+      bytes += row.bytes;
     }
 
     return {
-      remove,
-      todayOver: todayFile !== undefined && todayFile.bytes > opts.limits.maxBytes,
-      todayBytes: todayFile?.bytes ?? 0,
+      seqs,
+      bytes,
+      reason,
+      liveBytes: opts.live,
+      isCapped: opts.live > 2 * limits.maxBytes,
     };
   }
 
-  /** Whether `name` is a day file of the log: `yyyy-mm-dd.jsonl`. */
-  static isDayFile(opts: { name: string }): boolean {
-    return EventConstants.DAY_FILE.test(opts.name);
-  }
+  private static exempt(opts: { rows: IRetentionRow[] }): Set<number> {
+    const kept = new Set<number>();
+    const newest = new Map<string, number>();
+    const state = new Map<string, string | null>();
+    let queue: number | undefined;
 
-  /** Removes the files of a plan; returns what went. A file that cannot be removed is left and not counted. */
-  static apply(opts: { dir: string; plan: IRetentionPlan }): { files: number; bytes: number } {
-    let files = 0;
-    let bytes = 0;
-
-    for (const file of opts.plan.remove) {
-      // Left in place; the next run tries again.
-      Fallback.of({
-        read: () => {
-          rmSync(join(opts.dir, file.name), { force: true });
-          files += 1;
-          bytes += file.bytes;
-        },
-        orElse: undefined,
-      });
+    for (const row of opts.rows) {
+      if (row.type === EventStoreConstants.ALIAS_EVENT) {
+        kept.add(row.seq);
+      } else if (row.type === EventStoreConstants.QUEUE_EVENT) {
+        queue = row.seq;
+      } else if (row.type === EventStoreConstants.FLOW_EVENT && row.flowId !== null) {
+        newest.set(row.flowId, row.seq);
+        state.set(row.flowId, row.state ?? state.get(row.flowId) ?? null);
+      }
     }
 
-    return { files, bytes };
+    if (queue !== undefined) {
+      kept.add(queue);
+    }
+
+    for (const [flowId, seq] of newest) {
+      const stated = state.get(flowId);
+
+      if (stated !== FlowStates.DONE && stated !== FlowStates.DROPPED) {
+        kept.add(seq);
+      }
+    }
+
+    return kept;
   }
 
-  private static sizeOf(opts: { path: string }): number {
-    return Fallback.of({ read: () => statSync(opts.path).size, orElse: 0 });
+  private static chunks(opts: { seqs: number[]; sizes: Map<number, number> }): number[][] {
+    const chunks: number[][] = [];
+    let current: number[] = [];
+    let bytes = 0;
+
+    for (const seq of opts.seqs) {
+      current.push(seq);
+      bytes += opts.sizes.get(seq) ?? 0;
+
+      if (
+        current.length >= EventStoreConstants.RETENTION_CHUNK_ROWS ||
+        bytes >= EventStoreConstants.RETENTION_CHUNK_BYTES
+      ) {
+        chunks.push(current);
+        current = [];
+        bytes = 0;
+      }
+    }
+
+    return current.length === 0 ? chunks : [...chunks, current];
   }
 }

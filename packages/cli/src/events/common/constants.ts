@@ -71,6 +71,17 @@ export class EventStoreConstants {
   static readonly RETRY_MS = 20;
   /** The most bytes of one event line, counted in bytes: `length(line)` would count characters. */
   static readonly MAX_LINE_BYTES = 65_536;
+  /** A retention transaction holds the write lock for a few milliseconds: at most this many rows, and about this many bytes. */
+  static readonly RETENTION_CHUNK_ROWS = 500;
+  /** A log file (the `-wal` side file) past this size is a warning: a process holds the database open and nothing can fold it in. */
+  static readonly WAL_WARN_BYTES = 128 * 1024 * 1024;
+  static readonly RETENTION_CHUNK_BYTES = 2_000_000;
+  /** The `meta` key that holds the moment the live size crossed twice the limit. */
+  static readonly RETENTION_CAP_KEY = 'retention_cap_active';
+  static readonly FLOW_EVENT = 'flow';
+  static readonly QUEUE_EVENT = 'queue';
+  /** The event a later step writes when a temporary flow id gets its number: the only record of the pair in a parent database. */
+  static readonly ALIAS_EVENT = 'flow-alias';
   /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
@@ -266,7 +277,6 @@ export class EventSizeUnits {
 export class EventConstants {
   /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
   static readonly DEFAULT_MAX_SIZE = '50MB';
-  static readonly DEFAULT_MAX_FILES = 30;
   static readonly DEFAULT_MAX_AGE_DAYS = 30;
   /** Relative to the project root; the default place of the log. */
   static readonly DEFAULT_DIRECTORY = '.agents/local/events';

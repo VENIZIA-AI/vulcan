@@ -1,12 +1,13 @@
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { isAbsolute, relative } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
 import { ProjectKey } from '../events/project-key.ts';
 import { AgentConstants } from '../agents/common/index.ts';
-import { EventConstants } from '../events/common/index.ts';
+import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
+import { EventStore } from '../events/store.ts';
 import { LocalFormat } from '../local/index.ts';
 import { LocalSettings } from '../common/local-settings.ts';
 import { DoctorChecks } from './common/index.ts';
@@ -113,33 +114,72 @@ export class SettingsChecks {
   }
 
   /**
-   * Today's file of the event log alone is bigger than `events.maxSize`. The retention never truncates a file and never
-   * removes today's, so nothing else will shrink it: the project raises the limit or writes fewer lines. A warning.
+   * The event database holds more than twice `events.maxSize`, or its log file is over `WAL_WARN_BYTES`. Retention runs
+   * with the automatic clean, once a day; `vulcan project clean --events --yes` runs it now. A warning.
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
-    const own = EventSettings.localDir({ root: opts.root });
-    const settings = {
-      ...EventSettings.fromConfig({ events: opts.config.events }),
-      ...(own === undefined ? {} : { dir: own }),
-    };
+    const settings = EventSettings.fromConfig({ events: opts.config.events });
 
-    if (!EventRetention.isActive({ settings })) {
+    if (!EventRetention.isActive({ settings }) || !EventStore.exists(opts)) {
       return [];
     }
 
-    const dir = EventSettings.dirOf({ root: opts.root, settings });
     const limits = EventRetention.limitsOf({ settings });
-    const plan = EventRetention.plan({ dir, limits, now: Date.now() });
+    const plan = EventRetention.plan({ root: opts.root, limits, now: Date.now() });
+    const wal = statSync(`${EventStore.fileOf(opts)}-wal`, { throwIfNoEntry: false })?.size ?? 0;
+    const file = relative(opts.root, EventStore.fileOf(opts));
 
-    return plan.todayOver
-      ? [
+    return [
+      ...(plan.isCapped
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `${file} holds ${LocalFormat.formatBytes({ bytes: plan.liveBytes })}, more than twice board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}): run vulcan project clean --events --yes, or raise maxSize`,
+            }),
+          ]
+        : []),
+      ...(wal > EventStoreConstants.WAL_WARN_BYTES
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `the log of ${file} is ${LocalFormat.formatBytes({ bytes: wal })}: a process holds it open, so it cannot be folded into the file; close the sessions that use it`,
+            }),
+          ]
+        : []),
+    ];
+  }
+
+  /**
+   * The event database cannot be used: it was written by a newer vulcan, is not a SQLite file, or fails SQLite's own check.
+   * Nothing writes to it then, and every hook loses its line; the file is moved aside by hand and the next event makes a new one.
+   */
+  static checkEventsStore(opts: ICheckContext): IViolation[] {
+    if (!EventStore.exists(opts)) {
+      return [];
+    }
+
+    const file = relative(opts.root, EventStore.fileOf(opts));
+    const found = ((): string | undefined => {
+      try {
+        using store = EventStore.open({ root: opts.root, readonly: true });
+
+        return store.problem();
+      } catch (error) {
+        return TextValue.messageOf({ error });
+      }
+    })();
+
+    return found === undefined
+      ? []
+      : [
           Violations.createViolation({
-            check: DoctorChecks.EVENTS_SIZE,
-            file: opts.configFile,
-            message: `today's event file in ${dir} is ${LocalFormat.formatBytes({ bytes: plan.todayBytes })}, over board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}); nothing is truncated and today's file is never removed - raise maxSize or write fewer events`,
+            check: DoctorChecks.EVENTS_STORE,
+            file,
+            message: `the event database cannot be used (${found}): move it aside (mv ${file} ${file}.broken), the next event makes a new one; the events in it are not read again`,
           }),
-        ]
-      : [];
+        ];
   }
 
   /**

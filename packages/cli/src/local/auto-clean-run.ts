@@ -43,19 +43,14 @@ export class AutoCleanRun {
     const settings = EventSettings.read({ root: opts.root });
 
     if (EventRetention.isActive({ settings })) {
-      const dir = EventSettings.dirOf({ root: opts.root, settings });
+      const events = EventRetention.run({
+        root: opts.root,
+        limits: EventRetention.limitsOf({ settings }),
+        now,
+      });
 
-      if (LocalScan.isLocalEventsDir({ root: opts.root, dir })) {
-        const plan = EventRetention.plan({
-          dir,
-          limits: EventRetention.limitsOf({ settings }),
-          now,
-        });
-        const events = EventRetention.apply({ dir, plan });
-
-        files += events.files;
-        bytes += events.bytes;
-      }
+      files += events.rows > 0 ? 1 : 0;
+      bytes += events.bytes;
     }
 
     const previous = LocalAutoClean.readStamp({ root: opts.root });
