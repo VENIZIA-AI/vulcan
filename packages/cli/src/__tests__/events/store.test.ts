@@ -50,7 +50,7 @@ describe('EventStore', () => {
     });
 
     expect(read.skipped).toBe(0);
-    expect(read.events).toEqual([event]);
+    expect(read.events).toEqual([{ ...event, project: KEY }]);
 
     const db = raw({ root });
     const line = db.query<{ line: string }, []>('SELECT line FROM event').get()?.line ?? '';
@@ -421,7 +421,8 @@ describe('EventStore', () => {
 using store = EventStore.open({ root: process.argv[2], hook: process.argv[3] === 'hook' ? true : undefined });
 for (let i = 0; i < 25; i++) {
   store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: 'a', source: 'cli', summary: 'p' + i })] });
-  console.log(store.flowNext({ project: 'ACME', seed: 0 }));
+  // A hook only appends; the flow command allocates, at synchronous FULL, so a contended allocation can outwait a hook's 1 s.
+  if (process.argv[3] !== 'hook') console.log(store.flowNext({ project: 'ACME', seed: 0 }));
 }`;
     const runs = Array.from({ length: 8 }, (_, index) =>
       Bun.spawn([process.execPath, '-e', script, module, root, index % 2 === 0 ? 'hook' : 'cli'], {
@@ -443,9 +444,12 @@ for (let i = 0; i < 25; i++) {
     expect(outputs.map((output) => output.err)).toEqual(Array(8).fill(''));
     expect(outputs.map((output) => output.code)).toEqual(Array(8).fill(0));
 
-    const ids = outputs.flatMap((output) => output.out.trim().split('\n'));
+    const ids = outputs
+      .flatMap((output) => output.out.trim().split('\n'))
+      .filter((id) => id !== '');
 
-    expect(new Set(ids).size).toBe(200);
+    expect(ids.length).toBe(100);
+    expect(new Set(ids).size).toBe(100);
     expect(summaries({ root }).length).toBe(200);
   }, 60_000);
 });

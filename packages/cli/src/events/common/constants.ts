@@ -37,11 +37,15 @@ export class EventStatuses extends ConstClass {
 }
 
 /** Who wrote the line: the hook installed for Claude Code, or `vulcan event add`. */
-export class EventSources {
+export class EventSources extends ConstClass {
   static readonly CLAUDE_HOOK = 'claude-hook';
+  static readonly ANTIGRAVITY_HOOK = 'antigravity-hook';
+  static readonly OMP_HOOK = 'omp-hook';
   static readonly CLI = 'cli';
   /** The git `post-commit` hook of a developer's own shell. */
   static readonly GIT_HOOK = 'git-hook';
+  /** The process that ships events to a parent or a server. */
+  static readonly SHIPPER = 'shipper';
 }
 
 /** What a shell call did that the board should know; the Bash hook writes a fixed line for each. */

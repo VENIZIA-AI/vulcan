@@ -22,19 +22,15 @@ import type {
 } from './common/index.ts';
 import { EventText } from './text.ts';
 
-const ID_TIME_WIDTH = 9;
-const ID_RANDOM_BYTES = 4;
-
 /** The append-only log: one JSON line per event, one file per local day, in one folder. */
 export class EventLog {
-  /** Time-ordered and collision-safe across sessions: the time in base 36, then 8 random hex digits. */
+  /**
+   * A UUIDv7 (36 characters, with dashes) whose time is `now`, so the id time is the `ts` of the event it names. Ids order by time in
+   * one process only: a hook is a one-event process, so the board orders by `(ts, id)` and the id breaks ties within one
+   * writer.
+   */
   static newId(opts: { now?: number }): string {
-    const time = (opts.now ?? Date.now()).toString(36).padStart(ID_TIME_WIDTH, '0');
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(ID_RANDOM_BYTES)))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('');
-
-    return `${time}${random}`;
+    return Bun.randomUUIDv7('hex', opts.now ?? Date.now());
   }
 
   /** `yyyy-mm-dd` of a moment, in the local time zone: the name of the day file. */
@@ -416,6 +412,7 @@ export class EventLog {
     const {
       id,
       ts,
+      project,
       flowId,
       actor,
       type,
@@ -451,6 +448,7 @@ export class EventLog {
       !EventTypes.isValid(type) ||
       typeof summary !== 'string' ||
       typeof source !== 'string' ||
+      (project !== undefined && typeof project !== 'string') ||
       (flowId !== undefined && typeof flowId !== 'string') ||
       (status !== undefined && (typeof status !== 'string' || !EventStatuses.isValid(status))) ||
       (ref !== undefined && typeof ref !== 'string') ||
@@ -482,6 +480,7 @@ export class EventLog {
     return {
       id: clean(id),
       ts: clean(ts),
+      ...(project === undefined ? {} : { project: clean(project) }),
       ...(flowId === undefined ? {} : { flowId: clean(flowId) }),
       actor: clean(actor),
       type,

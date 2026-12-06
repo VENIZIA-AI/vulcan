@@ -655,15 +655,15 @@ describe('EventLog', () => {
     expect(event).toMatchObject({ actor: 'a [2Jb', summary: 'x y', ref: 'r', source: 'cli ' });
   });
 
-  test('ids sort by time and do not collide', () => {
+  test('ids are UUIDv7, carry the time they were made for, sort by it and do not collide', () => {
     const first = EventLog.newId({ now: NOW });
     const later = EventLog.newId({ now: NOW + 1 });
-    // 32 random bits within one millisecond: 200 ids repeat once in 200 000 runs, 2000 once in 2 000 (birthday bound).
     const ids = new Set(Array.from({ length: 200 }, () => EventLog.newId({ now: NOW })));
 
     expect(first < later).toBe(true);
     expect(ids.size).toBe(200);
-    expect(first).toMatch(/^[0-9a-z]{9}[0-9a-f]{8}$/);
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(Number.parseInt(first.replaceAll('-', '').slice(0, 12), 16)).toBe(NOW);
   });
 
   test('append writes one line to the file of the local day, creating the folder', () => {

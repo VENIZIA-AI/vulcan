@@ -1,5 +1,6 @@
 import type { TConstValue } from '../../common/index.ts';
 import type {
+  EventSources,
   EventTypes,
   EventStatuses,
   FlowStates,
@@ -8,6 +9,8 @@ import type {
 } from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
+/** One of the writers of an event line: `EventSources`. */
+export type TEventSource = TConstValue<typeof EventSources>;
 export type TEventStatus = TConstValue<typeof EventStatuses>;
 export type TGitActivity = TConstValue<typeof GitActivities>;
 export type TTranscriptSide = TConstValue<typeof TranscriptSides>;
@@ -71,6 +74,8 @@ export interface IEvent {
   id: string;
   /** ISO 8601, UTC. */
   ts: string;
+  /** The project key; the logger sets it and every row of `vulz.db` has it. */
+  project?: string;
   flowId?: string;
   actor: string;
   type: TEventType;
