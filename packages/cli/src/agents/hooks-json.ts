@@ -117,7 +117,7 @@ const eventCommand = (opts: { script: string; hooksFolder: string | undefined })
 /**
  * What the events entry holds: `SessionStart` (a flat list of command hooks, as agy reads it) logs the start and adds the board line, and `PostToolUse`
  * (a matcher group) logs a message, a child agent and the shell and file tools. `UserPromptSubmit` and the subagent events never fired in the
- * probe runs, and `Stop` fires but not on every run, so none is wired and nothing depends on one. Whether agy shows the board line to the model is not yet confirmed in a live run.
+ * probe runs, and `Stop` fires but not on every run, so none is wired and nothing depends on one. A live agy 1.5.25 run (2026-12-07) loaded this entry beside the guard entry and showed the model the board line.
  */
 const eventsEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
   const hook = (script: string): Record<string, unknown> => ({
