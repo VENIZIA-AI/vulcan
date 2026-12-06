@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { ProjectKey } from './project-key.ts';
@@ -6,6 +6,9 @@ import { EventConstants } from './common/index.ts';
 import type { IEventSettings } from './common/index.ts';
 import { EventRetention } from './retention.ts';
 import { Fallback } from '../common/fallback.ts';
+
+/** A folder at or under a checkout the project itself keeps under `.agents/local`: its `.git` is not a project of its own. */
+const OWN_CHECKOUT = /[\\/]\.agents[\\/]local[\\/](?:worktrees|clones)(?:[\\/]|$)/;
 
 /** Where the log is and whether the Claude Code hooks write it: the `events` block of the manifest `vulcan project sync` wrote. */
 export class EventSettings {
@@ -83,21 +86,39 @@ export class EventSettings {
   /**
    * The project folder a command run in `cwd` belongs to: the nearest folder above it (itself included) that
    * holds the manifest or `.git`, else `cwd`. A command run in a subfolder then reads the same `events` block
-   * as one run at the top; a repository inside a project is a project of its own.
+   * as one run at the top; a repository inside a project is a project of its own. `cwd` is taken with its links
+   * followed (from its nearest existing folder when it is gone), so a link into another repository is that
+   * repository and a `..` is the folder it names. A `.git` under `.agents/local/worktrees/` or `.agents/local/clones/` is the project's own
+   * (a worktree of it, a clone it made for a task), so a commit there still reaches the project's log.
    */
   static rootOf(opts: { cwd: string }): string {
-    const start = resolve(opts.cwd);
+    const start = EventSettings.realOf({ path: resolve(opts.cwd) });
 
     for (let directory = start; ; directory = dirname(directory)) {
       if (
         existsSync(join(directory, EventConstants.MANIFEST_FILE)) ||
-        existsSync(join(directory, '.git'))
+        (existsSync(join(directory, '.git')) && !OWN_CHECKOUT.test(directory))
       ) {
         return directory;
       }
 
       if (dirname(directory) === directory) {
         return start;
+      }
+    }
+  }
+
+  /** The path with its links followed, from the nearest folder that exists; what does not exist is kept as text. */
+  private static realOf(opts: { path: string }): string {
+    for (let directory = opts.path; ; directory = dirname(directory)) {
+      const real = Fallback.of({ read: () => realpathSync(directory), orElse: undefined });
+
+      if (real !== undefined) {
+        return join(real, opts.path.slice(directory.length));
+      }
+
+      if (dirname(directory) === directory) {
+        return opts.path;
       }
     }
   }
