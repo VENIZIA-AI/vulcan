@@ -41,19 +41,20 @@ type TEntryState =
 const BROKEN_REASONS: Record<string, string> = {
   ENOENT: 'a link to nothing',
   ELOOP: 'a link loop',
+  ENOTDIR: 'a link to nothing',
   EACCES: 'not readable',
   EPERM: 'not readable',
 };
 
 /** The remedy that goes after the reason: a permission problem is fixed in place, the others by removing the entry. */
-const remedyOf = (opts: { code: string }): string =>
+const ownRemedyOf = (opts: { code: string }): string =>
   opts.code === 'EACCES' || opts.code === 'EPERM'
     ? 'fix its permissions, or remove it'
     : 'remove it';
 
 class SkillEntry {
   /**
-   * lstat-free: `statSync` follows a link, then a directory is listed and a file is checked for read access, so an
+   * `statSync` follows a link, then a directory is listed and a file is checked for read access, so an
    * entry that a later read would throw on is reported here. The catch reads the error code, which no existence call
    * gives (ENOENT for a dangling link, ELOOP for a loop, EACCES for a permission); any other error is rethrown.
    */
@@ -114,14 +115,18 @@ export class SkillLint {
   static lint(opts: { directory: string }): string[] {
     const skillFile = join(opts.directory, 'SKILL.md');
 
-    if (!existsSync(skillFile)) {
+    if (!SkillLint.hasSkillFile({ directory: opts.directory })) {
       return ['SKILL.md is missing'];
     }
 
     const skillState = SkillEntry.stateOf({ path: skillFile });
 
+    if (skillState.state === 'directory') {
+      return ['SKILL.md is not a file: remove it'];
+    }
+
     if (skillState.state === 'broken') {
-      return [`SKILL.md: ${skillState.reason}: ${remedyOf({ code: skillState.code })}`];
+      return [`SKILL.md: ${skillState.reason}: ${ownRemedyOf({ code: skillState.code })}`];
     }
 
     const problems: string[] = [];
@@ -162,7 +167,7 @@ export class SkillLint {
     const shown = (path: string): string => relative(opts.directory, path);
 
     for (const entry of broken.sort((left, right) => left.path.localeCompare(right.path))) {
-      problems.push(`${shown(entry.path)}: ${entry.reason}: ${remedyOf({ code: entry.code })}`);
+      problems.push(`${shown(entry.path)}: ${entry.reason}: ${ownRemedyOf({ code: entry.code })}`);
     }
 
     for (const file of files.filter((path) => path.endsWith('.md'))) {
@@ -205,14 +210,21 @@ export class SkillLint {
    * takes back (when this machine syncs that folder, which doctor cannot see, so the message says both); anything
    * else is the owner's to remove or fix.
    */
-  private static remedyOf(opts: { root: string; path: string; code: string }): string {
+  private static skillsRemedyOf(opts: { root: string; path: string; code: string }): string {
     const isShipped =
       SyncLinks.isSymlink({ path: opts.path }) &&
       SyncLinks.isShippedSkillTarget({ root: opts.root, destination: readlinkSync(opts.path) });
 
     return isShipped
       ? 'run bun node_modules/.bin/vulcan project sync (it removes the links it made), or remove it'
-      : remedyOf({ code: opts.code });
+      : ownRemedyOf({ code: opts.code });
+  }
+
+  /** `SKILL.md` is there, also as a link to nothing (which `existsSync` calls missing). */
+  private static hasSkillFile(opts: { directory: string }): boolean {
+    const path = join(opts.directory, 'SKILL.md');
+
+    return existsSync(path) || SyncLinks.isSymlink({ path });
   }
 
   /** The project's own skills, linted; a nested one is reported - sync links flat skills only. */
@@ -221,6 +233,21 @@ export class SkillLint {
 
     if (!existsSync(skills)) {
       return [];
+    }
+
+    const root = SkillEntry.stateOf({ path: skills });
+
+    if (root.state !== 'directory') {
+      return [
+        {
+          check: DoctorChecks.SKILLS,
+          file: '.agents/skills',
+          message:
+            root.state === 'broken'
+              ? `.agents/skills is ${root.reason}: ${ownRemedyOf({ code: root.code })}`
+              : '.agents/skills is a file, not a folder: remove it',
+        },
+      ];
     }
 
     return readdirSync(skills)
@@ -235,7 +262,7 @@ export class SkillLint {
             {
               check: DoctorChecks.SKILLS,
               file,
-              message: `${name} is ${entry.reason}: ${SkillLint.remedyOf({ root: opts.root, path: directory, code: entry.code })}`,
+              message: `${name} is ${entry.reason}: ${SkillLint.skillsRemedyOf({ root: opts.root, path: directory, code: entry.code })}`,
             },
           ];
         }
@@ -244,7 +271,7 @@ export class SkillLint {
           return [];
         }
 
-        if (!existsSync(join(directory, 'SKILL.md'))) {
+        if (!SkillLint.hasSkillFile({ directory })) {
           const inner = readdirSync(directory).find((child) =>
             existsSync(join(directory, child, 'SKILL.md')),
           );

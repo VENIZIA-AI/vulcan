@@ -289,4 +289,52 @@ describe('doctor [skills] - an entry that cannot be read is a finding, never a c
       'references/gone.md: a link to nothing: remove it',
     ]);
   });
+
+  test('a link through a regular file (ENOTDIR) is a finding, never a crash', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    writeFileSync(join(root, 'some-file'), 'x');
+    symlinkSync(join(root, 'some-file', 'x'), join(skills, 'ghost'));
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual(['.agents/skills/ghost: ghost is a link to nothing: remove it']);
+  });
+
+  test('.agents/skills as a file is one finding', async () => {
+    const root = createProject({
+      files: { '.configs/vulcan.config.mts': 'export default {};\n', '.agents/skills': 'x' },
+    });
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual(['.agents/skills: .agents/skills is a file, not a folder: remove it']);
+  });
+
+  test.skipIf(isRoot)('.agents/skills that cannot be read is one finding', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    chmodSync(skills, 0o000);
+
+    try {
+      const result = await skillMessagesOf({ root });
+      expect(result).toEqual([
+        '.agents/skills: .agents/skills is not readable: fix its permissions, or remove it',
+      ]);
+    } finally {
+      chmodSync(skills, 0o755);
+    }
+  });
+
+  test('a SKILL.md that is a folder, and a SKILL.md link to nothing, are findings', async () => {
+    const { root, skills } = projectWithGoodSkill();
+
+    mkdirSync(join(skills, 'folder', 'SKILL.md'), { recursive: true });
+    mkdirSync(join(skills, 'dead'));
+    symlinkSync('/nonexistent/SKILL.md', join(skills, 'dead', 'SKILL.md'));
+
+    const result = await skillMessagesOf({ root });
+    expect(result).toEqual([
+      '.agents/skills/dead: SKILL.md: a link to nothing: remove it',
+      '.agents/skills/folder: SKILL.md is not a file: remove it',
+    ]);
+  });
 });

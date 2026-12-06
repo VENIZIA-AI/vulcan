@@ -145,9 +145,14 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   };
 };
 
-const findSkillDirectories = (opts: { directory: string }): string[] =>
-  existsSync(opts.directory)
-    ? readdirSync(opts.directory, { withFileTypes: true })
+const findSkillDirectories = (opts: { directory: string }): string[] => {
+  if (!existsSync(opts.directory)) {
+    return [];
+  }
+
+  try {
+    return (
+      readdirSync(opts.directory, { withFileTypes: true })
         .filter(
           (entry) =>
             entry.isDirectory() &&
@@ -156,7 +161,18 @@ const findSkillDirectories = (opts: { directory: string }): string[] =>
         .map((entry) => join(opts.directory, entry.name))
         // readdir order is the filesystem's: the plan lists skills by name, the same on every machine.
         .sort()
-    : [];
+    );
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+
+    // A skills folder that is a file or not readable has no skills to link; doctor reports the folder itself.
+    if (code === 'ENOTDIR' || code === 'EACCES' || code === 'EPERM') {
+      return [];
+    }
+
+    throw error;
+  }
+};
 
 /**
  * Shipped skills, and for Claude the project's too, linked flat into `directory/<name>`; a real
