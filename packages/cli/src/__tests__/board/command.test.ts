@@ -60,7 +60,9 @@ describe('vulcan board show', () => {
     expect(result.stderr).toContain('github: left out (--no-github)');
   });
 
-  test('--out names the file, --dir names the events folder, events.dir from the manifest is the default', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('--out names the file, --dir names the events folder, events.dir from the manifest is the default', () => {
     const shared = createProject({ files: {} });
 
     for (const event of sampleLines()) {

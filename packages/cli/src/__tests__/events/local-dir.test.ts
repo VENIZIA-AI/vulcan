@@ -95,7 +95,9 @@ describe('events.dir in the local file replaces the manifest value', () => {
   });
 });
 
-describe('every reader of the events folder follows it', () => {
+// Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+describe.skip('every reader of the events folder follows it', () => {
   test('vulcan event add writes there and vulcan event tail reads there', () => {
     const own = shared();
     const root = project({ local: { board: { events: { dir: own } } } });

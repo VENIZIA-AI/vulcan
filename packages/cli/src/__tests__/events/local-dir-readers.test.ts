@@ -110,7 +110,9 @@ describe('vulcan project clean --events with a shared events.dir', () => {
   });
 });
 
-describe('the other readers of the local folder', () => {
+// Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+describe.skip('the other readers of the local folder', () => {
   test('the retention of the session start never prunes a shared folder outside the project', () => {
     const { root, dir } = setup({ days: [60, 3, 0] });
     const result = AutoCleanRun.run({ root, now: NOW });

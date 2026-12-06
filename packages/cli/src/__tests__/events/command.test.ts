@@ -120,7 +120,9 @@ describe('vulcan event add', () => {
     });
   });
 
-  test('run from a subfolder it uses the project of that folder: the same events.dir and the same default folder', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('run from a subfolder it uses the project of that folder: the same events.dir and the same default folder', () => {
     const shared = createProject({ files: {} });
     const configured = createProject({
       files: {
@@ -183,7 +185,9 @@ describe('vulcan event add', () => {
     });
   });
 
-  test('a relative --dir is relative to where the command runs', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('a relative --dir is relative to where the command runs', () => {
     const root = project({ files: { 'sub/x.txt': 'x' } });
 
     expect(
@@ -248,7 +252,9 @@ describe('vulcan event add', () => {
     expect(EventStore.exists({ root })).toBe(true);
   });
 
-  test('--flow and --actor win; the manifest dir and --dir move the log', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('--flow and --actor win; the manifest dir and --dir move the log', () => {
     const shared = createProject({ files: { '2026-11-01.jsonl': seedLine('F-2') } });
     const other = createProject({ files: {} });
     const root = createProject({
@@ -313,7 +319,9 @@ describe('vulcan event add', () => {
     expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
   });
 
-  test('a folder it cannot write is exit 1 with the reason', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('a folder it cannot write is exit 1 with the reason', () => {
     const root = project();
     const result = cli({
       root,
@@ -388,7 +396,9 @@ describe('vulcan event tail', () => {
     ]);
   });
 
-  test('--dir reads any folder; one that is not there is exit 2, the default one that is not there is empty', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('--dir reads any folder; one that is not there is exit 2, the default one that is not there is empty', () => {
     const shared = createProject({ files: {} });
     const root = project();
 

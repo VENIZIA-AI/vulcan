@@ -38,10 +38,6 @@ export class EventCommandArgs {
 
   /** What replaces a removed command or flag the arguments name; `undefined` when none does. */
   static removedOf(opts: { subcommand: string | undefined; args: string[] }): string | undefined {
-    if (opts.args.includes(EventFlags.DIR)) {
-      return '--dir is gone: the log is one database, .agents/local/vulz.db of the project';
-    }
-
     if (opts.subcommand !== EventSubcommands.ADD) {
       return undefined;
     }

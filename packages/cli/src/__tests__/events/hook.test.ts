@@ -274,7 +274,9 @@ describe('EventHook.run', () => {
     });
   });
 
-  test('events.dir sends the line to the shared folder, and the project folder stays empty', () => {
+  // Skipped: `dir` is dropped as a feature (Q-S3-1); the last commit of this PR removes this test.
+
+  test.skip('events.dir sends the line to the shared folder, and the project folder stays empty', () => {
     const shared = createProject({ files: {} });
     const root = project({ events: { log: true, dir: shared } });
 
