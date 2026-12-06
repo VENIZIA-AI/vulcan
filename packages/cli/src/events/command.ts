@@ -20,6 +20,7 @@ import { FlowItems } from './flow-items.ts';
 import { FlowOrder } from './flow-order.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
+import { FlowShow } from './flow-show.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
 import { EventStore } from './store.ts';
@@ -68,6 +69,10 @@ export class EventCommand {
       }
 
       return ExitCodes.OK;
+    }
+
+    if (subcommand === EventSubcommands.SHOW) {
+      return FlowShow.run({ cwd: opts.cwd, args: given });
     }
 
     // `set` takes the flow id and the state as words, before any flag.

@@ -31,6 +31,11 @@ export class EventCommandSpec {
         text: `State where a flow is and change it; give at least one change, and only what is given changes. The states: ${FLOW_STATE_LIST}. ask needs --next; done is refused while a step is open. Every step and check has a number, printed by flow add and flow set and shown on the board; --step and --check add one with the next number, and --done, --open and --drop name it by that number (or <flow id>.<number>). Exit 2 refuses the change and writes nothing, except when another change may have met this one or a move did not settle: then it says what was written.`,
       },
       {
+        command: 'flow show',
+        args: '[<flow id>] [--json] [--events <n>]',
+        text: 'Print one flow: its state and since when, owner, reason, context, steps, place in the work order, pull requests and its last events (10, or --events). It reads the log the board reads, so the two agree, and writes nothing. With no id: the flow of this session (Claude Code only), else the flow of the branch, else the only flow being done. Exit 1 when there is no log or none can be told; exit 2 for an unknown flow or bad arguments.',
+      },
+      {
         command: 'event add',
         args: '--type <type> --summary <text> [--flow <flow id>] [--ref <ref>] [--status approve|park|reject] [--actor <name>]',
         text: `Write one row to the event log (the database .agents/local/vulz.db). Types: ${EVENT_TYPE_LIST}. --status is required on a decision and refused elsewhere. With board.events.hooks.use on, sync installs the Claude Code hooks that write the log. Exit 2 on bad input.`,
@@ -52,7 +57,7 @@ export class EventCommandSpec {
       values: Object.keys(RemovedFlowForms.OF).filter((flag) => flag !== EventFlags.FLOW),
     },
     flags: {
-      [EventFlags.JSON]: 'tail only: print each event as JSON',
+      [EventFlags.JSON]: 'tail and show: print as JSON',
       [EventFlags.TOP]: 'set only: put the flow first in the work order',
       [EventFlags.END]: 'set only: put the flow last in the work order',
     },
@@ -60,6 +65,7 @@ export class EventCommandSpec {
       [EventFlags.REPO]: 'commit-hook only: the top level of the repository that committed',
       [EventFlags.SHA]: 'commit-hook only: the commit the hook ran for',
       [EventFlags.BRANCH]: 'commit-hook only: the branch it was made on, empty when detached',
+      [EventFlags.EVENTS]: 'show only: how many of the last events to print; default 10',
       [EventFlags.TYPE]: 'One of the fourteen event kinds',
       [EventFlags.SUMMARY]: 'A short label, cut to one line of 200 characters',
       [EventFlags.FLOW]: 'The id of a flow the log already has',

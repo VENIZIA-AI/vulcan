@@ -57,6 +57,7 @@ export class CommandScopes {
       prefix: ['add', '--type', 'flow'],
     },
     { scope: 'flow', action: 'set', command: VulcanCommands.EVENT, prefix: ['set'] },
+    { scope: 'flow', action: 'show', command: VulcanCommands.EVENT, prefix: ['show'] },
     { scope: 'event', action: 'add', command: VulcanCommands.EVENT, prefix: ['add'] },
     { scope: 'event', action: 'tail', command: VulcanCommands.EVENT, prefix: ['tail'] },
     {

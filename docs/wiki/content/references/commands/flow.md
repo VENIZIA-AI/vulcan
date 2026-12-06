@@ -153,6 +153,17 @@ vulcan flow set VULZ-ACME-1 --title "Sign in with a short token" --why "Cookies 
 vulcan flow set VULZ-ACME-1 --due ""
 ```
 
+### Read one flow
+
+`vulcan flow show` prints one flow as the board folds it: its state and since when, who stated it, why it exists, the steps with their numbers, its place in the work order, the pull requests of its lines and its last events. It reads the log and writes nothing.
+
+```sh
+vulcan flow show VULZ-ACME-1
+vulcan flow show --json --events 20
+```
+
+With no id it takes the flow of this session (only Claude Code sets a session id the command can read; Antigravity and omp do not), else the flow the branch names, else the only flow being done. When none can be told it exits 1 and lists the flows being done. An unknown id, an id of another project and bad arguments exit 2 and name the nearest ids; no log yet exits 1. `--json` prints one object with fixed keys and UTC times. The pull requests are the numbers the log holds (`#12`): the log does not keep the repository.
+
 ### What writes a line it need not
 
 A command that changes nothing normally writes no line. These are the cases where a line is written anyway, or where a change is refused.
