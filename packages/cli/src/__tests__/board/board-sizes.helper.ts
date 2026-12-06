@@ -1,5 +1,5 @@
 import type { IBoardData } from '../../board/common/index.ts';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { EventLog } from '../../events/index.ts';
 import { line, sampleLines } from './log-lines.helper.ts';
 
@@ -28,7 +28,7 @@ export class BoardSizesSample {
         mark: { offset: 1 },
         now: base + 88 * 60_000,
       });
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({
           base: base - 48 * HOUR * 60_000,
@@ -59,7 +59,7 @@ export class BoardSizesSample {
         usage({ flow: 'F-1', actor: 'pnt-vulcan-1', agent: 'Explore', out: 90_000 }),
       ],
     });
-    const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+    const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
 
     return {
       title: 'Acme Board',
@@ -71,7 +71,9 @@ export class BoardSizesSample {
       flows: flows.map((flow) => ({
         ...flow,
         events: flow.events.map((event) =>
-          event.kind === 'pr' ? { ...event, link: 'https://github.com/acme/app/pull/662' } : event,
+          event.action === 'pr'
+            ? { ...event, link: 'https://github.com/acme/app/pull/662' }
+            : event,
         ),
         ...(log.tokens[flow.id] === undefined ? {} : { tokens: log.tokens[flow.id] }),
       })),

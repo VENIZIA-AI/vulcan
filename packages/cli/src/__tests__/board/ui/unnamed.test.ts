@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../../board/fold.ts';
+import { FlowFold } from '../../../events/fold/fold.ts';
 import { BoardView } from '../../../board/ui/state/view.ts';
 import { line } from '../log-lines.helper.ts';
 
@@ -37,8 +37,8 @@ const rowsOf = (): string[] => {
       summary: 'Which way?',
     }),
   ]);
-  const log = BoardFold.fromLog({ events: lines });
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+  const log = FlowFold.fromLog({ events: lines });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
   const data = {
     title: 'Acme Board',
     owner: 'Ana',

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardPage } from '../../board/page.ts';
 import { DICTIONARY } from '../../board/ui/i18n/dictionary.ts';
 import type { IBoardData } from '../../board/common/index.ts';
@@ -159,8 +159,8 @@ const busyData = (): IBoardData => {
     line({ base, minute: 251, kind: 'session-stop', actor: 'worker-9', summary: 'turn ended' }),
   );
 
-  const log = BoardFold.fromLog({ events: lines });
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: 'Ana' });
+  const log = FlowFold.fromLog({ events: lines });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
 
   // The first flows carry what the new cards print: lists, apps, a tracker id and due days overdue, soon and far.
   const day = (offset: number): string =>

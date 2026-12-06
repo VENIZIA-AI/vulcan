@@ -1,8 +1,8 @@
-import type { IEvent } from '../events/common/index.ts';
-import { EventTypes } from '../events/common/index.ts';
-import type { IBoardTokenRow, IBoardTokens } from './common/index.ts';
+import type { IEvent } from '../common/index.ts';
+import { EventTypes } from '../common/index.ts';
+import type { IFlowTokenRow, IFlowTokens } from './types.ts';
 
-const empty = (opts: { name: string }): IBoardTokenRow => ({
+const empty = (opts: { name: string }): IFlowTokenRow => ({
   name: opts.name,
   input: 0,
   output: 0,
@@ -10,7 +10,7 @@ const empty = (opts: { name: string }): IBoardTokenRow => ({
   cacheWrite: 0,
 });
 
-const add = (opts: { row: IBoardTokenRow; line: IEvent }): void => {
+const add = (opts: { row: IFlowTokenRow; line: IEvent }): void => {
   const { row } = opts;
 
   row.input += opts.line.usage?.input ?? 0;
@@ -25,15 +25,15 @@ const add = (opts: { row: IBoardTokenRow; line: IEvent }): void => {
 };
 
 /** The tokens of a flow, summed from the `usage` lines of the log: numbers only, in four counts, by agent and by model. */
-export class BoardTokens {
+export class FlowTokens {
   /** The totals of every flow (`flowId`, or `unflowed` for a line with none), from the lines of the log. */
-  static of(opts: { events: IEvent[]; unflowed: string }): Record<string, IBoardTokens> {
+  static of(opts: { events: IEvent[]; unflowed: string }): Record<string, IFlowTokens> {
     const byFlow = new Map<
       string,
       {
-        total: IBoardTokenRow;
-        agents: Map<string, IBoardTokenRow>;
-        models: Map<string, IBoardTokenRow>;
+        total: IFlowTokenRow;
+        agents: Map<string, IFlowTokenRow>;
+        models: Map<string, IFlowTokenRow>;
       }
     >();
 
@@ -45,8 +45,8 @@ export class BoardTokens {
       const id = line.flowId ?? opts.unflowed;
       const entry = byFlow.get(id) ?? {
         total: empty({ name: '' }),
-        agents: new Map<string, IBoardTokenRow>(),
-        models: new Map<string, IBoardTokenRow>(),
+        agents: new Map<string, IFlowTokenRow>(),
+        models: new Map<string, IFlowTokenRow>(),
       };
       const agent =
         line.usage.agent === undefined ? line.actor : `${line.actor} (${line.usage.agent})`;
@@ -61,7 +61,7 @@ export class BoardTokens {
       byFlow.set(id, entry);
     }
 
-    const heaviest = (rows: Map<string, IBoardTokenRow>): IBoardTokenRow[] =>
+    const heaviest = (rows: Map<string, IFlowTokenRow>): IFlowTokenRow[] =>
       [...rows.values()]
         .filter((row) => row.input + row.output + row.cacheRead + row.cacheWrite > 0)
         .sort(

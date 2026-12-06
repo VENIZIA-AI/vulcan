@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardSettings } from '../../board/settings.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog } from '../../events/index.ts';
@@ -45,9 +45,9 @@ const make = (opts: {
   });
 
 const fold = (events: IEvent[]) => {
-  const log = BoardFold.fromLog({ events });
+  const log = FlowFold.fromLog({ events });
 
-  return { ...BoardFold.fold({ events: log.events, owner: 'Ana' }), agents: log.agents };
+  return { ...FlowFold.fold({ events: log.events, owner: 'Ana' }), agents: log.agents };
 };
 
 describe('the lists of a flow line reach the flow', () => {
@@ -123,7 +123,7 @@ describe('the lists of a flow line reach the flow', () => {
       make({ minute: 0, kind: 'commit', summary: 'code', flow }),
       make({ minute: 9, kind: 'deploy', summary: 'block 10', flow }),
     ]);
-    const release = flows[0].events.find((event) => event.kind === 'release');
+    const release = flows[0].events.find((event) => event.action === 'release');
 
     expect(release?.summary).toBe('block 10');
     expect(flows[0].events).toHaveLength(2);

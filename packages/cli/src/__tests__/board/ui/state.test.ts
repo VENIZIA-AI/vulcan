@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { IBoardAgent, IBoardData, IBoardFlow } from '../../../board/common/index.ts';
+import type { IBoardData } from '../../../board/common/index.ts';
+import type { IFlowAgent, IFoldedFlow } from '../../../events/fold/types.ts';
 import { BoardLanguages } from '../../../board/ui/common/constants.ts';
 import type { TBoardViewEvent } from '../../../board/ui/common/types.ts';
 import { DICTIONARY } from '../../../board/ui/i18n/dictionary.ts';
@@ -14,13 +15,13 @@ const line = (opts: Partial<TBoardViewEvent>): TBoardViewEvent => ({
   id: 'a',
   flowId: 'F-1',
   ts: '2026-11-03T10:00:00.000Z',
-  kind: 'note',
+  action: 'note',
   actor: 'ana',
   summary: 'did it',
   source: 'cli',
   ...opts,
 });
-const agent = (opts: Partial<IBoardAgent>): IBoardAgent => ({
+const agent = (opts: Partial<IFlowAgent>): IFlowAgent => ({
   name: 'x',
   state: 'idle',
   current: '',
@@ -73,7 +74,7 @@ describe('BoardTime', () => {
 describe('a stated question on an agent card', () => {
   test('its time is when it was stated, not the time of the oldest line kept', () => {
     const stated = '2026-10-01T10:00:00.000Z';
-    const kept = line({ id: 'k', kind: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
+    const kept = line({ id: 'k', action: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
     const board = data({
       flows: [
         {
@@ -107,8 +108,8 @@ describe('a stated question on an agent card', () => {
 
   test('a time the log read as out of range is not shown as an age, in either place', () => {
     const said = { state: 'ask' as const, by: 'ana', at: '1969-12-31T23:59:59.999Z' };
-    const kept = line({ id: 'k', kind: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
-    const flow: IBoardFlow = {
+    const kept = line({ id: 'k', action: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
+    const flow: IFoldedFlow = {
       id: 'F-1',
       title: 't',
       named: true,
@@ -144,15 +145,15 @@ describe('BoardLatest', () => {
     BoardLatest.textOf({ event: line(opts), translate: en });
 
   test('a message says who it came from or went to', () => {
-    expect(said({ kind: 'msg', incoming: true, from: 'bo' })).toBe(
+    expect(said({ action: 'msg', incoming: true, from: 'bo' })).toBe(
       `ana ${en('lt.gotFrom')} bo: did it`,
     );
-    expect(said({ kind: 'msg', incoming: true })).toBe(`ana ${en('lt.got')}: did it`);
-    expect(said({ kind: 'msg', to: 'bo' })).toBe(`ana ${en('lt.msgTo')} bo: did it`);
+    expect(said({ action: 'msg', incoming: true })).toBe(`ana ${en('lt.got')}: did it`);
+    expect(said({ action: 'msg', to: 'bo' })).toBe(`ana ${en('lt.msgTo')} bo: did it`);
   });
 
   test('a decision says what was decided, an ask says it waits, and no summary adds no colon', () => {
-    expect(said({ kind: 'decision', choice: 'approve' })).toBe(`ana ${en('lt.approve')}: did it`);
+    expect(said({ action: 'decision', choice: 'approve' })).toBe(`ana ${en('lt.approve')}: did it`);
     expect(said({ needsOwner: true })).toBe(`ana ${en('lt.ask')}: did it`);
     expect(said({ summary: '' })).toBe(`ana ${en('lt.note')}`);
   });
@@ -229,7 +230,7 @@ describe('the dictionary', () => {
 });
 
 describe('the flow an agent row names', () => {
-  const flowOf = (opts: { id: string; events: TBoardViewEvent[] }): IBoardFlow => ({
+  const flowOf = (opts: { id: string; events: TBoardViewEvent[] }): IFoldedFlow => ({
     id: opts.id,
     title: opts.id,
     named: true,
@@ -242,7 +243,7 @@ describe('the flow an agent row names', () => {
     events: opts.events,
   });
 
-  const rowOf = (opts: { flows: IBoardFlow[]; now: string }) => {
+  const rowOf = (opts: { flows: IFoldedFlow[]; now: string }) => {
     const board = data({ flows: opts.flows });
     const [row] = BoardView.rowsOf({
       data: board,
@@ -278,10 +279,10 @@ describe('the new lines by entry type', () => {
   test('flow, note, decision, msg and review lines have their own type; the rest is other; the parts add up to the total', () => {
     const kinds = ['flow', 'note', 'note', 'decision', 'msg', 'review', 'commit', 'ci'];
     const events = kinds.map((kind, index) =>
-      line({ id: String(index), kind, ts: `2026-11-03T10:0${index}:00.000Z` }),
+      line({ id: String(index), action: kind, ts: `2026-11-03T10:0${index}:00.000Z` }),
     );
-    const old = line({ id: 'old', kind: 'note', ts: '2026-11-03T09:00:00.000Z' });
-    const flow: IBoardFlow = {
+    const old = line({ id: 'old', action: 'note', ts: '2026-11-03T09:00:00.000Z' });
+    const flow: IFoldedFlow = {
       id: 'F-1',
       title: 't',
       named: true,

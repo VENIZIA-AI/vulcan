@@ -1,4 +1,4 @@
-import { BoardSources } from '../../common/index.ts';
+import { FlowSources } from '../../../events/fold/constants.ts';
 import type { IBoardData } from '../../common/index.ts';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { BoardUrl } from '../app/url.ts';
@@ -34,7 +34,7 @@ export class BoardAgentInfo {
   static labelOf(opts: { pr: Pick<IOpenPr, 'repo' | 'n' | 'source'> }): string {
     const { pr } = opts;
 
-    return `${pr.repo ?? ''}${pr.source === BoardSources.GITLAB ? '!' : '#'}${pr.n}`;
+    return `${pr.repo ?? ''}${pr.source === FlowSources.GITLAB ? '!' : '#'}${pr.n}`;
   }
 
   /** The pull request a link or a repo and number name; only an `http(s)://` link, or on GitHub one made from `owner/name` and the number. */
@@ -45,7 +45,7 @@ export class BoardAgentInfo {
       return pr.link ?? undefined;
     }
 
-    return pr.source !== BoardSources.GITLAB && pr.repo && /^[\w.-]+\/[\w.-]+$/.test(pr.repo)
+    return pr.source !== FlowSources.GITLAB && pr.repo && /^[\w.-]+\/[\w.-]+$/.test(pr.repo)
       ? `https://github.com/${pr.repo}/pull/${pr.n}`
       : undefined;
   }
@@ -75,10 +75,10 @@ export class BoardAgentInfo {
         closed: false,
       });
 
-      pr.by ??= event.kind === 'pr' ? event.actor : undefined;
-      pr.merged ||= event.kind === 'merge';
+      pr.by ??= event.action === 'pr' ? event.actor : undefined;
+      pr.merged ||= event.action === 'merge';
       pr.closed ||= event.status === 'closed';
-      pr.ci = event.kind === 'ci' ? (event.status ?? null) : pr.ci;
+      pr.ci = event.action === 'ci' ? (event.status ?? null) : pr.ci;
       pr.link =
         event.link && /^https?:\/\/.+\/(?:pull|-\/merge_requests)\//.test(event.link)
           ? event.link
@@ -95,7 +95,7 @@ export class BoardAgentInfo {
   } {
     const { data, events, name } = opts;
     const messages = events
-      .filter((event) => event.kind === 'msg')
+      .filter((event) => event.action === 'msg')
       .filter((event) => {
         const { sender, receiver } = BoardAgentInfo.endsOf({ data, message: event });
 

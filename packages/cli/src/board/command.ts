@@ -15,13 +15,15 @@ import {
   BoardStates,
   ProviderTypes,
 } from './common/index.ts';
-import type { IBoardData, IBoardEvent, IBoardProvider, IBoardTokens } from './common/index.ts';
+import type { IBoardData, IBoardProvider } from './common/index.ts';
+import type { IFlowEvent, IFlowTokens } from '../events/fold/types.ts';
 import { BoardGithub } from './github.ts';
 import { BoardGitlab } from './gitlab.ts';
 import { BoardSettings } from './settings.ts';
-import { StatedLines } from './stated-lines.ts';
+import { StatedLines } from '../events/fold/stated-lines.ts';
 import { BoardPage } from './page.ts';
 import { BoardServer } from './server.ts';
+import { FlowFoldConstants } from '../events/fold/constants.ts';
 
 const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.DIR} <events folder>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
@@ -53,7 +55,7 @@ export class BoardCommand {
 
     const sinceOf = (): number =>
       args.since === undefined
-        ? Date.now() - BoardConstants.DEFAULT_DAYS * BoardConstants.DAY_MS
+        ? Date.now() - FlowFoldConstants.DEFAULT_DAYS * FlowFoldConstants.DAY_MS
         : Date.parse(args.since);
     const since = sinceOf();
 
@@ -125,7 +127,7 @@ export class BoardCommand {
     since: number;
     args: Pick<IBoardArgs, 'repos' | 'noGithub'>;
     /** The GitHub or GitLab lines to use; with none, they are read here (unless `noGithub`). */
-    github?: { events: IBoardEvent[]; note: string };
+    github?: { events: IFlowEvent[]; note: string };
     /** The git user name, when the caller already has it; otherwise it is read from git. */
     readGitUser?: () => string | undefined;
   }): IBoardData {
@@ -160,7 +162,7 @@ export class BoardCommand {
     const { flows, decisions } = shown;
 
     // The tokens are keyed by the flow id as the log carries it; the page shows the same id as the flow does.
-    const tokens = new Map<string, IBoardTokens>();
+    const tokens = new Map<string, IFlowTokens>();
 
     for (const [id, found] of Object.entries(shown.tokens)) {
       tokens.set(FlowId.canon({ id, key }), found);
@@ -203,7 +205,7 @@ export class BoardCommand {
     cwd: string;
     since: number;
     provider: IBoardProvider;
-  }): { events: IBoardEvent[]; note: string } {
+  }): { events: IFlowEvent[]; note: string } {
     return opts.provider.type === ProviderTypes.GITLAB
       ? BoardGitlab.read({ ...opts, host: opts.provider.host })
       : BoardGithub.read(opts);
@@ -223,7 +225,7 @@ export class BoardCommand {
       root: opts.root,
       readGitUser: () => gitUser,
     });
-    let github: { events: IBoardEvent[]; note: string } | undefined;
+    let github: { events: IFlowEvent[]; note: string } | undefined;
     let readAt = 0;
 
     const collect = (): IBoardData => {

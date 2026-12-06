@@ -1,5 +1,5 @@
 import type { IBoardData } from '../../board/common/index.ts';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import type { IEvent } from '../../events/common/index.ts';
 import { line } from './log-lines.helper.ts';
 
@@ -375,10 +375,10 @@ const lines = (opts: { now: number }): IEvent[] => {
 /** The data of a busy multi-agent day: eight actors, a roster of one, lanes, messages both ways and to sockets, closed flows, a flow with no title list and an unsorted bucket. */
 export const realDayData = (opts: { now?: number } = {}): IBoardData => {
   const now = opts.now ?? Date.now();
-  const log = BoardFold.fromLog({ events: lines({ now }) });
-  const { flows, decisions } = BoardFold.fold({ events: log.events, owner: REAL_DAY.OWNER });
-  const idOf = (event: { flowId: string; ts: string; kind: string }, n: number): string =>
-    `${event.flowId}:${event.ts}:${event.kind}:${n}`;
+  const log = FlowFold.fromLog({ events: lines({ now }) });
+  const { flows, decisions } = FlowFold.fold({ events: log.events, owner: REAL_DAY.OWNER });
+  const idOf = (event: { flowId: string; ts: string; action: string }, n: number): string =>
+    `${event.flowId}:${event.ts}:${event.action}:${n}`;
 
   return {
     title: 'Acme Board',

@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { BoardGithub } from '../../board/github.ts';
-import type { IBoardEvent } from '../../board/common/index.ts';
+import type { IFlowEvent } from '../../events/fold/types.ts';
 import { line, sampleLines } from './log-lines.helper.ts';
 
 /** Who an ask waits on: a name that is nobody's default, to show the fold takes it as an input. */
 const OWNER = 'Ana';
 
-const fold = (opts: { lines?: ReturnType<typeof sampleLines>; extra?: IBoardEvent[] }) => {
-  const log = BoardFold.fromLog({ events: opts.lines ?? [] });
+const fold = (opts: { lines?: ReturnType<typeof sampleLines>; extra?: IFlowEvent[] }) => {
+  const log = FlowFold.fromLog({ events: opts.lines ?? [] });
 
   return {
-    ...BoardFold.fold({ events: [...log.events, ...(opts.extra ?? [])], owner: OWNER }),
+    ...FlowFold.fold({ events: [...log.events, ...(opts.extra ?? [])], owner: OWNER }),
     agents: log.agents,
   };
 };
@@ -19,7 +19,7 @@ const fold = (opts: { lines?: ReturnType<typeof sampleLines>; extra?: IBoardEven
 const flowOf = (opts: {
   id: string;
   lines?: ReturnType<typeof sampleLines>;
-  extra?: IBoardEvent[];
+  extra?: IFlowEvent[];
 }) => {
   const found = fold(opts).flows.find((flow) => flow.id === opts.id);
 
@@ -75,10 +75,10 @@ const PR_JSON = {
   ],
 };
 
-describe('BoardFold.fromLog', () => {
+describe('FlowFold.fromLog', () => {
   test('commit, pr, msg, needs-owner and decision become the lines the page draws; sessions are plumbing lines', () => {
-    const { events } = BoardFold.fromLog({ events: sampleLines() });
-    const kinds = events.map((event) => `${event.flowId}:${event.kind}`);
+    const { events } = FlowFold.fromLog({ events: sampleLines() });
+    const kinds = events.map((event) => `${event.flowId}:${event.action}`);
 
     expect(kinds).toContain('F-1:commit');
     expect(kinds).toContain('F-1:pr');
@@ -87,10 +87,10 @@ describe('BoardFold.fromLog', () => {
     expect(kinds).toContain('F-3:decision');
     expect(kinds).toContain('F-4:merge');
     expect(kinds.some((entry) => entry.includes('session'))).toBe(false);
-    expect(events.find((event) => event.kind === 'pr' && event.flowId === 'F-1')).toMatchObject({
+    expect(events.find((event) => event.action === 'pr' && event.flowId === 'F-1')).toMatchObject({
       ref: { pr: 662 },
     });
-    expect(events.find((event) => event.kind === 'merge')).toMatchObject({
+    expect(events.find((event) => event.action === 'merge')).toMatchObject({
       status: 'done',
       ref: { pr: 666 },
     });
@@ -101,16 +101,16 @@ describe('BoardFold.fromLog', () => {
   });
 
   test('the recipient of a message is the to: part of its ref', () => {
-    const { events } = BoardFold.fromLog({ events: sampleLines() });
+    const { events } = FlowFold.fromLog({ events: sampleLines() });
 
-    expect(events.find((event) => event.kind === 'msg')).toMatchObject({
+    expect(events.find((event) => event.action === 'msg')).toMatchObject({
       to: 'veni-forge',
       actor: 'pnt-vulcan-1',
     });
   });
 
   test('a line with no flow is in Unsorted', () => {
-    const { events } = BoardFold.fromLog({ events: sampleLines() });
+    const { events } = FlowFold.fromLog({ events: sampleLines() });
 
     expect(events.find((event) => event.summary === 'fix a typo in the docs')?.flowId).toBe(
       'Unsorted',
@@ -118,7 +118,7 @@ describe('BoardFold.fromLog', () => {
   });
 
   test('a session line only moves an agent: start is working, stop is idle, the last work line is what it does', () => {
-    const { agents } = BoardFold.fromLog({ events: sampleLines() });
+    const { agents } = FlowFold.fromLog({ events: sampleLines() });
 
     expect(agents['pnt-vulcan-1']).toMatchObject({
       state: 'idle',
@@ -129,7 +129,7 @@ describe('BoardFold.fromLog', () => {
   });
 });
 
-describe('BoardFold.fold: state', () => {
+describe('FlowFold.fold: state', () => {
   test('an ask nobody answered is Needs you, held by the owner', () => {
     const flow = flowOf({ id: 'F-2', lines: sampleLines() });
 
@@ -428,7 +428,7 @@ describe('BoardFold.fold: state', () => {
   });
 });
 
-describe('BoardFold.fold: holder, attempts', () => {
+describe('FlowFold.fold: holder, attempts', () => {
   test('the holder is the actor of the last work line; a named recipient later than the work takes it; an address does not', () => {
     expect(flowOf({ id: 'F-1', lines: sampleLines() }).holder).toBe('veni-forge');
 
@@ -471,13 +471,13 @@ describe('BoardFold.fold: holder, attempts', () => {
     const flow = flowOf({ id: 'F-9', extra: events });
 
     expect(
-      flow.events.filter((event) => event.kind === 'ci').map((event) => event.attempt),
+      flow.events.filter((event) => event.action === 'ci').map((event) => event.attempt),
     ).toEqual([1, 2, 3]);
     expect(flow).toMatchObject({ ciRuns: 3, reviewRounds: 2 });
   });
 });
 
-describe('BoardFold.fold: the whole sample', () => {
+describe('FlowFold.fold: the whole sample', () => {
   test('five flows and Unsorted, each with a state', () => {
     const { flows, decisions } = fold({ lines: sampleLines() });
 
@@ -497,7 +497,7 @@ describe('BoardFold.fold: the whole sample', () => {
   test('lines of one flow are in time order whatever order they were read in', () => {
     const flow = flowOf({ id: 'F-3', lines: sampleLines().reverse() });
 
-    expect(flow.events.map((event) => event.kind)).toEqual(['note', 'decision', 'commit']);
+    expect(flow.events.map((event) => event.action)).toEqual(['note', 'decision', 'commit']);
   });
 });
 
@@ -515,7 +515,7 @@ describe('BoardGithub.eventsOf', () => {
   });
 
   test('opened, each finished check, each review; a check still running is left out', () => {
-    expect(events.map((event) => `${event.kind}:${event.status ?? ''}`)).toEqual([
+    expect(events.map((event) => `${event.action}:${event.status ?? ''}`)).toEqual([
       'pr:open',
       'ci:fail',
       'ci:pass',
@@ -545,8 +545,8 @@ describe('BoardGithub.eventsOf', () => {
       repo: 'a/b',
     });
 
-    expect(merged.at(-1)).toMatchObject({ kind: 'merge', status: 'done' });
-    expect(closed.at(-1)).toMatchObject({ kind: 'pr', status: 'closed' });
+    expect(merged.at(-1)).toMatchObject({ action: 'merge', status: 'done' });
+    expect(closed.at(-1)).toMatchObject({ action: 'pr', status: 'closed' });
   });
 
   test('a CI line after its pull request was closed does not decide the state', () => {
@@ -570,7 +570,7 @@ describe('BoardGithub.eventsOf', () => {
   });
 });
 
-describe('BoardFold.fold: the title of a flow', () => {
+describe('FlowFold.fold: the title of a flow', () => {
   const flowLine = (opts: { minute: number; title: string; why?: string; flow?: string }) =>
     line({
       minute: opts.minute,
@@ -681,7 +681,7 @@ describe('BoardFold.fold: the title of a flow', () => {
   });
 });
 
-describe('BoardFold.fold: agent plumbing', () => {
+describe('FlowFold.fold: agent plumbing', () => {
   const work = line({
     minute: 1,
     kind: 'commit',
@@ -833,7 +833,7 @@ describe('BoardFold.fold: agent plumbing', () => {
   });
 });
 
-describe('BoardFold.fold: the context and the next step of a flow', () => {
+describe('FlowFold.fold: the context and the next step of a flow', () => {
   const flowLine = (opts: { minute: number; title: string; context?: string; next?: string }) =>
     line({
       minute: opts.minute,
@@ -885,7 +885,7 @@ describe('BoardFold.fold: the context and the next step of a flow', () => {
 
     expect(only).toMatchObject({ context: 'what it is', next: 'who does what', state: 'doing' });
     expect(mixed).toMatchObject({ context: 'what it is', next: 'who does what' });
-    expect(mixed.events.find((event) => event.kind === 'flow')).toMatchObject({
+    expect(mixed.events.find((event) => event.action === 'flow')).toMatchObject({
       isTitle: true,
       context: 'what it is',
       next: 'who does what',
@@ -893,9 +893,9 @@ describe('BoardFold.fold: the context and the next step of a flow', () => {
   });
 });
 
-describe('BoardFold.fromLog: a session with no name of its own', () => {
+describe('FlowFold.fromLog: a session with no name of its own', () => {
   test('creates no agent, for a line of any kind; its lines stay in their flows', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({ minute: 1, kind: 'session-start', actor: 'claude:abcdef12', summary: 'resume' }),
         line({ minute: 2, kind: 'session-start', actor: 'unknown', summary: 'startup' }),
@@ -916,9 +916,9 @@ describe('BoardFold.fromLog: a session with no name of its own', () => {
   });
 });
 
-describe('BoardFold.fromLog: the direction of a message', () => {
+describe('FlowFold.fromLog: the direction of a message', () => {
   test('a message got keeps its direction and its sender; one sent has a recipient', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({
           minute: 1,
@@ -933,16 +933,16 @@ describe('BoardFold.fromLog: the direction of a message', () => {
       ],
     });
 
-    expect(log.events[0]).toMatchObject({ kind: 'msg', incoming: true, from: 'b' });
+    expect(log.events[0]).toMatchObject({ action: 'msg', incoming: true, from: 'b' });
     expect(log.events[0].to).toBeUndefined();
-    expect(log.events[1]).toMatchObject({ kind: 'msg', to: 'c' });
+    expect(log.events[1]).toMatchObject({ action: 'msg', to: 'c' });
     expect(log.events[1].incoming).toBeUndefined();
     expect(log.events[2]).toMatchObject({ incoming: true });
     expect(log.events[2].from).toBeUndefined();
   });
 
   test('a received line never carries a recipient, even when its ref names one', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({
           minute: 1,
@@ -955,13 +955,13 @@ describe('BoardFold.fromLog: the direction of a message', () => {
       ],
     });
 
-    expect(log.events[0]).toMatchObject({ kind: 'msg', incoming: true });
+    expect(log.events[0]).toMatchObject({ action: 'msg', incoming: true });
     expect(log.events[0].to).toBeUndefined();
     expect(log.events[0].from).toBeUndefined();
   });
 });
 
-describe('BoardFold.fold: a flow line only names the flow', () => {
+describe('FlowFold.fold: a flow line only names the flow', () => {
   const flowLine = (minute: number, title: string) =>
     line({
       minute,
@@ -1007,8 +1007,8 @@ describe('BoardFold.fold: a flow line only names the flow', () => {
       why: undefined,
       events: [],
     });
-    expect(after.events.find((event) => event.id === after.lastId)?.kind).toBe('merge');
-    expect(after.events.filter((event) => event.kind === 'flow')).toHaveLength(1);
+    expect(after.events.find((event) => event.id === after.lastId)?.action).toBe('merge');
+    expect(after.events.filter((event) => event.action === 'flow')).toHaveLength(1);
   });
 
   test('a title written first or between lines changes no state and no last line either', () => {
@@ -1044,7 +1044,7 @@ describe('BoardFold.fold: a flow line only names the flow', () => {
   });
 });
 
-describe('BoardFold.fold: a harness ask with a title', () => {
+describe('FlowFold.fold: a harness ask with a title', () => {
   const work = line({
     minute: 1,
     kind: 'commit',
@@ -1105,9 +1105,9 @@ describe('BoardFold.fold: a harness ask with a title', () => {
   });
 });
 
-describe('BoardFold.fromLog: a tool tick', () => {
+describe('FlowFold.fromLog: a tool tick', () => {
   test('makes the agent working at the time of the tick, and is not an event of any flow', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({ minute: 1, kind: 'session-start', actor: 'a', summary: 'startup' }),
         line({ minute: 2, kind: 'session-stop', actor: 'a', summary: 'turn ended' }),
@@ -1119,12 +1119,12 @@ describe('BoardFold.fromLog: a tool tick', () => {
     expect(log.agents.a.checkedAt).toBe(
       line({ minute: 9, kind: 'tool-tick', actor: 'a', summary: 'x' }).ts,
     );
-    expect(log.events.filter((event) => event.kind === 'tool-tick')).toEqual([]);
+    expect(log.events.filter((event) => event.action === 'tool-tick')).toEqual([]);
     expect(log.events.map((event) => event.plumbing)).toEqual([true, true]);
   });
 
   test('keeps what the agent was doing, and a later stop puts it back to idle', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         line({
           minute: 1,
@@ -1140,7 +1140,7 @@ describe('BoardFold.fromLog: a tool tick', () => {
 
     expect(log.agents.a.current).toBe('the work');
     expect(
-      BoardFold.fromLog({
+      FlowFold.fromLog({
         events: [
           line({ minute: 1, kind: 'tool-tick', actor: 'a', summary: 't' }),
           line({ minute: 2, kind: 'session-stop', actor: 'a', summary: 'turn ended' }),
@@ -1150,7 +1150,7 @@ describe('BoardFold.fromLog: a tool tick', () => {
   });
 });
 
-describe('BoardFold.fold: the work order older flow lines give', () => {
+describe('FlowFold.fold: the work order older flow lines give', () => {
   const flowLine = (opts: { minute: number; flow?: string; order?: number | null }) =>
     line({
       minute: opts.minute,

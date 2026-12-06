@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { StatedLines } from '../../board/stated-lines.ts';
+import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { EventCommand } from '../../events/command.ts';
 import { EventLog, FlowOrder } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';

@@ -1,10 +1,10 @@
-import { BoardConstants } from '../board/common/index.ts';
-import type { IBoardFlow } from '../board/common/index.ts';
-import { StatedLines } from '../board/stated-lines.ts';
+import type { IFoldedFlow } from './fold/types.ts';
+import { StatedLines } from './fold/stated-lines.ts';
 import { EventConstants, EventFlags, EventTypes, FlowQueue } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
+import { FlowFoldConstants } from './fold/constants.ts';
 
 /** Where a flow moves to in the work order. */
 export interface IFlowMove {
@@ -27,8 +27,8 @@ export class FlowOrder {
     skip?: Set<string>;
     /** Lines not written yet, read as if they were. */
     pending?: IEvent[];
-  }): IBoardFlow[] {
-    const since = Date.now() - BoardConstants.DEFAULT_DAYS * BoardConstants.DAY_MS;
+  }): IFoldedFlow[] {
+    const since = Date.now() - FlowFoldConstants.DEFAULT_DAYS * EventConstants.DAY_MS;
 
     return StatedLines.shown({
       events: [...StatedLines.read({ ...opts, since }).events, ...(opts.pending ?? [])],

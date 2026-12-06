@@ -1,5 +1,5 @@
 import type { TConstValue } from '@venizia/vulcan-okf';
-import type { IBoardEvent, IBoardFlow } from '../../common/index.ts';
+import type { IFlowEvent, IFoldedFlow } from '../../../events/fold/types.ts';
 import type {
   BoardAgentStatuses,
   BoardEntryTypes,
@@ -24,11 +24,11 @@ export type TEntryType = TConstValue<typeof BoardEntryTypes>;
 export type TTranslate = (key: string) => string;
 
 /** A line as drawn. */
-export type TBoardViewEvent = IBoardEvent;
+export type TBoardViewEvent = IFlowEvent;
 
 /** What the list, the detail and the graph draw of one flow. */
 export interface IFlowView {
-  flow: IBoardFlow;
+  flow: IFoldedFlow;
   holder: string;
   evs: TBoardViewEvent[];
   last: TBoardViewEvent;

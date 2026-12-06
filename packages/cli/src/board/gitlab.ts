@@ -2,8 +2,14 @@ import { JsonValue } from '../common/json.ts';
 import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
-import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
-import type { IBoardEvent } from './common/index.ts';
+import { BoardConstants } from './common/index.ts';
+import {
+  FlowActions,
+  FlowFoldConstants,
+  FlowOutcomes,
+  FlowSources,
+} from '../events/fold/constants.ts';
+import type { IFlowEvent } from '../events/fold/types.ts';
 import { BoardGithub } from './github.ts';
 import { Fallback } from '../common/fallback.ts';
 
@@ -11,7 +17,7 @@ const text = RecordValue.textOf;
 const FINISHED = new Set(['success', 'failed', 'canceled', 'skipped']);
 const SCP_REMOTE = /^(?:[^@/\s]+@)?([\w.-]+):(?!\/\/)(.+)$/;
 
-type TBase = Pick<IBoardEvent, 'flowId' | 'source' | 'ref' | 'link'>;
+type TBase = Pick<IFlowEvent, 'flowId' | 'source' | 'ref' | 'link'>;
 
 interface IKnownRequest {
   iid: number;
@@ -28,7 +34,7 @@ export class BoardGitlab {
    * that says why, never an error.
    */
   static read(opts: { repos: string[]; cwd: string; since: number; host: string }): {
-    events: IBoardEvent[];
+    events: IFlowEvent[];
     note: string;
   } {
     if (Bun.which('glab', { PATH: process.env.PATH ?? '' }) === null) {
@@ -47,7 +53,7 @@ export class BoardGitlab {
       };
     }
 
-    const events: IBoardEvent[] = [];
+    const events: IFlowEvent[] = [];
     const notes: string[] = [];
 
     for (const project of projects) {
@@ -139,7 +145,7 @@ export class BoardGitlab {
   }
 
   private static readProject(opts: { project: string; cwd: string; since: number; host: string }): {
-    events: IBoardEvent[];
+    events: IFlowEvent[];
     note: string;
   } {
     const { project, since } = opts;
@@ -173,7 +179,7 @@ export class BoardGitlab {
           : [],
       )
       .slice(0, BoardConstants.GH_LIMIT);
-    const events: IBoardEvent[] = [];
+    const events: IFlowEvent[] = [];
 
     for (const request of known) {
       const approvals = BoardGitlab.get({
@@ -250,8 +256,8 @@ export class BoardGitlab {
         BoardGithub.flowOf({
           body: text({ value: mr.description }),
           branch: text({ value: mr.source_branch }),
-        }) ?? BoardConstants.UNSORTED,
-      source: BoardSources.GITLAB,
+        }) ?? FlowFoldConstants.UNSORTED,
+      source: FlowSources.GITLAB,
       ref: { repo: opts.project, pr: opts.iid },
       link: text({ value: mr.web_url }),
     };
@@ -264,18 +270,18 @@ export class BoardGitlab {
     base: TBase;
     project: string;
     approvals: unknown;
-  }): IBoardEvent[] {
+  }): IFlowEvent[] {
     const { mr, base, iid } = opts;
     const author = RecordValue.isRecord(mr.author) ? text({ value: mr.author.username }) : '';
     const id = (part: string): string => `gl:${opts.project}!${iid}:${part}`;
-    const events: IBoardEvent[] = [
+    const events: IFlowEvent[] = [
       {
         ...base,
         id: id('mr'),
         ts: text({ value: mr.created_at }),
-        kind: BoardKinds.PR,
+        action: FlowActions.PR,
         actor: author,
-        status: BoardStatuses.OPEN,
+        status: FlowOutcomes.OPEN,
         summary: `!${iid} ${text({ value: mr.title })}`,
       },
     ];
@@ -289,12 +295,12 @@ export class BoardGitlab {
         ...base,
         id: id(`review-${index}`),
         ts: approvedAt,
-        kind: BoardKinds.REVIEW,
+        action: FlowActions.REVIEW,
         actor:
           RecordValue.isRecord(approval) && RecordValue.isRecord(approval.user)
             ? text({ value: approval.user.username }) || 'reviewer'
             : 'reviewer',
-        status: BoardStatuses.PASS,
+        status: FlowOutcomes.PASS,
         summary: 'approved',
       });
     }
@@ -304,9 +310,9 @@ export class BoardGitlab {
         ...base,
         id: id('merge'),
         ts: merged,
-        kind: BoardKinds.MERGE,
+        action: FlowActions.MERGE,
         actor: author,
-        status: BoardStatuses.DONE,
+        status: FlowOutcomes.DONE,
         summary: 'merged',
       });
     } else if (closed !== '' && text({ value: mr.state }) === 'closed') {
@@ -314,9 +320,9 @@ export class BoardGitlab {
         ...base,
         id: id('closed'),
         ts: closed,
-        kind: BoardKinds.PR,
+        action: FlowActions.PR,
         actor: author,
-        status: BoardStatuses.CLOSED,
+        status: FlowOutcomes.CLOSED,
         summary: 'closed without merge',
       });
     }
@@ -330,15 +336,15 @@ export class BoardGitlab {
     jobs: unknown;
     project: string;
     requests: IKnownRequest[];
-  }): IBoardEvent[] {
+  }): IFlowEvent[] {
     const { pipeline, project } = opts;
     const ref = text({ value: pipeline.ref });
     const owner = opts.requests.find(
       (request) => request.branch === ref || ref === `refs/merge-requests/${request.iid}/head`,
     );
     const base: TBase = owner?.base ?? {
-      flowId: BoardConstants.UNSORTED,
-      source: BoardSources.GITLAB,
+      flowId: FlowFoldConstants.UNSORTED,
+      source: FlowSources.GITLAB,
       ref: { repo: project },
     };
 
@@ -348,7 +354,7 @@ export class BoardGitlab {
       check: string;
       status: string;
       link: string;
-    }): IBoardEvent | undefined => {
+    }): IFlowEvent | undefined => {
       if (part.ts === '' || (part.status !== 'success' && part.status !== 'failed')) {
         return undefined;
       }
@@ -358,10 +364,10 @@ export class BoardGitlab {
         ...(part.link === '' ? {} : { link: part.link }),
         id: `gl:${project}:${part.id}`,
         ts: part.ts,
-        kind: BoardKinds.CI,
-        actor: BoardConstants.CI_ACTOR,
+        action: FlowActions.CI,
+        actor: FlowFoldConstants.CI_ACTOR,
         check: part.check,
-        status: part.status === 'success' ? BoardStatuses.PASS : BoardStatuses.FAIL,
+        status: part.status === 'success' ? FlowOutcomes.PASS : FlowOutcomes.FAIL,
         summary: part.check,
       };
     };
@@ -379,7 +385,7 @@ export class BoardGitlab {
           ]
         : [],
     );
-    const lines = fromJobs.filter((event): event is IBoardEvent => event !== undefined);
+    const lines = fromJobs.filter((event): event is IFlowEvent => event !== undefined);
 
     if (lines.length > 0) {
       return lines;
@@ -399,7 +405,7 @@ export class BoardGitlab {
   private static commitEvents(opts: {
     commit: Record<string, unknown>;
     project: string;
-  }): IBoardEvent[] {
+  }): IFlowEvent[] {
     const { commit } = opts;
     const sha = text({ value: commit.id });
 
@@ -412,11 +418,11 @@ export class BoardGitlab {
         id: `gl:${opts.project}:commit-${sha.slice(0, 8)}`,
         flowId:
           EventConstants.FLOW_LINE.exec(text({ value: commit.message }))?.[1] ??
-          BoardConstants.UNSORTED,
+          FlowFoldConstants.UNSORTED,
         ts: text({ value: commit.committed_date }),
-        kind: BoardKinds.COMMIT,
+        action: FlowActions.COMMIT,
         actor: text({ value: commit.author_name }),
-        source: BoardSources.GITLAB,
+        source: FlowSources.GITLAB,
         ref: { repo: opts.project },
         link: text({ value: commit.web_url }),
         summary: text({ value: commit.title }),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { IBoardEvent, IBoardFlow } from '../../../board/common/index.ts';
+import type { IFlowEvent, IFoldedFlow } from '../../../events/fold/types.ts';
 import { BoardUiConstants } from '../../../board/ui/common/constants.ts';
 import type { IFlowView } from '../../../board/ui/common/types.ts';
 import { BoardWork } from '../../../board/ui/state/work.ts';
@@ -8,16 +8,18 @@ import type { IWorkFilter } from '../../../board/ui/state/work.ts';
 const NOW = Date.parse('2026-11-23T12:00:00.000Z');
 const HOUR = 60 * 60_000;
 const at = (hoursAgo: number): string => new Date(NOW - hoursAgo * HOUR).toISOString();
-const event = (opts: Partial<IBoardEvent> & { ts: string }): IBoardEvent => ({
-  id: `${opts.ts}:${opts.kind ?? 'commit'}`,
+const event = (opts: Partial<IFlowEvent> & { ts: string }): IFlowEvent => ({
+  id: `${opts.ts}:${opts.action ?? 'commit'}`,
   flowId: 'F-1',
-  kind: 'commit',
+  action: 'commit',
   actor: 'api-lead',
   summary: 'work',
   source: 'cli',
   ...opts,
 });
-const flowOf = (opts: Partial<IBoardFlow> & { id: string; events: IBoardEvent[] }): IBoardFlow => ({
+const flowOf = (
+  opts: Partial<IFoldedFlow> & { id: string; events: IFlowEvent[] },
+): IFoldedFlow => ({
   title: opts.id,
   named: true,
   state: 'doing',
@@ -32,7 +34,7 @@ const flowOf = (opts: Partial<IBoardFlow> & { id: string; events: IBoardEvent[] 
   ],
   ...opts,
 });
-const viewOf = (flow: IBoardFlow): IFlowView => ({
+const viewOf = (flow: IFoldedFlow): IFlowView => ({
   flow,
   holder: flow.holder,
   evs: flow.events,
@@ -91,11 +93,11 @@ describe('BoardWork.isStale: a flow with an open step and no line for two hours'
     const work = event({ ts: at(5) });
     const ticked = flowOf({
       id: 'F-1',
-      events: [work, event({ ts: at(0.5), kind: 'flow', isTitle: true })],
+      events: [work, event({ ts: at(0.5), action: 'flow', isTitle: true })],
     });
     const plumbing = flowOf({
       id: 'F-1',
-      events: [work, event({ ts: at(0.5), kind: 'agent', plumbing: true })],
+      events: [work, event({ ts: at(0.5), action: 'agent', plumbing: true })],
     });
 
     expect(BoardWork.lastAt({ flow: ticked })).toBe(at(0.5));
@@ -298,7 +300,7 @@ describe('BoardWork: the table order, more', () => {
 
   test('a flow of plumbing only is updated at its last line, never at nothing', () => {
     const quiet = viewOf(
-      flowOf({ id: 'F-9', events: [event({ ts: at(1), kind: 'agent', plumbing: true })] }),
+      flowOf({ id: 'F-9', events: [event({ ts: at(1), action: 'agent', plumbing: true })] }),
     );
 
     expect(BoardWork.lastAt({ flow: quiet.flow })).toBe('');

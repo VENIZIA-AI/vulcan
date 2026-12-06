@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { TBoardItem } from '../../common/index.ts';
-import { BoardSources } from '../../common/index.ts';
+import type { TFlowItem } from '../../../events/fold/types.ts';
+import { FlowSources } from '../../../events/fold/constants.ts';
 import { BoardTables } from '../common/constants.ts';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
@@ -41,7 +41,7 @@ export const Bar = (props: { done: number; total: number }) => (
 );
 
 /** A list of a flow line as a checklist; the checked ones are done. Nothing when the line gave none. */
-export const Checklist = (props: { items: TBoardItem[] | undefined }) => {
+export const Checklist = (props: { items: TFlowItem[] | undefined }) => {
   const { items } = props;
 
   if (items === undefined || items.length === 0) {
@@ -89,14 +89,14 @@ export const EventItem = (props: { event: TBoardViewEvent; chip?: ReactNode }) =
   const { event } = props;
   const approx = BoardTime.isApproximate({ source: event.source });
   const link = BoardUrl.safe({ value: event.link });
-  const kind = BoardTables.KIND_TEXT[event.kind];
+  const kind = BoardTables.KIND_TEXT[event.action];
   let origin = '';
 
   if (approx) {
     origin = t('giờ ước lượng');
-  } else if (event.source === BoardSources.GITHUB) {
+  } else if (event.source === FlowSources.GITHUB) {
     origin = 'GitHub';
-  } else if (event.source === BoardSources.GITLAB) {
+  } else if (event.source === FlowSources.GITLAB) {
     origin = 'GitLab';
   }
 
@@ -111,7 +111,7 @@ export const EventItem = (props: { event: TBoardViewEvent; chip?: ReactNode }) =
         <div className="who">
           <b>{event.actor}</b>
           <Route event={event} />
-          {` · ${kind ? t(kind) : event.kind}${event.attempt && event.attempt > 1 ? `${t(' lần ')}${event.attempt}` : ''}`}
+          {` · ${kind ? t(kind) : event.action}${event.attempt && event.attempt > 1 ? `${t(' lần ')}${event.attempt}` : ''}`}
         </div>
         <div className="ev-text">{event.summary}</div>
         {link || origin ? (

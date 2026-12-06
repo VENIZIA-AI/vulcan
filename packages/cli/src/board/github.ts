@@ -2,8 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from '../events/common/index.ts';
 import { EventFlow } from '../events/flow.ts';
-import { BoardConstants, BoardKinds, BoardSources, BoardStatuses } from './common/index.ts';
-import type { IBoardEvent } from './common/index.ts';
+import { BoardConstants } from './common/index.ts';
+import {
+  FlowActions,
+  FlowFoldConstants,
+  FlowOutcomes,
+  FlowSources,
+} from '../events/fold/constants.ts';
+import type { IFlowEvent } from '../events/fold/types.ts';
 
 const PR_FIELDS =
   'number,title,author,headRefName,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
@@ -27,7 +33,7 @@ export class BoardGithub {
    * no lines and a note that says why, never an error: the board is fully useful from the event log alone.
    */
   static read(opts: { repos: string[]; cwd: string; since: number }): {
-    events: IBoardEvent[];
+    events: IFlowEvent[];
     note: string;
   } {
     if (Bun.which('gh') === null) {
@@ -43,7 +49,7 @@ export class BoardGithub {
       };
     }
 
-    const events: IBoardEvent[] = [];
+    const events: IFlowEvent[] = [];
     const notes: string[] = [];
 
     for (const repo of repos) {
@@ -106,7 +112,7 @@ export class BoardGithub {
   }
 
   /** The lines one pull request stands for: opened, each check, each review, merged or closed. */
-  static eventsOf(opts: { pr: unknown; repo: string }): IBoardEvent[] {
+  static eventsOf(opts: { pr: unknown; repo: string }): IFlowEvent[] {
     const { pr, repo } = opts;
 
     if (!RecordValue.isRecord(pr) || typeof pr.number !== 'number') {
@@ -119,22 +125,22 @@ export class BoardGithub {
       BoardGithub.flowOf({
         body: text({ value: pr.body }),
         branch: text({ value: pr.headRefName }),
-      }) ?? BoardConstants.UNSORTED;
+      }) ?? FlowFoldConstants.UNSORTED;
     const base = {
       flowId,
-      source: BoardSources.GITHUB,
+      source: FlowSources.GITHUB,
       ref: { repo, pr: number },
       link: text({ value: pr.url }),
     };
     const id = (part: string): string => `gh:${repo}#${number}:${part}`;
-    const events: IBoardEvent[] = [
+    const events: IFlowEvent[] = [
       {
         ...base,
         id: id('pr'),
         ts: text({ value: pr.createdAt }),
-        kind: BoardKinds.PR,
+        action: FlowActions.PR,
         actor: author,
-        status: BoardStatuses.OPEN,
+        status: FlowOutcomes.OPEN,
         summary: `#${number} ${text({ value: pr.title })}`,
       },
     ];
@@ -158,11 +164,11 @@ export class BoardGithub {
           ...base,
           id: id(`review-${index}`),
           ts: text({ value: review.submittedAt }),
-          kind: BoardKinds.REVIEW,
+          action: FlowActions.REVIEW,
           actor: RecordValue.isRecord(review.author)
             ? text({ value: review.author.login })
             : 'reviewer',
-          status: state === 'CHANGES_REQUESTED' ? BoardStatuses.FAIL : BoardStatuses.PASS,
+          status: state === 'CHANGES_REQUESTED' ? FlowOutcomes.FAIL : FlowOutcomes.PASS,
           summary: state.toLowerCase().replace('_', ' '),
         });
       }
@@ -176,9 +182,9 @@ export class BoardGithub {
         ...base,
         id: id('merge'),
         ts: merged,
-        kind: BoardKinds.MERGE,
+        action: FlowActions.MERGE,
         actor: author,
-        status: BoardStatuses.DONE,
+        status: FlowOutcomes.DONE,
         summary: 'merged',
       });
     } else if (closed !== '' && text({ value: pr.state }) === 'CLOSED') {
@@ -186,9 +192,9 @@ export class BoardGithub {
         ...base,
         id: id('closed'),
         ts: closed,
-        kind: BoardKinds.PR,
+        action: FlowActions.PR,
         actor: author,
-        status: BoardStatuses.CLOSED,
+        status: FlowOutcomes.CLOSED,
         summary: 'closed without merge',
       });
     }
@@ -199,9 +205,9 @@ export class BoardGithub {
   private static checkOf(opts: {
     check: unknown;
     index: number;
-    base: Pick<IBoardEvent, 'flowId' | 'source' | 'ref' | 'link'>;
+    base: Pick<IFlowEvent, 'flowId' | 'source' | 'ref' | 'link'>;
     id: (part: string) => string;
-  }): IBoardEvent | undefined {
+  }): IFlowEvent | undefined {
     const { check } = opts;
 
     if (!RecordValue.isRecord(check)) {
@@ -225,10 +231,10 @@ export class BoardGithub {
       ...(url.startsWith('https://') ? { link: url } : {}),
       id: opts.id(`ci-${opts.index}`),
       ts: at,
-      kind: BoardKinds.CI,
-      actor: BoardConstants.CI_ACTOR,
+      action: FlowActions.CI,
+      actor: FlowFoldConstants.CI_ACTOR,
       check: name,
-      status: FAILED.has(outcome) ? BoardStatuses.FAIL : BoardStatuses.PASS,
+      status: FAILED.has(outcome) ? FlowOutcomes.FAIL : FlowOutcomes.PASS,
       summary: name,
     };
   }

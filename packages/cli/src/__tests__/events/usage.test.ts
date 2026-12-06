@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { BoardFold } from '../../board/fold.ts';
-import { BoardTokens } from '../../board/tokens.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
+import { FlowTokens } from '../../events/fold/tokens.ts';
 import { RecordValue } from '../../common/record.ts';
 import { EventLog, UsageMeter } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
@@ -837,7 +837,7 @@ describe('the board adds the tokens up', () => {
     });
 
   test('per flow, by agent and by model, and a flow with none has none', () => {
-    const tokens = BoardTokens.of({
+    const tokens = FlowTokens.of({
       unflowed: 'Unsorted',
       events: [
         usage({ flow: FLOW, actor: 'a', model: 'm1', in: 1, out: 100 }),
@@ -856,7 +856,7 @@ describe('the board adds the tokens up', () => {
   });
 
   test('a usage line is no line of a flow; with no flow it keeps the page group that shows it', () => {
-    const log = BoardFold.fromLog({
+    const log = FlowFold.fromLog({
       events: [
         usage({ flow: FLOW, actor: 'a', model: 'm1', in: 1, out: 1 }),
         usage({ actor: 'a', model: 'm1', in: 2, out: 2 }),
@@ -869,7 +869,7 @@ describe('the board adds the tokens up', () => {
   });
 
   test('no price, cost or money word is in the line schema or the board data', () => {
-    const tokens = BoardTokens.of({
+    const tokens = FlowTokens.of({
       unflowed: 'Unsorted',
       events: [usage({ flow: FLOW, actor: 'a', model: 'm1', in: 1, out: 1 })],
     });

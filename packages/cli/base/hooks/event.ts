@@ -23,7 +23,7 @@ try {
   const { EventHook } = await import('../../src/events/hook.ts');
   const stdin = await Bun.stdin.text();
   const input = JSON.parse(stdin);
-  // The board's fold is loaded only for a commit or a pull request, the calls that must know whether a flow is over.
+  // The flow fold is loaded only for a commit or a pull request, the calls that must know whether a flow is over.
   let isOver;
   let refuses;
   let activity;

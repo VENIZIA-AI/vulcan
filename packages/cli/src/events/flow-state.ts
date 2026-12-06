@@ -1,5 +1,5 @@
-import { BoardFold } from '../board/fold.ts';
-import type { IBoardFlow } from '../board/common/index.ts';
+import { FlowFold } from './fold/fold.ts';
+import type { IFoldedFlow } from './fold/types.ts';
 import { FlowStateRules, FlowStates } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
@@ -29,14 +29,14 @@ export class FlowState {
     return FlowState.flowOf(opts)?.closed === true;
   }
 
-  /** The ids of the flows whose stated state is `doing`, as the board's fold sees them. */
+  /** The ids of the flows whose stated state is `doing`, as the flow fold sees them. */
   static doingOf(opts: { events: IEvent[]; key?: string }): string[] {
-    const lines = BoardFold.fromLog({ events: opts.events }).events.map((event) => ({
+    const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
       ...event,
       flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
     }));
 
-    return BoardFold.fold({ events: lines, owner: '' })
+    return FlowFold.fold({ events: lines, owner: '' })
       .flows.filter((flow) => flow.said?.state === FlowStates.DOING)
       .map((flow) => flow.id);
   }
@@ -45,13 +45,13 @@ export class FlowState {
     events: IEvent[];
     flowId: string;
     key?: string;
-  }): IBoardFlow | undefined {
+  }): IFoldedFlow | undefined {
     const wanted = FlowId.canon({ id: opts.flowId, key: opts.key });
-    const lines = BoardFold.fromLog({ events: opts.events }).events.map((event) => ({
+    const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
       ...event,
       flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
     }));
 
-    return BoardFold.fold({ events: lines, owner: '' }).flows.find((flow) => flow.id === wanted);
+    return FlowFold.fold({ events: lines, owner: '' }).flows.find((flow) => flow.id === wanted);
   }
 }

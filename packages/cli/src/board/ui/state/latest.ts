@@ -1,4 +1,4 @@
-import type { IBoardActivity } from '../../common/index.ts';
+import type { IFlowActivity } from '../../../events/fold/types.ts';
 import type { TBoardViewEvent, TTranslate } from '../common/types.ts';
 
 /**
@@ -26,23 +26,23 @@ export class BoardLatest {
     const { event, translate } = opts;
     let verb: string;
 
-    if (event.kind === 'decision' && event.choice) {
+    if (event.action === 'decision' && event.choice) {
       verb = translate(`lt.${event.choice}`);
-    } else if (event.kind === 'note') {
+    } else if (event.action === 'note') {
       verb = translate(event.needsOwner ? 'lt.ask' : 'lt.note');
-    } else if (event.kind === 'msg' && event.incoming) {
+    } else if (event.action === 'msg' && event.incoming) {
       verb = event.from ? `${translate('lt.gotFrom')} ${event.from}` : translate('lt.got');
-    } else if (event.kind === 'msg' && event.to) {
+    } else if (event.action === 'msg' && event.to) {
       verb = `${translate('lt.msgTo')} ${event.to}`;
     } else {
-      verb = translate(`lt.${event.kind}`);
+      verb = translate(`lt.${event.action}`);
     }
 
     return `${event.actor} ${verb}${event.summary ? `: ${event.summary}` : ''}`;
   }
 
   /** What an agent last did, from its newest line of any type, without its name: `wrote to web-lead: the review`. */
-  static activityOf(opts: { activity: IBoardActivity; translate: TTranslate }): string {
+  static activityOf(opts: { activity: IFlowActivity; translate: TTranslate }): string {
     const { activity, translate } = opts;
     let verb: string;
 

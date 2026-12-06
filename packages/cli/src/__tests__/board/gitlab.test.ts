@@ -85,7 +85,7 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
 
     const { events, note } = read();
     const byId = Object.fromEntries(events.map((event) => [event.id, event]));
-    const kinds = (kind: string) => events.filter((event) => event.kind === kind).length;
+    const kinds = (kind: string) => events.filter((event) => event.action === kind).length;
 
     expect(kinds('pr')).toBe(3);
     expect(kinds('merge')).toBe(1);
@@ -102,12 +102,12 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
       link: `${WEB}/-/merge_requests/7`,
     });
     expect(byId[`gl:${PROJECT}!7:merge`]).toMatchObject({
-      kind: 'merge',
+      action: 'merge',
       status: 'done',
       ts: '2026-11-02T10:00:00Z',
     });
     expect(byId[`gl:${PROJECT}!7:review-0`]).toMatchObject({
-      kind: 'review',
+      action: 'review',
       actor: 'ben',
       status: 'pass',
       ts: updated,
@@ -127,7 +127,7 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
   test('a failed and a passing job of a merge request pipeline; unfinished and manual jobs are left out', () => {
     installGlab();
 
-    const ci = read().events.filter((event) => event.kind === 'ci');
+    const ci = read().events.filter((event) => event.action === 'ci');
     const byId = Object.fromEntries(ci.map((event) => [event.id, event]));
 
     expect(byId[`gl:${PROJECT}:ci-1`]).toMatchObject({
@@ -166,7 +166,7 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
   test('two commits on the default branch: the Flow line decides the flow', () => {
     installGlab();
 
-    const commits = read().events.filter((event) => event.kind === 'commit');
+    const commits = read().events.filter((event) => event.action === 'commit');
 
     expect(commits.map((event) => [event.id, event.flowId, event.actor, event.summary])).toEqual([
       [`gl:${PROJECT}:commit-a1b2c3d4`, 'VULZ-ACME-3', 'Ana', 'Fix totals'],
@@ -263,8 +263,8 @@ describe('BoardGitlab.read: it never throws', () => {
 
     const { events, note } = read();
 
-    expect(events.filter((event) => event.kind === 'review')).toEqual([]);
-    expect(events.filter((event) => event.kind === 'pr')).toHaveLength(3);
+    expect(events.filter((event) => event.action === 'review')).toEqual([]);
+    expect(events.filter((event) => event.action === 'pr')).toHaveLength(3);
     expect(note).toContain('approvals of !7 skipped (403 Forbidden)');
   });
 });
@@ -522,7 +522,7 @@ describe('the page', () => {
         id: 'x',
         flowId: 'F-1',
         ts: '2026-11-02T08:00:00Z',
-        kind: 'pr',
+        action: 'pr',
         actor: 'ana',
         summary: '!7 Add the cart',
         source: 'gitlab',

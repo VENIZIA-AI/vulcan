@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { join } from 'node:path';
-import { BoardFold } from '../../board/fold.ts';
+import { FlowFold } from '../../events/fold/fold.ts';
 import { EventLog, FlowOrder } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -42,9 +42,9 @@ const orderOf = (root: string) => FlowOrder.idsOf({ dir: dirOf(root), key: 'ACME
 const queues = (root: string) => linesOf(root).filter((line) => line.type === 'queue');
 
 const boardOf = (events: IEvent[]) => {
-  const read = BoardFold.fromLog({ events });
+  const read = FlowFold.fromLog({ events });
 
-  return BoardFold.fold({
+  return FlowFold.fold({
     events: read.events,
     owner: 'o',
     ...(read.queue === undefined ? {} : { queue: read.queue }),
