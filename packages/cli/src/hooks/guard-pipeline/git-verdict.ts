@@ -1,6 +1,5 @@
 import { GuardDecisions } from '../common/index.ts';
 import type { IGitHit, IHookCommand } from '../common/index.ts';
-import { FlowGuard } from '../flow-guard.ts';
 import { GitGuard } from '../guard-git.ts';
 import { RunnerGuard } from '../guard-runner.ts';
 import { PackageSwap } from '../package-swap.ts';
@@ -114,6 +113,7 @@ export class GitVerdict {
       }
 
       const state = await import('../../events/flow-state.ts');
+      const { FlowGuard } = await import('../flow-guard.ts');
 
       return FlowGuard.inspect({
         root: opts.root,

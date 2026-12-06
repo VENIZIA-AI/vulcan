@@ -14,10 +14,7 @@ export class GuardOutput {
       return JSON.stringify(
         outcome === undefined
           ? { decision: 'allow' }
-          : {
-              decision: outcome.decision,
-              reason: outcome.reason === '' ? undefined : outcome.reason,
-            },
+          : { decision: outcome.decision, reason: outcome.reason },
       );
     }
 
@@ -26,16 +23,17 @@ export class GuardOutput {
     }
 
     if (opts.agent === GuardAgents.CODEX) {
-      return JSON.stringify(
-        HookDecision.buildTool({
-          decision: GuardDecisions.DENY,
-          reason: [
+      // Only the nested shape: Codex was sent no top-level fields before, and a host that rejects unknown keys would fail open.
+      return JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: GuardDecisions.DENY,
+          permissionDecisionReason:
             outcome.decision === GuardDecisions.ASK
               ? `${outcome.reason}\n${CODEX_CONFIRM}`
               : outcome.reason,
-          ],
-        }),
-      );
+        },
+      });
     }
 
     return JSON.stringify(

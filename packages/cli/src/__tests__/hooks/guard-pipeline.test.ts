@@ -42,8 +42,8 @@ const run = (opts: {
 }) => GuardPipeline.run({ input: opts.input, root: opts.root, env: { ...opts.env } });
 
 describe('GuardPipeline.run', () => {
-  const root = corpusProject({ held: false });
-  const held = corpusProject({ held: true });
+  const root = corpusProject({ kind: 'plain' });
+  const held = corpusProject({ kind: 'held' });
   const spies: { mockRestore: () => void }[] = [];
 
   afterEach(() => {

@@ -7,7 +7,7 @@
  * an edit asks, and is denied where every ask is held), so a non-zero exit means bun or this file did not get that far, which the agent's wrapper answers
  * by denying the call. Stdout is empty (allow) or starts with `{`. A missing or unknown agent exits 2.
  *
- * `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard. It is read from the environment, with no import.
+ * `VULCAN_GUARDS=off` switches the git and outside guards and the flow rule off, and never the writes guard. It is read from the environment by the pipeline.
  * It reads the policy from the manifest `vulcan project sync` wrote, never from the config.
  */
 
@@ -33,7 +33,10 @@ try {
   const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
   const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
   const input = GuardInput.parse({ agent, text });
-  const root = GuardRoot.of({ env: process.env, cwd: input.isReadable ? input.cwd : undefined });
+  const root = GuardRoot.of({
+    env: process.env,
+    cwd: input.isReadable ? (input.root ?? input.cwd) : undefined,
+  });
   const outcome = await GuardPipeline.run({ input, root, env: process.env });
   const output = GuardOutput.render({ agent, outcome });
 
@@ -95,7 +98,10 @@ try {
     /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/.test(
       command,
     );
-  const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+  // The event's own cwd is the best the fallback knows of the project when the agent sets no CLAUDE_PROJECT_DIR.
+  const eventCwd = field(payload, 'cwd');
+  const root =
+    process.env.CLAUDE_PROJECT_DIR ?? (typeof eventCwd === 'string' ? eventCwd : process.cwd());
   const manifest = `${root}/.agents/local/vulcan.manifest.json`;
   let isHeld = process.env.VULCAN_GUARD_ASKS === 'deny';
 
@@ -128,7 +134,7 @@ try {
   } else if (isCovered && isShell) {
     decision = 'deny';
     reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;
-  } else if (payload === undefined || isCovered) {
+  } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
     decision = isHeld ? 'deny' : 'ask';
     reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;
   }
@@ -144,16 +150,21 @@ try {
         : reason;
     const final = agent === 'codex' ? 'deny' : decision;
 
-    console.log(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: final,
-          permissionDecisionReason: shown,
-        },
+    // Codex gets only the nested shape, as from `GuardOutput`; the others also read the top-level fields.
+    const nested = {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
         permissionDecision: final,
         permissionDecisionReason: shown,
-      }),
+      },
+    };
+
+    console.log(
+      JSON.stringify(
+        agent === 'codex'
+          ? nested
+          : { ...nested, permissionDecision: final, permissionDecisionReason: shown },
+      ),
     );
   }
 }

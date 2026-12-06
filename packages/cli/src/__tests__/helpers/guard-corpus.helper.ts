@@ -9,12 +9,51 @@ const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 /** Where the golden answers of the guards live, and the calls that made them (made on the branch before the guards moved into one process). */
 export const GUARD_GOLDEN_FILE = 'guard-golden.json';
 
+/** The projects of the corpus, by what their manifest holds. */
+export type TProjectKind =
+  | 'plain'
+  | 'held'
+  | 'askPush'
+  | 'runners'
+  | 'commands'
+  | 'denyOutside'
+  | 'unreadable'
+  | 'noManifest'
+  | 'events';
+
+const MANIFESTS = new Map<TProjectKind, string | undefined>([
+  ['plain', guardManifest({ guard: {} })],
+  ['held', guardManifest({ guard: { asks: 'deny' } })],
+  ['askPush', guardManifest({ guard: { git: { askPush: ['release/*'] } } })],
+  ['runners', guardManifest({ guard: { runners: { allow: ['ardor'] } } })],
+  [
+    'commands',
+    guardManifest({
+      guard: {
+        writes: {
+          commands: [
+            { rule: 'V-W-03', what: 'a deploy to production', pattern: 'make deploy-prod' },
+          ],
+        },
+      },
+    }),
+  ],
+  ['denyOutside', guardManifest({ guard: { outside: 'deny' } })],
+  ['unreadable', '{ nope'],
+  ['noManifest', undefined],
+  ['events', JSON.stringify({ schemaVersion: 1, events: { log: true } })],
+]);
+
 export interface IGuardCase {
   name: string;
   /** The old script that speaks for this call: the only one of the three that answers it. */
   bin: 'git' | 'outside' | 'writes';
-  /** The project: `held` has `guard.asks: deny`, so every ask is a deny. */
-  project: 'plain' | 'held';
+  /** The project the call is made in (see `PROJECT_FILES`). */
+  project: TProjectKind;
+  /** Environment for the script, `__ROOT__` standing for the project folder. */
+  env?: Record<string, string>;
+  /** The agent sets no `CLAUDE_PROJECT_DIR`: the script finds the project from the event's cwd. */
+  isRootUnset?: boolean;
   /** The Claude event, with `__ROOT__` for the project folder. */
   event: string;
 }
@@ -38,6 +77,8 @@ const caseOf = (opts: {
   bin: IGuardCase['bin'];
   event: string;
   project?: IGuardCase['project'];
+  env?: Record<string, string>;
+  isRootUnset?: boolean;
 }): IGuardCase => ({ ...opts, project: opts.project ?? 'plain' });
 
 export const GUARD_CORPUS: IGuardCase[] = [
@@ -157,14 +198,144 @@ export const GUARD_CORPUS: IGuardCase[] = [
   }),
   caseOf({ name: 'writes: a line it does not know', bin: 'writes', event: bash('ls -la') }),
   caseOf({ name: 'writes: unreadable input asks', bin: 'writes', event: 'this is not json' }),
+  // The paths the first corpus missed (S1 of the review of the pull request).
+  caseOf({
+    name: 'off: git and outside are silent',
+    bin: 'git',
+    event: bash('git push -f origin main'),
+    env: { VULCAN_GUARDS: 'off' },
+  }),
+  caseOf({
+    name: 'off: outside is silent',
+    bin: 'outside',
+    event: bash('touch /var/tmp/vulcan-golden-never-created'),
+    env: { VULCAN_GUARDS: 'off' },
+  }),
+  caseOf({
+    name: 'off: writes still asks',
+    bin: 'writes',
+    event: bash('kubectl apply -f deploy.yaml'),
+    env: { VULCAN_GUARDS: 'off' },
+  }),
+  caseOf({
+    name: 'git: a plain push to a branch the project lists asks',
+    bin: 'git',
+    event: bash('git push origin release/1.0'),
+    project: 'askPush',
+  }),
+  caseOf({
+    name: 'git: a runner the project allows passes',
+    bin: 'git',
+    event: bash('bunx ardor codemod'),
+    project: 'runners',
+  }),
+  caseOf({
+    name: 'git: a package swap is denied',
+    bin: 'git',
+    event: bash('bun add ./evil'),
+  }),
+  caseOf({
+    name: 'git: a commit with the event log on',
+    bin: 'git',
+    event: bash('git commit -m x'),
+    project: 'events',
+  }),
+  caseOf({
+    name: 'git: held by the launch environment',
+    bin: 'git',
+    event: bash('git reset --hard'),
+    env: { VULCAN_GUARD_ASKS: 'deny' },
+  }),
+  caseOf({
+    name: 'git: held by a manifest that cannot be read',
+    bin: 'git',
+    event: bash('git reset --hard'),
+    project: 'unreadable',
+  }),
+  caseOf({
+    name: 'git: held by a missing manifest in a project with a config',
+    bin: 'git',
+    event: bash('git reset --hard'),
+    project: 'noManifest',
+  }),
+  caseOf({
+    name: 'git: a deny with a way out is not given the held note',
+    bin: 'git',
+    event: bash('gh pr create --title x --body y'),
+    project: 'held',
+  }),
+  caseOf({
+    name: 'outside: a deny where the project denies outside writes',
+    bin: 'outside',
+    event: bash('touch /var/tmp/vulcan-golden-never-created'),
+    project: 'denyOutside',
+  }),
+  caseOf({
+    name: 'outside: a write to a file the guards read through bash',
+    bin: 'outside',
+    event: bash('echo x > .claude/settings.json'),
+  }),
+  caseOf({
+    name: 'outside: a hard link and a second write outside',
+    bin: 'outside',
+    event: bash('ln /etc/hostname vulcan-golden-link; echo x > /etc/vulcan-golden-two'),
+  }),
+  caseOf({
+    name: 'outside: an unread target and a read one',
+    bin: 'outside',
+    event: bash('echo x > $VULCAN_GOLDEN/a; echo y > /etc/vulcan-golden-three'),
+  }),
+  caseOf({
+    name: 'outside: MultiEdit outside the project',
+    bin: 'outside',
+    event: file({
+      tool: 'MultiEdit',
+      key: 'file_path',
+      path: '/var/tmp/vulcan-golden-never-created',
+    }),
+  }),
+  caseOf({
+    name: 'outside: held by the launch environment',
+    bin: 'outside',
+    event: bash('touch /var/tmp/vulcan-golden-never-created'),
+    env: { VULCAN_GUARD_ASKS: 'deny' },
+  }),
+  caseOf({
+    name: 'outside: no CLAUDE_PROJECT_DIR, the project is the event cwd',
+    bin: 'outside',
+    event: bash('touch /var/tmp/vulcan-golden-never-created'),
+    isRootUnset: true,
+  }),
+  caseOf({
+    name: 'writes: a command the project lists asks',
+    bin: 'writes',
+    event: bash('make deploy-prod'),
+    project: 'commands',
+  }),
+  caseOf({
+    name: 'writes: more than twenty hits are counted',
+    bin: 'writes',
+    event: bash(
+      Array.from({ length: 25 }, (_, index) => `kubectl apply -f a${index}.yaml`).join('; '),
+    ),
+  }),
+  caseOf({
+    name: 'writes: Cursor sets the project folder',
+    bin: 'writes',
+    event: bash('kubectl apply -f deploy.yaml'),
+    env: { CURSOR_PROJECT_DIR: '__ROOT__' },
+  }),
 ];
 
-/** A project with the package installed and a manifest: `held` denies what would ask. */
-export const corpusProject = (opts: { held: boolean }): string => {
+/** A project with the package installed and the manifest of `kind`. */
+export const corpusProject = (opts: { kind: TProjectKind }): string => {
+  const manifest = MANIFESTS.get(opts.kind);
   const root = createProject({
     files: {
       'package.json': '{}',
-      [GUARD_MANIFEST_FILE]: guardManifest({ guard: opts.held ? { asks: 'deny' } : {} }),
+      ...(manifest === undefined
+        ? { '.configs/vulcan.config.mts': 'export default {};' }
+        : { [GUARD_MANIFEST_FILE]: manifest }),
     },
   });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
@@ -173,6 +344,40 @@ export const corpusProject = (opts: { held: boolean }): string => {
   symlinkSync(PACKAGE_ROOT, installed);
 
   return root;
+};
+
+/** Every project of the corpus, made once, by kind. */
+export const corpusProjects = (): Record<string, string> =>
+  Object.fromEntries([...MANIFESTS.keys()].map((kind) => [kind, corpusProject({ kind })]));
+
+/** The environment of a case: the session's own guard switches are cleared, so a run in a held session cannot change an answer. */
+const scriptEnv = (opts: { guard: IGuardCase; root: string }): Record<string, string> => {
+  const own = Object.fromEntries(
+    Object.entries(process.env).flatMap(([key, value]) =>
+      value === undefined ||
+      [
+        'VULCAN_GUARDS',
+        'VULCAN_GUARD_ASKS',
+        'VULCAN_GUARD_OUTSIDE',
+        'CURSOR_PROJECT_DIR',
+        'CLAUDE_PROJECT_DIR',
+      ].includes(key)
+        ? []
+        : [[key, value]],
+    ),
+  );
+  const given = Object.fromEntries(
+    Object.entries(opts.guard.env ?? {}).map(([key, value]) => [
+      key,
+      value.replaceAll('__ROOT__', opts.root),
+    ]),
+  );
+
+  return {
+    ...own,
+    ...(opts.guard.isRootUnset === true ? {} : { CLAUDE_PROJECT_DIR: opts.root }),
+    ...given,
+  };
 };
 
 /** What the script of a case prints for it, the project folder written as `__ROOT__`. `script` and `args` say how to run it. */
@@ -186,7 +391,7 @@ export const answerOf = async (opts: {
     stdin: new TextEncoder().encode(opts.guard.event.replaceAll('__ROOT__', opts.root)),
     stdout: 'pipe',
     stderr: 'pipe',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root },
+    env: scriptEnv({ guard: opts.guard, root: opts.root }),
     timeout: SPAWN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
@@ -198,8 +403,11 @@ export const answerOf = async (opts: {
   return stdout.trim().replaceAll(opts.root, '__ROOT__');
 };
 
-/** The three scripts of before the guards moved into one process. */
+/**
+ * The three scripts of before the guards moved into one process. `GUARD_OLD_BASE` names a checkout of the merge-base's `packages/cli` that the
+ * golden file was made from; unset, the scripts of this checkout, which must print the same.
+ */
 export const oldScriptOf = (opts: { guard: IGuardCase }): string[] => [
   process.execPath,
-  join(PACKAGE_ROOT, 'base', 'hooks', `guard-${opts.guard.bin}.ts`),
+  join(process.env.GUARD_OLD_BASE ?? PACKAGE_ROOT, 'base', 'hooks', `guard-${opts.guard.bin}.ts`),
 ];

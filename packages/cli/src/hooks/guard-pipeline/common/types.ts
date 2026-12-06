@@ -11,8 +11,9 @@ export type TGuardCall = IManifestHookInput;
 
 /**
  * What an agent's event says: the calls to check (none for a tool no guard covers), or that it could not be read, with why.
- * `cwd` is where the agent says the call runs, when it says.
+ * `cwd` is where the agent says the call runs, when it says; `root` is where it says the project is (a workspace), when it says, and
+ * wins over `cwd` for finding the project: the folder a call runs in is the model's to choose.
  */
 export type TGuardInput =
-  | { isReadable: true; calls: TGuardCall[]; cwd: string | undefined }
+  | { isReadable: true; calls: TGuardCall[]; cwd: string | undefined; root?: string }
   | { isReadable: false; why: string };

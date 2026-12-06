@@ -3,13 +3,6 @@ import { GuardRepair } from './guard-repair.ts';
 import { GuardTools } from './common/index.ts';
 import type { IGuardOutcome, TGuardCall } from './common/index.ts';
 
-const WRITE_TOOLS = new Set<string>([
-  GuardTools.WRITE,
-  GuardTools.EDIT,
-  GuardTools.MULTI_EDIT,
-  GuardTools.NOTEBOOK_EDIT,
-]);
-
 /** What a call is when a guard started and did not finish (tier 2 of the failure rule): the call was not checked. */
 export class GuardFailure {
   /**
@@ -20,6 +13,8 @@ export class GuardFailure {
   static decide(opts: {
     call: TGuardCall | undefined;
     isHeld: boolean;
+    /** Which of the three ways held the asks (`policy.asksNote`); the plain `guard.asks: deny` note when not given. */
+    note?: string | undefined;
     why: string;
   }): IGuardOutcome | undefined {
     const { call } = opts;
@@ -33,14 +28,17 @@ export class GuardFailure {
           };
     }
 
-    if (call !== undefined && !WRITE_TOOLS.has(call.tool)) {
+    if (call !== undefined && !GuardTools.FILE.has(call.tool)) {
       return undefined;
     }
 
     const reason = `A VULCAN guard failed (${opts.why}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.`;
 
     return opts.isHeld
-      ? { decision: GuardDecisions.DENY, reason: `${reason}\n\n${HookConstants.HELD_ASK}` }
+      ? {
+          decision: GuardDecisions.DENY,
+          reason: `${reason}\n\n${opts.note ?? HookConstants.HELD_ASK}`,
+        }
       : { decision: GuardDecisions.ASK, reason };
   }
 }

@@ -1,5 +1,4 @@
-import { isAbsolute, resolve } from 'node:path';
-import { CodexPatch } from '../codex-patch.ts';
+import { CodexPatch, PatchedTools } from '../codex-patch.ts';
 import { GuardAgents, GuardTools } from './common/index.ts';
 import type { TGuardCall, TGuardInput } from './common/index.ts';
 
@@ -11,12 +10,6 @@ const textOf = (value: unknown): string | undefined =>
 
 /** The shell tool under the names the hosts give it. */
 const SHELL_NAMES = new Set(['Bash', 'Shell', 'shell', 'bash']);
-const FILE_TOOLS = new Set<string>([
-  GuardTools.WRITE,
-  GuardTools.EDIT,
-  GuardTools.MULTI_EDIT,
-  GuardTools.NOTEBOOK_EDIT,
-]);
 
 /** The tools of Antigravity, as the Claude guards name them. `write_file` and `edit_file` are agy 1.5; the other three are the 1.4 names. */
 const ANTIGRAVITY_TOOLS = new Map<string, string>([
@@ -81,7 +74,7 @@ export class GuardInput {
         : { isReadable: true, calls: [GuardInput.call({ tool, command, cwd, sessionId })], cwd };
     }
 
-    if (!FILE_TOOLS.has(tool)) {
+    if (!GuardTools.FILE.has(tool)) {
       return { isReadable: true, calls: [], cwd };
     }
 
@@ -96,13 +89,22 @@ export class GuardInput {
     const { payload } = opts;
     const toolCall = payload['toolCall'];
     const name = isRecord(toolCall) ? textOf(toolCall['name']) : undefined;
-    const tool = name === undefined ? undefined : ANTIGRAVITY_TOOLS.get(name);
     const args = isRecord(toolCall) && isRecord(toolCall['args']) ? toolCall['args'] : {};
     const workspaces = Array.isArray(payload['workspacePaths']) ? payload['workspacePaths'] : [];
-    const cwd = textOf(args['Cwd']) ?? textOf(workspaces[0]) ?? textOf(payload['cwd']);
+    const workspace = textOf(workspaces[0]);
+    // Cwd is only where the command runs: the project is the workspace, never a folder the model names.
+    const cwd = textOf(args['Cwd']) ?? workspace ?? textOf(payload['cwd']);
+    const root = workspace ?? textOf(payload['cwd']);
+    const rootField = root === undefined ? {} : { root };
+
+    if (name === undefined) {
+      return { isReadable: false, why: 'the event names no tool' };
+    }
+
+    const tool = ANTIGRAVITY_TOOLS.get(name);
 
     if (tool === undefined) {
-      return { isReadable: true, calls: [], cwd };
+      return { isReadable: true, calls: [], cwd, ...rootField };
     }
 
     if (tool === GuardTools.BASH) {
@@ -110,14 +112,14 @@ export class GuardInput {
 
       return command === undefined
         ? { isReadable: false, why: `${name} has no CommandLine` }
-        : { isReadable: true, calls: [GuardInput.call({ tool, command, cwd })], cwd };
+        : { isReadable: true, calls: [GuardInput.call({ tool, command, cwd })], cwd, ...rootField };
     }
 
     const filePath = textOf(args['Path']) ?? textOf(args['TargetFile']);
 
     return filePath === undefined
       ? { isReadable: false, why: `${name} has no Path` }
-      : { isReadable: true, calls: [GuardInput.call({ tool, filePath, cwd })], cwd };
+      : { isReadable: true, calls: [GuardInput.call({ tool, filePath, cwd })], cwd, ...rootField };
   }
 
   private static codex(opts: { payload: Record<string, unknown> }): TGuardInput {
@@ -127,6 +129,10 @@ export class GuardInput {
     const command = isRecord(toolInput) ? textOf(toolInput['command']) : undefined;
     const cwd = textOf(payload['cwd']);
     const sessionId = textOf(payload['session_id']);
+
+    if (name === undefined) {
+      return { isReadable: false, why: 'the event names no tool' };
+    }
 
     if (name !== 'Bash' && name !== 'apply_patch') {
       return { isReadable: true, calls: [], cwd };
@@ -156,8 +162,8 @@ export class GuardInput {
       cwd,
       calls: files.map((file) =>
         GuardInput.call({
-          tool: file.tool === 'write' ? GuardTools.WRITE : GuardTools.EDIT,
-          filePath: isAbsolute(file.path) ? file.path : resolve(base, file.path),
+          tool: file.tool === PatchedTools.WRITE ? GuardTools.WRITE : GuardTools.EDIT,
+          filePath: file.path,
           cwd,
           sessionId,
         }),

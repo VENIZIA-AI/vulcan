@@ -38,11 +38,16 @@ describe('GuardOutput.render', () => {
 
     const asked = JSON.parse(GuardOutput.render({ agent: 'codex', outcome: ask }) ?? '');
 
-    expect(asked.permissionDecision).toBe('deny');
-    expect(asked.permissionDecisionReason).toContain('why');
-    expect(asked.permissionDecisionReason).toContain('a human must confirm this');
+    // Only the nested shape: the top-level fields were never printed to Codex.
+    expect(Object.keys(asked)).toEqual(['hookSpecificOutput']);
+    expect(asked.hookSpecificOutput.hookEventName).toBe('PreToolUse');
+    expect(asked.hookSpecificOutput.permissionDecision).toBe('deny');
+    expect(asked.hookSpecificOutput.permissionDecisionReason).toContain('why');
+    expect(asked.hookSpecificOutput.permissionDecisionReason).toContain(
+      'a human must confirm this',
+    );
     expect(
-      JSON.parse(GuardOutput.render({ agent: 'codex', outcome: deny }) ?? '')
+      JSON.parse(GuardOutput.render({ agent: 'codex', outcome: deny }) ?? '').hookSpecificOutput
         .permissionDecisionReason,
     ).toBe('no');
   });

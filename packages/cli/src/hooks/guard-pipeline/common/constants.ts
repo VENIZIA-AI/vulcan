@@ -15,4 +15,11 @@ export class GuardTools {
   static readonly EDIT = 'Edit';
   static readonly MULTI_EDIT = 'MultiEdit';
   static readonly NOTEBOOK_EDIT = 'NotebookEdit';
+  /** The tools that write a file; each names it. */
+  static readonly FILE = new Set<string>([
+    GuardTools.WRITE,
+    GuardTools.EDIT,
+    GuardTools.MULTI_EDIT,
+    GuardTools.NOTEBOOK_EDIT,
+  ]);
 }

@@ -28,11 +28,16 @@ export class GuardPipeline {
     root: string;
     env: Record<string, string | undefined>;
   }): Promise<IGuardOutcome | undefined> {
-    const policy = ProjectGuards.readPolicy({ root: opts.root });
+    const policy = ProjectGuards.readPolicy({ root: opts.root, env: opts.env });
     const isHeld = policy.asks === GuardDecisions.DENY;
 
     if (!opts.input.isReadable) {
-      return GuardFailure.decide({ call: undefined, isHeld, why: opts.input.why });
+      return GuardFailure.decide({
+        call: undefined,
+        isHeld,
+        note: policy.asksNote,
+        why: opts.input.why,
+      });
     }
 
     const isOff = opts.env['VULCAN_GUARDS'] === 'off';
@@ -53,6 +58,7 @@ export class GuardPipeline {
           const failure = GuardFailure.decide({
             call,
             isHeld,
+            note: policy.asksNote,
             why: `${guard.name}: ${error instanceof Error ? error.message : String(error)}`,
           });
 

@@ -3,11 +3,27 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import golden from '../fixtures/guard-golden.json';
 import { GuardAgents } from '../../hooks/guard-pipeline/index.ts';
-import { GUARD_CORPUS, answerOf, corpusProject } from '../helpers/guard-corpus.helper.ts';
+import {
+  GUARD_CORPUS,
+  answerOf,
+  corpusProject,
+  corpusProjects,
+} from '../helpers/guard-corpus.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
+const ANSWERS: Record<string, string> = golden.answers;
+/** What an answer decides, in whichever shape its agent reads: Antigravity at the top, the others inside hookSpecificOutput. */
+interface IAnswer {
+  decision?: string;
+  reason?: string;
+  hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string };
+}
+const decisionOf = (answer: IAnswer): string | undefined =>
+  answer.decision ?? answer.hookSpecificOutput?.permissionDecision;
+const reasonOf = (answer: IAnswer): string | undefined =>
+  answer.reason ?? answer.hookSpecificOutput?.permissionDecisionReason;
 const FILE_PATH = 'file_path';
 const GUARD = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard.ts');
 const AGENTS_OF_THE_BIN = ['claude', 'antigravity', 'codex', 'omp'];
@@ -20,8 +36,8 @@ const isUnreadable = (opts: { name: string }): boolean =>
   opts.name.endsWith('unreadable input asks');
 
 describe('the one guard process, base/hooks/guard.ts claude', () => {
-  const plain = corpusProject({ held: false });
-  const held = corpusProject({ held: true });
+  const projects = corpusProjects();
+  const plain = projects['plain'] ?? '';
 
   test('it names the agents GuardAgents names, in the same order', () => {
     expect(AGENTS_OF_THE_BIN).toEqual([...GuardAgents.values()]);
@@ -34,11 +50,11 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
   )('prints what the old script printed: %s', async (_name, guard) => {
     const answer = await answerOf({
       guard,
-      root: guard.project === 'held' ? held : plain,
+      root: projects[guard.project] ?? '',
       command: [process.execPath, GUARD, 'claude'],
     });
 
-    expect(answer).toBe(golden[guard.name as keyof typeof golden]);
+    expect(answer).toBe(ANSWERS[guard.name]);
   });
 
   test.each(
@@ -68,7 +84,7 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
       command: [process.execPath, GUARD, 'claude'],
     });
     const answer = JSON.parse(result2);
-    const old = JSON.parse(golden[guard.name as keyof typeof golden]);
+    const old = JSON.parse(ANSWERS[guard.name]);
 
     expect(answer.permissionDecision).toBe('deny');
     expect(answer.permissionDecisionReason).toContain(old.permissionDecisionReason);
@@ -88,8 +104,8 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
 });
 
 describe('the one guard process for the other agents', () => {
-  const root = corpusProject({ held: false });
-  const held = corpusProject({ held: true });
+  const root = corpusProject({ kind: 'plain' });
+  const held = corpusProject({ kind: 'held' });
   const away = '/var/tmp/vulcan-bin-never-created';
 
   const spawn = (opts: {
@@ -173,11 +189,9 @@ describe('the one guard process for the other agents', () => {
     });
     const quiet = spawn({ agent: 'codex', root, stdin: wire('ls -la') });
 
-    expect(JSON.parse(asked.stdout).permissionDecision).toBe('deny');
-    expect(JSON.parse(asked.stdout).permissionDecisionReason).toContain(
-      'a human must confirm this',
-    );
-    expect(JSON.parse(lost.stdout).permissionDecision).toBe('deny');
+    expect(decisionOf(JSON.parse(asked.stdout))).toBe('deny');
+    expect(reasonOf(JSON.parse(asked.stdout))).toContain('a human must confirm this');
+    expect(decisionOf(JSON.parse(lost.stdout))).toBe('deny');
     expect(quiet.stdout).toBe('');
   });
 
@@ -187,9 +201,7 @@ describe('the one guard process for the other agents', () => {
       const answer = JSON.parse(result.stdout);
 
       expect(result.code, agent).toBe(0);
-      expect(answer.decision ?? answer.permissionDecision, agent).toBe(
-        agent === 'codex' ? 'deny' : 'ask',
-      );
+      expect(decisionOf(answer), agent).toBe(agent === 'codex' ? 'deny' : 'ask');
     }
   });
 
@@ -210,8 +222,9 @@ describe('the one guard process for the other agents', () => {
         agent,
       ).toBe('');
       expect(
-        JSON.parse(spawn({ agent, root, env, stdin: line('kubectl apply -f x.yaml') }).stdout)
-          .permissionDecisionReason,
+        reasonOf(
+          JSON.parse(spawn({ agent, root, env, stdin: line('kubectl apply -f x.yaml') }).stdout),
+        ),
         agent,
       ).toContain('V-W-03');
     }
@@ -319,9 +332,7 @@ describe('the guard process when its own modules cannot load', () => {
 
     expect(JSON.parse(agy.stdout).decision).toBe('deny');
     expect(agyOther.stdout).toBe('{"decision":"allow"}');
-    expect(JSON.parse(codex.stdout).permissionDecision).toBe('deny');
-    expect(JSON.parse(codex.stdout).permissionDecisionReason).toContain(
-      'a human must confirm this',
-    );
+    expect(decisionOf(JSON.parse(codex.stdout))).toBe('deny');
+    expect(reasonOf(JSON.parse(codex.stdout))).toContain('a human must confirm this');
   });
 });
