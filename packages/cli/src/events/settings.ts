@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
@@ -109,15 +109,24 @@ export class EventSettings {
   }
 
   /**
-   * The project a hook writes to: the folder of the payload `cwd` (a string that is not empty) through `rootOf`, the one rule the CLI uses, else the
-   * project the agent named (`fallback`: `CLAUDE_PROJECT_DIR`, the folder above an Antigravity hooks file, or the process folder), through `rootOf` too.
+   * The project a hook writes to. The session's project is `fallback` (the project the agent named: `CLAUDE_PROJECT_DIR`, the folder above an Antigravity
+   * hooks file, or the process folder) through `rootOf`. The payload `cwd` (a string that is not empty) through `rootOf`, the rule the CLI uses, counts only
+   * when it is that project or a folder below it, by the real path: a `cwd` that leads anywhere else, a link out of the project included, is the session's
+   * project, so a hook never writes to the log of another project (on Antigravity a `Cwd` is chosen by the model). A session opened in a parent folder that
+   * works in a repository below it still writes to that repository.
    */
   static hookRootOf(opts: { input: unknown; fallback: string }): string {
+    const session = EventSettings.rootOf({ cwd: opts.fallback });
     const cwd = RecordValue.isRecord(opts.input) ? opts.input.cwd : undefined;
 
-    return EventSettings.rootOf({
-      cwd: typeof cwd === 'string' && cwd !== '' ? cwd : opts.fallback,
-    });
+    if (typeof cwd !== 'string' || cwd === '') {
+      return session;
+    }
+
+    const root = EventSettings.rootOf({ cwd });
+    const prefix = session.endsWith(sep) ? session : `${session}${sep}`;
+
+    return root === session || root.startsWith(prefix) ? root : session;
   }
 
   /** The path with its links followed, from the nearest folder that exists; what does not exist is kept as text. */
