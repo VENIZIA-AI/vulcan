@@ -23,6 +23,8 @@ export class SyncConstants {
   /** The Claude skills folder, relative to the project root. */
   static readonly CLAUDE_SKILLS = join(this.CLAUDE_DIRECTORY, this.SKILLS_DIRECTORY);
   static readonly SKILL_FILE = 'SKILL.md';
+  /** Every shipped skill starts with it, so a project skill can never take a name a later VULCAN ships. */
+  static readonly SHIPPED_SKILL_PREFIX = 'vulz-';
   /** The settings key of hook entries: sync takes a managed hook back by its command, not its whole entry. */
   static readonly HOOKS_KEY = 'hooks';
   /** Objects of independent entries: merged one level deep, so personal entries survive shared ones. */

@@ -43,7 +43,7 @@ describe('the chosen agents go to .git/info/exclude', () => {
     expect(result.stderr).toMatch(/(created|replaced)\s+\.git\/info\/exclude/);
     expect(block).toContain('# vulcan:start');
     expect(block).toContain('/.cursor/mcp.json');
-    expect(block).toContain('/.agents/skills/docs-update');
+    expect(block).toContain('/.agents/skills/vulz-docs');
     expect(block).toContain('/.agents/local/profile.json');
     expect(block).not.toContain('CLAUDE.md');
     expect(existsSync(join(root, '.gitignore'))).toBe(false);

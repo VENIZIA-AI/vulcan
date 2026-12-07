@@ -1,5 +1,5 @@
 ---
-name: fix-a-bug
+name: vulz-fix
 description: Fixes a bug by building a fast, deterministic way to see it fail before any theory, then proving the fix with a regression test. Use when something is broken, throwing, failing, slow or behaves differently than it should.
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
@@ -83,4 +83,4 @@ test that cannot fail. A test that passes before the fix tests nothing.
 
 Remove every `[DEBUG-<id>]` line with one search, delete scratch files from `.agents/tmp/`, and
 check `git status` shows only the fix and its test. Put the confirmed hypothesis in the commit message or
-the pull request text, and say what was ruled out. Report with the `report-back` skill.
+the pull request text, and say what was ruled out. Report with the `vulz-report` skill.

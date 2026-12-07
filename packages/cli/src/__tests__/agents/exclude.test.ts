@@ -6,7 +6,7 @@ const EXCLUDE_BLOCK_START =
 const EXCLUDE_BLOCK_END = '# vulcan:end';
 
 describe('AgentExclude.excludePathsOf', () => {
-  const SKILLS = ['build-a-feature', 'docs-update', 'docs-writing', 'research'];
+  const SKILLS = ['vulz-build', 'vulz-docs', 'vulz-fix', 'vulz-research'];
 
   test('always lists the profile, so a project with no .gitignore never shows it in git status', () => {
     expect(
@@ -71,10 +71,10 @@ describe('AgentExclude.excludePathsOf', () => {
       '/.mcp.json',
       '/.omp/hooks/pre/vulcan-guards.ts',
       '/.omp/hooks/pre/vulcan-events.ts',
-      '/.agents/skills/build-a-feature',
-      '/.agents/skills/docs-update',
-      '/.agents/skills/docs-writing',
-      '/.agents/skills/research',
+      '/.agents/skills/vulz-build',
+      '/.agents/skills/vulz-docs',
+      '/.agents/skills/vulz-fix',
+      '/.agents/skills/vulz-research',
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('AgentExclude.excludePathsOf', () => {
       skillNames: SKILLS,
     }).flatMap((group) => group.paths);
 
-    expect(all.filter((path) => path === '/.agents/skills/docs-update')).toHaveLength(1);
+    expect(all.filter((path) => path === '/.agents/skills/vulz-docs')).toHaveLength(1);
   });
 
   test('an agent that is not chosen lists nothing', () => {

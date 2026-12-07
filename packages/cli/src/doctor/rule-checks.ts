@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
 import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import { SyncPlanner, SyncStatuses } from '../sync/index.ts';
+import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
 import { DoctorChecks, DoctorConstants } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
@@ -136,7 +136,7 @@ export class RuleChecks {
         Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
-          message: `'${name}' is a shipped skill - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name}'`,
+          message: `'${name}' is a shipped skill - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(SyncConstants.SHIPPED_SKILL_PREFIX.length)}'`,
         }),
       );
   }

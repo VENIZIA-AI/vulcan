@@ -2,7 +2,7 @@
 
 A work item is a unit of work written so that two readers can use it: a person on the team learns what changes and why, and a fresh agent, holding only the item and the project's knowledge bundle (through atlas), can do the work. It is tracker-neutral: an issue, a ticket, or a file in the specs folder. This reference names no tracker.
 
-An item is one slice of a card (see `plan-a-change`). The card holds the goal, the anti-claims and the decisions; an item holds only what its slice needs.
+An item is one slice of a card (see `vulz-plan`). The card holds the goal, the anti-claims and the decisions; an item holds only what its slice needs.
 
 ## The template
 
@@ -65,7 +65,7 @@ The HTTP client card.
 - **Readable by the team.** No agent or session names, no local path of one machine, no shorthand of one conversation. The first lines answer what and why.
 - **One slice, one fresh context.** One behaviour at one agreed seam. A criterion that joins two checkable things with "and" is two criteria.
 - **The project's words.** Use the vocabulary of the knowledge bundle; where the item needs a word the bundle lacks, that is a gap to fix in the bundle, not a paragraph to put in the item.
-- **The no-op test.** Delete a sentence; if a fresh agent would act the same, the sentence was a no-op (`node_modules/@venizia/vulcan/base/skills/docs-writing/references/agent-documents.md`).
+- **The no-op test.** Delete a sentence; if a fresh agent would act the same, the sentence was a no-op (`node_modules/@venizia/vulcan/base/skills/vulz-docs/references/agent-documents.md`).
 
 ## The self-check
 

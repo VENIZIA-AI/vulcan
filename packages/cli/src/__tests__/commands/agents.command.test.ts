@@ -135,7 +135,7 @@ describe('vulcan agent remove', () => {
     expect(existsSync(join(root, '.cursor'))).toBe(false);
     expect(exclude({ root })).not.toContain('.cursor');
     expect(result.stderr, result.stderr).toContain('removed   .cursor/mcp.json');
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(true);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(true);
   });
 
   test("a file that also holds the user's servers keeps them: only the atlas key goes", () => {
@@ -187,10 +187,10 @@ describe('vulcan agent remove', () => {
     const root = synced({ agents: 'omp,codex' });
 
     agents({ root, args: ['remove', 'omp'] });
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(true);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(true);
 
     agents({ root, args: ['remove', 'codex'] });
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(false);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(false);
     expect(stored({ root })).toEqual([]);
   });
 
@@ -210,7 +210,7 @@ describe('vulcan agent remove', () => {
     agents({ root, args: ['remove', 'claude'] });
 
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(false);
-    expect(isLink({ path: join(root, '.claude/skills/docs-update') })).toBe(false);
+    expect(isLink({ path: join(root, '.claude/skills/vulz-docs') })).toBe(false);
     expect(existsSync(join(root, '.claude/vulcan-managed.json'))).toBe(false);
     expect(stored({ root })).toEqual(['omp']);
 

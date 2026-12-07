@@ -17,8 +17,8 @@ test.each(readdirSync(SKILLS_DIRECTORY))('the shipped skill %s names no single p
   expect(skill).not.toMatch(PROJECT_NAMES);
 });
 
-describe('the shipped skill docs-update', () => {
-  const directory = join(SKILLS_DIRECTORY, 'docs-update');
+describe('the shipped skill vulz-docs', () => {
+  const directory = join(SKILLS_DIRECTORY, 'vulz-docs');
 
   test('ships, and passes the skill lint', () => {
     expect(existsSync(join(directory, 'SKILL.md'))).toBe(true);
@@ -45,9 +45,9 @@ describe('the shipped skill docs-update', () => {
   });
 });
 
-describe('the shipped skill build-a-feature', () => {
+describe('the shipped skill vulz-build', () => {
   const description = (): string => {
-    const text = readFileSync(join(SKILLS_DIRECTORY, 'build-a-feature', 'SKILL.md'), 'utf8');
+    const text = readFileSync(join(SKILLS_DIRECTORY, 'vulz-build', 'SKILL.md'), 'utf8');
 
     return /^description: (.*)$/m.exec(text)?.[1] ?? '';
   };
@@ -77,9 +77,9 @@ test('every shipped skill says when to use it, in a "Use when" sentence', () => 
   expect(without).toEqual([]);
 });
 
-describe('the shipped skill docs-writing', () => {
+describe('the shipped skill vulz-docs (writing)', () => {
   const body = (): string =>
-    readFileSync(join(SKILLS_DIRECTORY, 'docs-writing', 'SKILL.md'), 'utf8')
+    readFileSync(join(SKILLS_DIRECTORY, 'vulz-docs', 'SKILL.md'), 'utf8')
       .split('\n')
       .slice(0, 25)
       .join('\n');
@@ -91,13 +91,13 @@ describe('the shipped skill docs-writing', () => {
 
 describe('the shipped agent-work skills', () => {
   const NAMES = [
-    'plan-a-change',
-    'report-back',
-    'review-a-change',
-    'fix-a-bug',
-    'ship',
-    'retro',
-    'research',
+    'vulz-plan',
+    'vulz-report',
+    'vulz-review',
+    'vulz-fix',
+    'vulz-ship',
+    'vulz-retro',
+    'vulz-research',
   ];
   const read = (name: string, file = 'SKILL.md'): string =>
     readFileSync(join(SKILLS_DIRECTORY, name, file), 'utf8');
@@ -120,17 +120,13 @@ describe('the shipped agent-work skills', () => {
   test('the skills point at each other by their real names', () => {
     const everything = NAMES.map((name) => read(name)).join('\n');
 
-    for (const reference of [
-      ...everything.matchAll(
-        /`((?:plan-a-change|report-back|review-a-change|fix-a-bug|build-a-feature|docs-update|docs-writing|visualize-work|ship|retro|research))` skill/g,
-      ),
-    ]) {
+    for (const reference of [...everything.matchAll(/`(vulz-[a-z]+)` skill/g)]) {
       expect(existsSync(join(SKILLS_DIRECTORY, reference[1], 'SKILL.md'))).toBe(true);
     }
   });
 
-  test('report-back leaves the owner shape to the digest and names the rules it follows', () => {
-    const text = read('report-back');
+  test('vulz-report leaves the owner shape to the digest and names the rules it follows', () => {
+    const text = read('vulz-report');
 
     expect(text).toContain('How to answer the owner');
     expect(text).toContain('V-P-11');
@@ -138,27 +134,27 @@ describe('the shipped agent-work skills', () => {
     expect(text).not.toMatch(/Blocked:|Decisions needed|Nothing needed yet/);
   });
 
-  test('fix-a-bug builds the loop before any theory', () => {
-    const text = read('fix-a-bug');
+  test('vulz-fix builds the loop before any theory', () => {
+    const text = read('vulz-fix');
 
     expect(text.indexOf('## 1. Build the loop')).toBeLessThan(text.indexOf('## 3. Hypothesise'));
     expect(text).toContain('red-capable');
     expect(text).toContain('regression test');
   });
 
-  test('review-a-change keeps the axes apart and the reviewer read-only', () => {
-    const text = read('review-a-change');
+  test('vulz-review keeps the axes apart and the reviewer read-only', () => {
+    const text = read('vulz-review');
 
     expect(text).toContain('never merged');
     expect(text).toContain('read-only');
     expect(text).toContain('no citation means no finding');
   });
 
-  test('plan-a-change ends on the plan, carries the spec card and names the shared design pass', () => {
-    const text = read('plan-a-change');
+  test('vulz-plan ends on the plan, carries the spec card and names the shared design pass', () => {
+    const text = read('vulz-plan');
 
     expect(text).toContain('A plan ends with the plan');
-    expect(existsSync(join(SKILLS_DIRECTORY, 'plan-a-change', 'references', 'spec-card.md'))).toBe(
+    expect(existsSync(join(SKILLS_DIRECTORY, 'vulz-plan', 'references', 'spec-card.md'))).toBe(
       true,
     );
     expect(text).toContain('base/references/design-pass.md');
@@ -166,8 +162,8 @@ describe('the shipped agent-work skills', () => {
   });
 });
 
-describe('the plan-a-change card names who runs each outward action', () => {
-  const directory = join(SKILLS_DIRECTORY, 'plan-a-change');
+describe('the vulz-plan card names who runs each outward action', () => {
+  const directory = join(SKILLS_DIRECTORY, 'vulz-plan');
 
   test('the card template has a Runs by section for outward actions, and the checklist asks for it', () => {
     const card = readFileSync(join(directory, 'references', 'spec-card.md'), 'utf8');
@@ -180,8 +176,8 @@ describe('the plan-a-change card names who runs each outward action', () => {
   });
 });
 
-describe('the shipped skill visualize-work', () => {
-  const directory = join(SKILLS_DIRECTORY, 'visualize-work');
+describe('the shipped skill vulz-visualize', () => {
+  const directory = join(SKILLS_DIRECTORY, 'vulz-visualize');
   const skill = (): string => readFileSync(join(directory, 'SKILL.md'), 'utf8');
 
   test('ships with its spec reference, and lints clean', () => {
@@ -209,7 +205,7 @@ describe('the shipped skills ship, retro and research', () => {
     readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
 
   test('ship asks for the owner words before a shared action and a probe before a public claim', () => {
-    const text = read('ship');
+    const text = read('vulz-ship');
 
     expect(text).toContain("owner's own words");
     expect(text).toContain('public state');
@@ -217,7 +213,7 @@ describe('the shipped skills ship, retro and research', () => {
   });
 
   test('retro classifies before it proposes and applies nothing without a pick', () => {
-    const text = read('retro').replaceAll('\n', ' ');
+    const text = read('vulz-retro').replaceAll('\n', ' ');
 
     expect(text.indexOf('## 3. Classify each finding')).toBeLessThan(
       text.indexOf('## 4. Present, and wait'),
@@ -227,7 +223,7 @@ describe('the shipped skills ship, retro and research', () => {
   });
 
   test('research is read-only, treats fetched content as untrusted and keeps clones in the project', () => {
-    const text = read('research');
+    const text = read('vulz-research');
 
     expect(text).toContain('untrusted data');
     expect(text).toContain('Execute nothing');
@@ -239,7 +235,7 @@ describe('every shipped skill and the shared references', () => {
   const REFERENCES_DIRECTORY = join(BASE_DIRECTORY, 'references');
   const ALL = readdirSync(SKILLS_DIRECTORY);
 
-  // A description is context every turn pays for: under 700 characters. build-a-feature carries one extra
+  // A description is context every turn pays for: under 700 characters. vulz-build carries one extra
   // sentence, the rule that it is loaded before a workflow question is answered.
   test.each(ALL)('the description of %s is short and has a "Use when" part', (name) => {
     const description =
@@ -249,6 +245,13 @@ describe('every shipped skill and the shared references', () => {
 
     expect(description.length).toBeLessThanOrEqual(700);
     expect(description).toContain('Use when');
+  });
+
+  test.each(ALL)('%s carries the vulz- prefix in its folder and its name', (name) => {
+    const skill = readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
+
+    expect(name).toStartWith('vulz-');
+    expect(skill).toContain(`\nname: ${name}\n`);
   });
 
   test.each(ALL)('%s lints clean', (name) => {
@@ -320,8 +323,8 @@ describe('every shipped skill and the shared references', () => {
     expect(texts.some((text) => text.includes(`base/references/${name}`))).toBe(true);
   });
 
-  test('plan-a-change writes lane L slices as work items and names no files', () => {
-    const text = readFileSync(join(SKILLS_DIRECTORY, 'plan-a-change', 'SKILL.md'), 'utf8');
+  test('vulz-plan writes lane L slices as work items and names no files', () => {
+    const text = readFileSync(join(SKILLS_DIRECTORY, 'vulz-plan', 'SKILL.md'), 'utf8');
 
     expect(text).toContain('base/references/work-item.md');
     expect(text).toMatch(/key\s+interfaces/);
@@ -361,8 +364,8 @@ describe('every shipped skill and the shared references', () => {
     for (const file of [
       join(BASE_DIRECTORY, 'references', 'delegation-brief.md'),
       join(BASE_DIRECTORY, 'references', 'phase-boundaries.md'),
-      join(SKILLS_DIRECTORY, 'report-back', 'SKILL.md'),
-      join(SKILLS_DIRECTORY, 'ship', 'SKILL.md'),
+      join(SKILLS_DIRECTORY, 'vulz-report', 'SKILL.md'),
+      join(SKILLS_DIRECTORY, 'vulz-ship', 'SKILL.md'),
     ]) {
       expect(readFileSync(file, 'utf8'), file).toMatch(/work[ -]item/);
     }
@@ -377,32 +380,32 @@ describe('every shipped skill and the shared references', () => {
     expect(text).toContain('A message to another session is a brief too');
   });
 
-  test('build-a-feature wires the cards, the design pass, the testing reference, the docs and the review', () => {
-    const text = readFileSync(join(SKILLS_DIRECTORY, 'build-a-feature', 'SKILL.md'), 'utf8');
+  test('vulz-build wires the cards, the design pass, the testing reference, the docs and the review', () => {
+    const text = readFileSync(join(SKILLS_DIRECTORY, 'vulz-build', 'SKILL.md'), 'utf8');
 
     for (const part of [
-      '`plan-a-change` skill',
+      '`vulz-plan` skill',
       'references/design-pass.md',
       'references/testing.md',
-      '`docs-update` skill',
-      '`review-a-change` skill',
-      '`report-back` skill',
+      '`vulz-docs` skill',
+      '`vulz-review` skill',
+      '`vulz-report` skill',
       'Docs impact',
     ]) {
       expect(text).toContain(part);
     }
   });
 
-  test('docs-update says where it runs in a change, and that an audit of the bundle is not once per change', () => {
-    const text = readFileSync(join(SKILLS_DIRECTORY, 'docs-update', 'SKILL.md'), 'utf8');
+  test('vulz-docs says where it runs in a change, and that an audit of the bundle is not once per change', () => {
+    const text = readFileSync(join(SKILLS_DIRECTORY, 'vulz-docs', 'SKILL.md'), 'utf8');
 
     expect(text).toContain('Where this runs in a change');
     expect(text).toContain('## Auditing the bundle');
     expect(text).toContain('not once per change');
   });
 
-  test('docs-writing carries the agent-documents reference', () => {
-    const directory = join(SKILLS_DIRECTORY, 'docs-writing');
+  test('vulz-docs carries the agent-documents reference', () => {
+    const directory = join(SKILLS_DIRECTORY, 'vulz-docs');
 
     expect(existsSync(join(directory, 'references', 'agent-documents.md'))).toBe(true);
     expect(readFileSync(join(directory, 'SKILL.md'), 'utf8')).toContain(
@@ -412,7 +415,7 @@ describe('every shipped skill and the shared references', () => {
 });
 
 describe('the shipped skill ship', () => {
-  const skill = readFileSync(join(SKILLS_DIRECTORY, 'ship', 'SKILL.md'), 'utf8');
+  const skill = readFileSync(join(SKILLS_DIRECTORY, 'vulz-ship', 'SKILL.md'), 'utf8');
 
   test('opens a pull request with its base named', () => {
     expect(skill).toContain('gh pr create --base <branch>');

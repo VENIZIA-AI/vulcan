@@ -166,7 +166,7 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts': "export default { project: { name: 'shop' } };\n",
-        '.agents/skills/research/SKILL.md': SKILL({ name: 'research' }),
+        '.agents/skills/vulz-research/SKILL.md': SKILL({ name: 'vulz-research' }),
       },
     });
     const result = await DoctorRunner.runChecks({ root });
@@ -175,7 +175,7 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
       .map((violation) => violation.message);
 
     expect(messages).toContain(
-      "'research' is a shipped skill - rename the project skill, for example to 'shop-research'",
+      "'vulz-research' is a shipped skill - rename the project skill, for example to 'shop-research'",
     );
   });
 });

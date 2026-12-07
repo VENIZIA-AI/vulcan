@@ -186,11 +186,11 @@ describe('skills in the instructions', () => {
   const acme = repositoryOf({ name: 'acme', packages: ['@acme/core'] });
   const skills = [
     {
-      name: 'build-a-feature',
+      name: 'vulz-build',
       trigger:
         'the user asks to build, add or implement something, asks how a feature would be built here, or asks which skill or workflow you follow for a feature',
     },
-    { name: 'docs-update', trigger: 'the user asks to update the wiki or the docs' },
+    { name: 'vulz-docs', trigger: 'the user asks to update the wiki or the docs' },
   ];
 
   test('one line per skill, name and trigger, after the second paragraph and before the status lines', () => {
@@ -200,8 +200,8 @@ describe('skills in the instructions', () => {
     expect(paragraphs[2]).toBe(
       [
         'Skills: a request matches one, load it before you answer. A workflow question counts.',
-        '- `build-a-feature`: the user asks to build, add or implement something, asks how a feature would be built here',
-        '- `docs-update`: the user asks to update the wiki or the docs',
+        '- `vulz-build`: the user asks to build, add or implement something, asks how a feature would be built here',
+        '- `vulz-docs`: the user asks to update the wiki or the docs',
       ].join('\n'),
     );
     expect(paragraphs[3]).toContain('Atlas serves 1 source(s)');
@@ -209,9 +209,9 @@ describe('skills in the instructions', () => {
 
   test('a long trigger is cut at a comma or a word, never mid-word, at 110 characters', () => {
     const text = ServerGuidance.instructionsOf({ sources: [acme], unavailable: [], skills });
-    const line = text.split('\n').find((row) => row.startsWith('- `build-a-feature`')) ?? '';
+    const line = text.split('\n').find((row) => row.startsWith('- `vulz-build`')) ?? '';
 
-    expect(line.length).toBeLessThanOrEqual('- `build-a-feature`: '.length + 110);
+    expect(line.length).toBeLessThanOrEqual('- `vulz-build`: '.length + 110);
     expect(line.endsWith(',')).toBe(false);
   });
 
@@ -234,7 +234,7 @@ describe('skills in the instructions', () => {
     const four4 = [
       ...skills,
       {
-        name: 'docs-writing',
+        name: 'writing-docs',
         trigger:
           'you write or edit anything a human will read - wiki pages, READMEs, changelogs, references',
       },
