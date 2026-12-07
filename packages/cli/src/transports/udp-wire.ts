@@ -13,15 +13,15 @@ export interface IUdpData {
 /** The bytes of the udp protocol as a client writes and reads them; integers are big-endian. */
 export class UdpWire {
   static hello0(opts: { random: Buffer }): Buffer {
-    assert(opts.random.length === UdpConstants.RANDOM_BYTES);
+    assert(opts.random.length === UdpConstants.RANDOM_BYTES, 'the client random is 16 bytes');
 
     return UdpWire.padded({ type: UdpMessageTypes.HELLO0, parts: [opts.random] });
   }
 
   static hello(opts: { cookie: Buffer; ephemeral: Buffer; random: Buffer }): Buffer {
-    assert(opts.cookie.length === UdpConstants.COOKIE_BYTES);
-    assert(opts.ephemeral.length === UdpConstants.PUBLIC_KEY_BYTES);
-    assert(opts.random.length === UdpConstants.RANDOM_BYTES);
+    assert(opts.cookie.length === UdpConstants.COOKIE_BYTES, 'the cookie is 32 bytes');
+    assert(opts.ephemeral.length === UdpConstants.PUBLIC_KEY_BYTES, 'a public key is 32 bytes');
+    assert(opts.random.length === UdpConstants.RANDOM_BYTES, 'the client random is 16 bytes');
 
     return UdpWire.padded({
       type: UdpMessageTypes.HELLO,
@@ -65,8 +65,11 @@ export class UdpWire {
   }
 
   static header(opts: { sessionId: Buffer; counter: number }): Buffer {
-    assert(opts.sessionId.length === UdpConstants.SESSION_ID_BYTES);
-    assert(opts.counter >= 0 && opts.counter < UdpConstants.COUNTER_LIMIT);
+    assert(opts.sessionId.length === UdpConstants.SESSION_ID_BYTES, 'a session id is 8 bytes');
+    assert(
+      opts.counter >= 0 && opts.counter < UdpConstants.COUNTER_LIMIT,
+      'a counter is below 2^32: the key is retired before it',
+    );
 
     const header = Buffer.alloc(UdpConstants.HEADER_BYTES);
 

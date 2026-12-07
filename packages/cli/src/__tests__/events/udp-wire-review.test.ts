@@ -273,6 +273,59 @@ describe('what a server remembers of a long event', () => {
   });
 });
 
+describe('what the memory of a server is bounded by', () => {
+  test('the answer of a part batch goes once the number is 64 behind', () => {
+    const server = new UdpServerModel();
+
+    server.receive({ batch: 1, unit: { part: part(1, 2) } });
+    server.reassembly.drop();
+    server.receive({ batch: 2, unit: { part: part(2, 2) } });
+
+    for (let batch = 3; batch <= 70; batch++) {
+      server.receive({ batch, unit: { events: [{ seq: batch, event: {} }] } });
+    }
+
+    expect(server.receive({ batch: 2, unit: { part: part(2, 2) } })?.rejected).toEqual([]);
+  });
+
+  test('a refusal of a whole long event is kept for the last 16', () => {
+    const server = new UdpServerModel(() => 'scope');
+
+    for (let at = 0; at < 17; at++) {
+      const changes = { id: `event-${100 + at}`, seq: at + 1 };
+
+      receive(server, [
+        [2 * at + 1, part(1, 2, changes)],
+        [2 * at + 2, part(2, 2, changes)],
+      ]);
+    }
+
+    const late = (at: number) =>
+      server.receive({
+        batch: 40 + at,
+        unit: { part: part(1, 2, { id: `event-${100 + at}`, seq: at + 1 }) },
+      })?.rejected;
+
+    expect(late(1)).toEqual([{ seq: 2, reason: 'scope' }]);
+    expect(late(0)).toEqual([]);
+  });
+});
+
+test.each([
+  ['a project of 20 letters', { project: 'A'.repeat(20) }],
+  ['an id of 4 characters', { id: 'abcd' }],
+  ['no project', { project: undefined }],
+])('a short event with %s is a bad event too', (_, changes) => {
+  const event = { id: 'event-01', project: 'ACME', ...changes };
+  const { units, dead } = UdpPacker.pack({
+    rows: [{ seq: 1, line: JSON.stringify(event) }],
+    origin: ORIGIN,
+  });
+
+  expect(units).toEqual([]);
+  expect(dead.map((one) => one.reason)).toEqual(['bad_event']);
+});
+
 test('parts are cut from the event as it would go whole, not from the stored line', () => {
   const event = { id: 'event-01', project: 'ACME', summary: 'x'.repeat(2000) };
   const { units } = UdpPacker.pack({

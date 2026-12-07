@@ -246,6 +246,13 @@ export class UdpServerModel {
           this.stored.set(unit.part.seq, this.reassembly.line ?? '');
         } else {
           this.outcomes.set(UdpReassembly.keyOf(unit.part), reason);
+
+          const [oldest] = this.outcomes.keys();
+
+          if (this.outcomes.size > 16 && oldest !== undefined) {
+            this.outcomes.delete(oldest);
+          }
+
           rejected.push({ seq: unit.part.seq, reason });
         }
 
@@ -275,6 +282,13 @@ export class UdpServerModel {
 
     while (this.counted.has(this.base + 1)) {
       this.base += 1;
+    }
+
+    // Only a number among the last 64 can be asked for again.
+    for (const batch of this.refusals.keys()) {
+      if (batch <= this.base - 64) {
+        this.refusals.delete(batch);
+      }
     }
   }
 
