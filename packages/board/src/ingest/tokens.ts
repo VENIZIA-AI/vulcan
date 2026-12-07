@@ -1,6 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { getError } from '@venizia/ignis-helpers/core';
+import { ProjectKey } from '@venizia/vulcan/ingest';
 import { IngestConstants } from './constants.ts';
 import type { IIngestGrant, IIngestToken } from './types.ts';
 
@@ -24,7 +25,7 @@ export class IngestTokens {
     if (
       projects.length === 0 ||
       new Set(projects).size !== projects.length ||
-      !projects.every((key) => IngestConstants.PROJECT_KEY.test(key))
+      !projects.every((key) => ProjectKey.PATTERN.test(key))
     ) {
       throw getError({
         message: 'a token takes one project key or more, each once: 2 to 8 of A-Z and 0-9',
@@ -77,7 +78,10 @@ export class IngestTokens {
     return row === null ? undefined : IngestTokens.grantOf({ row });
   }
 
-  /** Binds an unbound token to `origin`; `true` when it is bound to that one. */
+  /**
+   * Binds an unbound token to `origin`; `true` when it is bound to that one. It takes the write lock even when nothing changes, so a
+   * caller asks only when `find` gave no `origin`, and compares that one otherwise.
+   */
   static bind(opts: { db: Database; id: string; origin: string }): boolean {
     return (
       opts.db

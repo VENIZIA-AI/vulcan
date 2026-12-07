@@ -22,7 +22,13 @@ export class IngestBatches {
     const { db } = this.opts;
     const { grant, origin, entries, now } = opts;
 
-    if (!IngestTokens.bind({ db, id: grant.id, origin })) {
+    // The write of a bind happens once per token.
+    const isOwn =
+      grant.origin === undefined
+        ? IngestTokens.bind({ db, id: grant.id, origin })
+        : grant.origin === origin;
+
+    if (!isOwn) {
       return { status: IngestStatuses.FORBIDDEN };
     }
 

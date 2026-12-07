@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
 import {
   createProject,
   removeProjects,
@@ -34,7 +35,7 @@ const line = (over: Record<string, unknown> = {}): string => {
 };
 
 const server = () => {
-  const store = IngestDatabase.open({ folder: createProject({ files: {} }) });
+  const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const batches = new IngestBatches({ db });
   const tokens = new Map<string, string>();
@@ -253,7 +254,7 @@ describe('an alias line', () => {
 
 describe('the quota of a token', () => {
   test('stops it for the day, and it starts again the next', () => {
-    const store = IngestDatabase.open({ folder: createProject({ files: {} }) });
+    const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
     const db = store.database();
     const first = line();
     const batches = new IngestBatches({ db, quotaBytes: Buffer.byteLength(first) + 10 });

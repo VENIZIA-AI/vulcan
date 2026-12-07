@@ -16,7 +16,7 @@ afterAll(removeProjects);
 
 /** The client's flow calls, answered by the numbers of a real server database. */
 const answering = () => {
-  const store = IngestDatabase.open({ folder: createProject({ files: {} }) });
+  const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const answers: unknown[] = [];
 

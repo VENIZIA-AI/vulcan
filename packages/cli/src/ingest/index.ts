@@ -7,6 +7,7 @@ export type { IEvent } from '../events/common/index.ts';
 export { FlowAliases } from '../events/flow-aliases.ts';
 export { EventLog } from '../events/log.ts';
 export { ShipRejectReasons } from '../transports/constants.ts';
+export { ProjectKey } from '../events/project-key.ts';
 export * from './constants.ts';
 export type * from './types.ts';
 export { UdpAdmission } from './udp-admission.ts';

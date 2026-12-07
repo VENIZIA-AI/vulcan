@@ -54,7 +54,11 @@ describe('the ingest step of the schema', () => {
       'INSERT INTO ingest_moved (project, origin, from_num, to_num) VALUES (?, ?, ?, ?)',
     );
 
+    expect(() => moved.run('ACME', 'b', 1, 2)).toThrow('FOREIGN KEY');
+
     own.run('ACME', 1, 'a');
+    own.run('ACME', 2, 'b');
+    own.run('ACME', 3, 'b');
     moved.run('ACME', 'b', 1, 2);
 
     expect(() => own.run('ACME', 1, 'b')).toThrow('UNIQUE');

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createProject,
@@ -8,7 +8,7 @@ import {
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 
-const folder = (): string => createProject({ files: {} });
+const folder = (): string => join(createProject({ files: {} }), 'data');
 
 afterAll(removeProjects);
 
@@ -37,6 +37,36 @@ describe('the database of a server', () => {
     mkdirSync(local, { recursive: true });
 
     expect(() => IngestDatabase.open({ folder: local })).toThrow('.agents/local');
+  });
+});
+
+describe('the data folder', () => {
+  test('is made for its owner alone, and one others can read is refused', () => {
+    const made = folder();
+
+    IngestDatabase.open({ folder: made }).close();
+
+    expect(statSync(made).mode & 0o777).toBe(0o700);
+
+    chmodSync(made, 0o750);
+
+    expect(() => IngestDatabase.open({ folder: made })).toThrow('chmod 700');
+  });
+});
+
+describe('a number a stored line names', () => {
+  test('is kept inside the transaction of the caller', () => {
+    const { db, allocate } = server();
+
+    db.transaction(() => {
+      IngestNumbers.keep({ db, project: KEY, origin: A, number: 7, isClaim: true });
+      IngestNumbers.keep({ db, project: KEY, origin: B, number: 7, isClaim: true });
+    }).immediate();
+
+    expect(db.query('SELECT num, origin FROM ingest_number').all()).toEqual([
+      { num: 7, origin: A },
+    ]);
+    expect(allocate(B, 'VULZ-ACME-TAAAAAAAA').id).toBe(id(8));
   });
 });
 
@@ -115,19 +145,26 @@ describe('register', () => {
 
     register(A, [999_999_999]);
 
+    const counter = () => db.query('SELECT next FROM flow_counter').all();
+    const before = counter();
+
     expect(() => register(B, [1, 999_999_999])).toThrow('999999999');
     expect(db.query('SELECT count(*) AS n FROM ingest_number').get()).toEqual({ n: 1 });
+    expect(db.query('SELECT count(*) AS n FROM ingest_moved').get()).toEqual({ n: 0 });
+    expect(IngestNumbers.isRegistered({ db, project: KEY, origin: B })).toBe(false);
+    expect(counter()).toEqual(before);
   });
 
-  test('as many numbers as one body holds are one transaction', () => {
+  test('the numbers a body of 1 MiB holds are one transaction', () => {
     const { register } = server();
-    const numbers = Array.from({ length: 20_000 }, (_, index) => index + 1);
+    const numbers = Array.from({ length: 104_000 }, (_, index) => 100_000_000 + index);
 
+    expect(JSON.stringify(numbers).length).toBeGreaterThan(1_000_000);
     register(A, numbers);
 
     const moved = register(B, numbers);
 
-    expect(moved.aliased).toHaveLength(20_000);
-    expect(moved.aliased[0]).toEqual({ from: id(1), to: id(20_001) });
-  });
+    expect(moved.aliased).toHaveLength(104_000);
+    expect(moved.aliased[0]).toEqual({ from: id(100_000_000), to: id(100_104_000) });
+  }, 60_000);
 });

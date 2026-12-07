@@ -211,7 +211,8 @@ export class EventStoreConstants {
      CREATE TABLE ingest_number (project TEXT NOT NULL, num INTEGER NOT NULL CHECK (num >= 1), origin TEXT NOT NULL,
        PRIMARY KEY (project, num)) STRICT;
      CREATE TABLE ingest_moved (project TEXT NOT NULL, origin TEXT NOT NULL, from_num INTEGER NOT NULL,
-       to_num INTEGER NOT NULL, PRIMARY KEY (project, origin, from_num)) STRICT;
+       to_num INTEGER NOT NULL, PRIMARY KEY (project, origin, from_num),
+       FOREIGN KEY (project, to_num) REFERENCES ingest_number (project, num)) STRICT;
      CREATE INDEX ingest_moved_pair ON ingest_moved (project, from_num, to_num);
      CREATE TABLE ingest_copy (project TEXT NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (project, origin)) STRICT;`,
   ];
