@@ -289,4 +289,18 @@ describe('the hook stays light', () => {
     expect(packages.has('@venizia/vulcan-atlas')).toBe(false);
     expect(packages.has('zod')).toBe(false);
   });
+
+  test('the allocator of flow numbers is loaded by a dynamic import only', () => {
+    for (const entry of [
+      join(SRC, 'commands', 'event.command.ts'),
+      join(SRC, 'events', 'hook.ts'),
+      join(SRC, 'events', 'flow-placement.ts'),
+    ]) {
+      const { files } = reached({ entry, isStaticOnly: true });
+      const loaded = [...files].map((file) => file.slice(SRC.length + 1));
+
+      expect(loaded).not.toContain('transports/allocator.ts');
+      expect(loaded).not.toContain('transports/senders.ts');
+    }
+  });
 });

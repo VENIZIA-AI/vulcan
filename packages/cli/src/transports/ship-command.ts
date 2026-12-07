@@ -105,7 +105,7 @@ export class ShipCommand {
       root,
       name,
       ...built,
-      afterSent: () => FlowAllocator.resolve({ root, key }),
+      afterSent: () => FlowAllocator.resolve({ root, key, entry: built.entry }),
     });
 
     return code;

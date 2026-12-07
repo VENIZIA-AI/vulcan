@@ -208,14 +208,21 @@ export class AliasStore {
       .map((row) => row.num);
   }
 
-  /** The temporary ids with no number yet, the oldest first. */
+  /** The temporary ids still to be numbered, the oldest first; one that `stick` marked is not among them. */
   static temps(opts: { db: Database; project: string; limit: number }): string[] {
     return opts.db
-      .query<{ id: string }, [string, number]>(
-        'SELECT id FROM flow WHERE project = ? AND is_temp = 1 ORDER BY rowid LIMIT ?',
+      .query<{ id: string }, [string, string, number]>(
+        'SELECT id FROM flow WHERE project = ? AND is_temp = 1 AND NOT EXISTS (SELECT 1 FROM meta WHERE key = ? || flow.id) ORDER BY rowid LIMIT ?',
       )
-      .all(opts.project, opts.limit)
+      .all(opts.project, EventStoreConstants.STUCK_KEY, opts.limit)
       .map((row) => row.id);
+  }
+
+  /** Marks a temporary id the server gives a number already used here: it would give the same one again, so it is not asked. */
+  static stick(opts: { db: Database; temp: string; to: string }): void {
+    opts.db
+      .prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING')
+      .run(`${EventStoreConstants.STUCK_KEY}${opts.temp}`, opts.to);
   }
 
   private static isUsed(opts: {

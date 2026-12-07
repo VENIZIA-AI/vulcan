@@ -109,8 +109,10 @@ export class UdpFamilies extends ConstClass {
 
 /** The calls to the allocating server. */
 export class AllocatorConstants {
-  /** How long `vulcan flow` waits for a number, and how long one call of the shipper may take. */
+  /** How long `vulcan flow` waits for a number, and how long one call may take. */
   static readonly BUDGET_MS = 2000;
+  /** How long one resolve pass of the shipper may take in all: below its heartbeat. */
+  static readonly PASS_MS = 4000;
   /** How many temporary ids one batch of the shipper resolves. */
   static readonly RESOLVE = 5;
   /** Joined to the entry's `url`. */

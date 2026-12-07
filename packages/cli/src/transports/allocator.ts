@@ -18,6 +18,7 @@ import { AllocatorConstants, TransportTypes } from './constants.ts';
 import { HttpSender } from './http-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipOutbox } from './outbox.ts';
+import type { IResolvedTransport } from './resolver.ts';
 import { TransportSenders } from './senders.ts';
 
 export interface IAllocateOptions {
@@ -25,6 +26,8 @@ export interface IAllocateOptions {
   key: string;
   /** A test replaces the network. */
   fetcher?: IHttpSenderOptions['fetcher'];
+  /** The allocating entry, when the caller has resolved it already. */
+  entry?: IResolvedTransport;
 }
 
 /** The allocating entry of this machine, ready to call; `sender` is absent when it must not be called. */
@@ -79,7 +82,7 @@ export class FlowAllocator {
 
     if (given !== undefined) {
       server.reason = `it gave ${given}, which is already a flow here`;
-      FlowAllocator.noteOnce({ root, key, store, text: `${server.name}: ${server.reason}` });
+      FlowAllocator.stick({ root, key, store, server, temp, to: given });
     }
 
     store.flowTemp({ project: key, id: temp });
@@ -87,30 +90,40 @@ export class FlowAllocator {
     return { id: temp, note: `a temporary id until ${server.name} numbers it (${server.reason})` };
   }
 
-  /** Gives the temporary ids their numbers, a few at a time; stops at the first call that fails. */
+  /**
+   * Gives the temporary ids their numbers, a few at a time, and registers first when that never succeeded. The whole pass has one
+   * budget, shorter than the shipper's heartbeat, and stops at the first call that fails.
+   */
   static async resolve(opts: IAllocateOptions): Promise<void> {
     const { root, key } = opts;
+
+    using store = EventStore.open({ root });
+
+    const db = store.database();
+    const temps = AliasStore.temps({ db, project: key, limit: AllocatorConstants.RESOLVE });
+    const held = FlowAllocator.meta({ db, key: EventStoreConstants.REGISTERED_KEY });
+
+    // After most batches there is nothing to do, and then no config or secret is read.
+    if (temps.length === 0 && held !== undefined) {
+      return;
+    }
+
     const server = await FlowAllocator.open(opts);
 
     if (server?.sender === undefined) {
       return;
     }
 
-    using store = EventStore.open({ root });
-
-    const db = store.database();
-    const deadline = (): number => Date.now() + AllocatorConstants.BUDGET_MS;
-
-    const first = { root, key, store, server, deadline: deadline() };
-    const isKnown = await FlowAllocator.ensureRegistered(first);
+    const deadline = Date.now() + AllocatorConstants.PASS_MS;
+    const isKnown = await FlowAllocator.ensureRegistered({ root, key, store, server, deadline });
 
     if (!isKnown) {
       return;
     }
 
-    for (const temp of AliasStore.temps({ db, project: key, limit: AllocatorConstants.RESOLVE })) {
+    for (const temp of temps) {
       // oxlint-disable-next-line no-await-in-loop -- one call at a time: a failure stops the rest
-      const to = await FlowAllocator.ask({ root, key, store, server, temp, deadline: deadline() });
+      const to = await FlowAllocator.ask({ root, key, store, server, temp, deadline });
 
       if (to === undefined) {
         return;
@@ -124,21 +137,42 @@ export class FlowAllocator {
       });
 
       if (outcome === AliasOutcomes.TAKEN) {
-        FlowAllocator.noteOnce({
-          root,
-          key,
-          store,
-          text: `${server.name} gave ${to} to ${temp}, but ${to} is already a flow here: ${temp} keeps its id`,
-        });
+        FlowAllocator.stick({ root, key, store, server, temp, to });
       } else {
         FlowId.claim({ root, key, number: FlowId.numberOf({ id: to }) });
       }
     }
   }
 
+  private static stick(opts: {
+    root: string;
+    key: string;
+    store: EventStore;
+    server: IServer;
+    temp: string;
+    to: string;
+  }): void {
+    const { temp, to, server } = opts;
+
+    AliasStore.stick({ db: opts.store.database(), temp, to });
+    FlowAllocator.note({
+      ...opts,
+      text: `${server.name} gave ${to} to ${temp}, but ${to} is already a flow here: ${temp} keeps its id`,
+    });
+  }
+
+  private static async allocating(opts: IAllocateOptions): Promise<IResolvedTransport | undefined> {
+    if (opts.entry !== undefined) {
+      return opts.entry;
+    }
+
+    const entries = await TransportSenders.entries(opts);
+
+    return entries.find((one) => one.isAllocator && one.isActive);
+  }
+
   private static async open(opts: IAllocateOptions): Promise<IServer | undefined> {
-    const entries = await TransportSenders.entries({ root: opts.root });
-    const entry = entries.find((one) => one.isAllocator && one.isActive);
+    const entry = await FlowAllocator.allocating(opts);
 
     if (entry === undefined || !entry.tracked.use || entry.tracked.type !== TransportTypes.HTTP) {
       return undefined;
@@ -392,7 +426,11 @@ export class FlowAllocator {
 
     url.pathname = `${url.pathname.replace(/\/+$/, '')}${opts.path}`;
 
-    return server.sender.call({ url: url.href, body: opts.body, timeoutMs: left });
+    return server.sender.call({
+      url: url.href,
+      body: opts.body,
+      timeoutMs: Math.min(left, AllocatorConstants.BUDGET_MS),
+    });
   }
 
   private static noteOnce(opts: {

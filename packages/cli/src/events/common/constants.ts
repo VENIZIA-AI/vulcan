@@ -115,7 +115,10 @@ export class EventStoreConstants {
     "DELETE FROM meta WHERE key IN ('flows_registered_for', 'flows_registering')";
 
   /** `meta` key of the last refusal of the allocating server that was noted, so it is noted once. */
-  static readonly ALLOCATE_NOTED_KEY = 'allocate_noted';  /**
+  static readonly ALLOCATE_NOTED_KEY = 'allocate_noted';
+  /** `meta` key prefix, followed by a temporary id that stays one. */
+  static readonly STUCK_KEY = 'allocate_stuck:';
+  /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
    * user's file holds that table. The event is stored whole as one JSON line, its time in one written form, and every
