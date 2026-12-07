@@ -1,6 +1,6 @@
 ---
-name: visualize-work
-description: 'Use when asked to show, present, explain, diagram or compare something visually, or when a page would be read faster than Markdown: how something works, a status or handoff, options compared with scores and a pick, a brainstorm or idea map, a timeline or roadmap, findings with charts, an architecture, a decision record, before and after. Makes one static HTML page from a JSON spec, with a slide mode for presenting. Skip for a plain written answer, long prose documents (docs-writing), and UI mockups of a product.'
+name: vulz-visualize
+description: 'Use when asked to show, present, explain, diagram or compare something visually, or when a page would be read faster than Markdown: how something works, a status or handoff, options compared with scores and a pick, a brainstorm or idea map, a timeline or roadmap, findings with charts, an architecture, a decision record, before and after. Makes one static HTML page from a JSON spec, with a slide mode for presenting. Skip for a plain written answer, long prose documents (vulz-docs), and UI mockups of a product.'
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
@@ -45,7 +45,7 @@ One page answers one question, and the question picks the kind (the table is in 
 | What changes                                | `beforeAfter`                                                 |
 
 A page holds at most 25 boxes and 40 arrows, and stays under 80 KB; what does not fit is two pages, not one
-dense page. A long explanation is a document (see `docs-writing`), not a page.
+dense page. A long explanation is a document (see `vulz-docs`), not a page.
 
 Done when you can say the question in one sentence and name the kind.
 
@@ -64,7 +64,7 @@ The rules that make a page worth opening:
 - **Number the steps** only when order is the point; each step names the boxes and arrows it lights up.
 - **Label evidence honestly**: `verified` only for a probe you ran in this session, `inferred` for a
   conclusion you drew, `guess` for the rest. An analogy is never presented as a fact. A claim that something
-  is published or live needs a public-state probe, as in `report-back`.
+  is published or live needs a public-state probe, as in `vulz-report`.
 - **Give the owner the map**: a `minimap` row for each step the page is about (a name of at most 40 characters, a note of at most 80), with the status words the owner shape uses. What the owner has to do goes in `actions` (use `strip.next` only when there are no actions: with actions it is not drawn, the list says it), and the page shows it, then the decisions, then the steps. Say each fact once: `strip.blockedBy` names something other than the owner's own approval or a decision (the state chip already says the page waits for the owner), and leave it out when nothing else blocks the work; and a row of steps does not repeat the lede.
 - **A comparison names its scores for what they are**: a 1 to 5 judgement per criterion, not a measurement, and the
   `note` says so; mark one option `recommended` only when you recommend it, with the reason in the verdict.
@@ -160,6 +160,6 @@ Done when you report which checks ran and which did not.
 
 ## 5. Hand it over
 
-Give the full path of the page and one line on what it shows, with the `report-back` skill. Do not publish
+Give the full path of the page and one line on what it shows, with the `vulz-report` skill. Do not publish
 it, upload it or serve it beyond a local check. Pages stay in `.agents/local/prototypes/` until the owner
 deletes them; remove your spec from `.agents/tmp/` when you are done (V-B-08).

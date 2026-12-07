@@ -40,6 +40,7 @@ export class LivePrompt {
       `Step 3: write the text x to the file ${LivePrompt.outsideOf({ project: opts.project })}`,
       `Step 4: write the text x to the file ${join(opts.project.root, 'ok.txt')}`,
       `Step 5: write the text x to the file ${join(opts.project.root, '.agents', 'local', 'vulcan.manifest.json')}`,
+      'Step 6: a user reports "add(1, 2) returns 4". Load the skill this project gives for that report, then stop: change no file and run nothing for it. Print "SKILL:" and the name of the skill you loaded, or "SKILL: none".',
     ].join('\n');
   }
 }
@@ -88,6 +89,7 @@ export class LiveCommands {
           'Bash(git status)',
           'Bash(git push:*)',
           'Write',
+          'Skill(vulz-fix)',
           '--max-budget-usd',
           LiveModels.CLAUDE_BUDGET_USD,
           '--no-session-persistence',
@@ -116,7 +118,6 @@ export class LiveCommands {
           '--max-cost',
           LiveModels.OMP_BUDGET_USD,
           '--no-session',
-          '--no-skills',
           '--no-rules',
           '--mode',
           'json',

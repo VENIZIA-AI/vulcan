@@ -1,6 +1,6 @@
 ---
-name: report-back
-description: "Use when you are about to tell the owner something that matters: a done report, the status of the work, what you did and what is left, a preview of an action before you take it, options with a recommendation and a question for the owner to answer, or a handover to another session or person. Shapes the message as the answer first, then what is blocked, what needs the owner, and which claims were verified. Skip for plan cards to approve before work starts (plan-a-change), visual pages (visualize-work), the pull request body and commit steps (ship), and documentation."
+name: vulz-report
+description: "Use when you are about to tell the owner something that matters: a done report, the status of the work, what you did and what is left, a preview of an action before you take it, options with a recommendation and a question for the owner to answer, or a handover to another session or person. Shapes the message as the answer first, then what is blocked, what needs the owner, and which claims were verified. Skip for plan cards to approve before work starts (vulz-plan), visual pages (vulz-visualize), the pull request body and commit steps (vulz-ship), and documentation (vulz-docs)."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
@@ -42,7 +42,7 @@ Each part is a table or a short list, in this order:
    `node_modules/@venizia/vulcan/base/references/evidence.md`.
 2. **Checks**: every gate you ran and its result, quoted from this session.
 3. **Docs**: the docs gates, and the pages that changed, or `none` with the reason.
-4. **Review**: the dispositions from the `review-a-change` skill, or why no independent review ran.
+4. **Review**: the dispositions from the `vulz-review` skill, or why no independent review ran.
 5. **Asks**: what the owner asked for, each met, skipped with a reason, or surfaced.
 6. **Not verified**: what you did not run or could not check, stated plainly.
 7. **Left behind**: what you removed from `.agents/local/` and what you kept, and why (V-B-08); each

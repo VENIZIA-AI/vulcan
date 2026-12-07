@@ -242,7 +242,7 @@ describe('doctor', () => {
     const root = createSyncedProject({
       files: {
         ...CONFORMANT,
-        '.agents/skills/research/SKILL.md': '---\nname: research\n---\n',
+        '.agents/skills/vulz-research/SKILL.md': '---\nname: vulz-research\n---\n',
       },
     });
 

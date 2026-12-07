@@ -10,6 +10,28 @@ export class GeneratedBlock {
   }
 
   /**
+   * The block with every marker inside its own two escaped (`&lt;!-- vulcan:`): text from a config or a
+   * skill description that names a marker would otherwise move where a block seems to start or end.
+   */
+  private static neutralised(opts: {
+    block: string;
+    startPrefix: string;
+    endMarker: string;
+  }): string {
+    const end = opts.block.lastIndexOf(opts.endMarker);
+
+    if (!opts.block.startsWith(opts.startPrefix) || end === -1) {
+      return opts.block;
+    }
+
+    const inner = opts.block
+      .slice(opts.startPrefix.length, end)
+      .replaceAll('<!-- vulcan:', '&lt;!-- vulcan:');
+
+    return `${opts.startPrefix}${inner}${opts.block.slice(end)}`;
+  }
+
+  /**
    * Puts the block into AGENTS.md: rewritten between its markers when it is there, else inserted
    * before the section that follows "Must read first", else appended. Text outside is never touched.
    */
@@ -19,14 +41,15 @@ export class GeneratedBlock {
   } {
     const startPrefix = `<!-- vulcan:${opts.name}:start`;
     const endMarker = `<!-- vulcan:${opts.name}:end -->`;
+    const block = GeneratedBlock.neutralised({ block: opts.block, startPrefix, endMarker });
     const start = opts.text.indexOf(startPrefix);
     const end = opts.text.indexOf(endMarker);
     let text: string;
 
     if (opts.text === '') {
-      text = opts.block;
+      text = block;
     } else if (start !== -1 && end > start) {
-      text = `${opts.text.slice(0, start)}${opts.block.trimEnd()}${opts.text.slice(end + endMarker.length)}`;
+      text = `${opts.text.slice(0, start)}${block.trimEnd()}${opts.text.slice(end + endMarker.length)}`;
     } else {
       const heading = opts.text.indexOf(MUST_READ);
       // The section that follows, or another generated block, whichever comes first.
@@ -39,11 +62,11 @@ export class GeneratedBlock {
       const next = nexts.length === 0 ? -1 : Math.min(...nexts);
 
       if (next === -1) {
-        text = `${opts.text}${opts.text.endsWith('\n') ? '' : '\n'}\n${opts.block}`;
+        text = `${opts.text}${opts.text.endsWith('\n') ? '' : '\n'}\n${block}`;
       } else {
         const at = next + 1;
 
-        text = `${opts.text.slice(0, at)}${opts.block}\n${opts.text.slice(at)}`;
+        text = `${opts.text.slice(0, at)}${block}\n${opts.text.slice(at)}`;
       }
     }
 

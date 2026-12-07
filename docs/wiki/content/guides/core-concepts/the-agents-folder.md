@@ -16,7 +16,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
 ├── atlas.manifest.json       tracked   publishing repository only; read by atlas and the wiki build
 ├── vulcan.manifest.json      tracked   publishing repository only; a temporary copy for older atlas
 ├── plans/                    ignored   plans an agent saved for you
-├── specs/                    tracked   lane-L cards from plan-a-change (optional)
+├── specs/                    tracked   lane-L cards from vulz-plan (optional)
 ├── tmp/                      ignored   default scratch folder
 └── local/                    ignored   what an agent creates while it works
     ├── tmp/                            scratch folder of earlier releases
@@ -35,7 +35,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
     └── auto-clean.json                 when the automatic clean last ran, and what it removed
 ```
 
-`plans/` is ignored by init, but nothing creates it: not init, not any command. `specs/` is the default folder where plan-a-change writes lane-L cards. It is not created and not ignored, so cards are tracked unless the project adds it to `.gitignore`.
+`plans/` is ignored by init, but nothing creates it: not init, not any command. `specs/` is the default folder where vulz-plan writes lane-L cards. It is not created and not ignored, so cards are tracked unless the project adds it to `.gitignore`.
 
 `vulcan project init` puts `.agents/plans`, `.agents/local/`, `.agents/tmp/`, `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, and the secret patterns (`**/.env`, `**/.env.*`, with `!**/.env.example` kept) in `.gitignore`. When `.gitignore` already has a `.env` rule, init skips the secret patterns.
 

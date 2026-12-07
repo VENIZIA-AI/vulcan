@@ -11,7 +11,7 @@ You write configuration and rules. VULCAN generates agent adapters and the manif
 |---|---|---|---|
 | `.configs/vulcan.config.mts`, `.configs/vulcan/` | You (scaffolded by `vulcan project init`) | Yes | `vulcan project sync`, `vulcan project doctor` |
 | `node_modules/@venizia/vulcan/base/` | Package manager (`@venizia/vulcan`) | No | `vulcan project sync`, `vulcan project doctor`, make, your coding agents |
-| `AGENTS.md` | You (`init` scaffolds it); `vulcan project sync` writes its Atlas and rules blocks and may refresh a contents list | Yes | Every coding agent (Claude Code through `CLAUDE.md`) |
+| `AGENTS.md` | You (`init` scaffolds it); `vulcan project sync` writes its three blocks and may refresh a contents list | Yes | Every coding agent (Claude Code through `CLAUDE.md`) |
 | `.agents/rules.md` | You (scaffolded by `vulcan project init`) | Yes | Your coding agents, `vulcan project doctor` |
 | `.agents/knowledge/` | You and okf tools (`init` scaffolds `index.md`) | Yes | Claude Code, okf, atlas |
 | `.agents/skills/` | You; `vulcan project sync` (adds shipped-skill symlinks for non-Claude agents) | Yours: yes. Shipped links: no | `vulcan project sync` (links into `.claude/skills/`), `vulcan project doctor` |
@@ -40,7 +40,7 @@ Most of what an agent creates while it works goes here, inside the project and o
 
 ## AGENTS.md is routing only
 
-Apart from the two blocks `sync` writes into it, the `AGENTS.md` file is meant to hold no rules and no facts. The `vulcan:rules` block holds short summaries of the rules; the other is the Atlas block.
+Apart from the three blocks `sync` writes into it, the `AGENTS.md` file is meant to hold no rules and no facts. The `vulcan:rules` block holds short summaries of the rules, the Atlas block says when to look facts up, and the skills block says which skill to load for which request.
 
 The rest of the file points coding agents to where rules and facts live. Rules live in the base rules plus `.agents/rules.md`. Facts live in the knowledge index (`.agents/knowledge/index.md`).
 

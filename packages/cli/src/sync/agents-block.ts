@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
+import { SkillsBlock } from './skills-block.ts';
 import { ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
@@ -38,7 +39,7 @@ export class AgentsBlockPlan {
   }
 
   /**
-   * AGENTS.md with the Atlas block and the rules block merged in, or undefined when AGENTS.md is absent. Every
+   * AGENTS.md with the Atlas, rules and skills blocks merged in, or undefined when AGENTS.md is absent. Every
    * project has the atlas server, and the blocks are what an agent that does not show the server's own text, or
    * that no session-start hook reaches, reads, so they do not wait for a per-machine file to exist.
    */
@@ -64,13 +65,14 @@ export class AgentsBlockPlan {
       text: atlas.text,
       block: AgentsBlockPlan.rulesBlockOf(opts),
     });
+    const skills = SkillsBlock.merge({ text: rules.text, block: SkillsBlock.render(opts) });
 
     // The blocks can make the file long, and a long agent-read file carries a contents list that `okf check --strict` wants fresh.
     const text = opts.config.okf.contents.files.some((pattern) =>
       new Bun.Glob(pattern).match(AGENTS_FILE),
     )
-      ? ContentsList.withContents({ text: rules.text })
-      : rules.text;
+      ? ContentsList.withContents({ text: skills.text })
+      : skills.text;
 
     return { path, changed: text !== original, text };
   }
@@ -91,7 +93,7 @@ export class AgentsBlockPlan {
       {
         path: merged.path,
         status: SyncStatuses.REPLACED,
-        note: 'Atlas and rules blocks',
+        note: 'Atlas, rules and skills blocks',
         apply: () => writeFileSync(merged.path, merged.text),
       },
     ];

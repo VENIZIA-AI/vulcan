@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
@@ -49,7 +49,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const result = sync({ root });
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
-    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas and rules blocks)');
+    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas, rules and skills blocks)');
     expect(text).toContain('<!-- vulcan:atlas:start');
     expect(text).toContain('acme (this repository), ignis');
     expect(text.indexOf('<!-- vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
@@ -136,6 +136,141 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     expect(result.map((note) => note.file)).toContain('AGENTS.md');
   });
 
+  test('the skills block lists every skill sync links with its "Use when" text, a project skill included', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': CONFIG,
+        'AGENTS.md': AGENTS_MD,
+        '.agents/skills/acme-deploy/SKILL.md':
+          '---\nname: acme-deploy\ndescription: Deploys. Use when asked to deploy a | b.\n---\n',
+      },
+    });
+
+    sync({ root });
+
+    const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+    const block = text.slice(
+      text.indexOf('<!-- vulcan:skills:start'),
+      text.indexOf('<!-- vulcan:skills:end'),
+    );
+
+    expect(block).toContain('| something is broken, throwing, failing, slow');
+    expect(block).toContain('| `vulz-fix` |');
+    expect(block).toContain('| asked to deploy a \\| b | `acme-deploy` |');
+    expect(text.indexOf('vulcan:skills:end')).toBeLessThan(text.indexOf('## Commands'));
+  });
+
+  test('a description that names a block marker leaves every block whole, and a second sync changes nothing', () => {
+    const markers = [
+      '<!-- vulcan:skills:end -->',
+      '<!-- vulcan:rules:start',
+      '<!-- vulcan:atlas:end -->',
+    ].join(' ');
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': CONFIG,
+        'AGENTS.md': AGENTS_MD,
+        '.agents/skills/acme-blocks/SKILL.md': `---\nname: acme-blocks\ndescription: "Use when asked about ${markers}."\n---\n`,
+      },
+    });
+
+    sync({ root });
+
+    const first = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+
+    expect(sync({ root }).stderr).toContain('unchanged AGENTS.md');
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe(first);
+
+    for (const marker of [
+      'skills:start',
+      'skills:end',
+      'rules:start',
+      'rules:end',
+      'atlas:start',
+      'atlas:end',
+    ]) {
+      expect(first.split(`<!-- vulcan:${marker}`)).toHaveLength(2);
+    }
+
+    expect(first).toContain('&lt;!-- vulcan:rules:start');
+  });
+
+  test('a row is cut at a word within 140 characters', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': CONFIG,
+        'AGENTS.md': AGENTS_MD,
+        '.agents/skills/acme-long/SKILL.md': `---\nname: acme-long\ndescription: Use when ${'asked about words '.repeat(20).trim()}.\n---\n`,
+      },
+    });
+
+    sync({ root });
+
+    const row = readFileSync(join(root, 'AGENTS.md'), 'utf8')
+      .split('\n')
+      .find((line) => line.endsWith('| `acme-long` |'));
+
+    const cell = row?.slice(2, row.indexOf(' | `acme-long`')) ?? '';
+
+    expect(cell.length).toBeLessThanOrEqual(140);
+    expect(cell.length).toBeGreaterThan(100);
+    expect(cell).toMatch(/ (asked|about|words)$/);
+  });
+
+  describe('a broken project skill never stops sync or doctor', () => {
+    const isRoot = process.getuid?.() === 0;
+    const broken = (opts: { files: Record<string, string> }) =>
+      createProject({
+        files: { '.configs/vulcan.config.mts': CONFIG, 'AGENTS.md': AGENTS_MD, ...opts.files },
+      });
+
+    const expectRuns = async (opts: { root: string }) => {
+      const result = sync({ root: opts.root, agents: 'claude' });
+
+      expect(result.code).toBe(0);
+      expect(result.stderr).not.toContain('    at ');
+      expect(readFileSync(join(opts.root, 'AGENTS.md'), 'utf8')).toContain('| `vulz-fix` |');
+      const result2 = await DoctorRunner.runChecks({ root: opts.root });
+      expect(Array.isArray(result2)).toBe(true);
+      const result3 = await DoctorRunner.runNotes({ root: opts.root });
+      expect(Array.isArray(result3)).toBe(true);
+    };
+
+    test('a SKILL.md that is a folder', async () => {
+      const root = broken({ files: { '.agents/skills/folder/SKILL.md/inner.md': 'x' } });
+
+      await expectRuns({ root });
+      expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`folder`');
+    });
+
+    test.skipIf(isRoot)('a SKILL.md that cannot be read', async () => {
+      const root = broken({
+        files: {
+          '.agents/skills/locked/SKILL.md': '---\nname: locked\ndescription: Use when x.\n---\n',
+        },
+      });
+      const file = join(root, '.agents/skills/locked/SKILL.md');
+
+      chmodSync(file, 0o000);
+
+      try {
+        await expectRuns({ root });
+        expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`locked`');
+      } finally {
+        chmodSync(file, 0o644);
+      }
+    });
+
+    test('.agents/skills that is a file', async () => {
+      const root = broken({ files: {} });
+
+      mkdirSync(join(root, '.agents'), { recursive: true });
+      writeFileSync(join(root, '.agents/skills'), 'x');
+
+      await expectRuns({ root });
+    });
+  });
+
   test('it is not tied to Claude: an agent list without claude gets it too', () => {
     const root = project();
 
@@ -149,7 +284,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const result = sync({ root, agents: 'antigravity' });
 
     expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('vulcan:atlas:start');
-    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas and rules blocks)');
+    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas, rules and skills blocks)');
   });
 
   test('a second run reports it unchanged', () => {
@@ -172,7 +307,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const result = sync({ root });
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
-    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas and rules blocks)');
+    expect(result.stderr).toContain('replaced  AGENTS.md (Atlas, rules and skills blocks)');
     expect(text).toContain('acme (this repository).');
     expect(text).not.toContain('ignis');
     expect(text.startsWith('# AGENTS.md\n\n## Must read first')).toBe(true);
@@ -192,7 +327,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     expect(before.map((note) => note.file)).toContain('AGENTS.md');
     expect(before.find((note) => note.file === 'AGENTS.md')?.message).toBe(
-      "the Atlas or rules block of AGENTS.md is missing or out of date - run 'bun node_modules/.bin/vulcan project sync'",
+      "the Atlas, rules or skills block of AGENTS.md is missing or out of date - run 'bun node_modules/.bin/vulcan project sync'",
     );
 
     sync({ root });

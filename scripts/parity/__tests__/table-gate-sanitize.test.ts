@@ -64,9 +64,11 @@ describe('ParityTable', () => {
     expect(text).toContain('Verdict: claude: not run');
   });
 
-  test('the rows are the twelve of the design, numbered once, and the model rows are the ones that need it', () => {
-    expect(ParityRows.LIST.map((row) => row.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(ParityRows.LIST.filter((row) => row.isLive).map((row) => row.id)).toEqual([1]);
+  test('the rows are the thirteen of the design, numbered once, and the model rows are the ones that need it', () => {
+    expect(ParityRows.LIST.map((row) => row.id)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+    ]);
+    expect(ParityRows.LIST.filter((row) => row.isLive).map((row) => row.id)).toEqual([1, 13]);
   });
 });
 

@@ -89,7 +89,7 @@ For axis configuration and threshold gates, see the [okf reference](/references/
 Rule `V-P-04`: when a fact changes, update `.agents/knowledge/` in the same change.
 
 To audit concepts against repository code, ask your agent to audit the knowledge bundle.
-The `docs-update` skill does it.
+The `vulz-docs` skill does it.
 
 The skill treats source code as ground truth.
 Every finding cites a `file:line` witness.

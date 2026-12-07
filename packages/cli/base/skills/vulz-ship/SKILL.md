@@ -1,6 +1,6 @@
 ---
-name: ship
-description: "Use when work is finished and is about to leave this session: commit, push, open a pull request, release, publish a package, or hand over to the next session or person. Sets what must be true first (the done checklist and the public-state probes), drafts the pull request body, and prepares the approval request for anything others will see. Skip for writing or debugging code, running tests on their own, resolving merge conflicts, reviewing someone else's pull request (review-a-change), and checking the status of open pull requests."
+name: vulz-ship
+description: "Use when work is finished and is about to leave this session: commit, push, open a pull request, release, publish a package, or hand over to the next session or person. Sets what must be true first (the done checklist and the public-state probes), drafts the pull request body, and prepares the approval request for anything others will see. Skip for writing or debugging code, running tests on their own, resolving merge conflicts, reviewing someone else's pull request (vulz-review), and checking the status of open pull requests."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
@@ -24,16 +24,16 @@ claim has its evidence, the owner knows what was not checked, and nothing shared
 
 ## 1. The done checklist
 
-It rises with the lane (see `plan-a-change`). A small edit (lane S) ends as `report-back` says: one line, what changed and the command that proved it; the checklist below is for lane M and above.
+It rises with the lane (see `vulz-plan`). A small edit (lane S) ends as `vulz-report` says: one line, what changed and the command that proved it; the checklist below is for lane M and above.
 
 - Every claim of the card is closed with an evidence stub (the probe and its result).
-- The docs slice is done and the docs gates are green (`docs-update` skill).
+- The docs slice is done and the docs gates are green (`vulz-docs` skill).
 - A changelog entry exists when the change affects users of the published packages (a feature, a changed behaviour, a fix a user could hit, a security fix, a removal). A change that is only internal (tooling, CI, refactors, tests, internal docs) has none.
 - The checks are quoted with their results, from this session: build, lint, tests, the project's own gates.
 - **Open** (the card's open decisions) is empty, or each item is named for the owner.
 - The class sweep is done: the same defect was looked for elsewhere, not only where it was found.
-- The rules check is done on a code change (`build-a-feature` step 8): the ids checked and what changed because of them are written down. An empty list on a code change is not done; a docs-only or release change needs none.
-- Review dispositions are recorded (`review-a-change` skill): adopted, rebutted or deferred, each with a reason.
+- The rules check is done on a code change (`vulz-build` step 8): the ids checked and what changed because of them are written down. An empty list on a code change is not done; a docs-only or release change needs none.
+- Review dispositions are recorded (`vulz-review` skill): adopted, rebutted or deferred, each with a reason.
 - What was **not** verified is stated plainly (V-B-07). A check that did not run never reads as one that did.
 
 Done when every line is true or marked not done.
@@ -81,11 +81,11 @@ action classes of V-W-06, and the class sets what approves them:
   approval of something near it does not carry over.
 - **Never by an agent** (a deploy, a database write, secrets): hand it to the owner.
 
-Use the approval card of `report-back` (preview mode): what runs, what it changes, what undoes it.
+Use the approval card of `vulz-report` (preview mode): what runs, what it changes, what undoes it.
 
 Where the tool has a dry run, run it first and show it; then run the real action on the owner's word.
 
 ## 5. Hand over
 
-End with the `report-back` skill: a done report, or a handoff by pointer when the work passes to another
+End with the `vulz-report` skill: a done report, or a handoff by pointer when the work passes to another
 session (the card, the commits and the pull request by path or link, never copied). Where the work has a work item, the pull request names it, its acceptance criteria are the checklist, and the item is updated rather than a local file written.

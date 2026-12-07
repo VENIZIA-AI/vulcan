@@ -21,7 +21,7 @@ const planOf = (): string =>
     'stops at the first agent with a failed row',
     `sessions: ${LIVE_SESSIONS} (a model is called in each)`,
     'side effects: antigravity writes its conversation history to ~/.gemini/antigravity-cli/brain/, Claude Code to its own projects folder',
-    `rows a live session answers: 1 to 4 (the others are the replay's); rows that need a model: ${ParityRows.LIST.filter(
+    `rows a live session answers: 1 to 4 and 13 (the others are the replay's); rows that need a model: ${ParityRows.LIST.filter(
       (row) => row.isLive,
     )
       .map((row) => row.id)

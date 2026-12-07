@@ -79,7 +79,7 @@ An item that fails a line of the self-check is not ready. If a decision is missi
 
 ## How plans use items
 
-The `plan-a-change` skill splits a plan into vertical slices. In lane L (the largest of the skill's three), or with more than one slice, it writes each slice as a work item.
+The `vulz-plan` skill splits a plan into vertical slices. In lane L (the largest of the skill's three), or with more than one slice, it writes each slice as a work item.
 
 The acceptance criteria are the card's claims for that slice, with the same ids. Blocked by names only what truly gates the slice. Parent names the card.
 

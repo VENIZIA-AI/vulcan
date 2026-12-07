@@ -1,5 +1,5 @@
 ---
-name: build-a-feature
+name: vulz-build
 description: Builds a feature - an endpoint, a service, a page, a new app or package - from the user's goal to a reviewed, tested change, with every convention and API looked up in atlas. Use when asked to build, add or implement something, or how a feature would be built here. Load it before you answer, a question about the workflow included, because its first step is a lookup in atlas.
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
@@ -38,13 +38,13 @@ Copy it into your reply and tick each box when its criterion holds:
 
 ## 1. Settle the goal
 
-Write the card with the `plan-a-change` skill: the goal in the user's words, the claims each with a
+Write the card with the `vulz-plan` skill: the goal in the user's words, the claims each with a
 probe, what is out of scope, and **Docs impact**. This skill is lane M by default; a change across
 packages, a public surface, security, a data model, publishing, deleting or the rules themselves is lane L
 (a full card in a file, and the design pass in step 3). A small, obvious change with no decision is lane S:
 three lines in chat, and steps 3 and 4 are a line each.
 
-Ask the way `plan-a-change` says: one numbered round of every question you can ask now, each with your
+Ask the way `vulz-plan` says: one numbered round of every question you can ask now, each with your
 recommended answer (lane M asks at most three; lane L may need a second round). A question about how the
 project or its framework works is a fact: look it up in atlas (step 2) instead of asking. The user answers
 decisions.
@@ -127,7 +127,7 @@ Done when every check passed in this session and the behaviour is shown.
 
 ## 7. Update docs and knowledge
 
-When **Docs impact** is not `none`, run the `docs-update` skill now, after the checks of step 6 and
+When **Docs impact** is not `none`, run the `vulz-docs` skill now, after the checks of step 6 and
 before review: it refreshes the page that owns the
 topic, writes the changelog entry when the change affects users of the published packages, and runs the docs gates. Then each
 fact about the project that changed - a new concept, a decision, a gotcha - goes into the knowledge
@@ -143,12 +143,12 @@ files of the diff, read the base rules (`rules.md`, the P, C and B sections) and
 write one line per rule that changed something: the rule id and what you changed because of it. A rule you
 checked that changed nothing is listed by id only. Add one line, "Kept out to stay small": what you did not
 add or removed to keep the change small (`V-C-11`), or "nothing". That list is the "Rules checked" section of
-the pull request (`ship`). The commonest misses are `V-P-08` (what already exists, one implementation of one concept) and
+the pull request (`vulz-ship`). The commonest misses are `V-P-08` (what already exists, one implementation of one concept) and
 `V-C-18` (derived types).
 
-Review with the `review-a-change` skill: lane L gets an independent, non-forked reviewer per axis; lane
+Review with the `vulz-review` skill: lane L gets an independent, non-forked reviewer per axis; lane
 M reviews its own diff and may ask for a fresh review; lane S reads the diff once. Refactor here, with the
-tests green. Fix what the findings adopt, then report with the `report-back` skill: the checks you ran
+tests green. Fix what the findings adopt, then report with the `vulz-report` skill: the checks you ran
 and their results, and an end line "Skipped / not checked / shortcuts": what you did not run, what you
 did not verify, and every `SHORTCUT:` you added - or the words "none" (V-B-07).
 The user decides when to commit.

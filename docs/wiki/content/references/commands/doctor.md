@@ -92,7 +92,7 @@ Full text of the rows that were shortened:
 - `file-layout`: a file name with a plural role (`user.helpers.ts`), a folder that mixes subfolders with loose source files, or a source file over `check.layout.maxLines`, that `.configs/vulcan/layout/baseline.json` does not hold. What the baseline holds is one note.
 - `mcp` fix: use the entry the warning shows; ignore `/.mcp.json` or run `vulcan project sync` at the top level; run `vulcan project sync`.
 
-A missing or out-of-date Atlas or rules block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line. It is a note that never fails.
+A missing or out-of-date Atlas, rules or skills block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line. It is a note that never fails.
 
 The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment.
 
@@ -158,13 +158,13 @@ For a rule key that is not a slot, a bare one such as `W-01` included, the check
 
 ### skills
 
-A project skill reusing a shipped skill name or violating skill authoring lint rules triggers this check.
+A project skill whose name starts with `vulz-` (the prefix of the shipped skills) or that breaks the skill authoring lint rules triggers this check.
 
 The following output drops one line that belongs to the `adapters` check:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [skills] .agents/skills/docs-writing: 'docs-writing' is a shipped skill - rename the project skill, for example to 'demo-app-docs-writing'
+  [skills] .agents/skills/vulz-docs: 'vulz-docs' is a shipped skill - rename the project skill, for example to 'demo-app-docs'
 vulcan project doctor: 2 violation(s)
 ```
 

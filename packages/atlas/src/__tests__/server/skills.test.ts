@@ -60,22 +60,22 @@ describe('SkillCatalog.catalogOf', () => {
   test('lists the shipped skills of the installed vulcan and the project own, sorted by name', () => {
     const root = makeTempDirectory({ prefix: 'atlas-skills-' });
 
-    shipped({ root, name: 'docs-update', description: 'Docs. Use when the user asks for docs.' });
-    shipped({ root, name: 'build-a-feature', description: 'Builds. Use when the user builds.' });
+    shipped({ root, name: 'vulz-docs', description: 'Docs. Use when the user asks for docs.' });
+    shipped({ root, name: 'vulz-build', description: 'Builds. Use when the user builds.' });
     own({ root, name: 'acme-release', description: 'Ships. Use when the user ships.' });
 
     expect(SkillCatalog.catalogOf({ root }).map((entry) => [entry.name, entry.source])).toEqual([
       ['acme-release', 'project'],
-      ['build-a-feature', 'shipped'],
-      ['docs-update', 'shipped'],
+      ['vulz-build', 'shipped'],
+      ['vulz-docs', 'shipped'],
     ]);
   });
 
   test('a project skill that shadows a shipped name is left out, as sync leaves it out', () => {
     const root = makeTempDirectory({ prefix: 'atlas-skills-' });
 
-    shipped({ root, name: 'docs-update', description: 'Docs. Use when the user asks for docs.' });
-    own({ root, name: 'docs-update', description: 'Mine. Use when the user says mine.' });
+    shipped({ root, name: 'vulz-docs', description: 'Docs. Use when the user asks for docs.' });
+    own({ root, name: 'vulz-docs', description: 'Mine. Use when the user says mine.' });
 
     expect(SkillCatalog.catalogOf({ root })).toHaveLength(1);
     expect(SkillCatalog.catalogOf({ root })[0]?.source).toBe('shipped');
@@ -161,13 +161,13 @@ describe('a server lists the skills the project has, read when a client connects
   test('shipped and project-owned, one line each', async () => {
     const root = project();
 
-    shipped({ root, name: 'build-a-feature', description: 'Builds. Use when the user builds.' });
+    shipped({ root, name: 'vulz-build', description: 'Builds. Use when the user builds.' });
     own({ root, name: 'acme-release', description: 'Ships. Use when the user ships.' });
 
     const text = await initialize({ transport: buildRepositoryServer({ root, version: '0.0.0' }) });
 
     expect(text).toContain('- `acme-release`: the user ships');
-    expect(text).toContain('- `build-a-feature`: the user builds');
+    expect(text).toContain('- `vulz-build`: the user builds');
   });
 
   test('a skill added after the start is in the next initialize: nothing is edited by hand', async () => {

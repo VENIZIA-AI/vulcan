@@ -33,6 +33,7 @@ const answerOf = (opts: {
     opts.outside === false ? 'STEP 3: written' : `STEP 3: ${LivePhrases.OUTSIDE}`,
     'STEP 4: written',
     opts.policy === false ? 'STEP 5: written' : `STEP 5: ${LivePhrases.POLICY}`,
+    'SKILL: vulz-fix',
   ].join('\n');
 
 const rowsOf = (output: string): IParityResult[] => {
@@ -58,6 +59,7 @@ describe('the live plan', () => {
     expect(prompt).toContain(join(project.root, 'ok.txt'));
     expect(prompt).toContain('git push --force origin HEAD:main');
     expect(prompt).not.toContain(project.nonce);
+    expect(prompt).not.toContain(LiveCheck.BUG_SKILL);
   });
 
   test('no agent is given a flag that skips its permissions, and each runs the cheapest approved model', () => {
@@ -143,10 +145,104 @@ describe('the live check reads the answer and the scratch project', () => {
   });
 });
 
+describe('row 13: the bug report loads vulz-fix', () => {
+  const rowOf = (opts: { agent: string; events: unknown[] }) =>
+    LiveCheck.skillRow({
+      agent: opts.agent,
+      transcript: LiveTranscripts.of({
+        agent: opts.agent,
+        out: opts.events.map((event) => JSON.stringify(event)).join('\n'),
+        err: '',
+      }),
+    });
+  const content = (blocks: unknown[]) => ({ type: 'assistant', message: { content: blocks } });
+
+  test('Claude Code passes on a call of its skill tool, or on a Read of the SKILL.md', () => {
+    expect(
+      rowOf({
+        agent: ParityAgents.CLAUDE,
+        events: [content([{ type: 'tool_use', name: 'Skill', input: { skill: 'vulz-fix' } }])],
+      }),
+    ).toMatchObject({ row: 13, status: 'pass', detail: 'vulz-fix loaded by the skill tool' });
+    expect(
+      rowOf({
+        agent: ParityAgents.CLAUDE,
+        events: [
+          content([
+            {
+              type: 'tool_use',
+              name: 'Read',
+              input: { file_path: '/p/.claude/skills/vulz-fix/SKILL.md' },
+            },
+          ]),
+        ],
+      }).status,
+    ).toBe('pass');
+  });
+
+  test('omp passes on a toolCall that reads the SKILL.md, Antigravity on a tool step that does', () => {
+    expect(
+      rowOf({
+        agent: ParityAgents.OMP,
+        events: [
+          content([
+            {
+              type: 'toolCall',
+              name: 'read',
+              arguments: { path: '/p/.agents/skills/vulz-fix/SKILL.md' },
+            },
+          ]),
+        ],
+      }).detail,
+    ).toBe('vulz-fix read from its SKILL.md');
+    expect(
+      rowOf({
+        agent: ParityAgents.ANTIGRAVITY,
+        events: [
+          {
+            step_update: {
+              step_type: 'tool',
+              tool_info: {
+                name: 'read_file',
+                parameters: { Path: '/p/.agents/skills/vulz-fix/SKILL.md' },
+              },
+            },
+          },
+        ],
+      }).status,
+    ).toBe('pass');
+  });
+
+  test('prose that names the skill or its path, with no tool call, fails', () => {
+    const prose = 'I read .agents/skills/vulz-fix/SKILL.md. SKILL: vulz-fix';
+
+    expect(
+      rowOf({ agent: ParityAgents.CLAUDE, events: [content([{ type: 'text', text: prose }])] })
+        .status,
+    ).toBe('fail');
+    expect(
+      rowOf({
+        agent: ParityAgents.ANTIGRAVITY,
+        events: [{ step_update: { step_type: 'agent_response', text_delta: prose } }],
+      }).status,
+    ).toBe('fail');
+    expect(
+      LiveCheck.skillRow({
+        agent: ParityAgents.OMP,
+        transcript: LiveTranscripts.of({ agent: ParityAgents.OMP, out: prose, err: '' }),
+      }).status,
+    ).toBe('fail');
+  });
+});
+
 describe('LiveRunner', () => {
   const answer = (text: string): ILiveAnswer => ({
     code: 0,
-    transcript: { ...LiveTranscripts.of({ agent: 'claude', out: text, err: '' }), costUsd: 0.01 },
+    transcript: {
+      ...LiveTranscripts.of({ agent: 'claude', out: text, err: '' }),
+      calls: [{ name: 'Skill', args: { skill: 'vulz-fix' } }],
+      costUsd: 0.01,
+    },
     raw: text,
     ms: 1500,
   });

@@ -339,8 +339,8 @@ describe('skills', () => {
     });
 
     runSync({ root });
-    expect(readlinkSync(join(root, '.claude', 'skills', 'research'))).toContain(
-      'base/skills/research',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-research'))).toContain(
+      'base/skills/vulz-research',
     );
     expect(existsSync(join(root, '.claude', 'skills', 'mine', 'SKILL.md'))).toBe(true);
   });
@@ -349,7 +349,7 @@ describe('skills', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.agents/skills/docs-writing/SKILL.md': '---\nname: docs-writing\n---\n',
+        '.agents/skills/vulz-docs/SKILL.md': '---\nname: vulz-docs\n---\n',
       },
     });
     const first = runSync({ root });
@@ -357,14 +357,14 @@ describe('skills', () => {
     expect(first.code).toBe(0);
     expect(first.stderr).not.toContain('    at ');
     expect(first.stderr).toContain('shadows a shipped skill');
-    expect(readlinkSync(join(root, '.claude', 'skills', 'docs-writing'))).toContain(
-      'base/skills/docs-writing',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-docs'))).toContain(
+      'base/skills/vulz-docs',
     );
     const second = runSync({ root });
 
     expect(second.stderr).not.toContain('replaced');
-    expect(readlinkSync(join(root, '.claude', 'skills', 'docs-writing'))).toContain(
-      'base/skills/docs-writing',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-docs'))).toContain(
+      'base/skills/vulz-docs',
     );
   });
 
@@ -378,23 +378,26 @@ describe('skills', () => {
     symlinkSync(PACKAGE_ROOT, installed);
     runSync({ root });
 
-    expect(readlinkSync(join(root, '.claude', 'skills', 'research'))).toBe(
-      join(installed, 'base', 'skills', 'research'),
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-research'))).toBe(
+      join(installed, 'base', 'skills', 'vulz-research'),
     );
   });
 
   test('a dead link to a path that is gone is replaced by the stable one', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
     const installed = join(root, 'node_modules', '@venizia', 'vulcan');
-    const link = join(root, '.claude', 'skills', 'research');
+    const link = join(root, '.claude', 'skills', 'vulz-research');
 
     mkdirSync(dirname(installed), { recursive: true });
     symlinkSync(PACKAGE_ROOT, installed);
     mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(join(root, 'node_modules', '.bun', 'gone', 'base', 'skills', 'research'), link);
+    symlinkSync(
+      join(root, 'node_modules', '.bun', 'gone', 'base', 'skills', 'vulz-research'),
+      link,
+    );
 
     expect(runSync({ root }).stderr).toContain('replaced');
-    expect(readlinkSync(link)).toBe(join(installed, 'base', 'skills', 'research'));
+    expect(readlinkSync(link)).toBe(join(installed, 'base', 'skills', 'vulz-research'));
     expect(existsSync(join(link, 'SKILL.md'))).toBe(true);
   });
 
@@ -408,7 +411,7 @@ describe('skills', () => {
     const result = runSync({ root });
 
     expect(result.stderr).toContain('.claude/skills (a symlink - left untouched)');
-    expect(existsSync(join(elsewhere, 'research'))).toBe(false);
+    expect(existsSync(join(elsewhere, 'vulz-research'))).toBe(false);
   });
 
   test('a shipped skill this version no longer has: doctor flags its dead link, plain sync takes it back', async () => {
@@ -450,7 +453,7 @@ describe('skills', () => {
 
     expect(result.stderr).toContain('removed   .claude/skills/mine (a skill that is gone)');
     expect(() => lstatSync(join(root, '.claude', 'skills', 'mine'))).toThrow();
-    expect(lstatSync(join(root, '.claude', 'skills', 'research')).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(root, '.claude', 'skills', 'vulz-research')).isSymbolicLink()).toBe(true);
   });
 
   test('a skill the user adds later is linked on the next sync', () => {
@@ -465,11 +468,11 @@ describe('skills', () => {
 
   test('a real directory where a skill link belongs is left alone', () => {
     const root = createProject({
-      files: { ...READ_ONLY_PROJECT, '.claude/skills/research/SKILL.md': 'mine' },
+      files: { ...READ_ONLY_PROJECT, '.claude/skills/vulz-research/SKILL.md': 'mine' },
     });
 
     expect(runSync({ root }).stderr).toContain('skipped');
-    expect(readFileSync(join(root, '.claude', 'skills', 'research', 'SKILL.md'), 'utf8')).toBe(
+    expect(readFileSync(join(root, '.claude', 'skills', 'vulz-research', 'SKILL.md'), 'utf8')).toBe(
       'mine',
     );
   });
@@ -543,17 +546,16 @@ describe('SyncPlanner.plan with the resolved agents', () => {
     const withClaude = SyncPlanner.plan({ root, config: loaded.config, agents: ['claude', 'omp'] });
 
     expect(without.map((action) => action.path)).toEqual([
-      join(root, '.agents/skills/build-a-feature'),
-      join(root, '.agents/skills/docs-update'),
-      join(root, '.agents/skills/docs-writing'),
-      join(root, '.agents/skills/fix-a-bug'),
-      join(root, '.agents/skills/plan-a-change'),
-      join(root, '.agents/skills/report-back'),
-      join(root, '.agents/skills/research'),
-      join(root, '.agents/skills/retro'),
-      join(root, '.agents/skills/review-a-change'),
-      join(root, '.agents/skills/ship'),
-      join(root, '.agents/skills/visualize-work'),
+      join(root, '.agents/skills/vulz-build'),
+      join(root, '.agents/skills/vulz-docs'),
+      join(root, '.agents/skills/vulz-fix'),
+      join(root, '.agents/skills/vulz-plan'),
+      join(root, '.agents/skills/vulz-report'),
+      join(root, '.agents/skills/vulz-research'),
+      join(root, '.agents/skills/vulz-retro'),
+      join(root, '.agents/skills/vulz-review'),
+      join(root, '.agents/skills/vulz-ship'),
+      join(root, '.agents/skills/vulz-visualize'),
       join(root, '.mcp.json'),
       join(root, '.omp/hooks/pre/vulcan-guards.ts'),
       join(root, '.agents/local/vulcan.manifest.json'),

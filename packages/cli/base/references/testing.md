@@ -1,7 +1,7 @@
 # Testing
 
-How a claim is turned into a test, and how the test is kept honest. It is loaded by `plan-a-change`,
-`build-a-feature` (steps 3 and 5), `fix-a-bug` and `review-a-change`.
+How a claim is turned into a test, and how the test is kept honest. It is loaded by `vulz-plan`,
+`vulz-build` (steps 3 and 5), `vulz-fix` and `vulz-review`.
 
 **Contents**: [Where a test lives](#where-a-test-lives) · [The loop](#the-loop) · [Anti-patterns](#anti-patterns) · [Mocking](#mocking) · [Fixtures and environment](#fixtures-and-environment) · [Blast radius](#blast-radius) · [Async UI and shipped UI](#async-ui-and-shipped-ui) · [When a verifier cannot run](#when-a-verifier-cannot-run) · [Regression tests](#regression-tests)
 

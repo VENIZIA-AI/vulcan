@@ -1,5 +1,5 @@
 ---
-name: review-a-change
+name: vulz-review
 description: "Use when a change needs an independent review before it goes in: a branch, a pull request, recent commits or an uncommitted diff, including edits to rules, instructions or config; or to decide which reviewer comments are valid. Judges on separate axes (does it do what it claims, does it follow the standards, is it safe) and triages every finding against the code. Read-only: it reports, it does not fix. Skip for applying review feedback, summarising a diff, opening a pull request, and reviewing wording or designs rather than code."
 user-invocable: true
 allowed-tools: Read, Grep, Glob, Bash, Agent
@@ -90,5 +90,5 @@ Last, read the diff against the claims for additions no claim asked for. That ch
 
 ## 6. Report
 
-Use the `report-back` skill. State which axes ran, which did not and why, the rule ids the Standards pass checked, every disposition, and
+Use the `vulz-report` skill. State which axes ran, which did not and why, the rule ids the Standards pass checked, every disposition, and
 the list of what the reviewers declined to judge. Do not state an overall verdict the axes did not give.

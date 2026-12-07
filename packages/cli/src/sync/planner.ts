@@ -166,35 +166,6 @@ const planSettings = (opts: { root: string; config: TVulcanConfigOutput }): ISyn
   };
 };
 
-const findSkillDirectories = (opts: { directory: string }): string[] => {
-  if (!existsSync(opts.directory)) {
-    return [];
-  }
-
-  try {
-    return (
-      readdirSync(opts.directory, { withFileTypes: true })
-        .filter(
-          (entry) =>
-            entry.isDirectory() &&
-            existsSync(join(opts.directory, entry.name, SyncConstants.SKILL_FILE)),
-        )
-        .map((entry) => join(opts.directory, entry.name))
-        // readdir order is the filesystem's: the plan lists skills by name, the same on every machine.
-        .sort()
-    );
-  } catch (error) {
-    const code = error instanceof Error && 'code' in error ? String(error.code) : '';
-
-    // A skills folder that is a file or not readable has no skills to link; doctor reports the folder itself.
-    if (code === 'ENOTDIR' || code === 'EACCES' || code === 'EPERM') {
-      return [];
-    }
-
-    throw error;
-  }
-};
-
 /**
  * Shipped skills, and for Claude the project's too, linked flat into `directory/<name>`; a real
  * directory there is left alone. The project's own skills already live in `.agents/skills`, so that
@@ -221,12 +192,12 @@ const planSkillLinks = (opts: {
   }
 
   const stableSkills = join(BaseDirectory.stableOf(opts), SyncConstants.SKILLS_DIRECTORY);
-  const shipped = findSkillDirectories({
+  const shipped = SyncLinks.skillDirectoriesIn({
     directory: join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY),
   }).map((source) => join(stableSkills, basename(source)));
   const shippedNames = new Set(shipped.map((source) => basename(source)));
   const project = opts.withProject
-    ? findSkillDirectories({
+    ? SyncLinks.skillDirectoriesIn({
         directory: join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY),
       })
     : [];

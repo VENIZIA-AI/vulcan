@@ -1,3 +1,4 @@
+import { SkillCatalog } from '@/skills/catalog';
 import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
 
 const TRIGGER_MAX = 110;
@@ -7,20 +8,6 @@ interface ISkillLine {
   trigger: string;
 }
 
-/** A trigger cut at its last comma or space within the limit, so a line never ends mid-word. */
-const shortened = (opts: { text: string }): string => {
-  if (opts.text.length <= TRIGGER_MAX) {
-    return opts.text;
-  }
-
-  const head = opts.text.slice(0, TRIGGER_MAX + 1);
-  const comma = head.lastIndexOf(',');
-  const space = head.lastIndexOf(' ');
-  const at = comma > TRIGGER_MAX / 2 ? comma : space;
-
-  return head.slice(0, at === -1 ? TRIGGER_MAX : at).replace(/[,;:\s]+$/, '');
-};
-
 /** One line per skill, after the how-to-build paragraph and before the status lines, which a client may cut first. */
 const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] =>
   opts.skills.length === 0
@@ -29,7 +16,8 @@ const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] =>
         [
           'Skills: a request matches one, load it before you answer. A workflow question counts.',
           ...opts.skills.map(
-            (skill) => `- \`${skill.name}\`: ${shortened({ text: skill.trigger })}`,
+            (skill) =>
+              `- \`${skill.name}\`: ${SkillCatalog.shortened({ text: skill.trigger, max: TRIGGER_MAX })}`,
           ),
         ].join('\n'),
         '',

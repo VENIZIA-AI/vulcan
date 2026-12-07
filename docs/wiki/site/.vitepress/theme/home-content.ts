@@ -9,7 +9,7 @@
 import pkg from '../../../../../packages/cli/package.json';
 import type { THomeContent, TSiteInfo } from './shared/home-types';
 
-export const COUNTS = { rules: 36, skills: 11, agents: 7, tools: 7 };
+export const COUNTS = { rules: 36, skills: 10, agents: 7, tools: 7 };
 
 export const SITE: TSiteInfo = {
   id: 'vulcan',
@@ -85,8 +85,8 @@ export default {
           'ok',
           '  created   .claude/settings.json (shipped, slot, project hooks and claude.settings over personal keys)',
         ],
-        ['ok', '  created   .claude/skills/build-a-feature'],
-        ['c', '  ... 10 more skills'],
+        ['ok', '  created   .claude/skills/vulz-build'],
+        ['c', '  ... 9 more skills'],
         ['gap', ''],
         ['ok', '  created   .mcp.json'],
         ['ok', '  created   .agents/local/vulcan.manifest.json'],

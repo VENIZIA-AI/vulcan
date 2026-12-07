@@ -1,29 +1,33 @@
 ---
-name: docs-update
-description: Updates the project's human-facing docs after a code change - the page that owns the topic or a new page, the changelog entry, then the docs gates. Use when asked to update the wiki or docs, document a change or feature, or keep docs in step with the code, or to sync, refresh or audit the knowledge bundle against the code.
+name: vulz-docs
+description: All docs work in one skill - the page that owns the topic, the page written reader-first, the changelog entry, the docs gates - and audits of the knowledge bundle. Use when asked to write, edit, update or simplify docs (a wiki page, README, guide, reference, changelog entry), document a change or feature, keep docs in step with the code, or sync, refresh or audit the knowledge bundle against the code. Skip for reports to the owner (vulz-report), code comments and commit messages.
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---
 
-# Docs update
+# Docs
 
-The docs under `knowledge.wiki` are what people read; the knowledge bundle under `knowledge.bundle`
-is what agents read. Never copy a page from one into the other. **The code is ground truth**: when a
-page and the code disagree, the page is the bug. Nothing is committed: the user reviews the diff.
+**Be extremely concise. Sacrifice grammar for the sake of concision.**
+
+A reader opens the page and knows within seconds what it is about, and can act after one read. The
+docs under `knowledge.wiki` are what people read; the knowledge bundle under `knowledge.bundle` is
+what agents read. Never copy a page from one into the other. **The code is ground truth**: when a page
+and the code disagree, the page is the bug. Nothing is committed: the user reviews the diff.
 
 `$ARGUMENTS` says what to document - `add a changelog entry for the retry option`, `refresh the
-storage reference`. With no arguments, ask what to document.
+storage reference`, `simplify the install guide`. With no arguments, ask what to document.
 
-**Contents**: [Where this runs in a change](#where-this-runs-in-a-change) · [Checklist](#checklist) · [1. Paths](#1-paths) · [2. Code](#2-code) · [3. Pick the page](#3-pick-the-page) · [4. Write](#4-write) · [5. Changelog](#5-changelog) · [6. Gates](#6-gates---validate-fix-repeat) · [7. Report](#7-report)
+**Contents**: [Where this runs in a change](#where-this-runs-in-a-change) · [Checklist](#checklist) · [1. Paths](#1-paths) · [2. Code](#2-code) · [3. Pick the page](#3-pick-the-page) · [4. Write](#4-write) · [5. Self-audit](#5-self-audit) · [6. Changelog](#6-changelog) · [7. Gates](#7-gates---validate-fix-repeat) · [8. Report](#8-report) · [Auditing the bundle](#auditing-the-bundle)
 
 ## Where this runs in a change
 
 Docs are a slice of the change, planned next to the code slices and never a last group. The card's **Docs impact**
-(see the `plan-a-change` skill) names the pages, the knowledge concepts and the changelog entry that change.
-This skill delivers them after the code checks are green and before review (`build-a-feature` step 7), so
-the reviewer sees the docs in the diff; the docs gates in step 6 below are the check for what it writes. Docs impact `none` needs no run, unless the change is user-visible: then
-the same rule applies at one-line scale. Not knowing which docs change is an open question of the card, not
-a reason to skip this.
+(see the `vulz-plan` skill) names the pages, the knowledge concepts and the changelog entry that change.
+This skill delivers them after the code checks are green and before review (`vulz-build` step 7), so
+the reviewer sees the docs in the diff; the gates of step 7 are the check for what it writes. Docs impact `none`
+needs no run, unless the change is user-visible: then the same rule applies at one-line scale. Not knowing which
+docs change is an open question of the card, not a reason to skip this. A pure prose edit (simplify a page) skips
+steps 1, 2 and 6.
 
 ## Checklist
 
@@ -33,10 +37,11 @@ Copy it into your reply and tick it off, in order:
 - [ ] 1. Paths read from the manifest
 - [ ] 2. Code read - the changed source, not a diff summary, not dist/, not another doc
 - [ ] 3. Page picked - the page that owns the topic; a new one only when none does, wired in
-- [ ] 4. Page written and self-reviewed with the docs-writing skill
-- [ ] 5. Changelog entry written (only when the change affects users of the published packages)
-- [ ] 6. Gates green (loop until they are)
-- [ ] 7. Reported; nothing committed
+- [ ] 4. Page written for its reader and its page type
+- [ ] 5. Self-audit passed
+- [ ] 6. Changelog entry written (only when the change affects users of the published packages)
+- [ ] 7. Gates green (loop until they are)
+- [ ] 8. Reported; nothing committed
 ```
 
 ## 1. Paths
@@ -54,7 +59,7 @@ Copy it into your reply and tick it off, in order:
 
 A key the manifest lacks is a part the project does not have. No `knowledge.wiki`: the human-facing
 docs are the package READMEs (`<packages[].path>/README.md`) and the changelog - ask before creating
-a docs root. No `knowledge.changelogs`: skip step 5 and say so.
+a docs root. No `knowledge.changelogs`: skip step 6 and say so.
 
 ## 2. Code
 
@@ -72,11 +77,45 @@ every name, signature, option and default you will mention - each one is verifie
 
 ## 4. Write
 
-Write and self-review with the [docs-writing](../docs-writing/SKILL.md) skill, its mechanical gates
-included. Then apply the docs rules in `.agents/rules.md` (the generator's limits, the link style).
-Every code sample uses the names and signatures from step 2.
+1. **Answer three questions first.** Who reads it and what do they know? What did they come to do? What is
+   the one thing they leave with? One page, one job.
+2. **Classify the page** (the Diataxis compass): doing + study = tutorial, doing + work = how-to, facts =
+   reference, understanding = concept. `references/page-anatomy.md` has the five skeletons (changelog
+   included) and the structure rules. A document an agent reads (a skill, a rules file, `AGENTS.md`):
+   `references/agent-documents.md`.
+3. **The rules that keep a page dense:** the first screen says what the page is and shows the first
+   example, no preamble; options go in a table (`Option | Type | Default | Meaning`); the happy path
+   comes first, edge cases after; "why" lives in a concept page, a how-to or reference gives one clause
+   and a link.
+4. **The voice** (`references/voice.md`): open with the problem in one sentence, then the fix; prose sets
+   up, code shows, prose points at what to notice; "you" and bare imperatives; name the reader's likely
+   wrong assumption, then correct it; stop when the reader can act, no recap.
+5. **House rules:** hyphen `-`, never an em-dash (V-C-13); English prose (V-C-01); the brand spelled the
+   project's way; identifiers never abbreviated (V-C-04). Every code sample compiles against the real source: it uses the names and
+   signatures of step 2 (read the source even for a pure prose edit) and imports what app code imports; prose
+   names the canonical name and lists its aliases. File links point at a file, never a line. The project's
+   own docs rules (the generator's limits, the link style) are in `.agents/rules.md`.
 
-## 5. Changelog
+## 5. Self-audit
+
+The full list with bad and good pairs is `references/sentence-rules.md`; a calibrated rewrite is
+`references/before-after.md`.
+
+| Gate | Limit |
+|---|---|
+| Sentence | target 20 words or fewer; split anything over 25; one idea |
+| Paragraph | 3-4 sentences at most |
+| Voice | active, present tense, "you" + imperative |
+| First code block or table | within the first screen (~15 lines) |
+| Banned words | simply, just, easy, obviously, please, utilize, leverage, "This page describes" |
+| Pronouns | an ambiguous "it" or "this" becomes the noun |
+| Conditions | the condition before the instruction |
+| Terms | one term per concept |
+
+Run `grep -n '[—–]' <changed files>` (no dashes). Read the page once, top to bottom, as the reader of
+step 4; a sentence that needs a second read is rewritten.
+
+## 6. Changelog
 
 Only for a change that affects the users of the published packages and what they can use: a new feature,
 command, option or config key; changed behaviour or a breaking change (with its upgrade step); a bug fix a user
@@ -98,7 +137,7 @@ and says so.
    migrate. It is not a commit log, and it does not say how the change was built.
 5. **The index.** When the directory's `index.md` lists entries, add a row in its order.
 
-## 6. Gates - validate, fix, repeat
+## 7. Gates - validate, fix, repeat
 
 1. `bun node_modules/.bin/vulcan project doctor`
 2. `bun node_modules/.bin/vulcan okf check --strict` - the bundle, the house rules, every changelog
@@ -111,9 +150,10 @@ and says so.
 A gate that fails: fix what it names, go back to the step that caused it, then run every gate again.
 Stop only when all of them pass. Never weaken a gate to make it pass.
 
-## 7. Report
+## 8. Report
 
-A fact an agent reads changed too? Update its concept in the knowledge bundle in the same change.
+A fact an agent reads changed too? Update its concept in the knowledge bundle in the same change, with
+the same sentence rules: short paragraphs and bullets, the constraint the code cannot show.
 Report in the user's language: the pages changed and created, the changelog entry and its `packages:`
 list, each gate with its result, anything skipped and why. **Do not commit.** Leave the diff for the user.
 
@@ -126,5 +166,5 @@ itself). Then list the code that changed since the last commit that touched the 
 `git log $LAST..HEAD --no-merges --name-only --format= -- <the packages' paths>` (no such commit yet:
 every concept). Re-read each concept whose code changed and fix it from the code, never from docs,
 `AGENTS.md` or memory; every finding cites a `file:line`. A gap with no home gets a concept copied from
-two or three siblings and linked from `index.md`. Then run the gates of step 6 and
+two or three siblings and linked from `index.md`. Then run the gates of step 7 and
 `vulcan okf coverage --min 100`, and report each correction as was -> is with its witness.

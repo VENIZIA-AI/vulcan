@@ -320,7 +320,7 @@ export class CloneChecks {
       : [];
   }
 
-  /** Info only: the Atlas or rules block of AGENTS.md is missing or no longer matches the config. */
+  /** Info only: the Atlas, rules or skills block of AGENTS.md is missing or out of date. */
   static checkAtlasBlock(opts: ICheckContext): IViolation[] {
     const merged = AgentsBlockPlan.merged({ root: opts.root, config: opts.config });
 
@@ -330,7 +330,7 @@ export class CloneChecks {
           Violations.createViolation({
             check: DoctorChecks.AGENTS,
             file: 'AGENTS.md',
-            message: `the Atlas or rules block of AGENTS.md is missing or out of date - run '${ProjectLayout.VULCAN_COMMAND} project sync'`,
+            message: `the Atlas, rules or skills block of AGENTS.md is missing or out of date - run '${ProjectLayout.VULCAN_COMMAND} project sync'`,
           }),
         ];
   }

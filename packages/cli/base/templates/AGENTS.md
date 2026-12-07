@@ -1,7 +1,7 @@
 # AGENTS.md
 
-How to work in {{name}}. **This file is routing** - it holds no facts and, apart from the generated
-`vulcan:rules` block, no rules: it points to where both live.
+How to work in {{name}}. **This file is routing** - it holds no facts and, apart from the blocks sync
+generates (rules, Atlas, skills), no rules: it points to where both live.
 
 Tool files (`CLAUDE.md`, ...) are per-developer pointers to this one, written by
 `bun node_modules/.bin/vulcan project sync` for the agents you chose.

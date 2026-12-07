@@ -315,17 +315,16 @@ Which coding agents do you use in this project? (comma-separated; Enter accepts 
 ? Agents > claude
   created   CLAUDE.md
   created   .claude/settings.json (shipped, slot and agent.claude.settings over personal keys)
-  created   .claude/skills/build-a-feature
-  created   .claude/skills/docs-update
-  created   .claude/skills/docs-writing
-  created   .claude/skills/fix-a-bug
-  created   .claude/skills/plan-a-change
-  created   .claude/skills/report-back
-  created   .claude/skills/research
-  created   .claude/skills/retro
-  created   .claude/skills/review-a-change
-  created   .claude/skills/ship
-  created   .claude/skills/visualize-work
+  created   .claude/skills/vulz-build
+  created   .claude/skills/vulz-docs
+  created   .claude/skills/vulz-fix
+  created   .claude/skills/vulz-plan
+  created   .claude/skills/vulz-report
+  created   .claude/skills/vulz-research
+  created   .claude/skills/vulz-retro
+  created   .claude/skills/vulz-review
+  created   .claude/skills/vulz-ship
+  created   .claude/skills/vulz-visualize
   created   .mcp.json
   created   .agents/local/vulcan.manifest.json
   created   .agents/atlas.manifest.json
