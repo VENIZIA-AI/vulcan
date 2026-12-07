@@ -1,8 +1,10 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { FlowId } from '../../events/flow-id.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { FlowAllocator } from '../../transports/allocator.ts';
@@ -105,6 +107,13 @@ const profile = (opts: { root: string; use: boolean }): void => {
   );
 };
 
+/** The digest `project sync` writes for an entry. */
+const digestOf = (tracked: unknown): string => {
+  const held = VulcanConfigSchema.parse({ events: { transports: [tracked] } }).events.transports[0];
+
+  return createHash('sha256').update(JSON.stringify(held)).digest('hex');
+};
+
 const project = (opts: { allocate?: boolean; url?: string; local?: boolean } = {}): string => {
   const url = opts.url ?? 'https://localhost/in/';
   const tracked = {
@@ -121,7 +130,7 @@ const project = (opts: { allocate?: boolean; url?: string; local?: boolean } = {
   });
 
   mkdirSync(join(root, '.agents/local/secrets'), { recursive: true });
-  writeFileSync(join(root, '.agents/local/secrets/central.token'), 'T0KEN\n');
+  writeFileSync(join(root, '.agents/local/secrets/central.token'), 'T0KEN\n', { mode: 0o600 });
   writeFileSync(
     join(root, '.agents/local/vulcan.manifest.json'),
     JSON.stringify({
@@ -129,7 +138,14 @@ const project = (opts: { allocate?: boolean; url?: string; local?: boolean } = {
       events: {
         log: true,
         transports: [
-          { name: 'central', type: 'http', use: true, destination: url, host: 'localhost' },
+          {
+            name: 'central',
+            type: 'http',
+            use: true,
+            destination: url,
+            host: 'localhost',
+            digest: digestOf(tracked),
+          },
         ],
       },
     }),
@@ -574,12 +590,13 @@ describe('which server is asked and when the numbers are sent again', () => {
         project: { key: KEY },
         events: {
           log: true,
-          transports: entries.map(({ name, url }) => ({
-            name,
+          transports: entries.map((one) => ({
+            name: one.name,
             type: 'http',
             use: true,
-            destination: url,
+            destination: one.url,
             host: 'localhost',
+            digest: digestOf(one),
           })),
         },
       }),
@@ -630,5 +647,38 @@ describe('which server is asked and when the numbers are sent again', () => {
     await next({ root: moved, fake });
 
     expect(paths(fake)).toEqual(['/new/flow/register', '/new/flow']);
+  });
+});
+
+describe('a config the last sync did not see', () => {
+  test('is not called: the flow gets a number here and the note says to sync', async () => {
+    const root = project();
+    const remote = server();
+
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({
+        project: { key: KEY },
+        events: {
+          log: true,
+          transports: [
+            {
+              name: 'central',
+              type: 'http',
+              use: true,
+              destination: 'https://localhost/in/',
+              host: 'localhost',
+              digest: 'what the last sync saw',
+            },
+          ],
+        },
+      }),
+    );
+
+    const got = await FlowAllocator.next({ root, key: KEY, fetcher: remote.fetcher });
+
+    expect(remote.calls).toEqual([]);
+    expect(got.id).toBe('VULZ-ACME-1');
+    expect(got.note).toContain('vulcan project sync');
   });
 });

@@ -95,17 +95,24 @@ export class TransportSenders {
       return refuse(said ?? 'the config and the profile do not have it as an active http entry');
     }
 
-    const held = ActiveTransports.rawOf({ root, name }).tracked;
-    const digest = createHash('sha256').update(JSON.stringify(entry.tracked)).digest('hex');
-
-    // The cursor and the halt follow the manifest, the request follows the config: they must be the same entry.
-    if (!RecordValue.isRecord(held) || held['digest'] !== digest) {
+    if (!TransportSenders.isSynced({ root, entry })) {
       return refuse('the config changed since the last sync: run vulcan project sync');
     }
 
     const built = TransportSenders.http({ root, db, entry, origin: opts.origin });
 
     return built === undefined ? refuse('it is not an http entry') : { ...built, entry };
+  }
+
+  /**
+   * Whether the entry of the config is the one the last sync saw. The cursor and the halt follow the manifest and a request follows
+   * the config, so a request goes out only when they are the same.
+   */
+  static isSynced(opts: { root: string; entry: IResolvedTransport }): boolean {
+    const held = ActiveTransports.rawOf({ root: opts.root, name: opts.entry.name }).tracked;
+    const digest = createHash('sha256').update(JSON.stringify(opts.entry.tracked)).digest('hex');
+
+    return RecordValue.isRecord(held) && held['digest'] === digest;
   }
 
   private static isCertificate(opts: { text: string }): boolean {

@@ -178,6 +178,15 @@ export class FlowAllocator {
       return undefined;
     }
 
+    const server = { name: entry.name, href: new URL(entry.tracked.url).href, reason: '' };
+
+    if (!TransportSenders.isSynced({ root: opts.root, entry })) {
+      return {
+        ...server,
+        reason: 'the config changed since the last sync: run vulcan project sync',
+      };
+    }
+
     using store = EventStore.open({ root: opts.root });
 
     const db = store.database();
@@ -188,7 +197,6 @@ export class FlowAllocator {
       origin: '',
       ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),
     });
-    const server = { name: entry.name, href: new URL(entry.tracked.url).href, reason: '' };
 
     if (built === undefined || !(built.sender instanceof HttpSender)) {
       return { ...server, reason: 'its token, certificate or CA file cannot be read' };
