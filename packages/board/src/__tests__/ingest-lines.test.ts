@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 import {
   createProject,
@@ -170,11 +170,17 @@ describe('the numbers a line names', () => {
   });
 
   test('a number the sender was moved from answers 409 and stores nothing of the batch', () => {
-    const { send, register, stored } = server();
+    const { send, register, stored, owners } = server();
 
     register(A, [1]);
     register(B, [1]);
 
+    const before = owners();
+
+    expect(send(B, [line({ flowId: flow(7) }), line({ flowId: flow(1) })])).toEqual({
+      status: 409,
+    });
+    expect(owners()).toEqual(before);
     expect(send(B, [line(), line({ flowId: flow(1) })])).toEqual({ status: 409 });
     expect(send(B, [line({ type: 'queue', queue: [flow(1)] })])).toEqual({ status: 409 });
     expect(stored()).toEqual([]);
@@ -201,6 +207,90 @@ describe('the numbers a line names', () => {
     expect(
       IngestNumbers.allocate({ db, project: 'ACME', origin: A, key: 'VULZ-ACME-TAAAAAAAA' }).id,
     ).toBe(flow(41));
+  });
+});
+
+describe('a line is read as it is stored', () => {
+  /** A line whose text names `key` twice: JSON keeps the last value, a column of the database would read the first. */
+  const twice = (key: string, first: string, last: string): string =>
+    line({ [key]: last }).replace('{', `{"${key}":"${first}",`);
+
+  test('so a project named twice cannot put a row in a project the token has not', () => {
+    const { db, send } = server();
+
+    expect(send(A, [twice('project', 'OTHR', 'ACME')])).toEqual(ok());
+    expect(send(A, [twice('project', 'ACME', 'OTHR')])).toEqual(ok([{ seq: 1, reason: 'scope' }]));
+    expect(db.query('SELECT project FROM event').all()).toEqual([{ project: 'ACME' }]);
+  });
+
+  test('and an id named twice cannot have a line acknowledged and not stored', () => {
+    const { db, send } = server();
+
+    send(A, [twice('id', 'event-first-1', 'event-last-01')]);
+    send(A, [twice('id', 'event-first-1', 'event-last-02')]);
+
+    expect(db.query('SELECT id FROM event ORDER BY seq').all()).toEqual([
+      { id: 'event-last-01' },
+      { id: 'event-last-02' },
+    ]);
+  });
+
+  test('and the same id twice in a batch claims the numbers of the stored one only', () => {
+    const { send, owners } = server();
+    const id = 'event-same-0001';
+
+    expect(send(A, [line({ id, flowId: flow(1) }), line({ id, flowId: flow(7) })])).toEqual(ok());
+    expect(owners()).toEqual([{ num: 1, origin: A }]);
+  });
+
+  test('and a flow id written another way than a server gives it is refused', () => {
+    const { send, owners, stored } = server();
+    const odd = ['F-5', 'VULZ-ACME-05', 'VULZ-ACME-1000000000'];
+
+    expect(
+      send(A, [
+        ...odd.map((flowId) => line({ flowId })),
+        line({ type: 'queue', queue: ['F-5'] }),
+        line({ type: 'flow-alias', flowId: 'F-5', ref: flow(1) }),
+      ]),
+    ).toEqual(ok([1, 2, 3, 4, 5].map((seq) => ({ seq, reason: 'bad_event' }))));
+    expect(stored()).toEqual([]);
+    expect(owners()).toEqual([]);
+  });
+
+  test('and one that written out again passes the size of a line is too big, not a batch that fails', () => {
+    const { send, stored } = server();
+    // `1e20` is 4 characters here and 21 written out.
+    const grows = line().replace('{', `{"n":[${'1e20,'.repeat(5000)}1],`);
+
+    expect(Buffer.byteLength(grows)).toBeLessThan(64 * 1024);
+    expect(send(A, [grows, line()])).toEqual(ok([{ seq: 1, reason: 'too_big' }]));
+    expect(stored()).toHaveLength(1);
+  });
+
+  test('and a batch that cannot be stored whole leaves nothing of itself', () => {
+    const { db, send, stored, owners } = server();
+
+    db.run(
+      "CREATE TRIGGER boom BEFORE INSERT ON event WHEN json_extract(new.line, '$.summary') = 'boom' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+
+    expect(() => send(A, [line({ flowId: flow(1) }), line({ summary: 'boom' })])).toThrow('boom');
+    expect(stored()).toEqual([]);
+    expect(owners()).toEqual([]);
+    expect(db.query('SELECT next FROM flow_counter').all()).toEqual([]);
+  });
+
+  test('and is on the disk before it is acknowledged', () => {
+    const { db, send } = server();
+    const run = spyOn(db, 'run');
+
+    send(A, [line()]);
+
+    expect(run.mock.calls.map(([sql]) => sql)).toEqual([
+      'PRAGMA synchronous = FULL',
+      'PRAGMA synchronous = NORMAL',
+    ]);
   });
 });
 
@@ -249,6 +339,16 @@ describe('an alias line', () => {
       ]),
     );
     expect(stored()).toHaveLength(1);
+  });
+  test('that goes round is refused as a bad line', () => {
+    const { send } = server();
+
+    expect(
+      send(A, [
+        alias('VULZ-ACME-TAAAAAAAA', 'VULZ-ACME-TBBBBBBBB'),
+        alias('VULZ-ACME-TBBBBBBBB', 'VULZ-ACME-TAAAAAAAA'),
+      ]),
+    ).toEqual(ok([{ seq: 2, reason: 'bad_event' }]));
   });
 });
 

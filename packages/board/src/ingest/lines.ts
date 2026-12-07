@@ -9,6 +9,7 @@ import {
 } from '@venizia/vulcan/ingest';
 import type { IEvent } from '@venizia/vulcan/ingest';
 import { IngestConstants, IngestStatuses } from './constants.ts';
+import { IngestDatabase } from './database.ts';
 import { IngestNumbers } from './numbers.ts';
 import type { IIngestAnswer, IIngestEntry, IIngestRejected } from './types.ts';
 
@@ -52,8 +53,9 @@ export class IngestLines {
       return [one];
     });
 
-    return db
-      .transaction((): IIngestAnswer => {
+    return IngestDatabase.durably({
+      db,
+      run: (): IIngestAnswer => {
         const known = db.query('SELECT 1 FROM event WHERE project = ? AND id = ?');
         const insert = db.query(
           'INSERT INTO event (line, received_ms) VALUES (?, ?) ON CONFLICT (project, id) DO NOTHING',
@@ -72,6 +74,11 @@ export class IngestLines {
         }
 
         for (const one of left) {
+          // The same id earlier in this batch: acknowledged, and it claims nothing.
+          if (known.get(one.project, one.event.id) !== null) {
+            continue;
+          }
+
           const reason = IngestLines.refusalOf({ db, origin, one });
 
           if (reason !== undefined) {
@@ -94,8 +101,8 @@ export class IngestLines {
           status: IngestStatuses.OK,
           rejected: rejected.toSorted((first, second) => first.seq - second.seq),
         };
-      })
-      .immediate();
+      },
+    });
   }
 
   /**
@@ -173,9 +180,22 @@ export class IngestLines {
     const named =
       event.type === EventTypes.ALIAS ? [event.ref] : [event.flowId, ...(event.queue ?? [])];
 
+    const written = [event.flowId, event.ref, ...(event.queue ?? [])];
+
+    if (written.some((id) => id !== undefined && IngestLines.isOddNumber({ id }))) {
+      return ShipRejectReasons.BAD_EVENT;
+    }
+
+    const stored = IngestLines.rewritten({ line, latest: opts.now + IngestConstants.LATEST_MS });
+
+    // Written out again a line can be longer (`1e5` is `100000`), and the database holds no longer one.
+    if (Buffer.byteLength(stored) > EventStoreConstants.MAX_LINE_BYTES) {
+      return ShipRejectReasons.TOO_BIG;
+    }
+
     return {
       seq,
-      line: IngestLines.timed({ line, latest: opts.now + IngestConstants.LATEST_MS }),
+      line: stored,
       event,
       project,
       numbers: named.flatMap((id) =>
@@ -184,8 +204,11 @@ export class IngestLines {
     };
   }
 
-  /** `ts` and `said.at` in one written form and no later than `latest`; a line that needs neither stays byte for byte. */
-  private static timed(opts: { line: string; latest: number }): string {
+  /**
+   * The line written out again from what was judged, so a key named twice has one value for the rules and for the columns of the
+   * database, with `ts` and `said.at` in one form and no later than `latest`.
+   */
+  private static rewritten(opts: { line: string; latest: number }): string {
     const value: unknown = JSON.parse(opts.line);
 
     if (!RecordValue.isRecord(value)) {
@@ -193,7 +216,6 @@ export class IngestLines {
     }
 
     const { ts, said } = value;
-    const at = RecordValue.isRecord(said) ? said['at'] : undefined;
 
     const bounded = (time: unknown): unknown => {
       const ms = typeof time === 'string' ? Date.parse(time) : Number.NaN;
@@ -201,18 +223,21 @@ export class IngestLines {
       return Number.isNaN(ms) ? time : new Date(Math.min(ms, opts.latest)).toISOString();
     };
 
-    const when = bounded(ts);
-    const saidAt = bounded(at);
-
-    if (when === ts && saidAt === at) {
-      return opts.line;
-    }
-
     return JSON.stringify({
       ...value,
-      ts: when,
-      ...(RecordValue.isRecord(said) && at !== undefined ? { said: { ...said, at: saidAt } } : {}),
+      ts: bounded(ts),
+      ...(RecordValue.isRecord(said) && said['at'] !== undefined
+        ? { said: { ...said, at: bounded(said['at']) } }
+        : {}),
     });
+  }
+
+  /** A number written another way than a server gives it: the older `F-<n>`, a leading zero, past the largest. */
+  private static isOddNumber(opts: { id: string }): boolean {
+    return (
+      EventConstants.FLOW_LEGACY.test(opts.id) ||
+      (EventConstants.FLOW_NUMBERED.test(opts.id) && !FlowAliases.isNumber(opts))
+    );
   }
 
   /** The number of a flow id of `project`; `undefined` for a temporary id, or one of another project. */

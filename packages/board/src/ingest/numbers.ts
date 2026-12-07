@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { IngestDatabase } from './database.ts';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
 import type { IIngestRegistered } from './types.ts';
@@ -175,10 +176,7 @@ export class IngestNumbers {
     );
   }
 
-  /**
-   * One immediate transaction at `synchronous = FULL`: a power loss must not give a number out twice. The project row is made on
-   * first use.
-   */
+  /** A flow call, on disk before it is answered: a number is never given out twice. The project row is made on first use. */
   private static durably<TResult>(opts: {
     db: Database;
     project: string;
@@ -186,19 +184,14 @@ export class IngestNumbers {
   }): TResult {
     const { db, project } = opts;
 
-    db.run('PRAGMA synchronous = FULL');
+    return IngestDatabase.durably({
+      db,
+      run: () => {
+        IngestNumbers.makeProject({ db, project });
 
-    try {
-      return db
-        .transaction(() => {
-          IngestNumbers.makeProject({ db, project });
-
-          return opts.run();
-        })
-        .immediate();
-    } finally {
-      db.run('PRAGMA synchronous = NORMAL');
-    }
+        return opts.run();
+      },
+    });
   }
 
   private static makeProject(opts: { db: Database; project: string }): void {
