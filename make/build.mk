@@ -46,7 +46,7 @@ docs:
 
 # The shipped board page (packages/board/base/board.html), built from its components (packages/board/src/ui); board-ui OUT=<file> builds somewhere else.
 board-ui:
-	@bun scripts/board-ui/build.ts $(OUT)
+	@cd packages/board && bun src/page/build.ts $(if $(OUT),$(abspath $(OUT)))
 
 # ----------------------------------------------------------------------------
 # FORCE UPDATE TARGETS (fetch latest from NPM registry)

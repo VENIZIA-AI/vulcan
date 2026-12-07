@@ -14,13 +14,7 @@
     "useDefineForClassFields": false,
     "types": ["bun"],
     "jsx": "react-jsx",
-    "paths": {
-      "react": ["./node_modules/preact/compat"],
-      "react-dom": ["./node_modules/preact/compat"],
-      "react-dom/client": ["./node_modules/preact/compat/client"],
-      "react/jsx-runtime": ["./node_modules/preact/jsx-runtime"],
-      "react/jsx-dev-runtime": ["./node_modules/preact/jsx-runtime"]
-    }
+    "lib": ["ES2025", "DOM", "DOM.Iterable"]
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

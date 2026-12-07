@@ -22,7 +22,6 @@ Root tooling of the VULCAN monorepo, grouped by purpose. Each group keeps its te
 | `build/` | `pack-smoke-atlas.ts` | Packs atlas, installs it alone in an empty project, runs it | `make smoke-atlas` (CI, release workflow) |
 | `build/` | `pack-smoke-cli.ts` | The same for the cli | `make smoke-cli` (CI, release workflow) |
 | `build/` | `force-update.sh` | Raises a package's dependencies to the registry's latest | the `force-update` script of each package, `make update-<pkg>` |
-| `board-ui/` | `build.ts` | Builds the board page from its TSX components (`packages/board/src/ui/`, preact through the `react` alias of `packages/board/tsconfig.json`) into one HTML file: the bundle inline, the data marker left for `BoardPage.render` | `make board-ui OUT=<file>` |
 | `wiki-shared/` | `build.ts` | Builds the wiki and checks the build (`--check [--log <file>]` checks the last one) | `make docs` |
 | `wiki-shared/` | `manifest.ts` | Writes (or with `--check` verifies) `SHARED.json`, the hashes of the shared wiki theme folder | by hand after editing `docs/wiki/site/.vitepress/theme/shared/` |
 | `wiki-shared/` | `copy.ts` | Copies that folder byte for byte into another wiki checkout (`--dry-run` lists first) | run in the IGNIS or ARDOR checkout: `bun ../vulcan/scripts/wiki-shared/copy.ts .` |
