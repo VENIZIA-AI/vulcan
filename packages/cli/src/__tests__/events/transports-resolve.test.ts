@@ -123,4 +123,37 @@ describe('the profile map', () => {
     expect(merged.value).toMatchObject({ transports: { a: { type: 'http', use: false } } });
     expect(merged.kept).toEqual(['board.events.transports.a']);
   });
+
+  test('a secret pinned to another host leaves the entry inactive with an error, and IPv6 brackets do not matter', () => {
+    const wrong = resolve({
+      tracked: [CENTRAL],
+      local: {
+        central: {
+          type: 'http',
+          use: true,
+          token: { ...TOKEN, sendTo: 'other.example.com' },
+        },
+      },
+    });
+
+    expect(wrong.entries[0]?.isActive).toBe(false);
+    expect(wrong.problems[0]?.message).toContain('"other.example.com"');
+
+    const six = resolve({
+      tracked: [{ name: 'six', type: 'http', use: true, url: 'https://[::1]:8443/in' }],
+      local: { six: { type: 'http', use: true, token: { ...TOKEN, sendTo: '[::1]' } } },
+    });
+
+    expect(six.entries[0]?.isActive).toBe(true);
+    expect(six.entries[0]?.destination).toBe('https://[::1]:8443/in');
+  });
+
+  test('more than eight profile entries is an error', () => {
+    const local = Object.fromEntries(
+      Array.from({ length: 9 }, (_, index) => [`n${index}`, { type: 'parent', use: false }]),
+    );
+    const result = resolve({ tracked: [], local });
+
+    expect(result.problems.some((one) => one.level === 'error')).toBe(true);
+  });
 });

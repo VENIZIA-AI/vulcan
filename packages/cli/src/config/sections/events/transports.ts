@@ -2,8 +2,11 @@ import { isIP } from 'node:net';
 import { z } from 'zod';
 import { TransportLimits, TransportTypes, UdpFamilies } from '../../../transports/constants.ts';
 
-const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+const HOSTNAME = new RegExp(`^${LABEL}(?:\\.${LABEL})*$`);
+const NUMERIC = /^[0-9.]+$/;
 
+/** The name of an entry: its key in the profile and in the cursor table. */
 const NameSchema = z
   .string()
   .regex(TransportLimits.NAME, 'a-z, 0-9 and "-", 1 to 24 characters, starting with a letter')
@@ -12,9 +15,12 @@ const NameSchema = z
   });
 
 /** A host name or an IP address, never a URL: no scheme, no port, no path, no brackets. */
-const HostSchema = z.string().refine((host) => isIP(host) !== 0 || HOSTNAME.test(host), {
-  message: 'a host name or an IP address, with no scheme, port, path or brackets',
-});
+const HostSchema = z
+  .string()
+  .max(253)
+  .refine((host) => isIP(host) !== 0 || (HOSTNAME.test(host) && !NUMERIC.test(host)), {
+    message: 'a host name or an IP address, with no scheme, port, path or brackets',
+  });
 
 const PortSchema = z.number().int().min(1).max(65_535);
 
@@ -102,10 +108,20 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
   shape: TShape;
 }) =>
   z.discriminatedUnion('use', [
-    z.strictObject({ name: NameSchema, type: z.literal(opts.type), use: z.literal(false) }),
     z.strictObject({
+      /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
       name: NameSchema,
+      /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
       type: z.literal(opts.type),
+      /** `false` switches the entry off for everyone; an off entry has no other field. */
+      use: z.literal(false),
+    }),
+    z.strictObject({
+      /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
+      name: NameSchema,
+      /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
+      type: z.literal(opts.type),
+      /** `true` lists the entry as a destination; it ships on a machine only when that machine's profile also says `use: true`. */
       use: z.literal(true),
       ...opts.shape,
     }),
@@ -116,9 +132,13 @@ const ParentSchema = entry({ type: TransportTypes.PARENT, shape: {} });
 const HttpSchema = entry({
   type: TransportTypes.HTTP,
   shape: {
+    /** The address events are posted to: `https://` only, no user, password or `#fragment`; a query is part of the address and must not hold a secret. */
     url: HttpUrlSchema,
+    /** How the server is trusted: a CA file inside the project and, or, pinned keys. */
     tls: TlsSchema,
+    /** How many events and bytes go in one request. */
     batch: BatchSchema,
+    /** How long one request may take, in milliseconds; default 10000. */
     timeoutMs: TimeoutSchema,
     /** `{ use: true }` makes this entry the one that hands out flow numbers; at most one entry may. */
     allocate: z
@@ -133,10 +153,15 @@ const HttpSchema = entry({
 const TcpSchema = entry({
   type: TransportTypes.TCP,
   shape: {
+    /** The server's host name or IP address, with no scheme, port or brackets. */
     host: HostSchema,
+    /** The server's port. */
     port: PortSchema,
+    /** How the server is trusted: a CA file inside the project and, or, pinned keys. */
     tls: TlsSchema,
+    /** How many events and bytes go in one batch. */
     batch: BatchSchema,
+    /** How long one batch may take, in milliseconds; default 10000. */
     timeoutMs: TimeoutSchema,
   },
 });
@@ -144,16 +169,24 @@ const TcpSchema = entry({
 const UdpSchema = entry({
   type: TransportTypes.UDP,
   shape: {
+    /** The server's host name or IP address, with no scheme, port or brackets. */
     host: HostSchema,
+    /** The server's port. */
     port: PortSchema,
+    /** The address family to send over: `ip4` or `ip6`; an IP literal in `host` must be of this family. */
     family: z.enum([UdpFamilies.IP4, UdpFamilies.IP6]),
+    /** The 32 raw bytes of the server's Ed25519 public key, in base64: the key the handshake is checked against. */
     serverKey: ServerKeySchema,
+    /** When the session key is renewed: after this many milliseconds or packets, whichever comes first. */
     rotate: z
       .strictObject({
+        /** Milliseconds between renewals, at least 60000; default 600000. */
         ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
+        /** Packets between renewals, at least 1000; default 100000. */
         packets: z.number().int().min(1000).default(TransportLimits.ROTATE_PACKETS),
       })
       .default({ ms: TransportLimits.ROTATE_MS, packets: TransportLimits.ROTATE_PACKETS }),
+    /** How many batches may be on the way at once, 1 to 64; default 32. */
     window: z.number().int().min(1).max(TransportLimits.WINDOW_MAX).default(TransportLimits.WINDOW),
   },
 });
@@ -168,9 +201,9 @@ const TrackedEntrySchema = z.discriminatedUnion('type', [
 export type TTrackedEntry = z.output<typeof TrackedEntrySchema>;
 export type TTrackedTransports = TTrackedEntry[];
 
-/** The destination of an active tracked entry: what a duplicate is judged by. A parent has none here: its path is per machine. */
+/** What two entries of one type are compared by to find a duplicate: http by origin and path (a trailing slash trimmed), tcp and udp by host and port. A parent has none here: its path is per machine. */
 export class TransportDestination {
-  static of(opts: { entry: TTrackedEntry }): string | undefined {
+  static duplicateKeyOf(opts: { entry: TTrackedEntry }): string | undefined {
     const { entry: one } = opts;
 
     if (!one.use) {
@@ -185,10 +218,40 @@ export class TransportDestination {
       }
       case TransportTypes.TCP:
       case TransportTypes.UDP: {
-        return `[${one.host.toLowerCase()}]:${one.port}`;
+        return `${one.host.toLowerCase()}:${one.port}`;
       }
       default: {
         return undefined;
+      }
+    }
+  }
+}
+
+/**
+ * What an entry's cursor is bound to, in the form the writer and the shipper compare byte for byte: http `URL.href` (the query
+ * included, so a changed query is a new destination), tcp and udp `host:port` with the host in lower case and only an IPv6 literal
+ * in brackets. A parent's path is per machine, so it is empty here.
+ */
+export class TransportCursor {
+  static of(opts: { entry: TTrackedEntry }): string {
+    const { entry: one } = opts;
+
+    if (!one.use) {
+      return '';
+    }
+
+    switch (one.type) {
+      case TransportTypes.HTTP: {
+        return URL.parse(one.url)?.href ?? one.url;
+      }
+      case TransportTypes.TCP:
+      case TransportTypes.UDP: {
+        const host = one.host.toLowerCase();
+
+        return `${isIP(host) === 6 ? `[${host}]` : host}:${one.port}`;
+      }
+      default: {
+        return '';
       }
     }
   }
@@ -232,7 +295,19 @@ export const TransportsSchema = z
         allocator ??= one.name;
       }
 
-      const destination = TransportDestination.of({ entry: one });
+      if (one.use && one.type === TransportTypes.UDP) {
+        const family = isIP(one.host);
+
+        if (family !== 0 && family !== (one.family === UdpFamilies.IP6 ? 6 : 4)) {
+          context.addIssue({
+            code: 'custom',
+            path: [index, 'family'],
+            message: `"${one.name}" has an IPv${family} host but family "${one.family}"`,
+          });
+        }
+      }
+
+      const destination = TransportDestination.duplicateKeyOf({ entry: one });
 
       if (destination === undefined) {
         return;

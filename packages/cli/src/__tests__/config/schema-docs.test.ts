@@ -9,9 +9,10 @@ const SCHEMA_FILES = [
   ...new Glob('config/**/schema.ts').scanSync({ cwd: SOURCE_ROOT }),
   'owner/schema.ts',
   'board/schema.ts',
+  'config/sections/events/transports.ts',
 ].toSorted();
 /** Every documented key today: a file the scan stops reading drops keys, and the count shows it. */
-const DOCUMENTED_KEYS = 180;
+const DOCUMENTED_KEYS = 208;
 /** A key of a zod object: its value is a `z` call (the chain may continue on the next lines) or a named schema constant. */
 const KEY =
   /^ {2,}(?:'[^']+'|[A-Za-z]\w*): (?:z$|z\.(?!infer\b|RefinementCtx\b)|(?:[A-Z][A-Z0-9_]+|[A-Z]\w*Schema)\b)/;

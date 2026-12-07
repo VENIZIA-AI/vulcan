@@ -1,5 +1,6 @@
-import { lstatSync, realpathSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { Database } from 'bun:sqlite';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TransportResolver } from '../transports/resolver.ts';
 import type { IResolvedTransport } from '../transports/resolver.ts';
 import { TransportLevels, TransportLimits, TransportTypes } from '../transports/constants.ts';
@@ -13,12 +14,15 @@ import { Violations } from './violations.ts';
 
 /** The checks of the event log's transports: the tracked list joined with this machine's profile by name and type. */
 export class TransportChecks {
-  /** An active entry whose profile part does not match, a parent path that cannot work, a token that would go to another host: an error. */
+  /** The three checks read the same files: the findings of a context are made once. */
+  private static readonly found = new WeakMap<ICheckContext, ITransportProblem[]>();
+
+  /** An active entry whose profile part does not match, a secret pinned to another host, a parent path that cannot work: an error. */
   static checkErrors(opts: ICheckContext): IViolation[] {
     return TransportChecks.of({ context: opts, level: TransportLevels.ERROR });
   }
 
-  /** A profile name with no tracked entry, a secret file that is missing, a link or readable by others: a warning. */
+  /** A profile name with no tracked entry, a parent inside this project, a secret file that is missing, a link or readable by others: a warning. */
   static checkWarnings(opts: ICheckContext): IViolation[] {
     return TransportChecks.of({ context: opts, level: TransportLevels.WARNING });
   }
@@ -42,117 +46,134 @@ export class TransportChecks {
 
   /** Every finding, whatever its level; empty while the tracked list is empty and the profile has no transports. */
   static problemsOf(opts: { context: ICheckContext }): ITransportProblem[] {
+    const known = TransportChecks.found.get(opts.context);
+
+    if (known !== undefined) {
+      return known;
+    }
+
     const tracked = opts.context.config.events.transports;
     const read = OwnerProfile.read({ root: opts.context.root });
 
     // A profile that cannot be read is the profile check's finding; here it means no entry is active.
     const profile = read.ok ? read.profile : undefined;
     const local: unknown = profile?.board?.events?.transports;
+    const problems: ITransportProblem[] = [];
 
-    if (tracked.length === 0 && !RecordValue.isRecord(local)) {
-      return [];
+    if (tracked.length > 0 || RecordValue.isRecord(local)) {
+      const resolved = TransportResolver.resolve({ tracked, local });
+      const active = resolved.entries.filter((entry) => entry.isActive);
+
+      problems.push(
+        ...resolved.problems,
+        ...TransportChecks.parentProblems({ root: opts.context.root, active }),
+        ...active.flatMap((entry) =>
+          TransportChecks.secretProblems({ root: opts.context.root, entry }),
+        ),
+      );
     }
 
-    const resolved = TransportResolver.resolve({ tracked, local });
-    const active = resolved.entries.filter((entry) => entry.isActive);
+    TransportChecks.found.set(opts.context, problems);
 
-    return [
-      ...resolved.problems,
-      ...TransportChecks.parentProblems({ root: opts.context.root, active }),
-      ...active.flatMap((entry) => TransportChecks.sendToProblems({ entry })),
-      ...active.flatMap((entry) =>
-        TransportChecks.secretProblems({ root: opts.context.root, entry }),
-      ),
-    ];
+    return problems;
   }
 
-  /** A parent's path: the file is named `vulz.db`, is not this project's own database, and no earlier active parent reaches the same file. */
+  /** The `meta.origin` of an event database, read without writing; `undefined` when it cannot be read. */
+  private static originOf(opts: { file: string }): string | undefined {
+    return Fallback.of({
+      read: () => {
+        const db = new Database(opts.file, { readonly: true });
+
+        try {
+          return db
+            .query<{ value: string }, []>("SELECT value FROM meta WHERE key = 'origin'")
+            .get()?.value;
+        } finally {
+          db.close();
+        }
+      },
+      orElse: undefined,
+    });
+  }
+
+  /**
+   * A parent's path: a regular file named `vulz.db`, which is not this project's own database (the same file by device and inode,
+   * so a hard link counts, or the same `meta.origin`), and which no earlier active parent reaches. A parent that does not exist yet is
+   * left to the shipper, which checks again when it starts.
+   */
   private static parentProblems(opts: {
     root: string;
     active: IResolvedTransport[];
   }): ITransportProblem[] {
-    const own = Fallback.of({
-      read: () => realpathSync(join(opts.root, '.agents', 'local', TransportLimits.PARENT_DB)),
-      orElse: undefined,
-    });
+    const ownFile = join(opts.root, '.agents', 'local', TransportLimits.PARENT_DB);
+    const own = Fallback.of({ read: () => statSync(ownFile), orElse: undefined });
+    const ownOrigin = own === undefined ? undefined : TransportChecks.originOf({ file: ownFile });
     const seen = new Map<string, string>();
     const problems: ITransportProblem[] = [];
 
+    const error = (name: string, message: string): void => {
+      problems.push({ level: TransportLevels.ERROR, name, message });
+    };
+
     for (const entry of opts.active.filter((one) => one.type === TransportTypes.PARENT)) {
       if (basename(entry.destination) !== TransportLimits.PARENT_DB) {
-        problems.push({
-          level: TransportLevels.ERROR,
-          name: entry.name,
-          message: `the path must end in ${TransportLimits.PARENT_DB}, the one name of an event database`,
-        });
+        error(
+          entry.name,
+          `the path must end in ${TransportLimits.PARENT_DB}, the one name of an event database`,
+        );
 
         continue;
       }
 
-      // A parent that does not exist yet has no real path: the shipper checks again when it starts.
-      const real = Fallback.of({ read: () => realpathSync(entry.destination), orElse: undefined });
-
-      if (real === undefined) {
-        continue;
-      }
-
-      if (real === own) {
+      if (!relative(opts.root, entry.destination).startsWith('..')) {
         problems.push({
-          level: TransportLevels.ERROR,
+          level: TransportLevels.WARNING,
           name: entry.name,
-          message: "the path is this project's own database: an event cannot be shipped to itself",
+          message: "the path is inside this project: a parent is another project's database",
         });
       }
 
-      const first = seen.get(real);
+      const stat = Fallback.of({ read: () => statSync(entry.destination), orElse: undefined });
+
+      if (stat === undefined) {
+        continue;
+      }
+
+      if (!stat.isFile()) {
+        error(entry.name, 'the path is not a regular file');
+
+        continue;
+      }
+
+      const id = `${stat.dev}:${stat.ino}`;
+      const origin = TransportChecks.originOf({ file: entry.destination });
+
+      if (
+        (own !== undefined && id === `${own.dev}:${own.ino}`) ||
+        (origin !== undefined && origin === ownOrigin)
+      ) {
+        error(
+          entry.name,
+          "the path is this project's own database: an event cannot be shipped to itself",
+        );
+      }
+
+      const first = seen.get(id);
 
       if (first !== undefined) {
-        problems.push({
-          level: TransportLevels.ERROR,
-          name: entry.name,
-          message: `reaches the same file as "${first}" through another path; the later name stays off`,
-        });
+        error(
+          entry.name,
+          `reaches the same file as "${first}" through another path; the later name will be refused when its shipper starts`,
+        );
       }
 
-      seen.set(real, entry.name);
+      seen.set(id, entry.name);
     }
 
     return problems;
   }
 
-  /** A secret is sent only to the host its `sendTo` names, and that host is the one the tracked entry points to. */
-  private static sendToProblems(opts: { entry: IResolvedTransport }): ITransportProblem[] {
-    const { entry } = opts;
-    const { tracked, local } = entry;
-
-    if (!tracked.use || local === undefined || !local.use || local.type === TransportTypes.PARENT) {
-      return [];
-    }
-
-    const host =
-      tracked.type === TransportTypes.HTTP
-        ? (URL.parse(tracked.url)?.hostname ?? '')
-        : 'host' in tracked
-          ? tracked.host
-          : '';
-    const sendTo =
-      'token' in local && 'sendTo' in local.token
-        ? [local.token.sendTo]
-        : 'sendTo' in local
-          ? [local.sendTo]
-          : [];
-    const mtls = 'mtls' in local && 'sendTo' in local.mtls ? [local.mtls.sendTo] : [];
-
-    return [...sendTo, ...mtls]
-      .filter((one) => one.toLowerCase() !== host.toLowerCase())
-      .map((one) => ({
-        level: TransportLevels.ERROR,
-        name: entry.name,
-        message: `a secret is pinned to "${one}" but the entry points to "${host}": nothing would be sent until the profile says ${host}`,
-      }));
-  }
-
-  /** The secret files of an entry: inside .agents/local/secrets/, regular files (never links), and closed to other users. */
+  /** The secret files of an entry: regular files (never links) inside the real .agents/local/secrets/ of this project, closed to other users. */
   private static secretProblems(opts: {
     root: string;
     entry: IResolvedTransport;
@@ -181,19 +202,35 @@ export class TransportChecks {
       push(local.mtls.key, true);
     }
 
-    const folder = resolve(opts.root, TransportLimits.SECRETS_FOLDER);
     const problems: ITransportProblem[] = [];
 
     const warn = (message: string): void => {
       problems.push({ level: TransportLevels.WARNING, name: entry.name, message });
     };
 
+    // Judged by real paths: a folder that is a link, or a `.agents/local` that is one, must not let a file escape.
+    const expected = Fallback.of({
+      read: () => join(realpathSync(opts.root), TransportLimits.SECRETS_FOLDER),
+      orElse: undefined,
+    });
+    const folder = Fallback.of({
+      read: () => realpathSync(resolve(opts.root, TransportLimits.SECRETS_FOLDER)),
+      orElse: undefined,
+    });
+
     for (const ref of refs) {
       const path = isAbsolute(ref.file) ? ref.file : resolve(opts.root, ref.file);
-      const inside = !relative(folder, path).startsWith('..') && relative(folder, path) !== '';
+      const directory = Fallback.of({ read: () => realpathSync(dirname(path)), orElse: undefined });
+      const isInside =
+        folder !== undefined &&
+        folder === expected &&
+        directory !== undefined &&
+        (directory === folder || directory.startsWith(`${folder}${sep}`));
 
-      if (ref.isSecret && !inside) {
-        warn(`${ref.file} is outside ${TransportLimits.SECRETS_FOLDER}/`);
+      if (ref.isSecret && !isInside) {
+        warn(
+          `${ref.file} is not inside ${TransportLimits.SECRETS_FOLDER}/ of this project (a link out of it counts as outside)`,
+        );
       }
 
       const stat = Fallback.of({ read: () => lstatSync(path), orElse: undefined });

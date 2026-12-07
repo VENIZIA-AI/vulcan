@@ -135,7 +135,7 @@ export class EventStoreConstants {
      CREATE TABLE session_mark (folder TEXT NOT NULL, actor TEXT NOT NULL, at_ms INTEGER NOT NULL,
        PRIMARY KEY (folder, actor)) STRICT;`,
     // M5: named transports. A transport is a name; the rule for a name lives in the config schema, so the cursor drops its CHECK on the four old words.
-    // The rows stay as they are: no released version carries a vulz.db, so only a development database holds any.
+    // The rows stay as they are. When M5 was added no release carried a vulz.db, so only development databases held rows.
     `CREATE TABLE ship_cursor_new (transport TEXT PRIMARY KEY, destination TEXT NOT NULL,
        acked_seq INTEGER NOT NULL DEFAULT 0 CHECK (acked_seq >= 0), tries INTEGER NOT NULL DEFAULT 0, next_try_ms INTEGER,
        last_error TEXT, halted_fingerprint TEXT, bound_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;

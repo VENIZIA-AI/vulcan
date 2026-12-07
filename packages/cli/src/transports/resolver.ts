@@ -1,7 +1,8 @@
 import { TransportLevels, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportLocalSchemas } from './local.ts';
 import type { TLocalEntry } from './local.ts';
-import { TransportDestination } from '../config/sections/events/transports.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
+import { TransportHosts } from './hosts.ts';
 import type { TTrackedEntry } from '../config/sections/events/transports.ts';
 import { RecordValue } from '../common/record.ts';
 import type { ITransportProblem, TTransportType } from './types.ts';
@@ -27,6 +28,25 @@ export interface ITransportResolution {
 
 /** Joins the tracked list with the profile's map by name and type. Pure: it reads no file and opens no database. */
 export class TransportResolver {
+  /** The hosts the secrets of a profile entry are pinned to (`sendTo`): the token, the client certificate, or the udp token. */
+  private static pinnedTo(opts: { local: TLocalEntry }): string[] {
+    const { local } = opts;
+
+    if (!local.use || local.type === TransportTypes.PARENT) {
+      return [];
+    }
+
+    // Only a stream (http, tcp) has `mtls`; udp has one `sendTo` beside its token.
+    if ('mtls' in local && 'token' in local && 'use' in local.token) {
+      return [
+        ...(local.token.use ? [local.token.sendTo] : []),
+        ...(local.mtls.use ? [local.mtls.sendTo] : []),
+      ];
+    }
+
+    return 'sendTo' in local ? [local.sendTo] : [];
+  }
+
   /**
    * `local` is `board.events.transports` of the profile as the file holds it, or `undefined`. A name is only ever looked up with
    * `Object.hasOwn`, because `constructor` and `toString` match the name rule. One bad leaf makes that name inactive and leaves the
@@ -68,7 +88,7 @@ export class TransportResolver {
         problems.push({
           level: TransportLevels.ERROR,
           name: tracked.name,
-          message: `the profile entry has type ${JSON.stringify(type)} but the config says "${tracked.type}": it is off, so nothing is sent to a destination of another kind`,
+          message: `the profile entry's type is not ${tracked.type}${typeof type === 'string' && TransportTypes.isValid(type) ? ` but ${type}` : ' (and not one of parent, http, tcp, udp)'}: it is off, so nothing is sent to a destination of another kind`,
         });
 
         return inactive();
@@ -94,8 +114,24 @@ export class TransportResolver {
         return inactive(local);
       }
 
+      const host = TransportHosts.of({ entry: tracked });
+      const wrong = TransportResolver.pinnedTo({ local }).find(
+        (pinned) => TransportHosts.bare({ host: pinned }) !== host,
+      );
+
+      // A secret goes only to the host it is pinned to: a tracked change of the address cannot redirect it.
+      if (wrong !== undefined) {
+        problems.push({
+          level: TransportLevels.ERROR,
+          name: tracked.name,
+          message: `a secret is pinned to "${wrong}" but the entry points to "${host}": it is off until the profile says "${host}"`,
+        });
+
+        return inactive(local);
+      }
+
       const path = local.type === TransportTypes.PARENT && local.use ? local.path : undefined;
-      const destination = path ?? TransportDestination.of({ entry: tracked }) ?? '';
+      const destination = path ?? TransportCursor.of({ entry: tracked });
 
       if (path !== undefined) {
         const first = parents.get(path);
