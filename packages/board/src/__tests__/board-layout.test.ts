@@ -86,19 +86,23 @@ describe.skipIf(!hasBrowser)('the board page in a real browser', () => {
   const ask = work.find((flow) => flow.state === 'ask');
   const html = htmlOf({ data });
 
-  for (const dark of [false, true]) {
-    test(`1440px, ${dark ? 'dark' : 'light'}: nothing sticks out sideways, every flow is in a tab, and the page is neutral`, async () => {
+  for (const [width, dark] of [
+    [1440, false],
+    [1440, true],
+    [960, false],
+  ] as const) {
+    test(`${width}px, ${dark ? 'dark' : 'light'}: nothing sticks out sideways, every flow is in a tab, and the page is neutral`, async () => {
       const raw = await BrowserPage.measure<string>({
         html,
-        width: 1440,
+        width,
         dark,
         expression: MEASURE,
       });
       const layout: ILayout = JSON.parse(raw);
 
-      expect(layout.innerWidth).toBe(1440);
-      expect(layout.scrollWidth, 'the page scrolls sideways').toBeLessThanOrEqual(1441);
-      expect(layout.bodyScrollWidth, 'the body scrolls sideways').toBeLessThanOrEqual(1441);
+      expect(layout.innerWidth).toBe(width);
+      expect(layout.scrollWidth, 'the page scrolls sideways').toBeLessThanOrEqual(width + 1);
+      expect(layout.bodyScrollWidth, 'the body scrolls sideways').toBeLessThanOrEqual(width + 1);
       expect(layout.detailScrollWidth, 'the detail pane scrolls sideways').toBeLessThanOrEqual(1);
 
       // Every flow but the lines with no flow is in one tab.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { IStorageCodec } from '@venizia/ardor';
 import {
   StorageCodecs,
   useCopyToClipboard,
@@ -23,8 +24,21 @@ import { WorkPane } from '../components/work.tsx';
 import { useLive, useNow, useSplit } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
-const THEMES = ['system', 'light', 'dark'] as const;
-const SWITCH = ['on', 'off'] as const;
+const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
+const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
+const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
+/** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
+const ORDER_CODEC: IStorageCodec<string[]> = {
+  encode: (value) => JSON.stringify(value),
+  decode: (text) => {
+    const value: unknown = JSON.parse(text);
+
+    return Array.isArray(value)
+      ? value.filter((one): one is string => typeof one === 'string')
+      : [];
+  },
+};
+const NO_ORDER: string[] = [];
 const TYPING = 'input,textarea,select,[contenteditable="true"]';
 
 /** The whole board: the header, the agents, what waits on the owner, the work, the latest lines and the open flow. */
@@ -37,19 +51,23 @@ export const Board = () => {
   const theme = useStoredState({
     key: `${prefix}theme`,
     defaultValue: 'system',
-    codec: StorageCodecs.text({ allowed: THEMES }),
+    codec: THEME_CODEC,
   });
   const motion = useStoredState({
     key: `${prefix}motion`,
     defaultValue: 'on',
-    codec: StorageCodecs.text({ allowed: SWITCH }),
+    codec: MOTION_CODEC,
   });
   const tab = useStoredState<TBoardTab>({
     key: `${prefix}tab`,
     defaultValue: BoardTabs.RUNNING,
-    codec: StorageCodecs.text({ allowed: BoardTabs.values() }),
+    codec: TAB_CODEC,
   });
-  const order = useStoredState<string[]>({ key: `${prefix}order`, defaultValue: [] });
+  const order = useStoredState({
+    key: `${prefix}order`,
+    defaultValue: NO_ORDER,
+    codec: ORDER_CODEC,
+  });
   const systemDark = useMediaQuery({ query: '(prefers-color-scheme: dark)' });
   const dark = theme.value === 'dark' || (theme.value === 'system' && systemDark);
   const [agent, setAgent] = useState<string | null>(null);
@@ -58,7 +76,6 @@ export const Board = () => {
   const [keysOpen, setKeysOpen] = useState(false);
   const [said, setSaid] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const { copy } = useCopyToClipboard();
   const live = useLive({ stream: data.live?.stream });
@@ -123,7 +140,7 @@ export const Board = () => {
     vertical: true,
     min: 180,
     max: 480,
-    measure: () => document.getElementById('dock')?.offsetWidth ?? 324,
+    pane: 'dock',
   });
   const strip = useSplit({
     storageKey: `${prefix}strip`,
@@ -131,7 +148,7 @@ export const Board = () => {
     vertical: false,
     min: 56,
     max: 340,
-    measure: () => document.getElementById('strip')?.offsetHeight ?? 120,
+    pane: 'strip',
   });
   const tick = useSplit({
     storageKey: `${prefix}tick`,
@@ -140,7 +157,7 @@ export const Board = () => {
     min: 56,
     max: 320,
     inverted: true,
-    measure: () => document.getElementById('tick')?.offsetHeight ?? 110,
+    pane: 'tick',
   });
   const panel = useSplit({
     storageKey: `${prefix}panel`,
@@ -149,7 +166,7 @@ export const Board = () => {
     min: 340,
     max: 900,
     inverted: true,
-    measure: () => document.getElementById('detail')?.offsetWidth ?? 500,
+    pane: 'detail',
   });
 
   const say = (text: string): void => setSaid(text);
@@ -282,9 +299,13 @@ export const Board = () => {
   return (
     <NowContext.Provider value={now}>
       <div className="board" id="board">
-        <a className="sr skip" href="#list">
+        <button
+          type="button"
+          className="sr skip"
+          onClick={() => document.getElementById('list')?.focus()}
+        >
           {t('ly.skip')}
-        </a>
+        </button>
         <Header
           title={data.title}
           logo={data.logo}
@@ -316,7 +337,6 @@ export const Board = () => {
           cards={cards}
           flows={data.flows}
           shapes={data.shapes}
-
           picked={agent}
           order={order.value}
           onOrder={order.setValue}
@@ -365,13 +385,7 @@ export const Board = () => {
             />
           </div>
           <div className="sep v" hidden={shown === undefined} {...panel.props} />
-          <DetailPanel
-            view={shown}
-            data={data}
-            closeRef={closeRef}
-            onClose={close}
-            onCopy={onCopy}
-          />
+          <DetailPanel view={shown} data={data} onClose={close} onCopy={onCopy} />
         </div>
         <Keys open={keysOpen} />
         <div className={`toast${said === '' ? '' : ' on'}`} id="say" role="status">

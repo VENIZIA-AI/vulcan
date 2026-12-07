@@ -1,8 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useStoredState } from '@venizia/ardor';
+import type { IStorageCodec } from '@venizia/ardor';
+import { getError, Parser, RetryJitterModes, RetryUtility } from '@venizia/ignis-helpers/core';
+import { Fallback } from '@venizia/vulcan/board/shared';
+import type { IBoardData } from '@venizia/vulcan/board/shared';
 import type { TLiveState } from '../common/types.ts';
 import { BoardSnapshot } from './snapshot.ts';
+
+/** The JSON of a text, or `undefined` when it is not JSON. */
+const toJson = (opts: { text: string }): unknown =>
+  Fallback.of<unknown, undefined>({ read: () => JSON.parse(opts.text), orElse: undefined });
+
+/** A snapshot the stream pushed: a record with the lists the page reads. */
+const isBoardData = (value: unknown): value is IBoardData =>
+  Parser.isPlainRecord(value) &&
+  Array.isArray(value['flows']) &&
+  Parser.isPlainRecord(value['agents']) &&
+  Parser.isPlainRecord(value['decisions']);
+
+/** A stored splitter size: a finite number, else the stored value is ignored. */
+const SIZE_CODEC: IStorageCodec<number | null> = {
+  encode: (value) => JSON.stringify(value),
+  decode: (text) => {
+    const value = toJson({ text });
+
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw getError({ message: `not a splitter size: ${text}` });
+    }
+
+    return value;
+  },
+};
 
 /** The time, again every minute: what the page says as "5 min ago" moves without an event. */
 export const useNow = (): number => {
@@ -35,18 +64,16 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
     const connect = (): void => {
       source = new EventSource(stream);
 
-      source.onmessage = (message) => {
+      source.onmessage = (message: MessageEvent<string>) => {
         failures = 0;
-        const next = JSON.parse(message.data);
+        const next = toJson({ text: message.data });
 
-        if (next.tooLarge) {
+        if (Parser.isPlainRecord(next) && next['tooLarge'] === true) {
           setState('big');
-
-          return;
+        } else if (isBoardData(next)) {
+          BoardSnapshot.apply({ next });
+          setState('on');
         }
-
-        BoardSnapshot.apply({ next });
-        setState('on');
       };
 
       source.onerror = () => {
@@ -54,8 +81,14 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
         setState('off');
 
         if (!stopped) {
-          timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** failures));
           failures += 1;
+          timer = setTimeout(
+            connect,
+            RetryUtility.computeBackoffDelayMs({
+              attempt: failures,
+              backoff: { initialDelayMs: 1000, jitter: RetryJitterModes.NONE },
+            }),
+          );
         }
       };
     };
@@ -83,20 +116,34 @@ export interface ISplitOptions {
   max: number;
   /** A drag towards the start makes the pane larger: the pane is after the splitter. */
   inverted?: boolean;
-  /** The size the pane has now, when nothing is stored. */
-  measure: () => number;
+  /** The id of the pane it sizes, measured while nothing is stored. */
+  pane: string;
 }
 
 /** A window splitter (the WAI-ARIA pattern): drag it, or focus it and use the arrows, Home, End, and Enter to reset. */
 export const useSplit = (opts: ISplitOptions) => {
-  const { value, setValue, remove } = useStoredState<number | null>({
-    key: opts.storageKey,
-    defaultValue: null,
-  });
+  const stored = useStoredState({ key: opts.storageKey, defaultValue: null, codec: SIZE_CODEC });
+  const { setValue, remove } = stored;
   const drag = useRef<{ from: number; size: number } | null>(null);
+  const [measured, setMeasured] = useState(opts.min);
   const clamp = (size: number): number => Math.max(opts.min, Math.min(opts.max, Math.round(size)));
+  const value = stored.value === null ? null : clamp(stored.value);
   const sign = opts.inverted === true ? -1 : 1;
-  const now = (): number => value ?? opts.measure();
+
+  const measure = (): number => {
+    const pane = document.getElementById(opts.pane);
+
+    return clamp((opts.vertical ? pane?.offsetWidth : pane?.offsetHeight) ?? opts.min);
+  };
+
+  const now = (): number => value ?? measure();
+
+  // The size a screen reader hears follows the pane after each render: a hidden pane opening, a window resized.
+  useEffect(() => {
+    if (value === null) {
+      setMeasured(measure());
+    }
+  });
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = event.shiftKey ? 64 : 16;
@@ -164,7 +211,8 @@ export const useSplit = (opts: ISplitOptions) => {
       'aria-orientation': opts.vertical ? 'vertical' : 'horizontal',
       'aria-valuemin': opts.min,
       'aria-valuemax': opts.max,
-      'aria-valuenow': value ?? undefined,
+      'aria-valuenow': value ?? measured,
+      'aria-controls': opts.pane,
       title: opts.label,
       onKeyDown,
       onPointerDown,

@@ -1,4 +1,4 @@
-import { FlowSources } from '@venizia/vulcan/board/shared';
+import { BoardConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { BoardUrl } from '../app/url.ts';
@@ -45,9 +45,29 @@ export class BoardAgentInfo {
       return pr.link ?? undefined;
     }
 
-    return pr.source !== FlowSources.GITLAB && pr.repo && /^[\w.-]+\/[\w.-]+$/.test(pr.repo)
+    return BoardAgentInfo.isGithub({ pr })
       ? `https://github.com/${pr.repo}/pull/${pr.n}`
       : undefined;
+  }
+
+  /** The `gh` command that merges a GitHub pull request; none for another host, or a repo or number of another shape. */
+  static mergeOf(opts: { pr: Pick<IOpenPr, 'repo' | 'n' | 'source'> }): string | undefined {
+    const { pr } = opts;
+
+    return BoardAgentInfo.isGithub({ pr })
+      ? `gh pr merge ${pr.n} --repo ${pr.repo} --squash`
+      : undefined;
+  }
+
+  private static isGithub(opts: { pr: Pick<IOpenPr, 'repo' | 'n' | 'source'> }): boolean {
+    const { pr } = opts;
+
+    return (
+      pr.source !== FlowSources.GITLAB &&
+      Number.isSafeInteger(pr.n) &&
+      pr.n > 0 &&
+      BoardConstants.GITHUB_REPO.test(pr.repo ?? '')
+    );
   }
 
   /** The pull requests the lines speak of, each with who opened it, whether it merged or closed, and the state of its newest check. */

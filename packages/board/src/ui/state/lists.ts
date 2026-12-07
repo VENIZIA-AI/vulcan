@@ -58,8 +58,8 @@ export interface INeedRow {
   agent: string;
   text: string;
   since: string;
-  /** For a pull request: the number the merge command names. */
-  pr?: { n: number; repo?: string };
+  /** For a pull request: its number, and the command that merges it when it is on GitHub. */
+  pr?: { n: number; repo?: string; merge?: string };
 }
 
 const TICKER_ACTIONS = new Set(['merge', 'release', 'msg', 'commit', 'pr', 'decision']);
@@ -171,7 +171,7 @@ export class BoardLists {
           agent: pr.by ?? view.holder,
           text: BoardAgentInfo.labelOf({ pr }),
           since: view.last.ts,
-          pr: { n: pr.n, repo: pr.repo },
+          pr: { n: pr.n, repo: pr.repo, merge: BoardAgentInfo.mergeOf({ pr }) },
         })),
     );
 

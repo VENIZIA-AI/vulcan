@@ -377,7 +377,7 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result.shortest).toBeGreaterThan(30);
   });
 
-  test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long title leaves the columns fixed', async () => {
+  test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long title or current step leaves the columns fixed', async () => {
     const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
     const running = WORK.filter((flow) => TAB_STATES['running']?.includes(flow.state));
     const wide: IBoardData = {
@@ -385,10 +385,12 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       flows: running.slice(0, longIds.length).map((flow, index) => ({
         ...flow,
         id: longIds[index] ?? flow.id,
+        next: 'The current step.',
       })),
     };
     const result = await run<{
       kept: boolean;
+      steps: number;
       cells: { text: string; title: string; clipped: boolean }[];
     }>({
       page: wide,
@@ -401,13 +403,15 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
           clipped: cell.scrollWidth > cell.clientWidth,
         }));
         document.querySelector('#list tr.row .c-title').append(' a-title-much-longer-than-its-column-can-show-'.repeat(4));
+        document.querySelector('#list tr.row .c-now').append(' a-current-step-much-longer-than-its-column-can-show-'.repeat(4));
         await settle();
-        return JSON.stringify({ kept: widths() === before, cells });
+        return JSON.stringify({ kept: widths() === before, steps: document.querySelectorAll('#list .c-now').length, cells });
       `,
     });
 
     expect(result.cells.length).toBe(Math.min(longIds.length, running.length));
     expect(result.kept).toBe(true);
+    expect(result.steps).toBe(result.cells.length);
 
     for (const cell of result.cells) {
       expect(longIds).toContain(cell.text);

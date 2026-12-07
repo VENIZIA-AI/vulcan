@@ -1,4 +1,4 @@
-import { BoardStates, FlowFoldConstants } from '@venizia/vulcan/board/shared';
+import { BoardConstants, BoardStates, FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import type { IFlowTokenRow, IFoldedFlow } from '@venizia/vulcan/board/shared';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IFlowView, TTranslate } from '../common/types.ts';
@@ -11,11 +11,22 @@ type TTokenCounts = Omit<IFlowTokenRow, 'name'>;
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
 const STALE_MS = BoardUiConstants.STALE_HOURS * FlowFoldConstants.HOUR_MS;
+const SET_STATES = [BoardStates.DONE, BoardStates.WAITING, BoardStates.DROPPED];
 
 /** The facts of a work item the table and the detail draw. */
 export class BoardWork {
   /** What stands where a figure is not known. */
   static readonly UNKNOWN = '—';
+
+  /** The `vulcan flow set` commands of a flow, one per state it can be set to; none when its id is not a flow id. */
+  static setCommandsOf(opts: { id: string }): { state: string; command: string }[] {
+    return BoardConstants.FLOW_ID.test(opts.id)
+      ? SET_STATES.map((state) => ({
+          state,
+          command: `bun node_modules/.bin/vulcan flow set ${opts.id} ${state}`,
+        }))
+      : [];
+  }
 
   /** The newest line of the flow that is not plumbing, its own `flow` lines (a step ticked) included. */
   static lastAt(opts: { flow: IFoldedFlow }): string {

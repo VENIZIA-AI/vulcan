@@ -5,11 +5,11 @@ import { BoardTabs, TAB_LABELS } from '../state/lists.ts';
 import type { IWorkRow, TBoardTab } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardUrl } from '../app/url.ts';
-import { BoardResources } from '../app/data.provider.ts';
+import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { toShortCount } from './agents.tsx';
 
 /** The CI word of a pull request; a merged one says so. */
-const CI_WORDS: Record<string, string> = {
+export const CI_WORDS: Record<string, string> = {
   pass: 'ci.pass',
   fail: 'ci.fail',
   running: 'ci.running',
@@ -52,6 +52,7 @@ const Row = (props: {
   const { t, now } = useUi();
   const { row } = props;
   const ago = BoardTime.ago({ iso: row.updated, now, translate: t });
+  const ask = row.state === 'ask';
 
   return (
     <tr
@@ -59,15 +60,15 @@ const Row = (props: {
       data-id={row.id}
       aria-current={props.selected ? 'true' : undefined}
     >
-      <td className="mk" title={row.state === 'ask' ? t('st.ask') : undefined}>
-        {row.state === 'ask' ? '◐' : ''}
+      <td className="mk" title={ask ? t('st.ask') : undefined}>
+        {ask ? <span aria-hidden="true">◐</span> : null}
       </td>
       <td className="cd">
         <button
           type="button"
           className="rowbtn"
           title={row.id}
-          aria-label={`${t('wk.open')}: ${row.id} · ${row.title}`}
+          aria-label={`${t('wk.open')}: ${row.id} · ${row.title}${ask ? ` · ${t('st.ask')}` : ''}`}
           onClick={() => props.onOpen(row.id)}
         >
           {row.id}
@@ -118,6 +119,7 @@ const Row = (props: {
 
 /** The rows ra-core lists for the tab, or why there are none. */
 const Rows = (props: {
+  tab: TBoardTab;
   nows: Record<string, string | undefined>;
   noWork: Set<string>;
   empty: string;
@@ -129,7 +131,7 @@ const Rows = (props: {
 
   return (
     <>
-      <table className="t-work">
+      <table className="t-work" aria-labelledby={`tab-${props.tab}`}>
         <thead>
           <tr>
             <th scope="col">
@@ -174,7 +176,7 @@ export const WorkPane = (props: {
   selected: string | null;
   onOpen: (id: string) => void;
 }) => {
-  const { t } = useUi();
+  const { t, now } = useUi();
   const tabs = BoardTabs.values();
 
   // Arrows move along the tabs and select as they go: the list shows at once, so selection follows focus.
@@ -186,6 +188,10 @@ export const WorkPane = (props: {
       next = tabs[(at + 1) % tabs.length];
     } else if (event.key === 'ArrowLeft') {
       next = tabs[(at + tabs.length - 1) % tabs.length];
+    } else if (event.key === 'Home') {
+      next = tabs[0];
+    } else if (event.key === 'End') {
+      next = tabs[tabs.length - 1];
     }
 
     if (next !== undefined) {
@@ -206,6 +212,8 @@ export const WorkPane = (props: {
             id={`tab-${tab}`}
             data-tab={tab}
             aria-selected={props.tab === tab}
+            aria-controls="list"
+            aria-label={`${t(TAB_LABELS[tab])} ${props.counts[tab]}`}
             tabIndex={props.tab === tab ? 0 : -1}
             onClick={() => props.onTab(tab)}
           >
@@ -223,12 +231,11 @@ export const WorkPane = (props: {
       >
         <ListBase
           resource={BoardResources.WORK}
-          filter={{ tab: props.tab, agent: props.agent, search: props.search }}
-          perPage={10_000}
-          disableSyncWithLocation
-          storeKey={false}
+          filter={{ tab: props.tab, agent: props.agent, search: props.search, now }}
+          {...BOARD_LIST}
         >
           <Rows
+            tab={props.tab}
             nows={props.nows}
             noWork={props.noWork}
             empty={props.empty}

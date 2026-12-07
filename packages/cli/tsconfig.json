@@ -9,8 +9,7 @@
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "useDefineForClassFields": false,
-    "types": ["bun"],
-    "jsx": "react-jsx"
+    "types": ["bun"]
   },
   "include": ["src", "base"],
   "exclude": ["node_modules", "base/skills", "base/templates", "base/hooks/__fixtures__"]

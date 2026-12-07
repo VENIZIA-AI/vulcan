@@ -14,7 +14,7 @@ export const Keys = (props: { open: boolean }) => {
   const { t } = useUi();
 
   return (
-    <div className="keys" id="keys" hidden={!props.open} role="dialog" aria-label={t('Phím tắt')}>
+    <div className="keys" id="keys" hidden={!props.open} role="region" aria-label={t('Phím tắt')}>
       <h2>{t('Phím tắt')}</h2>
       <dl>
         {KEYS.map(([key, text]) => (

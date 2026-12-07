@@ -143,8 +143,14 @@ export const AgentSide = (props: {
       setGrabbed(grabbed === null ? { name, from: ordered } : null);
       props.say(grabbed === null ? `${t('ag.grabbed')} ${where(name)}` : t('ag.dropped'));
     } else if (grabbed?.name === name && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      const next = Math.max(
+        0,
+        Math.min(ordered.length - 1, at + (event.key === 'ArrowUp' ? -1 : 1)),
+      );
+
       event.preventDefault();
-      moveTo({ name, at: at + (event.key === 'ArrowUp' ? -1 : 1) });
+      moveTo({ name, at: next });
+      props.say(`${name}, ${next + 1}/${ordered.length}`);
     } else if (grabbed?.name === name && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

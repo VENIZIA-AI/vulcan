@@ -114,6 +114,10 @@ export class BoardConstants {
   static readonly TOKENS_MARKER = '<!--BOARD_TOKENS-->';
   static readonly GH_TIMEOUT_MS = 15_000;
   static readonly GH_LIMIT = 30;
+  /** A whole flow id, `EventConstants.FLOW_EXACT` spelt out because the page bundle must not take the events constants; a test holds the two equal. */
+  static readonly FLOW_ID = /^(?:VULZ-[A-Z0-9]{2,8}-(?:\d+|T[A-Z2-7]{8})|F-\d+)$/;
+  /** `owner/name` on GitHub. */
+  static readonly GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
   /** `owner/name` on GitHub, `group/sub/name` of any depth on GitLab. */
   static readonly PROJECT_PATH = /^[\w.-]+(?:\/[\w.-]+)+$/;
   static readonly GITLAB_DEFAULT_HOST = 'gitlab.com';

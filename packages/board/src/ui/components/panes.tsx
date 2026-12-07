@@ -6,7 +6,7 @@ import { BoardTables } from '../common/constants.ts';
 import { useUi } from '../i18n/context.ts';
 import type { INeedRow } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
-import { BoardResources } from '../app/data.provider.ts';
+import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 
 /** A list of the snapshot, read through ra-core with the agent and the search as its filter. */
 const Listed = (props: {
@@ -18,9 +18,7 @@ const Listed = (props: {
   <ListBase
     resource={props.resource}
     filter={{ agent: props.agent, search: props.search }}
-    perPage={10_000}
-    disableSyncWithLocation
-    storeKey={false}
+    {...BOARD_LIST}
   >
     {props.children}
   </ListBase>
@@ -52,39 +50,41 @@ const Needs = (props: {
         <p className="none">{t(props.filtered ? 'nd.noneFiltered' : 'Không có gì chờ anh.')}</p>
       ) : (
         <ul className="sgrid">
-          {needs.map((need) => (
-            <li
-              key={need.id}
-              className={`sc${need.pr === undefined ? ' ask' : ' merge'}`}
-              data-flow={need.flow}
-            >
-              <span className="k" aria-hidden="true">
-                {need.pr === undefined ? '◐' : '↗'}
-              </span>
-              <button type="button" className="t" onClick={() => props.onOpen(need.flow)}>
-                <span className="sr">{t(need.pr === undefined ? 'nd.ask' : 'nd.merge')}: </span>
-                {need.pr === undefined ? need.text : `${t('nd.mergeWord')} ${need.text}`}
-                <i translate="no">
-                  {`${need.agent} · ${need.flow} · ${BoardTime.ago({ iso: need.since, now, translate: t })}`}
-                </i>
-              </button>
-              {need.pr === undefined ? null : (
-                <span className="a">
-                  <button
-                    type="button"
-                    className="bt"
-                    onClick={() =>
-                      props.onCopy(
-                        `gh pr merge ${need.pr?.n}${need.pr?.repo ? ` --repo ${need.pr.repo}` : ''} --squash`,
-                      )
-                    }
-                  >
-                    {t('nd.copyMerge')}
-                  </button>
+          {needs.map((need) => {
+            const merge = need.pr?.merge;
+
+            return (
+              <li
+                key={need.id}
+                className={`sc${need.pr === undefined ? ' ask' : ' merge'}`}
+                data-flow={need.flow}
+              >
+                <span className="k" aria-hidden="true">
+                  {need.pr === undefined ? '◐' : '↗'}
                 </span>
-              )}
-            </li>
-          ))}
+                <button type="button" className="t" onClick={() => props.onOpen(need.flow)}>
+                  <span className="sr">{t(need.pr === undefined ? 'nd.ask' : 'nd.merge')}: </span>
+                  {need.pr === undefined ? need.text : `${t('nd.mergeWord')} ${need.text}`}
+                  <i translate="no">
+                    {`${need.agent} · ${need.flow} · ${BoardTime.ago({ iso: need.since, now, translate: t })}`}
+                  </i>
+                </button>
+                {merge === undefined ? null : (
+                  <span className="a">
+                    <button
+                      type="button"
+                      className="bt"
+                      title={merge}
+                      aria-label={`${t('dt.copy')}: ${merge}`}
+                      onClick={() => props.onCopy(merge)}
+                    >
+                      {t('nd.copyMerge')}
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { CSSProperties, RefObject } from 'react';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import { BoardTables } from '../common/constants.ts';
 import type { IFlowView } from '../common/types.ts';
@@ -10,14 +9,8 @@ import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
 import { BoardUrl } from '../app/url.ts';
 import { BoardFace, Mascot } from './face.tsx';
+import { CI_WORDS } from './work.tsx';
 import { Block, Checklist, EventLine, KeyValue, Milestones, Tokens } from './flow-parts.tsx';
-
-const CI_WORDS: Record<string, string> = {
-  pass: 'ci.pass',
-  fail: 'ci.fail',
-  running: 'ci.running',
-};
-const SET_STATES = ['done', 'waiting', 'dropped'];
 
 /** The due day and how far off it is, as a person counts days; inside two days, or past, it is an alert. */
 const Due = (props: { due: string | undefined }) => {
@@ -54,6 +47,7 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
   const all = flow.events
     .filter((event) => !event.plumbing)
     .sort((left, right) => right.ts.localeCompare(left.ts));
+  const commands = BoardWork.setCommandsOf({ id: flow.id });
   const who = [doc?.harness, doc?.model, data.roles?.[view.holder]].filter(Boolean).join(' · ');
 
   return (
@@ -178,11 +172,9 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
           </ul>
         ) : null}
       </Block>
-      <Block title={t('dt.commands')} className="cmds">
-        {SET_STATES.map((state) => {
-          const command = `bun node_modules/.bin/vulcan flow set ${flow.id} ${state}`;
-
-          return (
+      {commands.length === 0 ? null : (
+        <Block title={t('dt.commands')} className="cmds">
+          {commands.map(({ state, command }) => (
             <button
               key={state}
               type="button"
@@ -191,9 +183,9 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
             >
               {`vulcan flow set ${flow.id} ${state}`}
             </button>
-          );
-        })}
-      </Block>
+          ))}
+        </Block>
+      )}
     </div>
   );
 };
@@ -202,8 +194,6 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
 export const DetailPanel = (props: {
   view: IFlowView | undefined;
   data: IBoardData;
-  style?: CSSProperties;
-  closeRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onCopy: (text: string) => void;
 }) => {
@@ -214,7 +204,6 @@ export const DetailPanel = (props: {
     <aside
       className="panel fr"
       id="detail"
-      style={props.style}
       hidden={view === undefined}
       aria-labelledby={view === undefined ? undefined : 'detailTitle'}
     >
@@ -237,7 +226,6 @@ export const DetailPanel = (props: {
             <button
               type="button"
               className="mini c-x"
-              ref={props.closeRef}
               title={t('dt.closeKey')}
               onClick={props.onClose}
             >

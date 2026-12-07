@@ -106,11 +106,13 @@ export class BoardPageBuild {
     return hash.digest('hex');
   }
 
-  /** The page: Vite's HTML with its script and style inline. `</script`, `</style` and `<!--` are escaped so neither can end its own tag. */
+  /** The page: Vite's HTML with its script and style inline. `</script`, `</style` (in any case) and `<!--` are escaped so neither can end its own tag. */
   static async build(opts: { entry?: string } = {}): Promise<string> {
     const bundled = await BoardPageBuild.bundle(opts);
-    const script = bundled.script.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--');
-    const style = bundled.style.replaceAll('</style', '<\\/style');
+    const script = bundled.script
+      .replaceAll(/<\/(script)/gi, '<\\/$1')
+      .replaceAll('<!--', '\\x3C!--');
+    const style = bundled.style.replaceAll(/<\/(style)/gi, '<\\/$1');
     const shell = bundled.html
       .replace(/<script type="module" crossorigin src="[^"]+"><\/script>/, '')
       .replace(/<link rel="stylesheet" crossorigin href="[^"]+">/, '<style></style>');
