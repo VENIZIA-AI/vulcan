@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv } from 'node:crypto';
 import { Fallback } from '../common/fallback.ts';
-import { UdpConstants } from './constants.ts';
+import { UdpConstants, UdpSealRefusals } from './constants.ts';
+import type { TUdpSealRefusal } from './types.ts';
 import type { IUdpSessionKeys } from './udp-keys.ts';
 import { UdpWire } from './udp-wire.ts';
 
@@ -13,10 +14,17 @@ export class UdpSession {
 
   constructor(private readonly keys: IUdpSessionKeys) {}
 
-  /** One DATA datagram under the next counter; `undefined` once the key has sent all it may. */
-  seal(opts: { plaintext: Buffer }): Buffer | undefined {
-    if (this.counter >= UdpConstants.COUNTER_LIMIT - 1 || !UdpWire.fits(opts)) {
-      return undefined;
+  /**
+   * One DATA datagram under the next counter. `refused` says why there is none: a plaintext too big for a datagram, or a key
+   * that has sent all it may and must be renewed.
+   */
+  seal(opts: { plaintext: Buffer }): { datagram: Buffer } | { refused: TUdpSealRefusal } {
+    if (!UdpWire.fits(opts)) {
+      return { refused: UdpSealRefusals.TOO_BIG };
+    }
+
+    if (this.counter >= UdpConstants.COUNTER_LIMIT - 1) {
+      return { refused: UdpSealRefusals.SPENT };
     }
 
     const header = UdpWire.header({ sessionId: this.keys.sessionId, counter: this.counter });
@@ -30,12 +38,14 @@ export class UdpSession {
     this.counter += 1;
     cipher.setAAD(header);
 
-    return Buffer.concat([
-      header,
-      cipher.update(opts.plaintext),
-      cipher.final(),
-      cipher.getAuthTag(),
-    ]);
+    return {
+      datagram: Buffer.concat([
+        header,
+        cipher.update(opts.plaintext),
+        cipher.final(),
+        cipher.getAuthTag(),
+      ]),
+    };
   }
 
   /** What the server sent under this session; `undefined` for any other datagram. Repeats are not told apart here. */

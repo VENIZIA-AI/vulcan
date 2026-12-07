@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { UdpHandshake } from '../../transports/udp-handshake.ts';
 import { UdpKeys } from '../../transports/udp-keys.ts';
 import type { IUdpSessionKeys } from '../../transports/udp-keys.ts';
@@ -12,6 +12,7 @@ import {
   replyTo,
   serverOpen,
   serverSeal,
+  serverSigningKey,
 } from '../helpers/udp-handshake.helper.ts';
 
 const serverKey = SERVER_PUBLIC.toString('base64');
@@ -53,19 +54,118 @@ describe('the handshake of the client', () => {
     expect(handshake.badReplies).toBe(0);
   });
 
-  test('a COOKIE for another random is dropped, and so is a second one', () => {
+  test('a COOKIE for another random is dropped', () => {
     const handshake = new UdpHandshake({ serverKey });
     const first = handshake.send;
     const other = cookieMessage({ random: randomBytes(16), cookie: randomBytes(32) });
 
     expect(handshake.receive({ datagram: other })).toBeUndefined();
     expect(handshake.send).toEqual(first);
+    expect(handshake.retransmits).toEqual([first]);
+  });
 
-    const { hello, random } = cookied({ handshake });
-    const second = cookieMessage({ random, cookie: randomBytes(32) });
+  // Whoever can read HELLO0 and inject, but not drop, would else stall every attempt with one false COOKIE.
+  test('every other COOKIE is answered too, and the REPLY to the real one makes the session', () => {
+    const { handshake, random, hello } = cookied();
+    const real = cookieMessage({ random, cookie: randomBytes(32) });
+    const answered = handshake.receive({ datagram: real });
+    const second = handshake.send;
 
-    expect(handshake.receive({ datagram: second })).toBeUndefined();
-    expect(handshake.send).toEqual(hello);
+    expect(answered).toEqual({ answer: second });
+    expect(second.subarray(2, 34)).toEqual(real.subarray(18));
+    expect(second.subarray(34)).toEqual(hello.subarray(34));
+    expect(handshake.receive({ datagram: real })).toBeUndefined();
+    expect(handshake.retransmits).toEqual([hello, second]);
+    expect(handshake.receive({ datagram: reply(second).datagram })).toHaveProperty('session');
+    expect(handshake.retransmits).toEqual([]);
+  });
+
+  test('only the last eight cookies are sent again', () => {
+    const { handshake, random } = cookied();
+
+    for (let at = 0; at < 20; at++) {
+      handshake.receive({ datagram: cookieMessage({ random, cookie: randomBytes(32) }) });
+    }
+
+    expect(handshake.retransmits).toHaveLength(8);
+    expect(handshake.retransmits.at(-1)).toEqual(handshake.send);
+  });
+
+  const flipped = (datagram: Buffer, at: number): Buffer => {
+    const copy = Buffer.from(datagram);
+
+    copy[at] = (copy[at] ?? 0) ^ 1;
+
+    return copy;
+  };
+
+  test.each<[string, (reply: Buffer) => Buffer, number]>([
+    ['another type', (good) => flipped(good, 0), 0],
+    ['another version', (good) => flipped(good, 1), 0],
+    ['a byte less', (good) => good.subarray(0, 113), 0],
+    ['a byte more', (good) => Buffer.concat([good, Buffer.alloc(1)]), 0],
+    ['a changed ephemeral key', (good) => flipped(good, 2), 1],
+    ['a changed server random', (good) => flipped(good, 34), 1],
+    ['a changed signature point', (good) => flipped(good, 50), 1],
+    ['a changed signature scalar', (good) => flipped(good, 82), 1],
+  ])('a REPLY with %s makes no session', (_, change, bad) => {
+    const { handshake, hello } = cookied();
+    const good = reply(hello).datagram;
+
+    expect(handshake.receive({ datagram: change(good) })).toBeUndefined();
+    expect(handshake.badReplies).toBe(bad);
+    expect(handshake.receive({ datagram: good })).toHaveProperty('session');
+  });
+
+  test('a REPLY signed without the server key in the transcript makes no session', () => {
+    const { handshake, hello } = cookied();
+    const ephemeral = UdpKeys.ephemeral();
+    const random = randomBytes(16);
+    const unbound = Buffer.concat([
+      Buffer.from('vulz-udp-v1'),
+      Buffer.from([1]),
+      hello.subarray(34, 82),
+      ephemeral.publicKey,
+      random,
+    ]);
+    const datagram = Buffer.concat([
+      Buffer.from([4, 1]),
+      ephemeral.publicKey,
+      random,
+      sign(null, unbound, serverSigningKey()),
+    ]);
+
+    expect(handshake.receive({ datagram })).toBeUndefined();
+    expect(handshake.badReplies).toBe(1);
+  });
+
+  test.each([
+    ['a key of small order', Buffer.alloc(32).toString('base64')],
+    ['31 bytes', Buffer.alloc(31, 1).toString('base64')],
+    ['no base64', 'not a key'],
+  ])('no attempt starts with %s for a server key', (_, bad) => {
+    expect(() => new UdpHandshake({ serverKey: bad })).toThrow();
+  });
+
+  test('the transcript and the schedule take inputs of their lengths only', () => {
+    const key = Buffer.alloc(32, 1);
+    const random = Buffer.alloc(16, 1);
+    const parts = {
+      serverKey: key,
+      clientEphemeral: key,
+      clientRandom: random,
+      serverEphemeral: key,
+      serverRandom: random,
+    };
+    const inputs = { shared: key, clientRandom: random, serverRandom: random, transcript: key };
+
+    for (const name of Object.keys(parts)) {
+      expect(() => UdpKeys.transcript({ ...parts, [name]: Buffer.alloc(8) })).toThrow();
+    }
+
+    for (const name of ['shared', 'clientRandom', 'serverRandom']) {
+      expect(() => UdpKeys.schedule({ ...inputs, [name]: Buffer.alloc(8) })).toThrow();
+    }
   });
 
   test('a REPLY before the COOKIE is dropped', () => {
@@ -99,11 +199,27 @@ describe('the handshake of the client', () => {
     expect(handshake.receive({ datagram: reply(hello).datagram })).toBeUndefined();
   });
 
-  test.each([
-    ['zero', '00'.repeat(32)],
-    ['one', `01${'00'.repeat(31)}`],
-    ['a point of order 8', 'e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800'],
-  ])('a signed REPLY whose ephemeral key is %s makes no session', (_, hex) => {
+  // The seven low-order u values of curve25519, each with and without bit 255.
+  const p = 2n ** 255n - 19n;
+  const lowOrder = [
+    0n,
+    1n,
+    325606250916557431795983626356110631294008115727848805560023387167927233504n,
+    39382357235489614581723060781553021112529911719440698176882885853963445705823n,
+    p - 1n,
+    p,
+    p + 1n,
+  ].flatMap((u): [string, string][] =>
+    [0, 0x80].map((high) => {
+      const point = Buffer.from(u.toString(16).padStart(64, '0'), 'hex').reverse();
+
+      point[31] = (point[31] ?? 0) | high;
+
+      return [`${u.toString(16).slice(0, 8)} bit ${high}`, point.toString('hex')];
+    }),
+  );
+
+  test.each(lowOrder)('a signed REPLY whose ephemeral key is %s makes no session', (_, hex) => {
     const { handshake, hello } = cookied();
     const { datagram } = reply(hello, { publicKey: Buffer.from(hex, 'hex') });
 
@@ -123,10 +239,16 @@ describe('the handshake of the client', () => {
 describe('a session', () => {
   const plaintext = Buffer.from([2, 0x7b, 0x7d]);
 
+  const sealed = (session: UdpSession): Buffer => {
+    const result = session.seal({ plaintext });
+
+    return 'datagram' in result ? result.datagram : Buffer.alloc(0);
+  };
+
   test('each seal takes the next counter, and the server opens it', () => {
     const { session, keys } = connected();
-    const first = session.seal({ plaintext }) ?? Buffer.alloc(0);
-    const second = session.seal({ plaintext }) ?? Buffer.alloc(0);
+    const first = sealed(session);
+    const second = sealed(session);
 
     expect(first.readBigUInt64BE(9)).toBe(0n);
     expect(second.readBigUInt64BE(9)).toBe(1n);
@@ -154,17 +276,24 @@ describe('a session', () => {
     }
 
     expect(session.open({ datagram: good.subarray(0, -4) })).toBeUndefined();
-    expect(
-      session.open({ datagram: connected().session.seal({ plaintext }) ?? good }),
-    ).toBeUndefined();
-    expect(session.open({ datagram: session.seal({ plaintext }) ?? good })).toBeUndefined();
+    expect(session.open({ datagram: sealed(connected().session) })).toBeUndefined();
+    expect(session.open({ datagram: sealed(session) })).toBeUndefined();
   });
 
   test('a plaintext too long for a datagram is not sealed and takes no counter', () => {
     const { session } = connected();
 
-    expect(session.seal({ plaintext: Buffer.alloc(1168) })).toBeUndefined();
-    expect(session.seal({ plaintext })?.readBigUInt64BE(9)).toBe(0n);
+    expect(session.seal({ plaintext: Buffer.alloc(1168) })).toEqual({ refused: 'too_big' });
+    expect(sealed(session).readBigUInt64BE(9)).toBe(0n);
+  });
+
+  test('a key is retired at 2^32 - 1 datagrams, and says so', () => {
+    const { session } = connected();
+
+    Reflect.set(session, 'counter', 2 ** 32 - 2);
+
+    expect(sealed(session).readBigUInt64BE(9)).toBe(2n ** 32n - 2n);
+    expect(session.seal({ plaintext })).toEqual({ refused: 'spent' });
   });
 });
 
@@ -242,9 +371,9 @@ describe('the vector', () => {
     const done = handshake.receive({ datagram: bytes(VECTOR.reply) });
     const session = done !== undefined && 'session' in done ? done.session : undefined;
 
-    expect(session?.seal({ plaintext: bytes('027b7d') })?.toString('hex')).toBe(
-      VECTOR.dataFromClient,
-    );
+    expect(session?.seal({ plaintext: bytes('027b7d') })).toEqual({
+      datagram: bytes(VECTOR.dataFromClient),
+    });
     expect(session?.open({ datagram: bytes(VECTOR.dataFromServer) })).toEqual({
       counter: 0,
       plaintext: bytes('037b7d'),

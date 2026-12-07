@@ -26,6 +26,8 @@ export class TransportLimits {
   static readonly BATCH_BYTES_MAX = 786_432;
   static readonly ROTATE_MS = 600_000;
   static readonly ROTATE_PACKETS = 100_000;
+  /** Half the counter of a key, so a session is renewed long before its key is spent. */
+  static readonly ROTATE_PACKETS_MAX = 2 ** 31;
   static readonly WINDOW = 32;
   static readonly WINDOW_MAX = 64;
   /** The most pinned keys of one entry: one current and room for a rollover. */
@@ -144,15 +146,23 @@ export class UdpPayloadTypes extends ConstClass {
   static readonly ACK = 3;
 }
 
-/** The sizes of the udp protocol, in bytes. */
+/** Why a session seals nothing. */
+export class UdpSealRefusals extends ConstClass {
+  static readonly SPENT = 'spent';
+  static readonly TOO_BIG = 'too_big';
+}
+
 /** The curves of the udp handshake, by the names a JSON Web Key gives them. */
 export class UdpCurves extends ConstClass {
   static readonly X25519 = 'X25519';
   static readonly ED25519 = 'Ed25519';
 }
 
+/** The sizes of the udp protocol, in bytes, and its other fixed numbers. */
 export class UdpConstants {
   static readonly VERSION = 1;
+  /** How many cookies of one attempt are sent again on a timeout. */
+  static readonly COOKIES_KEPT = 8;
   /** What separates the signatures and keys of this protocol from any other use of a server key. */
   static readonly LABEL = 'vulz-udp-v1';
   static readonly KEY_BYTES = 32;

@@ -180,8 +180,8 @@ export class UdpServerModel {
   private readonly flagged = new Set<number>();
   /** What was refused of each part batch: the same is said when it comes again. */
   private readonly refusals = new Map<number, { seq: number; reason: string }[]>();
-  /** Why each long event that was refused whole was refused: said of every later part of it. */
-  private readonly outcomes = new Map<string, string>();
+  /** The last 16 long events that were whole, with why each was refused: said of every later part of it. */
+  private readonly outcomes = new Map<string, string | undefined>();
 
   constructor(private readonly refuses: (seq: number) => string | undefined = () => undefined) {}
 
@@ -242,17 +242,18 @@ export class UdpServerModel {
       if (answer === 'complete') {
         const reason = this.refuses(unit.part.seq);
 
+        // Stored and refused share the 16 places; `undefined` is stored.
+        this.outcomes.set(UdpReassembly.keyOf(unit.part), reason);
+
+        const [oldest] = this.outcomes.keys();
+
+        if (this.outcomes.size > 16 && oldest !== undefined) {
+          this.outcomes.delete(oldest);
+        }
+
         if (reason === undefined) {
           this.stored.set(unit.part.seq, this.reassembly.line ?? '');
         } else {
-          this.outcomes.set(UdpReassembly.keyOf(unit.part), reason);
-
-          const [oldest] = this.outcomes.keys();
-
-          if (this.outcomes.size > 16 && oldest !== undefined) {
-            this.outcomes.delete(oldest);
-          }
-
           rejected.push({ seq: unit.part.seq, reason });
         }
 

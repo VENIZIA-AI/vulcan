@@ -311,6 +311,23 @@ describe('what the memory of a server is bounded by', () => {
   });
 });
 
+test('an outcome of a stored event takes a place among the 16 too', () => {
+  const server = new UdpServerModel((seq) => (seq === 1 ? 'scope' : undefined));
+
+  for (let at = 0; at < 17; at++) {
+    const changes = { id: `event-${100 + at}`, seq: at + 1 };
+
+    receive(server, [
+      [2 * at + 1, part(1, 2, changes)],
+      [2 * at + 2, part(2, 2, changes)],
+    ]);
+  }
+
+  const late = { part: part(1, 2, { id: 'event-100' }) };
+
+  expect(server.receive({ batch: 40, unit: late })?.rejected).toEqual([]);
+});
+
 test.each([
   ['a project of 20 letters', { project: 'A'.repeat(20) }],
   ['an id of 4 characters', { id: 'abcd' }],

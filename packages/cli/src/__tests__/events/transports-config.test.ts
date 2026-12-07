@@ -254,3 +254,17 @@ describe('events.transports', () => {
     expect(TransportDestination.duplicateKeyOf({ entry: http! })).toBe('https://a.example.com/x');
   });
 });
+
+test('rotate.packets has a maximum, far below the counter of a key', () => {
+  const entry = {
+    name: 'u',
+    type: 'udp',
+    use: true,
+    host: 'u.example.com',
+    port: 9,
+    family: 'ip4',
+  };
+
+  expect(parse([{ ...entry, rotate: { packets: 2 ** 31 } }]).success).toBe(true);
+  expect(parse([{ ...entry, rotate: { packets: 2 ** 31 + 1 } }]).success).toBe(false);
+});
