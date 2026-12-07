@@ -72,9 +72,9 @@ export class ShipCommand {
       });
     }
 
-    if (entry.type !== TransportTypes.HTTP) {
+    if (entry.type !== TransportTypes.HTTP && entry.type !== TransportTypes.TCP) {
       return ShipCommand.fail({
-        text: `transport ${name} is ${entry.type}: this release ships to a parent or an http server`,
+        text: `transport ${name} is ${entry.type}: this release ships to a parent, an http or a tcp server`,
         code: ExitCodes.FAILURE,
       });
     }
