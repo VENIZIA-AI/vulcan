@@ -11,8 +11,22 @@ export class ShipperLock {
     const { db } = opts;
 
     return db
-      .transaction(
-        () =>
+      .transaction(() => {
+        const held = db
+          .query<{ pid: number; beatMs: number }, [string]>(
+            'SELECT pid, beat_ms AS beatMs FROM shipper_lock WHERE transport = ?',
+          )
+          .get(opts.name);
+
+        // A holder that stopped beating but whose process is still there is stalled, not gone: a second shipper would stall the same way.
+        if (
+          held !== null &&
+          ShipperLock.isStalled({ pid: held.pid, beatMs: held.beatMs, now: opts.now })
+        ) {
+          return false;
+        }
+
+        return (
           db
             .prepare(
               `INSERT INTO shipper_lock (transport, owner, pid, beat_ms) VALUES (?, ?, ?, ?)
@@ -26,9 +40,36 @@ export class ShipperLock {
               opts.now,
               opts.now - ShipperConstants.STALE_MS,
               opts.now + ShipperConstants.STALE_MS,
-            ).changes > 0,
-      )
+            ).changes > 0
+        );
+      })
       .immediate();
+  }
+
+  /**
+   * A lock that stopped beating (past the stale limit, up to a few times it) whose process, on this host, is still there and is not
+   * the caller: it is stalled, not gone. A pid is no proof of life (it can be reused, or belong to another host), so this only
+   * caps how long a stalled shipper keeps others out; it never keeps a lock for good.
+   */
+  static isStalled(opts: { pid: number; beatMs: number; now: number }): boolean {
+    const age = opts.now - opts.beatMs;
+
+    if (age <= ShipperConstants.STALE_MS || age > ShipperConstants.STALL_GRACE_MS) {
+      return false;
+    }
+
+    if (opts.pid === process.pid) {
+      return false;
+    }
+
+    try {
+      process.kill(opts.pid, 0);
+
+      return true;
+    } catch (error) {
+      // EPERM: the process exists and is somebody else's.
+      return error instanceof Error && 'code' in error && error.code === 'EPERM';
+    }
   }
 
   /** Runs `run` in an immediate transaction only while `owner` still holds the lock; `undefined` means it does not. */

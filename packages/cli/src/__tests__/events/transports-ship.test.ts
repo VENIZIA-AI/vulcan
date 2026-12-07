@@ -2,142 +2,30 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLog, EventStore } from '../../events/index.ts';
+import { EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
-import { ShipOutcomeKinds } from '../../transports/constants.ts';
+import { ShipStatuses } from '../../transports/constants.ts';
 import { ParentSender } from '../../transports/parent-sender.ts';
 import { Shipper } from '../../transports/shipper.ts';
-import type { IShipperClock } from '../../transports/shipper.ts';
 import { ShipCommand } from '../../transports/ship-command.ts';
 import { ShipperSpawner } from '../../transports/spawner.ts';
-import type { IShipRow, IShipSender, TShipOutcome } from '../../transports/types.ts';
+import {
+  all,
+  child,
+  clock,
+  cursor,
+  dbOf,
+  KEY,
+  locks,
+  notes,
+  originOf,
+  sender,
+  sent,
+  write,
+} from '../helpers/ship-fixtures.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
-
-const KEY = 'ACME';
-
-/** A project that ships to a parent: the tracked entry in the manifest, this machine's path in the profile. */
-const child = (opts: { parent?: string; names?: string[] }): string => {
-  const root = createProject({ files: {} });
-  const names = opts.names ?? ['up'];
-
-  mkdirSync(join(root, '.agents/local'), { recursive: true });
-  writeFileSync(
-    join(root, '.agents/local/vulcan.manifest.json'),
-    JSON.stringify({
-      project: { key: KEY },
-      events: {
-        log: true,
-        transports: names.map((name) => ({ name, type: 'parent', use: true, destination: '' })),
-      },
-    }),
-  );
-  writeFileSync(
-    join(root, '.agents/local/profile.json'),
-    JSON.stringify({
-      board: {
-        events: {
-          transports: Object.fromEntries(
-            names.map((name) => [
-              name,
-              {
-                type: 'parent',
-                use: true,
-                path: opts.parent ?? `/nowhere/${name}/.agents/local/vulz.db`,
-              },
-            ]),
-          ),
-        },
-      },
-    }),
-  );
-
-  return root;
-};
-
-const dbOf = (root: string): string => join(root, '.agents/local/vulz.db');
-
-const write = (opts: { root: string; count: number; project?: string }): void => {
-  using store = EventStore.open({ root: opts.root });
-
-  store.append({
-    project: opts.project ?? KEY,
-    events: Array.from({ length: opts.count }, (_, index) =>
-      EventLog.build({
-        type: 'flow',
-        actor: 'a',
-        source: 'cli',
-        summary: `event ${index}`,
-        flowId: `VULZ-${opts.project ?? KEY}-1`,
-        steps: [{ text: 'one', done: false }],
-        order: null,
-      }),
-    ),
-    transports: ActiveTransports.read({ root: opts.root }),
-  });
-};
-
-const all = <T>(opts: { root: string; sql: string }): T[] => {
-  const db = new Database(dbOf(opts.root));
-
-  try {
-    return db.query<T, []>(opts.sql).all();
-  } finally {
-    db.close();
-  }
-};
-
-const clock = (): IShipperClock & { at: () => number } => {
-  let time = Date.now();
-
-  return {
-    now: () => time,
-    sleep: async (ms) => {
-      time += ms;
-    },
-    at: () => time,
-  };
-};
-
-const originOf = (root: string): string =>
-  all<{ value: string }>({ root, sql: "SELECT value FROM meta WHERE key = 'origin'" })[0]?.value ??
-  '';
-
-const sender = (
-  answer: (opts: { rows: IShipRow[]; call: number }) => TShipOutcome,
-): IShipSender & { calls: IShipRow[][] } => {
-  const calls: IShipRow[][] = [];
-
-  return {
-    calls,
-    send: async (opts) => {
-      calls.push(opts.rows);
-
-      return answer({ rows: opts.rows, call: calls.length });
-    },
-  };
-};
-
-const sent = (rows: IShipRow[]): TShipOutcome => ({
-  kind: ShipOutcomeKinds.SENT,
-  ackedSeq: rows.at(-1)?.seq ?? 0,
-  dead: [],
-});
-
-const cursor = (root: string) =>
-  all<{ ackedSeq: number; tries: number; lastError: string | null; halted: string | null }>({
-    root,
-    sql: "SELECT acked_seq AS ackedSeq, tries, last_error AS lastError, halted_fingerprint AS halted FROM ship_cursor WHERE transport = 'up'",
-  })[0];
-
-const locks = (root: string): number =>
-  all<{ n: number }>({ root, sql: 'SELECT count(*) AS n FROM shipper_lock' })[0]?.n ?? 0;
-
-const notes = (root: string): string[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === 'needs-owner')
-    .map((event) => event.summary);
 
 describe('the shipper', () => {
   test('ships every row past the cursor, moves the cursor, leaves when idle and gives its lock back', async () => {
@@ -156,7 +44,7 @@ describe('the shipper', () => {
   test('a try that fails waits and keeps the error; the next one sends the same rows and clears it', async () => {
     const root = child({});
     const fake = sender(({ rows, call }) =>
-      call === 1 ? { kind: ShipOutcomeKinds.RETRY, error: 'down' } : sent(rows),
+      call === 1 ? { status: ShipStatuses.RETRY, error: 'down' } : sent(rows),
     );
 
     write({ root, count: 2 });
@@ -172,9 +60,9 @@ describe('the shipper', () => {
     const root = child({});
     const fake = sender(({ rows }) =>
       rows.length > 1
-        ? { kind: ShipOutcomeKinds.SPLIT, error: 'too big', reason: 'too_big' }
+        ? { status: ShipStatuses.SPLIT, error: 'too big', reason: 'too_big' }
         : rows[0]?.seq === 2
-          ? { kind: ShipOutcomeKinds.SPLIT, error: 'bad', reason: 'bad_event' }
+          ? { status: ShipStatuses.SPLIT, error: 'bad', reason: 'bad_event' }
           : sent(rows),
     );
 
@@ -208,7 +96,7 @@ describe('the shipper', () => {
     expect(result4).toBe(1);
     expect(fake.calls).toHaveLength(0);
 
-    db.run('UPDATE shipper_lock SET beat_ms = ' + (Date.now() - 60_000));
+    db.run('UPDATE shipper_lock SET beat_ms = ' + (Date.now() - 120_000));
     db.close();
     const result5 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
     expect(result5).toBe(0);
@@ -220,7 +108,7 @@ describe('the shipper', () => {
 
     write({ root, count: 1 });
 
-    const halting = sender(() => ({ kind: ShipOutcomeKinds.HALT, error: 'refused' }));
+    const halting = sender(() => ({ status: ShipStatuses.HALT, error: 'refused' }));
 
     const result6 = await Shipper.run({ root, name: 'up', sender: halting, clock: clock() });
     expect(result6).toBe(1);
@@ -403,25 +291,23 @@ describe('a parent', () => {
     const fake = new ParentSender({ root, path: '/nowhere/.agents/local/vulz.db', origin: 'o' });
     const outcome = await fake.send({ rows: [{ seq: 1, line: '{}' }] });
 
-    expect(outcome.kind).toBe(ShipOutcomeKinds.RETRY);
+    expect(outcome.status).toBe(ShipStatuses.RETRY);
 
     const times = clock();
     let tries = 0;
 
-    await Promise.race([
-      Shipper.run({
-        root,
-        name: 'up',
-        sender: {
-          send: async (opts) => {
-            tries += 1;
+    await Shipper.run({
+      root,
+      name: 'up',
+      sender: {
+        send: async (opts) => {
+          tries += 1;
 
-            return tries > 2 ? sent(opts.rows) : fake.send(opts);
-          },
+          return tries > 2 ? sent(opts.rows) : fake.send(opts);
         },
-        clock: times,
-      }),
-    ]);
+      },
+      clock: times,
+    });
     expect(notes(root).filter((text) => text.includes('not there'))).toHaveLength(1);
     expect(cursor(root)?.halted).toBeNull();
   });

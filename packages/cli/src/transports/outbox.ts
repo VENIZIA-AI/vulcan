@@ -1,4 +1,6 @@
 import type { Database } from 'bun:sqlite';
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
 import { ShipperConstants, ShipWriteResults } from './constants.ts';
 import { ShipperLock } from './lock.ts';
 import type { IShipDead, IShipRow, TShipWriteResult } from './types.ts';
@@ -99,12 +101,12 @@ export class ShipOutbox {
         );
 
         for (const one of opts.dead) {
-          const id: unknown = JSON.parse(one.row.line).id;
+          const id = ShipOutbox.idOf({ line: one.row.line });
 
           insert.run(
             opts.name,
             one.row.seq,
-            typeof id === 'string' ? id : '',
+            id,
             one.row.line,
             one.reason,
             new Date(opts.now).toISOString(),
@@ -196,5 +198,12 @@ export class ShipOutbox {
         ShipperLock.drop({ db: opts.db, name: opts.name, owner: opts.owner });
       },
     });
+  }
+
+  /** The id of a stored line; a line that does not parse has none, and must not throw out of a fenced write. */
+  private static idOf(opts: { line: string }): string {
+    const event: unknown = Fallback.of({ read: () => JSON.parse(opts.line), orElse: undefined });
+
+    return RecordValue.isRecord(event) && typeof event['id'] === 'string' ? event['id'] : '';
   }
 }

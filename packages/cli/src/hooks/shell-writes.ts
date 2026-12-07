@@ -180,6 +180,16 @@ export class ShellWrites {
    * `check layout --write-baseline` (it accepts every finding there is, which is the owner's policy). The program is `vulcan` itself, or `bun`, `node` or
    * `bunx` given a path or a name that ends in `vulcan`.
    */
+  /** The flags of `vulcan event ship` that only the owner runs: each rewinds or drops what was delivered. */
+  private static readonly SHIP_OWNER_FLAGS: ReadonlySet<string> = new Set([
+    '--forget',
+    '--backfill',
+    '--resume',
+  ]);
+
+  /** The file those flags rewrite through vulcan: the cursors, dead letters and loss records of the event log. */
+  private static readonly SHIP_STATE_FILE = '.agents/local/vulz.db';
+
   private static vulcanWritesOf(opts: { name: string; args: string[] }): string[] {
     const at =
       opts.name === 'vulcan'
@@ -199,6 +209,15 @@ export class ShellWrites {
 
     const [scope, action, ...rest] = opts.args.slice(at + 1);
     const config = `${ConfigConstants.DIRECTORY}/${ConfigConstants.FILE}`;
+
+    // `event ship <name> --forget|--backfill|--resume` drops or rewinds what vulz.db delivered: the owner's command. The plain run and `--wake` only send.
+    if (
+      scope === 'event' &&
+      action === 'ship' &&
+      rest.some((word) => ShellWrites.SHIP_OWNER_FLAGS.has(word))
+    ) {
+      return [ShellWrites.SHIP_STATE_FILE];
+    }
 
     // `migrate apply` runs the codemods of a migration, which write the config (and stage what they wrote): an owner's command.
     if (scope === 'migrate' && action === 'apply') {
@@ -528,7 +547,15 @@ export class ShellWrites {
 
     // `vulcan config format`, `vulcan config codemod ... --write` and `vulcan migrate apply` write the config and its modules: an agent never runs them.
     for (const word of ShellWrites.vulcanWritesOf({ name, args })) {
-      targets.push({ word, base, message: `vulcan writes ${word}`, isEdit: true });
+      targets.push({
+        word,
+        base,
+        message:
+          word === ShellWrites.SHIP_STATE_FILE
+            ? 'vulcan event ship --forget, --backfill and --resume rewind or drop what was delivered: the owner runs it (! vulcan event ship <name> --forget | --backfill <time> | --resume)'
+            : `vulcan writes ${word}`,
+        isEdit: true,
+      });
     }
 
     const own = maker !== undefined && maker.names.length > 0 ? maker.destination : undefined;

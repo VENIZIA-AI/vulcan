@@ -235,7 +235,7 @@ export class EventStore implements Disposable {
     const all = this.db.transaction(() => {
       // The cursor of every active transport exists before the event that it must carry.
       const notes =
-        transports === undefined || transports.active.length === 0
+        transports === undefined || !transports.isReadable
           ? []
           : EventLog.lineOf({
               project: opts.project,

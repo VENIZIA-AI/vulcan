@@ -260,6 +260,7 @@ describe('the hook stays light', () => {
       'transports/constants.ts',
       'transports/cursors.ts',
       'transports/hosts.ts',
+      'transports/lock.ts',
       'transports/spawner.ts',
     ]);
     expect([...packages].sort()).toEqual([

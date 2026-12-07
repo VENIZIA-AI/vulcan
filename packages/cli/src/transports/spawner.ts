@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventFlags, EventSubcommands } from '../events/common/constants.ts';
 import { ShipperConstants } from './constants.ts';
+import { ShipperLock } from './lock.ts';
 import type { ITransportSet } from './active.ts';
 
 /** Starts the shippers. Reads a few indexed rows and may spawn one process: a hook runs it, so it loads no package and never throws. */
@@ -19,8 +20,11 @@ export class ShipperSpawner {
     }
 
     return opts.db
-      .query<{ name: string }, [string, number, number, number]>(
-        `SELECT c.transport AS name FROM ship_cursor c LEFT JOIN shipper_lock l ON l.transport = c.transport
+      .query<
+        { name: string; pid: number | null; beatMs: number | null },
+        [string, number, number, number]
+      >(
+        `SELECT c.transport AS name, l.pid AS pid, l.beat_ms AS beatMs FROM ship_cursor c LEFT JOIN shipper_lock l ON l.transport = c.transport
          WHERE c.transport IN (SELECT value FROM json_each(?)) AND c.halted_fingerprint IS NULL
            AND (c.next_try_ms IS NULL OR c.next_try_ms <= ?)
            AND (l.transport IS NULL OR l.beat_ms < ? OR l.beat_ms > ?)
@@ -33,36 +37,77 @@ export class ShipperSpawner {
         opts.now - ShipperConstants.STALE_MS,
         opts.now + ShipperConstants.STALE_MS,
       )
+      .filter(
+        (row) =>
+          row.pid === null ||
+          row.beatMs === null ||
+          !ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now: opts.now }),
+      )
       .map((row) => row.name);
   }
 
-  /** One spawn per call: the shipper of the one due name, or one `event ship --wake` for two or more (no shipper spawns another). */
+  /** A hook process spawns at most once, however many times it commits (a subagent stop commits twice, and the lock row does not exist until the spawned process has started). */
+  private static hasSpawned = false;
+
+  /** Lets a process that outlives one hook (a test) spawn again. */
+  static forget(): void {
+    ShipperSpawner.hasSpawned = false;
+  }
+
+  /** One spawn per process: the shipper of the one due name, or one `event ship --wake` for two or more (no shipper spawns another). */
   static after(opts: { root: string; db: Database; set: ITransportSet; now?: number }): void {
+    if (ShipperSpawner.hasSpawned) {
+      return;
+    }
+
     Fallback.of({
       read: () => {
         const due = ShipperSpawner.due({ db: opts.db, set: opts.set, now: opts.now ?? Date.now() });
 
         if (due.length === 1) {
-          ShipperSpawner.start({ root: opts.root, args: [due[0] ?? ''] });
+          ShipperSpawner.hasSpawned = ShipperSpawner.start({
+            root: opts.root,
+            args: [due[0] ?? ''],
+          });
         } else if (due.length > 1) {
-          ShipperSpawner.start({ root: opts.root, args: [EventFlags.WAKE] });
+          ShipperSpawner.hasSpawned = ShipperSpawner.start({
+            root: opts.root,
+            args: [EventFlags.WAKE],
+          });
         }
       },
       orElse: undefined,
     });
   }
 
-  /** `<root>/node_modules/.bin/vulcan event ship <args>`, detached and silent; nothing happens when that project has no vulcan installed. */
-  static start(opts: { root: string; args: string[] }): void {
+  /**
+   * `<root>/node_modules/.bin/vulcan event ship <args>`, detached and silent; `true` when a process was started. Nothing happens when
+   * that project has no vulcan installed. A `foreign` root is another project's (a parent's): it must be a vulcan project (its
+   * manifest is there), its binary must resolve to a file inside it, and the process gets only PATH and HOME, not this one's secrets.
+   */
+  static start(opts: { root: string; args: string[]; foreign?: boolean }): boolean {
     const bin = join(opts.root, 'node_modules', '.bin', 'vulcan');
 
     if (!existsSync(bin)) {
-      return;
+      return false;
     }
 
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !ShipperSpawner.LOADER_ENV.test(key)),
-    );
+    if (opts.foreign === true && !ShipperSpawner.isInside({ root: opts.root, bin })) {
+      return false;
+    }
+
+    const env =
+      opts.foreign === true
+        ? Object.fromEntries(
+            ['PATH', 'HOME'].flatMap((key) => {
+              const value = process.env[key];
+
+              return value === undefined ? [] : [[key, value]];
+            }),
+          )
+        : Object.fromEntries(
+            Object.entries(process.env).filter(([key]) => !ShipperSpawner.LOADER_ENV.test(key)),
+          );
     const child = spawn(
       'bun',
       ['--no-env-file', '--config=/dev/null', bin, 'event', EventSubcommands.SHIP, ...opts.args],
@@ -71,5 +116,22 @@ export class ShipperSpawner {
 
     child.on('error', () => {});
     child.unref();
+
+    return true;
+  }
+
+  /** A project root with its manifest, and a binary whose real path is a file under the real root. */
+  private static isInside(opts: { root: string; bin: string }): boolean {
+    return Fallback.of({
+      read: () => {
+        const real = realpathSync(opts.root);
+
+        return (
+          existsSync(join(real, '.agents', 'local', 'vulcan.manifest.json')) &&
+          realpathSync(opts.bin).startsWith(`${real}${sep}`)
+        );
+      },
+      orElse: false,
+    });
   }
 }

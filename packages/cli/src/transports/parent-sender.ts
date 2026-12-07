@@ -1,9 +1,10 @@
 import { Database } from 'bun:sqlite';
-import { existsSync, realpathSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, sep } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { EventStoreConstants } from '../events/common/index.ts';
 import { EventStore } from '../events/store.ts';
-import { ShipOutcomeKinds, ShipperConstants, TransportLimits } from './constants.ts';
+import { ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
 import { ShipperSpawner } from './spawner.ts';
 import type { IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
@@ -32,30 +33,49 @@ export class ParentSender implements IShipSender {
     try {
       parent = new Database(this.opts.path, { readwrite: true, create: false });
       parent.run(`PRAGMA busy_timeout = ${ShipperConstants.PARENT_BUSY_MS}`);
+      // A schema from another project runs no function of its own here, and has no trigger or view: a trigger on its event table
+      // would run inside this relay for as long as it likes.
+      parent.run('PRAGMA trusted_schema = OFF');
 
       const version = Object.values(parent.query('PRAGMA user_version').get() ?? {})[0];
 
       if (!ParentSender.isReadable({ version })) {
         return {
-          kind: ShipOutcomeKinds.RETRY,
+          status: ShipStatuses.RETRY,
           error: 'the parent db is another version',
-          notice: `the parent db is another version: run vulcan in the project that owns ${this.opts.path}, then ${this.opts.path.length > 0 ? 'its events move on by themselves' : ''}`,
+          notice: `the parent db is another version: run vulcan in the project that owns ${this.opts.path}; the events move on by themselves after that`,
+        };
+      }
+
+      if (
+        (parent
+          .query<{ n: number }, []>(
+            "SELECT count(*) AS n FROM sqlite_schema WHERE type IN ('trigger', 'view')",
+          )
+          .get()?.n ?? 0) > 0
+      ) {
+        return {
+          status: ShipStatuses.RETRY,
+          error: 'the parent db has a trigger or a view, which vulcan never makes',
         };
       }
 
       const inserted = this.relay({ parent, rows: opts.rows });
       const last = opts.rows.at(-1)?.seq ?? 0;
 
-      if (inserted > 0) {
-        this.wake();
-      }
+      const notice = inserted > 0 ? this.wake() : undefined;
 
-      return { kind: ShipOutcomeKinds.SENT, ackedSeq: last, dead: [] };
+      return {
+        status: ShipStatuses.SENT,
+        ackedSeq: last,
+        dead: [],
+        ...(notice === undefined ? {} : { notice, noticeKey: 'wake' }),
+      };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
 
       return {
-        kind: ShipOutcomeKinds.RETRY,
+        status: ShipStatuses.RETRY,
         error: text,
         ...(existsSync(this.opts.path)
           ? {}
@@ -72,22 +92,31 @@ export class ParentSender implements IShipSender {
 
     if (basename(path) !== TransportLimits.PARENT_DB) {
       return {
-        kind: ShipOutcomeKinds.RETRY,
+        status: ShipStatuses.RETRY,
         error: `the parent path must end in ${TransportLimits.PARENT_DB}`,
       };
     }
 
+    if (existsSync(path) && !statSync(path).isFile()) {
+      return { status: ShipStatuses.RETRY, error: 'the parent path is not a regular file' };
+    }
+
     if (!existsSync(path)) {
       return {
-        kind: ShipOutcomeKinds.RETRY,
+        status: ShipStatuses.RETRY,
         error: 'the parent db is not there',
         notice: `the parent db is not there: ${path}`,
       };
     }
 
-    if (realpathSync(path) === realpathSync(EventStore.fileOf({ root }))) {
+    const own = Fallback.of({
+      read: () => realpathSync(EventStore.fileOf({ root })),
+      orElse: undefined,
+    });
+
+    if (own !== undefined && realpathSync(path) === own) {
       return {
-        kind: ShipOutcomeKinds.RETRY,
+        status: ShipStatuses.RETRY,
         error: "the parent path is this project's own database",
       };
     }
@@ -144,18 +173,29 @@ export class ParentSender implements IShipSender {
       .immediate();
   }
 
-  /** Wakes the parent's own shippers, at most once in a while: the child cannot read the parent's config. */
-  private wake(): void {
+  /**
+   * Wakes the parent's own shippers, at most once in a while: the child cannot read the parent's config. The parent's root is
+   * derived from a path that ends in `.agents/local/vulz.db`; any other path is stored into but not woken, and the note says so.
+   */
+  private wake(): string | undefined {
     const now = (this.opts.now ?? Date.now)();
+    const tail = `${sep}.agents${sep}local${sep}${TransportLimits.PARENT_DB}`;
+
+    if (!this.opts.path.endsWith(tail)) {
+      return `the parent path does not end in ${tail}: events are stored there, but its shippers are not woken`;
+    }
 
     if (now - this.lastWakeMs < ShipperConstants.WAKE_EVERY_MS) {
-      return;
+      return undefined;
     }
 
     this.lastWakeMs = now;
     ShipperSpawner.start({
       root: dirname(dirname(dirname(this.opts.path))),
       args: ['--wake'],
+      foreign: true,
     });
+
+    return undefined;
   }
 }

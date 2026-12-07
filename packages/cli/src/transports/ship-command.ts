@@ -1,3 +1,4 @@
+import type { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { ExitCodes } from '../common/index.ts';
 import { EventFlags } from '../events/common/index.ts';
@@ -90,7 +91,7 @@ export class ShipCommand {
       const arg = opts.args[at] ?? '';
 
       if (arg === EventFlags.BACKFILL) {
-        since = Date.parse(opts.args[at + 1] ?? '');
+        since = ShipCommand.timeOf({ text: opts.args[at + 1] ?? '' });
         at += 1;
         flags.add(arg);
       } else if (arg.startsWith('--')) {
@@ -136,6 +137,15 @@ export class ShipCommand {
       : undefined;
   }
 
+  /** An ISO 8601 date or date-time; `Date.parse` alone would read `1` as the year 2001 and re-send the whole log. */
+  private static timeOf(opts: { text: string }): number {
+    return /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(
+      opts.text,
+    )
+      ? Date.parse(opts.text)
+      : Number.NaN;
+  }
+
   private static fail(opts: { text: string; code?: number }): number {
     process.stderr.write(`event ship: ${opts.text}\n`);
 
@@ -143,7 +153,12 @@ export class ShipCommand {
   }
 
   private static hasCursor(opts: { root: string; name: string }): boolean {
-    using store = EventStore.open({ root: opts.root });
+    // A lookup never makes the database: `event ship nope` in a project with none says "unknown" and leaves no file.
+    using store = EventStore.openRead({ root: opts.root });
+
+    if (store === undefined) {
+      return false;
+    }
 
     return (
       store.database().query('SELECT 1 FROM ship_cursor WHERE transport = ?').get(opts.name) !==
@@ -165,7 +180,7 @@ export class ShipCommand {
 
   /**
    * The wake of a parent: the cursors of its active names are made from the relay floor, the floor is deleted, and every name that
-   * has rows to send gets its shipper, one process at a time. Nothing here sends.
+   * has rows to send gets its shipper (every due name at once, each its own process). Nothing here sends.
    */
   private static wake(opts: { root: string }): number {
     const set = ActiveTransports.read({ root: opts.root });
@@ -173,9 +188,9 @@ export class ShipCommand {
 
     using store = EventStore.open({ root: opts.root });
 
-    if (project !== undefined && set.active.length > 0) {
+    // The bind in the write makes the cursors of the active names from the floor and drops it.
+    if (project !== undefined) {
       store.append({ project, events: [], transports: set });
-      store.database().prepare("DELETE FROM meta WHERE key = 'relay_floor'").run();
     }
 
     for (const name of ShipperSpawner.due({ db: store.database(), set, now: Date.now() })) {
@@ -189,7 +204,7 @@ export class ShipCommand {
   private static underLock<T>(opts: {
     root: string;
     name: string;
-    run: (db: ReturnType<EventStore['database']>) => T;
+    run: (db: Database) => T;
   }): T | undefined {
     using store = EventStore.open({ root: opts.root });
 

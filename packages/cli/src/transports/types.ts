@@ -1,7 +1,7 @@
 import type { TConstValue } from '../common/index.ts';
 import type {
   ShipDeadReasons,
-  ShipOutcomeKinds,
+  ShipStatuses,
   ShipWriteResults,
   TransportLevels,
   TransportTypes,
@@ -39,12 +39,19 @@ export interface IShipDead {
   reason: TShipDeadReason;
 }
 
-/** What one try to send a batch came to (see `ShipOutcomeKinds`). */
+/** What one try to send a batch came to (see `ShipStatuses`). */
 export type TShipOutcome =
-  | { kind: typeof ShipOutcomeKinds.SENT; ackedSeq: number; dead: IShipDead[] }
-  | { kind: typeof ShipOutcomeKinds.RETRY; error: string; notice?: string; retryMs?: number }
-  | { kind: typeof ShipOutcomeKinds.SPLIT; error: string; reason: TShipDeadReason }
-  | { kind: typeof ShipOutcomeKinds.HALT; error: string };
+  | {
+      status: typeof ShipStatuses.SENT;
+      ackedSeq: number;
+      dead: IShipDead[];
+      /** A trouble worth one `needs-owner` line although the batch went through; `noticeKey` keeps it to one for good. */
+      notice?: string;
+      noticeKey?: string;
+    }
+  | { status: typeof ShipStatuses.RETRY; error: string; notice?: string; retryMs?: number }
+  | { status: typeof ShipStatuses.SPLIT; error: string; reason: TShipDeadReason }
+  | { status: typeof ShipStatuses.HALT; error: string };
 
 /** The one thing a transport type does: take a batch, in the order of `seq`, and say what came of it. It never throws. */
 export interface IShipSender {

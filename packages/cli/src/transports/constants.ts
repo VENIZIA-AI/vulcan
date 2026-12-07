@@ -44,6 +44,8 @@ export class TransportLimits {
 export class ShipperConstants {
   static readonly HEARTBEAT_MS = 5000;
   static readonly STALE_MS = 15_000;
+  /** A lock whose beat is older than the stale limit but younger than this, held by a process that is still alive, is a stalled shipper: no one takes it over. */
+  static readonly STALL_GRACE_MS = 60_000;
   /** A shipper with nothing to send leaves after this long. */
   static readonly IDLE_MS = 60_000;
   /** How often a shipper with nothing to send looks at the log again. */
@@ -72,7 +74,7 @@ export class ShipWriteResults extends ConstClass {
 }
 
 /** What one try to send a batch came to. */
-export class ShipOutcomeKinds extends ConstClass {
+export class ShipStatuses extends ConstClass {
   /** Taken: the cursor moves to `ackedSeq`, and every `dead` row is written to `ship_dead`. */
   static readonly SENT = 'sent';
   /** Not taken, try the same batch again later. */
