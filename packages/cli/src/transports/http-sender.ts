@@ -2,7 +2,7 @@ import { X509Certificate, createHash } from 'node:crypto';
 import { checkServerIdentity } from 'node:tls';
 import type { PeerCertificate } from 'node:tls';
 import { RecordValue } from '../common/record.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants } from './constants.ts';
+import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
 import type { IShipDead, IShipRow, IShipSender, TShipDeadReason, TShipOutcome } from './types.ts';
 
 /** What an http shipper needs: the address, the secrets already read, how the server is trusted, and the wait. */
@@ -24,9 +24,6 @@ export interface IHttpSenderOptions {
   /** A test replaces the network. */
   fetcher?: (url: string, init: BunFetchRequestInit) => Promise<Response>;
 }
-
-/** Marks an error raised by a pin that did not match, so a failure of the check is told from a network error. */
-const PIN_MISMATCH = 'tls pin mismatch';
 
 /** Posts a batch to an http(s) address and reads the ack of the contract: one request is one batch, with no state on the server. */
 export class HttpSender implements IShipSender {
@@ -79,6 +76,8 @@ export class HttpSender implements IShipSender {
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
     const pins = tls.pins ?? [];
+    const floor = { minVersion: TransportLimits.TLS_MIN_VERSION };
+    let isPinWrong = false;
 
     try {
       const response = await (this.opts.fetcher ?? fetch)(this.opts.url, {
@@ -92,6 +91,9 @@ export class HttpSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(this.opts.timeoutMs),
         tls: {
+          // Said here, or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment turns verification and the pin check off.
+          rejectUnauthorized: true,
+          ...floor,
           ...(tls.ca === undefined ? {} : { ca: tls.ca }),
           ...(tls.cert === undefined ? {} : { cert: tls.cert }),
           ...(tls.key === undefined ? {} : { key: tls.key }),
@@ -105,10 +107,10 @@ export class HttpSender implements IShipSender {
                     return failed;
                   }
 
-                  return pins.includes(HttpSender.pinOf({ raw: cert.raw }))
-                    ? undefined
-                    : // eslint-disable-next-line @venizia/no-new-error -- Bun's checkServerIdentity refuses by returning an Error
-                      new Error(PIN_MISMATCH);
+                  isPinWrong = !pins.includes(HttpSender.pinOf({ raw: cert.raw }));
+
+                  // eslint-disable-next-line @venizia/no-new-error -- Bun's checkServerIdentity refuses by returning an Error
+                  return isPinWrong ? new Error('tls pin mismatch') : undefined;
                 },
               }),
         },
@@ -119,7 +121,7 @@ export class HttpSender implements IShipSender {
       const text = this.redact({ text: error instanceof Error ? error.message : String(error) });
 
       return {
-        outcome: text.includes(PIN_MISMATCH)
+        outcome: isPinWrong
           ? {
               status: ShipStatuses.HALT,
               error: 'the certificate of the server matches none of the pins',
@@ -145,6 +147,8 @@ export class HttpSender implements IShipSender {
     }
 
     // Nothing of the body is kept: it is the server's text and may echo what was sent.
+    await opts.response.body?.cancel();
+
     const error = `HTTP ${status}`;
 
     if (status === 400) {
@@ -229,12 +233,39 @@ export class HttpSender implements IShipSender {
       : ShipDeadReasons.BAD_EVENT;
   }
 
-  /** The body as JSON; a body that is none comes back as its read error, which no caller takes for an ack. */
+  /** The body as JSON, read up to the limit; a body that is longer, none or unreadable comes back as something no ack is. */
   private static async json(opts: { response: Response }): Promise<unknown> {
-    try {
-      const body: unknown = await opts.response.json();
+    const reader = opts.response.body?.getReader();
 
-      return body;
+    if (reader === undefined) {
+      return undefined;
+    }
+
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+
+    try {
+      for (;;) {
+        // oxlint-disable-next-line no-await-in-loop -- one chunk at a time, so a long answer is dropped early
+        const { done, value } = await reader.read();
+
+        if (done) {
+          const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+
+          return body;
+        }
+
+        size += value.byteLength;
+
+        if (size > TransportLimits.MAX_ANSWER_BYTES) {
+          // oxlint-disable-next-line no-await-in-loop -- the last step of the loop
+          await reader.cancel();
+
+          return undefined;
+        }
+
+        chunks.push(value);
+      }
     } catch (error) {
       return { unreadable: String(error) };
     }
@@ -245,7 +276,12 @@ export class HttpSender implements IShipSender {
     const seconds = Number(opts.response.headers.get('retry-after'));
 
     return Number.isFinite(seconds) && seconds > 0
-      ? { retryMs: Math.min(seconds * 1000, ShipperConstants.BACKOFF_CAP_MS) }
+      ? {
+          retryMs: Math.min(
+            Math.max(seconds * 1000, TransportLimits.RETRY_AFTER_MIN_MS),
+            ShipperConstants.BACKOFF_CAP_MS,
+          ),
+        }
       : {};
   }
 

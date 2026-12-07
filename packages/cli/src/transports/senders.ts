@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { X509Certificate, createHash, createPrivateKey } from 'node:crypto';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { OwnerProfile } from '../owner/profile.ts';
+import { ActiveTransports } from './active.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { HttpSender } from './http-sender.ts';
-import { ShipStatuses, TransportTypes } from './constants.ts';
+import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportResolver } from './resolver.ts';
 import type { IResolvedTransport } from './resolver.ts';
 import { TransportSecrets } from './secrets.ts';
@@ -50,6 +51,71 @@ export class TransportSenders {
     }).entries.find((entry) => entry.name === opts.name && entry.isActive);
   }
 
+  /**
+   * The sender of the http entry `name` for a shipper process. One that cannot be built is a sender that only says why, so the
+   * name halts with one note instead of a new process failing at every hook.
+   */
+  static async build(opts: {
+    root: string;
+    db: Database;
+    name: string;
+    origin: string;
+  }): Promise<IBuiltSender> {
+    const { root, db, name } = opts;
+    const fingerprint = HaltFingerprint.of({ root, db, name });
+    const refuse = (reason: string): IBuiltSender => ({
+      sender: new RefusingSender(reason),
+      batch: { events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES },
+      fingerprint,
+    });
+    const loaded = await ConfigLoader.load({ root });
+
+    if (!loaded.ok) {
+      return refuse('the config cannot be loaded: run vulcan project doctor');
+    }
+
+    const read = OwnerProfile.read({ root });
+    const local: unknown = read.ok ? read.profile?.board?.events?.transports : undefined;
+    const { entries, problems } = TransportResolver.resolve({
+      tracked: loaded.config.events.transports,
+      local,
+    });
+    const entry = entries.find((one) => one.name === name && one.isActive);
+
+    if (entry === undefined) {
+      const said = problems.find((problem) => problem.name === name)?.message;
+
+      return refuse(said ?? 'the config and the profile do not have it as an active http entry');
+    }
+
+    const held = ActiveTransports.rawOf({ root, name }).tracked;
+    const digest = createHash('sha256').update(JSON.stringify(entry.tracked)).digest('hex');
+
+    // The cursor and the halt follow the manifest, the request follows the config: they must be the same entry.
+    if (!RecordValue.isRecord(held) || held['digest'] !== digest) {
+      return refuse('the config changed since the last sync: run vulcan project sync');
+    }
+
+    return (
+      TransportSenders.http({ root, db, entry, origin: opts.origin }) ??
+      refuse('it is not an http entry')
+    );
+  }
+
+  private static isCertificate(opts: { text: string }): boolean {
+    return Fallback.of({
+      read: () => new X509Certificate(opts.text).raw.length > 0,
+      orElse: false,
+    });
+  }
+
+  private static isPair(opts: { cert: string; key: string }): boolean {
+    return Fallback.of({
+      read: () => new X509Certificate(opts.cert).checkPrivateKey(createPrivateKey(opts.key)),
+      orElse: false,
+    });
+  }
+
   static http(opts: {
     root: string;
     db: Database;
@@ -70,11 +136,6 @@ export class TransportSenders {
 
     const batch = tracked.batch;
     const fingerprint = HaltFingerprint.of({ root: opts.root, db: opts.db, name: entry.name });
-    const text = (file: string): string | undefined =>
-      Fallback.of({
-        read: () => readFileSync(isAbsolute(file) ? file : resolve(opts.root, file), 'utf8'),
-        orElse: undefined,
-      });
     const refuse = (reason: string): IBuiltSender => ({
       sender: new RefusingSender(reason),
       batch,
@@ -83,28 +144,64 @@ export class TransportSenders {
     let token: string | undefined;
 
     if (local.token.use) {
-      token = TransportSecrets.read({ root: opts.root, ref: local.token.secret });
+      const found = TransportSecrets.read({ root: opts.root, ref: local.token.secret });
 
-      if (token === undefined) {
-        return refuse('the token secret is missing, empty or not a regular file');
+      if ('problem' in found) {
+        return refuse(`the token cannot be used: ${found.problem}`);
       }
+
+      // A header cannot carry these, and a request that fails for it would be tried again for good.
+      if (['\r', '\n', '\0'].some((character) => found.text.includes(character))) {
+        return refuse('the token holds a line break or a NUL');
+      }
+
+      token = found.text;
     }
 
-    const ca = tracked.tls.ca === undefined ? undefined : text(tracked.tls.ca.file);
+    let ca: string | undefined;
 
-    if (tracked.tls.ca !== undefined && ca === undefined) {
-      return refuse(`the CA file ${tracked.tls.ca.file} cannot be read`);
+    if (tracked.tls.ca !== undefined) {
+      const { file } = tracked.tls.ca;
+      const found = TransportSecrets.file({ root: opts.root, file, isSecret: false });
+
+      if ('problem' in found) {
+        return refuse(`the CA file ${file} cannot be used: it ${found.problem}`);
+      }
+
+      if (!TransportSenders.isCertificate({ text: found.text })) {
+        return refuse(`the CA file ${file} is not a PEM certificate`);
+      }
+
+      ca = found.text;
     }
 
     let cert: string | undefined;
     let key: string | undefined;
 
     if (local.mtls.use) {
-      cert = text(local.mtls.certificate.file);
-      key = TransportSecrets.read({ root: opts.root, ref: local.mtls.key });
+      const certificate = TransportSecrets.file({
+        root: opts.root,
+        file: local.mtls.certificate.file,
+        isSecret: false,
+      });
 
-      if (cert === undefined || key === undefined) {
-        return refuse('the client certificate or its key cannot be read');
+      if ('problem' in certificate) {
+        return refuse(`the client certificate cannot be used: the file ${certificate.problem}`);
+      }
+
+      const found = TransportSecrets.read({ root: opts.root, ref: local.mtls.key });
+
+      if ('problem' in found) {
+        return refuse(`the client key cannot be used: ${found.problem}`);
+      }
+
+      cert = certificate.text;
+      key = found.text;
+
+      if (!TransportSenders.isPair({ cert, key })) {
+        return refuse(
+          'the client certificate and its key are not a PEM pair that belongs together',
+        );
       }
     }
 

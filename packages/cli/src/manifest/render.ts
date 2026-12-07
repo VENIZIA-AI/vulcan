@@ -131,6 +131,8 @@ const eventsBlockOf = (opts: {
     host: TransportHosts.of({ entry }),
     // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
     digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
+    // The CA file, so that replacing it ends a halt too.
+    ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
   }));
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),

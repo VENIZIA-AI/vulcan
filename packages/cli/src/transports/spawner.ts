@@ -11,8 +11,18 @@ import type { ITransportSet } from './active.ts';
 
 /** Starts the shippers. Reads a few indexed rows and may spawn one process: a hook runs it, so it loads no package and never throws. */
 export class ShipperSpawner {
-  /** The vars a spawned process must not inherit: they change how bun loads code. */
-  private static readonly LOADER_ENV = /^(BUN_OPTIONS|NODE_OPTIONS|BUN_CONFIG_.*|BUN_INSPECT.*)$/;
+  /** The vars a spawned process must not inherit: they change how bun loads code or how it trusts a server. */
+  private static readonly LOADER_ENV =
+    /^(BUN_OPTIONS|NODE_OPTIONS|BUN_CONFIG_.*|BUN_INSPECT.*|NODE_TLS_.*|NODE_EXTRA_CA_CERTS)$/;
+
+  /** `env` without those; the rest stays, because a secret of the profile may be a variable. */
+  static environment(opts: {
+    env: Record<string, string | undefined>;
+  }): Record<string, string | undefined> {
+    return Object.fromEntries(
+      Object.entries(opts.env).filter(([key]) => !ShipperSpawner.LOADER_ENV.test(key)),
+    );
+  }
 
   /** The active names that have rows to send, no live lock, no wait left, and no halt whose cause still stands. */
   static due(opts: { root: string; db: Database; set: ITransportSet; now: number }): string[] {
@@ -116,9 +126,7 @@ export class ShipperSpawner {
               return value === undefined ? [] : [[key, value]];
             }),
           )
-        : Object.fromEntries(
-            Object.entries(process.env).filter(([key]) => !ShipperSpawner.LOADER_ENV.test(key)),
-          );
+        : ShipperSpawner.environment({ env: process.env });
     const child = spawn(
       'bun',
       ['--no-env-file', '--config=/dev/null', bin, 'event', EventSubcommands.SHIP, ...opts.args],

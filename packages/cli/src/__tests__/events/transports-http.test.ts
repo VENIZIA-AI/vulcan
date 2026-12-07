@@ -1,7 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { X509Certificate } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { X509Certificate, createHash } from 'node:crypto';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
@@ -10,10 +11,14 @@ import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
 import { HttpSender } from '../../transports/http-sender.ts';
 import { TransportResolver } from '../../transports/resolver.ts';
+import { HaltFingerprint } from '../../transports/fingerprint.ts';
+import { TransportSecrets } from '../../transports/secrets.ts';
 import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import { ShipperSpawner } from '../../transports/spawner.ts';
 import type { IShipRow } from '../../transports/types.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -115,12 +120,12 @@ describe('the http sender answers every status of the contract', () => {
     [500, ShipStatuses.RETRY, undefined],
     [503, ShipStatuses.RETRY, undefined],
     [404, ShipStatuses.RETRY, undefined],
-  ])('HTTP %i is %s', async (status, kind, reason) => {
+  ])('HTTP %i is %s', async (status, expected, reason) => {
     const { outcome } = await sendTo({
       answer: () => new Response('the body is never kept', { status }),
     });
 
-    expect(String(outcome.status)).toBe(kind);
+    expect(String(outcome.status)).toBe(expected);
 
     if (reason !== undefined) {
       expect(outcome).toMatchObject({ reason });
@@ -535,5 +540,570 @@ describe('a shipper that sends to an http entry of the config', () => {
     } finally {
       await world.server.stop(true);
     }
+  });
+});
+
+describe('what the environment and the server cannot talk the sender into', () => {
+  const listen = async (opts: { maxVersion?: 'TLSv1.2' } = {}) => {
+    const pair = await certificate();
+    const seen: string[] = [];
+    const server = createServer(
+      {
+        cert: pair.cert,
+        key: pair.key,
+        ...(opts.maxVersion === undefined ? {} : { maxVersion: opts.maxVersion }),
+      },
+      (request, response) => {
+        seen.push(String(request.headers.authorization));
+        request.resume();
+        request.on('end', () => {
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({ v: 1, status: 200, batch: 1, base: 1 }));
+        });
+      },
+    );
+
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const send = (tls: { ca?: string; pins?: string[] }) =>
+      new HttpSender({
+        url: `https://localhost:${port}/in`,
+        origin: 'abc',
+        timeoutMs: 5000,
+        token: 'T0KEN',
+        tls,
+      }).send({ rows: rowsOf(1) });
+
+    return { pair, seen, send, close: () => server.close() };
+  };
+
+  test('NODE_TLS_REJECT_UNAUTHORIZED=0 turns off neither verification nor the pin', async () => {
+    const world = await listen();
+    const before = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+    try {
+      const untrusted = await world.send({});
+      const wrongPin = await world.send({ ca: world.pair.cert, pins: ['0'.repeat(64)] });
+
+      expect(untrusted.status).toBe(ShipStatuses.RETRY);
+      expect(wrongPin.status).toBe(ShipStatuses.HALT);
+      expect(world.seen).toEqual([]);
+    } finally {
+      if (before === undefined) {
+        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      } else {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = before;
+      }
+
+      world.close();
+    }
+  });
+
+  test('a server that speaks TLS 1.2 only gets nothing', async () => {
+    const world = await listen({ maxVersion: 'TLSv1.2' });
+
+    try {
+      const outcome = await world.send({ ca: world.pair.cert });
+
+      expect(outcome.status).toBe(ShipStatuses.RETRY);
+      expect(world.seen).toEqual([]);
+    } finally {
+      world.close();
+    }
+  });
+
+  test('a spawned shipper gets no variable that changes how a server is trusted', () => {
+    expect(
+      ShipperSpawner.environment({
+        env: {
+          NODE_TLS_REJECT_UNAUTHORIZED: '0',
+          NODE_EXTRA_CA_CERTS: '/x.pem',
+          NODE_OPTIONS: '-r x',
+          TOKEN: 't',
+          PATH: '/bin',
+        },
+      }),
+    ).toEqual({ TOKEN: 't', PATH: '/bin' });
+  });
+
+  test.each([new Headers(), new Headers({ 'content-length': '999999999' })])(
+    'an answer longer than an ack is dropped, not held (%#)',
+    async (headers) => {
+      let pulled = 0;
+      const sender = new HttpSender({
+        url: 'https://localhost/in',
+        origin: 'abc',
+        timeoutMs: 5000,
+        tls: {},
+        fetcher: async () =>
+          new Response(
+            new ReadableStream({
+              pull: (controller) => {
+                pulled += 1;
+                controller.enqueue(new Uint8Array(16_384).fill(32));
+
+                if (pulled > 1000) {
+                  controller.close();
+                }
+              },
+            }),
+            { headers },
+          ),
+      });
+      const outcome = await sender.send({ rows: rowsOf(1) });
+
+      expect(outcome.status).toBe(ShipStatuses.RETRY);
+      expect(pulled).toBeLessThan(20);
+    },
+  );
+
+  test('a Retry-After under a second waits a second', async () => {
+    const sender = new HttpSender({
+      url: 'https://localhost/in',
+      origin: 'abc',
+      timeoutMs: 5000,
+      tls: {},
+      fetcher: async () => new Response('', { status: 429, headers: { 'retry-after': '0.001' } }),
+    });
+    const outcome = await sender.send({ rows: rowsOf(1) });
+
+    expect(outcome).toMatchObject({ status: ShipStatuses.RETRY, retryMs: 1000 });
+  });
+});
+
+describe('the secret files the shipper itself refuses', () => {
+  const world = (): string => {
+    const root = createProject({ files: {} });
+
+    mkdirSync(join(root, '.agents/local/secrets'), { recursive: true });
+    mkdirSync(join(root, 'outside'), { recursive: true });
+    writeFileSync(join(root, '.agents/local/secrets/ok'), 'T0KEN\n', { mode: 0o600 });
+    writeFileSync(join(root, 'outside/token'), 'T0KEN\n', { mode: 0o600 });
+    writeFileSync(join(root, '.agents/local/secrets/open'), 'T0KEN\n');
+    chmodSync(join(root, '.agents/local/secrets/open'), 0o644);
+    symlinkSync(join(root, 'outside'), join(root, '.agents/local/secrets/linked'));
+    symlinkSync(join(root, 'outside/token'), join(root, '.agents/local/secrets/leaf'));
+    symlinkSync(join(root, '.agents/local/secrets'), join(root, 'alias'));
+
+    return root;
+  };
+
+  test('takes a closed file inside the secrets folder', () => {
+    expect(
+      TransportSecrets.read({ root: world(), ref: { file: '.agents/local/secrets/ok' } }),
+    ).toEqual({ text: 'T0KEN' });
+  });
+
+  test.each([
+    ['.agents/local/secrets/open', 'readable by other users'],
+    ['.agents/local/secrets/linked/token', 'not inside'],
+    ['.agents/local/secrets/leaf', 'not a regular file'],
+    ['outside/token', 'not inside'],
+    ['alias/ok', 'reached through a link'],
+  ])('refuses %s', (file, said) => {
+    const found = TransportSecrets.read({ root: world(), ref: { file } });
+
+    expect(found).toMatchObject({ problem: expect.stringContaining(said) });
+    expect(JSON.stringify(found)).not.toContain(file);
+  });
+
+  test('a certificate may be outside the folder but not behind a link', () => {
+    const root = world();
+
+    expect(TransportSecrets.file({ root, file: 'outside/token', isSecret: false })).toHaveProperty(
+      'text',
+    );
+    expect(
+      TransportSecrets.file({ root, file: '.agents/local/secrets/linked/token', isSecret: false }),
+    ).toHaveProperty('problem');
+  });
+});
+
+describe('an entry the shipper cannot use halts with one note', () => {
+  const setup = (opts: { digest?: string } = {}) => {
+    const url = 'https://localhost/in';
+    const tracked = { name: 'central', type: 'http', use: true, url };
+    const held = VulcanConfigSchema.parse({ events: { transports: [tracked] } }).events
+      .transports[0];
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': `export default ${JSON.stringify({ project: { name: 'acme', key: 'ACME' }, board: { events: { transports: [tracked] } } })};\n`,
+      },
+    });
+
+    mkdirSync(join(root, '.agents/local'), { recursive: true });
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({
+        project: { key: 'ACME' },
+        events: {
+          log: true,
+          transports: [
+            {
+              name: 'central',
+              type: 'http',
+              use: true,
+              destination: url,
+              host: 'localhost',
+              digest:
+                opts.digest ?? createHash('sha256').update(JSON.stringify(held)).digest('hex'),
+            },
+          ],
+        },
+      }),
+    );
+    writeFileSync(
+      join(root, '.agents/local/profile.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        board: { events: { transports: { central: { type: 'http', use: true } } } },
+      }),
+    );
+
+    return root;
+  };
+
+  const build = async (root: string) => {
+    using store = EventStore.open({ root });
+
+    const built = await TransportSenders.build({
+      root,
+      db: store.database(),
+      name: 'central',
+      origin: 'o',
+    });
+    const sent = await built.sender.send({ rows: [] });
+
+    return { built, sent };
+  };
+
+  test('a config that changed since the last sync', async () => {
+    const { sent } = await build(setup({ digest: 'old' }));
+
+    expect(sent).toMatchObject({
+      status: ShipStatuses.HALT,
+      error: expect.stringContaining('vulcan project sync'),
+    });
+  });
+
+  test('the same config as the sync saw is built', async () => {
+    const { built } = await build(setup());
+
+    expect(built.sender).toBeInstanceOf(HttpSender);
+  });
+
+  test('a config that cannot be loaded', async () => {
+    const root = setup();
+
+    writeFileSync(join(root, '.configs/vulcan.config.mts'), 'export default {{{\n');
+
+    const { sent } = await build(root);
+
+    expect(sent).toMatchObject({
+      status: ShipStatuses.HALT,
+      error: expect.stringContaining('cannot be loaded'),
+    });
+  });
+});
+
+describe('halts and refusals in a running shipper', () => {
+  const root = (count: number): string => {
+    const made = createProject({ files: {} });
+
+    mkdirSync(join(made, '.agents/local'), { recursive: true });
+    writeFileSync(
+      join(made, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({
+        project: { key: 'ACME' },
+        events: {
+          log: true,
+          transports: [
+            {
+              name: 'central',
+              type: 'http',
+              use: true,
+              destination: 'https://localhost/in',
+              host: 'localhost',
+              ca: 'ca.pem',
+            },
+          ],
+        },
+      }),
+    );
+    writeFileSync(
+      join(made, '.agents/local/profile.json'),
+      JSON.stringify({
+        board: { events: { transports: { central: { type: 'http', use: true } } } },
+      }),
+    );
+
+    using store = EventStore.open({ root: made });
+
+    store.append({
+      project: 'ACME',
+      events: Array.from({ length: count }, (_, index) =>
+        EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `e${index}` }),
+      ),
+      transports: ActiveTransports.read({ root: made }),
+    });
+
+    return made;
+  };
+
+  const count = (opts: { root: string; sql: string }): number => {
+    const db = new Database(join(opts.root, '.agents/local/vulz.db'), { readonly: true });
+
+    try {
+      return db.query<{ n: number }, []>(opts.sql).get()?.n ?? 0;
+    } finally {
+      db.close();
+    }
+  };
+
+  const notes = (made: string): number =>
+    count({ root: made, sql: "SELECT count(*) AS n FROM event WHERE type = 'needs-owner'" });
+
+  test('a config that cannot be loaded writes one note and halts; the next run writes none', async () => {
+    const made = root(1);
+
+    mkdirSync(join(made, '.configs'), { recursive: true });
+    writeFileSync(join(made, '.configs/vulcan.config.mts'), 'export default {{{\n');
+
+    const run = async (): Promise<number> => {
+      using store = EventStore.open({ root: made });
+
+      const built = await TransportSenders.build({
+        root: made,
+        db: store.database(),
+        name: 'central',
+        origin: 'o',
+      });
+      const code = await Shipper.run({ root: made, name: 'central', ...built, clock: clock() });
+
+      return code;
+    };
+
+    const first = await run();
+    const second = await run();
+
+    expect([first, second]).toEqual([1, 1]);
+    expect(notes(made)).toBe(1);
+    expect(
+      count({
+        root: made,
+        sql: 'SELECT count(*) AS n FROM ship_cursor WHERE halted_fingerprint IS NOT NULL',
+      }),
+    ).toBe(1);
+  });
+
+  test('a server that refuses everything halts after ten events instead of draining the log', async () => {
+    const made = root(60);
+    const result = await Shipper.run({
+      root: made,
+      name: 'central',
+      sender: {
+        send: async () => ({ status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' }),
+      },
+      clock: clock(),
+    });
+
+    expect(result).toBe(1);
+    expect(count({ root: made, sql: 'SELECT count(*) AS n FROM ship_dead' })).toBe(10);
+    expect(notes(made)).toBe(1);
+  });
+
+  test('two environments that see two tokens halt in turn, and each is said once', async () => {
+    const made = root(1);
+
+    writeFileSync(
+      join(made, '.agents/local/profile.json'),
+      JSON.stringify({
+        board: {
+          events: {
+            transports: {
+              central: {
+                type: 'http',
+                use: true,
+                token: { use: true, secret: { env: 'VULCAN_TEST_TOKEN' }, sendTo: 'localhost' },
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    try {
+      for (const value of ['one', 'two', 'one', 'two']) {
+        process.env.VULCAN_TEST_TOKEN = value;
+
+        let fingerprint: string;
+
+        {
+          using store = EventStore.open({ root: made });
+
+          fingerprint = HaltFingerprint.of({ root: made, db: store.database(), name: 'central' });
+        }
+
+        const result = await Shipper.run({
+          root: made,
+          name: 'central',
+          fingerprint,
+          sender: { send: async () => ({ status: ShipStatuses.HALT, error: 'refused' }) },
+          clock: clock(),
+        });
+
+        expect(result).toBe(1);
+      }
+    } finally {
+      delete process.env.VULCAN_TEST_TOKEN;
+    }
+
+    expect(notes(made)).toBe(2);
+  });
+
+  test('replacing the CA file ends a halt', () => {
+    const made = root(1);
+
+    const print = (): string => {
+      using store = EventStore.open({ root: made });
+
+      return HaltFingerprint.of({ root: made, db: store.database(), name: 'central' });
+    };
+
+    writeFileSync(join(made, 'ca.pem'), 'one');
+
+    const first = print();
+
+    writeFileSync(join(made, 'ca.pem'), 'two');
+
+    expect(print()).not.toBe(first);
+  });
+});
+
+describe('the digest of a real sync', () => {
+  test('is the digest the shipper computes from the config, so a synced entry is built', async () => {
+    const tracked = {
+      name: 'central',
+      type: 'http',
+      use: true,
+      url: 'https://localhost/in?b=2&a=1',
+      tls: { pins: ['a'.repeat(64)] },
+      allocate: { use: true },
+    };
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': `export default ${JSON.stringify({ project: { name: 'acme', key: 'ACME' }, board: { events: { hooks: { use: true }, transports: [tracked] } } })};\n`,
+      },
+    });
+    const synced = runCli({ args: ['project', 'sync'], cwd: root, env: hermeticEnv() });
+
+    expect(synced.code, synced.stderr).toBe(0);
+    mkdirSync(join(root, '.agents/local'), { recursive: true });
+    writeFileSync(
+      join(root, '.agents/local/profile.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        board: { events: { transports: { central: { type: 'http', use: true } } } },
+      }),
+    );
+
+    using store = EventStore.open({ root });
+
+    const built = await TransportSenders.build({
+      root,
+      db: store.database(),
+      name: 'central',
+      origin: 'o',
+    });
+
+    expect(built.sender).toBeInstanceOf(HttpSender);
+  });
+});
+
+describe('local TLS files that cannot be used', () => {
+  const made = async (opts: {
+    files: Record<string, string>;
+    tls?: { ca: { file: string } };
+    mtls?: boolean;
+  }) => {
+    const root = createProject({ files: {} });
+    const secrets = join(root, '.agents/local/secrets');
+
+    mkdirSync(secrets, { recursive: true });
+
+    for (const [name, text] of Object.entries(opts.files)) {
+      writeFileSync(join(secrets, name), text, { mode: 0o600 });
+    }
+
+    const local = {
+      central: {
+        type: 'http',
+        use: true,
+        ...(opts.mtls === true
+          ? {
+              mtls: {
+                use: true,
+                certificate: { file: '.agents/local/secrets/c.pem' },
+                key: { file: '.agents/local/secrets/k.pem' },
+                sendTo: 'localhost',
+              },
+            }
+          : {}),
+      },
+    };
+    const entry = TransportResolver.resolve({
+      tracked: VulcanConfigSchema.parse({
+        events: {
+          transports: [
+            {
+              name: 'central',
+              type: 'http',
+              use: true,
+              url: 'https://localhost/in',
+              ...(opts.tls === undefined ? {} : { tls: opts.tls }),
+            },
+          ],
+        },
+      }).events.transports,
+      local,
+    }).entries[0];
+
+    using store = EventStore.open({ root });
+
+    const built =
+      entry === undefined
+        ? undefined
+        : TransportSenders.http({ root, db: store.database(), entry, origin: 'o' });
+    const sent = await built?.sender.send({ rows: [] });
+
+    return sent;
+  };
+
+  const halted = (said: string) => ({
+    status: ShipStatuses.HALT,
+    error: expect.stringContaining(said),
+  });
+
+  test('a CA that is no certificate', async () => {
+    const sent = await made({
+      files: { 'ca.pem': 'garbage' },
+      tls: { ca: { file: '.agents/local/secrets/ca.pem' } },
+    });
+
+    expect(sent).toMatchObject(halted('is not a PEM certificate'));
+  });
+
+  test('a key that is no key, and a key of another certificate', async () => {
+    const first = await certificate();
+    const other = await certificate();
+    const garbage = await made({ files: { 'c.pem': first.cert, 'k.pem': 'garbage' }, mtls: true });
+    const wrong = await made({ files: { 'c.pem': first.cert, 'k.pem': other.key }, mtls: true });
+
+    expect(garbage).toMatchObject(halted('belongs together'));
+    expect(wrong).toMatchObject(halted('belongs together'));
   });
 });

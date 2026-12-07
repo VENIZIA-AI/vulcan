@@ -1,9 +1,10 @@
 import { Database } from 'bun:sqlite';
-import { lstatSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { statSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { EventConstants } from '../events/common/index.ts';
 import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from '../transports/active.ts';
+import { TransportSecrets } from '../transports/secrets.ts';
 import { ShipperLock } from '../transports/lock.ts';
 import { TransportResolver } from '../transports/resolver.ts';
 import type { IResolvedTransport } from '../transports/resolver.ts';
@@ -288,39 +289,11 @@ export class TransportChecks {
       problems.push({ level: TransportLevels.WARNING, name: entry.name, message });
     };
 
-    // Judged by real paths: a folder that is a link, or a `.agents/local` that is one, must not let a file escape.
-    const expected = Fallback.of({
-      read: () => join(realpathSync(opts.root), TransportLimits.SECRETS_FOLDER),
-      orElse: undefined,
-    });
-    const folder = Fallback.of({
-      read: () => realpathSync(resolve(opts.root, TransportLimits.SECRETS_FOLDER)),
-      orElse: undefined,
-    });
-
     for (const ref of refs) {
-      const path = isAbsolute(ref.file) ? ref.file : resolve(opts.root, ref.file);
-      const directory = Fallback.of({ read: () => realpathSync(dirname(path)), orElse: undefined });
-      const isInside =
-        folder !== undefined &&
-        folder === expected &&
-        directory !== undefined &&
-        (directory === folder || directory.startsWith(`${folder}${sep}`));
+      const found = TransportSecrets.problems({ root: opts.root, ...ref });
 
-      if (ref.isSecret && !isInside) {
-        warn(
-          `${ref.file} is not inside ${TransportLimits.SECRETS_FOLDER}/ of this project (a link out of it counts as outside)`,
-        );
-      }
-
-      const stat = Fallback.of({ read: () => lstatSync(path), orElse: undefined });
-
-      if (stat === undefined) {
-        warn(`${ref.file} does not exist`);
-      } else if (!stat.isFile()) {
-        warn(`${ref.file} is not a regular file (a link is refused)`);
-      } else if (ref.isSecret && process.platform !== 'win32' && (stat.mode & 0o077) !== 0) {
-        warn(`${ref.file} is readable by other users: chmod 600 it`);
+      for (const reason of found) {
+        warn(`${ref.file} ${reason}`);
       }
     }
 

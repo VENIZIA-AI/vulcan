@@ -11,7 +11,6 @@ import { ShipperLock } from './lock.ts';
 import { ParentSender } from './parent-sender.ts';
 import { Shipper } from './shipper.ts';
 import { ShipperSpawner } from './spawner.ts';
-import type { IBuiltSender } from './senders.ts';
 import type { IShipSender } from './types.ts';
 
 const USAGE =
@@ -82,28 +81,19 @@ export class ShipCommand {
 
     // Loaded here only: the config loader it needs must stay out of every other `vulcan event` command.
     const { TransportSenders } = await import('./senders.ts');
-    const resolved = await TransportSenders.resolve({ root, name });
-    let built: IBuiltSender | undefined;
 
-    if (resolved !== undefined) {
-      using store = EventStore.open({ root });
+    using store = EventStore.open({ root });
 
-      built = TransportSenders.http({
-        root,
-        db: store.database(),
-        entry: resolved,
-        origin: ShipCommand.originOf({ store }),
-      });
-    }
+    const built = await TransportSenders.build({
+      root,
+      db: store.database(),
+      name,
+      origin: ShipCommand.originOf({ store }),
+    });
 
-    if (built === undefined) {
-      return ShipCommand.fail({
-        text: `transport ${name}: the config or the profile cannot be read, or the entry is not an active http entry`,
-        code: ExitCodes.FAILURE,
-      });
-    }
+    const code = await Shipper.run({ root, name, ...built });
 
-    return Shipper.run({ root, name, ...built });
+    return code;
   }
 
   private static parse(opts: {
@@ -270,7 +260,11 @@ export class ShipCommand {
         db.prepare(
           'UPDATE ship_cursor SET halted_fingerprint = NULL, tries = 0, next_try_ms = NULL, updated_ms = ? WHERE transport = ?',
         ).run(Date.now(), opts.name);
-        db.prepare('DELETE FROM meta WHERE key = ?').run(`notice:${opts.name}`);
+        // The trouble notice and the halt notices, so a trouble that is still there is said again.
+        db.prepare("DELETE FROM meta WHERE key = ? OR (key LIKE 'halt-%' AND key LIKE ?)").run(
+          `notice:${opts.name}`,
+          `%:${opts.name}`,
+        );
 
         return true;
       },
