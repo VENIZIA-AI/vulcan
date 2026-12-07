@@ -165,11 +165,24 @@ describe('the pack gives the stack its guard and commit defaults', () => {
       join(auto, '.agents/local/profile.json'),
       JSON.stringify({ schemaVersion: 1, board: { serve: { autoStart: true } } }),
     );
+    // A board of another version in the project: the lookup stops there, as it would for a project's own install.
+    mkdirSync(join(auto, 'node_modules/@venizia/vulcan-board'), { recursive: true });
+    writeFileSync(
+      join(auto, 'node_modules/@venizia/vulcan-board/package.json'),
+      JSON.stringify({
+        name: '@venizia/vulcan-board',
+        version: '0.0.1',
+        bin: { 'vulcan-board': './dist/cli.js' },
+      }),
+    );
 
     const autoFound = await DoctorRunner.runNotes({ root: auto });
 
     expect(JSON.stringify(autoFound)).toContain(
       'board.serve.autoStart is on in .agents/local/profile.json, but board.events.hooks.use is off',
+    );
+    expect(JSON.stringify(autoFound)).toContain(
+      'board.serve.autoStart is on in .agents/local/profile.json, but @venizia/vulcan-board is 0.0.1, this vulcan is',
     );
     expect(cleanNotes).not.toContain('autoStart');
     expect(repeatsNotes).toContain('1 value(s) of this config repeat what VULCAN ships');

@@ -1,5 +1,12 @@
 import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { LocalChoice } from '../../agents/local.ts';
@@ -131,6 +138,29 @@ describe('the board started by a session', () => {
     expect(seen.env).not.toContain('SOME_API_KEY');
     expect(seen.env).toContain('PATH');
     expect(statSync(join(root, '.agents/tmp/board-serve.log')).mode % 0o1000).toBe(0o600);
+  });
+
+  test('a board the project cannot run: one line says why, nothing is started', async () => {
+    const root = project({ autoStart: true });
+    const port = freePort();
+
+    // The project's own board, at another version: the lookup stops there.
+    mkdirSync(join(root, 'node_modules/@venizia/vulcan-board'), { recursive: true });
+    writeFileSync(
+      join(root, 'node_modules/@venizia/vulcan-board/package.json'),
+      JSON.stringify({ name: '@venizia/vulcan-board', version: '0.0.1' }),
+    );
+
+    const result = await BoardAutoStart.tick({ root, port });
+
+    expect(result).toBe('failed');
+    expect(existsSync(join(root, 'started.txt'))).toBe(false);
+    expect(readFileSync(join(root, '.agents/tmp/board-serve.log'), 'utf8')).toContain(
+      'vulcan: [session-start] no board was started: @venizia/vulcan-board is 0.0.1',
+    );
+    stderr.claim({
+      parts: ['vulcan: [session-start] no board was started: @venizia/vulcan-board is 0.0.1'],
+    });
   });
 
   test('a VULCAN board of this project at this version answers: nothing is started, twice never', async () => {

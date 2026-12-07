@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { RepoTmp } from '@venizia/dev-configs/testing';
 
@@ -40,8 +41,12 @@ export const packFolder = (opts: { folder: string }): string => {
   return join(destination, tarball);
 };
 
-export const removeProjects = (): void => {
-  for (const root of createdRoots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
+/**
+ * Removes every project made so far, all at once: a file whose cli runs each make a private HOME and PATH leaves over a
+ * hundred folders, and one by one they outlast a hook's five seconds on a slow CI disk.
+ */
+export const removeProjects = async (): Promise<void> => {
+  await Promise.all(
+    createdRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+  );
 };

@@ -11,6 +11,7 @@ import { BoardLogo } from './logo.ts';
 import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
 import { Fallback } from '../common/fallback.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 
 /** The board settings of a project, resolved from its config, manifest and profile. */
 export interface IBoardSettings {
@@ -157,6 +158,11 @@ export class BoardSettings {
     }
 
     return { shapes, roster, lanes, roles };
+  }
+
+  /** The project's folder for temporary files (`ProjectTmp.projectOf`): where `--open` writes its page. */
+  static tmpOf(opts: { root: string }): string {
+    return ProjectTmp.projectOf(opts);
   }
 
   /** `git config user.name` of the project, or `undefined`. */

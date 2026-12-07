@@ -76,6 +76,6 @@ How to build something here (a feature, a controller, a service, a repository): 
 | You want to | Read |
 |---|---|
 | Run the gates before a change is done | [`.agents/knowledge/process/development.md`](.agents/knowledge/process/development.md) |
-| Release okf, atlas and cli | [`.agents/knowledge/process/releasing.md`](.agents/knowledge/process/releasing.md) |
+| Release okf, atlas, cli and board | [`.agents/knowledge/process/releasing.md`](.agents/knowledge/process/releasing.md) |
 | Contribute as a human | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | See every make target | `make help` |
