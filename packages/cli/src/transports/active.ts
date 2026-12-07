@@ -173,11 +173,11 @@ export class ActiveTransports {
     }
 
     const { name, type, use, destination, host } = item;
-    // A key `project sync` does not write: someone edited the manifest, so the entry is off.
-    const isOwn = ActiveTransports.hasKeys({
-      value: item,
-      allowed: ['name', 'type', 'use', 'destination', 'host', 'digest', 'ca'],
-    });
+    // A key of the profile, or a secret, in a manifest entry was put there by hand: the entry is off. Any other key a newer
+    // vulcan adds is ignored, since an entry that is off no longer holds back the deletion of what it has not sent.
+    const isEdited = ['serverKey', 'token', 'secret', 'key'].some((one) =>
+      Object.hasOwn(item, one),
+    );
 
     if (
       typeof name !== 'string' ||
@@ -190,7 +190,7 @@ export class ActiveTransports {
     return {
       name,
       type,
-      use: use === true && isOwn,
+      use: use === true && !isEdited,
       destination: typeof destination === 'string' ? destination : '',
       host: typeof host === 'string' ? host : '',
     };

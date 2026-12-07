@@ -191,6 +191,10 @@ describe('a manifest entry that carries a key of the profile', () => {
   test.each([
     ['as sync writes it', {}, 1],
     ['with a serverKey written into it by hand', { serverKey: KEY32 }, 0],
+    ['with a token written into it', { token: { env: 'T' } }, 0],
+    ['with a secret written into it', { secret: 'x' }, 0],
+    ['with a key written into it', { key: 'x' }, 0],
+    ['with a key of a newer vulcan', { compression: 'zstd' }, 1],
   ])('%s', (_, added, active) => {
     const config = VulcanConfigSchema.parse({
       events: {
