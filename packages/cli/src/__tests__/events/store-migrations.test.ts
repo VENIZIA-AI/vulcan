@@ -1,9 +1,11 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -158,4 +160,114 @@ describe('the origin of a flow number', () => {
     ]);
     db.close();
   });
+});
+
+describe('a reader and a database of an older schema', () => {
+  /** A flow made now, its lines then held by a database as migration 5 left it. */
+  const versionFive = (): string => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': `export default ${JSON.stringify({ project: { name: 'acme', key: KEY }, board: { events: { hooks: { use: true } } } })};\n`,
+      },
+    });
+    const run = (args: string[]) => runCli({ args, cwd: root, env: hermeticEnv() });
+
+    expect(run(['project', 'sync']).code).toBe(0);
+
+    const added = run(['flow', 'add', '--title', 'old work']);
+
+    expect(added.code, added.stderr).toBe(0);
+
+    const file = EventStore.fileOf({ root });
+    const now = new Database(file);
+    const lines = now.query<{ line: string }, []>('SELECT line FROM event ORDER BY seq').all();
+
+    now.close();
+
+    for (const path of [file, `${file}-wal`, `${file}-shm`]) {
+      rmSync(path, { force: true });
+    }
+
+    const old = new Database(file);
+
+    // A real vulz.db is always in WAL mode.
+    old.run('PRAGMA journal_mode = WAL');
+
+    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 5)) {
+      old.run(sql);
+    }
+
+    old.run(
+      `PRAGMA user_version = ${EventStoreConstants.MAJOR * EventStoreConstants.MAJOR_STEP + 5}`,
+    );
+
+    for (const { line } of lines) {
+      old.prepare('INSERT INTO event (line) VALUES (?)').run(line);
+    }
+
+    old.close();
+
+    return root;
+  };
+
+  test('flow set finds the flow, and the file is brought up', () => {
+    const root = versionFive();
+    const set = runCli({
+      args: ['flow', 'set', 'VULZ-ACME-1', 'waiting', '--next', 'later'],
+      cwd: root,
+      env: hermeticEnv(),
+    });
+
+    expect(set.code, set.stderr).toBe(0);
+
+    const db = raw({ root });
+
+    expect(version({ db })).toBe(EventStoreConstants.VERSION);
+    db.close();
+  });
+
+  test('a locked file is read as it is at once, three times as the stop hook does', () => {
+    const root = versionFive();
+    const writer = raw({ root });
+
+    writer.run('BEGIN IMMEDIATE');
+
+    try {
+      for (let read = 0; read < 3; read++) {
+        const from = Date.now();
+
+        expect(EventStore.readAll({ root }).events.length).toBeGreaterThan(0);
+        expect(Date.now() - from).toBeLessThan(250);
+      }
+
+      expect(version({ db: writer })).not.toBe(EventStoreConstants.VERSION);
+    } finally {
+      writer.run('ROLLBACK');
+      writer.close();
+    }
+  });
+
+  // Root writes a read-only file, so there is nothing to prove there.
+  test.skipIf(process.getuid === undefined || process.getuid() === 0)(
+    'a file that cannot be written is read as it is, not as empty',
+    () => {
+      const root = versionFive();
+      const file = EventStore.fileOf({ root });
+
+      chmodSync(file, 0o444);
+      chmodSync(dirname(file), 0o555);
+
+      try {
+        expect(EventStore.readAll({ root }).events.map((event) => event.type)).toContain('flow');
+
+        const db = new Database(file, { readonly: true });
+
+        expect(version({ db })).not.toBe(EventStoreConstants.VERSION);
+        db.close();
+      } finally {
+        chmodSync(dirname(file), 0o755);
+        chmodSync(file, 0o644);
+      }
+    },
+  );
 });
