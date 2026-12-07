@@ -218,8 +218,8 @@ event: the agent event log
       Run the shipper of one transport of board.events.transports: it sends the events past that
       name's cursor to its destination and leaves when it has been idle for a minute. The event
       hooks start it; `vulcan project doctor` and the last_error of the cursor say why a transport
-      is behind. A halt (a refused token, a pin that does not match) ends by itself when the entry
-      or its secret changes. The owner runs the three flags, never an agent (the guards refuse
+      is behind. A halt (a refused token, a TLS pin that does not match) ends by itself when the
+      entry or its secret changes. The owner runs the three flags, never an agent (the guards refuse
       them): --resume clears a halt and the wait and starts it; --backfill <ISO 8601 time> sends the
       events from that time again; --forget deletes the cursor, lock and dead letters of a name that
       is not active. Exit 0 when idle or done, 1 when halted or another shipper holds the lock, 2 on
@@ -254,6 +254,9 @@ profile: how you like to work
       .agents/local/profile.json; vulcan profile alone does the same.
   vulcan profile show
       Print your profile.
+  vulcan profile reply
+      Print how to answer the owner, the part of the session digest an agent without the
+      session-start hook reads.
   vulcan profile reset [--yes]
       Show what removing your answers would do; --yes removes them. The machine settings (agent,
       board, common) stay.

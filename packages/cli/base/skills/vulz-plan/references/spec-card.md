@@ -36,6 +36,6 @@ In this order:
 ## Probes
 
 The probe is on the claim's line, one of a closed list (`test`, `property`, `cli`, `http`, `browser`,
-`eval`, `gate`, `read`, `manual`). What each means, and the evidence each kind of claim needs, are in
+`gate`, `read`, `manual`). What each means, and the evidence each kind of claim needs, are in
 `node_modules/@venizia/vulcan/base/references/evidence.md`. An unavailable verifier is reported as
 deferred-verify, never as passed.

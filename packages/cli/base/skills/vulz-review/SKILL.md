@@ -1,6 +1,6 @@
 ---
 name: vulz-review
-description: "Use when a change needs an independent review before it goes in: a branch, a pull request, recent commits or an uncommitted diff, including edits to rules, instructions or config; or to decide which reviewer comments are valid. Judges on separate axes (does it do what it claims, does it follow the standards, is it safe) and triages every finding against the code. Read-only: it reports, it does not fix. Skip for applying review feedback, summarising a diff, opening a pull request, and reviewing wording or designs rather than code."
+description: "Reviews a change on separate axes (does it do what it claims, does it follow the standards, is it safe) and triages every finding against the code. Read-only: it reports, it does not fix. Use when asked to review a branch, pull request or diff, or to judge which reviewer comments are valid. Skip for applying review feedback, summarising a diff and opening a pull request."
 user-invocable: true
 allowed-tools: Read, Grep, Glob, Bash, Agent
 ---
@@ -32,11 +32,16 @@ the pull request description for the goal and the claims; without them the Spec 
 
 ## 2. Choose independence and axes
 
+The lanes are those of the `vulz-plan` skill.
+
 | Lane | Independence | Axes |
 |---|---|---|
 | S | Read the diff yourself | Standards, lightly |
 | M | Self-review; a fresh reviewer is optional | Spec, Standards |
 | L, or auth, security, publishing, deleting, or the rules themselves | A fresh, non-forked reviewer per axis. Skipping it needs one logged line naming the skip and why | Spec, Standards, and Security for a security-class change |
+
+An agent with no subagent tool cannot start a fresh reviewer: review each axis yourself, one pass per axis,
+and log the skip line. Ask the owner for a fresh review where the lane needs one.
 
 The axes run as separate reviewers and are never merged or re-ranked: a blended verdict lets the passing
 axis hide the failing one.
@@ -47,7 +52,11 @@ axis hide the failing one.
   touches, then the base rules (`rules.md`, the P, C and B sections) and the project's own rules once, and
   judge the whole diff against them. Every rule finding names its rule id (`V-P-08`); a finding with no id is
   a judgement call and says so. Skip what a linter or formatter already enforces. The project's own standard
-  wins over a general smell.
+  wins over a general smell. On a code change (a docs-only or release change needs none) the pass writes the
+  **rules checked**, the section of the pull request: one line per rule that changed something, its id and
+  what changed; a rule checked that changed nothing by its id only; and one line "Kept out to stay small":
+  what was not added or was removed to keep the change small (`V-C-11`), or "nothing". The commonest misses
+  are `V-P-08` (what already exists) and `V-C-18` (derived types).
 - **Security** (lane L or a security-class change): injection, secrets in output or logs, authority and
   permission changes, supply chain.
 

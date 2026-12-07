@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
+import { ShipDeadReasons } from '../../transports/constants.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -159,6 +160,85 @@ describe('the origin of a flow number', () => {
     expect(db.query('SELECT origin, registered_to AS registeredTo FROM flow').all()).toEqual([
       { origin: 'local', registeredTo: null },
     ]);
+    db.close();
+  });
+});
+
+describe('the reasons of a dead letter', () => {
+  const insert =
+    'INSERT INTO ship_dead (transport, seq, id, line, reason, ts) VALUES (?, ?, ?, ?, ?, ?)';
+
+  /** A database as migration 7 left it, with one dead letter of each reason it knew. */
+  const versionSeven = (opts: { root: string }): unknown[] => {
+    const file = EventStore.fileOf(opts);
+
+    mkdirSync(dirname(file), { recursive: true });
+
+    const old = new Database(file);
+
+    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 7)) {
+      old.run(sql);
+    }
+
+    old.run(
+      `PRAGMA user_version = ${EventStoreConstants.MAJOR * EventStoreConstants.MAJOR_STEP + 7}`,
+    );
+
+    const rows = ['bad_event', 'scope', 'too_big'].map((reason, index) => ({
+      transport: 'udp',
+      seq: index + 1,
+      id: `event-000${index}`,
+      line: `{"n":${index}}`,
+      reason,
+      ts: '2026-01-01T00:00:00.000Z',
+    }));
+
+    for (const row of rows) {
+      old.prepare(insert).run(row.transport, row.seq, row.id, row.line, row.reason, row.ts);
+    }
+
+    expect(() => old.prepare(insert).run('udp', 4, 'i', '{}', 'fragment_lost', 't')).toThrow();
+    old.close();
+
+    return rows;
+  };
+
+  test('M8: the rows survive, fragment_lost is taken and an unknown reason is not', () => {
+    const root = rootOf();
+    const rows = versionSeven({ root });
+
+    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+
+    const db = raw({ root });
+    const add = db.prepare(insert);
+
+    expect(version({ db })).toBe(EventStoreConstants.VERSION);
+    expect(db.query('SELECT * FROM ship_dead ORDER BY seq').all()).toEqual(rows);
+
+    add.run('udp', 4, 'event-0004', '{}', ShipDeadReasons.FRAGMENT_LOST, 't');
+
+    expect(() => add.run('udp', 5, 'i', '{}', 'lost', 't')).toThrow('CHECK');
+    expect(() => add.run('udp', 4, 'i', '{}', 'scope', 't')).toThrow('UNIQUE');
+    expect(db.query("SELECT strict FROM pragma_table_list('ship_dead')").get()).toEqual({
+      strict: 1,
+    });
+    db.close();
+  });
+
+  test('every reason a shipper writes is one the table takes', () => {
+    const root = rootOf();
+
+    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+
+    const db = raw({ root });
+
+    for (const [seq, reason] of ShipDeadReasons.values().entries()) {
+      db.prepare(insert).run('udp', seq, 'i', '{}', reason, 't');
+    }
+
+    expect(db.query('SELECT count(*) AS n FROM ship_dead').get()).toEqual({
+      n: ShipDeadReasons.values().length,
+    });
     db.close();
   });
 });

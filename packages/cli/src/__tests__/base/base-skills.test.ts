@@ -77,16 +77,56 @@ test('every shipped skill says when to use it, in a "Use when" sentence', () => 
   expect(without).toEqual([]);
 });
 
-describe('the shipped skill vulz-docs (writing)', () => {
-  const body = (): string =>
-    readFileSync(join(SKILLS_DIRECTORY, 'vulz-docs', 'SKILL.md'), 'utf8')
-      .split('\n')
-      .slice(0, 25)
-      .join('\n');
+const triggerOf = (name: string): string => {
+  const { description } = SkillFrontmatter.frontmatterOf({
+    text: readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8'),
+  }).data;
 
-  test('opens with the rule: be extremely concise, sacrifice grammar for the sake of concision', () => {
-    expect(body()).toContain('Be extremely concise. Sacrifice grammar for the sake of concision.');
-  });
+  return SkillCatalog.triggerOf({ description: typeof description === 'string' ? description : '' })
+    .text;
+};
+
+// The "Use when" sentence is the skill's row in the AGENTS.md table and the atlas guidance, which cut at 110 characters.
+test.each(readdirSync(SKILLS_DIRECTORY))('the trigger of %s fits 110 characters', (name) => {
+  expect(triggerOf(name).length).toBeLessThanOrEqual(110);
+});
+
+// A word the user types picks one skill: a word two triggers share leaves the agent to guess.
+test.each([
+  ['hand ?over', 'vulz-report'],
+  ['status', 'vulz-report'],
+  ['option', 'vulz-plan'],
+  ['compare', 'vulz-research'],
+  ['change', 'vulz-build'],
+  ['refactor', 'vulz-build'],
+  ['remove', 'vulz-build'],
+  ['plan', 'vulz-plan'],
+  ['how (?:\\w+ )+works', 'vulz-visualize'],
+  ['how (?:\\w+ )+(?:built|done|made)', 'vulz-build'],
+])('only one trigger says %s: %s', (word, owner) => {
+  const pattern = new RegExp(`\\b${word}\\b`, 'i');
+
+  expect(readdirSync(SKILLS_DIRECTORY).filter((name) => pattern.test(triggerOf(name)))).toEqual([
+    owner,
+  ]);
+});
+
+// The words that set a skill apart are in the row an agent sees, not past the cut.
+test.each([
+  ['vulz-docs', 'audit the knowledge bundle'],
+  ['vulz-review', 'reviewer comments'],
+  ['vulz-report', 'handover'],
+  ['vulz-visualize', 'draw how something works'],
+])('the trigger of %s says %s', (name, words) => {
+  expect(triggerOf(name)).toContain(words);
+});
+
+test('no shipped file names the person a style guide was drawn from', () => {
+  const files = readdirSync(BASE_DIRECTORY, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => join(entry.parentPath, entry.name));
+
+  expect(files.filter((file) => /Pocock/.test(readFileSync(file, 'utf8')))).toEqual([]);
 });
 
 describe('the shipped agent-work skills', () => {
@@ -125,10 +165,11 @@ describe('the shipped agent-work skills', () => {
     }
   });
 
-  test('vulz-report leaves the owner shape to the digest and names the rules it follows', () => {
+  test('vulz-report leaves the owner shape to the digest or the profile command, and names the rules it follows', () => {
     const text = read('vulz-report');
 
     expect(text).toContain('How to answer the owner');
+    expect(text).toContain('vulcan profile reply');
     expect(text).toContain('V-P-11');
     expect(text).toContain('V-W-06');
     expect(text).not.toMatch(/Blocked:|Decisions needed|Nothing needed yet/);

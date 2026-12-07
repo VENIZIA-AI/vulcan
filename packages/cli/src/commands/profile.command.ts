@@ -169,7 +169,7 @@ export class ProfilePrompt {
 }
 
 /**
- * `vulcan profile`: the form (also `edit`), `show` prints the file, `reset` removes it. The file is
+ * `vulcan profile`: the form (also `edit`), `show` prints the file, `reply` prints how to answer the owner, `reset` removes it. The file is
  * `.agents/local/profile.json` in this project; nothing is written outside it.
  */
 export const runProfileCommand = async (opts: ICommandContext): Promise<number> => {
@@ -179,12 +179,29 @@ export const runProfileCommand = async (opts: ICommandContext): Promise<number> 
     return fillInProfile({ root: opts.cwd });
   }
 
-  if (rest.length > 0 || !['show', 'reset'].includes(sub)) {
+  if (rest.length > 0 || !['show', 'reply', 'reset'].includes(sub)) {
     process.stderr.write(
-      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, edit or reset\n`,
+      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, reply, edit or reset\n`,
     );
 
     return ExitCodes.FAILURE;
+  }
+
+  // Only `reply` needs the config and the digest, which load atlas: the other actions stay light.
+  if (sub === 'reply') {
+    const { ConfigLoader } = await import('../config/loader.ts');
+    const { SessionDigest } = await import('../hooks/session-digest.ts');
+    const loaded = await ConfigLoader.load({ root: opts.cwd });
+    const note = ConfigLoader.unreadableNote({ loaded });
+    const owner = SessionDigest.ownerPart({ root: opts.cwd, loaded });
+
+    if (note !== undefined) {
+      process.stderr.write(`vulcan profile reply: ${note}\n`);
+    }
+
+    process.stdout.write(owner === '' ? '' : `${owner}\n`);
+
+    return ExitCodes.OK;
   }
 
   const file = join(opts.cwd, OwnerConstants.PROFILE_FILE);

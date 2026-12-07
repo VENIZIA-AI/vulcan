@@ -68,7 +68,7 @@ The card uses the stricter of the project's `enforce` and your profile's. So a h
 
 Run `vulcan profile` to set your language, form of address, tone and detail. The answers go in `.agents/local/profile.json`, inside the project and gitignored.
 
-Use `vulcan profile show` to read the file and `vulcan profile reset --yes` to remove your answers (the keys this machine keeps in the same file, such as your choice of agents, stay). A profile cannot switch the shape card off when the project shows it.
+Use `vulcan profile show` to read the file, `vulcan profile reply` to print the reply shape an agent follows (the same text the session digest gives Claude Code), and `vulcan profile reset --yes` to remove your answers (the keys this machine keeps in the same file, such as your choice of agents, stay). A profile cannot switch the shape card off when the project shows it.
 
 See [vulcan profile](/references/commands/profile).
 

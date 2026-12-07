@@ -188,6 +188,15 @@ export class EventStoreConstants {
     // M7: who gave a flow its number, and in `registered_to` the JSON list of the server urls that gave or took it.
     `ALTER TABLE flow ADD COLUMN origin TEXT NOT NULL DEFAULT 'local' CHECK (origin IN ('local', 'server'));
      ALTER TABLE flow ADD COLUMN registered_to TEXT;`,
+    // M8: a dead letter may be 'fragment_lost'. SQLite cannot change a CHECK, so the table is made again; an older writer's three reasons still fit.
+    `DROP TABLE IF EXISTS ship_dead_new;
+     CREATE TABLE ship_dead_new (transport TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT NOT NULL, line TEXT NOT NULL,
+       reason TEXT NOT NULL CHECK (reason IN ('bad_event', 'scope', 'too_big', 'fragment_lost')), ts TEXT NOT NULL,
+       PRIMARY KEY (transport, seq)) STRICT;
+     INSERT INTO ship_dead_new (transport, seq, id, line, reason, ts)
+       SELECT transport, seq, id, line, reason, ts FROM ship_dead;
+     DROP TABLE ship_dead;
+     ALTER TABLE ship_dead_new RENAME TO ship_dead;`,
   ];
 
   static readonly VERSION =

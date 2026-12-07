@@ -1,6 +1,6 @@
 ---
 name: vulz-plan
-description: "Use when the person who approves work needs to see the effect of a proposed change before any code changes. Trigger on proposed changes raised as a question or a choice: what a rename, migration, or public API change would break, which option to pick before anyone builds it, which decisions need sign-off, or how to split a large change into pieces that can be approved one at a time. Produces a card that restates the goal in the requester's words, lists checkable claims, out-of-scope items, and docs impact, and waits for approval. Skip for running tests, debugging, reviewing a diff, committing, or executing a plan that is already approved."
+description: "Produces a card the owner approves before any code changes: the goal in the requester's words, checkable claims, what is out of scope, docs impact and the slices. Use when asked to plan, scope or split work, which option to pick, or what a rename or migration would break. Skip for debugging, reviewing a diff, committing, or a plan already approved."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---
@@ -10,7 +10,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 A plan ends with the plan: nothing runs before the owner approves it (V-P-02). Facts are looked up, not
 asked (V-P-07, V-P-10). The owner's own words are the goal; the card never rewrites them.
 
-`$ARGUMENTS` names the change. With no arguments, ask what to plan.
+The request names the change. With none, ask what to plan.
 
 **Contents**: [Checklist](#checklist) · [1. Choose the lane](#1-choose-the-lane) · [2. Intake](#2-intake) · [3. Write the card](#3-write-the-card) · [4. Design pass](#4-design-pass) · [5. Plan the slices](#5-plan-the-slices) · [6. Hand over](#6-hand-over)
 
@@ -29,11 +29,13 @@ Copy it into your reply and tick each box when its criterion holds:
 
 ## 1. Choose the lane
 
+The lanes live here; the other skills point at this table.
+
 | Lane | What it is | The card |
 |---|---|---|
 | S | A small, obvious change with no decision | Three lines in chat: the goal in the owner's words, the one command that proves it, what is out |
-| M | A feature slice or a bug fix that carries a decision | Spec-lite in chat or the pull request description: goal, out of scope, claims with probes, docs impact |
-| L | Cross-package, public surface, security, a data model, publishing, deleting, or the rules themselves | The full card as a file in the project's specs folder (default `.agents/specs/YYYY-MM-DD-slug.md`) and a cold read by a fresh subagent |
+| M | A feature slice or a bug fix that carries a decision | Spec-lite in chat or the pull request description: goal, out of scope, claims with probes, docs impact, the slices |
+| L | Cross-package, public surface, security, a data model, publishing, deleting, or the rules themselves | The full card as a file, `.agents/specs/YYYY-MM-DD-slug.md`, and a cold read by a fresh subagent |
 
 When two lanes fit, take the larger. Done when the lane and its reason are in your reply.
 
