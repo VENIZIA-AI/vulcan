@@ -190,9 +190,10 @@ describe('WorkspacePackages.derive', () => {
     ).toEqual([]);
   });
 
-  test('this repository: its three packages, from its own root', () => {
+  test('this repository: its four packages, from its own root', () => {
     expect(names(join(import.meta.dir, '../../../../..'))).toEqual([
       '@venizia/vulcan-atlas',
+      '@venizia/vulcan-board',
       '@venizia/vulcan',
       '@venizia/vulcan-okf',
     ]);

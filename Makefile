@@ -12,7 +12,7 @@ export NODE_COMPILE_CACHE ?= $(CURDIR)/.agents/local/cache/node-compile
 # Every package directory under packages/. Each per-package target (`<pkg>`, `update-<pkg>`,
 # `lint-<pkg>`, `lint-fix-<pkg>`, `test-<pkg>`) is generated from this list - add a package here and
 # every target exists for it.
-PACKAGES := okf atlas cli
+PACKAGES := okf atlas cli board
 
 # The npm name of a package directory, read from its package.json: $(call PKG_NAME,atlas).
 PKG_NAME = $(shell sed -n 's/^  "name": "\(.*\)",$$/\1/p' packages/$(1)/package.json)

@@ -13,9 +13,10 @@ export const runCli = (opts: {
   args: string[];
   cwd: string;
   env?: Record<string, string>;
+  entry?: string;
 }): ICliResult => {
   const child = SpawnUtility.spawnSyncBounded({
-    cmd: [process.execPath, CLI, ...opts.args],
+    cmd: [process.execPath, opts.entry ?? CLI, ...opts.args],
     cwd: opts.cwd,
     env: { ...process.env, ...opts.env },
     stdout: 'pipe',

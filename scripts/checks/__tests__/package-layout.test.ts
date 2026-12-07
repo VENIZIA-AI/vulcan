@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
-const PACKAGES = ['okf', 'atlas', 'cli'];
+const PACKAGES = ['okf', 'atlas', 'cli', 'board'];
 
 /** What the root of every package holds, and nothing else; the documented differences are below. `bunfig.toml` holds the `[test] preload` that keeps a bare `bun test` out of the system temp (`@venizia/dev-configs/testing/tmpdir-preload`). */
 const COMMON = [
@@ -16,25 +16,28 @@ const COMMON = [
   'src',
   'tsconfig.json',
 ];
-/** cli ships `base/` (the rules, skills, hooks and templates every project inherits); okf and atlas have none. */
-const EXTRA: Record<string, string[]> = { cli: ['base'] };
-/** What `files` ships besides README.md and LICENSE.md: atlas builds a `dist`, okf and cli ship `src`. */
+/** cli ships `base/` (the rules, skills, hooks and templates every project inherits), board its page; okf and atlas have none. */
+const EXTRA: Record<string, string[]> = { cli: ['base'], board: ['base'] };
+/** What `files` ships besides README.md and LICENSE.md: atlas and board build a `dist`, okf and cli ship `src`. */
 const PAYLOAD: Record<string, string[]> = {
   okf: ['src'],
   atlas: ['dist'],
   cli: ['src', 'base'],
+  board: ['dist', 'base'],
 };
-/** What a package keeps out of its payload: cli's board UI source is built into the board page and nothing loads it. */
+/** What a package keeps out of its payload: none today. */
 const LEFT_OUT: Record<string, string[]> = {
   okf: [],
   atlas: [],
-  cli: ['!src/board/ui'],
+  cli: [],
+  board: [],
 };
-/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; cli keeps a generated page out of format, so it has `formatters/`. */
+/** The folders under `.configs/`: atlas also builds, so it also has `builders/`; board keeps a generated page out of format, so it has `formatters/`. */
 const CONFIG_FOLDERS: Record<string, string[]> = {
   okf: ['lints'],
   atlas: ['builders', 'lints'],
-  cli: ['formatters', 'lints'],
+  cli: ['lints'],
+  board: ['formatters', 'lints'],
 };
 
 const tracked = (opts: { name: string }): string[] => {
@@ -102,7 +105,9 @@ describe.each(PACKAGES)('the layout of packages/%s', (name) => {
     const keys = Object.keys(manifestOf({ name }).scripts).sort();
 
     expect(keys).toEqual(
-      name === 'atlas' ? ['force-update', 'prepublishOnly', 'test'] : ['force-update', 'test'],
+      name === 'atlas' || name === 'board'
+        ? ['force-update', 'prepublishOnly', 'test']
+        : ['force-update', 'test'],
     );
     expect(manifestOf({ name }).scripts.test).toBe('bun test');
     expect(manifestOf({ name }).scripts['force-update']).toBe(

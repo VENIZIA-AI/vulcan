@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
-const CLI = 'packages/cli';
-const ENTRY = `${CLI}/src/board/ui/app/main.tsx`;
-const SHELL = `${CLI}/src/board/ui/shell.html`;
+const BOARD = 'packages/board';
+const ENTRY = `${BOARD}/src/ui/app/main.tsx`;
+const SHELL = `${BOARD}/src/ui/shell.html`;
 const SCRIPT_MARKER = '<!--BOARD_SCRIPT-->';
 
 /** Builds the board page from its TSX components into one static HTML file with the data marker left for `BoardPage.render`. */
@@ -23,7 +23,7 @@ export class BoardUiBuild {
       format: 'iife',
       minify: true,
       define: { 'process.env.NODE_ENV': '"production"' },
-      tsconfig: join(opts.root, CLI, 'tsconfig.json'),
+      tsconfig: join(opts.root, BOARD, 'tsconfig.json'),
       metafile: true,
       throw: false,
     });
@@ -48,7 +48,7 @@ export class BoardUiBuild {
   static hashOf(opts: { root: string; inputs: string[] }): string {
     const hash = createHash('sha256');
 
-    for (const file of [...opts.inputs, SHELL, `${CLI}/tsconfig.json`].sort()) {
+    for (const file of [...opts.inputs, SHELL, `${BOARD}/tsconfig.json`].sort()) {
       hash.update(`${file}\n${readFileSync(join(opts.root, file), 'utf8')}\n`);
     }
 
@@ -63,14 +63,14 @@ export class BoardUiBuild {
     return readFileSync(join(opts.root, SHELL), 'utf8').replace(
       SCRIPT_MARKER,
       () =>
-        `<script>${script}</script>\n    <!-- built from ${BoardUiBuild.hashOf({ root: opts.root, inputs: bundled.inputs })}; run make board-ui after a change to ${CLI}/src/board/ui -->`,
+        `<script>${script}</script>\n    <!-- built from ${BoardUiBuild.hashOf({ root: opts.root, inputs: bundled.inputs })}; run make board-ui after a change to ${BOARD}/src/ui -->`,
     );
   }
 }
 
 if (import.meta.main) {
   const root = join(import.meta.dir, '..', '..');
-  const out = process.argv[2] ?? join(root, CLI, 'base/templates/board.html');
+  const out = process.argv[2] ?? join(root, BOARD, 'base/board.html');
   const html = await BoardUiBuild.build({ root });
 
   mkdirSync(dirname(out), { recursive: true });

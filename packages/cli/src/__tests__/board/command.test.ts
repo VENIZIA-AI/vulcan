@@ -5,7 +5,7 @@ import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
-import { sampleLines, writeEvents } from './log-lines.helper.ts';
+import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 
 afterAll(removeProjects);
 

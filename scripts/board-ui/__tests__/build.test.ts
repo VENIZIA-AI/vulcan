@@ -35,8 +35,8 @@ describe('BoardUiBuild.build', () => {
     expect(first).not.toMatch(/<(?:script|link)[^>]+(?:src|href)="https?:/);
   });
 
-  test('the shipped page is the build of its source: run `make board-ui` after a change to packages/cli/src/board/ui', async () => {
-    const shipped = readFileSync(join(ROOT, 'packages/cli/base/templates/board.html'), 'utf8');
+  test('the shipped page is the build of its source: run `make board-ui` after a change to packages/board/src/ui', async () => {
+    const shipped = readFileSync(join(ROOT, 'packages/board/base/board.html'), 'utf8');
 
     const { inputs } = await BoardUiBuild.bundle({ root: ROOT });
 
@@ -44,7 +44,7 @@ describe('BoardUiBuild.build', () => {
   });
 
   test('the page holds no lookbehind and none of the redaction patterns, so an older browser can parse it', async () => {
-    const shipped = readFileSync(join(ROOT, 'packages/cli/base/templates/board.html'), 'utf8');
+    const shipped = readFileSync(join(ROOT, 'packages/board/base/board.html'), 'utf8');
     const { inputs } = await BoardUiBuild.bundle({ root: ROOT });
 
     expect(shipped).not.toContain('(?<=');
@@ -57,12 +57,12 @@ describe('BoardUiBuild.build', () => {
 
     expect(inputs).toContain('packages/cli/src/board/common/constants.ts');
     expect(inputs.some((file) => /\/preact@[\d.]+\//.test(file))).toBe(true);
-    expect(inputs.some((file) => file.endsWith('src/board/ui/app/app.tsx'))).toBe(true);
+    expect(inputs.some((file) => file.endsWith('packages/board/src/ui/app/app.tsx'))).toBe(true);
   });
 
   test('on the Bun the project pins, the shipped page is the build of its source to the byte', async () => {
     const pinned = readFileSync(join(ROOT, '.bun-version'), 'utf8').trim();
-    const shipped = readFileSync(join(ROOT, 'packages/cli/base/templates/board.html'), 'utf8');
+    const shipped = readFileSync(join(ROOT, 'packages/board/base/board.html'), 'utf8');
 
     if (Bun.version === pinned) {
       expect(shipped).toBe(await BoardUiBuild.build({ root: ROOT }));
@@ -73,7 +73,7 @@ describe('BoardUiBuild.build', () => {
 
   test('a build that fails says why and writes nothing', async () => {
     await expect(
-      BoardUiBuild.bundle({ root: ROOT, entry: 'packages/cli/src/board/ui/missing.tsx' }),
+      BoardUiBuild.bundle({ root: ROOT, entry: 'packages/board/src/ui/missing.tsx' }),
     ).rejects.toThrow('the board UI did not build');
   });
 });
