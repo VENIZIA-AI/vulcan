@@ -9,6 +9,7 @@ import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
 import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
+import { ShipperSpawner } from '../../transports/spawner.ts';
 import { TcpSender } from '../../transports/tcp-sender.ts';
 import type { ITcpSenderOptions } from '../../transports/tcp-sender.ts';
 import { certificate } from '../helpers/certificate.helper.ts';
@@ -277,6 +278,16 @@ describe('a tcp entry of a synced project', () => {
       events: [EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: 'one' })],
       transports: ActiveTransports.read({ root }),
     });
+
+    // What a hook and `event ship --wake` start from.
+    expect(
+      ShipperSpawner.due({
+        root,
+        db: store.database(),
+        set: ActiveTransports.read({ root }),
+        now: Date.now(),
+      }),
+    ).toEqual(['central']);
 
     const built = await TransportSenders.build({
       root,
