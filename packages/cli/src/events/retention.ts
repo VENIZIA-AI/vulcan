@@ -8,6 +8,10 @@ import {
 import type { IEventLimits, IEventSettings } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
 import { EventStore } from './store.ts';
+import { EventSettings } from './settings.ts';
+import { EventLog } from './log.ts';
+import { ActiveTransports } from '../transports/active.ts';
+import { TransportCursors } from '../transports/cursors.ts';
 import type { IRetentionRow } from './store.ts';
 
 /** What a retention run would remove, or removed. */
@@ -22,6 +26,8 @@ export interface IRetentionPlan {
   liveBytes: number;
   /** The live size is past twice the limit: the oldest rows go until it is under the limit. */
   isCapped: boolean;
+  /** Of `seqs`, the ones past what an active transport has acknowledged: only the hard cap removes these. */
+  lost: number[];
 }
 
 /** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
@@ -75,13 +81,21 @@ export class EventRetention {
     using store = EventRetention.openRead(opts);
 
     return store === undefined
-      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false }
+      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] }
       : EventRetention.choose({
           rows: store.retentionRows(),
           live: store.liveBytes(),
-          bound: store.shipBound(),
+          bound: TransportCursors.boundOf({
+            db: store.database(),
+            names: EventRetention.namesOf(opts),
+          }),
           ...opts,
         });
+  }
+
+  /** The transports that are active on this machine: the rows past what they have acknowledged are kept. */
+  private static namesOf(opts: { root: string }): string[] {
+    return ActiveTransports.read({ root: opts.root }).active.map((one) => one.name);
   }
 
   /**
@@ -99,37 +113,93 @@ export class EventRetention {
       return { rows: 0, bytes: 0 };
     }
 
+    const set = ActiveTransports.read({ root: opts.root });
+    const names = set.active.map((one) => one.name);
     const rows = store.retentionRows();
     const plan = EventRetention.choose({
       rows,
       live: store.liveBytes(),
-      bound: store.shipBound(),
+      bound: TransportCursors.boundOf({ db: store.database(), names }),
       ...opts,
     });
     const sizes = new Map(rows.map((row) => [row.seq, row.bytes]));
+    const lost = new Set(plan.lost);
+    const acked = TransportCursors.ackedOf({ db: store.database(), names });
     const cap = EventStoreConstants.RETENTION_CAP_KEY;
+    const crossing = store.metaRead({ key: cap });
+    const crossedMs = crossing === undefined ? opts.now : Number(crossing);
 
-    if (plan.isCapped && store.metaRead({ key: cap }) === undefined) {
+    if (plan.isCapped && crossing === undefined) {
       store.metaWrite({ key: cap, value: String(opts.now) });
     }
 
     let removed = 0;
     let bytes = 0;
+    const behind = new Set<string>();
 
     for (const chunk of EventRetention.chunks({ seqs: plan.seqs, sizes })) {
       removed += store.deleteRows({ seqs: chunk });
       bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
+
+      // Only the transports that had not been sent a deleted row lose it: one record per crossing and name.
+      for (const name of names) {
+        const missed = chunk.filter((seq) => lost.has(seq) && seq > (acked.get(name) ?? 0));
+
+        if (missed.length > 0) {
+          behind.add(name);
+          TransportCursors.recordLoss({
+            db: store.database(),
+            crossedMs,
+            transport: name,
+            fromSeq: Math.min(...missed),
+            toSeq: Math.max(...missed),
+            count: missed.length,
+          });
+        }
+      }
+    }
+
+    if (behind.size > 0 && crossing === undefined) {
+      EventRetention.announceLoss({ root: opts.root, store, names: [...behind] });
     }
 
     if (removed > 0) {
       store.shrink();
     }
 
+    TransportCursors.prune({
+      db: store.database(),
+      names: set.names,
+      cutoffMs: opts.now - opts.limits.maxAgeDays * EventConstants.DAY_MS,
+      staleBeatMs: opts.now - EventStoreConstants.LOCK_STALE_MS,
+    });
+
     if (store.liveBytes() <= opts.limits.maxBytes && store.metaRead({ key: cap }) !== undefined) {
       store.metaWrite({ key: cap, value: undefined });
     }
 
     return { rows: removed, bytes };
+  }
+
+  /** One `needs-owner` line when the hard cap deleted rows that some transport had not been sent; `--backfill` cannot bring them back. */
+  private static announceLoss(opts: { root: string; store: EventStore; names: string[] }): void {
+    const project = EventSettings.keyOf({ root: opts.root });
+
+    if (project === undefined) {
+      return;
+    }
+
+    opts.store.append({
+      project,
+      events: [
+        EventLog.build({
+          type: EventTypes.NEEDS_OWNER,
+          actor: EventStoreConstants.TRANSPORT_ACTOR,
+          source: 'cli',
+          summary: `the event log passed twice its size limit and the oldest rows were deleted before ${opts.names.join(', ')} had them: see ship_loss; vulcan event ship <name> --backfill cannot bring deleted rows back`,
+        }),
+      ],
+    });
   }
 
   /** The database to read, or `undefined` when there is none or it cannot be used: `project doctor` reports an unusable file. */
@@ -156,6 +226,8 @@ export class EventRetention {
     const kept = EventRetention.exempt({ rows });
     const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
     const seqs: number[] = [];
+    const lost: number[] = [];
+    const isCapped = opts.live > 2 * limits.maxBytes;
     // `live` counts pages in use, indexes included, while a row subtracts only its payload: a size cut may remove a little more than
     // needed to get under the limit, never less.
     let live = opts.live;
@@ -163,14 +235,25 @@ export class EventRetention {
     let reason = '';
 
     for (const row of rows) {
-      if (kept.has(row.seq) || (opts.bound !== undefined && row.seq > opts.bound)) {
+      if (kept.has(row.seq)) {
+        continue;
+      }
+
+      // Past what an active transport has acknowledged a row goes only by the hard cap, until the log is back under the limit.
+      const isUnsent = opts.bound !== undefined && row.seq > opts.bound;
+
+      if (isUnsent && !(isCapped && live > limits.maxBytes)) {
         continue;
       }
 
       const isOld = row.ts < cutoff;
 
-      if (!isOld && live <= limits.maxBytes) {
+      if (!isUnsent && !isOld && live <= limits.maxBytes) {
         continue;
+      }
+
+      if (isUnsent) {
+        lost.push(row.seq);
       }
 
       reason =
@@ -189,7 +272,8 @@ export class EventRetention {
       bytes,
       reason,
       liveBytes: opts.live,
-      isCapped: opts.live > 2 * limits.maxBytes,
+      isCapped,
+      lost,
     };
   }
 

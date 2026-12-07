@@ -7,6 +7,7 @@ import { ProjectPackages } from '../config/index.ts';
 import { ConfigImports } from '../config/imports.ts';
 import { GuardDecisions } from '../hooks/common/index.ts';
 import { AgentFiles } from '../sync/agent-files.ts';
+import { TransportCursor } from '../config/sections/events/transports.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { BaseRules } from '../rules/index.ts';
 import { ThemeTokens } from '../theme/index.ts';
@@ -117,11 +118,19 @@ const commitBlockOf = (opts: {
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, maxSize, maxAgeDays } = opts.config.events;
+  const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
   const log = hooks.use;
+  // Name, type, use and the destination of the cursor: what a hook needs to bind a cursor, and no secret.
+  const listed = transports.map((entry) => ({
+    name: entry.name,
+    type: entry.type,
+    use: entry.use,
+    destination: TransportCursor.of({ entry }),
+  }));
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),
     ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
+    ...(listed.length === 0 ? {} : { transports: listed }),
   };
 
   return log || Object.keys(limits).length > 0 ? { events: { log, ...limits } } : {};
