@@ -516,6 +516,7 @@ export class WriteCommandRows {
       what: REQUEST,
       // httpie's `-h` prints headers, so only `--help` and `--offline` send nothing.
       programs: ['http', 'https', 'xh', 'xhs'],
+      isWordName: true,
       // A raw body; past the options, a method that is not a read, or no method and a data item after the URL.
       pattern: [
         String.raw`(?=${WritePatterns.REST}[ \t]--raw\b)`,
