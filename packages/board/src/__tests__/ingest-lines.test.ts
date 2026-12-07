@@ -350,6 +350,16 @@ describe('an alias line', () => {
       ]),
     ).toEqual(ok([{ seq: 2, reason: 'bad_event' }]));
   });
+
+  test('of a moved pair is acknowledged from a copy that never registered too', () => {
+    const { send, register, stored } = server();
+
+    register(A, [1]);
+    register(B, [1]);
+
+    expect(send('cccccccc-0000-4000-8000-000000000003', [alias(flow(1), flow(2))])).toEqual(ok());
+    expect(stored()).toEqual([]);
+  });
 });
 
 describe('the quota of a token', () => {
