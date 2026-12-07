@@ -41,6 +41,7 @@ help:
 	@$(HELP_ROW) "changelog-check" "Gate: no X.Y.Z placeholder in the changelog entries, and every migration block is valid."
 	@$(HELP_ROW) "wiki-shared-check" "Gate (C-21, release): the shared wiki theme equals the copies IGNIS and ARDOR publish on develop; ARGS='../ignis ../ardor' compares checkouts."
 	@$(HELP_ROW) "gates" "Run every check CI runs, in CI's order, stopping at the first failure (ARGS=\"--keep-going\" runs all, ARGS=\"--list\" prints them). Read from ci.yml."
+	@$(HELP_ROW) "parity-check" "Replay recorded payloads into the hooks sync installs for Claude Code, omp and Antigravity (no model) and print the result table. SPEND=yes asks for the live run, which calls models."
 	@$(HELP_ROW) "agent-signature-check" "Gate (W-00): no commit of origin/develop..HEAD (or RANGE=...) signs itself as an agent."
 	@$(HELP_ROW) "lint-scripts" "bun check of the root scripts/."
 	@$(HELP_ROW) "lint-wiki" "oxlint (deny warnings) + ESLint of docs/wiki, with its own dependencies installed first."
