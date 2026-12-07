@@ -211,8 +211,7 @@ export class AliasStore {
 
   /**
    * The numbers the server at `server` does not hold yet: every one it did not give and has not taken, those another server gave too.
-   * Never one a flow was moved away from, nor one a server gave through a relayed line, whose url is not known here. A number only
-   * claimed (by an older release) gets its flow row first, so this writes.
+   * Never one a flow was moved away from. A number only claimed (by an older release) gets its flow row first, so this writes.
    */
   static toRegister(opts: {
     db: Database;
@@ -239,7 +238,7 @@ export class AliasStore {
 
         return db
           .query<{ num: number }, [string, string]>(
-            "SELECT num FROM flow WHERE project = ?1 AND num IS NOT NULL AND NOT (origin = 'server' AND registered_to IS NULL) AND NOT EXISTS (SELECT 1 FROM json_each(coalesce(registered_to, '[]')) WHERE value = ?2) AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
+            "SELECT num FROM flow WHERE project = ?1 AND num IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(coalesce(registered_to, '[]')) WHERE value = ?2) AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
           )
           .all(project, server)
           .map((one) => one.num);
@@ -247,9 +246,9 @@ export class AliasStore {
       .immediate();
   }
 
-  /** Whether a number was claimed that has no flow row: an older release gave it out, and no server has it. */
-  static hasUnseenClaim(opts: { db: Database; project: string; claimed: number[] }): boolean {
-    const seen = new Set(
+  /** The numbers that have a flow row: a claim of one of them is accounted for. */
+  static numbers(opts: { db: Database; project: string }): Set<number> {
+    return new Set(
       opts.db
         .query<{ num: number }, [string]>(
           'SELECT num FROM flow WHERE project = ? AND num IS NOT NULL',
@@ -257,8 +256,6 @@ export class AliasStore {
         .all(opts.project)
         .map((one) => one.num),
     );
-
-    return opts.claimed.some((number) => number > 0 && !seen.has(number));
   }
 
   /** Marks the numbers the server at `server` holds, so they are not sent to it again. */

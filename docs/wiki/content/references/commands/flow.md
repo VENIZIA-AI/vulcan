@@ -198,6 +198,8 @@ Before it asks, `flow add` sends the numbers the server does not hold: those cou
 | The server has a number from another copy of the project | The flow here gets a new id; the old id keeps working. |
 | That new id is already a flow here | The flow keeps its number, and it is sent again. |
 | The answer to a send is lost | The next send looks like another copy's, so the flows sent get new ids. |
+| A `flow add` runs while another sends the numbers | It gets a local number, and that send does not count; the next one sends what is left. Under steady parallel use this can take several rounds. |
+| A `flow add` is killed just as the server's number is saved | The number is later sent as one of this copy's own, and you may be told it is now another id. No two flows share a number. |
 | An answer that is not what the server should say, or a number outside 1 to 999,999,999 | It counts as no answer: nothing is marked. |
 
 Once the numbers are sent, a server that cannot be asked (a token that cannot be read, a halt, a config not yet synced) gives you a temporary id, not a local number.

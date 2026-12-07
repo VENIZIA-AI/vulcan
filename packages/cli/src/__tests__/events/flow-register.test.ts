@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AliasStore } from '../../events/alias-store.ts';
 import { FlowId } from '../../events/flow-id.ts';
@@ -445,6 +445,64 @@ describe('a claim of an older release and a number that was moved away from', ()
         server: 'https://other/in',
         claimed: FlowId.claimed({ root, key: KEY }),
       }),
-    ).toEqual([2]);
+      // 9 was aliased with no url, so no server is known to hold it.
+    ).toEqual([2, 9]);
+  });
+});
+
+describe('after the delta review', () => {
+  test('a follow-up that works again makes the next failure news again', async () => {
+    const root = project();
+
+    const broken = async (): Promise<void> => {
+      throw new TypeError('broken follow-up');
+    };
+
+    const said = () => notes(root).filter((note) => note.includes('broken follow-up'));
+
+    await ship(root, broken);
+    await ship(root, broken);
+    expect(said()).toHaveLength(1);
+
+    await ship(root, async () => {});
+    await ship(root, broken);
+    expect(said()).toHaveLength(2);
+  });
+
+  test('a register that lost its lease while it waited marks nothing', async () => {
+    const root = project();
+    const fake = server();
+
+    mint(root, 1);
+
+    const result = await FlowAllocator.next({
+      root,
+      key: KEY,
+      fetcher: async (url, init) => {
+        {
+          using store = EventStore.open({ root });
+
+          store.metaWrite({ key: 'flows_registering', value: `2.other ${Date.now() + 60_000}` });
+        }
+
+        return fake.fetcher(url, init);
+      },
+    });
+
+    expect(result.note).toContain('took over');
+    expect(held(root)).toEqual([]);
+    expect(registeredFor(root).map((row) => JSON.stringify(row))).not.toContain(HREF);
+  });
+
+  test('a link that leads nowhere among the claims is skipped', async () => {
+    const root = project();
+    const fake = server();
+
+    await next({ root, fake });
+    symlinkSync(join(root, 'nowhere'), join(root, '.agents/local/events/.flow-ids', `${KEY}-9`));
+
+    const result = await next({ root, fake });
+
+    expect(result.id).toBe('VULZ-ACME-41');
   });
 });

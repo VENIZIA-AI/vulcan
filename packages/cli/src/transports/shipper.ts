@@ -237,7 +237,7 @@ export class Shipper {
     }
   }
 
-  /** What follows a batch does not stop the shipper: its failure is said once. */
+  /** What follows a batch does not stop the shipper: its failure is said once, until it works again. */
   private static async follow(opts: {
     root: string;
     store: EventStore;
@@ -247,6 +247,13 @@ export class Shipper {
   }): Promise<void> {
     try {
       await opts.afterSent?.();
+      // A later failure is news again.
+      ShipperLock.fenced({
+        db: opts.store.database(),
+        name: opts.name,
+        owner: opts.owner,
+        run: () => opts.store.metaWrite({ key: `after:${opts.name}`, value: undefined }),
+      });
     } catch (error) {
       Shipper.noticeOnce({
         ...opts,

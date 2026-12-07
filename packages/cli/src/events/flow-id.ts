@@ -119,15 +119,25 @@ export class FlowId {
   }
 
   /**
-   * The numbers claimed for `key` with an empty file, as a number given out is. A claim that names an id was made by an alias,
-   * which is its owner: one a killed run left behind waits for that alias to be done again.
+   * The numbers claimed for `key` that are not in `known` and whose claim file is empty, as a number given out is. A claim
+   * that names an id was made by an alias, which is its owner. A link that leads nowhere is no claim. Only the files of
+   * unknown numbers are looked at: this runs after every batch.
    */
-  static claimed(opts: { root: string; key: string }): number[] {
+  static claimed(opts: { root: string; key: string; known?: ReadonlySet<number> }): number[] {
     const claims = FlowId.claimsOf(opts);
 
-    return readdirSync(claims)
-      .filter((name) => name.startsWith(`${opts.key}-`) && statSync(join(claims, name)).size === 0)
-      .map((name) => FlowId.numberOf({ id: name }));
+    return readdirSync(claims).flatMap((name) => {
+      if (!name.startsWith(`${opts.key}-`)) {
+        return [];
+      }
+
+      const number = FlowId.numberOf({ id: name });
+
+      return opts.known?.has(number) !== true &&
+        statSync(join(claims, name), { throwIfNoEntry: false })?.size === 0
+        ? [number]
+        : [];
+    });
   }
 
   private static claimsOf(opts: { root: string }): string {

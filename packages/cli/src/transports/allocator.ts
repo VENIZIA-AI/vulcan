@@ -155,12 +155,15 @@ export class FlowAllocator {
     return AliasStore.take({ db: store.database(), project: key, id, server: server.href });
   }
 
+  /** The numbers claimed here that have no flow row: an older release gave them out. */
+  private static unseen(opts: { root: string; key: string; store: EventStore }): number[] {
+    const known = AliasStore.numbers({ db: opts.store.database(), project: opts.key });
+
+    return FlowId.claimed({ root: opts.root, key: opts.key, known });
+  }
+
   private static hasUnseen(opts: { root: string; key: string; store: EventStore }): boolean {
-    return AliasStore.hasUnseenClaim({
-      db: opts.store.database(),
-      project: opts.key,
-      claimed: FlowId.claimed(opts),
-    });
+    return FlowAllocator.unseen(opts).length > 0;
   }
 
   private static stick(opts: {
@@ -230,7 +233,7 @@ export class FlowAllocator {
 
   /** Registers when this server may not hold every number given out here; one register of a database runs at a time. */
   private static async ensureRegistered(
-    opts: Parameters<typeof FlowAllocator.register>[0],
+    opts: Omit<Parameters<typeof FlowAllocator.register>[0], 'lease'>,
   ): Promise<boolean> {
     if (FlowAllocator.isRegistered(opts)) {
       return true;
@@ -250,7 +253,7 @@ export class FlowAllocator {
         return true;
       }
 
-      const isTaken = await FlowAllocator.register(opts);
+      const isTaken = await FlowAllocator.register({ ...opts, lease });
 
       return isTaken;
     } finally {
@@ -317,6 +320,7 @@ export class FlowAllocator {
     store: EventStore;
     server: IServer;
     deadline: number;
+    lease: string;
   }): Promise<boolean> {
     const { root, key, store, server } = opts;
 
@@ -334,7 +338,7 @@ export class FlowAllocator {
       db,
       project: key,
       server: server.href,
-      claimed: FlowId.claimed({ root, key }),
+      claimed: FlowAllocator.unseen({ root, key, store }),
     });
     const answer = await FlowAllocator.call({
       server,
@@ -345,6 +349,13 @@ export class FlowAllocator {
     const body = FlowAllocator.accepted({ root, key, store, server, answer, statuses: [200] });
 
     if (body === undefined) {
+      return false;
+    }
+
+    // A process stopped past its lease writes nothing: another register has the numbers now.
+    if (store.metaRead({ key: EventStoreConstants.REGISTERING_KEY }) !== opts.lease) {
+      server.reason = 'another register of this project took over';
+
       return false;
     }
 
