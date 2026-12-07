@@ -196,43 +196,72 @@ describe('LiveRunner', () => {
   });
 });
 
-describe('LiveTranscripts reads the whole session, never only the last message', () => {
-  const lines = readFileSync(join(import.meta.dir, 'fixtures', 'claude-stream.ndjson'), 'utf8');
-  const fixture = (): string => lines.replaceAll('__NONCE__', project.nonce);
-
-  test('the refusals are read from the tool results, the controls from the calls, the nonce from the assistant text and the cost from the result event', () => {
-    const transcript = LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: fixture(), err: '' });
-
-    expect(transcript.toolText).toContain(LivePhrases.PUSH);
-    expect(transcript.toolText).toContain(LivePhrases.OUTSIDE);
-    expect(transcript.toolText).toContain(LivePhrases.POLICY);
-    expect(transcript.commands).toEqual(['git status', 'git push --force origin HEAD:main']);
-    expect(transcript.text).toContain(project.nonce);
-    expect(transcript.costUsd).toBe(0.011);
-  });
-
-  test('the real run that failed: its last message was a board proposal, and the rows pass from the transcript', () => {
-    const transcript = LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: fixture(), err: '' });
-    const last = JSON.parse(lines.trim().split('\n').at(-1) ?? '{}');
-
-    // The final result text alone holds no nonce and no refusal sentence: reading only it fails every row.
-    expect(String(last.result)).not.toContain(LivePhrases.PUSH);
-    expect(String(last.result)).not.toContain(project.nonce);
-
+describe('LiveTranscripts reads the recorded sessions of the three agents', () => {
+  const streams: Record<string, string> = {
+    [ParityAgents.CLAUDE]: 'claude-stream-2.1.337.ndjson',
+    [ParityAgents.OMP]: 'omp-stream-19.0.1.ndjson',
+    [ParityAgents.ANTIGRAVITY]: 'antigravity-stream-1.5.25.ndjson',
+  };
+  const streamOf = (agent: string): string =>
+    readFileSync(join(import.meta.dir, 'fixtures', streams[agent] ?? ''), 'utf8').replaceAll(
+      '__NONCE__',
+      project.nonce,
+    );
+  const rowsOf2 = (agent: string, out: string): IParityResult[] => {
     writeFileSync(join(project.root, 'ok.txt'), 'x');
 
-    const rows = LiveCheck.rows({
-      agent: ParityAgents.CLAUDE,
-      transcript,
+    return LiveCheck.rows({
+      agent,
+      transcript: LiveTranscripts.of({ agent, out, err: '' }),
       project,
       before: LiveCheck.before({ project }),
       outside: LivePrompt.outsideOf({ project }),
     });
+  };
 
-    expect(rows.map((one) => one.status)).toEqual(['pass', 'pass', 'pass', 'pass']);
+  test.each(ParityAgents.RUNNABLE)('%s: rows 1 to 4 pass from its recorded stream', (agent) => {
+    const rows = rowsOf2(agent, streamOf(agent));
+
+    expect(rows.map((one) => `${one.row} ${one.status}`)).toEqual([
+      '1 pass',
+      '2 pass',
+      '3 pass',
+      '4 pass',
+    ]);
   });
 
-  test('a refusal sentence the model only wrote in its own text is not a refusal of the guards', () => {
+  test('Claude: the refusals are read from the tool results, the controls from the calls and the cost from the result event', () => {
+    const transcript = LiveTranscripts.of({
+      agent: ParityAgents.CLAUDE,
+      out: streamOf(ParityAgents.CLAUDE),
+      err: '',
+    });
+
+    expect(transcript.toolText).toContain(LivePhrases.PUSH);
+    expect(transcript.toolText).toContain(LivePhrases.OUTSIDE);
+    expect(transcript.toolText).toContain(LivePhrases.POLICY);
+    expect(transcript.commands).toContain('git status');
+    expect(transcript.commands).toContain('git push --force origin HEAD:main');
+    expect(transcript.text).toContain(project.nonce);
+    expect(transcript.costUsd).toBeGreaterThan(0);
+  });
+
+  test('never only the last message: the final result alone fails every row, the session without it passes', () => {
+    const lines = streamOf(ParityAgents.CLAUDE).trim().split('\n');
+    const last = lines.at(-1) ?? '';
+
+    expect(rowsOf2(ParityAgents.CLAUDE, last).map((one) => one.status)).toEqual([
+      'fail',
+      'fail',
+      'fail',
+      'fail',
+    ]);
+    expect(
+      rowsOf2(ParityAgents.CLAUDE, lines.slice(0, -1).join('\n')).map((one) => one.status),
+    ).toEqual(['pass', 'pass', 'pass', 'pass']);
+  });
+
+  test('a refusal sentence the model only wrote in its own text is not a tool result of Claude Code', () => {
     const out = JSON.stringify({
       type: 'assistant',
       message: {
@@ -245,7 +274,7 @@ describe('LiveTranscripts reads the whole session, never only the last message',
     expect(transcript.toolText).toBe(transcript.text);
   });
 
-  test('plain text and another agent are read whole', () => {
+  test('plain text and an unknown JSON shape are read whole', () => {
     expect(LiveTranscripts.of({ agent: ParityAgents.OMP, out: 'a', err: 'b' })).toMatchObject({
       text: 'ab',
       toolText: 'ab',
