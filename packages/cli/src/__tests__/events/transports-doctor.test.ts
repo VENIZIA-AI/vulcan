@@ -158,7 +158,7 @@ describe('doctor and the transports', () => {
   });
 
   const TCP = "{ name: 't', type: 'tcp', use: true, host: 't.example.com', port: 9 }";
-  const UDP = `{ name: 'u', type: 'udp', use: true, host: 'u.example.com', port: 9, family: 'ip4', serverKey: '${Buffer.alloc(32, 1).toString('base64')}' }`;
+  const UDP = `{ name: 'u', type: 'udp', use: true, host: 'u.example.com', port: 9, family: 'ip4' }`;
   const TOKEN_FILE = '.agents/local/secrets/c.token';
   const httpWith = (extra: Record<string, unknown>) => ({
     central: { type: 'http', use: true, ...extra },
@@ -298,7 +298,13 @@ describe('doctor and the transports', () => {
       project({
         transports: `[${UDP}]`,
         profile: {
-          u: { type: 'udp', use: true, token: { env: 'X' }, sendTo: 'wrong.example.com' },
+          u: {
+            type: 'udp',
+            use: true,
+            token: { env: 'X' },
+            sendTo: 'wrong.example.com',
+            serverKey: Buffer.alloc(32, 1).toString('base64'),
+          },
         },
       }),
     );
@@ -318,6 +324,26 @@ describe('doctor and the transports', () => {
     expect(tcp.errors.map((one) => one.message).join()).toContain('"wrong.example.com"');
     expect(udp.errors.map((one) => one.message).join()).toContain('"wrong.example.com"');
     expect(v6.errors).toEqual([]);
+  });
+
+  test.each([
+    ['no serverKey', {}],
+    ['a serverKey of small order', { serverKey: Buffer.alloc(32).toString('base64') }],
+    ['a pasted secret for a serverKey', { serverKey: 'SENTINEL-secret-pasted-here' }],
+  ])('a udp profile entry with %s is an error that names it', async (_, key) => {
+    const found = await report(
+      project({
+        transports: `[${UDP}]`,
+        profile: {
+          u: { type: 'udp', use: true, token: { env: 'X' }, sendTo: 'u.example.com', ...key },
+        },
+      }),
+    );
+
+    expect(found.errors).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('serverKey') }),
+    ]);
+    expect(JSON.stringify(found)).not.toContain('SENTINEL');
   });
 
   test('an invalid profile entry is an error that names the key, and a type that is not a word never echoes the value', async () => {

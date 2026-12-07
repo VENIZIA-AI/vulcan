@@ -93,14 +93,27 @@ const HttpUrlSchema = z.string().superRefine((text, context) => {
   }
 });
 
-const ServerKeySchema = z.string().refine(
-  (key) => {
-    const bytes = Buffer.from(key, 'base64');
+/** The key a udp server is trusted by is this machine's, not the repository's: a pull request must not choose whom to trust. */
+const misplaced = (opts: {
+  issue: { code?: string; keys?: unknown };
+  type: string;
+}): string | undefined => {
+  const { code, keys } = opts.issue;
 
-    return bytes.length === TransportLimits.SERVER_KEY_BYTES && bytes.toString('base64') === key;
-  },
-  { message: 'the 32 raw bytes of the server Ed25519 public key, in base64' },
-);
+  if (
+    opts.type !== TransportTypes.UDP ||
+    code !== 'unrecognized_keys' ||
+    !Array.isArray(keys) ||
+    !keys.includes('serverKey')
+  ) {
+    return undefined;
+  }
+
+  const others = keys.filter((key) => key !== 'serverKey');
+  const rest = others.length > 0 ? `; also unknown: ${others.join(', ')}` : '';
+
+  return `serverKey is not a setting of the tracked file: remove it here and put it in the udp entry of .agents/local/profile.json, next to sendTo${rest}`;
+};
 
 /** The two shapes of an entry: `use: false` carries the name and the type only. */
 const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
@@ -108,23 +121,29 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
   shape: TShape;
 }) =>
   z.discriminatedUnion('use', [
-    z.strictObject({
-      /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
-      name: NameSchema,
-      /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
-      type: z.literal(opts.type),
-      /** `false` switches the entry off for everyone; an off entry has no other field. */
-      use: z.literal(false),
-    }),
-    z.strictObject({
-      /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
-      name: NameSchema,
-      /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
-      type: z.literal(opts.type),
-      /** `true` lists the entry as a destination; it ships on a machine only when that machine's profile also says `use: true`. */
-      use: z.literal(true),
-      ...opts.shape,
-    }),
+    z.strictObject(
+      {
+        /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
+        name: NameSchema,
+        /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
+        type: z.literal(opts.type),
+        /** `false` switches the entry off for everyone; an off entry has no other field. */
+        use: z.literal(false),
+      },
+      { error: (issue) => misplaced({ issue, type: opts.type }) },
+    ),
+    z.strictObject(
+      {
+        /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
+        name: NameSchema,
+        /** What kind of destination this is: `parent`, `http`, `tcp` or `udp`; the profile entry of the same name must say the same. */
+        type: z.literal(opts.type),
+        /** `true` lists the entry as a destination; it ships on a machine only when that machine's profile also says `use: true`. */
+        use: z.literal(true),
+        ...opts.shape,
+      },
+      { error: (issue) => misplaced({ issue, type: opts.type }) },
+    ),
   ]);
 
 const ParentSchema = entry({ type: TransportTypes.PARENT, shape: {} });
@@ -175,16 +194,17 @@ const UdpSchema = entry({
     port: PortSchema,
     /** The address family to send over: `ip4` or `ip6`; an IP literal in `host` must be of this family. */
     family: z.enum([UdpFamilies.IP4, UdpFamilies.IP6]),
-    /** The 32 raw bytes of the server's Ed25519 public key, in base64: the key the handshake is checked against. */
-    serverKey: ServerKeySchema,
     /** When the session key is renewed: after this many milliseconds or packets, whichever comes first. */
     rotate: z
-      .strictObject({
-        /** Milliseconds between renewals, at least 60000; default 600000. */
-        ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
-        /** Packets between renewals, at least 1000; default 100000. */
-        packets: z.number().int().min(1000).default(TransportLimits.ROTATE_PACKETS),
-      })
+      .strictObject(
+        {
+          /** Milliseconds between renewals, at least 60000; default 600000. */
+          ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
+          /** Packets between renewals, at least 1000; default 100000. */
+          packets: z.number().int().min(1000).default(TransportLimits.ROTATE_PACKETS),
+        },
+        { error: (issue) => misplaced({ issue, type: TransportTypes.UDP }) },
+      )
       .default({ ms: TransportLimits.ROTATE_MS, packets: TransportLimits.ROTATE_PACKETS }),
     /** How many batches may be on the way at once, 1 to 64; default 32. */
     window: z.number().int().min(1).max(TransportLimits.WINDOW_MAX).default(TransportLimits.WINDOW),

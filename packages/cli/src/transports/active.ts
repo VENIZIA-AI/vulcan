@@ -6,6 +6,7 @@ import { EventConstants } from '../events/common/constants.ts';
 import { TransportLimits, TransportTypes } from './constants.ts';
 import { TransportHosts } from './hosts.ts';
 import type { TTransportType } from './types.ts';
+import { ServerKey } from './server-key.ts';
 
 const PROFILE = '.agents/local/profile.json';
 
@@ -172,6 +173,11 @@ export class ActiveTransports {
     }
 
     const { name, type, use, destination, host } = item;
+    // A key of the profile, or a secret, in a manifest entry was put there by hand: the entry is off. Any other key a newer
+    // vulcan adds is ignored, since an entry that is off no longer holds back the deletion of what it has not sent.
+    const isEdited = ['serverKey', 'token', 'secret', 'key'].some((one) =>
+      Object.hasOwn(item, one),
+    );
 
     if (
       typeof name !== 'string' ||
@@ -184,7 +190,7 @@ export class ActiveTransports {
     return {
       name,
       type,
-      use: use === true,
+      use: use === true && !isEdited,
       destination: typeof destination === 'string' ? destination : '',
       host: typeof host === 'string' ? host : '',
     };
@@ -256,9 +262,10 @@ export class ActiveTransports {
       return (
         ActiveTransports.hasKeys({
           value: leaf,
-          allowed: ['type', 'use', 'token', 'sendTo'],
-          required: ['token', 'sendTo'],
+          allowed: ['type', 'use', 'token', 'sendTo', 'serverKey'],
+          required: ['token', 'sendTo', 'serverKey'],
         }) &&
+        ServerKey.isValid({ value: leaf['serverKey'] }) &&
         ActiveTransports.isSecretRef({ value: leaf['token'] }) &&
         ActiveTransports.isSendTo({ value: leaf['sendTo'], host: entry.host })
       );

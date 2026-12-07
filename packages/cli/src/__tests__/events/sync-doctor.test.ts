@@ -266,6 +266,7 @@ describe('the hook stays light', () => {
       'transports/fingerprint.ts',
       'transports/hosts.ts',
       'transports/lock.ts',
+      'transports/server-key.ts',
       'transports/spawner.ts',
     ]);
     expect([...packages].sort()).toEqual([
