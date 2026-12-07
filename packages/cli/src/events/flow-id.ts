@@ -1,4 +1,12 @@
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
@@ -110,10 +118,15 @@ export class FlowId {
     });
   }
 
-  /** Every number claimed for `key`. */
+  /**
+   * The numbers claimed for `key` with an empty file, as a number given out is. A claim that names an id was made by an alias,
+   * which is its owner: one a killed run left behind waits for that alias to be done again.
+   */
   static claimed(opts: { root: string; key: string }): number[] {
-    return readdirSync(FlowId.claimsOf(opts))
-      .filter((name) => name.startsWith(`${opts.key}-`))
+    const claims = FlowId.claimsOf(opts);
+
+    return readdirSync(claims)
+      .filter((name) => name.startsWith(`${opts.key}-`) && statSync(join(claims, name)).size === 0)
       .map((name) => FlowId.numberOf({ id: name }));
   }
 

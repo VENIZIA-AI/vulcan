@@ -308,17 +308,25 @@ describe('which numbers a server holds', () => {
     expect(result.note).toContain('cannot be read');
   });
 
-  test('a claim a killed alias left behind is its own: the temporary id still gets that number', () => {
+  test('a claim a killed alias left behind is not sent, and the temporary id still gets that number', async () => {
     const root = project();
+    const fake = server();
 
-    using store = EventStore.open({ root });
+    await next({ root, fake });
+    fake.state.status = 503;
 
-    const temp = store.flowTemp({ project: KEY });
+    const temp = await next({ root, fake });
 
-    FlowId.claimed({ root, key: KEY });
-    writeFileSync(join(root, '.agents/local/events/.flow-ids', `${KEY}-12`), temp);
+    // The run that was killed: the server gave 12 and the claim was written, the transaction was not.
+    writeFileSync(join(root, '.agents/local/events/.flow-ids', `${KEY}-12`), temp.id);
+    fake.state.status = 200;
+    fake.given.set(temp.id, 'VULZ-ACME-12');
+    fake.calls.length = 0;
+    await resolve({ root, fake });
 
-    expect(store.flowAlias({ project: KEY, from: temp, to: 'VULZ-ACME-12' })).toBe('done');
+    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow']);
+    expect(aliases(root)).toEqual([{ alias: temp.id, to: 'VULZ-ACME-12' }]);
+    expect(notes(root)).toEqual([]);
   });
 });
 

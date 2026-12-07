@@ -463,8 +463,7 @@ export class FlowAllocator {
       return undefined;
     }
 
-    const status = 'status' in answer ? answer.status : 0;
-    const id = AllocatorAnswers.flow({ body, status, key });
+    const id = AllocatorAnswers.flow({ body, key });
 
     if (id === undefined) {
       server.reason = 'its answer holds no flow id of this project';

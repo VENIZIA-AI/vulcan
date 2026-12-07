@@ -64,11 +64,11 @@ export class AllocatorAnswers {
     return taken.every((number) => opts.sent.includes(number)) ? { taken, aliased } : undefined;
   }
 
-  /** The numbered id of this project the answer gives, when the answer and its HTTP status agree. */
-  static flow(opts: { body: unknown; status: number; key: string }): string | undefined {
+  /** The numbered id of this project the answer gives. A 409 has the body of a 200, so its `status` may say either. */
+  static flow(opts: { body: unknown; key: string }): string | undefined {
     const read = FlowAnswerSchema.safeParse(opts.body);
 
-    if (!read.success || read.data.status !== opts.status) {
+    if (!read.success) {
       return undefined;
     }
 

@@ -394,7 +394,9 @@ export class EventConstants {
   static readonly HOOK_SOURCE_SUFFIX = '-hook';
   static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-(?:\\d+|T[A-Z2-7]{8})|F-\\d+';
   /** A flow id with its number: not a temporary one, `VULZ-<key>-T<8 of A-Z2-7>`, which a server has not numbered yet. */
-  static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-[1-9]\d{0,8}$/;
+  static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-\d+$/;
+  /** The end of an id with a number a flow can have: 1 to 999,999,999, without leading zeros. */
+  static readonly FLOW_BOUNDED = /-[1-9]\d{0,8}$/;
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);
   /** `Flow: <id>` in a message's first line. */

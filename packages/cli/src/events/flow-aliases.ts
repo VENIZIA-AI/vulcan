@@ -79,7 +79,7 @@ export class FlowAliases {
 
   /** A flow id with a number a flow can have: 1 to 999,999,999, written without leading zeros. */
   static isNumber(opts: { id: string }): boolean {
-    return EventConstants.FLOW_NUMBERED.test(opts.id);
+    return EventConstants.FLOW_NUMBERED.test(opts.id) && EventConstants.FLOW_BOUNDED.test(opts.id);
   }
 
   /** Two flow ids of one project, the second a numbered one: a line cannot move another project's flow. */
