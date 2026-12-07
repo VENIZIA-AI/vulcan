@@ -59,7 +59,7 @@ export class IngestLines {
           'INSERT INTO event (line, received_ms) VALUES (?, ?) ON CONFLICT (project, id) DO NOTHING',
         );
         const fresh = read.filter((one) => known.get(one.project, one.event.id) === null);
-        const left = fresh.filter((one) => !IngestLines.isOwnMove({ db, origin, one }));
+        const left = fresh.filter((one) => !IngestLines.isKnownMove({ db, one }));
 
         const isBehind = left.some(({ project, numbers }) =>
           numbers.some(
@@ -98,8 +98,11 @@ export class IngestLines {
       .immediate();
   }
 
-  /** The line saying a move this server made for this copy: it knows the pair, so the line is acknowledged and not stored. */
-  private static isOwnMove(opts: { db: Database; origin: string; one: IReadLine }): boolean {
+  /**
+   * The line saying a move this server made, for this copy or another of the project (a parent sends its children's): the pair is
+   * known, so the line is acknowledged and not stored.
+   */
+  private static isKnownMove(opts: { db: Database; one: IReadLine }): boolean {
     const { type, flowId, ref } = opts.one.event;
     const { project } = opts.one;
 
@@ -113,7 +116,7 @@ export class IngestLines {
     return (
       from !== undefined &&
       to !== undefined &&
-      IngestNumbers.movedTo({ db: opts.db, project, origin: opts.origin, number: from }) === to
+      IngestNumbers.isMovedPair({ db: opts.db, project, from, to })
     );
   }
 

@@ -129,6 +129,15 @@ export class IngestNumbers {
       .get(opts.project, opts.origin, opts.number)?.to;
   }
 
+  /** Whether any copy of the project was moved from `from` to `to`. */
+  static isMovedPair(opts: { db: Database; project: string; from: number; to: number }): boolean {
+    return (
+      opts.db
+        .query('SELECT 1 FROM ingest_moved WHERE project = ? AND from_num = ? AND to_num = ?')
+        .get(opts.project, opts.from, opts.to) !== null
+    );
+  }
+
   /** The origin that owns `number`; `undefined` while it is free. */
   static ownerOf(opts: { db: Database; project: string; number: number }): string | undefined {
     return opts.db

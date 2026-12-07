@@ -207,6 +207,19 @@ describe('an alias line', () => {
   const alias = (from: string, to: string): string =>
     line({ type: 'flow-alias', flowId: from, ref: to });
 
+  test('of a pair another copy was moved by is acknowledged and not stored: a parent forwards it', () => {
+    const { send, register, stored } = server();
+
+    register(A, [1]);
+    register(B, [1]);
+    register(A, []);
+
+    expect(send(A, [alias(flow(1), flow(2))])).toEqual(ok());
+    expect(stored()).toEqual([]);
+    // A pair the server did not make is judged as any other alias line.
+    expect(send(A, [alias(flow(1), flow(3))])).toEqual(ok([{ seq: 1, reason: 'scope' }]));
+  });
+
   test('of the sender own moved pair is acknowledged and not stored', () => {
     const { send, register, stored } = server();
 
