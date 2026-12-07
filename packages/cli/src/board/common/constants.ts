@@ -15,6 +15,7 @@ export class BoardStates {
   static readonly ORDER = [this.ASK, this.DOING, this.WAITING, this.TODO, this.DONE, this.DROPPED];
 }
 
+/** The flags of `vulcan board show` and `vulcan board serve`. */
 export class BoardFlags {
   static readonly OUT = '--out';
   static readonly OPEN = '--open';
@@ -26,7 +27,7 @@ export class BoardFlags {
   static readonly PORT = '--port';
 }
 
-/** The two routes `vulcan board serve` answers. */
+/** The routes `vulcan board serve` answers. */
 export class BoardRoutes {
   static readonly PAGE = 'page';
   static readonly STREAM = 'stream';
@@ -97,6 +98,7 @@ export class ProviderTypes {
   static readonly GITLAB = 'gitlab';
 }
 
+/** The limits and defaults of the board's config and page. */
 export class BoardConstants {
   /** The longest role a `board.agents` value may give an agent. */
   static readonly ROLE_MAX = 60;

@@ -34,7 +34,8 @@ export class UdpPacker {
       UdpPacker.fits({ unit: { events }, origin: opts.origin });
 
     for (const { row, event } of opts.rows.map((one) => UdpPacker.read({ row: one }))) {
-      if (event === undefined) {
+      // The same rules for a short event as for a long one, so the length does not decide whether it can go.
+      if (event === undefined || !UdpPacker.isNamed({ event })) {
         dead.push({ row, reason: ShipDeadReasons.BAD_EVENT });
         continue;
       }
@@ -67,6 +68,17 @@ export class UdpPacker {
     return { units, dead };
   }
 
+  private static isNamed(opts: { event: Record<string, unknown> }): boolean {
+    const { project, id } = opts.event;
+
+    return (
+      typeof project === 'string' &&
+      typeof id === 'string' &&
+      UdpConstants.PART_PROJECT.test(project) &&
+      UdpConstants.PART_ID.test(id)
+    );
+  }
+
   /** The body of the EVENTS payload of a unit under its batch number. */
   static body(opts: { unit: TUdpUnit; origin: string; batch: number }): Record<string, unknown> {
     return { v: UdpConstants.VERSION, origin: opts.origin, batch: opts.batch, ...opts.unit };
@@ -85,17 +97,10 @@ export class UdpPacker {
   private static parts(opts: {
     row: IShipRow;
     event: Record<string, unknown>;
-  }): IUdpPart[] | typeof ShipDeadReasons.BAD_EVENT | typeof ShipDeadReasons.TOO_BIG {
-    const { project, id } = opts.event;
-
-    if (
-      typeof project !== 'string' ||
-      typeof id !== 'string' ||
-      !UdpConstants.PART_PROJECT.test(project) ||
-      !UdpConstants.PART_ID.test(id)
-    ) {
-      return ShipDeadReasons.BAD_EVENT;
-    }
+  }): IUdpPart[] | typeof ShipDeadReasons.TOO_BIG {
+    // `pack` took only events whose project and id are strings that fit.
+    const project = String(opts.event['project']);
+    const id = String(opts.event['id']);
 
     // The bytes a whole event would go as: they did not fit a datagram, so there are two parts at least.
     const line = Buffer.from(JSON.stringify(opts.event), 'utf8');

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardCommand } from '../../board/command.ts';
+import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import {
   EventLog,
   EventStore,
@@ -85,12 +85,7 @@ const old = (root: string, opts: Record<string, unknown> = {}): void => {
 };
 
 const pageItems = (root: string) => {
-  const [flow] = BoardCommand.collect({
-    root,
-    since: Date.now() - 86_400_000,
-    args: { repos: [], noGithub: true },
-    readGitUser: () => undefined,
-  }).flows;
+  const [flow] = statedFlows({ root, since: Date.now() - 86_400_000 });
 
   return [...shortOf(flow?.steps), ...shortOf(flow?.checks)];
 };
@@ -174,7 +169,7 @@ describe('numbers of steps and checks', () => {
 });
 
 describe('lines of an earlier release', () => {
-  test('are numbered by place, the same on the page, the command line and the reminder', () => {
+  test('are numbered by place, the same in StatedLines, the command line and the reminder', () => {
     const root = project();
 
     old(root);

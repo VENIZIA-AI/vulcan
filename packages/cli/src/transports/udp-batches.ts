@@ -44,8 +44,11 @@ export class UdpBatches {
 
   /** Number 0 is the ack of the token, and a window past 64 would leave a refused batch outside what `flagged` covers. */
   constructor(opts: { units: TUdpUnit[]; first: number; window: number }) {
-    assert(opts.first >= 1);
-    assert(opts.window >= 1 && opts.window <= TransportLimits.WINDOW_MAX);
+    assert(opts.first >= 1, 'batch number 0 is the ack of the token');
+    assert(
+      opts.window >= 1 && opts.window <= TransportLimits.WINDOW_MAX,
+      'a window is 1 to 64 batches',
+    );
 
     this.units = [...opts.units];
     this.first = opts.first;

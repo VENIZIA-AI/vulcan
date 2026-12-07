@@ -1,7 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
-import { FlowFold } from '../../events/fold/fold.ts';
-import { BoardWork } from '../../board/ui/state/work.ts';
 import { EventLog, EventStore, FlowState, FlowSteps, VulzLogger } from '../../events/index.ts';
 import type { IEvent, TFlowState } from '../../events/index.ts';
 import { FlowGuard } from '../../hooks/flow-guard.ts';
@@ -249,38 +247,6 @@ describe('the final state after a change obeys the rules of the state', () => {
   });
 });
 
-describe('the page', () => {
-  test('a flow just stated done is in the done group, however quiet it was', () => {
-    const now = Date.now();
-    const commit = EventLog.build({
-      type: 'commit',
-      summary: 'c',
-      actor: 'a',
-      source: 'cli',
-      flowId: ID,
-      now: now - 18 * DAY,
-    });
-    const [read] = FlowFold.fold({
-      events: FlowFold.fromLog({ events: [commit] }).events,
-      owner: 'o',
-    }).flows;
-
-    if (read === undefined) {
-      throw new Error('no flow');
-    }
-
-    const flow = { ...read, state: 'done' as const, closed: true, said: stated('done', now) };
-    const [first] = flow.events;
-    const views =
-      first === undefined
-        ? []
-        : [{ flow, holder: 'a', evs: flow.events, last: first, noWork: false, newCount: 0 }];
-    const filter = { agent: null, repo: null, state: null, staleOnly: false };
-
-    expect(BoardWork.listOf({ views, filter, now })).toHaveLength(1);
-  });
-});
-
 describe('a text the log would have to cut is refused', () => {
   test.each([
     ['--next', 200],
@@ -300,66 +266,6 @@ describe('a text the log would have to cut is refused', () => {
       expect(linesOf(root)).toHaveLength(count);
     },
   );
-});
-
-describe('the page words of a flow', () => {
-  const NOW = Date.now();
-
-  const flowOf = (lines: IEvent[]) => {
-    const [flow] = FlowFold.fold({
-      events: FlowFold.fromLog({ events: lines }).events,
-      owner: 'o',
-    }).flows;
-
-    if (flow === undefined) {
-      throw new Error('no flow');
-    }
-
-    return flow;
-  };
-
-  const line = (opts: { state: TFlowState; steps?: IEvent['steps'] }) =>
-    EventLog.build({
-      type: 'flow',
-      summary: 't',
-      actor: 'a',
-      source: 'cli',
-      flowId: ID,
-      said: stated(opts.state, NOW - 60_000),
-      ...(opts.steps === undefined ? {} : { steps: opts.steps }),
-    });
-
-  test('the current step is the first open one; who stated the state and how long ago', () => {
-    const flow = flowOf([
-      line({
-        state: 'doing',
-        steps: [
-          { text: 'one', done: true },
-          { text: 'two', done: false },
-        ],
-      }),
-    ]);
-
-    expect(BoardWork.stepOf({ flow })).toEqual({ at: 2, text: '2/2: two' });
-    expect(BoardWork.saidNote({ flow, now: NOW, t: (key) => key })).toBe('a · 1 phút');
-  });
-
-  test('a dropped flow is listed only when the state filter asks for it', () => {
-    const flow = flowOf([line({ state: 'dropped' })]);
-    const [last] = flow.events;
-    const views =
-      last === undefined
-        ? []
-        : [{ flow, holder: 'a', evs: flow.events, last, noWork: false, newCount: 0 }];
-    const listed = (state: string | null) =>
-      BoardWork.listOf({
-        views,
-        filter: { agent: null, repo: null, state, staleOnly: false },
-        now: NOW,
-      }).length;
-
-    expect([listed(null), listed('dropped')]).toEqual([0, 1]);
-  });
 });
 
 describe('V-P-13: what the guard script and the message do', () => {

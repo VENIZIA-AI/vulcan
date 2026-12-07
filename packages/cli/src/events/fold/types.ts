@@ -2,9 +2,12 @@ import type { TConstValue } from '../../common/index.ts';
 import type { IEventItem, IFlowSaid, TFlowState } from '../common/index.ts';
 import type { FlowAgentStates, FlowDecisionChoices } from './constants.ts';
 
+/** The owner's answer to a flow, as the page says it. */
 export type TFlowDecisionChoice = TConstValue<typeof FlowDecisionChoices>;
+/** What an agent is doing, as the fold reads it from its lines. */
 export type TFlowAgentState = TConstValue<typeof FlowAgentStates>;
 
+/** The pull or merge request a flow line points at. */
 export interface IFlowRef {
   repo?: string;
   pr?: number;
@@ -84,6 +87,7 @@ export interface IFlowTokens {
   models: IFlowTokenRow[];
 }
 
+/** One flow as the fold makes it from its lines: its state, holder, steps, checks and lines. */
 export interface IFoldedFlow {
   id: string;
   title: string;
@@ -123,6 +127,7 @@ export interface IFoldedFlow {
   events: IFlowEvent[];
 }
 
+/** A decision the owner was asked for, and how it was answered. */
 export interface IFlowDecision {
   choice: TFlowDecisionChoice;
   at: string;
