@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { EventStoreConstants } from './common/index.ts';
@@ -18,7 +18,11 @@ export class StoreOrigin {
     const held = StoreOrigin.beside({ file: db.filename });
 
     if (held === undefined) {
-      StoreOrigin.keep({ file: db.filename, origin: own });
+      // A folder that takes no file is no reason to fail a command: the database's origin is sent, and the next call tries again.
+      Fallback.of({
+        read: () => StoreOrigin.keep({ file: db.filename, origin: own }),
+        orElse: undefined,
+      });
 
       return own;
     }
@@ -40,13 +44,21 @@ export class StoreOrigin {
     return text !== undefined && EventStoreConstants.ORIGIN.test(text) ? text : undefined;
   }
 
-  /** Renamed into place: a reader sees a whole file, and a link in its place is replaced, not followed. */
+  /**
+   * Renamed into place: a reader sees a whole file, and a link in its place is replaced, not followed. A draft a killed write
+   * left is removed first; the one of a writer still at work holds the same origin, so losing its rename changes nothing.
+   */
   private static keep(opts: { file: string; origin: string }): void {
     const path = StoreOrigin.pathOf(opts);
     const draft = `${path}.${process.pid}`;
 
-    rmSync(draft, { force: true });
-    writeFileSync(draft, `${opts.origin}\n`, { flag: 'wx' });
+    for (const name of readdirSync(dirname(path))) {
+      if (EventStoreConstants.ORIGIN_DRAFT.test(name)) {
+        rmSync(join(dirname(path), name), { force: true });
+      }
+    }
+
+    writeFileSync(draft, `${opts.origin}\n`, { flag: 'wx', mode: 0o600 });
     renameSync(draft, path);
   }
 

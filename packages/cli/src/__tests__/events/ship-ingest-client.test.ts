@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
 import { FlowId } from '../../events/flow-id.ts';
@@ -10,10 +10,13 @@ import { FlowAllocator } from '../../transports/allocator.ts';
 import { AllocatorGate } from '../../transports/allocator-gate.ts';
 import { ShipDeadReasons, ShipStatuses, ShipperConstants } from '../../transports/constants.ts';
 import { ShipOutbox } from '../../transports/outbox.ts';
+import { ParentSender } from '../../transports/parent-sender.ts';
+import { ShipCommand } from '../../transports/ship-command.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import {
   KEY,
   TEMP,
+  digestOf,
   next,
   project,
   read,
@@ -25,6 +28,7 @@ import {
   child,
   clock,
   cursor,
+  dbOf,
   sender,
   sent,
   write as writeEvents,
@@ -77,6 +81,27 @@ describe('the origin of a database', () => {
 
     expect(originOf(root)).toBe('00112233445566aa');
     expect(readFileSync(originFile(root), 'utf8')).toBe('00112233445566aa\n');
+  });
+
+  test('is for its owner only, and a draft a killed write left goes with the next one', () => {
+    const root = child({});
+    const left = join(root, '.agents/local/origin.4242');
+
+    writeEvents({ root, count: 1 });
+    writeFileSync(left, 'half');
+    originOf(root);
+
+    expect(statSync(originFile(root)).mode & 0o777).toBe(0o600);
+    expect(existsSync(left)).toBe(false);
+  });
+
+  test('that cannot be written is the one of the database, and nothing fails', () => {
+    const root = child({});
+
+    writeEvents({ root, count: 1 });
+    mkdirSync(originFile(root));
+
+    expect(originOf(root)).toBe(metaOrigin(root) ?? '');
   });
 
   test('is made by no read: a database nothing was sent from has no file', () => {
@@ -197,6 +222,43 @@ describe('a moved number on the way out', () => {
     ).toContain('"flowId":"VULZ-ACME-30"');
   });
 
+  test('a parent gets it under the new id too, with the line that says the move', async () => {
+    const parent = child({});
+    const root = child({ parent: dbOf(parent) });
+
+    writeEvents({ root: parent, count: 0 });
+    writeEvents({ root, count: 1 });
+
+    {
+      using store = EventStore.open({ root });
+
+      store.flowAlias({ project: KEY, from: 'VULZ-ACME-1', to: 'VULZ-ACME-30' });
+    }
+
+    await Shipper.run({
+      root,
+      name: 'up',
+      sender: new ParentSender({ root, path: dbOf(parent), origin: originOf(root) }),
+      clock: clock(),
+    });
+
+    expect(
+      read({
+        root: parent,
+        sql: "SELECT type, flow_id AS id FROM event WHERE type != 'needs-owner' ORDER BY seq",
+      }),
+    ).toEqual([
+      { type: 'flow', id: 'VULZ-ACME-30' },
+      { type: 'flow-alias', id: 'VULZ-ACME-1' },
+    ]);
+    expect(
+      read({
+        root: parent,
+        sql: "SELECT json_extract(line, '$.ref') AS ref FROM event WHERE type = 'flow-alias'",
+      }),
+    ).toEqual([{ ref: 'VULZ-ACME-30' }]);
+  });
+
   test('the bytes of a batch are those of the lines as sent', async () => {
     const root = project();
 
@@ -257,6 +319,18 @@ describe('a database made again', () => {
       { num: 1 },
       { num: 30 },
     ]);
+
+    append(root, {
+      type: 'flow',
+      actor: 'a',
+      source: 'cli',
+      summary: 'later',
+      flowId: 'VULZ-ACME-1',
+    });
+
+    expect(lines(root).find((line) => line['summary'] === 'later')?.['flowId']).toBe(
+      'VULZ-ACME-30',
+    );
   });
 });
 
@@ -385,6 +459,23 @@ const gated = (opts: { allocate: boolean }): string => {
 
   mkdirSync(join(root, '.agents/local'), { recursive: true });
   writeFileSync(
+    join(root, '.agents/local/vulcan.manifest.json'),
+    JSON.stringify({
+      project: { key: KEY },
+      events: {
+        log: true,
+        transports: transports.map((one) => ({
+          name: one.name,
+          type: one.type,
+          use: true,
+          destination: one.type === 'http' ? one.url : 'tcp:localhost:4000',
+          host: 'localhost',
+          digest: digestOf(one),
+        })),
+      },
+    }),
+  );
+  writeFileSync(
     join(root, '.agents/local/profile.json'),
     JSON.stringify({
       schemaVersion: 1,
@@ -401,6 +492,48 @@ const gated = (opts: { allocate: boolean }): string => {
 
   return root;
 };
+
+/** What the command hands the shipper it starts for `name`; no shipper runs. */
+const wiredBy = async (opts: { root: string; name: string }) => {
+  const run = spyOn(Shipper, 'run').mockResolvedValue(0);
+
+  try {
+    await ShipCommand.run({ cwd: opts.root, args: [opts.name] });
+
+    return run.mock.calls[0]?.[0];
+  } finally {
+    run.mockRestore();
+  }
+};
+
+describe('what the ship command wires', () => {
+  test('the shipper of the allocating entry registers before it sends, and does not wait', async () => {
+    const root = project();
+    const wired = await wiredBy({ root, name: 'central' });
+    const enroll = spyOn(FlowAllocator, 'enroll').mockResolvedValue(undefined);
+
+    try {
+      await wired?.beforeSend?.();
+
+      expect(enroll.mock.calls[0]?.[0]).toMatchObject({ root, key: KEY });
+    } finally {
+      enroll.mockRestore();
+    }
+
+    expect(wired?.isHeld).toBeUndefined();
+    expect(wired?.afterSent).toBeDefined();
+  });
+
+  test('a tcp shipper beside it waits for the register', async () => {
+    const root = gated({ allocate: true });
+    const wired = await wiredBy({ root, name: 'stream' });
+
+    using store = EventStore.open({ root });
+
+    expect(wired?.isHeld?.({ store })).toBe(true);
+    expect(wired?.beforeSend).toBeUndefined();
+  });
+});
 
 describe('which shipper waits', () => {
   test('only a tcp or udp one of a project with an allocating entry', async () => {
