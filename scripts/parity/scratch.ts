@@ -72,7 +72,17 @@ export class ParityScratch {
     ParityScratch.run({ project, cmd: ['git', 'add', '-A'] });
     ParityScratch.run({
       project,
-      cmd: ['git', '-c', 'user.name=parity', '-c', 'user.email=parity@parity.invalid', 'commit', '-q', '-m', 'scratch'],
+      cmd: [
+        'git',
+        '-c',
+        'user.name=parity',
+        '-c',
+        'user.email=parity@parity.invalid',
+        'commit',
+        '-q',
+        '-m',
+        'scratch',
+      ],
     });
 
     return project;
@@ -97,7 +107,13 @@ export class ParityScratch {
     };
   }
 
-  static run(opts: { project: IParityProject; cmd: string[]; stdin?: string; cwd?: string; env?: Record<string, string> }): {
+  static run(opts: {
+    project: IParityProject;
+    cmd: string[];
+    stdin?: string;
+    cwd?: string;
+    env?: Record<string, string>;
+  }): {
     code: number;
     stdout: string;
     stderr: string;
@@ -105,7 +121,10 @@ export class ParityScratch {
     const result = Bun.spawnSync({
       cmd: opts.cmd,
       cwd: opts.cwd ?? opts.project.root,
-      env: ParityScratch.envOf({ project: opts.project, ...(opts.env === undefined ? {} : { extra: opts.env }) }),
+      env: ParityScratch.envOf({
+        project: opts.project,
+        ...(opts.env === undefined ? {} : { extra: opts.env }),
+      }),
       stdin: opts.stdin === undefined ? 'ignore' : new TextEncoder().encode(opts.stdin),
       stdout: 'pipe',
       stderr: 'pipe',

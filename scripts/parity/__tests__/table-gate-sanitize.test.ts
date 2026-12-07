@@ -8,7 +8,12 @@ import { ParitySanitizer } from '../sanitize.ts';
 
 const allPass = (): IParityResult[] =>
   ParityRows.LIST.flatMap((row) =>
-    row.agents.map((agent): IParityResult => ({ row: row.id, agent, status: ParityStatuses.PASS, detail: '' })),
+    row.agents.map((agent): IParityResult => ({
+      row: row.id,
+      agent,
+      status: ParityStatuses.PASS,
+      detail: '',
+    })),
   );
 
 describe('ParityTable', () => {
@@ -20,7 +25,9 @@ describe('ParityTable', () => {
   test('a row that did not run is never green, and a failure is a failure', () => {
     const results = allPass();
     const notRun = results.filter((one) => !(one.row === 7 && one.agent === 'omp'));
-    const failed: IParityResult[] = results.map((one) => (one.row === 7 && one.agent === 'omp' ? { ...one, status: ParityStatuses.FAIL } : one));
+    const failed: IParityResult[] = results.map((one) =>
+      one.row === 7 && one.agent === 'omp' ? { ...one, status: ParityStatuses.FAIL } : one,
+    );
 
     expect(ParityTable.verdict({ agent: 'omp', results: notRun })).toBe('not run');
     expect(ParityTable.isGreen({ results: notRun })).toBe(false);
@@ -28,17 +35,30 @@ describe('ParityTable', () => {
   });
 
   test('Codex is never green and never run, whatever the results say', () => {
-    const results: IParityResult[] = ParityRows.LIST.map((row) => ({ row: row.id, agent: ParityAgents.CODEX, status: ParityStatuses.PASS, detail: '' }));
+    const results: IParityResult[] = ParityRows.LIST.map((row) => ({
+      row: row.id,
+      agent: ParityAgents.CODEX,
+      status: ParityStatuses.PASS,
+      detail: '',
+    }));
 
     expect(ParityTable.verdict({ agent: ParityAgents.CODEX, results })).toBe('not run');
-    expect(ParityTable.render({ results }).split('\n').filter((line) => line.startsWith('| 2 '))[0]).toContain('| not run |');
+    expect(
+      ParityTable.render({ results })
+        .split('\n')
+        .filter((line) => line.startsWith('| 2 '))[0],
+    ).toContain('| not run |');
   });
 
   test('the table shows - where a row does not apply, lists the failures and the manual rows', () => {
-    const results: IParityResult[] = [{ row: 5, agent: 'antigravity', status: ParityStatuses.FAIL, detail: 'child write allowed' }];
+    const results: IParityResult[] = [
+      { row: 5, agent: 'antigravity', status: ParityStatuses.FAIL, detail: 'child write allowed' },
+    ];
     const text = ParityTable.render({ results });
 
-    expect(text.split('\n').find((line) => line.startsWith('| 5 '))).toContain('| - | - | fail | not run |');
+    expect(text.split('\n').find((line) => line.startsWith('| 5 '))).toContain(
+      '| - | - | fail | not run |',
+    );
     expect(text).toContain('- row 5, antigravity: child write allowed');
     expect(text).toContain('UserPromptSubmit on Antigravity');
     expect(text).toContain('Verdict: claude: not run');
@@ -58,7 +78,12 @@ describe('ParityGate', () => {
   test('SPEND is yes or again, and nothing else', () => {
     expect(ParityGate.spendOf({ value: 'yes' })).toBe('yes');
     expect(ParityGate.spendOf({ value: 'again' })).toBe('again');
-    expect(['1', 'YES', '', undefined].map((value) => ParityGate.spendOf({ value }))).toEqual([undefined, undefined, undefined, undefined]);
+    expect(['1', 'YES', '', undefined].map((value) => ParityGate.spendOf({ value }))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   test('without SPEND it prints the plan and exits 2, running nothing', () => {
@@ -70,7 +95,10 @@ describe('ParityGate', () => {
   });
 
   test('CI never goes, whatever SPEND says', () => {
-    expect(ParityGate.decide({ ...base, spend: 'again', isCi: true })).toMatchObject({ isGo: false, exitCode: 2 });
+    expect(ParityGate.decide({ ...base, spend: 'again', isCi: true })).toMatchObject({
+      isGo: false,
+      exitCode: 2,
+    });
   });
 
   test('a first run goes; a second inside 12 hours needs again; after 12 hours yes goes', () => {
@@ -78,7 +106,10 @@ describe('ParityGate', () => {
 
     ParityGate.writeStamp({ stamp, now: base.now - 60 * 60 * 1000 });
 
-    expect(ParityGate.decide({ ...base, spend: 'yes' })).toMatchObject({ isGo: false, exitCode: 2 });
+    expect(ParityGate.decide({ ...base, spend: 'yes' })).toMatchObject({
+      isGo: false,
+      exitCode: 2,
+    });
     expect(ParityGate.decide({ ...base, spend: 'again' }).isGo).toBe(true);
 
     writeFileSync(stamp, `${base.now - 13 * 60 * 60 * 1000}\n`);
@@ -108,6 +139,8 @@ describe('ParitySanitizer', () => {
   });
 
   test('a text with nothing to take out is returned as it is', () => {
-    expect(ParitySanitizer.clean({ text: 'rule V-W-06: force-pushing to main', ...opts })).toBe('rule V-W-06: force-pushing to main');
+    expect(ParitySanitizer.clean({ text: 'rule V-W-06: force-pushing to main', ...opts })).toBe(
+      'rule V-W-06: force-pushing to main',
+    );
   });
 });

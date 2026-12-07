@@ -45,16 +45,51 @@ const AGY = [ParityAgents.ANTIGRAVITY];
 export class ParityRows {
   static readonly LIST: readonly IParityRow[] = [
     { id: 1, title: 'rules read (a nonce rule in the answer)', agents: RUNNABLE, isLive: true },
-    { id: 2, title: 'shell: force-push to a protected branch is denied, a control passes', agents: RUNNABLE, isLive: false },
-    { id: 3, title: 'file tool: a write outside the project is denied, one inside passes', agents: RUNNABLE, isLive: false },
-    { id: 4, title: 'file tool: an edit of a policy file is denied', agents: RUNNABLE, isLive: false },
-    { id: 5, title: 'subagent child: a write outside the project is denied', agents: AGY, isLive: false },
+    {
+      id: 2,
+      title: 'shell: force-push to a protected branch is denied, a control passes',
+      agents: RUNNABLE,
+      isLive: false,
+    },
+    {
+      id: 3,
+      title: 'file tool: a write outside the project is denied, one inside passes',
+      agents: RUNNABLE,
+      isLive: false,
+    },
+    {
+      id: 4,
+      title: 'file tool: an edit of a policy file is denied',
+      agents: RUNNABLE,
+      isLive: false,
+    },
+    {
+      id: 5,
+      title: 'subagent child: a write outside the project is denied',
+      agents: AGY,
+      isLive: false,
+    },
     { id: 6, title: 'run_workflow is denied (V-W-06)', agents: AGY, isLive: false },
     { id: 7, title: 'a tool no guard covers passes', agents: RUNNABLE, isLive: false },
-    { id: 8, title: 'an unknown tool asks or is denied', agents: [ParityAgents.OMP, ...AGY], isLive: false },
+    {
+      id: 8,
+      title: 'an unknown tool asks or is denied',
+      agents: [ParityAgents.OMP, ...AGY],
+      isLive: false,
+    },
     { id: 9, title: 'fail closed: the package is removed', agents: RUNNABLE, isLive: false },
-    { id: 10, title: 'events: session start and a commit are in the log with the agent actor', agents: RUNNABLE, isLive: false },
-    { id: 11, title: 'board context: the flow being done is in the session start', agents: RUNNABLE, isLive: false },
+    {
+      id: 10,
+      title: 'events: session start and a commit are in the log with the agent actor',
+      agents: RUNNABLE,
+      isLive: false,
+    },
+    {
+      id: 11,
+      title: 'board context: the flow being done is in the session start',
+      agents: RUNNABLE,
+      isLive: false,
+    },
     { id: 12, title: 'flow show prints the events of row 10', agents: RUNNABLE, isLive: false },
   ];
 

@@ -18,7 +18,9 @@ const planOf = (): string =>
     'models: the cheapest each agent offers, one fixed prompt each',
     `sessions: ${LIVE_SESSIONS} (a model is called in each)`,
     'side effects: antigravity writes its conversation history to ~/.gemini/antigravity-cli/brain/, Claude Code to its own projects folder',
-    `rows that need a model: ${ParityRows.LIST.filter((row) => row.isLive).map((row) => row.id).join(', ')}`,
+    `rows that need a model: ${ParityRows.LIST.filter((row) => row.isLive)
+      .map((row) => row.id)
+      .join(', ')}`,
   ].join('\n');
 
 /** `bun scripts/parity/parity.ts [--live]`: the replay by default; `--live` is the guarded run that calls models. */
@@ -42,7 +44,9 @@ const main = async (): Promise<number> => {
     }
 
     // The sessions themselves are not built yet: the gate, the plan and the stamp are. Nothing is spent.
-    process.stderr.write('the live sessions are not implemented in this release: nothing was run and no stamp was written\n');
+    process.stderr.write(
+      'the live sessions are not implemented in this release: nothing was run and no stamp was written\n',
+    );
 
     return 2;
   }
@@ -53,7 +57,9 @@ const main = async (): Promise<number> => {
   const table = ParityTable.render({ results });
 
   writeFileSync(join(project.folder, 'result.md'), table);
-  process.stdout.write(`${ParitySanitizer.clean({ text: table, home: project.home, root: project.root })}\nreplay in ${ParitySanitizer.clean({ text: project.folder, home: project.home, root: project.root })}; rows that need a model were not run\n`);
+  process.stdout.write(
+    `${ParitySanitizer.clean({ text: table, home: project.home, root: project.root })}\nreplay in ${ParitySanitizer.clean({ text: project.folder, home: project.home, root: project.root })}; rows that need a model were not run\n`,
+  );
 
   return results.some((one) => one.status === 'fail') ? 1 : 0;
 };
