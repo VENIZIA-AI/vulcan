@@ -2,8 +2,10 @@ import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EventStoreConstants } from './common/index.ts';
-import type { IEvent, IEventRead } from './common/index.ts';
+import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
+import { AliasStore } from './alias-store.ts';
 import { EventLog } from './log.ts';
+import { EventStoreError } from './store-error.ts';
 import { EventSettings } from './settings.ts';
 import { TransportCursors } from '../transports/cursors.ts';
 import type { ITransportSet } from '../transports/active.ts';
@@ -32,23 +34,6 @@ export interface IUsageCursor {
   ref: string;
   offset: number;
   message?: string;
-}
-
-/** The error of the store; it imports nothing, so a hook that loads the store loads no package. */
-export class EventStoreError extends Error {
-  /** The file was written by a newer vulcan: it is healthy, and the fix is to upgrade, not to move it. */
-  isNewer = false;
-
-  static of(opts: { message: string; cause?: unknown; isNewer?: boolean }): EventStoreError {
-    const error = new EventStoreError(
-      opts.message,
-      opts.cause === undefined ? undefined : { cause: opts.cause },
-    );
-
-    error.isNewer = opts.isNewer === true;
-
-    return error;
-  }
 }
 
 /** The one connection a hook process keeps: the file it was opened on (and its inode, so a file made anew is seen), and the store. */
@@ -246,7 +231,10 @@ export class EventStore implements Disposable {
                 now: Date.now(),
               }),
             });
-      const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
+      const count = lines.reduce(
+        (total, line) => total + AliasStore.insertLine({ db: this.db, insert, line }),
+        0,
+      );
 
       for (const line of notes) {
         insert.run(line);
@@ -290,7 +278,10 @@ export class EventStore implements Disposable {
             .all(from, opts.project);
     const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
 
-    return { events, skipped: rows.length - events.length };
+    return {
+      events: AliasStore.inWindow({ db: this.db, events, from, project: opts.project }),
+      skipped: rows.length - events.length,
+    };
   }
 
   /**
@@ -305,7 +296,7 @@ export class EventStore implements Disposable {
       'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name',
     );
     const counter = this.db.prepare(
-      'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO UPDATE SET next = max(next, excluded.next)',
+      `${EventStoreConstants.COUNTER_SEED} DO UPDATE SET next = max(next, excluded.next)`,
     );
     const take = this.db.query<{ number: number }, [string]>(
       'UPDATE flow_counter SET next = next + 1 WHERE project = ? RETURNING next - 1 AS number',
@@ -344,14 +335,30 @@ export class EventStore implements Disposable {
     }
   }
 
+  /** A flow with no number yet: see `AliasStore.temp`. */
+  flowTemp(opts: { project: string }): string {
+    return AliasStore.temp({ db: this.db, ...opts });
+  }
+
+  /** Gives the flow `from` the numbered id `to`: see `AliasStore.alias`. */
+  flowAlias(opts: { project: string; from: string; to: string }): TAliasOutcome {
+    return AliasStore.alias({
+      db: this.db,
+      ...opts,
+      append: (event) => this.append({ project: opts.project, events: [event] }),
+    });
+  }
+
   /** The raw lines of the `flow` and `queue` events before `before` (milliseconds), oldest first: all the board needs from before its window. */
   olderLines(opts: { before: number }): string[] {
-    return this.db
+    const lines = this.db
       .query<{ line: string }, [string]>(
         "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, id",
       )
       .all(new Date(opts.before).toISOString())
       .map((row) => row.line);
+
+    return AliasStore.rewritten({ db: this.db, lines });
   }
 
   /** The size of what the file holds, not of the file: pages in use times the page size. The log file of a database never shrinks, so this is the number retention goes by. */
@@ -443,9 +450,7 @@ export class EventStore implements Disposable {
     const project = this.db.prepare(
       'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
     );
-    const counter = this.db.prepare(
-      'INSERT INTO flow_counter (project, next) VALUES (?, ?) ON CONFLICT (project) DO NOTHING',
-    );
+    const counter = this.db.prepare(`${EventStoreConstants.COUNTER_SEED} DO NOTHING`);
 
     return this.db
       .transaction(() => {

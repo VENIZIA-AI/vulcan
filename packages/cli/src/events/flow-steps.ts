@@ -1,6 +1,7 @@
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent, IEventItem, IFlowSaid } from './common/index.ts';
 import { EventFlow } from './flow.ts';
+import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
 
@@ -64,10 +65,12 @@ export class FlowSteps {
     session?: string;
     isOver: (flowId: string) => boolean;
   }): string | undefined {
-    return (
-      EventFlow.fromBranch({ cwd: opts.cwd }) ??
-      FlowSteps.lastOpenedBy({ events: opts.events, session: opts.session, isOver: opts.isOver })
-    );
+    const branch = EventFlow.fromBranch({ cwd: opts.cwd });
+
+    // A branch keeps the id it was made with, also after that flow got another one.
+    return branch === undefined
+      ? FlowSteps.lastOpenedBy({ events: opts.events, session: opts.session, isOver: opts.isOver })
+      : FlowAliases.resolve({ events: opts.events, id: branch });
   }
 
   /**

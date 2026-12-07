@@ -16,6 +16,7 @@ export * from './hook.ts';
 export * from './log.ts';
 export * from './settings.ts';
 export * from './post-commit.ts';
+export * from './store-error.ts';
 export * from './store.ts';
 export * from './vulz-logger.ts';
 export * from './stop.ts';

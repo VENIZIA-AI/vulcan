@@ -178,7 +178,8 @@ export class FlowLineReader {
     if (
       !EventActorNames.isNamed({ actor: line.actor }) ||
       FlowLineReader.isHarnessAsk({ line }) ||
-      line.type === EventTypes.QUEUE
+      line.type === EventTypes.QUEUE ||
+      line.type === EventTypes.ALIAS
     ) {
       return;
     }

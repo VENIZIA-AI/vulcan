@@ -1,6 +1,7 @@
 import type { TConstValue } from '../../common/index.ts';
 import type {
   EventSources,
+  AliasOutcomes,
   EventTypes,
   EventStatuses,
   FlowStates,
@@ -9,6 +10,7 @@ import type {
 } from './constants.ts';
 
 export type TEventType = TConstValue<typeof EventTypes>;
+export type TAliasOutcome = TConstValue<typeof AliasOutcomes>;
 /** One of the writers of an event line: `EventSources`. */
 export type TEventSource = TConstValue<typeof EventSources>;
 export type TEventStatus = TConstValue<typeof EventStatuses>;

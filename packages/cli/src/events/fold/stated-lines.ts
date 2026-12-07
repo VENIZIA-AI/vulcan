@@ -2,6 +2,7 @@ import { JsonValue } from '../../common/index.ts';
 import { RecordValue } from '../../common/record.ts';
 import { EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
+import { FlowAliases } from '../flow-aliases.ts';
 import { FlowId } from '../flow-id.ts';
 import { FlowItems } from '../flow-items.ts';
 import { EventLog } from '../log.ts';
@@ -198,7 +199,15 @@ export class StatedLines {
     host?: IFlowEvent[];
   }): ReturnType<typeof FlowFold.fold> &
     Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens'> {
-    const canon = (id: string): string => FlowId.canon({ id, key: opts.key });
+    // A line of the code host names the flow by the id its branch was made with.
+    const aliases = FlowAliases.of({ events: opts.events });
+
+    const canon = (id: string): string => {
+      const shownAs = FlowId.canon({ id, key: opts.key });
+
+      return aliases.get(shownAs) ?? shownAs;
+    };
+
     const recent = FlowFold.fromLog({
       events: opts.events.filter((event) => Date.parse(event.ts) >= opts.since),
     });

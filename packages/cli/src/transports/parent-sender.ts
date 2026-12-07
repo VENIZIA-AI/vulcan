@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
+import { AliasStore } from '../events/alias-store.ts';
 import { EventStoreConstants } from '../events/common/index.ts';
 import { EventStore } from '../events/store.ts';
 import { ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
@@ -165,7 +166,7 @@ export class ParentSender implements IShipSender {
         let inserted = 0;
 
         for (const row of opts.rows) {
-          inserted += insert.run(row.line).changes;
+          inserted += AliasStore.insertLine({ db: parent, insert, line: row.line });
         }
 
         return inserted;

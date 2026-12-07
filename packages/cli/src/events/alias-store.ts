@@ -1,0 +1,196 @@
+import type { Database, Statement } from 'bun:sqlite';
+import {
+  AliasOutcomes,
+  EventConstants,
+  EventSources,
+  EventStoreConstants,
+  EventTypes,
+} from './common/index.ts';
+import type { IEvent, TAliasOutcome } from './common/index.ts';
+import { FlowAliases } from './flow-aliases.ts';
+import { EventLog } from './log.ts';
+import { EventStoreError } from './store-error.ts';
+
+/** The rows of temporary flow ids and of aliases in `vulz.db`; `EventStore` is what callers use. */
+export class AliasStore {
+  /**
+   * Inserts one line with `insert` and, for an alias line, records where it is, so a reader goes to those rows and looks at no
+   * other. Returns the rows added.
+   */
+  static insertLine(opts: { db: Database; insert: Statement; line: string }): number {
+    const done = opts.insert.run(opts.line);
+
+    if (done.changes > 0 && opts.line.includes(`"type":"${EventStoreConstants.ALIAS_EVENT}"`)) {
+      opts.db
+        .prepare(
+          "INSERT INTO meta (key, value) VALUES (?1, json_array(?2)) ON CONFLICT (key) DO UPDATE SET value = json_insert(value, '$[#]', ?2)",
+        )
+        .run(EventStoreConstants.ALIAS_ROWS_KEY, done.lastInsertRowid);
+    }
+
+    return done.changes;
+  }
+
+  /** `events`, read from `from` on, under the ids their flows have now. */
+  static inWindow(opts: {
+    db: Database;
+    events: IEvent[];
+    from: string;
+    project?: string;
+  }): IEvent[] {
+    const named = AliasStore.lines(opts);
+
+    if (named.length === 0) {
+      return opts.events;
+    }
+
+    // An alias older than the window still says what the ids inside it mean, so it comes along.
+    const older = named.filter((line) => line.ts < opts.from);
+
+    return FlowAliases.apply({
+      events: [...older, ...opts.events],
+      aliases: FlowAliases.of({ events: named }),
+    });
+  }
+
+  /** Stored lines under the ids their flows have now; a line the reader cannot parse stays as it is. */
+  static rewritten(opts: { db: Database; lines: string[] }): string[] {
+    const aliases = FlowAliases.of({ events: AliasStore.lines({ db: opts.db }) });
+
+    if (aliases.size === 0) {
+      return opts.lines;
+    }
+
+    return opts.lines.map((line) => {
+      const event = EventLog.parse({ line });
+
+      if (event === undefined) {
+        return line;
+      }
+
+      const [one] = FlowAliases.apply({ events: [event], aliases });
+
+      return one === event ? line : JSON.stringify(one);
+    });
+  }
+
+  /** The alias lines, oldest first, read at the rows `meta` names: one query however long the log is. */
+  static lines(opts: { db: Database; project?: string }): IEvent[] {
+    return opts.db
+      .query<{ line: string }, [string]>(
+        'SELECT line FROM event WHERE seq IN (SELECT value FROM json_each((SELECT value FROM meta WHERE key = ?))) ORDER BY ts, id',
+      )
+      .all(EventStoreConstants.ALIAS_ROWS_KEY)
+      .flatMap(({ line }) => EventLog.parse({ line }) ?? [])
+      .filter((event) => opts.project === undefined || event.project === opts.project);
+  }
+
+  /** A flow with no number yet, `VULZ-<key>-T<8 of A-Z2-7>`: for a project whose numbers a server gives, while it does not answer. */
+  static temp(opts: { db: Database; project: string }): string {
+    const now = new Date().toISOString();
+    // 32 characters, so the low five bits of a random byte pick one without a bias.
+    const letters = [...crypto.getRandomValues(new Uint8Array(8))]
+      .map((byte) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[byte & 31])
+      .join('');
+    const id = `${EventConstants.FLOW_PREFIX}-${opts.project}-T${letters}`;
+
+    opts.db
+      .transaction(() => {
+        opts.db
+          .prepare(
+            'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+          )
+          .run(opts.project, opts.project, now);
+        opts.db
+          .prepare(
+            'INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, NULL, 1, ?)',
+          )
+          .run(id, opts.project, now);
+      })
+      .immediate();
+
+    return id;
+  }
+
+  /**
+   * Gives the flow `from` the numbered id `to`: the flow row, the counter, the alias and its line, in one immediate transaction at
+   * `synchronous = FULL`. `'known'` when that was done before; `'taken'` when `to` is already another flow here (nothing changes).
+   */
+  static alias(opts: {
+    db: Database;
+    project: string;
+    from: string;
+    to: string;
+    /** Writes the `flow-alias` line, inside the transaction. */
+    append: (event: IEvent) => void;
+  }): TAliasOutcome {
+    const { project, from, to } = opts;
+
+    if (!FlowAliases.isPair({ from, to, project })) {
+      throw EventStoreError.of({ message: `not an alias of ${project}: ${from} to ${to}` });
+    }
+
+    const number = Number(to.slice(to.lastIndexOf('-') + 1));
+    const now = new Date().toISOString();
+
+    opts.db.run('PRAGMA synchronous = FULL');
+
+    try {
+      return opts.db
+        .transaction(() => {
+          const known = opts.db
+            .query<{ flowId: string }, [string]>(
+              'SELECT flow_id AS flowId FROM flow_alias WHERE alias = ?',
+            )
+            .get(from);
+
+          if (known !== null) {
+            return known.flowId === to ? AliasOutcomes.KNOWN : AliasOutcomes.TAKEN;
+          }
+
+          const used = opts.db
+            .query<{ one: number }, [string, string, number]>(
+              'SELECT 1 AS one FROM flow WHERE id = ?1 OR (project = ?2 AND num = ?3) UNION ALL SELECT 1 FROM event WHERE flow_id = ?1 LIMIT 1',
+            )
+            .get(to, project, number);
+
+          if (used !== null) {
+            return AliasOutcomes.TAKEN;
+          }
+
+          opts.db
+            .prepare(
+              'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+            )
+            .run(project, project, now);
+          // A counter that is not there yet is left to be seeded with what older releases gave out; the flow row holds this number.
+          opts.db
+            .prepare('UPDATE flow_counter SET next = max(next, ?) WHERE project = ?')
+            .run(number + 1, project);
+          opts.db
+            .prepare('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
+            .run(to, project, number, now);
+          opts.db.prepare('UPDATE flow_alias SET flow_id = ? WHERE flow_id = ?').run(to, from);
+          opts.db
+            .prepare('INSERT INTO flow_alias (alias, flow_id, created) VALUES (?, ?, ?)')
+            .run(from, to, now);
+          opts.db.prepare('DELETE FROM flow WHERE id = ?').run(from);
+          opts.append(
+            EventLog.build({
+              type: EventTypes.ALIAS,
+              flowId: from,
+              ref: to,
+              actor: EventStoreConstants.TRANSPORT_ACTOR,
+              source: EventSources.SHIPPER,
+              summary: `${from} is ${to}`,
+            }),
+          );
+
+          return AliasOutcomes.DONE;
+        })
+        .immediate();
+    } finally {
+      opts.db.run('PRAGMA synchronous = NORMAL');
+    }
+  }
+}

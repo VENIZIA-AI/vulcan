@@ -13,7 +13,7 @@ const FLOW_STATE_LIST = Object.entries(FlowStateRules.OF)
   )
   .join(', ');
 const EVENT_TYPE_LIST = Object.values(EventTypes)
-  .filter((value) => typeof value === 'string' && value !== EventTypes.QUEUE)
+  .filter((value) => typeof value === 'string' && !EventTypes.RESERVED.includes(value))
   .join(', ');
 
 /** The `event` command's entry of the command table, held apart so the table stays under the file-length limit. */

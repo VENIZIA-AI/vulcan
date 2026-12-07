@@ -1,0 +1,88 @@
+import { EventConstants, EventTypes } from './common/index.ts';
+import type { IEvent } from './common/index.ts';
+
+/**
+ * A flow that was given another id: a temporary one that got its number, or a number another flow already had. A `flow-alias`
+ * line says it (`flowId` the old id, `ref` the new one). Lines already written are never changed, so a reader puts them under
+ * the new id in memory. The alias lines themselves stay as written, so any list of lines holds what is needed to resolve an id.
+ */
+export class FlowAliases {
+  /** Every old id of `events` with the id it ends at, a chain followed to its last link. */
+  static of(opts: { events: IEvent[] }): ReadonlyMap<string, string> {
+    const direct = new Map<string, string>();
+
+    for (const { type, flowId, ref, project } of opts.events) {
+      if (
+        type === EventTypes.ALIAS &&
+        flowId !== undefined &&
+        ref !== undefined &&
+        FlowAliases.isPair({ from: flowId, to: ref, project })
+      ) {
+        direct.set(flowId, ref);
+      }
+    }
+
+    return new Map(
+      [...direct.keys()].map((from) => {
+        const seen = new Set([from]);
+        let to = from;
+        let next = direct.get(to);
+
+        while (next !== undefined && !seen.has(next)) {
+          seen.add(next);
+          to = next;
+          next = direct.get(to);
+        }
+
+        return [from, to];
+      }),
+    );
+  }
+
+  /** Two flow ids of one project, the second a numbered one: a line cannot move another project's flow. */
+  static isPair(opts: { from: string; to: string; project?: string }): boolean {
+    const { from, to, project } = opts;
+
+    return (
+      from !== to &&
+      EventConstants.FLOW_EXACT.test(from) &&
+      EventConstants.FLOW_NUMBERED.test(to) &&
+      (project === undefined ||
+        [from, to].every((id) => id.startsWith(`${EventConstants.FLOW_PREFIX}-${project}-`)))
+    );
+  }
+
+  static resolve(opts: { events: IEvent[]; id: string }): string {
+    return FlowAliases.of(opts).get(opts.id) ?? opts.id;
+  }
+
+  /** The lines with each old id, in `flowId` and in `queue`, put under its new one. */
+  static apply(opts: { events: IEvent[]; aliases: ReadonlyMap<string, string> }): IEvent[] {
+    const { aliases } = opts;
+
+    if (aliases.size === 0) {
+      return opts.events;
+    }
+
+    return opts.events.map((event) => {
+      if (event.type === EventTypes.ALIAS) {
+        return event;
+      }
+
+      const flowId = event.flowId === undefined ? undefined : aliases.get(event.flowId);
+      const isQueued = event.queue?.some((id) => aliases.has(id)) === true;
+
+      if (flowId === undefined && !isQueued) {
+        return event;
+      }
+
+      return {
+        ...event,
+        ...(flowId === undefined ? {} : { flowId }),
+        ...(isQueued
+          ? { queue: [...new Set(event.queue?.map((id) => aliases.get(id) ?? id))] }
+          : {}),
+      };
+    });
+  }
+}

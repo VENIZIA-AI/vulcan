@@ -170,16 +170,17 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const behind = flag === EventFlags.AFTER ? values[flag] : undefined;
-    const move =
-      flag === undefined ? undefined : { flag, ...(behind === undefined ? {} : { after: behind }) };
     const root = EventSettings.rootOf({ cwd: opts.cwd });
     const key = EventSettings.keyOf({ root });
     const actor = EventCommand.actorOf({ values });
     const events = EventStore.readAll({ root }).events;
+    const current = (one: string): string => FlowId.current({ events, id: one, key });
+    const id = current(opts.id);
+    const behind = flag === EventFlags.AFTER ? current(values[flag] ?? '') : undefined;
+    const move =
+      flag === undefined ? undefined : { flag, ...(behind === undefined ? {} : { after: behind }) };
     // A move names flows by the id the board shows; both ids pass the check a change does.
-    const named =
-      move === undefined ? [] : [opts.id, ...(move.after === undefined ? [] : [move.after])];
+    const named = move === undefined ? [] : [id, ...(move.after === undefined ? [] : [move.after])];
 
     for (const one of named) {
       const checked = FlowSet.flowOf({ events, id: one, key });
@@ -199,7 +200,7 @@ export class EventCommand {
     const changed = isChange
       ? FlowSet.change({
           events,
-          id: opts.id,
+          id,
           ...(opts.state === undefined ? {} : { state: opts.state }),
           values,
           lists: opts.lists,
@@ -216,14 +217,14 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const command = `${ProjectLayout.VULCAN_COMMAND} flow set ${opts.id}`;
+    const command = `${ProjectLayout.VULCAN_COMMAND} flow set ${id}`;
 
     // The move is checked on the log with the change in it, before either is written.
     if (move !== undefined) {
       const pending = changed?.event === undefined ? [] : [changed.event];
       const checked = FlowOrder.moved({
         ids: FlowOrder.idsOf({ root, key, pending }),
-        id: opts.id,
+        id,
         move,
         command,
         key,
@@ -254,7 +255,7 @@ export class EventCommand {
         const number = changed.notes.length > 0 ? ' and a number said above' : '';
 
         process.stderr.write(
-          `flow set: another change of ${opts.id} may have met this one: this line is in the log, but the list of steps${number} may be wrong${move === undefined ? '' : ', and the flow was not moved'}\n  read the flow on the board or with ${ProjectLayout.VULCAN_COMMAND} event tail --json, then run what is still missing\n`,
+          `flow set: another change of ${id} may have met this one: this line is in the log, but the list of steps${number} may be wrong${move === undefined ? '' : ', and the flow was not moved'}\n  read the flow on the board or with ${ProjectLayout.VULCAN_COMMAND} event tail --json, then run what is still missing\n`,
         );
 
         return ExitCodes.USAGE;
@@ -263,12 +264,12 @@ export class EventCommand {
 
     if (move === undefined) {
       // A change that changes nothing writes nothing: the id printed is the line that already says it.
-      return EventCommand.printed({ id: changed?.event?.id ?? changed?.last.id ?? opts.id });
+      return EventCommand.printed({ id: changed?.event?.id ?? changed?.last.id ?? id });
     }
 
     const moved = FlowOrder.write({
       root,
-      id: opts.id,
+      id,
       move,
       command,
       key,
@@ -287,11 +288,9 @@ export class EventCommand {
       .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
       .sort((left, right) => left.order - right.order);
 
-    process.stderr.write(
-      `order: ${numbered.map(({ id, order }) => `${order} ${id}`).join(', ')}\n`,
-    );
+    process.stderr.write(`order: ${numbered.map((one) => `${one.order} ${one.id}`).join(', ')}\n`);
 
-    return EventCommand.printed({ id: opts.id });
+    return EventCommand.printed({ id });
   }
 
   private static actorOf(opts: { values: TFlagValues }): string {
@@ -342,11 +341,9 @@ export class EventCommand {
     const summary = isFlow ? values[EventFlags.TITLE] : values[EventFlags.SUMMARY];
     const flow = values[EventFlags.FLOW];
 
-    if (type === undefined || !EventTypes.isValid(type) || type === EventTypes.QUEUE) {
+    if (type === undefined || !EventTypes.isValid(type) || EventTypes.RESERVED.includes(type)) {
       process.stderr.write(
-        `event: ${EventFlags.TYPE} must be one of ${EventTypes.values()
-          .filter((value) => value !== EventTypes.QUEUE)
-          .join(', ')}\n`,
+        `event: ${EventFlags.TYPE} must be one of ${EventTypes.addable().join(', ')}\n`,
       );
 
       return ExitCodes.USAGE;
@@ -572,7 +569,8 @@ export class EventCommand {
     const root = EventSettings.rootOf({ cwd: opts.cwd });
     const { events, skipped } = EventStore.readAll({ root, since });
 
-    for (const event of events) {
+    // A read brings the alias lines from before its window along; they are not part of what was asked for.
+    for (const event of events.filter((one) => Date.parse(one.ts) >= since)) {
       process.stdout.write(
         opts.json
           ? `${JSON.stringify(event)}\n`
