@@ -177,7 +177,7 @@ const OMP_TOOLS = new Map<string, { tool: string; from: string; to: string }>([
 
 /**
  * omp's event as the Claude record `EventHook` reads, from the record `base/extensions/vulcan-events.ts` sends (omp 19.0.1): `session_start`
- * and `tool_execution_end` of `bash`, `write` and `edit` (the extension drops a call that failed). Every other tool is nothing to log. The
+ * and `tool_result` of `bash`, `write` and `edit` (the extension drops a call that failed and sends one field of the input: the command or the path, and for a `bash` call that names a `cwd` that folder as the record's `cwd`). Every other tool is nothing to log. The
  * session is omp's session id, the actor `omp:<first 8>` and the project the one the extension found from its folder.
  */
 export class OmpEvent {
@@ -209,7 +209,7 @@ export class OmpEvent {
     const mapped = OMP_TOOLS.get(text({ value: payload.toolName }));
     const input = RecordValue.isRecord(payload.input) ? payload.input : {};
 
-    if (payload.event !== 'tool_execution_end' || mapped === undefined) {
+    if (payload.event !== 'tool_result' || mapped === undefined) {
       return { ...base, input: undefined };
     }
 

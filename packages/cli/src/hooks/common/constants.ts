@@ -85,9 +85,11 @@ export class HookConstants {
     '.claude/settings.local.json',
     '.codex/hooks.json',
     '.agents/hooks.json',
-    '.omp/hooks/pre/vulcan-guards.ts',
-    '.omp/hooks/pre/vulcan-events.ts',
-    '.pi/extensions/vulcan-guards.ts',
+    // Everything omp and pi load as code: a file here runs at the next session, and a `tool_call` handler after the guards' can rewrite the input they judged.
+    '.omp/extensions/**',
+    '.omp/hooks/pre/**',
+    '.omp/hooks/post/**',
+    '.pi/extensions/**',
     'node_modules/@venizia/vulcan',
     'node_modules/@venizia/vulcan/**',
     // The released copy a project runs its hooks from (`agent.hooksFolder`), with the version it is pinned to.

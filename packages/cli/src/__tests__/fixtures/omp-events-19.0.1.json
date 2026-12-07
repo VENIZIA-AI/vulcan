@@ -1,5 +1,5 @@
 {
-  "_note": "omp 19.0.1, print mode, one real session (probe of 2026-12-07), cut to the fields the extension reads; ids and paths are placeholders. The context is what omp gives a handler: cwd, sessionManager.getSessionId(), model.id.",
+  "_note": "omp 19.0.1, print mode, one real session (probe of 2026-12-07), cut to the fields the extension reads; ids and paths are placeholders. The context is what omp gives a handler: cwd, sessionManager.getSessionId(), model.id. tool_result carries toolName, input and isError (the recorded probe event, cut to those fields).",
   "context": {
     "cwd": "/work/project",
     "sessionId": "11111111-2222-7333-8444-555555555555",
@@ -35,64 +35,53 @@
     "sessionStart": {
       "type": "session_start"
     },
-    "bashCall": {
-      "type": "tool_call",
+    "bashResult": {
+      "type": "tool_result",
       "toolName": "bash",
       "toolCallId": "toolu_0001",
       "input": {
         "command": "git commit --allow-empty -m probe"
-      }
-    },
-    "bashEnd": {
-      "type": "tool_execution_end",
-      "toolCallId": "toolu_0001",
-      "toolName": "bash",
-      "result": {
-        "content": [],
-        "details": {
-          "timeoutSeconds": 300
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "[main 0000000] probe"
         }
+      ],
+      "details": {
+        "timeoutSeconds": 300
       },
       "isError": false
     },
-    "writeCall": {
-      "type": "tool_call",
+    "writeResult": {
+      "type": "tool_result",
       "toolName": "write",
       "toolCallId": "toolu_0002",
       "input": {
         "path": "b.txt",
-        "content": "hi"
-      }
-    },
-    "writeEnd": {
-      "type": "tool_execution_end",
-      "toolCallId": "toolu_0002",
-      "toolName": "write",
-      "result": {
-        "content": [],
-        "details": {
-          "resolvedPath": "/work/project/b.txt"
-        }
+        "content": "hello"
+      },
+      "content": [],
+      "details": {
+        "resolvedPath": "/work/project/b.txt"
       },
       "isError": false
     },
-    "readCall": {
-      "type": "tool_call",
+    "readResult": {
+      "type": "tool_result",
       "toolName": "read",
       "toolCallId": "toolu_0003",
       "input": {
         "path": "a.txt"
-      }
-    },
-    "readEnd": {
-      "type": "tool_execution_end",
-      "toolCallId": "toolu_0003",
-      "toolName": "read",
-      "result": {
-        "content": [],
-        "details": {
-          "totalLines": 1
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "[a.txt#E3D3]\n1:hi"
         }
+      ],
+      "details": {
+        "totalLines": 1
       },
       "isError": false
     },

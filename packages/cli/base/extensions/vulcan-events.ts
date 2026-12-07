@@ -9,19 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-interface IToolCall {
-  toolName?: unknown;
-  toolCallId?: unknown;
-  input?: unknown;
-}
-
-interface IToolEnd {
-  toolName?: unknown;
-  toolCallId?: unknown;
-  isError?: unknown;
-}
+import { dirname, join, resolve as resolvePath } from 'node:path';
 
 interface IContext {
   cwd: string;
@@ -30,7 +18,7 @@ interface IContext {
 }
 
 interface IHost {
-  on: (event: string, handler: (event: never, context: IContext) => unknown) => unknown;
+  on: (event: string, handler: (event: unknown, context: IContext) => unknown) => unknown;
 }
 
 // One literal, so `agent.hooksFolder` can switch it when sync copies this file (`HooksFolder.rewrite`).
@@ -42,8 +30,12 @@ const waitMs = (): number =>
   /^[1-9][0-9]*$/.test(process.env.VULCAN_EVENTS_WAIT_MS ?? '')
     ? Math.min(Number(process.env.VULCAN_EVENTS_WAIT_MS), WAIT_CAP_MS)
     : WAIT_CAP_MS;
-/** The tools the hook logs something for; a call of any other is not sent. */
-const LOGGED_TOOLS = ['bash', 'write', 'edit'];
+/** The tools the hook logs something for, and the one field of each input it reads (`src/events/event-input.ts`): nothing else of an input is sent, a write's content least of all. */
+const LOGGED_FIELDS = new Map([
+  ['bash', 'command'],
+  ['write', 'path'],
+  ['edit', 'path'],
+]);
 /** A hook process that has not ended by then is killed: a log line is never worth a hung agent. */
 const SPAWN_TIMEOUT_MS = 15_000;
 
@@ -98,9 +90,10 @@ const spawnHook = (opts: { script: string; root: string; record: string }): Prom
         timeout: SPAWN_TIMEOUT_MS,
       });
 
-      child.once('error', () => resolve());
-      child.once('close', () => resolve());
-      child.stdin.once('error', () => resolve());
+      // `on`, not `once`: a ChildProcess can emit `error` again (a failed kill at the timeout), and an event with no listener throws in omp's process.
+      child.on('error', () => resolve());
+      child.on('close', () => resolve());
+      child.stdin.on('error', () => resolve());
       child.stdin.end(opts.record);
       // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is a line not logged; an extension speaks only its protocol
     } catch {
@@ -113,6 +106,7 @@ const recordOf = (opts: {
   fields: Record<string, unknown>;
   context: IContext;
   root: string;
+  cwd?: string;
 }): string => {
   let session: unknown;
 
@@ -128,7 +122,7 @@ const recordOf = (opts: {
   return JSON.stringify({
     ...opts.fields,
     sessionId: typeof session === 'string' ? session : '',
-    cwd: opts.context.cwd,
+    cwd: opts.cwd ?? opts.context.cwd,
     root: opts.root,
     ...(typeof model === 'string' ? { model } : {}),
   });
@@ -136,10 +130,12 @@ const recordOf = (opts: {
 
 export default function vulcanEvents(host: IHost): void {
   const pending = new Set<Promise<void>>();
-  /** The input of each tool call that is running, by its id: omp's `tool_execution_end` carries the result and not the arguments. */
-  const inputs = new Map<string, Record<string, unknown>>();
 
-  const send = (opts: { fields: Record<string, unknown>; context: IContext }): void => {
+  const send = (opts: {
+    fields: Record<string, unknown>;
+    context: IContext;
+    cwd?: string;
+  }): void => {
     const root = rootOf({ cwd: opts.context.cwd });
     const script = join(root, HOOKS_DIRECTORY, 'event.ts');
 
@@ -150,7 +146,7 @@ export default function vulcanEvents(host: IHost): void {
     const run = spawnHook({
       script,
       root,
-      record: recordOf({ fields: opts.fields, context: opts.context, root }),
+      record: recordOf({ fields: opts.fields, context: opts.context, root, cwd: opts.cwd }),
     });
 
     const tracked: Promise<void> = run.finally(() => pending.delete(tracked));
@@ -177,7 +173,7 @@ export default function vulcanEvents(host: IHost): void {
 
   const listen = (opts: {
     name: string;
-    handler: (event: never, context: IContext) => unknown;
+    handler: (event: unknown, context: IContext) => unknown;
   }): void => {
     try {
       host.on(opts.name, opts.handler);
@@ -193,32 +189,35 @@ export default function vulcanEvents(host: IHost): void {
       send({ fields: { event: 'session_start' }, context });
     },
   });
+  // `tool_result` carries the tool name, the input and `isError` (omp 19.0.1): a call that failed is not sent.
   listen({
-    name: 'tool_call',
-    handler: (event: IToolCall) => {
-      if (typeof event.toolCallId === 'string' && isRecord(event.input)) {
-        inputs.set(event.toolCallId, event.input);
-      }
-    },
-  });
-  listen({
-    name: 'tool_execution_end',
-    handler: (event: IToolEnd, context) => {
-      const id = typeof event.toolCallId === 'string' ? event.toolCallId : '';
-      const input = inputs.get(id);
-
-      inputs.delete(id);
-
-      if (
-        event.isError === true ||
-        typeof event.toolName !== 'string' ||
-        !LOGGED_TOOLS.includes(event.toolName) ||
-        input === undefined
-      ) {
+    name: 'tool_result',
+    handler: (event, context) => {
+      if (!isRecord(event) || event.isError === true || typeof event.toolName !== 'string') {
         return;
       }
 
-      send({ fields: { event: 'tool_execution_end', toolName: event.toolName, input }, context });
+      const from = LOGGED_FIELDS.get(event.toolName);
+      const value = isRecord(event.input) && from !== undefined ? event.input[from] : undefined;
+
+      if (from === undefined || typeof value !== 'string' || !isRecord(event.input)) {
+        return;
+      }
+
+      // A `bash` call that names a `cwd` runs there, so a commit in another repository is not this project's: the hook bounds it as for Claude Code.
+      const argument = event.toolName === 'bash' ? event.input.cwd : undefined;
+
+      send({
+        fields: {
+          event: 'tool_result',
+          toolName: event.toolName,
+          input: Object.fromEntries([[from, value]]),
+        },
+        context,
+        ...(typeof argument === 'string' && argument !== ''
+          ? { cwd: resolvePath(context.cwd, argument) }
+          : {}),
+      });
     },
   });
   listen({ name: 'agent_end', handler: () => settle() });

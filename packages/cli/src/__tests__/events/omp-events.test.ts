@@ -1,13 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { AgentTable } from '../../agents/index.ts';
 import { EventActorNames, EventStore } from '../../events/index.ts';
 import { EventInput, WireRecord } from '../../events/event-input.ts';
@@ -19,14 +12,17 @@ afterAll(removeProjects);
 const PACKAGE_ROOT = join(import.meta.dir, '../../..');
 const SESSION = fixture.context.sessionId;
 const ACTOR = `omp:${SESSION.slice(0, 8)}`;
+const isRecordValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
 const MANIFEST = JSON.stringify({ project: { key: 'ACME' }, events: { log: true } });
 
-type THandler = (event: never, context: never) => unknown;
 interface IContext {
   cwd: string;
   sessionManager: { getSessionId: () => string };
   model: { id: string };
 }
+
+type THandler = (event: unknown, context: IContext) => unknown;
 
 /** The handlers the extension registers on a host, by omp's event name. */
 const handlersOf = (): Map<string, THandler> => {
@@ -49,10 +45,7 @@ const fire = async (opts: {
   event: unknown;
   cwd: string;
 }): Promise<void> => {
-  // The handlers are typed for omp's own event types, which this test does not have.
-  const handler = opts.handlers.get(opts.name) as (event: unknown, context: unknown) => unknown;
-
-  await handler(opts.event, contextOf(opts.cwd));
+  await opts.handlers.get(opts.name)?.(opts.event, contextOf(opts.cwd));
 };
 
 /** A project with the package installed and the event log on. */
@@ -69,7 +62,9 @@ const installedProject = (): string => {
 };
 
 /** A project whose installed `event.ts` is a script that appends a line to `count.log` and then runs `body`; `bun` is the real one. */
-const countingProject = (opts: { body?: string } = {}): { root: string; count: () => number } => {
+const countingProject = (
+  opts: { body?: string } = {},
+): { root: string; count: () => number; records: () => Record<string, unknown>[] } => {
   const root = createProject({
     files: { 'package.json': '{}', '.agents/local/vulcan.manifest.json': MANIFEST },
   });
@@ -79,13 +74,20 @@ const countingProject = (opts: { body?: string } = {}): { root: string; count: (
   mkdirSync(hooks, { recursive: true });
   writeFileSync(
     join(hooks, 'event.ts'),
-    `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, 'x\\n');\nawait Bun.stdin.text();\n${opts.body ?? ''}\n`,
+    `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, 'x\\n');\nappendFileSync(${JSON.stringify(`${log}.stdin`)}, (await Bun.stdin.text()) + '\\n');\n${opts.body ?? ''}\n`,
   );
 
   return {
     root,
     count: () =>
       existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0,
+    records: () =>
+      existsSync(`${log}.stdin`)
+        ? readFileSync(`${log}.stdin`, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => JSON.parse(line))
+        : [],
   };
 };
 
@@ -135,9 +137,9 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
     ['write', { path: 'b.txt', content: 'secret' }, 'Write', { filePath: 'b.txt' }],
     ['edit', { path: 'a.txt', edits: ['secret'] }, 'Edit', { filePath: 'a.txt' }],
   ])(
-    'tool_execution_end of %s is a PostToolUse of %s; no content or body is carried',
+    'tool_result of %s is a PostToolUse of %s; no content or body is carried',
     (toolName, input, tool, wired) => {
-      const parsed = parse({ ...base, event: 'tool_execution_end', toolName, input });
+      const parsed = parse({ ...base, event: 'tool_result', toolName, input });
 
       expect(parsed?.input).toEqual(
         WireRecord.of({
@@ -157,7 +159,7 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
       (name) => !['bash', 'write', 'edit'].includes(name),
     )) {
       expect(
-        parse({ ...base, event: 'tool_execution_end', toolName, input: {} })?.input,
+        parse({ ...base, event: 'tool_result', toolName, input: {} })?.input,
         toolName,
       ).toBeUndefined();
     }
@@ -181,8 +183,7 @@ describe('the omp events extension', () => {
     EventStore.open({ root }).close();
 
     await fire({ handlers, name: 'session_start', event: events.sessionStart, cwd: root });
-    await fire({ handlers, name: 'tool_call', event: events.bashCall, cwd: root });
-    await fire({ handlers, name: 'tool_execution_end', event: events.bashEnd, cwd: root });
+    await fire({ handlers, name: 'tool_result', event: events.bashResult, cwd: root });
     await fire({ handlers, name: 'agent_end', event: events.agentEnd, cwd: root });
 
     const lines = EventStore.readAll({ root }).events;
@@ -198,26 +199,89 @@ describe('the omp events extension', () => {
     const { events } = fixture;
 
     await fire({ handlers, name: 'session_start', event: events.sessionStart, cwd: root });
-    await fire({ handlers, name: 'tool_call', event: events.writeCall, cwd: root });
-    await fire({ handlers, name: 'tool_execution_end', event: events.writeEnd, cwd: root });
-    await fire({ handlers, name: 'tool_call', event: events.readCall, cwd: root });
-    await fire({ handlers, name: 'tool_execution_end', event: events.readEnd, cwd: root });
-    await fire({ handlers, name: 'tool_call', event: events.bashCall, cwd: root });
+    await fire({ handlers, name: 'tool_result', event: events.writeResult, cwd: root });
+    await fire({ handlers, name: 'tool_result', event: events.readResult, cwd: root });
+    await fire({ handlers, name: 'tool_result', event: events.bashResult, cwd: root });
     await fire({
       handlers,
-      name: 'tool_execution_end',
-      event: { ...events.bashEnd, isError: true },
+      name: 'tool_result',
+      event: { ...events.bashResult, isError: true },
       cwd: root,
     });
     await fire({
       handlers,
-      name: 'tool_execution_end',
-      event: { ...events.bashEnd, toolCallId: 'unknown' },
+      name: 'tool_result',
+      event: { ...events.bashResult, input: undefined },
       cwd: root,
     });
+    await fire({ handlers, name: 'tool_result', event: 'not a record', cwd: root });
     await fire({ handlers, name: 'agent_end', event: events.agentEnd, cwd: root });
 
-    expect(count()).toBe(2);
+    expect(count()).toBe(3);
+  });
+
+  test('the hook gets the command or the path and nothing else of the input: never the content of a write', async () => {
+    const { root, records } = countingProject();
+    const handlers = handlersOf();
+
+    await fire({ handlers, name: 'tool_result', event: fixture.events.writeResult, cwd: root });
+    await fire({ handlers, name: 'agent_end', event: fixture.events.agentEnd, cwd: root });
+
+    const [record] = records();
+
+    expect(record?.input).toEqual({ path: 'b.txt' });
+    expect(JSON.stringify(records())).not.toContain('hello');
+  });
+
+  test('a bash call that names a cwd is recorded in that folder, resolved against the session folder', async () => {
+    const { root, records } = countingProject();
+    const handlers = handlersOf();
+
+    await fire({
+      handlers,
+      name: 'tool_result',
+      event: { ...fixture.events.bashResult, input: { command: 'git commit -m x', cwd: '../dep' } },
+      cwd: root,
+    });
+    await fire({ handlers, name: 'tool_result', event: fixture.events.bashResult, cwd: root });
+    await fire({ handlers, name: 'agent_end', event: fixture.events.agentEnd, cwd: root });
+
+    const commandOf = (record: Record<string, unknown>): unknown =>
+      isRecordValue(record.input) ? record.input.command : undefined;
+    const named = records().find((record) => commandOf(record) === 'git commit -m x');
+    const plain = records().find((record) => commandOf(record) !== 'git commit -m x');
+
+    expect(named).toMatchObject({
+      cwd: resolve(root, '../dep'),
+      root,
+      input: { command: 'git commit -m x' },
+    });
+    expect(plain).toMatchObject({ cwd: root, root });
+  });
+
+  test('a record with the bash cwd of another folder is mapped with that cwd, and the hook bounds it', () => {
+    const parsed = EventInput.parse({
+      agent: 'omp',
+      text: JSON.stringify({
+        event: 'tool_result',
+        toolName: 'bash',
+        input: { command: 'git commit -m x' },
+        sessionId: SESSION,
+        cwd: '/work/dep',
+        root: '/work/project',
+      }),
+      hookCwd: '/hook',
+    });
+
+    expect(parsed?.input).toEqual(
+      WireRecord.of({
+        hookEventName: 'PostToolUse',
+        sessionId: SESSION,
+        cwd: '/work/dep',
+        toolName: 'Bash',
+        toolInput: { command: 'git commit -m x' },
+      }),
+    );
   });
 
   test('agent_end waits for the spawns it started', async () => {
@@ -234,6 +298,29 @@ describe('the omp events extension', () => {
       true,
     );
   });
+
+  test('a VULCAN_EVENTS_WAIT_MS above five seconds does not lengthen the wait', async () => {
+    const { root } = countingProject({ body: 'await Bun.sleep(60000);' });
+    const handlers = handlersOf();
+
+    await withEnv({
+      env: { VULCAN_EVENTS_WAIT_MS: '600000' },
+      run: async () => {
+        await fire({
+          handlers,
+          name: 'session_start',
+          event: fixture.events.sessionStart,
+          cwd: root,
+        });
+
+        const started = Date.now();
+
+        await fire({ handlers, name: 'agent_end', event: fixture.events.agentEnd, cwd: root });
+
+        expect(Date.now() - started).toBeLessThan(8000);
+      },
+    });
+  }, 20_000);
 
   test('the wait at agent_end is capped: a spawn that hangs does not hold the agent', async () => {
     const { root } = countingProject({ body: 'await Bun.sleep(60000);' });
@@ -296,8 +383,8 @@ describe('the omp events extension', () => {
     writeFileSync(
       script,
       `import vulcanEvents from ${JSON.stringify(extension)};
-const handlers = new Map<string, (event: unknown, context: unknown) => unknown>();
-vulcanEvents({ on: (name, handler) => handlers.set(name, handler as never) });
+const handlers = new Map<string, (event: unknown, context: { cwd: string }) => unknown>();
+vulcanEvents({ on: (name, handler) => handlers.set(name, handler) });
 const context = { cwd: ${JSON.stringify(root)}, sessionManager: { getSessionId: () => ${JSON.stringify(SESSION)} }, model: { id: 'm' } };
 await handlers.get('session_start')?.({ type: 'session_start' }, context);
 await handlers.get('agent_end')?.({ type: 'agent_end' }, context);
@@ -339,6 +426,5 @@ describe('sync writes the events extension for omp', () => {
     const text = readFileSync(join(PACKAGE_ROOT, 'base/extensions/vulcan-events.ts'), 'utf8');
 
     expect(text.startsWith('// Written by `vulcan project sync`')).toBe(true);
-    chmodSync(join(PACKAGE_ROOT, 'base/extensions/vulcan-events.ts'), 0o644);
   });
 });
