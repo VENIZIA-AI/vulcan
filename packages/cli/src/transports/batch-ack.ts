@@ -103,25 +103,36 @@ export class BatchAck {
       };
     }
 
+    const refused = (Array.isArray(body['rejected']) ? body['rejected'] : []).flatMap((one) =>
+      RecordValue.isRecord(one) && typeof one['seq'] === 'number'
+        ? [{ seq: one['seq'], reason: BatchAck.reasonOf({ value: one['reason'] }) }]
+        : [],
+    );
+
+    return BatchAck.sent({ batch, refused });
+  }
+
+  /** A batch the destination took, with the events it refused for good. */
+  static sent(opts: {
+    batch: IShipBatch;
+    refused: { seq: number; reason: TShipDeadReason }[];
+  }): TShipOutcome {
+    const { batch } = opts;
     const bySeq = new Map(batch.rows.map((row) => [row.seq, row]));
-    const refused = Array.isArray(body['rejected']) ? body['rejected'] : [];
     const dead = [...batch.dead];
     let scope: string | undefined;
 
-    for (const one of refused) {
-      const row =
-        RecordValue.isRecord(one) && typeof one['seq'] === 'number'
-          ? bySeq.get(one['seq'])
-          : undefined;
+    for (const { seq, reason } of opts.refused) {
+      const row = bySeq.get(seq);
 
-      if (row !== undefined && RecordValue.isRecord(one)) {
-        const reason = BatchAck.reasonOf({ value: one['reason'] });
+      if (row === undefined) {
+        continue;
+      }
 
-        dead.push({ row, reason });
+      dead.push({ row, reason });
 
-        if (reason === ShipDeadReasons.SCOPE) {
-          scope = `the server refused events of this project by scope: check that the token may write the key of this project (${dead.length} so far)`;
-        }
+      if (reason === ShipDeadReasons.SCOPE) {
+        scope = `the server refused events of this project by scope: check that the token may write the key of this project (${dead.length} so far)`;
       }
     }
 

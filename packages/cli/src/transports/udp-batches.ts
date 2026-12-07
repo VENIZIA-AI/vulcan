@@ -93,6 +93,20 @@ export class UdpBatches {
     return this.counted.size === this.units.length;
   }
 
+  get countedTotal(): number {
+    return this.counted.size;
+  }
+
+  /** Gives a long event up: no part of it goes out for the first time again. */
+  abandon(opts: { seq: number }): void {
+    const later = this.units
+      .slice(this.issued)
+      .filter((unit) => !('part' in unit && unit.part.seq === opts.seq));
+
+    this.refused.set(opts.seq, ShipRejectReasons.FRAGMENT_LOST);
+    this.units.splice(this.issued, this.units.length - this.issued, ...later);
+  }
+
   /** The first number a later send over the same session may use; read it once `isDone`, a new round takes more. */
   get next(): number {
     return this.first + this.units.length;

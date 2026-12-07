@@ -78,6 +78,8 @@ export class ShipDeadReasons extends ConstClass {
   static readonly BAD_EVENT = 'bad_event';
   static readonly SCOPE = 'scope';
   static readonly TOO_BIG = 'too_big';
+  /** A long event over udp whose parts the server dropped, round after round. */
+  static readonly FRAGMENT_LOST = 'fragment_lost';
 }
 
 /** What a fenced write of a shipper came to. */
@@ -186,6 +188,28 @@ export class UdpConstants {
   static readonly AUTH_MIN_DATAGRAM_BYTES = 128;
   /** A counter at or above this is dropped: a key is retired before it. */
   static readonly COUNTER_LIMIT = 2 ** 32;
+  /** The waits of a client; a test gives shorter ones. */
+  static readonly TIMERS = {
+    /** HELLO0 or HELLO is sent again after this, then after twice and four times as long. */
+    helloMs: 1000,
+    handshakeMs: 10_000,
+    authMs: 250,
+    authTries: 8,
+    /** The first wait for an ack; it doubles to the cap while none comes. */
+    retransmitMs: 500,
+    retransmitCapMs: 5000,
+    /** This many waits in a row with no ack start a new session. */
+    missed: 3,
+    /** A session that counts no batch for this long is given up, whatever it answers. */
+    stallMs: 60_000,
+  };
+
+  /** A long event the server dropped this many times is a dead letter. */
+  static readonly LOST_ROUNDS = 5;
+  /** Handshakes in a row with replies the pinned key did not verify before the owner is told. */
+  static readonly PIN_FAILURES = 5;
+  /** How far behind the highest counter a datagram may still come. */
+  static readonly REPLAY_WINDOW = 1024;
   /** The slice of a line one part carries; its base64 fits a datagram with the longest envelope. */
   static readonly PART_BYTES = 704;
   /** Enough for the longest line the event table takes (64 KiB). */

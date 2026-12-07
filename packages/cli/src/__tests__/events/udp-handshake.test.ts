@@ -237,6 +237,21 @@ describe('the handshake of the client', () => {
 });
 
 describe('a session', () => {
+  test('it opens a counter once, and a forged datagram moves nothing', () => {
+    const { session, keys } = connected();
+    const body = Buffer.from([3, 0x7b, 0x7d]);
+    const at = (counter: number): Buffer => serverSeal({ keys, counter, plaintext: body });
+    const forged = at(1_000_000);
+
+    forged[forged.length - 1] = (forged.at(-1) ?? 0) ^ 1;
+
+    expect(session.open({ datagram: at(7) })?.counter).toBe(7);
+    expect(session.open({ datagram: at(7) })).toBeUndefined();
+    expect(session.open({ datagram: forged })).toBeUndefined();
+    // Still within the window: the forged one did not move it.
+    expect(session.open({ datagram: at(6) })?.counter).toBe(6);
+  });
+
   const plaintext = Buffer.from([2, 0x7b, 0x7d]);
 
   const sealed = (session: UdpSession): Buffer => {

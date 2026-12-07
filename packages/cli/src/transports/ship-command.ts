@@ -72,13 +72,6 @@ export class ShipCommand {
       });
     }
 
-    if (entry.type !== TransportTypes.HTTP && entry.type !== TransportTypes.TCP) {
-      return ShipCommand.fail({
-        text: `transport ${name} is ${entry.type}: this release ships to a parent, an http or a tcp server`,
-        code: ExitCodes.FAILURE,
-      });
-    }
-
     // Loaded here only: the config loader it needs must stay out of every other `vulcan event` command.
     const { TransportSenders } = await import('./senders.ts');
 

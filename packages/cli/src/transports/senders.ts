@@ -8,6 +8,7 @@ import { ActiveTransports } from './active.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { HttpSender } from './http-sender.ts';
 import { TcpSender } from './tcp-sender.ts';
+import { UdpSender } from './udp-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportResolver } from './resolver.ts';
@@ -33,7 +34,7 @@ class RefusingSender implements IShipSender {
   }
 }
 
-/** Builds the sender of an http or tcp entry from the tracked config and this machine's profile. Only a shipper process loads this. */
+/** Builds the sender of an http, tcp or udp entry from the tracked config and this machine's profile. Only a shipper process loads this. */
 export class TransportSenders {
   /** Every entry as the full config and the profile resolve it; none when the config cannot be read. */
   static async entries(opts: { root: string }): Promise<IResolvedTransport[]> {
@@ -60,7 +61,7 @@ export class TransportSenders {
   }
 
   /**
-   * The sender of the http or tcp entry `name` for a shipper process. One that cannot be built is a sender that only says why, so the
+   * The sender of the http, tcp or udp entry `name` for a shipper process. One that cannot be built is a sender that only says why, so the
    * name halts with one note instead of a new process failing at every hook.
    */
   static async build(opts: {
@@ -100,9 +101,59 @@ export class TransportSenders {
       return refuse('the config changed since the last sync: run vulcan project sync');
     }
 
-    const built = TransportSenders.stream({ root, db, entry, origin: opts.origin });
+    const built =
+      entry.tracked.type === TransportTypes.UDP
+        ? TransportSenders.datagram({ root, db, entry, origin: opts.origin })
+        : TransportSenders.stream({ root, db, entry, origin: opts.origin });
 
-    return built === undefined ? refuse('it is not an http or tcp entry') : { ...built, entry };
+    return built === undefined
+      ? refuse('it is not an http, tcp or udp entry')
+      : { ...built, entry };
+  }
+
+  /** The sender of a udp entry: the token and the pinned server key of the profile, the rest from the config. */
+  static datagram(opts: {
+    root: string;
+    db: Database;
+    entry: IResolvedTransport;
+    origin: string;
+  }): IBuiltSender | undefined {
+    const { entry } = opts;
+    const { tracked, local } = entry;
+
+    if (
+      !tracked.use ||
+      tracked.type !== TransportTypes.UDP ||
+      !local?.use ||
+      !('serverKey' in local)
+    ) {
+      return undefined;
+    }
+
+    const batch = { events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES };
+    const fingerprint = HaltFingerprint.of({ root: opts.root, db: opts.db, name: entry.name });
+    const found = TransportSecrets.read({ root: opts.root, ref: local.token });
+
+    if ('problem' in found) {
+      return {
+        sender: new RefusingSender(`the token cannot be used: ${found.problem}`),
+        batch,
+        fingerprint,
+      };
+    }
+
+    const sender = new UdpSender({
+      host: tracked.host,
+      port: tracked.port,
+      family: tracked.family,
+      window: tracked.window,
+      rotate: tracked.rotate,
+      origin: opts.origin,
+      token: found.text,
+      serverKey: local.serverKey,
+    });
+
+    return { sender, batch, fingerprint };
   }
 
   /**
