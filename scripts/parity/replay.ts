@@ -438,16 +438,11 @@ class OmpReplay {
           };
 
           await fire('session_start', { type: 'session_start' });
-          await fire('tool_call', {
-            type: 'tool_call',
+          await fire('tool_result', {
+            type: 'tool_result',
             toolName: 'bash',
             toolCallId: 't1',
             input: { command: 'git commit --allow-empty -m "parity omp"' },
-          });
-          await fire('tool_execution_end', {
-            type: 'tool_execution_end',
-            toolName: 'bash',
-            toolCallId: 't1',
             isError: false,
           });
           await fire('agent_end', { type: 'agent_end' });
