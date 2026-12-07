@@ -214,6 +214,16 @@ event: the agent event log
       of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a repository
       other than --repo, a Claude Code session, an event log that is off, or when no flow is found.
       Prints nothing and exits 0 always.
+  vulcan event ship <name> [--resume | --forget | --backfill <time>]
+      Run the shipper of one transport of board.events.transports: it sends the events past that
+      name's cursor to its destination and leaves when it has been idle for a minute. sync and the
+      event hooks start it; run it by hand to see why a transport is behind. --resume clears a halt
+      and the wait and starts it; --backfill sends the events from that time again; --forget deletes
+      the cursor, lock and dead letters of a name that is not active. Exit 0 when idle or done, 1
+      when halted or another shipper holds the lock, 2 on an unknown name or bad input.
+  vulcan event ship --wake
+      Look at every active transport of this project and start the shippers that have rows to send;
+      a child project runs it in its parent after a relay.
 
 board: the page made from the log
 

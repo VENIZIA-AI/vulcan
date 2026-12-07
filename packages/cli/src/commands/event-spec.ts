@@ -50,6 +50,16 @@ export class EventCommandSpec {
         args: '--repo <folder> --sha <sha> --branch <name>',
         text: 'Run by the git post-commit hook that sync writes with board.events.postCommit.use on: log the commit just made, on the flow of its branch, else the only flow that is doing, from a commit of your own shell. Logs nothing for an amend, a rebase, a sha already logged, a repository other than --repo, a Claude Code session, an event log that is off, or when no flow is found. Prints nothing and exits 0 always.',
       },
+      {
+        command: 'event ship',
+        args: '<name> [--resume | --forget | --backfill <time>]',
+        text: "Run the shipper of one transport of board.events.transports: it sends the events past that name's cursor to its destination and leaves when it has been idle for a minute. sync and the event hooks start it; run it by hand to see why a transport is behind. --resume clears a halt and the wait and starts it; --backfill sends the events from that time again; --forget deletes the cursor, lock and dead letters of a name that is not active. Exit 0 when idle or done, 1 when halted or another shipper holds the lock, 2 on an unknown name or bad input.",
+      },
+      {
+        command: 'event ship',
+        args: '--wake',
+        text: 'Look at every active transport of this project and start the shippers that have rows to send; a child project runs it in its parent after a relay.',
+      },
     ],
     // Removed flags the command still reads, to say what replaces them.
     ignored: {
@@ -58,6 +68,9 @@ export class EventCommandSpec {
     },
     flags: {
       [EventFlags.JSON]: 'tail and show: print as JSON',
+      [EventFlags.WAKE]: 'ship only: start the shippers that have rows to send',
+      [EventFlags.RESUME]: 'ship only: clear a halt and the wait, then start the shipper',
+      [EventFlags.FORGET]: 'ship only: delete the cursor of a name that is not active',
       [EventFlags.TOP]: 'set only: put the flow first in the work order',
       [EventFlags.END]: 'set only: put the flow last in the work order',
     },
@@ -85,6 +98,7 @@ export class EventCommandSpec {
       [EventFlags.NEXT]: 'Flow only: the next step and who does it',
       [EventFlags.ACTOR]: 'Who wrote the event; else VULCAN_ACTOR or the session name',
       [EventFlags.DIR]: 'Gone: exits 2; the event log is the database .agents/local/vulz.db',
+      [EventFlags.BACKFILL]: 'ship only: send the events at or after this time again',
       [EventFlags.SINCE]: 'tail only: print events at or after this time; default 24 hours',
     },
     positionals: 3,

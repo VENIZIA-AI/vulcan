@@ -66,6 +66,7 @@ export class CommandScopes {
       command: VulcanCommands.EVENT,
       prefix: ['commit-hook'],
     },
+    { scope: 'event', action: 'ship', command: VulcanCommands.EVENT, prefix: ['ship'] },
     { scope: 'board', action: 'show', command: VulcanCommands.BOARD },
     { scope: 'board', action: 'serve', command: VulcanCommands.BOARD, prefix: ['serve'] },
     { scope: 'page', action: 'new', command: VulcanCommands.VISUALIZE },

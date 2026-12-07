@@ -106,6 +106,22 @@ export class TransportChecks {
     });
   }
 
+  /** Whether the database at `file` holds the mark a child of that origin leaves when it relays into it. */
+  private static hasChild(opts: { file: string; origin: string }): boolean {
+    return Fallback.of({
+      read: () => {
+        const db = new Database(opts.file, { readonly: true });
+
+        try {
+          return db.query('SELECT 1 FROM meta WHERE key = ?').get(`child:${opts.origin}`) !== null;
+        } finally {
+          db.close();
+        }
+      },
+      orElse: false,
+    });
+  }
+
   /**
    * A parent's path: a regular file named `vulz.db`, which is not this project's own database (the same file by device and inode,
    * so a hard link counts, or the same `meta.origin`), and which no earlier active parent reaches. A parent that does not exist yet is
@@ -166,6 +182,15 @@ export class TransportChecks {
           entry.name,
           "the path is this project's own database: an event cannot be shipped to itself",
         );
+      }
+
+      if (origin !== undefined && TransportChecks.hasChild({ file: ownFile, origin })) {
+        problems.push({
+          level: TransportLevels.WARNING,
+          name: entry.name,
+          message:
+            'that project also ships its events here, so each event goes back and forth once (the duplicate is ignored): remove one of the two parent entries',
+        });
       }
 
       const first = seen.get(id);

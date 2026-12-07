@@ -260,9 +260,11 @@ describe('the hook stays light', () => {
       'transports/constants.ts',
       'transports/cursors.ts',
       'transports/hosts.ts',
+      'transports/spawner.ts',
     ]);
     expect([...packages].sort()).toEqual([
       'bun:sqlite',
+      'node:child_process',
       'node:fs',
       'node:module',
       'node:os',

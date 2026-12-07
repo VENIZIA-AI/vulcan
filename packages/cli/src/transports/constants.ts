@@ -40,6 +40,49 @@ export class TransportLimits {
   static readonly PARENT_DB = 'vulz.db';
 }
 
+/** The timers of a shipper: a lock is alive for `STALE_MS` after its last beat, and a shipper beats every `HEARTBEAT_MS`. */
+export class ShipperConstants {
+  static readonly HEARTBEAT_MS = 5000;
+  static readonly STALE_MS = 15_000;
+  /** A shipper with nothing to send leaves after this long. */
+  static readonly IDLE_MS = 60_000;
+  /** How often a shipper with nothing to send looks at the log again. */
+  static readonly POLL_MS = 500;
+  static readonly BACKOFF_CAP_MS = 300_000;
+  /** The wait for a lock on a parent's database: the writer of that project holds it for milliseconds. */
+  static readonly PARENT_BUSY_MS = 250;
+  /** The parent's shippers are woken at most this often by one child. */
+  static readonly WAKE_EVERY_MS = 5000;
+}
+
+/** Why a row is in `ship_dead`: a server or a parent refused that one event for good. */
+export class ShipDeadReasons extends ConstClass {
+  static readonly BAD_EVENT = 'bad_event';
+  static readonly SCOPE = 'scope';
+  static readonly TOO_BIG = 'too_big';
+}
+
+/** What a fenced write of a shipper came to. */
+export class ShipWriteResults extends ConstClass {
+  static readonly DONE = 'done';
+  /** The lock is no longer this shipper's. */
+  static readonly LOST = 'lost';
+  /** The destination of the cursor changed under this shipper. */
+  static readonly MOVED = 'moved';
+}
+
+/** What one try to send a batch came to. */
+export class ShipOutcomeKinds extends ConstClass {
+  /** Taken: the cursor moves to `ackedSeq`, and every `dead` row is written to `ship_dead`. */
+  static readonly SENT = 'sent';
+  /** Not taken, try the same batch again later. */
+  static readonly RETRY = 'retry';
+  /** The batch is refused as it is (400, 413): send half of it, and at one event dead-letter that event. */
+  static readonly SPLIT = 'split';
+  /** The destination refuses this shipper until the owner acts (401, 403, a pin failure): stop, and say so once. */
+  static readonly HALT = 'halt';
+}
+
 /** How loud a finding about the transports is. */
 export class TransportLevels extends ConstClass {
   /** Fails the doctor. */
