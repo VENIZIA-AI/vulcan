@@ -7,6 +7,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { ActiveTransports } from './active.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { HttpSender } from './http-sender.ts';
+import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportResolver } from './resolver.ts';
 import type { IResolvedTransport } from './resolver.ts';
@@ -18,6 +19,8 @@ export interface IBuiltSender {
   sender: IShipSender;
   batch: { events: number; bytes: number };
   fingerprint: string;
+  /** The entry it was built from, when it passed every check. */
+  entry?: IResolvedTransport;
 }
 
 /** A sender that only says why the entry cannot send: a halt, so the owner sees it once and fixes it. */
@@ -31,24 +34,28 @@ class RefusingSender implements IShipSender {
 
 /** Builds the sender of an http entry from the tracked config and this machine's profile. Only a shipper process loads this. */
 export class TransportSenders {
-  /** The entry of `name` as the full config and the profile resolve it, or `undefined` when it is not active. */
-  static async resolve(opts: {
-    root: string;
-    name: string;
-  }): Promise<IResolvedTransport | undefined> {
+  /** Every entry as the full config and the profile resolve it; none when the config cannot be read. */
+  static async entries(opts: { root: string }): Promise<IResolvedTransport[]> {
     const loaded = await ConfigLoader.load({ root: opts.root });
 
     if (!loaded.ok) {
-      return undefined;
+      return [];
     }
 
     const read = OwnerProfile.read({ root: opts.root });
     const local: unknown = read.ok ? read.profile?.board?.events?.transports : undefined;
 
-    return TransportResolver.resolve({
-      tracked: loaded.config.events.transports,
-      local,
-    }).entries.find((entry) => entry.name === opts.name && entry.isActive);
+    return TransportResolver.resolve({ tracked: loaded.config.events.transports, local }).entries;
+  }
+
+  /** The entry of `name`, or `undefined` when it is not active. */
+  static async resolve(opts: {
+    root: string;
+    name: string;
+  }): Promise<IResolvedTransport | undefined> {
+    const entries = await TransportSenders.entries(opts);
+
+    return entries.find((entry) => entry.name === opts.name && entry.isActive);
   }
 
   /**
@@ -96,10 +103,9 @@ export class TransportSenders {
       return refuse('the config changed since the last sync: run vulcan project sync');
     }
 
-    return (
-      TransportSenders.http({ root, db, entry, origin: opts.origin }) ??
-      refuse('it is not an http entry')
-    );
+    const built = TransportSenders.http({ root, db, entry, origin: opts.origin });
+
+    return built === undefined ? refuse('it is not an http entry') : { ...built, entry };
   }
 
   private static isCertificate(opts: { text: string }): boolean {
@@ -121,6 +127,8 @@ export class TransportSenders {
     db: Database;
     entry: IResolvedTransport;
     origin: string;
+    /** A test replaces the network. */
+    fetcher?: IHttpSenderOptions['fetcher'];
   }): IBuiltSender | undefined {
     const { entry } = opts;
     const { tracked, local } = entry;
@@ -210,6 +218,7 @@ export class TransportSenders {
         url: tracked.url,
         origin: opts.origin,
         timeoutMs: tracked.timeoutMs,
+        ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),
         ...(token === undefined ? {} : { token }),
         tls: {
           ...(ca === undefined ? {} : { ca }),

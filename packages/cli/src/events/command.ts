@@ -18,10 +18,10 @@ import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowItems } from './flow-items.ts';
 import { FlowOrder } from './flow-order.ts';
+import { FlowPlacement } from './flow-placement.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { FlowSet } from './flow-set.ts';
 import { FlowShow } from './flow-show.ts';
-import { ProjectKey } from './project-key.ts';
 import { EventLog } from './log.ts';
 import { EventStore } from './store.ts';
 import { VulzLogger } from './vulz-logger.ts';
@@ -333,7 +333,11 @@ export class EventCommand {
     return ExitCodes.OK;
   }
 
-  private static add(opts: { cwd: string; values: TFlagValues; lists: IListFlag[] }): number {
+  private static async add(opts: {
+    cwd: string;
+    values: TFlagValues;
+    lists: IListFlag[];
+  }): Promise<number> {
     const { values } = opts;
     const type = values[EventFlags.TYPE];
     const isFlow = type === EventTypes.FLOW;
@@ -432,7 +436,7 @@ export class EventCommand {
     const known = EventStore.readAll({ root }).events;
     // A flow line with no `--flow` is a new flow, whatever the branch: the branch id only places the other lines of a flow.
     const named = flow ?? (isFlow ? undefined : EventFlow.fromBranch({ cwd: opts.cwd }));
-    const placed = EventCommand.flowOf({
+    const placed = await FlowPlacement.of({
       flow: named,
       known,
       key,
@@ -501,57 +505,6 @@ export class EventCommand {
     }
 
     return written;
-  }
-
-  /**
-   * The flow a line belongs to. A flow named with `--flow` must exist (an id is never made up by hand). A flow line that
-   * names none starts a new flow with the next number; any other line without `--flow` goes to the flow its branch names,
-   * when that exists. The exit code comes back when the line cannot be written.
-   */
-  private static flowOf(opts: {
-    flow: string | undefined;
-    known: IEvent[];
-    key: string | undefined;
-    isFlow: boolean;
-    root: string;
-    explicit: boolean;
-  }): { ok: true; flowId: string | undefined } | { ok: false; code: number } {
-    const { flow, known, key } = opts;
-
-    if (flow !== undefined && FlowId.exists({ events: known, id: flow, key })) {
-      return { ok: true, flowId: flow };
-    }
-
-    if (flow !== undefined && opts.explicit) {
-      const recent = FlowId.recent({ events: known, key, count: EventConstants.FLOW_RECENT_COUNT });
-
-      process.stderr.write(
-        `event: no flow ${flow} in the log. ${recent.length === 0 ? 'The log has no flow yet' : `Recent flows: ${recent.join(', ')}`}. Make a new flow with: ${ProjectLayout.VULCAN_COMMAND} flow add ${EventFlags.TITLE} '<what this work is>'\n`,
-      );
-
-      return { ok: false, code: ExitCodes.USAGE };
-    }
-
-    if (!opts.isFlow) {
-      // The branch names a flow the log does not have: the line is kept, under no flow, and the writer is told.
-      if (flow !== undefined) {
-        process.stderr.write(
-          `event: the branch names ${flow}, which has no line in the log: this line carries no flow\n  make one: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>', or name a flow with ${EventFlags.FLOW} <id>\n`,
-        );
-      }
-
-      return { ok: true, flowId: undefined };
-    }
-
-    if (key === undefined) {
-      process.stderr.write(
-        `event: the project has no key for its flows: set project.key in the config (${ProjectKey.MESSAGE}) and run vulcan project sync\n`,
-      );
-
-      return { ok: false, code: ExitCodes.USAGE };
-    }
-
-    return { ok: true, flowId: FlowId.next({ root: opts.root, key }) };
   }
 
   private static tail(opts: { cwd: string; values: TFlagValues; json: boolean }): number {

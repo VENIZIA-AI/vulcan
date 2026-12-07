@@ -70,14 +70,20 @@ export class AliasStore {
       .filter((event) => opts.project === undefined || event.project === opts.project);
   }
 
-  /** A flow with no number yet, `VULZ-<key>-T<8 of A-Z2-7>`: for a project whose numbers a server gives, while it does not answer. */
-  static temp(opts: { db: Database; project: string }): string {
-    const now = new Date().toISOString();
+  /** A temporary id, `VULZ-<key>-T<8 of A-Z2-7>`, not yet written anywhere. */
+  static tempId(opts: { project: string }): string {
     // 32 characters, so the low five bits of a random byte pick one without a bias.
     const letters = [...crypto.getRandomValues(new Uint8Array(8))]
       .map((byte) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[byte & 31])
       .join('');
-    const id = `${EventConstants.FLOW_PREFIX}-${opts.project}-T${letters}`;
+
+    return `${EventConstants.FLOW_PREFIX}-${opts.project}-T${letters}`;
+  }
+
+  /** A flow with no number yet, for a project whose numbers a server gives, while it does not answer. */
+  static temp(opts: { db: Database; project: string; id?: string }): string {
+    const now = new Date().toISOString();
+    const id = opts.id ?? AliasStore.tempId(opts);
 
     opts.db
       .transaction(() => {
@@ -131,31 +137,14 @@ export class AliasStore {
             return known.flowId === to ? AliasOutcomes.KNOWN : AliasOutcomes.TAKEN;
           }
 
-          const used = opts.db
-            .query<{ one: number }, [string, string, number]>(
-              'SELECT 1 AS one FROM flow WHERE id = ?1 OR (project = ?2 AND num = ?3) UNION ALL SELECT 1 FROM event WHERE flow_id = ?1 LIMIT 1',
-            )
-            .get(to, project, number);
-
           const claim = AliasStore.claimOf({ db: opts.db, project, number });
 
           // A claim without a row is a number an older release gave out.
-          if (used !== null || existsSync(claim)) {
+          if (AliasStore.isUsed({ db: opts.db, project, id: to, number }) || existsSync(claim)) {
             return AliasOutcomes.TAKEN;
           }
 
-          opts.db
-            .query(
-              'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
-            )
-            .run(project, project, now);
-          // A counter that is not there yet is left to be seeded with what older releases gave out; the flow row holds this number.
-          opts.db
-            .query('UPDATE flow_counter SET next = max(next, ?) WHERE project = ?')
-            .run(number + 1, project);
-          opts.db
-            .query('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
-            .run(to, project, number, now);
+          AliasStore.add({ db: opts.db, project, id: to, number, now });
           opts.db.query('UPDATE flow_alias SET flow_id = ? WHERE flow_id = ?').run(to, from);
           opts.db
             .query('INSERT INTO flow_alias (alias, flow_id, created) VALUES (?, ?, ?)')
@@ -182,6 +171,92 @@ export class AliasStore {
     } finally {
       opts.db.run('PRAGMA synchronous = NORMAL');
     }
+  }
+
+  /** Writes the flow of a number a server gave; `false` when that number is already a flow here (nothing changes). */
+  static take(opts: { db: Database; project: string; id: string }): boolean {
+    const { db, project, id } = opts;
+    const number = Number(id.slice(id.lastIndexOf('-') + 1));
+    const now = new Date().toISOString();
+
+    db.run('PRAGMA synchronous = FULL');
+
+    try {
+      return db
+        .transaction(() => {
+          if (AliasStore.isUsed({ db, project, id, number })) {
+            return false;
+          }
+
+          AliasStore.add({ db, project, id, number, now });
+
+          return true;
+        })
+        .immediate();
+    } finally {
+      db.run('PRAGMA synchronous = NORMAL');
+    }
+  }
+
+  /** Every number a flow row of the project has. */
+  static numbers(opts: { db: Database; project: string }): number[] {
+    return opts.db
+      .query<{ num: number }, [string]>(
+        'SELECT num FROM flow WHERE project = ? AND num IS NOT NULL ORDER BY num',
+      )
+      .all(opts.project)
+      .map((row) => row.num);
+  }
+
+  /** The temporary ids with no number yet, the oldest first. */
+  static temps(opts: { db: Database; project: string; limit: number }): string[] {
+    return opts.db
+      .query<{ id: string }, [string, number]>(
+        'SELECT id FROM flow WHERE project = ? AND is_temp = 1 ORDER BY rowid LIMIT ?',
+      )
+      .all(opts.project, opts.limit)
+      .map((row) => row.id);
+  }
+
+  private static isUsed(opts: {
+    db: Database;
+    project: string;
+    id: string;
+    number: number;
+  }): boolean {
+    return (
+      opts.db
+        .query<{ one: number }, [string, string, number]>(
+          'SELECT 1 AS one FROM flow WHERE id = ?1 OR (project = ?2 AND num = ?3) UNION ALL SELECT 1 FROM event WHERE flow_id = ?1 LIMIT 1',
+        )
+        .get(opts.id, opts.project, opts.number) !== null
+    );
+  }
+
+  /** The rows of a numbered flow that was not given out by the counter here. */
+  private static add(opts: {
+    db: Database;
+    project: string;
+    id: string;
+    number: number;
+    now: string;
+  }): void {
+    const { db, project, id, number, now } = opts;
+
+    db.query(
+      'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+    ).run(project, project, now);
+    // A counter that is not there yet is left to be seeded with what older releases gave out; the flow row holds this number.
+    db.query('UPDATE flow_counter SET next = max(next, ?) WHERE project = ?').run(
+      number + 1,
+      project,
+    );
+    db.query('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)').run(
+      id,
+      project,
+      number,
+      now,
+    );
   }
 
   /** The claim file of a number, beside the database: what a guard pinned to an older release reads. */

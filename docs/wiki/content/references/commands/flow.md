@@ -182,6 +182,15 @@ vulcan flow set VULZ-ACME-1 done --done 1 --done 3
 vulcan flow set VULZ-ACME-1 dropped --next "Replaced by the vendor's sign-in"
 ```
 
+## Numbers from a server
+
+With `allocate: { use: true }` on an [http transport](/references/commands/event) that is on for you, `flow add` asks that server for the number. When it cannot, the command still makes the flow and says why:
+
+| You see | Meaning |
+|---|---|
+| `VULZ-<key>-T<8 characters>` | A temporary id. Use it like any flow id, in a branch name too. It gets a number the next time the shipper reaches the server, and the old id keeps working. |
+| `a local number` | The server did not take the numbers already given out here, so this one is counted locally and sent later. |
+
 ## A commit was refused: no flow
 
 A commit is refused when no flow that allows it is found. In a project that logs events, `git commit`, `gh pr create` and `glab mr create` need one:

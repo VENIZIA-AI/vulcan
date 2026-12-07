@@ -106,7 +106,16 @@ export class EventStoreConstants {
   static readonly COUNTER_SEED =
     'INSERT INTO flow_counter (project, next) VALUES (?1, max(?2, (SELECT coalesce(max(num), 0) + 1 FROM flow WHERE project = ?1))) ON CONFLICT (project)';
 
-  /**
+  /** `meta` key with the address of the allocating server that holds every number given out here. */
+  static readonly REGISTERED_KEY = 'flows_registered_for';
+  /** `meta` key of a register call under way: a number given out locally meanwhile removes it. */
+  static readonly REGISTERING_KEY = 'flows_registering';
+  /** Run with every number given out here: a server that allocates does not know it, so it is registered again. */
+  static readonly FORGET_REGISTRATION =
+    "DELETE FROM meta WHERE key IN ('flows_registered_for', 'flows_registering')";
+
+  /** `meta` key of the last refusal of the allocating server that was noted, so it is noted once. */
+  static readonly ALLOCATE_NOTED_KEY = 'allocate_noted';  /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
    * user's file holds that table. The event is stored whole as one JSON line, its time in one written form, and every

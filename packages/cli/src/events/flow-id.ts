@@ -1,4 +1,12 @@
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
@@ -108,6 +116,18 @@ export class FlowId {
       project: opts.key,
       seed: Math.max(FlowId.claimedMax({ claims, key: opts.key }), FlowId.loggedMax(opts)),
     });
+  }
+
+  /** Claims a number a server gave, as `next` does for its own, so nothing here gives it again. */
+  static claim(opts: { root: string; key: string; number: number }): void {
+    writeFileSync(join(FlowId.claimsOf(opts), `${opts.key}-${opts.number}`), '', { flag: 'a' });
+  }
+
+  /** Every number claimed for `key`. */
+  static claimed(opts: { root: string; key: string }): number[] {
+    return readdirSync(FlowId.claimsOf(opts))
+      .filter((name) => name.startsWith(`${opts.key}-`))
+      .map((name) => FlowId.numberOf({ id: name }));
   }
 
   private static claimsOf(opts: { root: string }): string {

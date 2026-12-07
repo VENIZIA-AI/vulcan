@@ -37,6 +37,8 @@ export class Shipper {
     fingerprint?: string;
     batch?: { events: number; bytes: number };
     clock?: IShipperClock;
+    /** Run after each batch the destination took. */
+    afterSent?: () => Promise<void>;
   }): Promise<number> {
     const clock = opts.clock ?? Shipper.CLOCK;
     const entry = Shipper.entryOf({ root: opts.root, name: opts.name });
@@ -170,6 +172,7 @@ export class Shipper {
         }
 
         events = Math.min(full.events, events * 2);
+        await opts.afterSent?.();
       } else if (outcome.status === ShipStatuses.SPLIT) {
         const only = rows.length === 1 ? rows[0] : undefined;
 
