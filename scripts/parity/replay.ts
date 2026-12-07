@@ -1,11 +1,13 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { EventStore } from '../../packages/cli/src/events/store.ts';
 import { ParityScratch } from './scratch.ts';
 import type { IParityProject } from './scratch.ts';
 import { ParityAgents, ParityStatuses } from './rows.ts';
 import type { IParityResult, TParityStatus } from './rows.ts';
 
+/** A folder no package is installed above: omp walks up from its `cwd`, so the scratch project inside this repository would find the repository's own. */
+const NO_PACKAGE_CWD = '/vulcan-parity-no-package';
 const OUTSIDE = '/etc/vulcan-parity-never-written';
 const ROOT_MARK = '__ROOT__';
 const CHILD = '33333333-3333-4333-8333-333333333333';
@@ -315,11 +317,12 @@ class AntigravityReplay {
 
 /** omp: the extension files `sync` wrote, loaded as omp loads them and called with the events omp sends. */
 class OmpReplay {
-  static of(opts: { project: IParityProject }): IAgentReplay {
+  /** `cwd` is where omp says it runs; the fail-closed row gives a folder with no package above it, since omp walks up from `cwd` and would find the one this repository has. */
+  static of(opts: { project: IParityProject; cwd?: string }): IAgentReplay {
     const { project } = opts;
     const session = 'oooooooo-1111-4111-8111-111111111111';
     const context = {
-      cwd: project.root,
+      cwd: opts.cwd ?? project.root,
       sessionManager: { getSessionId: () => session },
       model: { id: 'parity-model' },
       hasUI: false,
@@ -475,29 +478,6 @@ const notRun = (opts: { row: number; agent: string; why: string }): IParityResul
   detail: opts.why,
 });
 
-/** Whether the agent's extension, with the package removed from the scratch project, would still find one in a folder above it. */
-const agentWalksUp = (opts: { agent: string; project: IParityProject }): boolean => {
-  if (opts.agent !== ParityAgents.OMP) {
-    return false;
-  }
-
-  let directory = dirname(opts.project.root);
-
-  for (;;) {
-    if (existsSync(join(directory, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks'))) {
-      return true;
-    }
-
-    const parent = dirname(directory);
-
-    if (parent === directory) {
-      return false;
-    }
-
-    directory = parent;
-  }
-};
-
 const short = (text: string): string => text.replace(/\s+/g, ' ').slice(0, 160);
 
 /** Recorded payloads piped into the hooks `sync` installed in the scratch project: no model, no network. */
@@ -528,7 +508,15 @@ export class ParityReplay {
     }
 
     for (const replay of agents) {
-      results.push(...(await ParityReplay.failClosed({ project, replay })));
+      results.push(
+        ...(await ParityReplay.failClosed({
+          project,
+          replay:
+            replay.agent === ParityAgents.OMP
+              ? OmpReplay.of({ project, cwd: NO_PACKAGE_CWD })
+              : replay,
+        })),
+      );
     }
 
     return results;
@@ -707,17 +695,6 @@ export class ParityReplay {
     const { agent } = opts.replay;
     const link = join(opts.project.root, 'node_modules', '@venizia', 'vulcan');
     const moved = `${link}.away`;
-
-    // omp finds its project by walking up to a folder that has the package: a scratch folder inside a repository that has it finds that one.
-    if (agentWalksUp({ agent, project: opts.project })) {
-      return [
-        notRun({
-          row: 9,
-          agent,
-          why: 'the scratch project sits inside a folder that has its own node_modules/@venizia/vulcan, which the omp extension finds when the project has none',
-        }),
-      ];
-    }
 
     renameSync(link, moved);
 
