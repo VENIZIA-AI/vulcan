@@ -1,21 +1,26 @@
 import { describe, expect, test } from 'bun:test';
-import { UdpBatchLedger } from '../../ingest/index.ts';
+import { UdpBatchLedger, UdpEventsSchema, UdpReassembly } from '../../ingest/index.ts';
 import type { IUdpEntry, TUdpStore } from '../../ingest/index.ts';
 import type { IUdpPart } from '../../transports/types.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 const events = (...seqs: number[]) => ({
   events: seqs.map((seq) => ({ seq, event: { id: `id-${seq}` } })),
 });
 
-const part = (index: number, round = 1): { part: IUdpPart } => ({
+const longLine = (named: { project: string; id: string }): Buffer =>
+  Buffer.from(JSON.stringify({ ...named, text: 'x'.repeat(800) }));
+
+const NAMED = { project: 'VULCAN', id: 'abcdefgh' };
+
+const part = (index: number, round = 1, line = longLine(NAMED)): { part: IUdpPart } => ({
   part: {
     seq: 7,
-    project: 'VULCAN',
-    id: 'abcdefgh',
+    ...NAMED,
     index,
     of: 2,
     round,
-    data: Buffer.alloc(index === 1 ? 704 : 3, index).toString('base64'),
+    data: line.subarray((index - 1) * 704, index * 704).toString('base64'),
   },
 });
 
@@ -74,6 +79,88 @@ describe('a commit that fails', () => {
     expect(() => ledger.receive({ batch: 1, unit: part(1) })).toThrow('locked');
 
     expect(ledger.receive({ batch: 3, unit: events(9) })).toMatchObject({ base: 0, got: [3] });
+  });
+});
+
+describe('what a client may send', () => {
+  test('a batch number that is not a whole one gets no ack and changes nothing', () => {
+    const { store, kept } = memory();
+    const ledger = new UdpBatchLedger({ store });
+
+    for (const batch of [1.5, Number.NaN, 2 ** 53, -1]) {
+      expect(ledger.receive({ batch, unit: events(1) })).toBeUndefined();
+    }
+
+    expect(kept).toHaveLength(0);
+    expect(ledger.receive({ batch: 1, unit: events(1) })).toMatchObject({ base: 1, got: [] });
+  });
+
+  test('the EVENTS payload of a client, and nothing looser', () => {
+    const body = { v: 1, origin: '0123456789abcdef', batch: 3 };
+    const one = { seq: 1, event: {} };
+    const read = (changes: object) => UdpEventsSchema.safeParse({ ...body, ...changes });
+
+    expect(read({ events: [one] }).data).toEqual({
+      origin: body.origin,
+      batch: 3,
+      unit: { events: [one] },
+    });
+    expect(read(part(1)).data?.unit).toEqual(part(1));
+
+    for (const changes of [
+      { events: [one], batch: 1.5 },
+      { events: [one], batch: 0 },
+      { events: [{ ...one, seq: 0.5 }] },
+      { events: [] },
+      { events: Array.from({ length: 7 }, () => one) },
+      { events: [one], ...part(1) },
+      {},
+      { events: [one], v: 2 },
+      { events: [one], origin: 'nope' },
+      { part: { ...part(1).part, id: 'short' } },
+      { part: { ...part(1).part, project: 'lower' } },
+      { part: { ...part(1).part, index: 1.5 } },
+    ]) {
+      expect(read(changes).success).toBe(false);
+    }
+  });
+
+  test('a part of a project or id no packer writes opens nothing', () => {
+    const reassembly = new UdpReassembly();
+
+    for (const named of [{ project: 'lower' }, { id: 'short' }, { id: 'with space 1' }]) {
+      expect(reassembly.feed({ part: { ...part(1).part, ...named }, batch: 1 })).toBe('ignored');
+    }
+  });
+
+  // What is remembered of the event goes by the part, so the line has to be that event.
+  test('a long line that names another event than its parts is refused and not stored', () => {
+    for (const other of [
+      { project: 'OTHER', id: NAMED.id },
+      { project: NAMED.project, id: 'hgfedcba' },
+    ]) {
+      const { store, kept } = memory();
+      const ledger = new UdpBatchLedger({ store });
+      const line = longLine(other);
+
+      ledger.receive({ batch: 1, unit: part(1, 1, line) });
+
+      expect(ledger.receive({ batch: 2, unit: part(2, 1, line) })?.rejected).toEqual([
+        { seq: 7, reason: 'bad_event' },
+      ]);
+      expect(kept).toHaveLength(0);
+    }
+  });
+
+  test('a long line is let go once the store answered, stored or not', () => {
+    for (const failures of [0, 1]) {
+      const ledger = new UdpBatchLedger({ store: memory(failures).store });
+
+      ledger.receive({ batch: 1, unit: part(1) });
+      Fallback.of({ read: () => ledger.receive({ batch: 2, unit: part(2) }), orElse: undefined });
+
+      expect(ledger.reassembly.line).toBeUndefined();
+    }
   });
 });
 

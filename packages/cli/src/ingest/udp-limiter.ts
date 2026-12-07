@@ -13,7 +13,10 @@ const refilled = (opts: { bucket: IBucket; most: number; perSecond: number; now:
   at: opts.now,
 });
 
-/** What a udp server spends on handshakes: so many a second in all, and so many for one source. */
+/**
+ * What a udp server spends on handshakes: so many a second in all, and so many for one source. A sender with more /64s than
+ * the table holds pushes its own out and starts them afresh; only the limit in all holds it.
+ */
 export class UdpHandshakeLimiter {
   private all: IBucket = { left: IngestUdpLimits.HANDSHAKES_PER_SECOND, at: 0 };
   /** By source, the one used longest ago first. */

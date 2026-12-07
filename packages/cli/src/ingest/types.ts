@@ -1,5 +1,6 @@
 import type { TConstValue } from '../common/types.ts';
 import type { PartAnswers } from './constants.ts';
+import type { UdpBatchLedger } from './udp-ledger.ts';
 
 /** One of `PartAnswers`. */
 export type TPartAnswer = TConstValue<typeof PartAnswers>;
@@ -16,13 +17,28 @@ export interface IUdpRejected {
   reason: string;
 }
 
-/** Commits the entries and says which it refused; throws when nothing was committed. */
+/**
+ * All or nothing, as one transaction: either every entry it does not refuse is committed and the refused ones are returned,
+ * or it throws and none is. It is synchronous, so nothing comes between the commit and what is counted after it.
+ */
 export type TUdpStore = (opts: { entries: IUdpEntry[] }) => IUdpRejected[];
 
 /** Where a datagram came from: the address in 16 bytes, an IPv4 one in its IPv4-mapped form. */
 export interface IUdpSource {
   address: Buffer;
   port: number;
+}
+
+/** What an AUTH with a good token gives its session: who it is, and where its events go. */
+export interface IUdpGrant {
+  tokenId: string;
+  store: TUdpStore;
+}
+
+/** What an authenticated session holds besides its keys. */
+export interface IUdpActive {
+  tokenId: string;
+  ledger: UdpBatchLedger;
 }
 
 /** What names one handshake attempt. */

@@ -2,25 +2,10 @@ import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
 import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
-import { UdpAdmission, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
-import type { UdpSession } from '../../ingest/index.ts';
+import { UdpAdmission, UdpEventsSchema, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
+import type { TUdpStore } from '../../ingest/index.ts';
 import { SERVER_PUBLIC, serverSigningKey } from './udp-handshake.helper.ts';
-import { UdpServerModel } from './udp-server.helper.ts';
 
-const PartSchema = z.object({
-  seq: z.number(),
-  project: z.string(),
-  id: z.string(),
-  index: z.number(),
-  of: z.number(),
-  round: z.number(),
-  data: z.string(),
-});
-const EventsSchema = z.object({
-  batch: z.number(),
-  events: z.array(z.object({ seq: z.number(), event: z.unknown() })).optional(),
-  part: PartSchema.optional(),
-});
 const AuthSchema = z.object({ token: z.string() });
 
 export interface IUdpPeerBehaviour {
@@ -55,17 +40,29 @@ const LOOPBACK = Buffer.from('00000000000000000000ffff7f000001', 'hex');
 export class UdpPeer {
   /** The line each `seq` was stored with. */
   readonly stored = new Map<number, string>();
-  /** Sessions a datagram of the client was opened for. */
+  /** Sessions a token authenticated. */
   handshakes = 0;
   /** EVENTS datagrams of an authenticated session. */
   events = 0;
 
   private readonly socket: Socket = createSocket('udp4');
   private readonly stranger: Socket = createSocket('udp4');
-  private models = new Map<string, UdpServerModel>();
-  private sessions = new UdpSessionTable<UdpSession>();
+  private sessions = new UdpSessionTable();
   private door: UdpAdmission | undefined;
   private hellos = 0;
+
+  private readonly store: TUdpStore = ({ entries }) =>
+    entries.flatMap(({ seq, line }) => {
+      const reason = this.behaviour.refuses?.(seq);
+
+      if (reason !== undefined) {
+        return [{ seq, reason }];
+      }
+
+      this.stored.set(seq, line);
+
+      return [];
+    });
 
   private constructor(public behaviour: IUdpPeerBehaviour) {
     this.socket.on('message', (datagram, from) => {
@@ -89,7 +86,6 @@ export class UdpPeer {
 
   /** What a restart of the server does to its sessions. */
   forget(): void {
-    this.models = new Map();
     this.sessions = new UdpSessionTable();
     this.door = undefined;
   }
@@ -151,17 +147,16 @@ export class UdpPeer {
   private data(opts: { datagram: Buffer; from: RemoteInfo }): void {
     const sessionId = opts.datagram.subarray(1, 9);
     const found = this.sessions.find({ sessionId, now: Date.now() });
-    const plaintext = found?.value.open({ datagram: opts.datagram })?.plaintext;
+    const plaintext = found?.session.open({ datagram: opts.datagram })?.plaintext;
 
     if (found === undefined || plaintext === undefined) {
       return;
     }
 
-    const model = this.modelOf({ sessionId });
     const body: unknown = JSON.parse(plaintext.subarray(1).toString('utf8'));
 
     const sealed = (ack: object): Buffer => {
-      const made = found.value.seal({
+      const made = found.session.seal({
         plaintext: Buffer.concat([Buffer.from([3]), Buffer.from(JSON.stringify(ack))]),
       });
 
@@ -190,20 +185,28 @@ export class UdpPeer {
       const isRight = AuthSchema.parse(body).token === (this.behaviour.token ?? 'secret-token');
       const status = this.sessions.authenticate({
         sessionId,
-        tokenId: isRight ? 'peer' : undefined,
+        grant: isRight ? { tokenId: 'peer', store: this.store } : undefined,
         now: Date.now(),
       });
+
+      // A repeated AUTH of an active session is the same session.
+      if (status === 200 && found.active === undefined) {
+        this.handshakes += 1;
+      }
 
       answer({ v: 1, status, batch: 0, ...this.behaviour.auth });
 
       return;
     }
 
-    if (!found.isActive) {
+    const { active } = found;
+
+    if (active === undefined) {
       return;
     }
 
-    const { batch, events, part } = EventsSchema.parse(body);
+    const { batch, unit } = UdpEventsSchema.parse(body);
+    const part = 'part' in unit ? unit.part : undefined;
 
     this.events += 1;
 
@@ -217,32 +220,14 @@ export class UdpPeer {
       return;
     }
 
-    const unit = part === undefined ? { events: events ?? [] } : { part };
-    const ack = model.receive({ batch, unit, now: Date.now() });
+    const ack = active.ledger.receive({ batch, unit, now: Date.now() });
 
     if (part !== undefined && this.behaviour.dropsAfter?.(part) === true) {
-      model.reassembly.drop();
-    }
-
-    for (const [seq, line] of model.stored) {
-      this.stored.set(seq, line);
+      active.ledger.reassembly.drop();
     }
 
     if (ack !== undefined) {
       answer(ack);
     }
-  }
-
-  private modelOf(opts: { sessionId: Buffer }): UdpServerModel {
-    const key = opts.sessionId.toString('hex');
-    let model = this.models.get(key);
-
-    if (model === undefined) {
-      this.handshakes += 1;
-      model = new UdpServerModel((seq) => this.behaviour.refuses?.(seq));
-      this.models.set(key, model);
-    }
-
-    return model;
   }
 }

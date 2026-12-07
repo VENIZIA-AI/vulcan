@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { UdpSessionTable } from '../../ingest/index.ts';
+import { UdpSession } from '../../transports/udp-session.ts';
 
 const hello = (mark: number, ephemeral = 0) => ({
   address: Buffer.alloc(16, mark),
@@ -16,16 +17,31 @@ const idOf = (mark: number): Buffer => {
   return id;
 };
 
-const table = () => new UdpSessionTable<string>();
+const table = () => new UdpSessionTable();
 
-const add = (into: UdpSessionTable<string>, mark: number, now = 0): Buffer => {
+const sessionOf = (mark: number): UdpSession =>
+  new UdpSession({
+    sessionId: idOf(mark),
+    clientToServer: Buffer.alloc(32, 1),
+    serverToClient: Buffer.alloc(32, 2),
+  });
+
+const made = new Map<number, UdpSession>();
+
+const grant = (tokenId: string | undefined) =>
+  tokenId === undefined ? undefined : { tokenId, store: () => [] };
+
+const add = (into: UdpSessionTable, mark: number, now = 0): Buffer => {
   const sessionId = idOf(mark);
 
+  const session = sessionOf(mark);
+
+  made.set(mark, session);
   into.add({
     hello: hello(mark % 256, Math.floor(mark / 256)),
     sessionId,
     reply: Buffer.from(`reply ${mark}`),
-    value: `session ${mark}`,
+    session,
     now,
   });
 
@@ -62,33 +78,47 @@ describe('pending handshakes', () => {
     }
 
     expect(sessions.find({ sessionId: idOf(1), now: 0 })).toBeUndefined();
-    expect(sessions.find({ sessionId: idOf(2), now: 0 })?.value).toBe('session 2');
+    expect(sessions.find({ sessionId: idOf(2), now: 0 })?.session).toBe(made.get(2));
   });
 });
 
 describe('the token', () => {
-  const admit = (
-    sessions: UdpSessionTable<string>,
-    mark: number,
-    tokenId: string | undefined,
-    now = 0,
-  ) => sessions.authenticate({ sessionId: add(sessions, mark, now), tokenId, now });
+  const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) =>
+    sessions.authenticate({ sessionId: add(sessions, mark, now), grant: grant(tokenId), now });
 
   test('a good one makes the session active, which then outlives the handshake', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, 'a')).toBe(200);
-    expect(sessions.find({ sessionId: idOf(1), now: 299_999 })?.isActive).toBe(true);
-    expect(sessions.authenticate({ sessionId: idOf(1), tokenId: 'a', now: 300_000 })).toBe(200);
+    expect(sessions.find({ sessionId: idOf(1), now: 299_999 })?.active).toBeDefined();
+    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 })).toBe(
+      200,
+    );
     expect(sessions.find({ sessionId: idOf(1), now: 600_000 })).toBeUndefined();
+  });
+
+  // The ledger lives with the entry, so whatever ends the session frees it.
+  test('the ledger of a session is the table’s, one from the first good AUTH on', () => {
+    const sessions = table();
+
+    admit(sessions, 1, 'a');
+
+    const first = sessions.find({ sessionId: idOf(1), now: 0 })?.active;
+
+    sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 1 });
+
+    expect(first?.tokenId).toBe('a');
+    expect(first?.ledger).toBe(sessions.find({ sessionId: idOf(1), now: 1 })?.active?.ledger);
   });
 
   test('a bad one is answered 401 again, and a later good one does not revive it', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, undefined)).toBe(401);
-    expect(sessions.authenticate({ sessionId: idOf(1), tokenId: 'a', now: 100 })).toBe(401);
-    expect(sessions.authenticate({ sessionId: idOf(1), tokenId: 'a', now: 5000 })).toBeUndefined();
+    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 100 })).toBe(401);
+    expect(
+      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 5000 }),
+    ).toBeUndefined();
   });
 
   test('four sessions a token, its own oldest gives way', () => {
@@ -101,8 +131,8 @@ describe('the token', () => {
     }
 
     expect(sessions.find({ sessionId: idOf(2), now: 0 })).toBeUndefined();
-    expect(sessions.find({ sessionId: idOf(3), now: 0 })?.isActive).toBe(true);
-    expect(sessions.find({ sessionId: idOf(1), now: 0 })?.isActive).toBe(true);
+    expect(sessions.find({ sessionId: idOf(3), now: 0 })?.active).toBeDefined();
+    expect(sessions.find({ sessionId: idOf(1), now: 0 })?.active).toBeDefined();
   });
 
   test('the oldest is by when it was authenticated, not by when it was last heard', () => {
@@ -116,7 +146,7 @@ describe('the token', () => {
     admit(sessions, 5, 'a', 2);
 
     expect(sessions.find({ sessionId: idOf(1), now: 2 })).toBeUndefined();
-    expect(sessions.find({ sessionId: idOf(2), now: 2 })?.isActive).toBe(true);
+    expect(sessions.find({ sessionId: idOf(2), now: 2 })?.active).toBeDefined();
   });
 
   test('a full table answers 429 and evicts no one else', () => {
@@ -127,8 +157,8 @@ describe('the token', () => {
     }
 
     expect(admit(sessions, 1001, 'new')).toBe(429);
-    expect(sessions.authenticate({ sessionId: idOf(1001), tokenId: 'new', now: 1 })).toBe(429);
-    expect(sessions.find({ sessionId: idOf(1), now: 0 })?.isActive).toBe(true);
+    expect(sessions.authenticate({ sessionId: idOf(1001), grant: grant('new'), now: 1 })).toBe(429);
+    expect(sessions.find({ sessionId: idOf(1), now: 0 })?.active).toBeDefined();
     // A token at its cap trades one of its own, full table or not.
     expect(admit(sessions, 1002, 'token 1')).toBe(200);
     // Idle ones make room.

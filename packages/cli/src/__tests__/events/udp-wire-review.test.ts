@@ -7,16 +7,31 @@ import { UdpWire } from '../../transports/udp-wire.ts';
 import { UdpReassembly, UdpServerModel } from '../helpers/udp-server.helper.ts';
 
 const ORIGIN = 'a'.repeat(16);
-const part = (index: number, of: number, changes: Partial<IUdpPart> = {}): IUdpPart => ({
-  seq: 1,
-  project: 'ACME',
-  id: 'event-01',
-  index,
-  of,
-  round: 1,
-  data: Buffer.alloc(index === of ? 10 : 704, index).toString('base64'),
-  ...changes,
-});
+
+/** An event of `of` parts as a line: the server stores a long one only if it names what its parts do. */
+const lineOf = (named: { project: string; id: string }, of: number): Buffer => {
+  const bare = JSON.stringify({ ...named, text: '' }).length;
+  const text = 'x'.repeat((of - 1) * 704 + 10 - bare);
+
+  return Buffer.from(JSON.stringify({ ...named, text }));
+};
+
+const part = (index: number, of: number, changes: Partial<IUdpPart> = {}): IUdpPart => {
+  const { project = 'ACME', id = 'event-01' } = changes;
+
+  return {
+    seq: 1,
+    project,
+    id,
+    index,
+    of,
+    round: 1,
+    data: lineOf({ project, id }, of)
+      .subarray((index - 1) * 704, index * 704)
+      .toString('base64'),
+    ...changes,
+  };
+};
 
 /** Feeds a server the parts of one event under their batch numbers, and returns the last ack. */
 const receive = (server: UdpServerModel, parts: [number, IUdpPart][]) =>

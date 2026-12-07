@@ -1,4 +1,11 @@
-import { UdpConstants, TransportLimits, UdpPayloadTypes } from '../transports/constants.ts';
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
+import {
+  ShipRejectReasons,
+  TransportLimits,
+  UdpConstants,
+  UdpPayloadTypes,
+} from '../transports/constants.ts';
 import type { TUdpUnit } from '../transports/types.ts';
 import type { TUdpAck } from '../transports/udp-batches.ts';
 import { IngestUdpLimits, PartAnswers } from './constants.ts';
@@ -37,7 +44,12 @@ export class UdpBatchLedger {
   receive(opts: { batch: number; unit: TUdpUnit; now?: number }): TUdpAck | undefined {
     const { batch, unit } = opts;
 
-    if (batch < 1 || batch > this.base + TransportLimits.WINDOW_MAX) {
+    // A fraction would stay among the counted for good, and `NaN` would spoil every ack after it.
+    if (
+      !Number.isSafeInteger(batch) ||
+      batch < 1 ||
+      batch > this.base + TransportLimits.WINDOW_MAX
+    ) {
       return undefined;
     }
 
@@ -102,7 +114,7 @@ export class UdpBatchLedger {
     }
 
     if (answer === PartAnswers.COMPLETE) {
-      rejected = this.commit({ seq, key: UdpReassembly.keyOf(unit.part) });
+      rejected = this.commit(unit.part);
     }
 
     this.count({ batch, rejected });
@@ -115,22 +127,27 @@ export class UdpBatchLedger {
   }
 
   /** Stores the whole event; only then is it remembered, and the held last part counted. */
-  private commit(opts: { seq: number; key: string }): IUdpRejected[] {
-    const { released } = this.reassembly;
+  private commit(opts: { seq: number; project: string; id: string }): IUdpRejected[] {
+    const { released, line = '' } = this.reassembly;
     let isCommitted = false;
-    let rejected: IUdpRejected[] = [];
+    let rejected: IUdpRejected[] = [{ seq: opts.seq, reason: ShipRejectReasons.BAD_EVENT }];
 
     try {
-      rejected = this.store({ entries: [{ seq: opts.seq, line: this.reassembly.line ?? '' }] });
+      if (UdpBatchLedger.isEvent({ ...opts, line })) {
+        rejected = this.store({ entries: [{ seq: opts.seq, line }] });
+      }
+
       isCommitted = true;
     } finally {
-      if (!isCommitted) {
+      if (isCommitted) {
+        this.reassembly.settle();
+      } else {
         this.reassembly.revoke();
       }
     }
 
     // Stored and refused share the places; `undefined` is stored.
-    this.outcomes.set(opts.key, rejected[0]?.reason);
+    this.outcomes.set(UdpReassembly.keyOf(opts), rejected[0]?.reason);
 
     const [oldest] = this.outcomes.keys();
 
@@ -143,6 +160,15 @@ export class UdpBatchLedger {
     }
 
     return rejected;
+  }
+
+  /** Whether a long line is the event its parts named, which is what is remembered of it. */
+  private static isEvent(opts: { line: string; project: string; id: string }): boolean {
+    const event: unknown = Fallback.of({ read: () => JSON.parse(opts.line), orElse: undefined });
+
+    return (
+      RecordValue.isRecord(event) && event['project'] === opts.project && event['id'] === opts.id
+    );
   }
 
   private count(opts: { batch: number; rejected: IUdpRejected[] }): void {

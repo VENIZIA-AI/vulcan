@@ -17,7 +17,7 @@ import type { UdpSessionTable } from './udp-sessions.ts';
 export class UdpAdmission {
   private readonly signingKey: KeyObject;
   private readonly serverKey: Buffer;
-  private readonly sessions: UdpSessionTable<UdpSession>;
+  private readonly sessions: UdpSessionTable;
   private readonly fixed: { ephemeral: IUdpEphemeral; random: Buffer } | undefined;
   private cookies: UdpCookies | undefined;
   private readonly limiter = new UdpHandshakeLimiter();
@@ -26,7 +26,7 @@ export class UdpAdmission {
   constructor(opts: {
     signingKey: KeyObject;
     serverKey: Buffer;
-    sessions: UdpSessionTable<UdpSession>;
+    sessions: UdpSessionTable;
     fixed?: { ephemeral: IUdpEphemeral; random: Buffer };
   }) {
     this.signingKey = opts.signingKey;
@@ -45,6 +45,7 @@ export class UdpAdmission {
       return UdpWire.cookie({ random, cookie: cookies.make({ source, random, now }) });
     }
 
+    // Views into the datagram, which is not written again: `node:dgram` gives each message a buffer of its own.
     const hello = UdpWire.helloOf(opts);
 
     if (
@@ -83,7 +84,7 @@ export class UdpAdmission {
       hello: named,
       sessionId: made.sessionId,
       reply: made.datagram,
-      value: made.session,
+      session: made.session,
       now,
     });
 

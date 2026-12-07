@@ -111,6 +111,12 @@ export class UdpReassembly {
     return PartAnswers.HELD;
   }
 
+  /** The event just completed is stored or refused: its bytes are let go. */
+  settle(): void {
+    this.completed = undefined;
+    this.line = undefined;
+  }
+
   /**
    * The commit of the event just completed failed: it is not stored, so it is forgotten as such and dropped with its round.
    * A re-send of a part is then `lost`, and the next round sends every part.
@@ -122,7 +128,7 @@ export class UdpReassembly {
 
     this.committed.delete(UdpReassembly.keyOf(this.completed));
     this.open = this.completed;
-    this.completed = undefined;
+    this.settle();
     this.released = undefined;
     this.drop();
   }
@@ -163,9 +169,11 @@ export class UdpReassembly {
   }
 
   private static bytesOf(opts: { part: IUdpPart }): Buffer | undefined {
-    const { index, of, round, seq, data } = opts.part;
+    const { index, of, round, seq, data, project, id } = opts.part;
 
     if (
+      !UdpConstants.PART_PROJECT.test(project) ||
+      !UdpConstants.PART_ID.test(id) ||
       ![index, of, round, seq].every(Number.isSafeInteger) ||
       round < 1 ||
       of < 2 ||

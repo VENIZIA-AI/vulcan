@@ -172,7 +172,7 @@ describe('the reassembly a server must do', () => {
   const part = (index: number, changes: Partial<IUdpPart> = {}): IUdpPart => ({
     seq: 1,
     project: 'ACME',
-    id: 'a',
+    id: 'event-01',
     index,
     of: 3,
     round: 1,
@@ -208,7 +208,7 @@ describe('the reassembly a server must do', () => {
     const server = new UdpReassembly();
 
     server.feed({ part: part(1), batch: 1 });
-    expect(server.feed({ part: part(1, { id: 'b' }), batch: 2 })).toBe('ignored');
+    expect(server.feed({ part: part(1, { id: 'event-02' }), batch: 2 })).toBe('ignored');
   });
 
   test('after a drop only a later round starts the event afresh', () => {

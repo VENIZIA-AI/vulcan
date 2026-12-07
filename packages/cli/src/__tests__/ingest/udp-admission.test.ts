@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { UdpAdmission, UdpCookies, UdpSessionTable } from '../../ingest/index.ts';
 import { UdpKeys } from '../../transports/udp-keys.ts';
-import { type UdpSession } from '../../transports/udp-session.ts';
 import { UdpWire } from '../../transports/udp-wire.ts';
 import { UdpHandshake } from '../../transports/udp-handshake.ts';
 import {
@@ -15,7 +14,7 @@ import {
 const SOURCE = { address: Buffer.from('00000000000000000000ffffc0000201', 'hex'), port: 40_000 };
 
 const admission = (changes: Partial<ConstructorParameters<typeof UdpAdmission>[0]> = {}) => {
-  const sessions = new UdpSessionTable<UdpSession>();
+  const sessions = new UdpSessionTable();
 
   return {
     sessions,
@@ -90,7 +89,7 @@ describe('what comes before a session', () => {
     const datagram = 'datagram' in sealed ? sealed.datagram : Buffer.alloc(0);
     const server = sessions.find({ sessionId: datagram.subarray(1, 9), now: 0 });
 
-    expect(server?.value.open({ datagram })?.plaintext.toString()).toBe('to the server');
+    expect(server?.session.open({ datagram })?.plaintext.toString()).toBe('to the server');
   });
 
   // Against the second implementation of the REPLY, from the same fixed values.

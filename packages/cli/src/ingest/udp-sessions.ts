@@ -1,19 +1,21 @@
+import type { UdpSession } from '../transports/udp-session.ts';
 import { IngestUdpLimits } from './constants.ts';
-import type { IUdpHello } from './types.ts';
+import type { IUdpActive, IUdpGrant, IUdpHello } from './types.ts';
+import { UdpBatchLedger } from './udp-ledger.ts';
 
-interface IPending<TValue> {
+interface IPending {
   key: string;
   pair: string;
   reply: Buffer;
-  value: TValue;
+  session: UdpSession;
   expires: number;
   /** The refusal of its token, said again to every later AUTH. */
   refusal: number | undefined;
 }
 
-interface IActive<TValue> {
-  value: TValue;
-  tokenId: string;
+interface IEntry {
+  session: UdpSession;
+  active: IUdpActive;
   /** The order of authentication, which "oldest" goes by. */
   order: number;
   seen: number;
@@ -21,16 +23,19 @@ interface IActive<TValue> {
 
 /**
  * The sessions of a udp server: those whose handshake was answered, and those a token authenticated. Both are bounded, and a
- * session belongs to the one process that keeps this table, with its counters.
+ * session belongs to the one process that keeps this table, with its counters. All a session holds is here, so whatever ends
+ * it frees it: a listener keeps nothing of its own by session id.
+ *
+ * `now` is a clock that never goes back, such as `performance.now()`.
  */
-export class UdpSessionTable<TValue> {
+export class UdpSessionTable {
   /** By session id, oldest first: every entry lives as long, so the order of adding is the order of expiry. */
-  private readonly pending = new Map<string, IPending<TValue>>();
+  private readonly pending = new Map<string, IPending>();
   /** The session id of each pending HELLO. */
   private readonly hellos = new Map<string, string>();
   private readonly pairs = new Map<string, number>();
   /** By session id, the one heard from longest ago first. */
-  private readonly active = new Map<string, IActive<TValue>>();
+  private readonly active = new Map<string, IEntry>();
   private authenticated = 0;
 
   /** The REPLY a HELLO got before, while its handshake is pending. */
@@ -55,7 +60,7 @@ export class UdpSessionTable<TValue> {
     hello: IUdpHello;
     sessionId: Buffer;
     reply: Buffer;
-    value: TValue;
+    session: UdpSession;
     now: number;
   }): void {
     this.expire(opts);
@@ -75,7 +80,7 @@ export class UdpSessionTable<TValue> {
       key,
       pair,
       reply: opts.reply,
-      value: opts.value,
+      session: opts.session,
       expires: opts.now + IngestUdpLimits.PENDING_MS,
       refusal: undefined,
     });
@@ -84,7 +89,10 @@ export class UdpSessionTable<TValue> {
   }
 
   /** The session a DATA datagram names; finding an authenticated one keeps it from going idle. */
-  find(opts: { sessionId: Buffer; now: number }): { value: TValue; isActive: boolean } | undefined {
+  find(opts: {
+    sessionId: Buffer;
+    now: number;
+  }): { session: UdpSession; active?: IUdpActive } | undefined {
     this.expire(opts);
 
     const sessionId = opts.sessionId.toString('hex');
@@ -95,21 +103,23 @@ export class UdpSessionTable<TValue> {
       this.active.delete(sessionId);
       this.active.set(sessionId, active);
 
-      return { value: active.value, isActive: true };
+      return { session: active.session, active: active.active };
     }
 
     const pending = this.pending.get(sessionId);
 
-    return pending === undefined ? undefined : { value: pending.value, isActive: false };
+    return pending === undefined ? undefined : { session: pending.session };
   }
 
   /**
-   * What the AUTH of a session is answered: 200, 401 for no `tokenId`, 429 for a full table; `undefined` for a session
-   * that is not here. A refusal stays while the handshake is pending. A token at its cap loses its own oldest session.
+   * What the AUTH of a session is answered: 200, 401 for no `grant`, 429 for a full table; `undefined` for a session that
+   * is not here. A refusal stays while the handshake is pending. A token at its cap loses its own oldest session. The first
+   * 200 makes the session's ledger over `grant.store`. An active session is 200 whatever the AUTH says, since only the
+   * holder of its keys can send one: a listener checks the token again with every batch.
    */
   authenticate(opts: {
     sessionId: Buffer;
-    tokenId: string | undefined;
+    grant: IUdpGrant | undefined;
     now: number;
   }): 200 | 401 | 429 | undefined {
     const found = this.find(opts);
@@ -118,7 +128,7 @@ export class UdpSessionTable<TValue> {
       return undefined;
     }
 
-    if (found.isActive) {
+    if (found.active !== undefined) {
       return 200;
     }
 
@@ -129,7 +139,7 @@ export class UdpSessionTable<TValue> {
       return undefined;
     }
 
-    if (pending.refusal === 401 || opts.tokenId === undefined) {
+    if (pending.refusal === 401 || opts.grant === undefined) {
       pending.refusal = 401;
 
       return 401;
@@ -139,8 +149,9 @@ export class UdpSessionTable<TValue> {
       return 429;
     }
 
+    const { tokenId, store } = opts.grant;
     const own = [...this.active]
-      .filter(([, one]) => one.tokenId === opts.tokenId)
+      .filter(([, one]) => one.active.tokenId === tokenId)
       .toSorted(([, left], [, right]) => left.order - right.order);
     const [first] = own;
 
@@ -156,8 +167,8 @@ export class UdpSessionTable<TValue> {
 
     this.authenticated += 1;
     this.active.set(sessionId, {
-      value: pending.value,
-      tokenId: opts.tokenId,
+      session: pending.session,
+      active: { tokenId, ledger: new UdpBatchLedger({ store }) },
       order: this.authenticated,
       seen: opts.now,
     });
