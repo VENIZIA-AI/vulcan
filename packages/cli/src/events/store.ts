@@ -6,6 +6,7 @@ import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
 import { AliasStore } from './alias-store.ts';
 import { EventLog } from './log.ts';
 import { EventStoreError } from './store-error.ts';
+import { StoreSchema } from './store-schema.ts';
 import { EventSettings } from './settings.ts';
 import { TransportCursors } from '../transports/cursors.ts';
 import type { ITransportSet } from '../transports/active.ts';
@@ -17,6 +18,8 @@ export interface IEventStoreOptions {
   readonly?: true;
   /** A hook: the short busy timeout, and no checkpoint inside the connection. */
   hook?: true;
+  /** Never wait for a lock another process holds: the open throws at once. */
+  noWait?: true;
 }
 
 /** A row as retention sees it. */
@@ -90,8 +93,8 @@ export class EventStore implements Disposable {
   }
 
   /**
-   * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one a writer made and has not
-   * migrated (it has no tables until its first transaction commits). A reader never makes the file and never waits for it.
+   * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one that has no tables yet. A reader
+   * never makes the file. A file of an older schema is first brought up as a write would, and read as it is when it cannot be.
    */
   static openRead(opts: { root: string }): EventStore | undefined {
     if (!EventStore.exists(opts)) {
@@ -100,13 +103,36 @@ export class EventStore implements Disposable {
 
     const store = EventStore.open({ root: opts.root, readonly: true });
 
-    if (store.version() < EventStoreConstants.VERSION) {
+    const version = store.version();
+
+    if (version === 0) {
       store.close();
 
       return undefined;
     }
 
+    if (version < EventStoreConstants.VERSION) {
+      EventStore.bringUp(opts);
+    }
+
     return store;
+  }
+
+  /**
+   * Migrates for a reader without waiting: a hook reads several times and is killed after 5 s, and the next writer migrates.
+   * Read-only or locked: a reader uses only tables and columns that every older schema has.
+   */
+  private static bringUp(opts: { root: string }): void {
+    try {
+      EventStore.open({ root: opts.root, noWait: true }).close();
+    } catch (error) {
+      const isUnwritable =
+        error instanceof SQLiteError && /^SQLITE_(BUSY|READONLY|CANTOPEN)/.test(error.code ?? '');
+
+      if (!isUnwritable) {
+        throw error;
+      }
+    }
   }
 
   /**
@@ -151,10 +177,11 @@ export class EventStore implements Disposable {
     const db = opts.readonly === true ? new Database(file, { readonly: true }) : new Database(file);
 
     try {
-      const timeout =
+      const wait =
         opts.hook === true
           ? EventStoreConstants.HOOK_BUSY_TIMEOUT_MS
           : EventStoreConstants.BUSY_TIMEOUT_MS;
+      const timeout = opts.noWait === true ? 0 : wait;
 
       db.run(`PRAGMA busy_timeout = ${timeout}`);
 
@@ -165,7 +192,7 @@ export class EventStore implements Disposable {
       // Set by every version: an older vulcan writes to tables a newer one added references to.
       db.run('PRAGMA foreign_keys = ON');
 
-      const version = EventStore.versionOf({ db });
+      const version = StoreSchema.versionOf({ db });
 
       if (Math.floor(version / EventStoreConstants.MAJOR_STEP) > EventStoreConstants.MAJOR) {
         throw EventStoreError.of({
@@ -176,7 +203,7 @@ export class EventStore implements Disposable {
 
       if (opts.readonly !== true) {
         if (version < EventStoreConstants.VERSION) {
-          EventStore.migrate({ db, timeout });
+          StoreSchema.migrate({ db, timeout });
         }
 
         if (opts.hook === true) {
@@ -523,7 +550,7 @@ export class EventStore implements Disposable {
 
   /** The schema version of the file: 0 for one no writer has migrated yet. */
   version(): number {
-    return EventStore.versionOf({ db: this.db });
+    return StoreSchema.versionOf({ db: this.db });
   }
 
   /** Closes the connection, unless it is the one a hook process keeps (`hooked`). */
@@ -539,60 +566,5 @@ export class EventStore implements Disposable {
 
   [Symbol.dispose](): void {
     this.close();
-  }
-
-  private static migrate(opts: { db: Database; timeout: number }): void {
-    const { db, timeout } = opts;
-
-    // Both are settings of the file, and the first only takes while the file is empty.
-    EventStore.whenFree({ run: () => db.run('PRAGMA auto_vacuum = INCREMENTAL'), timeout });
-    EventStore.whenFree({ run: () => db.run('PRAGMA journal_mode = WAL'), timeout });
-
-    // The version is read again under the write lock: another process may have migrated meanwhile.
-    db.transaction(() => {
-      const from = EventStore.versionOf({ db });
-
-      if (from >= EventStoreConstants.VERSION) {
-        return;
-      }
-
-      for (const sql of EventStoreConstants.MIGRATIONS.slice(
-        from % EventStoreConstants.MAJOR_STEP,
-      )) {
-        db.run(sql);
-      }
-
-      db.run(`PRAGMA user_version = ${EventStoreConstants.VERSION}`);
-    }).immediate();
-  }
-
-  private static versionOf(opts: { db: Database }): number {
-    const found = opts.db
-      .query<{ version: number }, []>('SELECT user_version AS version FROM pragma_user_version')
-      .get();
-
-    return found?.version ?? 0;
-  }
-
-  /** Runs a statement that SQLite refuses at once, without waiting, while another process holds the file. */
-  private static whenFree(opts: { run: () => void; timeout: number }): void {
-    const until = Date.now() + opts.timeout;
-
-    for (;;) {
-      try {
-        opts.run();
-
-        return;
-      } catch (error) {
-        const isBusy =
-          error instanceof SQLiteError && error.code?.startsWith('SQLITE_BUSY') === true;
-
-        if (!isBusy || Date.now() >= until) {
-          throw error;
-        }
-
-        Bun.sleepSync(EventStoreConstants.RETRY_MS);
-      }
-    }
   }
 }
