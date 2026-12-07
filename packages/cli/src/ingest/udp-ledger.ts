@@ -80,9 +80,12 @@ export class UdpBatchLedger {
     const { seq } = unit.part;
     const reason = this.outcomes.get(UdpReassembly.keyOf(unit.part));
 
+    // Said of every later part of a refused event. It is kept under the number too: once flagged, the client sends that
+    // number again until it is told why, also after the event is forgotten.
     if (reason !== undefined) {
       const rejected = [{ seq, reason }];
 
+      this.refusals.set(batch, rejected);
       this.count({ batch, rejected });
 
       return this.ack({ batch, rejected });
@@ -117,11 +120,11 @@ export class UdpBatchLedger {
       rejected = this.commit(unit.part);
     }
 
-    this.count({ batch, rejected });
-
     if (rejected.length > 0) {
       this.refusals.set(batch, rejected);
     }
+
+    this.count({ batch, rejected });
 
     return this.ack({ batch, rejected });
   }
@@ -147,7 +150,10 @@ export class UdpBatchLedger {
     }
 
     // Stored and refused share the places; `undefined` is stored.
-    this.outcomes.set(UdpReassembly.keyOf(opts), rejected[0]?.reason);
+    const key = UdpReassembly.keyOf(opts);
+
+    this.outcomes.delete(key);
+    this.outcomes.set(key, rejected[0]?.reason);
 
     const [oldest] = this.outcomes.keys();
 
@@ -155,7 +161,7 @@ export class UdpBatchLedger {
       this.outcomes.delete(oldest);
     }
 
-    if (released !== undefined) {
+    if (released !== undefined && released > this.base) {
       this.counted.add(released);
     }
 
@@ -201,6 +207,8 @@ export class UdpBatchLedger {
    */
   private ack(opts: { batch: number; rejected: IUdpRejected[] }): TUdpAck {
     let top = Math.max(this.base, ...this.counted, ...this.flagged);
+    // Below this there is no number left to leave out.
+    const floor = Math.max(0, this.base - TransportLimits.WINDOW_MAX);
 
     for (;;) {
       const ack = {
@@ -214,7 +222,7 @@ export class UdpBatchLedger {
         retryMs: 0,
       };
 
-      if (top <= 0 || Buffer.byteLength(JSON.stringify(ack)) <= ACK_BYTES) {
+      if (top <= floor || Buffer.byteLength(JSON.stringify(ack)) <= ACK_BYTES) {
         return ack;
       }
 

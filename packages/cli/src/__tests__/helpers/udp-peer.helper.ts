@@ -146,11 +146,16 @@ export class UdpPeer {
   }
 
   private data(opts: { datagram: Buffer; from: RemoteInfo }): void {
-    const sessionId = opts.datagram.subarray(1, 9);
-    const found = this.sessions.find({ sessionId, now: Date.now() });
-    const plaintext = found?.session.open({ datagram: opts.datagram })?.plaintext;
+    const opened = this.sessions.open({ datagram: opts.datagram, now: Date.now() });
 
-    if (found === undefined || plaintext === undefined) {
+    if (opened === undefined) {
+      return;
+    }
+
+    const { sessionId, plaintext, active } = opened;
+    const found = this.sessions.find({ sessionId, now: Date.now() });
+
+    if (found === undefined) {
       return;
     }
 
@@ -195,7 +200,7 @@ export class UdpPeer {
       });
 
       // A repeated AUTH of an active session is the same session.
-      if (status === 200 && found.active === undefined) {
+      if (status === 200 && active === undefined) {
         this.handshakes += 1;
       }
 
@@ -203,8 +208,6 @@ export class UdpPeer {
 
       return;
     }
-
-    const { active } = found;
 
     if (active === undefined) {
       return;

@@ -1,4 +1,5 @@
 import type { UdpSession } from '../transports/udp-session.ts';
+import { UdpWire } from '../transports/udp-wire.ts';
 import { IngestUdpLimits } from './constants.ts';
 import type { IUdpActive, IUdpGrant, IUdpHello } from './types.ts';
 import { UdpBatchLedger } from './udp-ledger.ts';
@@ -65,6 +66,13 @@ export class UdpSessionTable {
   }): void {
     this.expire(opts);
 
+    // Added again, it takes the place of what it was, so each map holds it once and the order of expiry stays.
+    const sessionId = opts.sessionId.toString('hex');
+    const key = UdpSessionTable.keyOf(opts.hello);
+
+    this.forget({ sessionId });
+    this.forget({ sessionId: this.hellos.get(key) ?? '' });
+
     const [oldest] = this.pending.keys();
 
     // A flood of handshakes cannot keep a real one out: the oldest gives way.
@@ -72,8 +80,6 @@ export class UdpSessionTable {
       this.forget({ sessionId: oldest });
     }
 
-    const sessionId = opts.sessionId.toString('hex');
-    const key = UdpSessionTable.keyOf(opts.hello);
     const pair = UdpSessionTable.pairOf(opts.hello);
 
     this.pending.set(sessionId, {
@@ -88,7 +94,45 @@ export class UdpSessionTable {
     this.pairs.set(pair, (this.pairs.get(pair) ?? 0) + 1);
   }
 
-  /** The session a DATA datagram names; finding an authenticated one keeps it from going idle. */
+  /**
+   * What a DATA datagram carries, under the session it names; `undefined` when there is none, or its tag does not verify.
+   * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret.
+   */
+  open(opts: {
+    datagram: Buffer;
+    now: number;
+  }): { sessionId: Buffer; plaintext: Buffer; active?: IUdpActive } | undefined {
+    const data = UdpWire.dataOf(opts);
+
+    if (data === undefined) {
+      return undefined;
+    }
+
+    const { sessionId } = data;
+    const found = this.find({ sessionId, now: opts.now });
+    const plaintext = found?.session.open(opts)?.plaintext;
+
+    if (found === undefined || plaintext === undefined) {
+      return undefined;
+    }
+
+    const key = sessionId.toString('hex');
+    const active = this.active.get(key);
+
+    if (active !== undefined) {
+      active.seen = opts.now;
+      this.active.delete(key);
+      this.active.set(key, active);
+    }
+
+    return {
+      sessionId,
+      plaintext,
+      ...(found.active === undefined ? {} : { active: found.active }),
+    };
+  }
+
+  /** The session of an id, without a word from its client: it keeps nothing alive. */
   find(opts: {
     sessionId: Buffer;
     now: number;
@@ -99,10 +143,6 @@ export class UdpSessionTable {
     const active = this.active.get(sessionId);
 
     if (active !== undefined) {
-      active.seen = opts.now;
-      this.active.delete(sessionId);
-      this.active.set(sessionId, active);
-
       return { session: active.session, active: active.active };
     }
 

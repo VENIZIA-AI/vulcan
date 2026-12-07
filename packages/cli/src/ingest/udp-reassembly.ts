@@ -44,7 +44,7 @@ export class UdpReassembly {
 
     const key = UdpReassembly.keyOf(part);
 
-    // The timeout runs from the last part received.
+    // The timeout runs from the last new part received: a copy of one already there puts nothing off.
     if (this.open !== undefined && now - this.open.at > IngestUdpLimits.REASSEMBLY_MS) {
       this.drop();
     }
@@ -58,7 +58,11 @@ export class UdpReassembly {
     }
 
     // A round replaced by a later one is dropped like any other, so its late parts open nothing.
-    if (this.open?.id === part.id && part.round > this.open.round) {
+    if (
+      this.open !== undefined &&
+      UdpReassembly.keyOf(this.open) === key &&
+      part.round > this.open.round
+    ) {
       this.drop();
     }
 
@@ -66,7 +70,7 @@ export class UdpReassembly {
 
     const { open } = this;
 
-    if (open.id !== part.id) {
+    if (UdpReassembly.keyOf(open) !== key) {
       return PartAnswers.IGNORED;
     }
 
@@ -76,19 +80,16 @@ export class UdpReassembly {
 
     const had = open.parts.get(part.index);
 
-    if (
-      part.of !== open.of ||
-      part.project !== open.project ||
-      part.seq !== open.seq ||
-      (had !== undefined && !had.equals(bytes))
-    ) {
+    if (part.of !== open.of || part.seq !== open.seq || (had !== undefined && !had.equals(bytes))) {
       this.drop();
 
       return PartAnswers.LOST;
     }
 
-    open.parts.set(part.index, bytes);
-    open.at = now;
+    if (had === undefined) {
+      open.parts.set(part.index, bytes);
+      open.at = now;
+    }
 
     if (open.parts.size === open.of) {
       this.line = Buffer.concat(
@@ -106,7 +107,7 @@ export class UdpReassembly {
       return PartAnswers.BUFFERED;
     }
 
-    open.held = batch;
+    open.held ??= batch;
 
     return PartAnswers.HELD;
   }

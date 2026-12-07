@@ -19,12 +19,26 @@ const idOf = (mark: number): Buffer => {
 
 const table = () => new UdpSessionTable();
 
-const sessionOf = (mark: number): UdpSession =>
-  new UdpSession({
-    sessionId: idOf(mark),
-    clientToServer: Buffer.alloc(32, 1),
-    serverToClient: Buffer.alloc(32, 2),
-  });
+const keysOf = (mark: number) => ({
+  sessionId: idOf(mark),
+  clientToServer: Buffer.alloc(32, 1),
+  serverToClient: Buffer.alloc(32, 2),
+});
+
+const sessionOf = (mark: number): UdpSession => UdpSession.ofServer({ keys: keysOf(mark) });
+
+const clients = new Map<number, UdpSession>();
+
+/** A datagram of the client of session `mark`, as it would come. */
+const from = (mark: number): Buffer => {
+  const client = clients.get(mark) ?? new UdpSession(keysOf(mark));
+
+  clients.set(mark, client);
+
+  const sealed = client.seal({ plaintext: Buffer.from('still here') });
+
+  return 'datagram' in sealed ? sealed.datagram : Buffer.alloc(0);
+};
 
 const made = new Map<number, UdpSession>();
 
@@ -37,6 +51,7 @@ const add = (into: UdpSessionTable, mark: number, now = 0): Buffer => {
   const session = sessionOf(mark);
 
   made.set(mark, session);
+  clients.delete(mark);
   into.add({
     hello: hello(mark % 256, Math.floor(mark / 256)),
     sessionId,
@@ -90,7 +105,7 @@ describe('the token', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, 'a')).toBe(200);
-    expect(sessions.find({ sessionId: idOf(1), now: 299_999 })?.active).toBeDefined();
+    expect(sessions.open({ datagram: from(1), now: 299_999 })?.active).toBeDefined();
     expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 })).toBe(
       200,
     );
@@ -142,11 +157,40 @@ describe('the token', () => {
       admit(sessions, mark, 'a');
     }
 
-    sessions.find({ sessionId: idOf(1), now: 1 });
+    sessions.open({ datagram: from(1), now: 1 });
     admit(sessions, 5, 'a', 2);
 
     expect(sessions.find({ sessionId: idOf(1), now: 2 })).toBeUndefined();
     expect(sessions.find({ sessionId: idOf(2), now: 2 })?.active).toBeDefined();
+  });
+
+  test('only a datagram whose tag verifies keeps a session from going idle', () => {
+    const sessions = table();
+
+    admit(sessions, 1, 'a');
+    admit(sessions, 2, 'b');
+
+    const forged = from(1);
+
+    forged[forged.length - 1] = (forged.at(-1) ?? 0) ^ 1;
+
+    expect(sessions.open({ datagram: forged, now: 200_000 })).toBeUndefined();
+    sessions.find({ sessionId: idOf(1), now: 200_000 });
+    expect(sessions.open({ datagram: from(2), now: 200_000 })?.plaintext.toString()).toBe(
+      'still here',
+    );
+
+    expect(sessions.find({ sessionId: idOf(1), now: 300_000 })).toBeUndefined();
+    expect(sessions.find({ sessionId: idOf(2), now: 300_000 })?.active).toBeDefined();
+  });
+
+  test('adding a handshake twice leaves one', () => {
+    const sessions = table();
+
+    add(sessions, 1);
+    add(sessions, 1, 100);
+
+    expect(sessions.isCrowded({ hello: hello(1, 5), now: 100 })).toBe(false);
   });
 
   test('a full table answers 429 and evicts no one else', () => {

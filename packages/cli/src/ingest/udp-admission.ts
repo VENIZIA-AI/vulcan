@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomBytes, sign } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { UdpConstants } from '../transports/constants.ts';
@@ -29,6 +30,7 @@ export class UdpAdmission {
     sessions: UdpSessionTable;
     fixed?: { ephemeral: IUdpEphemeral; random: Buffer };
   }) {
+    assert(opts.serverKey.length === UdpConstants.PUBLIC_KEY_BYTES, 'a server key is 32 bytes');
     this.signingKey = opts.signingKey;
     this.serverKey = opts.serverKey;
     this.sessions = opts.sessions;
@@ -38,6 +40,9 @@ export class UdpAdmission {
   /** What to send back to the source, if anything. */
   receive(opts: { datagram: Buffer; source: IUdpSource; now: number }): Buffer | undefined {
     const { source, now } = opts;
+
+    // Another form gives other cookies and charges the limiter to another source.
+    assert(source.address.length === 16, 'a source address is 16 bytes, an IPv4 one mapped');
     const cookies = (this.cookies ??= new UdpCookies({ now }));
     const random = UdpWire.hello0Of(opts);
 

@@ -194,7 +194,6 @@ describe('the reassembly a server must do', () => {
 
   test.each([
     ['of', { of: 4 }],
-    ['project', { project: 'OTHER' }],
     ['seq', { seq: 2 }],
     ['bytes of an index already there', { index: 1, data: fill(704, 9).toString('base64') }],
   ])('another %s drops the event', (_, changes) => {

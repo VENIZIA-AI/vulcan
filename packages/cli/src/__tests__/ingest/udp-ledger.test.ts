@@ -128,9 +128,9 @@ describe('what a client may send', () => {
   test('another version is answered 426, whatever its shape, under the number it named', () => {
     const read = (body: unknown) => UdpEventsPayload.read({ body });
 
-    expect(read({ v: 2, batch: 7, rows: [] })).toEqual({ status: 426, batch: 7 });
-    expect(read({ batch: 1.5 })).toEqual({ status: 426, batch: 0 });
-    expect(read({})).toEqual({ status: 426, batch: 0 });
+    expect(read({ v: 2, batch: 7, rows: [] })).toMatchObject({ status: 426, batch: 7 });
+    expect(read({ batch: 1.5 })).toMatchObject({ status: 426, batch: 0 });
+    expect(read({})).toMatchObject({ status: 426, batch: 0 });
 
     for (const body of [undefined, null, 'v', 7, []]) {
       expect(read(body)).toBeUndefined();
@@ -173,6 +173,86 @@ describe('what a client may send', () => {
 
       expect(ledger.reassembly.line).toBeUndefined();
     }
+  });
+});
+
+describe('what the second review of #1390 found', () => {
+  // A batch number the ledger is past must not come back among the counted: it would never leave.
+  test('a held batch the base has passed is not counted again', () => {
+    const ledger = new UdpBatchLedger({ store: memory().store });
+
+    ledger.receive({ batch: 1, unit: part(2) });
+    ledger.receive({ batch: 1, unit: events(1) });
+
+    expect(ledger.receive({ batch: 2, unit: part(1) })).toMatchObject({ base: 2, got: [] });
+  });
+
+  test.each([
+    ['a new number', 3, part(1, 2)],
+    ['a number counted before the refusal', 1, part(1)],
+  ])('the refusal said under %s is said again after the event is forgotten', (_, batch, late) => {
+    const ledger = new UdpBatchLedger({
+      store: ({ entries }) =>
+        entries.filter(({ seq }) => seq === 7).map(({ seq }) => ({ seq, reason: 'scope' })),
+    });
+
+    const other = (index: number, at: number) => {
+      const named = { project: 'VULCAN', id: `other-${100 + at}` };
+
+      return { part: { ...part(index, 1, longLine(named)).part, ...named, seq: 100 + at } };
+    };
+
+    const refusal = [{ seq: 7, reason: 'scope' }];
+
+    ledger.receive({ batch: 1, unit: part(1) });
+    ledger.receive({ batch: 2, unit: part(2) });
+    expect(ledger.receive({ batch, unit: late })?.rejected).toEqual(refusal);
+
+    for (let at = 0; at < 16; at++) {
+      ledger.receive({ batch: 4 + 2 * at, unit: other(1, at) });
+      ledger.receive({ batch: 5 + 2 * at, unit: other(2, at) });
+    }
+
+    expect(ledger.receive({ batch, unit: late })?.rejected).toEqual(refusal);
+  });
+
+  test('an event with no event, or a number past what is exact, is no payload', () => {
+    const body = { v: 1, origin: '0123456789abcdef', batch: 1 };
+    const read = (changes: object) => UdpEventsPayload.read({ body: { ...body, ...changes } });
+
+    expect(read({ events: [{ seq: 1 }] })).toBeUndefined();
+    expect(read({ events: [{ seq: 1e100, event: {} }] })).toBeUndefined();
+    expect(read({ events: [{ seq: 2 ** 53, event: {} }] })).toBeUndefined();
+    expect(read({ events: [{ seq: 1, event: {} }], batch: 2 ** 53 })).toBeUndefined();
+    expect(read({ v: 2, batch: 1e100 })).toMatchObject({ batch: 0 });
+  });
+
+  test('a copy of a part already there does not put off the timeout', () => {
+    const reassembly = new UdpReassembly();
+    const last = part(2).part;
+
+    reassembly.feed({ part: last, batch: 1, now: 0 });
+    reassembly.feed({ part: last, batch: 1, now: 4000 });
+
+    expect(reassembly.feed({ part: last, batch: 1, now: 5001 })).toBe('lost');
+  });
+
+  test('a part of the same id in another project is another event, and leaves this one be', () => {
+    const reassembly = new UdpReassembly();
+    const theirs = { ...part(1, 2).part, project: 'OTHER' };
+
+    reassembly.feed({ part: part(1).part, batch: 1 });
+
+    expect(reassembly.feed({ part: theirs, batch: 2 })).toBe('ignored');
+    expect(reassembly.feed({ part: part(2).part, batch: 3 })).toBe('complete');
+  });
+
+  test('another version is told which one the server speaks', () => {
+    expect(UdpEventsPayload.read({ body: { v: 2, batch: 7 } })).toEqual({
+      status: 426,
+      supported: [1],
+      batch: 7,
+    });
   });
 });
 

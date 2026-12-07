@@ -40,8 +40,12 @@ export class UdpHandshakeLimiter {
     const isTaken = all.left >= 1 && own.left >= 1;
 
     this.all = { ...all, left: all.left - (isTaken ? 1 : 0) };
-    this.sources.delete(key);
-    this.sources.set(key, { ...own, left: own.left - (isTaken ? 1 : 0) });
+
+    // A refusal for the limit in all must not push out the bucket of a source that has spent.
+    if (isTaken || this.sources.has(key)) {
+      this.sources.delete(key);
+      this.sources.set(key, { ...own, left: own.left - (isTaken ? 1 : 0) });
+    }
 
     const [oldest] = this.sources.keys();
 

@@ -46,7 +46,7 @@ export class UdpEventsPayload {
     body: unknown;
   }):
     | { origin: string; batch: number; unit: TUdpUnit }
-    | { status: 426; batch: number }
+    | { status: 426; supported: number[]; batch: number }
     | undefined {
     const { body } = opts;
 
@@ -57,7 +57,11 @@ export class UdpEventsPayload {
     if (body['v'] !== UdpConstants.VERSION) {
       const named = OrdinalSchema.safeParse(body['batch']);
 
-      return { status: 426, batch: named.success ? named.data : 0 };
+      return {
+        status: 426,
+        supported: [UdpConstants.VERSION],
+        batch: named.success ? named.data : 0,
+      };
     }
 
     return BodySchema.safeParse(body).data;

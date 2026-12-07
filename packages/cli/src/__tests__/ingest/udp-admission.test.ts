@@ -67,6 +67,17 @@ describe('the cookie', () => {
   });
 });
 
+describe('what a listener hands over', () => {
+  test('an address that is not 16 bytes, or a server key that is not 32, is a fault of the listener', () => {
+    const { door } = admission();
+    const short = { address: Buffer.from([127, 0, 0, 1]), port: 1 };
+    const datagram = UdpWire.hello0({ random: Buffer.alloc(16, 1) });
+
+    expect(() => door.receive({ datagram, source: short, now: 0 })).toThrow('16 bytes');
+    expect(() => admission({ serverKey: Buffer.alloc(44) })).toThrow('32 bytes');
+  });
+});
+
 describe('what comes before a session', () => {
   test('a client of the protocol gets a session whose two ends read each other', () => {
     const { door, sessions } = admission();
