@@ -407,32 +407,83 @@ describe('the stamp of a binding is the load time of the config', () => {
 });
 
 describe('a name that was off while the log deleted rows', () => {
-  test('its cursor goes to the oldest kept row, once, with a note', () => {
+  const on = set({ active: [{ name: 'a', destination: 'https://d/' }] });
+  const wasOff = (root: string): string[] =>
+    notes(root).filter((text) => text.includes('were deleted before it was sent'));
+
+  test('rows between an exempt row that stays and the next kept row are noticed once', () => {
     const root = createProject({ files: {} });
 
-    append({ root, summaries: ['one', 'two', 'three'] });
-    append({
-      root,
-      summaries: ['four'],
-      transports: set({ active: [{ name: 'a', destination: 'https://d/' }] }),
-    });
+    append({ root, summaries: ['one'] });
+    append({ root, summaries: ['two'], transports: on });
+
+    for (let i = 3; i <= 10; i++) {
+      append({ root, summaries: [`e${i}`] });
+    }
+
     run(root, "UPDATE ship_cursor SET acked_seq = 1 WHERE transport = 'a'");
-    run(root, 'DELETE FROM event WHERE seq <= 3');
-    append({
+    run(root, 'DELETE FROM event WHERE seq BETWEEN 2 AND 9');
+    run(
       root,
-      summaries: ['five'],
-      transports: set({ active: [{ name: 'a', destination: 'https://d/' }] }),
-    });
+      `INSERT INTO meta (key, value) VALUES ('${EventStoreConstants.RETENTION_DELETED_KEY}', '9')`,
+    );
+    append({ root, summaries: ['eleven'], transports: on });
 
-    expect(cursors(root)[0]?.ackedSeq).toBe(3);
-    expect(notes(root).filter((text) => text.includes('was off'))).toHaveLength(1);
+    expect(cursors(root)[0]?.ackedSeq).toBe(9);
+    expect(wasOff(root)).toHaveLength(1);
 
-    append({
+    append({ root, summaries: ['twelve'], transports: on });
+    expect(wasOff(root)).toHaveLength(1);
+  });
+
+  test('a ship_loss row that reaches the deleted position covers it; one that stops short does not', () => {
+    const root = createProject({ files: {} });
+
+    append({ root, summaries: ['one', 'two'], transports: on });
+    run(root, "UPDATE ship_cursor SET acked_seq = 0 WHERE transport = 'a'");
+    run(
       root,
-      summaries: ['six'],
-      transports: set({ active: [{ name: 'a', destination: 'https://d/' }] }),
+      `INSERT INTO meta (key, value) VALUES ('${EventStoreConstants.RETENTION_DELETED_KEY}', '100')`,
+    );
+    run(
+      root,
+      "INSERT INTO ship_loss (crossed_ms, transport, from_seq, to_seq, count) VALUES (1, 'a', 6, 20, 15)",
+    );
+    append({ root, summaries: ['three'], transports: on });
+
+    expect(wasOff(root)).toHaveLength(1);
+
+    const covered = createProject({ files: {} });
+
+    append({ root: covered, summaries: ['one', 'two'], transports: on });
+    run(covered, "UPDATE ship_cursor SET acked_seq = 0 WHERE transport = 'a'");
+    run(
+      covered,
+      `INSERT INTO meta (key, value) VALUES ('${EventStoreConstants.RETENTION_DELETED_KEY}', '20')`,
+    );
+    run(
+      covered,
+      "INSERT INTO ship_loss (crossed_ms, transport, from_seq, to_seq, count) VALUES (1, 'a', 6, 20, 15)",
+    );
+    append({ root: covered, summaries: ['three'], transports: on });
+    expect(wasOff(covered)).toHaveLength(0);
+  });
+
+  test('retention records the highest position it deleted', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 3 }, () => ({ ts: NOW - 40 * DAY, pad: 100 })),
     });
-    expect(notes(root).filter((text) => text.includes('was off'))).toHaveLength(1);
+    EventRetention.run({ root, limits: LIMITS, now: NOW });
+
+    expect(
+      query<{ value: string }>(
+        root,
+        `SELECT value FROM meta WHERE key = '${EventStoreConstants.RETENTION_DELETED_KEY}'`,
+      ),
+    ).toEqual([{ value: '3' }]);
   });
 });
 
@@ -480,6 +531,40 @@ describe('the hard cap', () => {
       EventRetention.run({ root, limits: { maxBytes: 30_000, maxAgeDays: 30 }, now: NOW }).rows,
     ).toBeGreaterThan(0);
     expect(query(root, 'SELECT 1 FROM ship_loss')).toHaveLength(1);
+  });
+});
+
+describe('the hard cap while the list cannot be read', () => {
+  test('the loss goes to the cursor rows; with none, nothing unsent is deleted', () => {
+    const withRow = createProject({ files: {} });
+
+    EventRows.insert({
+      root: withRow,
+      rows: Array.from({ length: 150 }, () => ({ ts: NOW - 1000, pad: 400 })),
+    });
+    EventRows.acknowledge({ root: withRow, seq: 1, transport: 'central' });
+    put(
+      withRow,
+      '.agents/local/vulcan.manifest.json',
+      '{ "events": { "log": true, "transports": 5 } }',
+    );
+    EventRetention.run({ root: withRow, limits: LIMITS, now: NOW });
+    expect(
+      query<{ transport: string }>(withRow, 'SELECT transport FROM ship_loss')[0]?.transport,
+    ).toBe('central');
+
+    const none = createProject({ files: {} });
+
+    EventRows.insert({
+      root: none,
+      rows: Array.from({ length: 150 }, () => ({ ts: NOW - 1000, pad: 400 })),
+    });
+    put(
+      none,
+      '.agents/local/vulcan.manifest.json',
+      '{ "events": { "log": true, "transports": 5 } }',
+    );
+    expect(EventRetention.run({ root: none, limits: LIMITS, now: NOW }).rows).toBe(0);
   });
 });
 

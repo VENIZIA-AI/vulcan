@@ -50,12 +50,15 @@ export class TransportCursors {
          next_try_ms = NULL, last_error = NULL, halted_fingerprint = NULL, updated_ms = ?
        WHERE transport = ? AND destination <> '' AND destination <> ? AND bound_ms <= ?`,
     );
-    // A cursor older than the oldest row kept: the rows between were deleted while this name was off (retention only waits for
-    // active names). The hard cap has its own record, so a name that has a `ship_loss` row for the range is left alone.
-    const gone = db.query(
-      `UPDATE ship_cursor SET acked_seq = (SELECT min(seq) - 1 FROM event), updated_ms = ?
-       WHERE transport = ? AND acked_seq < (SELECT min(seq) - 1 FROM event)
-         AND NOT EXISTS (SELECT 1 FROM ship_loss WHERE ship_loss.transport = ship_cursor.transport AND ship_loss.to_seq >= ship_cursor.acked_seq)`,
+    // A cursor behind the highest row retention ever deleted: rows it was not sent are gone (retention only waits for active names;
+    // rows kept for other reasons, such as open flows, do not hide the gap). The hard cap has its own record, so a name whose
+    // `ship_loss` row reaches the deleted position is left alone.
+    const deletedTo = `coalesce((SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${EventStoreConstants.RETENTION_DELETED_KEY}'), 0)`;
+    const gone = db.query<{ deletedTo: number }, [number, string]>(
+      `UPDATE ship_cursor SET acked_seq = ${deletedTo}, updated_ms = ?
+       WHERE transport = ? AND acked_seq < ${deletedTo}
+         AND NOT EXISTS (SELECT 1 FROM ship_loss WHERE ship_loss.transport = ship_cursor.transport AND ship_loss.to_seq >= ${deletedTo})
+       RETURNING acked_seq AS deletedTo`,
     );
 
     for (const one of set.active) {
@@ -89,9 +92,11 @@ export class TransportCursors {
         }
       }
 
-      if (gone.run(opts.now, one.name).changes > 0) {
+      const lost = gone.get(opts.now, one.name);
+
+      if (lost !== null) {
         note(
-          `transport ${one.name} was off while the log deleted events that it had not been sent: they cannot be sent now, the rest goes on from the oldest kept event`,
+          `transport ${one.name}: events up to seq ${lost.deletedTo} were deleted before it was sent them and cannot be sent now; it goes on after them`,
         );
       }
     }
@@ -114,13 +119,21 @@ export class TransportCursors {
     );
   }
 
-  /** The lowest position any cursor row has acknowledged, whatever its name: the bound while the list of names cannot be read. */
+  /** The lowest position any cursor row has acknowledged, whatever its name, or 0 with none: the bound while the list of names cannot be read. */
   static boundOfAll(opts: { db: Database }): number | undefined {
     return (
       opts.db
         .query<{ bound: number | null }, []>('SELECT min(acked_seq) AS bound FROM ship_cursor')
-        .get()?.bound ?? undefined
+        .get()?.bound ?? 0
     );
+  }
+
+  /** Every name that has a cursor row. */
+  static namesOf(opts: { db: Database }): string[] {
+    return opts.db
+      .query<{ transport: string }, []>('SELECT transport FROM ship_cursor ORDER BY transport')
+      .all()
+      .map((row) => row.transport);
   }
 
   /** What each named transport has acknowledged; a name with no row is at 0. */

@@ -30,7 +30,6 @@ export class EventLog {
     return Bun.randomUUIDv7('hex', opts.now ?? Date.now());
   }
 
-  /** An event with its text made safe: one line, secrets redacted, limits applied. */
   /**
    * The stored form of events: one JSON text each, with the time in one written form so that the order of the text is the order of
    * the moments, and `project` after `id` and `ts`. An event whose time cannot be read is left out.
@@ -51,6 +50,7 @@ export class EventLog {
     });
   }
 
+  /** An event with its text made safe: one line, secrets redacted, limits applied. */
   static build(opts: {
     type: TEventType;
     summary: string;

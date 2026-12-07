@@ -125,8 +125,11 @@ export class EventRetention {
     }
 
     const set = ActiveTransports.read({ root: opts.root });
-    const names = set.active.map((one) => one.name);
     const db = store.database();
+    // A list that cannot be read names no one: every cursor row stands for a name that may be running.
+    const names = set.isReadable
+      ? set.active.map((one) => one.name)
+      : TransportCursors.namesOf({ db });
     const cap = EventStoreConstants.RETENTION_CAP_KEY;
     const crossing = store.metaRead({ key: cap });
     const rows = store.retentionRows();
@@ -139,6 +142,9 @@ export class EventRetention {
     });
     const sizes = new Map(rows.map((row) => [row.seq, row.bytes]));
     const lost = new Set(plan.lost);
+    // With no name to blame a loss on, nothing unsent is deleted.
+    const seqs =
+      names.length === 0 && !set.isReadable ? plan.seqs.filter((seq) => !lost.has(seq)) : plan.seqs;
     const acked = TransportCursors.ackedOf({ db, names });
     const crossedMs = crossing === undefined ? opts.now : Number(crossing);
     const project = EventSettings.keyOf({ root: opts.root });
@@ -150,7 +156,7 @@ export class EventRetention {
     let removed = 0;
     let bytes = 0;
 
-    for (const chunk of EventRetention.chunks({ seqs: plan.seqs, sizes })) {
+    for (const chunk of EventRetention.chunks({ seqs, sizes })) {
       // Only the transports that had not been sent a deleted row lose it.
       const behind = names.flatMap((name) => {
         const missed = chunk.filter((seq) => lost.has(seq) && seq > (acked.get(name) ?? 0));
@@ -161,8 +167,13 @@ export class EventRetention {
       // The loss record and its note are written in the transaction of the deletes: a clean that is killed never loses silently.
       removed += store.deleteRows({
         seqs: chunk,
-        within: () =>
-          EventRetention.recordLoss({ db, project, set, crossedMs, behind, now: opts.now }),
+        within: () => {
+          db.run(
+            `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = CAST(max(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER)) AS TEXT)`,
+            [EventStoreConstants.RETENTION_DELETED_KEY, String(Math.max(...chunk))],
+          );
+          EventRetention.recordLoss({ db, project, set, crossedMs, behind, now: opts.now });
+        },
       });
       bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
     }
