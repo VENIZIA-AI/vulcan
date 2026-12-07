@@ -88,11 +88,17 @@ export class UdpPacker {
   }): IUdpPart[] | typeof ShipDeadReasons.BAD_EVENT | typeof ShipDeadReasons.TOO_BIG {
     const { project, id } = opts.event;
 
-    if (typeof project !== 'string' || typeof id !== 'string') {
+    if (
+      typeof project !== 'string' ||
+      typeof id !== 'string' ||
+      !UdpConstants.PART_PROJECT.test(project) ||
+      !UdpConstants.PART_ID.test(id)
+    ) {
       return ShipDeadReasons.BAD_EVENT;
     }
 
-    const line = Buffer.from(opts.row.line, 'utf8');
+    // The bytes a whole event would go as: they did not fit a datagram, so there are two parts at least.
+    const line = Buffer.from(JSON.stringify(opts.event), 'utf8');
     const of = Math.ceil(line.length / UdpConstants.PART_BYTES);
 
     if (of > UdpConstants.MAX_PARTS) {

@@ -14,6 +14,8 @@ interface IOpenEvent {
   parts: Map<number, Buffer>;
   /** The batch of the last part, waiting for the others. */
   held: number | undefined;
+  /** When the last part came. */
+  at: number;
 }
 
 const DATA = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -25,12 +27,13 @@ export class UdpReassembly {
   released: number | undefined;
 
   private open: IOpenEvent | undefined;
-  private committed: string | undefined;
-  /** A dropped event id with the round that was lost: only a later round starts it afresh. */
+  /** The last 16 events stored or refused whole: their late parts open nothing. */
+  private readonly committed = new Set<string>();
+  /** A dropped event with the round that was lost: only a later round starts it afresh. The last 16 are kept. */
   private readonly dropped = new Map<string, number>();
 
-  feed(opts: { part: IUdpPart; batch: number }): TPartAnswer {
-    const { part, batch } = opts;
+  feed(opts: { part: IUdpPart; batch: number; now?: number }): TPartAnswer {
+    const { part, batch, now = 0 } = opts;
     const bytes = UdpReassembly.bytesOf({ part });
 
     this.released = undefined;
@@ -39,19 +42,27 @@ export class UdpReassembly {
       return 'ignored';
     }
 
-    if (part.id === this.committed) {
+    const key = UdpReassembly.keyOf(part);
+
+    // The timeout runs from the last part received.
+    if (this.open !== undefined && now - this.open.at > 5000) {
+      this.drop();
+    }
+
+    if (this.committed.has(key)) {
       return 'buffered';
     }
 
-    if (part.round <= (this.dropped.get(part.id) ?? 0)) {
+    if (part.round <= (this.dropped.get(key) ?? 0)) {
       return 'lost';
     }
 
+    // A round replaced by a later one is dropped like any other, so its late parts open nothing.
     if (this.open?.id === part.id && part.round > this.open.round) {
-      this.open = undefined;
+      this.drop();
     }
 
-    this.open ??= { ...part, parts: new Map(), held: undefined };
+    this.open ??= { ...part, parts: new Map(), held: undefined, at: now };
 
     const { open } = this;
 
@@ -77,12 +88,13 @@ export class UdpReassembly {
     }
 
     open.parts.set(part.index, bytes);
+    open.at = now;
 
     if (open.parts.size === open.of) {
       this.line = Buffer.concat(
         Array.from({ length: open.of }, (_, at) => open.parts.get(at + 1) ?? Buffer.alloc(0)),
       ).toString('utf8');
-      this.committed = open.id;
+      UdpReassembly.remember({ in: this.committed, key: UdpReassembly.keyOf(open) });
       this.released = open.held;
       this.open = undefined;
 
@@ -101,15 +113,50 @@ export class UdpReassembly {
   /** What a timeout or a rotation does with the event on the way. */
   drop(): void {
     if (this.open !== undefined) {
-      this.dropped.set(this.open.id, this.open.round);
+      const key = UdpReassembly.keyOf(this.open);
+
+      UdpReassembly.remember({ in: this.dropped, key });
+      this.dropped.set(key, this.open.round);
       this.open = undefined;
     }
   }
 
-  private static bytesOf(opts: { part: IUdpPart }): Buffer | undefined {
-    const { index, of, data } = opts.part;
+  get isOpen(): boolean {
+    return this.open !== undefined;
+  }
 
-    if (of < 2 || of > UdpConstants.MAX_PARTS || index < 1 || index > of || !DATA.test(data)) {
+  /** One project must not stand for another: an event is its project and its id. */
+  static keyOf(opts: { project: string; id: string }): string {
+    return `${opts.project} ${opts.id}`;
+  }
+
+  /** Makes room for `key`, so that no more than the 16 latest are kept. */
+  private static remember(opts: { in: Set<string> | Map<string, number>; key: string }): void {
+    opts.in.delete(opts.key);
+
+    const [oldest] = opts.in.keys();
+
+    if (opts.in.size >= 16 && oldest !== undefined) {
+      opts.in.delete(oldest);
+    }
+
+    if (opts.in instanceof Set) {
+      opts.in.add(opts.key);
+    }
+  }
+
+  private static bytesOf(opts: { part: IUdpPart }): Buffer | undefined {
+    const { index, of, round, seq, data } = opts.part;
+
+    if (
+      ![index, of, round, seq].every(Number.isSafeInteger) ||
+      round < 1 ||
+      of < 2 ||
+      of > UdpConstants.MAX_PARTS ||
+      index < 1 ||
+      index > of ||
+      !DATA.test(data)
+    ) {
       return undefined;
     }
 
@@ -119,7 +166,7 @@ export class UdpReassembly {
         ? bytes.length >= 1 && bytes.length <= UdpConstants.PART_BYTES
         : bytes.length === UdpConstants.PART_BYTES;
 
-    return isRightLength ? bytes : undefined;
+    return isRightLength && bytes.toString('base64') === data ? bytes : undefined;
   }
 }
 
@@ -131,11 +178,15 @@ export class UdpServerModel {
   private base = 0;
   private readonly counted = new Set<number>();
   private readonly flagged = new Set<number>();
+  /** What was refused of each part batch: the same is said when it comes again. */
+  private readonly refusals = new Map<number, { seq: number; reason: string }[]>();
+  /** Why each long event that was refused whole was refused: said of every later part of it. */
+  private readonly outcomes = new Map<string, string>();
 
   constructor(private readonly refuses: (seq: number) => string | undefined = () => undefined) {}
 
-  receive(opts: { batch: number; unit: TUdpUnit }): TUdpAck | undefined {
-    const { batch, unit } = opts;
+  receive(opts: { batch: number; unit: TUdpUnit; now?: number }): TUdpAck | undefined {
+    const { batch, unit, now } = opts;
 
     if (batch > this.base + 64) {
       return undefined;
@@ -143,6 +194,23 @@ export class UdpServerModel {
 
     const rejected: { seq: number; reason: string }[] = [];
     let isCounted = true;
+
+    if ('part' in unit) {
+      const reason = this.outcomes.get(UdpReassembly.keyOf(unit.part));
+
+      if (reason !== undefined) {
+        const said = [{ seq: unit.part.seq, reason }];
+
+        this.count({ batch, rejected: said });
+
+        return this.ack({ batch, rejected: said });
+      }
+
+      // A number names one content, so a part counted before is answered from what was said then and opens nothing.
+      if (batch <= this.base || this.counted.has(batch)) {
+        return this.ack({ batch, rejected: this.refusals.get(batch) ?? [] });
+      }
+    }
 
     if ('events' in unit) {
       for (const { seq, event } of unit.events) {
@@ -155,7 +223,11 @@ export class UdpServerModel {
         }
       }
     } else {
-      const answer = this.reassembly.feed({ part: unit.part, batch });
+      const answer = this.reassembly.feed({
+        part: unit.part,
+        batch,
+        ...(now === undefined ? {} : { now }),
+      });
 
       if (answer === 'ignored') {
         return undefined;
@@ -168,7 +240,14 @@ export class UdpServerModel {
       }
 
       if (answer === 'complete') {
-        this.stored.set(unit.part.seq, this.reassembly.line ?? '');
+        const reason = this.refuses(unit.part.seq);
+
+        if (reason === undefined) {
+          this.stored.set(unit.part.seq, this.reassembly.line ?? '');
+        } else {
+          this.outcomes.set(UdpReassembly.keyOf(unit.part), reason);
+          rejected.push({ seq: unit.part.seq, reason });
+        }
 
         if (this.reassembly.released !== undefined) {
           this.counted.add(this.reassembly.released);
@@ -177,27 +256,39 @@ export class UdpServerModel {
     }
 
     if (isCounted) {
-      this.counted.add(batch);
+      this.count({ batch, rejected });
+
+      if ('part' in unit && rejected.length > 0) {
+        this.refusals.set(batch, rejected);
+      }
     }
 
-    if (rejected.length > 0) {
-      this.flagged.add(batch);
+    return this.ack({ batch, rejected });
+  }
+
+  private count(opts: { batch: number; rejected: unknown[] }): void {
+    this.counted.add(opts.batch);
+
+    if (opts.rejected.length > 0) {
+      this.flagged.add(opts.batch);
     }
 
     while (this.counted.has(this.base + 1)) {
       this.base += 1;
     }
+  }
 
+  private ack(opts: { batch: number; rejected: { seq: number; reason: string }[] }): TUdpAck {
     const got = [...this.counted].filter((one) => one > this.base);
 
     return {
       v: 1,
       status: 200,
-      batch,
+      batch: opts.batch,
       base: this.base,
       got,
       flagged: [...this.flagged].filter((one) => one > this.base - 64),
-      rejected,
+      rejected: opts.rejected,
       retryMs: 0,
     };
   }

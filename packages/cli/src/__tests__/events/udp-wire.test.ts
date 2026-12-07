@@ -7,9 +7,9 @@ import { UdpReassembly } from '../helpers/udp-server.helper.ts';
 
 const fill = (length: number, byte: number): Buffer => Buffer.alloc(length, byte);
 const ORIGIN = 'a'.repeat(16);
-const rowOf = (seq: number, summary: string, id = `e${seq}`): IShipRow => ({
+const rowOf = (seq: number, summary: string, id = `event-${seq}`.padEnd(8, '0')): IShipRow => ({
   seq,
-  line: JSON.stringify({ id, ts: '2026-12-07T00:00:00.000Z', project: 'ACME', summary }),
+  line: JSON.stringify({ id, ts: '2026-12-07T00:00:00.000Z', project: 'ACMEBETA', summary }),
 });
 const lengthOf = (body: unknown): number =>
   UdpConstants.HEADER_BYTES +
@@ -77,7 +77,9 @@ describe('the udp messages', () => {
     expect(UdpWire.dataOf({ datagram: datagram.subarray(0, 35) })).toBeUndefined();
     expect(UdpWire.dataOf({ datagram: Buffer.concat([header, fill(1184, 0)]) })).toBeUndefined();
 
-    const old = UdpWire.header({ sessionId, counter: 2 ** 32 });
+    const old = Buffer.from(header);
+
+    old.writeBigUInt64BE(2n ** 32n, 9);
 
     expect(UdpWire.dataOf({ datagram: Buffer.concat([old, fill(19, 0)]) })).toBeUndefined();
   });
@@ -126,7 +128,7 @@ describe('what each datagram carries', () => {
     expect(parts.length).toBe(Math.ceil(Buffer.byteLength(row.line) / 704));
 
     for (const unit of units) {
-      const late = 'part' in unit ? { part: { ...unit.part, round: 99 } } : unit;
+      const late = 'part' in unit ? { part: { ...unit.part, round: 5 } } : unit;
       const body = UdpPacker.body({
         unit: late,
         origin: ORIGIN,

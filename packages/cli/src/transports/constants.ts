@@ -169,6 +169,9 @@ export class UdpConstants {
   static readonly PART_BYTES = 704;
   /** Enough for the longest line the event table takes (64 KiB). */
   static readonly MAX_PARTS = 94;
+  /** What a part may name its project and its event: with these the longest envelope still fits a datagram. */
+  static readonly PART_PROJECT = /^[A-Z0-9]{2,8}$/;
+  static readonly PART_ID = /^[A-Za-z0-9-]{8,64}$/;
   /** More would let the `flagged` and `rejected` lists of an ack outgrow a datagram. */
   static readonly MAX_BATCH_EVENTS = 6;
 }

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { UdpConstants, UdpMessageTypes, UdpPayloadTypes } from './constants.ts';
 
 /** A DATA datagram taken apart, not yet opened: `header` is the additional data of its GCM. */
@@ -12,10 +13,16 @@ export interface IUdpData {
 /** The bytes of the udp protocol as a client writes and reads them; integers are big-endian. */
 export class UdpWire {
   static hello0(opts: { random: Buffer }): Buffer {
+    assert(opts.random.length === UdpConstants.RANDOM_BYTES);
+
     return UdpWire.padded({ type: UdpMessageTypes.HELLO0, parts: [opts.random] });
   }
 
   static hello(opts: { cookie: Buffer; ephemeral: Buffer; random: Buffer }): Buffer {
+    assert(opts.cookie.length === UdpConstants.COOKIE_BYTES);
+    assert(opts.ephemeral.length === UdpConstants.PUBLIC_KEY_BYTES);
+    assert(opts.random.length === UdpConstants.RANDOM_BYTES);
+
     return UdpWire.padded({
       type: UdpMessageTypes.HELLO,
       parts: [opts.cookie, opts.ephemeral, opts.random],
@@ -58,6 +65,9 @@ export class UdpWire {
   }
 
   static header(opts: { sessionId: Buffer; counter: number }): Buffer {
+    assert(opts.sessionId.length === UdpConstants.SESSION_ID_BYTES);
+    assert(opts.counter >= 0 && opts.counter < UdpConstants.COUNTER_LIMIT);
+
     const header = Buffer.alloc(UdpConstants.HEADER_BYTES);
 
     header.writeUInt8(UdpMessageTypes.DATA, 0);

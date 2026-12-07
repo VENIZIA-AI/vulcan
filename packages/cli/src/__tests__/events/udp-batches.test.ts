@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { UdpPayloadTypes } from '../../transports/constants.ts';
 import type { IShipRow, TUdpUnit } from '../../transports/types.ts';
 import { UdpAckSchema, UdpBatches } from '../../transports/udp-batches.ts';
+import type { TUdpAck } from '../../transports/udp-batches.ts';
 import { UdpPacker } from '../../transports/udp-packer.ts';
+import { UdpWire } from '../../transports/udp-wire.ts';
 import { UdpServerModel } from '../helpers/udp-server.helper.ts';
 
 const unit = (seq: number): TUdpUnit => ({ events: [{ seq, event: {} }] });
@@ -87,8 +90,9 @@ const rowsOf = (random: () => number, isLarge: boolean): IShipRow[] =>
     return {
       seq: at + 1,
       line: JSON.stringify({
-        id: `e${at + 1}`,
-        project: 'ACME',
+        // Two projects share each id.
+        id: `event-${String(Math.floor(at / 2)).padStart(4, '0')}`,
+        project: at % 2 === 0 ? 'ACME' : 'BETA',
         summary: 'x'.repeat(
           isLong ? 2000 + Math.floor(random() * 30_000) : Math.floor(random() * 300),
         ),
@@ -107,58 +111,90 @@ const randomOf = (seed: number): (() => number) => {
   };
 };
 
-/** One send of rows through a path that loses, reorders and repeats datagrams, to a server that drops long events. */
+/** One send through a path that loses, reorders and repeats datagrams and acks, to a server that drops long events. */
 const send = (seed: number) => {
   const random = randomOf(seed);
   // Every fiftieth send is long enough to pass 64 batch numbers.
   const rows = rowsOf(random, seed % 50 === 0);
   const refused = new Map(
     rows
-      .filter((row) => row.line.length < 600 && random() < 0.2)
+      .filter(() => random() < 0.2)
       .map((row) => [row.seq, random() < 0.5 ? 'scope' : 'bad_event']),
   );
   const server = new UdpServerModel((seq) => refused.get(seq));
   const { units, dead } = UdpPacker.pack({ rows, origin: 'a'.repeat(16) });
-  const batches = new UdpBatches({ units, first: 1, window: 1 + Math.floor(random() * 32) });
-  let wire: number[] = [];
+  const batches = new UdpBatches({ units, first: 1, window: 1 + Math.floor(random() * 64) });
+  const maxDrops = seed % 50 === 0 ? 12 : 3;
+  const wire: number[] = [];
+  const acks: TUdpAck[] = [];
+  const take = <T>(from: T[]): T | undefined =>
+    from.splice(Math.floor(random() * from.length), 1)[0];
   let drops = 0;
+  let passedUnstored = 0;
+  let checked = 0;
 
-  for (let step = 0; step < 100_000 && !batches.isDone; step++) {
+  const apply = (answer: TUdpAck): void => {
+    wire.push(...batches.apply({ ack: answer }).resend);
+
+    const acked = batches.ackedSeq;
+
+    for (const row of rows.slice(checked, acked)) {
+      if (!server.stored.has(row.seq) && !batches.rejected.has(row.seq)) {
+        passedUnstored += 1;
+      }
+    }
+
+    checked = Math.max(checked, acked);
+  };
+
+  for (let step = 0; step < 200_000 && !batches.isDone; step++) {
     wire.push(...batches.due());
 
-    // The retransmit timer.
-    if (wire.length === 0) {
+    // The retransmit timer, which also fires while datagrams are still on the way.
+    if ((wire.length === 0 && acks.length === 0) || random() < 0.005) {
       wire.push(...batches.pending());
     }
 
-    const [batch] = wire.splice(Math.floor(random() * wire.length), 1);
-    const carried = batch === undefined ? undefined : batches.unitOf({ batch });
+    const answered = random() < 0.5 || wire.length === 0 ? take(acks) : undefined;
 
-    if (batch === undefined || carried === undefined || random() < 0.15) {
+    if (answered !== undefined) {
+      apply(answered);
       continue;
     }
 
-    if (drops < 3 && random() < 0.02) {
+    const batch = take(wire);
+    const carried = batch === undefined ? undefined : batches.unitOf({ batch });
+
+    if (batch === undefined || carried === undefined) {
+      continue;
+    }
+
+    // A part of a later round, under a later number, must still fit.
+    const plaintext = UdpWire.plaintext({
+      type: UdpPayloadTypes.EVENTS,
+      body: UdpPacker.body({ unit: carried, origin: 'a'.repeat(16), batch }),
+    });
+
+    expect(UdpWire.fits({ plaintext })).toBe(true);
+
+    if (random() < 0.15) {
+      continue;
+    }
+
+    if (server.reassembly.isOpen && drops < maxDrops && random() < 0.02) {
       server.reassembly.drop();
       drops += 1;
     }
 
-    const answer = server.receive({ batch, unit: carried });
+    // A step is 100 ms, so an event left alone for 50 steps times out.
+    const answer = server.receive({ batch, unit: carried, now: step * 100 });
 
-    if (answer === undefined || random() < 0.15) {
-      continue;
-    }
-
-    const { resend, lost } = batches.apply({ ack: answer });
-
-    wire = [...wire, ...resend];
-
-    for (const seq of lost) {
-      batches.again({ seq });
+    if (answer !== undefined && random() >= 0.15) {
+      acks.push(answer);
     }
   }
 
-  return { rows, refused, server, batches, dead };
+  return { rows, refused, server, batches, dead, passedUnstored };
 };
 
 describe('over a path that loses, reorders and drops', () => {
@@ -166,9 +202,12 @@ describe('over a path that loses, reorders and drops', () => {
     const bad: number[] = [];
 
     for (let seed = 1; seed <= 1000; seed++) {
-      const { rows, refused, server, batches, dead } = send(seed);
+      const { rows, refused, server, batches, dead, passedUnstored } = send(seed);
       const isRight =
         batches.isDone &&
+        passedUnstored === 0 &&
+        batches.ackedSeq === rows.length &&
+        [...refused.keys()].every((seq) => !server.stored.has(seq)) &&
         dead.length === 0 &&
         batches.rejected.size === refused.size &&
         [...refused].every(([seq, reason]) => batches.rejected.get(seq) === reason) &&
