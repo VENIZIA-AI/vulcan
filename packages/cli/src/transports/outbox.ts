@@ -3,6 +3,7 @@ import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { ShipperConstants, ShipWriteResults } from './constants.ts';
 import { ShipperLock } from './lock.ts';
+import { MovedNumbers } from './moved-numbers.ts';
 import type { IShipDead, IShipRow, TShipWriteResult } from './types.ts';
 
 /** What a shipper keeps of a cursor row. */
@@ -44,17 +45,23 @@ export class ShipOutbox {
         };
   }
 
-  /** The next rows past `after`, at most `events` of them and, the first always, at most `bytes` of line. */
+  /**
+   * The next rows past `after`, as they go out (a moved number under its new id), at most `events` of them and, the first always,
+   * at most `bytes` of line.
+   */
   static rows(opts: { db: Database; after: number; events: number; bytes: number }): IShipRow[] {
     const found = opts.db
       .query<IShipRow, [number, number]>(
         'SELECT seq, line FROM event WHERE seq > ? ORDER BY seq LIMIT ?',
       )
       .all(opts.after, opts.events);
+    const moved = MovedNumbers.of({ db: opts.db });
     const rows: IShipRow[] = [];
     let size = 0;
 
-    for (const row of found) {
+    for (const stored of found) {
+      const row = { seq: stored.seq, line: MovedNumbers.rename({ line: stored.line, moved }) };
+
       size += Buffer.byteLength(row.line);
 
       if (rows.length > 0 && size > opts.bytes) {

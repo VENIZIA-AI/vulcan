@@ -204,6 +204,14 @@ Before it asks, `flow add` sends the numbers the server does not hold: those cou
 
 Once the numbers are sent, a server that cannot be asked (a token that cannot be read, a halt, a config not yet synced) gives you a temporary id, not a local number.
 
+The server knows this copy of the project by an id kept in `.agents/local/origin`, so a database made again is the same copy. Sending follows the numbers:
+
+| When | What a transport does |
+|---|---|
+| A flow here was moved from one number to another | It sends the new one. The stored events keep the old one. |
+| Before the allocating entry's shipper sends | It registers the numbers the server does not hold. |
+| A `tcp` or `udp` shipper, before those are registered | It waits, 15 minutes at most, and not while the allocating entry is halted. Then it sends anyway. |
+
 ## A commit was refused: no flow
 
 A commit is refused when no flow that allows it is found. In a project that logs events, `git commit`, `gh pr create` and `glab mr create` need one:

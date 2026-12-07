@@ -7,6 +7,7 @@ import {
   AliasOutcomes,
 } from '../events/common/index.ts';
 import { AliasStore } from '../events/alias-store.ts';
+import { StoreOrigin } from '../events/store-origin.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventLog } from '../events/log.ts';
 import { EventStore } from '../events/store.ts';
@@ -17,6 +18,7 @@ import { AllocatorConstants, TransportTypes } from './constants.ts';
 import { HttpSender } from './http-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipOutbox } from './outbox.ts';
+import { RegisterLease } from './register-lease.ts';
 import type { IResolvedTransport } from './resolver.ts';
 import { TransportSenders } from './senders.ts';
 
@@ -85,6 +87,41 @@ export class FlowAllocator {
     store.flowTemp({ project: key, id: temp });
 
     return { id: temp, note: `a temporary id until ${server.name} numbers it (${server.reason})` };
+  }
+
+  /**
+   * Registers the numbers given out here when the allocating server may not hold them all. Its shipper runs this before it reads
+   * what to send: the server takes no line under a number it has moved, so the move is made here first.
+   */
+  static async enroll(opts: IAllocateOptions): Promise<void> {
+    const { root, key } = opts;
+    const entry = await FlowAllocator.allocating(opts);
+
+    if (!entry?.tracked.use || entry.tracked.type !== TransportTypes.HTTP) {
+      return;
+    }
+
+    using store = EventStore.open({ root });
+
+    const href = new URL(entry.tracked.url).href;
+
+    // The usual case, before every batch: no secret is read.
+    if (
+      store.metaRead({ key: EventStoreConstants.REGISTERED_KEY }) === `${href} ${key}` &&
+      !FlowAllocator.hasUnseen({ ...opts, store })
+    ) {
+      return;
+    }
+
+    const server = await FlowAllocator.open({ ...opts, entry });
+
+    if (server?.sender === undefined) {
+      return;
+    }
+
+    const deadline = Date.now() + AllocatorConstants.PASS_MS;
+
+    await FlowAllocator.ensureRegistered({ root, key, store, server, deadline });
   }
 
   /**
@@ -239,7 +276,7 @@ export class FlowAllocator {
       return true;
     }
 
-    const lease = FlowAllocator.lease(opts);
+    const lease = RegisterLease.take(opts);
 
     if (lease === undefined) {
       opts.server.reason = 'another register of this project is running';
@@ -257,7 +294,7 @@ export class FlowAllocator {
 
       return isTaken;
     } finally {
-      FlowAllocator.release({ store: opts.store, lease });
+      RegisterLease.release({ store: opts.store, lease });
     }
   }
 
@@ -270,44 +307,6 @@ export class FlowAllocator {
     const held = opts.store.metaRead({ key: EventStoreConstants.REGISTERED_KEY });
 
     return held === `${opts.server.href} ${opts.key}` && !FlowAllocator.hasUnseen(opts);
-  }
-
-  /** The lease, taken when none is held or the held one is past its time. */
-  private static lease(opts: { store: EventStore }): string | undefined {
-    const { store } = opts;
-    const key = EventStoreConstants.REGISTERING_KEY;
-
-    return store
-      .database()
-      .transaction(() => {
-        const [, until] = (store.metaRead({ key }) ?? '').split(' ');
-
-        if (Number(until ?? 0) > Date.now()) {
-          return undefined;
-        }
-
-        const token = randomBytes(8).toString('hex');
-        const lease = `${process.pid}.${token} ${Date.now() + AllocatorConstants.LEASE_MS}`;
-
-        store.metaWrite({ key, value: lease });
-
-        return lease;
-      })
-      .immediate();
-  }
-
-  private static release(opts: { store: EventStore; lease: string }): void {
-    const { store, lease } = opts;
-    const key = EventStoreConstants.REGISTERING_KEY;
-
-    store
-      .database()
-      .transaction(() => {
-        if (store.metaRead({ key }) === lease) {
-          store.metaWrite({ key, value: undefined });
-        }
-      })
-      .immediate();
   }
 
   /**
@@ -343,7 +342,7 @@ export class FlowAllocator {
     const answer = await FlowAllocator.call({
       server,
       path: AllocatorConstants.REGISTER_PATH,
-      body: { v: 1, project: key, numbers },
+      body: { v: 1, project: key, origin: StoreOrigin.of({ db }), numbers },
       deadline: opts.deadline,
     });
     const body = FlowAllocator.accepted({ root, key, store, server, answer, statuses: [200] });
@@ -464,7 +463,12 @@ export class FlowAllocator {
     const answer = await FlowAllocator.call({
       server,
       path: AllocatorConstants.FLOW_PATH,
-      body: { v: 1, project: key, key: temp },
+      body: {
+        v: 1,
+        project: key,
+        origin: StoreOrigin.of({ db: opts.store.database() }),
+        key: temp,
+      },
       deadline: opts.deadline,
     });
     // 409: this key already has a number, and the body says which.

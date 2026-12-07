@@ -5,6 +5,7 @@ import { EventFlags } from '../events/common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
+import { StoreOrigin } from '../events/store-origin.ts';
 import { ActiveTransports } from './active.ts';
 import { TransportTypes } from './constants.ts';
 import { ShipperLock } from './lock.ts';
@@ -81,14 +82,21 @@ export class ShipCommand {
       root,
       db: store.database(),
       name,
-      origin: ShipCommand.originOf({ store }),
+      origin: StoreOrigin.of({ db: store.database() }),
     });
 
     // The allocating entry's shipper is the one process that gives temporary flow ids their numbers.
     const key = EventSettings.keyOf({ root });
 
     if (built.entry?.isAllocator !== true || key === undefined) {
-      const code = await Shipper.run({ root, name, ...built });
+      const { AllocatorGate } = await import('./allocator-gate.ts');
+      const isHeld = await AllocatorGate.of({ root, key, name });
+      const code = await Shipper.run({
+        root,
+        name,
+        ...built,
+        ...(isHeld === undefined ? {} : { isHeld }),
+      });
 
       return code;
     }
@@ -98,6 +106,7 @@ export class ShipCommand {
       root,
       name,
       ...built,
+      beforeSend: () => FlowAllocator.enroll({ root, key, entry: built.entry }),
       afterSent: () => FlowAllocator.resolve({ root, key, entry: built.entry }),
     });
 
@@ -198,17 +207,8 @@ export class ShipCommand {
     return new ParentSender({
       root: opts.root,
       path: opts.path,
-      origin: ShipCommand.originOf({ store }),
+      origin: StoreOrigin.of({ db: store.database() }),
     });
-  }
-
-  private static originOf(opts: { store: EventStore }): string {
-    return (
-      opts.store
-        .database()
-        .query<{ value: string }, []>("SELECT value FROM meta WHERE key = 'origin'")
-        .get()?.value ?? ''
-    );
   }
 
   /**
