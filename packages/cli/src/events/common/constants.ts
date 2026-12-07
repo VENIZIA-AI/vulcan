@@ -341,6 +341,7 @@ export class EventSizeUnits {
   static readonly PATTERN = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
 }
 
+/** The limits, names and patterns of the event log and its flows. */
 export class EventConstants {
   /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
   static readonly DEFAULT_MAX_SIZE = '50MB';

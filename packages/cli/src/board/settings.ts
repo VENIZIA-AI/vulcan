@@ -12,6 +12,7 @@ import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
 import { Fallback } from '../common/fallback.ts';
 
+/** The board settings of a project, resolved from its config, manifest and profile. */
 export interface IBoardSettings {
   title: string;
   owner: string;

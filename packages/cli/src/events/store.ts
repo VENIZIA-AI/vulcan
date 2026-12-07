@@ -95,8 +95,10 @@ export class EventStore implements Disposable {
   /**
    * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one that has no tables yet. A reader
    * never makes the file. A file of an older schema is first brought up as a write would, and read as it is when it cannot be.
+   * With `migrate: false` (`@venizia/vulcan-board`, which must never change the file) it is read as it is, and a file of
+   * another MAJOR throws.
    */
-  static openRead(opts: { root: string }): EventStore | undefined {
+  static openRead(opts: { root: string; migrate?: false }): EventStore | undefined {
     if (!EventStore.exists(opts)) {
       return undefined;
     }
@@ -109,6 +111,18 @@ export class EventStore implements Disposable {
       store.close();
 
       return undefined;
+    }
+
+    if (version < EventStoreConstants.VERSION && opts.migrate === false) {
+      if (Math.floor(version / EventStoreConstants.MAJOR_STEP) < EventStoreConstants.MAJOR) {
+        store.close();
+
+        throw EventStoreError.of({
+          message: `${EventStore.fileOf(opts)} has the schema of an older vulcan (${version}): run bun node_modules/.bin/vulcan event tail, which brings it up`,
+        });
+      }
+
+      return store;
     }
 
     if (version < EventStoreConstants.VERSION) {

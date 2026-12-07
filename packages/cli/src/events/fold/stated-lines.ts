@@ -144,6 +144,8 @@ export class StatedLines {
     key?: string;
     /** Ids of lines to leave out. */
     skip?: Set<string>;
+    /** `false`: read the file as it is, never migrate it (`EventStore.openRead`). */
+    migrate?: false;
   }): { events: IEvent[]; skipped: number; count: number } {
     using store = EventStore.openRead(opts);
 

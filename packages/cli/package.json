@@ -34,6 +34,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./okf": "./src/okf/index.ts",
+    "./board": "./src/board/api.ts",
+    "./board/shared": "./src/board/shared.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

@@ -2,8 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardCommand } from '../../board/command.ts';
-import { BoardGithub } from '../../board/github.ts';
+import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import { EventFlow, EventLog, EventRetention, EventStore, FlowId } from '../../events/index.ts';
 import type { IEvent } from '../../events/index.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
@@ -252,8 +251,6 @@ describe('where an id is read from', () => {
     expect(EventFlow.fromBranchName({ branch: 'feature/F-12-x' })).toBe('F-12');
     expect(EventFlow.fromBranchName({ branch: 'feature/VULZ-acme-15-x' })).toBeUndefined();
     expect(EventFlow.fromBranchName({ branch: 'feature/NOVULZ-ACME-15-x' })).toBeUndefined();
-    expect(BoardGithub.flowOf({ body: 'Flow: VULZ-ACME-3', branch: 'main' })).toBe('VULZ-ACME-3');
-    expect(BoardGithub.flowOf({ body: '', branch: 'fix/VULZ-ACME-4-x' })).toBe('VULZ-ACME-4');
   });
 
   test('FlowId.canon shows an older id in the new form when the project has a key, and never changes a new one', () => {
@@ -264,16 +261,13 @@ describe('where an id is read from', () => {
   });
 });
 
-describe('the board shows an older id in the new form', () => {
+describe('StatedLines shows an older id in the new form', () => {
   const flowsOf = (opts: { key?: string }): string[] => {
     const root = project({ key: opts.key, seeds: ['F-12', 'VULZ-ACME-12', 'F-3'] });
-    const data = BoardCommand.collect({
-      root,
-      since: 0,
-      args: { repos: [], noGithub: true },
-    });
 
-    return data.flows.map((flow) => flow.id).sort();
+    return statedFlows({ root, since: 0 })
+      .map((flow) => flow.id)
+      .sort();
   };
 
   test('with a key, F-12 and VULZ-ACME-12 are one flow, and the log is not rewritten', () => {

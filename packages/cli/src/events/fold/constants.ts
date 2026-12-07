@@ -32,6 +32,7 @@ export class FlowOutcomes {
   static readonly OPEN = 'open';
 }
 
+/** The code hosts a folded flow line can come from: GitHub or GitLab. */
 export class FlowSources {
   static readonly GITHUB = 'github';
   static readonly GITLAB = 'gitlab';

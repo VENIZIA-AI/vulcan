@@ -25,6 +25,7 @@ export class BaseDirectory {
   }
 }
 
+/** The version of the installed `@venizia/vulcan`, read from its package.json. */
 export const VULCAN_VERSION: string = JSON.parse(
   readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'),
 ).version;

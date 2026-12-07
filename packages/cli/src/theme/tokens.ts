@@ -12,6 +12,7 @@ export class ThemeModes {
   static readonly DARK = 'dark';
 }
 
+/** A colour mode of the theme: light or dark. */
 export type TThemeMode = TConstValue<typeof ThemeModes>;
 
 /** What the project writes under `theme`: a preset, an accent, per-token overrides and the type and corner settings. */

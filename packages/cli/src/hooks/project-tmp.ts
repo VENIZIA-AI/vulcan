@@ -9,6 +9,7 @@ import { ProjectGuards } from './project-guards.ts';
 /** A word for `sh`, whatever it holds: in single quotes, a quote itself closed, escaped and opened again. */
 const shellQuote = (opts: { text: string }): string => `'${opts.text.replaceAll("'", "'\\''")}'`;
 
+/** The folder a project names for its temporary files (`local.tmp`, default `.agents/tmp`), and the paths in it. */
 export class ProjectTmp {
   /**
    * The folder the project names for its temporary files, relative to its root: `local.tmp` of the committed manifest
