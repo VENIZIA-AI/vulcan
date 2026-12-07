@@ -1,5 +1,8 @@
 /** The bounds and names of an ingest server. */
 export class IngestConstants {
+  /** How long a server keeps a line, and how much it keeps, unless its config says otherwise. */
+  static readonly RETENTION_DAYS = 90;
+  static readonly RETENTION_BYTES = 2 * 1024 * 1024 * 1024;
   /** The database in the data folder: not the name a project's event database has. */
   static readonly FILE = 'ingest.db';
   static readonly TOKEN_BYTES = 32;
