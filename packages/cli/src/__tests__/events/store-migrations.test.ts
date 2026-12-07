@@ -137,7 +137,7 @@ describe('the migrations of the event store', () => {
 });
 
 describe('the origin of a flow number', () => {
-  test('M6: a flow row from before is a local one, registered nowhere', () => {
+  test('M7: a flow row from before is a local one, registered nowhere', () => {
     const root = rootOf();
 
     versionFour({ root });

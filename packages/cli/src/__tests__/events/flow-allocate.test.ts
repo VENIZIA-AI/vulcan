@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
+import { AliasStore } from '../../events/alias-store.ts';
 import { FlowId } from '../../events/flow-id.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { FlowAllocator } from '../../transports/allocator.ts';
@@ -765,5 +766,40 @@ describe('what register sends', () => {
     await again({ root, fake });
 
     expect(registered(fake)).toEqual([[1], [41]]);
+  });
+});
+
+describe('a claim of an older release and a number that was moved away from', () => {
+  test('a number the server gives that an older release claimed is not taken', async () => {
+    const root = project();
+    const fake = server();
+
+    await next({ root, fake });
+    writeFileSync(join(root, '.agents/local/events/.flow-ids/ACME-41'), '');
+
+    const made = await next({ root, fake });
+
+    expect(made.id).toMatch(TEMP);
+    expect(made.note).toContain('already a flow here');
+  });
+
+  test('is not sent to another server: the flow left that number', () => {
+    const root = project();
+
+    FlowId.next({ root, key: KEY });
+    FlowId.next({ root, key: KEY });
+
+    using store = EventStore.open({ root });
+
+    store.flowAlias({ project: KEY, from: 'VULZ-ACME-1', to: 'VULZ-ACME-9' });
+
+    expect(
+      AliasStore.unregistered({
+        db: store.database(),
+        project: KEY,
+        server: 'https://other/in',
+        claimed: FlowId.claimed({ root, key: KEY }),
+      }),
+    ).toEqual([2]);
   });
 });

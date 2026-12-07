@@ -162,8 +162,7 @@ export class AliasStore {
             }),
           );
 
-          mkdirSync(dirname(claim), { recursive: true });
-          closeSync(openSync(claim, 'wx'));
+          AliasStore.claimFile({ path: claim });
 
           return AliasOutcomes.DONE;
         })
@@ -184,11 +183,14 @@ export class AliasStore {
     try {
       return db
         .transaction(() => {
-          if (AliasStore.isUsed({ db, project, id, number })) {
+          const claim = AliasStore.claimOf({ db, project, number });
+
+          if (AliasStore.isUsed({ db, project, id, number }) || existsSync(claim)) {
             return false;
           }
 
           AliasStore.add({ db, project, id, number, now });
+          AliasStore.claimFile({ path: claim });
 
           return true;
         })
@@ -227,7 +229,7 @@ export class AliasStore {
 
         return db
           .query<{ num: number }, [string, string]>(
-            "SELECT num FROM flow WHERE project = ? AND num IS NOT NULL AND origin = 'local' AND registered_to IS NOT ? ORDER BY num",
+            "SELECT num FROM flow WHERE project = ? AND num IS NOT NULL AND origin = 'local' AND registered_to IS NOT ? AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
           )
           .all(project, server)
           .map((one) => one.num);
@@ -302,6 +304,11 @@ export class AliasStore {
     db.query(
       "INSERT INTO flow (id, project, num, is_temp, origin, created) VALUES (?, ?, ?, 0, 'server', ?)",
     ).run(id, project, number, now);
+  }
+
+  private static claimFile(opts: { path: string }): void {
+    mkdirSync(dirname(opts.path), { recursive: true });
+    closeSync(openSync(opts.path, 'wx'));
   }
 
   /** The claim file of a number, beside the database: what a guard pinned to an older release reads. */

@@ -75,8 +75,6 @@ export class FlowAllocator {
     const given = await FlowAllocator.ask({ root, key, store, server, temp, deadline });
 
     if (given !== undefined && AliasStore.take({ db: store.database(), project: key, id: given })) {
-      FlowId.claim({ root, key, number: FlowId.numberOf({ id: given }) });
-
       return { id: given };
     }
 
@@ -138,8 +136,6 @@ export class FlowAllocator {
 
       if (outcome === AliasOutcomes.TAKEN) {
         FlowAllocator.stick({ root, key, store, server, temp, to });
-      } else {
-        FlowId.claim({ root, key, number: FlowId.numberOf({ id: to }) });
       }
     }
   }
