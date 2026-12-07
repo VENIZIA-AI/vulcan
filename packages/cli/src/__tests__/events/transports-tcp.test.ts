@@ -316,7 +316,15 @@ describe('a tcp entry of a synced project', () => {
 });
 
 describe('an answer to the auth frame is about the sender, never about the events', () => {
-  test.each([400, 413, 500])('status %i halts, and no event was sent', async (status) => {
+  test.each([500, 503])('status %i is tried again with the usual backoff', async (status) => {
+    const server = await listen({ answer: () => ({ v: 1, status, retryMs: 120_000 }) });
+    const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
+
+    expect(sent).toEqual({ status: ShipStatuses.RETRY, error: `status ${status}` });
+    expect(server.frames).toHaveLength(1);
+  });
+
+  test.each([400, 404, 413])('status %i halts, and no event was sent', async (status) => {
     const server = await listen({ answer: () => ({ v: 1, status }) });
     const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
 
@@ -401,7 +409,7 @@ describe('only the ack of this batch moves the cursor', () => {
   });
 
   test('retryMs counts only with 429', async () => {
-    // With no token the first answer is the one to the batch: a 503 to the auth frame halts.
+    // With no token the first answer is the one to the batch.
     const server = await listen({ answer: () => ({ v: 1, status: 503, retryMs: 120_000 }) });
     const sent = await sender({ port: server.port }).send({ rows });
 

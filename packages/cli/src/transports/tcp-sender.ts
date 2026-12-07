@@ -177,7 +177,7 @@ export class TcpSender implements IShipSender {
 
   /**
    * What an answer to the auth frame comes to when the exchange cannot go on. No event was sent yet and the frame holds only
-   * the token, so a refusal is never one of the events: all but 429 halt.
+   * the token, so a refusal is never one of the events: a 4xx other than 429 halts; a server that is restarting must not.
    */
   private authRefusal(opts: { frame: TFrame }): TShipOutcome | undefined {
     const read = this.read(opts);
@@ -192,12 +192,15 @@ export class TcpSender implements IShipSender {
       return undefined;
     }
 
-    return status === 401 || status === 403 || status === 426 || status === 429
-      ? this.refused(read)
-      : {
+    // 401, 403 and 426 have their own words; 400 and 413 would read as a refusal of events.
+    const isRefusedFrame = status >= 400 && status < 500 && ![401, 403, 426, 429].includes(status);
+
+    return isRefusedFrame
+      ? {
           status: ShipStatuses.HALT,
           error: `the server refused the auth frame (status ${status}): check the token and the server`,
-        };
+        }
+      : this.refused(read);
   }
 
   private refused(opts: { status: number; body: Record<string, unknown> }): TShipOutcome {
