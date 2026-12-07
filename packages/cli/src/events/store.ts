@@ -1,6 +1,7 @@
 import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
 import { AliasStore } from './alias-store.ts';
@@ -90,8 +91,8 @@ export class EventStore implements Disposable {
   }
 
   /**
-   * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one a writer made and has not
-   * migrated (it has no tables until its first transaction commits). A reader never makes the file and never waits for it.
+   * A read-only handle, or `undefined` when there is nothing to read yet: no file, or one that has no tables yet. A reader
+   * never makes the file. A file of an older schema is first brought up as a write would, and read as it is when it cannot be.
    */
   static openRead(opts: { root: string }): EventStore | undefined {
     if (!EventStore.exists(opts)) {
@@ -100,10 +101,17 @@ export class EventStore implements Disposable {
 
     const store = EventStore.open({ root: opts.root, readonly: true });
 
-    if (store.version() < EventStoreConstants.VERSION) {
+    const version = store.version();
+
+    if (version === 0) {
       store.close();
 
       return undefined;
+    }
+
+    if (version < EventStoreConstants.VERSION) {
+      // Read-only or locked: the older tables are still all there, migrations only add.
+      Fallback.of({ read: () => EventStore.open({ root: opts.root }).close(), orElse: undefined });
     }
 
     return store;
