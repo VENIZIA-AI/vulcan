@@ -1,4 +1,6 @@
+import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
 import {
   createProject,
   removeProjects,
@@ -6,7 +8,7 @@ import {
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
-const folder = createProject({ files: {} });
+const folder = join(createProject({ files: {} }), 'data');
 
 afterAll(removeProjects);
 
@@ -31,6 +33,13 @@ describe('the tokens of a server', () => {
     expect(IngestTokens.bind({ db, id, origin: A })).toBe(true);
     expect(IngestTokens.bind({ db, id, origin: A })).toBe(true);
     expect(IngestTokens.bind({ db, id, origin: B })).toBe(false);
+
+    // Another process of the server sees the same.
+    using other = new Database(db.filename);
+
+    expect(IngestTokens.bind({ db: other, id, origin: B })).toBe(false);
+    expect(IngestTokens.bind({ db: other, id, origin: A })).toBe(true);
+
     expect(IngestTokens.find({ db, token })).toEqual({ id, projects: ['ACME'], origin: A });
   });
 

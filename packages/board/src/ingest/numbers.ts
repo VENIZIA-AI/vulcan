@@ -1,7 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
-import { IngestConstants } from './constants.ts';
 import type { IIngestRegistered } from './types.ts';
 
 /**
@@ -51,7 +50,7 @@ export class IngestNumbers {
   /**
    * Takes the numbers a copy gave out on its own: its own and the free ones stay, another's moves above every number of the
    * request. A retry gets the same answer, except for a pair whose new number is in the request: a local flow has it, so the old
-   * number moves again. Marks the copy as registered.
+   * number moves again. Marks the copy as registered. The caller checks `numbers`: integers 1 to 999,999,999, no repeats.
    */
   static register(opts: {
     db: Database;
@@ -121,6 +120,32 @@ export class IngestNumbers {
     });
   }
 
+  /**
+   * A line that names `number` is stored: the server gives out none below it again, and a free one becomes this copy's when
+   * `isClaim`. Inside the transaction of the caller.
+   */
+  static keep(opts: {
+    db: Database;
+    project: string;
+    origin: string;
+    number: number;
+    isClaim: boolean;
+  }): void {
+    const { db, project, number } = opts;
+
+    IngestNumbers.makeProject({ db, project });
+
+    const isFree =
+      db.query('SELECT 1 FROM ingest_number WHERE project = ? AND num = ?').get(project, number) ===
+      null;
+
+    if (opts.isClaim && isFree) {
+      IngestNumbers.own(opts);
+    }
+
+    IngestNumbers.raise({ db, project, above: number });
+  }
+
   /** Whether this copy has registered its numbers of `project`. */
   static isRegistered(opts: { db: Database; project: string; origin: string }): boolean {
     return (
@@ -146,9 +171,7 @@ export class IngestNumbers {
     try {
       return db
         .transaction(() => {
-          db.query(
-            'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
-          ).run(project, project, new Date().toISOString());
+          IngestNumbers.makeProject({ db, project });
 
           return opts.run();
         })
@@ -156,6 +179,14 @@ export class IngestNumbers {
     } finally {
       db.run('PRAGMA synchronous = NORMAL');
     }
+  }
+
+  private static makeProject(opts: { db: Database; project: string }): void {
+    opts.db
+      .query(
+        'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+      )
+      .run(opts.project, opts.project, new Date().toISOString());
   }
 
   private static nextOf(opts: { db: Database; project: string }): number {
@@ -181,10 +212,10 @@ export class IngestNumbers {
     origin: string;
     number: number;
   }): void {
-    if (opts.number > IngestConstants.NUMBER_MAX) {
+    if (opts.number > EventConstants.ITEM_NUMBER_MAX) {
       throw getError({
         statusCode: 500,
-        message: `no flow number above ${IngestConstants.NUMBER_MAX} is left for ${opts.project}`,
+        message: `no flow number above ${EventConstants.ITEM_NUMBER_MAX} is left for ${opts.project}`,
       });
     }
 
