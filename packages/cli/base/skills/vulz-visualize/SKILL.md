@@ -1,6 +1,6 @@
 ---
 name: vulz-visualize
-description: 'Makes one static HTML page from a JSON spec, with a slide mode for presenting: a flow, a status, options compared, a timeline, findings with charts, a before and after. Use when asked for a page, diagram, chart or slides, or to show or present something visually. Skip for a plain written answer, long documents (vulz-docs) and UI mockups of a product.'
+description: 'Makes one static HTML page from a JSON spec, with a slide mode for presenting: a flow, a status, options compared, a timeline, findings with charts, a before and after. Use when asked to show how something works, or for a page, diagram, chart or slides to present something visually. Skip for a plain written answer, long documents (vulz-docs) and UI mockups of a product.'
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---

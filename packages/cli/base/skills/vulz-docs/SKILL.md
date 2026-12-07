@@ -1,6 +1,6 @@
 ---
 name: vulz-docs
-description: "Writes and updates the docs a change owes - the page that owns the topic, the changelog item, the docs gates - and audits the knowledge bundle. Use when asked to write or update docs: a wiki page, README, changelog entry, the knowledge bundle or a skill. Skip for reports to the owner (vulz-report), code comments and commit messages."
+description: "Writes and updates the docs a change owes - the page that owns the topic, the changelog item, the docs gates - and audits the knowledge bundle. Use when asked to write or update docs, or to audit the knowledge bundle: a wiki page, README, changelog entry, a skill. Skip for reports to the owner (vulz-report), code comments and commit messages."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---

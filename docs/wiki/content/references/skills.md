@@ -38,7 +38,7 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-visualize
 
-- Use it when: You ask for a page, diagram, chart or slides, or to show or present something visually.
+- Use it when: You ask to show how something works, or for a page, diagram, chart or slides to present something visually.
 - Produces: One small static HTML page in `.agents/local/prototypes/`, made by `vulcan page new` from a JSON spec, with the checks it ran and the browser check reported honestly.
 
 ### vulz-ship
@@ -58,7 +58,7 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-docs
 
-- Use it when: You ask to write or update docs: a wiki page, README, changelog entry, the knowledge bundle or a skill.
+- Use it when: You ask to write or update docs, or to audit the knowledge bundle: a wiki page, README, changelog entry, a skill.
 - Produces: The page that owns the topic, or a new page when none does, written reader-first; a changelog item in the version folder in progress (with its `migration.yaml` block when it breaks something) when the change affects users of the published packages; the docs gates green. For an audit, the concepts checked against the code and the confirmed fixes applied.
 
 ## How they fit together

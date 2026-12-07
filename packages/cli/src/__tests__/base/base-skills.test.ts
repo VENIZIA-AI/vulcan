@@ -109,6 +109,16 @@ test.each([
   ]);
 });
 
+// The words that set a skill apart are in the row an agent sees, not past the cut.
+test.each([
+  ['vulz-docs', 'audit the knowledge bundle'],
+  ['vulz-review', 'reviewer comments'],
+  ['vulz-report', 'handover'],
+  ['vulz-visualize', 'how something works'],
+])('the trigger of %s says %s', (name, words) => {
+  expect(triggerOf(name)).toContain(words);
+});
+
 test('no shipped file names the person a style guide was drawn from', () => {
   const files = readdirSync(BASE_DIRECTORY, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
