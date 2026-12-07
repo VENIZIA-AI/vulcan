@@ -3,14 +3,16 @@ import { Fallback } from '../common/fallback.ts';
 import { UdpConstants, UdpSealRefusals } from './constants.ts';
 import type { TUdpSealRefusal } from './types.ts';
 import type { IUdpSessionKeys } from './udp-keys.ts';
+import { UdpReplayWindow } from './udp-replay.ts';
 import { UdpWire } from './udp-wire.ts';
 
 /**
- * The keys of one session on the client, and its send counter. It is never stored or resumed: a counter that went back would
- * use a nonce twice under the same key.
+ * The keys of one session on the client, its send counter and the window of what it has received. It is never stored or
+ * resumed: a counter that went back would use a nonce twice under the same key.
  */
 export class UdpSession {
   private counter = 0;
+  private readonly replay = new UdpReplayWindow();
 
   constructor(private readonly keys: IUdpSessionKeys) {}
 
@@ -48,15 +50,22 @@ export class UdpSession {
     };
   }
 
-  /** What the server sent under this session; `undefined` for any other datagram. Repeats are not told apart here. */
+  /**
+   * What the server sent under this session, each counter once; `undefined` for any other datagram. The window is asked
+   * before the GCM and moved only after the tag verified.
+   */
   open(opts: { datagram: Buffer }): { counter: number; plaintext: Buffer } | undefined {
     const data = UdpWire.dataOf(opts);
 
-    if (data === undefined || !data.sessionId.equals(this.keys.sessionId)) {
+    if (
+      data === undefined ||
+      !data.sessionId.equals(this.keys.sessionId) ||
+      !this.replay.isFresh({ counter: data.counter })
+    ) {
       return undefined;
     }
 
-    return Fallback.of({
+    const opened = Fallback.of({
       read: () => {
         const decipher = createDecipheriv(
           'aes-256-gcm',
@@ -77,6 +86,12 @@ export class UdpSession {
       },
       orElse: undefined,
     });
+
+    if (opened !== undefined) {
+      this.replay.mark({ counter: opened.counter });
+    }
+
+    return opened;
   }
 
   /** Four zero bytes, then the counter. */
