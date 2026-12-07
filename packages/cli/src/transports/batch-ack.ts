@@ -1,5 +1,5 @@
 import { RecordValue } from '../common/record.ts';
-import { ShipDeadReasons, ShipStatuses } from './constants.ts';
+import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
 import type { IShipDead, IShipRow, TShipDeadReason, TShipOutcome } from './types.ts';
 
 /** The rows of one batch as they go on the wire, with those that cannot go. */
@@ -65,11 +65,38 @@ export class BatchAck {
     };
   }
 
+  /** The wait a server asked for, kept inside the floor and the cap of the backoff. */
+  static clampWait(opts: { ms: number }): number {
+    return Math.min(
+      Math.max(opts.ms, TransportLimits.RETRY_AFTER_MIN_MS),
+      ShipperConstants.BACKOFF_CAP_MS,
+    );
+  }
+
+  /** An error text as it may be kept: without the token. */
+  static redact(opts: { text: string; token: string | undefined }): string {
+    const { text, token } = opts;
+
+    if (token === undefined || !text.includes(token)) {
+      return text.slice(0, 200);
+    }
+
+    // Cutting a short token out would show it, by where the cuts fall: the whole text goes instead.
+    return token.length < TransportLimits.MIN_REDACTABLE_TOKEN
+      ? 'the connection failed (the detail held the token and is left out)'
+      : text.split(token).join('[token]').slice(0, 200);
+  }
+
   /** The answer to the batch numbered `sent`; one that is not its ack leaves the batch to be sent again. */
   static taken(opts: { body: unknown; sent: number; batch: IShipBatch }): TShipOutcome {
     const { body, batch } = opts;
 
-    if (!RecordValue.isRecord(body) || body['status'] !== 200 || body['batch'] !== opts.sent) {
+    if (
+      !RecordValue.isRecord(body) ||
+      body['v'] !== 1 ||
+      body['status'] !== 200 ||
+      body['batch'] !== opts.sent
+    ) {
       return {
         status: ShipStatuses.RETRY,
         error: 'the answer of the server is not an ack of this batch',

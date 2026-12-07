@@ -1,4 +1,5 @@
 import type { TLSSocket } from 'node:tls';
+import { Fallback } from '../common/fallback.ts';
 import { TransportLimits } from './constants.ts';
 
 /** One answer of the server, or why none came. */
@@ -33,6 +34,11 @@ export class FrameReader {
     });
     socket.on('error', (error) => this.stop({ reason: error.message }));
     socket.on('close', () => this.stop({ reason: 'the server closed the connection' }));
+  }
+
+  /** Whether nothing the server sent is waiting to be read. */
+  isDrained(): boolean {
+    return this.held.length === 0;
   }
 
   /** Ends the connection; the first reason said is the one kept. */
@@ -87,12 +93,14 @@ export class FrameReader {
   }
 
   private static parse(opts: { text: string }): TFrame {
-    try {
-      const body: unknown = JSON.parse(opts.text);
+    // The parser quotes the server's bytes, which may echo what was sent: none of it is kept.
+    return Fallback.of({
+      read: () => {
+        const body: unknown = JSON.parse(opts.text);
 
-      return { body };
-    } catch (error) {
-      return { error: `the answer of the server is no JSON: ${String(error)}` };
-    }
+        return { body };
+      },
+      orElse: { error: 'the answer of the server is no JSON' },
+    });
   }
 }

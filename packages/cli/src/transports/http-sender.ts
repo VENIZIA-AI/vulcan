@@ -1,6 +1,6 @@
 import { BatchAck } from './batch-ack.ts';
 import type { IShipBatch } from './batch-ack.ts';
-import { ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
+import { ShipStatuses, TransportLimits } from './constants.ts';
 import { ServerPins } from './server-pins.ts';
 import type { IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
@@ -80,8 +80,8 @@ export class HttpSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    const pins = tls.pins ?? [];
-    const floor = { minVersion: TransportLimits.TLS_MIN_VERSION };
+    // `minVersion` is not in Bun's type of `fetch`'s `tls`, which takes it; a spread passes the check.
+    const floor = { minVersion: TransportLimits.TLS_FLOOR.NUMBER };
     let isPinWrong = false;
 
     try {
@@ -96,28 +96,22 @@ export class HttpSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
-          // Said here, or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment turns verification and the pin check off.
-          rejectUnauthorized: true,
           ...floor,
-          ...(tls.ca === undefined ? {} : { ca: tls.ca }),
-          ...(tls.cert === undefined ? {} : { cert: tls.cert }),
-          ...(tls.key === undefined ? {} : { key: tls.key }),
-          ...(pins.length === 0
-            ? {}
-            : {
-                checkServerIdentity: ServerPins.check({
-                  pins,
-                  onMismatch: () => {
-                    isPinWrong = true;
-                  },
-                }),
-              }),
+          ...ServerPins.options({
+            tls,
+            onMismatch: () => {
+              isPinWrong = true;
+            },
+          }),
         },
       });
 
       return { response };
     } catch (error) {
-      const text = this.redact({ text: error instanceof Error ? error.message : String(error) });
+      const text = BatchAck.redact({
+        text: error instanceof Error ? error.message : String(error),
+        token,
+      });
 
       return {
         outcome: isPinWrong
@@ -197,17 +191,8 @@ export class HttpSender implements IShipSender {
 
     return Number.isFinite(seconds) && seconds > 0
       ? {
-          retryMs: Math.min(
-            Math.max(seconds * 1000, TransportLimits.RETRY_AFTER_MIN_MS),
-            ShipperConstants.BACKOFF_CAP_MS,
-          ),
+          retryMs: BatchAck.clampWait({ ms: seconds * 1000 }),
         }
       : {};
-  }
-
-  private redact(opts: { text: string }): string {
-    const { token } = this.opts;
-
-    return (token === undefined ? opts.text : opts.text.split(token).join('[token]')).slice(0, 200);
   }
 }

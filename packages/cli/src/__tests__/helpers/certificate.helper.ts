@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { ServerPins } from '../../transports/server-pins.ts';
 import { createProject } from './project.helper.ts';
 
-/** A self-signed server certificate for `localhost` and `127.0.0.1`, its key and its pin. */
-export const certificate = async (): Promise<{
+/** A self-signed certificate for `names` (by default `localhost` and `127.0.0.1`), its key and its pin. */
+export const certificate = async (
+  opts: { names?: string } = {},
+): Promise<{
   dir: string;
   cert: string;
   key: string;
@@ -30,7 +32,7 @@ export const certificate = async (): Promise<{
     '-subj',
     '/CN=localhost',
     '-addext',
-    'subjectAltName=DNS:localhost,IP:127.0.0.1',
+    `subjectAltName=${opts.names ?? 'DNS:localhost,IP:127.0.0.1'}`,
   ]);
 
   if (run.exitCode !== 0) {

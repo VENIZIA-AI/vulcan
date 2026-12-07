@@ -2,10 +2,11 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:tls';
-import type { Server, TlsOptions } from 'node:tls';
+import type { Server, TLSSocket, TlsOptions } from 'node:tls';
 import { RecordValue } from '../../common/record.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
+import { BatchAck } from '../../transports/batch-ack.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
 import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
@@ -42,7 +43,7 @@ const frame = (body: unknown): Buffer => {
 
 /** A server of the frame protocol: `answer` gets each frame and says what goes back, as a frame, raw bytes or nothing. */
 const listen = async (opts: {
-  answer: (body: Record<string, unknown>) => unknown;
+  answer: (body: Record<string, unknown>, socket: TLSSocket) => unknown;
   tls?: TlsOptions;
 }) => {
   const frames: Record<string, unknown>[] = [];
@@ -62,7 +63,7 @@ const listen = async (opts: {
 
         frames.push(got);
 
-        const reply = opts.answer(got);
+        const reply = opts.answer(got, socket);
 
         if (Buffer.isBuffer(reply)) {
           socket.write(reply);
@@ -114,7 +115,7 @@ describe('a batch over tcp', () => {
     expect(server.frames[1]).toEqual({
       v: 1,
       origin: 'o',
-      batch: 1,
+      batch: expect.any(Number),
       events: [
         { seq: 1, event: { id: 'a' } },
         { seq: 2, event: { id: 'b' } },
@@ -311,5 +312,156 @@ describe('a tcp entry of a synced project', () => {
 
     expect(sent).toMatchObject({ status: ShipStatuses.HALT });
     expect(server.frames).toEqual([]);
+  });
+});
+
+describe('an answer to the auth frame is about the sender, never about the events', () => {
+  test.each([400, 413, 500])('status %i halts, and no event was sent', async (status) => {
+    const server = await listen({ answer: () => ({ v: 1, status }) });
+    const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
+
+    expect(sent).toMatchObject({ status: ShipStatuses.HALT });
+    expect(JSON.stringify(sent)).toContain('auth');
+    expect(server.frames).toHaveLength(1);
+  });
+
+  test('429 waits as long as retryMs says', async () => {
+    const server = await listen({ answer: () => ({ v: 1, status: 429, retryMs: 7000 }) });
+    const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
+
+    expect(sent).toMatchObject({ status: ShipStatuses.RETRY, retryMs: 7000 });
+  });
+});
+
+describe('only the ack of this batch moves the cursor', () => {
+  const retried = async (answer: (body: Record<string, unknown>, socket: TLSSocket) => unknown) => {
+    const server = await listen({ answer });
+    const sent = await sender({ port: server.port, token: 'T0KEN', timeoutMs: 500 }).send({ rows });
+
+    expect(sent).toMatchObject({ status: ShipStatuses.RETRY });
+
+    return { sent, frames: server.frames };
+  };
+
+  test('an ack that arrives with the auth answer is refused before the batch is written', async () => {
+    const { sent, frames } = await retried(() =>
+      Buffer.concat([frame({ v: 1, status: 200 }), frame({ v: 1, status: 200, batch: 1 })]),
+    );
+
+    expect(JSON.stringify(sent)).toContain('before the batch');
+    expect(frames).toHaveLength(1);
+  });
+
+  test('an ack of another batch', async () => {
+    await retried((body) => ack(body, { batch: Number(body['batch']) - 1 }));
+  });
+
+  test('two connections do not use the same batch number', async () => {
+    const server = await listen({ answer: (body) => ack(body) });
+
+    await sender({ port: server.port }).send({ rows });
+    await sender({ port: server.port }).send({ rows });
+
+    expect(server.frames[0]?.['batch']).not.toBe(server.frames[1]?.['batch']);
+  });
+
+  test('an ack or an auth answer of another protocol version', async () => {
+    await retried((body) => ack(body, { v: 7 }));
+    await retried(() => ({ v: 7, status: 200 }));
+  });
+
+  test('a close inside a frame', async () => {
+    await retried((_, socket) => {
+      socket.end(Buffer.from([0, 0, 0, 9, 0x7b]));
+    });
+  });
+
+  test('an answer that drips past timeoutMs', async () => {
+    const { sent } = await retried((_, socket) => {
+      socket.write(Buffer.from([0, 0, 0, 100]));
+
+      const drip = setInterval(() => socket.write(Buffer.from([0x20])), 100);
+
+      socket.once('close', () => clearInterval(drip));
+    });
+
+    expect(JSON.stringify(sent)).toContain('in time');
+  });
+
+  test('what the server wrote is not kept when it is no JSON', async () => {
+    const text = Buffer.from('eventsecret');
+    const { sent } = await retried(() =>
+      Buffer.concat([Buffer.from([0, 0, 0, text.length]), text]),
+    );
+
+    expect(sent).toEqual({
+      status: ShipStatuses.RETRY,
+      error: 'the answer of the server is no JSON',
+    });
+  });
+
+  test('retryMs counts only with 429', async () => {
+    // With no token the first answer is the one to the batch: a 503 to the auth frame halts.
+    const server = await listen({ answer: () => ({ v: 1, status: 503, retryMs: 120_000 }) });
+    const sent = await sender({ port: server.port }).send({ rows });
+
+    expect(sent).toMatchObject({ status: ShipStatuses.RETRY });
+    expect(sent).not.toHaveProperty('retryMs');
+  });
+});
+
+describe('the certificate, the client certificate and the token', () => {
+  test.each([['with its pin'], ['with no pin']])(
+    'a certificate for another host gets nothing, %s',
+    async (title) => {
+      const other = await certificate({ names: 'DNS:other.example' });
+      const server = await listen({
+        answer: (body) => ack(body),
+        tls: { cert: other.cert, key: other.key },
+      });
+      const pins = title === 'with its pin' ? [other.pin] : [];
+      const sent = await sender({
+        port: server.port,
+        token: 'T0KEN',
+        tls: { ca: other.cert, pins },
+      }).send({ rows });
+
+      expect(sent).toMatchObject({ status: ShipStatuses.RETRY });
+      expect(server.frames).toEqual([]);
+    },
+  );
+
+  test('a server that asks for a client certificate takes the batch with it, and nothing without', async () => {
+    const client = await certificate();
+    const server = await listen({
+      answer: (body) => ack(body),
+      tls: { requestCert: true, rejectUnauthorized: true, ca: client.cert },
+    });
+    const without = await sender({ port: server.port }).send({ rows });
+    const withIt = await sender({
+      port: server.port,
+      tls: { ca: pair.cert, cert: client.cert, key: client.key },
+    }).send({ rows });
+
+    expect(without).toMatchObject({ status: ShipStatuses.RETRY });
+    expect(withIt).toMatchObject({ status: ShipStatuses.SENT });
+    expect(server.frames).toHaveLength(1);
+  });
+
+  test('a connection that cannot even be set up is a try again, not a throw', async () => {
+    const sent = await sender({ port: 1, tls: { ca: 'not a pem' } }).send({ rows });
+
+    expect(sent).toMatchObject({ status: ShipStatuses.RETRY });
+  });
+
+  test('a short token cannot be read out of a redacted error', () => {
+    const short = BatchAck.redact({ text: 'ERR_TLS_ALERT', token: 'T' });
+
+    expect(short).not.toContain('ERR');
+    expect(short).not.toContain('[token]');
+    expect(BatchAck.redact({ text: 'no answer', token: 'T' })).toBe('no answer');
+    expect(BatchAck.redact({ text: 'no longtoken99 here', token: 'longtoken99' })).toBe(
+      'no [token] here',
+    );
   });
 });

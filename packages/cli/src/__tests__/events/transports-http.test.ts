@@ -182,12 +182,12 @@ describe('the http sender answers every status of the contract', () => {
       url: 'http://127.0.0.1:1/in',
       origin: 'abc',
       timeoutMs: 5000,
-      token: 'T0KEN',
+      token: 'T0KEN-of-a-real-length',
       tls: {},
       fetcher: async (_url, init) => {
         calls.push(batchOf(JSON.parse(String(init?.body))));
 
-        throw new Error('could not reach T0KEN');
+        throw new Error('could not reach T0KEN-of-a-real-length');
       },
     });
     const first = await sender.send({ rows: rowsOf(1) });
