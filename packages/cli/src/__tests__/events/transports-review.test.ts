@@ -225,7 +225,7 @@ describe('the plain reader and the resolver agree on every off-rule', () => {
 });
 
 describe('the manifest carries the transports', () => {
-  test('name, type, use, the canonical destination and the host; a parent has no destination; nothing for an empty list', () => {
+  test('name, type, use, the canonical destination, the host and a digest of the entry; a parent has no destination; nothing for an empty list', () => {
     const root = createProject({ files: {} });
     const config = VulcanConfigSchema.parse({
       events: {
@@ -240,8 +240,11 @@ describe('the manifest carries the transports', () => {
     });
     const listed = JSON.parse(ProjectManifest.render({ root, config })).events.transports;
 
+    const digest = expect.stringMatching(/^[0-9a-f]{64}$/);
+
     expect(listed).toEqual([
       {
+        digest,
         name: 'h',
         type: 'http',
         use: true,
@@ -249,14 +252,15 @@ describe('the manifest carries the transports', () => {
         host: 'h.example.com',
       },
       {
+        digest,
         name: 't',
         type: 'tcp',
         use: true,
         destination: 'tcp:a.example.com:9',
         host: 'a.example.com',
       },
-      { name: 'p', type: 'parent', use: true, destination: '', host: '' },
-      { name: 'o', type: 'parent', use: false, destination: '', host: '' },
+      { digest, name: 'p', type: 'parent', use: true, destination: '', host: '' },
+      { digest, name: 'o', type: 'parent', use: false, destination: '', host: '' },
     ]);
 
     const none = VulcanConfigSchema.parse({ events: { hooks: { use: true } } });

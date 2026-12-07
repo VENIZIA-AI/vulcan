@@ -64,18 +64,36 @@ export class ShipCommand {
       return ExitCodes.OK;
     }
 
-    if (entry.type !== TransportTypes.PARENT) {
+    if (entry.type === TransportTypes.PARENT) {
+      return Shipper.run({
+        root,
+        name,
+        sender: ShipCommand.senderOf({ root, path: entry.destination }),
+      });
+    }
+
+    if (entry.type !== TransportTypes.HTTP) {
       return ShipCommand.fail({
-        text: `transport ${name} is ${entry.type}: this release ships to a parent only`,
+        text: `transport ${name} is ${entry.type}: this release ships to a parent or an http server`,
         code: ExitCodes.FAILURE,
       });
     }
 
-    return Shipper.run({
+    // Loaded here only: the config loader it needs must stay out of every other `vulcan event` command.
+    const { TransportSenders } = await import('./senders.ts');
+
+    using store = EventStore.open({ root });
+
+    const built = await TransportSenders.build({
       root,
+      db: store.database(),
       name,
-      sender: ShipCommand.senderOf({ root, path: entry.destination }),
+      origin: ShipCommand.originOf({ store }),
     });
+
+    const code = await Shipper.run({ root, name, ...built });
+
+    return code;
   }
 
   private static parse(opts: {
@@ -169,13 +187,20 @@ export class ShipCommand {
   private static senderOf(opts: { root: string; path: string }): IShipSender {
     using store = EventStore.open({ root: opts.root });
 
-    const origin =
-      store
+    return new ParentSender({
+      root: opts.root,
+      path: opts.path,
+      origin: ShipCommand.originOf({ store }),
+    });
+  }
+
+  private static originOf(opts: { store: EventStore }): string {
+    return (
+      opts.store
         .database()
         .query<{ value: string }, []>("SELECT value FROM meta WHERE key = 'origin'")
-        .get()?.value ?? '';
-
-    return new ParentSender({ root: opts.root, path: opts.path, origin });
+        .get()?.value ?? ''
+    );
   }
 
   /**
@@ -193,7 +218,12 @@ export class ShipCommand {
       store.append({ project, events: [], transports: set });
     }
 
-    for (const name of ShipperSpawner.due({ db: store.database(), set, now: Date.now() })) {
+    for (const name of ShipperSpawner.due({
+      root: opts.root,
+      db: store.database(),
+      set,
+      now: Date.now(),
+    })) {
       ShipperSpawner.start({ root: opts.root, args: [name] });
     }
 
@@ -230,7 +260,10 @@ export class ShipCommand {
         db.prepare(
           'UPDATE ship_cursor SET halted_fingerprint = NULL, tries = 0, next_try_ms = NULL, updated_ms = ? WHERE transport = ?',
         ).run(Date.now(), opts.name);
-        db.prepare('DELETE FROM meta WHERE key = ?').run(`notice:${opts.name}`);
+        // The trouble notice and the halt notices, so a trouble that is still there is said again.
+        db.prepare(
+          "DELETE FROM meta WHERE key IN (?, ?) OR (key LIKE 'halt-%' AND key LIKE ?)",
+        ).run(`notice:${opts.name}`, `refused:${opts.name}`, `%:${opts.name}`);
 
         return true;
       },
@@ -294,6 +327,8 @@ export class ShipCommand {
             for (const table of ['ship_cursor', 'ship_dead', 'shipper_lock']) {
               db.prepare(`DELETE FROM ${table} WHERE transport = ?`).run(opts.name);
             }
+
+            db.prepare('DELETE FROM meta WHERE key = ?').run(`refused:${opts.name}`);
 
             return true;
           })

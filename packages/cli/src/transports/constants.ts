@@ -38,6 +38,16 @@ export class TransportLimits {
   static readonly SECRETS_FOLDER = '.agents/local/secrets';
   /** The one name the db of a parent has. */
   static readonly PARENT_DB = 'vulz.db';
+  /** The lowest TLS version a shipper speaks: 772 is 0x0304, TLS 1.3. Bun's `fetch` takes the number only. */
+  static readonly TLS_MIN_VERSION = 772;
+  /** The longest answer of a server that is read: an ack lists at most the refused events of one batch. */
+  static readonly MAX_ANSWER_BYTES = 65_536;
+  /** The largest CA or certificate file whose content a halt fingerprint hashes. */
+  static readonly MAX_HASHED_FILE_BYTES = 65_536;
+  /** The shortest wait a `Retry-After` can ask for. */
+  static readonly RETRY_AFTER_MIN_MS = 1000;
+  /** After this many events refused one after another the transport halts instead of draining the log. */
+  static readonly MAX_REFUSED_IN_A_ROW = 10;
 }
 
 /** The timers of a shipper: a lock is alive for `STALE_MS` after its last beat, and a shipper beats every `HEARTBEAT_MS`. */

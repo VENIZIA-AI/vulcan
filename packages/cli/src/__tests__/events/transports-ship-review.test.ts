@@ -189,7 +189,7 @@ describe('the lock', () => {
 
     hold(20_000, process.ppid);
     expect(
-      ShipperSpawner.due({ db, set: ActiveTransports.read({ root }), now: Date.now() }),
+      ShipperSpawner.due({ root, db, set: ActiveTransports.read({ root }), now: Date.now() }),
     ).toEqual([]);
   });
 

@@ -218,11 +218,12 @@ event: the agent event log
       Run the shipper of one transport of board.events.transports: it sends the events past that
       name's cursor to its destination and leaves when it has been idle for a minute. The event
       hooks start it; `vulcan project doctor` and the last_error of the cursor say why a transport
-      is behind. The owner runs the three flags, never an agent (the guards refuse them): --resume
-      clears a halt and the wait and starts it; --backfill <ISO 8601 time> sends the events from
-      that time again; --forget deletes the cursor, lock and dead letters of a name that is not
-      active. Exit 0 when idle or done, 1 when halted or another shipper holds the lock, 2 on an
-      unknown name or bad input.
+      is behind. A halt (a refused token, a pin that does not match) ends by itself when the entry
+      or its secret changes. The owner runs the three flags, never an agent (the guards refuse
+      them): --resume clears a halt and the wait and starts it; --backfill <ISO 8601 time> sends the
+      events from that time again; --forget deletes the cursor, lock and dead letters of a name that
+      is not active. Exit 0 when idle or done, 1 when halted or another shipper holds the lock, 2 on
+      an unknown name or bad input.
   vulcan event ship --wake
       Look at every active transport of this project and start the shippers that have rows to send;
       a child project runs it in its parent after a relay.

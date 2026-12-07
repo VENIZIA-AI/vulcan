@@ -5,12 +5,13 @@ import { EventSources, EventStoreConstants, EventTypes } from '../events/common/
 import { EventLog } from '../events/log.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
+import { HaltFingerprint } from './fingerprint.ts';
 import { ActiveTransports } from './active.ts';
 import type { IActiveTransport } from './active.ts';
 import { ShipStatuses, ShipperConstants, ShipWriteResults, TransportLimits } from './constants.ts';
 import { ShipperLock } from './lock.ts';
 import { ShipOutbox } from './outbox.ts';
-import type { IShipSender, TShipWriteResult } from './types.ts';
+import type { IShipRow, IShipSender, TShipOutcome, TShipWriteResult } from './types.ts';
 
 /** The clock and the wait of a shipper: a test replaces them. */
 export interface IShipperClock {
@@ -89,10 +90,26 @@ export class Shipper {
         return ExitCodes.OK;
       }
 
-      if (cursor.halted) {
+      // The config or a secret changed since the sender was built: the next hook starts one that reads the new one.
+      if (
+        opts.fingerprint !== undefined &&
+        HaltFingerprint.of({ root: opts.root, db, name: opts.name }) !== opts.fingerprint
+      ) {
         ShipperLock.drop({ db, name: opts.name, owner });
 
-        return ExitCodes.FAILURE;
+        return ExitCodes.OK;
+      }
+
+      if (cursor.halted !== null) {
+        if (opts.fingerprint === undefined || cursor.halted === opts.fingerprint) {
+          ShipperLock.drop({ db, name: opts.name, owner });
+
+          return ExitCodes.FAILURE;
+        }
+
+        ShipOutbox.unhalt({ db, name: opts.name, owner, now });
+
+        continue;
       }
 
       if (cursor.nextTryMs !== null && cursor.nextTryMs > now) {
@@ -121,7 +138,14 @@ export class Shipper {
 
       idleSince = undefined;
 
-      const outcome = await opts.sender.send({ rows });
+      const outcome = await Shipper.send({
+        sender: opts.sender,
+        rows,
+        db,
+        name: opts.name,
+        owner,
+        clock,
+      });
       const at = clock.now();
       const base = { db, name: opts.name, owner, destination: entry.destination, now: at };
 
@@ -161,6 +185,19 @@ export class Shipper {
           if (result !== ShipWriteResults.DONE) {
             return Shipper.left({ db, name: opts.name, owner, result });
           }
+
+          const refused = ShipOutbox.countRefused({ db, name: opts.name, owner });
+
+          // A server or a proxy that refuses everything must not drain the log into the dead letters.
+          if (refused >= TransportLimits.MAX_REFUSED_IN_A_ROW) {
+            return Shipper.halted({
+              ...base,
+              root: opts.root,
+              store,
+              fingerprint: opts.fingerprint,
+              error: `the server refused ${refused} events one after another (${outcome.error}); they are kept as dead letters, and --backfill sends them again`,
+            });
+          }
         }
       } else if (outcome.status === ShipStatuses.RETRY) {
         if (outcome.notice !== undefined) {
@@ -183,22 +220,67 @@ export class Shipper {
           return Shipper.left({ db, name: opts.name, owner, result });
         }
       } else {
-        Shipper.noticeOnce({
+        return Shipper.halted({
+          ...base,
           root: opts.root,
           store,
-          name: opts.name,
-          owner,
-          text: `transport ${opts.name} is halted: ${outcome.error}. After the fix, run: vulcan event ship ${opts.name} --resume`,
-        });
-        ShipOutbox.halt({
-          ...base,
-          fingerprint: opts.fingerprint ?? 'halted',
+          fingerprint: opts.fingerprint,
           error: outcome.error,
         });
-
-        return ExitCodes.FAILURE;
       }
     }
+  }
+
+  /** The send, with the lock kept alive meanwhile: a slow server is not a stalled shipper. */
+  private static async send(opts: {
+    sender: IShipSender;
+    rows: IShipRow[];
+    db: Database;
+    name: string;
+    owner: string;
+    clock: IShipperClock;
+  }): Promise<TShipOutcome> {
+    const { db, name, owner, clock } = opts;
+    const pulse = setInterval(() => {
+      ShipperLock.beat({ db, name, owner, now: clock.now() });
+    }, ShipperConstants.HEARTBEAT_MS);
+
+    try {
+      const outcome = await opts.sender.send({ rows: opts.rows });
+
+      return outcome;
+    } finally {
+      clearInterval(pulse);
+    }
+  }
+
+  /** Tells the owner, once for each cause, and halts the name. */
+  private static halted(opts: {
+    root: string;
+    store: EventStore;
+    db: Database;
+    name: string;
+    owner: string;
+    destination: string;
+    now: number;
+    fingerprint: string | undefined;
+    error: string;
+  }): number {
+    const { root, db, name } = opts;
+    const fingerprint = opts.fingerprint ?? HaltFingerprint.of({ root, db, name });
+
+    Shipper.noticeOnce({
+      root,
+      store: opts.store,
+      name,
+      owner: opts.owner,
+      // Two environments that see two secrets halt in turn: each cause is said once.
+      key: `halt-${fingerprint.slice(0, 16)}`,
+      text: `transport ${name} is halted: ${opts.error}. After the fix, run: vulcan event ship ${name} --resume`,
+    });
+    ShipOutbox.halt({ ...opts, fingerprint });
+
+    return ExitCodes.FAILURE;
   }
 
   private static entryOf(opts: { root: string; name: string }): IActiveTransport | undefined {
@@ -309,7 +391,10 @@ export class Shipper {
       db: opts.db,
       name: opts.name,
       owner: opts.owner,
-      run: () => opts.db.prepare('DELETE FROM meta WHERE key = ?').run(`notice:${opts.name}`),
+      run: () =>
+        opts.db
+          .prepare('DELETE FROM meta WHERE key IN (?, ?)')
+          .run(`notice:${opts.name}`, `refused:${opts.name}`),
     });
   }
 }
