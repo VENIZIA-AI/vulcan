@@ -168,7 +168,7 @@ Build rules cover test-first work, evidence from real output, the project's lint
   - no deleted or skipped tests, no loosened asserts, no relaxed strictness, no `any`
   - a red test is information
 - `V-B-07` - Say what you skipped: report plainly what was not done, not checked or left as a shortcut.
-  - Enforced by: SOFT - vulz-build step 8 summary, the rules block of AGENTS.md
+  - Enforced by: SOFT - vulz-build step 7 summary, the rules block of AGENTS.md
   - never let a check that did not run read as one that did
   - a deliberate shortcut in code is marked `// SHORTCUT: <what>, <why>, <revisit when>` so it can be found again
 - `V-B-08` - Leave no trace, and none outside the project: everything you create while you work (scratch files, logs, worktrees, clones of other repositories, subagent output) lives in the project's scratch folder, `.agents/tmp` (or the folder `common.local.tmp` names), or under its gitignored `.agents/local/` (`worktrees/`, `clones/`).

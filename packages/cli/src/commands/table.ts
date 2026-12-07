@@ -254,6 +254,11 @@ export class CommandTable {
         },
         { command: 'profile show', args: '', text: 'Print your profile.' },
         {
+          command: 'profile reply',
+          args: '',
+          text: 'Print how to answer the owner, the part of the session digest an agent without the session-start hook reads.',
+        },
+        {
           command: 'profile reset',
           args: '[--yes]',
           text: 'Show what removing your answers would do; --yes removes them. The machine settings (agent, board, common) stay.',

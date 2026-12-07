@@ -147,6 +147,37 @@ describe('vulcan profile', () => {
     ).toBe(0);
   });
 
+  // The digest reaches only Claude Code; any other agent reads the same owner part from this command.
+  test('reply prints how to answer the owner and the profile card, the part the session digest carries', () => {
+    const root = project();
+
+    profile({ root, lines: ANSWERS });
+
+    const shown = profile({ root, args: ['reply'] });
+
+    expect(shown.code).toBe(0);
+    expect(shown.stdout).toContain('## How to answer the owner');
+    expect(shown.stdout).toContain('## Working with this person');
+    expect(shown.stdout).toContain('"Sam"');
+    expect(shown.stdout).not.toContain('# VULCAN session');
+    expect(profile({ root, args: ['reply'], env: { VULCAN_OWNER_REPLY: 'off' } }).stdout).toBe('');
+  });
+
+  test('reply on a config it cannot read says so on stderr and prints the default shape', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': 'export default { nope: 1 };\n',
+        '.gitignore': '.agents/local/\n',
+        'package.json': '{}',
+      },
+    });
+    const shown = profile({ root, args: ['reply'] });
+
+    expect(shown.code).toBe(0);
+    expect(shown.stderr).toContain('vulcan profile reply:');
+    expect(shown.stdout).toContain('## How to answer the owner');
+  });
+
   test('reset is a dry run until --yes, and removes only the profile', () => {
     const root = project();
 

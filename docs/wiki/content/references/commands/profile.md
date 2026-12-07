@@ -11,6 +11,7 @@ description: Tell VULCAN how you like to work - reply language, how to address y
 |---|---|
 | `vulcan profile` or `vulcan profile edit` | Asks the questions, with your earlier answers as the defaults, and saves the file |
 | `vulcan profile show` | Prints the file, or says there is none yet |
+| `vulcan profile reply` | Prints how to answer the owner and your profile card, as the session digest carries them; an agent that has no session-start hook (omp, Antigravity) reads them here. Empty with `VULCAN_OWNER_REPLY=off` |
 | `vulcan profile reset [--yes]` | Says what it would remove; with `--yes` removes your answers and keeps this machine's valid keys |
 
 `reset` with `--yes`:
