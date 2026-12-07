@@ -20,6 +20,15 @@ class Tools {
   static readonly EDIT = 'edit';
 }
 
+/**
+ * The tools of omp 19.0.1 (read from a real session) that cannot change anything: they pass. Every other tool, one this list has not
+ * seen included, asks the owner (a held ask denies it): a tool that writes, runs code or starts an agent and is not `bash`, `write` or `edit` would
+ * otherwise pass unchecked. A new tool of omp asks until its name is added here.
+ */
+class SafeTools {
+  static readonly NAMES = ['read', 'glob', 'grep', 'find', 'web_search', 'wait', 'todo', 'goal'];
+}
+
 class Answers {
   static readonly ALLOW = 'allow';
   static readonly ASK = 'ask';
@@ -234,7 +243,15 @@ const verdictOf = (opts: { event: IToolEvent; cwd: string }): IAnswer => {
   const root = rootOf({ cwd: opts.cwd });
 
   if (![Tools.BASH, Tools.WRITE, Tools.EDIT].includes(event.toolName)) {
-    return { decision: Answers.ALLOW, reason: '' };
+    if (SafeTools.NAMES.includes(event.toolName)) {
+      return { decision: Answers.ALLOW, reason: '' };
+    }
+
+    const reason = `VULCAN guards do not know the omp tool '${event.toolName}', so this call was not checked (it may change files, run code or start an agent). Confirm only if the owner asked for exactly this.`;
+
+    return isHeldIn({ root })
+      ? { decision: Answers.DENY, reason: `${reason}\n\n${HELD_ASK}` }
+      : { decision: Answers.ASK, reason };
   }
 
   const claudeEvent = claudeEventOf({ event, root });

@@ -56,6 +56,12 @@ export class AgentExclude {
         paths.push(`/${entry.guards.path}`);
       }
 
+      const events = AgentTable.eventsExtensionOf({ entry });
+
+      if (events !== undefined) {
+        paths.push(`/${events}`);
+      }
+
       if (entry.skills.dir !== CLAUDE_SKILLS_DIRECTORY && !listedSkills.has(entry.skills.dir)) {
         listedSkills.add(entry.skills.dir);
         paths.push(...opts.skillNames.map((name) => `/${entry.skills.dir}/${name}`));

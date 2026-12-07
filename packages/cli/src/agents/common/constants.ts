@@ -65,6 +65,11 @@ export class AgentConstants {
   static readonly EXAMPLE_LIST = 'claude,omp';
   /** The extension template sync copies for an agent whose `guards` kind is `extension`, under the package's base. */
   static readonly GUARD_EXTENSION_TEMPLATE = 'extensions/vulcan-guards.ts';
+  /** The events extension of omp: written beside the guard extension when `events.hooks.use` is on. */
+  static readonly EVENTS_EXTENSION_TEMPLATE = 'extensions/vulcan-events.ts';
+  static readonly EVENTS_EXTENSION_FILE = 'vulcan-events.ts';
+  /** The one agent whose events extension is written: omp's events were probed (19.0.1); pi's were not. */
+  static readonly EVENTS_EXTENSION_AGENT = 'omp';
   /** The first line of the template: a file that starts with it is sync's, to rewrite or remove. */
   static readonly GUARD_EXTENSION_MARKER = '// Written by `vulcan project sync`';
 }

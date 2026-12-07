@@ -8,6 +8,7 @@ export class EventActorNames {
   static readonly UNNAMED_PREFIXES: readonly string[] = [
     EventActorNames.UNNAMED_PREFIX,
     'antigravity:',
+    'omp:',
   ];
 
   /** Whether the actor is a name somebody gave, and not the fallback of a session with none (`claude:<id>`, `antigravity:<id>`, `unknown`). */

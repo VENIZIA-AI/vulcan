@@ -222,7 +222,7 @@ These guards stop an agent that is working normally from doing what a person sho
 - **Other ways to copy or delete.** A hard-link copy, `xargs rm`, `awk -i inplace`, and `patch`. Not followed: a link inside an archive that `tar` or `unzip` extracts and a later write through it, a tracked link that `git checkout` places and a later write through it, and a pattern whose folder is a variable.
 - **Other files Claude Code reads.** `.mcp.json`, `.claude/agents`, `.claude/skills`, `.claude/commands`, plug-in folders and any other file of Claude Code's own configuration are not in the protected list.
 - **A few forms of a line.** BSD `xargs -J` in `guard-git`, `guard-runner` and the package-swap rule; and what `TMPDIR+=` appends, which is judged on its own and not after the earlier value.
-- **Tools the guards were never shown.** omp and Codex cover only the tools they name: the omp extension lets through every tool but `bash`, `write` and `edit`, and Codex's hook is matched on `Bash` and `apply_patch` only. Which other tools either agent has was never listed (omp has no payloads here, Codex is not installed), so a tool of theirs that writes and is not one of those is not guarded. Antigravity asks about a tool it has not seen; omp and Codex do not yet.
+- **Tools the guards were never shown.** Codex covers only the tools it names: its hook is matched on `Bash` and `apply_patch` only, and which other tools it has was never listed (it is not installed here), so a tool of Codex that writes and is not one of those is not guarded. Antigravity and omp ask about a tool they have not seen; Codex does not yet.
 - **A manifest with `guard.writes.commands` removed.** The manifest can add commands the write guard asks about, and nothing notices when they are dropped. Where the environment holds `deny`, nothing else in the manifest can loosen a guard, but this list is the manifest's own.
 
 Each of these is tracked in [#997](https://github.com/VENIZIA-AI/vulcan/issues/997).
@@ -398,6 +398,7 @@ omp and pi take extensions instead of hook commands, so `vulcan project sync` wr
 | the process cannot run: bun is missing, the package or `guard.ts` is missing, it crashes, it times out (30 s) or it prints nothing or anything that is not a known answer | blocked, bar a bare `bun install` or `vulcan project sync`, the way to repair the install |
 | a guard inside the process throws | a shell call is blocked; a write or an edit asks, blocked where every ask is held |
 | a `bash`, `write` or `edit` call whose command or path cannot be read | asks, blocked where every ask is held |
+| any other tool | `read`, `glob`, `grep`, `find`, `web_search`, `wait`, `todo` and `goal` pass; every other tool, one omp adds later included (`task`, `eval`, `github`, `ast_edit`, `lsp`, `debug`, `update_notes` and the rest of omp 19.0.1's 24), asks, blocked where every ask is held and where there is no UI |
 
 - Where every ask is held (`guard.asks`, `VULCAN_GUARD_ASKS`, a manifest that cannot be read), the call is blocked.
 
@@ -406,6 +407,14 @@ omp and pi take extensions instead of hook commands, so `vulcan project sync` wr
 omp skips files git ignores when it looks for extensions, `.git/info/exclude` included, and `sync` hides its files that way, so the omp file is a hook (`.omp/hooks/pre/`), which loads either way. Pi loads project extensions only after you trust the project.
 
 **Checked on 2026-10-25, on a Linux laptop, in a scratch project with a local bare remote:** omp 18.8.9 with a real model refused `git push -f origin main` (`V-W-06`) and a write outside the project (`V-B-08`) and ran `git status`; before the file existed the same push reached git and the same write happened. Pi 1.4.0 had no provider credentials there, so a real pi session was driven with pi's own scripted faux provider, and the file in `.pi/extensions/` refused the same two calls. **Not verified:** pi with a real model and through its project-trust prompt on the command line, the dialog an `ask` opens in a real terminal, tools other than `bash`, `write` and `edit` (omp's `python` and `notebook`, pi's `powershell`), and Windows. Codex, Cursor and Copilot are covered in [their own section](#the-guards-on-codex-cursor-and-copilot) and are NOT VERIFIED.
+
+### The events on omp
+
+With `board.events.hooks.use` on, `vulcan project sync` also writes `.omp/hooks/pre/vulcan-events.ts` (the content is `base/extensions/vulcan-events.ts`; with the option off, sync takes it back). It sends omp's `session_start` and the end of each `bash`, `write` and `edit` call (a call that failed is not sent) to `base/hooks/event.ts omp`, one process per event, which writes the same lines as for Claude Code: the session start, a commit or a pull request opened or merged through the shell, and the mark that the session edited. The log names a session `omp:` and the start of its session id, and such a name has no card on the board. The extension never blocks and never throws; a missing install, a missing bun or a crash is a line not logged. The processes run beside omp, so at the end of a turn (`agent_end`) and at `session_shutdown` the extension waits for the ones it started, at most five seconds, because omp can end its process group before a process nobody waits for has written its line.
+
+**Not on omp:** the board line at the start of a session, the Stop reminder, messages, subagents and token usage. pi gets no events file: its events were not probed.
+
+**Checked on 2026-12-07 with omp 19.0.1** (print mode): one real session with a model listed the tools omp has and showed the payload of each event the extension reads (`tool_call` and `tool_execution_end` carry the tool name, the input and `isError`; the session id comes from `context.sessionManager.getSessionId()`); omp loaded the file from `.omp/hooks/pre/`, and a second run with a model omp refused still started the session and wrote its `session-start` line to `.agents/local/vulz.db` from the real hook. **Not verified live:** the lines of a shell, write or edit call (they are tested from the recorded payload shapes), and pi.
 
 ## The guards on Antigravity
 

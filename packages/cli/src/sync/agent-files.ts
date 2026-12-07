@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/index.ts';
 import {
@@ -254,6 +254,70 @@ export class AgentFiles {
     ];
   }
 
+  /**
+   * The events extension: the shipped template, written when `events.hooks.use` is on and taken back when it is off. A file that does not
+   * start with sync's marker is the user's own, and a file git tracks belongs to the project: both are left alone.
+   */
+  private static planEventsExtension(opts: {
+    root: string;
+    entry: TAgentEntry;
+    hooksFolder?: string | undefined;
+    hasEvents?: boolean;
+  }): ISyncAction[] {
+    const relative = AgentTable.eventsExtensionOf({ entry: opts.entry });
+
+    if (relative === undefined) {
+      return [];
+    }
+
+    const path = join(opts.root, relative);
+    const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+    const isOurs = before?.startsWith(AgentConstants.GUARD_EXTENSION_MARKER) === true;
+
+    if (opts.hasEvents !== true) {
+      return before === undefined || !isOurs
+        ? []
+        : AgentFiles.isTracked({ root: opts.root, path: relative })
+          ? [SyncActions.skipped({ path, note: 'tracked by git - left alone' })]
+          : [
+              {
+                path,
+                status: SyncStatuses.REMOVED,
+                apply: () => rmSync(path, { force: true }),
+              },
+            ];
+    }
+
+    const text = HooksFolder.rewrite({
+      text: readFileSync(join(BASE_DIRECTORY, AgentConstants.EVENTS_EXTENSION_TEMPLATE), 'utf8'),
+      hooksFolder: opts.hooksFolder,
+    });
+
+    if (before === text) {
+      return [{ path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
+    }
+
+    if (before !== undefined && !isOurs) {
+      return [
+        SyncActions.skipped({
+          path,
+          note: `a file of your own is there - left alone; copy node_modules/@venizia/vulcan/base/${AgentConstants.EVENTS_EXTENSION_TEMPLATE} over it to log the events`,
+        }),
+      ];
+    }
+
+    if (before !== undefined && AgentFiles.isTracked({ root: opts.root, path: relative })) {
+      return [
+        SyncActions.skipped({
+          path,
+          note: 'tracked by git - left alone; copy the shipped extension over it to update the events',
+        }),
+      ];
+    }
+
+    return [SyncActions.write({ path, existing: before, content: text })];
+  }
+
   private static planAgentGuards(opts: {
     root: string;
     entry: TAgentEntry;
@@ -303,12 +367,16 @@ export class AgentFiles {
     return AgentTable.read()
       .filter((entry) => opts.agents.includes(entry.id))
       .flatMap((entry) => {
-        const guards = AgentFiles.planAgentGuards({
+        const wiring = {
           root: opts.root,
           entry,
           hooksFolder: opts.hooksFolder,
           ...(opts.hasEvents === undefined ? {} : { hasEvents: opts.hasEvents }),
-        });
+        };
+        const guards = [
+          ...AgentFiles.planAgentGuards(wiring),
+          ...AgentFiles.planEventsExtension(wiring),
+        ];
 
         if (entry.mcp.scope === AgentScopes.PROJECT) {
           return [...AgentFiles.planAgentMcp({ root: opts.root, entry }), ...guards];

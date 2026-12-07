@@ -86,6 +86,7 @@ export class HookConstants {
     '.codex/hooks.json',
     '.agents/hooks.json',
     '.omp/hooks/pre/vulcan-guards.ts',
+    '.omp/hooks/pre/vulcan-events.ts',
     '.pi/extensions/vulcan-guards.ts',
     'node_modules/@venizia/vulcan',
     'node_modules/@venizia/vulcan/**',

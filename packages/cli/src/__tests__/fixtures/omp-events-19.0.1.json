@@ -1,0 +1,107 @@
+{
+  "_note": "omp 19.0.1, print mode, one real session (probe of 2026-12-07), cut to the fields the extension reads; ids and paths are placeholders. The context is what omp gives a handler: cwd, sessionManager.getSessionId(), model.id.",
+  "context": {
+    "cwd": "/work/project",
+    "sessionId": "11111111-2222-7333-8444-555555555555",
+    "modelId": "~anthropic/claude-haiku-latest"
+  },
+  "tools": [
+    "read",
+    "security_scan",
+    "bash",
+    "edit",
+    "ast_edit",
+    "debug",
+    "eval",
+    "github",
+    "glob",
+    "grep",
+    "find",
+    "lsp",
+    "task",
+    "wait",
+    "todo",
+    "web_search",
+    "write",
+    "learn",
+    "manage_skill",
+    "goal",
+    "init_experiment",
+    "run_experiment",
+    "log_experiment",
+    "update_notes"
+  ],
+  "events": {
+    "sessionStart": {
+      "type": "session_start"
+    },
+    "bashCall": {
+      "type": "tool_call",
+      "toolName": "bash",
+      "toolCallId": "toolu_0001",
+      "input": {
+        "command": "git commit --allow-empty -m probe"
+      }
+    },
+    "bashEnd": {
+      "type": "tool_execution_end",
+      "toolCallId": "toolu_0001",
+      "toolName": "bash",
+      "result": {
+        "content": [],
+        "details": {
+          "timeoutSeconds": 300
+        }
+      },
+      "isError": false
+    },
+    "writeCall": {
+      "type": "tool_call",
+      "toolName": "write",
+      "toolCallId": "toolu_0002",
+      "input": {
+        "path": "b.txt",
+        "content": "hi"
+      }
+    },
+    "writeEnd": {
+      "type": "tool_execution_end",
+      "toolCallId": "toolu_0002",
+      "toolName": "write",
+      "result": {
+        "content": [],
+        "details": {
+          "resolvedPath": "/work/project/b.txt"
+        }
+      },
+      "isError": false
+    },
+    "readCall": {
+      "type": "tool_call",
+      "toolName": "read",
+      "toolCallId": "toolu_0003",
+      "input": {
+        "path": "a.txt"
+      }
+    },
+    "readEnd": {
+      "type": "tool_execution_end",
+      "toolCallId": "toolu_0003",
+      "toolName": "read",
+      "result": {
+        "content": [],
+        "details": {
+          "totalLines": 1
+        }
+      },
+      "isError": false
+    },
+    "agentEnd": {
+      "type": "agent_end",
+      "messages": []
+    },
+    "shutdown": {
+      "type": "session_shutdown"
+    }
+  }
+}
