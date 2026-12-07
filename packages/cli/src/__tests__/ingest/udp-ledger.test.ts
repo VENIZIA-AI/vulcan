@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { UdpBatchLedger, UdpEventsSchema, UdpReassembly } from '../../ingest/index.ts';
+import { UdpBatchLedger, UdpEventsPayload, UdpReassembly } from '../../ingest/index.ts';
 import type { IUdpEntry, TUdpStore } from '../../ingest/index.ts';
 import type { IUdpPart } from '../../transports/types.ts';
 import { Fallback } from '../../common/fallback.ts';
@@ -98,14 +98,14 @@ describe('what a client may send', () => {
   test('the EVENTS payload of a client, and nothing looser', () => {
     const body = { v: 1, origin: '0123456789abcdef', batch: 3 };
     const one = { seq: 1, event: {} };
-    const read = (changes: object) => UdpEventsSchema.safeParse({ ...body, ...changes });
+    const read = (changes: object) => UdpEventsPayload.read({ body: { ...body, ...changes } });
 
-    expect(read({ events: [one] }).data).toEqual({
+    expect(read({ events: [one] })).toEqual({
       origin: body.origin,
       batch: 3,
       unit: { events: [one] },
     });
-    expect(read(part(1)).data?.unit).toEqual(part(1));
+    expect(read(part(1))).toMatchObject({ unit: part(1) });
 
     for (const changes of [
       { events: [one], batch: 1.5 },
@@ -115,13 +115,25 @@ describe('what a client may send', () => {
       { events: Array.from({ length: 7 }, () => one) },
       { events: [one], ...part(1) },
       {},
-      { events: [one], v: 2 },
       { events: [one], origin: 'nope' },
       { part: { ...part(1).part, id: 'short' } },
       { part: { ...part(1).part, project: 'lower' } },
       { part: { ...part(1).part, index: 1.5 } },
     ]) {
-      expect(read(changes).success).toBe(false);
+      expect(read(changes)).toBeUndefined();
+    }
+  });
+
+  // Before the shape: a client of another version must halt, not send the same bytes for ever.
+  test('another version is answered 426, whatever its shape, under the number it named', () => {
+    const read = (body: unknown) => UdpEventsPayload.read({ body });
+
+    expect(read({ v: 2, batch: 7, rows: [] })).toEqual({ status: 426, batch: 7 });
+    expect(read({ batch: 1.5 })).toEqual({ status: 426, batch: 0 });
+    expect(read({})).toEqual({ status: 426, batch: 0 });
+
+    for (const body of [undefined, null, 'v', 7, []]) {
+      expect(read(body)).toBeUndefined();
     }
   });
 

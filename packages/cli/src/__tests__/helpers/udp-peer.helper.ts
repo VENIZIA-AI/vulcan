@@ -2,7 +2,8 @@ import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
 import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
-import { UdpAdmission, UdpEventsSchema, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
+import { Fallback } from '../../common/fallback.ts';
+import { UdpAdmission, UdpEventsPayload, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
 import type { TUdpStore } from '../../ingest/index.ts';
 import { SERVER_PUBLIC, serverSigningKey } from './udp-handshake.helper.ts';
 
@@ -153,7 +154,10 @@ export class UdpPeer {
       return;
     }
 
-    const body: unknown = JSON.parse(plaintext.subarray(1).toString('utf8'));
+    const body: unknown = Fallback.of({
+      read: () => JSON.parse(plaintext.subarray(1).toString('utf8')),
+      orElse: undefined,
+    });
 
     const sealed = (ack: object): Buffer => {
       const made = found.session.seal({
@@ -182,7 +186,8 @@ export class UdpPeer {
     };
 
     if (plaintext[0] === 1) {
-      const isRight = AuthSchema.parse(body).token === (this.behaviour.token ?? 'secret-token');
+      const said = AuthSchema.safeParse(body).data?.token;
+      const isRight = said === (this.behaviour.token ?? 'secret-token');
       const status = this.sessions.authenticate({
         sessionId,
         grant: isRight ? { tokenId: 'peer', store: this.store } : undefined,
@@ -205,7 +210,19 @@ export class UdpPeer {
       return;
     }
 
-    const { batch, unit } = UdpEventsSchema.parse(body);
+    const read = UdpEventsPayload.read({ body });
+
+    if (read === undefined) {
+      return;
+    }
+
+    if ('status' in read) {
+      answer({ v: 1, ...read });
+
+      return;
+    }
+
+    const { batch, unit } = read;
     const part = 'part' in unit ? unit.part : undefined;
 
     this.events += 1;

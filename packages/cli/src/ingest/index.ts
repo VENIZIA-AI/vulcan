@@ -4,7 +4,7 @@ export * from './constants.ts';
 export type * from './types.ts';
 export { UdpAdmission } from './udp-admission.ts';
 export { UdpCookies } from './udp-cookies.ts';
-export { UdpEventsSchema } from './udp-events-schema.ts';
+export { UdpEventsPayload } from './udp-events-schema.ts';
 export { UdpBatchLedger } from './udp-ledger.ts';
 export { UdpHandshakeLimiter } from './udp-limiter.ts';
 export { UdpReassembly } from './udp-reassembly.ts';
