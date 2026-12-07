@@ -108,11 +108,13 @@ export class EventStoreConstants {
 
   /** `meta` key with the address of the allocating server that has been told every number given out here. */
   static readonly REGISTERED_KEY = 'flows_registered_for';
-  /** `meta` key of a register call under way: a number given out locally meanwhile removes it. */
+  /** `meta` key of the lease of a register call, `<pid>.<token> <expiry in ms>`: one runs at a time. */
   static readonly REGISTERING_KEY = 'flows_registering';
+  /** `meta` key of the numbers a register call under way sends: a number given out locally meanwhile removes it. */
+  static readonly REGISTER_MARK_KEY = 'flows_register_mark';
   /** Run with every number given out here: a server that allocates does not know it, so it is registered again. */
   static readonly FORGET_REGISTRATION =
-    "DELETE FROM meta WHERE key IN ('flows_registered_for', 'flows_registering')";
+    "DELETE FROM meta WHERE key IN ('flows_registered_for', 'flows_register_mark')";
 
   /** `meta` key of the last refusal of the allocating server that was noted, so it is noted once. */
   static readonly ALLOCATE_NOTED_KEY = 'allocate_noted';
@@ -392,7 +394,7 @@ export class EventConstants {
   static readonly HOOK_SOURCE_SUFFIX = '-hook';
   static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-(?:\\d+|T[A-Z2-7]{8})|F-\\d+';
   /** A flow id with its number: not a temporary one, `VULZ-<key>-T<8 of A-Z2-7>`, which a server has not numbered yet. */
-  static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-\d+$/;
+  static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-[1-9]\d{0,8}$/;
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);
   /** `Flow: <id>` in a message's first line. */

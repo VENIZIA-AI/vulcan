@@ -111,6 +111,8 @@ export class UdpFamilies extends ConstClass {
 export class AllocatorConstants {
   /** How long `vulcan flow` waits for a number, and how long one call may take. */
   static readonly BUDGET_MS = 2000;
+  /** How long a register holds its lease: past it, a register that was killed no longer stops another. */
+  static readonly LEASE_MS = 10_000;
   /** How long one resolve pass of the shipper may take in all: below its heartbeat. */
   static readonly PASS_MS = 4000;
   /** How many temporary ids one batch of the shipper resolves. */

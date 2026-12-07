@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   AliasOutcomes,
@@ -110,6 +110,8 @@ export class AliasStore {
     project: string;
     from: string;
     to: string;
+    /** The url that gave `to`, when this machine asked it. */
+    server?: string;
     /** Writes the `flow-alias` line, inside the transaction. */
     append: (event: IEvent) => void;
   }): TAliasOutcome {
@@ -139,12 +141,17 @@ export class AliasStore {
 
           const claim = AliasStore.claimOf({ db: opts.db, project, number });
 
-          // A claim without a row is a number an older release gave out.
-          if (AliasStore.isUsed({ db: opts.db, project, id: to, number }) || existsSync(claim)) {
+          // A claim without a row is a number an older release gave out, unless a killed run of this alias left it.
+          const isOwn = AliasStore.holderOf({ path: claim }) === from;
+
+          if (
+            AliasStore.isUsed({ db: opts.db, project, id: to, number }) ||
+            (existsSync(claim) && !isOwn)
+          ) {
             return AliasOutcomes.TAKEN;
           }
 
-          AliasStore.add({ db: opts.db, project, id: to, number, now });
+          AliasStore.add({ db: opts.db, project, id: to, number, now, server: opts.server });
           opts.db.query('UPDATE flow_alias SET flow_id = ? WHERE flow_id = ?').run(to, from);
           opts.db
             .query('INSERT INTO flow_alias (alias, flow_id, created) VALUES (?, ?, ?)')
@@ -162,7 +169,9 @@ export class AliasStore {
             }),
           );
 
-          AliasStore.claimFile({ path: claim });
+          if (!isOwn) {
+            AliasStore.claimFile({ path: claim, holder: from });
+          }
 
           return AliasOutcomes.DONE;
         })
@@ -173,7 +182,7 @@ export class AliasStore {
   }
 
   /** Writes the flow of a number a server gave; `false` when that number is already a flow here (nothing changes). */
-  static take(opts: { db: Database; project: string; id: string }): boolean {
+  static take(opts: { db: Database; project: string; id: string; server: string }): boolean {
     const { db, project, id } = opts;
     const number = Number(id.slice(id.lastIndexOf('-') + 1));
     const now = new Date().toISOString();
@@ -189,8 +198,8 @@ export class AliasStore {
             return false;
           }
 
-          AliasStore.add({ db, project, id, number, now });
-          AliasStore.claimFile({ path: claim });
+          AliasStore.add({ db, project, id, number, now, server: opts.server });
+          AliasStore.claimFile({ path: claim, holder: '' });
 
           return true;
         })
@@ -201,10 +210,11 @@ export class AliasStore {
   }
 
   /**
-   * The numbers given out here that the server at `server` has not taken yet. Never one a server gave, which it holds already, and
-   * never one a flow was moved away from. A number only claimed (by an older release) gets its flow row first.
+   * The numbers the server at `server` does not hold yet: every one it did not give and has not taken, those another server gave too.
+   * Never one a flow was moved away from, nor one a server gave through a relayed line, whose url is not known here. A number only
+   * claimed (by an older release) gets its flow row first, so this writes.
    */
-  static unregistered(opts: {
+  static toRegister(opts: {
     db: Database;
     project: string;
     server: string;
@@ -229,7 +239,7 @@ export class AliasStore {
 
         return db
           .query<{ num: number }, [string, string]>(
-            "SELECT num FROM flow WHERE project = ? AND num IS NOT NULL AND origin = 'local' AND registered_to IS NOT ? AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
+            "SELECT num FROM flow WHERE project = ?1 AND num IS NOT NULL AND NOT (origin = 'server' AND registered_to IS NULL) AND NOT EXISTS (SELECT 1 FROM json_each(coalesce(registered_to, '[]')) WHERE value = ?2) AND id NOT IN (SELECT alias FROM flow_alias) ORDER BY num",
           )
           .all(project, server)
           .map((one) => one.num);
@@ -237,7 +247,21 @@ export class AliasStore {
       .immediate();
   }
 
-  /** Marks the numbers the server at `server` took, so they are not sent to it again. */
+  /** Whether a number was claimed that has no flow row: an older release gave it out, and no server has it. */
+  static hasUnseenClaim(opts: { db: Database; project: string; claimed: number[] }): boolean {
+    const seen = new Set(
+      opts.db
+        .query<{ num: number }, [string]>(
+          'SELECT num FROM flow WHERE project = ? AND num IS NOT NULL',
+        )
+        .all(opts.project)
+        .map((one) => one.num),
+    );
+
+    return opts.claimed.some((number) => number > 0 && !seen.has(number));
+  }
+
+  /** Marks the numbers the server at `server` holds, so they are not sent to it again. */
   static registered(opts: {
     db: Database;
     project: string;
@@ -246,7 +270,7 @@ export class AliasStore {
   }): void {
     opts.db
       .query(
-        'UPDATE flow SET registered_to = ? WHERE project = ? AND num IN (SELECT value FROM json_each(?))',
+        "UPDATE flow SET registered_to = json_insert(coalesce(registered_to, '[]'), '$[#]', ?1) WHERE project = ?2 AND num IN (SELECT value FROM json_each(?3)) AND NOT EXISTS (SELECT 1 FROM json_each(coalesce(registered_to, '[]')) WHERE value = ?1)",
       )
       .run(opts.server, opts.project, JSON.stringify(opts.numbers));
   }
@@ -290,8 +314,10 @@ export class AliasStore {
     id: string;
     number: number;
     now: string;
+    server: string | undefined;
   }): void {
     const { db, project, id, number, now } = opts;
+    const holders = opts.server === undefined ? null : JSON.stringify([opts.server]);
 
     db.query(
       'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
@@ -302,13 +328,18 @@ export class AliasStore {
       project,
     );
     db.query(
-      "INSERT INTO flow (id, project, num, is_temp, origin, created) VALUES (?, ?, ?, 0, 'server', ?)",
-    ).run(id, project, number, now);
+      "INSERT INTO flow (id, project, num, is_temp, origin, registered_to, created) VALUES (?, ?, ?, 0, 'server', ?, ?)",
+    ).run(id, project, number, holders, now);
   }
 
-  private static claimFile(opts: { path: string }): void {
+  private static claimFile(opts: { path: string; holder: string }): void {
     mkdirSync(dirname(opts.path), { recursive: true });
-    closeSync(openSync(opts.path, 'wx'));
+    writeFileSync(opts.path, opts.holder, { flag: 'wx' });
+  }
+
+  /** What a claim file holds: the id it was claimed for; `undefined` without a file. */
+  private static holderOf(opts: { path: string }): string | undefined {
+    return existsSync(opts.path) ? readFileSync(opts.path, 'utf8') : undefined;
   }
 
   /** The claim file of a number, beside the database: what a guard pinned to an older release reads. */

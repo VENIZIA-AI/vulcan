@@ -77,14 +77,9 @@ export class FlowAliases {
     return false;
   }
 
-  /** A flow id with a number that an integer holds. */
+  /** A flow id with a number a flow can have: 1 to 999,999,999, written without leading zeros. */
   static isNumber(opts: { id: string }): boolean {
-    const { id } = opts;
-
-    return (
-      EventConstants.FLOW_NUMBERED.test(id) &&
-      Number.isSafeInteger(Number(id.slice(id.lastIndexOf('-') + 1)) + 1)
-    );
+    return EventConstants.FLOW_NUMBERED.test(opts.id);
   }
 
   /** Two flow ids of one project, the second a numbered one: a line cannot move another project's flow. */

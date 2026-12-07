@@ -1,19 +1,18 @@
-import type { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { RecordValue } from '../common/record.ts';
 import {
-  EventConstants,
   EventSources,
   EventStoreConstants,
   EventTypes,
   AliasOutcomes,
 } from '../events/common/index.ts';
 import { AliasStore } from '../events/alias-store.ts';
-import { FlowAliases } from '../events/flow-aliases.ts';
 import { FlowId } from '../events/flow-id.ts';
 import { EventLog } from '../events/log.ts';
 import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from './active.ts';
+import { AllocatorAnswers } from './allocator-answers.ts';
+import type { IMovedNumber } from './allocator-answers.ts';
 import { AllocatorConstants, TransportTypes } from './constants.ts';
 import { HttpSender } from './http-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
@@ -74,7 +73,7 @@ export class FlowAllocator {
     const temp = AliasStore.tempId({ project: key });
     const given = await FlowAllocator.ask({ root, key, store, server, temp, deadline });
 
-    if (given !== undefined && AliasStore.take({ db: store.database(), project: key, id: given })) {
+    if (given !== undefined && FlowAllocator.take({ store, key, server, id: given })) {
       return { id: given };
     }
 
@@ -99,10 +98,14 @@ export class FlowAllocator {
 
     const db = store.database();
     const temps = AliasStore.temps({ db, project: key, limit: AllocatorConstants.RESOLVE });
-    const held = FlowAllocator.meta({ db, key: EventStoreConstants.REGISTERED_KEY });
+    const held = store.metaRead({ key: EventStoreConstants.REGISTERED_KEY });
 
     // After most batches there is nothing to do, and then no config or secret is read.
-    if (temps.length === 0 && held !== undefined) {
+    if (
+      temps.length === 0 &&
+      held?.endsWith(` ${key}`) &&
+      !FlowAllocator.hasUnseen({ ...opts, store })
+    ) {
       return;
     }
 
@@ -131,6 +134,7 @@ export class FlowAllocator {
         project: key,
         from: temp,
         to,
+        server: server.href,
         transports: ActiveTransports.read({ root }),
       });
 
@@ -138,6 +142,25 @@ export class FlowAllocator {
         FlowAllocator.stick({ root, key, store, server, temp, to });
       }
     }
+  }
+
+  private static take(opts: {
+    store: EventStore;
+    key: string;
+    server: IServer;
+    id: string;
+  }): boolean {
+    const { store, key, server, id } = opts;
+
+    return AliasStore.take({ db: store.database(), project: key, id, server: server.href });
+  }
+
+  private static hasUnseen(opts: { root: string; key: string; store: EventStore }): boolean {
+    return AliasStore.hasUnseenClaim({
+      db: opts.store.database(),
+      project: opts.key,
+      claimed: FlowId.claimed(opts),
+    });
   }
 
   private static stick(opts: {
@@ -205,22 +228,89 @@ export class FlowAllocator {
     return { ...server, sender: built.sender };
   }
 
+  /** Registers when this server may not hold every number given out here; one register of a database runs at a time. */
   private static async ensureRegistered(
     opts: Parameters<typeof FlowAllocator.register>[0],
   ): Promise<boolean> {
-    const db = opts.store.database();
-    const held = FlowAllocator.meta({ db, key: EventStoreConstants.REGISTERED_KEY });
-
-    if (held === opts.server.href) {
+    if (FlowAllocator.isRegistered(opts)) {
       return true;
     }
 
-    const isTaken = await FlowAllocator.register(opts);
+    const lease = FlowAllocator.lease(opts);
 
-    return isTaken;
+    if (lease === undefined) {
+      opts.server.reason = 'another register of this project is running';
+
+      return false;
+    }
+
+    try {
+      // The holder before this one may have finished just now.
+      if (FlowAllocator.isRegistered(opts)) {
+        return true;
+      }
+
+      const isTaken = await FlowAllocator.register(opts);
+
+      return isTaken;
+    } finally {
+      FlowAllocator.release({ store: opts.store, lease });
+    }
   }
 
-  /** Sends the numbers given out here that this server has not taken. Only a 200 with no number given out meanwhile counts as registered. */
+  private static isRegistered(opts: {
+    root: string;
+    key: string;
+    store: EventStore;
+    server: IServer;
+  }): boolean {
+    const held = opts.store.metaRead({ key: EventStoreConstants.REGISTERED_KEY });
+
+    return held === `${opts.server.href} ${opts.key}` && !FlowAllocator.hasUnseen(opts);
+  }
+
+  /** The lease, taken when none is held or the held one is past its time. */
+  private static lease(opts: { store: EventStore }): string | undefined {
+    const { store } = opts;
+    const key = EventStoreConstants.REGISTERING_KEY;
+
+    return store
+      .database()
+      .transaction(() => {
+        const [, until] = (store.metaRead({ key }) ?? '').split(' ');
+
+        if (Number(until ?? 0) > Date.now()) {
+          return undefined;
+        }
+
+        const token = randomBytes(8).toString('hex');
+        const lease = `${process.pid}.${token} ${Date.now() + AllocatorConstants.LEASE_MS}`;
+
+        store.metaWrite({ key, value: lease });
+
+        return lease;
+      })
+      .immediate();
+  }
+
+  private static release(opts: { store: EventStore; lease: string }): void {
+    const { store, lease } = opts;
+    const key = EventStoreConstants.REGISTERING_KEY;
+
+    store
+      .database()
+      .transaction(() => {
+        if (store.metaRead({ key }) === lease) {
+          store.metaWrite({ key, value: undefined });
+        }
+      })
+      .immediate();
+  }
+
+  /**
+   * Sends the numbers this server may not hold. It counts as registered only when the server took or moved every one of them and
+   * no number was given out here meanwhile; what it did take is not sent again.
+   */
   private static async register(opts: {
     root: string;
     key: string;
@@ -236,10 +326,11 @@ export class FlowAllocator {
 
     const db = store.database();
     const mark = randomBytes(8).toString('hex');
+    const markKey = EventStoreConstants.REGISTER_MARK_KEY;
 
-    FlowAllocator.setMeta({ db, key: EventStoreConstants.REGISTERING_KEY, value: mark });
+    store.metaWrite({ key: markKey, value: mark });
 
-    const numbers = AliasStore.unregistered({
+    const numbers = AliasStore.toRegister({
       db,
       project: key,
       server: server.href,
@@ -257,64 +348,71 @@ export class FlowAllocator {
       return false;
     }
 
-    AliasStore.registered({ db, project: key, server: server.href, numbers });
+    const said = AllocatorAnswers.register({ body, key, sent: numbers });
 
-    const { aliased } = body;
-    const sent = new Set(numbers);
+    if (said === undefined) {
+      server.reason = 'its answer is no register answer';
 
-    FlowAllocator.applyAliased({ root, key, store, server, aliased, sent });
+      return false;
+    }
+
+    const moved = FlowAllocator.applyAliased({ root, key, store, server, aliased: said.aliased });
+    const held = new Set([...said.taken, ...moved]);
+
+    AliasStore.registered({ db, project: key, server: server.href, numbers: [...held] });
+
+    if (numbers.some((number) => !held.has(number))) {
+      server.reason = 'it did not take every number given out here';
+
+      return false;
+    }
 
     return db
       .transaction(() => {
-        if (FlowAllocator.meta({ db, key: EventStoreConstants.REGISTERING_KEY }) !== mark) {
+        if (store.metaRead({ key: markKey }) !== mark) {
           server.reason = 'a number was given out here while it registered';
 
           return false;
         }
 
-        FlowAllocator.setMeta({ db, key: EventStoreConstants.REGISTERED_KEY, value: server.href });
+        store.metaWrite({
+          key: EventStoreConstants.REGISTERED_KEY,
+          value: `${server.href} ${key}`,
+        });
+        store.metaWrite({ key: markKey, value: undefined });
 
         return true;
       })
       .immediate();
   }
 
-  /** The numbers another project copy had first: each flow here moves to the id the server says, and the owner is told. */
+  /**
+   * The numbers another project copy had first: each flow here moves to the id the server says, and the owner is told. Returns the
+   * numbers that did move; one whose new id is already a flow here stays and is sent again.
+   */
   private static applyAliased(opts: {
     root: string;
     key: string;
     store: EventStore;
     server: IServer;
-    aliased: unknown;
-    /** The numbers this call sent: the server moves no other flow. */
-    sent: Set<number>;
-  }): void {
+    aliased: IMovedNumber[];
+  }): number[] {
     const { root, key, store, server } = opts;
     const said: string[] = [];
+    const moved: number[] = [];
 
-    for (const one of Array.isArray(opts.aliased) ? opts.aliased : []) {
-      if (!RecordValue.isRecord(one)) {
-        continue;
-      }
-
-      const { from, to } = one;
-
-      if (
-        typeof from !== 'string' ||
-        typeof to !== 'string' ||
-        !FlowAliases.isNumber({ id: from }) ||
-        !opts.sent.has(FlowId.numberOf({ id: from })) ||
-        !FlowAliases.isPair({ from, to, project: key })
-      ) {
-        continue;
-      }
-
+    for (const { number, from, to } of opts.aliased) {
       const outcome = store.flowAlias({
         project: key,
         from,
         to,
+        server: server.href,
         transports: ActiveTransports.read({ root }),
       });
+
+      if (outcome !== AliasOutcomes.TAKEN) {
+        moved.push(number);
+      }
 
       if (outcome !== AliasOutcomes.KNOWN) {
         said.push(
@@ -333,6 +431,8 @@ export class FlowAllocator {
         text: `${server.name} had numbers of this project from another place: ${said.join(', ')}`,
       });
     }
+
+    return moved;
   }
 
   /** The number for `temp`, as a flow id of this project; `undefined` with `server.reason` set when none came. */
@@ -363,16 +463,11 @@ export class FlowAllocator {
       return undefined;
     }
 
-    const { id } = body;
+    const status = 'status' in answer ? answer.status : 0;
+    const id = AllocatorAnswers.flow({ body, status, key });
 
-    if (
-      typeof id !== 'string' ||
-      !id.startsWith(`${EventConstants.FLOW_PREFIX}-${key}-`) ||
-      !FlowAliases.isNumber({ id })
-    ) {
+    if (id === undefined) {
       server.reason = 'its answer holds no flow id of this project';
-
-      return undefined;
     }
 
     return id;
@@ -410,10 +505,7 @@ export class FlowAllocator {
       return undefined;
     }
 
-    store
-      .database()
-      .prepare('DELETE FROM meta WHERE key = ?')
-      .run(EventStoreConstants.ALLOCATE_NOTED_KEY);
+    store.metaWrite({ key: EventStoreConstants.ALLOCATE_NOTED_KEY, value: undefined });
 
     return body;
   }
@@ -448,14 +540,12 @@ export class FlowAllocator {
     store: EventStore;
     text: string;
   }): void {
-    const db = opts.store.database();
-
-    if (FlowAllocator.meta({ db, key: EventStoreConstants.ALLOCATE_NOTED_KEY }) === opts.text) {
+    if (opts.store.metaRead({ key: EventStoreConstants.ALLOCATE_NOTED_KEY }) === opts.text) {
       return;
     }
 
     FlowAllocator.note(opts);
-    FlowAllocator.setMeta({ db, key: EventStoreConstants.ALLOCATE_NOTED_KEY, value: opts.text });
+    opts.store.metaWrite({ key: EventStoreConstants.ALLOCATE_NOTED_KEY, value: opts.text });
   }
 
   private static note(opts: { root: string; key: string; store: EventStore; text: string }): void {
@@ -471,19 +561,5 @@ export class FlowAllocator {
       ],
       transports: ActiveTransports.read({ root: opts.root }),
     });
-  }
-
-  private static meta(opts: { db: Database; key: string }): string | undefined {
-    return opts.db
-      .query<{ value: string }, [string]>('SELECT value FROM meta WHERE key = ?')
-      .get(opts.key)?.value;
-  }
-
-  private static setMeta(opts: { db: Database; key: string; value: string }): void {
-    opts.db
-      .prepare(
-        'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      )
-      .run(opts.key, opts.value);
   }
 }

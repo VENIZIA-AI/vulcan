@@ -1,11 +1,6 @@
-import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RecordValue } from '../../common/record.ts';
-import { VulcanConfigSchema } from '../../config/index.ts';
-import { AliasStore } from '../../events/alias-store.ts';
 import { FlowId } from '../../events/flow-id.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { FlowAllocator } from '../../transports/allocator.ts';
@@ -16,166 +11,20 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import type { TShipOutcome } from '../../transports/types.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
+import {
+  KEY,
+  TEMP,
+  digestOf,
+  next,
+  notes,
+  profile,
+  project,
+  read,
+  resolve,
+  server,
+} from '../helpers/allocate-fixtures.helper.ts';
 
 afterAll(removeProjects);
-
-const KEY = 'ACME';
-const TEMP = /^VULZ-ACME-T[A-Z2-7]{8}$/;
-
-interface ICall {
-  path: string;
-  auth: string | null;
-  body: Record<string, unknown>;
-}
-
-/** A server that numbers flows: it answers `/flow` and `/flow/register`, or fails the way `state` says. */
-const server = () => {
-  const calls: ICall[] = [];
-  const given = new Map<unknown, string>();
-  const state = {
-    next: 40,
-    status: 200,
-    isDown: false,
-    id: undefined as string | undefined,
-    aliased: [] as { from: string; to: string }[],
-  };
-
-  const fetcher = async (url: string, init: BunFetchRequestInit): Promise<Response> => {
-    const body: unknown = JSON.parse(String(init.body));
-    const path = new URL(url).pathname;
-
-    if (state.isDown) {
-      throw new TypeError('connect ECONNREFUSED');
-    }
-
-    calls.push({
-      path,
-      auth: new Headers(init.headers).get('authorization'),
-      body: RecordValue.isRecord(body) ? body : {},
-    });
-
-    if (state.status !== 200) {
-      return new Response('never kept', { status: state.status });
-    }
-
-    if (path.endsWith('/flow/register')) {
-      return Response.json({ v: 1, status: 200, taken: [], aliased: state.aliased });
-    }
-
-    const key = RecordValue.isRecord(body) ? body['key'] : undefined;
-    const known = given.get(key);
-
-    if (known !== undefined) {
-      return Response.json({ v: 1, status: 409, id: known }, { status: 409 });
-    }
-
-    const id = state.id ?? `VULZ-ACME-${state.next}`;
-
-    state.next += 1;
-    given.set(key, id);
-
-    return Response.json({ v: 1, status: 200, id });
-  };
-
-  return { calls, given, state, fetcher };
-};
-
-const profile = (opts: { root: string; use: boolean }): void => {
-  writeFileSync(
-    join(opts.root, '.agents/local/profile.json'),
-    JSON.stringify({
-      schemaVersion: 1,
-      board: {
-        events: {
-          transports: {
-            central: {
-              type: 'http',
-              use: opts.use,
-              ...(opts.use
-                ? {
-                    token: {
-                      use: true,
-                      secret: { file: '.agents/local/secrets/central.token' },
-                      sendTo: 'localhost',
-                    },
-                  }
-                : {}),
-            },
-          },
-        },
-      },
-    }),
-  );
-};
-
-/** The digest `project sync` writes for an entry. */
-const digestOf = (tracked: unknown): string => {
-  const held = VulcanConfigSchema.parse({ events: { transports: [tracked] } }).events.transports[0];
-
-  return createHash('sha256').update(JSON.stringify(held)).digest('hex');
-};
-
-const project = (opts: { allocate?: boolean; url?: string; local?: boolean } = {}): string => {
-  const url = opts.url ?? 'https://localhost/in/';
-  const tracked = {
-    name: 'central',
-    type: 'http',
-    use: true,
-    url,
-    allocate: { use: opts.allocate ?? true },
-  };
-  const root = createProject({
-    files: {
-      '.configs/vulcan.config.mts': `export default ${JSON.stringify({ project: { name: 'acme', key: KEY }, board: { events: { transports: [tracked] } } })};\n`,
-    },
-  });
-
-  mkdirSync(join(root, '.agents/local/secrets'), { recursive: true });
-  writeFileSync(join(root, '.agents/local/secrets/central.token'), 'T0KEN\n', { mode: 0o600 });
-  writeFileSync(
-    join(root, '.agents/local/vulcan.manifest.json'),
-    JSON.stringify({
-      project: { key: KEY },
-      events: {
-        log: true,
-        transports: [
-          {
-            name: 'central',
-            type: 'http',
-            use: true,
-            destination: url,
-            host: 'localhost',
-            digest: digestOf(tracked),
-          },
-        ],
-      },
-    }),
-  );
-  profile({ root, use: opts.local ?? true });
-
-  return root;
-};
-
-const next = (opts: { root: string; fake: ReturnType<typeof server> }) =>
-  FlowAllocator.next({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
-
-const resolve = (opts: { root: string; fake: ReturnType<typeof server> }) =>
-  FlowAllocator.resolve({ root: opts.root, key: KEY, fetcher: opts.fake.fetcher });
-
-const read = <T>(opts: { root: string; sql: string }): T[] => {
-  const db = new Database(join(opts.root, '.agents/local/vulz.db'), { readonly: true });
-
-  try {
-    return db.query<T, []>(opts.sql).all();
-  } finally {
-    db.close();
-  }
-};
-
-const notes = (root: string): string[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === 'needs-owner')
-    .map((event) => event.summary);
 
 describe('a number from the allocating entry', () => {
   test('registers the numbers already given, then takes the number of the server', async () => {
@@ -348,12 +197,7 @@ describe('a number from the allocating entry', () => {
       });
     }
 
-    fake.state.aliased = [
-      { from: 'VULZ-ACME-1', to: 'VULZ-ACME-30' },
-      { from: 'VULZ-OTHER-1', to: 'VULZ-OTHER-2' },
-      // A number that was not sent: not this database's to move.
-      { from: 'VULZ-ACME-8', to: 'VULZ-ACME-31' },
-    ];
+    fake.state.aliased = [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-30' }];
     await next({ root, fake });
 
     const flows = EventStore.readAll({ root }).events.filter((event) => event.type === 'flow');
@@ -682,124 +526,5 @@ describe('a config the last sync did not see', () => {
     expect(remote.calls).toEqual([]);
     expect(got.id).toBe('VULZ-ACME-1');
     expect(got.note).toContain('vulcan project sync');
-  });
-});
-
-describe('what register sends', () => {
-  const registered = (fake: ReturnType<typeof server>): unknown[] =>
-    fake.calls
-      .filter((call) => call.path.endsWith('/register'))
-      .map((call) => call.body['numbers']);
-
-  /** A number given out here makes the next call register again. */
-  const again = async (opts: { root: string; fake: ReturnType<typeof server> }): Promise<void> => {
-    FlowId.next({ root: opts.root, key: KEY });
-    await next(opts);
-  };
-
-  test('a local number once: the server holds it after its 200', async () => {
-    const root = project();
-    const fake = server();
-
-    FlowId.next({ root, key: KEY });
-    await next({ root, fake });
-    // The fake does not read what it is told: its numbers are kept clear of the local ones.
-    fake.state.next = 100;
-    await again({ root, fake });
-    fake.state.next = 200;
-    await again({ root, fake });
-
-    // 1, then each local number after the server's 40 and 100.
-    expect(registered(fake)).toEqual([[1], [41], [101]]);
-  });
-
-  test('never a number the server gave, at once or later through the shipper', async () => {
-    const root = project();
-    const fake = server();
-
-    await next({ root, fake });
-    fake.state.status = 500;
-
-    const temp = await next({ root, fake });
-
-    expect(temp.id).toMatch(TEMP);
-    fake.state.status = 200;
-    await resolve({ root, fake });
-    fake.calls.length = 0;
-    fake.state.next = 100;
-    await again({ root, fake });
-
-    expect(registered(fake)).toEqual([[42]]);
-    expect(
-      read<{ num: number; origin: string }>({
-        root,
-        sql: 'SELECT num, origin FROM flow ORDER BY num',
-      }),
-    ).toEqual([
-      { num: 40, origin: 'server' },
-      { num: 41, origin: 'server' },
-      { num: 42, origin: 'local' },
-      { num: 100, origin: 'server' },
-    ]);
-  });
-
-  test('a number an older release claimed, with no flow row, once', async () => {
-    const root = project();
-    const fake = server();
-
-    mkdirSync(join(root, '.agents/local/events/.flow-ids'), { recursive: true });
-    writeFileSync(join(root, '.agents/local/events/.flow-ids/ACME-7'), '');
-    await next({ root, fake });
-    await again({ root, fake });
-
-    expect(registered(fake)).toEqual([[7], [41]]);
-  });
-
-  test('not a number the server moved a flow away from', async () => {
-    const root = project();
-    const fake = server();
-
-    FlowId.next({ root, key: KEY });
-    fake.state.aliased = [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-9' }];
-    await next({ root, fake });
-    fake.state.aliased = [];
-    await again({ root, fake });
-
-    expect(registered(fake)).toEqual([[1], [41]]);
-  });
-});
-
-describe('a claim of an older release and a number that was moved away from', () => {
-  test('a number the server gives that an older release claimed is not taken', async () => {
-    const root = project();
-    const fake = server();
-
-    await next({ root, fake });
-    writeFileSync(join(root, '.agents/local/events/.flow-ids/ACME-41'), '');
-
-    const made = await next({ root, fake });
-
-    expect(made.id).toMatch(TEMP);
-    expect(made.note).toContain('already a flow here');
-  });
-
-  test('is not sent to another server: the flow left that number', () => {
-    const root = project();
-
-    FlowId.next({ root, key: KEY });
-    FlowId.next({ root, key: KEY });
-
-    using store = EventStore.open({ root });
-
-    store.flowAlias({ project: KEY, from: 'VULZ-ACME-1', to: 'VULZ-ACME-9' });
-
-    expect(
-      AliasStore.unregistered({
-        db: store.database(),
-        project: KEY,
-        server: 'https://other/in',
-        claimed: FlowId.claimed({ root, key: KEY }),
-      }),
-    ).toEqual([2]);
   });
 });

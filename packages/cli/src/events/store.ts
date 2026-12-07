@@ -343,6 +343,7 @@ export class EventStore implements Disposable {
     project: string;
     from: string;
     to: string;
+    server?: string;
     transports?: ITransportSet;
   }): TAliasOutcome {
     const { transports, ...pair } = opts;

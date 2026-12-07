@@ -191,7 +191,16 @@ With `allocate: { use: true }` on an [http transport](/references/commands/event
 | `VULZ-<key>-T<8 characters>` | A temporary id. Use it like any flow id, in a branch name too. It gets a number the next time the shipper reaches the server, and the old id keeps working. |
 | `a local number` | The server did not take the numbers already given out here, so this one is counted locally and sent later. |
 
-Only numbers counted here are sent to the server, each until the server has taken it. A number a server gave is never sent back.
+Before it asks, `flow add` sends the numbers the server does not hold: those counted here, and after the url changes those an earlier server gave. A number goes to one server until that server has taken it.
+
+| Case | What happens |
+|---|---|
+| The server has a number from another copy of the project | The flow here gets a new id; the old id keeps working. |
+| That new id is already a flow here | The flow keeps its number, and it is sent again. |
+| The answer to a send is lost | The next send looks like another copy's, so the flows sent get new ids. |
+| An answer that is not what the server should say, or a number outside 1 to 999,999,999 | It counts as no answer: nothing is marked. |
+
+Once the numbers are sent, a server that cannot be asked (a token that cannot be read, a halt, a config not yet synced) gives you a temporary id, not a local number.
 
 ## A commit was refused: no flow
 
