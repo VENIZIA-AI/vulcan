@@ -198,14 +198,55 @@ export class AliasStore {
     }
   }
 
-  /** Every number a flow row of the project has. */
-  static numbers(opts: { db: Database; project: string }): number[] {
-    return opts.db
-      .query<{ num: number }, [string]>(
-        'SELECT num FROM flow WHERE project = ? AND num IS NOT NULL ORDER BY num',
+  /**
+   * The numbers given out here that the server at `server` has not taken yet. Never one a server gave, which it holds already, and
+   * never one a flow was moved away from. A number only claimed (by an older release) gets its flow row first.
+   */
+  static unregistered(opts: {
+    db: Database;
+    project: string;
+    server: string;
+    claimed: number[];
+  }): number[] {
+    const { db, project, server } = opts;
+    const now = new Date().toISOString();
+
+    return db
+      .transaction(() => {
+        db.query(
+          'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+        ).run(project, project, now);
+
+        const row = db.query(
+          'INSERT OR IGNORE INTO flow (id, project, num, is_temp, created) SELECT ?1, ?2, ?3, 0, ?4 WHERE NOT EXISTS (SELECT 1 FROM flow_alias WHERE alias = ?1)',
+        );
+
+        for (const number of opts.claimed.filter((one) => one > 0)) {
+          row.run(`${EventConstants.FLOW_PREFIX}-${project}-${number}`, project, number, now);
+        }
+
+        return db
+          .query<{ num: number }, [string, string]>(
+            "SELECT num FROM flow WHERE project = ? AND num IS NOT NULL AND origin = 'local' AND registered_to IS NOT ? ORDER BY num",
+          )
+          .all(project, server)
+          .map((one) => one.num);
+      })
+      .immediate();
+  }
+
+  /** Marks the numbers the server at `server` took, so they are not sent to it again. */
+  static registered(opts: {
+    db: Database;
+    project: string;
+    server: string;
+    numbers: number[];
+  }): void {
+    opts.db
+      .query(
+        'UPDATE flow SET registered_to = ? WHERE project = ? AND num IN (SELECT value FROM json_each(?))',
       )
-      .all(opts.project)
-      .map((row) => row.num);
+      .run(opts.server, opts.project, JSON.stringify(opts.numbers));
   }
 
   /** The temporary ids still to be numbered, the oldest first; one that `stick` marked is not among them. */
@@ -221,7 +262,7 @@ export class AliasStore {
   /** Marks a temporary id the server gives a number already used here: it would give the same one again, so it is not asked. */
   static stick(opts: { db: Database; temp: string; to: string }): void {
     opts.db
-      .prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING')
+      .query('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING')
       .run(`${EventStoreConstants.STUCK_KEY}${opts.temp}`, opts.to);
   }
 
@@ -240,7 +281,7 @@ export class AliasStore {
     );
   }
 
-  /** The rows of a numbered flow that was not given out by the counter here. */
+  /** The rows of a flow whose number a server gave. */
   private static add(opts: {
     db: Database;
     project: string;
@@ -258,12 +299,9 @@ export class AliasStore {
       number + 1,
       project,
     );
-    db.query('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)').run(
-      id,
-      project,
-      number,
-      now,
-    );
+    db.query(
+      "INSERT INTO flow (id, project, num, is_temp, origin, created) VALUES (?, ?, ?, 0, 'server', ?)",
+    ).run(id, project, number, now);
   }
 
   /** The claim file of a number, beside the database: what a guard pinned to an older release reads. */

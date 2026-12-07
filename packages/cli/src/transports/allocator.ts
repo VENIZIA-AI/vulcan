@@ -224,7 +224,7 @@ export class FlowAllocator {
     return isTaken;
   }
 
-  /** Sends every number given out here. Only a 200 with no number given out meanwhile counts as registered. */
+  /** Sends the numbers given out here that this server has not taken. Only a 200 with no number given out meanwhile counts as registered. */
   private static async register(opts: {
     root: string;
     key: string;
@@ -243,9 +243,12 @@ export class FlowAllocator {
 
     FlowAllocator.setMeta({ db, key: EventStoreConstants.REGISTERING_KEY, value: mark });
 
-    const numbers = [
-      ...new Set([...AliasStore.numbers({ db, project: key }), ...FlowId.claimed({ root, key })]),
-    ].sort((left, right) => left - right);
+    const numbers = AliasStore.unregistered({
+      db,
+      project: key,
+      server: server.href,
+      claimed: FlowId.claimed({ root, key }),
+    });
     const answer = await FlowAllocator.call({
       server,
       path: AllocatorConstants.REGISTER_PATH,
@@ -257,6 +260,8 @@ export class FlowAllocator {
     if (body === undefined) {
       return false;
     }
+
+    AliasStore.registered({ db, project: key, server: server.href, numbers });
 
     const { aliased } = body;
     const sent = new Set(numbers);

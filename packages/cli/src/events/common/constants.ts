@@ -106,7 +106,7 @@ export class EventStoreConstants {
   static readonly COUNTER_SEED =
     'INSERT INTO flow_counter (project, next) VALUES (?1, max(?2, (SELECT coalesce(max(num), 0) + 1 FROM flow WHERE project = ?1))) ON CONFLICT (project)';
 
-  /** `meta` key with the address of the allocating server that holds every number given out here. */
+  /** `meta` key with the address of the allocating server that has been told every number given out here. */
   static readonly REGISTERED_KEY = 'flows_registered_for';
   /** `meta` key of a register call under way: a number given out locally meanwhile removes it. */
   static readonly REGISTERING_KEY = 'flows_registering';
@@ -183,6 +183,9 @@ export class EventStoreConstants {
      ALTER TABLE ship_cursor_new RENAME TO ship_cursor;`,
     // M6: the alias lines are few among the events, and every read needs them all.
     `CREATE INDEX event_alias ON event (ts, id) WHERE type = 'flow-alias';`,
+    // M7: who gave a flow its number, and for one given out here the address of the allocating server that has taken it.
+    `ALTER TABLE flow ADD COLUMN origin TEXT NOT NULL DEFAULT 'local' CHECK (origin IN ('local', 'server'));
+     ALTER TABLE flow ADD COLUMN registered_to TEXT;`,
   ];
 
   static readonly VERSION =

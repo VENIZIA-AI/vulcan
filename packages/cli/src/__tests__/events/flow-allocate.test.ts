@@ -220,7 +220,8 @@ describe('a number from the allocating entry', () => {
     fake.calls.length = 0;
     await next({ root, fake });
 
-    expect(fake.calls[0]?.body['numbers']).toEqual([40, 41]);
+    // 40 is the server's own: only the one given out here is new to it.
+    expect(fake.calls[0]?.body['numbers']).toEqual([41]);
   });
 
   test('a register that fails gives a local number and is tried again', async () => {
@@ -680,5 +681,89 @@ describe('a config the last sync did not see', () => {
     expect(remote.calls).toEqual([]);
     expect(got.id).toBe('VULZ-ACME-1');
     expect(got.note).toContain('vulcan project sync');
+  });
+});
+
+describe('what register sends', () => {
+  const registered = (fake: ReturnType<typeof server>): unknown[] =>
+    fake.calls
+      .filter((call) => call.path.endsWith('/register'))
+      .map((call) => call.body['numbers']);
+
+  /** A number given out here makes the next call register again. */
+  const again = async (opts: { root: string; fake: ReturnType<typeof server> }): Promise<void> => {
+    FlowId.next({ root: opts.root, key: KEY });
+    await next(opts);
+  };
+
+  test('a local number once: the server holds it after its 200', async () => {
+    const root = project();
+    const fake = server();
+
+    FlowId.next({ root, key: KEY });
+    await next({ root, fake });
+    // The fake does not read what it is told: its numbers are kept clear of the local ones.
+    fake.state.next = 100;
+    await again({ root, fake });
+    fake.state.next = 200;
+    await again({ root, fake });
+
+    // 1, then each local number after the server's 40 and 100.
+    expect(registered(fake)).toEqual([[1], [41], [101]]);
+  });
+
+  test('never a number the server gave, at once or later through the shipper', async () => {
+    const root = project();
+    const fake = server();
+
+    await next({ root, fake });
+    fake.state.status = 500;
+
+    const temp = await next({ root, fake });
+
+    expect(temp.id).toMatch(TEMP);
+    fake.state.status = 200;
+    await resolve({ root, fake });
+    fake.calls.length = 0;
+    fake.state.next = 100;
+    await again({ root, fake });
+
+    expect(registered(fake)).toEqual([[42]]);
+    expect(
+      read<{ num: number; origin: string }>({
+        root,
+        sql: 'SELECT num, origin FROM flow ORDER BY num',
+      }),
+    ).toEqual([
+      { num: 40, origin: 'server' },
+      { num: 41, origin: 'server' },
+      { num: 42, origin: 'local' },
+      { num: 100, origin: 'server' },
+    ]);
+  });
+
+  test('a number an older release claimed, with no flow row, once', async () => {
+    const root = project();
+    const fake = server();
+
+    mkdirSync(join(root, '.agents/local/events/.flow-ids'), { recursive: true });
+    writeFileSync(join(root, '.agents/local/events/.flow-ids/ACME-7'), '');
+    await next({ root, fake });
+    await again({ root, fake });
+
+    expect(registered(fake)).toEqual([[7], [41]]);
+  });
+
+  test('not a number the server moved a flow away from', async () => {
+    const root = project();
+    const fake = server();
+
+    FlowId.next({ root, key: KEY });
+    fake.state.aliased = [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-9' }];
+    await next({ root, fake });
+    fake.state.aliased = [];
+    await again({ root, fake });
+
+    expect(registered(fake)).toEqual([[1], [41]]);
   });
 });

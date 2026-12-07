@@ -135,3 +135,27 @@ describe('the migrations of the event store', () => {
     db.close();
   });
 });
+
+describe('the origin of a flow number', () => {
+  test('M6: a flow row from before is a local one, registered nowhere', () => {
+    const root = rootOf();
+
+    versionFour({ root });
+
+    const old = raw({ root });
+
+    old.run("INSERT INTO project (key, name, created) VALUES ('ACME', 'acme', 'x')");
+    old.run(
+      "INSERT INTO flow (id, project, num, is_temp, created) VALUES ('VULZ-ACME-3', 'ACME', 3, 0, 'x')",
+    );
+    old.close();
+    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+
+    const db = raw({ root });
+
+    expect(db.query('SELECT origin, registered_to AS registeredTo FROM flow').all()).toEqual([
+      { origin: 'local', registeredTo: null },
+    ]);
+    db.close();
+  });
+});
