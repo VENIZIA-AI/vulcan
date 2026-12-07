@@ -26,7 +26,7 @@ export class SettingsChecks {
       return [];
     }
 
-    const bin = BoardDispatch.binOf({ from: [opts.root] });
+    const bin = BoardDispatch.binFor({ cwd: opts.root });
 
     return [
       ...(opts.config.events.hooks.use

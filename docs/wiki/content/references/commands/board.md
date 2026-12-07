@@ -86,13 +86,15 @@ The header says `live`; when the stream drops it says `disconnected, retrying`, 
 
 **Start it with the session.** On your own machine, `{ "board": { "serve": { "autoStart": true } } }` in `.agents/local/profile.json` (not committed: one person's choice must not start a listener on a teammate's machine) makes the `SessionStart` hook start `vulcan board serve --port 4317` from the project's own `node_modules`, when `board.events.hooks.use` is on and no VULCAN board already answers there. The hook asks the port with one short `GET`: a VULCAN board answers every refusal with an `x-vulcan-board` header carrying its version and an `x-vulcan-board-root` header naming the project it serves (its real path, through `encodeURI`). A board of this project at the running version is left as it is; a board of this project at another version is asked, over a `POST /__vulcan/stop` that only answers with the `x-vulcan-board-stop` header (a browser page cannot set it cross-origin, and the board answers no CORS), to stop, and a new one is started when the port frees; the hook waits up to a few seconds for that. A board of another project, a board from before 0.5.0-18 (it names no project, so it is never asked to stop), a board that does not answer the stop, and something else on the port are left as they are: one line in the log and on the hook's stderr names what holds the port, and how to stop a board that has to be stopped by hand.
 
-The server gets a trimmed environment (`PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`): no session id, actor or key.
+The server gets a trimmed environment (`PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`): no session id, actor or key. It reads no `.env` and no `bunfig.toml` of the project.
+
+If `@venizia/vulcan-board` is not installed, or is at another version, the hook starts nothing. One line in the log says why and gives the install command.
 
 An explicit `--port` is strict: if the port is busy the server exits with `board: cannot serve`, so two sessions that start in the same moment leave one board and no orphan on another port (without `--port`, a busy port still falls back to a free one).
 
 The output, which holds the address with this run's token, goes to `.agents/tmp/board-serve.log` (readable by you only): open the address from there. The board does not stop with the session that started it. The port is always 4317 here.
 
-`vulcan project doctor` notes `autoStart` with the log off.
+`vulcan project doctor` notes `autoStart` with the log off, or with no board it can run.
 
 **What protects it.** It listens on `127.0.0.1` only, with no flag to change that.
 

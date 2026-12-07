@@ -4,6 +4,7 @@ import { ExitCodes } from '../common/constants.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { VULCAN_VERSION } from '../common/paths.ts';
 import { Fallback } from '../common/fallback.ts';
+import { JsonValue } from '../common/json.ts';
 import { RecordValue } from '../common/record.ts';
 
 /** The package that holds the board; the cli never imports it, so it runs it as a child process. */
@@ -17,7 +18,7 @@ const BIN = 'vulcan-board';
  */
 export class BoardDispatch {
   static async run(opts: ICommandContext): Promise<number> {
-    const bin = BoardDispatch.binOf({ from: [opts.cwd, import.meta.dir] });
+    const bin = BoardDispatch.binFor({ cwd: opts.cwd });
 
     if (typeof bin === 'string') {
       process.stderr.write(`board: ${bin}\n`);
@@ -25,7 +26,9 @@ export class BoardDispatch {
       return ExitCodes.USAGE;
     }
 
-    const child = Bun.spawn([process.execPath, bin.path, ...opts.args], {
+    // The flags this process got pass on: under `--no-env-file --config=/dev/null` the board reads no project `.env`
+    // and runs no `bunfig.toml` preload either.
+    const child = Bun.spawn([process.execPath, ...process.execArgv, bin.path, ...opts.args], {
       cwd: opts.cwd,
       stdio: ['inherit', 'inherit', 'inherit'],
     });
@@ -47,6 +50,11 @@ export class BoardDispatch {
     }
   }
 
+  /** The board's entry for a command run in `cwd`: the project's install first, then the one beside this cli. */
+  static binFor(opts: { cwd: string }): { path: string } | string {
+    return BoardDispatch.binOf({ from: [opts.cwd, import.meta.dir] });
+  }
+
   /**
    * The board's entry, or why it cannot run: not installed, another version, or not built. It is looked up from each
    * folder of `from` in turn: the project, where the install put it, then beside this cli.
@@ -64,9 +72,13 @@ export class BoardDispatch {
       return `${PACKAGE} is not installed: ${install}`;
     }
 
-    const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    const version = RecordValue.isRecord(manifest) ? manifest.version : undefined;
-    const bins = RecordValue.isRecord(manifest) ? manifest.bin : undefined;
+    const manifest = JsonValue.parse({ text: readFileSync(manifestPath, 'utf8') });
+
+    if (!RecordValue.isRecord(manifest)) {
+      return `${PACKAGE} has a package.json that is not JSON: ${install}`;
+    }
+
+    const { version, bin: bins } = manifest;
     const entry = RecordValue.isRecord(bins) ? bins[BIN] : undefined;
 
     if (version !== VULCAN_VERSION) {
