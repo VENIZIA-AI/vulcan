@@ -137,7 +137,7 @@ describe('old reminder marks', () => {
   });
 });
 
-describe('the page holds the statement the log reader holds', () => {
+describe('StatedLines.shown holds the statement the log reader holds', () => {
   const page = (root: string) => statedFlows({ root, since: NOW - 7 * DAY });
   const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => ({
     id: `older-${ago}`,

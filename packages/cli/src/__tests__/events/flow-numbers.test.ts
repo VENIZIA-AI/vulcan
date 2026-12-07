@@ -169,7 +169,7 @@ describe('numbers of steps and checks', () => {
 });
 
 describe('lines of an earlier release', () => {
-  test('are numbered by place, the same on the page, the command line and the reminder', () => {
+  test('are numbered by place, the same in StatedLines, the command line and the reminder', () => {
     const root = project();
 
     old(root);

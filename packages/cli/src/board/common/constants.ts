@@ -27,7 +27,7 @@ export class BoardFlags {
   static readonly PORT = '--port';
 }
 
-/** The two routes `vulcan board serve` answers. */
+/** The routes `vulcan board serve` answers. */
 export class BoardRoutes {
   static readonly PAGE = 'page';
   static readonly STREAM = 'stream';

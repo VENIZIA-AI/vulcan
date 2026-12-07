@@ -261,7 +261,7 @@ describe('where an id is read from', () => {
   });
 });
 
-describe('the board shows an older id in the new form', () => {
+describe('StatedLines shows an older id in the new form', () => {
   const flowsOf = (opts: { key?: string }): string[] => {
     const root = project({ key: opts.key, seeds: ['F-12', 'VULZ-ACME-12', 'F-3'] });
 

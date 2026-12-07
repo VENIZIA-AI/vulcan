@@ -17,7 +17,7 @@ export type TProviderType = TConstValue<typeof ProviderTypes>;
 export type TAutoStart = TConstValue<typeof AutoStartOutcomes>;
 /** How a running board answered a request to stop. */
 export type TBoardStopReply = TConstValue<typeof BoardStopReplies>;
-/** What answers on the board's port: nothing, a VULCAN board (current or stale), or another program. */
+/** What answers on the board's port: one of `BoardPortStates`. */
 export type TBoardPortState = TConstValue<typeof BoardPortStates>;
 
 /** The code host the board reads, with the host name GitLab is asked at. */

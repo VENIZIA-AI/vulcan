@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
@@ -248,11 +248,13 @@ describe('a reader and a database of an older schema', () => {
     }
   });
 
-  test('with migrate false a reader reads the file as it is and never brings it up', () => {
+  test('with migrate false a reader reads the file as it is: not brought up, not a byte written', () => {
     const root = versionFive();
+    const before = Bun.hash(readFileSync(EventStore.fileOf({ root })));
     const read = StatedLines.read({ root, since: 0, migrate: false });
 
     expect(read.events.map((event) => event.flowId)).toContain('VULZ-ACME-1');
+    expect(Bun.hash(readFileSync(EventStore.fileOf({ root })))).toBe(before);
 
     const db = raw({ root });
 
@@ -260,7 +262,7 @@ describe('a reader and a database of an older schema', () => {
     db.close();
   });
 
-  test('with migrate false a file of a newer MAJOR is refused', () => {
+  test('a file of a newer MAJOR is refused with migrate false too', () => {
     const root = versionFive();
     const db = raw({ root });
 

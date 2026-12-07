@@ -118,7 +118,7 @@ export class EventStore implements Disposable {
         store.close();
 
         throw EventStoreError.of({
-          message: `${EventStore.fileOf(opts)} has the schema of an older vulcan (${version}): run bun node_modules/.bin/vulcan project sync`,
+          message: `${EventStore.fileOf(opts)} has the schema of an older vulcan (${version}): run bun node_modules/.bin/vulcan event tail, which brings it up`,
         });
       }
 

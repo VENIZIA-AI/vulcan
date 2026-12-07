@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const SRC = join(import.meta.dir, '..', '..');
 const EVENTS = join(SRC, 'events');
@@ -62,28 +62,62 @@ describe('the cli stays apart from the board package', () => {
   const CLI = join(SRC, '..');
   const FOREIGN = /^@venizia\/(vulcan-board|ignis|ardor)(-|\/|$)/;
 
-  test('no module of the cli imports @venizia/vulcan-board, IGNIS or ARDOR, and package.json names none', async () => {
-    const offenders: string[] = [];
-
-    for (const directory of [SRC, join(CLI, 'base')]) {
-      for (const path of filesOf({ directory })) {
-        const source = await Bun.file(join(directory, path)).text();
-
-        offenders.push(
-          ...specifiersOf(source)
-            .filter((specifier) => FOREIGN.test(specifier))
-            .map((specifier) => `${path}: ${specifier}`),
-        );
-      }
-    }
-
-    const manifest: unknown = await Bun.file(join(CLI, 'package.json')).json();
-    const names = ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((field) =>
-      Object.keys(Reflect.get(Object(manifest), field) ?? {}),
+  test('no module of the cli imports @venizia/vulcan-board, IGNIS or ARDOR, or a file outside the cli, and package.json names none', async () => {
+    const entrypoints = ['src', 'base'].flatMap((directory) =>
+      [...new Bun.Glob('**/*.{ts,tsx,mts,cts,js,mjs,cjs}').scanSync({ cwd: join(CLI, directory) })]
+        .filter((path) => !path.includes('__tests__'))
+        .map((path) => join(CLI, directory, path)),
     );
+    // The bundler resolves every import, require and dynamic import, so no spelling of one escapes the check.
+    const result = await Bun.build({
+      entrypoints,
+      target: 'bun',
+      packages: 'external',
+      metafile: true,
+      throw: false,
+      tsconfig: join(CLI, 'tsconfig.json'),
+    });
+    const inputs = Object.entries(result.metafile?.inputs ?? {});
+    const foreign = inputs.flatMap(([path, input]) =>
+      input.imports
+        .filter((entry) => FOREIGN.test(entry.path))
+        .map((entry) => `${path}: ${entry.path}`),
+    );
+    const outside = inputs
+      .map(([path]) => resolve(path))
+      .filter((path) => !path.startsWith(`${CLI}/`));
+    const manifest: unknown = await Bun.file(join(CLI, 'package.json')).json();
+    const names = [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+      'bundleDependencies',
+      'bundledDependencies',
+    ].flatMap((field) => {
+      const value: unknown = Reflect.get(Object(manifest), field);
 
-    expect(offenders).toEqual([]);
+      return Array.isArray(value) ? value.map(String) : Object.keys(Object(value ?? {}));
+    });
+
+    expect(result.success).toBe(true);
+    expect(inputs.length).toBeGreaterThanOrEqual(entrypoints.length);
+    expect(foreign).toEqual([]);
+    expect(outside).toEqual([]);
     expect(names.filter((name) => FOREIGN.test(name))).toEqual([]);
+  });
+
+  test('@venizia/vulcan/board hands out no way to open vulz.db read-write', async () => {
+    const api = await import('../../board/api.ts');
+
+    expect(Object.keys(api)).not.toContain('EventStore');
+    expect(Object.keys(api)).not.toContain('StatedLines');
+    expect(Object.keys(api)).not.toContain('FlowId');
+    expect(
+      Object.getOwnPropertyNames(api.BoardStore)
+        .filter((name) => typeof Reflect.get(api.BoardStore, name) === 'function')
+        .sort(),
+    ).toEqual(['canonOf', 'fileOf', 'lines', 'shown']);
   });
 
   test('@venizia/vulcan/board/shared loads no node: or bun: module, so the page can bundle it', async () => {
