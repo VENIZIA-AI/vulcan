@@ -178,6 +178,23 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
       "'vulz-research' is a shipped skill - rename the project skill, for example to 'shop-research'",
     );
   });
+
+  test('fails for any name with the shipped prefix, so a later shipped skill cannot collide', async () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': "export default { project: { name: 'shop' } };\n",
+        '.agents/skills/vulz-deploy/SKILL.md': SKILL({ name: 'vulz-deploy' }),
+      },
+    });
+    const result = await DoctorRunner.runChecks({ root });
+    const messages = result
+      .filter((violation) => violation.check === DoctorChecks.SKILLS)
+      .map((violation) => violation.message);
+
+    expect(messages).toContain(
+      "'vulz-deploy' takes the 'vulz-' prefix of shipped skills - rename the project skill, for example to 'shop-deploy'",
+    );
+  });
 });
 
 const isRoot = process.getuid?.() === 0;

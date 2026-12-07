@@ -92,7 +92,7 @@ Full text of the rows that were shortened:
 - `file-layout`: a file name with a plural role (`user.helpers.ts`), a folder that mixes subfolders with loose source files, or a source file over `check.layout.maxLines`, that `.configs/vulcan/layout/baseline.json` does not hold. What the baseline holds is one note.
 - `mcp` fix: use the entry the warning shows; ignore `/.mcp.json` or run `vulcan project sync` at the top level; run `vulcan project sync`.
 
-A missing or out-of-date Atlas or rules block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line. It is a note that never fails.
+A missing or out-of-date Atlas, rules or skills block in `AGENTS.md` prints an `info [agents] AGENTS.md: ...` line. It is a note that never fails.
 
 The `skills` lint rule for contents accepts `**Contents**`, `## Contents`, `### Contents` or an okf generated-contents comment.
 

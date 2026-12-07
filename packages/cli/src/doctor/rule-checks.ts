@@ -130,13 +130,15 @@ export class RuleChecks {
       Violations.listDirectories({ directory: join(BASE_DIRECTORY, 'skills') }),
     );
 
+    const prefix = SyncConstants.SHIPPED_SKILL_PREFIX;
+
     return Violations.listDirectories({ directory: join(opts.root, '.agents', 'skills') })
-      .filter((name) => shipped.has(name))
+      .filter((name) => name.startsWith(prefix))
       .map((name) =>
         Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
-          message: `'${name}' is a shipped skill - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(SyncConstants.SHIPPED_SKILL_PREFIX.length)}'`,
+          message: `'${name}' ${shipped.has(name) ? 'is a shipped skill' : `takes the '${prefix}' prefix of shipped skills`} - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(prefix.length)}'`,
         }),
       );
   }
