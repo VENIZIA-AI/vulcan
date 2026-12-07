@@ -165,6 +165,8 @@ export class UdpConstants {
   static readonly VERSION = 1;
   /** How many cookies of one attempt are sent again on a timeout. */
   static readonly COOKIES_KEPT = 8;
+  /** How many datagrams a client holds unread: twice the widest window. */
+  static readonly INBOX_DATAGRAMS = 128;
   /** What separates the signatures and keys of this protocol from any other use of a server key. */
   static readonly LABEL = 'vulz-udp-v1';
   static readonly KEY_BYTES = 32;

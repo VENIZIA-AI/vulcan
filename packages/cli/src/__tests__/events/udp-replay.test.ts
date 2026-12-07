@@ -160,16 +160,16 @@ describe('the replay window of a udp session', () => {
 
     for (let step = 0; step < 20_000; step += 1) {
       const { highest } = model;
-      const kind = random(100);
+      const roll = random(100);
       let counter = highest - random(1100);
 
-      if (kind < 30) {
+      if (roll < 30) {
         counter = highest + random(40);
-      } else if (kind < 34) {
+      } else if (roll < 34) {
         counter = highest + 1000 + random(50);
-      } else if (kind < 40) {
+      } else if (roll < 40) {
         counter = highest - 1022 - random(4);
-      } else if (kind === 40) {
+      } else if (roll === 40) {
         counter = highest + random(100_000);
       }
 

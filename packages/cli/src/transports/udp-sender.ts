@@ -1,6 +1,6 @@
 import { BatchAck } from './batch-ack.ts';
 import { ShipStatuses, UdpConstants, UdpPayloadTypes } from './constants.ts';
-import type { IShipRow, IShipSender, TShipDeadReason, TShipOutcome } from './types.ts';
+import type { IShipRow, IShipSender, TShipDeadReason, TShipOutcome, TUdpUnit } from './types.ts';
 import { UdpBatches } from './udp-batches.ts';
 import { UdpLink } from './udp-link.ts';
 import type { IUdpLinkOptions, TUdpTimers } from './udp-link.ts';
@@ -14,11 +14,13 @@ export interface IUdpSenderOptions extends Omit<IUdpLinkOptions, 'timers'> {
   timers?: TUdpTimers;
 }
 
-/** What one send has learned so far, over every session it took. */
-interface IUdpProgress {
-  refused: Map<number, TShipDeadReason>;
-  /** How often the server dropped each long event. */
-  losses: Map<number, number>;
+/** What one session did with the rows given to it. */
+interface IUdpDrained {
+  ackedSeq: number;
+  /** Every number it sent was answered, so the session may carry the next send. */
+  isDone: boolean;
+  /** It was left because its time or its packets were up, while the server answered. */
+  isTurned: boolean;
 }
 
 /**
@@ -29,6 +31,11 @@ interface IUdpProgress {
 export class UdpSender implements IShipSender {
   private link: UdpLink | undefined;
   private pinFailures = 0;
+  /**
+   * How often the server dropped each long event, by `seq`. It outlives a send that gave up, so an event that is always
+   * dropped reaches the limit; the shipper stays alive while rows are pending.
+   */
+  private readonly losses = new Map<number, number>();
   private readonly timers: TUdpTimers;
 
   constructor(private readonly opts: IUdpSenderOptions) {
@@ -37,11 +44,14 @@ export class UdpSender implements IShipSender {
 
   async send(opts: { rows: IShipRow[] }): Promise<TShipOutcome> {
     const batch = BatchAck.of(opts);
-    const { dead } = UdpPacker.pack({ rows: opts.rows, origin: this.opts.origin });
-    const progress: IUdpProgress = { refused: new Map(), losses: new Map() };
+    const packed = UdpPacker.pack({ rows: opts.rows, origin: this.opts.origin });
+    const { dead } = packed;
+    const refused = new Map<number, TShipDeadReason>();
+    let units: TUdpUnit[] | undefined = packed.units;
     const unsendable = new Set(dead.map((one) => one.row.seq));
     let left = opts.rows.filter((row) => !unsendable.has(row.seq));
     let barren = 0;
+    let turned = 0;
 
     while (left.length > 0) {
       const opened = await this.session();
@@ -50,7 +60,11 @@ export class UdpSender implements IShipSender {
         return opened.outcome;
       }
 
-      const drained = await this.drain({ link: opened.link, rows: left, progress });
+      units ??= UdpPacker.pack({ rows: left, origin: this.opts.origin }).units;
+
+      const drained = await this.drain({ link: opened.link, units, refused });
+
+      units = undefined;
 
       if ('outcome' in drained) {
         this.close();
@@ -59,26 +73,40 @@ export class UdpSender implements IShipSender {
       }
 
       // Only what the cursor rule passes, or what was refused, is done with; the rest goes again.
-      const after = left.filter(
-        (row) => row.seq > drained.ackedSeq && !progress.refused.has(row.seq),
-      );
+      const after = left.filter((row) => row.seq > drained.ackedSeq && !refused.has(row.seq));
 
-      if (after.length > 0) {
+      // A number never answered would stop the server's `base` for whatever came after it.
+      if (!drained.isDone) {
         this.close();
-        barren = after.length < left.length ? 0 : barren + 1;
+      }
 
-        // A session kept from before may be one the server has forgotten, so one new one is tried.
-        if (barren > 1) {
-          return { status: ShipStatuses.RETRY, error: 'the server stopped answering' };
-        }
+      if (after.length < left.length) {
+        barren = 0;
+        turned = 0;
+      } else if (drained.isTurned) {
+        turned += 1;
+      } else {
+        barren += 1;
+      }
+
+      // A session kept from before may be one the server has forgotten, so one new one is tried.
+      if (after.length > 0 && barren > 1) {
+        return { status: ShipStatuses.RETRY, error: 'the server stopped answering' };
+      }
+
+      // An event with more parts than a session may send never gets through.
+      if (after.length > 0 && turned > 2) {
+        return { status: ShipStatuses.RETRY, error: 'rotate is too short for an event' };
       }
 
       left = after;
     }
 
+    this.losses.clear();
+
     return BatchAck.sent({
       batch: { ...batch, dead },
-      refused: [...progress.refused].map(([seq, reason]) => ({ seq, reason })),
+      refused: [...refused].map(([seq, reason]) => ({ seq, reason })),
     });
   }
 
@@ -124,16 +152,19 @@ export class UdpSender implements IShipSender {
       : opened;
   }
 
-  /** Sends the rows over one session until all are counted, or the session is to be left. */
+  /**
+   * Sends the units over one session until all are counted, or the session is to be left. Once its time or its packets are
+   * up it sends nothing new and hears the answers to what is on the way.
+   */
   private async drain(opts: {
     link: UdpLink;
-    rows: IShipRow[];
-    progress: IUdpProgress;
-  }): Promise<{ ackedSeq: number } | { outcome: TShipOutcome }> {
-    const { link, progress } = opts;
+    units: TUdpUnit[];
+    refused: Map<number, TShipDeadReason>;
+  }): Promise<IUdpDrained | { outcome: TShipOutcome }> {
+    const { link } = opts;
     const { origin, window } = this.opts;
-    const { units } = UdpPacker.pack({ rows: opts.rows, origin });
-    const batches = new UdpBatches({ units, first: link.nextBatch, window });
+    const batches = new UdpBatches({ units: opts.units, first: link.nextBatch, window });
+    const fresh = (): number[] => (this.isDue({ link }) ? [] : batches.due());
 
     const transmit = (numbers: number[]): void => {
       for (const batch of numbers) {
@@ -154,7 +185,11 @@ export class UdpSender implements IShipSender {
 
     transmit(batches.due());
 
-    while (!batches.isDone && !this.isDue({ link }) && Date.now() - movedAt < this.timers.stallMs) {
+    while (
+      !batches.isDone &&
+      (batches.pending().length > 0 || !this.isDue({ link })) &&
+      Date.now() - movedAt < this.timers.stallMs
+    ) {
       const answer = await link.receive({ ms: wait * (1 + Math.random() / 4) });
 
       if (answer === undefined) {
@@ -175,12 +210,12 @@ export class UdpSender implements IShipSender {
 
       const { ack } = answer;
 
-      if (ack.status !== 200) {
-        // A refusal of an earlier send of this session is not one of this one.
-        if (batches.unitOf({ batch: ack.batch }) === undefined) {
-          continue;
-        }
+      // Not an ack for a number of this send: nothing, not even a sign that the server is there.
+      if (batches.unitOf({ batch: ack.batch }) === undefined) {
+        continue;
+      }
 
+      if (ack.status !== 200) {
         return {
           outcome: BatchAck.refused({
             status: ack.status,
@@ -196,9 +231,9 @@ export class UdpSender implements IShipSender {
       const { resend, lost } = batches.apply({ ack });
 
       for (const seq of lost) {
-        const times = (progress.losses.get(seq) ?? 0) + 1;
+        const times = (this.losses.get(seq) ?? 0) + 1;
 
-        progress.losses.set(seq, times);
+        this.losses.set(seq, times);
 
         if (times >= UdpConstants.LOST_ROUNDS) {
           batches.abandon({ seq });
@@ -213,15 +248,21 @@ export class UdpSender implements IShipSender {
         movedAt = Date.now();
       }
 
-      transmit([...resend, ...batches.due()]);
+      transmit([...resend, ...fresh()]);
     }
-
-    link.nextBatch = batches.next;
 
     for (const [seq, reason] of batches.rejected) {
-      progress.refused.set(seq, reason);
+      opts.refused.set(seq, reason);
     }
 
-    return { ackedSeq: batches.ackedSeq };
+    if (batches.isDone) {
+      link.nextBatch = batches.next;
+    }
+
+    return {
+      ackedSeq: batches.ackedSeq,
+      isDone: batches.isDone,
+      isTurned: this.isDue({ link }) && counted > 0,
+    };
   }
 }

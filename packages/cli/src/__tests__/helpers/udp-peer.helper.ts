@@ -31,8 +31,12 @@ export interface IUdpPeerBehaviour {
   /** Loses a datagram, coming or going. */
   loses?: () => boolean;
   refuses?: (seq: number) => string | undefined;
-  /** What answers EVENTS in place of the ack: its status, and the version it speaks. */
-  answer?: { status: number; v?: number; retryMs?: number };
+  /** What answers EVENTS in place of the ack: its status, the version it speaks, the batch it names. */
+  answer?: { status: number; v?: number; retryMs?: number; batch?: number };
+  /** What answers the token in place of its ack. */
+  auth?: { status: number; retryMs?: number; batch?: number };
+  /** Takes no part this holds for: it is neither stored nor answered. */
+  ignores?: (part: { index: number; round: number }) => boolean;
   /** Sends a COOKIE of its own making ahead of the real one, from the server's own port. */
   hasFalseCookie?: boolean;
   /** Loses the first HELLO that carries the real cookie. */
@@ -58,6 +62,8 @@ export class UdpPeer {
   readonly stored = new Map<number, string>();
   /** Handshakes answered with a new session. */
   handshakes = 0;
+  /** EVENTS datagrams of an authenticated session. */
+  events = 0;
 
   private readonly socket: Socket = createSocket('udp4');
   private readonly stranger: Socket = createSocket('udp4');
@@ -198,7 +204,7 @@ export class UdpPeer {
 
     if (plaintext[0] === 1) {
       session.isAuthed = AuthSchema.parse(body).token === (this.behaviour.token ?? 'secret-token');
-      answer({ v: 1, status: session.isAuthed ? 200 : 401, batch: 0 });
+      answer({ v: 1, status: session.isAuthed ? 200 : 401, batch: 0, ...this.behaviour.auth });
 
       return;
     }
@@ -209,9 +215,15 @@ export class UdpPeer {
 
     const { batch, events, part } = EventsSchema.parse(body);
 
-    if (this.behaviour.answer !== undefined) {
-      answer({ v: 1, ...this.behaviour.answer, batch });
+    this.events += 1;
 
+    if (this.behaviour.answer !== undefined) {
+      answer({ v: 1, batch, ...this.behaviour.answer });
+
+      return;
+    }
+
+    if (part !== undefined && this.behaviour.ignores?.(part) === true) {
       return;
     }
 

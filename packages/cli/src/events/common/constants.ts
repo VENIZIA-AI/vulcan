@@ -189,7 +189,8 @@ export class EventStoreConstants {
     `ALTER TABLE flow ADD COLUMN origin TEXT NOT NULL DEFAULT 'local' CHECK (origin IN ('local', 'server'));
      ALTER TABLE flow ADD COLUMN registered_to TEXT;`,
     // M8: a dead letter may be 'fragment_lost'. SQLite cannot change a CHECK, so the table is made again; an older writer's three reasons still fit.
-    `CREATE TABLE ship_dead_new (transport TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT NOT NULL, line TEXT NOT NULL,
+    `DROP TABLE IF EXISTS ship_dead_new;
+     CREATE TABLE ship_dead_new (transport TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT NOT NULL, line TEXT NOT NULL,
        reason TEXT NOT NULL CHECK (reason IN ('bad_event', 'scope', 'too_big', 'fragment_lost')), ts TEXT NOT NULL,
        PRIMARY KEY (transport, seq)) STRICT;
      INSERT INTO ship_dead_new (transport, seq, id, line, reason, ts)

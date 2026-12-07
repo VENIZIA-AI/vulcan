@@ -186,6 +186,94 @@ describe('a udp send', () => {
   });
 });
 
+describe('what the reviews of #1388 found', () => {
+  test('the rounds a long event lost count on over a send that gave up', async () => {
+    let drops = 0;
+    let isMute = false;
+    const { sender } = await start({
+      loses: () => isMute,
+      dropsAfter: (part) => {
+        if (part.index !== 1) {
+          return false;
+        }
+
+        drops += 1;
+        isMute = drops === 3;
+
+        return true;
+      },
+    });
+    const long = [row(1, 1500)];
+
+    const result2 = await sender.send({ rows: long });
+    expect(result2.status).toBe(ShipStatuses.RETRY);
+    isMute = false;
+
+    const result3 = await sender.send({ rows: long });
+    expect(result3).toMatchObject({
+      status: ShipStatuses.SENT,
+      dead: [{ reason: 'fragment_lost' }],
+    });
+    // Five the client heard of, and the one whose answer was lost.
+    expect(drops).toBeLessThanOrEqual(6);
+  }, 30_000);
+
+  test('a session left with a number never answered is not used again', async () => {
+    const { peer, sender } = await start({
+      dropsAfter: (part) => part.index === 1,
+      ignores: (part) => part.round === 5 && part.index === 3,
+    });
+
+    const result4 = await sender.send({ rows: [row(1, 1500)] });
+    expect(result4).toMatchObject({
+      status: ShipStatuses.SENT,
+      dead: [{ reason: 'fragment_lost' }],
+    });
+    await sender.send({ rows: rows(2, 3) });
+
+    expect(peer.handshakes).toBe(2);
+  }, 30_000);
+
+  test('a session whose packets run out hears its answers before it is left', async () => {
+    const { peer, sender } = await start({}, { rotate: { ms: 600_000, packets: 3 } });
+    const sent = rows(1, 200);
+
+    const result5 = await sender.send({ rows: sent });
+    expect(result5).toEqual(taken(sent));
+    storedAll(peer, sent);
+  });
+
+  test('a rotation too short for a long event ends the send, not the shipper', async () => {
+    const { sender } = await start({}, { rotate: { ms: 600_000, packets: 5 }, window: 4 });
+
+    const result6 = await sender.send({ rows: [row(1, 8000)] });
+    expect(result6.status).toBe(ShipStatuses.RETRY);
+  }, 30_000);
+
+  test('an ack that names no batch on the way does not count as an answer', async () => {
+    const { peer, sender } = await start({ answer: { status: 200, batch: 0 } });
+
+    const result7 = await sender.send({ rows: rows(1, 3) });
+    expect(result7.status).toBe(ShipStatuses.RETRY);
+    // One batch, sent a few times in each of two sessions, and not until the stall limit.
+    expect(peer.events).toBeLessThanOrEqual(8);
+  }, 30_000);
+
+  test.each<[string, NonNullable<IUdpPeerBehaviour['auth']>, object]>([
+    ['429 with its wait', { status: 429, retryMs: 5000 }, { status: 'retry', retryMs: 5000 }],
+    ['500, whose wait is not read', { status: 500, retryMs: 5000 }, { status: 'retry' }],
+    ['200 of another batch', { status: 200, batch: 3 }, { status: 'retry' }],
+    ['426', { status: 426 }, { status: 'halt' }],
+  ])('the token answered with %s', async (_, auth, expected) => {
+    const { peer, sender } = await start({ auth });
+    const result = await sender.send({ rows: rows(1, 3) });
+
+    expect(result).toMatchObject(expected);
+    expect('retryMs' in result).toBe('retryMs' in expected);
+    expect(peer.events).toBe(0);
+  });
+});
+
 describe('what the socket and the window let in', () => {
   // The false cookie is answered too, and the retransmit reaches the real one.
   test('a false cookie ahead of the real one, whose HELLO is lost, does not stall the send', async () => {

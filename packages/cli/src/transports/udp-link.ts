@@ -1,13 +1,16 @@
 import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
+import assert from 'node:assert/strict';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { BatchAck } from './batch-ack.ts';
-import { ShipStatuses, type UdpConstants, UdpFamilies, UdpPayloadTypes } from './constants.ts';
+import { ShipStatuses, UdpFamilies, UdpMessageTypes, UdpPayloadTypes } from './constants.ts';
+import type { UdpConstants } from './constants.ts';
 import type { TShipOutcome, TUdpFamily } from './types.ts';
 import { UdpAckSchema } from './udp-batches.ts';
 import type { TUdpAck } from './udp-batches.ts';
 import { UdpHandshake } from './udp-handshake.ts';
+import { UdpInbox } from './udp-inbox.ts';
 import type { UdpSession } from './udp-session.ts';
 import { UdpWire } from './udp-wire.ts';
 
@@ -27,39 +30,6 @@ export interface IUdpLinkOptions {
 /** An answer of the server inside a session: its ack, or what ends the send. */
 export type TUdpAnswer = { ack: TUdpAck } | { outcome: TShipOutcome };
 
-/** The datagrams that came and were not read yet, and one reader waiting for the next. */
-class UdpInbox {
-  private readonly queue: Buffer[] = [];
-  private waiting: ((datagram: Buffer | undefined) => void) | undefined;
-
-  put(datagram: Buffer): void {
-    if (this.waiting === undefined) {
-      this.queue.push(datagram);
-    } else {
-      this.waiting(datagram);
-    }
-  }
-
-  /** The next datagram, or `undefined` after `ms` with none. */
-  take(opts: { ms: number }): Promise<Buffer | undefined> {
-    const first = this.queue.shift();
-
-    if (first !== undefined) {
-      return Promise.resolve(first);
-    }
-
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => this.waiting?.(undefined), Math.max(0, opts.ms));
-
-      this.waiting = (datagram) => {
-        clearTimeout(timer);
-        this.waiting = undefined;
-        resolve(datagram);
-      };
-    });
-  }
-}
-
 /**
  * One authenticated session and its socket. The socket is connected, so the system drops what does not come from the server's
  * address and port.
@@ -70,6 +40,7 @@ export class UdpLink {
   /** How many datagrams the session has sealed. */
   sealed = 0;
   readonly born = Date.now();
+  private isClosed = false;
 
   private constructor(
     private readonly socket: Socket,
@@ -99,7 +70,7 @@ export class UdpLink {
       };
     }
 
-    const inbox = new UdpInbox();
+    const inbox = new UdpInbox({ types: [UdpMessageTypes.COOKIE, UdpMessageTypes.REPLY] });
     const socket = createSocket(opts.family === UdpFamilies.IP6 ? 'udp6' : 'udp4');
     const problem = await UdpLink.connect({ socket, host: opts.host, port: opts.port });
 
@@ -127,6 +98,8 @@ export class UdpLink {
       );
     }
 
+    inbox.only({ types: [UdpMessageTypes.DATA] });
+
     const link = new UdpLink(socket, inbox, handshake.session);
     const refused = await link.authenticate({ auth, timers: opts.timers });
 
@@ -140,27 +113,32 @@ export class UdpLink {
   }
 
   close(): void {
-    this.socket.close();
+    if (!this.isClosed) {
+      this.isClosed = true;
+      this.socket.close();
+    }
   }
 
   /**
-   * Seals a payload under the next counter and sends it. Nothing is refused here: the packer keeps every payload within a
-   * datagram, and `rotate.packets` renews the session long before its key is spent.
+   * Seals a payload under the next counter and sends it. A refusal is a fault of this program: the packer keeps every
+   * payload within a datagram, and `rotate.packets` renews the session long before its key is spent.
    */
   send(opts: { plaintext: Buffer }): void {
     const result = this.session.seal(opts);
 
-    if ('datagram' in result) {
-      this.sealed += 1;
-      this.socket.send(result.datagram, () => undefined);
-    }
+    assert(
+      'datagram' in result,
+      `udp: nothing was sealed: ${'refused' in result ? result.refused : ''}`,
+    );
+    this.sealed += 1;
+    this.socket.send(result.datagram, () => undefined);
   }
 
   /** The next answer of the server within `ms`; what is forged, repeated or not an ACK is passed over. */
   async receive(opts: { ms: number }): Promise<TUdpAnswer | undefined> {
     const until = Date.now() + opts.ms;
 
-    for (;;) {
+    while (Date.now() < until) {
       const datagram = await this.inbox.take({ ms: until - Date.now() });
 
       if (datagram === undefined) {
@@ -173,6 +151,8 @@ export class UdpLink {
         return answer;
       }
     }
+
+    return undefined;
   }
 
   private read(opts: { datagram: Buffer }): TUdpAnswer | undefined {
@@ -219,7 +199,12 @@ export class UdpLink {
         return answer.outcome;
       }
 
-      const { status, retryMs } = answer.ack;
+      const { status, retryMs, batch } = answer.ack;
+
+      // Number 0 is the ack of the token, and nothing else is.
+      if (batch !== 0) {
+        continue;
+      }
 
       if (status === 200) {
         return undefined;
@@ -236,7 +221,7 @@ export class UdpLink {
       return {
         status: ShipStatuses.RETRY,
         error: `status ${status}`,
-        ...(retryMs > 0 ? { retryMs: BatchAck.clampWait({ ms: retryMs }) } : {}),
+        ...(status === 429 && retryMs > 0 ? { retryMs: BatchAck.clampWait({ ms: retryMs }) } : {}),
       };
     }
 
@@ -277,15 +262,16 @@ export class UdpLink {
     send(handshake.send);
 
     while (Date.now() < until) {
+      // Due whatever is arriving: a flood must not starve the retransmits.
+      if (Date.now() >= again) {
+        handshake.retransmits.forEach(send);
+        wait *= 2;
+        again = Date.now() + wait;
+      }
+
       const datagram = await opts.inbox.take({ ms: Math.min(again, until) - Date.now() });
 
       if (datagram === undefined) {
-        if (Date.now() >= again) {
-          handshake.retransmits.forEach(send);
-          wait *= 2;
-          again = Date.now() + wait;
-        }
-
         continue;
       }
 
