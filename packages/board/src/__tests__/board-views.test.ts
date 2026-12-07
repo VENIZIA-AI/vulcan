@@ -64,7 +64,6 @@ const run = async <TResult>(opts: {
     width: opts.width ?? 1440,
     dark: opts.dark ?? false,
     expression: `(async () => {
-      localStorage.clear();
       ${BoardTestPage.READY}
       ${TOOLS}
       ${opts.body}
