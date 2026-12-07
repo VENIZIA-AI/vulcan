@@ -208,7 +208,7 @@ The server knows this copy of the project by an id kept in `.agents/local/origin
 
 | When | What a transport does |
 |---|---|
-| A flow here was moved from one number to another | It sends the new one. The stored events keep the old one. |
+| A flow here was moved from one number to another | It sends the new one, to a parent project too. The stored events keep the old one. |
 | Before the allocating entry's shipper sends | It registers the numbers the server does not hold. |
 | A `tcp` or `udp` shipper, before those are registered | It waits, 15 minutes at most, and not while the allocating entry is halted. Then it sends anyway. |
 
