@@ -44,7 +44,7 @@ describe('the pinned key of a udp server', () => {
   });
 
   // Why they are refused: under such a key a signature anyone can write verifies.
-  test.each(CANONICAL)('node:crypto takes a forged signature under %s', (hex) => {
+  test.each([...CANONICAL, ...OTHER])('node:crypto takes a forged signature under %s', (hex) => {
     const key = createPublicKey({
       key: Buffer.from(`302a300506032b6570032100${hex}`, 'hex'),
       format: 'der',
@@ -60,10 +60,27 @@ describe('the pinned key of a udp server', () => {
     expect(isForged).toBe(true);
   });
 
+  test('a y of p or more is refused, small order or not', () => {
+    expect(ServerKey.isValid({ value: base64('ff'.repeat(32)) })).toBe(false);
+
+    for (let over = 0; over <= 18; over++) {
+      const hex = (0xed + over).toString(16) + 'ff'.repeat(30) + '7f';
+
+      expect(ServerKey.isValid({ value: base64(hex) })).toBe(false);
+    }
+  });
+
   test('anything but 32 bytes of canonical base64 is refused', () => {
     const good = Buffer.alloc(32, 1).toString('base64');
 
-    for (const value of ['AAAA', good.slice(0, -1), `${good}\n`, 5, undefined]) {
+    // The same bytes with a bit set that the padding ignores, and one byte too many.
+    const dirty = `${good.slice(0, 42)}F=`;
+
+    expect(Buffer.from(dirty, 'base64').toString('base64')).toBe(good);
+
+    const long = Buffer.alloc(33, 1).toString('base64');
+
+    for (const value of ['AAAA', good.slice(0, -1), `${good}\n`, dirty, long, 5, undefined]) {
       expect(ServerKey.isValid({ value })).toBe(false);
     }
   });

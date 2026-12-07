@@ -326,6 +326,26 @@ describe('doctor and the transports', () => {
     expect(v6.errors).toEqual([]);
   });
 
+  test.each([
+    ['no serverKey', {}],
+    ['a serverKey of small order', { serverKey: Buffer.alloc(32).toString('base64') }],
+    ['a pasted secret for a serverKey', { serverKey: 'SENTINEL-secret-pasted-here' }],
+  ])('a udp profile entry with %s is an error that names it', async (_, key) => {
+    const found = await report(
+      project({
+        transports: `[${UDP}]`,
+        profile: {
+          u: { type: 'udp', use: true, token: { env: 'X' }, sendTo: 'u.example.com', ...key },
+        },
+      }),
+    );
+
+    expect(found.errors).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('serverKey') }),
+    ]);
+    expect(JSON.stringify(found)).not.toContain('SENTINEL');
+  });
+
   test('an invalid profile entry is an error that names the key, and a type that is not a word never echoes the value', async () => {
     const found = await report(
       project({

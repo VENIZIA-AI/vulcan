@@ -8,8 +8,8 @@ const SMALL_ORDER = new Set([0n, 1n, P - 1n, Y8, P - Y8]);
 /** The Ed25519 public key a udp server is pinned by. It imports nothing but constants, so a hook may load it. */
 export class ServerKey {
   /**
-   * 32 raw bytes in base64, and no point of small order, however written: under one of those anyone can sign, so the pin
-   * would let every sender through.
+   * 32 raw bytes in base64, canonically encoded, and no point of small order: under one of those anyone can sign, so the
+   * pin would let every sender through.
    */
   static isValid(opts: { value: unknown }): boolean {
     const { value } = opts;
@@ -27,6 +27,7 @@ export class ServerKey {
     // Little-endian; the top bit is the sign of x, not part of y.
     const y = BigInt(`0x${Buffer.from(bytes).reverse().toString('hex')}`) & (2n ** 255n - 1n);
 
-    return !SMALL_ORDER.has(y % P);
+    // A y of p or more is no encoding at all (RFC 8032).
+    return y < P && !SMALL_ORDER.has(y);
   }
 }

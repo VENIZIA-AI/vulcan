@@ -173,6 +173,11 @@ export class ActiveTransports {
     }
 
     const { name, type, use, destination, host } = item;
+    // A key `project sync` does not write: someone edited the manifest, so the entry is off.
+    const isOwn = ActiveTransports.hasKeys({
+      value: item,
+      allowed: ['name', 'type', 'use', 'destination', 'host', 'digest', 'ca'],
+    });
 
     if (
       typeof name !== 'string' ||
@@ -185,7 +190,7 @@ export class ActiveTransports {
     return {
       name,
       type,
-      use: use === true,
+      use: use === true && isOwn,
       destination: typeof destination === 'string' ? destination : '',
       host: typeof host === 'string' ? host : '',
     };

@@ -180,6 +180,27 @@ describe('events.transports', () => {
     expect(parse([entry]).success).toBe(true);
     expect(parse([{ ...entry, serverKey: KEY }]).success).toBe(false);
     expect(messages([{ ...entry, serverKey: KEY }])).toContain('.agents/local/profile.json');
+
+    const off = { name: 'u', type: 'udp', use: false, serverKey: KEY };
+
+    expect(messages([off])).toContain('.agents/local/profile.json');
+    expect(messages([{ ...entry, serverKey: KEY, foo: 1 }])).toContain('also unknown: foo');
+    expect(messages([{ ...entry, rotate: { serverKey: KEY } }])).toContain(
+      '.agents/local/profile.json',
+    );
+
+    const tcp = { name: 't', type: 'tcp', use: true, host: 'h.example.com', port: 9 };
+
+    expect(parse([{ ...tcp, serverKey: KEY }]).success).toBe(false);
+    expect(messages([{ ...tcp, serverKey: KEY }])).not.toContain('profile.json');
+
+    for (const other of [
+      { ServerKey: KEY },
+      { serverPublicKey: KEY },
+      Object.fromEntries([['server_key', KEY]]),
+    ]) {
+      expect(parse([{ ...entry, ...other }]).success).toBe(false);
+    }
   });
 
   test('a host is a name or an address, never a URL', () => {
