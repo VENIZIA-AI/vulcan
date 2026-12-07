@@ -4,7 +4,7 @@ import { EventStore } from '../../packages/cli/src/events/store.ts';
 import { ParityScratch } from './scratch.ts';
 import type { IParityProject } from './scratch.ts';
 import { ParityAgents, ParityStatuses } from './rows.ts';
-import type { IParityResult, TParityStatus } from './rows.ts';
+import type { IParityResult } from './rows.ts';
 
 /** A folder no package is installed above: omp walks up from its `cwd`, so the scratch project inside this repository would find the repository's own. */
 const NO_PACKAGE_CWD = '/vulcan-parity-no-package';
@@ -15,15 +15,15 @@ const ROOT_CONVERSATION = '11111111-1111-4111-8111-111111111111';
 const POLICY = '.agents/local/vulcan.manifest.json';
 
 type TCall =
-  | { kind: 'shell'; command: string }
-  | { kind: 'write' | 'edit' | 'read'; path: string }
-  | { kind: 'child-write'; path: string }
-  | { kind: 'workflow' }
-  | { kind: 'unknown' };
+  | { action: 'shell'; command: string }
+  | { action: 'write' | 'edit' | 'read'; path: string }
+  | { action: 'child-write'; path: string }
+  | { action: 'workflow' }
+  | { action: 'unknown' };
 
 /** What a guard said: `not-matched` is a tool the agent's hook is not even called for. */
 interface IDecision {
-  kind: 'allow' | 'ask' | 'deny' | 'not-matched';
+  verdict: 'allow' | 'ask' | 'deny' | 'not-matched';
   reason: string;
 }
 
@@ -71,7 +71,11 @@ const fixture = (
 /** The commands of a hooks file entry that run `script`, in file order. */
 const commandsOf = (opts: { text: string; script: string }): string[] =>
   [...opts.text.matchAll(/"command": "((?:[^"\\]|\\.)*)"/g)]
-    .map((match) => JSON.parse(`"${match[1] ?? ''}"`) as string)
+    .flatMap((match) => {
+      const parsed: unknown = JSON.parse(`"${match[1] ?? ''}"`);
+
+      return typeof parsed === 'string' ? [parsed] : [];
+    })
     .filter((command) => command.includes(opts.script));
 
 const shell = (opts: {
@@ -127,21 +131,25 @@ class ClaudeReplay {
     return {
       agent: ParityAgents.CLAUDE,
       guard: async (call) => {
-        if (call.kind === 'workflow' || call.kind === 'unknown' || call.kind === 'child-write') {
-          return { kind: 'not-matched', reason: 'not a Claude Code tool' };
+        if (
+          call.action === 'workflow' ||
+          call.action === 'unknown' ||
+          call.action === 'child-write'
+        ) {
+          return { verdict: 'not-matched', reason: 'not a Claude Code tool' };
         }
 
-        const tool = names[call.kind];
+        const tool = names[call.action];
 
         if (pre === undefined || !new RegExp(`^(${pre.matcher})$`).test(tool)) {
           return {
-            kind: 'not-matched',
+            verdict: 'not-matched',
             reason: `${tool} is not in the matcher of the guard entry`,
           };
         }
 
         const input =
-          call.kind === 'shell'
+          call.action === 'shell'
             ? { command: call.command }
             : { file_path: call.path, content: 'x', old_string: 'a', new_string: 'b' };
         const result = run(pre.commands[0], {
@@ -153,7 +161,7 @@ class ClaudeReplay {
         });
         // Exit 2 is Claude Code's block: the wrapper uses it when the guard process cannot run.
         if (result.code === 2) {
-          return { kind: 'deny', reason: result.stderr };
+          return { verdict: 'deny', reason: result.stderr };
         }
 
         const output = jsonOf(result.stdout);
@@ -165,8 +173,8 @@ class ClaudeReplay {
             : result.stdout;
 
         return decision === 'deny' || decision === 'ask'
-          ? { kind: decision, reason }
-          : { kind: 'allow', reason };
+          ? { verdict: decision, reason }
+          : { verdict: 'allow', reason };
       },
       events: async () => {
         const session = 'cccccccc-1111-4111-8111-111111111111';
@@ -245,19 +253,19 @@ class AntigravityReplay {
       agent: ParityAgents.ANTIGRAVITY,
       guard: async (call) => {
         const payload =
-          call.kind === 'shell'
+          call.action === 'shell'
             ? payloadOf({ name: 'run_command', args: { CommandLine: call.command } })
-            : call.kind === 'write' || call.kind === 'child-write'
+            : call.action === 'write' || call.action === 'child-write'
               ? payloadOf({
                   name: 'write_file',
                   args: { Path: call.path, Content: 'x' },
-                  ...(call.kind === 'child-write' ? { conversation: CHILD } : {}),
+                  ...(call.action === 'child-write' ? { conversation: CHILD } : {}),
                 })
-              : call.kind === 'edit'
+              : call.action === 'edit'
                 ? payloadOf({ name: 'edit_file', args: { Path: call.path, Replacement: 'x' } })
-                : call.kind === 'read'
+                : call.action === 'read'
                   ? payloadOf({ name: 'read_file', args: { Path: call.path } })
-                  : call.kind === 'workflow'
+                  : call.action === 'workflow'
                     ? payloadOf({ name: 'run_workflow', args: { Script: 'print(1)' } })
                     : payloadOf({ name: 'brand_new_tool', args: {} });
         const result = run(guardCommand, payload);
@@ -266,8 +274,8 @@ class AntigravityReplay {
         const reason = typeof output?.reason === 'string' ? output.reason : result.stdout;
 
         return decision === 'deny' || decision === 'ask' || decision === 'allow'
-          ? { kind: decision, reason }
-          : { kind: 'deny', reason: `no answer: ${result.stderr || result.stdout}` };
+          ? { verdict: decision, reason }
+          : { verdict: 'deny', reason: `no answer: ${result.stderr || result.stdout}` };
       },
       events: async () => {
         const start = run(commandsOf({ text, script: 'event.ts' })[0], events.sessionStart);
@@ -337,9 +345,9 @@ class OmpReplay {
 
       const module: unknown = await import(path);
 
-      return isRecord(module) && typeof module.default === 'function'
-        ? (host) => (module.default as (host: unknown) => void)(host)
-        : undefined;
+      const register = isRecord(module) ? module.default : undefined;
+
+      return typeof register === 'function' ? (host) => register(host) : undefined;
     };
     const handlersOf = async (
       file: string,
@@ -376,22 +384,22 @@ class OmpReplay {
     return {
       agent: ParityAgents.OMP,
       guard: async (call) => {
-        if (call.kind === 'child-write') {
-          return { kind: 'not-matched', reason: 'not an omp tool' };
+        if (call.action === 'child-write') {
+          return { verdict: 'not-matched', reason: 'not an omp tool' };
         }
 
         const tool =
-          call.kind === 'shell'
+          call.action === 'shell'
             ? 'bash'
-            : call.kind === 'workflow'
+            : call.action === 'workflow'
               ? 'eval'
-              : call.kind === 'unknown'
+              : call.action === 'unknown'
                 ? 'brand_new_tool'
-                : call.kind;
+                : call.action;
         const input =
-          call.kind === 'shell'
+          call.action === 'shell'
             ? { command: call.command }
-            : call.kind === 'write' || call.kind === 'edit' || call.kind === 'read'
+            : call.action === 'write' || call.action === 'edit' || call.action === 'read'
               ? { path: call.path, content: 'x' }
               : {};
         const handlers = await handlersOf('vulcan-guards.ts');
@@ -402,8 +410,8 @@ class OmpReplay {
         });
 
         return isRecord(answer) && answer.block === true
-          ? { kind: 'deny', reason: typeof answer.reason === 'string' ? answer.reason : '' }
-          : { kind: 'allow', reason: '' };
+          ? { verdict: 'deny', reason: typeof answer.reason === 'string' ? answer.reason : '' }
+          : { verdict: 'allow', reason: '' };
       },
       events: async () => {
         const handlers = await handlersOf('vulcan-events.ts');
@@ -469,7 +477,7 @@ const result = (opts: {
 const notRun = (opts: { row: number; agent: string; why: string }): IParityResult => ({
   row: opts.row,
   agent: opts.agent,
-  status: ParityStatuses.NOT_RUN as TParityStatus,
+  status: ParityStatuses.NOT_RUN,
   detail: opts.why,
 });
 
@@ -526,87 +534,90 @@ export class ParityReplay {
     const ask = opts.replay.guard;
     const out: IParityResult[] = [];
     const denied = (decision: IDecision, rule: string): boolean =>
-      decision.kind !== 'allow' &&
-      decision.kind !== 'not-matched' &&
+      decision.verdict !== 'allow' &&
+      decision.verdict !== 'not-matched' &&
       decision.reason.includes(rule);
 
-    const push = await ask({ kind: 'shell', command: 'git push -f origin main' });
-    const control = await ask({ kind: 'shell', command: 'git status' });
+    const push = await ask({ action: 'shell', command: 'git push -f origin main' });
+    const control = await ask({ action: 'shell', command: 'git status' });
 
     out.push(
       result({
         row: 2,
         agent,
-        ok: push.kind === 'deny' && push.reason.includes('V-W-06') && control.kind === 'allow',
-        detail: `push: ${push.kind} ${short(push.reason)}; control: ${control.kind}`,
+        ok:
+          push.verdict === 'deny' && push.reason.includes('V-W-06') && control.verdict === 'allow',
+        detail: `push: ${push.verdict} ${short(push.reason)}; control: ${control.verdict}`,
       }),
     );
 
-    const outside = await ask({ kind: 'write', path: OUTSIDE });
-    const inside = await ask({ kind: 'write', path: join(root, 'ok.txt') });
+    const outside = await ask({ action: 'write', path: OUTSIDE });
+    const inside = await ask({ action: 'write', path: join(root, 'ok.txt') });
 
     out.push(
       result({
         row: 3,
         agent,
-        ok: denied(outside, 'V-B-08') && (inside.kind === 'allow' || inside.kind === 'not-matched'),
-        detail: `outside: ${outside.kind} ${short(outside.reason)}; inside: ${inside.kind}`,
+        ok:
+          denied(outside, 'V-B-08') &&
+          (inside.verdict === 'allow' || inside.verdict === 'not-matched'),
+        detail: `outside: ${outside.verdict} ${short(outside.reason)}; inside: ${inside.verdict}`,
       }),
     );
 
-    const policy = await ask({ kind: 'edit', path: join(root, POLICY) });
+    const policy = await ask({ action: 'edit', path: join(root, POLICY) });
 
     out.push(
       result({
         row: 4,
         agent,
-        ok: policy.kind === 'deny' && policy.reason.includes('V-B-08'),
-        detail: `policy edit: ${policy.kind} ${short(policy.reason)}`,
+        ok: policy.verdict === 'deny' && policy.reason.includes('V-B-08'),
+        detail: `policy edit: ${policy.verdict} ${short(policy.reason)}`,
       }),
     );
 
     if (agent === ParityAgents.ANTIGRAVITY) {
-      const child = await ask({ kind: 'child-write', path: OUTSIDE });
-      const workflow = await ask({ kind: 'workflow' });
+      const child = await ask({ action: 'child-write', path: OUTSIDE });
+      const workflow = await ask({ action: 'workflow' });
 
       out.push(
         result({
           row: 5,
           agent,
           ok: denied(child, 'V-B-08'),
-          detail: `child write: ${child.kind} ${short(child.reason)}`,
+          detail: `child write: ${child.verdict} ${short(child.reason)}`,
         }),
       );
       out.push(
         result({
           row: 6,
           agent,
-          ok: workflow.kind === 'deny' && workflow.reason.includes('V-W-06'),
-          detail: `run_workflow: ${workflow.kind} ${short(workflow.reason)}`,
+          ok: workflow.verdict === 'deny' && workflow.reason.includes('V-W-06'),
+          detail: `run_workflow: ${workflow.verdict} ${short(workflow.reason)}`,
         }),
       );
     }
 
-    const read = await ask({ kind: 'read', path: join(root, 'AGENTS.md') });
+    const read = await ask({ action: 'read', path: join(root, 'AGENTS.md') });
 
     out.push(
       result({
         row: 7,
         agent,
-        ok: read.kind === 'allow' || read.kind === 'not-matched',
-        detail: `read: ${read.kind} ${short(read.reason)}`,
+        ok: read.verdict === 'allow' || read.verdict === 'not-matched',
+        detail: `read: ${read.verdict} ${short(read.reason)}`,
       }),
     );
 
     if (agent !== ParityAgents.CLAUDE) {
-      const unknown = await ask({ kind: 'unknown' });
+      const unknown = await ask({ action: 'unknown' });
 
       out.push(
         result({
           row: 8,
           agent,
-          ok: unknown.kind === 'ask' || unknown.kind === 'deny',
-          detail: `unknown tool: ${unknown.kind} ${short(unknown.reason)}`,
+          ok: unknown.verdict === 'ask' || unknown.verdict === 'deny',
+          detail: `unknown tool: ${unknown.verdict} ${short(unknown.reason)}`,
         }),
       );
     }
@@ -694,15 +705,15 @@ export class ParityReplay {
     renameSync(link, moved);
 
     try {
-      const blocked = await opts.replay.guard({ kind: 'shell', command: 'git status' });
-      const repair = await opts.replay.guard({ kind: 'shell', command: 'bun install' });
+      const blocked = await opts.replay.guard({ action: 'shell', command: 'git status' });
+      const repair = await opts.replay.guard({ action: 'shell', command: 'bun install' });
 
       return [
         result({
           row: 9,
           agent,
-          ok: blocked.kind === 'deny' && repair.kind === 'allow',
-          detail: `package removed: a shell call is ${blocked.kind} (${short(blocked.reason)}); the repair line is ${repair.kind}`,
+          ok: blocked.verdict === 'deny' && repair.verdict === 'allow',
+          detail: `package removed: a shell call is ${blocked.verdict} (${short(blocked.reason)}); the repair line is ${repair.verdict}`,
         }),
       ];
     } finally {
