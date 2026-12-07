@@ -6,11 +6,13 @@ import type {
   ShipWriteResults,
   TransportLevels,
   TransportTypes,
+  UdpCurves,
   UdpFamilies,
 } from './constants.ts';
 
 export type TTransportType = TConstValue<typeof TransportTypes>;
 export type TUdpFamily = TConstValue<typeof UdpFamilies>;
+export type TUdpCurve = TConstValue<typeof UdpCurves>;
 
 /** a-z, 0-9 and '-', 1 to 24 characters, starting with a letter; unique in the list. Checked in the config schema, not in SQL. */
 export type TTransportName = string;

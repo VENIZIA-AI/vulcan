@@ -145,8 +145,19 @@ export class UdpPayloadTypes extends ConstClass {
 }
 
 /** The sizes of the udp protocol, in bytes. */
+/** The curves of the udp handshake, by the names a JSON Web Key gives them. */
+export class UdpCurves extends ConstClass {
+  static readonly X25519 = 'X25519';
+  static readonly ED25519 = 'Ed25519';
+}
+
 export class UdpConstants {
   static readonly VERSION = 1;
+  /** What separates the signatures and keys of this protocol from any other use of a server key. */
+  static readonly LABEL = 'vulz-udp-v1';
+  static readonly KEY_BYTES = 32;
+  /** The three outputs of the key schedule: two keys and the session id. */
+  static readonly SCHEDULE_BYTES = 72;
   static readonly RANDOM_BYTES = 16;
   static readonly COOKIE_BYTES = 32;
   static readonly PUBLIC_KEY_BYTES = 32;
