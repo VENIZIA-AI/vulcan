@@ -1,6 +1,7 @@
 import type { TConstValue } from '../common/index.ts';
 import type {
   ShipDeadReasons,
+  ShipRejectReasons,
   ShipStatuses,
   ShipWriteResults,
   TransportLevels,
@@ -57,3 +58,21 @@ export type TShipOutcome =
 export interface IShipSender {
   send(opts: { rows: IShipRow[] }): Promise<TShipOutcome>;
 }
+
+export type TShipRejectReason = TConstValue<typeof ShipRejectReasons>;
+
+/** One slice of a long event on udp; `data` is the base64 of bytes `(index - 1) * 704` onwards of its UTF-8 line. */
+export interface IUdpPart {
+  seq: number;
+  project: string;
+  id: string;
+  /** From 1 to `of`. */
+  index: number;
+  of: number;
+  /** The attempt at sending the whole event, from 1: all parts of a lost one go again under the next. */
+  round: number;
+  data: string;
+}
+
+/** What one udp batch carries. */
+export type TUdpUnit = { events: { seq: number; event: unknown }[] } | { part: IUdpPart };

@@ -127,3 +127,59 @@ export class AllocatorConstants {
   static readonly FLOW_PATH = '/flow';
   static readonly REGISTER_PATH = '/flow/register';
 }
+
+/** The first byte of a udp datagram. */
+export class UdpMessageTypes extends ConstClass {
+  static readonly HELLO0 = 1;
+  static readonly COOKIE = 2;
+  static readonly HELLO = 3;
+  static readonly REPLY = 4;
+  static readonly DATA = 5;
+}
+
+/** The first byte of what a DATA datagram holds once opened. */
+export class UdpPayloadTypes extends ConstClass {
+  static readonly AUTH = 1;
+  static readonly EVENTS = 2;
+  static readonly ACK = 3;
+}
+
+/** The sizes of the udp protocol, in bytes. */
+export class UdpConstants {
+  static readonly VERSION = 1;
+  static readonly RANDOM_BYTES = 16;
+  static readonly COOKIE_BYTES = 32;
+  static readonly PUBLIC_KEY_BYTES = 32;
+  static readonly SIGNATURE_BYTES = 64;
+  /** HELLO0 and HELLO are padded with zeros to this, so no answer is longer than what asked for it. */
+  static readonly HELLO_BYTES = 128;
+  static readonly COOKIE_MESSAGE_BYTES = 50;
+  static readonly REPLY_BYTES = 114;
+  static readonly SESSION_ID_BYTES = 8;
+  /** Type, session id and counter: also the additional data of the GCM. */
+  static readonly HEADER_BYTES = 17;
+  static readonly TAG_BYTES = 16;
+  static readonly MIN_DATA_BYTES = 36;
+  /** An IPv6 minimum MTU of 1280 less the headers, with room to spare. */
+  static readonly MAX_DATAGRAM_BYTES = 1200;
+  static readonly AUTH_MIN_DATAGRAM_BYTES = 128;
+  /** A counter at or above this is dropped: a key is retired before it. */
+  static readonly COUNTER_LIMIT = 2 ** 32;
+  /** The slice of a line one part carries; its base64 fits a datagram with the longest envelope. */
+  static readonly PART_BYTES = 704;
+  /** Enough for the longest line the event table takes (64 KiB). */
+  static readonly MAX_PARTS = 94;
+  /** What a part may name its project and its event: with these the longest envelope still fits a datagram. */
+  static readonly PART_PROJECT = /^[A-Z0-9]{2,8}$/;
+  static readonly PART_ID = /^[A-Za-z0-9-]{8,64}$/;
+  /** More would let the `flagged` and `rejected` lists of an ack outgrow a datagram. */
+  static readonly MAX_BATCH_EVENTS = 6;
+}
+
+/** Why a server refused an event of a udp batch: the dead-letter reasons, and a fragmented event it lost part of. */
+export class ShipRejectReasons extends ConstClass {
+  static readonly BAD_EVENT = 'bad_event';
+  static readonly SCOPE = 'scope';
+  static readonly TOO_BIG = 'too_big';
+  static readonly FRAGMENT_LOST = 'fragment_lost';
+}
