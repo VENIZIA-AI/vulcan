@@ -334,7 +334,7 @@ export class EventRetention {
     let queue: number | undefined;
 
     for (const row of opts.rows) {
-      if (row.type === EventStoreConstants.ALIAS_EVENT) {
+      if (row.type === EventTypes.ALIAS) {
         kept.add(row.seq);
       } else if (row.type === EventTypes.QUEUE) {
         queue = row.seq;

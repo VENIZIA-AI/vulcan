@@ -106,10 +106,6 @@ export class EventStoreConstants {
   static readonly COUNTER_SEED =
     'INSERT INTO flow_counter (project, next) VALUES (?1, max(?2, (SELECT coalesce(max(num), 0) + 1 FROM flow WHERE project = ?1))) ON CONFLICT (project)';
 
-  /** The event written when a flow gets another id: the only record of the pair in a parent database. */
-  static readonly ALIAS_EVENT = 'flow-alias';
-  /** `meta` key with the `seq` of every alias line, as a JSON array: retention never deletes one. */
-  static readonly ALIAS_ROWS_KEY = 'alias_rows';
   /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
@@ -173,6 +169,8 @@ export class EventStoreConstants {
        SELECT transport, destination, acked_seq, tries, next_try_ms, last_error, halted_fingerprint, bound_ms, updated_ms FROM ship_cursor;
      DROP TABLE ship_cursor;
      ALTER TABLE ship_cursor_new RENAME TO ship_cursor;`,
+    // M6: the alias lines are few among the events, and every read needs them all.
+    `CREATE INDEX event_alias ON event (ts, id) WHERE type = 'flow-alias';`,
   ];
 
   static readonly VERSION =

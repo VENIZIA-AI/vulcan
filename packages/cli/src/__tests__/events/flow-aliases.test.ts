@@ -1,10 +1,12 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventConstants, EventTypes } from '../../events/common/index.ts';
+import { AliasOutcomes, EventConstants, EventTypes } from '../../events/common/index.ts';
 import { FlowAliases } from '../../events/flow-aliases.ts';
 import { FlowId } from '../../events/flow-id.ts';
+import { FlowState } from '../../events/flow-state.ts';
+import { FlowSteps } from '../../events/flow-steps.ts';
 import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ParentSender } from '../../transports/parent-sender.ts';
@@ -306,5 +308,228 @@ describe('the commands take the old id', () => {
 
     expect(refused.code).toBe(2);
     expect(refused.stderr).not.toContain('flow-alias,');
+  });
+});
+
+describe('a number that was renumbered stays used', () => {
+  test('a server renumbers a flow before any local number: the old number is not given out again', () => {
+    const root = project();
+    let temp: string;
+
+    {
+      using store = EventStore.open({ root });
+
+      temp = store.flowTemp({ project: KEY });
+    }
+
+    alias({ root, from: temp, to: 'VULZ-ACME-5' });
+    alias({ root, from: 'VULZ-ACME-5', to: 'VULZ-ACME-3' });
+
+    // The store alone, with no seed from the claim files: the rows must say that 5 was given out.
+    using store = EventStore.open({ root });
+
+    expect(store.flowNext({ project: KEY, seed: 0 })).toBe('VULZ-ACME-6');
+  });
+
+  test('the number of an alias is claimed, so an older release does not give it out', () => {
+    const root = project();
+
+    write({ root, events: [flowLine({ flowId: TEMP, title: 'x' })] });
+    alias({ root, from: TEMP, to: REAL });
+
+    expect(existsSync(join(root, '.agents/local/events/.flow-ids/ACME-7'))).toBe(true);
+  });
+
+  test('a number an older release claimed is not taken by an alias', () => {
+    const root = project();
+
+    mkdirSync(join(root, '.agents/local/events/.flow-ids'), { recursive: true });
+    writeFileSync(join(root, '.agents/local/events/.flow-ids/ACME-7'), '');
+    write({ root, events: [flowLine({ flowId: TEMP, title: 'x' })] });
+
+    expect(alias({ root, from: TEMP, to: REAL })).toBe(AliasOutcomes.TAKEN);
+    expect(flowsOf(root)).toEqual([TEMP]);
+  });
+});
+
+describe('a caller that holds the old id', () => {
+  const done = (): { root: string; events: ReturnType<typeof flowLine>[] } => {
+    const root = project();
+
+    write({
+      root,
+      events: [
+        {
+          ...flowLine({ flowId: TEMP, title: 'x' }),
+          said: { state: 'done', by: 'dev-a-1', at: new Date().toISOString() },
+        },
+      ],
+    });
+    alias({ root, from: TEMP, to: REAL });
+
+    return { root, events: EventStore.readAll({ root }).events };
+  };
+
+  test('sees that the flow is closed', () => {
+    const { events } = done();
+
+    expect(FlowState.isClosed({ events, flowId: TEMP, key: KEY })).toBe(true);
+  });
+
+  test('finds its flow line, so event add points at flow set and not at a new flow', () => {
+    const { root, events } = done();
+
+    expect(FlowSteps.lastLine({ events, flowId: TEMP, key: KEY })?.flowId).toBe(REAL);
+
+    const asked = run({
+      root,
+      args: ['event', 'add', '--type', 'needs-owner', '--flow', TEMP, '--summary', 'q'],
+    });
+
+    expect(asked.stderr).toContain(`flow set ${TEMP}`);
+    expect(asked.stderr).not.toContain('flow add');
+  });
+
+  test('flow show of a temporary id of another project says whose it is', () => {
+    const root = project();
+
+    write({ root, events: [flowLine({ flowId: TEMP, title: 'x' })] });
+
+    const shown = run({ root, args: ['flow', 'show', 'VULZ-OTHER-TABCDEFGH'] });
+
+    expect(shown.stderr).toContain('OTHER');
+    expect(shown.stderr).toContain('project');
+  });
+});
+
+describe('where the alias lines are read from', () => {
+  test('through an index of their type, whatever wrote them, and a line that only holds the word is not one', () => {
+    const root = project();
+
+    write({
+      root,
+      events: [flowLine({ flowId: TEMP, title: 'about the flow-alias line' })],
+    });
+
+    const db = new Database(EventStore.fileOf({ root }));
+    const line = EventLog.lineOf({
+      project: KEY,
+      events: [
+        EventLog.build({
+          type: EventTypes.ALIAS,
+          flowId: TEMP,
+          ref: REAL,
+          actor: 'vulcan',
+          source: 'shipper',
+          summary: 'by hand',
+        }),
+      ],
+    })[0];
+
+    db.prepare('INSERT INTO event (line) VALUES (?)').run(line ?? '');
+
+    const plan = db
+      .query<{ detail: string }, []>(
+        "EXPLAIN QUERY PLAN SELECT line FROM event WHERE type = 'flow-alias' ORDER BY ts, id",
+      )
+      .all()
+      .map((row) => row.detail)
+      .join(' ');
+
+    db.close();
+
+    expect(plan).toContain('event_alias');
+    expect(flowsOf(root)).toEqual([REAL]);
+  });
+});
+
+describe('alias lines relayed from a child', () => {
+  const relay = async (opts: { parent: string; pairs: [string, string][] }) => {
+    const child = project();
+    const lines = EventLog.lineOf({
+      project: KEY,
+      events: opts.pairs.map(([from, to]) =>
+        EventLog.build({
+          type: EventTypes.ALIAS,
+          flowId: from,
+          ref: to,
+          actor: 'vulcan',
+          source: 'shipper',
+          summary: `${from} is ${to}`,
+        }),
+      ),
+    });
+    const sender = new ParentSender({
+      root: child,
+      path: EventStore.fileOf({ root: opts.parent }),
+      origin: 'o',
+    });
+    const sent = await sender.send({
+      rows: lines.map((line, index) => ({ seq: index + 1, id: `row${index}`, line })),
+    });
+
+    return sent;
+  };
+
+  const emptyParent = (): string => {
+    const parent = project();
+
+    write({ root: parent, events: [] });
+
+    return parent;
+  };
+
+  test('one that would close a cycle is refused and kept as a dead letter', async () => {
+    const parent = emptyParent();
+    const sent = await relay({
+      parent,
+      pairs: [
+        ['VULZ-ACME-3', 'VULZ-ACME-4'],
+        ['VULZ-ACME-4', 'VULZ-ACME-3'],
+      ],
+    });
+
+    expect(sent).toMatchObject({ ackedSeq: 2, dead: [{ reason: 'bad_event' }] });
+    write({ root: parent, events: [flowLine({ flowId: 'VULZ-ACME-3', title: 'x' })] });
+    expect(flowsOf(parent)).toEqual(['VULZ-ACME-4']);
+  });
+
+  test('a child cannot renumber a numbered flow of the parent own project; a temporary one it may', async () => {
+    const parent = project();
+
+    FlowId.next({ root: parent, key: KEY });
+
+    const sent = await relay({
+      parent,
+      pairs: [
+        ['VULZ-ACME-1', 'VULZ-ACME-9'],
+        [TEMP, REAL],
+      ],
+    });
+
+    expect(sent).toMatchObject({ dead: [{ reason: 'scope' }] });
+    write({
+      root: parent,
+      events: [
+        flowLine({ flowId: 'VULZ-ACME-1', title: 'mine' }),
+        flowLine({ flowId: TEMP, title: 'child' }),
+      ],
+    });
+    expect(flowsOf(parent)).toEqual(['VULZ-ACME-1', REAL]);
+  });
+
+  test('stored lines that go round already move nothing', () => {
+    const pair = (from: string, to: string) =>
+      EventLog.build({
+        type: EventTypes.ALIAS,
+        flowId: from,
+        ref: to,
+        actor: 'vulcan',
+        source: 'shipper',
+        summary: 'x',
+      });
+    const events = [pair('VULZ-ACME-3', 'VULZ-ACME-4'), pair('VULZ-ACME-4', 'VULZ-ACME-3')];
+
+    expect([...FlowAliases.of({ events })]).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
-import type { Database, Statement } from 'bun:sqlite';
+import type { Database } from 'bun:sqlite';
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import {
   AliasOutcomes,
   EventConstants,
@@ -13,24 +15,6 @@ import { EventStoreError } from './store-error.ts';
 
 /** The rows of temporary flow ids and of aliases in `vulz.db`; `EventStore` is what callers use. */
 export class AliasStore {
-  /**
-   * Inserts one line with `insert` and, for an alias line, records where it is, so a reader goes to those rows and looks at no
-   * other. Returns the rows added.
-   */
-  static insertLine(opts: { db: Database; insert: Statement; line: string }): number {
-    const done = opts.insert.run(opts.line);
-
-    if (done.changes > 0 && opts.line.includes(`"type":"${EventStoreConstants.ALIAS_EVENT}"`)) {
-      opts.db
-        .prepare(
-          "INSERT INTO meta (key, value) VALUES (?1, json_array(?2)) ON CONFLICT (key) DO UPDATE SET value = json_insert(value, '$[#]', ?2)",
-        )
-        .run(EventStoreConstants.ALIAS_ROWS_KEY, done.lastInsertRowid);
-    }
-
-    return done.changes;
-  }
-
   /** `events`, read from `from` on, under the ids their flows have now. */
   static inWindow(opts: {
     db: Database;
@@ -74,13 +58,14 @@ export class AliasStore {
     });
   }
 
-  /** The alias lines, oldest first, read at the rows `meta` names: one query however long the log is. */
+  /** The alias lines, oldest first, found by the index of their type: one query however long the log is. */
   static lines(opts: { db: Database; project?: string }): IEvent[] {
+    // The type is written into the text: a bound value would not let the partial index be used.
     return opts.db
-      .query<{ line: string }, [string]>(
-        'SELECT line FROM event WHERE seq IN (SELECT value FROM json_each((SELECT value FROM meta WHERE key = ?))) ORDER BY ts, id',
+      .query<{ line: string }, []>(
+        "SELECT line FROM event WHERE type = 'flow-alias' ORDER BY ts, id",
       )
-      .all(EventStoreConstants.ALIAS_ROWS_KEY)
+      .all()
       .flatMap(({ line }) => EventLog.parse({ line }) ?? [])
       .filter((event) => opts.project === undefined || event.project === opts.project);
   }
@@ -97,14 +82,12 @@ export class AliasStore {
     opts.db
       .transaction(() => {
         opts.db
-          .prepare(
+          .query(
             'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
           )
           .run(opts.project, opts.project, now);
         opts.db
-          .prepare(
-            'INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, NULL, 1, ?)',
-          )
+          .query('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, NULL, 1, ?)')
           .run(id, opts.project, now);
       })
       .immediate();
@@ -154,27 +137,31 @@ export class AliasStore {
             )
             .get(to, project, number);
 
-          if (used !== null) {
+          const claim = AliasStore.claimOf({ db: opts.db, project, number });
+
+          // A claim without a row is a number an older release gave out.
+          if (used !== null || existsSync(claim)) {
             return AliasOutcomes.TAKEN;
           }
 
           opts.db
-            .prepare(
+            .query(
               'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
             )
             .run(project, project, now);
           // A counter that is not there yet is left to be seeded with what older releases gave out; the flow row holds this number.
           opts.db
-            .prepare('UPDATE flow_counter SET next = max(next, ?) WHERE project = ?')
+            .query('UPDATE flow_counter SET next = max(next, ?) WHERE project = ?')
             .run(number + 1, project);
           opts.db
-            .prepare('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
+            .query('INSERT INTO flow (id, project, num, is_temp, created) VALUES (?, ?, ?, 0, ?)')
             .run(to, project, number, now);
-          opts.db.prepare('UPDATE flow_alias SET flow_id = ? WHERE flow_id = ?').run(to, from);
+          opts.db.query('UPDATE flow_alias SET flow_id = ? WHERE flow_id = ?').run(to, from);
           opts.db
-            .prepare('INSERT INTO flow_alias (alias, flow_id, created) VALUES (?, ?, ?)')
+            .query('INSERT INTO flow_alias (alias, flow_id, created) VALUES (?, ?, ?)')
             .run(from, to, now);
-          opts.db.prepare('DELETE FROM flow WHERE id = ?').run(from);
+          // A numbered row stays: its number was given out, and the counter is seeded from the rows.
+          opts.db.query('DELETE FROM flow WHERE id = ? AND is_temp = 1').run(from);
           opts.append(
             EventLog.build({
               type: EventTypes.ALIAS,
@@ -186,11 +173,24 @@ export class AliasStore {
             }),
           );
 
+          mkdirSync(dirname(claim), { recursive: true });
+          closeSync(openSync(claim, 'wx'));
+
           return AliasOutcomes.DONE;
         })
         .immediate();
     } finally {
       opts.db.run('PRAGMA synchronous = NORMAL');
     }
+  }
+
+  /** The claim file of a number, beside the database: what a guard pinned to an older release reads. */
+  private static claimOf(opts: { db: Database; project: string; number: number }): string {
+    return join(
+      dirname(opts.db.filename),
+      basename(EventConstants.DEFAULT_DIRECTORY),
+      EventConstants.FLOW_CLAIM_DIR,
+      `${opts.project}-${opts.number}`,
+    );
   }
 }

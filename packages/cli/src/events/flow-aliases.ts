@@ -23,20 +23,58 @@ export class FlowAliases {
     }
 
     return new Map(
-      [...direct.keys()].map((from) => {
-        const seen = new Set([from]);
-        let to = from;
-        let next = direct.get(to);
+      [...direct.keys()].flatMap((from) => {
+        const to = FlowAliases.endOf({ direct, from });
 
-        while (next !== undefined && !seen.has(next)) {
-          seen.add(next);
-          to = next;
-          next = direct.get(to);
-        }
-
-        return [from, to];
+        return to === undefined ? [] : [[from, to]];
       }),
     );
+  }
+
+  /** Where the pairs lead from `from`; `undefined` when they go round, which moves nothing. */
+  private static endOf(opts: {
+    direct: ReadonlyMap<string, string>;
+    from: string;
+  }): string | undefined {
+    const seen = new Set([opts.from]);
+    let to = opts.from;
+    let next = opts.direct.get(to);
+
+    while (next !== undefined) {
+      if (seen.has(next)) {
+        return undefined;
+      }
+
+      seen.add(next);
+      to = next;
+      next = opts.direct.get(to);
+    }
+
+    return to;
+  }
+
+  /** Whether the pair `from` to `to` would make the pairs of `events` go round. */
+  static closesCycle(opts: { events: IEvent[]; from: string; to: string }): boolean {
+    let next: string | undefined = opts.to;
+    const direct = new Map(
+      opts.events.flatMap(({ type, flowId, ref }) =>
+        type === EventTypes.ALIAS && flowId !== undefined && ref !== undefined
+          ? [[flowId, ref]]
+          : [],
+      ),
+    );
+    const seen = new Set<string>();
+
+    while (next !== undefined && !seen.has(next)) {
+      if (next === opts.from) {
+        return true;
+      }
+
+      seen.add(next);
+      next = direct.get(next);
+    }
+
+    return false;
   }
 
   /** Two flow ids of one project, the second a numbered one: a line cannot move another project's flow. */

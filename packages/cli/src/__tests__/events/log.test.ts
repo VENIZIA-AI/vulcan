@@ -79,7 +79,7 @@ const PIECES = [
 ];
 
 describe('EventTypes', () => {
-  test('the sixteen kinds of line, and isValid', () => {
+  test('the sixteen types of line, and isValid', () => {
     expect(EventTypes.values()).toEqual([
       'session-start',
       'session-stop',

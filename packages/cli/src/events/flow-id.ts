@@ -41,12 +41,12 @@ export class FlowId {
     return [...seen];
   }
 
-  /** Whether any line of the log carries the flow, under either name of it. */
   /** The id the flow `id` has now: another one when it was given one, else `id` as typed. */
   static current(opts: { events: IEvent[]; id: string; key?: string }): string {
     return FlowAliases.of(opts).get(FlowId.canon(opts)) ?? opts.id;
   }
 
+  /** Whether any line of the log carries the flow, under either name of it. */
   static exists(opts: { events: IEvent[]; id: string; key?: string }): boolean {
     const wanted = FlowAliases.resolve({
       events: opts.events,

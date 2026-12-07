@@ -2,6 +2,7 @@ import { FlowFold } from './fold/fold.ts';
 import type { IFoldedFlow } from './fold/types.ts';
 import { FlowStateRules, FlowStates } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
+import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
 
 /**
@@ -46,7 +47,11 @@ export class FlowState {
     flowId: string;
     key?: string;
   }): IFoldedFlow | undefined {
-    const wanted = FlowId.canon({ id: opts.flowId, key: opts.key });
+    // The caller may hold the id the flow had before it got its number.
+    const wanted = FlowAliases.resolve({
+      events: opts.events,
+      id: FlowId.canon({ id: opts.flowId, key: opts.key }),
+    });
     const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
       ...event,
       flowId: FlowId.canon({ id: event.flowId, key: opts.key }),

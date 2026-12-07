@@ -231,10 +231,7 @@ export class EventStore implements Disposable {
                 now: Date.now(),
               }),
             });
-      const count = lines.reduce(
-        (total, line) => total + AliasStore.insertLine({ db: this.db, insert, line }),
-        0,
-      );
+      const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
 
       for (const line of notes) {
         insert.run(line);

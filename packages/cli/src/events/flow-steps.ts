@@ -17,7 +17,11 @@ export class FlowSteps {
    * (written by `--order none`) is the one value that clears it.
    */
   static lastLine(opts: { events: IEvent[]; flowId: string; key?: string }): IEvent | undefined {
-    const wanted = FlowId.canon({ id: opts.flowId, key: opts.key });
+    // The caller may hold the id the flow had before it got its number.
+    const wanted = FlowAliases.resolve({
+      events: opts.events,
+      id: FlowId.canon({ id: opts.flowId, key: opts.key }),
+    });
     const lines = opts.events.filter(
       (event) =>
         event.type === EventTypes.FLOW &&

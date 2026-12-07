@@ -301,7 +301,7 @@ describe('EventStore', () => {
     expect(pragma('journal_mode')).toBe('wal');
     expect(pragma('auto_vacuum')).toBe(2);
     expect(pragma('user_version')).toBe(EventStoreConstants.VERSION);
-    expect(EventStoreConstants.VERSION).toBe(5);
+    expect(EventStoreConstants.VERSION).toBe(6);
     expect(meta.map((row) => row.key)).toEqual(['fingerprint_key', 'origin']);
     expect(meta[0].value).toMatch(/^[0-9a-f]{64}$/);
     expect(meta[1].value).toMatch(/^[0-9a-f]{16}$/);
