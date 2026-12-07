@@ -45,21 +45,19 @@ pi              Pi                   MCP .pi/mcp.json               skills .agen
 $ bun node_modules/.bin/vulcan agent add pi
   unchanged CLAUDE.md
   unchanged .claude/settings.json
-  unchanged .claude/skills/build-a-feature
-  unchanged .claude/skills/docs-update
-  unchanged .claude/skills/docs-writing
-  unchanged .claude/skills/fix-a-bug
-  unchanged .claude/skills/plan-a-change
-  unchanged .claude/skills/report-back
-  unchanged .claude/skills/research
-  unchanged .claude/skills/retro
-  unchanged .claude/skills/review-a-change
-  unchanged .claude/skills/ship
-  unchanged .claude/skills/visualize-work
+  unchanged .claude/skills/vulz-build
+  unchanged .claude/skills/vulz-docs
+  unchanged .claude/skills/vulz-fix
+  unchanged .claude/skills/vulz-plan
+  unchanged .claude/skills/vulz-report
+  unchanged .claude/skills/vulz-research
+  unchanged .claude/skills/vulz-retro
+  unchanged .claude/skills/vulz-review
+  unchanged .claude/skills/vulz-ship
+  unchanged .claude/skills/vulz-visualize
   unchanged .mcp.json
-  created   .agents/skills/build-a-feature
-  created   .agents/skills/docs-update
-  created   .agents/skills/docs-writing
+  created   .agents/skills/vulz-build
+  created   .agents/skills/vulz-docs
   created   .pi/mcp.json
   unchanged .agents/local/vulcan.manifest.json
   unchanged .agents/atlas.manifest.json
@@ -76,22 +74,20 @@ $ bun node_modules/.bin/vulcan agent add pi
 ```text
 $ bun node_modules/.bin/vulcan agent remove pi
   removed   .pi/mcp.json
-  removed   .agents/skills/docs-writing
-  removed   .agents/skills/build-a-feature
-  removed   .agents/skills/docs-update
+  removed   .agents/skills/vulz-docs
+  removed   .agents/skills/vulz-build
   unchanged CLAUDE.md
   unchanged .claude/settings.json
-  unchanged .claude/skills/build-a-feature
-  unchanged .claude/skills/docs-update
-  unchanged .claude/skills/docs-writing
-  unchanged .claude/skills/fix-a-bug
-  unchanged .claude/skills/plan-a-change
-  unchanged .claude/skills/report-back
-  unchanged .claude/skills/research
-  unchanged .claude/skills/retro
-  unchanged .claude/skills/review-a-change
-  unchanged .claude/skills/ship
-  unchanged .claude/skills/visualize-work
+  unchanged .claude/skills/vulz-build
+  unchanged .claude/skills/vulz-docs
+  unchanged .claude/skills/vulz-fix
+  unchanged .claude/skills/vulz-plan
+  unchanged .claude/skills/vulz-report
+  unchanged .claude/skills/vulz-research
+  unchanged .claude/skills/vulz-retro
+  unchanged .claude/skills/vulz-review
+  unchanged .claude/skills/vulz-ship
+  unchanged .claude/skills/vulz-visualize
   unchanged .mcp.json
   unchanged .agents/local/vulcan.manifest.json
   unchanged .agents/atlas.manifest.json

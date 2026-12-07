@@ -158,13 +158,13 @@ For a rule key that is not a slot, a bare one such as `W-01` included, the check
 
 ### skills
 
-A project skill reusing a shipped skill name or violating skill authoring lint rules triggers this check.
+A project skill whose name starts with `vulz-` (the prefix of the shipped skills) or that breaks the skill authoring lint rules triggers this check.
 
 The following output drops one line that belongs to the `adapters` check:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [skills] .agents/skills/docs-writing: 'docs-writing' is a shipped skill - rename the project skill, for example to 'demo-app-docs-writing'
+  [skills] .agents/skills/vulz-docs: 'vulz-docs' is a shipped skill - rename the project skill, for example to 'demo-app-docs'
 vulcan project doctor: 2 violation(s)
 ```
 

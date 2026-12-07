@@ -451,3 +451,15 @@ config-groups-refuses-loss:
   downgrade:
     steps:
       - 'Pin the earlier `@venizia/vulcan`. It writes the result without these checks, so read the diff.'
+skills-vulz-prefix:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun install`, then `bun node_modules/.bin/vulcan project sync`: it takes back the links of the old skill names and links the new ones (build-a-feature is vulz-build, fix-a-bug vulz-fix, plan-a-change vulz-plan, review-a-change vulz-review, report-back vulz-report, research vulz-research, retro vulz-retro, ship vulz-ship, visualize-work vulz-visualize, and docs-update and docs-writing are both vulz-docs), and adds the skills block to `AGENTS.md`. Commit `AGENTS.md`, then restart the agent session: an agent reads its skills when the session starts.'
+      - 'Change the old names in your own files: `git grep -nE "build-a-feature|fix-a-bug|plan-a-change|review-a-change|report-back|visualize-work|docs-update|docs-writing|\b(research|retro|ship)\b"` finds them (the last three are common words: read each hit) in `AGENTS.md`, `.agents/rules.md`, `.agents/knowledge/`, your own skills and a `Skill(...)` permission in `.claude/settings.json`. A slash command is now `/vulz-build` and so on.'
+      - 'A project skill whose name starts with `vulz-` fails `bun node_modules/.bin/vulcan project doctor`: rename it, for example to `<project>-<name>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`: it takes back the `vulz-*` links and links the old names. Delete the block between `<!-- vulcan:skills:start` and `<!-- vulcan:skills:end -->` from `AGENTS.md` by hand: the earlier sync does not know it.'
+  data: 'None.'

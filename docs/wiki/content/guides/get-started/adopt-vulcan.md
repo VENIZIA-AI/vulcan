@@ -227,20 +227,19 @@ bun node_modules/.bin/vulcan project sync
 $ bun node_modules/.bin/vulcan project sync
   created   CLAUDE.md
   created   .claude/settings.json (shipped, slot and agent.claude.settings over personal keys)
-  created   .claude/skills/build-a-feature
-  created   .claude/skills/docs-update
-  created   .claude/skills/docs-writing
-  created   .claude/skills/fix-a-bug
-  created   .claude/skills/plan-a-change
-  created   .claude/skills/report-back
-  created   .claude/skills/research
-  created   .claude/skills/retro
-  created   .claude/skills/review-a-change
-  created   .claude/skills/ship
-  created   .claude/skills/visualize-work
+  created   .claude/skills/vulz-build
+  created   .claude/skills/vulz-docs
+  created   .claude/skills/vulz-fix
+  created   .claude/skills/vulz-plan
+  created   .claude/skills/vulz-report
+  created   .claude/skills/vulz-research
+  created   .claude/skills/vulz-retro
+  created   .claude/skills/vulz-review
+  created   .claude/skills/vulz-ship
+  created   .claude/skills/vulz-visualize
   created   .mcp.json
   created   .agents/local/vulcan.manifest.json
-  replaced  AGENTS.md (Atlas and rules blocks)
+  replaced  AGENTS.md (Atlas, rules and skills blocks)
   created   .agents/local/profile.json
   created   .agents/tmp (the project tmp folder, common.local.tmp)
   created   .agents/local (created worktrees, clones, cache, reports, prototypes)
@@ -255,7 +254,7 @@ A `CLAUDE.md` that already exists, one `bun init` wrote included, is left alone 
 
 `init` already added `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, `.agents/plans` and `.agents/local/` to `.gitignore`, and `sync` lists the files it wrote for your agents in `.git/info/exclude`. These adapter files stay local on each machine.
 
-Commit the Atlas and rules blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`. `sync` treats a repository as publishing when `knowledge.atlas.index.keys` lists at least one key, when git already tracks `.agents/atlas.manifest.json`, or when git cannot answer; it then keeps both files up to date, so commit their changes. Any other app in a git repository gets neither file. In such an app, a tracked old `.agents/vulcan.manifest.json` is left as it is, and `sync` does not create the new one. `.agents/local/vulcan.manifest.json` stays on your machine.
+Commit the Atlas, rules and skills blocks `sync` wrote into `AGENTS.md`. A repository that publishes (other projects read it through atlas) also commits `.agents/atlas.manifest.json` and its temporary copy `.agents/vulcan.manifest.json`. `sync` treats a repository as publishing when `knowledge.atlas.index.keys` lists at least one key, when git already tracks `.agents/atlas.manifest.json`, or when git cannot answer; it then keeps both files up to date, so commit their changes. Any other app in a git repository gets neither file. In such an app, a tracked old `.agents/vulcan.manifest.json` is left as it is, and `sync` does not create the new one. `.agents/local/vulcan.manifest.json` stays on your machine.
 
 For details on adapter generation, see the [sync reference](/references/commands/sync).
 

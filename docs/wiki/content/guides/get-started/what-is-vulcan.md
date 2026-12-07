@@ -46,7 +46,7 @@ bun node_modules/.bin/vulcan project doctor
 |---|---|---|
 | [Base rules](/guides/core-concepts/rules-and-slots) | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most | `node_modules/@venizia/vulcan/base/rules.md`, `.agents/rules.md` |
 | [Guards](/guides/core-concepts/hooks-and-guards) | Hooks that ask or refuse before certain risky actions | `vulcan project sync` and `guard` in the config |
-| [Skills](/references/skills) | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship | `vulcan project sync` links them |
+| [Skills](/references/skills) | 10 workflows an agent loads when the task matches, such as plan, build, fix, review and ship | `vulcan project sync` links them |
 | [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile` |
 | [Work items](/guides/core-concepts/work-items) | A template for a unit of work a person can read and a fresh agent can do | `base/references/work-item.md` |
 | [Knowledge bundle](/guides/core-concepts/knowledge-bundle) | Markdown facts about your project, checked in Open Knowledge Format v0.2 | `vulcan okf` |

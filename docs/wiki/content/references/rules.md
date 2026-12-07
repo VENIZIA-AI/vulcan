@@ -104,7 +104,7 @@ Process rules establish reading requirements, design review gates, scope boundar
   - Before you use an API of the project's framework or of its own packages, look it up with atlas (`symbol`, `search`, `version`, `changes`)
   - A signature, option or behavior recalled from memory is a guess until atlas confirms it
 - `V-P-08` - Reuse before you write, and write new code only for what nothing existing covers.
-  - Enforced by: SOFT - build-a-feature step 2, the rules block of AGENTS.md
+  - Enforced by: SOFT - vulz-build step 2, the rules block of AGENTS.md
   - Ask first: does it need to exist at all?
   - If it does, look for what already does the job:
     - this repository and its nearest precedent (copy its shape; a second style for something that already has one is a defect)
@@ -168,7 +168,7 @@ Build rules cover test-first work, evidence from real output, the project's lint
   - no deleted or skipped tests, no loosened asserts, no relaxed strictness, no `any`
   - a red test is information
 - `V-B-07` - Say what you skipped: report plainly what was not done, not checked or left as a shortcut.
-  - Enforced by: SOFT - build-a-feature step 8 summary, the rules block of AGENTS.md
+  - Enforced by: SOFT - vulz-build step 8 summary, the rules block of AGENTS.md
   - never let a check that did not run read as one that did
   - a deliberate shortcut in code is marked `// SHORTCUT: <what>, <why>, <revisit when>` so it can be found again
 - `V-B-08` - Leave no trace, and none outside the project: everything you create while you work (scratch files, logs, worktrees, clones of other repositories, subagent output) lives in the project's scratch folder, `.agents/tmp` (or the folder `common.local.tmp` names), or under its gitignored `.agents/local/` (`worktrees/`, `clones/`).

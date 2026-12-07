@@ -212,8 +212,8 @@ Atlas holds the real code and docs of my-product (this repository) and ignis. Do
 Before you answer how to build something in my-product and ignis (a feature, a controller, a service, a repository, a datasource) or how a convention is organised, call `search` and read the hits with `get`; do not answer from the files you happen to open. A plan never says "check atlas" for a step you have not done: call it first.
 
 Skills: a request matches one, load it before you answer. A workflow question counts.
-- `build-a-feature`: the user asks to build, add or implement something, asks how a feature would be built here
-- `docs-update`: the user asks to update the wiki or the docs, document a change or a feature, refresh a page
+- `vulz-build`: the user asks to build, add or implement something, asks how a feature would be built here
+- `vulz-docs`: the user asks to update the wiki or the docs, document a change or a feature, refresh a page
 ```
 
 The `instructions` text contains:
