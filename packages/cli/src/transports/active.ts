@@ -6,6 +6,7 @@ import { EventConstants } from '../events/common/constants.ts';
 import { TransportLimits, TransportTypes } from './constants.ts';
 import { TransportHosts } from './hosts.ts';
 import type { TTransportType } from './types.ts';
+import { ServerKey } from './server-key.ts';
 
 const PROFILE = '.agents/local/profile.json';
 
@@ -256,9 +257,10 @@ export class ActiveTransports {
       return (
         ActiveTransports.hasKeys({
           value: leaf,
-          allowed: ['type', 'use', 'token', 'sendTo'],
-          required: ['token', 'sendTo'],
+          allowed: ['type', 'use', 'token', 'sendTo', 'serverKey'],
+          required: ['token', 'sendTo', 'serverKey'],
         }) &&
+        ServerKey.isValid({ value: leaf['serverKey'] }) &&
         ActiveTransports.isSecretRef({ value: leaf['token'] }) &&
         ActiveTransports.isSendTo({ value: leaf['sendTo'], host: entry.host })
       );

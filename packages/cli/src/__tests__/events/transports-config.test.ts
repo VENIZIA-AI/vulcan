@@ -33,7 +33,6 @@ const EXAMPLE = [
     host: 'edge1.example.com',
     port: 9500,
     family: 'ip4',
-    serverKey: KEY,
   },
   { name: 'edge-udp-2', type: 'udp', use: false },
 ];
@@ -141,7 +140,6 @@ describe('events.transports', () => {
           host: 'h.example.com',
           port: 9,
           family: 'ip4',
-          serverKey: KEY,
         },
       ]).success,
     ).toBe(true);
@@ -158,7 +156,7 @@ describe('events.transports', () => {
     expect(parse(nine.slice(0, 8)).success).toBe(true);
   });
 
-  test('a url is https with no credentials; a pin is 64 lowercase hex; a server key is 32 bytes of base64', () => {
+  test('a url is https with no credentials; a pin is 64 lowercase hex', () => {
     const http = (url: string, tls?: unknown) => [{ name: 'a', type: 'http', use: true, url, tls }];
 
     expect(parse(http('http://a.example.com/x')).success).toBe(false);
@@ -167,19 +165,21 @@ describe('events.transports', () => {
     expect(parse(http('https://a.example.com/x', { ca: { file: '../ca.pem' } })).success).toBe(
       false,
     );
-    expect(
-      parse([
-        {
-          name: 'u',
-          type: 'udp',
-          use: true,
-          host: 'h.example.com',
-          port: 9,
-          family: 'ip4',
-          serverKey: 'AAAA',
-        },
-      ]).success,
-    ).toBe(false);
+  });
+
+  test('a serverKey in the tracked file is refused, naming where it goes', () => {
+    const entry = {
+      name: 'u',
+      type: 'udp',
+      use: true,
+      host: 'h.example.com',
+      port: 9,
+      family: 'ip4',
+    };
+
+    expect(parse([entry]).success).toBe(true);
+    expect(parse([{ ...entry, serverKey: KEY }]).success).toBe(false);
+    expect(messages([{ ...entry, serverKey: KEY }])).toContain('.agents/local/profile.json');
   });
 
   test('a host is a name or an address, never a URL', () => {
@@ -202,7 +202,7 @@ describe('events.transports', () => {
 
   test('an IP literal of udp must be of the family the entry names', () => {
     const udp = (host: string, family: string) => [
-      { name: 'u', type: 'udp', use: true, host, port: 9, family, serverKey: KEY },
+      { name: 'u', type: 'udp', use: true, host, port: 9, family },
     ];
 
     expect(parse(udp('::1', 'ip4')).success).toBe(false);

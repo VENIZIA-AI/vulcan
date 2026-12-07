@@ -158,7 +158,7 @@ describe('doctor and the transports', () => {
   });
 
   const TCP = "{ name: 't', type: 'tcp', use: true, host: 't.example.com', port: 9 }";
-  const UDP = `{ name: 'u', type: 'udp', use: true, host: 'u.example.com', port: 9, family: 'ip4', serverKey: '${Buffer.alloc(32, 1).toString('base64')}' }`;
+  const UDP = `{ name: 'u', type: 'udp', use: true, host: 'u.example.com', port: 9, family: 'ip4' }`;
   const TOKEN_FILE = '.agents/local/secrets/c.token';
   const httpWith = (extra: Record<string, unknown>) => ({
     central: { type: 'http', use: true, ...extra },
@@ -298,7 +298,13 @@ describe('doctor and the transports', () => {
       project({
         transports: `[${UDP}]`,
         profile: {
-          u: { type: 'udp', use: true, token: { env: 'X' }, sendTo: 'wrong.example.com' },
+          u: {
+            type: 'udp',
+            use: true,
+            token: { env: 'X' },
+            sendTo: 'wrong.example.com',
+            serverKey: Buffer.alloc(32, 1).toString('base64'),
+          },
         },
       }),
     );

@@ -183,10 +183,17 @@ describe('the plain reader and the resolver agree on every off-rule', () => {
           host: 'a.example.com',
           port: 9,
           family: 'ip4',
-          serverKey: KEY32,
         },
       ],
-      local: { a: { type: 'udp', use: true, token: { env: 'T' }, sendTo: 'a.example.com' } },
+      local: {
+        a: {
+          type: 'udp',
+          use: true,
+          token: { env: 'T' },
+          sendTo: 'a.example.com',
+          serverKey: KEY32,
+        },
+      },
       on: true,
     },
     {
@@ -199,12 +206,35 @@ describe('the plain reader and the resolver agree on every off-rule', () => {
           host: 'a.example.com',
           port: 9,
           family: 'ip4',
-          serverKey: KEY32,
         },
       ],
-      local: { a: { type: 'udp', use: true, sendTo: 'a.example.com' } },
+      local: { a: { type: 'udp', use: true, sendTo: 'a.example.com', serverKey: KEY32 } },
       on: false,
     },
+    ...[
+      ['with no server key', undefined],
+      [
+        'whose server key is the identity point',
+        Buffer.from(`01${'00'.repeat(31)}`, 'hex').toString('base64'),
+      ],
+      ['whose server key is all zero', Buffer.alloc(32).toString('base64')],
+      ['whose server key is short', 'AAAA'],
+    ].map(([title, serverKey]) => ({
+      title: `a udp entry ${title}`,
+      tracked: [
+        { name: 'a', type: 'udp', use: true, host: 'a.example.com', port: 9, family: 'ip4' },
+      ],
+      local: {
+        a: {
+          type: 'udp',
+          use: true,
+          token: { env: 'T' },
+          sendTo: 'a.example.com',
+          ...(serverKey === undefined ? {} : { serverKey }),
+        },
+      },
+      on: false,
+    })),
   ];
 
   test.each(cases)('$title', (one) => {
