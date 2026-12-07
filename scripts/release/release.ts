@@ -15,7 +15,7 @@ import { ReleaseConstants, ReleaseRequest } from './release-args.ts';
 import type { IReleaseArgs } from './release-args.ts';
 import { ReleaseWait } from './release-wait.ts';
 
-const PACKAGE_DIRECTORIES = ['okf', 'atlas', 'cli'];
+const PACKAGE_DIRECTORIES = ['okf', 'atlas', 'cli', 'board'];
 
 const readArgs = (): IReleaseArgs | undefined => {
   try {

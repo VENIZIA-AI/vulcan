@@ -7,7 +7,7 @@
 catalog-check:
 	@bun run devz check catalog --glob package.json --pinned docs/wiki/package.json
 
-# One dispatch of .github/workflows/package-release.yml releases okf, atlas and cli as one train.
+# One dispatch of .github/workflows/package-release.yml releases okf, atlas, cli and board as one train.
 release-plan:
 	@bun scripts/release/release.ts --dry-run $(ARGS)
 

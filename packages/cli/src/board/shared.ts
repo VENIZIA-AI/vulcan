@@ -4,3 +4,4 @@ export * from './common/index.ts';
 export * from '../events/fold/constants.ts';
 export type * from '../events/fold/types.ts';
 export { EventActorNames } from '../events/common/actor-names.ts';
+export { Fallback } from '../common/fallback.ts';

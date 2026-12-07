@@ -7,5 +7,6 @@ export const project = {
     { dir: 'okf', name: '@venizia/vulcan-okf' },
     { dir: 'atlas', name: '@venizia/vulcan-atlas' },
     { dir: 'cli', name: '@venizia/vulcan' },
+    { dir: 'board', name: '@venizia/vulcan-board' },
   ],
 } satisfies VulcanConfig.ProjectType;

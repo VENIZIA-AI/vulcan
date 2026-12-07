@@ -74,6 +74,22 @@ test('the registry of published presets may name the frameworks; the same names 
   expect(result.stderr).not.toContain('official-presets.ts');
 });
 
+test('the board package may import the frameworks; any other mention there, or an import elsewhere, fails', () => {
+  const root = plant({
+    files: {
+      'packages/board/src/a.ts':
+        "import { BaseApplication } from '@venizia/ignis';\n// the IGNIS way\n",
+      'packages/okf/src/b.ts': "import { x } from '@venizia/ignis';\n",
+    },
+  });
+  const result = run({ root });
+
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain('packages/board/src/a.ts:2');
+  expect(result.stderr).not.toContain('packages/board/src/a.ts:1');
+  expect(result.stderr).toContain('packages/okf/src/b.ts:1');
+});
+
 test('what VULCAN ships under base/ names no project either', () => {
   const root = plant({
     files: { 'packages/cli/base/skills/syncing/SKILL.md': '# Syncing\n\nThe ARDOR way.\n' },

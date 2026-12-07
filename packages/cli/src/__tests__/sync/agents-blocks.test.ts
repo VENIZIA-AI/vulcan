@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
@@ -258,6 +258,46 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
         expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`locked`');
       } finally {
         chmodSync(file, 0o644);
+      }
+    });
+
+    // These two hold for any user, root included, where a mode of 000 does not stop a read.
+    test('a SKILL.md whose frontmatter cannot be parsed', async () => {
+      const root = broken({
+        files: {
+          '.agents/skills/garbled/SKILL.md': '---\nname: [garbled\ndescription: : :\n---\n',
+        },
+      });
+
+      await expectRuns({ root });
+      expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`garbled`');
+    });
+
+    test('a SKILL.md that is a link to nothing', async () => {
+      const root = broken({ files: {} });
+
+      mkdirSync(join(root, '.agents/skills/dangling'), { recursive: true });
+      symlinkSync(join(root, 'missing.md'), join(root, '.agents/skills/dangling/SKILL.md'));
+
+      await expectRuns({ root });
+      expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`dangling`');
+    });
+
+    test.skipIf(isRoot)('a skill folder that cannot be listed', async () => {
+      const root = broken({
+        files: {
+          '.agents/skills/closed/SKILL.md': '---\nname: closed\ndescription: Use when x.\n---\n',
+        },
+      });
+      const folder = join(root, '.agents/skills/closed');
+
+      chmodSync(folder, 0o000);
+
+      try {
+        await expectRuns({ root });
+        expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('`closed`');
+      } finally {
+        chmodSync(folder, 0o755);
       }
     });
 

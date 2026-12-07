@@ -1,0 +1,66 @@
+{
+  "name": "@venizia/vulcan-board",
+  "version": "0.5.0-18",
+  "description": "The VULCAN board: the flows of a project from its event log and its pull requests, as one HTML file or a live local page. Run through `vulcan board show` and `vulcan board serve`. Bun-only.",
+  "homepage": "https://github.com/VENIZIA-AI/vulcan/tree/main/packages/board",
+  "bugs": {
+    "url": "https://github.com/VENIZIA-AI/vulcan/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VENIZIA AI Developer",
+    "email": "developer@venizia.ai",
+    "url": "https://venizia.ai"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VENIZIA-AI/vulcan.git",
+    "directory": "packages/board"
+  },
+  "bin": {
+    "vulcan-board": "./dist/cli.js"
+  },
+  "files": [
+    "README.md",
+    "LICENSE.md",
+    "dist",
+    "base",
+    "!**/__tests__",
+    "!**/*.tsbuildinfo"
+  ],
+  "type": "module",
+  "sideEffects": true,
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "force-update": "sh ../../scripts/build/force-update.sh",
+    "prepublishOnly": "make rebuild",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@venizia/ignis": "catalog:",
+    "@venizia/ignis-helpers": "catalog:",
+    "@venizia/vulcan-okf": "workspace:*",
+    "hono": "catalog:",
+    "reflect-metadata": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@venizia/dev-configs": "catalog:",
+    "@venizia/vulcan": "workspace:*",
+    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "preact": "catalog:"
+  },
+  "peerDependencies": {
+    "@venizia/vulcan": "workspace:*"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  }
+}

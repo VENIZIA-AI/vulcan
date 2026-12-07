@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs';
 import { relative } from 'node:path';
+import { BoardDispatch } from '../board/dispatch.ts';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
 import { ProjectKey } from '../events/project-key.ts';
@@ -16,19 +17,33 @@ import { Violations } from './violations.ts';
 
 /** The checks of the settings of the config: the event log, the board, the project key and the shipped layers. */
 export class SettingsChecks {
-  /** `board.serve.autoStart` with `events.hooks.use` off: the session start starts no board then. A note. */
+  /**
+   * `board.serve.autoStart` with `events.hooks.use` off, or with no `@venizia/vulcan-board` the project can run: the
+   * session start starts no board then. A note each.
+   */
   static checkBoardAutoStart(opts: ICheckContext): IViolation[] {
-    return LocalSettings.read({ root: opts.root }).autoStart === true &&
-      !opts.config.events.hooks.use
-      ? [
-          Violations.createViolation({
-            check: DoctorChecks.BOARD_AUTOSTART,
-            file: opts.configFile,
-            message:
-              'board.serve.autoStart is on in .agents/local/profile.json, but board.events.hooks.use is off, so the session start does not start the board: set board.events.hooks to { use: true }',
-          }),
-        ]
-      : [];
+    if (LocalSettings.read({ root: opts.root }).autoStart !== true) {
+      return [];
+    }
+
+    const bin = BoardDispatch.binFor({ cwd: opts.root });
+
+    return [
+      ...(opts.config.events.hooks.use
+        ? []
+        : [
+            'board.serve.autoStart is on in .agents/local/profile.json, but board.events.hooks.use is off, so the session start does not start the board: set board.events.hooks to { use: true }',
+          ]),
+      ...(typeof bin === 'string'
+        ? [`board.serve.autoStart is on in .agents/local/profile.json, but ${bin}`]
+        : []),
+    ].map((message) =>
+      Violations.createViolation({
+        check: DoctorChecks.BOARD_AUTOSTART,
+        file: opts.configFile,
+        message,
+      }),
+    );
   }
 
   /** Lines of the config that repeat what the shipped layers give: how many, and the command that lists them. A note. */

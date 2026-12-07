@@ -34,6 +34,7 @@ export class UpgradeFlags {
   static readonly DIST_TAGS_ENV = EnvVariables.VULCAN_DIST_TAGS;
 }
 
+/** The exit codes of every command: 0 done, 1 failed, 2 could not run as asked. */
 export class ExitCodes {
   static readonly OK = 0;
   static readonly FAILURE = 1;

@@ -29,6 +29,7 @@ One release train: the three packages always share a version.
 | [cli](/packages/cli.md) | `@venizia/vulcan` - the `vulcan` CLI and the shipped base |
 | [okf](/packages/okf.md) | `@venizia/vulcan-okf` - OKF v0.2 check, gen, coverage |
 | [atlas](/packages/atlas.md) | `@venizia/vulcan-atlas` - the MCP knowledge server and the table generators |
+| [board](/packages/board.md) | `@venizia/vulcan-board` - the board, on IGNIS, run by `vulcan board show` and `vulcan board serve` |
 
 ## Architecture
 
@@ -44,6 +45,6 @@ One release train: the three packages always share a version.
 ## Process
 
 - [Development](/process/development.md) - the gates before a change is done
-- [Releasing](/process/releasing.md) - one dispatch releases okf, atlas and cli
+- [Releasing](/process/releasing.md) - one dispatch releases okf, atlas, cli and board
 - [Admission bar](/process/admission-bar.md) - what a new rule, skill or hook must show before it is added
 - [Writing a changelog entry](/process/writing-a-changelog-entry.md) - the parts every entry needs and the template to copy

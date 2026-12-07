@@ -16,6 +16,7 @@ import {
 } from './common/index.ts';
 import type { TAutoStart, TBoardPortState, TBoardStopReply } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
+import { BoardDispatch } from './dispatch.ts';
 
 /** The states `waitFree` stops on before its time is up. */
 const SETTLED = new Set<TBoardPortState>([
@@ -167,6 +168,17 @@ export class BoardAutoStart {
 
     if (probe.state === BoardPortStates.BOARD) {
       return AutoStartOutcomes.RUNNING;
+    }
+
+    // A board this session could not run is said once, before any port is probed again or a board is stopped.
+    const bin = BoardDispatch.binFor({ cwd: opts.root });
+
+    if (typeof bin === 'string') {
+      return BoardAutoStart.report({
+        folder,
+        line: `vulcan: [session-start] no board was started: ${bin}`,
+        outcome: AutoStartOutcomes.FAILED,
+      });
     }
 
     if (probe.state === BoardPortStates.OCCUPIED) {

@@ -5,7 +5,7 @@ import { ThemeTokens } from '../../theme/index.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
 const FOLDERS = [
-  'packages/cli/src/board/ui',
+  'packages/board/src/ui',
   'packages/cli/src/visualize',
   'docs/wiki/site/.vitepress',
 ];
@@ -21,7 +21,7 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
     colours: ['#c48a5a', '#e8930a'],
   },
   {
-    file: 'packages/cli/src/board/ui/components/face.tsx',
+    file: 'packages/board/src/ui/components/face.tsx',
     why: "the colours of the agents' faces",
     colours: [
       '#5bb6e8',
@@ -41,7 +41,7 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
     ],
   },
   {
-    file: 'packages/cli/src/board/ui/shell.html',
+    file: 'packages/board/src/ui/shell.html',
     why: 'shadows, hover greys and the error tints of the page shell',
     colours: [
       '#00000026',
@@ -158,7 +158,7 @@ const files = FOLDERS.flatMap((folder) => walk(folder));
 describe('a consumer of the design tokens hard-codes no colour that is not a token or listed', () => {
   test('the consumers are found', () => {
     expect(files.length).toBeGreaterThan(20);
-    expect(files).toContain('packages/cli/src/board/ui/shell.html');
+    expect(files).toContain('packages/board/src/ui/shell.html');
     expect(files).toContain('packages/cli/src/visualize/theme.ts');
     expect(files).toContain('docs/wiki/site/.vitepress/config.mts');
   });

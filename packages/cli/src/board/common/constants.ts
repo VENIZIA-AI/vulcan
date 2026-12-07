@@ -107,7 +107,8 @@ export class BoardConstants {
   static readonly LOGO_MAX_BYTES = 100 * 1024;
   static readonly MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
   static readonly DEFAULT_OUT = '.agents/local/reports/board.html';
-  static readonly TEMPLATE = 'templates/board.html';
+  /** The page of `@venizia/vulcan-board`, in its `base/` folder. */
+  static readonly TEMPLATE = 'board.html';
   static readonly DATA_MARKER = '<!--BOARD_DATA-->';
   /** Where the page takes the design tokens of the project (a `style` with the custom properties). */
   static readonly TOKENS_MARKER = '<!--BOARD_TOKENS-->';

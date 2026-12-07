@@ -18,10 +18,14 @@
       "@clack/prompts": "1.9.0",
       "@types/bun": "1.4.5",
       "@venizia/dev-configs": "0.5.0-10",
+      "@venizia/ignis": "0.5.0-28",
+      "@venizia/ignis-helpers": "0.5.0-20",
       "eslint": "10.15.0",
+      "hono": "4.13.23",
       "oxlint": "1.95.0",
       "oxlint-tsgolint": "7.0.2009",
       "preact": "11.2.0",
+      "reflect-metadata": "0.2.2",
       "tsc-alias": "1.9.12",
       "typescript": "^6.0.3",
       "winston": "3.19.0",
@@ -36,7 +40,8 @@
   "devDependencies": {
     "@types/bun": "catalog:",
     "@venizia/dev-configs": "catalog:",
-    "@venizia/vulcan": "workspace:*"
+    "@venizia/vulcan": "workspace:*",
+    "@venizia/vulcan-board": "workspace:*"
   },
   "engines": {
     "bun": ">=1.4"

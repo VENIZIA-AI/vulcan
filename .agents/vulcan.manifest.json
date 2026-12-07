@@ -23,6 +23,13 @@
       "path": "packages/cli",
       "aliases": [],
       "retired": false
+    },
+    {
+      "name": "@venizia/vulcan-board",
+      "dir": "board",
+      "path": "packages/board",
+      "aliases": [],
+      "retired": false
     }
   ],
   "presets": [

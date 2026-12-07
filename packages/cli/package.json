@@ -25,7 +25,6 @@
     "LICENSE.md",
     "src",
     "base",
-    "!src/board/ui",
     "!**/__tests__",
     "!**/*.tsbuildinfo"
   ],
@@ -58,8 +57,7 @@
     "@venizia/dev-configs": "catalog:",
     "eslint": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
-    "preact": "catalog:"
+    "oxlint-tsgolint": "catalog:"
   },
   "engines": {
     "bun": ">=1.4"
