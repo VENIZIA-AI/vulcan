@@ -32,6 +32,7 @@ interface ISqlClient {
 export interface ICommandCheck extends IWriteCheck {
   programs: ReadonlySet<string>;
   inert: RegExp | undefined;
+  isWordName: boolean;
 }
 
 /** The rows of `WriteCommandRows`, compiled, and what a database client is given that the line does not show. */
@@ -137,6 +138,7 @@ export class WriteCommands {
       pattern: new RegExp(`${head}${body}`, row.ignoreCase === true ? 'i' : ''),
       programs: new Set(row.programs.map((name) => ShellPrograms.basenameOf({ word: name }))),
       inert: row.inert === undefined ? undefined : new RegExp(row.inert),
+      isWordName: row.isWordName === true,
     };
   }
 
