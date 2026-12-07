@@ -40,6 +40,10 @@ export class TransportLimits {
   static readonly PARENT_DB = 'vulz.db';
   /** The lowest TLS version a shipper speaks: 772 is 0x0304, TLS 1.3. Bun's `fetch` takes the number only. */
   static readonly TLS_MIN_VERSION = 772;
+  /** The longest first frame, the one with the token: a server reads no more before it knows the sender. */
+  static readonly MAX_AUTH_FRAME_BYTES = 4096;
+  /** The longest frame a tcp shipper sends: the server drops a longer one. */
+  static readonly MAX_FRAME_BYTES = 1_048_576;
   /** The longest answer of a server that is read: an ack lists at most the refused events of one batch. */
   static readonly MAX_ANSWER_BYTES = 65_536;
   /** The largest CA or certificate file whose content a halt fingerprint hashes. */
