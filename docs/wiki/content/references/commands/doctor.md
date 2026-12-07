@@ -58,7 +58,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
 | `local` (warning) | The project's tmp folder is too deep for a browser socket path | Set `common.local.tmp` to a short folder and run `vulcan project sync`, or check out at a shorter path |
 | `local` (failure) | `common.local.tmp` still gives a browser socket path over 107 characters | Use a shorter folder name or a shorter checkout path |
-| `board-autostart` (note) | `board.serve.autoStart` of `.agents/local/profile.json` is on and `board.events.hooks.use` is off, so no board is started | Set `board.events.hooks.use` to `true`, or turn `autoStart` off |
+| `board-autostart` (note) | `board.serve.autoStart` of `.agents/local/profile.json` is on, but `board.events.hooks.use` is off or the project has no `@venizia/vulcan-board` at this version, so no board is started | Set `board.events.hooks.use` to `true` and add `@venizia/vulcan-board`, or turn `autoStart` off |
 | `atlas-source` (warning) | The last atlas server run recorded a source problem | Run `vulcan atlas status` for the record; fix the remote or the network, or `vulcan atlas pull` the source |
 | `prepare` (note) | No install script runs `vulcan project sync`, so a fresh clone has no hooks | Add the `prepare` script the note prints (`vulcan project init --preset` writes it for a new project) |
 | `claude-settings` (warning) | Git tracks `.claude/settings.json`, which `sync` writes in every clone | `git rm --cached .claude/settings.json`; sync keeps it out of git from then on |
@@ -453,7 +453,12 @@ Run `git rm --cached .claude/settings.json`.
 
 ### board-autostart
 
-A note: `board.serve.autoStart` is on in `.agents/local/profile.json`, but the session start starts the board only when the event log is on too. Set `board.events.hooks.use` to `true` to get the board, or turn `autoStart` off.
+A note: `board.serve.autoStart` is on in `.agents/local/profile.json`, but the session start cannot start the board. There are two causes, one note each:
+
+- the event log is off: set `board.events.hooks.use` to `true`;
+- the project has no `@venizia/vulcan-board` at the version of `@venizia/vulcan`: run the `bun add` command the note gives.
+
+Or turn `autoStart` off.
 
 ### config-defaults
 

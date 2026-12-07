@@ -12,6 +12,5 @@ export { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 export { EventFlow } from '../events/flow.ts';
 export { EventSettings } from '../events/settings.ts';
 export { BoardStore } from './store.ts';
-export { ProjectTmp } from '../hooks/project-tmp.ts';
 export { ThemeTokens } from '../theme/index.ts';
 export type { IThemeTokens, TThemeMode } from '../theme/index.ts';

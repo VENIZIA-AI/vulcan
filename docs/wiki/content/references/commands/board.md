@@ -22,6 +22,16 @@ board: github: VENIZIA-AI/vulcan 18 pull request(s) since the date (the newest 3
 
 The event log is what the board is made of. GitHub or GitLab is a bonus: a project that has no `gh` or `glab` access gets the same board from its events alone. `--no-github` leaves out whichever host the project uses (the flag keeps its name).
 
+## Install
+
+The board is a package of its own, `@venizia/vulcan-board`, at the same version as `@venizia/vulcan`:
+
+```bash
+bun add -d --exact @venizia/vulcan-board@<the version of @venizia/vulcan>
+```
+
+Without it, `vulcan board show` and `vulcan board serve` exit 2 and print that command.
+
 ## Usage
 
 ```text

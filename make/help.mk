@@ -56,7 +56,7 @@ help:
 	@echo "Release:"
 	@$(HELP_ROW) "catalog-check" "Every catalogued dependency is referenced as catalog:, none unused."
 	@$(HELP_ROW) "release-plan [ARGS=...]" "Print the release dispatch (scripts/release/release.ts --dry-run)."
-	@$(HELP_ROW) "release [ARGS=...]" "Dispatch package-release.yml for the okf/atlas/cli train and watch it."
+	@$(HELP_ROW) "release [ARGS=...]" "Dispatch package-release.yml for the okf/atlas/cli/board train and watch it."
 	@echo ""
 	@echo "Shipped VULCAN targets (node_modules/@venizia/vulcan/base/make/vulcan.mk):"
 	@$(HELP_ROW) "vulcan-sync" "Write CLAUDE.md, .claude/settings.json and the skill links."

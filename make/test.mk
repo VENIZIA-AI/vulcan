@@ -50,7 +50,7 @@ $(TEST_TARGETS): test-%:
 # SMOKE TARGETS
 # Packs a package, installs the tarball alone into an empty project and runs it. Needs a build first.
 # ----------------------------------------------------------------------------
-SMOKE_TARGETS := smoke-atlas smoke-cli
+SMOKE_TARGETS := smoke-atlas smoke-cli smoke-board
 
 .PHONY: $(SMOKE_TARGETS)
 

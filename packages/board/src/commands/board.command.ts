@@ -12,7 +12,6 @@ import {
   EventSettings,
   ExitCodes,
   FlowFoldConstants,
-  ProjectTmp,
   ProviderTypes,
   TextValue,
   ThemeTokens,
@@ -254,7 +253,7 @@ export class BoardCommand {
         hostname,
         collect,
         tokens: BoardCommand.tokensOf({ root: opts.root }),
-        openFolder: ProjectTmp.projectOf({ root: opts.root }),
+        openFolder: BoardSettings.tmpOf({ root: opts.root }),
       });
       const { url, fallback, note } = started;
 

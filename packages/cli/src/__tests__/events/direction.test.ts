@@ -113,6 +113,7 @@ describe('the cli stays apart from the board package', () => {
     expect(Object.keys(api)).not.toContain('EventStore');
     expect(Object.keys(api)).not.toContain('StatedLines');
     expect(Object.keys(api)).not.toContain('FlowId');
+    expect(Object.keys(api)).not.toContain('ProjectTmp');
     expect(
       Object.getOwnPropertyNames(api.BoardStore)
         .filter((name) => typeof Reflect.get(api.BoardStore, name) === 'function')

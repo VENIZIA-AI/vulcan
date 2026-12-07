@@ -17,7 +17,7 @@ const BIN = 'vulcan-board';
  */
 export class BoardDispatch {
   static async run(opts: ICommandContext): Promise<number> {
-    const bin = BoardDispatch.binOf({ cwd: opts.cwd });
+    const bin = BoardDispatch.binOf({ from: [opts.cwd, import.meta.dir] });
 
     if (typeof bin === 'string') {
       process.stderr.write(`board: ${bin}\n`);
@@ -48,17 +48,17 @@ export class BoardDispatch {
   }
 
   /**
-   * The board's entry, or why it cannot run: not installed, another version, or not built. It is looked up from the
-   * project first, where the install put it, then beside this cli.
+   * The board's entry, or why it cannot run: not installed, another version, or not built. It is looked up from each
+   * folder of `from` in turn: the project, where the install put it, then beside this cli.
    */
-  static binOf(opts: { cwd: string }): { path: string } | string {
+  static binOf(opts: { from: string[] }): { path: string } | string {
     const install = `run bun add -d --exact ${PACKAGE}@${VULCAN_VERSION}`;
     const resolveFrom = (directory: string): string | undefined =>
       Fallback.of({
         read: () => Bun.resolveSync(`${PACKAGE}/package.json`, directory),
         orElse: undefined,
       });
-    const manifestPath = resolveFrom(opts.cwd) ?? resolveFrom(import.meta.dir);
+    const manifestPath = opts.from.map(resolveFrom).find((path) => path !== undefined);
 
     if (manifestPath === undefined) {
       return `${PACKAGE} is not installed: ${install}`;

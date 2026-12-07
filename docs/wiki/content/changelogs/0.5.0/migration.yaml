@@ -463,3 +463,15 @@ skills-vulz-prefix:
     steps:
       - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`: it takes back the `vulz-*` links and links the old names. Delete the block between `<!-- vulcan:skills:start` and `<!-- vulcan:skills:end -->` from `AGENTS.md` by hand: the earlier sync does not know it.'
   data: 'None.'
+board-package:
+  symbols:
+    - '@venizia/vulcan'
+    - '@venizia/vulcan-board'
+  upgrade:
+    steps:
+      - 'If you use `vulcan board show` or `vulcan board serve`, add the board at the version of `@venizia/vulcan`: `bun add -d --exact @venizia/vulcan-board@<that version>`. Upgrade both together from now on.'
+      - 'A script that runs `node_modules/@venizia/vulcan/src/board/...` or reads `node_modules/@venizia/vulcan/base/templates/board.html` reads `@venizia/vulcan-board` instead: the page is `node_modules/@venizia/vulcan-board/base/board.html`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and remove `@venizia/vulcan-board`: the earlier cli has the board inside.'
+  data: 'Nothing is rewritten. The board reads `.agents/local/vulz.db` as it is and never migrates it; any other `vulcan` command that writes the log brings it up.'
