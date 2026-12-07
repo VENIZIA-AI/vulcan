@@ -50,6 +50,8 @@ export class DoctorChecks {
   static readonly EVENTS_SIZE = 'events-size';
   /** The event database cannot be used: a newer vulcan wrote it, or it is not SQLite, or it fails its own check. */
   static readonly EVENTS_STORE = 'events-store';
+  /** The event log's transports: a profile entry that does not match its tracked entry, a parent path that cannot work, a secret file that is not safe; an error, a warning or a note by case. */
+  static readonly TRANSPORTS = 'transports';
   /** The event log is on but project.key is unset, so no flow can be created; a warning. */
   static readonly PROJECT_KEY = 'project-key';
   /** An atlas source the last server run could not build, or has been building for over ten minutes; a warning. */

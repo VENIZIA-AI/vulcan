@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { RemovedKeySchema } from '../../common/schema.ts';
 import { EventRetention } from '../../../events/retention.ts';
 import { EventConstants } from '../../../events/common/constants.ts';
+import { TransportsSchema } from './transports.ts';
 
 export const EVENTS_SECTION = {
   /**
@@ -51,6 +52,11 @@ export const EVENTS_SECTION = {
        * Default `{ use: false }`.
        */
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
+      /**
+       * Where the event log is shipped, one named entry per destination: another project's database (`parent`), `http`, `tcp` or `udp`.
+       * An entry ships only when this machine's profile agrees by name and type; default `[]`.
+       */
+      transports: TransportsSchema,
     })
-    .default({ hooks: { use: false }, postCommit: { use: false } }),
+    .default({ hooks: { use: false }, postCommit: { use: false }, transports: [] }),
 };

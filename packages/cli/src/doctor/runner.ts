@@ -8,6 +8,7 @@ import { WorkspaceChecks } from './workspace-checks.ts';
 import { LocalChecks } from './local-checks.ts';
 import { SettingsChecks } from './settings-checks.ts';
 import { OwnerChecks } from './owner-checks.ts';
+import { TransportChecks } from './transport-checks.ts';
 import { McpChecks } from './mcp-checks.ts';
 import { ConfigModulesCheck, ConfigOrderCheck } from './config-order.ts';
 import { FileLayoutCheck } from './file-layout.ts';
@@ -56,6 +57,7 @@ export class DoctorRunner {
       ...WorkspaceChecks.checkApps(context),
       ...LocalChecks.checkTmpFolder(context),
       ...SettingsChecks.checkEventsStore(context),
+      ...TransportChecks.checkErrors(context),
     ];
   }
 
@@ -134,6 +136,7 @@ export class DoctorRunner {
       ...CloneChecks.checkAtlasBlock(context),
       ...OwnerChecks.checkAcknowledgedValues(context),
       ...OwnerChecks.checkOwnerReplySwitch({ env: opts.env ?? process.env }),
+      ...TransportChecks.checkNotes(context),
     ];
   }
 
@@ -165,6 +168,7 @@ export class DoctorRunner {
       ...LocalChecks.checkStaleLocal(context),
       ...LocalChecks.checkUnknownLocal(context),
       ...OwnerChecks.checkPrivateValues(context),
+      ...TransportChecks.checkWarnings(context),
     ];
   }
 }

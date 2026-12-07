@@ -17,6 +17,9 @@ export class ProfileKeys {
   /** `board` keys that belong to the profile as they are (`serve`) or to the new shape (`page`, `events`): never moved, never left. */
   private static readonly BOARD_KEYS: readonly string[] = ['agents', 'serve', 'page', 'events'];
 
+  /** One entry of `board.events.transports` stays whole: two entries of a name are never mixed key by key. */
+  private static readonly TRANSPORT_LEAF = /^board\.events\.transports\.[^.]+$/;
+
   private static put(opts: {
     into: Record<string, unknown>;
     path: string[];
@@ -135,11 +138,12 @@ export class ProfileKeys {
     value: unknown;
     kept: string[];
   } {
-    // The roster of the board replaces whole, as it does over the committed config: two rosters are not mixed.
+    // The roster of the board replaces whole, as it does over the committed config: two rosters are not mixed; a transport entry likewise.
     if (
       RecordValue.isRecord(opts.incoming) &&
       RecordValue.isRecord(opts.own) &&
-      opts.path !== 'board.page.agents'
+      opts.path !== 'board.page.agents' &&
+      !ProfileKeys.TRANSPORT_LEAF.test(opts.path)
     ) {
       const value: Record<string, unknown> = { ...opts.incoming };
       const kept: string[] = [];

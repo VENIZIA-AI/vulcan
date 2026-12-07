@@ -23,7 +23,8 @@ const run = (opts: { root: string; args: string[]; env?: Record<string, string> 
   runCli({
     args: opts.args,
     cwd: opts.root,
-    env: { ...hermeticEnv(), VULCAN_ACTOR: ACTOR, ...opts.env },
+    // The runner's own session id would be found in the log and pick the flow: a test names its session or has none.
+    env: { ...hermeticEnv(), VULCAN_ACTOR: ACTOR, CLAUDE_CODE_SESSION_ID: '', ...opts.env },
   });
 const open = (root: string, title: string, env: Record<string, string> = {}): string =>
   run({
