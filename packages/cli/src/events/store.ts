@@ -1,7 +1,6 @@
-import { Database } from 'bun:sqlite';
+import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { Fallback } from '../common/fallback.ts';
 import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
 import { AliasStore } from './alias-store.ts';
@@ -19,6 +18,8 @@ export interface IEventStoreOptions {
   readonly?: true;
   /** A hook: the short busy timeout, and no checkpoint inside the connection. */
   hook?: true;
+  /** Never wait for a lock another process holds: the open throws at once. */
+  noWait?: true;
 }
 
 /** A row as retention sees it. */
@@ -111,11 +112,27 @@ export class EventStore implements Disposable {
     }
 
     if (version < EventStoreConstants.VERSION) {
-      // Read-only or locked: the older tables are still all there, migrations only add.
-      Fallback.of({ read: () => EventStore.open({ root: opts.root }).close(), orElse: undefined });
+      EventStore.bringUp(opts);
     }
 
     return store;
+  }
+
+  /**
+   * Migrates for a reader without waiting: a hook reads several times and is killed after 5 s, and the next writer migrates.
+   * Read-only or locked: a reader uses only tables and columns that every older schema has.
+   */
+  private static bringUp(opts: { root: string }): void {
+    try {
+      EventStore.open({ root: opts.root, noWait: true }).close();
+    } catch (error) {
+      const isUnwritable =
+        error instanceof SQLiteError && /^SQLITE_(BUSY|READONLY|CANTOPEN)/.test(error.code ?? '');
+
+      if (!isUnwritable) {
+        throw error;
+      }
+    }
   }
 
   /**
@@ -160,10 +177,11 @@ export class EventStore implements Disposable {
     const db = opts.readonly === true ? new Database(file, { readonly: true }) : new Database(file);
 
     try {
-      const timeout =
+      const wait =
         opts.hook === true
           ? EventStoreConstants.HOOK_BUSY_TIMEOUT_MS
           : EventStoreConstants.BUSY_TIMEOUT_MS;
+      const timeout = opts.noWait === true ? 0 : wait;
 
       db.run(`PRAGMA busy_timeout = ${timeout}`);
 

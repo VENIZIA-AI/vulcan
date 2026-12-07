@@ -190,6 +190,9 @@ describe('a reader and a database of an older schema', () => {
 
     const old = new Database(file);
 
+    // A real vulz.db is always in WAL mode.
+    old.run('PRAGMA journal_mode = WAL');
+
     for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 5)) {
       old.run(sql);
     }
@@ -223,23 +226,48 @@ describe('a reader and a database of an older schema', () => {
     db.close();
   });
 
-  test('a file that cannot be written is read as it is, not as empty', () => {
+  test('a locked file is read as it is at once, three times as the stop hook does', () => {
     const root = versionFive();
-    const file = EventStore.fileOf({ root });
+    const writer = raw({ root });
 
-    chmodSync(file, 0o444);
-    chmodSync(dirname(file), 0o555);
+    writer.run('BEGIN IMMEDIATE');
 
     try {
-      expect(EventStore.readAll({ root }).events.map((event) => event.type)).toContain('flow');
+      for (let read = 0; read < 3; read++) {
+        const from = Date.now();
 
-      const db = new Database(file, { readonly: true });
+        expect(EventStore.readAll({ root }).events.length).toBeGreaterThan(0);
+        expect(Date.now() - from).toBeLessThan(250);
+      }
 
-      expect(version({ db })).not.toBe(EventStoreConstants.VERSION);
-      db.close();
+      expect(version({ db: writer })).not.toBe(EventStoreConstants.VERSION);
     } finally {
-      chmodSync(dirname(file), 0o755);
-      chmodSync(file, 0o644);
+      writer.run('ROLLBACK');
+      writer.close();
     }
   });
+
+  // Root writes a read-only file, so there is nothing to prove there.
+  test.skipIf(process.getuid === undefined || process.getuid() === 0)(
+    'a file that cannot be written is read as it is, not as empty',
+    () => {
+      const root = versionFive();
+      const file = EventStore.fileOf({ root });
+
+      chmodSync(file, 0o444);
+      chmodSync(dirname(file), 0o555);
+
+      try {
+        expect(EventStore.readAll({ root }).events.map((event) => event.type)).toContain('flow');
+
+        const db = new Database(file, { readonly: true });
+
+        expect(version({ db })).not.toBe(EventStoreConstants.VERSION);
+        db.close();
+      } finally {
+        chmodSync(dirname(file), 0o755);
+        chmodSync(file, 0o644);
+      }
+    },
+  );
 });
