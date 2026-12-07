@@ -31,6 +31,8 @@ export const MACHINE_KEYS = {
           dir: RemovedKeySchema.of({
             message: `gone: ${EventConstants.DIR_GONE}; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on`,
           }),
+          /** This machine's side of the config's transports, a map keyed by their names; each entry is checked against the tracked entry of its name when the two are joined, so one bad entry drops only itself. */
+          transports: z.record(z.string(), z.unknown()).optional(),
         })
         .optional(),
       /** `serve.autoStart` starts the board at session start on this machine; personal, so a teammate's commit cannot start a listener here. */

@@ -134,6 +134,15 @@ export class EventStoreConstants {
        ts TEXT NOT NULL) STRICT;
      CREATE TABLE session_mark (folder TEXT NOT NULL, actor TEXT NOT NULL, at_ms INTEGER NOT NULL,
        PRIMARY KEY (folder, actor)) STRICT;`,
+    // M5: named transports. A transport is a name; the rule for a name lives in the config schema, so the cursor drops its CHECK on the four old words.
+    // The rows stay as they are: no released version carries a vulz.db, so only a development database holds any.
+    `CREATE TABLE ship_cursor_new (transport TEXT PRIMARY KEY, destination TEXT NOT NULL,
+       acked_seq INTEGER NOT NULL DEFAULT 0 CHECK (acked_seq >= 0), tries INTEGER NOT NULL DEFAULT 0, next_try_ms INTEGER,
+       last_error TEXT, halted_fingerprint TEXT, bound_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+     INSERT INTO ship_cursor_new (transport, destination, acked_seq, tries, next_try_ms, last_error, halted_fingerprint, bound_ms, updated_ms)
+       SELECT transport, destination, acked_seq, tries, next_try_ms, last_error, halted_fingerprint, bound_ms, updated_ms FROM ship_cursor;
+     DROP TABLE ship_cursor;
+     ALTER TABLE ship_cursor_new RENAME TO ship_cursor;`,
   ];
 
   static readonly VERSION =

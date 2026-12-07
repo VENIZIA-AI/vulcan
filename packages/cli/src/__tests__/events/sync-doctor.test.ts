@@ -57,6 +57,7 @@ describe('events in the config', () => {
     expect(VulcanConfigSchema.parse({}).events).toEqual({
       hooks: { use: false },
       postCommit: { use: false },
+      transports: [],
     });
   });
 

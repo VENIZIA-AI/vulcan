@@ -52,6 +52,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 | `format` (warning) | Root `bunfig.toml` has `[fmt]` with `flavor = "oxfmt"`; no `package.json` defines `fmt`; no oxfmt config is left | Add the section, rename the script, delete the config or the copy |
 | `commit-hook` (warning) | A commit check is on and this clone's `commit-msg` hook is missing, stale or skips the check; or `board.events.postCommit.use` is on and the `post-commit` hook is | Run `bun node_modules/.bin/vulcan project sync`; for your own hook, add the line the warning shows |
 | `events-size` (warning) | The event database holds more than twice `board.events.maxSize`, or its `-wal` log file is very large | Run `vulcan project clean --events --yes`, raise `maxSize`, or find the process that holds the database open |
+| `transports` (error, warning or note) | The profile entry of a transport has another `type` than the config's (error), a parent path that is not a `vulz.db` or reaches a file twice (error), a secret pinned to another host than the entry's (error); a profile name with no config entry or a secret file that is missing, a link or open to others (warning); a config entry with no profile entry (note) | Make the profile entry match the config entry by name and type, or turn it off; `chmod 600` the secret file |
 | `events-store` | `.agents/local/vulz.db` is not SQLite, fails its own check, or was written by a newer VULCAN | Damaged: close the sessions, move `vulz.db`, `vulz.db-wal` and `vulz.db-shm` aside together. Newer: upgrade `@venizia/vulcan` |
 | `profile` (warning) | `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git | Fix or delete the file and run the profile form again; ignore `.agents/local/` or untrack the file |
 | `guards` (note) | Notes list each `guard.writes.commands` pattern and `guard.git.askPush` | Change the list in the config |
@@ -364,6 +365,14 @@ A warning, not a violation: a hook belongs to one clone, and a fresh CI checkout
 | `this project's commit check is not installed: ...` | The repository's one `commit-msg` hook was written by another project of it; `sync` does not touch it | Let that project own it, or remove the hook and run `vulcan project sync` here |
 
 The last message reads `this project's commit check is not installed: the hook belongs to ...`; the other project is the top level or a folder below it.
+
+### transports
+
+The `board.events.transports` list of the config is joined with the same names in `.agents/local/profile.json`; an entry ships only when both say `use: true` and the same `type`. An error: the profile entry has another `type` (it stays off, so a token is never sent to a destination of another kind), a parent path does not end in `vulz.db`, is this project's own database or reaches the same file as an earlier entry, or a secret is pinned (`sendTo`) to another host than the entry points to. A warning: a profile name with no config entry (a typo), or a secret file that is missing, is not a regular file, sits outside `.agents/local/secrets/` or is readable by other users. A note: a config entry with no profile entry, which is the normal state of a fresh clone and of CI.
+
+```text
+  [transports] transports.central: the profile entry has type "tcp" but the config says "http": it is off, so nothing is sent to a destination of another kind
+```
 
 ### events-size
 

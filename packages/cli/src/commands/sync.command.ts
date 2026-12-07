@@ -223,14 +223,12 @@ export class SyncFlow {
     const pin = HooksFolder.hasGuard({ root: opts.cwd, hooksFolder });
 
     if (hooksFolder !== undefined && pin !== HooksGuardStates.YES) {
-      const why =
+      const text =
         pin === HooksGuardStates.NO
-          ? `${hooksFolder} has no base/hooks/guard.ts`
-          : `${hooksFolder} is not installed`;
+          ? `${hooksFolder} is pinned to an older release with no base/hooks/guard.ts; the three guard entries of that release are used. Pin a release that has guard.ts, then run sync`
+          : `${hooksFolder} is not installed; the three guard entries of the earlier release are written (they deny every call bar a repair line until bun install). Run bun install, then sync`;
 
-      process.stderr.write(
-        `  ${'warning'.padEnd(width)} guards: ${why}; the three guard entries of the earlier release are written (they deny every call bar a repair line until bun install). Pin a release that has guard.ts, then run sync\n`,
-      );
+      process.stderr.write(`  ${'warning'.padEnd(width)} guards: ${text}\n`);
     }
 
     for (const { agent, note } of AgentFiles.agentNotes({ agents: resolved.agents })) {

@@ -301,10 +301,71 @@ describe('EventStore', () => {
     expect(pragma('journal_mode')).toBe('wal');
     expect(pragma('auto_vacuum')).toBe(2);
     expect(pragma('user_version')).toBe(EventStoreConstants.VERSION);
-    expect(EventStoreConstants.VERSION).toBe(4);
+    expect(EventStoreConstants.VERSION).toBe(5);
     expect(meta.map((row) => row.key)).toEqual(['fingerprint_key', 'origin']);
     expect(meta[0].value).toMatch(/^[0-9a-f]{64}$/);
     expect(meta[1].value).toMatch(/^[0-9a-f]{16}$/);
+    db.close();
+  });
+
+  test('M5: a version 4 database keeps its cursors, and a cursor may then carry any name', () => {
+    const root = rootOf();
+    const file = EventStore.fileOf({ root });
+
+    mkdirSync(dirname(file), { recursive: true });
+
+    const old = new Database(file);
+
+    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 4)) {
+      old.run(sql);
+    }
+
+    old.run(
+      `PRAGMA user_version = ${EventStoreConstants.MAJOR * EventStoreConstants.MAJOR_STEP + 4}`,
+    );
+    old
+      .prepare(
+        "INSERT INTO ship_cursor (transport, destination, acked_seq, tries, last_error, bound_ms, updated_ms) VALUES ('parent', '/p/vulz.db', 7, 2, 'down', 1, 2), ('http', 'https://x', 3, 0, NULL, 1, 2)",
+      )
+      .run();
+    old.close();
+
+    withStore({ root, run: (store) => store.append({ project: KEY, events: [] }) });
+
+    const db = raw({ root });
+    const rows = db
+      .query<Record<string, unknown>, []>(
+        'SELECT transport, destination, acked_seq AS ackedSeq, tries, last_error AS lastError FROM ship_cursor ORDER BY transport',
+      )
+      .all();
+
+    expect(Object.values(db.query('PRAGMA user_version').get() ?? {})).toEqual([
+      EventStoreConstants.VERSION,
+    ]);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        transport: 'http',
+        destination: 'https://x',
+        ackedSeq: 3,
+        tries: 0,
+      }),
+      expect.objectContaining({
+        transport: 'parent',
+        destination: '/p/vulz.db',
+        ackedSeq: 7,
+        tries: 2,
+        lastError: 'down',
+      }),
+    ]);
+
+    db.run(
+      "INSERT INTO ship_cursor (transport, destination, bound_ms, updated_ms) VALUES ('team-db', 'd', 0, 0)",
+    );
+    expect(() =>
+      db.run(
+        "INSERT INTO ship_cursor (transport, destination, acked_seq, bound_ms, updated_ms) VALUES ('x', 'd', -1, 0, 0)",
+      ),
+    ).toThrow();
     db.close();
   });
 

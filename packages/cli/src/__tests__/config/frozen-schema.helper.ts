@@ -25,6 +25,7 @@ import { ProjectTheme } from '../../visualize/theme.ts';
 import { BoardLogo } from '../../board/logo.ts';
 import { BoardAgentsSchema } from '../../board/schema.ts';
 import { EventRetention } from '../../events/retention.ts';
+import { TransportsSchema } from '../../config/sections/events/transports.ts';
 import {
   CodingAgents,
   ConfigConstants,
@@ -652,8 +653,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       }),
       maxAgeDays: z.number().int().min(1).optional(),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
+      transports: TransportsSchema,
     })
-    .default({ hooks: { use: false }, postCommit: { use: false } }),
+    .default({ hooks: { use: false }, postCommit: { use: false }, transports: [] }),
   local: z
     .strictObject({
       autoClean: z.boolean().default(true),

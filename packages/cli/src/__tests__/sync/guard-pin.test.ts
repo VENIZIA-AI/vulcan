@@ -134,7 +134,9 @@ describe('the pin of the guards: the wiring depends on the pin alone', () => {
     const after = readFileSync(join(root, SETTINGS), 'utf8');
 
     expect(first.code).toBe(0);
-    expect(first.stderr).toContain(`guards: ${FOLDER} has no base/hooks/guard.ts`);
+    expect(first.stderr).toContain(
+      `guards: ${FOLDER} is pinned to an older release with no base/hooks/guard.ts; the three guard entries of that release are used`,
+    );
     expect(guardsOf({ root }).map((entry) => entry.hooks[0]?.command)).toEqual(
       OLD_ENTRIES({ hooksFolder: FOLDER }).map((entry) => entry.hooks[0]?.command),
     );

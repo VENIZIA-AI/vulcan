@@ -89,11 +89,7 @@ export class EventRows {
   }
 
   /** Records that a transport (one cursor each) has acknowledged every row up to `seq`: retention never goes past the lowest of these. */
-  static acknowledge(opts: {
-    root: string;
-    seq: number;
-    transport?: 'parent' | 'http' | 'tcp' | 'udp';
-  }): void {
+  static acknowledge(opts: { root: string; seq: number; transport?: string }): void {
     EventStore.open({ root: opts.root }).close();
 
     const db = new Database(EventStore.fileOf({ root: opts.root }));
