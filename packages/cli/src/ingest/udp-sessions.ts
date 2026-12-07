@@ -1,0 +1,213 @@
+import { IngestUdpLimits } from './constants.ts';
+import type { IUdpHello } from './types.ts';
+
+interface IPending<TValue> {
+  key: string;
+  pair: string;
+  reply: Buffer;
+  value: TValue;
+  expires: number;
+  /** The refusal of its token, said again to every later AUTH. */
+  refusal: number | undefined;
+}
+
+interface IActive<TValue> {
+  value: TValue;
+  tokenId: string;
+  /** The order of authentication, which "oldest" goes by. */
+  order: number;
+  seen: number;
+}
+
+/**
+ * The sessions of a udp server: those whose handshake was answered, and those a token authenticated. Both are bounded, and a
+ * session belongs to the one process that keeps this table, with its counters.
+ */
+export class UdpSessionTable<TValue> {
+  /** By session id, oldest first: every entry lives as long, so the order of adding is the order of expiry. */
+  private readonly pending = new Map<string, IPending<TValue>>();
+  /** The session id of each pending HELLO. */
+  private readonly hellos = new Map<string, string>();
+  private readonly pairs = new Map<string, number>();
+  /** By session id, the one heard from longest ago first. */
+  private readonly active = new Map<string, IActive<TValue>>();
+  private authenticated = 0;
+
+  /** The REPLY a HELLO got before, while its handshake is pending. */
+  replyTo(opts: { hello: IUdpHello; now: number }): Buffer | undefined {
+    this.expire(opts);
+
+    const sessionId = this.hellos.get(UdpSessionTable.keyOf(opts.hello));
+
+    return sessionId === undefined ? undefined : this.pending.get(sessionId)?.reply;
+  }
+
+  /** Whether this source and client random hold all the entries they may. */
+  isCrowded(opts: { hello: IUdpHello; now: number }): boolean {
+    this.expire(opts);
+
+    return (
+      (this.pairs.get(UdpSessionTable.pairOf(opts.hello)) ?? 0) >= IngestUdpLimits.PENDING_PER_HELLO
+    );
+  }
+
+  add(opts: {
+    hello: IUdpHello;
+    sessionId: Buffer;
+    reply: Buffer;
+    value: TValue;
+    now: number;
+  }): void {
+    this.expire(opts);
+
+    const [oldest] = this.pending.keys();
+
+    // A flood of handshakes cannot keep a real one out: the oldest gives way.
+    if (this.pending.size >= IngestUdpLimits.PENDING_MAX && oldest !== undefined) {
+      this.forget({ sessionId: oldest });
+    }
+
+    const sessionId = opts.sessionId.toString('hex');
+    const key = UdpSessionTable.keyOf(opts.hello);
+    const pair = UdpSessionTable.pairOf(opts.hello);
+
+    this.pending.set(sessionId, {
+      key,
+      pair,
+      reply: opts.reply,
+      value: opts.value,
+      expires: opts.now + IngestUdpLimits.PENDING_MS,
+      refusal: undefined,
+    });
+    this.hellos.set(key, sessionId);
+    this.pairs.set(pair, (this.pairs.get(pair) ?? 0) + 1);
+  }
+
+  /** The session a DATA datagram names; finding an authenticated one keeps it from going idle. */
+  find(opts: { sessionId: Buffer; now: number }): { value: TValue; isActive: boolean } | undefined {
+    this.expire(opts);
+
+    const sessionId = opts.sessionId.toString('hex');
+    const active = this.active.get(sessionId);
+
+    if (active !== undefined) {
+      active.seen = opts.now;
+      this.active.delete(sessionId);
+      this.active.set(sessionId, active);
+
+      return { value: active.value, isActive: true };
+    }
+
+    const pending = this.pending.get(sessionId);
+
+    return pending === undefined ? undefined : { value: pending.value, isActive: false };
+  }
+
+  /**
+   * What the AUTH of a session is answered: 200, 401 for no `tokenId`, 429 for a full table; `undefined` for a session
+   * that is not here. A refusal stays while the handshake is pending. A token at its cap loses its own oldest session.
+   */
+  authenticate(opts: {
+    sessionId: Buffer;
+    tokenId: string | undefined;
+    now: number;
+  }): 200 | 401 | 429 | undefined {
+    const found = this.find(opts);
+
+    if (found === undefined) {
+      return undefined;
+    }
+
+    if (found.isActive) {
+      return 200;
+    }
+
+    const sessionId = opts.sessionId.toString('hex');
+    const pending = this.pending.get(sessionId);
+
+    if (pending === undefined) {
+      return undefined;
+    }
+
+    if (pending.refusal === 401 || opts.tokenId === undefined) {
+      pending.refusal = 401;
+
+      return 401;
+    }
+
+    if (pending.refusal === 429) {
+      return 429;
+    }
+
+    const own = [...this.active]
+      .filter(([, one]) => one.tokenId === opts.tokenId)
+      .toSorted(([, left], [, right]) => left.order - right.order);
+    const [first] = own;
+
+    if (own.length >= IngestUdpLimits.SESSIONS_PER_TOKEN && first !== undefined) {
+      this.active.delete(first[0]);
+    }
+
+    if (this.active.size >= IngestUdpLimits.SESSIONS_MAX) {
+      pending.refusal = 429;
+
+      return 429;
+    }
+
+    this.authenticated += 1;
+    this.active.set(sessionId, {
+      value: pending.value,
+      tokenId: opts.tokenId,
+      order: this.authenticated,
+      seen: opts.now,
+    });
+    this.forget({ sessionId });
+
+    return 200;
+  }
+
+  private expire(opts: { now: number }): void {
+    for (const [sessionId, one] of this.pending) {
+      if (one.expires > opts.now) {
+        break;
+      }
+
+      this.forget({ sessionId });
+    }
+
+    for (const [sessionId, one] of this.active) {
+      if (opts.now - one.seen < IngestUdpLimits.SESSION_IDLE_MS) {
+        break;
+      }
+
+      this.active.delete(sessionId);
+    }
+  }
+
+  private forget(opts: { sessionId: string }): void {
+    const one = this.pending.get(opts.sessionId);
+
+    if (one === undefined) {
+      return;
+    }
+
+    const left = (this.pairs.get(one.pair) ?? 1) - 1;
+
+    this.pending.delete(opts.sessionId);
+    this.hellos.delete(one.key);
+
+    if (left > 0) {
+      this.pairs.set(one.pair, left);
+    } else {
+      this.pairs.delete(one.pair);
+    }
+  }
+
+  private static pairOf(hello: IUdpHello): string {
+    return `${hello.address.toString('hex')} ${hello.port} ${hello.random.toString('hex')}`;
+  }
+
+  private static keyOf(hello: IUdpHello): string {
+    return `${UdpSessionTable.pairOf(hello)} ${hello.ephemeral.toString('hex')}`;
+  }
+}

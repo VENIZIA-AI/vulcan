@@ -274,6 +274,20 @@ describe('what the reviews of #1388 found', () => {
   });
 });
 
+describe('the test server runs the real session table', () => {
+  // A session its token authenticated outlives the 5 s a handshake may stay pending.
+  test('one session carries a send after a pause', async () => {
+    const { peer, sender } = await start();
+
+    await sender.send({ rows: rows(1, 3) });
+    await Bun.sleep(5200);
+
+    const result = await sender.send({ rows: rows(4, 3) });
+    expect(result.status).toBe(ShipStatuses.SENT);
+    expect(peer.handshakes).toBe(1);
+  }, 30_000);
+});
+
 describe('what the socket and the window let in', () => {
   // The false cookie is answered too, and the retransmit reaches the real one.
   test('a false cookie ahead of the real one, whose HELLO is lost, does not stall the send', async () => {

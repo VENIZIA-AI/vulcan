@@ -36,6 +36,7 @@
     "./okf": "./src/okf/index.ts",
     "./board": "./src/board/api.ts",
     "./board/shared": "./src/board/shared.ts",
+    "./ingest": "./src/ingest/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
