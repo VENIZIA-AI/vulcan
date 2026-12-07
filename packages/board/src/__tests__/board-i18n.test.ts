@@ -281,7 +281,8 @@ describe.skipIf(!hasBrowser)(
             'keys',
           ]);
           expect(result.raw).toEqual([]);
-        });
+          // A browser run: under a full parallel suite it takes longer than the default five seconds.
+        }, 30_000);
       }
     }
   },

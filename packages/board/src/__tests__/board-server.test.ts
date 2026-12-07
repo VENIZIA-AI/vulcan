@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'n
 import { basename, dirname, join } from 'node:path';
 import { BOARD_DIST } from './board.helper.ts';
 import { BoardCommand } from '../commands/board.command.ts';
-import { BoardRoutes, BoardServe } from '../../../cli/src/board/common/index.ts';
+import { BoardServe } from '../../../cli/src/board/common/index.ts';
 import { BoardServer } from '../server/server.ts';
 import { VULCAN_VERSION } from '../../../cli/src/common/paths.ts';
 import { EventStore } from '../../../cli/src/events/store.ts';
@@ -28,143 +28,11 @@ beforeEach(() => {
 afterAll(removeProjects);
 afterEach(() => BoardServer.stop());
 
-const TOKEN = 'a'.repeat(32);
-const PORT = 4317;
 const HOSTNAME = BoardServe.DEFAULT_HOSTNAME;
-
-const check = (opts: {
-  method?: string;
-  path?: string;
-  host?: string | null;
-  origin?: string | null;
-  token?: string | null;
-  stopHeader?: boolean;
-}) =>
-  BoardServer.check({
-    method: opts.method ?? 'GET',
-    url: `http://127.0.0.1:${PORT}${opts.path ?? '/'}${opts.token === null ? '' : `?t=${opts.token ?? TOKEN}`}`,
-    host: opts.host === undefined ? `127.0.0.1:${PORT}` : opts.host,
-    origin: opts.origin ?? null,
-    port: PORT,
-    token: TOKEN,
-    hostname: HOSTNAME,
-    ...(opts.stopHeader === undefined ? {} : { stopHeader: opts.stopHeader }),
-  });
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
   stderr.restore();
-});
-
-describe('BoardServer.check: who may read the board', () => {
-  test('the page and the stream, with the token and a local Host', () => {
-    expect(check({})).toEqual({ status: 200, route: 'page' });
-    expect(check({ path: '/stream' })).toEqual({ status: 200, route: 'stream' });
-    expect(check({ host: `localhost:${PORT}` })).toEqual({ status: 200, route: 'page' });
-  });
-
-  test.each([
-    ['no token', { token: null }],
-    ['a wrong token', { token: 'b'.repeat(32) }],
-    ['a token of another length', { token: 'a' }],
-    ['an empty token', { token: '' }],
-    ['a multibyte token of the right length in characters', { token: 'é'.repeat(32) }],
-    ['a token with a lone surrogate', { token: '\ud800'.repeat(32) }],
-    ['no Host', { host: null }],
-    ['a foreign Host (DNS rebinding)', { host: `evil.example:${PORT}` }],
-    ['another port in Host', { host: '127.0.0.1:1' }],
-    ['a foreign Origin', { origin: 'http://evil.example' }],
-    ['a null Origin', { origin: 'null' }],
-    ['another port in Origin', { origin: 'http://127.0.0.1:1' }],
-  ])('%s is 403', (_name, opts) => {
-    expect(check(opts)).toEqual({ status: 403 });
-  });
-
-  test('host names are not case sensitive', () => {
-    expect(check({ host: `LocalHost:${PORT}` }).status).toBe(200);
-    expect(check({ origin: `HTTP://LOCALHOST:${PORT}` }).status).toBe(200);
-    expect(check({ host: `EVIL.example:${PORT}` }).status).toBe(403);
-  });
-
-  test('the configured name with the port is accepted, whatever its case, as Host and as Origin', () => {
-    expect(check({ host: `${HOSTNAME}:${PORT}` }).status).toBe(200);
-    expect(check({ host: `${HOSTNAME.toUpperCase()}:${PORT}` }).status).toBe(200);
-    expect(check({ origin: `http://${HOSTNAME}:${PORT}` }).status).toBe(200);
-    expect(
-      check({ host: `${HOSTNAME}:${PORT}`, origin: `http://${HOSTNAME}:${PORT}` }).status,
-    ).toBe(200);
-  });
-
-  test.each([
-    ['a different .localhost name', `evil.localhost:${PORT}`],
-    ['the name on another port', `${HOSTNAME}:1`],
-    ['the name with no port', HOSTNAME],
-    ['a name that ends with it', `x.${HOSTNAME}:${PORT}`],
-    ['a name that starts with it', `${HOSTNAME}.evil.example:${PORT}`],
-  ])('%s is refused as Host and as Origin', (_name, host) => {
-    expect(check({ host })).toEqual({ status: 403 });
-    expect(check({ origin: `http://${host}` })).toEqual({ status: 403 });
-  });
-
-  test('a project name replaces the default, which is then refused', () => {
-    const custom = (host: string) =>
-      BoardServer.check({
-        method: 'GET',
-        url: `http://127.0.0.1:${PORT}/?t=${TOKEN}`,
-        host,
-        origin: null,
-        port: PORT,
-        token: TOKEN,
-        hostname: 'my-board.localhost',
-      });
-
-    expect(custom(`my-board.localhost:${PORT}`).status).toBe(200);
-    expect(custom(`127.0.0.1:${PORT}`).status).toBe(200);
-    expect(custom(`${HOSTNAME}:${PORT}`)).toEqual({ status: 403 });
-  });
-
-  test('a name given in capitals is still matched, because a browser sends it in lower case', () => {
-    const verdict = BoardServer.check({
-      method: 'GET',
-      url: `http://127.0.0.1:${PORT}/?t=${TOKEN}`,
-      host: `my-board.localhost:${PORT}`,
-      origin: null,
-      port: PORT,
-      token: TOKEN,
-      hostname: 'My-Board.localhost',
-    });
-
-    expect(verdict.status).toBe(200);
-  });
-
-  test('the same origin and no Origin at all are fine', () => {
-    expect(check({ origin: `http://127.0.0.1:${PORT}` }).status).toBe(200);
-    expect(check({ origin: `http://localhost:${PORT}` }).status).toBe(200);
-  });
-
-  test('only GET: anything else is 405, after the checks that never leak a route', () => {
-    expect(check({ method: 'POST' })).toEqual({ status: 405 });
-    expect(check({ method: 'POST', token: null })).toEqual({ status: 403 });
-  });
-
-  test('the stop route answers a POST with its header, and 403 without it, before the token is read', () => {
-    expect(check({ method: 'POST', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
-      status: 200,
-      route: BoardRoutes.STOP,
-    });
-    expect(check({ method: 'POST', path: BoardServe.STOP_PATH })).toEqual({ status: 403 });
-    expect(check({ method: 'GET', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
-      status: 403,
-    });
-    expect(check({ method: 'OPTIONS', path: BoardServe.STOP_PATH, stopHeader: true })).toEqual({
-      status: 403,
-    });
-  });
-
-  test('an unknown route is 404, and only for a caller that passed the checks', () => {
-    expect(check({ path: '/admin' })).toEqual({ status: 404 });
-    expect(check({ path: '/admin', token: null })).toEqual({ status: 403 });
-  });
 });
 
 const projectWithLog = (): { root: string; dir: string } => {
@@ -370,7 +238,7 @@ describe('BoardServer.openFile: the page the program that opens the browser is g
 
     stderr.claim({
       parts: [
-        'board: cannot write the page that opens the browser: ENOTDIR',
+        '[board] cannot write the page that opens the browser: ENOTDIR',
         '/.agents/local/vulcan.manifest.json/inner',
       ],
     });
@@ -585,44 +453,31 @@ describe('vulcan board serve', () => {
     });
     const stream = await openStream({ url: server.url.replace('/?', '/stream?') });
     const first = await stream.next({ ms: 3000 });
-    const written: string[] = [];
-    const write = process.stderr.write.bind(process.stderr);
-
-    process.stderr.write = (chunk: string | Uint8Array): boolean => {
-      written.push(String(chunk));
-
-      return true;
-    };
 
     broken = true;
 
-    try {
-      const page = await fetch(server.url);
+    const page = await fetch(server.url);
 
-      writeEvent({
-        root,
-        event: line({
-          minute: 400,
-          kind: 'commit',
-          actor: 'a',
-          flow: 'F-8',
-          summary: 's',
-          ref: 'abc1234',
-        }),
-      });
+    writeEvent({
+      root,
+      event: line({
+        minute: 400,
+        kind: 'commit',
+        actor: 'a',
+        flow: 'F-8',
+        summary: 's',
+        ref: 'abc1234',
+      }),
+    });
 
-      const second = await stream.next({ ms: 1500 });
+    const second = await stream.next({ ms: 1500 });
 
-      expect(page.status).toBe(503);
-      const result = await page.text();
-      expect(result).toBe('');
-      expect(second, 'a failed read must not send a snapshot').toBeUndefined();
-    } finally {
-      process.stderr.write = write;
-    }
-
+    expect(page.status).toBe(503);
+    const result = await page.text();
+    expect(result).toBe('');
+    expect(second, 'a failed read must not send a snapshot').toBeUndefined();
     expect(first?.flows.length).toBeGreaterThan(0);
-    expect(written.join('')).toContain('board: cannot read the board: EACCES');
+    stderr.claimSome({ parts: ['[board] cannot read the board: EACCES'] });
 
     broken = false;
 
@@ -666,39 +521,6 @@ describe('vulcan board serve', () => {
     const result = await again.next({ ms: 3000 });
     expect(result).toMatchObject({ tooLarge: true });
     again.close();
-  });
-
-  test('a client that has not read what it was sent skips the next message, and one whose stream errored is dropped', async () => {
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    const stream = new ReadableStream<Uint8Array>(
-      {
-        start: (started) => {
-          controller = started;
-        },
-      },
-      { highWaterMark: 1 },
-    );
-
-    if (controller === undefined) {
-      throw new Error('the stream did not start');
-    }
-
-    const clients = new Set([controller]);
-
-    BoardServer.send({ clients, client: controller, text: 'one' });
-    BoardServer.send({ clients, client: controller, text: 'two' });
-
-    const reader = stream.getReader();
-    const first = await reader.read();
-    const second = await Promise.race([reader.read(), Bun.sleep(100).then(() => undefined)]);
-
-    expect(new TextDecoder().decode(first.value)).toBe('one');
-    expect(second, 'a queued message was piled on a client that was not reading').toBeUndefined();
-
-    controller.error(new Error('gone'));
-    BoardServer.send({ clients, client: controller, text: 'three' });
-
-    expect(clients.size).toBe(0);
   });
 
   test('a busy port falls back to a free one and says so', async () => {

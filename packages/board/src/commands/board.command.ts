@@ -243,6 +243,19 @@ export class BoardCommand {
     // Loaded here: `board show` never starts the server, so it does not load the framework either.
     const { BoardServer } = await import('../server/server.ts');
     let closed: Promise<void>;
+    // Listened for before the address is printed: whoever reads it may signal at once, and an unheard SIGTERM kills
+    // the process with 143. Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through
+    // `vulcan board serve`. A stop request closes the server without a signal: the process ends then too.
+    const signal = Promise.withResolvers<void>();
+    const onSignal = (): void => signal.resolve();
+
+    const unlisten = (): void => {
+      process.off('SIGINT', onSignal);
+      process.off('SIGTERM', onSignal);
+    };
+
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
 
     try {
       const started = await BoardServer.start({
@@ -278,22 +291,15 @@ export class BoardCommand {
         process.stderr.write(`board: could not open it; open ${url} yourself\n`);
       }
     } catch (error) {
+      unlisten();
       process.stderr.write(`board: cannot serve: ${TextValue.messageOf({ error })}\n`);
 
       return ExitCodes.FAILURE;
     }
 
-    // A stop request closes the server without a signal: the process ends then too, or it would live on with no port.
-    const signal = Promise.withResolvers<void>();
-    const onSignal = (): void => signal.resolve();
-
-    // Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through `vulcan board serve`.
-    process.on('SIGINT', onSignal);
-    process.on('SIGTERM', onSignal);
     await Promise.race([signal.promise, closed]);
     await BoardServer.stop();
-    process.off('SIGINT', onSignal);
-    process.off('SIGTERM', onSignal);
+    unlisten();
 
     return ExitCodes.OK;
   }
