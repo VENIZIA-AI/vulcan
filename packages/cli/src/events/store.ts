@@ -319,6 +319,7 @@ export class EventStore implements Disposable {
           const id = `VULZ-${opts.project}-${taken.number}`;
 
           row.run(id, opts.project, taken.number, now);
+          this.db.run(EventStoreConstants.FORGET_REGISTRATION);
 
           return id;
         })
@@ -333,17 +334,23 @@ export class EventStore implements Disposable {
   }
 
   /** A flow with no number yet: see `AliasStore.temp`. */
-  flowTemp(opts: { project: string }): string {
+  flowTemp(opts: { project: string; id?: string }): string {
     return AliasStore.temp({ db: this.db, ...opts });
   }
 
   /** Gives the flow `from` the numbered id `to`: see `AliasStore.alias`. */
-  flowAlias(opts: { project: string; from: string; to: string }): TAliasOutcome {
-    return AliasStore.alias({
-      db: this.db,
-      ...opts,
-      append: (event) => this.append({ project: opts.project, events: [event] }),
-    });
+  flowAlias(opts: {
+    project: string;
+    from: string;
+    to: string;
+    server?: string;
+    transports?: ITransportSet;
+  }): TAliasOutcome {
+    const { transports, ...pair } = opts;
+    const append = (event: IEvent): number =>
+      this.append({ project: pair.project, events: [event], transports });
+
+    return AliasStore.alias({ db: this.db, ...pair, append });
   }
 
   /** The raw lines of the `flow` and `queue` events before `before` (milliseconds), oldest first: all the board needs from before its window. */

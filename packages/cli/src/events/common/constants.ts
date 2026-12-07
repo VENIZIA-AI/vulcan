@@ -106,6 +106,20 @@ export class EventStoreConstants {
   static readonly COUNTER_SEED =
     'INSERT INTO flow_counter (project, next) VALUES (?1, max(?2, (SELECT coalesce(max(num), 0) + 1 FROM flow WHERE project = ?1))) ON CONFLICT (project)';
 
+  /** `meta` key of `<url> <project key>`: the allocating server that holds the numbers given out here. */
+  static readonly REGISTERED_KEY = 'flows_registered_for';
+  /** `meta` key of the lease of a register call, `<pid>.<token> <expiry in ms>`: one runs at a time. */
+  static readonly REGISTERING_KEY = 'flows_registering';
+  /** `meta` key of the numbers a register call under way sends: a number given out locally meanwhile removes it. */
+  static readonly REGISTER_MARK_KEY = 'flows_register_mark';
+  /** Run with every number given out here: a server that allocates does not know it, so it is registered again. */
+  static readonly FORGET_REGISTRATION =
+    "DELETE FROM meta WHERE key IN ('flows_registered_for', 'flows_register_mark')";
+
+  /** `meta` key of the last refusal of the allocating server that was noted, so it is noted once. */
+  static readonly ALLOCATE_NOTED_KEY = 'allocate_noted';
+  /** `meta` key prefix, followed by a temporary id that stays one. */
+  static readonly STUCK_KEY = 'allocate_stuck:';
   /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
@@ -171,6 +185,9 @@ export class EventStoreConstants {
      ALTER TABLE ship_cursor_new RENAME TO ship_cursor;`,
     // M6: the alias lines are few among the events, and every read needs them all.
     `CREATE INDEX event_alias ON event (ts, id) WHERE type = 'flow-alias';`,
+    // M7: who gave a flow its number, and in `registered_to` the JSON list of the server urls that gave or took it.
+    `ALTER TABLE flow ADD COLUMN origin TEXT NOT NULL DEFAULT 'local' CHECK (origin IN ('local', 'server'));
+     ALTER TABLE flow ADD COLUMN registered_to TEXT;`,
   ];
 
   static readonly VERSION =
@@ -378,6 +395,8 @@ export class EventConstants {
   static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-(?:\\d+|T[A-Z2-7]{8})|F-\\d+';
   /** A flow id with its number: not a temporary one, `VULZ-<key>-T<8 of A-Z2-7>`, which a server has not numbered yet. */
   static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-\d+$/;
+  /** The end of an id with a number a flow can have: 1 to 999,999,999, without leading zeros. */
+  static readonly FLOW_BOUNDED = /-[1-9]\d{0,8}$/;
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);
   /** `Flow: <id>` in a message's first line. */

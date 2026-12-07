@@ -106,3 +106,18 @@ export class UdpFamilies extends ConstClass {
   static readonly IP4 = 'ip4';
   static readonly IP6 = 'ip6';
 }
+
+/** The calls to the allocating server. */
+export class AllocatorConstants {
+  /** How long `vulcan flow` waits for a number, and how long one call may take. */
+  static readonly BUDGET_MS = 2000;
+  /** How long a register holds its lease: past it, a register that was killed no longer stops another. */
+  static readonly LEASE_MS = 10_000;
+  /** How long one resolve pass of the shipper may take in all: below its heartbeat. */
+  static readonly PASS_MS = 4000;
+  /** How many temporary ids one batch of the shipper resolves. */
+  static readonly RESOLVE = 5;
+  /** Joined to the entry's `url`. */
+  static readonly FLOW_PATH = '/flow';
+  static readonly REGISTER_PATH = '/flow/register';
+}

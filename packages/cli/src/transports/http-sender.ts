@@ -71,8 +71,33 @@ export class HttpSender implements IShipSender {
     return this.read({ response: response.response, sent, rows: opts.rows, dead, last });
   }
 
+  /** One request to another address of the same server, with the same token and trust; the body of a 200 or 409 comes back. */
+  async call(opts: {
+    url: string;
+    body: unknown;
+    timeoutMs: number;
+  }): Promise<{ status: number; body: unknown } | { error: string }> {
+    const sent = await this.post({ ...opts, body: JSON.stringify(opts.body) });
+
+    if ('outcome' in sent) {
+      return { error: 'error' in sent.outcome ? sent.outcome.error : 'no answer' };
+    }
+
+    const { status } = sent.response;
+
+    if (status !== 200 && status !== 409) {
+      return { status, body: undefined };
+    }
+
+    const body = await HttpSender.json({ response: sent.response });
+
+    return { status, body };
+  }
+
   private async post(opts: {
     body: string;
+    url?: string;
+    timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
     const pins = tls.pins ?? [];
@@ -80,7 +105,7 @@ export class HttpSender implements IShipSender {
     let isPinWrong = false;
 
     try {
-      const response = await (this.opts.fetcher ?? fetch)(this.opts.url, {
+      const response = await (this.opts.fetcher ?? fetch)(opts.url ?? this.opts.url, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -89,7 +114,7 @@ export class HttpSender implements IShipSender {
         body: opts.body,
         // The token must never follow a redirect to another host.
         redirect: 'error',
-        signal: AbortSignal.timeout(this.opts.timeoutMs),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
           // Said here, or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment turns verification and the pin check off.
           rejectUnauthorized: true,

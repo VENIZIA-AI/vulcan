@@ -1,4 +1,12 @@
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
@@ -107,6 +115,28 @@ export class FlowId {
     return store.seedCounter({
       project: opts.key,
       seed: Math.max(FlowId.claimedMax({ claims, key: opts.key }), FlowId.loggedMax(opts)),
+    });
+  }
+
+  /**
+   * The numbers claimed for `key` that are not in `known` and whose claim file is empty, as a number given out is. A claim
+   * that names an id was made by an alias, which is its owner. A link that leads nowhere is no claim. Only the files of
+   * unknown numbers are looked at: this runs after every batch.
+   */
+  static claimed(opts: { root: string; key: string; known?: ReadonlySet<number> }): number[] {
+    const claims = FlowId.claimsOf(opts);
+
+    return readdirSync(claims).flatMap((name) => {
+      if (!name.startsWith(`${opts.key}-`)) {
+        return [];
+      }
+
+      const number = FlowId.numberOf({ id: name });
+
+      return opts.known?.has(number) !== true &&
+        statSync(join(claims, name), { throwIfNoEntry: false })?.size === 0
+        ? [number]
+        : [];
     });
   }
 

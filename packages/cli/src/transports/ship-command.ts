@@ -91,7 +91,22 @@ export class ShipCommand {
       origin: ShipCommand.originOf({ store }),
     });
 
-    const code = await Shipper.run({ root, name, ...built });
+    // The allocating entry's shipper is the one process that gives temporary flow ids their numbers.
+    const key = EventSettings.keyOf({ root });
+
+    if (built.entry?.isAllocator !== true || key === undefined) {
+      const code = await Shipper.run({ root, name, ...built });
+
+      return code;
+    }
+
+    const { FlowAllocator } = await import('./allocator.ts');
+    const code = await Shipper.run({
+      root,
+      name,
+      ...built,
+      afterSent: () => FlowAllocator.resolve({ root, key, entry: built.entry }),
+    });
 
     return code;
   }

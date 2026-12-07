@@ -37,6 +37,8 @@ export class Shipper {
     fingerprint?: string;
     batch?: { events: number; bytes: number };
     clock?: IShipperClock;
+    /** Run after each batch the destination took. */
+    afterSent?: () => Promise<void>;
   }): Promise<number> {
     const clock = opts.clock ?? Shipper.CLOCK;
     const entry = Shipper.entryOf({ root: opts.root, name: opts.name });
@@ -53,6 +55,9 @@ export class Shipper {
     if (!ShipperLock.take({ db, name: opts.name, owner, now: clock.now() })) {
       return ExitCodes.FAILURE;
     }
+
+    // Whatever ends this run, a throw too, the lock goes with it: it is dropped only while it is this one's.
+    using _lock = { [Symbol.dispose]: () => ShipperLock.drop({ db, name: opts.name, owner }) };
 
     const full = opts.batch ?? {
       events: TransportLimits.BATCH_EVENTS,
@@ -170,6 +175,7 @@ export class Shipper {
         }
 
         events = Math.min(full.events, events * 2);
+        await Shipper.follow({ ...opts, store, owner });
       } else if (outcome.status === ShipStatuses.SPLIT) {
         const only = rows.length === 1 ? rows[0] : undefined;
 
@@ -228,6 +234,32 @@ export class Shipper {
           error: outcome.error,
         });
       }
+    }
+  }
+
+  /** What follows a batch does not stop the shipper: its failure is said once, until it works again. */
+  private static async follow(opts: {
+    root: string;
+    store: EventStore;
+    name: string;
+    owner: string;
+    afterSent?: () => Promise<void>;
+  }): Promise<void> {
+    try {
+      await opts.afterSent?.();
+      // A later failure is news again.
+      ShipperLock.fenced({
+        db: opts.store.database(),
+        name: opts.name,
+        owner: opts.owner,
+        run: () => opts.store.metaWrite({ key: `after:${opts.name}`, value: undefined }),
+      });
+    } catch (error) {
+      Shipper.noticeOnce({
+        ...opts,
+        key: 'after',
+        text: `transport ${opts.name} could not finish what follows a batch: ${String(error)}`,
+      });
     }
   }
 
