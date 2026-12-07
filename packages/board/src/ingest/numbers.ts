@@ -71,21 +71,15 @@ export class IngestNumbers {
           IngestNumbers.nextOf({ db, project }) - 1,
         );
         const answer: IIngestRegistered = { taken: [], aliased: [] };
-        const movedTo = db.query<{ to: number }, [string, string, number]>(
-          'SELECT to_num AS "to" FROM ingest_moved WHERE project = ? AND origin = ? AND from_num = ?',
-        );
-        const ownerOf = db.query<{ origin: string }, [string, number]>(
-          'SELECT origin FROM ingest_number WHERE project = ? AND num = ?',
-        );
         const move = db.query(
           'INSERT INTO ingest_moved (project, origin, from_num, to_num) VALUES (?, ?, ?, ?) ON CONFLICT (project, origin, from_num) DO UPDATE SET to_num = excluded.to_num',
         );
 
         for (const number of numbers) {
-          let to = movedTo.get(project, origin, number)?.to;
+          let to = IngestNumbers.movedTo({ db, project, origin, number });
 
           if (to === undefined) {
-            const owner = ownerOf.get(project, number)?.origin;
+            const owner = IngestNumbers.ownerOf({ db, project, number });
 
             if (owner === undefined || owner === origin) {
               if (owner === undefined) {
@@ -121,6 +115,49 @@ export class IngestNumbers {
     });
   }
 
+  /** The number this copy was moved to from `number`; `undefined` when it was not moved. */
+  static movedTo(opts: {
+    db: Database;
+    project: string;
+    origin: string;
+    number: number;
+  }): number | undefined {
+    return opts.db
+      .query<{ to: number }, [string, string, number]>(
+        'SELECT to_num AS "to" FROM ingest_moved WHERE project = ? AND origin = ? AND from_num = ?',
+      )
+      .get(opts.project, opts.origin, opts.number)?.to;
+  }
+
+  /** The origin that owns `number`; `undefined` while it is free. */
+  static ownerOf(opts: { db: Database; project: string; number: number }): string | undefined {
+    return opts.db
+      .query<{ origin: string }, [string, number]>(
+        'SELECT origin FROM ingest_number WHERE project = ? AND num = ?',
+      )
+      .get(opts.project, opts.number)?.origin;
+  }
+
+  /**
+   * A line that names `number` is stored: the server gives out none below it again, and a free one becomes this copy's when
+   * `isClaim`. Inside the transaction of the store.
+   */
+  static keep(opts: {
+    db: Database;
+    project: string;
+    origin: string;
+    number: number;
+    isClaim: boolean;
+  }): void {
+    IngestNumbers.makeProject(opts);
+
+    if (opts.isClaim && IngestNumbers.ownerOf(opts) === undefined) {
+      IngestNumbers.own(opts);
+    }
+
+    IngestNumbers.raise({ db: opts.db, project: opts.project, above: opts.number });
+  }
+
   /** Whether this copy has registered its numbers of `project`. */
   static isRegistered(opts: { db: Database; project: string; origin: string }): boolean {
     return (
@@ -146,9 +183,7 @@ export class IngestNumbers {
     try {
       return db
         .transaction(() => {
-          db.query(
-            'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
-          ).run(project, project, new Date().toISOString());
+          IngestNumbers.makeProject({ db, project });
 
           return opts.run();
         })
@@ -156,6 +191,14 @@ export class IngestNumbers {
     } finally {
       db.run('PRAGMA synchronous = NORMAL');
     }
+  }
+
+  private static makeProject(opts: { db: Database; project: string }): void {
+    opts.db
+      .query(
+        'INSERT INTO project (key, name, created) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+      )
+      .run(opts.project, opts.project, new Date().toISOString());
   }
 
   private static nextOf(opts: { db: Database; project: string }): number {

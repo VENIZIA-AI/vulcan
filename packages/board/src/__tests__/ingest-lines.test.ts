@@ -1,0 +1,257 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import {
+  createProject,
+  removeProjects,
+} from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { IngestBatches } from '../ingest/batches.ts';
+import { IngestConstants } from '../ingest/constants.ts';
+import { IngestDatabase } from '../ingest/database.ts';
+import { IngestNumbers } from '../ingest/numbers.ts';
+import { IngestTokens } from '../ingest/tokens.ts';
+
+afterAll(removeProjects);
+
+const A = 'aaaaaaaaaaaaaaaa';
+const B = 'bbbbbbbbbbbbbbbb';
+const NOW = Date.parse('2026-06-01T12:00:00.000Z');
+const flow = (number: number): string => `VULZ-ACME-${number}`;
+
+let made = 0;
+
+const line = (over: Record<string, unknown> = {}): string => {
+  made += 1;
+
+  return JSON.stringify({
+    id: `event-${String(made).padStart(6, '0')}`,
+    ts: '2026-06-01T11:00:00.000Z',
+    project: 'ACME',
+    actor: 'a',
+    type: 'flow',
+    summary: 's',
+    source: 'cli',
+    ...over,
+  });
+};
+
+const server = () => {
+  const store = IngestDatabase.open({ folder: createProject({ files: {} }) });
+  const db = store.database();
+  const batches = new IngestBatches({ db });
+  const tokens = new Map<string, string>();
+
+  const send = (origin: string, lines: string[], now = NOW) => {
+    const token = tokens.get(origin) ?? IngestTokens.add({ db, projects: ['ACME'] }).token;
+
+    tokens.set(origin, token);
+
+    const grant = IngestTokens.find({ db, token });
+
+    if (grant === undefined) {
+      throw new Error('no grant');
+    }
+
+    return batches.accept({
+      grant,
+      origin,
+      entries: lines.map((one, index) => ({ seq: index + 1, line: one })),
+      now,
+    });
+  };
+
+  const stored = (): string[] =>
+    db
+      .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
+      .all()
+      .map((row) => row.line);
+  const owners = () => db.query('SELECT num, origin FROM ingest_number ORDER BY num').all();
+  const register = (origin: string, numbers: number[]) =>
+    IngestNumbers.register({ db, project: 'ACME', origin, numbers });
+
+  return { db, batches, send, stored, owners, register };
+};
+
+const ok = (rejected: { seq: number; reason: string }[] = []) => ({ status: 200, rejected });
+
+describe('a batch', () => {
+  test('is stored as the lines say, once, with when it came', () => {
+    const { db, send, stored } = server();
+    const first = line({ flowId: flow(1) });
+
+    expect(send(A, [first])).toEqual(ok());
+    expect(send(A, [first])).toEqual(ok());
+    expect(stored()).toEqual([first]);
+    expect(db.query('SELECT received_ms AS at FROM event').all()).toEqual([{ at: NOW }]);
+  });
+
+  test('of another origin than the token is bound to is refused whole', () => {
+    const { db, batches, stored } = server();
+    const { id, token } = IngestTokens.add({ db, projects: ['ACME'] });
+
+    IngestTokens.bind({ db, id, origin: A });
+
+    const grant = IngestTokens.find({ db, token });
+
+    expect(
+      grant && batches.accept({ grant, origin: B, entries: [{ seq: 1, line: line() }], now: NOW }),
+    ).toEqual({ status: 403 });
+    expect(stored()).toEqual([]);
+  });
+
+  test('refuses an event of another project, a broken one and a too long one, and stores the rest', () => {
+    const { send, stored } = server();
+    const good = line();
+
+    expect(
+      send(A, [
+        line({ project: 'OTHER' }),
+        'not json',
+        line({ id: 'x' }),
+        line({ ts: 'yesterday' }),
+        line({ summary: 'x'.repeat(70_000) }),
+        good,
+      ]),
+    ).toEqual(
+      ok([
+        { seq: 1, reason: 'scope' },
+        { seq: 2, reason: 'bad_event' },
+        { seq: 3, reason: 'bad_event' },
+        { seq: 4, reason: 'bad_event' },
+        { seq: 5, reason: 'too_big' },
+      ]),
+    );
+    expect(stored()).toEqual([good]);
+  });
+
+  test('keeps no time later than five minutes after it came', () => {
+    const { send, stored } = server();
+
+    send(A, [
+      line({ ts: '2030-01-01T00:00:00.000Z', said: { at: '2030-01-01T00:00:00.000Z', by: 'a' } }),
+    ]);
+
+    expect(stored()[0]).toContain('"ts":"2026-06-01T12:05:00.000Z"');
+    expect(stored()[0]).toContain('"at":"2026-06-01T12:05:00.000Z"');
+  });
+});
+
+describe('the numbers a line names', () => {
+  test('of a copy that has not registered: a free one becomes its own, another copy own is refused', () => {
+    const { send, stored, owners } = server();
+
+    expect(send(A, [line({ flowId: flow(1) })])).toEqual(ok());
+    expect(
+      send(B, [
+        line({ flowId: flow(1) }),
+        line({ type: 'queue', queue: [flow(2), flow(1)] }),
+        line({ flowId: flow(3) }),
+      ]),
+    ).toEqual(
+      ok([
+        { seq: 1, reason: 'scope' },
+        { seq: 2, reason: 'scope' },
+      ]),
+    );
+    expect(stored()).toHaveLength(2);
+    // A refused line claims nothing: 2 is still free.
+    expect(owners()).toEqual([
+      { num: 1, origin: A },
+      { num: 3, origin: B },
+    ]);
+  });
+
+  test('of a registered copy may be another copy own: a branch can be named after it', () => {
+    const { send, register } = server();
+
+    register(A, [1]);
+    register(B, []);
+
+    expect(send(B, [line({ flowId: flow(1) })])).toEqual(ok());
+  });
+
+  test('a number the sender was moved from answers 409 and stores nothing of the batch', () => {
+    const { send, register, stored } = server();
+
+    register(A, [1]);
+    register(B, [1]);
+
+    expect(send(B, [line(), line({ flowId: flow(1) })])).toEqual({ status: 409 });
+    expect(send(B, [line({ type: 'queue', queue: [flow(1)] })])).toEqual({ status: 409 });
+    expect(stored()).toEqual([]);
+    expect(send(B, [line({ flowId: flow(2) })])).toEqual(ok());
+  });
+
+  test('a line stored before is acknowledged, whatever its number says now', () => {
+    const { send, register } = server();
+    const early = line({ flowId: flow(1) });
+
+    send(B, [early]);
+    register(A, [1]);
+    register(B, [1]);
+
+    expect(send(B, [early])).toEqual(ok());
+  });
+
+  test('every stored number is below what the server gives next', () => {
+    const { db, send, register } = server();
+
+    register(A, []);
+    send(A, [line({ flowId: flow(40) })]);
+
+    expect(
+      IngestNumbers.allocate({ db, project: 'ACME', origin: A, key: 'VULZ-ACME-TAAAAAAAA' }).id,
+    ).toBe(flow(41));
+  });
+});
+
+describe('an alias line', () => {
+  const alias = (from: string, to: string): string =>
+    line({ type: 'flow-alias', flowId: from, ref: to });
+
+  test('of the sender own moved pair is acknowledged and not stored', () => {
+    const { send, register, stored } = server();
+
+    register(A, [1]);
+    register(B, [1]);
+
+    expect(send(B, [alias(flow(1), flow(2))])).toEqual(ok());
+    expect(stored()).toEqual([]);
+  });
+
+  test('of a temporary id is taken; one that renumbers a flow of the server or goes round is not', () => {
+    const { send, register, stored } = server();
+
+    register(A, [1, 2]);
+
+    expect(
+      send(A, [
+        alias('VULZ-ACME-TAAAAAAAA', flow(1)),
+        alias(flow(1), flow(2)),
+        alias(flow(1), 'VULZ-ACME-TAAAAAAAA'),
+      ]),
+    ).toEqual(
+      ok([
+        { seq: 2, reason: 'scope' },
+        { seq: 3, reason: 'scope' },
+      ]),
+    );
+    expect(stored()).toHaveLength(1);
+  });
+});
+
+describe('the quota of a token', () => {
+  test('stops it for the day, and it starts again the next', () => {
+    const store = IngestDatabase.open({ folder: createProject({ files: {} }) });
+    const db = store.database();
+    const first = line();
+    const batches = new IngestBatches({ db, quotaBytes: Buffer.byteLength(first) + 10 });
+    const { token } = IngestTokens.add({ db, projects: ['ACME'] });
+    const grant = IngestTokens.find({ db, token });
+    const send = (one: string, now: number) =>
+      grant && batches.accept({ grant, origin: A, entries: [{ seq: 1, line: one }], now });
+
+    expect(send(first, NOW)).toEqual(ok());
+    expect(send(line(), NOW)).toEqual({ status: 429, retryMs: 12 * 60 * 60 * 1000 });
+    expect(send(line(), NOW + 12 * 60 * 60 * 1000)).toEqual(ok());
+    expect(IngestConstants.QUOTA_BYTES).toBe(256 * 1024 * 1024);
+  });
+});

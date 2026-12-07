@@ -16,3 +16,22 @@ export interface IIngestRegistered {
   taken: number[];
   aliased: { from: string; to: string }[];
 }
+
+/** One event of a batch, as the line to store. */
+export interface IIngestEntry {
+  seq: number;
+  line: string;
+}
+
+/** An event the server refused for good, with why. */
+export interface IIngestRejected {
+  seq: number;
+  reason: string;
+}
+
+/** The answer to a batch: `rejected` with 200, `retryMs` with 429. */
+export interface IIngestAnswer {
+  status: number;
+  rejected?: IIngestRejected[];
+  retryMs?: number;
+}

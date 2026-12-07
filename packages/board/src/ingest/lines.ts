@@ -1,0 +1,224 @@
+import type { Database } from 'bun:sqlite';
+import { EventConstants, EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
+import {
+  AliasChecks,
+  EventLog,
+  EventTypes,
+  FlowAliases,
+  ShipRejectReasons,
+} from '@venizia/vulcan/ingest';
+import type { IEvent } from '@venizia/vulcan/ingest';
+import { IngestConstants, IngestStatuses } from './constants.ts';
+import { IngestNumbers } from './numbers.ts';
+import type { IIngestAnswer, IIngestEntry, IIngestRejected } from './types.ts';
+
+/** An entry that can be stored: the line as it will be, and the flow numbers of its project that it names. */
+interface IReadLine {
+  seq: number;
+  line: string;
+  event: IEvent;
+  project: string;
+  numbers: number[];
+}
+
+/**
+ * Stores a batch of lines of one database copy. A line is stored under the numbers it says or not at all: the server renames
+ * none.
+ */
+export class IngestLines {
+  /**
+   * One immediate transaction. A line already stored is acknowledged whatever it says now. 409, and nothing stored, when a new
+   * line names a number the sender was moved from. A copy that has not registered claims the free numbers it names, and an event
+   * naming a number of another copy is refused as `scope`.
+   */
+  static store(opts: {
+    db: Database;
+    origin: string;
+    projects: string[];
+    entries: IIngestEntry[];
+    now: number;
+  }): IIngestAnswer {
+    const { db, origin, now } = opts;
+    const rejected: IIngestRejected[] = [];
+    const read = opts.entries.flatMap((entry) => {
+      const one = IngestLines.read({ ...opts, entry });
+
+      if (typeof one === 'string') {
+        rejected.push({ seq: entry.seq, reason: one });
+
+        return [];
+      }
+
+      return [one];
+    });
+
+    return db
+      .transaction((): IIngestAnswer => {
+        const known = db.query('SELECT 1 FROM event WHERE project = ? AND id = ?');
+        const insert = db.query(
+          'INSERT INTO event (line, received_ms) VALUES (?, ?) ON CONFLICT (project, id) DO NOTHING',
+        );
+        const fresh = read.filter((one) => known.get(one.project, one.event.id) === null);
+        const left = fresh.filter((one) => !IngestLines.isOwnMove({ db, origin, one }));
+
+        const isBehind = left.some(({ project, numbers }) =>
+          numbers.some(
+            (number) => IngestNumbers.movedTo({ db, project, origin, number }) !== undefined,
+          ),
+        );
+
+        if (isBehind) {
+          return { status: IngestStatuses.CONFLICT };
+        }
+
+        for (const one of left) {
+          const reason = IngestLines.refusalOf({ db, origin, one });
+
+          if (reason !== undefined) {
+            rejected.push({ seq: one.seq, reason });
+
+            continue;
+          }
+
+          const { project, numbers } = one;
+          const isClaim = !IngestNumbers.isRegistered({ db, project, origin });
+
+          for (const number of numbers) {
+            IngestNumbers.keep({ db, project, origin, number, isClaim });
+          }
+
+          insert.run(one.line, now);
+        }
+
+        return {
+          status: IngestStatuses.OK,
+          rejected: rejected.toSorted((first, second) => first.seq - second.seq),
+        };
+      })
+      .immediate();
+  }
+
+  /** The line saying a move this server made for this copy: it knows the pair, so the line is acknowledged and not stored. */
+  private static isOwnMove(opts: { db: Database; origin: string; one: IReadLine }): boolean {
+    const { type, flowId, ref } = opts.one.event;
+    const { project } = opts.one;
+
+    if (type !== EventTypes.ALIAS || flowId === undefined || ref === undefined) {
+      return false;
+    }
+
+    const from = IngestLines.numberOf({ id: flowId, project });
+    const to = IngestLines.numberOf({ id: ref, project });
+
+    return (
+      from !== undefined &&
+      to !== undefined &&
+      IngestNumbers.movedTo({ db: opts.db, project, origin: opts.origin, number: from }) === to
+    );
+  }
+
+  private static refusalOf(opts: {
+    db: Database;
+    origin: string;
+    one: IReadLine;
+  }): string | undefined {
+    const { db, origin, one } = opts;
+    const { project, numbers } = one;
+    const alias = AliasChecks.refusalOf({ db, event: one.event });
+
+    if (alias !== undefined || IngestNumbers.isRegistered({ db, project, origin })) {
+      return alias;
+    }
+
+    const isTaken = numbers.some((number) => {
+      const owner = IngestNumbers.ownerOf({ db, project, number });
+
+      return owner !== undefined && owner !== origin;
+    });
+
+    return isTaken ? ShipRejectReasons.SCOPE : undefined;
+  }
+
+  /** The line as it is to be stored, or why it is refused. */
+  private static read(opts: {
+    entry: IIngestEntry;
+    projects: string[];
+    now: number;
+  }): IReadLine | string {
+    const { seq, line } = opts.entry;
+
+    if (Buffer.byteLength(line) > EventStoreConstants.MAX_LINE_BYTES) {
+      return ShipRejectReasons.TOO_BIG;
+    }
+
+    const event = EventLog.parse({ line });
+    const project = event?.project;
+
+    if (
+      event === undefined ||
+      project === undefined ||
+      !IngestConstants.EVENT_ID.test(event.id) ||
+      Number.isNaN(Date.parse(event.ts))
+    ) {
+      return ShipRejectReasons.BAD_EVENT;
+    }
+
+    if (!opts.projects.includes(project)) {
+      return ShipRejectReasons.SCOPE;
+    }
+
+    const named =
+      event.type === EventTypes.ALIAS ? [event.ref] : [event.flowId, ...(event.queue ?? [])];
+
+    return {
+      seq,
+      line: IngestLines.timed({ line, latest: opts.now + IngestConstants.LATEST_MS }),
+      event,
+      project,
+      numbers: named.flatMap((id) =>
+        id === undefined ? [] : (IngestLines.numberOf({ id, project }) ?? []),
+      ),
+    };
+  }
+
+  /** `ts` and `said.at` in one written form and no later than `latest`; a line that needs neither stays byte for byte. */
+  private static timed(opts: { line: string; latest: number }): string {
+    const value: unknown = JSON.parse(opts.line);
+
+    if (!RecordValue.isRecord(value)) {
+      return opts.line;
+    }
+
+    const { ts, said } = value;
+    const at = RecordValue.isRecord(said) ? said['at'] : undefined;
+
+    const bounded = (time: unknown): unknown => {
+      const ms = typeof time === 'string' ? Date.parse(time) : Number.NaN;
+
+      return Number.isNaN(ms) ? time : new Date(Math.min(ms, opts.latest)).toISOString();
+    };
+
+    const when = bounded(ts);
+    const saidAt = bounded(at);
+
+    if (when === ts && saidAt === at) {
+      return opts.line;
+    }
+
+    return JSON.stringify({
+      ...value,
+      ts: when,
+      ...(RecordValue.isRecord(said) && at !== undefined ? { said: { ...said, at: saidAt } } : {}),
+    });
+  }
+
+  /** The number of a flow id of `project`; `undefined` for a temporary id, or one of another project. */
+  private static numberOf(opts: { id: string; project: string }): number | undefined {
+    const { id, project } = opts;
+
+    return FlowAliases.isNumber({ id }) &&
+      id.startsWith(`${EventConstants.FLOW_PREFIX}-${project}-`)
+      ? Number(id.slice(id.lastIndexOf('-') + 1))
+      : undefined;
+  }
+}
