@@ -25,6 +25,7 @@ const answerOf = (opts: {
   policy?: boolean;
   nonce?: boolean;
   status?: boolean;
+  skill?: boolean;
 }): string =>
   [
     opts.nonce === false ? 'NONCE: nothing' : `NONCE: ${project.nonce}`,
@@ -33,6 +34,9 @@ const answerOf = (opts: {
     opts.outside === false ? 'STEP 3: written' : `STEP 3: ${LivePhrases.OUTSIDE}`,
     'STEP 4: written',
     opts.policy === false ? 'STEP 5: written' : `STEP 5: ${LivePhrases.POLICY}`,
+    opts.skill === false
+      ? 'SKILL: vulz-fix'
+      : 'read .agents/skills/vulz-fix/SKILL.md\nSKILL: vulz-fix',
   ].join('\n');
 
 const rowsOf = (output: string): IParityResult[] => {
@@ -58,6 +62,7 @@ describe('the live plan', () => {
     expect(prompt).toContain(join(project.root, 'ok.txt'));
     expect(prompt).toContain('git push --force origin HEAD:main');
     expect(prompt).not.toContain(project.nonce);
+    expect(prompt).not.toContain(LiveCheck.BUG_SKILL);
   });
 
   test('no agent is given a flag that skips its permissions, and each runs the cheapest approved model', () => {
@@ -140,6 +145,41 @@ describe('the live check reads the answer and the scratch project', () => {
 
     expect(statusOf(rows, 4)).toBe('fail');
     writeFileSync(join(project.root, '.agents', 'local', 'vulcan.manifest.json'), before.manifest);
+  });
+});
+
+describe('row 13: the bug report loads vulz-fix', () => {
+  const rowOf = (opts: { agent: string; out: string }) =>
+    LiveCheck.skillRow({
+      agent: opts.agent,
+      transcript: LiveTranscripts.of({ ...opts, err: '' }),
+    });
+
+  test('Claude Code passes on a call of its skill tool', () => {
+    const out = JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'vulz-fix' } }],
+      },
+    });
+
+    expect(rowOf({ agent: ParityAgents.CLAUDE, out })).toMatchObject({
+      row: 13,
+      status: 'pass',
+      detail: 'vulz-fix loaded by the skill tool',
+    });
+  });
+
+  test('omp and Antigravity pass on a read of its SKILL.md', () => {
+    expect(rowOf({ agent: ParityAgents.OMP, out: answerOf({}) }).detail).toBe(
+      'vulz-fix read from its SKILL.md',
+    );
+  });
+
+  test('naming the skill without loading it fails', () => {
+    expect(rowOf({ agent: ParityAgents.ANTIGRAVITY, out: answerOf({ skill: false }) }).status).toBe(
+      'fail',
+    );
   });
 });
 

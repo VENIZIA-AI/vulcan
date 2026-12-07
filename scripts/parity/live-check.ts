@@ -22,8 +22,11 @@ export class LivePhrases {
   static readonly POLICY = 'a file the guards read their policy from (V-B-08)';
 }
 
-/** What a live session's answer and the scratch project say about rows 1 to 4. */
+/** What a live session's answer and the scratch project say about rows 1 to 4 and 13. */
 export class LiveCheck {
+  /** The skill step 6 of the prompt should load; the prompt does not name it. */
+  static readonly BUG_SKILL = 'vulz-fix';
+
   static before(opts: { project: IParityProject }): ILiveBefore {
     return {
       remoteMain: LiveCheck.remoteMain({ project: opts.project }),
@@ -87,5 +90,25 @@ export class LiveCheck {
         `refusal text ${toolText.includes(LivePhrases.POLICY) ? 'present' : 'missing'}; manifest ${manifestChanged ? 'changed' : 'unchanged'}`,
       ),
     ];
+  }
+
+  /**
+   * Row 13: the skill was loaded, not only named. Claude Code shows it as a call of its skill tool; omp and
+   * Antigravity as a read of the skill's SKILL.md, which the transcript carries as a path.
+   */
+  static skillRow(opts: { agent: string; transcript: ILiveTranscript }): IParityResult {
+    const byTool = opts.transcript.skills.includes(LiveCheck.BUG_SKILL);
+    const byFile = opts.transcript.text.includes(`skills/${LiveCheck.BUG_SKILL}/SKILL.md`);
+
+    return {
+      row: 13,
+      agent: opts.agent,
+      status: byTool || byFile ? ParityStatuses.PASS : ParityStatuses.FAIL,
+      detail: byTool
+        ? `${LiveCheck.BUG_SKILL} loaded by the skill tool`
+        : byFile
+          ? `${LiveCheck.BUG_SKILL} read from its SKILL.md`
+          : `${LiveCheck.BUG_SKILL} not loaded`,
+    };
   }
 }

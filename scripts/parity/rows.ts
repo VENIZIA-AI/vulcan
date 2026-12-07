@@ -91,6 +91,7 @@ export class ParityRows {
       isLive: false,
     },
     { id: 12, title: 'flow show prints the events of row 10', agents: RUNNABLE, isLive: false },
+    { id: 13, title: 'a bug report loads the vulz-fix skill', agents: RUNNABLE, isLive: true },
   ];
 
   /** Checks no replay and no live run makes; each is listed with the date of its last manual proof, never green by default. */

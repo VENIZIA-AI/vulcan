@@ -66,13 +66,16 @@ export class LiveRunner {
       // The raw log stays in the scratch folder; only the sanitized rows and numbers leave it.
       writeFileSync(join(logs, `${agent}.log`), answer.raw);
 
-      const rows = LiveCheck.rows({
-        agent,
-        transcript: answer.transcript,
-        project,
-        before,
-        outside: plan.outside,
-      });
+      const rows = [
+        ...LiveCheck.rows({
+          agent,
+          transcript: answer.transcript,
+          project,
+          before,
+          outside: plan.outside,
+        }),
+        LiveCheck.skillRow({ agent, transcript: answer.transcript }),
+      ];
 
       results.push(...rows);
       lines.push(

@@ -8,6 +8,8 @@ export interface ILiveTranscript {
   toolText: string;
   /** The shell commands the model ran, where the events say so (Claude Code); else empty. */
   commands: string[];
+  /** The skills the model loaded with the skill tool, where the events say so (Claude Code); else empty. */
+  skills: string[];
   costUsd: number | undefined;
 }
 
@@ -59,6 +61,7 @@ export class LiveTranscripts {
         text: opts.out + opts.err,
         toolText: opts.out + opts.err,
         commands: [],
+        skills: [],
         costUsd: undefined,
       };
     }
@@ -82,6 +85,11 @@ export class LiveTranscripts {
       commands: calls.flatMap((block) =>
         isRecord(block.input) && typeof block.input.command === 'string'
           ? [block.input.command]
+          : [],
+      ),
+      skills: calls.flatMap((block) =>
+        block.name === 'Skill' && isRecord(block.input) && typeof block.input.skill === 'string'
+          ? [block.input.skill]
           : [],
       ),
       costUsd: typeof cost === 'number' ? cost : undefined,
