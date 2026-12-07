@@ -71,7 +71,7 @@ describe('a message an agent got is its newest activity', () => {
 
   test('an agent quiet for hours that just got a message is working, heard from minutes ago', () => {
     const data = dataOf({ received: true });
-    const flows = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+    const flows = BoardView.flowsOf({ data, showAll: false });
     const events = BoardView.eventsOf({ data, showAll: false });
     const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
     const quiet = rows.find((row) => row.n === 'quiet');
@@ -82,7 +82,7 @@ describe('a message an agent got is its newest activity', () => {
 
   test('without the message the agent stays idle, its last word its own commit', () => {
     const data = dataOf({ received: false });
-    const flows = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+    const flows = BoardView.flowsOf({ data, showAll: false });
     const events = BoardView.eventsOf({ data, showAll: false });
     const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
 

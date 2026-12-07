@@ -2,15 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import type { IBoardData } from '../../../../cli/src/board/common/index.ts';
 import type { IFlowAgent, IFoldedFlow } from '../../../../cli/src/events/fold/types.ts';
 import { BoardLanguages } from '../../ui/common/constants.ts';
-import type { TBoardViewEvent } from '../../ui/common/types.ts';
+import type { TBoardLanguage, TBoardViewEvent } from '../../ui/common/types.ts';
 import { DICTIONARY } from '../../ui/i18n/dictionary.ts';
-import { BoardI18n } from '../../ui/i18n/translate.ts';
-import { BoardLatest } from '../../ui/state/latest.ts';
 import { BoardTime } from '../../ui/state/time.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { BoardWork } from '../../ui/state/work.ts';
 
-const en = (key: string): string => BoardI18n.translate({ language: BoardLanguages.EN, key });
+/** The page's translate step (ARDOR i18n over `BoardConfiguration`): a key with no entry in the language is its own text. */
+const translate = (opts: { language: TBoardLanguage; key: string }): string =>
+  DICTIONARY[opts.language][opts.key] ?? opts.key;
+const en = (key: string): string => translate({ language: BoardLanguages.EN, key });
 const line = (opts: Partial<TBoardViewEvent>): TBoardViewEvent => ({
   id: 'a',
   flowId: 'F-1',
@@ -43,11 +44,11 @@ const data = (opts: Partial<IBoardData>): IBoardData => ({
   ...opts,
 });
 
-describe('BoardI18n', () => {
+describe('the translation', () => {
   test('English translates a Vietnamese source text, Vietnamese keeps it, and a key with no entry is itself', () => {
-    expect(en('Chờ anh')).toBe('Waiting on you');
-    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'Chờ anh' })).toBe('Chờ anh');
-    expect(BoardI18n.translate({ language: BoardLanguages.VI, key: 'st.ask' })).toBe('Cần anh');
+    expect(en(' phút')).toBe(' min');
+    expect(translate({ language: BoardLanguages.VI, key: ' phút' })).toBe(' phút');
+    expect(translate({ language: BoardLanguages.VI, key: 'st.ask' })).toBe('Cần anh');
     expect(en('no such key')).toBe('no such key');
   });
 });
@@ -94,7 +95,7 @@ describe('a stated question on an agent card', () => {
         },
       ],
     });
-    const flows = BoardView.flowsOf({ data: board, showAll: false, lastSeen: stated });
+    const flows = BoardView.flowsOf({ data: board, showAll: false });
     const [row] = BoardView.rowsOf({
       data: board,
       flows,
@@ -126,7 +127,7 @@ describe('a stated question on an agent card', () => {
     };
     const now = Date.parse('2026-10-28T10:00:00.000Z');
     const board = data({ flows: [flow] });
-    const flows = BoardView.flowsOf({ data: board, showAll: false, lastSeen: said.at });
+    const flows = BoardView.flowsOf({ data: board, showAll: false });
     const [row] = BoardView.rowsOf({
       data: board,
       flows,
@@ -140,32 +141,13 @@ describe('a stated question on an agent card', () => {
   });
 });
 
-describe('BoardLatest', () => {
-  const said = (opts: Partial<TBoardViewEvent>): string =>
-    BoardLatest.textOf({ event: line(opts), translate: en });
-
-  test('a message says who it came from or went to', () => {
-    expect(said({ action: 'msg', incoming: true, from: 'bo' })).toBe(
-      `ana ${en('lt.gotFrom')} bo: did it`,
-    );
-    expect(said({ action: 'msg', incoming: true })).toBe(`ana ${en('lt.got')}: did it`);
-    expect(said({ action: 'msg', to: 'bo' })).toBe(`ana ${en('lt.msgTo')} bo: did it`);
-  });
-
-  test('a decision says what was decided, an ask says it waits, and no summary adds no colon', () => {
-    expect(said({ action: 'decision', choice: 'approve' })).toBe(`ana ${en('lt.approve')}: did it`);
-    expect(said({ needsOwner: true })).toBe(`ana ${en('lt.ask')}: did it`);
-    expect(said({ summary: '' })).toBe(`ana ${en('lt.note')}`);
-  });
-});
-
 describe('BoardView', () => {
   const now = Date.parse('2026-11-03T10:05:00.000Z');
   const none = { translate: en, now };
 
   test('no data gives no flows, no lines and no rows', () => {
     const empty = data({});
-    const flows = BoardView.flowsOf({ data: empty, showAll: false, lastSeen: '' });
+    const flows = BoardView.flowsOf({ data: empty, showAll: false });
     const events = BoardView.eventsOf({ data: empty, showAll: false });
 
     expect(flows).toEqual([]);
@@ -247,7 +229,7 @@ describe('the flow an agent row names', () => {
     const board = data({ flows: opts.flows });
     const [row] = BoardView.rowsOf({
       data: board,
-      flows: BoardView.flowsOf({ data: board, showAll: false, lastSeen: opts.now }),
+      flows: BoardView.flowsOf({ data: board, showAll: false }),
       events: BoardView.eventsOf({ data: board, showAll: false }),
       translate: en,
       now: Date.parse(opts.now),
@@ -272,43 +254,5 @@ describe('the flow an agent row names', () => {
 
     expect(rowOf({ flows: [flowOf({ id: 'F-7', events: [mine] })], now })?.flow).toBe('F-7');
     expect(rowOf({ flows: [flowOf({ id: 'F-7', events: [mine, theirs] })], now })?.flow).toBeNull();
-  });
-});
-
-describe('the new lines by entry type', () => {
-  test('flow, note, decision, msg and review lines have their own type; the rest is other; the parts add up to the total', () => {
-    const kinds = ['flow', 'note', 'note', 'decision', 'msg', 'review', 'commit', 'ci'];
-    const events = kinds.map((kind, index) =>
-      line({ id: String(index), action: kind, ts: `2026-11-03T10:0${index}:00.000Z` }),
-    );
-    const old = line({ id: 'old', action: 'note', ts: '2026-11-03T09:00:00.000Z' });
-    const flow: IFoldedFlow = {
-      id: 'F-1',
-      title: 't',
-      named: true,
-      state: 'doing',
-      closed: false,
-      holder: 'ana',
-      lastId: '7',
-      ciRuns: 0,
-      reviewRounds: 0,
-      events: [old, ...events],
-    };
-    const board = data({ flows: [flow] });
-    const views = BoardView.flowsOf({
-      data: board,
-      showAll: false,
-      lastSeen: '2026-11-03T09:30:00.000Z',
-    });
-    const entries = BoardView.newByEntry({ views, lastSeen: '2026-11-03T09:30:00.000Z' });
-
-    expect(entries).toEqual([
-      { entryType: 'flows', count: 1 },
-      { entryType: 'notes', count: 2 },
-      { entryType: 'decisions', count: 1 },
-      { entryType: 'comments', count: 2 },
-      { entryType: 'other', count: 2 },
-    ]);
-    expect(entries.reduce((sum, entry) => sum + entry.count, 0)).toBe(views[0]?.newCount);
   });
 });

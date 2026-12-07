@@ -51,7 +51,7 @@ const rowsOf = (): string[] => {
     agents: log.agents,
     sources: [],
   };
-  const views = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+  const views = BoardView.flowsOf({ data, showAll: false });
   const events = BoardView.eventsOf({ data, showAll: false });
 
   return BoardView.rowsOf({ data, flows: views, events, translate: (key) => key, now: NOW }).map(

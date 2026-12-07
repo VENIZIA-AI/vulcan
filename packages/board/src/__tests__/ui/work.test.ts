@@ -2,8 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import type { IFlowEvent, IFoldedFlow } from '../../../../cli/src/events/fold/types.ts';
 import { BoardUiConstants } from '../../ui/common/constants.ts';
 import type { IFlowView } from '../../ui/common/types.ts';
+import { BoardLists, BoardTabs } from '../../ui/state/lists.ts';
+import type { TBoardTab } from '../../ui/state/lists.ts';
 import { BoardWork } from '../../ui/state/work.ts';
-import type { IWorkFilter } from '../../ui/state/work.ts';
 
 const NOW = Date.parse('2026-11-23T12:00:00.000Z');
 const HOUR = 60 * 60_000;
@@ -40,9 +41,15 @@ const viewOf = (flow: IFoldedFlow): IFlowView => ({
   evs: flow.events,
   last: flow.events.at(-1) ?? event({ ts: at(0) }),
   noWork: false,
-  newCount: 0,
 });
-const NONE: IWorkFilter = { agent: null, repo: null, state: null, staleOnly: false };
+
+/** The ids of a tab of the work table, in its order. */
+const tabOf = (opts: { views: IFlowView[]; tab: TBoardTab; agent?: string }): string[] =>
+  BoardLists.rowsOf({
+    views: opts.views,
+    query: { tab: opts.tab, agent: opts.agent ?? null, search: '' },
+    now: NOW,
+  }).map((row) => row.id);
 
 describe('BoardWork.isStale: a flow with an open step and no line for two hours', () => {
   test('the limit is a named constant of two hours', () => {
@@ -107,7 +114,7 @@ describe('BoardWork.isStale: a flow with an open step and no line for two hours'
   });
 });
 
-describe('BoardWork.sortOf: the table order', () => {
+describe('the work table order', () => {
   const views = [
     viewOf(flowOf({ id: 'F-2', title: 'Beta', events: [event({ ts: at(1) })], due: '2026-11-30' })),
     viewOf(flowOf({ id: 'F-10', title: 'alpha', state: 'ask', events: [event({ ts: at(3) })] })),
@@ -115,13 +122,12 @@ describe('BoardWork.sortOf: the table order', () => {
       flowOf({ id: 'F-3', title: 'Gamma', events: [event({ ts: at(0.2) })], due: '2026-11-25' }),
     ),
   ];
-  const ids = (sorted: IFlowView[]): string[] => sorted.map((view) => view.flow.id);
 
   test('by default: needs you first, then the latest update first', () => {
-    expect(ids(BoardWork.sortOf({ views, sort: undefined }))).toEqual(['F-10', 'F-3', 'F-2']);
+    expect(tabOf({ views, tab: BoardTabs.RUNNING })).toEqual(['F-10', 'F-3', 'F-2']);
   });
 
-  test('by order: active before parked and done, the order ascending with none last, then needs you, then the latest update', () => {
+  test('within a tab: needs you first, then the latest update; the work order does not move a row, and a parked or done flow is in its own tab', () => {
     const ordered = [
       viewOf(flowOf({ id: 'F-1', order: 2, place: 2, events: [event({ ts: at(5) })] })),
       viewOf(flowOf({ id: 'F-2', events: [event({ ts: at(1) })] })),
@@ -148,59 +154,19 @@ describe('BoardWork.sortOf: the table order', () => {
       ),
     ];
 
-    expect(ids(BoardWork.sortOf({ views: ordered, sort: undefined }))).toEqual([
-      'F-5',
-      'F-4',
-      'F-1',
+    expect(tabOf({ views: ordered, tab: BoardTabs.RUNNING })).toEqual([
       'F-6',
       'F-2',
-      'F-3',
-      'F-7',
+      'F-5',
+      'F-1',
+      'F-4',
     ]);
-    expect(
-      ids(BoardWork.sortOf({ views: ordered, sort: { column: 'order', descending: false } })),
-    ).toEqual(['F-5', 'F-4', 'F-3', 'F-1', 'F-7', 'F-6', 'F-2']);
+    expect(tabOf({ views: ordered, tab: BoardTabs.PAUSED })).toEqual(['F-3']);
+    expect(tabOf({ views: ordered, tab: BoardTabs.DONE })).toEqual(['F-7']);
   });
+});
 
-  test('a column sorts up and down; codes sort by their number', () => {
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'code', descending: false } }))).toEqual([
-      'F-2',
-      'F-3',
-      'F-10',
-    ]);
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'code', descending: true } }))).toEqual([
-      'F-10',
-      'F-3',
-      'F-2',
-    ]);
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'title', descending: false } }))).toEqual([
-      'F-10',
-      'F-2',
-      'F-3',
-    ]);
-  });
-
-  test('a flow with nothing in the column is last, up and down', () => {
-    const stepped = [
-      viewOf(flowOf({ id: 'F-2', events: [event({ ts: at(1) })] })),
-      viewOf(flowOf({ id: 'F-3', steps: [], events: [event({ ts: at(2) })] })),
-      viewOf(
-        flowOf({
-          id: 'F-10',
-          steps: [{ text: 'one', done: true }],
-          events: [event({ ts: at(3) })],
-        }),
-      ),
-    ];
-
-    expect(
-      ids(BoardWork.sortOf({ views: stepped, sort: { column: 'steps', descending: false } })),
-    ).toEqual(['F-2', 'F-10', 'F-3']);
-    expect(
-      ids(BoardWork.sortOf({ views: stepped, sort: { column: 'steps', descending: true } })),
-    ).toEqual(['F-10', 'F-2', 'F-3']);
-  });
-
+describe('BoardWork: tokens', () => {
   test('read is input, cache reads and cache writes', () => {
     expect(
       BoardWork.readOf({ counts: { input: 1, output: 2, cacheRead: 30, cacheWrite: 400 } }),
@@ -214,7 +180,7 @@ describe('BoardWork.sortOf: the table order', () => {
   });
 });
 
-describe('BoardWork.listOf: one set for every view, then the filters', () => {
+describe('the work tabs: one set for every tab, then the agent', () => {
   const views = [
     viewOf(flowOf({ id: 'F-1', repo: 'shop/api', events: [event({ ts: at(3) })] })),
     viewOf(
@@ -229,75 +195,33 @@ describe('BoardWork.listOf: one set for every view, then the filters', () => {
     viewOf(flowOf({ id: 'F-3', state: 'done', closed: true, events: [event({ ts: at(24 * 8) })] })),
     viewOf(flowOf({ id: 'Unsorted', events: [event({ ts: at(1) })] })),
   ];
-  const ids = (filter: IWorkFilter): string[] =>
-    BoardWork.listOf({ views, filter, now: NOW }).map((view) => view.flow.id);
 
   test('no Unsorted, and Done only for the last week', () => {
-    expect(ids(NONE)).toEqual(['F-1', 'F-2']);
-  });
-
-  test('by agent, repo, state and stale', () => {
-    expect(ids({ ...NONE, agent: 'web-lead' })).toEqual(['F-2']);
-    expect(ids({ ...NONE, repo: 'shop/api' })).toEqual(['F-1']);
-    expect(ids({ ...NONE, state: 'waiting' })).toEqual(['F-2']);
-    expect(ids({ ...NONE, staleOnly: true })).toEqual(['F-1']);
-    expect(BoardWork.reposOf({ views })).toEqual(['shop/api', 'shop/web']);
-  });
-});
-
-describe('BoardWork: the table order, more', () => {
-  const ids = (sorted: IFlowView[]): string[] => sorted.map((view) => view.flow.id);
-  const tokens = (total: number) => ({
-    input: total,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    agents: [],
-    models: [],
-  });
-  const views = [
-    viewOf(
-      flowOf({
-        id: 'F-1',
-        state: 'done',
-        closed: true,
-        tokens: tokens(50),
-        events: [event({ ts: at(4) })],
-      }),
-    ),
-    viewOf(flowOf({ id: 'F-2', state: 'waiting', events: [event({ ts: at(1) })] })),
-    viewOf(
-      flowOf({ id: 'F-3', state: 'ask', tokens: tokens(900), events: [event({ ts: at(2) })] }),
-    ),
-    viewOf(flowOf({ id: 'F-4', state: 'waiting', holder: '', events: [event({ ts: at(3) })] })),
-  ];
-
-  test('state sorts by the order of the groups, and ties keep the default order', () => {
-    expect(ids(BoardWork.sortOf({ views, sort: { column: 'state', descending: false } }))).toEqual([
-      'F-3',
-      'F-2',
-      'F-4',
-      'F-1',
+    expect(BoardTabs.values().map((tab) => tabOf({ views, tab }))).toEqual([
+      ['F-1'],
+      ['F-2'],
+      [],
+      [],
     ]);
   });
 
-  test('a header click goes one way, the other way, then back to the default order', () => {
-    const first = BoardWork.nextSort({ sort: undefined, column: 'code' });
-    const second = BoardWork.nextSort({ sort: first, column: 'code' });
-
-    expect(first).toEqual({ column: 'code', descending: false });
-    expect(second).toEqual({ column: 'code', descending: true });
-    expect(BoardWork.nextSort({ sort: second, column: 'code' })).toBeUndefined();
+  test('by agent: the flows it holds or has a line in', () => {
+    expect(BoardTabs.values().map((tab) => tabOf({ views, tab, agent: 'web-lead' }))).toEqual([
+      [],
+      ['F-2'],
+      [],
+      [],
+    ]);
+    expect(BoardTabs.values().map((tab) => tabOf({ views, tab, agent: 'api-lead' }))).toEqual([
+      ['F-1'],
+      [],
+      [],
+      [],
+    ]);
   });
+});
 
-  test('the kept sort reads back as itself, and anything else is the default order', () => {
-    for (const key of BoardWork.sortKeys()) {
-      expect(BoardWork.sortKeyOf({ sort: BoardWork.sortFromKey({ key }) })).toBe(key);
-    }
-
-    expect(BoardWork.sortFromKey({ key: 'nope:asc' })).toBeUndefined();
-  });
-
+describe('BoardWork: when a flow was updated', () => {
   test('a flow of plumbing only is updated at its last line, never at nothing', () => {
     const quiet = viewOf(
       flowOf({ id: 'F-9', events: [event({ ts: at(1), action: 'agent', plumbing: true })] }),

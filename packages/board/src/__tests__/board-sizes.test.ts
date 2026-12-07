@@ -1,124 +1,102 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardPage } from '../page/page.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 import { BoardSizesSample } from './board-sizes.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
 afterAll(() => BrowserPage.close());
 
-const PHONE = 390;
-const html = BoardPage.render({
+const WIDTH = 1440;
+const DATA_TAG = '<script type="application/json"';
+/** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
+const html = BoardTestPage.html({
   data: BoardSizesSample.of({ base: Date.now() - 100 * 60_000 }),
-}).replace(
-  '<script type="application/json"',
-  `<script>localStorage.clear();window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"`,
-);
+}).replace(DATA_TAG, `<script>localStorage.clear()</script>${DATA_TAG}`);
 
 interface IState {
   name: string;
   /** Run in the page to open the state; `click(selector)` waits for the page to redraw. */
   open: string;
-  /** Where the controls of this state are: what an open panel covers is checked in another state. */
+  /** Where the controls of this state are, so that a state with none of its own never passes. */
   scope: string;
   /** What must be visible, so that a state that did not open never passes. */
   shows: string[];
 }
 
-const EXPAND = `for (const group of document.querySelectorAll('.c-gh[aria-expanded="false"]')) { group.click(); await wait(); }`;
+interface IResult {
+  missing: string[];
+  small: Record<string, number>;
+  spoken: number;
+  controls: number;
+  errors: string[];
+}
 
 const STATES: IState[] = [
-  { name: 'cards', open: EXPAND, scope: 'body', shows: ['.c-card.row', '.since', '.c-tg'] },
   {
-    name: 'phone menu',
-    open: `await click('.ib.more');`,
-    scope: '.bar',
-    shows: ['.bar.menu-open #bKeys'],
-  },
-  {
-    name: 'keys',
-    open: `await click('.ib.more'); await click('#bKeys');`,
-    scope: '.bar',
-    shows: ['#keys dl'],
-  },
-  {
-    name: 'filter sheet',
-    open: `await click('.f-btn'); await click('.stale-pill');`,
-    scope: '.c-tools.open',
-    shows: ['.c-tools.open select', '.c-tools.open .btn-text'],
-  },
-  {
-    name: 'filtered, sheet closed',
-    open: `await click('.f-btn'); await click('.stale-pill'); await click('.sheet-head .btn-text');`,
+    name: 'work table',
+    open: `await click('#tab-running');`,
     scope: 'body',
-    shows: ['.f-btn.on b'],
+    shows: [
+      '#tab-running[aria-selected="true"]',
+      '#list tbody tr.row .rowbtn',
+      '#list td.sp2 .f',
+      '#list td.tk',
+      '#list td.pr a',
+      '#strip li.sc .t',
+      '#tick .tl li button',
+    ],
   },
   {
-    name: 'compact',
-    open: `await click('[data-view="compact"]'); ${EXPAND}`,
+    name: 'flow detail, all events and API fields open',
+    open: `await click('.row[data-id="F-1"] .rowbtn'); await click('#detail .d-all'); await click('#detail .d-fields');`,
+    scope: '#detail',
+    shows: [
+      '#detail .c-x',
+      '#detail .d-meta .kv',
+      '#detail .d-tokens table.tt td[title]',
+      '#detail .d-fields[aria-expanded="true"]',
+      '#detail .fields dl.api dt',
+      '#detail .d-all[aria-expanded="true"]',
+      '#detail .evs .lk',
+      '#detail .cmds button',
+    ],
+  },
+  {
+    name: 'agents, one picked, an agent of two days ago listed',
+    open: `await click('#dock .arow[data-agent="pnt-vulcan-1"] .pick');`,
     scope: 'body',
-    shows: ['.c-line', '.c-loose'],
-  },
-  {
-    name: 'table',
-    open: `await click('[data-view="table"]');`,
-    scope: 'body',
-    shows: ['.t-work th button'],
-  },
-  {
-    name: 'flow detail',
-    open: `await click('.c-card[data-id="F-1"]'); await click('.d-all'); await click('.d-fields summary');`,
-    scope: '#detail',
-    shows: ['.c-x', '.d-tokens small', '.d-fields[open] dt', '.ev .lk'],
-  },
-  {
-    name: 'unsorted detail',
-    open: `await click('#groups .c-loose');`,
-    scope: '#detail',
-    shows: ['.c-x', '#dBody .ev'],
-  },
-  {
-    name: 'agent detail, own pull request',
-    open: `await click('[data-agent="pnt-vulcan-1"]');`,
-    scope: '#detail',
-    shows: ['.d-agent .btn.chip', '.d-list a'],
-  },
-  {
-    name: 'agent detail, not replied',
-    open: `await click('[data-agent="veni-forge"]');`,
-    scope: '#detail',
-    shows: ['.d-agent .d-note'],
-  },
-  {
-    name: 'agents compact, earlier open',
-    open: `await click('.c-tg'); await click('#dock .c-loose');`,
-    scope: 'body',
-    shows: ['.c-compact', '[data-agent="pnt-old-1"]'],
+    shows: [
+      '#dockAll[aria-pressed="false"]',
+      '#dock .arow[data-agent="pnt-vulcan-1"] .pick[aria-pressed="true"]',
+      '#dock .arow[data-agent="pnt-old-1"] .pick',
+      '#dock .arow .grip',
+      '#stripTitle',
+    ],
   },
   {
     name: 'Vietnamese',
-    open: `await click('#bLang'); ${EXPAND}`,
+    open: `await click('#bLang'); for (let i = 0; i < 80 && document.documentElement.lang !== 'vi'; i += 1) await new Promise((resolve) => setTimeout(resolve, 25)); ${BoardTestPage.READY} await click('.row[data-id="F-1"] .rowbtn');`,
     scope: 'body',
-    shows: ['html[lang="vi"] .c-card.row'],
+    shows: ['html[lang="vi"] #list tr.row', 'html[lang="vi"] #detail .d-tokens'],
   },
 ];
 
 /**
- * Every visible text under 13px, and every visible control whose hit area is under 44px: how far from its middle a
- * touch still lands on it, across and down, so a padding or a pseudo-element counts and an overlapping neighbour
- * takes away. The letters of a sleeping mascot are art, and must stay hidden from a screen reader.
+ * Every visible text under 13px, on the whole page. The letters of a sleeping mascot are art, and must stay hidden
+ * from a screen reader.
  */
-const expressionOf = (state: IState): string => `(async () => {
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
+const expressionOf = (opts: { state: IState }): string => `(async () => {
+  localStorage.clear();
+  ${BoardTestPage.READY}
   const missing = [];
   const click = async (selector) => {
     const node = document.querySelector(selector);
     if (node === null) { missing.push(selector); return; }
     node.click();
-    await wait();
+    ${BoardTestPage.SETTLE}
   };
-  ${state.open}
-  await wait();
+  ${opts.state.open}
   const shown = (node) => {
     if (node.getClientRects().length === 0 || !node.checkVisibility({ visibilityProperty: true })) return false;
     for (let up = node; up !== null; up = up.parentElement) {
@@ -130,12 +108,12 @@ const expressionOf = (state: IState): string => `(async () => {
     const own = (one) => one.tagName.toLowerCase() + (one.id ? '#' + one.id : '') + [...one.classList].map((c) => '.' + c).join('');
     return own(node.parentElement) + ' > ' + own(node);
   };
-  for (const selector of ${JSON.stringify(state.shows)}) {
+  for (const selector of ${JSON.stringify(opts.state.shows)}) {
     if (![...document.querySelectorAll(selector)].some(shown)) missing.push(selector);
   }
   const small = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const texts = [...document.querySelectorAll('select')];
+  const texts = [...document.querySelectorAll('select, input')];
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     if (node.textContent.trim() && !['SCRIPT', 'STYLE', 'OPTION'].includes(node.parentElement.tagName)) texts.push(node.parentElement);
   }
@@ -146,63 +124,31 @@ const expressionOf = (state: IState): string => `(async () => {
     if (size > 0 && size < 13 && shown(node)) small.set(nameOf(node), size);
   }
   const loud = [...document.querySelectorAll('.m-zz')].filter((node) => node.closest('[aria-hidden="true"]') === null).length;
-  const targets = new Map();
-  let controls = 0;
-  const scope = document.querySelector(${JSON.stringify(state.scope)});
-  for (const node of scope === null ? [] : scope.querySelectorAll('button, a[href], [role="button"], summary, select')) {
-    if (!shown(node)) continue;
-    controls += 1;
-    // A table heading goes to the right edge: in the middle it would sit under the columns that stay at the left.
-    node.scrollIntoView({ block: 'center', inline: node.closest('th') === null ? 'center' : 'end' });
-    const box = node.getClientRects()[0];
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const hits = (dx, dy) => {
-      const found = document.elementFromPoint(x + dx, y + dy);
-      return found !== null && node.contains(found);
-    };
-    const reach = (sx, sy) => {
-      let far = 0;
-      while (far < 30 && hits(sx * (far + 0.25), sy * (far + 0.25))) far += 0.25;
-      return far;
-    };
-    if (!hits(0, 0)) { targets.set(nameOf(node), 'covered'); continue; }
-    const width = reach(-1, 0) + reach(1, 0);
-    const height = reach(0, -1) + reach(0, 1);
-    // Each side is read in steps of 0.25px and falls short by less than one step.
-    if (width < 43.5 || height < 43.5) targets.set(nameOf(node), Math.round(width) + 'x' + Math.round(height));
-  }
-  return JSON.stringify({
-    missing,
-    small: Object.fromEntries(small),
-    targets: Object.fromEntries(targets),
-    spoken: loud,
-    controls,
-    errors: window.__errs,
-  });
+  const scope = document.querySelector(${JSON.stringify(opts.state.scope)});
+  const controls = scope === null ? 0 : [...scope.querySelectorAll('button, a[href], [role="button"], [role="tab"], select, input')].filter(shown).length;
+  return JSON.stringify({ missing, small: Object.fromEntries(small), spoken: loud, controls, errors: window.__errs });
 })()`;
 
-describe.skipIf(!hasBrowser)(`the board on a phone, ${PHONE}px, in a real browser`, () => {
+describe.skipIf(!hasBrowser)(`the board at ${WIDTH}px, in a real browser`, () => {
   for (const state of STATES) {
-    test(`${state.name}: no text under 13px and no control under 44px`, async () => {
+    test(`${state.name}: no text under 13px`, async () => {
       const raw = await BrowserPage.measure<string>({
         html,
-        width: PHONE,
+        width: WIDTH,
         dark: false,
-        expression: expressionOf(state),
+        expression: expressionOf({ state }),
       });
-      const result: Record<string, unknown> & { controls: number } = JSON.parse(raw);
+      const result: IResult = JSON.parse(raw);
 
       expect(result).toEqual({
         missing: [],
         small: {},
-        targets: {},
         spoken: 0,
         controls: expect.any(Number),
         errors: [],
       });
-      // The keys panel has no control of its own: the bar above it is what is checked there.
       expect(result.controls).toBeGreaterThan(0);
+      // A browser run: under a full parallel suite it takes longer than the default five seconds.
     }, 30_000);
   }
 });

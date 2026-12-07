@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { BoardLists, BoardTabs } from '../../ui/state/lists.ts';
+import type { IWorkQuery, TBoardTab } from '../../ui/state/lists.ts';
 import { BoardWork } from '../../ui/state/work.ts';
 import { EventLog } from '../../../../cli/src/events/index.ts';
 import type { IEvent, TFlowState } from '../../../../cli/src/events/index.ts';
@@ -14,7 +16,7 @@ const stated = (state: TFlowState, at: number) => ({
 });
 
 describe('the page', () => {
-  test('a flow just stated done is in the done group, however quiet it was', () => {
+  test('a flow just stated done is in the done tab, however quiet it was', () => {
     const now = Date.now();
     const commit = EventLog.build({
       type: 'commit',
@@ -38,10 +40,10 @@ describe('the page', () => {
     const views =
       first === undefined
         ? []
-        : [{ flow, holder: 'a', evs: flow.events, last: first, noWork: false, newCount: 0 }];
-    const filter = { agent: null, repo: null, state: null, staleOnly: false };
+        : [{ flow, holder: 'a', evs: flow.events, last: first, noWork: false }];
+    const query: IWorkQuery = { tab: BoardTabs.DONE, agent: null, search: '' };
 
-    expect(BoardWork.listOf({ views, filter, now })).toHaveLength(1);
+    expect(BoardLists.viewsOf({ views, query, now })).toHaveLength(1);
   });
 });
 
@@ -87,20 +89,15 @@ describe('the page words of a flow', () => {
     expect(BoardWork.saidNote({ flow, now: NOW, t: (key) => key })).toBe('a · 1 phút');
   });
 
-  test('a dropped flow is listed only when the state filter asks for it', () => {
+  test('a dropped flow is listed in the done tab only', () => {
     const flow = flowOf([line({ state: 'dropped' })]);
     const [last] = flow.events;
     const views =
-      last === undefined
-        ? []
-        : [{ flow, holder: 'a', evs: flow.events, last, noWork: false, newCount: 0 }];
-    const listed = (state: string | null) =>
-      BoardWork.listOf({
-        views,
-        filter: { agent: null, repo: null, state, staleOnly: false },
-        now: NOW,
-      }).length;
+      last === undefined ? [] : [{ flow, holder: 'a', evs: flow.events, last, noWork: false }];
+    const listed = (tab: TBoardTab) =>
+      BoardLists.viewsOf({ views, query: { tab, agent: null, search: '' }, now: NOW }).length;
 
-    expect([listed(null), listed('dropped')]).toEqual([0, 1]);
+    expect(BoardTabs.values().map(listed)).toEqual([0, 0, 0, 1]);
+    expect(BoardTabs.values()).toEqual(['running', 'paused', 'todo', 'done']);
   });
 });

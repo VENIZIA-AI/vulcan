@@ -64,7 +64,7 @@ describe('BoardCards.itemOf', () => {
       checks: [{ text: 'c', done: false }],
     });
 
-    return BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+    return BoardView.flowsOf({ data, showAll: false });
   };
 
   test('the next step is one sentence, and the lists are counted', () => {
@@ -92,7 +92,7 @@ describe('BoardCards.itemOf', () => {
 describe('BoardCards.agentOf', () => {
   const cardOf = (opts: { roles?: Record<string, string>; name?: string }) => {
     const data = { ...sampleData({ base: BASE }), roles: opts.roles };
-    const flows = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+    const flows = BoardView.flowsOf({ data, showAll: false });
     const events = BoardView.eventsOf({ data, showAll: false });
     const rows = BoardView.rowsOf({
       data,

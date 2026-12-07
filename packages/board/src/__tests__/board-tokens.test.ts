@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import { BoardPage } from '../page/page.ts';
 import { FlowTokens } from '../../../cli/src/events/fold/tokens.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
@@ -73,40 +73,81 @@ const data = (): IBoardData => {
   };
 };
 
+const DATA_TAG = '<script type="application/json"';
+
+/**
+ * Opens F-1, reads its tokens block, opens the API fields, then reads the block again in Vietnamese. The language
+ * switch draws the page anew, so the flow is opened again after it.
+ */
 const EXPRESSION = `(async () => {
   localStorage.clear();
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
-  const out = { errors: window.__errs };
-  if (document.documentElement.lang !== 'en') { document.getElementById('bLang').click(); await wait(); }
-  document.querySelector('.row[data-id="F-1"]').click();
-  await wait();
-  const texts = (selector) => [...document.querySelectorAll(selector)].map((c) => c.textContent);
-  const table = document.querySelector('.d-tokens');
-  out.heading = table.closest('.d-sec').querySelector('h3').textContent;
-  out.head = texts('.d-tokens thead th');
-  out.columns = [...document.querySelectorAll('.t-work thead [data-column]')].map((c) => c.dataset.column);
-  out.rows = [...table.querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => [...c.childNodes].map((n) => n.textContent).join(' | ')));
-  const fields = document.querySelector('.d-fields');
-  out.fieldsOpen = fields.open;
-  out.note = fields.querySelector('p').textContent;
-  out.fields = [...fields.querySelector('dl').children].map((c) => c.textContent);
-  document.getElementById('bLang').click();
-  await wait();
-  out.vi = {
-    heading: document.querySelector('.d-tokens').closest('.d-sec').querySelector('h3').textContent,
-    head: texts('.d-tokens thead th'),
-    share: document.querySelector('.d-tokens tbody small').textContent,
-    summary: document.querySelector('.d-fields summary').textContent,
+  ${BoardTestPage.READY}
+  const out = { errors: window.__errs, missing: [] };
+  const click = async (selector) => {
+    const node = document.querySelector(selector);
+    if (node === null) { out.missing.push(selector); return; }
+    node.click();
+    ${BoardTestPage.SETTLE}
   };
-  document.getElementById('bLang').click();
-  await wait();
-  // A page of an earlier test may have left the plumbing on in the saved choices: it is made visible, not toggled.
-  if (document.getElementById('bPlumb').getAttribute('aria-pressed') !== 'true') { document.getElementById('bPlumb').click(); await wait(); }
-  document.querySelector('.c-loose').click();
-  await wait();
-  out.loose = document.querySelector('.d-tokens') ? document.querySelector('.d-tokens').textContent : null;
+  const expand = async (selector) => {
+    const node = document.querySelector(selector);
+    if (node !== null && node.getAttribute('aria-expanded') === 'true') return;
+    await click(selector);
+  };
+  const texts = (root, selector) => [...root.querySelectorAll(selector)].map((node) => node.textContent);
+  const block = () => document.querySelector('#detail .d-tokens');
+  await click('.row[data-id="F-1"] .rowbtn');
+  if (block() === null) { out.missing.push('#detail .d-tokens'); return JSON.stringify(out); }
+  out.heading = block().querySelector('h3').textContent;
+  out.head = texts(block(), 'thead th');
+  out.rows = [...block().querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent));
+  out.titles = [...block().querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.getAttribute('title')));
+  out.closed = { expanded: block().querySelector('.d-fields').getAttribute('aria-expanded'), fields: block().querySelector('.fields') !== null };
+  await expand('#detail .d-fields');
+  out.expanded = block().querySelector('.d-fields').getAttribute('aria-expanded');
+  out.toggle = block().querySelector('.d-fields').textContent;
+  out.note = block().querySelector('.fields .note')?.textContent ?? null;
+  out.subs = texts(block(), '.fields .sub');
+  out.fields = [...block().querySelectorAll('.fields dl.api')].map((list) => texts(list, 'dt, dd'));
+  await click('#bLang');
+  for (let i = 0; i < 80 && document.documentElement.lang !== 'vi'; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+  ${BoardTestPage.READY}
+  await click('.row[data-id="F-1"] .rowbtn');
+  if (block() === null) { out.missing.push('#detail .d-tokens in Vietnamese'); return JSON.stringify(out); }
+  await expand('#detail .d-fields');
+  out.vi = {
+    lang: document.documentElement.lang,
+    heading: block().querySelector('h3').textContent,
+    head: texts(block(), 'thead th'),
+    total: block().querySelector('tbody th').textContent,
+    toggle: block().querySelector('.d-fields').textContent,
+    note: block().querySelector('.fields .note')?.textContent ?? null,
+  };
   return JSON.stringify(out);
 })()`;
+
+interface IResult {
+  errors: string[];
+  missing: string[];
+  heading: string;
+  head: string[];
+  rows: string[][];
+  titles: (string | null)[][];
+  closed: { expanded: string | null; fields: boolean };
+  expanded: string | null;
+  toggle: string;
+  note: string | null;
+  subs: string[];
+  fields: string[][];
+  vi: {
+    lang: string;
+    heading: string;
+    head: string[];
+    total: string;
+    toggle: string;
+    note: string | null;
+  };
+}
 
 describe('the tokens of a flow in the data', () => {
   test('a flow with no line that reports thinking has none, not zero', () => {
@@ -139,43 +180,43 @@ describe('the tokens of a flow in the data', () => {
 });
 
 describe.skipIf(!hasBrowser)('the tokens block of the board page, in a real browser', () => {
-  const html = BoardPage.render({ data: data() }).replace(
-    '<script type="application/json"',
-    '<script>window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"',
+  /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
+  const html = BoardTestPage.html({ data: data() }).replace(
+    DATA_TAG,
+    `<script>localStorage.clear()</script>${DATA_TAG}`,
   );
 
   for (const dark of [false, true]) {
     test(`${dark ? 'dark' : 'light'}: totals, the agents and the words in both languages, no money`, async () => {
-      const result2 = await BrowserPage.measure<string>({
+      const raw = await BrowserPage.measure<string>({
         html,
         width: 1440,
         dark,
         expression: EXPRESSION,
       });
-      const result = JSON.parse(result2) as {
-        errors: string[];
-        heading: string;
-        head: string[];
-        rows: string[][];
-        fieldsOpen: boolean;
-        note: string;
-        fields: string[];
-        vi: { heading: string; head: string[]; share: string; summary: string };
-        loose: string | null;
-      };
+      const result: IResult = JSON.parse(raw);
 
       expect(result.errors).toEqual([]);
+      expect(result.missing).toEqual([]);
       expect(result.heading).toBe('Tokens');
-      expect(result.head).toEqual(['', 'Read', 'Written']);
-      expect(result.rows[0]).toEqual([
-        'All agents',
-        '2,469,336 | 202 · 99% from cache',
-        '4,300 | 1,000 · 23% thinking',
+      expect(result.head).toEqual(['', 'Read', 'Cache', 'Written', 'Thinking']);
+      // Short counts in the cells, the exact count in the title: read is input + cache read + cache write.
+      expect(result.rows).toEqual([
+        ['All agents', '2.5M', '99%', '4k', '1k 23%'],
+        ['lead', '1.2M', '99%', '4k', '1k 23%'],
+        ['lead (Explore)', '1.2M', '99%', '90', '—'],
       ]);
-      expect(result.rows[2]?.[2]).toBe('90 | —');
-      expect(result.fieldsOpen).toBe(false);
+      expect(result.titles).toEqual([
+        [null, '2,469,336', null, '4,300', null],
+        [null, '1,234,668', null, '4,210', null],
+        [null, '1,234,668', null, '90', null],
+      ]);
+      expect(result.closed).toEqual({ expanded: 'false', fields: false });
+      expect(result.expanded).toBe('true');
+      expect(result.toggle).toBe('API fields');
       expect(result.note).toBe('input_tokens counts only the part outside the cache.');
-      expect(result.fields).toEqual([
+      expect(result.subs).toEqual(['All agents', 'lead', 'lead (Explore)']);
+      expect(result.fields[0]).toEqual([
         'input_tokens',
         '24',
         'cache_read_input_tokens',
@@ -187,12 +228,16 @@ describe.skipIf(!hasBrowser)('the tokens block of the board page, in a real brow
         'output_tokens_details.thinking_tokens',
         '1,000',
       ]);
-      expect(result.rows.map((row) => row[0])).toEqual(['All agents', 'lead', 'lead (Explore)']);
-      expect(result.vi.heading).toBe('Token');
-      expect(result.vi.head).toEqual(['', 'Đọc vào', 'Viết ra']);
-      expect(result.vi.share).toBe('202 · 99% từ cache');
-      expect(result.vi.summary).toBe('Các trường API');
-      expect(result.loose).toContain('7');
+      // A row with no line that reports thinking has none, not zero.
+      expect(result.fields[2]?.[9]).toBe('—');
+      expect(result.vi).toEqual({
+        lang: 'vi',
+        heading: 'Token',
+        head: ['', 'Đọc vào', 'Cache', 'Viết ra', 'Suy nghĩ'],
+        total: 'Mọi agent',
+        toggle: 'Các trường API',
+        note: 'input_tokens chỉ là phần nằm ngoài cache.',
+      });
       expect(JSON.stringify(result)).not.toMatch(/price|cost|usd|\$|money/i);
     });
   }

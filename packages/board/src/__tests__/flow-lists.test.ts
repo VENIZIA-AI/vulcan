@@ -4,11 +4,13 @@ import { BoardSettings } from '../../../cli/src/board/settings.ts';
 import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
 import { EventLog } from '../../../cli/src/events/index.ts';
 import type { IEvent, IEventItem, TEventType } from '../../../cli/src/events/common/index.ts';
-import { BoardPage } from '../page/page.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+/** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
+const BROWSER_MS = 30_000;
 
 afterAll(() => BrowserPage.close());
 
@@ -187,66 +189,82 @@ describe('board.agents: the role of an agent', () => {
 });
 
 describe.skipIf(!hasBrowser)("today's detail shows the lists", () => {
-  test('steps and checks as checklists with their count, the apps as chips, the due day and the tracker id', async () => {
-    const data = sampleData({ base: Date.now() - 100 * 60_000 });
-    const target = data.flows.find((flow) => flow.id !== 'Unsorted');
+  test(
+    'steps and checks as checklists with their count, the apps as chips, the due day and the tracker id',
+    async () => {
+      const data = sampleData({ base: Date.now() - 100 * 60_000 });
+      const target = data.flows.find((flow) => flow.id !== 'Unsorted');
 
-    if (target === undefined) {
-      throw new Error('the sample has no flow');
-    }
+      if (target === undefined) {
+        throw new Error('the sample has no flow');
+      }
 
-    Object.assign(target, {
-      steps: [
-        { text: 'first step', done: true },
-        { text: 'second step', done: false },
-        { text: 'third step', done: true },
-      ],
-      checks: [{ text: 'a check', done: false }],
-      apps: ['web-sale', 'admin'],
-      due: '2026-11-08',
-      tracker: 'PLANE-3054',
-    });
+      Object.assign(target, {
+        steps: [
+          { text: 'first step', done: true },
+          { text: 'second step', done: false },
+          { text: 'third step', done: true },
+        ],
+        checks: [{ text: 'a check', done: false }],
+        apps: ['web-sale', 'admin'],
+        due: '2026-11-08',
+        tracker: 'PLANE-3054',
+      });
 
-    const raw = await BrowserPage.measure<string>({
-      html: BoardPage.render({ data }),
-      width: 1440,
-      dark: false,
-      expression: `(async () => {
-        const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
+      // The browser keeps what earlier pages stored (the tab too): it is cleared before the page starts.
+      const html = BoardTestPage.html({ data }).replace(
+        '<script type="application/json"',
+        '<script>localStorage.clear()</script><script type="application/json"',
+      );
+      const raw = await BrowserPage.measure<string>({
+        html,
+        width: 1440,
+        dark: false,
+        expression: `(async () => {
         localStorage.clear();
-        document.querySelectorAll('.c-gh[aria-expanded="false"]').forEach((button) => button.click());
-        await wait();
-        document.querySelector('.row[data-id="${target.id}"]').click();
-        await wait();
-        const lists = [...document.querySelectorAll('#dBody .d-sec')].filter((box) => box.querySelector('.ckl')).map((box) => ({
+        ${BoardTestPage.READY}
+        const button = () => document.querySelector('#list tr.row[data-id="${target.id}"] .rowbtn');
+        for (const tab of document.querySelectorAll('#work [role=tab]')) {
+          if (button()) break;
+          tab.click();
+          ${BoardTestPage.SETTLE}
+        }
+        button().click();
+        ${BoardTestPage.SETTLE}
+        const lists = [...document.querySelectorAll('#dBody section.blk')].filter((box) => box.querySelector('ol.steps, ol.chk')).map((box) => ({
           label: box.querySelector('h3').textContent,
-          items: [...box.querySelectorAll('.ckl li')].map((li) => [li.textContent, li.classList.contains('on')]),
+          items: [...box.querySelectorAll('ol li')].map((li) => [li.querySelector('.t').textContent, li.classList.contains('done')]),
         }));
         return JSON.stringify({
           lists,
           apps: [...document.querySelectorAll('#dBody .c-chips span')].map((chip) => chip.textContent),
           meta: document.querySelector('#dBody .d-meta').textContent,
+          errors: window.__errs,
         });
       })()`,
-    });
-    const seen: {
-      lists: { label: string; items: [string, boolean][] }[];
-      apps: string[];
-      meta: string;
-    } = JSON.parse(raw);
+      });
+      const seen: {
+        lists: { label: string; items: [string, boolean][] }[];
+        apps: string[];
+        meta: string;
+        errors: string[];
+      } = JSON.parse(raw);
 
-    expect(seen.lists[0].label).toBe('Steps · 2/3');
-    expect(seen.lists[0].items).toEqual([
-      ['first step', true],
-      ['second step', false],
-      ['third step', true],
-    ]);
-    expect(seen.lists[1]).toEqual({
-      label: 'Acceptance checks · PLANE-3054',
-      items: [['a check', false]],
-    });
-    expect(seen.apps).toEqual(['web-sale', 'admin']);
-    expect(seen.meta).toContain('2026-11-08');
-    expect(seen.meta).toContain('PLANE-3054');
-  });
+      expect(seen.errors).toEqual([]);
+      expect(seen.lists[0].label).toBe('Steps · 2/3');
+      expect(seen.lists[0].items).toEqual([
+        ['first step', true],
+        ['second step', false],
+        ['third step', true],
+      ]);
+      expect(seen.lists[1]).toEqual({
+        label: 'Acceptance checks · 0/1 · PLANE-3054',
+        items: [['a check', false]],
+      });
+      expect(seen.apps).toEqual(['web-sale', 'admin']);
+      expect(seen.meta).toContain('2026-11-08');
+      expect(seen.meta).toContain('PLANE-3054');
+    },
+    BROWSER_MS,
+  );
 });
