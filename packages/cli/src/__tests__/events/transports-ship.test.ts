@@ -34,8 +34,8 @@ describe('the shipper', () => {
 
     write({ root, count: 3 });
 
-    const result = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(fake.calls.flat().map((row) => row.seq)).toEqual([1, 2, 3]);
     expect(cursor(root)?.ackedSeq).toBe(3);
     expect(locks(root)).toBe(0);
@@ -49,8 +49,8 @@ describe('the shipper', () => {
 
     write({ root, count: 2 });
 
-    const result2 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result2).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(fake.calls).toHaveLength(2);
     expect(fake.calls[1]).toEqual(fake.calls[0]);
     expect(cursor(root)).toMatchObject({ ackedSeq: 2, tries: 0, lastError: null });
@@ -68,8 +68,8 @@ describe('the shipper', () => {
 
     write({ root, count: 3 });
 
-    const result3 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result3).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(cursor(root)?.ackedSeq).toBe(3);
     expect(
       all<{ seq: number; reason: string }>({
@@ -88,18 +88,18 @@ describe('the shipper', () => {
     const fake = sender(({ rows }) => sent(rows));
 
     db.run(
-      "INSERT INTO shipper_lock (transport, owner, pid, beat_ms) VALUES ('up', 'other', 1, " +
+      "INSERT INTO shipper_lock (transport, owner, pid, beat_ms) VALUES ('up', 'other', 2000000000, " +
         Date.now() +
         ')',
     );
-    const result4 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result4).toBe(1);
+    const refusedExit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(refusedExit).toBe(1);
     expect(fake.calls).toHaveLength(0);
 
     db.run('UPDATE shipper_lock SET beat_ms = ' + (Date.now() - 120_000));
     db.close();
-    const result5 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result5).toBe(0);
+    const takenExit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(takenExit).toBe(0);
     expect(cursor(root)?.ackedSeq).toBe(1);
   });
 
@@ -110,8 +110,8 @@ describe('the shipper', () => {
 
     const halting = sender(() => ({ status: ShipStatuses.HALT, error: 'refused' }));
 
-    const result6 = await Shipper.run({ root, name: 'up', sender: halting, clock: clock() });
-    expect(result6).toBe(1);
+    const haltedExit = await Shipper.run({ root, name: 'up', sender: halting, clock: clock() });
+    expect(haltedExit).toBe(1);
     expect(cursor(root)?.halted).not.toBeNull();
     expect(locks(root)).toBe(0);
     expect(notes(root).filter((text) => text.includes('--resume'))).toHaveLength(1);
@@ -127,8 +127,8 @@ describe('the shipper', () => {
     ).toEqual([]);
     store.close();
 
-    const result7 = await ShipCommand.run({ cwd: root, args: ['up', '--resume'] });
-    expect(result7).toBe(0);
+    const resumeExit = await ShipCommand.run({ cwd: root, args: ['up', '--resume'] });
+    expect(resumeExit).toBe(0);
     expect(cursor(root)?.halted).toBeNull();
   });
 
@@ -155,8 +155,8 @@ describe('the shipper', () => {
       return sent(rows);
     });
 
-    const result8 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result8).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(locks(root)).toBe(0);
   });
 });
@@ -213,12 +213,13 @@ describe('a parent', () => {
         clock: clock(),
       });
 
-    const result = await run();
-    expect(result).toBe(0);
+    const firstExit = await run();
+    expect(firstExit).toBe(0);
     expect(
-      all<{ project: string }>({ root: parent, sql: 'SELECT project FROM event ORDER BY seq' }).map(
-        (row) => row.project,
-      ),
+      all<{ project: string }>({
+        root: parent,
+        sql: "SELECT project FROM event WHERE json_extract(line, '$.type') != 'needs-owner' ORDER BY seq",
+      }).map((row) => row.project),
     ).toEqual(['PARENT', KEY, KEY, KEY]);
     expect(
       all<{ key: string; value: string }>({ root: parent, sql: 'SELECT key, value FROM meta' })
@@ -237,9 +238,15 @@ describe('a parent', () => {
     db.run("UPDATE ship_cursor SET acked_seq = 0 WHERE transport = 'up'");
     db.close();
 
-    const result2 = await run();
-    expect(result2).toBe(0);
-    expect(all({ root: parent, sql: 'SELECT seq FROM event' })).toHaveLength(4);
+    const repeatExit = await run();
+    expect(repeatExit).toBe(0);
+    // The child's own `not woken` note is an event of its log, so it goes up too.
+    expect(
+      all({
+        root: parent,
+        sql: "SELECT seq FROM event WHERE json_extract(line, '$.type') != 'needs-owner'",
+      }),
+    ).toHaveLength(4);
   });
 
   test('a cold parent: its wake makes the cursors of its active names from the floor and deletes the floor', async () => {
@@ -270,8 +277,8 @@ describe('a parent', () => {
       JSON.stringify({ board: { events: { transports: { cold: { type: 'http', use: true } } } } }),
     );
 
-    const result3 = await ShipCommand.run({ cwd: parent, args: ['--wake'] });
-    expect(result3).toBe(0);
+    const exit = await ShipCommand.run({ cwd: parent, args: ['--wake'] });
+    expect(exit).toBe(0);
     expect(
       all<{ transport: string; ackedSeq: number }>({
         root: parent,
@@ -319,15 +326,15 @@ describe('vulcan event ship', () => {
 
     write({ root, count: 1 });
 
-    const result = await ShipCommand.run({ cwd: root, args: ['nope'] });
-    expect(result).toBe(2);
-    const result2 = await ShipCommand.run({ cwd: root, args: ['up', '--forget'] });
-    expect(result2).toBe(2);
+    const unknownExit = await ShipCommand.run({ cwd: root, args: ['nope'] });
+    expect(unknownExit).toBe(2);
+    const activeExit = await ShipCommand.run({ cwd: root, args: ['up', '--forget'] });
+    expect(activeExit).toBe(2);
 
     writeFileSync(join(root, '.agents/local/profile.json'), JSON.stringify({}));
 
-    const result3 = await ShipCommand.run({ cwd: root, args: ['up', '--forget'] });
-    expect(result3).toBe(0);
+    const forgetExit = await ShipCommand.run({ cwd: root, args: ['up', '--forget'] });
+    expect(forgetExit).toBe(0);
     expect(cursor(root)).toBeUndefined();
   });
 
@@ -341,13 +348,13 @@ describe('vulcan event ship', () => {
     db.run("UPDATE ship_cursor SET acked_seq = 3 WHERE transport = 'up'");
     db.close();
 
-    const result4 = await ShipCommand.run({
+    const movedExit = await ShipCommand.run({
       cwd: root,
       args: ['up', '--backfill', '2000-01-01T00:00:00Z'],
     });
-    expect(result4).toBe(0);
+    expect(movedExit).toBe(0);
     expect(cursor(root)?.ackedSeq).toBe(0);
-    const result5 = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', 'not a time'] });
-    expect(result5).toBe(2);
+    const badExit = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', 'not a time'] });
+    expect(badExit).toBe(2);
   });
 });

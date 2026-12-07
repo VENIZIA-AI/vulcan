@@ -50,7 +50,7 @@ export class ShipperSpawner {
   private static hasSpawned = false;
 
   /** Lets a process that outlives one hook (a test) spawn again. */
-  static forget(): void {
+  static resetForTest(): void {
     ShipperSpawner.hasSpawned = false;
   }
 
@@ -82,22 +82,22 @@ export class ShipperSpawner {
 
   /**
    * `<root>/node_modules/.bin/vulcan event ship <args>`, detached and silent; `true` when a process was started. Nothing happens when
-   * that project has no vulcan installed. A `foreign` root is another project's (a parent's): it must be a vulcan project (its
+   * that project has no vulcan installed. An `isForeign` root is another project's (a parent's): it must be a vulcan project (its
    * manifest is there), its binary must resolve to a file inside it, and the process gets only PATH and HOME, not this one's secrets.
    */
-  static start(opts: { root: string; args: string[]; foreign?: boolean }): boolean {
+  static start(opts: { root: string; args: string[]; isForeign?: boolean }): boolean {
     const bin = join(opts.root, 'node_modules', '.bin', 'vulcan');
 
     if (!existsSync(bin)) {
       return false;
     }
 
-    if (opts.foreign === true && !ShipperSpawner.isInside({ root: opts.root, bin })) {
+    if (opts.isForeign === true && !ShipperSpawner.isInside({ root: opts.root, bin })) {
       return false;
     }
 
     const env =
-      opts.foreign === true
+      opts.isForeign === true
         ? Object.fromEntries(
             ['PATH', 'HOME'].flatMap((key) => {
               const value = process.env[key];

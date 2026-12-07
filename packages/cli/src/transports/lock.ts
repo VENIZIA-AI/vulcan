@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { uptime } from 'node:os';
 import { ShipperConstants } from './constants.ts';
 
 /** The lock row of one shipper per transport name: SQL only, one immediate transaction per step. */
@@ -47,14 +48,14 @@ export class ShipperLock {
   }
 
   /**
-   * A lock that stopped beating (past the stale limit, up to a few times it) whose process, on this host, is still there and is not
-   * the caller: it is stalled, not gone. A pid is no proof of life (it can be reused, or belong to another host), so this only
-   * caps how long a stalled shipper keeps others out; it never keeps a lock for good.
+   * A lock that stopped beating whose process, on this host, is still there and is not the caller: it is stalled, not gone, and it is
+   * never taken over while that process lives, so a hung destination holds one process and no more. A beat older than the host's
+   * uptime was made before the last boot: whatever has that pid now is not the shipper.
    */
   static isStalled(opts: { pid: number; beatMs: number; now: number }): boolean {
     const age = opts.now - opts.beatMs;
 
-    if (age <= ShipperConstants.STALE_MS || age > ShipperConstants.STALL_GRACE_MS) {
+    if (Math.abs(age) <= ShipperConstants.STALE_MS || age > uptime() * 1000) {
       return false;
     }
 

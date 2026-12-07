@@ -69,7 +69,7 @@ export class ParentSender implements IShipSender {
         status: ShipStatuses.SENT,
         ackedSeq: last,
         dead: [],
-        ...(notice === undefined ? {} : { notice, noticeKey: 'wake' }),
+        ...(notice === undefined ? {} : { notice, noticeKey: `wake:${this.opts.path}` }),
       };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
@@ -190,12 +190,11 @@ export class ParentSender implements IShipSender {
     }
 
     this.lastWakeMs = now;
-    ShipperSpawner.start({
-      root: dirname(dirname(dirname(this.opts.path))),
-      args: ['--wake'],
-      foreign: true,
-    });
 
-    return undefined;
+    const root = dirname(dirname(dirname(this.opts.path)));
+
+    return ShipperSpawner.start({ root, args: ['--wake'], isForeign: true })
+      ? undefined
+      : `events are stored in the parent, but its shippers are not woken: ${root} has no vulcan manifest, or no node_modules/.bin/vulcan of its own inside it. Run \`vulcan project sync\` there`;
   }
 }

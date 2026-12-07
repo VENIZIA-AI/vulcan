@@ -18,6 +18,26 @@ const OWNER_ONLY = [
   'bun node_modules/.bin/vulcan event ship up --backfill 2026-01-01T00:00:00Z',
   'bunx @venizia/vulcan@0.5.0-9 event ship central --resume',
   'ls && bun node_modules/.bin/vulcan event ship up --forget; ls',
+  'bun node_modules/@venizia/vulcan/src/entry/cli.ts event ship up --forget',
+  'node_modules/@venizia/vulcan/src/entry/cli.ts event ship up --forget',
+  'mkdir -p sub && cd sub && vulcan event ship up --forget',
+  'cd sub && bun ../node_modules/.bin/vulcan event ship up --resume',
+  '(cd sub; vulcan event ship up --forget)',
+  'vulcan event ship up --forget --cwd .',
+  'vulcan event ship up $(echo --forget)',
+  'F=--forget; vulcan event ship up $F',
+  'echo --forget | xargs vulcan event ship up',
+];
+
+/** The other owner forms, by the same rule: wherever the shell is, however vulcan is named, whatever supplies the words. */
+const OWNER_WRITES = [
+  'mkdir -p sub && cd sub && vulcan config format',
+  'mkdir -p sub && cd sub && vulcan migrate apply',
+  'bun node_modules/@venizia/vulcan/src/entry/cli.ts migrate apply',
+  'F=--forget; vulcan config codemod x $F',
+  'F=--write; vulcan config codemod x $F',
+  'vulcan migrate $(echo apply)',
+  'echo --write | xargs vulcan config codemod x',
 ];
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
@@ -26,6 +46,9 @@ const ALLOWED = [
   'bun node_modules/.bin/vulcan event ship --wake',
   'vulcan event add --type note --summary "ask the owner to run event ship up --forget"',
   'echo event ship up --forget',
+  'vulcan config format --check',
+  'cd sub && vulcan config codemod x',
+  'vulcan migrate plan',
 ];
 
 const project = (): string => {
@@ -121,6 +144,12 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
 
       expect(answer.decision).toBe('deny');
       expect(answer.reason).toContain('! vulcan event ship <name>');
+    });
+
+    test.each(OWNER_WRITES)(`${host}: %s is refused`, async (command) => {
+      const answer = await run({ root: project(), command });
+
+      expect(answer.decision).toBe('deny');
     });
 
     test(`${host}: a plain shipper, the wake and text that mentions the flags stay allowed`, async () => {

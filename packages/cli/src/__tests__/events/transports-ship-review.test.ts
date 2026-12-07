@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/index.ts';
@@ -84,7 +85,7 @@ const spawned = async (opts: {
 
 describe('the spawner starts one process per hook process', () => {
   beforeEach(() => {
-    ShipperSpawner.forget();
+    ShipperSpawner.resetForTest();
   });
 
   test('two commits in one process spawn once; one due name is its own shipper, two or more are one --wake', async () => {
@@ -101,10 +102,10 @@ describe('the spawner starts one process per hook process', () => {
       ShipperSpawner.after({ root: one, db: store.database(), set });
     }
 
-    const result = await spawned({ log: oneLog, count: 1 });
-    expect(result.map((line) => line.argv)).toEqual([['event', 'ship', 'a']]);
+    const single = await spawned({ log: oneLog, count: 1 });
+    expect(single.map((line) => line.argv)).toEqual([['event', 'ship', 'a']]);
 
-    ShipperSpawner.forget();
+    ShipperSpawner.resetForTest();
 
     const two = child({ names: ['a', 'b'] });
     const twoLog = stubbed({ root: two });
@@ -121,8 +122,8 @@ describe('the spawner starts one process per hook process', () => {
       });
     }
 
-    const result2 = await spawned({ log: twoLog, count: 1 });
-    expect(result2.map((line) => line.argv)).toEqual([['event', 'ship', '--wake']]);
+    const woken = await spawned({ log: twoLog, count: 1 });
+    expect(woken.map((line) => line.argv)).toEqual([['event', 'ship', '--wake']]);
   });
 
   test("another project's binary is started only when its manifest is there and its binary is a file inside it, with PATH and HOME only", async () => {
@@ -131,7 +132,7 @@ describe('the spawner starts one process per hook process', () => {
     const bare = createProject({ files: {} });
     const bareLog = stubbed({ root: bare });
 
-    expect(ShipperSpawner.start({ root: bare, args: ['--wake'], foreign: true })).toBe(false);
+    expect(ShipperSpawner.start({ root: bare, args: ['--wake'], isForeign: true })).toBe(false);
 
     const other = createProject({ files: {} });
     const outside = createProject({ files: {} });
@@ -141,14 +142,14 @@ describe('the spawner starts one process per hook process', () => {
     writeFileSync(join(other, '.agents/local/vulcan.manifest.json'), '{}');
     mkdirSync(join(other, 'node_modules/.bin'), { recursive: true });
     symlinkSync(join(outside, 'node_modules/.bin/vulcan'), join(other, 'node_modules/.bin/vulcan'));
-    expect(ShipperSpawner.start({ root: other, args: ['--wake'], foreign: true })).toBe(false);
+    expect(ShipperSpawner.start({ root: other, args: ['--wake'], isForeign: true })).toBe(false);
 
     const real = createProject({ files: {} });
     const realLog = stubbed({ root: real });
 
     mkdirSync(join(real, '.agents/local'), { recursive: true });
     writeFileSync(join(real, '.agents/local/vulcan.manifest.json'), '{}');
-    expect(ShipperSpawner.start({ root: real, args: ['--wake'], foreign: true })).toBe(true);
+    expect(ShipperSpawner.start({ root: real, args: ['--wake'], isForeign: true })).toBe(true);
 
     const [line] = await spawned({ log: realLog, count: 1 });
 
@@ -160,7 +161,7 @@ describe('the spawner starts one process per hook process', () => {
 });
 
 describe('the lock', () => {
-  test('a holder that stopped beating but is still alive is not taken over for a while; a dead or long silent one is', () => {
+  test('a holder that stopped beating but is still alive is never taken over; a dead one, or one from before the last boot, is', () => {
     const root = child({});
 
     write({ root, count: 1 });
@@ -182,6 +183,8 @@ describe('the lock', () => {
     hold(20_000, 2_000_000_000);
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(true);
     hold(90_000, process.ppid);
+    expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(false);
+    hold(uptime() * 1000 + 60_000, process.ppid);
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(true);
 
     hold(20_000, process.ppid);
@@ -221,8 +224,8 @@ describe('a shipper that is no longer the owner', () => {
         : sent(rows);
     });
 
-    const result = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result).toBe(1);
+    const retriedExit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(retriedExit).toBe(1);
     expect(cursor(root)).toMatchObject({ ackedSeq: 0, tries: 0 });
     expect(notes(root)).toEqual([]);
 
@@ -234,8 +237,8 @@ describe('a shipper that is no longer the owner', () => {
       return sent(rows);
     });
 
-    const result2 = await Shipper.run({ root, name: 'up', sender: advancing, clock: clock() });
-    expect(result2).toBe(1);
+    const advancedExit = await Shipper.run({ root, name: 'up', sender: advancing, clock: clock() });
+    expect(advancedExit).toBe(1);
     expect(cursor(root)?.ackedSeq).toBe(0);
   });
 
@@ -250,8 +253,8 @@ describe('a shipper that is no longer the owner', () => {
       return sent(rows);
     });
 
-    const result3 = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result3).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(locks(root)).toBe(0);
     expect(cursor(root)?.ackedSeq).toBe(0);
   });
@@ -303,8 +306,8 @@ describe('a running shipper and the owner commands', () => {
       return sent(rows);
     });
 
-    const result = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
-    expect(result).toBe(0);
+    const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
+    expect(exit).toBe(0);
     expect(fake.calls.length).toBeGreaterThanOrEqual(2);
     expect(fake.calls[1]?.map((row) => row.seq)).toEqual(fake.calls[0]?.map((row) => row.seq));
     expect(all({ root, sql: "SELECT 1 FROM meta WHERE key = 'backfill_request:up'" })).toEqual([]);
@@ -316,21 +319,24 @@ describe('a running shipper and the owner commands', () => {
     write({ root, count: 3 });
     sql({ root, text: "UPDATE ship_cursor SET acked_seq = 2 WHERE transport = 'up'" });
 
-    const result2 = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', '2999-01-01'] });
-    expect(result2).toBe(0);
+    const futureExit = await ShipCommand.run({
+      cwd: root,
+      args: ['up', '--backfill', '2999-01-01'],
+    });
+    expect(futureExit).toBe(0);
     expect(cursor(root)?.ackedSeq).toBe(2);
-    const result3 = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', '1'] });
-    expect(result3).toBe(2);
-    const result4 = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', 'yesterday'] });
-    expect(result4).toBe(2);
+    const digitExit = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', '1'] });
+    expect(digitExit).toBe(2);
+    const wordExit = await ShipCommand.run({ cwd: root, args: ['up', '--backfill', 'yesterday'] });
+    expect(wordExit).toBe(2);
     expect(cursor(root)?.ackedSeq).toBe(2);
   });
 
   test('an unknown name in a project with no database leaves no database', async () => {
     const root = createProject({ files: {} });
 
-    const result5 = await ShipCommand.run({ cwd: root, args: ['nope'] });
-    expect(result5).toBe(2);
+    const exit = await ShipCommand.run({ cwd: root, args: ['nope'] });
+    expect(exit).toBe(2);
     expect(existsSync(dbOf(root))).toBe(false);
   });
 });
@@ -370,14 +376,14 @@ describe('what the parent sender refuses', () => {
     const major = parentOf();
 
     version({ parent: major, value: (MAJOR + 1) * MAJOR_STEP + MIGRATIONS.length });
-    const result = await send({ root, parent: major });
-    expect(result.status).toBe(ShipStatuses.RETRY);
+    const otherMajor = await send({ root, parent: major });
+    expect(otherMajor.status).toBe(ShipStatuses.RETRY);
 
     const newer = parentOf();
 
     version({ parent: newer, value: MAJOR * MAJOR_STEP + MIGRATIONS.length + 1 });
-    const result2 = await send({ root, parent: newer });
-    expect(result2.status).toBe(ShipStatuses.SENT);
+    const newerMinor = await send({ root, parent: newer });
+    expect(newerMinor.status).toBe(ShipStatuses.SENT);
   });
 
   test("this project's own database, a path that is not named vulz.db, a directory and a parent with a trigger or a view", async () => {
@@ -385,16 +391,16 @@ describe('what the parent sender refuses', () => {
 
     write({ root, count: 1 });
 
-    const parentSender = new ParentSender({ root, path: dbOf(root), origin: 'o' });
-    const own = await parentSender.send({ rows: [{ seq: 1, line }] });
+    const ownSender = new ParentSender({ root, path: dbOf(root), origin: 'o' });
+    const own = await ownSender.send({ rows: [{ seq: 1, line }] });
 
     expect(own).toMatchObject({
       status: ShipStatuses.RETRY,
       error: expect.stringContaining('own'),
     });
 
-    const parentSender2 = new ParentSender({ root, path: join(root, 'other.db'), origin: 'o' });
-    const renamed = await parentSender2.send({ rows: [{ seq: 1, line }] });
+    const renamedSender = new ParentSender({ root, path: join(root, 'other.db'), origin: 'o' });
+    const renamed = await renamedSender.send({ rows: [{ seq: 1, line }] });
 
     expect(renamed).toMatchObject({
       status: ShipStatuses.RETRY,
@@ -404,8 +410,8 @@ describe('what the parent sender refuses', () => {
     const folder = createProject({ files: {} });
 
     mkdirSync(join(folder, '.agents/local/vulz.db'), { recursive: true });
-    const result3 = await send({ root, parent: folder });
-    expect(result3).toMatchObject({
+    const fromFolder = await send({ root, parent: folder });
+    expect(fromFolder).toMatchObject({
       status: ShipStatuses.RETRY,
       error: expect.stringContaining('regular file'),
     });
@@ -413,8 +419,8 @@ describe('what the parent sender refuses', () => {
     const hostile = parentOf();
 
     sql({ root: hostile, text: 'CREATE VIEW sneaky AS SELECT 1' });
-    const result4 = await send({ root, parent: hostile });
-    expect(result4).toMatchObject({
+    const fromHostile = await send({ root, parent: hostile });
+    expect(fromHostile).toMatchObject({
       status: ShipStatuses.RETRY,
       error: expect.stringContaining('trigger or a view'),
     });
@@ -437,12 +443,30 @@ describe('what the parent sender refuses', () => {
     mkdirSync(odd, { recursive: true });
     writeFileSync(join(odd, 'vulz.db'), readFileSync(dbOf(parent)));
 
-    const parentSender3 = new ParentSender({ root, path: join(odd, 'vulz.db'), origin: 'o' });
-    const outcome = await parentSender3.send({
+    const oddSender = new ParentSender({ root, path: join(odd, 'vulz.db'), origin: 'o' });
+    const outcome = await oddSender.send({
       rows: [{ seq: 1, line }],
     });
 
-    expect(outcome).toMatchObject({ status: ShipStatuses.SENT, noticeKey: 'wake' });
+    expect(outcome).toMatchObject({
+      status: ShipStatuses.SENT,
+      noticeKey: expect.stringContaining('wake:'),
+    });
+  });
+});
+
+describe('a parent that cannot be woken', () => {
+  test('the rows are stored and one note per parent says it', async () => {
+    const parent = parentOf();
+    const root = child({ parent: dbOf(parent) });
+
+    write({ root, count: 2 });
+
+    const toParent = new ParentSender({ root, path: dbOf(parent), origin: originOf(root) });
+    const exit = await Shipper.run({ root, name: 'up', sender: toParent, clock: clock() });
+
+    expect(exit).toBe(0);
+    expect(notes(root).filter((text) => text.includes('not woken'))).toHaveLength(1);
   });
 });
 

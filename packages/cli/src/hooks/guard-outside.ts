@@ -221,6 +221,18 @@ export class OutsideGuard {
           ];
 
     for (const target of targets) {
+      if (target.isOwnerOnly === true) {
+        hits.push({
+          path: target.word,
+          message: `${target.message}: it is one of the files the guards read their policy from`,
+          isAgentToolScratchpad: false,
+          isUnread: false,
+          isProtected: true,
+        });
+
+        continue;
+      }
+
       if (target.hasUnreadBrace === true && target.isProtectedOnly !== true) {
         hits.push({
           path: target.word,
