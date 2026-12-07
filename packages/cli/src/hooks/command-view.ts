@@ -6,6 +6,9 @@ import type { ILineReading, ISimpleCommand } from './common/index.ts';
 /** Programs whose arguments are messages and titles for the write guards (a commit message, an issue body). */
 const MESSAGE_PROGRAMS = new Set(['git', 'gh']);
 
+/** The options with which a shell is given its script as the next word. */
+const SCRIPT_OPTIONS = new Set(['-c', '-lc']);
+
 /** The project's own VULCAN bin, as `bun` is given it. */
 const VULCAN_BIN = 'node_modules/.bin/vulcan';
 
@@ -58,6 +61,8 @@ export interface ICommandView {
   commands: ISimpleCommand[];
   /** Every simple command of the line, data too, in the parser's order. */
   parsed: ISimpleCommand[];
+  /** The commands whose words nothing on the line runs (`CommandView.unrunOf`). */
+  unrun: ReadonlySet<ISimpleCommand>;
   /** Part of the line was not read: the guard asks. */
   isOverBudget: boolean;
   /** Part of the line could not be followed to its end: the guard asks. */
@@ -84,6 +89,53 @@ export class CommandView {
       command.assignments.length === 0 &&
       command.scope === undefined &&
       line?.isOneCommand === true
+    );
+  }
+
+  /** `sh -c '<script>'` with nothing else, the script written with literal words: what it runs is read on its own. */
+  private static isLiteralScript(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, words } = opts.command;
+    const [shell = '', option = '', script] = words;
+
+    return (
+      assignments.length === 0 &&
+      words.length === 3 &&
+      ShellPrograms.SHELL_SET.has(shell) &&
+      SCRIPT_OPTIONS.has(option) &&
+      script !== undefined &&
+      LineReader.isLiteral({ line: script })
+    );
+  }
+
+  /**
+   * The commands whose words nothing on the line runs, whatever else the line does: a reading command (`LineReader.isPlain`),
+   * and a shell that only carries a literal script. The line is literal, nothing on it is piped into another kind of
+   * command, and each carrier is such a shell. For a row whose program names are words of ordinary text (`http`).
+   */
+  private static unrunOf(opts: {
+    line: string;
+    commands: ISimpleCommand[];
+    isRead: boolean;
+  }): ReadonlySet<ISimpleCommand> {
+    const { commands } = opts;
+    const isFedPlainly = commands.every(
+      (command) => command.input?.pipedFrom === undefined || LineReader.isPlain({ command }),
+    );
+
+    if (!opts.isRead || !isFedPlainly || !LineReader.isLiteral({ line: opts.line })) {
+      return new Set();
+    }
+
+    const isCarried = (command: ISimpleCommand): boolean =>
+      command.carrier === undefined ||
+      (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier));
+
+    return new Set(
+      commands.filter(
+        (command) =>
+          (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
+          isCarried(command),
+      ),
     );
   }
 
@@ -150,11 +202,12 @@ export class CommandView {
   static viewOf(opts: { command: string; withMessages: boolean }): ICommandView {
     const { text } = ShellParser.splitHeredocs({ command: opts.command });
     const parsed = ShellParser.parseChecked({ command: opts.command });
-    const line = LineReader.read({
+    const read = {
       line: opts.command,
       commands: parsed.commands,
       isRead: !parsed.isOverBudget && !parsed.isUncertain,
-    });
+    };
+    const line = LineReader.read(read);
     const commands = parsed.commands.filter(
       (command) => !CommandView.isDataOnly({ command, withMessages: opts.withMessages, line }),
     );
@@ -178,6 +231,7 @@ export class CommandView {
       sources,
       commands,
       parsed: parsed.commands,
+      unrun: CommandView.unrunOf(read),
       isOverBudget: parsed.isOverBudget,
       isUncertain: parsed.isUncertain,
       hasUnknownProgram: parsed.hasUnknownProgram,

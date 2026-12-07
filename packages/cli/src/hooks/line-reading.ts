@@ -48,7 +48,13 @@ export class LineReader {
     return attached === undefined ? [] : args.flatMap((word) => attached.exec(word)?.[1] ?? []);
   }
 
-  private static isPlain(opts: { command: ISimpleCommand }): boolean {
+  /** Whether a text is written with literal words only (`PLAIN_LINE`). */
+  static isLiteral(opts: { line: string }): boolean {
+    return PLAIN_LINE.test(opts.line);
+  }
+
+  /** Whether a command is a reading one in a form that neither runs nor writes, called by its name. */
+  static isPlain(opts: { command: ISimpleCommand }): boolean {
     const { command } = opts;
     const { name, args } = ShellPrograms.programOf({ command });
 

@@ -65,6 +65,10 @@ export class WriteGuard {
           return check.pattern.test(text);
         }
 
+        if (check.isWordName && opts.view.unrun.has(command)) {
+          return false;
+        }
+
         const { program, args } = WriteGuard.callOf({ command });
         const { script } = ScriptRunners.callOf({ program, args });
         // `python manage.py migrate --plan`: the script is the program the row names.

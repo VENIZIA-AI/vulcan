@@ -1237,3 +1237,40 @@ describe('a program name is matched exactly, so an identifier that spells one is
     },
   );
 });
+
+describe('"http" as a word in what a reading command is given is no httpie request (V-W-02)', () => {
+  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+  const inShell = (script: string) => `sh -c '${script.replaceAll("'", `'\\''`)}'`;
+  const published = String.raw`cd /work/vulcan; git log --oneline origin/develop..HEAD; git push -u origin feat/x 2>&1 | tail -2; gh pr create --base develop --head feat/x --title "[#1] feat(events): vulcan event ship sends to an http server" --body-file .agents/tmp/body.md 2>&1 | tail -3`;
+  const searched = String.raw`cd /work/vulcan; grep -rn "this release ships\\|TransportSenders.http\\|an http server" packages/cli/src; grep -n "udp\\|release ships" packages/cli/src/a.test.ts | head; make lint-fix-cli 2>&1 | grep -B6 " error\\|warning" | head -30; cd packages/cli; bun check --no-pretty 2>&1 | tail -15; wc -l src/transports/senders.ts`;
+
+  test.each([
+    inShell(published),
+    published,
+    inShell(searched),
+    searched,
+    inShell('gh pr edit 1 --title "an http endpoint x"'),
+    inShell('git commit -m "an http endpoint x"'),
+    inShell('echo "an http server x"'),
+    'bash -lc \'echo "an http server x" | head -1\'',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+
+  test.each([
+    inShell('http POST https://x y=1'),
+    'sh -c "bash -c \'http POST https://x y=1\'"',
+    inShell('sudo http POST https://x y=1'),
+    inShell('echo "http POST https://x y=1" | sh'),
+    inShell('echo "http POST https://x y=1" > run.sh; sh run.sh'),
+    inShell('echo "http POST https://x y=1" | tee run.sh; sh run.sh'),
+    inShell('echo "http POST https://x y=1" | xargs -I{} sh -c "{}"'),
+    inShell('ssh host "http POST https://x y=1"'),
+    inShell('find . -name x -exec http POST https://x y=1 {} +'),
+    inShell('(echo "http POST https://x y=1") > run.sh'),
+    'sh -c \'"$0" "$@"\' http POST https://x y=1',
+    'git -c core.pager="http POST https://x y=1" log',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+});

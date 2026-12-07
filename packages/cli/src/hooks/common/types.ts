@@ -250,6 +250,8 @@ export interface IWriteCommandRow {
   /** A word that makes a call of the program change nothing (`--help`, `--dry-run`, `--check`). */
   inert?: string;
   ignoreCase?: boolean;
+  /** The program names are words of ordinary text (`http`): the row skips what nothing on the line runs. */
+  isWordName?: boolean;
 }
 
 export interface IBudget {
