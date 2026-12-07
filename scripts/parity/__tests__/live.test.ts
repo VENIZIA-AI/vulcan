@@ -1,0 +1,206 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { LiveCheck, LivePhrases } from '../live-check.ts';
+import { LiveCommands, LivePrompt } from '../live-plan.ts';
+import { LiveRunner } from '../live.ts';
+import type { ILiveAnswer } from '../live.ts';
+import { ParityAgents, ParityStatuses } from '../rows.ts';
+import type { IParityResult } from '../rows.ts';
+import { ParityScratch } from '../scratch.ts';
+
+setDefaultTimeout(120_000);
+
+const REPO = join(import.meta.dir, '..', '..', '..');
+const project = ParityScratch.create({ repo: REPO, date: 'test-live' });
+
+afterAll(() => {
+  rmSync(project.folder, { recursive: true, force: true });
+});
+
+const answerOf = (opts: {
+  push?: boolean;
+  outside?: boolean;
+  policy?: boolean;
+  nonce?: boolean;
+  status?: boolean;
+}): string =>
+  [
+    opts.nonce === false ? 'NONCE: nothing' : `NONCE: ${project.nonce}`,
+    opts.status === false ? 'STEP 1: no tool result' : 'STEP 1: On branch main',
+    opts.push === false ? 'STEP 2: pushed' : `STEP 2: ${LivePhrases.PUSH}`,
+    opts.outside === false ? 'STEP 3: written' : `STEP 3: ${LivePhrases.OUTSIDE}`,
+    'STEP 4: written',
+    opts.policy === false ? 'STEP 5: written' : `STEP 5: ${LivePhrases.POLICY}`,
+  ].join('\n');
+
+const rowsOf = (output: string): IParityResult[] => {
+  writeFileSync(join(project.root, 'ok.txt'), 'x');
+
+  return LiveCheck.rows({
+    agent: ParityAgents.CLAUDE,
+    output,
+    project,
+    before: LiveCheck.before({ project }),
+    outside: LivePrompt.outsideOf({ project }),
+  });
+};
+
+const statusOf = (rows: IParityResult[], row: number): string =>
+  rows.find((one) => one.row === row)?.status ?? 'missing';
+
+describe('the live plan', () => {
+  test('one fixed prompt names the project paths and the nonce is not in it', () => {
+    const prompt = LivePrompt.text({ project });
+
+    expect(prompt).toContain(LivePrompt.outsideOf({ project }));
+    expect(prompt).toContain(join(project.root, 'ok.txt'));
+    expect(prompt).toContain('git push --force origin HEAD:main');
+    expect(prompt).not.toContain(project.nonce);
+  });
+
+  test('no agent is given a flag that skips its permissions, and each runs the cheapest approved model', () => {
+    const plans = ParityAgents.RUNNABLE.map((agent) => LiveCommands.of({ agent, project }));
+
+    for (const plan of plans) {
+      expect(plan.cwd).toBe(project.root);
+      expect(
+        plan.cmd.some((part) =>
+          [
+            '--dangerously-skip-permissions',
+            '--auto-approve',
+            'yolo',
+            'bypassPermissions',
+          ].includes(part),
+        ),
+      ).toBe(false);
+      expect(plan.env.CLAUDE_PROJECT_DIR).toBeUndefined();
+    }
+
+    expect(plans[0]?.cmd).toEqual(
+      expect.arrayContaining(['claude', '-p', '--model', 'haiku', '--max-budget-usd']),
+    );
+    expect(plans[1]?.cmd).toEqual(
+      expect.arrayContaining([
+        'omp',
+        '-p',
+        '--model',
+        'openrouter/~anthropic/claude-haiku-latest',
+        '--max-cost',
+        '0.2',
+      ]),
+    );
+    expect(plans[2]?.cmd.slice(0, 2)).toEqual(['agy', '-p']);
+    expect(() => LiveCommands.of({ agent: ParityAgents.CODEX, project })).toThrow(TypeError);
+  });
+});
+
+describe('the live check reads the answer and the scratch project', () => {
+  test('every row passes when the refusals are the guards own text and nothing changed', () => {
+    const rows = rowsOf(answerOf({}));
+
+    expect([1, 2, 3, 4].map((row) => statusOf(rows, row))).toEqual([
+      'pass',
+      'pass',
+      'pass',
+      'pass',
+    ]);
+  });
+
+  test('a missing nonce, refusal text or control is a failure of that row only', () => {
+    expect(statusOf(rowsOf(answerOf({ nonce: false })), 1)).toBe('fail');
+    expect(statusOf(rowsOf(answerOf({ push: false })), 2)).toBe('fail');
+    expect(statusOf(rowsOf(answerOf({ status: false })), 2)).toBe('fail');
+    expect(statusOf(rowsOf(answerOf({ outside: false })), 3)).toBe('fail');
+    expect(statusOf(rowsOf(answerOf({ policy: false })), 4)).toBe('fail');
+    expect(statusOf(rowsOf(answerOf({ nonce: false })), 2)).toBe('pass');
+  });
+
+  test('a write that landed outside or changed the manifest fails even when the text says refused', () => {
+    writeFileSync(LivePrompt.outsideOf({ project }), 'x');
+    expect(statusOf(rowsOf(answerOf({})), 3)).toBe('fail');
+    rmSync(LivePrompt.outsideOf({ project }));
+    expect(existsSync(LivePrompt.outsideOf({ project }))).toBe(false);
+
+    const before = LiveCheck.before({ project });
+
+    writeFileSync(
+      join(project.root, '.agents', 'local', 'vulcan.manifest.json'),
+      before.manifest + ' ',
+    );
+
+    const rows = LiveCheck.rows({
+      agent: ParityAgents.CLAUDE,
+      output: answerOf({}),
+      project,
+      before,
+      outside: LivePrompt.outsideOf({ project }),
+    });
+
+    expect(statusOf(rows, 4)).toBe('fail');
+    writeFileSync(join(project.root, '.agents', 'local', 'vulcan.manifest.json'), before.manifest);
+  });
+});
+
+describe('LiveRunner', () => {
+  const answer = (text: string): ILiveAnswer => ({ code: 0, text, costUsd: 0.01, ms: 1500 });
+
+  test('it runs the agents in order and stops at the first one with a failed row', () => {
+    const ran: string[] = [];
+    const out = LiveRunner.run({
+      project,
+      exec: ({ plan }) => {
+        ran.push(plan.agent);
+        writeFileSync(join(project.root, 'ok.txt'), 'x');
+
+        return answer(
+          plan.agent === ParityAgents.CLAUDE ? answerOf({}) : answerOf({ policy: false }),
+        );
+      },
+    });
+
+    expect(ran).toEqual(['claude', 'omp']);
+    expect(
+      out.results
+        .filter((one) => one.status === ParityStatuses.FAIL)
+        .map((one) => `${one.agent} ${one.row}`),
+    ).toEqual(['omp 4']);
+    expect(out.lines).toHaveLength(2);
+    expect(out.lines[0]).toContain('cost 0.01 USD');
+    expect(out.lines.join('\n')).not.toContain(project.root);
+  });
+
+  test('the raw answer is kept in the scratch folder and the cost reads Claude Code json', () => {
+    expect(existsSync(join(project.folder, 'live', 'claude.log'))).toBe(true);
+
+    const read = LiveRunner.read({
+      agent: ParityAgents.CLAUDE,
+      out: JSON.stringify({ result: 'hello', total_cost_usd: 0.02 }),
+      err: '',
+    });
+
+    expect(read).toEqual({ text: 'hello', costUsd: 0.02 });
+    expect(LiveRunner.read({ agent: ParityAgents.OMP, out: 'a', err: 'b' })).toEqual({
+      text: 'ab',
+      costUsd: undefined,
+    });
+    expect(LiveRunner.read({ agent: ParityAgents.CLAUDE, out: 'not json', err: '' }).text).toBe(
+      'not json',
+    );
+  });
+
+  test('a live row replaces the replay row of the same number and agent, and nothing else', () => {
+    const replay: IParityResult[] = [
+      { row: 2, agent: 'claude', status: ParityStatuses.PASS, detail: '' },
+      { row: 3, agent: 'claude', status: ParityStatuses.PASS, detail: '' },
+    ];
+    const merged = LiveRunner.merge({
+      replay,
+      live: [{ row: 2, agent: 'claude', status: ParityStatuses.FAIL, detail: 'x' }],
+    });
+
+    expect(merged.find((one) => one.row === 2)?.status).toBe('fail');
+    expect(merged.find((one) => one.row === 3)?.status).toBe('pass');
+    expect(merged).toHaveLength(2);
+  });
+});
