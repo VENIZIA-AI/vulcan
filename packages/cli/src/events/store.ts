@@ -1,4 +1,4 @@
-import { Database, SQLiteError } from 'bun:sqlite';
+import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
@@ -7,6 +7,7 @@ import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
 import { AliasStore } from './alias-store.ts';
 import { EventLog } from './log.ts';
 import { EventStoreError } from './store-error.ts';
+import { StoreSchema } from './store-schema.ts';
 import { EventSettings } from './settings.ts';
 import { TransportCursors } from '../transports/cursors.ts';
 import type { ITransportSet } from '../transports/active.ts';
@@ -173,7 +174,7 @@ export class EventStore implements Disposable {
       // Set by every version: an older vulcan writes to tables a newer one added references to.
       db.run('PRAGMA foreign_keys = ON');
 
-      const version = EventStore.versionOf({ db });
+      const version = StoreSchema.versionOf({ db });
 
       if (Math.floor(version / EventStoreConstants.MAJOR_STEP) > EventStoreConstants.MAJOR) {
         throw EventStoreError.of({
@@ -184,7 +185,7 @@ export class EventStore implements Disposable {
 
       if (opts.readonly !== true) {
         if (version < EventStoreConstants.VERSION) {
-          EventStore.migrate({ db, timeout });
+          StoreSchema.migrate({ db, timeout });
         }
 
         if (opts.hook === true) {
@@ -531,7 +532,7 @@ export class EventStore implements Disposable {
 
   /** The schema version of the file: 0 for one no writer has migrated yet. */
   version(): number {
-    return EventStore.versionOf({ db: this.db });
+    return StoreSchema.versionOf({ db: this.db });
   }
 
   /** Closes the connection, unless it is the one a hook process keeps (`hooked`). */
@@ -547,60 +548,5 @@ export class EventStore implements Disposable {
 
   [Symbol.dispose](): void {
     this.close();
-  }
-
-  private static migrate(opts: { db: Database; timeout: number }): void {
-    const { db, timeout } = opts;
-
-    // Both are settings of the file, and the first only takes while the file is empty.
-    EventStore.whenFree({ run: () => db.run('PRAGMA auto_vacuum = INCREMENTAL'), timeout });
-    EventStore.whenFree({ run: () => db.run('PRAGMA journal_mode = WAL'), timeout });
-
-    // The version is read again under the write lock: another process may have migrated meanwhile.
-    db.transaction(() => {
-      const from = EventStore.versionOf({ db });
-
-      if (from >= EventStoreConstants.VERSION) {
-        return;
-      }
-
-      for (const sql of EventStoreConstants.MIGRATIONS.slice(
-        from % EventStoreConstants.MAJOR_STEP,
-      )) {
-        db.run(sql);
-      }
-
-      db.run(`PRAGMA user_version = ${EventStoreConstants.VERSION}`);
-    }).immediate();
-  }
-
-  private static versionOf(opts: { db: Database }): number {
-    const found = opts.db
-      .query<{ version: number }, []>('SELECT user_version AS version FROM pragma_user_version')
-      .get();
-
-    return found?.version ?? 0;
-  }
-
-  /** Runs a statement that SQLite refuses at once, without waiting, while another process holds the file. */
-  private static whenFree(opts: { run: () => void; timeout: number }): void {
-    const until = Date.now() + opts.timeout;
-
-    for (;;) {
-      try {
-        opts.run();
-
-        return;
-      } catch (error) {
-        const isBusy =
-          error instanceof SQLiteError && error.code?.startsWith('SQLITE_BUSY') === true;
-
-        if (!isBusy || Date.now() >= until) {
-          throw error;
-        }
-
-        Bun.sleepSync(EventStoreConstants.RETRY_MS);
-      }
-    }
   }
 }
