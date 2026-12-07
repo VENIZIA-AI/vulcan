@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
-import { SkillsBlock } from '../agents/skills-block.ts';
+import { SkillsBlock } from './skills-block.ts';
 import { ProjectFileReader, ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';

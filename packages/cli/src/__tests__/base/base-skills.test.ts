@@ -200,7 +200,7 @@ describe('the shipped skill vulz-visualize', () => {
   });
 });
 
-describe('the shipped skills ship, retro and research', () => {
+describe('the shipped skills vulz-ship, vulz-retro and vulz-research', () => {
   const read = (name: string): string =>
     readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
 
@@ -252,6 +252,16 @@ describe('every shipped skill and the shared references', () => {
 
     expect(name).toStartWith('vulz-');
     expect(skill).toContain(`\nname: ${name}\n`);
+  });
+
+  test('no shipped file names a skill by its name before vulz-', () => {
+    const OLD =
+      /\b(build-a-feature|fix-a-bug|plan-a-change|review-a-change|report-back|visualize-work|docs-update|docs-writing)\b|`(research|retro|ship)` skill/;
+    const files = readdirSync(BASE_DIRECTORY, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(md|json|ts)$/.test(entry.name))
+      .map((entry) => join(entry.parentPath, entry.name));
+
+    expect(files.filter((file) => OLD.test(readFileSync(file, 'utf8')))).toEqual([]);
   });
 
   test.each(ALL)('%s lints clean', (name) => {
@@ -414,7 +424,7 @@ describe('every shipped skill and the shared references', () => {
   });
 });
 
-describe('the shipped skill ship', () => {
+describe('the shipped skill vulz-ship', () => {
   const skill = readFileSync(join(SKILLS_DIRECTORY, 'vulz-ship', 'SKILL.md'), 'utf8');
 
   test('opens a pull request with its base named', () => {

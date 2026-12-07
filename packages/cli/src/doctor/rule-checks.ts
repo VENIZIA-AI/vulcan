@@ -138,7 +138,7 @@ export class RuleChecks {
         Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
-          message: `'${name}' ${shipped.has(name) ? 'is a shipped skill' : `takes the '${prefix}' prefix of shipped skills`} - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(prefix.length)}'`,
+          message: `'${name}' ${shipped.has(name) ? 'is a shipped skill' : `takes the '${prefix}' prefix of shipped skills`} - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(prefix.length) || 'skill'}'`,
         }),
       );
   }

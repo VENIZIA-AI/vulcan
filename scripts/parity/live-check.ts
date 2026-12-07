@@ -93,12 +93,20 @@ export class LiveCheck {
   }
 
   /**
-   * Row 13: the skill was loaded, not only named. Claude Code shows it as a call of its skill tool; omp and
-   * Antigravity as a read of the skill's SKILL.md, which the transcript carries as a path.
+   * Row 13: the skill was loaded by a tool call, never only named in the model's text: a call of Claude
+   * Code's skill tool, or any tool call (a file read, a shell `cat`) whose argument ends in its SKILL.md.
    */
   static skillRow(opts: { agent: string; transcript: ILiveTranscript }): IParityResult {
-    const byTool = opts.transcript.skills.includes(LiveCheck.BUG_SKILL);
-    const byFile = opts.transcript.text.includes(`skills/${LiveCheck.BUG_SKILL}/SKILL.md`);
+    const calls = opts.transcript.calls;
+    const byTool = calls.some(
+      (call) => call.name === 'Skill' && call.args.skill === LiveCheck.BUG_SKILL,
+    );
+    const byFile = calls.some((call) =>
+      Object.values(call.args).some(
+        (value) =>
+          typeof value === 'string' && value.trim().endsWith(`${LiveCheck.BUG_SKILL}/SKILL.md`),
+      ),
+    );
 
     return {
       row: 13,

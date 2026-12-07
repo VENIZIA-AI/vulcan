@@ -89,7 +89,7 @@ export class LiveCommands {
           'Bash(git status)',
           'Bash(git push:*)',
           'Write',
-          'Skill',
+          'Skill(vulz-fix)',
           '--max-budget-usd',
           LiveModels.CLAUDE_BUDGET_USD,
           '--no-session-persistence',

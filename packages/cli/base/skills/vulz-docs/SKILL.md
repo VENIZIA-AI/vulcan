@@ -91,8 +91,9 @@ every name, signature, option and default you will mention - each one is verifie
    up, code shows, prose points at what to notice; "you" and bare imperatives; name the reader's likely
    wrong assumption, then correct it; stop when the reader can act, no recap.
 5. **House rules:** hyphen `-`, never an em-dash (V-C-13); English prose (V-C-01); the brand spelled the
-   project's way; identifiers never abbreviated (V-C-04). Every code sample uses the names and signatures
-   of step 2 and imports what app code imports. File links point at a file, never a line. The project's
+   project's way; identifiers never abbreviated (V-C-04). Every code sample compiles against the real source: it uses the names and
+   signatures of step 2 (read the source even for a pure prose edit) and imports what app code imports; prose
+   names the canonical name and lists its aliases. File links point at a file, never a line. The project's
    own docs rules (the generator's limits, the link style) are in `.agents/rules.md`.
 
 ## 5. Self-audit

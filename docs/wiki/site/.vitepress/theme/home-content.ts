@@ -86,7 +86,7 @@ export default {
           '  created   .claude/settings.json (shipped, slot, project hooks and claude.settings over personal keys)',
         ],
         ['ok', '  created   .claude/skills/vulz-build'],
-        ['c', '  ... 10 more skills'],
+        ['c', '  ... 9 more skills'],
         ['gap', ''],
         ['ok', '  created   .mcp.json'],
         ['ok', '  created   .agents/local/vulcan.manifest.json'],
