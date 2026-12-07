@@ -154,3 +154,4 @@ jobs:
         run: |
           make smoke-atlas
           make smoke-cli
+          make smoke-board
