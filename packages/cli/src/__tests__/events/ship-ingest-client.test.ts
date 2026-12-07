@@ -8,7 +8,7 @@ import { EventLog, EventStore } from '../../events/index.ts';
 import { LocalConstants } from '../../local/constants.ts';
 import { FlowAllocator } from '../../transports/allocator.ts';
 import { AllocatorGate } from '../../transports/allocator-gate.ts';
-import { ShipperConstants } from '../../transports/constants.ts';
+import { ShipDeadReasons, ShipStatuses, ShipperConstants } from '../../transports/constants.ts';
 import { ShipOutbox } from '../../transports/outbox.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import {
@@ -168,6 +168,33 @@ describe('a moved number on the way out', () => {
     expect(
       read({ root, sql: 'SELECT flow_id AS id FROM event WHERE line LIKE \'%"old"%\'' }),
     ).toEqual([{ id: 'VULZ-ACME-1' }]);
+  });
+
+  test('a refused one is kept as it was sent', async () => {
+    const root = child({});
+
+    writeEvents({ root, count: 1 });
+
+    {
+      using store = EventStore.open({ root });
+
+      store.flowAlias({ project: KEY, from: 'VULZ-ACME-1', to: 'VULZ-ACME-30' });
+    }
+
+    await Shipper.run({
+      root,
+      name: 'up',
+      sender: sender(({ rows }) => ({
+        status: ShipStatuses.SENT,
+        ackedSeq: rows.at(-1)?.seq ?? 0,
+        dead: rows.map((row) => ({ row, reason: ShipDeadReasons.SCOPE })),
+      })),
+      clock: clock(),
+    });
+
+    expect(
+      read<{ line: string }>({ root, sql: 'SELECT line FROM ship_dead ORDER BY seq' })[0]?.line,
+    ).toContain('"flowId":"VULZ-ACME-30"');
   });
 
   test('the bytes of a batch are those of the lines as sent', async () => {

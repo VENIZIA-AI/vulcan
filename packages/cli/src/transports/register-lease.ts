@@ -29,6 +29,7 @@ export class RegisterLease {
       .immediate();
   }
 
+  /** Gives the lease back, only while it is still the one taken. */
   static release(opts: { store: EventStore; lease: string }): void {
     const { store, lease } = opts;
     const key = EventStoreConstants.REGISTERING_KEY;
