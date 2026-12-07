@@ -57,3 +57,47 @@ describe('events does not import board', () => {
     expect(valueImports(types)).toEqual([]);
   });
 });
+
+describe('the cli stays apart from the board package', () => {
+  const CLI = join(SRC, '..');
+  const FOREIGN = /^@venizia\/(vulcan-board|ignis|ardor)(-|\/|$)/;
+
+  test('no module of the cli imports @venizia/vulcan-board, IGNIS or ARDOR, and package.json names none', async () => {
+    const offenders: string[] = [];
+
+    for (const directory of [SRC, join(CLI, 'base')]) {
+      for (const path of filesOf({ directory })) {
+        const source = await Bun.file(join(directory, path)).text();
+
+        offenders.push(
+          ...specifiersOf(source)
+            .filter((specifier) => FOREIGN.test(specifier))
+            .map((specifier) => `${path}: ${specifier}`),
+        );
+      }
+    }
+
+    const manifest: unknown = await Bun.file(join(CLI, 'package.json')).json();
+    const names = ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((field) =>
+      Object.keys(Reflect.get(Object(manifest), field) ?? {}),
+    );
+
+    expect(offenders).toEqual([]);
+    expect(names.filter((name) => FOREIGN.test(name))).toEqual([]);
+  });
+
+  test('@venizia/vulcan/board/shared loads no node: or bun: module, so the page can bundle it', async () => {
+    const result = await Bun.build({
+      entrypoints: [join(SRC, 'board', 'shared.ts')],
+      target: 'browser',
+      metafile: true,
+      throw: false,
+    });
+    const builtins = Object.values(result.metafile?.inputs ?? {}).flatMap((input) =>
+      input.imports.map((entry) => entry.path).filter((path) => /^(node|bun):/.test(path)),
+    );
+
+    expect(result.success).toBe(true);
+    expect(builtins).toEqual([]);
+  });
+});

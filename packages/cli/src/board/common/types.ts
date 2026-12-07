@@ -9,11 +9,15 @@ import type {
   ProviderTypes,
 } from './constants.ts';
 
+/** A state the board groups flows by. */
 export type TBoardState = TConstValue<typeof BoardStates>;
+/** The code host the board reads: GitHub or GitLab. */
 export type TProviderType = TConstValue<typeof ProviderTypes>;
 /** What `tick` did, for a test and for the note the hook prints. */
 export type TAutoStart = TConstValue<typeof AutoStartOutcomes>;
+/** How a running board answered a request to stop. */
 export type TBoardStopReply = TConstValue<typeof BoardStopReplies>;
+/** What answers on the board's port: nothing, a VULCAN board (current or stale), or another program. */
 export type TBoardPortState = TConstValue<typeof BoardPortStates>;
 
 /** The code host the board reads, with the host name GitLab is asked at. */
@@ -21,8 +25,10 @@ export interface IBoardProvider {
   type: TProviderType;
   host: string;
 }
+/** A route of `vulcan board serve`: the page, the event stream or stop. */
 export type TBoardRoute = TConstValue<typeof BoardRoutes>;
 
+/** Everything the board page shows: the folded flows, the decisions, the agents and the project's names. */
 export interface IBoardData {
   /** The name on the page: `board.title`, else `<project name> Board`. */
   title: string;

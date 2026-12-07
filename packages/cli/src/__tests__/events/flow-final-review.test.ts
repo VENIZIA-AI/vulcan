@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { BoardCommand } from '../../board/command.ts';
+import { statedFlows } from '../helpers/stated-flows.helper.ts';
 import {
   BoardStop,
   EventConstants,
@@ -138,13 +138,7 @@ describe('old reminder marks', () => {
 });
 
 describe('the page holds the statement the log reader holds', () => {
-  const page = (root: string) =>
-    BoardCommand.collect({
-      root,
-      since: NOW - 7 * DAY,
-      args: { repos: [], noGithub: true },
-      readGitUser: () => undefined,
-    }).flows;
+  const page = (root: string) => statedFlows({ root, since: NOW - 7 * DAY });
   const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => ({
     id: `older-${ago}`,
     type: 'flow',

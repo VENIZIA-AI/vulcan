@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
+import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -245,6 +246,28 @@ describe('a reader and a database of an older schema', () => {
       writer.run('ROLLBACK');
       writer.close();
     }
+  });
+
+  test('with migrate false a reader reads the file as it is and never brings it up', () => {
+    const root = versionFive();
+    const read = StatedLines.read({ root, since: 0, migrate: false });
+
+    expect(read.events.map((event) => event.flowId)).toContain('VULZ-ACME-1');
+
+    const db = raw({ root });
+
+    expect(version({ db })).toBe(EventStoreConstants.MAJOR * EventStoreConstants.MAJOR_STEP + 5);
+    db.close();
+  });
+
+  test('with migrate false a file of a newer MAJOR is refused', () => {
+    const root = versionFive();
+    const db = raw({ root });
+
+    db.run(`PRAGMA user_version = ${EventStoreConstants.VERSION + EventStoreConstants.MAJOR_STEP}`);
+    db.close();
+
+    expect(() => EventStore.openRead({ root, migrate: false })).toThrow(/newer vulcan/);
   });
 
   // Root writes a read-only file, so there is nothing to prove there.
