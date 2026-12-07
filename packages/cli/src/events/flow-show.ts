@@ -2,18 +2,20 @@ import { ExitCodes, ProjectLayout } from '../common/index.ts';
 import { EventConstants, EventFlags, FlowStates } from './common/index.ts';
 import type { TFlowState } from './common/index.ts';
 import { EventFlow } from './flow.ts';
+import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
 import { FlowState } from './flow-state.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { FlowFold } from './fold/index.ts';
 import type { IFoldedFlow } from './fold/index.ts';
 import { EventSettings } from './settings.ts';
-import { EventStore, EventStoreError } from './store.ts';
+import { EventStoreError } from './store-error.ts';
+import { EventStore } from './store.ts';
 
 const DEFAULT_EVENTS = 10;
 const NEAREST = 5;
-/** A flow id of any project: `VULZ-<key>-<number>`. */
-const FOREIGN_ID = /^VULZ-(.+)-\d+$/;
+/** A flow id of any project, numbered or temporary: its key. */
+const FOREIGN_ID = /^VULZ-([A-Z0-9]{2,8})-/;
 
 export interface IFlowStep {
   text: string;
@@ -142,7 +144,7 @@ export class FlowShow {
       };
     }
 
-    const wanted = FlowId.canon({ id, key });
+    const wanted = FlowAliases.resolve({ events: known, id: FlowId.canon({ id, key }) });
     const foreign = FOREIGN_ID.exec(wanted)?.[1];
 
     if (foreign !== undefined && key !== undefined && foreign !== key) {

@@ -2,6 +2,15 @@ import { EventActorNames } from './actor-names.ts';
 import { ConstClass } from '../../common/types.ts';
 import type { IFlowStateRule, IFlowText, TFlowState } from './types.ts';
 
+/** What giving a flow a numbered id came to. */
+export class AliasOutcomes extends ConstClass {
+  static readonly DONE = 'done';
+  /** Done before: nothing changed. */
+  static readonly KNOWN = 'known';
+  /** The number is already another flow here: nothing changed. */
+  static readonly TAKEN = 'taken';
+}
+
 /** What happened. A board reads these; add one only when a reader needs to tell it apart. */
 export class EventTypes extends ConstClass {
   static readonly SESSION_START = 'session-start';
@@ -27,6 +36,15 @@ export class EventTypes extends ConstClass {
   static readonly USAGE = 'usage';
   /** The work order: the ids of the flows in their order, whole on every line; the newest wins. Only `flow set` writes it. */
   static readonly QUEUE = 'queue';
+  /** A flow was given another id (`flowId` the old one, `ref` the new one). Only the store writes it. */
+  static readonly ALIAS = 'flow-alias';
+  /** Lines only vulcan itself writes: `event add` refuses them and the help does not list them. */
+  static readonly RESERVED: readonly string[] = [EventTypes.QUEUE, EventTypes.ALIAS];
+
+  /** The types `event add` takes. */
+  static addable(): string[] {
+    return EventTypes.values().filter((value) => !EventTypes.RESERVED.includes(value));
+  }
 }
 
 /** What a `decision` line says: the owner approved, parked or rejected the flow. */
@@ -84,8 +102,10 @@ export class EventStoreConstants {
   static readonly LOCK_STALE_MS = 15_000;
   /** The actor of a line the store writes about a transport (a cursor that was created or rebound). */
   static readonly TRANSPORT_ACTOR = 'vulcan';
-  /** The event a later step writes when a temporary flow id gets its number: the only record of the pair in a parent database. */
-  static readonly ALIAS_EVENT = 'flow-alias';
+  /** A new counter starts after the seed (`?2 - 1`) and after every number a flow row of the project already has. */
+  static readonly COUNTER_SEED =
+    'INSERT INTO flow_counter (project, next) VALUES (?1, max(?2, (SELECT coalesce(max(num), 0) + 1 FROM flow WHERE project = ?1))) ON CONFLICT (project)';
+
   /**
    * One entry per schema version, applied in order. An entry, once released, is never changed; the one exception is the
    * first four, which replace the single entry an earlier prerelease carried: no released version had a caller of it, so no
@@ -149,6 +169,8 @@ export class EventStoreConstants {
        SELECT transport, destination, acked_seq, tries, next_try_ms, last_error, halted_fingerprint, bound_ms, updated_ms FROM ship_cursor;
      DROP TABLE ship_cursor;
      ALTER TABLE ship_cursor_new RENAME TO ship_cursor;`,
+    // M6: the alias lines are few among the events, and every read needs them all.
+    `CREATE INDEX event_alias ON event (ts, id) WHERE type = 'flow-alias';`,
   ];
 
   static readonly VERSION =
@@ -353,7 +375,9 @@ export class EventConstants {
   static readonly FLOW_PREFIX = 'VULZ';
   /** A source that ends so is a hook: it keeps one connection and waits at most a second for a lock. */
   static readonly HOOK_SOURCE_SUFFIX = '-hook';
-  static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-\\d+|F-\\d+';
+  static readonly FLOW_ID = 'VULZ-[A-Z0-9]{2,8}-(?:\\d+|T[A-Z2-7]{8})|F-\\d+';
+  /** A flow id with its number: not a temporary one, `VULZ-<key>-T<8 of A-Z2-7>`, which a server has not numbered yet. */
+  static readonly FLOW_NUMBERED = /^VULZ-[A-Z0-9]{2,8}-\d+$/;
   static readonly FLOW_PATTERN = new RegExp(`\\b(?:${EventConstants.FLOW_ID})\\b`);
   static readonly FLOW_EXACT = new RegExp(`^(?:${EventConstants.FLOW_ID})$`);
   /** `Flow: <id>` in a message's first line. */

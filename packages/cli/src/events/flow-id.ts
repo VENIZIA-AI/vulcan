@@ -1,7 +1,8 @@
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventConstants } from './common/index.ts';
+import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
+import { FlowAliases } from './flow-aliases.ts';
 import { EventStore } from './store.ts';
 
 /** The number of a flow id of either format: `VULZ-ACME-15` or the older `F-15`. */
@@ -28,7 +29,7 @@ export class FlowId {
     const seen = new Set<string>();
 
     for (const event of [...opts.events].reverse()) {
-      if (event.flowId !== undefined) {
+      if (event.flowId !== undefined && event.type !== EventTypes.ALIAS) {
         seen.add(FlowId.canon({ id: event.flowId, key: opts.key }));
       }
 
@@ -40,13 +41,23 @@ export class FlowId {
     return [...seen];
   }
 
+  /** The id the flow `id` has now: another one when it was given one, else `id` as typed. */
+  static current(opts: { events: IEvent[]; id: string; key?: string }): string {
+    return FlowAliases.of(opts).get(FlowId.canon(opts)) ?? opts.id;
+  }
+
   /** Whether any line of the log carries the flow, under either name of it. */
   static exists(opts: { events: IEvent[]; id: string; key?: string }): boolean {
-    const wanted = FlowId.canon({ id: opts.id, key: opts.key });
+    const wanted = FlowAliases.resolve({
+      events: opts.events,
+      id: FlowId.canon({ id: opts.id, key: opts.key }),
+    });
 
     return opts.events.some(
       (event) =>
-        event.flowId !== undefined && FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
+        event.type !== EventTypes.ALIAS &&
+        event.flowId !== undefined &&
+        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
     );
   }
 

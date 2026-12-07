@@ -310,3 +310,38 @@ describe('the git guard script holds the rule', () => {
     expect(quiet({ stdout: child.stdout.toString() })).toBe('');
   });
 });
+
+describe('FlowGuard and the temporary flow id', () => {
+  const branched = (branch: string): string => {
+    const root = project();
+
+    mkdirSync(join(root, '.git'), { recursive: true });
+    writeFileSync(join(root, '.git/HEAD'), `ref: refs/heads/${branch}\n`);
+
+    return root;
+  };
+
+  test('a branch or a Flow: line with VULZ-<key>-T and eight characters names a flow', () => {
+    expect(
+      inspect({
+        root: branched('feature/VULZ-ACME-TABCDEFGH-sign-in'),
+        command: 'git commit -m x',
+      }),
+    ).toEqual([]);
+    expect(
+      inspect({ root: project(), command: 'git commit -m "x" -m "Flow: VULZ-ACME-TABCDEFGH"' }),
+    ).toEqual([]);
+  });
+
+  test.each([
+    'feature/VULZ-ACME-TABCDEFG-x',
+    'feature/VULZ-ACME-TABCDEFGHI-x',
+    'feature/VULZ-ACME-Tabcdefgh-x',
+    'feature/VULZ-ACME-TABCDEFG1-x',
+    'feature/VULZ-ACME-ABCDEFGH-x',
+  ])('%s names no flow', (branch) => {
+    const [hit] = inspect({ root: branched(branch), command: 'git commit -m x' });
+
+    expect(hit?.rule).toBe('V-P-13');
+  });
+});

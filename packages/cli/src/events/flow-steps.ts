@@ -1,6 +1,7 @@
 import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent, IEventItem, IFlowSaid } from './common/index.ts';
 import { EventFlow } from './flow.ts';
+import { FlowAliases } from './flow-aliases.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
 
@@ -16,7 +17,11 @@ export class FlowSteps {
    * (written by `--order none`) is the one value that clears it.
    */
   static lastLine(opts: { events: IEvent[]; flowId: string; key?: string }): IEvent | undefined {
-    const wanted = FlowId.canon({ id: opts.flowId, key: opts.key });
+    // The caller may hold the id the flow had before it got its number.
+    const wanted = FlowAliases.resolve({
+      events: opts.events,
+      id: FlowId.canon({ id: opts.flowId, key: opts.key }),
+    });
     const lines = opts.events.filter(
       (event) =>
         event.type === EventTypes.FLOW &&
@@ -64,10 +69,12 @@ export class FlowSteps {
     session?: string;
     isOver: (flowId: string) => boolean;
   }): string | undefined {
-    return (
-      EventFlow.fromBranch({ cwd: opts.cwd }) ??
-      FlowSteps.lastOpenedBy({ events: opts.events, session: opts.session, isOver: opts.isOver })
-    );
+    const branch = EventFlow.fromBranch({ cwd: opts.cwd });
+
+    // A branch keeps the id it was made with, also after that flow got another one.
+    return branch === undefined
+      ? FlowSteps.lastOpenedBy({ events: opts.events, session: opts.session, isOver: opts.isOver })
+      : FlowAliases.resolve({ events: opts.events, id: branch });
   }
 
   /**
