@@ -219,6 +219,8 @@ export interface IWriteTarget {
   isPut?: boolean;
   /** An edit in place (`sed -i`, `perl -i`, `truncate`): a write like a redirect, and a pattern in it is judged by what it can reach. */
   isEdit?: boolean;
+  /** A command only the owner runs: it is refused as it stands, without placing `word`, which only names what it writes. */
+  isOwnerOnly?: boolean;
 }
 
 /** The options of a program that take a value, so the word after one is its value and no file of its own. */

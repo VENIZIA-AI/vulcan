@@ -190,6 +190,8 @@ export class EventSubcommands {
   static readonly TAIL = 'tail';
   /** What the git `post-commit` hook runs: logs the commit just made, and never fails. */
   static readonly COMMIT_HOOK = 'commit-hook';
+  /** `event ship`: runs the shipper of a transport; `transports/ship-command.ts` takes it whole. */
+  static readonly SHIP = 'ship';
   /** Removed: kept to answer with what replaces it. */
   static readonly STEP = 'step';
 }
@@ -201,6 +203,14 @@ export class EventFlags {
   static readonly SHA = '--sha';
   /** `commit-hook` only: the branch the commit was made on, as the hook read it; empty on a detached `HEAD`. */
   static readonly BRANCH = '--branch';
+  /** `event ship`: look at every active transport of this project and start the shippers that have rows to send. */
+  static readonly WAKE = '--wake';
+  /** `event ship <name>`: clear a halt and the wait, then start the shipper. */
+  static readonly RESUME = '--resume';
+  /** `event ship <name>`: delete the cursor, lock and dead letters of a name that is not active. */
+  static readonly FORGET = '--forget';
+  /** `event ship <name>`: send the events from this time again. */
+  static readonly BACKFILL = '--backfill';
   /** The lists of a flow line, each given again in full on every line: the last line wins as a whole. */
   static readonly STEP = '--step';
   static readonly CHECK = '--check';

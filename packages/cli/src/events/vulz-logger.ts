@@ -8,6 +8,7 @@ import { EventLog } from './log.ts';
 import { EventStore, EventStoreError } from './store.ts';
 import type { IUsageCursor } from './store.ts';
 import { ActiveTransports } from '../transports/active.ts';
+import { ShipperSpawner } from '../transports/spawner.ts';
 
 /** The operator line: nothing, or a line on stderr for every event at or above `level`. */
 export type TConsoleLine = { use: false } | { use: true; level: TLogLevel };
@@ -117,12 +118,14 @@ export class VulzLogger implements Disposable {
       };
     });
 
+    const transports = ActiveTransports.read({ root: this.opts.root });
+
     try {
       this.store.append({
         project: this.project,
         events,
         ...(opts.cursor === undefined ? {} : { cursor: opts.cursor }),
-        transports: ActiveTransports.read({ root: this.opts.root }),
+        transports,
       });
     } catch (error) {
       // A hook has no one to ask: the line it prints names what was lost, so a busy database is never a silent gap in the log.
@@ -135,6 +138,9 @@ export class VulzLogger implements Disposable {
         cause: error,
       });
     }
+
+    // After the commit, so a shipper that starts now finds the rows; at most one process is spawned.
+    ShipperSpawner.after({ root: this.opts.root, db: this.store.database(), set: transports });
 
     if (this.opts.console.use) {
       for (const event of events) {

@@ -14,6 +14,13 @@ export class TransportCursors {
    */
   static bind(opts: { db: Database; set: ITransportSet; source: string; now: number }): IEvent[] {
     const { db, set } = opts;
+
+    if (set.active.length === 0) {
+      TransportCursors.consumeFloor({ db });
+
+      return [];
+    }
+
     const listed = JSON.stringify(set.names);
     const running = JSON.stringify(set.active.map((one) => one.name));
     const notes: IEvent[] = [];
@@ -101,7 +108,17 @@ export class TransportCursors {
       }
     }
 
+    TransportCursors.consumeFloor({ db });
+
     return notes;
+  }
+
+  /**
+   * The relay floor of a parent is for the names that are active when the first relay lands: the next write of this database, with
+   * or without an active name, has read it and drops it, so a name switched on later starts at the end of the log.
+   */
+  private static consumeFloor(opts: { db: Database }): void {
+    opts.db.query("DELETE FROM meta WHERE key = 'relay_floor'").run();
   }
 
   /** The lowest position the given transports have acknowledged; `undefined` with no name. A name with no row counts as 0. */

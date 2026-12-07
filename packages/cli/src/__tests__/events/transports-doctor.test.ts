@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { chmodSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -355,5 +356,96 @@ describe('doctor and the transports', () => {
 
     expect(found.errors).toEqual([]);
     expect(found.warnings.map((one) => one.message).join()).toContain('cannot be read');
+  });
+
+  test('a parent that holds the mark of this project as its child is a warning: the two ship to each other', async () => {
+    const root = project({ transports: "[{ name: 'up', type: 'parent', use: true }]" });
+    const other = project({ transports: '[]' });
+
+    const open = (path: string): Database => {
+      mkdirSync(join(path, '..'), { recursive: true });
+
+      return new Database(path);
+    };
+
+    const own = open(join(root, '.agents/local/vulz.db'));
+    const theirs = open(join(other, '.agents/local/vulz.db'));
+
+    for (const db of [own, theirs]) {
+      db.run('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT');
+    }
+
+    own.run(
+      `INSERT INTO meta VALUES ('origin', 'aaaaaaaaaaaaaaaa'), ('child:bbbbbbbbbbbbbbbb', '${Date.now()}')`,
+    );
+    theirs.run("INSERT INTO meta VALUES ('origin', 'bbbbbbbbbbbbbbbb')");
+    own.close();
+    theirs.close();
+    writeFileSync(
+      join(root, '.agents/local/profile.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        board: {
+          events: {
+            transports: {
+              up: { type: 'parent', use: true, path: join(other, '.agents/local/vulz.db') },
+            },
+          },
+        },
+      }),
+    );
+
+    const found = await report(root);
+
+    expect(found.errors).toEqual([]);
+    expect(found.warnings.map((one) => one.message).join()).toContain('back and forth');
+  });
+
+  test('a child mark older than the age limit of the log is no cycle; a shipper that stopped beating but still runs is a warning', async () => {
+    const root = project({ transports: "[{ name: 'up', type: 'parent', use: true }]" });
+    const other = project({ transports: '[]' });
+
+    const open = (path: string): Database => {
+      mkdirSync(join(path, '..'), { recursive: true });
+
+      return new Database(path);
+    };
+
+    const own = open(join(root, '.agents/local/vulz.db'));
+    const theirs = open(join(other, '.agents/local/vulz.db'));
+
+    for (const db of [own, theirs]) {
+      db.run('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT');
+    }
+
+    own.run(
+      `INSERT INTO meta VALUES ('origin', 'aaaaaaaaaaaaaaaa'), ('child:bbbbbbbbbbbbbbbb', '${Date.now() - 90 * 86_400_000}')`,
+    );
+    own.run(
+      'CREATE TABLE shipper_lock (transport TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL, beat_ms INTEGER NOT NULL) STRICT',
+    );
+    own.run(`INSERT INTO shipper_lock VALUES ('up', 'o', ${process.ppid}, ${Date.now() - 30_000})`);
+    theirs.run("INSERT INTO meta VALUES ('origin', 'bbbbbbbbbbbbbbbb')");
+    own.close();
+    theirs.close();
+    writeFileSync(
+      join(root, '.agents/local/profile.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        board: {
+          events: {
+            transports: {
+              up: { type: 'parent', use: true, path: join(other, '.agents/local/vulz.db') },
+            },
+          },
+        },
+      }),
+    );
+
+    const result8 = await report(root);
+    const messages = result8.warnings.map((one) => one.message).join('\n');
+
+    expect(messages).not.toContain('back and forth');
+    expect(messages).toContain('stalled');
   });
 });

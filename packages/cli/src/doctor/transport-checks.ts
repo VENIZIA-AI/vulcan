@@ -1,7 +1,10 @@
 import { Database } from 'bun:sqlite';
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { EventConstants } from '../events/common/index.ts';
+import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from '../transports/active.ts';
+import { ShipperLock } from '../transports/lock.ts';
 import { TransportResolver } from '../transports/resolver.ts';
 import type { IResolvedTransport } from '../transports/resolver.ts';
 import { TransportLevels, TransportLimits, TransportTypes } from '../transports/constants.ts';
@@ -74,6 +77,8 @@ export class TransportChecks {
       );
     }
 
+    problems.push(...TransportChecks.lockProblems({ root: opts.context.root }));
+
     if (!ActiveTransports.read({ root: opts.context.root }).isReadable) {
       problems.push({
         level: TransportLevels.WARNING,
@@ -86,6 +91,35 @@ export class TransportChecks {
     TransportChecks.found.set(opts.context, problems);
 
     return problems;
+  }
+
+  /** A shipper that stopped beating while its process is still there: it is stalled (a hung parent or destination), and nothing starts another. */
+  private static lockProblems(opts: { root: string }): ITransportProblem[] {
+    return Fallback.of({
+      read: () => {
+        const file = EventStore.fileOf({ root: opts.root });
+        const db = new Database(file, { readonly: true });
+
+        try {
+          const now = Date.now();
+
+          return db
+            .query<{ transport: string; pid: number; beatMs: number }, []>(
+              'SELECT transport, pid, beat_ms AS beatMs FROM shipper_lock',
+            )
+            .all()
+            .filter((row) => ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now }))
+            .map((row) => ({
+              level: TransportLevels.WARNING,
+              name: row.transport,
+              message: `its shipper (process ${row.pid}) has not beaten for ${Math.round((now - row.beatMs) / 1000)} s but is still running: it is stalled on its destination; stop that process and the next event starts a new one`,
+            }));
+        } finally {
+          db.close();
+        }
+      },
+      orElse: [],
+    });
   }
 
   /** The `meta.origin` of an event database, read without writing; `undefined` when it cannot be read. */
@@ -103,6 +137,33 @@ export class TransportChecks {
         }
       },
       orElse: undefined,
+    });
+  }
+
+  /**
+   * Whether the database at `file` holds a recent mark of a child of that origin: a project that stopped shipping here leaves its mark
+   * behind, so one older than the age limit of the log is not a cycle.
+   */
+  private static hasChild(opts: { file: string; origin: string }): boolean {
+    return Fallback.of({
+      read: () => {
+        const db = new Database(opts.file, { readonly: true });
+
+        try {
+          const mark = db
+            .query<{ value: string }, [string]>('SELECT value FROM meta WHERE key = ?')
+            .get(`child:${opts.origin}`);
+
+          return (
+            mark !== null &&
+            Date.now() - Number(mark.value) <
+              EventConstants.DEFAULT_MAX_AGE_DAYS * EventConstants.DAY_MS
+          );
+        } finally {
+          db.close();
+        }
+      },
+      orElse: false,
     });
   }
 
@@ -168,12 +229,21 @@ export class TransportChecks {
         );
       }
 
+      if (origin !== undefined && TransportChecks.hasChild({ file: ownFile, origin })) {
+        problems.push({
+          level: TransportLevels.WARNING,
+          name: entry.name,
+          message:
+            'that project also ships its events here, so each event goes back and forth once (the duplicate is ignored): remove one of the two parent entries',
+        });
+      }
+
       const first = seen.get(id);
 
       if (first !== undefined) {
         error(
           entry.name,
-          `reaches the same file as "${first}" through another path; the later name will be refused when its shipper starts`,
+          `reaches the same file as "${first}" through another path; both names ship, so every event goes in twice and the parent stores it once`,
         );
       }
 
