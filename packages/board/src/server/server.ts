@@ -1,7 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Server } from 'bun';
 import { BoardRoutes, BoardServe, TextValue, VULCAN_VERSION } from '@venizia/vulcan/board';
 import type { IBoardData, IThemeTokens, TBoardRoute } from '@venizia/vulcan/board';
+import { LoggerFactory, LogLevels } from '@venizia/ignis-helpers';
+import { BoardApplication } from './application.ts';
+import type { IBoardRoutes } from './routes.ts';
 import { BoardOpenFile } from './open-file.ts';
 import { BoardPage } from '../page/page.ts';
 import { BoardWatch } from './watch.ts';
@@ -28,7 +30,8 @@ interface IBoardServerOptions {
 }
 
 interface IBoardServerRun {
-  server: Server<undefined>;
+  /** Unset until the application listens. */
+  app?: BoardApplication;
   /** Resolved when `stop` has closed the server, by a signal or by the stop route: `serve` waits on it so its process ends. */
   closed: Promise<void>;
   close: () => void;
@@ -132,52 +135,14 @@ export class BoardServer {
   ): Promise<{ url: string; fallback: string; note?: string; closed: Promise<void> }> {
     await BoardServer.stop();
 
+    // The framework logs its start at `info` on stdout, where the board prints only its address.
+    LoggerFactory.use({ level: LogLevels.WARN });
+
     const token = randomBytes(BoardServe.TOKEN_BYTES).toString('hex');
     const max = opts.maxSnapshotBytes ?? BoardServe.MAX_SNAPSHOT_BYTES;
     const hostname = opts.hostname ?? BoardServe.DEFAULT_HOSTNAME;
-    const listen = (port: number): Server<undefined> =>
-      Bun.serve({
-        hostname: BoardServe.HOST,
-        port,
-        development: false,
-        fetch: (request, server) =>
-          BoardServer.answer({
-            request,
-            server,
-            token,
-            hostname,
-            collect: opts.collect,
-            tokens: opts.tokens,
-          }),
-        error: (error) => {
-          process.stderr.write(`board: a request failed: ${error.message}\n`);
-
-          return new Response(null, { status: 500 });
-        },
-      });
-    let note: string | undefined;
-    let server: Server<undefined>;
-
-    try {
-      server = listen(opts.port);
-    } catch (error) {
-      if (
-        opts.port === 0 ||
-        opts.strictPort === true ||
-        !(error instanceof Error) ||
-        !('code' in error) ||
-        error.code !== 'EADDRINUSE'
-      ) {
-        throw error;
-      }
-
-      server = listen(0);
-      note = `port ${opts.port} is busy: using ${server.port}`;
-    }
-
     const ended = Promise.withResolvers<void>();
     const run: IBoardServerRun = {
-      server,
       root: opts.root,
       closed: ended.promise,
       close: ended.resolve,
@@ -191,6 +156,44 @@ export class BoardServer {
       ...(opts.openFolder === undefined ? {} : { openFolder: opts.openFolder }),
       openFileTtlMs: opts.openFileTtlMs ?? BoardServe.OPEN_FILE_TTL_MS,
     };
+    const routes = BoardServer.routesOf({
+      run,
+      hostname,
+      collect: opts.collect,
+      ...(opts.tokens === undefined ? {} : { tokens: opts.tokens }),
+    });
+
+    const listen = async (port: number): Promise<BoardApplication> => {
+      const app = new BoardApplication({ port, routes });
+
+      app.init();
+      await app.start();
+
+      return app;
+    };
+
+    let note: string | undefined;
+
+    try {
+      const result = await listen(opts.port);
+      run.app = result;
+    } catch (error) {
+      if (
+        opts.port === 0 ||
+        opts.strictPort === true ||
+        !(error instanceof Error) ||
+        !('code' in error) ||
+        error.code !== 'EADDRINUSE'
+      ) {
+        throw error;
+      }
+
+      const result2 = await listen(0);
+      run.app = result2;
+      note = `port ${opts.port} is busy: using ${run.app.getServerPort()}`;
+    }
+
+    const port = run.app.getServerPort();
 
     const publish = (): void => {
       const data = BoardServer.snapshotOf({ collect: opts.collect });
@@ -219,11 +222,11 @@ export class BoardServer {
 
     const path = BoardServer.pathWithToken({ path: BoardServe.PAGE_PATH, token });
 
-    run.url = `http://${hostname}:${server.port}${path}`;
+    run.url = `http://${hostname}:${port}${path}`;
 
     return {
       url: run.url,
-      fallback: `http://${BoardServe.HOST}:${server.port}${path}`,
+      fallback: `http://${BoardServe.HOST}:${port}${path}`,
       ...(note === undefined ? {} : { note }),
       closed: run.closed,
     };
@@ -301,7 +304,7 @@ export class BoardServer {
     }
 
     try {
-      await run.server.stop(true);
+      await run.app?.stop();
     } finally {
       run.close();
     }
@@ -355,76 +358,79 @@ export class BoardServer {
     }
   }
 
-  private static answer(opts: {
-    request: Request;
-    server: Server<undefined>;
-    token: string;
+  /** What the application answers: the gate, then the three routes, all over this run. */
+  private static routesOf(opts: {
+    run: IBoardServerRun;
     hostname: string;
     collect: () => IBoardData;
     tokens?: IThemeTokens;
-  }): Response {
-    const { request, server, token } = opts;
-    const verdict = BoardServer.check({
-      method: request.method,
-      url: request.url,
-      host: request.headers.get('host'),
-      origin: request.headers.get('origin'),
-      port: server.port ?? 0,
-      token,
-      hostname: opts.hostname,
-      stopHeader: request.headers.get(BoardServe.STOP_HEADER) === '1',
-    });
+  }): IBoardRoutes {
+    const { run } = opts;
 
-    if (verdict.route !== undefined) {
-      BoardServer.dropOpenFile();
-    }
-
-    if (verdict.route === BoardRoutes.PAGE) {
-      const data = BoardServer.snapshotOf({ collect: opts.collect });
-
-      if (data === undefined) {
-        return new Response(null, { status: 503 });
-      }
-
-      const live = { stream: BoardServer.pathWithToken({ path: BoardServe.STREAM_PATH, token }) };
-
-      return new Response(BoardPage.render({ data: { ...data, live }, tokens: opts.tokens }), {
-        headers: PAGE_HEADERS,
-      });
-    }
-
-    if (verdict.route === BoardRoutes.STREAM) {
-      return BoardServer.openStream({ request, server });
-    }
-
-    if (verdict.route === BoardRoutes.STOP) {
-      // The 200 goes out before the server closes: a stop that closes first resets the caller's connection.
-      setTimeout(() => {
-        BoardServer.stop().catch((error: unknown) => {
-          process.stderr.write(`board: a stop request failed: ${TextValue.messageOf({ error })}\n`);
+    return {
+      gate: ({ request, port }) => {
+        const verdict = BoardServer.check({
+          method: request.method,
+          url: request.url,
+          host: request.headers.get('host'),
+          origin: request.headers.get('origin'),
+          port,
+          token: run.token,
+          hostname: opts.hostname,
+          stopHeader: request.headers.get(BoardServe.STOP_HEADER) === '1',
         });
-      }, 0);
 
-      return new Response(null, { status: 200 });
-    }
+        if (verdict.route !== undefined) {
+          BoardServer.dropOpenFile();
 
-    return new Response(null, {
-      status: verdict.status,
-      headers: {
-        [BoardServe.IDENTITY_HEADER]: VULCAN_VERSION,
-        [BoardServe.ROOT_HEADER]: encodeURI(BoardServer.run?.root ?? ''),
+          return undefined;
+        }
+
+        return new Response(null, {
+          status: verdict.status,
+          headers: {
+            [BoardServe.IDENTITY_HEADER]: VULCAN_VERSION,
+            [BoardServe.ROOT_HEADER]: encodeURI(run.root),
+          },
+        });
       },
-    });
+      page: () => {
+        const data = BoardServer.snapshotOf({ collect: opts.collect });
+
+        if (data === undefined) {
+          return new Response(null, { status: 503 });
+        }
+
+        const live = {
+          stream: BoardServer.pathWithToken({ path: BoardServe.STREAM_PATH, token: run.token }),
+        };
+
+        return new Response(BoardPage.render({ data: { ...data, live }, tokens: opts.tokens }), {
+          headers: PAGE_HEADERS,
+        });
+      },
+      stream: () => BoardServer.openStream({ run }),
+      stop: () => {
+        // The 200 goes out before the server closes: a stop that closes first resets the caller's connection.
+        setTimeout(() => {
+          BoardServer.stop().catch((error: unknown) => {
+            process.stderr.write(
+              `board: a stop request failed: ${TextValue.messageOf({ error })}\n`,
+            );
+          });
+        }, 0);
+
+        return new Response(null, { status: 200 });
+      },
+    };
   }
 
-  private static openStream(opts: { request: Request; server: Server<undefined> }): Response {
-    const { run } = BoardServer;
+  private static openStream(opts: { run: IBoardServerRun }): Response {
+    const { run } = opts;
 
-    if (run === undefined || run.clients.size >= BoardServe.MAX_STREAMS) {
+    if (BoardServer.run !== run || run.clients.size >= BoardServe.MAX_STREAMS) {
       return new Response(null, { status: 503 });
     }
-
-    opts.server.timeout(opts.request, 0);
 
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
     const body = new ReadableStream<Uint8Array>(

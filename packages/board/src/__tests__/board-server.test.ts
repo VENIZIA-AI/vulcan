@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { BOARD_BIN } from './board.helper.ts';
+import { BOARD_DIST } from './board.helper.ts';
 import { BoardCommand } from '../commands/board.command.ts';
 import { BoardRoutes, BoardServe } from '../../../cli/src/board/common/index.ts';
 import { BoardServer } from '../server/server.ts';
@@ -756,6 +756,49 @@ describe('vulcan board serve', () => {
     expect(bare.headers.get('x-vulcan-board-root')).toBe(encodeURI(realpathSync(root)));
   });
 
+  test("the server has no answer of its own: a favicon or any other path is the board's refusal, with the identity headers", async () => {
+    const { root, dir } = projectWithLog();
+    const server = await startOn({ root, dir, port: 0 });
+    const origin = `http://127.0.0.1:${new URL(server.url).port}`;
+    const token = new URL(server.url).searchParams.get(BoardServe.TOKEN_PARAM);
+
+    for (const path of ['/favicon.ico', '/doc', '/openapi.json', '/stream/x']) {
+      const refused = await fetch(`${origin}${path}`);
+
+      expect(refused.status, path).toBe(403);
+      expect(refused.headers.get('x-vulcan-board'), path).toBe(VULCAN_VERSION);
+      const result4 = await refused.text();
+      expect(result4, path).toBe('');
+    }
+
+    const unknown = await fetch(`${origin}/favicon.ico?${BoardServe.TOKEN_PARAM}=${token}`);
+
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers.get('x-vulcan-board')).toBe(VULCAN_VERSION);
+    const result5 = await unknown.text();
+    expect(result5).toBe('');
+  });
+
+  test('a stop with a stream open frees the port in less than the time a replacing board waits', async () => {
+    const { root, dir } = projectWithLog();
+    const server = await startOn({ root, dir, port: 0 });
+    const port = Number(new URL(server.url).port);
+    const stream = await openStream({
+      url: server.url.replace('/?', `${BoardServe.STREAM_PATH}?`),
+    });
+
+    const result6 = await stream.next({ ms: 2000 });
+    expect(result6).toBeDefined();
+
+    const began = Date.now();
+
+    await BoardServer.stop();
+    stream.close();
+
+    expect(Date.now() - began).toBeLessThan(BoardServe.STOP_MS);
+    Bun.listen({ hostname: '127.0.0.1', port, socket: { data() {} } }).stop(true);
+  });
+
   test('a project path outside Latin-1 is named on a refusal, not turned into a server error', async () => {
     const project = projectWithLog();
     const root = '/home/someone/Dự án/é';
@@ -818,7 +861,7 @@ describe('vulcan board serve', () => {
   test('a stop request ends the real vulcan-board serve process, not only its server', async () => {
     const { root } = projectWithLog();
     const child = Bun.spawn({
-      cmd: [process.execPath, BOARD_BIN, 'serve', '--port', '0', '--no-github'],
+      cmd: [process.execPath, BOARD_DIST, 'serve', '--port', '0', '--no-github'],
       cwd: root,
       stdout: 'pipe',
       stderr: 'pipe',

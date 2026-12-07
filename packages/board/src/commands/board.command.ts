@@ -27,7 +27,6 @@ import type {
 import { BoardGithub } from '../hosts/github.ts';
 import { BoardGitlab } from '../hosts/gitlab.ts';
 import { BoardPage } from '../page/page.ts';
-import { BoardServer } from '../server/server.ts';
 
 const SHARED_FLAGS = `[${BoardFlags.OPEN}] [${BoardFlags.SINCE} <date>] [${BoardFlags.REPO} owner/name]... [${BoardFlags.NO_GITHUB}]`;
 const USAGE = `usage: vulcan board show [${BoardFlags.OUT} <file>] ${SHARED_FLAGS}\n       vulcan board ${BoardServe.COMMAND} [${BoardFlags.PORT} <n>] ${SHARED_FLAGS}`;
@@ -242,6 +241,8 @@ export class BoardCommand {
     };
 
     const port = args.port === undefined ? BoardServe.DEFAULT_PORT : Number(args.port);
+    // Loaded here: `board show` never starts the server, so it does not load the framework either.
+    const { BoardServer } = await import('../server/server.ts');
     let closed: Promise<void>;
 
     try {
