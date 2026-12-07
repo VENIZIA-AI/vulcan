@@ -24,7 +24,7 @@ beforeAll(() => {
   Object.assign(process.env, OWN_ENV);
 });
 
-afterAll(() => {
+afterAll(async () => {
   for (const [name, value] of before) {
     if (value === undefined) {
       delete process.env[name];
@@ -34,7 +34,7 @@ afterAll(() => {
     process.env[name] = value;
   }
 
-  removeProjects();
+  await removeProjects();
 });
 
 const git = (opts: { cwd: string; args: string[] }): string => {

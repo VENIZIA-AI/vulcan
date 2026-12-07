@@ -22,7 +22,7 @@ const hasBrowser = await BrowserPage.available();
 afterAll(async () => {
   await BoardServer.stop();
   await BrowserPage.close();
-  removeProjects();
+  await removeProjects();
 });
 afterEach(() => BoardServer.stop());
 

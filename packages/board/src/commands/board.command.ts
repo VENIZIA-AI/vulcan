@@ -240,12 +240,10 @@ export class BoardCommand {
     };
 
     const port = args.port === undefined ? BoardServe.DEFAULT_PORT : Number(args.port);
-    // Loaded here: `board show` never starts the server, so it does not load the framework either.
-    const { BoardServer } = await import('../server/server.ts');
     let closed: Promise<void>;
-    // Listened for before the address is printed: whoever reads it may signal at once, and an unheard SIGTERM kills
-    // the process with 143. Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through
-    // `vulcan board serve`. A stop request closes the server without a signal: the process ends then too.
+    // Listened for before the framework loads and the address is printed: an unheard SIGTERM kills the process with 143.
+    // Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through `vulcan board serve`. A
+    // stop request closes the server without a signal: the process ends then too.
     const signal = Promise.withResolvers<void>();
     const onSignal = (): void => signal.resolve();
 
@@ -256,6 +254,9 @@ export class BoardCommand {
 
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);
+
+    // Loaded here: `board show` never starts the server, so it does not load the framework either.
+    const { BoardServer } = await import('../server/server.ts');
 
     try {
       const started = await BoardServer.start({

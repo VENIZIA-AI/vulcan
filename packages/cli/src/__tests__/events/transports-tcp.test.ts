@@ -21,12 +21,12 @@ import { clock } from '../helpers/ship-fixtures.helper.ts';
 
 const servers: Server[] = [];
 
-afterAll(() => {
+afterAll(async () => {
   for (const server of servers) {
     server.close();
   }
 
-  removeProjects();
+  await removeProjects();
 });
 setDefaultTimeout(30_000);
 

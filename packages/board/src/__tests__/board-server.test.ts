@@ -487,6 +487,54 @@ describe('vulcan board serve', () => {
     stream.close();
   });
 
+  test('a stream that does not read skips snapshots instead of queueing them', async () => {
+    const { root, dir } = projectWithLog();
+    let reads = 0;
+    const server = await BoardServer.start({
+      port: 0,
+      dir,
+      root: realpathSync(root),
+      // Large enough that a stream nobody reads is still writing the one before when the next is ready.
+      collect: () => {
+        reads += 1;
+
+        return {
+          ...BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+          title: `${reads} ${'x'.repeat(4_000_000)}`,
+        };
+      },
+    });
+    const stream = await openStream({ url: server.url.replace('/?', '/stream?') });
+
+    for (let minute = 500; minute < 508; minute += 1) {
+      writeEvent({
+        root,
+        event: line({
+          minute,
+          kind: 'commit',
+          actor: 'a',
+          flow: 'F-9',
+          summary: 's',
+          ref: 'abc1234',
+        }),
+      });
+      await Bun.sleep(BoardServe.DEBOUNCE_MS + 150);
+    }
+
+    let frames = 0;
+
+    for (let more = true; more;) {
+      const frame = await stream.next({ ms: 2000 });
+
+      more = frame !== undefined;
+      frames += more ? 1 : 0;
+    }
+
+    stream.close();
+    expect(reads, 'each change must be read once').toBeGreaterThan(5);
+    expect(frames, 'every snapshot was queued for a stream that did not read').toBeLessThan(reads);
+  }, 30_000);
+
   test('a snapshot is capped by bytes, not by characters', async () => {
     const { root, dir } = projectWithLog();
 
