@@ -189,7 +189,7 @@ describe('the omp events extension', () => {
     const start = lines.find((line) => line.type === 'session-start');
 
     expect(start?.actor).toBe(ACTOR);
-    expect(start?.session).toBe(SESSION);
+    expect(start?.summary).toBe(fixture.context.modelId);
   });
 
   test('each event spawns once; a read, a failed call and a call with no input spawn nothing', async () => {
