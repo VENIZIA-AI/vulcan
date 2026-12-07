@@ -900,6 +900,67 @@ describe('halts and refusals in a running shipper', () => {
     ).toBe(1);
   });
 
+  const add = (made: string, total: number): void => {
+    using store = EventStore.open({ root: made });
+
+    store.append({
+      project: 'ACME',
+      events: Array.from({ length: total }, (_, index) =>
+        EventLog.build({ type: 'commit', actor: 'a', source: 'cli', summary: `more${index}` }),
+      ),
+      transports: ActiveTransports.read({ root: made }),
+    });
+  };
+
+  /** One shipper run against a server that refuses, or takes, every request. */
+  const ship = async (opts: { root: string; isTaken?: boolean }): Promise<number> => {
+    const code = await Shipper.run({
+      root: opts.root,
+      name: 'central',
+      sender: {
+        send: async ({ rows }) =>
+          opts.isTaken === true
+            ? { status: ShipStatuses.SENT, ackedSeq: rows.at(-1)?.seq ?? 0, dead: [] }
+            : { status: ShipStatuses.SPLIT, error: 'HTTP 400', reason: 'bad_event' },
+      },
+      clock: clock(),
+    });
+
+    return code;
+  };
+
+  const dead = (made: string): number =>
+    count({ root: made, sql: 'SELECT count(*) AS n FROM ship_dead' });
+
+  test('the refused events are counted across shipper runs, so each new shipper does not drain ten more', async () => {
+    const made = root(6);
+    const first = await ship({ root: made });
+
+    expect(first).toBe(0);
+    expect(dead(made)).toBe(6);
+
+    add(made, 20);
+
+    const second = await ship({ root: made });
+
+    expect(second).toBe(1);
+    expect(dead(made)).toBe(10);
+  });
+
+  test('a batch the server takes starts the count again', async () => {
+    const made = root(6);
+
+    await ship({ root: made });
+    add(made, 1);
+    await ship({ root: made, isTaken: true });
+    add(made, 8);
+
+    const last = await ship({ root: made });
+
+    expect(last).toBe(0);
+    expect(dead(made)).toBe(14);
+  });
+
   test('a server that refuses everything halts after ten events instead of draining the log', async () => {
     const made = root(60);
     const result = await Shipper.run({

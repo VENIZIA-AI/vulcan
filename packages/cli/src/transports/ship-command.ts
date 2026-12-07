@@ -261,10 +261,9 @@ export class ShipCommand {
           'UPDATE ship_cursor SET halted_fingerprint = NULL, tries = 0, next_try_ms = NULL, updated_ms = ? WHERE transport = ?',
         ).run(Date.now(), opts.name);
         // The trouble notice and the halt notices, so a trouble that is still there is said again.
-        db.prepare("DELETE FROM meta WHERE key = ? OR (key LIKE 'halt-%' AND key LIKE ?)").run(
-          `notice:${opts.name}`,
-          `%:${opts.name}`,
-        );
+        db.prepare(
+          "DELETE FROM meta WHERE key IN (?, ?) OR (key LIKE 'halt-%' AND key LIKE ?)",
+        ).run(`notice:${opts.name}`, `refused:${opts.name}`, `%:${opts.name}`);
 
         return true;
       },
@@ -328,6 +327,8 @@ export class ShipCommand {
             for (const table of ['ship_cursor', 'ship_dead', 'shipper_lock']) {
               db.prepare(`DELETE FROM ${table} WHERE transport = ?`).run(opts.name);
             }
+
+            db.prepare('DELETE FROM meta WHERE key = ?').run(`refused:${opts.name}`);
 
             return true;
           })

@@ -193,6 +193,26 @@ export class ShipOutbox {
     });
   }
 
+  /**
+   * Counts one more event the destination refused on its own. The count is stored, so a new shipper goes on from it: only a batch
+   * the destination takes, or the owner, starts it again.
+   */
+  static countRefused(opts: { db: Database; name: string; owner: string }): number {
+    const counted = ShipperLock.fenced({
+      db: opts.db,
+      name: opts.name,
+      owner: opts.owner,
+      run: () =>
+        opts.db
+          .query<{ total: number }, [string]>(
+            "INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING CAST(value AS INTEGER) AS total",
+          )
+          .get(`refused:${opts.name}`)?.total ?? 0,
+    });
+
+    return counted?.value ?? 0;
+  }
+
   /** Stops the transport until the owner acts: the fingerprint blocks a respawn, and the lock goes. */
   static halt(opts: {
     db: Database;

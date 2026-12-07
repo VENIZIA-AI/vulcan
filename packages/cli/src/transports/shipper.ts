@@ -61,7 +61,6 @@ export class Shipper {
     let events = full.events;
     let lastBeat = clock.now();
     let idleSince: number | undefined;
-    let refusedInARow = 0;
 
     for (;;) {
       const now = clock.now();
@@ -158,7 +157,6 @@ export class Shipper {
         }
 
         Shipper.clearNotice({ db, name: opts.name, owner });
-        refusedInARow = 0;
 
         if (outcome.notice !== undefined) {
           Shipper.noticeOnce({
@@ -188,16 +186,16 @@ export class Shipper {
             return Shipper.left({ db, name: opts.name, owner, result });
           }
 
-          refusedInARow += 1;
+          const refused = ShipOutbox.countRefused({ db, name: opts.name, owner });
 
           // A server or a proxy that refuses everything must not drain the log into the dead letters.
-          if (refusedInARow >= TransportLimits.MAX_REFUSED_IN_A_ROW) {
+          if (refused >= TransportLimits.MAX_REFUSED_IN_A_ROW) {
             return Shipper.halted({
               ...base,
               root: opts.root,
               store,
               fingerprint: opts.fingerprint,
-              error: `the server refused ${refusedInARow} events one after another (${outcome.error}); they are kept as dead letters, and --backfill sends them again`,
+              error: `the server refused ${refused} events one after another (${outcome.error}); they are kept as dead letters, and --backfill sends them again`,
             });
           }
         }
@@ -393,7 +391,10 @@ export class Shipper {
       db: opts.db,
       name: opts.name,
       owner: opts.owner,
-      run: () => opts.db.prepare('DELETE FROM meta WHERE key = ?').run(`notice:${opts.name}`),
+      run: () =>
+        opts.db
+          .prepare('DELETE FROM meta WHERE key IN (?, ?)')
+          .run(`notice:${opts.name}`, `refused:${opts.name}`),
     });
   }
 }
