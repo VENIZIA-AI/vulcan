@@ -183,6 +183,7 @@ export class IngestNumbers {
   }): void {
     if (opts.number > IngestConstants.NUMBER_MAX) {
       throw getError({
+        statusCode: 500,
         message: `no flow number above ${IngestConstants.NUMBER_MAX} is left for ${opts.project}`,
       });
     }

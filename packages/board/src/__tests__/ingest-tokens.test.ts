@@ -1,12 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  createProject,
+  removeProjects,
+} from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
-const folder = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'ingest-'));
+const folder = createProject({ files: {} });
 
-afterAll(() => rmSync(folder, { recursive: true, force: true }));
+afterAll(removeProjects);
 
 const A = 'aaaaaaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbbbbbb';
