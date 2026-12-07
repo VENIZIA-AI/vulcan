@@ -46,9 +46,8 @@ describe('the pinned key of a udp server', () => {
   // Why they are refused: under such a key a signature anyone can write verifies.
   test.each([...CANONICAL, ...OTHER])('node:crypto takes a forged signature under %s', (hex) => {
     const key = createPublicKey({
-      key: Buffer.from(`302a300506032b6570032100${hex}`, 'hex'),
-      format: 'der',
-      type: 'spki',
+      key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(hex, 'hex').toString('base64url') },
+      format: 'jwk',
     });
     const isForged = Array.from({ length: 64 }, (_, index) => Buffer.from(`message ${index}`)).some(
       (message) =>

@@ -200,8 +200,13 @@ const UdpSchema = entry({
         {
           /** Milliseconds between renewals, at least 60000; default 600000. */
           ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
-          /** Packets between renewals, at least 1000; default 100000. */
-          packets: z.number().int().min(1000).default(TransportLimits.ROTATE_PACKETS),
+          /** Packets between renewals, 1000 to 2147483648; default 100000. */
+          packets: z
+            .number()
+            .int()
+            .min(1000)
+            .max(TransportLimits.ROTATE_PACKETS_MAX)
+            .default(TransportLimits.ROTATE_PACKETS),
         },
         { error: (issue) => misplaced({ issue, type: TransportTypes.UDP }) },
       )
