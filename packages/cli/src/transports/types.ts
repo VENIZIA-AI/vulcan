@@ -1,4 +1,4 @@
-import type { TConstValue } from '../../common/index.ts';
+import type { TConstValue } from '../common/index.ts';
 import type { TransportLevels, TransportTypes, UdpFamilies } from './constants.ts';
 
 export type TTransportType = TConstValue<typeof TransportTypes>;

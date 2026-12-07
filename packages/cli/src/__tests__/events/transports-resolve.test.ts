@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProfileKeys } from '../../agents/profile-keys.ts';
-import { TransportResolver } from '../../events/transports/resolver.ts';
+import { TransportResolver } from '../../transports/resolver.ts';
 
 const tracked = (list: unknown[]) =>
   VulcanConfigSchema.parse({ events: { transports: list } }).events.transports;

@@ -1,13 +1,9 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
-import { TransportResolver } from '../events/transports/resolver.ts';
-import type { IResolvedTransport } from '../events/transports/resolver.ts';
-import {
-  TransportLevels,
-  TransportLimits,
-  TransportTypes,
-} from '../events/transports/constants.ts';
-import type { ITransportProblem, TTransportLevel } from '../events/transports/types.ts';
+import { TransportResolver } from '../transports/resolver.ts';
+import type { IResolvedTransport } from '../transports/resolver.ts';
+import { TransportLevels, TransportLimits, TransportTypes } from '../transports/constants.ts';
+import type { ITransportProblem, TTransportLevel } from '../transports/types.ts';
 import { OwnerConstants, OwnerProfile } from '../owner/index.ts';
 import { RecordValue } from '../common/record.ts';
 import { Fallback } from '../common/fallback.ts';

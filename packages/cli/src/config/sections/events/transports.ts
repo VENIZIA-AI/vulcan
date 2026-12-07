@@ -1,10 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
-import {
-  TransportLimits,
-  TransportTypes,
-  UdpFamilies,
-} from '../../../events/transports/constants.ts';
+import { TransportLimits, TransportTypes, UdpFamilies } from '../../../transports/constants.ts';
 
 const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 

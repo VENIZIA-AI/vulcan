@@ -1,4 +1,4 @@
-import { ConstClass } from '../../common/types.ts';
+import { ConstClass } from '../common/types.ts';
 
 /** The kinds of destination an event log is shipped to: a transport entry of the config has exactly one of these as its `type`. */
 export class TransportTypes extends ConstClass {
