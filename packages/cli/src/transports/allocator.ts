@@ -212,7 +212,7 @@ export class FlowAllocator {
     using store = EventStore.open({ root: opts.root });
 
     const db = store.database();
-    const built = TransportSenders.http({
+    const built = TransportSenders.stream({
       root: opts.root,
       db,
       entry,

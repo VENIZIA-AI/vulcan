@@ -7,6 +7,7 @@ import { OwnerProfile } from '../owner/profile.ts';
 import { ActiveTransports } from './active.ts';
 import { HaltFingerprint } from './fingerprint.ts';
 import { HttpSender } from './http-sender.ts';
+import { TcpSender } from './tcp-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportResolver } from './resolver.ts';
@@ -32,7 +33,7 @@ class RefusingSender implements IShipSender {
   }
 }
 
-/** Builds the sender of an http entry from the tracked config and this machine's profile. Only a shipper process loads this. */
+/** Builds the sender of an http or tcp entry from the tracked config and this machine's profile. Only a shipper process loads this. */
 export class TransportSenders {
   /** Every entry as the full config and the profile resolve it; none when the config cannot be read. */
   static async entries(opts: { root: string }): Promise<IResolvedTransport[]> {
@@ -59,7 +60,7 @@ export class TransportSenders {
   }
 
   /**
-   * The sender of the http entry `name` for a shipper process. One that cannot be built is a sender that only says why, so the
+   * The sender of the http or tcp entry `name` for a shipper process. One that cannot be built is a sender that only says why, so the
    * name halts with one note instead of a new process failing at every hook.
    */
   static async build(opts: {
@@ -92,16 +93,16 @@ export class TransportSenders {
     if (entry === undefined) {
       const said = problems.find((problem) => problem.name === name)?.message;
 
-      return refuse(said ?? 'the config and the profile do not have it as an active http entry');
+      return refuse(said ?? 'the config and the profile do not have it as an active entry');
     }
 
     if (!TransportSenders.isSynced({ root, entry })) {
       return refuse('the config changed since the last sync: run vulcan project sync');
     }
 
-    const built = TransportSenders.http({ root, db, entry, origin: opts.origin });
+    const built = TransportSenders.stream({ root, db, entry, origin: opts.origin });
 
-    return built === undefined ? refuse('it is not an http entry') : { ...built, entry };
+    return built === undefined ? refuse('it is not an http or tcp entry') : { ...built, entry };
   }
 
   /**
@@ -129,12 +130,13 @@ export class TransportSenders {
     });
   }
 
-  static http(opts: {
+  /** The sender of a stream entry, http or tcp: both take the same token, CA, pins and client certificate. */
+  static stream(opts: {
     root: string;
     db: Database;
     entry: IResolvedTransport;
     origin: string;
-    /** A test replaces the network. */
+    /** A test replaces the network of an http entry. */
     fetcher?: IHttpSenderOptions['fetcher'];
   }): IBuiltSender | undefined {
     const { entry } = opts;
@@ -142,9 +144,9 @@ export class TransportSenders {
 
     if (
       !tracked.use ||
-      tracked.type !== TransportTypes.HTTP ||
+      (tracked.type !== TransportTypes.HTTP && tracked.type !== TransportTypes.TCP) ||
       !local?.use ||
-      local.type !== TransportTypes.HTTP
+      (local.type !== TransportTypes.HTTP && local.type !== TransportTypes.TCP)
     ) {
       return undefined;
     }
@@ -220,21 +222,25 @@ export class TransportSenders {
       }
     }
 
-    return {
-      sender: new HttpSender({
-        url: tracked.url,
-        origin: opts.origin,
-        timeoutMs: tracked.timeoutMs,
-        ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),
-        ...(token === undefined ? {} : { token }),
-        tls: {
-          ...(ca === undefined ? {} : { ca }),
-          ...(tracked.tls.pins === undefined ? {} : { pins: tracked.tls.pins }),
-          ...(cert === undefined || key === undefined ? {} : { cert, key }),
-        },
-      }),
-      batch,
-      fingerprint,
+    const shared = {
+      origin: opts.origin,
+      timeoutMs: tracked.timeoutMs,
+      ...(token === undefined ? {} : { token }),
+      tls: {
+        ...(ca === undefined ? {} : { ca }),
+        ...(tracked.tls.pins === undefined ? {} : { pins: tracked.tls.pins }),
+        ...(cert === undefined || key === undefined ? {} : { cert, key }),
+      },
     };
+    const sender =
+      tracked.type === TransportTypes.HTTP
+        ? new HttpSender({
+            ...shared,
+            url: tracked.url,
+            ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),
+          })
+        : new TcpSender({ ...shared, host: tracked.host, port: tracked.port });
+
+    return { sender, batch, fingerprint };
   }
 }

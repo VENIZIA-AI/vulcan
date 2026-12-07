@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { X509Certificate, createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { RecordValue } from '../../common/record.ts';
@@ -17,6 +17,7 @@ import { TransportSenders } from '../../transports/senders.ts';
 import { Shipper } from '../../transports/shipper.ts';
 import { ShipperSpawner } from '../../transports/spawner.ts';
 import type { IShipRow } from '../../transports/types.ts';
+import { certificate } from '../helpers/certificate.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 import { clock } from '../helpers/ship-fixtures.helper.ts';
@@ -181,12 +182,12 @@ describe('the http sender answers every status of the contract', () => {
       url: 'http://127.0.0.1:1/in',
       origin: 'abc',
       timeoutMs: 5000,
-      token: 'T0KEN',
+      token: 'T0KEN-of-a-real-length',
       tls: {},
       fetcher: async (_url, init) => {
         calls.push(batchOf(JSON.parse(String(init?.body))));
 
-        throw new Error('could not reach T0KEN');
+        throw new Error('could not reach T0KEN-of-a-real-length');
       },
     });
     const first = await sender.send({ rows: rowsOf(1) });
@@ -201,43 +202,6 @@ describe('the http sender answers every status of the contract', () => {
     expect(calls).toEqual([1, 2]);
   });
 });
-
-const certificate = async (): Promise<{ dir: string; cert: string; key: string; pin: string }> => {
-  const dir = createProject({ files: {} });
-  const run = Bun.spawnSync([
-    'openssl',
-    'req',
-    '-x509',
-    '-newkey',
-    'ec',
-    '-pkeyopt',
-    'ec_paramgen_curve:prime256v1',
-    '-nodes',
-    '-keyout',
-    join(dir, 'k.pem'),
-    '-out',
-    join(dir, 'c.pem'),
-    '-days',
-    '2',
-    '-subj',
-    '/CN=localhost',
-    '-addext',
-    'subjectAltName=DNS:localhost,IP:127.0.0.1',
-  ]);
-
-  if (run.exitCode !== 0) {
-    throw new Error('openssl is needed for the tls tests');
-  }
-
-  const cert = readFileSync(join(dir, 'c.pem'), 'utf8');
-
-  return {
-    dir,
-    cert,
-    key: readFileSync(join(dir, 'k.pem'), 'utf8'),
-    pin: HttpSender.pinOf({ raw: new X509Certificate(cert).raw }),
-  };
-};
 
 describe('how the server is trusted', () => {
   const ok = (body: unknown) => ack({ batch: batchOf(body), base: 1 });
@@ -396,10 +360,10 @@ describe('a shipper that sends to an http entry of the config', () => {
 
   const built = (opts: {
     root: string;
-    resolved: Parameters<typeof TransportSenders.http>[0]['entry'];
+    resolved: Parameters<typeof TransportSenders.stream>[0]['entry'];
   }) => {
     using store = EventStore.open({ root: opts.root });
-    const made = TransportSenders.http({
+    const made = TransportSenders.stream({
       root: opts.root,
       db: store.database(),
       entry: opts.resolved,
@@ -1138,7 +1102,7 @@ describe('local TLS files that cannot be used', () => {
     const built =
       entry === undefined
         ? undefined
-        : TransportSenders.http({ root, db: store.database(), entry, origin: 'o' });
+        : TransportSenders.stream({ root, db: store.database(), entry, origin: 'o' });
     const sent = await built?.sender.send({ rows: [] });
 
     return sent;

@@ -1,9 +1,8 @@
-import { X509Certificate, createHash } from 'node:crypto';
-import { checkServerIdentity } from 'node:tls';
-import type { PeerCertificate } from 'node:tls';
-import { RecordValue } from '../common/record.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
-import type { IShipDead, IShipRow, IShipSender, TShipDeadReason, TShipOutcome } from './types.ts';
+import { BatchAck } from './batch-ack.ts';
+import type { IShipBatch } from './batch-ack.ts';
+import { ShipStatuses, TransportLimits } from './constants.ts';
+import { ServerPins } from './server-pins.ts';
+import type { IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
 /** What an http shipper needs: the address, the secrets already read, how the server is trusted, and the wait. */
 export interface IHttpSenderOptions {
@@ -31,44 +30,25 @@ export class HttpSender implements IShipSender {
 
   constructor(private readonly opts: IHttpSenderOptions) {}
 
-  /** The pin of a certificate: sha256 of the DER of its public key (SPKI), lowercase hex. */
-  static pinOf(opts: { raw: Buffer }): string {
-    const key = new X509Certificate(opts.raw).publicKey.export({ type: 'spki', format: 'der' });
-
-    return createHash('sha256').update(key).digest('hex');
-  }
-
   async send(opts: { rows: IShipRow[] }): Promise<TShipOutcome> {
-    const dead: IShipDead[] = [];
-    const events = opts.rows.flatMap((row) => {
-      try {
-        const event: unknown = JSON.parse(row.line);
+    const batch = BatchAck.of(opts);
 
-        return [{ seq: row.seq, event }];
-      } catch {
-        dead.push({ row, reason: ShipDeadReasons.BAD_EVENT });
-
-        return [];
-      }
-    });
-    const last = opts.rows.at(-1)?.seq ?? 0;
-
-    if (events.length === 0) {
-      return { status: ShipStatuses.SENT, ackedSeq: last, dead };
+    if (batch.events.length === 0) {
+      return { status: ShipStatuses.SENT, ackedSeq: batch.last, dead: batch.dead };
     }
 
     this.batch += 1;
 
     const sent = this.batch;
     const response = await this.post({
-      body: JSON.stringify({ v: 1, origin: this.opts.origin, batch: sent, events }),
+      body: JSON.stringify({ v: 1, origin: this.opts.origin, batch: sent, events: batch.events }),
     });
 
     if ('outcome' in response) {
       return response.outcome;
     }
 
-    return this.read({ response: response.response, sent, rows: opts.rows, dead, last });
+    return this.read({ response: response.response, sent, batch });
   }
 
   /** One request to another address of the same server, with the same token and trust; the body of a 200 or 409 comes back. */
@@ -100,8 +80,8 @@ export class HttpSender implements IShipSender {
     timeoutMs?: number;
   }): Promise<{ response: Response } | { outcome: TShipOutcome }> {
     const { token, tls } = this.opts;
-    const pins = tls.pins ?? [];
-    const floor = { minVersion: TransportLimits.TLS_MIN_VERSION };
+    // `minVersion` is not in Bun's type of `fetch`'s `tls`, which takes it; a spread passes the check.
+    const floor = { minVersion: TransportLimits.TLS_FLOOR.NUMBER };
     let isPinWrong = false;
 
     try {
@@ -116,34 +96,22 @@ export class HttpSender implements IShipSender {
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs ?? this.opts.timeoutMs),
         tls: {
-          // Said here, or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment turns verification and the pin check off.
-          rejectUnauthorized: true,
           ...floor,
-          ...(tls.ca === undefined ? {} : { ca: tls.ca }),
-          ...(tls.cert === undefined ? {} : { cert: tls.cert }),
-          ...(tls.key === undefined ? {} : { key: tls.key }),
-          ...(pins.length === 0
-            ? {}
-            : {
-                checkServerIdentity: (host: string, cert: PeerCertificate) => {
-                  const failed = checkServerIdentity(host, cert);
-
-                  if (failed !== undefined) {
-                    return failed;
-                  }
-
-                  isPinWrong = !pins.includes(HttpSender.pinOf({ raw: cert.raw }));
-
-                  // eslint-disable-next-line @venizia/no-new-error -- Bun's checkServerIdentity refuses by returning an Error
-                  return isPinWrong ? new Error('tls pin mismatch') : undefined;
-                },
-              }),
+          ...ServerPins.options({
+            tls,
+            onMismatch: () => {
+              isPinWrong = true;
+            },
+          }),
         },
       });
 
       return { response };
     } catch (error) {
-      const text = this.redact({ text: error instanceof Error ? error.message : String(error) });
+      const text = BatchAck.redact({
+        text: error instanceof Error ? error.message : String(error),
+        token,
+      });
 
       return {
         outcome: isPinWrong
@@ -159,103 +127,24 @@ export class HttpSender implements IShipSender {
   private async read(opts: {
     response: Response;
     sent: number;
-    rows: IShipRow[];
-    dead: IShipDead[];
-    last: number;
+    batch: IShipBatch;
   }): Promise<TShipOutcome> {
     const { status } = opts.response;
 
     if (status === 200) {
-      const result = await HttpSender.json({ response: opts.response });
+      const body = await HttpSender.json({ response: opts.response });
 
-      return this.acknowledged({ ...opts, body: result });
+      return BatchAck.taken({ body, sent: opts.sent, batch: opts.batch });
     }
 
     // Nothing of the body is kept: it is the server's text and may echo what was sent.
     await opts.response.body?.cancel();
 
-    const error = `HTTP ${status}`;
-
-    if (status === 400) {
-      return { status: ShipStatuses.SPLIT, error, reason: ShipDeadReasons.BAD_EVENT };
-    }
-
-    if (status === 413) {
-      return { status: ShipStatuses.SPLIT, error, reason: ShipDeadReasons.TOO_BIG };
-    }
-
-    if (status === 401 || status === 403) {
-      return {
-        status: ShipStatuses.HALT,
-        error: `the server refused the request (${error}): check the token and its scope`,
-      };
-    }
-
-    if (status === 426) {
-      return {
-        status: ShipStatuses.HALT,
-        error:
-          'the server does not speak this protocol version (HTTP 426): upgrade vulcan or the server',
-      };
-    }
-
-    return {
-      status: ShipStatuses.RETRY,
-      error,
+    return BatchAck.refused({
+      status,
+      said: `HTTP ${status}`,
       ...(status === 429 ? HttpSender.waitOf({ response: opts.response }) : {}),
-    };
-  }
-
-  private acknowledged(opts: {
-    body: unknown;
-    sent: number;
-    rows: IShipRow[];
-    dead: IShipDead[];
-    last: number;
-  }): TShipOutcome {
-    const { body } = opts;
-
-    if (!RecordValue.isRecord(body) || body['status'] !== 200 || body['batch'] !== opts.sent) {
-      return {
-        status: ShipStatuses.RETRY,
-        error: 'the answer of the server is not an ack of this batch',
-      };
-    }
-
-    const bySeq = new Map(opts.rows.map((row) => [row.seq, row]));
-    const refused = Array.isArray(body['rejected']) ? body['rejected'] : [];
-    const dead = [...opts.dead];
-    let scope: string | undefined;
-
-    for (const one of refused) {
-      const row =
-        RecordValue.isRecord(one) && typeof one['seq'] === 'number'
-          ? bySeq.get(one['seq'])
-          : undefined;
-
-      if (row !== undefined && RecordValue.isRecord(one)) {
-        const reason = HttpSender.reasonOf({ value: one['reason'] });
-
-        dead.push({ row, reason });
-
-        if (reason === ShipDeadReasons.SCOPE) {
-          scope = `the server refused events of this project by scope: check that the token may write the key of this project (${dead.length} so far)`;
-        }
-      }
-    }
-
-    return {
-      status: ShipStatuses.SENT,
-      ackedSeq: opts.last,
-      dead,
-      ...(scope === undefined ? {} : { notice: scope, noticeKey: 'scope' }),
-    };
-  }
-
-  private static reasonOf(opts: { value: unknown }): TShipDeadReason {
-    return opts.value === ShipDeadReasons.SCOPE || opts.value === ShipDeadReasons.TOO_BIG
-      ? opts.value
-      : ShipDeadReasons.BAD_EVENT;
+    });
   }
 
   /** The body as JSON, read up to the limit; a body that is longer, none or unreadable comes back as something no ack is. */
@@ -302,17 +191,8 @@ export class HttpSender implements IShipSender {
 
     return Number.isFinite(seconds) && seconds > 0
       ? {
-          retryMs: Math.min(
-            Math.max(seconds * 1000, TransportLimits.RETRY_AFTER_MIN_MS),
-            ShipperConstants.BACKOFF_CAP_MS,
-          ),
+          retryMs: BatchAck.clampWait({ ms: seconds * 1000 }),
         }
       : {};
-  }
-
-  private redact(opts: { text: string }): string {
-    const { token } = this.opts;
-
-    return (token === undefined ? opts.text : opts.text.split(token).join('[token]')).slice(0, 200);
   }
 }
