@@ -254,6 +254,9 @@ profile: how you like to work
       .agents/local/profile.json; vulcan profile alone does the same.
   vulcan profile show
       Print your profile.
+  vulcan profile reply
+      Print how to answer the owner, the part of the session digest an agent without the
+      session-start hook reads.
   vulcan profile reset [--yes]
       Show what removing your answers would do; --yes removes them. The machine settings (agent,
       board, common) stay.

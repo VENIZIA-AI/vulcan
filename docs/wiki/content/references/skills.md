@@ -13,12 +13,12 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-build
 
-- Use it when: You build, add or implement something, or ask how a feature would be built.
-- Produces: A reviewed, tested change, every convention and API looked up in atlas, the diff checked against the rules.
+- Use it when: You ask to build, add, change, refactor or remove code, or how a feature would be built.
+- Produces: A reviewed, tested change, every convention and API looked up in atlas. With no approved card it starts `vulz-plan` first.
 
 ### vulz-plan
 
-- Use it when: You plan, scope or spec a change, weigh options before anyone builds, or the work is more than a small obvious edit.
+- Use it when: You ask to plan, scope or split work, which option to pick, or what a rename or migration would break.
 - Produces: A card the owner approves before any work (three lines for a small change): goal in their words, claims each with a probe, out of scope, docs impact, and the slices. The slices are written as work items a person can read and a fresh agent can do, in lane L or when there is more than one slice.
 
 ### vulz-fix
@@ -28,23 +28,23 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-review
 
-- Use it when: You review a change or pull request, or merge work that touches many files, the rules or security.
-- Produces: Findings on separate axes chosen by lane (spec, standards, and security for a security-class change), each verified against the code and dispositioned. A rule finding names its rule id; any other finding is marked as a judgement call.
+- Use it when: You ask to review a branch, pull request or diff, or which reviewer comments are valid.
+- Produces: Findings on separate axes chosen by lane (spec, standards, and security for a security-class change), each verified against the code and dispositioned. A rule finding names its rule id; any other finding is marked as a judgement call. On a code change it writes the rules checked, the list the pull request carries. An agent with no subagent tool reviews each axis itself and logs the skip.
 
 ### vulz-report
 
-- Use it when: You report, give a status, preview an action, put options and a question to the owner, or pass work on.
+- Use it when: Work ends or pauses: a done report, a status, a handover, or a preview of an action that needs approval.
 - Produces: A done report, an owner status in the project's reply shape, a preview before an action, or a handoff.
 
 ### vulz-visualize
 
-- Use it when: You are asked to show, present, explain, diagram or compare something, or a page reads faster than Markdown.
+- Use it when: You ask for a page, diagram, chart or slides, or to show or present something visually.
 - Produces: One small static HTML page in `.agents/local/prototypes/`, made by `vulcan page new` from a JSON spec, with the checks it ran and the browser check reported honestly.
 
 ### vulz-ship
 
-- Use it when: Work is finished and about to be committed, pushed, opened as a pull request, released or handed over.
-- Produces: The done checklist walked (lane M and above), a pull request body (smallest visual, before and after, rules checked, checks, door call), public claims backed by a probe, shared actions approved in the owner's words.
+- Use it when: Work is about to be committed, pushed, opened as a pull request, released or published.
+- Produces: The done report checked, a pull request body from the shipped template with its base branch named, and the approval each shared action needs.
 
 ### vulz-retro
 
@@ -58,15 +58,15 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-docs
 
-- Use it when: You write, edit, update or simplify docs (a page, README, guide, reference or changelog entry), document a change, or sync or audit the knowledge bundle against the code.
-- Produces: The page that owns the topic, or a new page when none does, written reader-first and self-audited against the sentence rules; a changelog entry when the change affects users of the published packages; the docs gates green. For an audit, the concepts checked against the code and the confirmed fixes applied.
+- Use it when: You ask to write or update docs: a wiki page, README, changelog entry, the knowledge bundle or a skill.
+- Produces: The page that owns the topic, or a new page when none does, written reader-first; a changelog item in the version folder in progress (with its `migration.yaml` block when it breaks something) when the change affects users of the published packages; the docs gates green. For an audit, the concepts checked against the code and the confirmed fixes applied.
 
 ## How they fit together
 
 A change runs through them in order, and each hands to the next:
 
 1. `vulz-plan` writes the card. Its **Docs impact** line names the pages that change.
-2. `vulz-build` builds in vertical slices, with a docs slice next to the code slices.
+2. `vulz-build` builds the card's vertical slices, with a docs slice next to the code slices.
 3. `vulz-docs` delivers the docs before review.
 4. `vulz-review` reviews as the lane asks.
 5. `vulz-report` reports with the evidence.
@@ -81,8 +81,8 @@ Detail that several skills share lives in `node_modules/@venizia/vulcan/base/ref
 
 | Reference | Holds | Loaded by |
 |---|---|---|
-| `design-pass.md` | The decisions worth writing down, designing an interface twice, what becomes knowledge | `vulz-plan`, `vulz-build` step 3 |
-| `testing.md` | Where a test lives, the red-green loop, anti-patterns, mocking, fixtures, blast radius | `vulz-build` step 5, `vulz-fix`, `vulz-review`, `vulz-plan` |
+| `design-pass.md` | The decisions worth writing down, designing an interface twice, what becomes knowledge | `vulz-plan`, `vulz-build` |
+| `testing.md` | Where a test lives, the red-green loop, anti-patterns, mocking, fixtures, blast radius | `vulz-build` step 4, `vulz-fix`, `vulz-review`, `vulz-plan` |
 | `evidence.md` | The evidence each kind of claim needs, and the probe kinds a card names | `vulz-plan`, `vulz-report`, `vulz-ship`, `vulz-research` |
 | `delegation-brief.md` | The brief a subagent gets, the four statuses, liveness, parallel work | the delegation rule `V-P-12`, `vulz-plan`, `vulz-build`, `vulz-review`, `vulz-report`, `vulz-research` |
 | `phase-boundaries.md` | Continue, clear, hand off, subagent or compact: the order of questions | `vulz-report` |
@@ -90,11 +90,11 @@ Detail that several skills share lives in `node_modules/@venizia/vulcan/base/ref
 
 The work item template is tracker-neutral: nine fixed English headings, the body in the project's `agent.owner.language`.
 
-`vulz-docs` also carries `references/agent-documents.md`: the method for a document an agent reads (a skill, a rules file, `AGENTS.md`).
+`vulz-docs` also carries three references of its own: `page-anatomy.md` (the page types), `plain-writing.md` (the sentence gates and the voice) and `agent-documents.md` (a document an agent reads: a skill, a rules file, `AGENTS.md`).
 
 ## What they do not do
 
 - No skill commits, pushes or publishes: git writes follow rule `V-W-01`, and a release follows `V-W-06`.
 - A skill that changes files works only inside the project; scratch goes under `.agents/tmp/` (`V-B-08`).
 - `vulz-plan` ends on the plan, and `vulz-review` is read-only: a reviewer reports, it does not fix.
-- `vulz-report` does not restate the reply shape: the session digest carries it, built from the [`owner` block](/references/configuration/#agent-owner) and the developer's [profile](/references/configuration/#the-personal-profile).
+- `vulz-report` does not restate the reply shape: the session digest carries it in Claude Code, and `vulcan profile reply` prints it for any agent; both build it from the [`owner` block](/references/configuration/#agent-owner) and the developer's [profile](/references/configuration/#the-personal-profile).

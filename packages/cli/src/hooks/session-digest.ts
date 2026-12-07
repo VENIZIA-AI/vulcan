@@ -15,6 +15,33 @@ export class SessionDigest {
   /** Claude Code gives the model a hook's output whole up to 10,000 bytes, beyond that a file and its first 2 KB; the digest stays within the 2 KB. */
   static readonly MAX_BYTES = 2048;
 
+  /**
+   * How to answer the owner and the person's profile card, as the digest carries them (`vulcan profile reply` prints it for an
+   * agent the session-start hook does not reach); empty with `VULCAN_OWNER_REPLY=off`, whose reader is an agent.
+   */
+  static ownerPart(opts: {
+    root: string;
+    loaded: Awaited<ReturnType<typeof ConfigLoader.load>>;
+    env?: Record<string, string | undefined>;
+  }): string {
+    if (ReplySwitch.isOwnerOff({ env: opts.env ?? process.env })) {
+      return '';
+    }
+
+    const profile = OwnerProfile.read({ root: opts.root });
+    const view = OwnerView.resolve({
+      owner: opts.loaded.ok ? opts.loaded.config.owner : OwnerConfigSchema.parse(undefined),
+      profile: profile.ok ? profile.profile : undefined,
+    });
+    const shape = OwnerCard.renderShape({ view });
+    const profileCard = OwnerCard.renderProfile({ view });
+
+    return [shape, profileCard]
+      .filter((part) => part.length > 0)
+      .map((part) => part.join('\n'))
+      .join('\n\n');
+  }
+
   static async build(opts: {
     projectRoot: string;
     /** The environment of the session; `VULCAN_OWNER_REPLY=off` leaves out the owner's shape and profile cards. */
@@ -43,23 +70,10 @@ export class SessionDigest {
       "Use the project tmp folder (`$TMPDIR`) for scratch files, not the tool's offered scratchpad in /tmp; guard-outside refuses that.",
     ];
 
-    // A session whose reader is an agent: the owner's shape and the person's profile are not its business.
-    if (!ReplySwitch.isOwnerOff({ env: opts.env ?? process.env })) {
-      const profile = OwnerProfile.read({ root: opts.projectRoot });
-      const view = OwnerView.resolve({
-        owner: loaded.ok ? loaded.config.owner : OwnerConfigSchema.parse(undefined),
-        profile: profile.ok ? profile.profile : undefined,
-      });
-      const shape = OwnerCard.renderShape({ view });
-      const profileCard = OwnerCard.renderProfile({ view });
+    const owner = SessionDigest.ownerPart({ root: opts.projectRoot, loaded, env: opts.env });
 
-      if (shape.length > 0) {
-        lines.push('', ...shape);
-      }
-
-      if (profileCard.length > 0) {
-        lines.push('', ...profileCard);
-      }
+    if (owner !== '') {
+      lines.push('', owner);
     }
 
     return `${lines.join('\n')}\n`;

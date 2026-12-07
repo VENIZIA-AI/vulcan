@@ -1,6 +1,8 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
+import { ConfigLoader } from '../config/index.ts';
+import { SessionDigest } from '../hooks/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ProjectNames } from '../create/names.ts';
 import { OwnerConstants, OwnerProfile, OwnerSurvey } from '../owner/index.ts';
@@ -169,7 +171,7 @@ export class ProfilePrompt {
 }
 
 /**
- * `vulcan profile`: the form (also `edit`), `show` prints the file, `reset` removes it. The file is
+ * `vulcan profile`: the form (also `edit`), `show` prints the file, `reply` prints how to answer the owner, `reset` removes it. The file is
  * `.agents/local/profile.json` in this project; nothing is written outside it.
  */
 export const runProfileCommand = async (opts: ICommandContext): Promise<number> => {
@@ -179,12 +181,21 @@ export const runProfileCommand = async (opts: ICommandContext): Promise<number> 
     return fillInProfile({ root: opts.cwd });
   }
 
-  if (rest.length > 0 || !['show', 'reset'].includes(sub)) {
+  if (rest.length > 0 || !['show', 'reply', 'reset'].includes(sub)) {
     process.stderr.write(
-      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, edit or reset\n`,
+      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, reply, edit or reset\n`,
     );
 
     return ExitCodes.FAILURE;
+  }
+
+  if (sub === 'reply') {
+    const loaded = await ConfigLoader.load({ root: opts.cwd });
+    const owner = SessionDigest.ownerPart({ root: opts.cwd, loaded });
+
+    process.stdout.write(owner === '' ? '' : `${owner}\n`);
+
+    return ExitCodes.OK;
   }
 
   const file = join(opts.cwd, OwnerConstants.PROFILE_FILE);

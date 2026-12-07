@@ -12,7 +12,7 @@ find the cause by looking; without one, you guess. Read code to build the loop (
 or the right seam), but do not name a cause from reading alone: code analysis without a reproduction is
 speculation. Nothing is committed; the owner decides.
 
-`$ARGUMENTS` describes the bug. With none, ask for the symptom and where it appears.
+The request describes the bug. With none, ask for the symptom and where it appears.
 
 **Contents**: [Checklist](#checklist) · [1. Build the loop](#1-build-the-loop) · [2. Minimise](#2-minimise) · [3. Hypothesise](#3-hypothesise) · [4. Test one thing at a time](#4-test-one-thing-at-a-time) · [5. Fix with a regression test](#5-fix-with-a-regression-test) · [6. Clean up and report](#6-clean-up-and-report)
 

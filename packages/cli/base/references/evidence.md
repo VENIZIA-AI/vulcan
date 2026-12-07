@@ -13,7 +13,6 @@ verified or shipped.
 | A publish, a release or a deploy | A probe of public state: `npm view`, `gh`, `git ls-remote`, the tarball answering 200 |
 | A UI | A real browser; how it looks is shown in pixels, at mobile width and at desktop width |
 | A configuration | A read-back of the file or setting |
-| Behavioural quality (a skill, a rule) | An eval: cases passed over cases run, with a baseline arm beside it |
 
 Words that describe a local state - staged, local, candidate - need no public-state probe. Words that
 describe a public state - published, released, live, deployed - always do.
@@ -27,7 +26,6 @@ The probe kinds a card names on a claim's line, and what each means:
 | `cli` | A command, with its exit code and output |
 | `http` | `curl -i` |
 | `browser` | A real browser view, at mobile and desktop width |
-| `eval` | A skill or rule eval |
 | `gate` | `vulcan project doctor`, lint, `okf check` or the project's own gate |
 | `read` | A read-back of a file or a configuration |
 | `manual` | Attested by the owner, dated; never enough alone for secrets, auth, money, publishing or deletion |

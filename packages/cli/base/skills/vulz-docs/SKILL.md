@@ -1,170 +1,98 @@
 ---
 name: vulz-docs
-description: All docs work in one skill - the page that owns the topic, the page written reader-first, the changelog entry, the docs gates - and audits of the knowledge bundle. Use when asked to write, edit, update or simplify docs (a wiki page, README, guide, reference, changelog entry), document a change or feature, keep docs in step with the code, or sync, refresh or audit the knowledge bundle against the code. Skip for reports to the owner (vulz-report), code comments and commit messages.
+description: "Writes and updates the docs a change owes - the page that owns the topic, the changelog item, the docs gates - and audits the knowledge bundle. Use when asked to write or update docs: a wiki page, README, changelog entry, the knowledge bundle or a skill. Skip for reports to the owner (vulz-report), code comments and commit messages."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---
 
 # Docs
 
-**Be extremely concise. Sacrifice grammar for the sake of concision.**
+A reader opens the page, knows within seconds what it is about, and can act after one read. The docs
+under `knowledge.wiki` are what people read; the knowledge bundle under `knowledge.bundle` is what agents
+read. Never copy a page from one into the other. **The code is ground truth**: when a page and the code
+disagree, the page is the bug. Nothing is committed: the user reviews the diff.
 
-A reader opens the page and knows within seconds what it is about, and can act after one read. The
-docs under `knowledge.wiki` are what people read; the knowledge bundle under `knowledge.bundle` is
-what agents read. Never copy a page from one into the other. **The code is ground truth**: when a page
-and the code disagree, the page is the bug. Nothing is committed: the user reviews the diff.
+The request says what to document. With none, ask.
 
-`$ARGUMENTS` says what to document - `add a changelog entry for the retry option`, `refresh the
-storage reference`, `simplify the install guide`. With no arguments, ask what to document.
-
-**Contents**: [Where this runs in a change](#where-this-runs-in-a-change) · [Checklist](#checklist) · [1. Paths](#1-paths) · [2. Code](#2-code) · [3. Pick the page](#3-pick-the-page) · [4. Write](#4-write) · [5. Self-audit](#5-self-audit) · [6. Changelog](#6-changelog) · [7. Gates](#7-gates---validate-fix-repeat) · [8. Report](#8-report) · [Auditing the bundle](#auditing-the-bundle)
+**Contents**: [Where this runs in a change](#where-this-runs-in-a-change) · [Checklist](#checklist) · [1. Find the page](#1-find-the-page) · [2. Write it](#2-write-it) · [3. Changelog](#3-changelog) · [4. Gates](#4-gates) · [Auditing the bundle](#auditing-the-bundle)
 
 ## Where this runs in a change
 
-Docs are a slice of the change, planned next to the code slices and never a last group. The card's **Docs impact**
-(see the `vulz-plan` skill) names the pages, the knowledge concepts and the changelog entry that change.
-This skill delivers them after the code checks are green and before review (`vulz-build` step 7), so
-the reviewer sees the docs in the diff; the gates of step 7 are the check for what it writes. Docs impact `none`
-needs no run, unless the change is user-visible: then the same rule applies at one-line scale. Not knowing which
-docs change is an open question of the card, not a reason to skip this. A pure prose edit (simplify a page) skips
-steps 1, 2 and 6.
+Docs are a slice of the change. The card's **Docs impact** (`vulz-plan` skill) names the pages, the
+knowledge concepts and the changelog item; this skill delivers them after the code checks are green and
+before review, so the reviewer sees the docs in the diff. A pure prose edit (simplify a page) skips the
+changelog step.
 
 ## Checklist
 
-Copy it into your reply and tick it off, in order:
-
 ```
-- [ ] 1. Paths read from the manifest
-- [ ] 2. Code read - the changed source, not a diff summary, not dist/, not another doc
-- [ ] 3. Page picked - the page that owns the topic; a new one only when none does, wired in
-- [ ] 4. Page written for its reader and its page type
-- [ ] 5. Self-audit passed
-- [ ] 6. Changelog entry written (only when the change affects users of the published packages)
-- [ ] 7. Gates green (loop until they are)
-- [ ] 8. Reported; nothing committed
+- [ ] 1. Page found     - paths from the manifest, the changed source read, the page that owns the topic
+- [ ] 2. Written        - for its reader and page type, every name checked against the source
+- [ ] 3. Changelog      - an item in the version in progress, when users of the packages are affected
+- [ ] 4. Gates green    - doctor, okf check, the project's own docs build
 ```
 
-## 1. Paths
+## 1. Find the page
 
-1. `bun node_modules/.bin/vulcan project doctor` passes (run it from the project root), so the manifest is fresh. Fix what it names first.
-2. Read `.agents/atlas.manifest.json`. Every path comes from it, never from a layout you expect:
+1. Run `bun node_modules/.bin/vulcan project doctor` from the project root, then read
+   `.agents/atlas.manifest.json`. Every path comes from it: `knowledge.wiki` (the docs root),
+   `knowledge.changelogs`, `knowledge.bundle`, `packages[].path` and `packages[].name`. A key the manifest
+   lacks is a part the project does not have: no `knowledge.wiki` means the package READMEs are the docs.
+2. Read the source the change touched under `packages[].path` (`git diff HEAD --stat -- <paths>`, then the
+   files themselves). Write down every name, signature, option and default you will mention.
+3. Find the page that owns the topic (`grep -rln '<symbol>' <knowledge.wiki>`) and edit it. No page owns it:
+   create one beside 2-3 pages of the same kind, copy their frontmatter, and list it where they are listed.
 
-| Key | What it gives you |
-|---|---|
-| `knowledge.wiki` | the docs root - every page lives under it |
-| `knowledge.changelogs` | the changelog directory |
-| `packages[].path` | where each package's source lives |
-| `packages[].name` | the npm names a changelog entry declares |
-| `name` | the brand, upper case in prose |
+## 2. Write it
 
-A key the manifest lacks is a part the project does not have. No `knowledge.wiki`: the human-facing
-docs are the package READMEs (`<packages[].path>/README.md`) and the changelog - ask before creating
-a docs root. No `knowledge.changelogs`: skip step 6 and say so.
+1. Who reads it, what did they come to do, what do they leave with? One page, one job.
+2. Pick the page type (tutorial, how-to, reference, concept, changelog) and its skeleton:
+   [references/page-anatomy.md](references/page-anatomy.md). A document an agent reads (a skill, a rules
+   file, `AGENTS.md`): [references/agent-documents.md](references/agent-documents.md).
+3. The first screen says what the page is and shows the first example. Options go in a table. The happy
+   path first, edge cases after.
+4. Write plain, short sentences: [references/plain-writing.md](references/plain-writing.md).
+5. Every code sample compiles against the real source (read the source even for a pure prose edit) and
+   imports what app code imports; prose names the canonical name and lists its aliases. File links point at
+   a file, never a line. The house rules are the base rules (V-C-01 English, V-C-04 no abbreviations, V-C-13
+   no em-dash) and the project's `.agents/rules.md`.
 
-## 2. Code
+Read the page once, top to bottom, as its reader. A sentence that needs a second read is rewritten.
 
-Read the source the change touched, under `packages[].path`: `git diff HEAD --stat -- <paths>` for
-uncommitted work, `git log -p -- <paths>` for committed work. Open the files themselves. Write down
-every name, signature, option and default you will mention - each one is verified here, not later.
+## 3. Changelog
 
-## 3. Pick the page
+The changelog is for the users of the published packages: a feature, a changed behaviour, a fix a user
+could hit, a security fix, a deprecation or a removal. Internal work (tooling, CI, refactors, tests, the
+repo's own agent files) gets none; say so.
 
-1. Find the page that owns the topic: `grep -rln '<symbol or feature>' <knowledge.wiki>`, plus the
-   package READMEs. Edit that page. A second page on the same subject is how docs drift.
-2. No page owns it: create one in the section whose pages are the same kind, copying the frontmatter
-   and layout of 2-3 siblings. List it where a sibling is listed - the sidebar config, a nav file,
-   the section `index.md` (`grep -rn '<sibling file name>' --exclude-dir=node_modules .`).
+1. Run `bun node_modules/.bin/vulcan check changelog`. It names the version folder in progress,
+   `<knowledge.changelogs>/<X.Y.Z>/`, when the project keeps one folder per version.
+2. **A version folder**: add one item to `log.md`, in its section (Breaking, Deprecated, Added, Changed,
+   Fixed, Security): `- **A plain sentence** \`item-id\` (\`@scope/package\`): what changed, who is
+   affected, what to do.` A Breaking or Deprecated item also gets a block in `migration.yaml`, keyed by the
+   item id, with its `upgrade.steps`. A block a prerelease already shipped is never edited: add a new one.
+3. **No version folders**: write `<knowledge.changelogs>/YYYY-MM-DD-<slug>.md` in the shape of the newest
+   entry, with `packages:` listing the npm names from `packages[].name`.
+4. The title is a plain sentence with no product name and no version. Say what changed and what to do, in
+   the user's terms, not how it was built.
 
-## 4. Write
-
-1. **Answer three questions first.** Who reads it and what do they know? What did they come to do? What is
-   the one thing they leave with? One page, one job.
-2. **Classify the page** (the Diataxis compass): doing + study = tutorial, doing + work = how-to, facts =
-   reference, understanding = concept. `references/page-anatomy.md` has the five skeletons (changelog
-   included) and the structure rules. A document an agent reads (a skill, a rules file, `AGENTS.md`):
-   `references/agent-documents.md`.
-3. **The rules that keep a page dense:** the first screen says what the page is and shows the first
-   example, no preamble; options go in a table (`Option | Type | Default | Meaning`); the happy path
-   comes first, edge cases after; "why" lives in a concept page, a how-to or reference gives one clause
-   and a link.
-4. **The voice** (`references/voice.md`): open with the problem in one sentence, then the fix; prose sets
-   up, code shows, prose points at what to notice; "you" and bare imperatives; name the reader's likely
-   wrong assumption, then correct it; stop when the reader can act, no recap.
-5. **House rules:** hyphen `-`, never an em-dash (V-C-13); English prose (V-C-01); the brand spelled the
-   project's way; identifiers never abbreviated (V-C-04). Every code sample compiles against the real source: it uses the names and
-   signatures of step 2 (read the source even for a pure prose edit) and imports what app code imports; prose
-   names the canonical name and lists its aliases. File links point at a file, never a line. The project's
-   own docs rules (the generator's limits, the link style) are in `.agents/rules.md`.
-
-## 5. Self-audit
-
-The full list with bad and good pairs is `references/sentence-rules.md`; a calibrated rewrite is
-`references/before-after.md`.
-
-| Gate | Limit |
-|---|---|
-| Sentence | target 20 words or fewer; split anything over 25; one idea |
-| Paragraph | 3-4 sentences at most |
-| Voice | active, present tense, "you" + imperative |
-| First code block or table | within the first screen (~15 lines) |
-| Banned words | simply, just, easy, obviously, please, utilize, leverage, "This page describes" |
-| Pronouns | an ambiguous "it" or "this" becomes the noun |
-| Conditions | the condition before the instruction |
-| Terms | one term per concept |
-
-Run `grep -n '[—–]' <changed files>` (no dashes). Read the page once, top to bottom, as the reader of
-step 4; a sentence that needs a second read is rewritten.
-
-## 6. Changelog
-
-Only for a change that affects the users of the published packages and what they can use: a new feature,
-command, option or config key; changed behaviour or a breaking change (with its upgrade step); a bug fix a user
-could hit; a security fix; a deprecation or a removal. Internal work gets no entry: release tooling, CI and
-workflows, guards and gates, a refactor with no behaviour change, tests, agent rules and skills for the repo's
-own sessions, internal docs and knowledge pages, repo hygiene. A change that is only internal skips this step
-and says so.
-
-1. **The file.** `<knowledge.changelogs>/YYYY-MM-DD-<slug>.md`, from the directory's `template.md`.
-   No template: copy the shape of the newest entry. Keep only the sections that apply. When an
-   entry for the coming release already exists, add a bullet to it instead of opening a second.
-2. **The `packages:` list** (Project Contract v1, C3). The frontmatter lists the npm names, from
-   `packages[].name`, of every package the entry covers: `packages: ['@scope/core']`. An entry that covers
-   no package is internal work, and internal work has no entry. Never leave the list out -
-   `okf check --strict` fails the entry.
-3. **The title.** A plain sentence that names what changed, with no product name, no version and no
-   placeholder (never a literal `X.Y.Z`); the entry's heading repeats it.
-4. **The content.** Short, and in the user's terms: what changed and the benefit, who is affected, how to
-   migrate. It is not a commit log, and it does not say how the change was built.
-5. **The index.** When the directory's `index.md` lists entries, add a row in its order.
-
-## 7. Gates - validate, fix, repeat
+## 4. Gates
 
 1. `bun node_modules/.bin/vulcan project doctor`
-2. `bun node_modules/.bin/vulcan okf check --strict` - the bundle, the house rules, every changelog
-   entry's `packages:` list.
-3. The project's own docs build, when it has one. Discover it, never assume a target name: the
-   targets `.agents/rules.md` names, `make help`, the Makefile and its `*.mk` files (`grep -n '<the
-   wiki directory>'`), the `scripts` of the `package.json` nearest `knowledge.wiki`. Run every docs
-   target you find - build, link check, anchor check, docs lint. None found: say so in the report.
+2. `bun node_modules/.bin/vulcan okf check --strict`
+3. `bun node_modules/.bin/vulcan check changelog`, when the changelog changed.
+4. The project's own docs build: the targets `.agents/rules.md` names, `make help`, or the `scripts` of
+   the `package.json` nearest `knowledge.wiki`. None found: say so.
 
-A gate that fails: fix what it names, go back to the step that caused it, then run every gate again.
-Stop only when all of them pass. Never weaken a gate to make it pass.
-
-## 8. Report
-
-A fact an agent reads changed too? Update its concept in the knowledge bundle in the same change, with
-the same sentence rules: short paragraphs and bullets, the constraint the code cannot show.
-Report in the user's language: the pages changed and created, the changelog entry and its `packages:`
-list, each gate with its result, anything skipped and why. **Do not commit.** Leave the diff for the user.
+A gate that fails: fix what it names and run every gate again. Never weaken a gate. A fact an agent reads
+changed too: update its concept in the bundle in the same change. Report the pages, the changelog item and
+each gate with its result. **Do not commit.**
 
 ## Auditing the bundle
 
-Asked to sync, refresh or audit the knowledge bundle - after a refactor, before a release, or when a
-concept may be stale - not once per change. Run `vulcan okf gen` first (the generated layer heals
-itself). Then list the code that changed since the last commit that touched the bundle:
+Asked to sync, refresh or audit the knowledge bundle - after a refactor, before a release - and
+not once per change. Run `vulcan okf gen` first. List the code changed since the bundle last changed:
 `LAST=$(git log -1 --format=%H -- <knowledge.bundle>)`, then
-`git log $LAST..HEAD --no-merges --name-only --format= -- <the packages' paths>` (no such commit yet:
-every concept). Re-read each concept whose code changed and fix it from the code, never from docs,
-`AGENTS.md` or memory; every finding cites a `file:line`. A gap with no home gets a concept copied from
-two or three siblings and linked from `index.md`. Then run the gates of step 7 and
-`vulcan okf coverage --min 100`, and report each correction as was -> is with its witness.
+`git log $LAST..HEAD --no-merges --name-only --format= -- <the packages' paths>`. Re-read each concept whose
+code changed and fix it from the code, citing a `file:line` for each finding. Then run the gates and
+`vulcan okf coverage --min 100`, and report each correction as was -> is.

@@ -1,6 +1,6 @@
 ---
 name: vulz-report
-description: "Use when you are about to tell the owner something that matters: a done report, the status of the work, what you did and what is left, a preview of an action before you take it, options with a recommendation and a question for the owner to answer, or a handover to another session or person. Shapes the message as the answer first, then what is blocked, what needs the owner, and which claims were verified. Skip for plan cards to approve before work starts (vulz-plan), visual pages (vulz-visualize), the pull request body and commit steps (vulz-ship), and documentation (vulz-docs)."
+description: "Shapes a message to the owner or the next agent: the answer first, then what is blocked, what needs the owner, and which claims were verified. Use when work ends or pauses: a done report, a status, a handover, or a preview of an action that needs approval. Skip for plan cards (vulz-plan), pages (vulz-visualize), the pull request body (vulz-ship) and documentation (vulz-docs)."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
@@ -26,7 +26,7 @@ was not checked and what you need from the reader. Lead with the answer (V-P-11)
 
 | Mode | When | Reader |
 |---|---|---|
-| Done report | Work ends, at any lane above S | the owner or the next agent |
+| Done report | Work ends, at any lane above S (the lanes are in `vulz-plan`) | the owner or the next agent |
 | Owner status | The owner asks where things stand, or you reach a decision | the owner |
 | Preview | Before an action that needs approval | the owner |
 | Handoff | Work passes to another session or context | the next agent |
@@ -53,20 +53,21 @@ Rules of evidence:
 
 - "Should work" is never evidence. An unavailable verifier is reported as deferred-verify, never as
   works, live, verified or shipped.
-- A claim that something is published, released, live or deployed names a public-state probe run in this
-  session (`npm view`, `gh`, `git ls-remote`, the tarball answering 200). Words like staged, local or
-  candidate need none.
+- A claim that something is published, released, live or deployed names the public-state probe run in
+  this session (`evidence.md`, as in item 1).
 - A failed command is reported with its output, not summarised away.
 
 ## 3. Owner status
 
-The shape of every reply to the owner is in the session digest, under "How to answer the owner", built
-from the project's `owner` block and the developer's profile. Follow it exactly: it is the one place
-that says the order and the words, and this skill does not repeat them, so they cannot drift apart. A
-done report sent to the owner goes in that shape: its headline answers, the parts of section 2 are the
-detail, and the asks you need answered become the numbered decisions.
+The shape of every reply to the owner is built from the project's `owner` block and the developer's profile,
+under "How to answer the owner". Claude Code has it in the session digest. Any other agent, or a session
+whose digest you cannot see, runs `bun node_modules/.bin/vulcan profile reply` from the project root once
+and keeps what it prints. Follow it exactly: it is the one place that says the order and the words, and
+this skill does not repeat them, so they cannot drift apart. A done report sent to the owner goes in that
+shape: its headline answers, the parts of section 2 are the detail, and the asks you need answered become
+the numbered decisions.
 
-- Use the labels and status words of the digest, in the owner's language. Never invent a label set.
+- Use the labels and status words of that shape, in the owner's language. Never invent a label set.
 - Every technical point carries its plain meaning. For "explain again", give one concrete before and after
   in plain words.
 - Name a file the owner should open by its full path. Put identifiers in backticks.

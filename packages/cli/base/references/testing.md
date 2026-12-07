@@ -17,7 +17,6 @@ layout you would choose. The level follows the claim:
 | A module's behaviour | A test at its seam |
 | A command line tool | A subprocess test: arguments in, exit code and output out |
 | A UI | A real browser |
-| A skill or a rule | An eval, with a baseline arm |
 
 ## The loop
 

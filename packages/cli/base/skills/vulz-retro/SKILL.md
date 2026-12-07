@@ -1,6 +1,6 @@
 ---
 name: vulz-retro
-description: "Use when asked for a retro, after a failure or a round of work, or when the same mistake repeats: what went wrong, why the process let it happen, and what to change. Ranks findings as evidence-tied candidates (a check, a rule, a skill edit or nothing) and changes nothing until the owner picks. Skip for finding and fixing a current bug (vulz-fix), reviewing a diff, status reports, and for blaming a person."
+description: "Finds what went wrong, why the process let it happen and what to change, as ranked, evidence-tied candidates (a check, a rule, a skill edit or nothing); changes nothing until the owner picks. Use when asked for a retro, after a failure, or when the same mistake repeats. Skip for fixing a current bug (vulz-fix), reviewing a diff, status reports, and blaming a person."
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 # Retro
 
 A retro fixes the system, not the notes. A lapse is not a missing rule: if a rule already exists and was
-loaded, the lapse is a candidate for a check or an eval, not for another sentence. Run a retro after a
+loaded, the lapse is a candidate for a check, not for another sentence. Run a retro after a
 failure or after a round of work, not after every task.
 
 **Contents**: [Checklist](#checklist) · [1. Gather the evidence](#1-gather-the-evidence) · [2. Find what went wrong](#2-find-what-went-wrong) · [3. Classify each finding](#3-classify-each-finding) · [4. Present, and wait](#4-present-and-wait) · [5. Apply what was picked](#5-apply-what-was-picked)
@@ -46,14 +46,14 @@ Classify before proposing anything, in this order:
 |---|---|---|
 | Mechanical check | The violation can be detected by a program | A lint rule, a hook or a CI job; the default for anything mechanical. Propose a failing test first |
 | Rule | A judgement call no program can make | One line in the rules, through the admission bar below |
-| Skill edit | The skill led the agent wrong, or left a step out | The smallest edit to the skill, and its eval |
+| Skill edit | The skill led the agent wrong, or left a step out | The smallest edit to the skill |
 | Knowledge fact | The agent lacked a fact the project could state | A line in the knowledge bundle (`vulz-docs` skill) |
 | Rejected | The proposal was considered and rejected | A note in the issue or pull request where it was rejected: the reasons, the date, what would reopen it |
 | Nothing | A rule already exists and was loaded; the lapse was one-off | Say so: "nothing, the rule exists" |
 
 The admission bar for a rule or a skill line: an observed failure with a date; a mechanical violation
 becomes a check, not a rule; and the test of whether a smarter model would make the line unnecessary.
-A change to a skill or rule triggers its eval.
+A changed skill or rule is checked by a test or a live run you report.
 
 ## 4. Present, and wait
 

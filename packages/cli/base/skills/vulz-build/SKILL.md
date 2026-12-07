@@ -1,6 +1,6 @@
 ---
 name: vulz-build
-description: Builds a feature - an endpoint, a service, a page, a new app or package - from the user's goal to a reviewed, tested change, with every convention and API looked up in atlas. Use when asked to build, add or implement something, or how a feature would be built here. Load it before you answer, a question about the workflow included, because its first step is a lookup in atlas.
+description: Builds a feature or a change to existing code - an endpoint, a service, a page, a new app or package - from the approved goal to a reviewed, tested change, with every convention and API looked up in atlas. Use when asked to build, add, change, refactor or remove code, or how a feature would be built here. Load it before you answer, a question about the workflow included, because its first step is a lookup in atlas.
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---
@@ -12,45 +12,37 @@ things are done here is **grounded**: it comes from an atlas call made in this s
 its source. A plan step that depends on a lookup is written after the lookup ran. The user decides
 when to commit.
 
-`$ARGUMENTS` names the feature. With no arguments, ask what to build.
+The request names the feature. With none, ask what to build.
 
 **Ground first, every time** - for a named feature and for a question about this workflow alike.
 Before your first answer, call `search` for how a feature is built in this project and `presets`.
 Open the answer with one quoted hit and the preset list (each preset with the apps and libraries
 it creates), then describe the steps below.
 
-**Contents**: [Checklist](#checklist) · [1. Settle the goal](#1-settle-the-goal) · [2. Ground the conventions](#2-ground-the-conventions) · [3. Design the interface](#3-design-the-interface) · [4. Plan the slices](#4-plan-the-slices) · [5. Build slice by slice](#5-build-slice-by-slice) · [6. Check](#6-check) · [7. Update docs and knowledge](#7-update-docs-and-knowledge) · [8. Review and hand over](#8-review-and-hand-over)
+**Contents**: [Checklist](#checklist) · [1. Settle the goal](#1-settle-the-goal) · [2. Ground the conventions](#2-ground-the-conventions) · [3. Design the interface](#3-design-the-interface) · [4. Build slice by slice](#4-build-slice-by-slice) · [5. Check](#5-check) · [6. Update docs and knowledge](#6-update-docs-and-knowledge) · [7. Review and hand over](#7-review-and-hand-over)
 
 ## Checklist
 
 Copy it into your reply and tick each box when its criterion holds:
 
 ```
-- [ ] 1. Goal settled        - the card written and approved: every open decision answered (Docs impact decided, unless lane S)
+- [ ] 1. Goal settled        - an approved card from vulz-plan, with its slices and Docs impact
 - [ ] 2. Conventions grounded - each layer the feature touches has an atlas hit you quote, and what already exists is listed
-- [ ] 3. Interface approved   - the user said yes to the interface and the seams to test (lane L: the design pass done)
-- [ ] 4. Slices planned       - each slice names one behaviour, its seam, its files
-- [ ] 5. Slices built         - every slice went red, then green; every import came from `symbol`
-- [ ] 6. Checks green         - typecheck, lint, test, vulcan project doctor passed; the real behaviour shown
-- [ ] 7. Docs and knowledge current - Docs impact delivered, the docs gates green, each changed fact in the bundle
-- [ ] 8. Diff reviewed        - checked against the rules and reviewed as the lane asks, findings dispositioned, summary given with what was skipped
+- [ ] 3. Interface approved   - the user said yes to the interface and the seams to test
+- [ ] 4. Slices built         - every slice went red, then green; every import came from `symbol`
+- [ ] 5. Checks green         - typecheck, lint, test, vulcan project doctor passed; the real behaviour shown
+- [ ] 6. Docs and knowledge current - Docs impact delivered, the docs gates green, each changed fact in the bundle
+- [ ] 7. Diff reviewed        - reviewed as vulz-review says, findings dispositioned, summary given with what was skipped
 ```
 
 ## 1. Settle the goal
 
-Write the card with the `vulz-plan` skill: the goal in the user's words, the claims each with a
-probe, what is out of scope, and **Docs impact**. This skill is lane M by default; a change across
-packages, a public surface, security, a data model, publishing, deleting or the rules themselves is lane L
-(a full card in a file, and the design pass in step 3). A small, obvious change with no decision is lane S:
-three lines in chat, and steps 3 and 4 are a line each.
+No approved card: load the `vulz-plan` skill and stop there. It chooses the lane, asks the open decisions
+once, writes the card with its claims, its **Docs impact** and its slices, and waits for approval. A
+question about how the project or its framework works is a fact: look it up in atlas (step 2), never ask
+it.
 
-Ask the way `vulz-plan` says: one numbered round of every question you can ask now, each with your
-recommended answer (lane M asks at most three; lane L may need a second round). A question about how the
-project or its framework works is a fact: look it up in atlas (step 2) instead of asking. The user answers
-decisions.
-
-Done when the card is approved, no decision is open, and Docs impact is decided (lane S: only when the
-change is user-visible).
+Done when the card is approved.
 
 ## 2. Ground the conventions
 
@@ -84,22 +76,13 @@ them. Name the convention behind each choice and the atlas hit it came from.
 Then name the **seams** to test (where a test lives: `node_modules/@venizia/vulcan/base/references/testing.md`): the public interfaces where a test observes the behaviour (an
 HTTP route, a service method, a page's rendered output). Tests live at these seams only.
 
-For lane L, or a new public API, a cross-package change, auth or security, a data model, a new
-dependency or a new abstraction, run the design pass first: `node_modules/@venizia/vulcan/base/references/design-pass.md`.
+When the card calls for the design pass (`node_modules/@venizia/vulcan/base/references/design-pass.md`), its decisions come first.
 
 Done when the user approves the interface and the seams.
 
-## 4. Plan the slices
+## 4. Build slice by slice
 
-Split the work into **vertical slices**: each one a thin path through every layer it needs, for one
-behaviour, testable at one agreed seam. List each slice with its behaviour, its seam and the files
-it touches. Order them so the first slice is the simplest end-to-end path (a tracer bullet).
-
-Done when the user approves the slices.
-
-## 5. Build slice by slice
-
-For each slice, in order:
+For each slice of the card, in order (the first is the simplest path end to end):
 
 1. Write one test at the slice's seam. Its expected values come from the spec or a worked example,
    computed independently of the code under test. Run it: it goes **red**, for the reason you expect.
@@ -113,11 +96,11 @@ A database change is a migration file you write and hand to the user to apply.
 
 How to test, what a test must not do, and when to mock: `node_modules/@venizia/vulcan/base/references/testing.md`. A slice that
 changes user-visible behaviour, a public API, a convention or a knowledge fact is not complete until its
-docs slice is delivered in step 7. Work you hand to a subagent follows `node_modules/@venizia/vulcan/base/references/delegation-brief.md`.
+docs slice is delivered in step 6. Work you hand to a subagent follows `node_modules/@venizia/vulcan/base/references/delegation-brief.md`.
 
 Done when every slice went red, then green.
 
-## 6. Check
+## 5. Check
 
 Run the app's `typecheck`, `lint` and `test`, then `bun node_modules/.bin/vulcan project doctor` from the project root, and read each
 output. Then show the real behaviour: start the app and call the endpoint, or open the page, and
@@ -125,33 +108,21 @@ paste what came back.
 
 Done when every check passed in this session and the behaviour is shown.
 
-## 7. Update docs and knowledge
+## 6. Update docs and knowledge
 
-When **Docs impact** is not `none`, run the `vulz-docs` skill now, after the checks of step 6 and
-before review: it refreshes the page that owns the
-topic, writes the changelog entry when the change affects users of the published packages, and runs the docs gates. Then each
-fact about the project that changed - a new concept, a decision, a gotcha - goes into the knowledge
-bundle in the same change. The reviewer sees the docs in the diff.
+When **Docs impact** is not `none`, run the `vulz-docs` skill now, after the checks of step 5 and before
+review: the page, the changelog item and the docs gates are its job. Each fact about the project that
+changed - a new concept, a decision, a gotcha - goes into the knowledge bundle in the same change.
 
-Done when the docs gates (`vulcan project doctor`, `vulcan okf check --strict`, the project's own docs build)
-are green and the bundle matches the change.
+Done when the docs gates are green and the bundle matches the change.
 
-## 8. Review and hand over
+## 7. Review and hand over
 
-First check the whole diff against the rules (code changes; a docs-only or release change needs none). List the
-files of the diff, read the base rules (`rules.md`, the P, C and B sections) and the project's own once, and
-write one line per rule that changed something: the rule id and what you changed because of it. A rule you
-checked that changed nothing is listed by id only. Add one line, "Kept out to stay small": what you did not
-add or removed to keep the change small (`V-C-11`), or "nothing". That list is the "Rules checked" section of
-the pull request (`vulz-ship`). The commonest misses are `V-P-08` (what already exists, one implementation of one concept) and
-`V-C-18` (derived types).
+Review with the `vulz-review` skill, as the lane asks. Its Standards pass writes the rules checked, the
+list the pull request carries. Refactor here, with the tests green. Fix what the findings adopt, then report
+with the `vulz-report` skill: the checks you ran and their results, and an end line "Skipped / not checked /
+shortcuts": what you did not run, what you did not verify, and every `SHORTCUT:` you added - or "none"
+(V-B-07). The user decides when to commit.
 
-Review with the `vulz-review` skill: lane L gets an independent, non-forked reviewer per axis; lane
-M reviews its own diff and may ask for a fresh review; lane S reads the diff once. Refactor here, with the
-tests green. Fix what the findings adopt, then report with the `vulz-report` skill: the checks you ran
-and their results, and an end line "Skipped / not checked / shortcuts": what you did not run, what you
-did not verify, and every `SHORTCUT:` you added - or the words "none" (V-B-07).
-The user decides when to commit.
-
-Done when the diff is clean, the rules list is written, the summary names every check and its result, and the
-skipped line is there.
+Done when the diff is clean, the rules checked are written, the summary names every check and its result,
+and the skipped line is there.
