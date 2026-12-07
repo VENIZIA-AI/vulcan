@@ -68,7 +68,7 @@ Run in a subfolder, it uses the project of that folder, as [vulcan event](/refer
 
 ## Serve it live
 
-`vulcan board serve` serves the same page on your own machine (it listens on `127.0.0.1`) and sends the open page a new snapshot when the event log changes, so it updates with no reload. The selected flow, the scroll position and the open groups stay. The static `vulcan board show` file works as before.
+`vulcan board serve` serves the same page on your own machine (it listens on `127.0.0.1`) and sends the open page a new snapshot when the event log changes, so it updates with no reload. The open flow, the tab and the scroll position stay. The static `vulcan board show` file works as before.
 
 ```text
 $ bun node_modules/.bin/vulcan board serve --open
@@ -124,7 +124,7 @@ NOT VERIFIED (it cannot run here):
 
 ## How a line becomes a flow
 
-An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item. It is one muted line under the groups, **Unsorted · n**, and opens a list of those events, newest first.
+An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item. The page lists it in no tab; its lines show only in **just happened**.
 
 A pull request is in the flow named by `Flow: VULZ-ACME-12` in its body or by a flow id part of its branch name, else in Unsorted. [A flow id](/references/commands/event#a-flow-id) says how the log finds it.
 
@@ -182,73 +182,50 @@ The heading of a flow is its title, from the newest `flow` line of that flow (`v
 
 Messages, commits and the rest are lines of the pane, not headings. A flow with no `flow` line keeps the heading it had before, the words of its pull request or of its first line. The title is written in the language of the owner; the page does not translate it.
 
-### The detail drawer
+### The detail panel
 
-The drawer opens when you pick a flow or an agent, and closes with the cross, `Esc` or a click outside it. From the top, the pane of a flow shows:
+Pick a flow and its detail opens in a panel on the right; the cross or `Esc` closes it, and `c` copies its code. From the top it shows:
 
-- the title
-- a line with the flow id, the tracker id, the due day, the holder and how long ago the last update was
-- the state with who stated it and the current step
-- **What it is**: the context of the newest `flow` line, the newest reason (**Why**) and the newest next step (**Next**) a `flow` line stated, and its apps
+- the title, and the holder with its face, harness, model and role
+- **Overview**: the code and tracker id, the state with who stated it and the current step, the holder, the people, the due day (red two days away or sooner), when it started, the latest line, the last update and the number of updates
+- **What it is**: the context of the newest `flow` line, its **Why**, **Next** and apps
 - the **Steps** and **Acceptance checks** lists with their counts
-- what the flow waits for (the next step, else the question asked of you)
+- what the flow waits for
+- its pull requests with their checks, and its deploys
+- **Tokens**: read, the share from the cache, written and thinking, in total and by agent and model; **API fields** shows the raw counts
 - **Milestones**: when the flow was opened, decided, merged or deployed, newest first
+- **All events**, behind a button: every line of the flow with the time, the actor, who it went to or came from, and what was done
+- **Commands**: `vulcan flow set <id> done`, `waiting` or `dropped`, each copied by a click
 
-The button **All events** lists every line of the flow, with the time, the actor, who it went to or came from, and what was done. A flow with only `flow` lines and no stated state shows **No work logged yet**, and its card says **No work yet** only when there is no step to show. The `flow` line is still listed under **All events**.
-
-Where a line came from is shown only when it changes how to read it (an estimated time, GitHub, GitLab). The tag of the tool that wrote it, such as `cli`, is not shown.
-
-The pane of an agent shows its newest five lines, its open pull requests and at most the newest five messages it has not replied to, each with its direction (`→` to, `←` from) and, when the receiver logged it, **delivered**; the heading counts all of them.
+A flow with only `flow` lines and no stated state shows **No work logged yet**, and its steps cell says **No work yet**. Where a line came from is shown only when it changes how to read it (an estimated time, GitHub, GitLab).
 
 ### Agent plumbing
 
-Session starts and stops, subagent starts and stops and a prompt the harness waits on are not work. By default the page leaves them out of the flows, the cards and the counts, and they never move a flow. An idle prompt does not make a flow wait for you.
-
-The button **Show all events** puts them back, as lines of agent activity and, for lines with no flow, in the **Unsorted** list. Press it again to hide them. The choice is saved in the browser. A `needs-owner` line that someone wrote with a question stays visible, and still makes the flow wait for you.
+Session starts and stops, subagent starts and stops and a prompt the harness waits on are not work. The page leaves them out of the flows, the agents and the counts, and they never move a flow. An idle prompt does not make a flow wait for you. A `needs-owner` line that someone wrote with a question stays visible, and still makes the flow wait for you.
 
 ## What the page shows
 
-Two panes and a drawer. On the left, **Agents**: the **Details** button in its header switches between a card per agent and a one-line row per agent (name, state and how long, the flow it works on, and a red dot when it asks you); the choice is kept in the browser.
+One line at the top, then the agents on the left and the work on the right, with the detail of the open flow beside it. The page is built on ARDOR and React and still ships as one HTML file that opens from `file://`.
 
-A card shows:
+- **The top line**: the project name, the counts (agents, running, needs you, items), a search box (`/`), and the switches for motion, theme, language, layout reset and the keys.
+- **Agents**: one row each with its face, state, what it does now, its tokens and its pending messages, open pull requests and events today. A click narrows the work, **needs you** and **just happened** to that agent; the **Agents** heading shows everyone again. Drag the grip, or press Space then the arrow keys, to reorder them.
+- **Needs you**: each question waiting on you, and each open pull request whose checks passed, with a button that copies its `gh pr merge` command.
+- **The work** in four tabs: **running** (doing and needs you), **paused** (waiting), **todo**, and **done** (done in the last week, and dropped). One row per flow: code, title, agent, steps, tokens, age and PR with CI. The flows that need you come first, then the latest update.
+- **Just happened**: the newest merges, releases, messages, commits, pull requests and decisions.
 
-- the state
-- what it is working on, while it is working: a flow it holds, else the flow it wrote the newest line of within the last half hour; nothing otherwise
-- its **Latest** line
-- the newest message it sent when that is not the latest line (a message shows once, under its sender)
-- its open pull requests
-- the messages it has **not replied** to yet
-- its role, model and harness when they are known
+The four borders between the panes move with the mouse or the arrow keys and are kept in the browser; **reset layout** puts them back.
 
-In the middle, **Work items**, in one of three views that a switch in the pane header picks and the browser keeps:
+The page has English and Vietnamese, and a light, dark or system theme (default system), and its keys are:
 
-- **Cards**, the flows grouped by state, each card with its current step, who stated its state, what is happening now, how far its steps are, the people on it, the pull requests, the due day, its order number and what it waits for;
-- **Compact**, the same groups with one line per flow (order, code, title, current step, steps done and the time of the last update);
-- **Table**, one row per flow with the columns order, code, title (two lines at most), state, current step, steps done and PR and CI. It fits a window 1280 px wide without scrolling sideways. The state is one short word; point at it for the holder and who stated it, and how long ago. The holder, the tokens, the due day and the last update are in the detail.
-
-The order is one list ([`flow set --top`, `--after`, `--end`](/references/commands/flow#change-the-order)); the board numbers the flows to do or being done. The table starts with the open flows in that order, then the done and dropped ones, and flows that tie come with the ones that need you first and then the latest update first.
-
-Before the first move, the numbers an earlier release gave order the flows. A card and a compact line show the number small, before the code.
-
-A click on a column heading sorts by it, a second click the other way and a third goes back to that default order. A flow with nothing in that column stays last, and flows that tie keep the default order. The sort is kept in the browser with the view.
-
-Filters for the agent, the repository and the state, and the **Stale** pill, narrow all three views the same way. They sit on the same line as the view switch. When the pane is narrow (a small window, a phone) they fold into one **Filters** button that opens them as a panel or, on a phone, a sheet. Each state has one mark and colour in every view: a ringed dot for Needs you, a half-filled circle for Doing, a dashed circle for Waiting, an open circle for To do, a check for Done and a cross for Dropped.
-
-The **Detail** of the flow or the agent you picked opens as a drawer over the right of the work items, so the list does not move; the cross, `Esc` or a click outside it closes it. Picking an agent also narrows the work items to the flows it is on; pick it again to undo it. A due day two days away or sooner shows in red.
-
-The bar at the top holds the project name, a chip with the new events since your last visit by entry type, each with its number: **Flows**, **Notes**, **Decisions**, **Comments** (messages and reviews) and **Other**, only those with any (click it to mark them seen), and icon buttons for **Show all events**, the language, the theme and the shortcuts. On a phone the bar is one line and those buttons are in its menu, the work items come first, the agents after them, and the detail opens over the list.
-
-The page has English and Vietnamese, and a light, dark or system theme (default light), and its keys are:
-
-- `j` and `k` to move
-- `Enter` to open
-- `e` to switch the selected flow between its steps and all its events
-- `c` for compact or cards
+- `/` to search
+- `j` and `k` to open the next or previous flow
+- `c` to copy the code of the open flow
+- `Esc` to close
 - `?` for the list
 
-The page is read-only: it sends nothing and saves nothing but your language, theme, view, table sort and last visit in the browser, plus the **Show all events** and **Details** choices, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
+The page is read-only: it sends nothing and saves nothing but your language, theme, motion, tab, agent order and pane sizes in the browser, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
 
-**Stale.** A work item that is being done (or, with no stated state, is waiting on a failed check), has a step still open and has had no line for two hours carries a **Stale** badge. Any line of the flow counts, a `flow` line that ticks a step included; agent plumbing does not. The **Stale** switch shows only those items.
+**Stale.** A work item that is being done (or, with no stated state, is waiting on a failed check), has a step still open and has had no line for two hours shows its age in red with a `!`. Any line of the flow counts, a `flow` line that ticks a step included; agent plumbing does not.
 
 ## Names, logo and faces
 
@@ -280,17 +257,15 @@ export default {
   - Draw it in a colour that reads on a light and on a dark page.
   - Default: none.
 - `hostname`: The name in the address of `vulcan board serve`. It must be lowercase and end in `.localhost`: a browser resolves such a name to your own machine by itself, while a name that reaches `127.0.0.1` through DNS or a hosts file is what a DNS-rebinding page uses, so it is refused. Default: `vulz-board.venizia.ai.localhost`.
-- `agents`: The agents of the board by name. A value is a face (`bun`, `flame`, `ember`, `rock` or `banana`), or `{ shape?, lane?, role? }` (`role` is free text, up to 60 characters, for the card). The listed names come first; `lane` says whom a helper works under. Default: every agent shows with `bun`; the owner is a person.
+- `agents`: The agents of the board by name. A value is a face (`bun`, `flame`, `ember`, `rock` or `banana`), or `{ shape?, lane?, role? }` (`role` is free text, up to 60 characters, for the row). The listed names come first; `lane` says whom a helper works under. Default: every agent shows with `bun`; the owner is a person.
 
-**Sessions with no name.** A session whose actor is `claude:` or `antigravity:` and the start of its id (a child agent of Antigravity has an id of its own), or `unknown`, has no name of its own and is no agent: it has no card on the agents pane and is not counted, and its lines stay in their flows. Name a session (`/rename`, `--name` or `VULCAN_ACTOR`) to see it; a name that starts with `claude:` is reserved for unnamed sessions and is read as no name.
+**Sessions with no name.** A session whose actor is `claude:` or `antigravity:` and the start of its id (a child agent of Antigravity has an id of its own), or `unknown`, has no name of its own and is no agent: it has no row on the agents pane and is not counted, and its lines stay in their flows. Name a session (`/rename`, `--name` or `VULCAN_ACTOR`) to see it; a name that starts with `claude:` is reserved for unnamed sessions and is read as no name.
 
-**The roster.** Every agent that wrote a line, or that has a session, has a card. `agents` never hides one: the names it lists come first, in the order given, then the rest by name.
+**The roster.** Every agent that wrote a line, or that has a session, has a row. `agents` never hides one: the names it lists come first, in the order given, then the rest by name.
 
-**Lanes.** `'pnt-api-1': { lane: 'api' }` marks `pnt-api-1` as working under `api`: its card says "under api". It keeps its own card, its own lines and its own flows. A `lane` must name a key of `agents` that has no `lane` of its own; a chain or a cycle fails the config and names the key. The face is optional (`{ lane: 'api' }`).
+**Lanes.** `'pnt-api-1': { lane: 'api' }` marks `pnt-api-1` as working under `api`: its row says "under api". It keeps its own row, its own lines and its own flows. A `lane` must name a key of `agents` that has no `lane` of its own; a chain or a cycle fails the config and names the key. The face is optional (`{ lane: 'api' }`).
 
-**Earlier.** An agent not heard from in the last 24 hours is not a card: the pane ends with a folded **Earlier (n)** line that lists them.
-
-**Not replied yet.** On an agent's card, the messages sent to it after the last one it sent, each counted once. It is not the count of every message it ever got, and it does not mean a message was lost: in the agent's detail a message says **delivered** when the receiver logged it as received.
+**Not replied yet.** The **pending** count on an agent's row: the messages sent to it after the last one it sent, each counted once. It is not the count of every message it ever got, and it does not mean a message was lost.
 
 **Working or idle.** An agent is working when its newest line is less than half an hour old, and either its record says working or it holds a flow that is being done. That newest line can be a session start, a message it sent or got, a flow line, a commit, a pull request, a usage line or a subagent that started or finished. Otherwise the agent is idle. A `session-stop` line sets the record to idle, and a later line of work sets it to working again.
 
@@ -299,7 +274,7 @@ Two states come before working and idle:
 1. blocked, when it holds a flow with no stated state that is waiting and not closed
 2. needs you, when a flow asks the owner and the agent stated that, or, with no statement, the agent is the last actor on it other than the owner.
 
-The card says since when it is idle, and its **Latest** row says what that newest line was. The hooks do not log a turn that ends or a tool that is used, so a session that works for more than half an hour without any line, a subagent that runs longer than that included, shows as idle.
+The row says the state and what that newest line was. The hooks do not log a turn that ends or a tool that is used, so a session that works for more than half an hour without any line, a subagent that runs longer than that included, shows as idle.
 
 Each agent also has a solid colour, taken from a hash of its name out of a fixed palette of six, so it is the same on every load. Its mascot is that colour with a thick outline:
 
