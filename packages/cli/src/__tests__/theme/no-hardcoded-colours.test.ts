@@ -41,19 +41,9 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
     ],
   },
   {
-    file: 'packages/board/src/ui/shell.html',
-    why: 'shadows, hover greys and the error tints of the page shell',
-    colours: [
-      '#00000026',
-      '#00000033',
-      '#18181b',
-      '#1f1f1f',
-      '#3b4cca',
-      '#b8706a',
-      '#e8a8a0',
-      '#f4f4f5',
-      '#ffffff33',
-    ],
+    file: 'packages/board/src/ui/styles/face.css',
+    why: "the ink and cheeks of the agents' faces in each theme, and the colours of their props",
+    colours: ['#18181b', '#1f1f1f', '#3b4cca', '#b8706a', '#e8a8a0', '#f4f4f5'],
   },
   {
     file: 'packages/cli/src/visualize/assets.ts',
@@ -158,7 +148,7 @@ const files = FOLDERS.flatMap((folder) => walk(folder));
 describe('a consumer of the design tokens hard-codes no colour that is not a token or listed', () => {
   test('the consumers are found', () => {
     expect(files.length).toBeGreaterThan(20);
-    expect(files).toContain('packages/board/src/ui/shell.html');
+    expect(files).toContain('packages/board/src/ui/styles/face.css');
     expect(files).toContain('packages/cli/src/visualize/theme.ts');
     expect(files).toContain('docs/wiki/site/.vitepress/config.mts');
   });

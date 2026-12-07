@@ -1,29 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { IBoardData } from '@venizia/vulcan/board/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { useStoredState } from '@venizia/ardor';
 import type { TLiveState } from '../common/types.ts';
-import { BoardStorage } from './storage.ts';
-
-/** A choice that survives a reload: `allowed` guards against a value some older page wrote. */
-export const useStored = <TValue extends string>(opts: {
-  key: string;
-  initial: TValue;
-  allowed: readonly TValue[];
-}): [TValue, (value: TValue) => void] => {
-  const [value, setValue] = useState<TValue>(() => {
-    const kept = BoardStorage.get({ key: opts.key });
-
-    return opts.allowed.find((one) => one === kept) ?? opts.initial;
-  });
-  const save = useCallback(
-    (next: TValue) => {
-      BoardStorage.set({ key: opts.key, value: next });
-      setValue(next);
-    },
-    [opts.key],
-  );
-
-  return [value, save];
-};
+import { BoardSnapshot } from './snapshot.ts';
 
 /** The time, again every minute: what the page says as "5 min ago" moves without an event. */
 export const useNow = (): number => {
@@ -39,11 +18,8 @@ export const useNow = (): number => {
 };
 
 /** `vulcan board serve`: each snapshot of the stream replaces the data. A dropped stream is retried with a growing wait. */
-export const useLive = (opts: {
-  data: IBoardData;
-  onData: (data: IBoardData) => void;
-}): TLiveState => {
-  const stream = opts.data.live?.stream;
+export const useLive = (opts: { stream: string | undefined }): TLiveState => {
+  const { stream } = opts;
   const [state, setState] = useState<TLiveState>('wait');
 
   useEffect(() => {
@@ -69,7 +45,7 @@ export const useLive = (opts: {
           return;
         }
 
-        opts.onData(next);
+        BoardSnapshot.apply({ next });
         setState('on');
       };
 
@@ -96,97 +72,107 @@ export const useLive = (opts: {
   return state;
 };
 
-/** Plays a CSS animation again each time `trigger` changes, but not when the page first draws; none when motion is reduced. */
-export const useReplay = (opts: {
-  ref: { current: Element | null };
-  trigger: unknown;
-  className: string;
-  when?: boolean;
-}): void => {
-  const first = useRef(true);
+/** What a splitter between two panes sizes, and how far. */
+export interface ISplitOptions {
+  /** The stored size, under the board's prefix. */
+  storageKey: string;
+  /** What a screen reader calls the splitter. */
+  label: string;
+  vertical: boolean;
+  min: number;
+  max: number;
+  /** A drag towards the start makes the pane larger: the pane is after the splitter. */
+  inverted?: boolean;
+  /** The size the pane has now, when nothing is stored. */
+  measure: () => number;
+}
 
-  useEffect(() => {
-    const element = opts.ref.current;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A window splitter (the WAI-ARIA pattern): drag it, or focus it and use the arrows, Home, End, and Enter to reset. */
+export const useSplit = (opts: ISplitOptions) => {
+  const { value, setValue, remove } = useStoredState<number | null>({
+    key: opts.storageKey,
+    defaultValue: null,
+  });
+  const drag = useRef<{ from: number; size: number } | null>(null);
+  const clamp = (size: number): number => Math.max(opts.min, Math.min(opts.max, Math.round(size)));
+  const sign = opts.inverted === true ? -1 : 1;
+  const now = (): number => value ?? opts.measure();
 
-    if (!first.current && element && !reduced && opts.when !== false) {
-      element.classList.remove(opts.className);
-      element.getBoundingClientRect();
-      element.classList.add(opts.className);
-    }
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const step = event.shiftKey ? 64 : 16;
+    const less = opts.vertical ? 'ArrowLeft' : 'ArrowUp';
+    const more = opts.vertical ? 'ArrowRight' : 'ArrowDown';
 
-    first.current = false;
-  }, [opts.trigger]);
-};
+    switch (event.key) {
+      case less:
+      case more: {
+        setValue(clamp(now() + (event.key === more ? step : -step) * sign));
+        break;
+      }
 
-const FOCUSABLE = 'button, select, input, a[href], [tabindex]:not([tabindex="-1"])';
+      case 'Home': {
+        setValue(opts.min);
+        break;
+      }
 
-/**
- * A menu or a sheet while it is open: focus moves to its first control, Esc and a press outside it close it (Esc
- * before any other key handler of the page), and with `trap` Tab stays inside it. `onClose` returns the focus.
- */
-export const usePopover = (opts: {
-  open: boolean;
-  panel: { current: HTMLElement | null };
-  trigger: { current: HTMLElement | null };
-  onClose: () => void;
-  trap?: boolean;
-}): void => {
-  useEffect(() => {
-    const panel = opts.panel.current;
+      case 'End': {
+        setValue(opts.max);
+        break;
+      }
 
-    if (!opts.open || panel === null) {
-      return undefined;
-    }
+      case 'Enter': {
+        remove();
+        break;
+      }
 
-    const controls = (): HTMLElement[] =>
-      [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (control) => control.offsetParent !== null,
-      );
-
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        opts.onClose();
-
+      default: {
         return;
       }
+    }
 
-      const list = controls();
+    event.preventDefault();
+  };
 
-      if (opts.trap !== true || event.key !== 'Tab' || list.length === 0) {
-        return;
-      }
+  const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
+    if (event.button !== 0) {
+      return;
+    }
 
-      const at = list.indexOf(
-        document.activeElement instanceof HTMLElement ? document.activeElement : list[0],
-      );
-      const next = event.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : (at + 1) % list.length;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { from: opts.vertical ? event.clientX : event.clientY, size: now() };
+  };
 
-      event.preventDefault();
-      list[next].focus();
-    };
+  const onPointerMove = (event: PointerEvent): void => {
+    if (drag.current !== null) {
+      const at = opts.vertical ? event.clientX : event.clientY;
 
-    const onPress = (event: PointerEvent): void => {
-      const target = event.target;
+      setValue(clamp(drag.current.size + (at - drag.current.from) * sign));
+    }
+  };
 
-      if (
-        target instanceof Node &&
-        !panel.contains(target) &&
-        !opts.trigger.current?.contains(target)
-      ) {
-        opts.onClose();
-      }
-    };
+  const onPointerUp = (): void => {
+    drag.current = null;
+  };
 
-    controls()[0]?.focus();
-    window.addEventListener('keydown', onKey, true);
-    document.addEventListener('pointerdown', onPress);
-
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('pointerdown', onPress);
-    };
-  }, [opts.open]);
+  return {
+    size: value,
+    props: {
+      role: 'separator',
+      tabIndex: 0,
+      'aria-label': opts.label,
+      'aria-orientation': opts.vertical ? 'vertical' : 'horizontal',
+      'aria-valuemin': opts.min,
+      'aria-valuemax': opts.max,
+      'aria-valuenow': value ?? undefined,
+      title: opts.label,
+      onKeyDown,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel: onPointerUp,
+      onDoubleClick: remove,
+    },
+    reset: remove,
+  } as const;
 };

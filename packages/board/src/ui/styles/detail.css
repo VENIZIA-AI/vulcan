@@ -1,0 +1,343 @@
+/* The open flow: a frame beside the work, its code and buttons set into the top edge, framed blocks inside. */
+.panel {
+  grid-column: 3;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel .top {
+  position: absolute;
+  top: -11px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  z-index: 2;
+  line-height: 20px;
+  pointer-events: none;
+}
+
+.panel .top > * {
+  pointer-events: auto;
+}
+
+.panel .top .sp {
+  pointer-events: none;
+}
+
+.panel .top .code {
+  background: var(--ground);
+  padding: 0 6px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.panel:focus-within .top .code {
+  color: var(--accent-text);
+}
+
+.panel .top .mini {
+  padding: 0 4px;
+  background: var(--ground);
+}
+
+.panel .top .mini:hover {
+  background: var(--sunk);
+}
+
+.pin {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px 12px 12px;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.panel .who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 2px;
+}
+
+.panel .who .face svg {
+  display: block;
+  width: 30px;
+  height: auto;
+}
+
+.panel .who b {
+  display: block;
+}
+
+.panel .who span {
+  color: var(--muted);
+}
+
+.blk {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 18px 0 0;
+  padding: 12px 8px 6px;
+}
+
+.blk:first-of-type {
+  margin-top: 14px;
+}
+
+.blk > h3 {
+  position: absolute;
+  top: -11px;
+  left: 8px;
+  margin: 0;
+  padding: 0 6px;
+  background: var(--ground);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.blk p {
+  margin: 0 0 4px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 12ch minmax(0, 1fr);
+  gap: 0 8px;
+}
+
+.kv .k {
+  color: var(--muted);
+}
+
+.kv .v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.d-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.d-state small {
+  font-size: inherit;
+  color: var(--muted);
+}
+
+.s-doing {
+  color: var(--ok);
+}
+
+.s-ask {
+  color: var(--accent-text);
+}
+
+.s-waiting,
+.s-done,
+.s-todo,
+.s-dropped {
+  color: var(--muted);
+}
+
+.c-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.d-empty {
+  color: var(--muted);
+}
+
+.steps,
+.chk {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 2ch 3ch minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.steps .m,
+.steps .n,
+.steps em,
+.steps li.done .t {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.steps li.cur .t,
+.steps li.cur .m,
+.steps li.cur .n,
+.steps li.cur em {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.chk li {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  gap: 6px;
+}
+
+.chk .m,
+.chk li.done .t {
+  color: var(--muted);
+}
+
+.tt {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt th,
+.tt td {
+  padding: 0 0 0 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tt thead th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tt tbody th {
+  text-align: left;
+  padding: 0;
+  font-weight: 400;
+  max-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.d-fields {
+  margin-top: 4px;
+}
+
+.note {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.sub {
+  color: var(--muted);
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+
+.api {
+  margin: 0;
+}
+
+.api .kv {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.api .v {
+  text-align: right;
+}
+
+.prh {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.pa {
+  color: var(--accent-text);
+}
+
+.ev {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.el {
+  padding-left: 12ch;
+  text-indent: -12ch;
+  overflow-wrap: anywhere;
+}
+
+.el time {
+  display: inline-block;
+  width: 12ch;
+  text-indent: 0;
+  color: var(--muted);
+}
+
+.el .tg {
+  color: var(--accent-text);
+  font-weight: 700;
+  margin-right: 1ch;
+}
+
+.el .tg b {
+  color: var(--ink);
+}
+
+.el.pl {
+  color: var(--muted);
+}
+
+.el.fail .tx {
+  color: var(--fail);
+}
+
+.el .lk,
+.el .src {
+  margin-left: 1ch;
+  color: var(--muted);
+}
+
+.cmds {
+  display: grid;
+}
+
+.cmds button {
+  border-radius: 2px;
+  padding: 0 2px;
+  text-align: left;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmds button::before {
+  content: '$ ';
+  color: var(--muted);
+}
+
+.cmds button:hover {
+  background: var(--sunk);
+}

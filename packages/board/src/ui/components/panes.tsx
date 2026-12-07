@@ -1,0 +1,168 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { ListBase, useListContext } from 'ra-core';
+import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
+import type { TBoardViewEvent } from '../common/types.ts';
+import { BoardTables } from '../common/constants.ts';
+import { useUi } from '../i18n/context.ts';
+import type { INeedRow } from '../state/lists.ts';
+import { BoardTime } from '../state/time.ts';
+import { BoardResources } from '../app/data.provider.ts';
+
+/** A list of the snapshot, read through ra-core with the agent and the search as its filter. */
+const Listed = (props: {
+  resource: string;
+  agent: string | null;
+  search: string;
+  children: ReactNode;
+}) => (
+  <ListBase
+    resource={props.resource}
+    filter={{ agent: props.agent, search: props.search }}
+    perPage={10_000}
+    disableSyncWithLocation
+    storeKey={false}
+  >
+    {props.children}
+  </ListBase>
+);
+
+/** What waits on the owner, one line each: a question opens its flow, a green pull request copies its merge command. */
+const Needs = (props: {
+  total: number;
+  filtered: boolean;
+  style?: CSSProperties;
+  onOpen: (id: string) => void;
+  onCopy: (text: string) => void;
+}) => {
+  const { t, now } = useUi();
+  const needs: INeedRow[] = useListContext<INeedRow>().data ?? [];
+  const count = needs.length === props.total ? '' : `/${props.total}`;
+
+  return (
+    <section
+      className={`strip fr${props.style === undefined ? '' : ' sized'}`}
+      id="strip"
+      style={props.style}
+      aria-labelledby="stripTitle"
+    >
+      <h2 className="ft" id="stripTitle">
+        {t('nd.title')} <b>{`${needs.length}${count}`}</b>
+      </h2>
+      {needs.length === 0 ? (
+        <p className="none">{t(props.filtered ? 'nd.noneFiltered' : 'Không có gì chờ anh.')}</p>
+      ) : (
+        <ul className="sgrid">
+          {needs.map((need) => (
+            <li
+              key={need.id}
+              className={`sc${need.pr === undefined ? ' ask' : ' merge'}`}
+              data-flow={need.flow}
+            >
+              <span className="k" aria-hidden="true">
+                {need.pr === undefined ? '◐' : '↗'}
+              </span>
+              <button type="button" className="t" onClick={() => props.onOpen(need.flow)}>
+                <span className="sr">{t(need.pr === undefined ? 'nd.ask' : 'nd.merge')}: </span>
+                {need.pr === undefined ? need.text : `${t('nd.mergeWord')} ${need.text}`}
+                <i translate="no">
+                  {`${need.agent} · ${need.flow} · ${BoardTime.ago({ iso: need.since, now, translate: t })}`}
+                </i>
+              </button>
+              {need.pr === undefined ? null : (
+                <span className="a">
+                  <button
+                    type="button"
+                    className="bt"
+                    onClick={() =>
+                      props.onCopy(
+                        `gh pr merge ${need.pr?.n}${need.pr?.repo ? ` --repo ${need.pr.repo}` : ''} --squash`,
+                      )
+                    }
+                  >
+                    {t('nd.copyMerge')}
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
+export const NeedsStrip = (props: {
+  agent: string | null;
+  search: string;
+  total: number;
+  style?: CSSProperties;
+  onOpen: (id: string) => void;
+  onCopy: (text: string) => void;
+}) => (
+  <Listed resource={BoardResources.NEEDS} agent={props.agent} search={props.search}>
+    <Needs
+      total={props.total}
+      filtered={props.agent !== null || props.search !== ''}
+      style={props.style}
+      onOpen={props.onOpen}
+      onCopy={props.onCopy}
+    />
+  </Listed>
+);
+
+const Lines = (props: { style?: CSSProperties; onOpen: (id: string) => void }) => {
+  const { t } = useUi();
+  const events: TBoardViewEvent[] = useListContext<TBoardViewEvent>().data ?? [];
+
+  return (
+    <section className="tick fr" id="tick" style={props.style} aria-labelledby="tickTitle">
+      <h2 className="ft" id="tickTitle">
+        {t('tl.title')}
+      </h2>
+      {events.length === 0 ? (
+        <p className="empty">{t('Trống.')}</p>
+      ) : (
+        <ul className="tl">
+          {events.map((event) => {
+            const word = BoardTables.KIND_TEXT[event.action];
+            const flow = [undefined, '', FlowFoldConstants.UNSORTED].includes(event.flowId)
+              ? undefined
+              : event.flowId;
+
+            return (
+              <li key={event.id}>
+                <button
+                  type="button"
+                  disabled={flow === undefined}
+                  onClick={() => (flow === undefined ? undefined : props.onOpen(flow))}
+                >
+                  <time dateTime={event.ts}>{BoardTime.clock({ iso: event.ts })}</time>
+                  <span className={`k k-${event.action}`}>{word ? t(word) : event.action}</span>
+                  <span className="x">
+                    <b translate="no">
+                      {event.actor}
+                      {event.to ? ` → ${event.to}` : ''}
+                    </b>{' '}
+                    <i>{event.summary}</i>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+};
+
+/** The newest lines of note, newest first; a line of a flow opens it. */
+export const Ticker = (props: {
+  agent: string | null;
+  search: string;
+  style?: CSSProperties;
+  onOpen: (id: string) => void;
+}) => (
+  <Listed resource={BoardResources.LINES} agent={props.agent} search={props.search}>
+    <Lines style={props.style} onOpen={props.onOpen} />
+  </Listed>
+);

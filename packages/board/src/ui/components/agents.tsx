@@ -1,200 +1,212 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { BoardStateWords, BoardUiConstants } from '../common/constants.ts';
+import { useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
+import type { IFoldedFlow } from '@venizia/vulcan/board/shared';
+import { BoardStateWords } from '../common/constants.ts';
 import type { IAgentRow } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
-import { BoardLatest } from '../state/latest.ts';
 import type { IAgentCard } from '../state/cards.ts';
 import { BoardTime } from '../state/time.ts';
+import { BoardWork } from '../state/work.ts';
 import { BoardFace, Mascot } from './face.tsx';
-import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 
-/** The colour of a state's badge. */
-export const AGENT_TONES: Record<string, string> = {
-  you: 'ask',
-  blocked: 'ask',
-  working: 'work',
-  idle: 'idle',
+/** The mark beside a state word, so the state never rests on colour alone. */
+const MARKS: Record<string, string> = { working: '●', you: '◐', idle: '○', blocked: '◌' };
+
+/** What an agent read and wrote in the flows of the board, its subagents included. */
+const toTokens = (opts: { flows: IFoldedFlow[]; name: string }): number =>
+  opts.flows.reduce(
+    (sum, flow) =>
+      sum +
+      (flow.tokens?.agents ?? [])
+        .filter((row) => row.name === opts.name || row.name.startsWith(`${opts.name} (`))
+        .reduce((part, row) => part + BoardWork.readOf({ counts: row }) + row.output, 0),
+    0,
+  );
+
+/** A count as a terminal prints it: 41.6M, 33k, 82. */
+export const toShortCount = (opts: { value: number }): string => {
+  const { value } = opts;
+
+  if (value >= 1e6) {
+    return `${(value / 1e6).toFixed(1)}M`;
+  }
+
+  return value >= 1e3 ? `${Math.round(value / 1e3)}k` : String(value);
 };
 
-const Pair = (props: { label: string; children: ReactNode }) => (
-  <div className="a-line">
-    <span className="c-k">{props.label}</span> <span className="c-v">{props.children}</span>
-  </div>
-);
-
-/** One agent: who it is, what it is doing now, what it said last, and how busy it was. A click filters the work to it. */
-const AgentCard = (props: {
+/** One agent: its face, name, state, what it does now, and its counts. The grip moves it in the list. */
+const AgentRow = (props: {
   row: IAgentRow;
   card: IAgentCard;
   shape: string;
+  tokens: number;
   picked: boolean;
-  compact: boolean;
-  onPick: (name: string) => void;
+  grabbed: boolean;
+  onPick: () => void;
+  onGrip: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onDrag: (event: PointerEvent<HTMLButtonElement>) => void;
 }) => {
-  const { t, now } = useUi();
+  const { t } = useUi();
   const { row, card } = props;
-  const clock = (iso: string): string => BoardTime.clock({ iso });
-  const who = [
-    card.role,
-    card.lane ? `${t('ag.under')} ${card.lane}` : undefined,
-    card.harness,
-    card.model,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const since = card.since ? ` · ${BoardTime.ago({ iso: card.since, now, translate: t })}` : '';
-
-  const face = (
-    <span className="c-face">
-      <Mascot state={row.st} name={row.n} shape={props.shape} />
-    </span>
-  );
-  const badge = (
-    <span
-      className={`c-badge b-${AGENT_TONES[row.st]}`}
-    >{`${t(BoardStateWords.PILL[row.st])}${since}`}</span>
-  );
-  const pick = {
-    'data-agent': row.n,
-    tabIndex: 0,
-    'aria-pressed': props.picked,
-    onClick: () => props.onPick(row.n),
-    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        props.onPick(row.n);
-      }
-    },
-  };
-
-  if (props.compact) {
-    return (
-      <div
-        className={`c-card c-compact cell ${row.st}${props.picked ? ' sel' : ''}`}
-        role="button"
-        {...pick}
-      >
-        {face}
-        <div className="c-grow">
-          <div className="c-top">
-            <span className="c-nm">{row.n}</span>
-            {badge}
-          </div>
-          {card.workingOn ? <div className="c-id">{card.workingOn.flow.id}</div> : null}
-        </div>
-        {row.st === 'you' ? (
-          <span className="c-ask" role="img" aria-label={t('ag.asking')} title={t('ag.asking')} />
-        ) : null}
-      </div>
-    );
-  }
+  const flow = row.flow === null || row.flow === FlowFoldConstants.UNSORTED ? '' : ` · ${row.flow}`;
+  const now = `${row.text}${flow}`;
+  const counts = `${card.pending} ${t('ag.pendingShort')} · ${card.prs} pr · ${card.today} ${t('ag.eventsShort')}`;
 
   return (
-    <div className={`c-card cell ${row.st}${props.picked ? ' sel' : ''}`} role="button" {...pick}>
-      <div className="c-head">
-        {face}
-        <div className="c-grow">
-          <div className="c-top">
-            <span className="c-nm">{row.n}</span>
-            {badge}
-          </div>
-          {who ? <div className="c-role">{who}</div> : null}
-        </div>
-      </div>
-      <div className="c-body">
-        {card.workingOn ? (
-          <Pair label={t('ag.working')}>
-            {card.workingOn.flow.title} <small>{card.workingOn.flow.id}</small>
-          </Pair>
-        ) : null}
-        {row.ask ? <Pair label={t('ag.asking')}>{`"${row.ask}"`}</Pair> : null}
-        {card.activity ? (
-          <Pair label={t('ag.latest')}>
-            {BoardLatest.activityOf({ activity: card.activity, translate: t })}{' '}
-            <small>{clock(card.activity.ts)}</small>
-          </Pair>
-        ) : null}
-        {card.message ? (
-          <Pair label={t('ag.message')}>
-            {BoardLatest.textOf({ event: card.message, translate: t })}{' '}
-            <small>{clock(card.message.ts)}</small>
-          </Pair>
-        ) : null}
-      </div>
-      <div className="c-foot">
-        <span>
-          {t('ag.prs')} <b>{card.prs}</b>
+    <div
+      className={`arow${props.picked ? ' on' : ''}${props.grabbed ? ' grabbed' : ''}`}
+      data-agent={row.n}
+    >
+      <button
+        type="button"
+        className="grip"
+        aria-pressed={props.grabbed}
+        aria-label={`${t('ag.move')} ${row.n}`}
+        title={t('ag.moveTip')}
+        onKeyDown={props.onGrip}
+        onPointerDown={props.onDrag}
+        onPointerMove={props.onDrag}
+        onPointerUp={props.onDrag}
+        onPointerCancel={props.onDrag}
+      >
+        <span aria-hidden="true">⋮</span>
+      </button>
+      <button
+        type="button"
+        className="pick"
+        aria-pressed={props.picked}
+        title={card.role}
+        onClick={props.onPick}
+      >
+        <span className="face">
+          <Mascot state={row.st} name={row.n} shape={props.shape} />
         </span>
-        <span>
-          {t('ag.pending')} <b>{card.pending}</b>
+        <span className="nm">
+          <b translate="no">{row.n}</b>
+          {card.lane === undefined ? null : <i>{`${t('ag.under')} ${card.lane}`}</i>}
+          {card.role === undefined ? null : <i>{card.role}</i>}
         </span>
-        <span>
-          <b>{card.today}</b> {t('ag.today')}
+        <span className={`st st-${row.st}`}>
+          {t(BoardStateWords.WORD[row.st])} <span aria-hidden="true">{MARKS[row.st]}</span>
         </span>
-      </div>
+        <span className="now">{now}</span>
+        <span className="x1">
+          {`token ${toShortCount({ value: props.tokens })} · ${row.lastAt === null ? '—' : BoardTime.clock({ iso: row.lastAt })}`}
+        </span>
+        <span className="x2" title={t('ag.countsTip')}>
+          {counts}
+        </span>
+      </button>
     </div>
   );
 };
 
-/** The left pane: the agents heard from in the last day, each a card; the others are folded under Earlier. */
-export const AgentPane = (props: {
+/**
+ * The agents, one compact row each, in the viewer's order (else the roster's). A row narrows the work to that agent;
+ * the header button shows everyone again. A grip reorders: drag it, or Space to pick up, arrows to move, Space to drop.
+ */
+export const AgentSide = (props: {
   rows: IAgentRow[];
   cards: Record<string, IAgentCard>;
+  flows: IFoldedFlow[];
   shapes: Record<string, string>;
   picked: string | null;
-  details: boolean;
-  onDetails: (value: boolean) => void;
-  onPick: (name: string) => void;
+  order: string[];
+  onOrder: (order: string[]) => void;
+  onPick: (name: string | null) => void;
+  say: (text: string) => void;
 }) => {
-  const { t, now } = useUi();
-  const [earlierOpen, setEarlierOpen] = useState(false);
-  const limit = now - BoardUiConstants.EARLIER_HOURS * FlowFoldConstants.HOUR_MS;
-  const isRecent = (row: IAgentRow): boolean =>
-    row.lastAt !== null && Date.parse(row.lastAt) >= limit;
-  const recent = props.rows.filter(isRecent);
-  const earlier = props.rows.filter((row) => !isRecent(row));
-  const cardOf = (row: IAgentRow) => (
-    <AgentCard
-      key={row.n}
-      row={row}
-      card={props.cards[row.n]}
-      shape={BoardFace.shapeOf({ name: row.n, shapes: props.shapes })}
-      picked={props.picked === row.n}
-      compact={!props.details}
-      onPick={props.onPick}
-    />
-  );
+  const { t } = useUi();
+  const [grabbed, setGrabbed] = useState<{ name: string; from: string[] } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const names = props.rows.map((row) => row.n);
+  const ordered = [
+    ...props.order.filter((name) => names.includes(name)),
+    ...names.filter((name) => !props.order.includes(name)),
+  ];
+
+  const moveTo = (opts: { name: string; at: number }): void => {
+    const rest = ordered.filter((one) => one !== opts.name);
+    const at = Math.max(0, Math.min(rest.length, opts.at));
+
+    props.onOrder([...rest.slice(0, at), opts.name, ...rest.slice(at)]);
+  };
+
+  const where = (name: string): string => `${name}, ${ordered.indexOf(name) + 1}/${ordered.length}`;
+
+  const onGrip = (name: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
+    const at = ordered.indexOf(name);
+
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      setGrabbed(grabbed === null ? { name, from: ordered } : null);
+      props.say(grabbed === null ? `${t('ag.grabbed')} ${where(name)}` : t('ag.dropped'));
+    } else if (grabbed?.name === name && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      moveTo({ name, at: at + (event.key === 'ArrowUp' ? -1 : 1) });
+    } else if (grabbed?.name === name && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      props.onOrder(grabbed.from);
+      setGrabbed(null);
+      props.say(t('ag.cancelled'));
+    }
+  };
+
+  // A pointer drag drops the row where the pointer is, between the middles of the other rows.
+  const onDrag = (name: string) => (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.type === 'pointerdown' && event.button === 0) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setGrabbed({ name, from: ordered });
+    } else if (event.type === 'pointermove' && grabbed?.name === name) {
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>('.arow') ?? [])];
+      const at = rows.filter((one) => {
+        const box = one.getBoundingClientRect();
+
+        return one.dataset['agent'] !== name && box.top + box.height / 2 < event.clientY;
+      }).length;
+
+      if (at !== ordered.indexOf(name)) {
+        moveTo({ name, at });
+      }
+    } else if (event.type === 'pointerup' || event.type === 'pointercancel') {
+      setGrabbed(null);
+    }
+  };
 
   return (
-    <section className="c-pane" id="dock" aria-label={t('Các agent đang chạy')}>
-      <div className="c-ph">
-        <h2>{t('pn.agents')}</h2>
-        <span className="c-n num">{recent.length}</span>
-        <button
-          className="btn c-tg"
-          type="button"
-          aria-pressed={props.details}
-          onClick={() => props.onDetails(!props.details)}
-        >
-          {t('ag.details')}
-        </button>
+    <aside className="side" id="dock" aria-label={t('ag.title')}>
+      <button
+        type="button"
+        className="all"
+        id="dockAll"
+        aria-pressed={props.picked === null}
+        onClick={() => props.onPick(null)}
+      >
+        <span>{t('ag.title')}</span>
+        <span className="num">{props.rows.length}</span>
+      </button>
+      <div className="agents" ref={list}>
+        {ordered.map((name) => {
+          const row = props.rows.find((one) => one.n === name);
+
+          return row === undefined ? null : (
+            <AgentRow
+              key={name}
+              row={row}
+              card={props.cards[name]}
+              shape={BoardFace.shapeOf({ name, shapes: props.shapes })}
+              tokens={toTokens({ flows: props.flows, name })}
+              picked={props.picked === name}
+              grabbed={grabbed?.name === name}
+              onPick={() => props.onPick(props.picked === name ? null : name)}
+              onGrip={onGrip(name)}
+              onDrag={onDrag(name)}
+            />
+          );
+        })}
       </div>
-      <div className="c-scroll">
-        {props.rows.length === 0 ? <p className="c-empty">{t('chưa có agent')}</p> : null}
-        {recent.map(cardOf)}
-        {earlier.length > 0 ? (
-          <button
-            className="btn c-loose"
-            type="button"
-            aria-expanded={earlierOpen}
-            onClick={() => setEarlierOpen(!earlierOpen)}
-          >
-            {`${t('ag.earlier')} (${earlier.length})`}
-          </button>
-        ) : null}
-        {earlierOpen ? earlier.map(cardOf) : null}
-      </div>
-    </section>
+    </aside>
   );
 };
