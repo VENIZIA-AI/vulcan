@@ -8,6 +8,7 @@ import { ConfigImports } from '../config/imports.ts';
 import { GuardDecisions } from '../hooks/common/index.ts';
 import { AgentFiles } from '../sync/agent-files.ts';
 import { TransportCursor } from '../config/sections/events/transports.ts';
+import { TransportHosts } from '../transports/hosts.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { BaseRules } from '../rules/index.ts';
 import { ThemeTokens } from '../theme/index.ts';
@@ -120,12 +121,13 @@ const eventsBlockOf = (opts: {
 }): { events?: Record<string, unknown> } => {
   const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
   const log = hooks.use;
-  // Name, type, use and the destination of the cursor: what a hook needs to bind a cursor, and no secret.
+  // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination and the host; no secret.
   const listed = transports.map((entry) => ({
     name: entry.name,
     type: entry.type,
     use: entry.use,
     destination: TransportCursor.of({ entry }),
+    host: TransportHosts.of({ entry }),
   }));
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),

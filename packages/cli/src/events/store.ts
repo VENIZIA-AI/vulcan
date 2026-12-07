@@ -219,22 +219,7 @@ export class EventStore implements Disposable {
     transports?: ITransportSet;
   }): number {
     // Everything that does not need the database is done before the write lock is taken.
-    const lineOf = (events: IEvent[]): string[] =>
-      events.flatMap((event) => {
-        const time = Date.parse(event.ts);
-
-        if (Number.isNaN(time)) {
-          return [];
-        }
-
-        // One written form of a time, so that the order of the text is the order of the moments.
-        const { id, ts: _ts, ...rest } = event;
-
-        return [
-          JSON.stringify({ id, ts: new Date(time).toISOString(), project: opts.project, ...rest }),
-        ];
-      });
-    const lines = lineOf(opts.events);
+    const lines = EventLog.lineOf({ project: opts.project, events: opts.events });
     const insert = this.db.prepare(
       'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
     );
@@ -248,19 +233,19 @@ export class EventStore implements Disposable {
     const stamp = new Date().toISOString();
     const { transports } = opts;
     const all = this.db.transaction(() => {
-      // The cursor of every active transport exists before the event that it must carry (contract section 3).
+      // The cursor of every active transport exists before the event that it must carry.
       const notes =
         transports === undefined || transports.active.length === 0
           ? []
-          : lineOf(
-              TransportCursors.bind({
+          : EventLog.lineOf({
+              project: opts.project,
+              events: TransportCursors.bind({
                 db: this.db,
                 set: transports,
-                project: opts.project,
                 source: opts.events[0]?.source ?? EventStoreConstants.TRANSPORT_ACTOR,
                 now: Date.now(),
               }),
-            );
+            });
       const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
 
       for (const line of notes) {
@@ -389,13 +374,19 @@ export class EventStore implements Disposable {
       .all();
   }
 
-  /** Deletes the rows with these positions in one transaction; returns how many went. */
-  deleteRows(opts: { seqs: number[] }): number {
+  /** Deletes the rows with these positions in one transaction, with whatever `within` writes in it; returns how many went. */
+  deleteRows(opts: { seqs: number[]; within?: () => void }): number {
     const remove = this.db.prepare('DELETE FROM event WHERE seq = ?');
 
     try {
       return this.db
-        .transaction(() => opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0))
+        .transaction(() => {
+          const count = opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0);
+
+          opts.within?.();
+
+          return count;
+        })
         .immediate();
     } finally {
       remove.finalize();

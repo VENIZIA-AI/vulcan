@@ -229,8 +229,9 @@ export class TransportDestination {
 
 /**
  * What an entry's cursor is bound to, in the form the writer and the shipper compare byte for byte: http `URL.href` (the query
- * included, so a changed query is a new destination), tcp and udp `host:port` with the host in lower case and only an IPv6 literal
- * in brackets. A parent's path is per machine, so it is empty here.
+ * included, so a changed query is a new destination), tcp and udp `<type>:host:port` with the host in lower case and only an IPv6
+ * literal in brackets (the type is part of it: a tcp cursor is never taken over by a udp entry). A parent's path is per machine, so
+ * it is empty here.
  */
 export class TransportCursor {
   static of(opts: { entry: TTrackedEntry }): string {
@@ -248,7 +249,7 @@ export class TransportCursor {
       case TransportTypes.UDP: {
         const host = one.host.toLowerCase();
 
-        return `${isIP(host) === 6 ? `[${host}]` : host}:${one.port}`;
+        return `${one.type}:${isIP(host) === 6 ? `[${host}]` : host}:${one.port}`;
       }
       default: {
         return '';

@@ -25,6 +25,7 @@ const set = (opts: {
   names: opts.names ?? opts.active.map((one) => one.name),
   active: opts.active.map((one) => ({ ...one, type: 'http' })),
   loadedMs: opts.loadedMs ?? Date.now(),
+  isReadable: true,
 });
 
 const append = (opts: { root: string; summaries: string[]; transports?: ITransportSet }): void => {
@@ -240,7 +241,7 @@ describe('the writer creates the cursor of every active transport before its eve
     append({
       root,
       summaries: ['four'],
-      transports: set({ names: ['new'], active: [{ name: 'new', destination: 'x' }] }),
+      transports: set({ names: ['new'], active: [{ name: 'new', destination: 'https://x/' }] }),
     });
 
     expect(cursors(root).find((row) => row.transport === 'new')?.ackedSeq).toBe(1);

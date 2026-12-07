@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite';
+import { RecordValue } from '../../common/record.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EventLog } from '../../events/log.ts';
@@ -96,7 +97,7 @@ export class EventRows {
 
     db.prepare(
       'INSERT INTO ship_cursor (transport, destination, acked_seq, bound_ms, updated_ms) VALUES (?, ?, ?, 0, 0)',
-    ).run(opts.transport ?? 'parent', 'x', opts.seq);
+    ).run(opts.transport ?? 'parent', 'https://x/', opts.seq);
     db.close();
     EventRows.activate({ root: opts.root, name: opts.transport ?? 'parent' });
   }
@@ -140,7 +141,9 @@ export class EventRows {
       return [];
     }
 
-    const found: unknown = JSON.parse(readFileSync(opts.file, 'utf8'))?.events?.transports;
+    const manifest: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
+    const events = RecordValue.isRecord(manifest) ? manifest['events'] : undefined;
+    const found = RecordValue.isRecord(events) ? events['transports'] : undefined;
 
     return Array.isArray(found) ? found : [];
   }
@@ -150,9 +153,12 @@ export class EventRows {
       return {};
     }
 
-    const found: unknown = JSON.parse(readFileSync(opts.file, 'utf8'))?.board?.events?.transports;
+    const profile: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
+    const board = RecordValue.isRecord(profile) ? profile['board'] : undefined;
+    const events = RecordValue.isRecord(board) ? board['events'] : undefined;
+    const found = RecordValue.isRecord(events) ? events['transports'] : undefined;
 
-    return typeof found === 'object' && found !== null ? { ...found } : {};
+    return RecordValue.isRecord(found) ? { ...found } : {};
   }
 
   /** Makes the database file a text file: SQLite cannot open it. */
