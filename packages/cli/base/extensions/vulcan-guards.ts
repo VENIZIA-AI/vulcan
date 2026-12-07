@@ -12,12 +12,37 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 class Tools {
   static readonly BASH = 'bash';
   static readonly WRITE = 'write';
   static readonly EDIT = 'edit';
+}
+
+/**
+ * The tools of omp 19.0.1 (read from a real session) that cannot change anything: they pass, as Claude Code's `WebSearch` does (no guard
+ * covers a network read on any agent). Every other tool, one this list has not seen included, asks the owner (a held ask denies it): a tool
+ * that writes, runs code or starts an agent and is not `bash`, `write` or `edit` would otherwise pass unchecked. A new tool of the host asks
+ * until its name is added here. The same file runs on pi, whose tool list was not probed, so a pi tool not named here asks too.
+ */
+class SafeTools {
+  static readonly NAMES = ['read', 'glob', 'grep', 'find', 'web_search', 'wait', 'todo', 'goal'];
+
+  /**
+   * The tools of VULCAN's own atlas server, by the exact names omp gives MCP tools (`mcp__<server>_<tool>`): they only read. A name test, not a
+   * prefix test, because a prefix would also pass a server called `atlas_x`. Every other MCP tool asks. A test holds this list equal to the tools
+   * atlas registers (what `vulcan atlas tools` lists).
+   */
+  static readonly ATLAS = [
+    'search',
+    'get',
+    'symbol',
+    'version',
+    'changes',
+    'migrate',
+    'presets',
+  ].map((tool) => `mcp__atlas_${tool}`);
 }
 
 class Answers {
@@ -154,19 +179,28 @@ const wireEventOf = (opts: {
     ['cwd', opts.cwd],
   ]);
 
-/** The event as Claude Code would send it, or `undefined` when a covered tool's command or path is missing or not text. */
+/**
+ * The event as Claude Code would send it, or `undefined` when a covered tool's command or path is missing or not text, or a bash `cwd` is not text.
+ * The call's folder goes in as the payload's `cwd`, the way Claude's payload carries it: omp runs a `bash` call in its own `cwd` argument when it has
+ * one, and resolves a relative `write` or `edit` path against the session folder (`session`), not against the project root.
+ */
 const claudeEventOf = (opts: {
   event: IToolEvent;
-  root: string;
+  session: string;
 }): Record<string, unknown> | undefined => {
-  const { event, root } = opts;
+  const { event, session } = opts;
   const path = event.input.path ?? event.input.file_path;
+  const argument = event.input.cwd;
 
   if (event.toolName === Tools.BASH && typeof event.input.command === 'string') {
+    if (argument !== undefined && argument !== null && typeof argument !== 'string') {
+      return undefined;
+    }
+
     return wireEventOf({
       tool: 'Bash',
       input: Object.fromEntries([['command', event.input.command]]),
-      cwd: root,
+      cwd: typeof argument === 'string' && argument !== '' ? resolve(session, argument) : session,
     });
   }
 
@@ -174,18 +208,18 @@ const claudeEventOf = (opts: {
     return wireEventOf({
       tool: 'Write',
       input: Object.fromEntries([
-        ['file_path', path],
+        ['file_path', resolve(session, path)],
         ['content', event.input.content],
       ]),
-      cwd: root,
+      cwd: session,
     });
   }
 
   if (event.toolName === Tools.EDIT && typeof path === 'string') {
     return wireEventOf({
       tool: 'Edit',
-      input: Object.fromEntries([['file_path', path]]),
-      cwd: root,
+      input: Object.fromEntries([['file_path', resolve(session, path)]]),
+      cwd: session,
     });
   }
 
@@ -234,13 +268,21 @@ const verdictOf = (opts: { event: IToolEvent; cwd: string }): IAnswer => {
   const root = rootOf({ cwd: opts.cwd });
 
   if (![Tools.BASH, Tools.WRITE, Tools.EDIT].includes(event.toolName)) {
-    return { decision: Answers.ALLOW, reason: '' };
+    if (SafeTools.NAMES.includes(event.toolName) || SafeTools.ATLAS.includes(event.toolName)) {
+      return { decision: Answers.ALLOW, reason: '' };
+    }
+
+    const reason = `VULCAN guards do not know the tool '${event.toolName}', so this call was not checked (it may change files, run code or start an agent). Confirm only if the owner asked for exactly this.`;
+
+    return isHeldIn({ root })
+      ? { decision: Answers.DENY, reason: `${reason}\n\n${HELD_ASK}` }
+      : { decision: Answers.ASK, reason };
   }
 
-  const claudeEvent = claudeEventOf({ event, root });
+  const claudeEvent = claudeEventOf({ event, session: opts.cwd });
 
   if (claudeEvent === undefined) {
-    const reason = `VULCAN guard could not read the ${event.toolName === Tools.BASH ? 'command' : 'path'} of this ${event.toolName} call, so it was not checked (the tool's arguments may have changed). Confirm only if the owner asked for exactly this.`;
+    const reason = `VULCAN guard could not read the ${event.toolName === Tools.BASH ? 'command or cwd' : 'path'} of this ${event.toolName} call, so it was not checked (the tool's arguments may have changed). Confirm only if the owner asked for exactly this.`;
 
     return isHeldIn({ root })
       ? { decision: Answers.DENY, reason: `${reason}\n\n${HELD_ASK}` }

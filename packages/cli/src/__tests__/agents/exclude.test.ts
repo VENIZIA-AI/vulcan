@@ -70,6 +70,7 @@ describe('AgentExclude.excludePathsOf', () => {
     expect(omp?.paths).toEqual([
       '/.mcp.json',
       '/.omp/hooks/pre/vulcan-guards.ts',
+      '/.omp/hooks/pre/vulcan-events.ts',
       '/.agents/skills/build-a-feature',
       '/.agents/skills/docs-update',
       '/.agents/skills/docs-writing',

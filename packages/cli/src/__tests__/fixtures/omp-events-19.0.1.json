@@ -1,0 +1,96 @@
+{
+  "_note": "omp 19.0.1, print mode, one real session (probe of 2026-12-07), cut to the fields the extension reads; ids and paths are placeholders. The context is what omp gives a handler: cwd, sessionManager.getSessionId(), model.id. tool_result carries toolName, input and isError (the recorded probe event, cut to those fields).",
+  "context": {
+    "cwd": "/work/project",
+    "sessionId": "11111111-2222-7333-8444-555555555555",
+    "modelId": "~anthropic/claude-haiku-latest"
+  },
+  "tools": [
+    "read",
+    "security_scan",
+    "bash",
+    "edit",
+    "ast_edit",
+    "debug",
+    "eval",
+    "github",
+    "glob",
+    "grep",
+    "find",
+    "lsp",
+    "task",
+    "wait",
+    "todo",
+    "web_search",
+    "write",
+    "learn",
+    "manage_skill",
+    "goal",
+    "init_experiment",
+    "run_experiment",
+    "log_experiment",
+    "update_notes"
+  ],
+  "events": {
+    "sessionStart": {
+      "type": "session_start"
+    },
+    "bashResult": {
+      "type": "tool_result",
+      "toolName": "bash",
+      "toolCallId": "toolu_0001",
+      "input": {
+        "command": "git commit --allow-empty -m probe"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "[main 0000000] probe"
+        }
+      ],
+      "details": {
+        "timeoutSeconds": 300
+      },
+      "isError": false
+    },
+    "writeResult": {
+      "type": "tool_result",
+      "toolName": "write",
+      "toolCallId": "toolu_0002",
+      "input": {
+        "path": "b.txt",
+        "content": "hello"
+      },
+      "content": [],
+      "details": {
+        "resolvedPath": "/work/project/b.txt"
+      },
+      "isError": false
+    },
+    "readResult": {
+      "type": "tool_result",
+      "toolName": "read",
+      "toolCallId": "toolu_0003",
+      "input": {
+        "path": "a.txt"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "[a.txt#E3D3]\n1:hi"
+        }
+      ],
+      "details": {
+        "totalLines": 1
+      },
+      "isError": false
+    },
+    "agentEnd": {
+      "type": "agent_end",
+      "messages": []
+    },
+    "shutdown": {
+      "type": "session_shutdown"
+    }
+  }
+}

@@ -14,6 +14,8 @@ export class EnvVariables {
   static readonly VULCAN_GUARD_OUTSIDE = 'VULCAN_GUARD_OUTSIDE';
   /** A positive integer, in milliseconds: the deadline of the one guard process on Antigravity, Codex (25 s) and omp (30 s). It can only shorten it; a timeout denies the call. */
   static readonly VULCAN_GUARD_DEADLINE_MS = 'VULCAN_GUARD_DEADLINE_MS';
+  /** A positive integer, in milliseconds: how long the omp events extension waits at `agent_end` and at shutdown for the log processes it started (5 s). It can only shorten it. */
+  static readonly VULCAN_EVENTS_WAIT_MS = 'VULCAN_EVENTS_WAIT_MS';
   /** `1` makes `init`, `add` and `upgrade` print the install, `git init`, `sync` and the checks as skipped; for tests. */
   static readonly VULCAN_NO_INSTALL = 'VULCAN_NO_INSTALL';
   /** Set by `vulcan atlas` or `vulcan okf` for okf and atlas: the resolved project config as JSON. */

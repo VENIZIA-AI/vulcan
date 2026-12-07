@@ -168,11 +168,74 @@ export class AntigravityEvent {
   }
 }
 
-/** The agents the events hooks read: Claude Code's payload is the record itself; Antigravity's is mapped onto it. */
+/** The Claude tool each omp tool is logged as, and the field of its input that becomes the Claude one. */
+const OMP_TOOLS = new Map<string, { tool: string; from: string; to: string }>([
+  ['bash', { tool: ClaudeHookEvents.BASH_TOOL, from: 'command', to: 'command' }],
+  ['write', { tool: 'Write', from: 'path', to: 'file_path' }],
+  ['edit', { tool: 'Edit', from: 'path', to: 'file_path' }],
+]);
+
+/**
+ * omp's event as the Claude record `EventHook` reads, from the record `base/extensions/vulcan-events.ts` sends (omp 19.0.1): `session_start`
+ * and `tool_result` of `bash`, `write` and `edit` (the extension drops a call that failed and sends one field of the input: the command or the path, and for a `bash` call that names a `cwd` that folder as the record's `cwd`). Every other tool is nothing to log. The
+ * session is omp's session id, the actor `omp:<first 8>` and the project the one the extension found from its folder.
+ */
+export class OmpEvent {
+  static parse(opts: { payload: Record<string, unknown>; hookCwd: string }): IEventInput {
+    const { payload } = opts;
+    const session = text({ value: payload.sessionId });
+    const root = text({ value: payload.root }) || opts.hookCwd;
+    const cwd = text({ value: payload.cwd });
+    const cwdField = cwd === '' ? {} : { cwd };
+    const base = {
+      ...(session === '' ? {} : { actor: `omp:${session.slice(0, ACTOR_SHORT)}` }),
+      root,
+    };
+
+    if (payload.event === 'session_start') {
+      const model = text({ value: payload.model });
+
+      return {
+        ...base,
+        input: WireRecord.of({
+          hookEventName: ClaudeHookEvents.SESSION_START,
+          sessionId: session,
+          ...cwdField,
+          ...(model === '' ? {} : { model }),
+        }),
+      };
+    }
+
+    const mapped = OMP_TOOLS.get(text({ value: payload.toolName }));
+    const input = RecordValue.isRecord(payload.input) ? payload.input : {};
+
+    if (payload.event !== 'tool_result' || mapped === undefined) {
+      return { ...base, input: undefined };
+    }
+
+    return {
+      ...base,
+      input: WireRecord.of({
+        hookEventName: ClaudeHookEvents.POST_TOOL_USE,
+        sessionId: session,
+        ...cwdField,
+        toolName: mapped.tool,
+        toolInput: Object.fromEntries([[mapped.to, input[mapped.from]]]),
+      }),
+    };
+  }
+}
+
+/** The agents the events hooks read: Claude Code's payload is the record itself; Antigravity's and omp's are mapped onto it. */
 export class EventInput {
   static readonly CLAUDE = GuardAgents.CLAUDE;
   static readonly ANTIGRAVITY = GuardAgents.ANTIGRAVITY;
-  static readonly AGENTS: readonly string[] = [GuardAgents.CLAUDE, GuardAgents.ANTIGRAVITY];
+  static readonly OMP = GuardAgents.OMP;
+  static readonly AGENTS: readonly string[] = [
+    GuardAgents.CLAUDE,
+    GuardAgents.ANTIGRAVITY,
+    GuardAgents.OMP,
+  ];
 
   /**
    * `agent`'s event, or `undefined` when `text` is not an object of JSON. `hookCwd` is the folder the hook runs from. A payload that
@@ -186,8 +249,12 @@ export class EventInput {
       return undefined;
     }
 
-    return opts.agent === EventInput.ANTIGRAVITY
-      ? AntigravityEvent.parse({ payload, hookCwd: opts.hookCwd })
+    if (opts.agent === EventInput.ANTIGRAVITY) {
+      return AntigravityEvent.parse({ payload, hookCwd: opts.hookCwd });
+    }
+
+    return opts.agent === EventInput.OMP
+      ? OmpEvent.parse({ payload, hookCwd: opts.hookCwd })
       : { input: payload };
   }
 

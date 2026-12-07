@@ -147,19 +147,19 @@ describe('LoaderEnvironment', () => {
     expect(result.stdout).not.toMatch(/^(BUN_OPTIONS|NODE_OPTIONS|BUN_CONFIG_|BUN_INSPECT)/m);
   });
 
-  test('the extension keeps the same names: it imports only node: modules, so it holds its own copy', () => {
-    const source = readFileSync(
-      join(PACKAGE_ROOT, 'base', 'extensions', 'vulcan-guards.ts'),
-      'utf8',
-    );
+  test.each(['vulcan-guards.ts', 'vulcan-events.ts'])(
+    'the extension %s keeps the same names: it imports only node: modules, so it holds its own copy',
+    (file) => {
+      const source = readFileSync(join(PACKAGE_ROOT, 'base', 'extensions', file), 'utf8');
 
-    expect(source).toContain(
-      `static readonly WHOLE = [${LoaderEnvironment.NAMES.map((name) => `'${name}'`).join(', ')}];`,
-    );
-    expect(source).toContain(
-      `static readonly PREFIXES = [${LoaderEnvironment.PREFIXES.map((name) => `'${name}'`).join(', ')}];`,
-    );
-  });
+      expect(source).toContain(
+        `static readonly WHOLE = [${LoaderEnvironment.NAMES.map((name) => `'${name}'`).join(', ')}];`,
+      );
+      expect(source).toContain(
+        `static readonly PREFIXES = [${LoaderEnvironment.PREFIXES.map((name) => `'${name}'`).join(', ')}];`,
+      );
+    },
+  );
 
   test('every wrapper starts by unsetting them: Claude Code (settings and events), Codex and Antigravity', () => {
     const commands = ['settings.json', 'events.json'].flatMap((name) => {

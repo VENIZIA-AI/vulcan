@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { BASE_DIRECTORY } from '../common/index.ts';
-import { AgentEntrySchema } from './common/index.ts';
+import { AgentConstants, AgentEntrySchema, AgentGuardKinds } from './common/index.ts';
 import type { TAgentEntry } from './common/index.ts';
 
 const TableSchema = z.array(AgentEntrySchema).superRefine((entries, context) => {
@@ -31,6 +31,14 @@ export class AgentTable {
     );
 
     return cached;
+  }
+
+  /** The events extension of an agent that takes one (omp only): beside its guard extension; `undefined` for any other agent. */
+  static eventsExtensionOf(opts: { entry: TAgentEntry }): string | undefined {
+    return opts.entry.guards?.kind === AgentGuardKinds.EXTENSION &&
+      opts.entry.id === AgentConstants.EVENTS_EXTENSION_AGENT
+      ? join(dirname(opts.entry.guards.path), AgentConstants.EVENTS_EXTENSION_FILE)
+      : undefined;
   }
 
   static agentIds(): string[] {

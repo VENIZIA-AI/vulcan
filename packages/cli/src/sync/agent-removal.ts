@@ -176,25 +176,9 @@ const planGuardHookRemoval = (opts: {
       ];
 };
 
-/** The guard extension sync wrote, taken back with its folders once they are empty; a file of the user's stays. */
-const planGuardsRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAction[] => {
-  if (opts.entry.guards === null) {
-    return [];
-  }
-
-  const path = join(opts.root, opts.entry.guards.path);
-
-  if (
-    opts.entry.guards.kind === AgentGuardKinds.HOOKS_JSON ||
-    opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
-  ) {
-    return planGuardHookRemoval({
-      root: opts.root,
-      path,
-      relative: opts.entry.guards.path,
-      kind: opts.entry.guards.kind,
-    });
-  }
+/** A file sync wrote for an agent that takes extensions, taken back with its folders once they are empty; a file of the user's stays. */
+const planExtensionFileRemoval = (opts: { root: string; relative: string }): ISyncAction[] => {
+  const path = join(opts.root, opts.relative);
 
   if (
     !existsSync(path) ||
@@ -203,7 +187,7 @@ const planGuardsRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAct
     return [];
   }
 
-  if (AgentFiles.isTracked({ root: opts.root, path: opts.entry.guards.path })) {
+  if (AgentFiles.isTracked({ root: opts.root, path: opts.relative })) {
     return [
       {
         path,
@@ -235,6 +219,34 @@ const planGuardsRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAct
         }
       },
     },
+  ];
+};
+
+/** The guard extension sync wrote, and the events extension beside it where the agent has one. */
+const planGuardsRemoval = (opts: { root: string; entry: TAgentEntry }): ISyncAction[] => {
+  if (opts.entry.guards === null) {
+    return [];
+  }
+
+  if (
+    opts.entry.guards.kind === AgentGuardKinds.HOOKS_JSON ||
+    opts.entry.guards.kind === AgentGuardKinds.CODEX_HOOKS
+  ) {
+    return planGuardHookRemoval({
+      root: opts.root,
+      path: join(opts.root, opts.entry.guards.path),
+      relative: opts.entry.guards.path,
+      kind: opts.entry.guards.kind,
+    });
+  }
+
+  const events = AgentTable.eventsExtensionOf({ entry: opts.entry });
+
+  return [
+    ...planExtensionFileRemoval({ root: opts.root, relative: opts.entry.guards.path }),
+    ...(events === undefined
+      ? []
+      : planExtensionFileRemoval({ root: opts.root, relative: events })),
   ];
 };
 
