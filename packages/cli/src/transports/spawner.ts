@@ -5,6 +5,7 @@ import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventFlags, EventSubcommands } from '../events/common/constants.ts';
 import { ShipperConstants } from './constants.ts';
+import { HaltFingerprint } from './fingerprint.ts';
 import { ShipperLock } from './lock.ts';
 import type { ITransportSet } from './active.ts';
 
@@ -13,19 +14,19 @@ export class ShipperSpawner {
   /** The vars a spawned process must not inherit: they change how bun loads code. */
   private static readonly LOADER_ENV = /^(BUN_OPTIONS|NODE_OPTIONS|BUN_CONFIG_.*|BUN_INSPECT.*)$/;
 
-  /** The active names that have rows to send, no live lock, no wait left, and are not halted. */
-  static due(opts: { db: Database; set: ITransportSet; now: number }): string[] {
+  /** The active names that have rows to send, no live lock, no wait left, and no halt whose cause still stands. */
+  static due(opts: { root: string; db: Database; set: ITransportSet; now: number }): string[] {
     if (opts.set.active.length === 0) {
       return [];
     }
 
     return opts.db
       .query<
-        { name: string; pid: number | null; beatMs: number | null },
+        { name: string; halted: string | null; pid: number | null; beatMs: number | null },
         [string, number, number, number]
       >(
-        `SELECT c.transport AS name, l.pid AS pid, l.beat_ms AS beatMs FROM ship_cursor c LEFT JOIN shipper_lock l ON l.transport = c.transport
-         WHERE c.transport IN (SELECT value FROM json_each(?)) AND c.halted_fingerprint IS NULL
+        `SELECT c.transport AS name, c.halted_fingerprint AS halted, l.pid AS pid, l.beat_ms AS beatMs FROM ship_cursor c LEFT JOIN shipper_lock l ON l.transport = c.transport
+         WHERE c.transport IN (SELECT value FROM json_each(?))
            AND (c.next_try_ms IS NULL OR c.next_try_ms <= ?)
            AND (l.transport IS NULL OR l.beat_ms < ? OR l.beat_ms > ?)
            AND EXISTS (SELECT 1 FROM event WHERE seq > c.acked_seq)
@@ -42,6 +43,11 @@ export class ShipperSpawner {
           row.pid === null ||
           row.beatMs === null ||
           !ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now: opts.now }),
+      )
+      .filter(
+        (row) =>
+          row.halted === null ||
+          row.halted !== HaltFingerprint.of({ root: opts.root, db: opts.db, name: row.name }),
       )
       .map((row) => row.name);
   }
@@ -62,7 +68,12 @@ export class ShipperSpawner {
 
     Fallback.of({
       read: () => {
-        const due = ShipperSpawner.due({ db: opts.db, set: opts.set, now: opts.now ?? Date.now() });
+        const due = ShipperSpawner.due({
+          root: opts.root,
+          db: opts.db,
+          set: opts.set,
+          now: opts.now ?? Date.now(),
+        });
 
         if (due.length === 1) {
           ShipperSpawner.hasSpawned = ShipperSpawner.start({

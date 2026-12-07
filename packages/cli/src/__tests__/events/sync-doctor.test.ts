@@ -215,7 +215,7 @@ describe('vulcan project sync and the event hooks', () => {
 describe('the hook stays light', () => {
   const transpiler = new Bun.Transpiler({ loader: 'ts' });
 
-  const reached = (opts: { entry: string }) => {
+  const reached = (opts: { entry: string; isStaticOnly?: boolean }) => {
     const files = new Set<string>();
     const packages = new Set<string>();
     const queue = [opts.entry];
@@ -230,6 +230,10 @@ describe('the hook stays light', () => {
       files.add(file);
 
       for (const found of transpiler.scanImports(readFileSync(file, 'utf8'))) {
+        if (opts.isStaticOnly === true && found.kind === 'dynamic-import') {
+          continue;
+        }
+
         if (found.path.startsWith('.')) {
           queue.push(join(dirname(file), found.path));
         } else {
@@ -259,6 +263,7 @@ describe('the hook stays light', () => {
       'transports/active.ts',
       'transports/constants.ts',
       'transports/cursors.ts',
+      'transports/fingerprint.ts',
       'transports/hosts.ts',
       'transports/lock.ts',
       'transports/spawner.ts',
@@ -266,6 +271,7 @@ describe('the hook stays light', () => {
     expect([...packages].sort()).toEqual([
       'bun:sqlite',
       'node:child_process',
+      'node:crypto',
       'node:fs',
       'node:module',
       'node:os',
@@ -274,7 +280,11 @@ describe('the hook stays light', () => {
   });
 
   test('the event command reaches atlas through no static import', () => {
-    const { packages } = reached({ entry: join(SRC, 'commands', 'event.command.ts') });
+    // `event ship` of an http entry loads the config with a dynamic import, which only that run pays for.
+    const { packages } = reached({
+      entry: join(SRC, 'commands', 'event.command.ts'),
+      isStaticOnly: true,
+    });
 
     expect(packages.has('@venizia/vulcan-atlas')).toBe(false);
     expect(packages.has('zod')).toBe(false);

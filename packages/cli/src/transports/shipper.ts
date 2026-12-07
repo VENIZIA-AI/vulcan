@@ -5,6 +5,7 @@ import { EventSources, EventStoreConstants, EventTypes } from '../events/common/
 import { EventLog } from '../events/log.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStore } from '../events/store.ts';
+import { HaltFingerprint } from './fingerprint.ts';
 import { ActiveTransports } from './active.ts';
 import type { IActiveTransport } from './active.ts';
 import { ShipStatuses, ShipperConstants, ShipWriteResults, TransportLimits } from './constants.ts';
@@ -89,10 +90,26 @@ export class Shipper {
         return ExitCodes.OK;
       }
 
-      if (cursor.halted) {
+      // The config or a secret changed since the sender was built: the next hook starts one that reads the new one.
+      if (
+        opts.fingerprint !== undefined &&
+        HaltFingerprint.of({ root: opts.root, db, name: opts.name }) !== opts.fingerprint
+      ) {
         ShipperLock.drop({ db, name: opts.name, owner });
 
-        return ExitCodes.FAILURE;
+        return ExitCodes.OK;
+      }
+
+      if (cursor.halted !== null) {
+        if (opts.fingerprint === undefined || cursor.halted === opts.fingerprint) {
+          ShipperLock.drop({ db, name: opts.name, owner });
+
+          return ExitCodes.FAILURE;
+        }
+
+        ShipOutbox.unhalt({ db, name: opts.name, owner, now });
+
+        continue;
       }
 
       if (cursor.nextTryMs !== null && cursor.nextTryMs > now) {
@@ -192,7 +209,8 @@ export class Shipper {
         });
         ShipOutbox.halt({
           ...base,
-          fingerprint: opts.fingerprint ?? 'halted',
+          fingerprint:
+            opts.fingerprint ?? HaltFingerprint.of({ root: opts.root, db, name: opts.name }),
           error: outcome.error,
         });
 

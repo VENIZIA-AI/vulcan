@@ -100,6 +100,29 @@ export class ActiveTransports {
     return { names: tracked.map((entry) => entry.name), active, loadedMs, isReadable };
   }
 
+  /** The entry of one name as the two files hold it, unchecked; `undefined` for a part that is not there. */
+  static rawOf(opts: { root: string; name: string }): { tracked: unknown; local: unknown } {
+    const local = ActiveTransports.localOf({ root: opts.root });
+    const list = Fallback.of({
+      read: (): unknown => {
+        const manifest: unknown = JSON.parse(
+          readFileSync(join(opts.root, EventConstants.MANIFEST_FILE), 'utf8'),
+        );
+        const events = RecordValue.isRecord(manifest) ? manifest['events'] : undefined;
+
+        return RecordValue.isRecord(events) ? events['transports'] : undefined;
+      },
+      orElse: undefined,
+    });
+
+    return {
+      tracked: Array.isArray(list)
+        ? list.find((item) => RecordValue.isRecord(item) && item['name'] === opts.name)
+        : undefined,
+      local: Object.hasOwn(local, opts.name) ? local[opts.name] : undefined,
+    };
+  }
+
   /** The listed entries; `isReadable` is false when the file exists but its `transports` is not a list of valid, distinct entries. */
   private static trackedOf(opts: { root: string }): { list: ITrackedEntry[]; isReadable: boolean } {
     const file = join(opts.root, EventConstants.MANIFEST_FILE);

@@ -120,6 +120,7 @@ describe('the shipper', () => {
 
     expect(
       ShipperSpawner.due({
+        root,
         db: store.database(),
         set: ActiveTransports.read({ root }),
         now: Date.now(),
@@ -170,7 +171,7 @@ describe('the spawner', () => {
 
     const db = store.database();
     const set = ActiveTransports.read({ root });
-    const due = () => ShipperSpawner.due({ db, set, now: Date.now() });
+    const due = () => ShipperSpawner.due({ root, db, set, now: Date.now() });
 
     expect(due()).toEqual(['a', 'b', 'c']);
 

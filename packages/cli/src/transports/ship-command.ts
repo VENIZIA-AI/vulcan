@@ -11,6 +11,7 @@ import { ShipperLock } from './lock.ts';
 import { ParentSender } from './parent-sender.ts';
 import { Shipper } from './shipper.ts';
 import { ShipperSpawner } from './spawner.ts';
+import type { IBuiltSender } from './senders.ts';
 import type { IShipSender } from './types.ts';
 
 const USAGE =
@@ -64,18 +65,45 @@ export class ShipCommand {
       return ExitCodes.OK;
     }
 
-    if (entry.type !== TransportTypes.PARENT) {
+    if (entry.type === TransportTypes.PARENT) {
+      return Shipper.run({
+        root,
+        name,
+        sender: ShipCommand.senderOf({ root, path: entry.destination }),
+      });
+    }
+
+    if (entry.type !== TransportTypes.HTTP) {
       return ShipCommand.fail({
-        text: `transport ${name} is ${entry.type}: this release ships to a parent only`,
+        text: `transport ${name} is ${entry.type}: this release ships to a parent or an http server`,
         code: ExitCodes.FAILURE,
       });
     }
 
-    return Shipper.run({
-      root,
-      name,
-      sender: ShipCommand.senderOf({ root, path: entry.destination }),
-    });
+    // Loaded here only: the config loader it needs must stay out of every other `vulcan event` command.
+    const { TransportSenders } = await import('./senders.ts');
+    const resolved = await TransportSenders.resolve({ root, name });
+    let built: IBuiltSender | undefined;
+
+    if (resolved !== undefined) {
+      using store = EventStore.open({ root });
+
+      built = TransportSenders.http({
+        root,
+        db: store.database(),
+        entry: resolved,
+        origin: ShipCommand.originOf({ store }),
+      });
+    }
+
+    if (built === undefined) {
+      return ShipCommand.fail({
+        text: `transport ${name}: the config or the profile cannot be read, or the entry is not an active http entry`,
+        code: ExitCodes.FAILURE,
+      });
+    }
+
+    return Shipper.run({ root, name, ...built });
   }
 
   private static parse(opts: {
@@ -169,13 +197,20 @@ export class ShipCommand {
   private static senderOf(opts: { root: string; path: string }): IShipSender {
     using store = EventStore.open({ root: opts.root });
 
-    const origin =
-      store
+    return new ParentSender({
+      root: opts.root,
+      path: opts.path,
+      origin: ShipCommand.originOf({ store }),
+    });
+  }
+
+  private static originOf(opts: { store: EventStore }): string {
+    return (
+      opts.store
         .database()
         .query<{ value: string }, []>("SELECT value FROM meta WHERE key = 'origin'")
-        .get()?.value ?? '';
-
-    return new ParentSender({ root: opts.root, path: opts.path, origin });
+        .get()?.value ?? ''
+    );
   }
 
   /**
@@ -193,7 +228,12 @@ export class ShipCommand {
       store.append({ project, events: [], transports: set });
     }
 
-    for (const name of ShipperSpawner.due({ db: store.database(), set, now: Date.now() })) {
+    for (const name of ShipperSpawner.due({
+      root: opts.root,
+      db: store.database(),
+      set,
+      now: Date.now(),
+    })) {
       ShipperSpawner.start({ root: opts.root, args: [name] });
     }
 

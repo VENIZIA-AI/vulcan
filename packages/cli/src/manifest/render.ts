@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ProviderTypes } from '../board/common/constants.ts';
@@ -121,13 +122,15 @@ const eventsBlockOf = (opts: {
 }): { events?: Record<string, unknown> } => {
   const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
   const log = hooks.use;
-  // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination and the host; no secret.
+  // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination, the host and a digest of the entry; no secret.
   const listed = transports.map((entry) => ({
     name: entry.name,
     type: entry.type,
     use: entry.use,
     destination: TransportCursor.of({ entry }),
     host: TransportHosts.of({ entry }),
+    // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
+    digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
   }));
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),

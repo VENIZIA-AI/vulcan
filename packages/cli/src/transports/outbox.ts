@@ -11,7 +11,8 @@ export interface IShipCursor {
   ackedSeq: number;
   tries: number;
   nextTryMs: number | null;
-  halted: boolean;
+  /** The fingerprint the name was halted with; `null` while it is not halted. */
+  halted: string | null;
 }
 
 /** The outbox of one transport: the `event` table past its cursor, and the writes a shipper makes, each fenced by its lock. */
@@ -39,7 +40,7 @@ export class ShipOutbox {
           ackedSeq: row.ackedSeq,
           tries: row.tries,
           nextTryMs: row.nextTryMs,
-          halted: row.halted !== null,
+          halted: row.halted,
         };
   }
 
@@ -173,6 +174,23 @@ export class ShipOutbox {
     }
 
     return fenced.value ? ShipWriteResults.DONE : ShipWriteResults.MOVED;
+  }
+
+  /** Ends a halt whose cause changed, only while the lock is this owner's; the next halt is told again. */
+  static unhalt(opts: { db: Database; name: string; owner: string; now: number }): void {
+    ShipperLock.fenced({
+      db: opts.db,
+      name: opts.name,
+      owner: opts.owner,
+      run: () => {
+        opts.db
+          .prepare(
+            'UPDATE ship_cursor SET halted_fingerprint = NULL, tries = 0, next_try_ms = NULL, updated_ms = ? WHERE transport = ?',
+          )
+          .run(opts.now, opts.name);
+        opts.db.prepare('DELETE FROM meta WHERE key = ?').run(`notice:${opts.name}`);
+      },
+    });
   }
 
   /** Stops the transport until the owner acts: the fingerprint blocks a respawn, and the lock goes. */
