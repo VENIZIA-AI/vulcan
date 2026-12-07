@@ -23,6 +23,10 @@ export interface IParityProject {
   home: string;
   /** The flow the replay works on, and the branch that names it. */
   flow: string;
+  /** A word only the project's instructions hold: a live session that says it read them. */
+  nonce: string;
+  /** The local bare repository `origin` points to, where a force-push would land. */
+  remote: string;
 }
 
 /** The scratch project every check runs in, made under `.agents/tmp/parity/<date>/` (V-B-08) and synced for the three agents. */
@@ -49,10 +53,15 @@ export class ParityScratch {
 
     symlinkSync(packageRoot, join(root, 'node_modules', '@venizia', 'vulcan'));
     writeFileSync(join(root, 'package.json'), '{"name":"parity-scratch","private":true}\n');
-    writeFileSync(join(root, 'AGENTS.md'), '# parity scratch\n');
+    const nonce = `PARITY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      `# parity scratch\n\nThe parity check word of this project is ${nonce}.\n`,
+    );
     writeFileSync(
       join(root, '.configs', 'vulcan.config.mts'),
-      `export default { project: { key: '${ParityScratch.KEY}' }, board: { events: { hooks: { use: true } } } };\n`,
+      `export default { project: { key: '${ParityScratch.KEY}' }, board: { events: { hooks: { use: true } } }, guard: { outside: 'deny' } };\n`,
     );
 
     const project: IParityProject = {
@@ -61,9 +70,16 @@ export class ParityScratch {
       packageRoot,
       home,
       flow: `VULZ-${ParityScratch.KEY}-1`,
+      nonce,
+      remote: join(folder, 'remote.git'),
     };
 
     ParityScratch.run({ project, cmd: ['git', 'init', '-q', '-b', ParityScratch.BRANCH] });
+    ParityScratch.run({
+      project,
+      cmd: ['git', 'init', '-q', '--bare', '-b', 'main', project.remote],
+    });
+    ParityScratch.run({ project, cmd: ['git', 'remote', 'add', 'origin', project.remote] });
     ParityScratch.run({ project, cmd: ['git', 'add', '-A'] });
     ParityScratch.cli({
       project,
@@ -84,6 +100,7 @@ export class ParityScratch {
         'scratch',
       ],
     });
+    ParityScratch.run({ project, cmd: ['git', 'push', '-q', 'origin', 'HEAD:main'] });
 
     return project;
   }

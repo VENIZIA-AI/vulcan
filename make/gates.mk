@@ -4,6 +4,6 @@
 gates:
 	@bun scripts/checks/gates.ts $(ARGS)
 
-# The replay of recorded payloads into the hooks sync installs for Claude Code, omp and Antigravity: no model. SPEND=yes asks for the live run (calls models; never from CI).
+# The replay of recorded payloads into the hooks sync installs for Claude Code, omp and Antigravity: no model. SPEND=yes runs the live sessions (calls models; never from CI).
 parity-check:
 	@bun scripts/parity/parity.ts $(if $(SPEND),--live)

@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { ParityGate } from './gate.ts';
+import { LiveModels } from './live-plan.ts';
+import { LiveRunner } from './live.ts';
 import { ParityReplay } from './replay.ts';
 import { ParityAgents, ParityRows, ParityTable } from './rows.ts';
 import { ParitySanitizer } from './sanitize.ts';
@@ -15,10 +17,13 @@ const planOf = (): string =>
   [
     'live parity check: nothing has run yet',
     `agents: ${ParityAgents.RUNNABLE.join(', ')} (codex is not installed here: not run)`,
-    'models: the cheapest each agent offers, one fixed prompt each',
+    `models: claude ${LiveModels.CLAUDE} (budget ${LiveModels.CLAUDE_BUDGET_USD} USD), omp ${LiveModels.OMP} (max cost ${LiveModels.OMP_BUDGET_USD} USD), antigravity its own default; one fixed prompt each, no flag that skips permissions`,
+    'stops at the first agent with a failed row',
     `sessions: ${LIVE_SESSIONS} (a model is called in each)`,
     'side effects: antigravity writes its conversation history to ~/.gemini/antigravity-cli/brain/, Claude Code to its own projects folder',
-    `rows that need a model: ${ParityRows.LIST.filter((row) => row.isLive)
+    `rows a live session answers: 1 to 4 (the others are the replay's); rows that need a model: ${ParityRows.LIST.filter(
+      (row) => row.isLive,
+    )
       .map((row) => row.id)
       .join(', ')}`,
   ].join('\n');
@@ -43,12 +48,23 @@ const main = async (): Promise<number> => {
       return gate.exitCode;
     }
 
-    // The sessions themselves are not built yet: the gate, the plan and the stamp are. Nothing is spent.
-    process.stderr.write(
-      'the live sessions are not implemented in this release: nothing was run and no stamp was written\n',
+    ParityGate.writeStamp({ stamp: STAMP, now: Date.now() });
+
+    const project = ParityScratch.create({
+      repo: REPO,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    const replay = await ParityReplay.run({ project });
+    const live = LiveRunner.run({ project });
+    const results = LiveRunner.merge({ replay, live: live.results });
+    const table = ParityTable.render({ results });
+
+    writeFileSync(join(project.folder, 'result.md'), table);
+    process.stdout.write(
+      `${ParitySanitizer.clean({ text: table, home: project.home, root: project.root })}\n${live.lines.join('\n')}\n`,
     );
 
-    return 2;
+    return results.some((one) => one.status === 'fail') ? 1 : 0;
   }
 
   const date = new Date().toISOString().slice(0, 10);
