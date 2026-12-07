@@ -30,6 +30,26 @@ export class EventLog {
     return Bun.randomUUIDv7('hex', opts.now ?? Date.now());
   }
 
+  /**
+   * The stored form of events: one JSON text each, with the time in one written form so that the order of the text is the order of
+   * the moments, and `project` after `id` and `ts`. An event whose time cannot be read is left out.
+   */
+  static lineOf(opts: { project: string; events: IEvent[] }): string[] {
+    return opts.events.flatMap((event) => {
+      const time = Date.parse(event.ts);
+
+      if (Number.isNaN(time)) {
+        return [];
+      }
+
+      const { id, ts: _ts, ...rest } = event;
+
+      return [
+        JSON.stringify({ id, ts: new Date(time).toISOString(), project: opts.project, ...rest }),
+      ];
+    });
+  }
+
   /** An event with its text made safe: one line, secrets redacted, limits applied. */
   static build(opts: {
     type: TEventType;

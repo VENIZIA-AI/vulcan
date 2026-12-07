@@ -1,8 +1,9 @@
 import { Database } from 'bun:sqlite';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { RecordValue } from '../../common/record.ts';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { EventLog } from '../../events/log.ts';
-import { EventStoreConstants } from '../../events/common/index.ts';
+import { EventConstants, EventStoreConstants } from '../../events/common/index.ts';
 import { EventStore } from '../../events/store.ts';
 import type { IEvent, TEventType } from '../../events/common/index.ts';
 
@@ -96,8 +97,68 @@ export class EventRows {
 
     db.prepare(
       'INSERT INTO ship_cursor (transport, destination, acked_seq, bound_ms, updated_ms) VALUES (?, ?, ?, 0, 0)',
-    ).run(opts.transport ?? 'parent', 'x', opts.seq);
+    ).run(opts.transport ?? 'parent', 'https://x/', opts.seq);
     db.close();
+    EventRows.activate({ root: opts.root, name: opts.transport ?? 'parent' });
+  }
+
+  /** Makes `name` an http transport that ships on this machine: listed in the manifest and switched on in the profile. */
+  static activate(opts: { root: string; name: string }): void {
+    const manifestFile = join(opts.root, EventConstants.MANIFEST_FILE);
+    const profileFile = join(opts.root, '.agents/local/profile.json');
+
+    mkdirSync(dirname(manifestFile), { recursive: true });
+    writeFileSync(
+      manifestFile,
+      JSON.stringify({
+        project: { key: 'ACME' },
+        events: {
+          log: true,
+          transports: [
+            ...EventRows.listed({ file: manifestFile }).filter((one) => one.name !== opts.name),
+            { name: opts.name, type: 'http', use: true, destination: 'https://x/' },
+          ],
+        },
+      }),
+    );
+    writeFileSync(
+      profileFile,
+      JSON.stringify({
+        board: {
+          events: {
+            transports: {
+              ...EventRows.switched({ file: profileFile }),
+              [opts.name]: { type: 'http', use: true },
+            },
+          },
+        },
+      }),
+    );
+  }
+
+  private static listed(opts: { file: string }): { name: string }[] {
+    if (!existsSync(opts.file)) {
+      return [];
+    }
+
+    const manifest: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
+    const events = RecordValue.isRecord(manifest) ? manifest['events'] : undefined;
+    const found = RecordValue.isRecord(events) ? events['transports'] : undefined;
+
+    return Array.isArray(found) ? found : [];
+  }
+
+  private static switched(opts: { file: string }): Record<string, unknown> {
+    if (!existsSync(opts.file)) {
+      return {};
+    }
+
+    const profile: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
+    const board = RecordValue.isRecord(profile) ? profile['board'] : undefined;
+    const events = RecordValue.isRecord(board) ? board['events'] : undefined;
+    const found = RecordValue.isRecord(events) ? events['transports'] : undefined;
+
+    return RecordValue.isRecord(found) ? { ...found } : {};
   }
 
   /** Makes the database file a text file: SQLite cannot open it. */

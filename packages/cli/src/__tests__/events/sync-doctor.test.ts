@@ -249,11 +249,17 @@ describe('the hook stays light', () => {
 
     // bun:sqlite is the store's one runtime module, and node:module is for the logger's lazy require of winston. common/types.ts holds ConstClass, which EventTypes extends, Fallback answers a read that throws and
     // JsonValue.parse answers a JSON text that does not parse: none imports anything, so the hook still loads no package.
+    // The cursors of the active transports are made on this path, from plain JSON: the resolver, the profile schemas and the config
+    // (all zod) must stay out of it, and this exact list says so.
     expect(outside.sort()).toEqual([
       'common/fallback.ts',
       'common/json.ts',
       'common/record.ts',
       'common/types.ts',
+      'transports/active.ts',
+      'transports/constants.ts',
+      'transports/cursors.ts',
+      'transports/hosts.ts',
     ]);
     expect([...packages].sort()).toEqual([
       'bun:sqlite',

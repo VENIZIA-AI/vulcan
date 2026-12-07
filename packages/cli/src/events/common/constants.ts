@@ -78,6 +78,12 @@ export class EventStoreConstants {
   static readonly WAL_WARN_BYTES = 128 * 1024 * 1024;
   /** The `meta` key that holds the moment the live size crossed twice the limit. */
   static readonly RETENTION_CAP_KEY = 'retention_cap_active';
+  /** The highest `seq` retention ever deleted: a cursor behind it lost rows while its name was not running. */
+  static readonly RETENTION_DELETED_KEY = 'retention_deleted_to';
+  /** A shipper lock whose last beat is older than this is stale. */
+  static readonly LOCK_STALE_MS = 15_000;
+  /** The actor of a line the store writes about a transport (a cursor that was created or rebound). */
+  static readonly TRANSPORT_ACTOR = 'vulcan';
   /** The event a later step writes when a temporary flow id gets its number: the only record of the pair in a parent database. */
   static readonly ALIAS_EVENT = 'flow-alias';
   /**

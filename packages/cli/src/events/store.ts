@@ -5,6 +5,8 @@ import { EventStoreConstants } from './common/index.ts';
 import type { IEvent, IEventRead } from './common/index.ts';
 import { EventLog } from './log.ts';
 import { EventSettings } from './settings.ts';
+import { TransportCursors } from '../transports/cursors.ts';
+import type { ITransportSet } from '../transports/active.ts';
 
 export interface IEventStoreOptions {
   /** The project root; the database is `<root>/.agents/local/vulz.db`. */
@@ -210,22 +212,14 @@ export class EventStore implements Disposable {
    * left as it is, and one whose time cannot be read is left out. The line carries `project` after `id` and `ts`. With a
    * `cursor` the usage position is saved in the same transaction, so a kill between the two leaves neither.
    */
-  append(opts: { project: string; events: IEvent[]; cursor?: IUsageCursor }): number {
+  append(opts: {
+    project: string;
+    events: IEvent[];
+    cursor?: IUsageCursor;
+    transports?: ITransportSet;
+  }): number {
     // Everything that does not need the database is done before the write lock is taken.
-    const lines = opts.events.flatMap((event) => {
-      const time = Date.parse(event.ts);
-
-      if (Number.isNaN(time)) {
-        return [];
-      }
-
-      // One written form of a time, so that the order of the text is the order of the moments.
-      const { id, ts: _ts, ...rest } = event;
-
-      return [
-        JSON.stringify({ id, ts: new Date(time).toISOString(), project: opts.project, ...rest }),
-      ];
-    });
+    const lines = EventLog.lineOf({ project: opts.project, events: opts.events });
     const insert = this.db.prepare(
       'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
     );
@@ -237,8 +231,26 @@ export class EventStore implements Disposable {
           );
     const { cursor } = opts;
     const stamp = new Date().toISOString();
+    const { transports } = opts;
     const all = this.db.transaction(() => {
+      // The cursor of every active transport exists before the event that it must carry.
+      const notes =
+        transports === undefined || transports.active.length === 0
+          ? []
+          : EventLog.lineOf({
+              project: opts.project,
+              events: TransportCursors.bind({
+                db: this.db,
+                set: transports,
+                source: opts.events[0]?.source ?? EventStoreConstants.TRANSPORT_ACTOR,
+                now: Date.now(),
+              }),
+            });
       const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
+
+      for (const line of notes) {
+        insert.run(line);
+      }
 
       save?.run(cursor?.ref ?? '', cursor?.offset ?? 0, cursor?.message ?? null, stamp);
 
@@ -362,17 +374,28 @@ export class EventStore implements Disposable {
       .all();
   }
 
-  /** Deletes the rows with these positions in one transaction; returns how many went. */
-  deleteRows(opts: { seqs: number[] }): number {
+  /** Deletes the rows with these positions in one transaction, with whatever `within` writes in it; returns how many went. */
+  deleteRows(opts: { seqs: number[]; within?: () => void }): number {
     const remove = this.db.prepare('DELETE FROM event WHERE seq = ?');
 
     try {
       return this.db
-        .transaction(() => opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0))
+        .transaction(() => {
+          const count = opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0);
+
+          opts.within?.();
+
+          return count;
+        })
         .immediate();
     } finally {
       remove.finalize();
     }
+  }
+
+  /** The connection, for the cursor statements of `TransportCursors`, which retention runs against the same file. */
+  database(): Database {
+    return this.db;
   }
 
   /** A value of the `meta` table. */
@@ -431,15 +454,6 @@ export class EventStore implements Disposable {
         return counter.run(opts.project, Math.max(0, opts.seed) + 1).changes > 0;
       })
       .immediate();
-  }
-
-  /** The lowest position every active transport has acknowledged; `undefined` when none is active. Retention never goes past it. */
-  shipBound(): number | undefined {
-    return (
-      this.db
-        .query<{ bound: number | null }, []>('SELECT min(acked_seq) AS bound FROM ship_cursor')
-        .get()?.bound ?? undefined
-    );
   }
 
   /** Whether the project already has a flow counter row, that is, whether it ever gave out a number here. */

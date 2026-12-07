@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, spyOn, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { EventRetention } from '../../events/retention.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
@@ -208,6 +209,7 @@ describe('EventRetention.plan: nothing there, and read-only', () => {
       reason: '',
       liveBytes: 0,
       isCapped: false,
+      lost: [],
     });
     expect(existsSync(EventStore.fileOf({ root }))).toBe(false);
   });
@@ -470,7 +472,30 @@ describe('EventRetention: the ship bound', () => {
 
     EventRows.acknowledge({ root, seq: seqs[0] });
 
-    expect(planned({ root, limits: { maxBytes: 1, maxAgeDays: 1000 } })).toEqual(ids.slice(0, 1));
+    // Over the limit but under twice it: the hard cap does not apply, so the bound holds.
+    const live = EventRetention.liveBytes({ root });
+
+    expect(
+      planned({ root, limits: { maxBytes: Math.floor(live * 0.75), maxAgeDays: 1000 } }),
+    ).toEqual(ids.slice(0, 1));
+  });
+
+  test('a transport that is not active here holds nothing', () => {
+    const { root, ids, seqs } = six();
+
+    EventRows.acknowledge({ root, seq: seqs[0] });
+    writeFileSync(join(root, '.agents/local/profile.json'), '{}');
+
+    expect(planned({ root })).toEqual(ids);
+  });
+
+  test('an active transport with no cursor row yet holds every row', () => {
+    const { root, seqs } = six();
+
+    EventRows.acknowledge({ root, seq: seqs[0], transport: 'other' });
+    EventRows.activate({ root, name: 'late' });
+
+    expect(planned({ root })).toEqual([]);
   });
 });
 
@@ -495,7 +520,7 @@ describe('EventRetention.run: the cap marker is only touched when it is there', 
 });
 
 describe('EventRetention: a database that cannot be used gives the empty result', () => {
-  const EMPTY = { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false };
+  const EMPTY = { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] };
   const kinds: { name: string; make: (root: string) => void }[] = [
     { name: 'a text file', make: (root) => EventRows.damage({ root }) },
     { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },

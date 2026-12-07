@@ -228,8 +228,8 @@ describe('events.transports', () => {
     ]);
 
     expect(TransportCursor.of({ entry: http! })).toBe('https://a.example.com/x/?tenant=a');
-    expect(TransportCursor.of({ entry: tcp! })).toBe('ingest.example.com:9');
-    expect(TransportCursor.of({ entry: six! })).toBe('[::1]:9');
+    expect(TransportCursor.of({ entry: tcp! })).toBe('tcp:ingest.example.com:9');
+    expect(TransportCursor.of({ entry: six! })).toBe('tcp:[::1]:9');
     expect(TransportDestination.duplicateKeyOf({ entry: http! })).toBe('https://a.example.com/x');
   });
 });

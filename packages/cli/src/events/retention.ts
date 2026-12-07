@@ -1,13 +1,20 @@
 import {
   EventConstants,
   EventSizeUnits,
+  EventSources,
   EventStoreConstants,
   EventTypes,
   FlowStates,
 } from './common/index.ts';
 import type { IEventLimits, IEventSettings } from './common/index.ts';
+import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventStore } from './store.ts';
+import { EventSettings } from './settings.ts';
+import { EventLog } from './log.ts';
+import { ActiveTransports } from '../transports/active.ts';
+import type { ITransportSet } from '../transports/active.ts';
+import { TransportCursors } from '../transports/cursors.ts';
 import type { IRetentionRow } from './store.ts';
 
 /** What a retention run would remove, or removed. */
@@ -22,6 +29,8 @@ export interface IRetentionPlan {
   liveBytes: number;
   /** The live size is past twice the limit: the oldest rows go until it is under the limit. */
   isCapped: boolean;
+  /** Of `seqs`, the ones past what an active transport has acknowledged: only the hard cap removes these. */
+  lost: number[];
 }
 
 /** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
@@ -75,13 +84,29 @@ export class EventRetention {
     using store = EventRetention.openRead(opts);
 
     return store === undefined
-      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false }
+      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] }
       : EventRetention.choose({
           rows: store.retentionRows(),
           live: store.liveBytes(),
-          bound: store.shipBound(),
+          bound: EventRetention.boundFor({
+            store,
+            set: ActiveTransports.read({ root: opts.root }),
+          }),
+          isCrossing: store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY }) !== undefined,
           ...opts,
         });
+  }
+
+  /**
+   * The lowest position the active transports have acknowledged: the rows past it are kept. When the manifest's list cannot be
+   * read, no name can be told gone, so the lowest position of any cursor counts instead.
+   */
+  private static boundFor(opts: { store: EventStore; set: ITransportSet }): number | undefined {
+    const db = opts.store.database();
+
+    return opts.set.isReadable
+      ? TransportCursors.boundOf({ db, names: opts.set.active.map((one) => one.name) })
+      : TransportCursors.boundOfAll({ db });
   }
 
   /**
@@ -99,25 +124,57 @@ export class EventRetention {
       return { rows: 0, bytes: 0 };
     }
 
+    const set = ActiveTransports.read({ root: opts.root });
+    const db = store.database();
+    // A list that cannot be read names no one: every cursor row stands for a name that may be running.
+    const names = set.isReadable
+      ? set.active.map((one) => one.name)
+      : TransportCursors.namesOf({ db });
+    const cap = EventStoreConstants.RETENTION_CAP_KEY;
+    const crossing = store.metaRead({ key: cap });
     const rows = store.retentionRows();
     const plan = EventRetention.choose({
       rows,
       live: store.liveBytes(),
-      bound: store.shipBound(),
+      bound: EventRetention.boundFor({ store, set }),
+      isCrossing: crossing !== undefined,
       ...opts,
     });
     const sizes = new Map(rows.map((row) => [row.seq, row.bytes]));
-    const cap = EventStoreConstants.RETENTION_CAP_KEY;
+    const lost = new Set(plan.lost);
+    // With no name to blame a loss on, nothing unsent is deleted.
+    const seqs =
+      names.length === 0 && !set.isReadable ? plan.seqs.filter((seq) => !lost.has(seq)) : plan.seqs;
+    const acked = TransportCursors.ackedOf({ db, names });
+    const crossedMs = crossing === undefined ? opts.now : Number(crossing);
+    const project = EventSettings.keyOf({ root: opts.root });
 
-    if (plan.isCapped && store.metaRead({ key: cap }) === undefined) {
+    if (plan.isCapped && crossing === undefined) {
       store.metaWrite({ key: cap, value: String(opts.now) });
     }
 
     let removed = 0;
     let bytes = 0;
 
-    for (const chunk of EventRetention.chunks({ seqs: plan.seqs, sizes })) {
-      removed += store.deleteRows({ seqs: chunk });
+    for (const chunk of EventRetention.chunks({ seqs, sizes })) {
+      // Only the transports that had not been sent a deleted row lose it.
+      const behind = names.flatMap((name) => {
+        const missed = chunk.filter((seq) => lost.has(seq) && seq > (acked.get(name) ?? 0));
+
+        return missed.length === 0 ? [] : [{ name, missed }];
+      });
+
+      // The loss record and its note are written in the transaction of the deletes: a clean that is killed never loses silently.
+      removed += store.deleteRows({
+        seqs: chunk,
+        within: () => {
+          db.run(
+            `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = CAST(max(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER)) AS TEXT)`,
+            [EventStoreConstants.RETENTION_DELETED_KEY, String(Math.max(...chunk))],
+          );
+          EventRetention.recordLoss({ db, project, set, crossedMs, behind, now: opts.now });
+        },
+      });
       bytes += chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
     }
 
@@ -125,11 +182,71 @@ export class EventRetention {
       store.shrink();
     }
 
+    // A list that cannot be read tells no name gone: no cursor is pruned.
+    if (set.isReadable) {
+      TransportCursors.prune({
+        db,
+        names: set.names,
+        cutoffMs: opts.now - opts.limits.maxAgeDays * EventConstants.DAY_MS,
+        staleBeatMs: opts.now - EventStoreConstants.LOCK_STALE_MS,
+      });
+    }
+
     if (store.liveBytes() <= opts.limits.maxBytes && store.metaRead({ key: cap }) !== undefined) {
       store.metaWrite({ key: cap, value: undefined });
     }
 
     return { rows: removed, bytes };
+  }
+
+  /**
+   * Inside the transaction of a chunk: one `ship_loss` row per crossing and name that was behind the deleted range, and, the first
+   * time a name gets one, a `needs-owner` line (stored with its cursor made, so it reaches the name too).
+   */
+  private static recordLoss(opts: {
+    db: Database;
+    project: string | undefined;
+    set: ITransportSet;
+    crossedMs: number;
+    behind: { name: string; missed: number[] }[];
+    now: number;
+  }): void {
+    const fresh = opts.behind.filter((one) =>
+      TransportCursors.recordLoss({
+        db: opts.db,
+        crossedMs: opts.crossedMs,
+        transport: one.name,
+        fromSeq: Math.min(...one.missed),
+        toSeq: Math.max(...one.missed),
+        count: one.missed.length,
+      }),
+    );
+
+    if (fresh.length === 0 || opts.project === undefined) {
+      return;
+    }
+
+    const events = [
+      ...TransportCursors.bind({
+        db: opts.db,
+        set: opts.set,
+        source: EventSources.CLI,
+        now: opts.now,
+      }),
+      EventLog.build({
+        type: EventTypes.NEEDS_OWNER,
+        actor: EventStoreConstants.TRANSPORT_ACTOR,
+        source: EventSources.CLI,
+        summary: `the event log passed twice its size limit and the oldest rows were deleted before ${fresh.map((one) => one.name).join(', ')} had them: see ship_loss; vulcan event ship <name> --backfill cannot bring deleted rows back`,
+        now: opts.now,
+      }),
+    ];
+
+    for (const line of EventLog.lineOf({ project: opts.project, events })) {
+      opts.db
+        .query('INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING')
+        .run(line);
+    }
   }
 
   /** The database to read, or `undefined` when there is none or it cannot be used: `project doctor` reports an unusable file. */
@@ -149,6 +266,8 @@ export class EventRetention {
     live: number;
     /** The lowest position every active transport has acknowledged: no row past it goes. */
     bound?: number | undefined;
+    /** A crossing of twice the limit is still open: it goes on until the log is back under the limit. */
+    isCrossing?: boolean;
     limits: IEventLimits;
     now: number;
   }): IRetentionPlan {
@@ -156,6 +275,9 @@ export class EventRetention {
     const kept = EventRetention.exempt({ rows });
     const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
     const seqs: number[] = [];
+    const lost: number[] = [];
+    const isCapped =
+      opts.live > 2 * limits.maxBytes || (opts.isCrossing === true && opts.live > limits.maxBytes);
     // `live` counts pages in use, indexes included, while a row subtracts only its payload: a size cut may remove a little more than
     // needed to get under the limit, never less.
     let live = opts.live;
@@ -163,14 +285,25 @@ export class EventRetention {
     let reason = '';
 
     for (const row of rows) {
-      if (kept.has(row.seq) || (opts.bound !== undefined && row.seq > opts.bound)) {
+      if (kept.has(row.seq)) {
+        continue;
+      }
+
+      // Past what an active transport has acknowledged a row goes only by the hard cap, until the log is back under the limit.
+      const isUnsent = opts.bound !== undefined && row.seq > opts.bound;
+
+      if (isUnsent && !(isCapped && live > limits.maxBytes)) {
         continue;
       }
 
       const isOld = row.ts < cutoff;
 
-      if (!isOld && live <= limits.maxBytes) {
+      if (!isUnsent && !isOld && live <= limits.maxBytes) {
         continue;
+      }
+
+      if (isUnsent) {
+        lost.push(row.seq);
       }
 
       reason =
@@ -189,7 +322,8 @@ export class EventRetention {
       bytes,
       reason,
       liveBytes: opts.live,
-      isCapped: opts.live > 2 * limits.maxBytes,
+      isCapped,
+      lost,
     };
   }
 

@@ -7,6 +7,7 @@ import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
 import { EventStore, EventStoreError } from './store.ts';
 import type { IUsageCursor } from './store.ts';
+import { ActiveTransports } from '../transports/active.ts';
 
 /** The operator line: nothing, or a line on stderr for every event at or above `level`. */
 export type TConsoleLine = { use: false } | { use: true; level: TLogLevel };
@@ -121,6 +122,7 @@ export class VulzLogger implements Disposable {
         project: this.project,
         events,
         ...(opts.cursor === undefined ? {} : { cursor: opts.cursor }),
+        transports: ActiveTransports.read({ root: this.opts.root }),
       });
     } catch (error) {
       // A hook has no one to ask: the line it prints names what was lost, so a busy database is never a silent gap in the log.

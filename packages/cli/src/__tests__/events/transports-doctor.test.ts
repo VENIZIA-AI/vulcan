@@ -1,7 +1,9 @@
 import { chmodSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { ProjectManifest } from '../../manifest/index.ts';
 import type { IViolation } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -336,5 +338,22 @@ describe('doctor and the transports', () => {
     expect(messages).toContain('token');
     expect(messages).toContain('not one of parent, http, tcp, udp');
     expect(messages).not.toContain('SECRET-TOKEN-123');
+  });
+
+  test('a manifest list that cannot be read is a warning that says what holds until sync', async () => {
+    const root = project({ transports: '[]' });
+    const config = VulcanConfigSchema.parse({ events: { hooks: { use: true } } });
+    const manifest = JSON.parse(ProjectManifest.render({ root, config }));
+
+    mkdirSync(join(root, '.agents/local'), { recursive: true });
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ ...manifest, events: { log: true, transports: 5 } }),
+    );
+
+    const found = await report(root);
+
+    expect(found.errors).toEqual([]);
+    expect(found.warnings.map((one) => one.message).join()).toContain('cannot be read');
   });
 });

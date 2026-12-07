@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { ActiveTransports } from '../transports/active.ts';
 import { TransportResolver } from '../transports/resolver.ts';
 import type { IResolvedTransport } from '../transports/resolver.ts';
 import { TransportLevels, TransportLimits, TransportTypes } from '../transports/constants.ts';
@@ -71,6 +72,15 @@ export class TransportChecks {
           TransportChecks.secretProblems({ root: opts.context.root, entry }),
         ),
       );
+    }
+
+    if (!ActiveTransports.read({ root: opts.context.root }).isReadable) {
+      problems.push({
+        level: TransportLevels.WARNING,
+        name: '',
+        message:
+          'the events.transports list of .agents/local/vulcan.manifest.json cannot be read: until `vulcan project sync` rewrites it, no event is deleted past any cursor and no cursor is removed',
+      });
     }
 
     TransportChecks.found.set(opts.context, problems);
