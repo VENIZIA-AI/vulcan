@@ -200,6 +200,17 @@ export class EventStoreConstants {
        SELECT transport, seq, id, line, reason, ts FROM ship_dead;
      DROP TABLE ship_dead;
      ALTER TABLE ship_dead_new RENAME TO ship_dead;`,
+    // M9: what an ingest server keeps. Every database gets it: on a client the column stays null and the tables stay empty.
+    // A number belongs to the `origin` of one database copy; `ingest_moved` is the new number a copy got for one another owned.
+    `ALTER TABLE event ADD COLUMN received_ms INTEGER;
+     CREATE INDEX event_received ON event (received_ms) WHERE received_ms IS NOT NULL;
+     CREATE TABLE ingest_token (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, projects TEXT NOT NULL, origin TEXT,
+       created TEXT NOT NULL, revoked TEXT) STRICT;
+     CREATE TABLE ingest_number (project TEXT NOT NULL, num INTEGER NOT NULL CHECK (num >= 1), origin TEXT NOT NULL,
+       PRIMARY KEY (project, num)) STRICT;
+     CREATE TABLE ingest_moved (project TEXT NOT NULL, origin TEXT NOT NULL, from_num INTEGER NOT NULL,
+       to_num INTEGER NOT NULL, PRIMARY KEY (project, origin, from_num)) STRICT;
+     CREATE TABLE ingest_copy (project TEXT NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (project, origin)) STRICT;`,
   ];
 
   static readonly VERSION =

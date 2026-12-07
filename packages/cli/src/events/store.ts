@@ -178,7 +178,16 @@ export class EventStore implements Disposable {
    * for a read-only open of a file that is not there.
    */
   static open(opts: IEventStoreOptions): EventStore {
-    const file = EventStore.fileOf(opts);
+    return EventStore.connect({ ...opts, file: EventStore.fileOf(opts) });
+  }
+
+  /** The database at `file`, made and migrated as `open` does: the one of an ingest server, which belongs to no project. */
+  static openFile(opts: { file: string }): EventStore {
+    return EventStore.connect(opts);
+  }
+
+  private static connect(opts: Omit<IEventStoreOptions, 'root'> & { file: string }): EventStore {
+    const { file } = opts;
 
     if (opts.readonly === true && !existsSync(file)) {
       throw EventStoreError.of({ message: `${file} does not exist` });
