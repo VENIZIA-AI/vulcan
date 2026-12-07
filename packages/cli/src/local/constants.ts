@@ -61,6 +61,8 @@ export class LocalConstants {
     'vulz.db-wal',
     'vulz.db-journal',
     'vulz.db-shm',
+    // The id of the database, which outlives it.
+    'origin',
     '.gitkeep',
   ]);
 

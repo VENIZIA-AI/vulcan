@@ -37,7 +37,12 @@ describe('a number from the allocating entry', () => {
     const result = await next({ root, fake });
     expect(result).toMatchObject({ id: 'VULZ-ACME-40' });
     expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow/register', '/in/flow']);
-    expect(fake.calls[0]?.body).toEqual({ v: 1, project: KEY, numbers: [1, 2] });
+    expect(fake.calls[0]?.body).toEqual({
+      v: 1,
+      project: KEY,
+      origin: expect.stringMatching(/^[0-9a-f]{16}$/),
+      numbers: [1, 2],
+    });
     expect(fake.calls[1]?.auth).toBe('Bearer T0KEN');
     expect(fake.calls[1]?.body['key']).toMatch(TEMP);
 

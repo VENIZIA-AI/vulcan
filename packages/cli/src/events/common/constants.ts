@@ -108,6 +108,11 @@ export class EventStoreConstants {
 
   /** `meta` key of `<url> <project key>`: the allocating server that holds the numbers given out here. */
   static readonly REGISTERED_KEY = 'flows_registered_for';
+  /** The file beside the database that holds its origin. */
+  static readonly ORIGIN_FILE = 'origin';
+  static readonly ORIGIN = /^[0-9a-f]{16}$/;
+  /** A name the origin file is written under before it is renamed into place. */
+  static readonly ORIGIN_DRAFT = /^origin\.\d+$/;
   /** `meta` key of the lease of a register call, `<pid>.<token> <expiry in ms>`: one runs at a time. */
   static readonly REGISTERING_KEY = 'flows_registering';
   /** `meta` key of the numbers a register call under way sends: a number given out locally meanwhile removes it. */

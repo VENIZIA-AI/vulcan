@@ -37,6 +37,10 @@ export class Shipper {
     fingerprint?: string;
     batch?: { events: number; bytes: number };
     clock?: IShipperClock;
+    /** Run when rows wait, before the ones to send are read: it may change how they go out. */
+    beforeSend?: () => Promise<void>;
+    /** While true, nothing is sent; asked for `HOLD_CAP_MS` at most, then the rows go. */
+    isHeld?: (asked: { store: EventStore }) => boolean;
     /** Run after each batch the destination took. */
     afterSent?: () => Promise<void>;
   }): Promise<number> {
@@ -66,6 +70,8 @@ export class Shipper {
     let events = full.events;
     let lastBeat = clock.now();
     let idleSince: number | undefined;
+    let heldSince: number | undefined;
+    let holdMs: number = ShipperConstants.POLL_MS;
 
     for (;;) {
       const now = clock.now();
@@ -123,7 +129,8 @@ export class Shipper {
         continue;
       }
 
-      const rows = ShipOutbox.rows({ db, after: cursor.ackedSeq, events, bytes: full.bytes });
+      const next = { db, after: cursor.ackedSeq, events, bytes: full.bytes };
+      let rows = ShipOutbox.rows(next);
 
       if (rows.length === 0) {
         idleSince ??= now;
@@ -142,6 +149,32 @@ export class Shipper {
       }
 
       idleSince = undefined;
+
+      if (opts.isHeld?.({ store }) === true) {
+        heldSince ??= now;
+
+        if (now - heldSince < ShipperConstants.HOLD_CAP_MS) {
+          await clock.sleep(holdMs);
+          holdMs = Math.min(holdMs * 2, ShipperConstants.HEARTBEAT_MS);
+
+          continue;
+        }
+      } else {
+        heldSince = undefined;
+        holdMs = ShipperConstants.POLL_MS;
+      }
+
+      if (opts.beforeSend !== undefined) {
+        await Shipper.follow({
+          ...opts,
+          store,
+          owner,
+          key: 'before',
+          what: 'what comes before a batch',
+          run: opts.beforeSend,
+        });
+        rows = ShipOutbox.rows(next);
+      }
 
       const outcome = await Shipper.send({
         sender: opts.sender,
@@ -175,7 +208,14 @@ export class Shipper {
         }
 
         events = Math.min(full.events, events * 2);
-        await Shipper.follow({ ...opts, store, owner });
+        await Shipper.follow({
+          ...opts,
+          store,
+          owner,
+          key: 'after',
+          what: 'what follows a batch',
+          run: opts.afterSent,
+        });
       } else if (outcome.status === ShipStatuses.SPLIT) {
         const only = rows.length === 1 ? rows[0] : undefined;
 
@@ -237,28 +277,30 @@ export class Shipper {
     }
   }
 
-  /** What follows a batch does not stop the shipper: its failure is said once, until it works again. */
+  /** A step around a batch does not stop the shipper: its failure is said once, until the step works again. */
   private static async follow(opts: {
     root: string;
     store: EventStore;
     name: string;
     owner: string;
-    afterSent?: () => Promise<void>;
+    /** What the notice of this step is kept under. */
+    key: string;
+    what: string;
+    run?: () => Promise<void>;
   }): Promise<void> {
     try {
-      await opts.afterSent?.();
+      await opts.run?.();
       // A later failure is news again.
       ShipperLock.fenced({
         db: opts.store.database(),
         name: opts.name,
         owner: opts.owner,
-        run: () => opts.store.metaWrite({ key: `after:${opts.name}`, value: undefined }),
+        run: () => opts.store.metaWrite({ key: `${opts.key}:${opts.name}`, value: undefined }),
       });
     } catch (error) {
       Shipper.noticeOnce({
         ...opts,
-        key: 'after',
-        text: `transport ${opts.name} could not finish what follows a batch: ${String(error)}`,
+        text: `transport ${opts.name} could not finish ${opts.what}: ${String(error)}`,
       });
     }
   }

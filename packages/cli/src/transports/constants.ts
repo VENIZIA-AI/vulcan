@@ -61,6 +61,8 @@ export class TransportLimits {
 /** The timers of a shipper: a lock is alive for `STALE_MS` after its last beat, and a shipper beats every `HEARTBEAT_MS`. */
 export class ShipperConstants {
   static readonly HEARTBEAT_MS = 5000;
+  /** The longest a tcp or udp shipper waits for the numbers of its project to be registered. */
+  static readonly HOLD_CAP_MS = 15 * 60 * 1000;
   static readonly STALE_MS = 15_000;
   /** A shipper with nothing to send leaves after this long. */
   static readonly IDLE_MS = 60_000;

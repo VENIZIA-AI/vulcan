@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { EventConstants } from '../events/common/index.ts';
 import { EventStore } from '../events/store.ts';
+import { StoreOrigin } from '../events/store-origin.ts';
 import { ActiveTransports } from '../transports/active.ts';
 import { TransportSecrets } from '../transports/secrets.ts';
 import { ShipperLock } from '../transports/lock.ts';
@@ -123,8 +124,14 @@ export class TransportChecks {
     });
   }
 
-  /** The `meta.origin` of an event database, read without writing; `undefined` when it cannot be read. */
+  /** The origin of an event database, read without writing: its origin file, else `meta`; `undefined` when neither can be read. */
   private static originOf(opts: { file: string }): string | undefined {
+    const kept = StoreOrigin.beside(opts);
+
+    if (kept !== undefined) {
+      return kept;
+    }
+
     return Fallback.of({
       read: () => {
         const db = new Database(opts.file, { readonly: true });
