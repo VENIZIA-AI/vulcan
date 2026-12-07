@@ -1,0 +1,232 @@
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
+import {
+  ShipRejectReasons,
+  TransportLimits,
+  UdpConstants,
+  UdpPayloadTypes,
+} from '../transports/constants.ts';
+import type { TUdpUnit } from '../transports/types.ts';
+import type { TUdpAck } from '../transports/udp-batches.ts';
+import { IngestUdpLimits, PartAnswers } from './constants.ts';
+import type { IUdpRejected, TUdpStore } from './types.ts';
+import { UdpReassembly } from './udp-reassembly.ts';
+
+/** The longest ack that fits a datagram: its header, tag and payload type take the rest. */
+const ACK_BYTES =
+  UdpConstants.MAX_DATAGRAM_BYTES -
+  UdpConstants.HEADER_BYTES -
+  UdpConstants.TAG_BYTES -
+  Buffer.from([UdpPayloadTypes.ACK]).length;
+
+/**
+ * The batches of one session on the server: which are counted, and what each ack says. A batch is counted, and a long event
+ * remembered, only after the store committed it; when the store throws, `receive` throws and nothing of the batch counts.
+ */
+export class UdpBatchLedger {
+  readonly reassembly = new UdpReassembly();
+
+  private readonly store: TUdpStore;
+  private base = 0;
+  /** The counted numbers above `base`. */
+  private readonly counted = new Set<number>();
+  private readonly flagged = new Set<number>();
+  /** What was refused of each part batch: the same is said when it comes again. */
+  private readonly refusals = new Map<number, IUdpRejected[]>();
+  /** The last long events that were whole, with why each was refused: said of every later part of it. */
+  private readonly outcomes = new Map<string, string | undefined>();
+
+  constructor(opts: { store: TUdpStore }) {
+    this.store = opts.store;
+  }
+
+  /** The ack of one EVENTS payload; `undefined` when none is sent. */
+  receive(opts: { batch: number; unit: TUdpUnit; now?: number }): TUdpAck | undefined {
+    const { batch, unit } = opts;
+
+    // A fraction would stay among the counted for good, and `NaN` would spoil every ack after it.
+    if (
+      !Number.isSafeInteger(batch) ||
+      batch < 1 ||
+      batch > this.base + TransportLimits.WINDOW_MAX
+    ) {
+      return undefined;
+    }
+
+    if ('events' in unit) {
+      // More would not fit the ack that refuses them.
+      if (unit.events.length > UdpConstants.MAX_BATCH_EVENTS) {
+        return undefined;
+      }
+
+      const rejected = this.store({
+        entries: unit.events.map(({ seq, event }) => ({ seq, line: JSON.stringify(event) })),
+      });
+
+      this.count({ batch, rejected });
+
+      return this.ack({ batch, rejected });
+    }
+
+    return this.part(opts.now === undefined ? { batch, unit } : { batch, unit, now: opts.now });
+  }
+
+  private part(opts: {
+    batch: number;
+    unit: Extract<TUdpUnit, { part: unknown }>;
+    now?: number;
+  }): TUdpAck | undefined {
+    const { batch, unit, now } = opts;
+    const { seq } = unit.part;
+    const reason = this.outcomes.get(UdpReassembly.keyOf(unit.part));
+
+    // Said of every later part of a refused event. It is kept under the number too: once flagged, the client sends that
+    // number again until it is told why, also after the event is forgotten.
+    if (reason !== undefined) {
+      const rejected = [{ seq, reason }];
+
+      this.refusals.set(batch, rejected);
+      this.count({ batch, rejected });
+
+      return this.ack({ batch, rejected });
+    }
+
+    // A number names one content, so a part counted before is answered from what was said then and opens nothing.
+    if (batch <= this.base || this.counted.has(batch)) {
+      return this.ack({ batch, rejected: this.refusals.get(batch) ?? [] });
+    }
+
+    const answer = this.reassembly.feed({
+      part: unit.part,
+      batch,
+      ...(now === undefined ? {} : { now }),
+    });
+
+    if (answer === PartAnswers.IGNORED) {
+      return undefined;
+    }
+
+    if (answer === PartAnswers.HELD) {
+      return this.ack({ batch, rejected: [] });
+    }
+
+    let rejected: IUdpRejected[] = [];
+
+    if (answer === PartAnswers.LOST) {
+      rejected = [{ seq, reason: 'fragment_lost' }];
+    }
+
+    if (answer === PartAnswers.COMPLETE) {
+      rejected = this.commit(unit.part);
+    }
+
+    if (rejected.length > 0) {
+      this.refusals.set(batch, rejected);
+    }
+
+    this.count({ batch, rejected });
+
+    return this.ack({ batch, rejected });
+  }
+
+  /** Stores the whole event; only then is it remembered, and the held last part counted. */
+  private commit(opts: { seq: number; project: string; id: string }): IUdpRejected[] {
+    const { released, line = '' } = this.reassembly;
+    let isCommitted = false;
+    let rejected: IUdpRejected[] = [{ seq: opts.seq, reason: ShipRejectReasons.BAD_EVENT }];
+
+    try {
+      if (UdpBatchLedger.isEvent({ ...opts, line })) {
+        rejected = this.store({ entries: [{ seq: opts.seq, line }] });
+      }
+
+      isCommitted = true;
+    } finally {
+      if (isCommitted) {
+        this.reassembly.settle();
+      } else {
+        this.reassembly.revoke();
+      }
+    }
+
+    // Stored and refused share the places; `undefined` is stored.
+    const key = UdpReassembly.keyOf(opts);
+
+    this.outcomes.delete(key);
+    this.outcomes.set(key, rejected[0]?.reason);
+
+    const [oldest] = this.outcomes.keys();
+
+    if (this.outcomes.size > IngestUdpLimits.REMEMBERED && oldest !== undefined) {
+      this.outcomes.delete(oldest);
+    }
+
+    if (released !== undefined && released > this.base) {
+      this.counted.add(released);
+    }
+
+    return rejected;
+  }
+
+  /** Whether a long line is the event its parts named, which is what is remembered of it. */
+  private static isEvent(opts: { line: string; project: string; id: string }): boolean {
+    const event: unknown = Fallback.of({ read: () => JSON.parse(opts.line), orElse: undefined });
+
+    return (
+      RecordValue.isRecord(event) && event['project'] === opts.project && event['id'] === opts.id
+    );
+  }
+
+  private count(opts: { batch: number; rejected: IUdpRejected[] }): void {
+    if (opts.batch > this.base) {
+      this.counted.add(opts.batch);
+    }
+
+    if (opts.rejected.length > 0) {
+      this.flagged.add(opts.batch);
+    }
+
+    while (this.counted.delete(this.base + 1)) {
+      this.base += 1;
+    }
+
+    // Only a number among the last of a window can be asked for again.
+    const floor = this.base - TransportLimits.WINDOW_MAX;
+
+    for (const batch of this.flagged) {
+      if (batch <= floor) {
+        this.flagged.delete(batch);
+        this.refusals.delete(batch);
+      }
+    }
+  }
+
+  /**
+   * An ack that is too long speaks of fewer numbers, from the highest down: a number it counted without its flag would pass
+   * for stored at the client.
+   */
+  private ack(opts: { batch: number; rejected: IUdpRejected[] }): TUdpAck {
+    let top = Math.max(this.base, ...this.counted, ...this.flagged);
+    // Below this there is no number left to leave out.
+    const floor = Math.max(0, this.base - TransportLimits.WINDOW_MAX);
+
+    for (;;) {
+      const ack = {
+        v: UdpConstants.VERSION,
+        status: 200,
+        batch: opts.batch,
+        base: Math.min(this.base, top),
+        got: [...this.counted].filter((one) => one <= top),
+        flagged: [...this.flagged].filter((one) => one <= top),
+        rejected: opts.rejected,
+        retryMs: 0,
+      };
+
+      if (top <= floor || Buffer.byteLength(JSON.stringify(ack)) <= ACK_BYTES) {
+        return ack;
+      }
+
+      top -= 1;
+    }
+  }
+}

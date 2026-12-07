@@ -21,6 +21,7 @@ export const UdpAckSchema = z
   })
   .refine((ack) => ack.v === UdpConstants.VERSION || ack.status === 426);
 
+/** An ACK payload as `UdpAckSchema` reads it. */
 export type TUdpAck = z.output<typeof UdpAckSchema>;
 
 /**
