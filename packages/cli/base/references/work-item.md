@@ -1,6 +1,6 @@
 # The work item
 
-A work item is a unit of work written so that two readers can use it: a person on the team learns what changes and why, and a fresh agent, holding only the item and the project's knowledge bundle (through atlas), can do the work. It is tracker-neutral: an issue, a ticket, or a file in the specs folder. This reference names no tracker.
+A work item is a unit of work written so that two readers can use it: a person on the team learns what changes and why, and a fresh agent, holding only the item and the project's knowledge bundle (through atlas), can do the work. It is tracker-neutral: an issue, a ticket, or a file in `.agents/specs/`. This reference names no tracker.
 
 An item is one slice of a card (see `vulz-plan`). The card holds the goal, the anti-claims and the decisions; an item holds only what its slice needs.
 
@@ -84,4 +84,4 @@ An item that fails a line is not ready for an agent; if the missing part is a de
 
 ## Where an item lives
 
-With a tracker, publish the item through the project's own tooling, and use its native links for Blocked by and Parent where it has them. Without one, write one file per item under the specs folder next to the card, numbered in dependency order. Either way the item is kept current as work proceeds: ticks with evidence stubs, what is open, what is not verified. It is the handoff, so the next agent starts from the item and the bundle, not from a conversation or a long message.
+With a tracker, publish the item through the project's own tooling, and use its native links for Blocked by and Parent where it has them. Without one, write one file per item under `.agents/specs/` next to the card, numbered in dependency order. Either way the item is kept current as work proceeds: ticks with evidence stubs, what is open, what is not verified. It is the handoff, so the next agent starts from the item and the bundle, not from a conversation or a long message.

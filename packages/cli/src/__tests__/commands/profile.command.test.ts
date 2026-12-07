@@ -163,6 +163,21 @@ describe('vulcan profile', () => {
     expect(profile({ root, args: ['reply'], env: { VULCAN_OWNER_REPLY: 'off' } }).stdout).toBe('');
   });
 
+  test('reply on a config it cannot read says so on stderr and prints the default shape', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': 'export default { nope: 1 };\n',
+        '.gitignore': '.agents/local/\n',
+        'package.json': '{}',
+      },
+    });
+    const shown = profile({ root, args: ['reply'] });
+
+    expect(shown.code).toBe(0);
+    expect(shown.stderr).toContain('vulcan profile reply:');
+    expect(shown.stdout).toContain('## How to answer the owner');
+  });
+
   test('reset is a dry run until --yes, and removes only the profile', () => {
     const root = project();
 

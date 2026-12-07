@@ -65,14 +65,15 @@ The changelog is for the users of the published packages: a feature, a changed b
 could hit, a security fix, a deprecation or a removal. Internal work (tooling, CI, refactors, tests, the
 repo's own agent files) gets none; say so.
 
-1. Run `bun node_modules/.bin/vulcan check changelog`. It names the version folder in progress,
-   `<knowledge.changelogs>/<X.Y.Z>/`, when the project keeps one folder per version.
+1. Find where the change goes. A project that keeps one folder per version writes into the folder in
+   progress: the `<knowledge.changelogs>/<X.Y.Z>/` whose `log.md` frontmatter has no `released:` date.
 2. **A version folder**: add one item to `log.md`, in its section (Breaking, Deprecated, Added, Changed,
    Fixed, Security): `- **A plain sentence** \`item-id\` (\`@scope/package\`): what changed, who is
    affected, what to do.` A Breaking or Deprecated item also gets a block in `migration.yaml`, keyed by the
-   item id, with its `upgrade.steps`. A block a prerelease already shipped is never edited: add a new one.
+   item id, with its `symbols`, `upgrade.steps` and `downgrade`. A block a prerelease already shipped is never edited: add a new one.
 3. **No version folders**: write `<knowledge.changelogs>/YYYY-MM-DD-<slug>.md` in the shape of the newest
-   entry, with `packages:` listing the npm names from `packages[].name`.
+   entry, with `packages:` listing the npm names from `packages[].name`. A Breaking Change entry also
+   carries `migration:` in its frontmatter when `knowledge.migrationFrom` is a date.
 4. The title is a plain sentence with no product name and no version. Say what changed and what to do, in
    the user's terms, not how it was built.
 
@@ -80,7 +81,7 @@ repo's own agent files) gets none; say so.
 
 1. `bun node_modules/.bin/vulcan project doctor`
 2. `bun node_modules/.bin/vulcan okf check --strict`
-3. `bun node_modules/.bin/vulcan check changelog`, when the changelog changed.
+3. `bun node_modules/.bin/vulcan check changelog`, when the changelog changed: silent and exit 0 on a pass.
 4. The project's own docs build: the targets `.agents/rules.md` names, `make help`, or the `scripts` of
    the `package.json` nearest `knowledge.wiki`. None found: say so.
 

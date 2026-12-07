@@ -95,7 +95,7 @@ VULCAN does not ship:
 
 Whether an item is ready for an agent is the tracker's own state.
 
-With a tracker, publish items through your own tooling. Without one, write one file per item in the specs folder (default `.agents/specs/`) next to the card.
+With a tracker, publish items through your own tooling. Without one, write one file per item in `.agents/specs/` next to the card.
 
 ## See also
 

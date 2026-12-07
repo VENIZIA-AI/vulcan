@@ -38,12 +38,14 @@ Lane S ends with one line: what changed and the command that proved it.
 Each part is a table or a short list, in this order:
 
 1. **Claims closed**: each claim of the card with its evidence stub (the command and its result, the test
-   name, the commit). What counts as evidence for each kind of claim is in
+   name, the commit). A defect fixed was looked for elsewhere too (the class sweep): each sibling fixed or
+   recorded. What counts as evidence for each kind of claim is in
    `node_modules/@venizia/vulcan/base/references/evidence.md`.
 2. **Checks**: every gate you ran and its result, quoted from this session.
 3. **Docs**: the docs gates, and the pages that changed, or `none` with the reason.
 4. **Review**: the dispositions from the `vulz-review` skill, or why no independent review ran.
-5. **Asks**: what the owner asked for, each met, skipped with a reason, or surfaced.
+5. **Asks**: what the owner asked for, each met, skipped with a reason, or surfaced; and **Open**, the
+   card's open decisions, empty or each named for the owner.
 6. **Not verified**: what you did not run or could not check, stated plainly.
 7. **Left behind**: what you removed from `.agents/local/` and what you kept, and why (V-B-08); each
    `SHORTCUT:` you added, or `none` (V-B-07).

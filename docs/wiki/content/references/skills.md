@@ -38,7 +38,7 @@ This page tells you which skills VULCAN ships to every project, what each one is
 
 ### vulz-visualize
 
-- Use it when: You ask to show how something works, or for a page, diagram, chart or slides to present something visually.
+- Use it when: You ask to draw how something works, or for a page, diagram, chart or slides to present something visually.
 - Produces: One small static HTML page in `.agents/local/prototypes/`, made by `vulcan page new` from a JSON spec, with the checks it ran and the browser check reported honestly.
 
 ### vulz-ship

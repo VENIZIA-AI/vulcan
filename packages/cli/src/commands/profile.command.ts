@@ -1,8 +1,6 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
-import { ConfigLoader } from '../config/index.ts';
-import { SessionDigest } from '../hooks/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ProjectNames } from '../create/names.ts';
 import { OwnerConstants, OwnerProfile, OwnerSurvey } from '../owner/index.ts';
@@ -189,9 +187,17 @@ export const runProfileCommand = async (opts: ICommandContext): Promise<number> 
     return ExitCodes.FAILURE;
   }
 
+  // Only `reply` needs the config and the digest, which load atlas: the other actions stay light.
   if (sub === 'reply') {
+    const { ConfigLoader } = await import('../config/loader.ts');
+    const { SessionDigest } = await import('../hooks/session-digest.ts');
     const loaded = await ConfigLoader.load({ root: opts.cwd });
+    const note = ConfigLoader.unreadableNote({ loaded });
     const owner = SessionDigest.ownerPart({ root: opts.cwd, loaded });
+
+    if (note !== undefined) {
+      process.stderr.write(`vulcan profile reply: ${note}\n`);
+    }
 
     process.stdout.write(owner === '' ? '' : `${owner}\n`);
 

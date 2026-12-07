@@ -78,7 +78,9 @@ HTTP route, a service method, a page's rendered output). Tests live at these sea
 
 When the card calls for the design pass (`node_modules/@venizia/vulcan/base/references/design-pass.md`), its decisions come first.
 
-Done when the user approves the interface and the seams.
+Lane S (see `vulz-plan`): the interface and the seams are one line of the card, with no separate approval.
+
+Done when the user approves the interface and the seams, or the lane S card holds them.
 
 ## 4. Build slice by slice
 

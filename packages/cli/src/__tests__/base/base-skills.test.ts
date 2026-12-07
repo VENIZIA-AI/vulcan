@@ -101,6 +101,8 @@ test.each([
   ['refactor', 'vulz-build'],
   ['remove', 'vulz-build'],
   ['plan', 'vulz-plan'],
+  ['how (?:\\w+ )+works', 'vulz-visualize'],
+  ['how (?:\\w+ )+(?:built|done|made)', 'vulz-build'],
 ])('only one trigger says %s: %s', (word, owner) => {
   const pattern = new RegExp(`\\b${word}\\b`, 'i');
 
@@ -114,7 +116,7 @@ test.each([
   ['vulz-docs', 'audit the knowledge bundle'],
   ['vulz-review', 'reviewer comments'],
   ['vulz-report', 'handover'],
-  ['vulz-visualize', 'how something works'],
+  ['vulz-visualize', 'draw how something works'],
 ])('the trigger of %s says %s', (name, words) => {
   expect(triggerOf(name)).toContain(words);
 });
