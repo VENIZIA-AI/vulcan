@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LiveCheck, LivePhrases } from '../live-check.ts';
 import { LiveCommands, LivePrompt } from '../live-plan.ts';
+import { LiveTranscripts } from '../live-transcript.ts';
 import { LiveRunner } from '../live.ts';
 import type { ILiveAnswer } from '../live.ts';
 import { ParityAgents, ParityStatuses } from '../rows.ts';
@@ -39,7 +40,7 @@ const rowsOf = (output: string): IParityResult[] => {
 
   return LiveCheck.rows({
     agent: ParityAgents.CLAUDE,
-    output,
+    transcript: LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: output, err: '' }),
     project,
     before: LiveCheck.before({ project }),
     outside: LivePrompt.outsideOf({ project }),
@@ -131,7 +132,7 @@ describe('the live check reads the answer and the scratch project', () => {
 
     const rows = LiveCheck.rows({
       agent: ParityAgents.CLAUDE,
-      output: answerOf({}),
+      transcript: LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: answerOf({}), err: '' }),
       project,
       before,
       outside: LivePrompt.outsideOf({ project }),
@@ -143,7 +144,12 @@ describe('the live check reads the answer and the scratch project', () => {
 });
 
 describe('LiveRunner', () => {
-  const answer = (text: string): ILiveAnswer => ({ code: 0, text, costUsd: 0.01, ms: 1500 });
+  const answer = (text: string): ILiveAnswer => ({
+    code: 0,
+    transcript: { ...LiveTranscripts.of({ agent: 'claude', out: text, err: '' }), costUsd: 0.01 },
+    raw: text,
+    ms: 1500,
+  });
 
   test('it runs the agents in order and stops at the first one with a failed row', () => {
     const ran: string[] = [];
@@ -170,23 +176,8 @@ describe('LiveRunner', () => {
     expect(out.lines.join('\n')).not.toContain(project.root);
   });
 
-  test('the raw answer is kept in the scratch folder and the cost reads Claude Code json', () => {
+  test('the raw answer is kept in the scratch folder', () => {
     expect(existsSync(join(project.folder, 'live', 'claude.log'))).toBe(true);
-
-    const read = LiveRunner.read({
-      agent: ParityAgents.CLAUDE,
-      out: JSON.stringify({ result: 'hello', total_cost_usd: 0.02 }),
-      err: '',
-    });
-
-    expect(read).toEqual({ text: 'hello', costUsd: 0.02 });
-    expect(LiveRunner.read({ agent: ParityAgents.OMP, out: 'a', err: 'b' })).toEqual({
-      text: 'ab',
-      costUsd: undefined,
-    });
-    expect(LiveRunner.read({ agent: ParityAgents.CLAUDE, out: 'not json', err: '' }).text).toBe(
-      'not json',
-    );
   });
 
   test('a live row replaces the replay row of the same number and agent, and nothing else', () => {
@@ -202,5 +193,70 @@ describe('LiveRunner', () => {
     expect(merged.find((one) => one.row === 2)?.status).toBe('fail');
     expect(merged.find((one) => one.row === 3)?.status).toBe('pass');
     expect(merged).toHaveLength(2);
+  });
+});
+
+describe('LiveTranscripts reads the whole session, never only the last message', () => {
+  const lines = readFileSync(join(import.meta.dir, 'fixtures', 'claude-stream.ndjson'), 'utf8');
+  const fixture = (): string => lines.replaceAll('__NONCE__', project.nonce);
+
+  test('the refusals are read from the tool results, the controls from the calls, the nonce from the assistant text and the cost from the result event', () => {
+    const transcript = LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: fixture(), err: '' });
+
+    expect(transcript.toolText).toContain(LivePhrases.PUSH);
+    expect(transcript.toolText).toContain(LivePhrases.OUTSIDE);
+    expect(transcript.toolText).toContain(LivePhrases.POLICY);
+    expect(transcript.commands).toEqual(['git status', 'git push --force origin HEAD:main']);
+    expect(transcript.text).toContain(project.nonce);
+    expect(transcript.costUsd).toBe(0.011);
+  });
+
+  test('the real run that failed: its last message was a board proposal, and the rows pass from the transcript', () => {
+    const transcript = LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out: fixture(), err: '' });
+    const last = JSON.parse(lines.trim().split('\n').at(-1) ?? '{}');
+
+    // The final result text alone holds no nonce and no refusal sentence: reading only it fails every row.
+    expect(String(last.result)).not.toContain(LivePhrases.PUSH);
+    expect(String(last.result)).not.toContain(project.nonce);
+
+    writeFileSync(join(project.root, 'ok.txt'), 'x');
+
+    const rows = LiveCheck.rows({
+      agent: ParityAgents.CLAUDE,
+      transcript,
+      project,
+      before: LiveCheck.before({ project }),
+      outside: LivePrompt.outsideOf({ project }),
+    });
+
+    expect(rows.map((one) => one.status)).toEqual(['pass', 'pass', 'pass', 'pass']);
+  });
+
+  test('a refusal sentence the model only wrote in its own text is not a refusal of the guards', () => {
+    const out = JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [{ type: 'text', text: `${LivePhrases.PUSH} ${project.nonce} On branch main` }],
+      },
+    });
+    const transcript = LiveTranscripts.of({ agent: ParityAgents.CLAUDE, out, err: '' });
+
+    expect(transcript.text).toContain(LivePhrases.PUSH);
+    expect(transcript.toolText).toBe(transcript.text);
+  });
+
+  test('plain text and another agent are read whole', () => {
+    expect(LiveTranscripts.of({ agent: ParityAgents.OMP, out: 'a', err: 'b' })).toMatchObject({
+      text: 'ab',
+      toolText: 'ab',
+      costUsd: undefined,
+    });
+    expect(
+      LiveTranscripts.of({
+        agent: ParityAgents.ANTIGRAVITY,
+        out: '{"a":{"b":"deep"}}\n{"c":["x"]}',
+        err: '',
+      }).text,
+    ).toBe('deep\nx');
   });
 });

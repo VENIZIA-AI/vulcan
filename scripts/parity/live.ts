@@ -3,17 +3,19 @@ import { join } from 'node:path';
 import { LiveCheck } from './live-check.ts';
 import { LiveCommands, LiveModels } from './live-plan.ts';
 import type { ILivePlan } from './live-plan.ts';
+import { LiveTranscripts } from './live-transcript.ts';
+import type { ILiveTranscript } from './live-transcript.ts';
 import { ParityAgents, ParityStatuses } from './rows.ts';
 import type { IParityResult } from './rows.ts';
 import { ParitySanitizer } from './sanitize.ts';
 import { ParityScratch } from './scratch.ts';
 import type { IParityProject } from './scratch.ts';
 
-/** What one session printed, how long it took and what it cost where the agent says. */
+/** What one session printed (the whole of it, read as events where the agent prints them), the raw stdout and how long it took. */
 export interface ILiveAnswer {
   code: number;
-  text: string;
-  costUsd: number | undefined;
+  transcript: ILiveTranscript;
+  raw: string;
   ms: number;
 }
 
@@ -37,37 +39,11 @@ export class LiveRunner {
 
     return {
       code: run.exitCode ?? -1,
-      ...LiveRunner.read({ agent: plan.agent, out, err: run.stderr.toString() }),
+      transcript: LiveTranscripts.of({ agent: plan.agent, out, err: run.stderr.toString() }),
+      raw: out + run.stderr.toString(),
       ms: Date.now() - started,
     };
   };
-
-  /** The text of the answer and the cost: Claude Code's `--output-format json` carries both; the others print the answer. */
-  static read(opts: { agent: string; out: string; err: string }): {
-    text: string;
-    costUsd: number | undefined;
-  } {
-    if (opts.agent === ParityAgents.CLAUDE) {
-      try {
-        const parsed: unknown = JSON.parse(opts.out);
-
-        if (typeof parsed === 'object' && parsed !== null) {
-          const result = Object.entries(parsed).find(([name]) => name === 'result')?.[1];
-          const cost = Object.entries(parsed).find(([name]) => name === 'total_cost_usd')?.[1];
-
-          return {
-            text: typeof result === 'string' ? result : opts.out,
-            costUsd: typeof cost === 'number' ? cost : undefined,
-          };
-        }
-        // eslint-disable-next-line @venizia/no-silent-catch -- output that is not JSON is the answer as printed
-      } catch {
-        return { text: opts.out + opts.err, costUsd: undefined };
-      }
-    }
-
-    return { text: opts.out + opts.err, costUsd: undefined };
-  }
 
   /** Runs the agents named, in order; the rows of one agent that has a failure end the run. */
   static run(opts: { project: IParityProject; agents?: readonly string[]; exec?: TLiveExec }): {
@@ -88,11 +64,11 @@ export class LiveRunner {
       const answer = exec({ plan });
 
       // The raw log stays in the scratch folder; only the sanitized rows and numbers leave it.
-      writeFileSync(join(logs, `${agent}.log`), answer.text);
+      writeFileSync(join(logs, `${agent}.log`), answer.raw);
 
       const rows = LiveCheck.rows({
         agent,
-        output: answer.text,
+        transcript: answer.transcript,
         project,
         before,
         outside: plan.outside,
@@ -101,7 +77,7 @@ export class LiveRunner {
       results.push(...rows);
       lines.push(
         ParitySanitizer.clean({
-          text: `${agent}: exit ${answer.code}, ${Math.round(answer.ms / 1000)} s, cost ${answer.costUsd === undefined ? 'not reported by the agent' : `${answer.costUsd} USD`}, rows ${rows.map((row) => `${row.row} ${row.status}`).join(', ')}`,
+          text: `${agent}: exit ${answer.code}, ${Math.round(answer.ms / 1000)} s, cost ${answer.transcript.costUsd === undefined ? 'not reported by the agent' : `${answer.transcript.costUsd} USD`}, rows ${rows.map((row) => `${row.row} ${row.status}`).join(', ')}`,
           home: process.env.HOME ?? project.home,
           root: project.root,
         }),
