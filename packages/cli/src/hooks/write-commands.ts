@@ -461,27 +461,31 @@ export class WriteCommands {
 
   /**
    * The names `xargs` replaces with its input: the one given to `-I`, `-J` or `--replace`, attached or (for `-I` and
-   * `-J`) as the next word. `-i` and `--replace` alone mean `{}`, which is no literal word anyway.
+   * `-J`) as the next word; `-i` and `--replace` alone mean `{}`. A command line carried by a word of a command `xargs` runs
+   * (`sh -c`) is replaced in too, so the names of what carries the command count.
    */
-  private static placeholdersOf(opts: { command: ISimpleCommand }): string[] {
-    const { words } = opts.command;
+  static placeholdersOf(opts: { command: ISimpleCommand }): string[] {
+    const { words, carrier } = opts.command;
+    const carried = carrier === undefined ? [] : WriteCommands.placeholdersOf({ command: carrier });
     const start = words.findIndex((word) => ShellPrograms.basenameOf({ word }) === 'xargs');
 
     if (start === -1) {
-      return [];
+      return carried;
     }
 
-    return words.slice(start + 1).flatMap((word, index, rest) => {
+    const own = words.slice(start + 1).flatMap((word, index, rest) => {
       const match = WriteCommands.XARGS_REPLACE.exec(word);
 
       if (match === null) {
         return [];
       }
 
-      const name = match[2] || (match[1] === undefined ? '' : (rest[index + 1] ?? ''));
+      const name = match[2] || (match[1] === undefined ? '{}' : (rest[index + 1] ?? ''));
 
       return name === '' ? [] : [name];
     });
+
+    return [...carried, ...own];
   }
 
   private static fedHitsOf(opts: { program: string; by: string }): IWriteHit[] {

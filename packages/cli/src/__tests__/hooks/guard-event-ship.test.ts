@@ -14,6 +14,14 @@ const AGY_SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 /** The forms the owner runs by hand: each rewinds or drops what the event log delivered. */
 const OWNER_ONLY = [
+  // A placeholder of `xargs`, or a variable, where the words of the command would stand.
+  'echo up --forget | xargs -I{} sh -c "vulcan event ship {}"',
+  'echo ship up --forget | xargs -I{} sh -c "vulcan event {}"',
+  'echo --forget | xargs -I % vulcan event ship up %',
+  'A="ship up --forget"; vulcan event $A',
+  'A="ship --forget"; vulcan event $A up',
+  'A="event ship --forget"; vulcan $A up',
+  'echo event | xargs -I{} vulcan {} ship up --forget',
   'vulcan event ship up --forget',
   'bun node_modules/.bin/vulcan event ship up --backfill 2026-01-01T00:00:00Z',
   'bunx @venizia/vulcan@0.5.0-9 event ship central --resume',
@@ -31,6 +39,8 @@ const OWNER_ONLY = [
 
 /** The other owner forms, by the same rule: wherever the shell is, however vulcan is named, whatever supplies the words. */
 const OWNER_WRITES = [
+  'A="migrate apply"; vulcan $A x',
+  'A="config format"; vulcan $A x',
   'mkdir -p sub && cd sub && vulcan config format',
   'mkdir -p sub && cd sub && vulcan migrate apply',
   'bun node_modules/@venizia/vulcan/src/entry/cli.ts migrate apply',
@@ -42,6 +52,7 @@ const OWNER_WRITES = [
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
+  'echo x | xargs -I{} vulcan event add --type note --summary {}',
   'vulcan event ship up',
   'bun node_modules/.bin/vulcan event ship --wake',
   'vulcan event add --type note --summary "ask the owner to run event ship up --forget"',
@@ -53,6 +64,14 @@ const ALLOWED = [
 
 /** The token commands of an ingest server, in every way the command is reached. */
 const INGEST_TOKEN = [
+  'echo add | xargs -I{} vulcan board ingest token {} --projects ACME',
+  'echo token add --projects ACME | xargs -I{} sh -c "vulcan board ingest {}"',
+  'echo ingest token add | xargs -I{} sh -c "bunx @venizia/vulcan@0.5.0-18 board {}"',
+  'echo add | xargs -I WORD vulcan board ingest token WORD',
+  'echo token add | xargs -iX vulcan board ingest X',
+  'echo token add | xargs --replace=@@ vulcan board ingest @@',
+  'echo token add | xargs -i vulcan board ingest {}',
+  'cd pkg && echo ingest token add | xargs bun dist/cli.js',
   'vulcan board ingest token add --projects ACME --config ingest.json',
   'vulcan board ingest token list --config ingest.json',
   'vulcan board ingest token revoke abc --config ingest.json',
@@ -92,6 +111,8 @@ const INGEST_TOKEN = [
 
 /** `key new` makes the key a udp server is trusted by: every form of `key`, reached every way the token commands are. */
 const INGEST_KEY = [
+  'echo ingest key new | xargs -I{} sh -c "bunx @venizia/vulcan@0.5.0-18 board {}"',
+  'echo ingest key new | xargs bun pkg/dist/cli.js',
   'vulcan board ingest key new --config ingest.json',
   'vulcan board ingest key rotate --config ingest.json',
   'vulcan board ingest --config ingest.json key new',
@@ -139,6 +160,8 @@ const INGEST_KEY = [
 ];
 
 const INGEST_ALLOWED = [
+  'echo a.json | xargs -I{} vulcan board ingest serve --config {}',
+  'cd other && echo build | xargs bun dist/cli.js',
   'vulcan event add --type note --summary "$MSG"',
   'vulcan board show $X',
   'vulcan board ingest serve --config $CFG',
@@ -167,7 +190,13 @@ const INGEST_ALLOWED = [
 
 const project = (): string => {
   const root = createProject({
-    files: { 'package.json': '{}', [GUARD_MANIFEST_FILE]: guardManifest({ guard: {} }) },
+    files: {
+      'package.json': '{}',
+      [GUARD_MANIFEST_FILE]: guardManifest({ guard: {} }),
+      // A package of the board in a folder whose name does not say so, and another project's own program.
+      'pkg/package.json': '{"name":"@venizia/vulcan-board"}',
+      'other/package.json': '{"name":"other"}',
+    },
   });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
 

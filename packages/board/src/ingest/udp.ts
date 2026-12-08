@@ -238,7 +238,7 @@ export class IngestUdp {
     const refusal = this.refusalOf({
       tokenId: active.tokenId,
       origin: read.origin,
-      ...('part' in read.unit ? { bytes: read.unit.part.data.length } : {}),
+      ...('part' in read.unit ? { bytes: Buffer.byteLength(read.unit.part.data, 'base64') } : {}),
     });
 
     if (refusal !== undefined) {

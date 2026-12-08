@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /**
@@ -27,6 +31,11 @@ export class IngestOwnerCommands {
     ...IngestOwnerCommands.ACTIONS,
   ]);
 
+  private static readonly PACKAGES: ReadonlySet<string> = new Set([
+    '@venizia/vulcan',
+    '@venizia/vulcan-board',
+  ]);
+
   /** A program that is surely vulcan or the board: any project may have a `cli.js` of its own. */
   private static readonly OURS = /vulcan|(^|\/)board\//;
 
@@ -35,6 +44,8 @@ export class IngestOwnerCommands {
     name: string;
     args: string[];
     isFed: boolean;
+    /** The folder the command runs in. */
+    base: string;
   }): boolean {
     const { args, isFed } = opts;
     const isDirect = IngestOwnerCommands.isProgram({ word: opts.program });
@@ -46,7 +57,10 @@ export class IngestOwnerCommands {
     }
 
     const rest = args.slice(at + 1);
-    const isOurs = IngestOwnerCommands.OURS.test(isDirect ? opts.program : (args[at] ?? ''));
+    const named = isDirect ? opts.program : (args[at] ?? '');
+    const isOurs =
+      IngestOwnerCommands.OURS.test(named) ||
+      IngestOwnerCommands.isInOurPackage({ file: resolve(opts.base, named) });
     // The words that are no value of any flag, so they stand where a word of the command stands.
     const bare = rest.filter(
       (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
@@ -69,7 +83,8 @@ export class IngestOwnerCommands {
     const key = IngestOwnerCommands.after({ words: group, word: 'key' });
 
     if (token === undefined && key === undefined) {
-      return isFed && !group.includes('serve');
+      // Fed words stand after the last one, so after `ingest` unless it already has its word.
+      return isFed && words.includes('ingest') && !group.includes('serve');
     }
 
     const isToken = token?.some(
@@ -102,6 +117,28 @@ export class IngestOwnerCommands {
         (after === undefined || IngestOwnerCommands.CONTINUES.has(after))
       );
     });
+  }
+
+  /** Whether the nearest `package.json` with a name above `file` is that of vulcan or of the board. */
+  private static isInOurPackage(opts: { file: string }): boolean {
+    let folder = dirname(opts.file);
+
+    for (;;) {
+      const manifest: unknown = Fallback.of({
+        read: () => JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')),
+        orElse: undefined,
+      });
+
+      if (RecordValue.isRecord(manifest) && typeof manifest['name'] === 'string') {
+        return IngestOwnerCommands.PACKAGES.has(manifest['name']);
+      }
+
+      if (dirname(folder) === folder) {
+        return false;
+      }
+
+      folder = dirname(folder);
+    }
   }
 
   /** A flag whose value, if it takes one, is the next word. */
