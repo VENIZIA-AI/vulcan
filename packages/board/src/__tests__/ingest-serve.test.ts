@@ -202,7 +202,11 @@ describe('the first retention run', () => {
 
     await Bun.sleep(200);
     expect(run).toHaveBeenCalledTimes(1);
-    expect(fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).rejects.toThrow();
+
+    const [refused] = await Promise.allSettled([
+      fetch(`http://127.0.0.1:${port}/`, { method: 'POST' }),
+    ]);
+    expect(refused.status).toBe('rejected');
 
     held.resolve({ rows: 0, bytes: 0 });
     await starting;
@@ -229,7 +233,11 @@ describe('the first retention run', () => {
 
     const started = await starting;
     expect(started).toBeUndefined();
-    expect(fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).rejects.toThrow();
+
+    const [refused] = await Promise.allSettled([
+      fetch(`http://127.0.0.1:${port}/`, { method: 'POST' }),
+    ]);
+    expect(refused.status).toBe('rejected');
     run.mockRestore();
   });
 });

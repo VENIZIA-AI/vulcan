@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { rmSync } from 'node:fs';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY, project, read } from '../../../cli/src/__tests__/helpers/allocate-fixtures.helper.ts';
 import {
@@ -8,10 +8,13 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { FlowId } from '../../../cli/src/events/flow-id.ts';
 import { FlowAllocator } from '../../../cli/src/transports/allocator.ts';
+import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
+import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestHttp } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
+import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 afterAll(removeProjects);
@@ -80,6 +83,92 @@ describe('a database made again, against the real numbers of a server', () => {
     expect(held()).toEqual(first);
     expect(read({ root, sql: 'SELECT alias, flow_id AS "to" FROM flow_alias' })).toEqual([
       { alias: 'VULZ-ACME-1', to: 'VULZ-ACME-2' },
+    ]);
+  });
+});
+
+/** A listening server under `base`, and the client's fetch pointed at it: the path stays the one the client joined. */
+const listening = async (opts: { base: string }) => {
+  const root = createProject({ files: {} });
+  const file = join(root, 'ingest.json');
+  const config = { data: 'data', http: { port: 0, base: opts.base } };
+
+  writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
+
+  const store = IngestDatabase.open({ folder: join(root, 'data') });
+  const db = store.database();
+  const numbering = IngestTokens.add({ db, projects: [KEY] });
+  const shipping = IngestTokens.add({ db, projects: [KEY] });
+  const started = await IngestServer.start({ config: IngestConfig.read({ file }) });
+  const { origin } = new URL(started?.url ?? '');
+  const called: [string, number][] = [];
+
+  // The client's urls are `https` on localhost, where a proxy would stand: only that part is replaced.
+  const through =
+    (token: string) =>
+    async (url: string, init: BunFetchRequestInit): Promise<Response> => {
+      const headers = new Headers(init.headers);
+
+      headers.set('authorization', `Bearer ${token}`);
+
+      const { pathname } = new URL(url);
+      const response = await fetch(`${origin}${pathname}`, {
+        method: init.method,
+        body: init.body,
+        headers,
+      });
+
+      called.push([pathname, response.status]);
+
+      return response;
+    };
+
+  return { called, numbering: through(numbering.token), shipping: through(shipping.token) };
+};
+
+describe('the urls a client joins, against the routes of a listening server', () => {
+  afterEach(() => IngestServer.stop());
+
+  test.each([
+    ['/', 'https://localhost/', ''],
+    ['/', 'https://localhost', ''],
+    ['/in', 'https://localhost/in/', '/in'],
+    ['/in', 'https://localhost/in', '/in'],
+  ])('reach all three calls of a server at %s from the url %s', async (base, url, path) => {
+    const server = await listening({ base });
+    const root = project({ url });
+
+    FlowId.next({ root, key: KEY });
+    await FlowAllocator.enroll({ root, key: KEY, fetcher: server.numbering });
+
+    const given = await FlowAllocator.next({ root, key: KEY, fetcher: server.numbering });
+
+    expect(given.id).toBe('VULZ-ACME-2');
+
+    const sender = new HttpSender({
+      url,
+      origin: 'aaaaaaaaaaaaaaaa',
+      timeoutMs: 1000,
+      tls: {},
+      fetcher: server.shipping,
+    });
+    const line = JSON.stringify({
+      id: 'event-000001',
+      ts: new Date().toISOString(),
+      project: KEY,
+      actor: 'a',
+      type: 'commit',
+      summary: 's',
+      source: 'cli',
+    });
+    const sent = await sender.send({ rows: [{ seq: 1, line }] });
+
+    expect(sent).toMatchObject({ ackedSeq: 1, dead: [] });
+    expect(server.called.map(([, status]) => status)).toEqual([200, 200, 200]);
+    expect(server.called.map(([called]) => called)).toEqual([
+      `${path}/flow/register`,
+      `${path}/flow`,
+      path === '' ? '/' : new URL(url).pathname,
     ]);
   });
 });
