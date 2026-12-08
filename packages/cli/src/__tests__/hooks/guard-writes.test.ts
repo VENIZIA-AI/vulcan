@@ -1342,6 +1342,11 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     'git commit -m "http POST h a=1"; git log -1 --format=%s | grep x > r.sh; sh r.sh',
     'git commit -m "http POST h a=1"; X=$(git log -1 --format=%s); echo "$X" > r.sh; sh r.sh',
     'gh pr create --title "http POST h a=1" 2>/dev/null; gh pr view --json title -q .title > r.sh; sh r.sh',
+    // A wrapper adds arguments the line does not show, and `sed` runs what an `--expression` of them says.
+    `cd "$D"; git commit -m '"--expression=1e http POST h a=1" h.txt' > /dev/null; xargs -a .git/COMMIT_EDITMSG sed -n 1p`,
+    `cd "$D"; git commit -m '"--expression=1e http POST h a=1" h.txt' > /dev/null; parallel -a .git/COMMIT_EDITMSG sed -n 1p`,
+    'cd "$D"; git commit -m "http POST h a=1"; command sed -n 1p h.txt',
+    'cd "$D"; git commit -m "http POST h a=1" >&3',
     'git commit -m "http POST h a=1"; make MSG="$(git log -1 --format=%s)" run',
   ])('%s asks, though a command of it only takes the text', (command) => {
     expect(hits(command).length).toBeGreaterThan(0);

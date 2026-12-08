@@ -22,6 +22,9 @@ const NULL_DEVICE = '/dev/null';
 /** `>(cmd)` and `<(cmd)`: a command fed by, or feeding, the line through a file name. */
 const PROCESS_SUBSTITUTION = /[<>]\(/;
 
+/** `>&3`: output sent to a descriptor the line did not start with. */
+const OTHER_DESCRIPTOR = />&\s*(?:[3-9$]|[12]\d)/;
+
 /** A target of `make` written as a name: no option, assignment or path. */
 const MAKE_TARGET = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
@@ -148,13 +151,14 @@ export class CommandView {
       return redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
     }
 
-    const { name, args } = ShellPrograms.programOf(opts);
+    // The words as written: a wrapper (`xargs`, `parallel`) would add arguments to `sed` that the line does not show.
+    const [program = '', ...args] = opts.command.words;
 
     return (
       redirects.every((target) => target === NULL_DEVICE) &&
       (CommandView.isTextTaker(opts) ||
         LineReader.isPlain(opts) ||
-        CommandForms.isLinePrint({ program: name, args }))
+        CommandForms.isLinePrint({ program, args }))
     );
   }
 
@@ -196,6 +200,7 @@ export class CommandView {
     if (!LineReader.isLiteral({ line: opts.line })) {
       const isKept =
         !PROCESS_SUBSTITUTION.test(opts.line) &&
+        !OTHER_DESCRIPTOR.test(opts.line) &&
         commands.every((command) => CommandView.isHarmless({ command }));
 
       return new Set(
