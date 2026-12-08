@@ -9,7 +9,12 @@ interface IOpenEvent {
   seq: number;
   of: number;
   round: number;
-  parts: Map<number, Buffer>;
+  /** One buffer for all its parts, made when the first comes: a buffer for each would cost far more than its bytes. */
+  bytes: Buffer;
+  /** The parts that are there. */
+  parts: Set<number>;
+  /** The length of the last part, the one that may be short. */
+  tail: number;
   /** The batch of the last part, waiting for the others. */
   held: number | undefined;
   /** When the last part came. */
@@ -66,7 +71,7 @@ export class UdpReassembly {
       this.drop();
     }
 
-    this.open ??= { ...part, parts: new Map(), held: undefined, at: now };
+    this.open ??= UdpReassembly.opened({ part, now });
 
     const { open } = this;
 
@@ -78,23 +83,29 @@ export class UdpReassembly {
       return PartAnswers.LOST;
     }
 
-    const had = open.parts.get(part.index);
+    const had = open.parts.has(part.index);
 
-    if (part.of !== open.of || part.seq !== open.seq || (had !== undefined && !had.equals(bytes))) {
+    if (
+      part.of !== open.of ||
+      part.seq !== open.seq ||
+      (had && !UdpReassembly.isCopy({ open, part, bytes }))
+    ) {
       this.drop();
 
       return PartAnswers.LOST;
     }
 
-    if (had === undefined) {
-      open.parts.set(part.index, bytes);
+    if (!had) {
+      bytes.copy(open.bytes, (part.index - 1) * UdpConstants.PART_BYTES);
+      open.parts.add(part.index);
+      open.tail = part.index === open.of ? bytes.length : open.tail;
       open.at = now;
     }
 
     if (open.parts.size === open.of) {
-      this.line = Buffer.concat(
-        Array.from({ length: open.of }, (_, at) => open.parts.get(at + 1) ?? Buffer.alloc(0)),
-      ).toString('utf8');
+      const length = (open.of - 1) * UdpConstants.PART_BYTES + open.tail;
+
+      this.line = open.bytes.toString('utf8', 0, length);
       UdpReassembly.remember({ in: this.committed, key: UdpReassembly.keyOf(open) });
       this.released = open.held;
       this.completed = open;
@@ -156,6 +167,32 @@ export class UdpReassembly {
 
   get isOpen(): boolean {
     return this.open !== undefined;
+  }
+
+  private static opened(opts: { part: IUdpPart; now: number }): IOpenEvent {
+    const { id, project, seq, of, round } = opts.part;
+
+    return {
+      id,
+      project,
+      seq,
+      of,
+      round,
+      bytes: Buffer.alloc(of * UdpConstants.PART_BYTES),
+      parts: new Set(),
+      tail: 0,
+      held: undefined,
+      at: opts.now,
+    };
+  }
+
+  /** Whether `bytes` are those of a part already there. */
+  private static isCopy(opts: { open: IOpenEvent; part: IUdpPart; bytes: Buffer }): boolean {
+    const { open, part, bytes } = opts;
+    const at = (part.index - 1) * UdpConstants.PART_BYTES;
+    const length = part.index === open.of ? open.tail : UdpConstants.PART_BYTES;
+
+    return open.bytes.subarray(at, at + length).equals(bytes);
   }
 
   /** One project must not stand for another: an event is its project and its id. */

@@ -137,27 +137,24 @@ describe('a store that will not take a batch', () => {
   test.each([
     ['the last part completed it', [1, 2]],
     ['an earlier part completed it, the last one held', [2, 1]],
-  ])(
-    'says the refusal of a long event to every later part of that round, when %s',
-    (_, order) => {
-      const { store, asked } = refusing(409);
-      const ledger = new UdpBatchLedger({ store });
-      const send = (batch: number, index: number, round = 1, now = 0) =>
-        ledger.receive({ origin: ORIGIN, batch, unit: part(index, round), now });
-      const [first = 1, completing = 2] = order;
-      const refusal = { status: 409, base: 0, got: [], retryMs: 7 };
+  ])('says the refusal of a long event to every later part of that round, when %s', (_, order) => {
+    const { store, asked } = refusing(409);
+    const ledger = new UdpBatchLedger({ store });
+    const send = (batch: number, index: number, round = 1, now = 0) =>
+      ledger.receive({ origin: ORIGIN, batch, unit: part(index, round), now });
+    const [first = 1, completing = 2] = order;
+    const refusal = { status: 409, base: 0, got: [], retryMs: 7 };
 
-      send(first, first);
+    send(first, first);
 
-      expect(send(completing, completing)).toMatchObject(refusal);
-      expect(ledger.reassembly.line).toBeUndefined();
-      expect(send(completing, completing)).toMatchObject({ ...refusal, batch: completing });
-      expect(send(completing, completing, 1, 60_000)).toMatchObject(refusal);
-      expect(send(3, first)).toMatchObject({ ...refusal, batch: 3 });
-      expect(asked).toHaveLength(1);
-      expect(ledger.reassembly.isOpen).toBe(false);
-    },
-  );
+    expect(send(completing, completing)).toMatchObject(refusal);
+    expect(ledger.reassembly.line).toBeUndefined();
+    expect(send(completing, completing)).toMatchObject({ ...refusal, batch: completing });
+    expect(send(completing, completing, 1, 60_000)).toMatchObject(refusal);
+    expect(send(3, first)).toMatchObject({ ...refusal, batch: 3 });
+    expect(asked).toHaveLength(1);
+    expect(ledger.reassembly.isOpen).toBe(false);
+  });
 
   test('keeps nothing of a long event it refused: a later round is stored', () => {
     const { store, asked } = refusing(409);
@@ -173,6 +170,24 @@ describe('a store that will not take a batch', () => {
       rejected: [],
     });
     expect(asked).toHaveLength(2);
+  });
+});
+
+describe('a long event put together', () => {
+  test('is the bytes of its parts in their places, whatever order they come in', () => {
+    const line = Buffer.from(JSON.stringify({ ...NAMED, text: 'é€𝄞'.repeat(300) }));
+    const of = Math.ceil(line.length / 704);
+    const order = Array.from({ length: of }, (_, at) => of - at);
+    const reassembly = new UdpReassembly();
+
+    for (const index of order) {
+      const data = line.subarray((index - 1) * 704, index * 704).toString('base64');
+
+      reassembly.feed({ part: { seq: 7, ...NAMED, index, of, round: 1, data }, batch: index });
+    }
+
+    expect(of).toBeGreaterThan(2);
+    expect(reassembly.line).toBe(line.toString('utf8'));
   });
 });
 
