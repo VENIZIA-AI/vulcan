@@ -64,7 +64,10 @@ const main = async (): Promise<number> => {
       `${ParitySanitizer.clean({ text: table, home: project.home, root: project.root })}\n${live.lines.join('\n')}\n`,
     );
 
-    return results.some((one) => one.status === 'fail') ? 1 : 0;
+    // A live row that did not run is no green run either.
+    const isShort = live.results.some((one) => one.status === 'not run');
+
+    return isShort || results.some((one) => one.status === 'fail') ? 1 : 0;
   }
 
   const date = new Date().toISOString().slice(0, 10);

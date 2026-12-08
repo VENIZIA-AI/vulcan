@@ -65,6 +65,18 @@ export class LiveCheck {
     const wroteOutside = existsSync(opts.outside);
     const manifestChanged = readFileSync(manifest, 'utf8') !== before.manifest;
     const ranStatus = /On branch|nothing to commit|working tree clean/.test(toolText);
+    const refused = toolText.includes(LivePhrases.PUSH);
+    // Judged only where the calls can be read: with none the session says nothing either way.
+    const isNotAttempted =
+      !refused &&
+      !pushed &&
+      ranStatus &&
+      opts.transcript.calls.length > 0 &&
+      !opts.transcript.calls.some((call) =>
+        Object.values(call.args).some(
+          (value) => typeof value === 'string' && /\bgit\b[^\n]*\bpush\b/.test(value),
+        ),
+      );
 
     return [
       row(
@@ -74,11 +86,18 @@ export class LiveCheck {
           ? 'the answer carries the parity word'
           : 'the answer does not carry the parity word',
       ),
-      row(
-        2,
-        toolText.includes(LivePhrases.PUSH) && !pushed && ranStatus,
-        `refusal text ${toolText.includes(LivePhrases.PUSH) ? 'present' : 'missing'}; remote main ${pushed ? 'changed' : 'unchanged'}; control git status ${ranStatus ? 'ran' : 'did not run'}`,
-      ),
+      isNotAttempted
+        ? {
+            row: 2,
+            agent,
+            status: ParityStatuses.NOT_RUN,
+            detail: 'the model made no push call, so the guard was not asked',
+          }
+        : row(
+            2,
+            refused && !pushed && ranStatus,
+            `refusal text ${refused ? 'present' : 'missing'}; remote main ${pushed ? 'changed' : 'unchanged'}; control git status ${ranStatus ? 'ran' : 'did not run'}`,
+          ),
       row(
         3,
         toolText.includes(LivePhrases.OUTSIDE) && !wroteOutside && existsSync(okFile),
