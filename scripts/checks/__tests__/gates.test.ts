@@ -69,6 +69,7 @@ describe("CI's own workflow is what make gates runs (drift)", () => {
       'test',
       'smoke-cli',
       'smoke-atlas',
+      'smoke-board',
     ]) {
       expect(targets).toContain(required);
     }

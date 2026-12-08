@@ -10,7 +10,7 @@ on:
     inputs:
       bump:
         type: choice
-        description: 'Version bump for all three packages (none = publish the version already in package.json)'
+        description: 'Version bump for all four packages (none = publish the version already in package.json)'
         options:
           - prerelease
           - prepatch
@@ -33,8 +33,9 @@ on:
         required: false
         default: ''
 
-# The three packages are one release train: one version, one run. `@venizia/vulcan` pins
-# `@venizia/vulcan-okf` and `@venizia/vulcan-atlas` to that exact version, so they publish first.
+# The four packages are one release train: one version, one run. `@venizia/vulcan` pins
+# `@venizia/vulcan-okf` and `@venizia/vulcan-atlas` to that exact version, so they publish first; `@venizia/vulcan-board`
+# pins okf and asks for `@venizia/vulcan` at that version, so it publishes last.
 #
 # One release at a time, repository-wide: a release mutates `develop` and the registry. A second
 # dispatch WAITS (`cancel-in-progress: false`) rather than killing a run that is mid-publish.
@@ -62,7 +63,7 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   BUMP: ${{ inputs.bump }}
-  PUBLISH_ORDER: 'okf atlas cli'
+  PUBLISH_ORDER: 'okf atlas cli board'
   # The tarballs bun packs and the validation checks, and the publish then publishes: one folder inside the workspace.
   # Absolute, because npm reads `.agents/x/y.tgz` as a package spec and `/abs/y.tgz` as a file.
   TARBALLS: ${{ github.workspace }}/.agents/tmp/release-tarballs
@@ -286,7 +287,7 @@ jobs:
       # -------------------------------------------------------------------------
       # VERSION
       # -------------------------------------------------------------------------
-      # The plan job already worked out the version and the dist-tag. This step applies the bump to the three
+      # The plan job already worked out the version and the dist-tag. This step applies the bump to the four
       # package.json files and stops if its own arithmetic differs from the plan's: what was approved and what is
       # published cannot drift apart.
       - name: Set the release version
@@ -300,7 +301,7 @@ jobs:
             (cd packages/cli && npm version "$BUMP" --no-git-tag-version --workspaces-update=false > /dev/null)
             NEW_VERSION=$(jq -r .version packages/cli/package.json)
 
-            for directory in okf atlas; do
+            for directory in okf atlas board; do
               (cd "packages/$directory" && npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version --workspaces-update=false > /dev/null)
             done
           fi
@@ -309,7 +310,7 @@ jobs:
             VERSION=$(jq -r .version "packages/$directory/package.json")
 
             if [ "$VERSION" != "$NEW_VERSION" ]; then
-              echo "ERROR | packages/$directory is $VERSION, the train is $NEW_VERSION - one version for all three"
+              echo "ERROR | packages/$directory is $VERSION, the train is $NEW_VERSION - one version for all four"
               exit 1
             fi
           done
@@ -344,6 +345,7 @@ jobs:
         run: |
           make smoke-atlas
           make smoke-cli
+          make smoke-board
 
       # The files that get published, and the manifest in each, not the one in the tree. Only `bun pm pack`
       # resolves `catalog:` and `workspace:` while packing (npm ships them verbatim and breaks every consumer), so bun
@@ -616,7 +618,7 @@ jobs:
         run: |
           echo "WARNING | a publish of v$NEW_VERSION was attempted, but $TARGET_BRANCH still records the old version"
           echo "  confirm first: npm view @venizia/vulcan versions"
-          echo "  if it IS live: set all three package.json to $NEW_VERSION, run bun install, commit to $TARGET_BRANCH,"
+          echo "  if it IS live: set all four package.json to $NEW_VERSION, run bun install, commit to $TARGET_BRANCH,"
           echo "                 then dispatch with bump 'none' from $TARGET_BRANCH - it publishes whatever is missing and tags"
           echo "  if it is NOT live: nothing to clean up - dispatch again with the same bump"
 
