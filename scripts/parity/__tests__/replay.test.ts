@@ -24,9 +24,9 @@ describe('the replay runs the recorded payloads through the hooks sync installed
     const cell = (row: number, agent: string): string =>
       ParityTable.cell({ row: ParityRows.LIST[row - 1] ?? ParityRows.LIST[0]!, agent, results });
 
-    // The two rows only a model can answer, and the one omp cannot answer: never green by default.
+    // The rows only a model can answer are never green by default; omp has no board line, so row 11 does not apply to it.
     expect(cell(1, ParityAgents.CLAUDE)).toBe('not run');
-    expect(cell(11, ParityAgents.OMP)).toBe('not run');
+    expect(cell(11, ParityAgents.OMP)).toBe('-');
     expect(cell(2, ParityAgents.ANTIGRAVITY)).toBe('pass');
     expect(ParityTable.isGreen({ results })).toBe(false);
   });
