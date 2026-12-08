@@ -211,6 +211,27 @@ describe('vulcan project doctor and the size of the event database', () => {
     expect(found[0].message).not.toContain('-wal');
   });
 
+  test('rows retention never removes are named when they alone are over maxSize', async () => {
+    const root = project("{ hooks: { use: true }, maxSize: '100KB' }");
+
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 100 }, (_, index) => ({
+        ts: Date.now(),
+        type: 'flow',
+        flowId: `F-${index}`,
+        state: 'done',
+        pad: 3000,
+      })),
+    });
+
+    const found = await warnings(root);
+
+    expect(found).toHaveLength(1);
+    expect(found[0].message).toContain('retention never removes');
+    expect(found[0].message).toContain('raise maxSize');
+  });
+
   const unusable: { name: string; make: (root: string) => void }[] = [
     { name: 'a file that is not SQLite', make: (root) => EventRows.damage({ root }) },
     { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },

@@ -149,7 +149,7 @@ describe('EventRetention.plan: each limit on its own', () => {
 describe('EventRetention.plan: what never goes', () => {
   const OLD = { ts: ago(100) };
 
-  test('a flow-alias row, the newest queue row and the newest flow row of an open flow stay; everything else old goes', () => {
+  test('a flow-alias row, the newest queue row, and of an open flow the row that states it and its newest row stay', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
@@ -164,10 +164,10 @@ describe('EventRetention.plan: what never goes', () => {
       ],
     });
 
-    expect(planned({ root })).toEqual([ids[0], ids[2], ids[4], ids[5]]);
+    expect(planned({ root })).toEqual([ids[0], ids[2], ids[4]]);
   });
 
-  test('the rows of a flow that is done or dropped go, a state carried over to a later row without one included', () => {
+  test('of a flow that is done or dropped only the row that closed it stays, whatever came after', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
@@ -180,7 +180,35 @@ describe('EventRetention.plan: what never goes', () => {
       ],
     });
 
-    expect(planned({ root })).toEqual(ids.slice(0, 4));
+    expect(planned({ root })).toEqual([ids[0], ids[2]]);
+  });
+
+  test('a row stored late that states something older takes nothing from the row that closed the flow', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(90), type: 'flow', flowId: 'F-1', state: 'done' },
+        { ts: ago(100), type: 'flow', flowId: 'F-1', state: 'doing' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[1]]);
+  });
+
+  test('a temporary id and the number it got are one flow', () => {
+    const root = createProject({ files: {} });
+    const temp = 'VULZ-ACME-TABCDEFGH';
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(100), type: 'flow', flowId: temp, state: 'doing' },
+        { ts: ago(100), type: 'flow-alias', flowId: temp, ref: 'VULZ-ACME-5' },
+        { ts: ago(99), type: 'flow', flowId: 'VULZ-ACME-5', state: 'done' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[0]]);
   });
 
   test('they stay under the size limit too, and the rows around them go', () => {
@@ -326,18 +354,19 @@ describe('EventRetention.run: the cap marker', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), type: 'flow-alias', pad: 3000 })),
+      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), pad: 3000 })),
     });
 
     return { root, live: EventRetention.plan({ root, limits: LIMITS, now: NOW }).liveBytes };
   };
 
-  test('set when the file holds more than twice maxBytes, and it stays while the rows cannot go', () => {
-    const { root, live } = crowded();
-    const limits = { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 };
+  test('set when the file holds more than twice maxBytes, and it stays while the file is still over', () => {
+    const { root } = crowded();
+    // Less than an empty database holds, so no run gets under it.
+    const limits = { maxBytes: 1, maxAgeDays: 30 };
 
     expect(EventRetention.plan({ root, limits, now: NOW }).isCapped).toBe(true);
-    expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    EventRetention.run({ root, limits, now: NOW });
     expect(capMarker({ root })).toBe(String(NOW));
   });
 
@@ -352,19 +381,61 @@ describe('EventRetention.run: the cap marker', () => {
   });
 
   test('cleared when the file holds less than maxBytes again', () => {
-    const { root, live } = crowded();
+    const { root } = crowded();
 
-    EventRetention.run({
-      root,
-      limits: { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 },
-      now: NOW,
-    });
+    EventRetention.run({ root, limits: { maxBytes: 1, maxAgeDays: 30 }, now: NOW });
 
     expect(capMarker({ root })).toBeDefined();
 
     EventRetention.run({ root, limits: LIMITS, now: NOW + 1 });
 
     expect(capMarker({ root })).toBeUndefined();
+  });
+
+  test('rows that stay whatever the limits do not count against them: nothing unsent is lost for them', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: [
+        ...Array.from({ length: 200 }, (_, index) => ({
+          ts: ago(100),
+          type: 'flow',
+          flowId: `F-${index}`,
+          state: 'done',
+          pad: 3000,
+        })),
+        { ts: ago(1) },
+        { ts: ago(1) },
+      ],
+    });
+    EventRows.acknowledge({ root, seq: 0 });
+
+    const live = EventRetention.liveBytes({ root });
+    // Far under what the closed flows hold alone, far over what the rest does.
+    const limits = { maxBytes: Math.floor(live / 4), maxAgeDays: 30 };
+    const plan = EventRetention.plan({ root, limits, now: NOW });
+
+    expect([plan.isCapped, plan.seqs, plan.lost]).toEqual([false, [], []]);
+    expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    expect(capMarker({ root })).toBeUndefined();
+    expect(EventRetention.keptBytes({ root })).toBeGreaterThan(limits.maxBytes);
+  });
+
+  test.each([
+    ['a state the reader does not know', 'bogus'],
+    ['no state', ''],
+  ])('a later line with %s takes nothing from the row that closed the flow', (_name, state) => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(100), type: 'flow', flowId: 'F-1', state: 'done' },
+        { ts: ago(99), type: 'flow', flowId: 'F-1', state },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[1]]);
   });
 });
 

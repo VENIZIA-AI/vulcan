@@ -14,6 +14,8 @@ export interface ISeedRow {
   type?: string;
   ts: number;
   flowId?: string;
+  /** The new id a `flow-alias` row gives `flowId`. */
+  ref?: string;
   state?: string;
   queue?: string[];
   pad?: number;
@@ -75,6 +77,7 @@ export class EventRows {
             type: row.type ?? 'commit',
             summary: 'x',
             ...(row.flowId === undefined ? {} : { flowId: row.flowId }),
+            ...(row.ref === undefined ? {} : { ref: row.ref, source: 'cli' }),
             ...(row.state === undefined ? {} : { said: { state: row.state, by: 'a', at } }),
             ...(row.queue === undefined ? {} : { queue: row.queue }),
             ...(row.pad === undefined ? {} : { context: 'x'.repeat(row.pad) }),

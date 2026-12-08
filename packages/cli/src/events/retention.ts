@@ -4,9 +4,8 @@ import {
   EventSources,
   EventStoreConstants,
   EventTypes,
-  FlowStates,
 } from './common/index.ts';
-import type { IEventLimits, IEventSettings } from './common/index.ts';
+import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventStore } from './store.ts';
@@ -15,7 +14,7 @@ import { EventLog } from './log.ts';
 import { ActiveTransports } from '../transports/active.ts';
 import type { ITransportSet } from '../transports/active.ts';
 import { TransportCursors } from '../transports/cursors.ts';
-import type { IRetentionRow } from './store.ts';
+import { RetentionKeeps } from './retention-keeps.ts';
 
 /** What a retention run would remove, or removed. */
 export interface IRetentionPlan {
@@ -31,6 +30,13 @@ export interface IRetentionPlan {
   isCapped: boolean;
   /** Of `seqs`, the ones past what an active transport has acknowledged: only the hard cap removes these. */
   lost: number[];
+}
+
+/** The rows that stay whatever the limits, with their payload bytes and those of every row. */
+interface IStaying {
+  seqs: Set<number>;
+  bytes: number;
+  total: number;
 }
 
 /** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
@@ -76,25 +82,44 @@ export class EventRetention {
   }
 
   /**
-   * What goes from the database of `root`. First every row older than `maxAgeDays`; then, while what the file holds is
-   * over `maxBytes`, the oldest rows. Never in the list: a `flow-alias` row, the newest `queue` row and the newest `flow`
-   * row of each flow that is not done or dropped. Read-only; a project with no database has nothing to remove.
+   * Of what the file holds, the part of the rows no retention removes: no size limit counts it, or the limits would be passed
+   * for good by what cannot go. 0 with no database or one that cannot be used.
+   */
+  static keptBytes(opts: { root: string }): number {
+    using store = EventRetention.openRead(opts);
+
+    if (store === undefined) {
+      return 0;
+    }
+
+    const rows = store.retentionRows();
+    const staying = EventRetention.stayingOf({ db: store.database(), rows });
+
+    return EventRetention.shareOf({ staying, live: store.liveBytes() });
+  }
+
+  /**
+   * What goes from the database of `root`. First every row older than `maxAgeDays`; then, while what the file holds,
+   * without the rows that stay, is over `maxBytes`, the oldest rows. Never in the list: what `RetentionKeeps` keeps. Read-only;
+   * a project with no database has nothing to remove.
    */
   static plan(opts: { root: string; limits: IEventLimits; now: number }): IRetentionPlan {
     using store = EventRetention.openRead(opts);
 
-    return store === undefined
-      ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] }
-      : EventRetention.choose({
-          rows: store.retentionRows(),
-          live: store.liveBytes(),
-          bound: EventRetention.boundFor({
-            store,
-            set: ActiveTransports.read({ root: opts.root }),
-          }),
-          isCrossing: store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY }) !== undefined,
-          ...opts,
-        });
+    if (store === undefined) {
+      return { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] };
+    }
+
+    const rows = store.retentionRows();
+
+    return EventRetention.choose({
+      rows,
+      staying: EventRetention.stayingOf({ db: store.database(), rows }),
+      live: store.liveBytes(),
+      bound: EventRetention.boundFor({ store, set: ActiveTransports.read({ root: opts.root }) }),
+      isCrossing: store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY }) !== undefined,
+      ...opts,
+    });
   }
 
   /**
@@ -133,8 +158,10 @@ export class EventRetention {
     const cap = EventStoreConstants.RETENTION_CAP_KEY;
     const crossing = store.metaRead({ key: cap });
     const rows = store.retentionRows();
+    const staying = EventRetention.stayingOf({ db, rows });
     const plan = EventRetention.choose({
       rows,
+      staying,
       live: store.liveBytes(),
       bound: EventRetention.boundFor({ store, set }),
       isCrossing: crossing !== undefined,
@@ -192,7 +219,13 @@ export class EventRetention {
       });
     }
 
-    if (store.liveBytes() <= opts.limits.maxBytes && store.metaRead({ key: cap }) !== undefined) {
+    const left = store.liveBytes();
+    const stays = EventRetention.shareOf({
+      staying: { ...staying, total: staying.total - bytes },
+      live: left,
+    });
+
+    if (left - stays <= opts.limits.maxBytes && store.metaRead({ key: cap }) !== undefined) {
       store.metaWrite({ key: cap, value: undefined });
     }
 
@@ -261,8 +294,34 @@ export class EventRetention {
     });
   }
 
+  private static stayingOf(opts: { db: Database; rows: IKeepRow[] }): IStaying {
+    const keeps = new RetentionKeeps({ db: opts.db });
+    let total = 0;
+
+    for (const row of opts.rows) {
+      keeps.see(row);
+      total += row.bytes;
+    }
+
+    const kept = keeps.rows();
+
+    return {
+      seqs: new Set(kept.map((row) => row.seq)),
+      bytes: kept.reduce((sum, row) => sum + row.bytes, 0),
+      total,
+    };
+  }
+
+  /** The part of `live` the staying rows hold: a row weighs more in the file than its line, the indexes hold it too. */
+  private static shareOf(opts: { staying: IStaying; live: number }): number {
+    const { bytes, total } = opts.staying;
+
+    return total === 0 ? 0 : Math.floor((opts.live * bytes) / total);
+  }
+
   private static choose(opts: {
-    rows: IRetentionRow[];
+    rows: IKeepRow[];
+    staying: IStaying;
     live: number;
     /** The lowest position every active transport has acknowledged: no row past it goes. */
     bound?: number | undefined;
@@ -271,21 +330,22 @@ export class EventRetention {
     limits: IEventLimits;
     now: number;
   }): IRetentionPlan {
-    const { rows, limits } = opts;
-    const kept = EventRetention.exempt({ rows });
+    const { rows, staying, limits } = opts;
+    // What cannot go counts against no limit: only the rest can be brought under one.
+    const loose = opts.live - EventRetention.shareOf({ staying, live: opts.live });
     const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
     const seqs: number[] = [];
     const lost: number[] = [];
     const isCapped =
-      opts.live > 2 * limits.maxBytes || (opts.isCrossing === true && opts.live > limits.maxBytes);
+      loose > 2 * limits.maxBytes || (opts.isCrossing === true && loose > limits.maxBytes);
     // `live` counts pages in use, indexes included, while a row subtracts only its payload: a size cut may remove a little more than
     // needed to get under the limit, never less.
-    let live = opts.live;
+    let live = loose;
     let bytes = 0;
     let reason = '';
 
     for (const row of rows) {
-      if (kept.has(row.seq)) {
+      if (staying.seqs.has(row.seq)) {
         continue;
       }
 
@@ -325,38 +385,6 @@ export class EventRetention {
       isCapped,
       lost,
     };
-  }
-
-  private static exempt(opts: { rows: IRetentionRow[] }): Set<number> {
-    const kept = new Set<number>();
-    const newest = new Map<string, number>();
-    const state = new Map<string, string | null>();
-    let queue: number | undefined;
-
-    for (const row of opts.rows) {
-      if (row.type === EventTypes.ALIAS) {
-        kept.add(row.seq);
-      } else if (row.type === EventTypes.QUEUE) {
-        queue = row.seq;
-      } else if (row.type === EventTypes.FLOW && row.flowId !== null) {
-        newest.set(row.flowId, row.seq);
-        state.set(row.flowId, row.state ?? state.get(row.flowId) ?? null);
-      }
-    }
-
-    if (queue !== undefined) {
-      kept.add(queue);
-    }
-
-    for (const [flowId, seq] of newest) {
-      const stated = state.get(flowId);
-
-      if (stated !== FlowStates.DONE && stated !== FlowStates.DROPPED) {
-        kept.add(seq);
-      }
-    }
-
-    return kept;
   }
 
   private static chunks(opts: { seqs: number[]; sizes: Map<number, number> }): number[][] {

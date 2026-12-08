@@ -1,11 +1,10 @@
 import type { Database } from 'bun:sqlite';
-import { JsonValue } from '../common/index.ts';
-import { RecordValue } from '../common/record.ts';
+import { JsonValue } from '../common/json.ts';
 import { AliasStore } from './alias-store.ts';
 import { EventTypes, FlowStates } from './common/index.ts';
 import type { IKeepRow, IKeptRow } from './common/index.ts';
 import { FlowAliases } from './flow-aliases.ts';
-import { StatedLines } from './fold/stated-lines.ts';
+import { EventLog } from './log.ts';
 
 /** A row with where it stands among the rows of one flow or queue: by the time its line says, then its id. */
 interface IPlaced extends IKeptRow {
@@ -52,20 +51,20 @@ export class RetentionKeeps {
         flow.newest = placed;
       }
 
-      // A statement is what the board's reader takes for one: any other `said` is not there.
-      const said = row.said === null ? undefined : JsonValue.parse({ text: row.said });
-      const at = StatedLines.heldAt({ said });
+      // A statement is what the log reader takes for one: any other `said` is not there.
+      const said = EventLog.saidOf({
+        value: row.said === null ? undefined : JsonValue.parse({ text: row.said }),
+      });
 
       if (
-        at !== undefined &&
+        said !== undefined &&
         (stated === undefined ||
-          at > stated.at ||
-          (at === stated.at && placed.order >= stated.order))
+          said.at > stated.at ||
+          (said.at === stated.at && placed.order >= stated.order))
       ) {
-        const state = RecordValue.isRecord(said) ? said.state : undefined;
-        const isClosed = state === FlowStates.DONE || state === FlowStates.DROPPED;
+        const isClosed = said.state === FlowStates.DONE || said.state === FlowStates.DROPPED;
 
-        flow.stated = { ...placed, at, isClosed };
+        flow.stated = { ...placed, at: said.at, isClosed };
       }
 
       this.flows.set(key, flow);

@@ -40,7 +40,8 @@ const COLUMNS = 'seq, length(CAST(line AS BLOB)) AS bytes, project, received_ms 
  */
 export class IngestRetention {
   /**
-   * First every row received more than `maxAgeDays` ago. Then, while the file holds more than `maxBytes`, the oldest row of
+   * First every row received more than `maxAgeDays` ago. Then, while the file holds more than `maxBytes` besides what stays
+   * whatever the limits, the oldest row of
    * the project that holds the most, so the flood of one project does not remove the history of a smaller one.
    */
   static async run(opts: {
@@ -69,11 +70,16 @@ export class IngestRetention {
     await IngestRetention.byAge({ taken, plan, cutoff });
 
     let removed = -1;
+    let live = liveBytes();
+    let stays = IngestRetention.shareOf({ plan, live });
 
-    // A row costs more than its line: the indexes hold it too. Each pass takes what that estimate says and measures again.
-    while (liveBytes() > maxBytes && removed !== taken.rows) {
+    // What cannot go counts against no limit, or every run would empty the rest. A row costs more than its line: the
+    // indexes hold it too, so each pass takes what that estimate says and measures again.
+    while (live - stays > maxBytes && removed !== taken.rows) {
       removed = taken.rows;
-      await IngestRetention.bySize({ taken, plan, live: liveBytes(), maxBytes });
+      await IngestRetention.bySize({ taken, plan, live, maxBytes: maxBytes + stays });
+      live = liveBytes();
+      stays = IngestRetention.shareOf({ plan, live });
     }
 
     if (taken.rows > 0) {
@@ -88,7 +94,7 @@ export class IngestRetention {
     const { db } = opts;
     const last = db.query<{ last: number | null }, []>('SELECT max(seq) AS last FROM event').get();
     const range = db.query<IKeepRow, [number, number]>(
-      "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, line -> '$.said' AS said FROM event WHERE seq > ? AND seq <= ? ORDER BY seq",
+      "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, CASE WHEN type = 'flow' THEN line -> '$.said' END AS said FROM event WHERE seq > ? AND seq <= ? ORDER BY seq",
     );
     const keeps = new RetentionKeeps({ db });
     const plan: IPlan = {
@@ -139,6 +145,20 @@ export class IngestRetention {
       IngestRetention.flush({ taken });
       await Bun.sleep(0);
     }
+  }
+
+  /** The part of `live` the rows that stay hold. */
+  private static shareOf(opts: { plan: IPlan; live: number }): number {
+    const { plan } = opts;
+    let total = 0;
+    let loose = 0;
+
+    for (const [project, bytes] of plan.bytes) {
+      total += bytes;
+      loose += plan.removable.get(project) ?? 0;
+    }
+
+    return total === 0 ? 0 : (opts.live * (total - loose)) / total;
   }
 
   /**
