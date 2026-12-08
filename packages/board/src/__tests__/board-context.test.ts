@@ -1,11 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
-import { BoardPage } from '../page/page.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { line } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+/** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
+const BROWSER_MS = 30_000;
 
 afterAll(() => BrowserPage.close());
 
@@ -170,7 +172,7 @@ interface IRow {
 }
 
 interface IResult {
-  pending: string[];
+  pending: string;
   hostile: {
     context: string | null;
     now: string | null;
@@ -181,21 +183,31 @@ interface IResult {
   rows: Record<string, IRow>;
   one: IPane;
   two: IPane;
-  vi: { one: IPane; rows: Record<string, IRow> };
+  vi: { one: IPane; rows: Record<string, IRow>; lang: string; listText: string };
   errors: string[];
 }
 
 const EXPRESSION = `(async () => {
   localStorage.clear();
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
+  ${BoardTestPage.READY}
   const out = { errors: window.__errs };
   const text = (selector) => (document.querySelector(selector) ? document.querySelector(selector).textContent : null);
+  const tabs = () => [...document.querySelectorAll('#work [role=tab]')];
+  const open = async (id) => {
+    for (const tab of tabs()) {
+      const button = document.querySelector('#list tr.row[data-id="' + id + '"] .rowbtn');
+      if (button) { button.click(); ${BoardTestPage.SETTLE} return; }
+      tab.click();
+      ${BoardTestPage.SETTLE}
+    }
+    document.querySelector('#list tr.row[data-id="' + id + '"] .rowbtn').click();
+    ${BoardTestPage.SETTLE}
+  };
   const pane = async (id) => {
-    document.querySelector('.row[data-id="' + id + '"]').click();
-    await wait();
+    await open(id);
     const result = {
-      heading: document.querySelector('#dBody h2').firstChild.textContent,
-      context: text('#dBody .d-sec p'),
+      heading: text('#dBody h2'),
+      context: text('#dBody .d-what p'),
       meta: text('#dBody .d-meta'),
       state: text('#dBody .d-state b'),
       said: text('#dBody .d-state small'),
@@ -205,76 +217,75 @@ const EXPRESSION = `(async () => {
       text: document.getElementById('dBody').textContent,
       overflow: document.documentElement.scrollWidth > window.innerWidth,
     };
-    document.querySelector('.d-all').click();
-    await wait();
+    document.querySelector('#dBody .d-all').click();
+    ${BoardTestPage.SETTLE}
     result.allText = document.getElementById('dBody').textContent;
-    document.querySelector('.d-all').click();
-    await wait();
+    document.querySelector('#dBody .d-all').click();
+    ${BoardTestPage.SETTLE}
     return result;
   };
-  const rowsOf = () => {
+  const rowsOf = async () => {
     const rows = {};
-    for (const row of document.querySelectorAll('.row')) {
-      rows[row.dataset.id] = {
-        title: row.querySelector('.c-title').firstChild.textContent,
-        badge: row.querySelector('.b-step') ? row.querySelector('.b-step').textContent : null,
-        now: row.querySelector('.c-now') ? row.querySelector('.c-now').textContent : null,
-      };
+    for (const tab of tabs()) {
+      tab.click();
+      ${BoardTestPage.SETTLE}
+      for (const row of document.querySelectorAll('#list tr.row')) {
+        rows[row.dataset.id] = {
+          title: row.querySelector('.c-title').textContent,
+          badge: row.querySelector('td.sp2 .f') ? row.querySelector('td.sp2 .f').textContent : null,
+          now: row.querySelector('.c-now') ? row.querySelector('.c-now').textContent : null,
+        };
+      }
     }
     return rows;
   };
-  document.querySelectorAll('.c-gh[aria-expanded="false"]').forEach((button) => button.click());
-  await wait();
-  if (document.documentElement.lang !== 'en') { document.getElementById('bLang').click(); await wait(); }
-  out.rows = rowsOf();
+  if (document.documentElement.lang !== 'en') { document.getElementById('bLang').click(); ${BoardTestPage.SETTLE} }
+  out.rows = await rowsOf();
   out.one = await pane('F-1');
   out.two = await pane('F-2');
-  document.querySelector('.row[data-id="F-5"]').click();
-  await wait();
+  await open('F-5');
   out.hostile = {
-    context: text('#dBody .d-sec p'),
-    now: text('.row[data-id="F-5"] .c-now'),
-    images: document.querySelectorAll('#dBody img, #groups img').length,
+    context: text('#dBody .d-what p'),
+    now: text('#list tr.row[data-id="F-5"] .c-now'),
+    images: document.querySelectorAll('#dBody img, #list img').length,
     bold: document.querySelectorAll('#pwn').length,
     ran: window.__pwn !== undefined,
   };
-  document.querySelector('#dock [data-agent="agent-a-1"]').click();
-  await wait();
-  const section = [...document.querySelectorAll('#dBody .d-sec')].find((one) => /not replied/.test(one.querySelector('h3').textContent));
-  out.pending = [...section.querySelectorAll('li')].map((li) => li.textContent);
-  document.querySelector('#dock [data-agent="agent-a-1"]').click();
-  await wait();
+  out.pending = text('#dock .arow[data-agent="agent-a-1"] .x2');
   document.getElementById('bLang').click();
-  await wait();
-  out.vi = { one: await pane('F-1'), rows: rowsOf() };
+  ${BoardTestPage.SETTLE}
+  out.vi = { one: await pane('F-1'), rows: await rowsOf(), lang: document.documentElement.lang, listText: document.getElementById('list').textContent };
   document.getElementById('bLang').click();
-  await wait();
+  ${BoardTestPage.SETTLE}
   return JSON.stringify(out);
 })()`;
 
 describe.skipIf(!hasBrowser)(
-  'the detail of a flow in the three panes: what it is, how far, how it went',
+  'the detail of a flow in the panel: what it is, how far, how it went',
   () => {
-    const html = BoardPage.render({ data: data() }).replace(
+    // The browser keeps what earlier pages stored: it is cleared before the page starts.
+    const html = BoardTestPage.html({ data: data() }).replace(
       '<script type="application/json"',
-      '<script>window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"',
+      '<script>localStorage.clear()</script><script type="application/json"',
     );
 
-    const run = async (opts: { dark: boolean; width: number }): Promise<IResult> => {
+    const run = async (opts: { dark: boolean }): Promise<IResult> => {
       const raw = await BrowserPage.measure<string>({
         html,
-        width: opts.width,
+        width: 1440,
         dark: opts.dark,
         expression: EXPRESSION,
       });
+      const result: IResult = JSON.parse(raw);
 
-      return JSON.parse(raw) as IResult;
+      return result;
     };
 
-    for (const width of [1440, 390]) {
-      for (const dark of [false, true]) {
-        test(`${width}px, ${dark ? 'dark' : 'light'}: the title, the state, what it is, and nothing sticks out`, async () => {
-          const { one, errors } = await run({ dark, width });
+    for (const dark of [false, true]) {
+      test(
+        `${dark ? 'dark' : 'light'}: the title, the state, what it is, and nothing sticks out`,
+        async () => {
+          const { one, errors } = await run({ dark });
 
           expect(errors).toEqual([]);
           expect(one.heading).toBe('Show the context of a flow');
@@ -282,91 +293,117 @@ describe.skipIf(!hasBrowser)(
           expect(one.meta).toContain('F-1');
           expect(one.state).toBe('Doing');
           expect(one.said).toBe('guessed from the lines');
-          expect(one.step).toBe('');
+          // No step list: no current step is named.
+          expect(one.step).toBeNull();
           expect(one.overflow).toBe(false);
-        });
-      }
+        },
+        BROWSER_MS,
+      );
     }
 
-    test('a card says what is happening now: the next step, else the reason, else nothing; and where the flow is', async () => {
-      const { rows } = await run({ dark: false, width: 1440 });
+    test(
+      'a row says what is happening now: the next step, else the reason, else nothing; and where the flow is',
+      async () => {
+        const { rows } = await run({ dark: false });
 
-      expect(rows['F-1']).toMatchObject({
-        badge: null,
-        now: 'Now: agent-a-1 opens the pull request',
-      });
-      expect(rows['F-2']).toEqual({
-        title: 'Only a title so far',
-        badge: 'No work yet',
-        now: 'Now: agent-b-1 starts the design',
-      });
-      expect(rows['F-3']).toMatchObject({
-        badge: 'No work yet',
-        now: 'Now: the reason of the third flow',
-      });
-      expect(rows['F-4']).toMatchObject({
-        title: 'Only a bare title',
-        badge: 'No work yet',
-        now: null,
-      });
-    });
+        expect(rows['F-1']).toMatchObject({
+          badge: '—',
+          now: 'agent-a-1 opens the pull request',
+        });
+        expect(rows['F-2']).toEqual({
+          title: 'Only a title so far',
+          badge: 'No work yet',
+          now: 'agent-b-1 starts the design',
+        });
+        expect(rows['F-3']).toMatchObject({
+          badge: 'No work yet',
+          now: 'the reason of the third flow',
+        });
+        expect(rows['F-4']).toMatchObject({
+          title: 'Only a bare title',
+          badge: 'No work yet',
+          now: null,
+        });
+      },
+      BROWSER_MS,
+    );
 
-    test('a flow with only a flow line says no work is logged, and its state is a guess', async () => {
-      const { two } = await run({ dark: false, width: 1440 });
+    test(
+      'a flow with only a flow line says no work is logged, and its state is a guess',
+      async () => {
+        const { two } = await run({ dark: false });
 
-      expect(two.heading).toBe('Only a title so far');
-      expect(two.context).toBe('Nothing has started.');
-      expect(two.noWork).toBe('No work logged yet');
-      expect(two.state).toBe('Doing');
-      expect(two.said).toBe('guessed from the lines');
-      expect(two.text).not.toContain('Proposal');
-    });
+        expect(two.heading).toBe('Only a title so far');
+        expect(two.context).toBe('Nothing has started.');
+        expect(two.noWork).toBe('No work logged yet');
+        expect(two.state).toBe('Doing');
+        expect(two.said).toBe('guessed from the lines');
+        expect(two.text).not.toContain('Proposal');
+      },
+      BROWSER_MS,
+    );
 
-    test('the milestones are the way it went, newest first; the lines of work are behind All events, with no plumbing and no tool tag', async () => {
-      const { one } = await run({ dark: false, width: 1440 });
+    test(
+      'the milestones are the way it went, newest first; the lines of work are behind All events, with no plumbing and no tool tag',
+      async () => {
+        const { one } = await run({ dark: false });
 
-      expect(one.milestones).toHaveLength(1);
-      expect(one.milestones[0]).toContain('Opened');
-      expect(one.text).not.toContain('status label');
-      expect(one.allText).toContain('status label');
-      expect(one.allText).not.toContain('turn ended');
-      expect(one.allText).not.toMatch(/\bcli\b/);
-      // A received line that names a recipient has a sender, not a recipient: one arrow, and the sender's line.
-      expect(one.allText.match(/→ agent-b-1/g)).toHaveLength(1);
-      expect(one.allText).toContain('agent-a-1 ← agent-b-1');
-    });
+        expect(one.milestones).toHaveLength(1);
+        expect(one.milestones[0]).toContain('Opened');
+        expect(one.text).not.toContain('status label');
+        expect(one.allText).toContain('status label');
+        expect(one.allText).not.toContain('turn ended');
+        expect(one.allText).not.toMatch(/\bcli\b/);
+        // A received line that names a recipient has a sender, not a recipient: one arrow, and the sender's line.
+        expect(one.allText.match(/→ agent-b-1/g)).toHaveLength(1);
+        expect(one.allText).toContain('agent-a-1 ← agent-b-1');
+      },
+      BROWSER_MS,
+    );
 
-    test('the agent detail lists the messages to it after its last sent one, each with its direction, never undefined', async () => {
-      const { pending } = await run({ dark: false, width: 1440 });
+    test(
+      'the agent row counts the messages to it after its last sent one, never undefined',
+      async () => {
+        const { pending } = await run({ dark: false });
 
-      expect(pending.join('\n')).not.toContain('undefined');
-      expect(pending.some((entry) => /← agent-b-1: reply/.test(entry))).toBe(true);
-      // Delivered: agent-a-1 logged the reply as got; the words never suggest it was not received.
-      expect(pending[0]).toMatch(/delivered · not replied yet$/);
-      // It sent "status label" before the reply came, so the reply is the only one it has not answered.
-      expect(pending).toHaveLength(1);
-      expect(pending.some((entry) => /→ agent-b-1/.test(entry))).toBe(false);
-    });
+        // It sent "status label" before the reply came, so the reply is the only one it has not answered.
+        expect(pending).toMatch(/^1 pending · /);
+        expect(pending).not.toContain('undefined');
+      },
+      BROWSER_MS,
+    );
 
-    test('context and next are text: markup in them neither runs nor becomes elements', async () => {
-      const { hostile, errors } = await run({ dark: false, width: 1440 });
+    test(
+      'context and next are text: markup in them neither runs nor becomes elements',
+      async () => {
+        const { hostile, errors } = await run({ dark: false });
 
-      expect(errors).toEqual([]);
-      expect(hostile.context).toBe(HOSTILE);
-      expect(hostile.now).toBe(`Now: ${HOSTILE}`);
-      expect(hostile.images).toBe(0);
-      expect(hostile.bold).toBe(0);
-      expect(hostile.ran).toBe(false);
-    });
+        expect(errors).toEqual([]);
+        expect(hostile.context).toBe(HOSTILE);
+        expect(hostile.now).toBe(HOSTILE);
+        expect(hostile.images).toBe(0);
+        expect(hostile.bold).toBe(0);
+        expect(hostile.ran).toBe(false);
+      },
+      BROWSER_MS,
+    );
 
-    test('Vietnamese: the labels and the badges are translated, none is a key', async () => {
-      const { vi } = await run({ dark: false, width: 1440 });
+    test(
+      'Vietnamese: the labels and the badges are translated, none is a key',
+      async () => {
+        const { vi } = await run({ dark: false });
 
-      expect(vi.one.text).toContain('Đây là gì');
-      expect(vi.one.text).toContain('Diễn biến');
-      expect(vi.rows['F-2'].badge).toBe('Chưa có việc');
-      expect(vi.rows['F-2'].now).toContain('Đang:');
-      expect(vi.one.text).not.toMatch(/\b(?:dt|it|ms|ag|pn)\.[a-z]/);
-    });
+        expect(vi.lang).toBe('vi');
+        expect(vi.one.text).toContain('Đây là gì');
+        expect(vi.one.text).toContain('Diễn biến');
+        expect(vi.rows['F-2'].badge).toBe('Chưa có việc');
+        expect(vi.rows['F-2'].now).toBe('agent-b-1 starts the design');
+
+        for (const text of [vi.one.text, vi.one.allText, vi.listText]) {
+          expect(text).not.toMatch(/\b(?:ag|ci|col|dt|fl|it|ms|nw|pn|sp|st|tk)\.[a-z]/);
+        }
+      },
+      BROWSER_MS,
+    );
   },
 );

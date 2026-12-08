@@ -7,7 +7,7 @@ import { REAL_DAY, realDayData } from '../real-day.helper.ts';
 // Local noon of a fixed day: the cards count the lines of today, and the day's lines run for two hours before now.
 const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
-const flows = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+const flows = BoardView.flowsOf({ data, showAll: false });
 const events = BoardView.eventsOf({ data, showAll: false });
 const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
 const stateOf = (id: string): string | undefined =>

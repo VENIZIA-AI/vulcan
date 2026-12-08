@@ -2,17 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import type { IBoardData } from '../../../../cli/src/board/common/index.ts';
 import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 import { BoardLanguages } from '../../ui/common/constants.ts';
-import type { TBoardViewEvent } from '../../ui/common/types.ts';
-import { BoardI18n } from '../../ui/i18n/translate.ts';
-import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
+import { DICTIONARY } from '../../ui/i18n/dictionary.ts';
 import { BoardCards } from '../../ui/state/cards.ts';
-import { BoardLatest } from '../../ui/state/latest.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { EventLog } from '../../../../cli/src/events/log.ts';
 import { line } from '../../../../cli/src/__tests__/helpers/log-lines.helper.ts';
 
-const en = (key: string): string => BoardI18n.translate({ language: BoardLanguages.EN, key });
-const vi = (key: string): string => BoardI18n.translate({ language: BoardLanguages.VI, key });
+/** The page's translate step (ARDOR i18n over `BoardConfiguration`): a key with no entry in the language is its own text. */
+const en = (key: string): string => DICTIONARY[BoardLanguages.EN][key] ?? key;
 const commit = line({
   minute: 0,
   kind: 'commit',
@@ -77,70 +74,6 @@ describe('an agent card: state and latest from the newest line of any type', () 
       latest: { type: 'commit' },
     });
   });
-
-  test('the latest line is said in words, in both languages, never as "tokens"', () => {
-    const say = (type: string, translate: (key: string) => string, peer?: string): string =>
-      BoardLatest.activityOf({
-        activity: {
-          id: 'a',
-          type,
-          ts: commit.ts,
-          summary: type === 'usage' ? 'tokens' : 'the bucket',
-          peer,
-        },
-        translate,
-      });
-
-    expect(say('usage', en)).toBe('recorded token use');
-    expect(say('usage', vi)).toBe('ghi token');
-    expect(say('commit', en)).toBe('committed: the bucket');
-    expect(say('msg-received', en, 'web-lead')).toBe('got a message from web-lead: the bucket');
-    expect(say('msg-sent', vi, 'web-lead')).toBe('nhắn cho web-lead: the bucket');
-    expect(say('subagent-stop', en)).toBe('a subagent finished: the bucket');
-  });
-});
-
-describe('a message not replied yet: delivered when the receiver logged it', () => {
-  const sent: TBoardViewEvent = {
-    id: 's',
-    flowId: 'F-1',
-    ts: commit.ts,
-    action: 'msg',
-    actor: 'web-lead',
-    to: 'api-lead',
-    summary: 'ready?',
-    source: 'cli',
-  };
-  const got: TBoardViewEvent = {
-    ...sent,
-    id: 'g',
-    actor: 'api-lead',
-    to: undefined,
-    from: 'web-lead',
-    incoming: true,
-  };
-
-  test('a sent line is delivered once the receiver has a received line with its words', () => {
-    expect(BoardAgentInfo.isDelivered({ message: sent, events: [sent] })).toBe(false);
-    expect(BoardAgentInfo.isDelivered({ message: sent, events: [sent, got] })).toBe(true);
-    expect(BoardAgentInfo.isDelivered({ message: got, events: [got] })).toBe(true);
-  });
-
-  test('the words say replied or not yet, never that it was not received', () => {
-    for (const translate of [en, vi]) {
-      const words = [
-        translate('ag.pending'),
-        translate('ag.notReplied'),
-        translate('ag.notRepliedYet'),
-        translate('ag.delivered'),
-      ].join(' ');
-
-      expect(words).not.toMatch(/unanswered|not received|chưa nhận|tin chờ/i);
-    }
-
-    expect(en('ag.pending')).toBe('Not replied yet');
-    expect(vi('ag.pending')).toBe('Chưa trả lời');
-  });
 });
 
 describe('a message shows once on the agents pane, under its sender', () => {
@@ -167,7 +100,7 @@ describe('a message shows once on the agents pane, under its sender', () => {
       agents: log.agents,
       sources: [],
     };
-    const views = BoardView.flowsOf({ data, showAll: false, lastSeen: '' });
+    const views = BoardView.flowsOf({ data, showAll: false });
     const events = BoardView.eventsOf({ data, showAll: false });
     const now = Date.parse(sent.ts);
     const rows = BoardView.rowsOf({ data, flows: views, events, translate: en, now });

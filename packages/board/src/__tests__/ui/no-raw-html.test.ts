@@ -7,8 +7,8 @@ const UI = join(import.meta.dir, '..', '..', 'ui');
 const RAW_HTML =
   /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcDoc|createContextualFragment|parseFromString|document\.write|\beval\s*\(|\bFunction\s*\(/;
 /**
- * A link or a source built from data: Preact, unlike React 19, lets a `javascript:` address through. The value of
- * these attributes is a text or goes through `BoardUrl.safe`, which lets only an `https://` address pass.
+ * A link or a source built from data: React blocks only a `javascript:` address, not every other one data can hold. The
+ * value of these attributes is a text or goes through `BoardUrl.safe`, which lets only an `https://` address pass.
  */
 const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardUrl\.safe\()/;
 

@@ -1,306 +1,304 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { BoardPage } from '../page/page.ts';
+import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BoardFace } from '../ui/components/face.tsx';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 import { REAL_DAY, realDayData } from './real-day.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
+/** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
+const BROWSER_MS = 30_000;
 
 afterAll(() => BrowserPage.close());
+
+/** The page with `data`; the browser keeps what earlier pages stored, so it is cleared before the page starts. */
+const pageOf = (opts: { data: IBoardData }): string =>
+  BoardTestPage.html(opts).replace(
+    '<script type="application/json"',
+    '<script>localStorage.clear()</script><script type="application/json"',
+  );
+
+/** In the page: the rows of every tab, by id, with the count each tab shows. */
+const TABS = `const tabsOf = async () => {
+  const out = {};
+  for (const button of document.querySelectorAll('#work [role=tab]')) {
+    button.click();
+    ${BoardTestPage.SETTLE}
+    out[button.dataset.tab] = {
+      count: button.querySelector('b').textContent,
+      ids: [...document.querySelectorAll('#list tr.row')].map((row) => row.dataset.id),
+      text: document.getElementById('list').innerText,
+    };
+  }
+  document.getElementById('tab-running').click();
+  ${BoardTestPage.SETTLE}
+  return out;
+};`;
+
+interface ITab {
+  count: string;
+  ids: string[];
+  text: string;
+}
+
+interface IAgentRow {
+  text: string;
+  state: string;
+  now: string;
+  counts: string;
+}
 
 interface IResult {
   agents: string[];
   agentCount: string;
-  earlier: string | null;
-  afterEarlier: string[];
-  itemCount: string;
-  cards: Record<string, string>;
-  groups: Record<string, string>;
-  rowIds: string[];
-  loose: string | null;
-  looseDetail: { heading: string; lines: number; stateRows: number } | null;
-  groupsText: string;
+  summary: string;
+  rows: Record<string, IAgentRow>;
+  tabs: Record<string, ITab>;
+  asks: string[];
   scrollsSideways: boolean;
   errors: string[];
 }
 
 const EXPRESSION = `(async () => {
   localStorage.clear();
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-  const out = { errors: window.__errs };
-  document.querySelectorAll('.c-gh[aria-expanded="false"]').forEach((button) => button.click());
-  await wait();
-  out.agents = [...document.querySelectorAll('#dock [data-agent]')].map((c) => c.dataset.agent);
-  out.agentCount = document.querySelector('#dock .c-n').textContent;
-  out.itemCount = document.getElementById('flowN').textContent;
-  const earlier = document.querySelector('#dock .c-loose');
-  out.earlier = earlier ? earlier.textContent : null;
-  if (earlier) { earlier.click(); await wait(); }
-  out.afterEarlier = [...document.querySelectorAll('#dock [data-agent]')].map((c) => c.dataset.agent);
-  if (earlier) { earlier.click(); await wait(); }
-  out.cards = Object.fromEntries([...document.querySelectorAll('#dock [data-agent]')].map((c) => [c.dataset.agent, c.innerText]));
-  out.groups = Object.fromEntries([...document.querySelectorAll('#groups .c-group')].map((g) => [g.querySelector('.c-gh span:not(.c-dot):not(.c-n)').textContent, '· ' + g.querySelector('.c-gh .c-n').textContent]));
-  out.rowIds = [...document.querySelectorAll('#groups .row')].map((r) => r.dataset.id);
-  out.groupsText = document.getElementById('groups').innerText;
-  const loose = document.querySelector('#groups .c-loose');
-  out.loose = loose ? loose.textContent : null;
-  out.looseDetail = null;
-  if (loose) {
-    loose.click();
-    await wait();
-    out.looseDetail = {
-      heading: document.querySelector('#dBody h2').textContent,
-      lines: document.querySelectorAll('#dBody .evs li').length,
-      stateRows: document.querySelectorAll('#dBody .d-state').length,
-    };
-  }
-  out.scrollsSideways = document.documentElement.scrollWidth > window.innerWidth + 1;
-  return JSON.stringify(out);
+  ${BoardTestPage.READY}
+  ${TABS}
+  const text = (node, selector) => node.querySelector(selector).textContent;
+  const rows = [...document.querySelectorAll('#dock .arow[data-agent]')];
+  return JSON.stringify({
+    agents: rows.map((row) => row.dataset.agent),
+    agentCount: document.querySelector('#dockAll .num').textContent,
+    summary: document.getElementById('sum').textContent,
+    rows: Object.fromEntries(rows.map((row) => [row.dataset.agent, {
+      text: row.innerText,
+      state: row.querySelector('.st').className,
+      now: text(row, '.now'),
+      counts: text(row, '.x2'),
+    }])),
+    tabs: await tabsOf(),
+    asks: [...document.querySelectorAll('#strip li.sc.ask')].map((need) => need.dataset.flow),
+    scrollsSideways: document.documentElement.scrollWidth > window.innerWidth + 1,
+    errors: window.__errs,
+  });
 })()`;
 
 describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => {
-  const html = BoardPage.render({ data: realDayData() }).replace(
-    '<script type="application/json"',
-    '<script>window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"',
-  );
+  const html = pageOf({ data: realDayData() });
 
-  const run = async (width: number): Promise<IResult> => {
+  const run = async (): Promise<IResult> => {
     const raw = await BrowserPage.measure<string>({
       html,
-      width,
+      width: 1440,
       dark: false,
       expression: EXPRESSION,
     });
+    const result: IResult = JSON.parse(raw);
 
-    return JSON.parse(raw) as IResult;
+    return result;
   };
 
-  for (const width of [1440, 390]) {
-    test(`${width}px: every actor has a card, none is Unsorted work, no marker, nothing sticks out`, async () => {
-      const result = await run(width);
+  test(
+    'every actor has a row, none is Unsorted work, no marker, nothing sticks out',
+    async () => {
+      const result = await run();
 
       expect(result.errors).toEqual([]);
-      // The agents heard from in the last day are cards; the others are folded under Earlier, still one click away.
-      expect([...result.agents].sort()).toEqual(
-        REAL_DAY.ACTORS.filter((name) => name !== 'acme-old'),
-      );
+      // Every agent is a row, the one heard from three days ago too; the roster puts its agent first.
+      expect([...result.agents].sort()).toEqual([...REAL_DAY.ACTORS]);
       expect(result.agents[0]).toBe('acme-forge');
-      expect(result.agentCount).toBe(String(REAL_DAY.ACTORS.length - REAL_DAY.EARLIER));
-      expect(result.earlier).toBe(`Earlier (${REAL_DAY.EARLIER})`);
-      expect([...result.afterEarlier].sort()).toEqual([...REAL_DAY.ACTORS]);
-      expect(result.rowIds).not.toContain('Unsorted');
-      expect(result.groupsText).not.toMatch(/no title yet|chưa có tên/);
-      expect(result.scrollsSideways).toBe(false);
-    });
-  }
+      expect(result.agentCount).toBe(String(REAL_DAY.ACTORS.length));
+      expect(result.summary).toStartWith(`${REAL_DAY.ACTORS.length} agents`);
 
-  test('the cards tell the truth: a few unanswered messages, working after the stop, a lane label', async () => {
-    const { cards } = await run(1440);
-
-    expect(cards['pnt-web-1']).toMatch(/Not replied yet\s*3\b/);
-    expect(cards['pnt-web-1']).not.toMatch(/Idle/);
-    expect(cards['acme-late']).toMatch(/Idle/);
-    expect(cards['acme-late']).not.toMatch(/Working/);
-    expect(cards['acme-forge']).toMatch(/Not replied yet\s*0\b/);
-    expect(cards['pnt-api-1']).toContain('under acme-api');
-    expect(cards['acme-api']).toContain('Backend');
-
-    for (const [name, text] of Object.entries(cards)) {
-      const count = Number(/Not replied yet\s*(\d+)/.exec(text)?.[1]);
-
-      expect(count, name).toBeLessThanOrEqual(REAL_DAY.UNANSWERED);
-    }
-  });
-
-  test('closed flows are in Done and Waiting, not Doing: a merge, a deploy, a park; a stale merge is past the week', async () => {
-    const { groups, rowIds, itemCount } = await run(1440);
-
-    expect(groups['Needs you']).toContain('· 1');
-    expect(groups['Doing']).toContain('· 4');
-    expect(groups['Waiting']).toContain('· 1');
-    expect(groups['Done this week']).toContain('· 3');
-    // The count is the cards listed: five open, three done this week; the stale one and Unsorted are not counted.
-    expect(itemCount).toBe('9');
-    expect(rowIds).toContain(REAL_DAY.DEPLOYED);
-    expect(rowIds).toContain(REAL_DAY.DONE_OLD);
-    expect(rowIds).not.toContain(REAL_DAY.DONE_STALE);
-  });
-
-  test('the lines with no flow are one muted line under the groups; it opens a list, not a work item', async () => {
-    const { loose, looseDetail } = await run(1440);
-
-    expect(loose).toBe(`Unsorted · ${REAL_DAY.UNSORTED + REAL_DAY.TO_SOCKETS}`);
-    expect(looseDetail?.heading).toBe('Unsorted');
-    expect(looseDetail?.lines).toBe(REAL_DAY.UNSORTED + REAL_DAY.TO_SOCKETS);
-    expect(looseDetail?.stateRows).toBe(0);
-  });
-
-  test('the Details toggle of the agents pane: full cards by default, one compact row each when off, and the choice is kept', async () => {
-    const raw = await BrowserPage.measure<string>({
-      html,
-      width: 1440,
-      dark: false,
-      expression: `(async () => {
-        localStorage.clear();
-        const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-        const count = (selector) => document.querySelectorAll('#dock ' + selector).length;
-        const out = { errors: window.__errs, on: { cards: count('[data-agent]'), bodies: count('.c-body'), compact: count('.c-compact') } };
-        document.querySelector('.c-tg').click();
-        await wait();
-        const web = document.querySelector('#dock [data-agent="acme-web"]');
-        out.off = {
-          cards: count('[data-agent]'),
-          bodies: count('.c-body'),
-          compact: count('.c-compact'),
-          pressed: document.querySelector('.c-tg').getAttribute('aria-pressed'),
-          stored: localStorage.getItem('board:acme:agentDetails'),
-          webText: web.innerText,
-          askDots: count('.c-ask'),
-          webDot: !!web.querySelector('.c-ask'),
-        };
-        document.querySelector('.c-tg').click();
-        await wait();
-        out.back = { bodies: count('.c-body'), stored: localStorage.getItem('board:acme:agentDetails') };
-        return JSON.stringify(out);
-      })()`,
-    });
-    const seen: {
-      errors: string[];
-      on: { cards: number; bodies: number; compact: number };
-      off: {
-        cards: number;
-        bodies: number;
-        compact: number;
-        pressed: string;
-        stored: string;
-        webText: string;
-        askDots: number;
-        webDot: boolean;
-      };
-      back: { bodies: number; stored: string };
-    } = JSON.parse(raw);
-
-    expect(seen.errors).toEqual([]);
-    expect(seen.on.bodies).toBe(seen.on.cards);
-    expect(seen.on.compact).toBe(0);
-    expect(seen.off.cards).toBe(seen.on.cards);
-    expect(seen.off.compact).toBe(seen.on.cards);
-    expect(seen.off.bodies).toBe(0);
-    expect(seen.off.pressed).toBe('false');
-    expect(seen.off.stored).toBe('0');
-    // A row says who, how it is, and the flow it works on; a red dot only for the one that asks the owner.
-    expect(seen.off.webText).toContain('acme-web');
-    expect(seen.off.webText).toContain(REAL_DAY.YOU);
-    expect(seen.off.askDots).toBe(1);
-    expect(seen.off.webDot).toBe(true);
-    expect(seen.back.bodies).toBe(seen.on.cards);
-    expect(seen.back.stored).toBe('1');
-  });
-
-  test('the mascot of each state: a hoe at work, asleep when idle, a "?" bubble when it asks, a mark when stuck; in both modes', async () => {
-    const blockedData = realDayData();
-
-    for (const flow of blockedData.flows) {
-      if (flow.id === REAL_DAY.CART) {
-        flow.state = 'waiting';
+      for (const tab of Object.values(result.tabs)) {
+        expect(tab.ids).not.toContain('Unsorted');
+        expect(tab.text).not.toMatch(/no title yet|chưa có tên/);
       }
-    }
 
-    const page = BoardPage.render({ data: blockedData }).replace(
-      '<script type="application/json"',
-      '<script>window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"',
-    );
-    const raw = await BrowserPage.measure<string>({
-      html: page,
-      width: 1440,
-      dark: false,
-      expression: `(async () => {
+      expect(result.scrollsSideways).toBe(false);
+    },
+    BROWSER_MS,
+  );
+
+  test(
+    'the rows tell the truth: a few unanswered messages, working after the stop, the one that asks, a lane label',
+    async () => {
+      const { rows } = await run();
+
+      expect(rows['pnt-web-1'].counts).toMatch(/^3 pending\b/);
+      expect(rows['pnt-web-1'].state).not.toContain('st-idle');
+      expect(rows['acme-late'].state).toContain('st-idle');
+      expect(rows['acme-late'].state).not.toContain('st-working');
+      expect(rows['acme-forge'].counts).toMatch(/^0 pending\b/);
+      expect(rows['pnt-api-1'].text).toContain('under acme-api');
+      expect(rows['acme-api'].text).toContain('Backend');
+      // Only the agent that asks the owner says so, and its row names the flow it asks in.
+      expect(
+        Object.entries(rows)
+          .filter(([, row]) => row.state.includes('st-you'))
+          .map(([name]) => name),
+      ).toEqual(['acme-web']);
+      expect(rows['acme-web'].now).toContain(REAL_DAY.YOU);
+
+      for (const [name, row] of Object.entries(rows)) {
+        const count = Number(/^(\d+) pending/.exec(row.counts)?.[1]);
+
+        expect(count, name).toBeLessThanOrEqual(REAL_DAY.UNANSWERED);
+      }
+    },
+    BROWSER_MS,
+  );
+
+  test(
+    'closed flows are in done and paused, not running: a merge, a deploy, a park; a stale merge is past the week',
+    async () => {
+      const { tabs, asks, summary } = await run();
+
+      // Running holds the four being done and the one that asks; the ask also waits in the strip.
+      expect(tabs['running'].count).toBe('5');
+      expect(asks).toEqual([REAL_DAY.YOU]);
+      expect(tabs['paused'].count).toBe('1');
+      expect(tabs['paused'].ids).toEqual([REAL_DAY.PARKED]);
+      expect(tabs['done'].count).toBe('3');
+      // Five open and three done this week; the stale one and the lines of no flow are not counted.
+      expect(summary).toContain('9 items');
+      expect(tabs['done'].ids).toContain(REAL_DAY.DEPLOYED);
+      expect(tabs['done'].ids).toContain(REAL_DAY.DONE_OLD);
+      expect(tabs['done'].ids).not.toContain(REAL_DAY.DONE_STALE);
+    },
+    BROWSER_MS,
+  );
+
+  test(
+    'the lines with no flow show only in the ticker, where they open nothing',
+    async () => {
+      const raw = await BrowserPage.measure<string>({
+        html,
+        width: 1440,
+        dark: false,
+        expression: `(async () => {
         localStorage.clear();
-        const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-        const parts = (name) => {
-          const svg = document.querySelector('#dock [data-agent="' + name + '"] svg.bot');
-          return {
-            hoe: !!svg.querySelector('.m-hoe'),
-            sleep: !!svg.querySelector('.m-sleep'),
-            bubble: !!svg.querySelector('.m-bubble'),
-            wave: !!svg.querySelector('.m-wave'),
-            stuck: !!svg.querySelector('circle[fill="var(--fail)"]'),
-            fills: [...svg.querySelectorAll('.m-dig path, .m-lean path, .m-sleep path')].slice(0, 1).map((p) => p.getAttribute('fill')),
-          };
-        };
-        const full = {
+        ${BoardTestPage.READY}
+        const loose = [...document.querySelectorAll('#tick ul.tl li button')].filter((button) => button.disabled);
+        if (loose[0]) { loose[0].click(); ${BoardTestPage.SETTLE} }
+        return JSON.stringify({
+          loose: loose.map((button) => button.querySelector('.x i').textContent),
+          detailHidden: document.getElementById('detail').hidden,
+          errors: window.__errs,
+        });
+      })()`,
+      });
+      const seen: { loose: string[]; detailHidden: boolean; errors: string[] } = JSON.parse(raw);
+
+      expect(seen.errors).toEqual([]);
+      expect(seen.loose.length).toBeGreaterThan(0);
+
+      for (const summary of seen.loose) {
+        expect(summary).toMatch(/^(?:ping|housekeeping) \d+$/);
+      }
+
+      expect(seen.detailHidden).toBe(true);
+    },
+    BROWSER_MS,
+  );
+
+  test(
+    'the mascot of each state: a hoe at work, asleep when idle, a "?" bubble when it asks, a mark when stuck; the detail draws the holder',
+    async () => {
+      const blockedData = realDayData();
+
+      for (const flow of blockedData.flows) {
+        if (flow.id === REAL_DAY.CART) {
+          flow.state = 'waiting';
+        }
+      }
+
+      const raw = await BrowserPage.measure<string>({
+        html: pageOf({ data: blockedData }),
+        width: 1440,
+        dark: false,
+        expression: `(async () => {
+        localStorage.clear();
+        ${BoardTestPage.READY}
+        const partsOf = (svg) => ({
+          hoe: !!svg.querySelector('.m-hoe'),
+          sleep: !!svg.querySelector('.m-sleep'),
+          bubble: !!svg.querySelector('.m-bubble'),
+          wave: !!svg.querySelector('.m-wave'),
+          stuck: !!svg.querySelector('circle[fill="var(--fail)"]'),
+          fills: [...svg.querySelectorAll('.m-dig path, .m-lean path, .m-sleep path')].slice(0, 1).map((p) => p.getAttribute('fill')),
+        });
+        const parts = (name) => partsOf(document.querySelector('#dock .arow[data-agent="' + name + '"] .face svg.bot'));
+        const rows = {
           working: parts('acme-forge'),
           idle: parts('acme-api'),
           you: parts('acme-web'),
           blocked: parts('pnt-web-1'),
         };
-        document.querySelector('.c-tg').click();
-        await wait();
-        const compact = { working: parts('acme-forge'), idle: parts('acme-api'), you: parts('acme-web') };
-        document.querySelector('#dock [data-agent="acme-forge"]').click();
-        await wait();
-        const detail = { hoe: !!document.querySelector('#dBody svg.bot .m-hoe') };
-        return JSON.stringify({ full, compact, detail, errors: window.__errs });
+        document.querySelector('#list tr.row[data-id="${REAL_DAY.RUNNING}"] .rowbtn').click();
+        ${BoardTestPage.SETTLE}
+        const detail = {
+          holder: document.querySelector('#dBody .who b').textContent,
+          ...partsOf(document.querySelector('#dBody .who svg.bot')),
+        };
+        return JSON.stringify({ rows, detail, errors: window.__errs });
       })()`,
-    });
-    const seen: {
-      full: Record<
-        string,
-        {
-          hoe: boolean;
-          sleep: boolean;
-          bubble: boolean;
-          wave: boolean;
-          stuck: boolean;
-          fills: string[];
-        }
-      >;
-      compact: Record<string, { hoe: boolean; sleep: boolean; bubble: boolean }>;
-      detail: { hoe: boolean };
-      errors: string[];
-    } = JSON.parse(raw);
+      });
+      const seen: {
+        rows: Record<
+          string,
+          {
+            hoe: boolean;
+            sleep: boolean;
+            bubble: boolean;
+            wave: boolean;
+            stuck: boolean;
+            fills: string[];
+          }
+        >;
+        detail: { holder: string; hoe: boolean; fills: string[] };
+        errors: string[];
+      } = JSON.parse(raw);
 
-    expect(seen.errors).toEqual([]);
-    expect(seen.full.working).toMatchObject({ hoe: true, sleep: false, bubble: false });
-    expect(seen.full.idle).toMatchObject({ hoe: false, sleep: true, bubble: false });
-    expect(seen.full.you).toMatchObject({ hoe: false, sleep: false, bubble: true, wave: true });
-    expect(seen.full.blocked).toMatchObject({
-      hoe: false,
-      sleep: false,
-      bubble: false,
-      stuck: true,
-    });
-    // An agent's colour is the same wherever it is drawn: here and in the detail, the same fill.
-    expect(seen.full.working.fills[0]).toBe(BoardFace.colorOf({ name: 'acme-forge' }));
-    expect(seen.compact.working.hoe).toBe(true);
-    expect(seen.compact.idle.sleep).toBe(true);
-    expect(seen.compact.you.bubble).toBe(true);
-    expect(seen.detail.hoe).toBe(true);
-  });
+      expect(seen.errors).toEqual([]);
+      expect(seen.rows.working).toMatchObject({ hoe: true, sleep: false, bubble: false });
+      expect(seen.rows.idle).toMatchObject({ hoe: false, sleep: true, bubble: false });
+      expect(seen.rows.you).toMatchObject({ hoe: false, sleep: false, bubble: true, wave: true });
+      expect(seen.rows.blocked).toMatchObject({
+        hoe: false,
+        sleep: false,
+        bubble: false,
+        stuck: true,
+      });
+      // An agent's colour is the same wherever it is drawn: in its row and as the holder in the detail.
+      expect(seen.rows.working.fills[0]).toBe(BoardFace.colorOf({ name: 'acme-forge' }));
+      expect(seen.detail.hoe).toBe(true);
+      expect(seen.detail.fills[0]).toBe(BoardFace.colorOf({ name: seen.detail.holder }));
+    },
+    BROWSER_MS,
+  );
 
-  for (const width of [1440, 390]) {
-    test(`${width}px: an agent name never wraps, in a card or in a compact row`, async () => {
+  test(
+    'an agent name never wraps',
+    async () => {
       const raw = await BrowserPage.measure<string>({
         html,
-        width,
+        width: 1440,
         dark: false,
         expression: `(async () => {
-          localStorage.clear();
-          const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-          const heights = () => [...document.querySelectorAll('#dock .c-nm')].map((n) => [n.textContent, n.getBoundingClientRect().height, getComputedStyle(n).lineHeight]);
-          const full = heights();
-          document.querySelector('.c-tg').click();
-          await wait();
-          return JSON.stringify({ full, compact: heights() });
-        })()`,
+        localStorage.clear();
+        ${BoardTestPage.READY}
+        return JSON.stringify([...document.querySelectorAll('#dock .arow .nm b')].map((n) => [n.textContent, n.getBoundingClientRect().height]));
+      })()`,
       });
-      const seen: { full: [string, number, string][]; compact: [string, number, string][] } =
-        JSON.parse(raw);
+      const heights: [string, number][] = JSON.parse(raw);
 
-      for (const [name, height] of [...seen.full, ...seen.compact]) {
-        // One line of 13.5px text is about 20px high; two lines would be about 40.
+      expect(heights).toHaveLength(REAL_DAY.ACTORS.length);
+
+      for (const [name, height] of heights) {
+        // One line of text is about 20px high; two lines would be about 40.
         expect(height, name).toBeLessThan(26);
       }
-    });
-  }
+    },
+    BROWSER_MS,
+  );
 });

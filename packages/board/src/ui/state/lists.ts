@@ -1,0 +1,213 @@
+import { ConstClass } from '@venizia/ignis-helpers/common';
+import type { TConstValue } from '@venizia/ignis-helpers/common';
+import { BoardStates, FlowFoldConstants } from '@venizia/vulcan/board/shared';
+import type { IBoardData } from '@venizia/vulcan/board/shared';
+import type { IFlowView, TBoardViewEvent } from '../common/types.ts';
+import { BoardAgentInfo } from './agent-info.ts';
+import { BoardView } from './view.ts';
+import { BoardWork } from './work.ts';
+
+/** The tabs of the work pane, each a set of states. */
+export class BoardTabs extends ConstClass {
+  static readonly RUNNING = 'running';
+  static readonly PAUSED = 'paused';
+  static readonly TODO = 'todo';
+  static readonly DONE = 'done';
+}
+
+export type TBoardTab = TConstValue<typeof BoardTabs>;
+
+/** The states each tab holds, and its word. */
+export const TAB_STATES: Record<TBoardTab, string[]> = {
+  running: [BoardStates.DOING, BoardStates.ASK],
+  paused: [BoardStates.WAITING],
+  todo: [BoardStates.TODO],
+  done: [BoardStates.DONE, BoardStates.DROPPED],
+};
+export const TAB_LABELS: Record<TBoardTab, string> = {
+  running: 'tab.running',
+  paused: 'tab.paused',
+  todo: 'tab.todo',
+  done: 'tab.done',
+};
+
+/** What narrows the work list: a tab, an agent and the words of the search box. */
+export interface IWorkQuery {
+  tab: TBoardTab;
+  agent: string | null;
+  search: string;
+}
+
+/** One row of the work table, a plain record the list provider answers. */
+export interface IWorkRow {
+  id: string;
+  state: string;
+  title: string;
+  holder: string;
+  steps?: { done: number; total: number };
+  tokens?: number;
+  updated: string;
+  stale: boolean;
+  pr?: { label: string; href?: string; ci: string | null };
+}
+
+/** One thing that waits on the owner: a flow that asks, or an open pull request whose checks passed. */
+export interface INeedRow {
+  id: string;
+  flow: string;
+  agent: string;
+  text: string;
+  since: string;
+  /** For a pull request: its number, and the command that merges it when it is on GitHub. */
+  pr?: { n: number; repo?: string; merge?: string };
+}
+
+const TICKER_ACTIONS = new Set(['merge', 'release', 'msg', 'commit', 'pr', 'decision']);
+const TICKER_LINES = 14;
+
+/** The lists the panes draw from the flows: the work rows, what waits on the owner, and the latest lines. */
+export class BoardLists {
+  /** Whether a text holds the search words; the search is case-blind and an empty one holds everything. */
+  static isMatch(opts: { search: string; texts: (string | undefined)[] }): boolean {
+    const search = opts.search.trim().toLowerCase();
+
+    return (
+      search === '' || opts.texts.some((text) => text?.toLowerCase().includes(search) === true)
+    );
+  }
+
+  /** The flows of a tab, for an agent and a search: the work list without its order. */
+  static viewsOf(opts: { views: IFlowView[]; query: IWorkQuery; now: number }): IFlowView[] {
+    const { query } = opts;
+
+    return BoardWork.listOf({ views: opts.views, agent: query.agent, now: opts.now })
+      .concat(
+        opts.views.filter(
+          (view) =>
+            view.flow.state === BoardStates.DROPPED &&
+            (query.agent === null || BoardView.involves({ view, name: query.agent })),
+        ),
+      )
+      .filter(
+        (view) =>
+          TAB_STATES[query.tab].includes(view.flow.state) &&
+          BoardLists.isMatch({
+            search: query.search,
+            texts: [view.flow.id, view.flow.title, view.holder],
+          }),
+      );
+  }
+
+  /** The rows of a tab: a flow that asks first, then the newest update. */
+  static rowsOf(opts: { views: IFlowView[]; query: IWorkQuery; now: number }): IWorkRow[] {
+    return BoardLists.viewsOf(opts)
+      .map((view) => ({ view, updated: BoardWork.updatedAt({ view }) }))
+      .sort(
+        (left, right) =>
+          Number(right.view.flow.state === BoardStates.ASK) -
+            Number(left.view.flow.state === BoardStates.ASK) ||
+          right.updated.localeCompare(left.updated),
+      )
+      .map(({ view, updated }) => BoardLists.rowOf({ view, updated, now: opts.now }));
+  }
+
+  private static rowOf(opts: { view: IFlowView; updated: string; now: number }): IWorkRow {
+    const { flow } = opts.view;
+    const steps = flow.steps ?? [];
+    const pr = BoardAgentInfo.prsOf({ events: opts.view.evs })
+      .filter((one) => !one.closed)
+      .at(-1);
+    const tokens =
+      flow.tokens === undefined
+        ? undefined
+        : BoardWork.readOf({ counts: flow.tokens }) + flow.tokens.output;
+
+    return {
+      id: flow.id,
+      state: flow.state,
+      title: flow.title,
+      holder: opts.view.holder,
+      ...(steps.length === 0
+        ? {}
+        : { steps: { done: steps.filter((step) => step.done).length, total: steps.length } }),
+      ...(tokens === undefined ? {} : { tokens }),
+      updated: opts.updated,
+      stale: BoardWork.isStale({ flow, now: opts.now }),
+      ...(pr === undefined
+        ? {}
+        : {
+            pr: {
+              label: BoardAgentInfo.labelOf({ pr }),
+              href: BoardAgentInfo.prHref({ pr }),
+              ci: pr.merged ? 'merged' : pr.ci,
+            },
+          }),
+    };
+  }
+
+  /** What waits on the owner: each flow that asks, then each open pull request whose checks passed, oldest first. */
+  static needsOf(opts: { views: IFlowView[]; agent: string | null; search: string }): INeedRow[] {
+    const views = opts.views.filter(
+      (view) =>
+        view.flow.id !== FlowFoldConstants.UNSORTED &&
+        !view.flow.closed &&
+        (opts.agent === null || BoardView.involves({ view, name: opts.agent })),
+    );
+    const asks = views
+      .filter((view) => view.flow.state === BoardStates.ASK)
+      .map((view) => ({
+        id: `ask:${view.flow.id}`,
+        flow: view.flow.id,
+        agent: view.flow.said?.by ?? view.lastAsk?.actor ?? view.holder,
+        text: BoardView.askOf({ view }) ?? view.flow.title,
+        since: view.lastAsk?.ts ?? view.last.ts,
+      }));
+    const merges = views.flatMap((view) =>
+      BoardAgentInfo.prsOf({ events: view.evs })
+        .filter((pr) => !pr.merged && !pr.closed && pr.ci === 'pass')
+        .map((pr) => ({
+          id: `merge:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
+          flow: view.flow.id,
+          agent: pr.by ?? view.holder,
+          text: BoardAgentInfo.labelOf({ pr }),
+          since: view.last.ts,
+          pr: { n: pr.n, repo: pr.repo, merge: BoardAgentInfo.mergeOf({ pr }) },
+        })),
+    );
+
+    return [...asks.sort(BoardLists.oldestFirst), ...merges.sort(BoardLists.oldestFirst)].filter(
+      (need) =>
+        BoardLists.isMatch({ search: opts.search, texts: [need.flow, need.text, need.agent] }),
+    );
+  }
+
+  /** The newest lines of note across the flows (merges, releases, messages, commits, pull requests, decisions). */
+  static tickerOf(opts: {
+    data: IBoardData;
+    events: TBoardViewEvent[];
+    agent: string | null;
+    search: string;
+  }): TBoardViewEvent[] {
+    const holders = new Map(opts.data.flows.map((flow) => [flow.id, flow.holder]));
+
+    return opts.events
+      .filter(
+        (event) =>
+          !event.plumbing &&
+          TICKER_ACTIONS.has(event.action) &&
+          (opts.agent === null ||
+            event.actor === opts.agent ||
+            holders.get(event.flowId) === opts.agent) &&
+          BoardLists.isMatch({
+            search: opts.search,
+            texts: [event.flowId, event.summary, event.actor],
+          }),
+      )
+      .sort((left, right) => BoardView.byTime(right, left))
+      .slice(0, TICKER_LINES);
+  }
+
+  private static oldestFirst(left: INeedRow, right: INeedRow): number {
+    return left.since.localeCompare(right.since);
+  }
+}

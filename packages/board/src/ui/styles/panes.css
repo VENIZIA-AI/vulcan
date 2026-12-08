@@ -1,0 +1,457 @@
+/* What waits on the owner: two columns of one-line asks and merges, one when the strip is narrow. */
+.strip {
+  padding: 14px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  container-type: inline-size;
+}
+
+.strip.sized {
+  max-height: none;
+}
+
+.sgrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+
+.sc {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 0 4px;
+  min-height: 24px;
+  border-radius: 2px;
+}
+
+.sc:hover {
+  background: var(--sunk);
+}
+
+.sc .k {
+  color: var(--accent-text);
+}
+
+.sc.merge .k {
+  color: var(--ok);
+}
+
+.sc .t {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  min-width: 0;
+}
+
+.sc .t i {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 10px;
+}
+
+.sc .a {
+  display: flex;
+  gap: 6px;
+}
+
+.bt {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.none {
+  color: var(--ok);
+  margin: 2px 4px;
+}
+
+@container (max-width: 880px) {
+  .sgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The work: tabs in the top edge over one table; columns give way as the pane narrows. */
+.work {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
+  padding-top: 12px;
+}
+
+.tabs {
+  gap: 6px;
+}
+
+.tabs button {
+  padding: 0 3px;
+  color: var(--muted);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tabs button[aria-selected='true']::before {
+  content: '[';
+}
+
+.tabs button[aria-selected='true']::after {
+  content: ']';
+}
+
+.fr:focus-within .tabs button[aria-selected='true'] {
+  color: var(--accent-text);
+}
+
+.tabs button b {
+  font-weight: 400;
+  margin-left: 5px;
+  color: var(--muted);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.list:focus-visible {
+  outline-offset: -1px;
+}
+
+.t-work {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.t-work th {
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+  height: 22px;
+  padding: 0 5px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-work th:nth-child(1) {
+  width: 26px;
+}
+
+.t-work th:nth-child(2) {
+  width: calc(16ch + 10px);
+}
+
+.t-work th:nth-child(4) {
+  width: 106px;
+}
+
+.t-work th:nth-child(5) {
+  width: 160px;
+}
+
+.t-work th:nth-child(6),
+.t-work th:nth-child(7) {
+  width: calc(5ch + 10px);
+}
+
+.t-work th:nth-child(8) {
+  width: 122px;
+}
+
+.row td {
+  height: 24px;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row {
+  position: relative;
+  transition: background-color 0.12s;
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--sunk);
+}
+
+.row.on {
+  background: var(--soft);
+}
+
+.row .mk {
+  color: var(--accent-text);
+  text-align: center;
+}
+
+.row .cd {
+  color: var(--muted);
+}
+
+.row.on .cd {
+  color: var(--accent-text);
+}
+
+/* The code is the button, and its box covers the whole row, so a click anywhere opens the flow. */
+.rowbtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.rowbtn {
+  color: inherit;
+}
+
+.rowbtn:focus-visible {
+  outline: 0;
+}
+
+.rowbtn:focus-visible::after {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.row .ti {
+  position: relative;
+  overflow: visible;
+}
+
+.row .ti .c-title {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.row .ti .c-now,
+.row .ti em {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 12px;
+}
+
+.row .ag,
+.row .tk,
+.row .ago {
+  color: var(--muted);
+}
+
+.row .tk,
+.row .ago {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.row .ago.stale {
+  color: var(--fail);
+  font-weight: 700;
+}
+
+.row .sp2 > * {
+  vertical-align: middle;
+}
+
+.seg {
+  display: inline-flex;
+  white-space: pre;
+  line-height: 1;
+  margin-right: 8px;
+}
+
+.seg i {
+  font-style: normal;
+  color: var(--stroke-strong);
+}
+
+.seg i.on {
+  color: var(--ink);
+}
+
+.sp2 .f {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row .pr {
+  text-align: right;
+}
+
+.row .pr a {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row .pr a:hover {
+  text-decoration: underline;
+}
+
+.pr small {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.lamp {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stroke-strong);
+}
+
+.lamp.ci-pass,
+.lamp.ci-merged {
+  background: var(--ok);
+}
+
+.lamp.ci-running {
+  background: var(--accent-text);
+}
+
+.lamp.ci-fail {
+  background: var(--fail);
+}
+
+/* The whole title, shown under a row whose title the column cuts. */
+.tip {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  top: 100%;
+  margin-top: -2px;
+  max-width: 60ch;
+  white-space: normal;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 2px 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.row:hover .tip,
+.row:focus-within .tip {
+  opacity: 1;
+}
+
+@container (max-width: 900px) {
+  .t-work th:nth-child(4),
+  .row .ag {
+    display: none;
+  }
+}
+
+@container (max-width: 740px) {
+  .t-work th:nth-child(8),
+  .row .pr {
+    display: none;
+  }
+}
+
+@container (max-width: 680px) {
+  .t-work th:nth-child(5),
+  .row .sp2 {
+    display: none;
+  }
+}
+
+/* The latest lines of note, newest first. */
+.tick {
+  padding: 12px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  height: 104px;
+}
+
+.tl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+
+.tl button {
+  display: grid;
+  grid-template-columns: 92px 72px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  text-align: left;
+  padding: 0 4px;
+  border-radius: 2px;
+  width: 100%;
+}
+
+.tl button:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.tl time {
+  color: var(--muted);
+}
+
+.tl .k {
+  font-weight: 700;
+  color: var(--body);
+}
+
+.tl .k-merge,
+.tl .k-release {
+  color: var(--ok);
+}
+
+.tl .k-commit,
+.tl .k-pr {
+  color: var(--accent-text);
+}
+
+.tl .x {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl .x i {
+  font-style: normal;
+  color: var(--muted);
+}

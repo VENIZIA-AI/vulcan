@@ -3,10 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
 import { BoardPage } from '../page/page.ts';
+import { BoardStateWords, BoardTables } from '../ui/common/constants.ts';
 import { DICTIONARY } from '../ui/i18n/dictionary.ts';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
+import { EventLog } from '../../../cli/src/events/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
+import { BoardTestPage } from './board-page.helper.ts';
 import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
@@ -27,24 +30,55 @@ const sources = (opts: { folder: string }): string[] =>
       : [];
   });
 
+/** The families of the page's keys: a dotted literal of any other family is a key nobody checks. */
+const PREFIXES = [
+  'ag',
+  'ci',
+  'col',
+  'dt',
+  'fl',
+  'ft',
+  'hd',
+  'it',
+  'k',
+  'ky',
+  'lang',
+  'live',
+  'ly',
+  'ms',
+  'nd',
+  'nw',
+  'sm',
+  'sp',
+  'st',
+  'tab',
+  'tk',
+  'tl',
+  'wk',
+];
+/** Quoted text that is no word of the page: the names the language picker gives each language in its own tongue. */
+const NOT_WORDS = new Set(['Tiếng Việt']);
+const VIETNAMESE = /[À-ỹ]/;
+
 /**
- * Every dotted key the page asks for: `t('x.y')`, the keys kept in its tables, and every key of a family built from a
- * name (`t(\`vm.${mode}\`)` asks for each `vm.*`).
+ * Every dotted key the page asks for: every quoted `'x.y'` (a `t('x.y')`, a branch of a ternary, a word of a table),
+ * and every key of a family built from a name (`t(\`live.${state}\`)` asks for each `live.*`).
  */
 const keysUsed = (): string[] => {
   const code = sources({ folder: UI }).join('\n');
   const found = new Set<string>();
 
-  for (const match of code.matchAll(/\bt\('([a-z]\w*\.[\w.]+)'\)/g)) {
+  for (const match of code.matchAll(/'([a-z]+\.[A-Za-z][\w.]*)'/g)) {
     found.add(match[1]);
   }
 
-  for (const match of code.matchAll(/'((?:lt|ctx|nx|nw|g|st|k)\.[\w.]+)'/g)) {
-    found.add(match[1]);
-  }
+  for (const match of code.matchAll(/\bt\(`([a-z]+)\.\$\{/g)) {
+    const family = Object.keys(DICTIONARY.en).filter((one) => one.startsWith(`${match[1]}.`));
 
-  for (const match of code.matchAll(/t\(`([a-z]\w*)\.\$\{/g)) {
-    for (const key of Object.keys(DICTIONARY.en).filter((one) => one.startsWith(`${match[1]}.`))) {
+    // A family with no key would print the key built from the name.
+    found.add(family.length === 0 ? `${match[1]}.*` : family[0]);
+
+    for (const key of family) {
       found.add(key);
     }
   }
@@ -52,15 +86,41 @@ const keysUsed = (): string[] => {
   return [...found].sort();
 };
 
+/**
+ * The Vietnamese source text the page translates: every quoted Vietnamese text in its code (a `t('…')` or a word of a
+ * table such as `BoardTables.KIND_TEXT`), and the words of its tables.
+ */
+const sourceTextUsed = (): string[] => {
+  const code = sources({ folder: UI }).join('\n');
+  const words = [
+    ...[...code.matchAll(/'([^'\n]+)'/g)].map((match) => match[1]),
+    ...Object.values(BoardTables.KIND_TEXT),
+    ...Object.values(BoardStateWords.WORD),
+  ];
+
+  return [...new Set(words.filter((word) => VIETNAMESE.test(word) && !NOT_WORDS.has(word)))].sort();
+};
+
 describe('the keys of the page are all defined', () => {
-  test('every dotted key it asks for has an English and a Vietnamese text', () => {
+  test('every dotted key it asks for is of a known family and has an English and a Vietnamese text', () => {
     const keys = keysUsed();
 
     expect(keys.length).toBeGreaterThan(10);
 
     for (const key of keys) {
+      expect(PREFIXES, `family of ${key}`).toContain(key.split('.')[0]);
       expect(key in DICTIONARY.en, `English text of ${key}`).toBe(true);
       expect(key in DICTIONARY.vi, `Vietnamese text of ${key}`).toBe(true);
+    }
+  });
+
+  test('every Vietnamese source text it shows has an English text', () => {
+    const words = sourceTextUsed();
+
+    expect(words.length).toBeGreaterThan(10);
+
+    for (const word of words) {
+      expect(word in DICTIONARY.en, `English text of ${JSON.stringify(word)}`).toBe(true);
     }
   });
 });
@@ -159,22 +219,51 @@ const busyData = (): IBoardData => {
     line({ base, minute: 251, kind: 'session-stop', actor: 'worker-9', summary: 'turn ended' }),
   );
 
+  // F-8 carries the tokens of an agent and its sub-agent.
+  for (const agent of [undefined, 'Explore']) {
+    lines.push(
+      EventLog.build({
+        type: 'usage',
+        summary: 'tokens',
+        actor: 'pnt-b-1',
+        source: 'claude-hook',
+        flowId: 'F-8',
+        usage: {
+          model: 'claude-sonnet-5-5',
+          ...(agent === undefined ? {} : { agent }),
+          input: 12,
+          output: 4210,
+          cacheRead: 1_234_567,
+          cacheWrite: 89,
+          thinking: 1000,
+        },
+        mark: { offset: 1 },
+        now: base + 26 * 60_000,
+      }),
+    );
+  }
+
   const log = FlowFold.fromLog({ events: lines });
   const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
 
-  // The first flows carry what the new cards print: lists, apps, a tracker id and due days overdue, soon and far.
+  // Three real flows carry what the panel prints: lists, apps, a tracker id and due days overdue, soon and far. F-8
+  // asks the owner and has the tokens too, so its panel shows every block.
   const day = (offset: number): string =>
     new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-  [-2, 1, 30].forEach((offset, index) =>
-    Object.assign(flows[index], {
+  [
+    { id: 'F-8', offset: -2 },
+    { id: 'F-1', offset: 1 },
+    { id: 'F-6', offset: 30 },
+  ].forEach((entry, index) =>
+    Object.assign(flows.find((flow) => flow.id === entry.id) ?? {}, {
       steps: [
         { text: 'first', done: true },
         { text: 'second', done: false },
       ],
       checks: [{ text: 'a check', done: false }],
       apps: ['web', 'admin'],
-      due: day(offset),
+      due: day(entry.offset),
       tracker: `TRK-${index + 1}`,
       next: 'agent-a checks it. Then the owner closes it.',
     }),
@@ -182,7 +271,9 @@ const busyData = (): IBoardData => {
 
   return {
     ...sampleData({ base }),
-    flows,
+    flows: flows.map((flow) =>
+      log.tokens[flow.id] === undefined ? flow : { ...flow, tokens: log.tokens[flow.id] },
+    ),
     decisions,
     agents: log.agents,
     roles: { 'pnt-a-1': 'Backend' },
@@ -191,30 +282,47 @@ const busyData = (): IBoardData => {
 
 interface ISweep {
   errors: string[];
+  /** The steps that did not open: a step that shows nothing new checks nothing. */
+  missing: string[];
   /** Strings on the page that are a key and not its text. */
   raw: { where: string; text: string }[];
   steps: string[];
 }
 
+const DATA_TAG = '<script type="application/json"';
+
 /**
- * Runs in the page: goes through the list, the diagram, the board, a detail pane, the popup of an agent
- * and the keys dialog; after each step it reads every text and every label, and reports what is a dotted key, or a key of
- * the English dictionary shown in English as itself (a Vietnamese key left as it was).
+ * Runs in the page: switches to the language, then goes through the list, each tab, the panel of a flow with all its
+ * events and its API fields, a need of the strip and a line of the ticker. After each step it reads every text and
+ * every label, hidden ones too, and reports what is a dotted key, or a Vietnamese key shown as itself in English.
  */
-const SWEEP = (lang: string) => `(async () => {
+const SWEEP = (opts: { lang: string }) => `(async () => {
+  localStorage.clear();
+  ${BoardTestPage.READY}
   const DICT_EN = ${JSON.stringify(DICTIONARY.en)};
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
-  while (document.documentElement.lang !== '${lang}') {
-    document.getElementById('bLang').click();
-    await wait();
-  }
+  const missing = [];
   const raw = [];
   const steps = [];
+  if (document.documentElement.lang !== '${opts.lang}') {
+    document.getElementById('bLang').click();
+    for (let i = 0; i < 80 && document.documentElement.lang !== '${opts.lang}'; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    ${BoardTestPage.SETTLE}
+    ${BoardTestPage.READY}
+  }
+  if (document.documentElement.lang !== '${opts.lang}') missing.push('html[lang="${opts.lang}"]');
+  const click = async (selector) => {
+    const node = document.querySelector(selector);
+    if (node === null) { missing.push(selector); return; }
+    node.click();
+    ${BoardTestPage.SETTLE}
+  };
+  const present = (selector) => { if (document.querySelector(selector) === null) missing.push(selector); };
   const dotted = /^[a-z][\\w]*\\.[\\w.]+$/;
   const sweep = (step) => {
     steps.push(step);
     const seen = [];
-    for (const node of document.querySelectorAll('body *')) {
+    // The names of the API fields are the provider's own words, shown as they are.
+    for (const node of document.querySelectorAll('body *:not(dl.api dt)')) {
       for (const child of node.childNodes) {
         if (child.nodeType === 3) seen.push(child.textContent.trim());
       }
@@ -225,60 +333,71 @@ const SWEEP = (lang: string) => `(async () => {
     }
     for (const text of seen) {
       if (text === '') continue;
-      const english = '${lang}' === 'en' && Object.prototype.hasOwnProperty.call(DICT_EN, text) && DICT_EN[text] !== text && /[^\\x00-\\x7f]/.test(text);
+      const english = '${opts.lang}' === 'en' && Object.prototype.hasOwnProperty.call(DICT_EN, text) && DICT_EN[text] !== text && /[^\\x00-\\x7f]/.test(text);
       if (dotted.test(text) || english) raw.push({ where: step, text });
     }
   };
-  await wait();
   sweep('list');
-  for (const group of document.querySelectorAll('.c-gh[aria-expanded="false"]')) group.click();
-  await wait();
-  sweep('every group');
-  document.querySelector('.row').click();
-  await wait();
+  for (const tab of ['running', 'paused', 'todo', 'done']) {
+    await click('#tab-' + tab);
+    present('#tab-' + tab + '[aria-selected="true"]');
+    sweep('tab ' + tab);
+  }
+  await click('#tab-running');
+  await click('.row[data-id="F-8"] .rowbtn');
+  present('#detail:not([hidden]) #dBody');
   sweep('flow detail');
-  const agent = document.querySelector('#dock [data-agent]');
-  if (agent) { agent.click(); await wait(); sweep('agent detail'); agent.click(); await wait(); }
-  document.getElementById('bPlumb').click();
-  await wait();
-  document.querySelector('.row').click();
-  await wait();
+  await click('#detail .d-all');
+  present('#detail .d-all[aria-expanded="true"]');
+  present('#detail .evs .el');
   sweep('all events');
-  document.getElementById('bPlumb').click();
-  await wait();
-  document.getElementById('bKeys').click();
-  await wait();
-  sweep('keys');
-  return JSON.stringify({ errors: window.__errs, raw, steps });
+  await click('#detail .d-fields');
+  present('#detail .fields dl.api');
+  sweep('API fields');
+  present('#strip li.sc.ask');
+  await click('#strip li.sc .t');
+  present('#detail:not([hidden]) #dBody');
+  sweep('needs strip');
+  present('#tick .tl li');
+  await click('#tick .tl li button:not([disabled])');
+  present('#detail:not([hidden]) #dBody');
+  sweep('ticker');
+  return JSON.stringify({ errors: window.__errs, missing, raw, steps });
 })()`;
 
 describe.skipIf(!hasBrowser)(
   'the rendered page shows no raw key, in either language and theme',
   () => {
-    const html = BoardPage.render({ data: busyData() }).replace(
-      '<script type="application/json"',
-      '<script>window.__errs=[];addEventListener("error",(e)=>__errs.push(e.message))</script><script type="application/json"',
+    /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
+    const html = BoardTestPage.html({ data: busyData() }).replace(
+      DATA_TAG,
+      `<script>localStorage.clear()</script>${DATA_TAG}`,
     );
 
     for (const lang of ['en', 'vi']) {
       for (const dark of [false, true]) {
         test(`${lang}, ${dark ? 'dark' : 'light'}: every text and label is translated, in every view`, async () => {
-          const result2 = await BrowserPage.measure<string>({
+          const raw = await BrowserPage.measure<string>({
             html,
             width: 1440,
             dark,
-            expression: SWEEP(lang),
+            expression: SWEEP({ lang }),
           });
-          const result = JSON.parse(result2) as ISweep;
+          const result: ISweep = JSON.parse(raw);
 
           expect(result.errors).toEqual([]);
+          expect(result.missing).toEqual([]);
           expect(result.steps).toEqual([
             'list',
-            'every group',
+            'tab running',
+            'tab paused',
+            'tab todo',
+            'tab done',
             'flow detail',
-            'agent detail',
             'all events',
-            'keys',
+            'API fields',
+            'needs strip',
+            'ticker',
           ]);
           expect(result.raw).toEqual([]);
           // A browser run: under a full parallel suite it takes longer than the default five seconds.

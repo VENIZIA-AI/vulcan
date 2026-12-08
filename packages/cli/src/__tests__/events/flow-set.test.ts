@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { BoardStates } from '../../board/common/index.ts';
+import { BoardConstants, BoardStates } from '../../board/common/index.ts';
 import {
+  EventConstants,
   EventLog,
   EventStore,
   FlowState,
@@ -61,6 +62,10 @@ describe('one list of states', () => {
   test('the board, the rules and the command hold the same states', () => {
     expect([...BoardStates.ORDER].sort()).toEqual([...FlowStates.values()].sort());
     expect(Object.keys(FlowStateRules.OF).sort()).toEqual([...FlowStates.values()].sort());
+  });
+
+  test('the board knows a flow id as the log does', () => {
+    expect(BoardConstants.FLOW_ID.source).toBe(EventConstants.FLOW_EXACT.source);
   });
 
   test('help names every state with its meaning', () => {

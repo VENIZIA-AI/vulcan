@@ -1,26 +1,10 @@
 import type { TConstValue } from '@venizia/vulcan-okf';
 import type { IFlowEvent, IFoldedFlow } from '@venizia/vulcan/board/shared';
-import type {
-  BoardAgentStatuses,
-  BoardEntryTypes,
-  BoardLanguages,
-  BoardLiveStates,
-  BoardSortOrders,
-  BoardSwitches,
-  BoardThemes,
-  BoardWorkColumns,
-  BoardWorkViews,
-} from './constants.ts';
+import type { BoardAgentStatuses, BoardLanguages, BoardLiveStates } from './constants.ts';
 
 export type TBoardLanguage = TConstValue<typeof BoardLanguages>;
-export type TSwitch = TConstValue<typeof BoardSwitches>;
-export type TTheme = TConstValue<typeof BoardThemes>;
 export type TLiveState = TConstValue<typeof BoardLiveStates>;
-export type TWorkView = TConstValue<typeof BoardWorkViews>;
-export type TWorkColumn = TConstValue<typeof BoardWorkColumns>;
-export type TSortOrder = TConstValue<typeof BoardSortOrders>;
 export type TAgentStatus = TConstValue<typeof BoardAgentStatuses>;
-export type TEntryType = TConstValue<typeof BoardEntryTypes>;
 export type TTranslate = (key: string) => string;
 
 /** A line as drawn. */
@@ -35,7 +19,6 @@ export interface IFlowView {
   lastAsk?: TBoardViewEvent;
   /** Only `flow` lines and plumbing: no work logged yet. */
   noWork: boolean;
-  newCount: number;
 }
 
 /** One agent of the dock and the graph. */

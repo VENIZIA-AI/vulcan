@@ -1,36 +1,8 @@
-import {
-  EventActorNames,
-  FlowActions,
-  FlowFoldConstants,
-  FlowSources,
-} from '@venizia/vulcan/board/shared';
+import { EventActorNames, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData, IFlowAgent, IFlowEvent, IFoldedFlow } from '@venizia/vulcan/board/shared';
-import { BoardEntryTypes, BoardUiConstants } from '../common/constants.ts';
-import type {
-  IAgentRow,
-  TBoardViewEvent,
-  TEntryType,
-  IFlowView,
-  TTranslate,
-} from '../common/types.ts';
+import { BoardUiConstants } from '../common/constants.ts';
+import type { IAgentRow, TBoardViewEvent, IFlowView, TTranslate } from '../common/types.ts';
 import { BoardTime } from './time.ts';
-
-/** The entry type of a line by its kind; a kind not named here is `OTHER`. */
-const ENTRY_TYPES: Record<string, TEntryType> = {
-  [FlowActions.FLOW]: BoardEntryTypes.FLOWS,
-  [FlowActions.NOTE]: BoardEntryTypes.NOTES,
-  [FlowActions.DECISION]: BoardEntryTypes.DECISIONS,
-  [FlowActions.MSG]: BoardEntryTypes.COMMENTS,
-  [FlowActions.REVIEW]: BoardEntryTypes.COMMENTS,
-};
-/** The order the header names them in. */
-const ENTRY_ORDER: TEntryType[] = [
-  BoardEntryTypes.FLOWS,
-  BoardEntryTypes.NOTES,
-  BoardEntryTypes.DECISIONS,
-  BoardEntryTypes.COMMENTS,
-  BoardEntryTypes.OTHER,
-];
 
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {
@@ -52,30 +24,6 @@ export class BoardView {
       : ((view.flow.said === undefined ? undefined : view.flow.next) ?? view.lastAsk.summary);
   }
 
-  /** The lines newer than `lastSeen` by entry type, in the header's order; a type with none is left out. */
-  static newByEntry(opts: {
-    views: IFlowView[];
-    lastSeen: string;
-  }): { entryType: TEntryType; count: number }[] {
-    const counts = new Map<TEntryType, number>();
-
-    for (const view of opts.views) {
-      for (const event of view.evs) {
-        if (event.ts > opts.lastSeen) {
-          const entryType = ENTRY_TYPES[event.action] ?? BoardEntryTypes.OTHER;
-
-          counts.set(entryType, (counts.get(entryType) ?? 0) + 1);
-        }
-      }
-    }
-
-    return ENTRY_ORDER.flatMap((entryType) => {
-      const count = counts.get(entryType) ?? 0;
-
-      return count === 0 ? [] : [{ entryType, count }];
-    });
-  }
-
   /** Whether an agent holds the flow or has a line in it. */
   static involves(opts: { view: IFlowView; name: string }): boolean {
     return (
@@ -94,7 +42,7 @@ export class BoardView {
   }
 
   /** The flows the list draws; a flow with no line to show is left out. */
-  static flowsOf(opts: { data: IBoardData; showAll: boolean; lastSeen: string }): IFlowView[] {
+  static flowsOf(opts: { data: IBoardData; showAll: boolean }): IFlowView[] {
     const views: IFlowView[] = [];
 
     for (const flow of opts.data.flows) {
@@ -112,7 +60,6 @@ export class BoardView {
         last,
         lastAsk: evs.find((event) => event.id === flow.askId),
         noWork: !evs.some((event) => !event.plumbing && event.action !== 'flow'),
-        newCount: evs.filter((event) => event.ts > opts.lastSeen).length,
       });
     }
 
