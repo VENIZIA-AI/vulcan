@@ -257,7 +257,7 @@ describe('a start that fails, or is stopped', () => {
   });
 
   /** A config with a fixed http port, so a test can ask whether it was let go. */
-  const configured = async (tcp: Record<string, unknown>) => {
+  const configured = async (listeners: Record<string, unknown>) => {
     const free = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('') });
     const { port = 0 } = free;
 
@@ -267,7 +267,9 @@ describe('a start that fails, or is stopped', () => {
     const file = join(root, 'ingest.json');
 
     chmodSync(join(pair.dir, 'k.pem'), 0o600);
-    writeFileSync(file, JSON.stringify({ data: 'data', http: { port }, tcp }), { mode: 0o600 });
+    writeFileSync(file, JSON.stringify({ data: 'data', http: { port }, ...listeners }), {
+      mode: 0o600,
+    });
 
     // The log of an open database: the last connection to close removes it.
     return { file, port, wal: join(root, 'data', 'ingest.db-wal') };
@@ -281,10 +283,14 @@ describe('a start that fails, or is stopped', () => {
   };
 
   test.each([
-    ['its certificate is missing', () => ({ ...good, certificate: 'missing.pem' })],
-    ['its port is taken', (taken: number) => ({ ...good, port: taken })],
+    ['the tcp certificate is missing', () => ({ tcp: { ...good, certificate: 'missing.pem' } })],
+    ['the tcp port is taken', (taken: number) => ({ tcp: { ...good, port: taken } })],
+    [
+      'the udp key, opened last, is missing',
+      () => ({ tcp: good, udp: { host: '127.0.0.1', port: 0, key: 'missing.key' } }),
+    ],
   ])(
-    'a tcp listener that cannot start because %s leaves the http port free and the database closed',
+    'a start that fails because %s leaves the http port free and the database closed',
     async (_, spoil) => {
       const holder = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
       const { file, port, wal } = await configured(spoil(holder.port));
@@ -302,7 +308,7 @@ describe('a start that fails, or is stopped', () => {
   );
 
   test('a database that is open has its log, which a stop removes', async () => {
-    const { file, wal } = await configured(good);
+    const { file, wal } = await configured({ tcp: good });
 
     await IngestServer.start({ config: IngestConfig.read({ file }) });
 
