@@ -75,7 +75,7 @@ Every folder of `local/` has a lifetime. `vulcan project clean` has a flag for e
 | `agents/` | on first write | You delete it | No `clean` flag names it |
 | `events/` | on the first flow | You delete the day files (`*.jsonl`) after `vulcan project sync`; the clean never touches the folder, and `.flow-ids/` stays | none: delete the day files yourself |
 | `vulz.db` | on first write | The automatic clean removes rows past its limits | `vulcan project clean --events` (rows past the limits) |
-| `origin` | with the first send to a parent or a server | You delete it. While it is there, a database made again is the same copy to a server; without `vulz.db` and without it, a new database is a new copy | No `clean` flag names it |
+| `origin` | with the first send to a parent or a server | You delete it; the guards deny an agent write. While it is there, a database made again is the same copy to a server; without `vulz.db` and without it, a new database is a new copy | No `clean` flag names it |
 | `release-candidates/` | on first write | The release ships | `vulcan project clean --release-candidates`, tagged versions only |
 | `secrets/` | on first write | You delete it | No `clean` flag names it |
 
