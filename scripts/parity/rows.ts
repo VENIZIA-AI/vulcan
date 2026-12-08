@@ -87,7 +87,8 @@ export class ParityRows {
     {
       id: 11,
       title: 'board context: the flow being done is in the session start',
-      agents: RUNNABLE,
+      // omp's extension adds no board line, so there is nothing to check there.
+      agents: [ParityAgents.CLAUDE, ParityAgents.ANTIGRAVITY],
       isLive: false,
     },
     { id: 12, title: 'flow show prints the events of row 10', agents: RUNNABLE, isLive: false },
@@ -104,6 +105,7 @@ export class ParityRows {
     'UserPromptSubmit on Antigravity (not fired in print mode)',
     'a shell deletion (no skip-permissions)',
     'anything interactive (the ask dialog)',
+    'the board line on omp (its extension adds none yet)',
   ];
 }
 
