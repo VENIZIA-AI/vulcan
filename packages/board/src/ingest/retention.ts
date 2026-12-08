@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants, EventStoreConstants } from '@venizia/vulcan/board';
-import { EventLog, RetentionKeeps } from '@venizia/vulcan/ingest';
+import { RetentionKeeps } from '@venizia/vulcan/ingest';
 import type { EventStore, IKeepRow } from '@venizia/vulcan/ingest';
 import { IngestConstants } from './constants.ts';
 
@@ -88,16 +88,9 @@ export class IngestRetention {
     const { db } = opts;
     const last = db.query<{ last: number | null }, []>('SELECT max(seq) AS last FROM event').get();
     const range = db.query<IKeepRow, [number, number]>(
-      "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, json_extract(line, '$.said.at') AS at, json_extract(line, '$.said.state') AS state FROM event WHERE seq > ? AND seq <= ? ORDER BY seq",
+      "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, line -> '$.said' AS said FROM event WHERE seq > ? AND seq <= ? ORDER BY seq",
     );
-    const aliases = db
-      .query<{ line: string }, []>(
-        // The type is written into the text: a bound value would not let the partial index be used.
-        "SELECT line FROM event WHERE type = 'flow-alias' ORDER BY ts, id",
-      )
-      .all()
-      .flatMap(({ line }) => EventLog.parse({ line }) ?? []);
-    const keeps = new RetentionKeeps({ aliases });
+    const keeps = new RetentionKeeps({ db });
     const plan: IPlan = {
       last: last?.last ?? 0,
       kept: new Set(),

@@ -159,12 +159,11 @@ export interface IKeptRow {
   bytes: number;
 }
 
-/** What `RetentionKeeps` reads of a row: `at` and `state` are those of the statement a `flow` line carries. */
+/** What `RetentionKeeps` reads of a row: `said` is the JSON text of that field of the line. */
 export interface IKeepRow extends IKeptRow {
   id: string;
   ts: string;
   type: string;
   flowId: string | null;
-  at: string | null;
-  state: string | null;
+  said: string | null;
 }

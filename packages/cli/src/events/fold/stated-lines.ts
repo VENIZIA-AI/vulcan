@@ -49,7 +49,7 @@ export class StatedLines {
    * The time of the statement as the log reader holds it, or nothing when it reads none: the reader's own rule, asked
    * of a line that carries the statement alone, so no long text is cleaned to choose a line.
    */
-  private static heldAt(opts: { said: unknown }): string | undefined {
+  static heldAt(opts: { said: unknown }): string | undefined {
     const { said } = opts;
 
     if (

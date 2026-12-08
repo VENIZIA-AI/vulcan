@@ -198,6 +198,33 @@ describe('what a server removes by age', () => {
     expect(ids()).toEqual([later]);
   });
 
+  test.each([
+    ['a state it does not know', { state: 'bogus', by: 'a' }],
+    ['no one who said it', { state: 'doing' }],
+  ])('takes no statement the board does not read: one with %s', async (_name, said) => {
+    const { store, put, ids } = server();
+    const done = put(flow('VULZ-ACME-7', 'done', 100), 100);
+    const later = flow('VULZ-ACME-7', 'doing', 99);
+
+    put({ ...later, said: { ...said, at: later.said.at } }, 99);
+    await IngestRetention.run({ store, now: NOW });
+
+    expect(ids()).toEqual([done]);
+  });
+
+  test('keeps the statement that dropped a flow as it keeps one that finished it', async () => {
+    const { store, put, ids } = server();
+
+    put(flow('VULZ-ACME-3', 'doing', 210), 200);
+
+    const dropped = put(flow('VULZ-ACME-3', 'dropped', 205), 200);
+
+    put({ type: 'flow', flowId: 'VULZ-ACME-3', ts: flow('VULZ-ACME-3', 'doing', 204).ts }, 200);
+    await IngestRetention.run({ store, now: NOW });
+
+    expect(ids()).toEqual([dropped]);
+  });
+
   test('is every old line of a run longer than one delete', async () => {
     const { store, put, ids } = server();
 
