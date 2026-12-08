@@ -2,7 +2,9 @@ import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
 import { join } from 'node:path';
 import { createProject } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { UdpHandshake } from '../../../cli/src/transports/udp-handshake.ts';
 import { UdpSender } from '../../../cli/src/transports/udp-sender.ts';
+import type { UdpSession } from '../../../cli/src/transports/udp-session.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestServer } from '../ingest/server.ts';
@@ -138,3 +140,98 @@ export const heard = async (opts: { port: number; datagrams: Buffer[] }): Promis
 
 export const long = (seq: number, over: Record<string, unknown> = {}) =>
   row(seq, { summary: 'x'.repeat(4000), ...over });
+
+/** A client driven by hand over the handshake of the real one. */
+export const byHand = async (
+  server: { port: number; serverKey: string; token: string },
+  opts: { isSilent?: boolean } = {},
+) => {
+  const socket = await bound();
+  const handshake = new UdpHandshake({ serverKey: server.serverKey });
+  const shaken = Promise.withResolvers<UdpSession>();
+
+  const hear = (datagram: Buffer): void => {
+    const got = handshake.receive({ datagram });
+
+    if (got !== undefined && 'answer' in got) {
+      socket.send(got.answer, server.port, '127.0.0.1');
+    }
+
+    if (got !== undefined && 'session' in got) {
+      shaken.resolve(got.session);
+    }
+  };
+
+  socket.on('message', hear);
+  socket.send(handshake.send, server.port, '127.0.0.1');
+
+  const session = await shaken.promise;
+
+  socket.off('message', hear);
+
+  const sealed = (type: number, body: unknown): Buffer => {
+    const made = session.seal({
+      plaintext: Buffer.concat([Buffer.from([type]), Buffer.from(JSON.stringify(body))]),
+    });
+
+    return 'datagram' in made ? made.datagram : Buffer.alloc(0);
+  };
+
+  /** What the ack of `datagram` sent from `from` says; `undefined` when none comes. */
+  const say = async (
+    datagram: Buffer,
+    from: Socket = socket,
+  ): Promise<Record<string, unknown> | undefined> => {
+    const answered = Promise.withResolvers<Record<string, unknown>>();
+
+    const read = (reply: Buffer): void => {
+      const opened = session.open({ datagram: reply });
+
+      if (opened !== undefined) {
+        answered.resolve(JSON.parse(opened.plaintext.subarray(1).toString('utf8')));
+      }
+    };
+
+    from.on('message', read);
+    from.send(datagram, server.port, '127.0.0.1');
+
+    const body = await Promise.race([answered.promise, Bun.sleep(200).then(() => undefined)]);
+
+    from.off('message', read);
+
+    return body;
+  };
+
+  /** The status of that ack. */
+  const ask = async (datagram: Buffer, from?: Socket) => {
+    const body = await say(datagram, from);
+
+    return body?.['status'];
+  };
+
+  if (!opts.isSilent) {
+    await ask(sealed(1, { v: 1, token: server.token, pad: '0'.repeat(80) }));
+  }
+
+  const events = (batch: number, event: unknown = {}): Buffer =>
+    sealed(2, { v: 1, origin: A, batch, events: [{ seq: batch, event }] });
+
+  /** One part of a long event, which the server holds until the rest comes. */
+  const part = (batch: number, origin: string = A): Buffer =>
+    sealed(2, {
+      v: 1,
+      origin,
+      batch,
+      part: {
+        seq: batch,
+        project: 'ACME',
+        id: 'event-long-0001',
+        index: batch,
+        of: 5,
+        round: 1,
+        data: Buffer.alloc(704, 'x').toString('base64'),
+      },
+    });
+
+  return { say, ask, events, part, sealed };
+};

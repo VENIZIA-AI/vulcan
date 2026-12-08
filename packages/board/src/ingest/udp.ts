@@ -16,7 +16,7 @@ import {
 import type { IUdpGrant, TUdpStore, UdpSession } from '@venizia/vulcan/ingest';
 import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
-import { IngestStatuses } from './constants.ts';
+import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestFailure } from './failure.ts';
 import { IngestTokens } from './tokens.ts';
 import type { IIngestUdpConfig } from './types.ts';
@@ -73,7 +73,13 @@ export class IngestUdp {
     socket.once('error', ready.reject);
     socket.bind(config.port, config.host, () => ready.resolve());
     this.socket = socket;
-    await ready.promise;
+
+    try {
+      await ready.promise;
+    } catch (error) {
+      this.close();
+      throw error;
+    }
 
     if (this.isClosed) {
       return 0;
@@ -158,7 +164,19 @@ export class IngestUdp {
     }
 
     if (body['v'] !== UdpConstants.VERSION) {
-      one.answer({ status: IngestStatuses.OTHER_VERSION, supported: [UdpConstants.VERSION] });
+      one.answer({
+        status: IngestStatuses.OTHER_VERSION,
+        batch: 0,
+        supported: [UdpConstants.VERSION],
+      });
+
+      return;
+    }
+
+    const gone = active === undefined ? undefined : this.refusalOf({ tokenId: active.tokenId });
+
+    if (gone !== undefined) {
+      this.turnAway({ one, said: { ...gone, batch: 0 } });
 
       return;
     }
@@ -166,13 +184,19 @@ export class IngestUdp {
     const status = this.sessions.authenticate({
       sessionId,
       now,
-      // An active session is answered as it was: the token is looked up again with every batch.
+      // An active session is answered as it was.
       grant: active === undefined ? this.grantOf({ secret: body['token'] }) : undefined,
     });
 
     if (status !== IngestStatuses.OK) {
       if (status !== undefined) {
-        one.answer({ status, batch: 0 });
+        one.answer({
+          status,
+          batch: 0,
+          ...(status === IngestStatuses.SLOW_DOWN
+            ? { retryMs: IngestConstants.UDP_FULL_RETRY_MS }
+            : {}),
+        });
       }
 
       return;
@@ -191,7 +215,9 @@ export class IngestUdp {
 
     const found = IngestTokens.find({ db: this.opts.db, token: secret });
 
-    return found === undefined ? undefined : { tokenId: found.id, store: this.storeOf({ secret }) };
+    return found === undefined
+      ? undefined
+      : { tokenId: found.id, store: this.storeOf({ tokenId: found.id }) };
   }
 
   private events(opts: { one: TOpened; body: unknown; now: number }): void {
@@ -209,6 +235,18 @@ export class IngestUdp {
       return;
     }
 
+    const refusal = this.refusalOf({
+      tokenId: active.tokenId,
+      origin: read.origin,
+      ...('part' in read.unit ? { bytes: read.unit.part.data.length } : {}),
+    });
+
+    if (refusal !== undefined) {
+      this.turnAway({ one, said: { ...refusal, batch: read.batch } });
+
+      return;
+    }
+
     const ack = active.ledger.receive({ ...read, now });
 
     if (ack !== undefined) {
@@ -216,13 +254,59 @@ export class IngestUdp {
     }
   }
 
+  /**
+   * Why a datagram of an authenticated session is not taken, asked before anything of it is kept: its token is revoked, it
+   * comes from another copy, or the day of the token has no room for `bytes` more of a long event.
+   */
+  private refusalOf(opts: {
+    tokenId: string;
+    origin?: string;
+    bytes?: number;
+  }): { status: number; retryMs?: number } | undefined {
+    const { db, batches } = this.opts;
+    const { tokenId: id, origin, bytes } = opts;
+
+    try {
+      const grant = IngestTokens.findById({ db, id });
+
+      if (grant === undefined) {
+        return { status: IngestStatuses.UNAUTHORIZED };
+      }
+
+      if (origin !== undefined && !IngestTokens.isOf({ db, grant, origin })) {
+        return { status: IngestStatuses.FORBIDDEN };
+      }
+
+      const room =
+        bytes === undefined ? undefined : batches.roomFor({ id, bytes, now: Date.now() });
+
+      return room?.isFull ? { status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs } : undefined;
+    } catch (error) {
+      return { status: IngestFailure.statusOf({ error, what: 'a udp batch' }) };
+    }
+  }
+
+  /**
+   * Says why. A session that may never send is forgotten too: a client that missed the answer learns the same after its next
+   * handshake.
+   */
+  private turnAway(opts: { one: TOpened; said: { status: number; batch: number } }): void {
+    const { one, said } = opts;
+
+    one.answer({ ...said });
+
+    if (said.status === IngestStatuses.UNAUTHORIZED || said.status === IngestStatuses.FORBIDDEN) {
+      this.sessions.end({ sessionId: one.sessionId });
+    }
+  }
+
   /** The store of one session. The token is looked up for every batch, so a revoked one is refused from the next on. */
-  private storeOf(opts: { secret: string }): TUdpStore {
+  private storeOf(opts: { tokenId: string }): TUdpStore {
     const { db, batches } = this.opts;
 
     return ({ origin, entries }) => {
       try {
-        const grant = IngestTokens.find({ db, token: opts.secret });
+        const grant = IngestTokens.findById({ db, id: opts.tokenId });
 
         if (grant === undefined) {
           return { status: IngestStatuses.UNAUTHORIZED };

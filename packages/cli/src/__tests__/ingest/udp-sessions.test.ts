@@ -102,19 +102,16 @@ describe('pending handshakes', () => {
 
 describe('the token', () => {
   const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) =>
-    sessions.authenticate({ sessionId: add(sessions, mark, now),
-      grant: grant(tokenId),
-      now,
-    });
+    sessions.authenticate({ sessionId: add(sessions, mark, now), grant: grant(tokenId), now });
 
   test('a good one makes the session active, which then outlives the handshake', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, 'a')).toBe(200);
     expect(sessions.open({ datagram: from(1), source: HERE, now: 299_999 })?.active).toBeDefined();
-    expect(
-      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 }),
-    ).toBe(200);
+    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 })).toBe(
+      200,
+    );
     expect(sessions.find({ sessionId: idOf(1), now: 600_000 })).toBeUndefined();
   });
 
@@ -136,9 +133,7 @@ describe('the token', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, undefined)).toBe(401);
-    expect(
-      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 100 }),
-    ).toBe(401);
+    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 100 })).toBe(401);
     expect(
       sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 5000 }),
     ).toBeUndefined();
@@ -209,9 +204,7 @@ describe('the token', () => {
     }
 
     expect(admit(sessions, 1001, 'new')).toBe(429);
-    expect(
-      sessions.authenticate({ sessionId: idOf(1001), grant: grant('new'), now: 1 }),
-    ).toBe(429);
+    expect(sessions.authenticate({ sessionId: idOf(1001), grant: grant('new'), now: 1 })).toBe(429);
     expect(sessions.find({ sessionId: idOf(1), now: 0 })?.active).toBeDefined();
     // A token at its cap trades one of its own, full table or not.
     expect(admit(sessions, 1002, 'token 1')).toBe(200);

@@ -85,6 +85,17 @@ export class IngestTokens {
     return row === null ? undefined : IngestTokens.grantOf({ row });
   }
 
+  /** What the token `id` may do now; `undefined` once it is revoked. */
+  static findById(opts: { db: Database; id: string }): IIngestGrant | undefined {
+    const row = opts.db
+      .query<ITokenRow, [string]>(
+        'SELECT id, projects, origin, created, revoked FROM ingest_token WHERE id = ? AND revoked IS NULL',
+      )
+      .get(opts.id);
+
+    return row === null ? undefined : IngestTokens.grantOf({ row });
+  }
+
   /** Whether `origin` is the copy of this token, binding it when it has none yet: the one write a token makes. */
   static isOf(opts: { db: Database; grant: IIngestGrant; origin: string }): boolean {
     const { db, grant, origin } = opts;

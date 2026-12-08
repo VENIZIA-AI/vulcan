@@ -1,13 +1,10 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { createSocket } from 'node:dgram';
-import type { Socket } from 'node:dgram';
+import { createSocket, Socket } from 'node:dgram';
 import { join } from 'node:path';
 import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { UdpHandshake } from '../../../cli/src/transports/udp-handshake.ts';
-import type { UdpSession } from '../../../cli/src/transports/udp-session.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
@@ -178,104 +175,6 @@ describe('what a udp server says to anyone', () => {
   });
 });
 
-/** A client driven by hand over the handshake of the real one. */
-const byHand = async (
-  server: { port: number; serverKey: string; token: string },
-  opts: { isSilent?: boolean } = {},
-) => {
-  const socket = await bound();
-  const handshake = new UdpHandshake({ serverKey: server.serverKey });
-  const shaken = Promise.withResolvers<UdpSession>();
-
-  const hear = (datagram: Buffer): void => {
-    const got = handshake.receive({ datagram });
-
-    if (got !== undefined && 'answer' in got) {
-      socket.send(got.answer, server.port, '127.0.0.1');
-    }
-
-    if (got !== undefined && 'session' in got) {
-      shaken.resolve(got.session);
-    }
-  };
-
-  socket.on('message', hear);
-  socket.send(handshake.send, server.port, '127.0.0.1');
-
-  const session = await shaken.promise;
-
-  socket.off('message', hear);
-
-  const sealed = (type: number, body: unknown): Buffer => {
-    const made = session.seal({
-      plaintext: Buffer.concat([Buffer.from([type]), Buffer.from(JSON.stringify(body))]),
-    });
-
-    return 'datagram' in made ? made.datagram : Buffer.alloc(0);
-  };
-
-  /** The status the ack of `datagram` sent from `from` says; `undefined` when none comes. */
-  const ask = async (datagram: Buffer, from: Socket = socket): Promise<number | undefined> => {
-    const answered = Promise.withResolvers<number | undefined>();
-
-    const read = (reply: Buffer): void => {
-      const opened = session.open({ datagram: reply });
-
-      if (opened !== undefined) {
-        answered.resolve(JSON.parse(opened.plaintext.subarray(1).toString('utf8')).status);
-      }
-    };
-
-    from.on('message', read);
-    from.send(datagram, server.port, '127.0.0.1');
-
-    const status = await Promise.race([answered.promise, Bun.sleep(200).then(() => undefined)]);
-
-    from.off('message', read);
-
-    return status;
-  };
-
-  if (!opts.isSilent) {
-    await ask(sealed(1, { v: 1, token: server.token, pad: '0'.repeat(80) }));
-  }
-
-  const events = (batch: number, event: unknown = {}): Buffer =>
-    sealed(2, { v: 1, origin: A, batch, events: [{ seq: batch, event }] });
-
-  return { ask, events, sealed };
-};
-
-describe('the address a udp server answers', () => {
-  const AUTH = (token: string, pad: number) => ({ v: 1, token, pad: '0'.repeat(pad) });
-
-  test('is answered in full where the handshake proved it, and nowhere else with more than was sent', async () => {
-    const server = await listen();
-    const client = await byHand(server);
-    const elsewhere = await bound();
-    // Refused, so the ack of each names it and is longer than it.
-    const home = await client.ask(client.events(1));
-    const first = await client.ask(client.events(2), elsewhere);
-    const second = await client.ask(client.events(3), elsewhere);
-    // Stored: its ack is shorter than it, so a client whose address changed still hears it.
-    const short = await client.ask(client.events(4, JSON.parse(row(4).line)), elsewhere);
-    const back = await client.ask(client.events(5));
-
-    expect([home, first, second, short, back]).toEqual([200, undefined, undefined, 200, 200]);
-  });
-
-  test('gets no ack of a token longer than the AUTH, from an address that proved nothing', async () => {
-    const server = await listen();
-    const client = await byHand(server, { isSilent: true });
-    const elsewhere = await bound();
-
-    const bare = await client.ask(client.sealed(1, AUTH(server.token, 0)), elsewhere);
-    const padded = await client.ask(client.sealed(1, AUTH(server.token, 80)), elsewhere);
-
-    expect([bare, padded]).toEqual([undefined, 200]);
-  });
-});
-
 describe('the socket of a udp server', () => {
   test('a listener closed while it starts resolves, with no port', async () => {
     const root = createProject({ files: {} });
@@ -326,9 +225,13 @@ describe('the socket of a udp server', () => {
       db,
       batches: new IngestBatches({ db }),
     });
+    const closed = spyOn(Socket.prototype, 'close');
     const [started] = await Promise.allSettled([udp.listen()]);
+    const times = closed.mock.calls.length;
 
+    closed.mockRestore();
     expect(started.status).toBe('rejected');
+    expect(times).toBe(1);
   });
 
   test('takes an IPv4 client on the IPv6 wildcard', async () => {

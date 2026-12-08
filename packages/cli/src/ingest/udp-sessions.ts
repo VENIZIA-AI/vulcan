@@ -229,6 +229,11 @@ export class UdpSessionTable {
     return 200;
   }
 
+  /** Ends an authenticated session: its keys, its ledger and what it holds of a long event. */
+  end(opts: { sessionId: Buffer }): void {
+    this.active.delete(opts.sessionId.toString('hex'));
+  }
+
   private expire(opts: { now: number }): void {
     for (const [sessionId, one] of this.pending) {
       if (one.expires > opts.now) {

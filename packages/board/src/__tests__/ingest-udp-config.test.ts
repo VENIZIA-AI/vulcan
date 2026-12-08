@@ -40,6 +40,18 @@ describe('the key of a udp server', () => {
     expect(() => IngestUdpKey.make({ file: key })).toThrow('is there already');
   });
 
+  // Root writes wherever it likes, so the folder cannot be closed to it.
+  test.skipIf(process.getuid?.() === 0)('says why when its folder takes no file', () => {
+    const folder = createProject({ files: {} });
+
+    chmodSync(folder, 0o500);
+
+    const make = () => IngestUdpKey.make({ file: join(folder, 'udp.key') });
+
+    expect(make).toThrow('EACCES');
+    chmodSync(folder, 0o700);
+  });
+
   test.each([
     ['its group can read', (key: string) => chmodSync(key, 0o640), 'chmod 600'],
     [
