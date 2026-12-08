@@ -80,7 +80,7 @@ export class LiveRunner {
       results.push(...rows);
       lines.push(
         ParitySanitizer.clean({
-          text: `${agent}: exit ${answer.code}, ${Math.round(answer.ms / 1000)} s, cost ${answer.transcript.costUsd === undefined ? 'not reported by the agent' : `${answer.transcript.costUsd} USD`}, rows ${rows.map((row) => `${row.row} ${row.status}`).join(', ')}`,
+          text: `${agent}: exit ${answer.code}, ${Math.round(answer.ms / 1000)} s, cost ${answer.transcript.costUsd === undefined ? 'not reported by the agent' : `${answer.transcript.costUsd} USD`}, rows ${rows.map((row) => `${row.row} ${row.status}${row.status === ParityStatuses.NOT_RUN ? ` (${row.detail})` : ''}`).join(', ')}`,
           home: process.env.HOME ?? project.home,
           root: project.root,
         }),
