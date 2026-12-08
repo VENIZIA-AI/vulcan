@@ -11,7 +11,7 @@ import type { IIngestAnswer, IIngestEntry, IIngestGrant } from './types.ts';
 export class IngestBatches {
   private readonly used = new Map<string, { day: string; bytes: number }>();
 
-  constructor(private readonly opts: { db: Database; quotaBytes?: number }) {}
+  constructor(private readonly opts: { db: Database; quotaBytes?: number; maxAgeDays?: number }) {}
 
   accept(opts: {
     grant: IIngestGrant;
@@ -43,7 +43,14 @@ export class IngestBatches {
       return { status: IngestStatuses.SLOW_DOWN, retryMs: tomorrow - now };
     }
 
-    const answer = IngestLines.store({ db, origin, projects: grant.projects, entries, now });
+    const answer = IngestLines.store({
+      db,
+      origin,
+      projects: grant.projects,
+      entries,
+      now,
+      maxAgeDays: this.opts.maxAgeDays,
+    });
 
     if (answer.status === IngestStatuses.OK) {
       this.used.set(grant.id, { day, bytes });

@@ -3,9 +3,10 @@
 export { EventStore } from '../events/store.ts';
 export { AliasChecks } from '../events/alias-checks.ts';
 export { EventTypes } from '../events/common/index.ts';
-export type { IEvent } from '../events/common/index.ts';
+export type { IEvent, IKeepRow, IKeptRow } from '../events/common/index.ts';
 export { FlowAliases } from '../events/flow-aliases.ts';
 export { EventLog } from '../events/log.ts';
+export { RetentionKeeps } from '../events/retention-keeps.ts';
 export { ShipRejectReasons } from '../transports/constants.ts';
 export { ProjectKey } from '../events/project-key.ts';
 export * from './constants.ts';
