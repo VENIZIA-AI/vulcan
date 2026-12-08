@@ -40,6 +40,13 @@ export class IngestServer {
     try {
       app.init();
       await app.start();
+
+      // A stop that came while the other listeners opened: there is no port to say.
+      if (app.isStopping) {
+        await app.closed;
+
+        return undefined;
+      }
     } catch (error) {
       if (app.isStopping) {
         await app.closed;
