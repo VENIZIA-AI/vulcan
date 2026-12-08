@@ -157,7 +157,7 @@ vulcan board ingest token revoke <id> --config ingest.json                 # ref
 - **TLS is a proxy's job.** The server listens on `127.0.0.1` only, with no setting to change that. A client sends over TLS 1.3 only, so put a TLS 1.3 proxy in front that does not redirect, and limit requests per source there: every request reaches the server from the same address.
 - **One token per copy of a project.** The first request of a token ties it to that copy of the project's event log; another copy gets 403. A database made again needs a new token unless `.agents/local/origin` is kept.
 - **A leaked token** can send lines and flow calls for its projects up to the quota and can use up their flow numbers. Revoke it.
-- **Bounds.** A request body is at most 1 MiB and must arrive within 15 seconds. The server reads 64 bodies at once, 8 of one token; past that it answers 503 and the client tries again. A server writes no access log: your proxy does.
+- **Bounds.** A request body is at most 1 MiB and has 15 seconds in all to arrive; a connection that sends nothing for 10 seconds is closed, with no answer. The server reads 64 bodies at once, 8 of one token; past that it answers 503 and the client tries again. A server writes no access log: your proxy does.
 
 Only `http` is served: a `tcp` or `udp` entry has no server yet.
 

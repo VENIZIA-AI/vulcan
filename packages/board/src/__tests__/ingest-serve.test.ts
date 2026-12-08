@@ -7,6 +7,8 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
+import { IngestHttp } from '../ingest/http.ts';
+import { BOARD_DIST } from './board.helper.ts';
 import { IngestRetention } from '../ingest/retention.ts';
 import { IngestSweeper } from '../ingest/sweeper.ts';
 import { IngestServer } from '../ingest/server.ts';
@@ -365,6 +367,43 @@ describe('a running server', () => {
     const line = await headOnly({ url, path });
 
     expect(line).toContain(String(status));
+  });
+
+  test('says only the version and the status when a route throws', async () => {
+    const { file } = configured();
+    const url = await listening({ config: IngestConfig.read({ file }) });
+    const answer = spyOn(IngestHttp.prototype, 'answer').mockImplementation(() =>
+      Promise.reject(new Error('a line of a project')),
+    );
+    const response = await fetch(url, { method: 'POST' });
+    const body: unknown = await response.json();
+
+    answer.mockRestore();
+    expect([response.status, body]).toEqual([500, { v: 1, status: 500 }]);
+  });
+
+  test('is served by the built bundle too, from another working directory', async () => {
+    const { root, file } = configured();
+    const store = IngestDatabase.open({ folder: join(root, 'data') });
+    // Made here and not by the command: what is under test is the bundle that serves.
+    const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
+
+    store.close();
+
+    const child = Bun.spawn({
+      cmd: [process.execPath, BOARD_DIST, 'ingest', 'serve', '--config', file],
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const first = await child.stdout.getReader().read();
+    const url = new TextDecoder().decode(first.value).trim();
+    const status = await post({ url, token, body: JSON.stringify(batch) });
+
+    child.kill('SIGTERM');
+
+    const code = await child.exited;
+    expect([status, code]).toEqual([200, 0]);
   });
 
   test('removes what is past its days when it starts', async () => {
