@@ -286,7 +286,7 @@ describe('vulcan event ship against an ingest server', () => {
       const longest = Math.max(...written.map((line) => Buffer.byteLength(line)));
       const shipper = one.ship();
 
-      // Still running: the revoke below meets its connection, or its session.
+      // Still running: the revoke below meets this shipper at its next request, connection or datagram.
       const result = await shipper.until(one.isShipped);
       expect(result).toBeNull();
       expect(one.isShipped()).toBe(true);
