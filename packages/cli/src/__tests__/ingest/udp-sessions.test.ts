@@ -102,9 +102,7 @@ describe('pending handshakes', () => {
 
 describe('the token', () => {
   const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) =>
-    sessions.authenticate({
-      source: HERE,
-      sessionId: add(sessions, mark, now),
+    sessions.authenticate({ sessionId: add(sessions, mark, now),
       grant: grant(tokenId),
       now,
     });
@@ -115,7 +113,7 @@ describe('the token', () => {
     expect(admit(sessions, 1, 'a')).toBe(200);
     expect(sessions.open({ datagram: from(1), source: HERE, now: 299_999 })?.active).toBeDefined();
     expect(
-      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 300_000 }),
+      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 }),
     ).toBe(200);
     expect(sessions.find({ sessionId: idOf(1), now: 600_000 })).toBeUndefined();
   });
@@ -128,7 +126,7 @@ describe('the token', () => {
 
     const first = sessions.find({ sessionId: idOf(1), now: 0 })?.active;
 
-    sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 1 });
+    sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 1 });
 
     expect(first?.tokenId).toBe('a');
     expect(first?.ledger).toBe(sessions.find({ sessionId: idOf(1), now: 1 })?.active?.ledger);
@@ -139,10 +137,10 @@ describe('the token', () => {
 
     expect(admit(sessions, 1, undefined)).toBe(401);
     expect(
-      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 100 }),
+      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 100 }),
     ).toBe(401);
     expect(
-      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 5000 }),
+      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 5000 }),
     ).toBeUndefined();
   });
 
@@ -212,7 +210,7 @@ describe('the token', () => {
 
     expect(admit(sessions, 1001, 'new')).toBe(429);
     expect(
-      sessions.authenticate({ source: HERE, sessionId: idOf(1001), grant: grant('new'), now: 1 }),
+      sessions.authenticate({ sessionId: idOf(1001), grant: grant('new'), now: 1 }),
     ).toBe(429);
     expect(sessions.find({ sessionId: idOf(1), now: 0 })?.active).toBeDefined();
     // A token at its cap trades one of its own, full table or not.
@@ -222,45 +220,37 @@ describe('the token', () => {
   });
 });
 
-describe('where the answers of a session go', () => {
+describe('where an answer may be longer than what asked for it', () => {
+  /** The address the cookie of session 1 proved. */
+  const PROVEN = hello(1);
+
   const admitted = () => {
     const sessions = table();
 
-    sessions.authenticate({
-      source: HERE,
-      sessionId: add(sessions, 1),
-      grant: grant('a'),
-      now: 0,
-    });
+    sessions.authenticate({ sessionId: add(sessions, 1), grant: grant('a'), now: 0 });
 
     return sessions;
   };
 
-  const pinned = (sessions: UdpSessionTable, datagram: Buffer, source: typeof HERE) =>
-    sessions.open({ datagram, source, now: 1 })?.isPinned;
+  const proven = (sessions: UdpSessionTable, source: typeof HERE) =>
+    sessions.open({ datagram: from(1), source, now: 1 })?.isProven;
 
-  test('to the address that authenticated it', () => {
-    const sessions = admitted();
+  test('at the address its handshake proved, also before a token', () => {
+    const pending = table();
 
-    expect(pinned(sessions, from(1), HERE)).toBe(true);
+    add(pending, 1);
+
+    expect(proven(pending, PROVEN)).toBe(true);
+    expect(proven(admitted(), PROVEN)).toBe(true);
   });
 
-  test('to another once a later datagram comes from there, not for one sent earlier', () => {
+  test('nowhere else, however often or late a datagram comes from there', () => {
     const sessions = admitted();
-    const early = from(1);
-    const late = from(1);
-    const after = from(1);
 
-    expect(pinned(sessions, late, THERE)).toBe(true);
-    expect(pinned(sessions, early, HERE)).toBe(false);
-    expect(pinned(sessions, after, THERE)).toBe(true);
-  });
+    const elsewhere = [proven(sessions, THERE), proven(sessions, THERE), proven(sessions, HERE)];
 
-  test('nowhere before a token', () => {
-    const sessions = table();
-
-    add(sessions, 1);
-
-    expect(pinned(sessions, from(1), HERE)).toBe(false);
+    expect(elsewhere).toEqual([false, false, false]);
+    expect(proven(sessions, { ...PROVEN, port: PROVEN.port + 1 })).toBe(false);
+    expect(proven(sessions, PROVEN)).toBe(true);
   });
 });

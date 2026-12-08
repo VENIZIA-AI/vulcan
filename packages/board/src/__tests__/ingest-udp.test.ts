@@ -179,7 +179,10 @@ describe('what a udp server says to anyone', () => {
 });
 
 /** A client driven by hand over the handshake of the real one. */
-const byHand = async (server: { port: number; serverKey: string; token: string }) => {
+const byHand = async (
+  server: { port: number; serverKey: string; token: string },
+  opts: { isSilent?: boolean } = {},
+) => {
   const socket = await bound();
   const handshake = new UdpHandshake({ serverKey: server.serverKey });
   const shaken = Promise.withResolvers<UdpSession>();
@@ -233,27 +236,43 @@ const byHand = async (server: { port: number; serverKey: string; token: string }
     return status;
   };
 
-  await ask(sealed(1, { v: 1, token: server.token, pad: '0'.repeat(80) }));
+  if (!opts.isSilent) {
+    await ask(sealed(1, { v: 1, token: server.token, pad: '0'.repeat(80) }));
+  }
 
   const events = (batch: number, event: unknown = {}): Buffer =>
     sealed(2, { v: 1, origin: A, batch, events: [{ seq: batch, event }] });
 
-  return { ask, events };
+  return { ask, events, sealed };
 };
 
 describe('the address a udp server answers', () => {
-  test('moves to where a later datagram comes from; an earlier one from elsewhere gets nothing longer than itself', async () => {
+  const AUTH = (token: string, pad: number) => ({ v: 1, token, pad: '0'.repeat(pad) });
+
+  test('is answered in full where the handshake proved it, and nowhere else with more than was sent', async () => {
     const server = await listen();
     const client = await byHand(server);
     const elsewhere = await bound();
-    // Refused, so its ack names it twice and is longer than it.
-    const held = client.events(1);
+    // Refused, so the ack of each names it and is longer than it.
+    const home = await client.ask(client.events(1));
+    const first = await client.ask(client.events(2), elsewhere);
+    const second = await client.ask(client.events(3), elsewhere);
+    // Stored: its ack is shorter than it, so a client whose address changed still hears it.
+    const short = await client.ask(client.events(4, JSON.parse(row(4).line)), elsewhere);
+    const back = await client.ask(client.events(5));
 
-    const first = await client.ask(client.events(2));
-    const early = await client.ask(held, elsewhere);
-    const moved = await client.ask(client.events(3), elsewhere);
+    expect([home, first, second, short, back]).toEqual([200, undefined, undefined, 200, 200]);
+  });
 
-    expect([first, early, moved]).toEqual([200, undefined, 200]);
+  test('gets no ack of a token longer than the AUTH, from an address that proved nothing', async () => {
+    const server = await listen();
+    const client = await byHand(server, { isSilent: true });
+    const elsewhere = await bound();
+
+    const bare = await client.ask(client.sealed(1, AUTH(server.token, 0)), elsewhere);
+    const padded = await client.ask(client.sealed(1, AUTH(server.token, 80)), elsewhere);
+
+    expect([bare, padded]).toEqual([undefined, 200]);
   });
 });
 

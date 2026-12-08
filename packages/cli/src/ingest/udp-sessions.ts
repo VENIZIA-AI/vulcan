@@ -6,14 +6,14 @@ import { UdpBatchLedger } from './udp-ledger.ts';
 
 interface IPending {
   key: string;
+  /** Where the cookie of its HELLO was proved. */
+  proven: IUdpSource;
   pair: string;
   reply: Buffer;
   session: UdpSession;
   expires: number;
   /** The refusal of its token, said again to every later AUTH. */
   refusal: number | undefined;
-  /** The highest counter its client has sent. */
-  highest: number;
 }
 
 interface IEntry {
@@ -22,9 +22,7 @@ interface IEntry {
   /** The order of authentication, which "oldest" goes by. */
   order: number;
   seen: number;
-  /** Where its answers may be longer than what asked for them: where the highest counter came from. */
-  pin: IUdpSource;
-  highest: number;
+  proven: IUdpSource;
 }
 
 /**
@@ -94,7 +92,7 @@ export class UdpSessionTable {
       session: opts.session,
       expires: opts.now + IngestUdpLimits.PENDING_MS,
       refusal: undefined,
-      highest: 0,
+      proven: { address: opts.hello.address, port: opts.hello.port },
     });
     this.hellos.set(key, sessionId);
     this.pairs.set(pair, (this.pairs.get(pair) ?? 0) + 1);
@@ -102,14 +100,17 @@ export class UdpSessionTable {
 
   /**
    * What a DATA datagram carries, under the session it names; `undefined` when there is none, or its tag does not verify.
-   * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret. One with a
-   * higher counter than any before also moves the pin to its `source`; `isPinned` says whether `source` is the pin.
+   * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret.
+   *
+   * `isProven` says whether `source` is the address the cookie of the handshake proved. Only there may an answer be longer
+   * than what asked for it: the holder of the keys can send from any address it likes, so a datagram from one proves
+   * nothing. A client whose address changed proves the new one with its next handshake.
    */
   open(opts: {
     datagram: Buffer;
     source: IUdpSource;
     now: number;
-  }): { sessionId: Buffer; plaintext: Buffer; isPinned: boolean; active?: IUdpActive } | undefined {
+  }): { sessionId: Buffer; plaintext: Buffer; isProven: boolean; active?: IUdpActive } | undefined {
     const data = UdpWire.dataOf(opts);
 
     if (data === undefined) {
@@ -124,23 +125,11 @@ export class UdpSessionTable {
       return undefined;
     }
 
-    const { counter, plaintext } = opened;
-
     const key = sessionId.toString('hex');
     const active = this.active.get(key);
-
-    const pending = this.pending.get(key);
-
-    if (pending !== undefined) {
-      pending.highest = Math.max(pending.highest, counter);
-    }
+    const proven = (active ?? this.pending.get(key))?.proven;
 
     if (active !== undefined) {
-      if (counter > active.highest) {
-        active.highest = counter;
-        active.pin = opts.source;
-      }
-
       active.seen = opts.now;
       this.active.delete(key);
       this.active.set(key, active);
@@ -148,8 +137,8 @@ export class UdpSessionTable {
 
     return {
       sessionId,
-      plaintext,
-      isPinned: active !== undefined && UdpSessionTable.isSame(active.pin, opts.source),
+      plaintext: opened.plaintext,
+      isProven: proven !== undefined && UdpSessionTable.isSame(proven, opts.source),
       ...(found.active === undefined ? {} : { active: found.active }),
     };
   }
@@ -181,8 +170,6 @@ export class UdpSessionTable {
    */
   authenticate(opts: {
     sessionId: Buffer;
-    /** Where the AUTH came from: the first pin of the session. */
-    source: IUdpSource;
     grant: IUdpGrant | undefined;
     now: number;
   }): 200 | 401 | 429 | undefined {
@@ -235,8 +222,7 @@ export class UdpSessionTable {
       active: { tokenId, ledger: new UdpBatchLedger({ store }) },
       order: this.authenticated,
       seen: opts.now,
-      pin: opts.source,
-      highest: pending.highest,
+      proven: pending.proven,
     });
     this.forget({ sessionId });
 

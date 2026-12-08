@@ -199,7 +199,6 @@ export class UdpPeer {
       const isRight = said === (this.behaviour.token ?? 'secret-token');
       const status = this.sessions.authenticate({
         sessionId,
-        source: { address: LOOPBACK, port: opts.from.port },
         grant: isRight ? { tokenId: 'peer', store: this.store } : undefined,
         now: Date.now(),
       });

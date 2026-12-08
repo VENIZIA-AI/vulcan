@@ -32,7 +32,7 @@ interface IArrived {
 
 /** An authenticated or pending session that a datagram opened, and how its answer goes back. */
 type TOpened = NonNullable<ReturnType<UdpSessionTable['open']>> & {
-  answer: (said: Record<string, unknown>, isPinned?: boolean) => void;
+  answer: (said: Record<string, unknown>) => void;
 };
 
 /**
@@ -134,12 +134,12 @@ export class IngestUdp {
     });
     const one: TOpened = {
       ...opened,
-      answer: (said, isPinned = opened.isPinned) =>
-        this.answer({ said, session, from, cause: isPinned ? undefined : datagram.length }),
+      answer: (said) =>
+        this.answer({ said, session, from, cause: opened.isProven ? undefined : datagram.length }),
     };
 
     if (opened.plaintext[0] === UdpPayloadTypes.AUTH) {
-      this.authenticate({ one, body, source, now });
+      this.authenticate({ one, body, now });
 
       return;
     }
@@ -149,13 +149,8 @@ export class IngestUdp {
     }
   }
 
-  private authenticate(opts: {
-    one: TOpened;
-    body: unknown;
-    source: { address: Buffer; port: number };
-    now: number;
-  }): void {
-    const { one, body, source, now } = opts;
+  private authenticate(opts: { one: TOpened; body: unknown; now: number }): void {
+    const { one, body, now } = opts;
     const { sessionId, active } = one;
 
     if (!RecordValue.isRecord(body)) {
@@ -170,7 +165,6 @@ export class IngestUdp {
 
     const status = this.sessions.authenticate({
       sessionId,
-      source,
       now,
       // An active session is answered as it was: the token is looked up again with every batch.
       grant: active === undefined ? this.grantOf({ secret: body['token'] }) : undefined,
@@ -184,11 +178,7 @@ export class IngestUdp {
       return;
     }
 
-    // The first 200 pins the address it answers.
-    one.answer(
-      { status, batch: 0, base: 0, got: [], flagged: [], rejected: [], retryMs: 0 },
-      active === undefined || one.isPinned,
-    );
+    one.answer({ status, batch: 0, base: 0, got: [], flagged: [], rejected: [], retryMs: 0 });
   }
 
   /** What a token gives its session; `undefined` for one the server does not have. */
@@ -247,7 +237,7 @@ export class IngestUdp {
     };
   }
 
-  /** `cause` is the length of what asked, for an address not pinned: its answer is no longer. */
+  /** `cause` is the length of what asked, for an address not proven: its answer is no longer. */
   private answer(opts: {
     said: Record<string, unknown>;
     session: UdpSession;
