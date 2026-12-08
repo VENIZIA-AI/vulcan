@@ -18,9 +18,6 @@ const inputOf = (opts: { command: ISimpleCommand }): ICommandInput => {
   return opts.command.input;
 };
 
-/** The keywords that end a compound command: a redirect after one belongs to the whole command. */
-const CLOSING_KEYWORDS = new Set(['}', 'fi', 'done', 'esac']);
-
 /** The mark of an open `case` among the groups the parser tracks: its `)` closes a pattern. */
 const CASE_GROUP = 'case';
 
@@ -353,7 +350,7 @@ export class ShellParser {
           cursor += 1;
         }
 
-        // The file stays a word of the command too, where the guards that read words have always found it.
+        // The file is no word of the command (bash allows a redirect between any two): a reader finds it in `input.files`.
         const source = ShellWords.readWord({ text, from: cursor, layout });
 
         if (source.value !== '') {
@@ -366,13 +363,6 @@ export class ShellParser {
 
           if (isReadWrite) {
             current.redirects.push(source.value);
-          }
-
-          const isClosing =
-            current.words.length === 1 && CLOSING_KEYWORDS.has(current.words[0] ?? '');
-
-          if (current.words.length > 0 && !isClosing) {
-            current.words.push(source.value);
           }
         }
 
