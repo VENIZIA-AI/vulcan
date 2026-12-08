@@ -105,6 +105,12 @@ export class IngestServer {
 
     try {
       await IngestRetention.run({ store: running.store, now: Date.now(), maxAgeDays, maxBytes });
+
+      const warning = IngestRetention.warningOf({ fileBytes: running.store.liveBytes(), maxBytes });
+
+      if (warning !== undefined) {
+        logger.warn(warning);
+      }
     } catch (error) {
       logger.error(`retention failed: ${TextValue.messageOf({ error })}`);
     } finally {

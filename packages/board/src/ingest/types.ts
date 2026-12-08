@@ -43,3 +43,6 @@ export interface IIngestAnswer {
   rejected?: IIngestRejected[];
   retryMs?: number;
 }
+
+/** Whether bytes fit the day of a token: `count` takes them, or `retryMs` says when the next day starts. */
+export type TIngestRoom = { isFull: true; retryMs: number } | { isFull: false; count: () => void };

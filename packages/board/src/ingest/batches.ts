@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestLines } from './lines.ts';
 import { IngestTokens } from './tokens.ts';
-import type { IIngestAnswer, IIngestEntry, IIngestGrant } from './types.ts';
+import type { IIngestAnswer, IIngestEntry, IIngestGrant, TIngestRoom } from './types.ts';
 
 /**
  * What every transport does with a batch once its token is known: the copy the token is bound to, the share of the day, then the
@@ -27,15 +27,11 @@ export class IngestBatches {
       return { status: IngestStatuses.FORBIDDEN };
     }
 
-    const day = new Date(now).toISOString().slice(0, 10);
-    const held = this.used.get(grant.id);
-    const before = held?.day === day ? held.bytes : 0;
-    const bytes = entries.reduce((total, entry) => total + Buffer.byteLength(entry.line), before);
+    const bytes = entries.reduce((total, entry) => total + Buffer.byteLength(entry.line), 0);
+    const room = this.roomFor({ id: grant.id, bytes, now });
 
-    if (bytes > (this.opts.quotaBytes ?? IngestConstants.QUOTA_BYTES)) {
-      const tomorrow = Date.parse(day) + 24 * 60 * 60 * 1000;
-
-      return { status: IngestStatuses.SLOW_DOWN, retryMs: tomorrow - now };
+    if (room.isFull) {
+      return { status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs };
     }
 
     const answer = IngestLines.store({
@@ -48,9 +44,26 @@ export class IngestBatches {
     });
 
     if (answer.status === IngestStatuses.OK) {
-      this.used.set(grant.id, { day, bytes });
+      room.count();
     }
 
     return answer;
+  }
+
+  /**
+   * Whether `bytes` more fit what the token `id` may send today. They are counted only by `count`; when they do not fit,
+   * `retryMs` is what is left of the day.
+   */
+  roomFor(opts: { id: string; bytes: number; now: number }): TIngestRoom {
+    const { id, now } = opts;
+    const day = new Date(now).toISOString().slice(0, 10);
+    const held = this.used.get(id);
+    const bytes = (held?.day === day ? held.bytes : 0) + opts.bytes;
+
+    if (bytes > (this.opts.quotaBytes ?? IngestConstants.QUOTA_BYTES)) {
+      return { isFull: true, retryMs: Date.parse(day) + 24 * 60 * 60 * 1000 - now };
+    }
+
+    return { isFull: false, count: () => this.used.set(id, { day, bytes }) };
   }
 }

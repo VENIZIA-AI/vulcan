@@ -11,6 +11,11 @@ export class IngestConstants {
   static readonly SWEEP_MS = 60 * 60 * 1000;
   /** The largest body the listener reads at all: above the limit of a batch, so a token is judged before a size. */
   static readonly MAX_BODY_BYTES = 2 * 1024 * 1024;
+  /** The request bodies read at once, each at most 1 MiB, and how many of them one token may hold. */
+  static readonly MAX_READING = 64;
+  static readonly MAX_READING_PER_TOKEN = 8;
+  /** A body that has not arrived by then is given up. */
+  static readonly BODY_MS = 15_000;
   /** How long a stop waits for the requests in flight. */
   static readonly STOP_MS = 5000;
   static readonly MAX_PORT = 65_535;
@@ -24,7 +29,7 @@ export class IngestConstants {
   static readonly EVENT_ID = /^[A-Za-z0-9-]{8,64}$/;
   /** A time of a line is at most this long after the server got it: the fold orders by it. */
   static readonly LATEST_MS = 5 * 60 * 1000;
-  /** Bytes of lines one token may send in one UTC day. */
+  /** Bytes of lines and of flow calls one token may send in one UTC day. */
   static readonly QUOTA_BYTES = 256 * 1024 * 1024;
 }
 

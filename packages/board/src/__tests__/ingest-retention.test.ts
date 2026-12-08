@@ -60,7 +60,7 @@ const flow = (flowId: string, state: string, ago = 200) => {
   return { type: 'flow', flowId, ts: at, said: { state, by: 'a', at } };
 };
 
-/** The payload in place of the pages, so a test knows to the row where a size cut ends. */
+/** The bytes of the lines, which is what `maxBytes` bounds when none of them has to stay. */
 const payload = (store: ReturnType<typeof server>['store']) => (): number =>
   store
     .database()
@@ -264,6 +264,25 @@ describe('what a server removes by age', () => {
 });
 
 describe('what a server removes over its size', () => {
+  test('is no line for the sake of flow numbers, which no retention removes', async () => {
+    const { store, put, ids } = server();
+    const lines = [put({ project: 'BETA' }), put({ project: 'BETA' })];
+    const numbers = Array.from({ length: 50_000 }, (_, index) => index + 1);
+
+    IngestNumbers.register({
+      db: store.database(),
+      project: 'ACME',
+      origin: 'a'.repeat(16),
+      numbers,
+    });
+
+    expect(store.liveBytes()).toBeGreaterThan(1024 * 1024);
+
+    await IngestRetention.run({ store, now: NOW, maxBytes: 1024 * 1024 });
+
+    expect(ids()).toEqual(lines);
+  });
+
   const summary = 'x'.repeat(10_000);
 
   test('is nothing at exactly the limit', async () => {
@@ -271,7 +290,7 @@ describe('what a server removes over its size', () => {
 
     put({ summary });
 
-    const removed = await IngestRetention.run({ store, now: NOW, maxBytes: store.liveBytes() });
+    const removed = await IngestRetention.run({ store, now: NOW, maxBytes: payload(store)() });
 
     expect(removed.rows).toBe(0);
   });
@@ -280,14 +299,13 @@ describe('what a server removes over its size', () => {
     const { store, put, ids } = server();
     const first = Array.from({ length: 10 }, () => put({ summary }));
     const second = Array.from({ length: 8 }, () => put({ summary, project: 'BETA' }));
-    const live = payload(store);
-    const row = live() / 18;
+    const held = payload(store)();
+    const row = held / 18;
 
     const removed = await IngestRetention.run({
       store,
       now: NOW,
-      liveBytes: live,
-      maxBytes: Math.round(live() - 3.5 * row),
+      maxBytes: Math.round(held - 3.5 * row),
     });
 
     expect(removed.rows).toBe(4);
@@ -303,13 +321,20 @@ describe('what a server removes over its size', () => {
       }
     })();
 
-    const maxBytes = Math.round(store.liveBytes() / 2);
+    const maxBytes = Math.round(payload(store)() / 2);
 
     await IngestRetention.run({ store, now: NOW, maxBytes });
 
-    expect(store.liveBytes()).toBeLessThanOrEqual(maxBytes);
-    expect(store.liveBytes()).toBeGreaterThan(maxBytes * 0.85);
+    expect(payload(store)()).toBeLessThanOrEqual(maxBytes);
+    expect(payload(store)()).toBeGreaterThan(maxBytes * 0.99);
     expect(ids().length).toBeGreaterThan(1000);
+  });
+
+  test('is said when the whole file is far past what the lines are held to', () => {
+    const warning = IngestRetention.warningOf({ fileBytes: 201, maxBytes: 100 });
+
+    expect(warning).toContain('retention.maxBytes');
+    expect(IngestRetention.warningOf({ fileBytes: 200, maxBytes: 100 })).toBeUndefined();
   });
 
   test('is never the statement that closed a flow, though every other line of it goes', async () => {
@@ -329,7 +354,7 @@ describe('what a server removes over its size', () => {
     const done = put({ ...flow('VULZ-ACME-3', 'done', 2), context: 'x'.repeat(4000) });
     const rest = [put(), put()];
 
-    await IngestRetention.run({ store, now: NOW, maxBytes: 1000, liveBytes: payload(store) });
+    await IngestRetention.run({ store, now: NOW, maxBytes: 1000 });
 
     expect(ids()).toEqual([done, ...rest]);
   });

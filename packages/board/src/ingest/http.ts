@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { LoggerFactory } from '@venizia/ignis-helpers';
 import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
-import { AllocatorConstants, TransportLimits } from '@venizia/vulcan/ingest';
+import { AllocatorConstants, ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestNumbers } from './numbers.ts';
@@ -20,6 +20,9 @@ export class IngestHttp {
   private readonly events: string;
   private readonly allocate: string;
   private readonly register: string;
+  /** The bodies being read, in all and of each token. */
+  private reading = 0;
+  private readonly readingOf = new Map<string, number>();
 
   constructor(
     private readonly opts: {
@@ -28,6 +31,8 @@ export class IngestHttp {
       /** The base path of the server: the `url` of a client ends with it. */
       base: string;
       now?: () => number;
+      /** The bounds on reading bodies; default those of `IngestConstants`. */
+      limits?: { reading?: number; perToken?: number; bodyMs?: number };
     },
   ) {
     const base = opts.base.replace(/\/+$/, '');
@@ -64,18 +69,24 @@ export class IngestHttp {
 
   private async judge(opts: { request: Request; path: string }): Promise<Response> {
     const { request, path } = opts;
-    const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+    const token = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const grant = token === undefined ? undefined : IngestTokens.find({ db: this.opts.db, token });
 
     if (grant === undefined) {
       return IngestHttp.said({ status: IngestStatuses.UNAUTHORIZED });
     }
 
-    const text = await IngestHttp.textOf({ request });
-
-    if (text === undefined) {
+    if (Number(request.headers.get('content-length')) > TransportLimits.MAX_FRAME_BYTES) {
       return IngestHttp.said({ status: IngestStatuses.TOO_LARGE });
     }
+
+    const read = await this.bodyOf({ request, id: grant.id });
+
+    if (read.text === undefined) {
+      return IngestHttp.said({ status: read.status });
+    }
+
+    const { text } = read;
 
     const body: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
 
@@ -98,7 +109,13 @@ export class IngestHttp {
 
     return path === this.events
       ? this.batch({ grant, origin, body })
-      : this.flow({ grant, origin, body, isRegister: path === this.register });
+      : this.flow({
+          grant,
+          origin,
+          body,
+          bytes: Buffer.byteLength(text),
+          isRegister: path === this.register,
+        });
   }
 
   private batch(opts: {
@@ -113,14 +130,20 @@ export class IngestHttp {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
-    const entries = events.flatMap((one: unknown): IIngestEntry[] =>
-      RecordValue.isRecord(one) &&
-      typeof one['seq'] === 'number' &&
-      Number.isSafeInteger(one['seq']) &&
-      one['event'] !== undefined
-        ? [{ seq: one['seq'], line: JSON.stringify(one['event']) }]
-        : [],
-    );
+    const entries = events.flatMap((one: unknown): IIngestEntry[] => {
+      if (
+        !RecordValue.isRecord(one) ||
+        typeof one['seq'] !== 'number' ||
+        !Number.isSafeInteger(one['seq'])
+      ) {
+        return [];
+      }
+
+      // A value nested deep enough cannot be written out again; no line a client keeps is.
+      const line = Fallback.of({ read: () => JSON.stringify(one['event']), orElse: undefined });
+
+      return line === undefined ? [] : [{ seq: one['seq'], line }];
+    });
 
     if (entries.length !== events.length) {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
@@ -155,13 +178,15 @@ export class IngestHttp {
     grant: IIngestGrant;
     origin: string;
     body: Record<string, unknown>;
+    /** The bytes of the request, which count against the share of the day. */
+    bytes: number;
     isRegister: boolean;
   }): Response {
     const { db } = this.opts;
     const { grant, origin, isRegister } = opts;
     const { project, key, numbers } = opts.body;
 
-    if (typeof project !== 'string') {
+    if (typeof project !== 'string' || !ProjectKey.PATTERN.test(project)) {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
@@ -178,6 +203,16 @@ export class IngestHttp {
     if (!grant.projects.includes(project) || !IngestTokens.isOf({ db, grant, origin })) {
       return IngestHttp.said({ status: IngestStatuses.FORBIDDEN });
     }
+
+    const now = (this.opts.now ?? Date.now)();
+    const room = this.opts.batches.roomFor({ id: grant.id, bytes: opts.bytes, now });
+
+    // A flow call writes rows that stay for good, so it takes from the day like a line does.
+    if (room.isFull) {
+      return IngestHttp.said({ status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs });
+    }
+
+    room.count();
 
     if (named !== undefined) {
       const registered = IngestNumbers.register({ db, project, origin, numbers: named });
@@ -208,22 +243,88 @@ export class IngestHttp {
     return new Set(numbers).size === opts.numbers.length ? numbers : undefined;
   }
 
-  /** The body, read only as far as the limit; `undefined` when it is longer. */
-  private static async textOf(opts: { request: Request }): Promise<string | undefined> {
-    const chunks: Uint8Array[] = [];
-    let size = 0;
+  /** The body, when there is a place to read it; the status to answer with when there is none or it does not arrive. */
+  private async bodyOf(opts: {
+    request: Request;
+    id: string;
+  }): Promise<{ text?: string; status: number }> {
+    const { id } = opts;
+    const { limits = {} } = this.opts;
+    const held = this.readingOf.get(id) ?? 0;
 
-    for await (const chunk of opts.request.body ?? []) {
-      size += chunk.byteLength;
-
-      if (size > TransportLimits.MAX_FRAME_BYTES) {
-        return undefined;
-      }
-
-      chunks.push(chunk);
+    if (
+      this.reading >= (limits.reading ?? IngestConstants.MAX_READING) ||
+      held >= (limits.perToken ?? IngestConstants.MAX_READING_PER_TOKEN)
+    ) {
+      return { status: IngestStatuses.BUSY };
     }
 
-    return Buffer.concat(chunks).toString('utf8');
+    this.reading += 1;
+    this.readingOf.set(id, held + 1);
+
+    try {
+      const read = await IngestHttp.textOf({
+        request: opts.request,
+        ms: limits.bodyMs ?? IngestConstants.BODY_MS,
+      });
+
+      return read;
+    } finally {
+      this.reading -= 1;
+      this.readingOf.set(id, (this.readingOf.get(id) ?? 1) - 1);
+    }
+  }
+
+  /** Read only as far as the limit and as long as the time; a client that goes is no error of the server. */
+  private static async textOf(opts: {
+    request: Request;
+    ms: number;
+  }): Promise<{ text?: string; status: number }> {
+    const reader = opts.request.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    let isLate = false;
+
+    const give = (): void => {
+      reader?.cancel().catch((error: unknown) => {
+        logger.debug(`a body was not cancelled: ${TextValue.messageOf({ error })}`);
+      });
+    };
+
+    const timer = setTimeout(() => {
+      isLate = true;
+      give();
+    }, opts.ms);
+
+    try {
+      while (reader !== undefined) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        size += value.byteLength;
+
+        if (size > TransportLimits.MAX_FRAME_BYTES) {
+          give();
+
+          return { status: IngestStatuses.TOO_LARGE };
+        }
+
+        chunks.push(value);
+      }
+    } catch (error) {
+      logger.debug(`a body did not arrive: ${TextValue.messageOf({ error })}`);
+
+      return { status: IngestStatuses.BUSY };
+    } finally {
+      clearTimeout(timer);
+    }
+
+    return isLate
+      ? { status: IngestStatuses.BUSY }
+      : { text: Buffer.concat(chunks).toString('utf8'), status: IngestStatuses.OK };
   }
 
   private static said(opts: {
@@ -237,7 +338,10 @@ export class IngestHttp {
       { v: IngestConstants.VERSION, status, ...opts.body },
       {
         status,
-        headers: retryMs === undefined ? {} : { 'retry-after': String(Math.ceil(retryMs / 1000)) },
+        headers:
+          retryMs === undefined
+            ? {}
+            : { 'retry-after': String(Math.max(1, Math.ceil(retryMs / 1000))) },
       },
     );
   }

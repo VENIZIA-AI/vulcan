@@ -5,6 +5,7 @@ import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { TransportLimits } from '../../../cli/src/transports/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 
@@ -167,4 +168,29 @@ describe('register', () => {
     expect(moved.aliased).toHaveLength(104_000);
     expect(moved.aliased[0]).toEqual({ from: id(100_000_000), to: id(100_104_000) });
   }, 60_000);
+});
+
+describe('the largest register', () => {
+  test('is answered within what the client reads: 1 MiB of numbers, each moved to a long one', () => {
+    const { db } = server();
+    const project = 'PROJECT8';
+    const numbers: number[] = [];
+    const body = { v: 1, project, origin: B, numbers };
+    let size = JSON.stringify(body).length;
+
+    for (let number = 1; size <= TransportLimits.MAX_FRAME_BYTES; number++) {
+      body.numbers.push(number);
+      size += String(number).length + 1;
+    }
+
+    body.numbers.pop();
+    IngestNumbers.register({ db, project, origin: A, numbers: body.numbers });
+    db.query('UPDATE flow_counter SET next = 999000000 WHERE project = ?').run(project);
+
+    const answer = IngestNumbers.register({ db, project, origin: B, numbers: body.numbers });
+    const bytes = Buffer.byteLength(JSON.stringify({ v: 1, status: 200, ...answer }));
+
+    expect(answer.aliased).toHaveLength(body.numbers.length);
+    expect(bytes).toBeLessThanOrEqual(TransportLimits.MAX_REGISTER_ANSWER_BYTES);
+  });
 });

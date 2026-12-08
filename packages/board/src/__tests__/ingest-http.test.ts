@@ -33,11 +33,23 @@ const line = (seq: number, over: Record<string, unknown> = {}) => ({
   }),
 });
 
-const server = (opts: { base?: string; quotaBytes?: number } = {}) => {
+const server = (
+  opts: {
+    base?: string;
+    quotaBytes?: number;
+    limits?: { reading?: number; perToken?: number; bodyMs?: number };
+  } = {},
+) => {
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const batches = new IngestBatches({ db, quotaBytes: opts.quotaBytes });
-  const http = new IngestHttp({ db, batches, base: opts.base ?? '/ingest', now: () => NOW });
+  const http = new IngestHttp({
+    db,
+    batches,
+    base: opts.base ?? '/ingest',
+    now: () => NOW,
+    limits: opts.limits,
+  });
   const { id, token } = IngestTokens.add({ db, projects: ['ACME'] });
 
   /** One request as a client writes it; `body` that is not a string is sent as JSON. */
@@ -66,15 +78,41 @@ const server = (opts: { base?: string; quotaBytes?: number } = {}) => {
       fetcher: (target, init) => http.answer({ request: new Request(target, init) }),
     });
 
-  const batch = (over: Record<string, unknown> = {}) => ({
-    v: 1,
-    origin: A,
-    batch: 1,
-    events: [{ seq: 1, event: JSON.parse(line(1).line) as unknown }],
-    ...over,
-  });
+  const batch = (over: Record<string, unknown> = {}) => {
+    const event: unknown = JSON.parse(line(1).line);
 
-  return { db, id, post, sender, batch };
+    return { v: 1, origin: A, batch: 1, events: [{ seq: 1, event }], ...over };
+  };
+
+  /** A request whose body arrives only when the test says so. */
+  const slow = (call: { bearer?: string; headers?: Record<string, string> } = {}) => {
+    const body = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+    const stream = new ReadableStream<Uint8Array>({ start: (control) => body.resolve(control) });
+    const answered = http.answer({
+      request: new Request(URL_BASE, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${call.bearer ?? token}`, ...call.headers },
+        body: stream,
+      }),
+    });
+
+    return { answered, body: body.promise };
+  };
+
+  /** The status of a batch sent with the scheme written as `scheme`. */
+  const sent = async (scheme: string) => {
+    const response = await http.answer({
+      request: new Request(URL_BASE, {
+        method: 'POST',
+        headers: { authorization: `${scheme} ${token}` },
+        body: JSON.stringify(batch()),
+      }),
+    });
+
+    return response.status;
+  };
+
+  return { db, id, post, sender, batch, slow, sent };
 };
 
 describe('a batch over http', () => {
@@ -221,5 +259,105 @@ describe('the flow calls over http', () => {
     expect(result10).toBe(200);
     const result11 = await status('/ingest/flow', { ...allocate, origin: B });
     expect(result11).toBe(403);
+  });
+});
+
+describe('what a token may take of a server', () => {
+  const register = { v: 1, project: 'ACME', origin: A, numbers: [3] };
+
+  test('counts the bytes of a flow call against the share of its day', async () => {
+    // Room for one of these calls, which is under 100 bytes, and not for two.
+    const { post } = server({ quotaBytes: 100 });
+
+    const first = await post({ path: '/ingest/flow/register', body: register });
+    expect(first.status).toBe(200);
+
+    const second = await post({ path: '/ingest/flow/register', body: register });
+    expect(second.status).toBe(429);
+    expect(Number(second.headers.get('retry-after'))).toBeGreaterThan(0);
+
+    const numbered = await post({
+      path: '/ingest/flow',
+      body: { v: 1, project: 'ACME', origin: A, key: TEMP },
+    });
+    expect(numbered.status).toBe(429);
+  });
+
+  test('is 413 for a body that says it is too long, before any of it arrives', async () => {
+    const { slow } = server();
+
+    const { answered } = slow({ headers: { 'content-length': String(1024 * 1024 + 1) } });
+
+    const answer = await answered;
+    expect(answer.status).toBe(413);
+  });
+
+  test('is 503 past the bodies it reads at once, and takes the next when a client goes', async () => {
+    const { post, batch, slow } = server({ limits: { reading: 1 } });
+    const held = slow();
+
+    const refused = await post({ body: batch() });
+    expect(refused.status).toBe(503);
+
+    const control = await held.body;
+
+    control.error(new Error('the client went'));
+    await held.answered;
+
+    const next = await post({ body: batch() });
+    expect(next.status).toBe(200);
+  });
+
+  test('gives one token a share of those places, not all of them', async () => {
+    const { db, post, batch, slow } = server({ limits: { perToken: 1 } });
+    const other = IngestTokens.add({ db, projects: ['ACME'] }).token;
+    const held = slow({ bearer: other });
+
+    const theirs = await post({ bearer: other, body: batch({ origin: B }) });
+    expect(theirs.status).toBe(503);
+
+    const mine = await post({ body: batch() });
+    expect(mine.status).toBe(200);
+
+    const control = await held.body;
+
+    control.close();
+    await held.answered;
+  });
+
+  test('gives up on a body that takes too long, and frees its place', async () => {
+    const { post, batch, slow } = server({ limits: { reading: 1, bodyMs: 50 } });
+    const held = slow();
+
+    const answer = await held.answered;
+    expect(answer.status).toBe(503);
+
+    const next = await post({ body: batch() });
+    expect(next.status).toBe(200);
+  });
+});
+
+describe('what no client sends', () => {
+  test('is 400: a project that is no key, and an event nested too deep to write again', async () => {
+    const { post } = server();
+
+    const lower = await post({
+      path: '/ingest/flow/register',
+      body: { v: 1, project: 'acme', origin: A, numbers: [1] },
+    });
+    expect(lower.status).toBe(400);
+
+    const deep = `${'['.repeat(400_000)}${']'.repeat(400_000)}`;
+    const nested = await post({
+      body: `{"v":1,"origin":"${A}","batch":1,"events":[{"seq":1,"event":${deep}}]}`,
+    });
+    expect(nested.status).toBe(400);
+  });
+
+  test('takes the bearer scheme in any case, as a proxy may rewrite it', async () => {
+    const { sent } = server();
+
+    const answer = await sent('bearer');
+    expect(answer).toBe(200);
   });
 });
