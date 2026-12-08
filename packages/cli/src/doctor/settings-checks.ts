@@ -114,6 +114,15 @@ export class SettingsChecks {
             }),
           ]
         : []),
+      ...(live > 0 && limits.maxBytes < EventStoreConstants.EMPTY_BYTES
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `board.events.maxSize (${maxSize}) is less than an empty event database takes (${LocalFormat.formatBytes({ bytes: EventStoreConstants.EMPTY_BYTES })}): no clean can reach it, and each removes more rows until only the kept ones are left; raise maxSize`,
+            }),
+          ]
+        : []),
       ...(wal > EventStoreConstants.WAL_WARN_BYTES
         ? [
             Violations.createViolation({

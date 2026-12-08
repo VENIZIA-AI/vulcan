@@ -6,6 +6,7 @@ import { EventStore, EventStoreConstants } from '../../events/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
+import { EventRetention } from '../../events/retention.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject } from '../helpers/project.helper.ts';
 
@@ -139,16 +140,36 @@ describe('vulcan project doctor and the size of the event database', () => {
   };
 
   test('warns when the database holds more than twice maxSize, and says how to get it down', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '1KB' }");
+    const root = project("{ hooks: { use: true }, maxSize: '250KB' }");
 
-    fill(root);
+    EventRows.insert({
+      root,
+      rows: Array.from({ length: 200 }, () => ({ ts: Date.now(), pad: 3000 })),
+    });
 
     const found = await warnings(root);
 
     expect(found).toHaveLength(1);
     expect(found[0].message).toContain('vulz.db holds');
-    expect(found[0].message).toContain('more than twice board.events.maxSize (1KB)');
+    expect(found[0].message).toContain('more than twice board.events.maxSize (250KB)');
     expect(found[0].message).toContain('vulcan project clean --events --yes');
+  });
+
+  test('warns when maxSize is less than an empty database takes, which no clean can reach', async () => {
+    const root = project("{ hooks: { use: true }, maxSize: '150KB' }");
+
+    EventStore.open({ root }).close();
+
+    const found = await warnings(root);
+
+    expect(found).toHaveLength(1);
+    expect(found[0].message).toContain('board.events.maxSize (150KB) is less than an empty');
+    expect(found[0].message).toContain('raise maxSize');
+    // The figure the warning goes by, against what an empty database really holds.
+    expect(EventRetention.liveBytes({ root })).toBeLessThanOrEqual(EventStoreConstants.EMPTY_BYTES);
+    expect(EventRetention.liveBytes({ root })).toBeGreaterThan(
+      EventStoreConstants.EMPTY_BYTES * 0.8,
+    );
   });
 
   test('warns when the log file of the database is over the limit', async () => {
@@ -212,7 +233,7 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   test('rows retention never removes are named when they alone are over maxSize', async () => {
-    const root = project("{ hooks: { use: true }, maxSize: '100KB' }");
+    const root = project("{ hooks: { use: true }, maxSize: '250KB' }");
 
     EventRows.insert({
       root,

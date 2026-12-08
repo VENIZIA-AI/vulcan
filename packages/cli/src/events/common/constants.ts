@@ -96,6 +96,8 @@ export class EventStoreConstants {
   static readonly WAL_WARN_BYTES = 128 * 1024 * 1024;
   /** The `meta` key that holds the moment the live size crossed twice the limit. */
   static readonly RETENTION_CAP_KEY = 'retention_cap_active';
+  /** What a database with its schema and no row holds: a `maxSize` under it cannot be reached. */
+  static readonly EMPTY_BYTES = 184_320;
   /** The highest `seq` retention ever deleted: a cursor behind it lost rows while its name was not running. */
   static readonly RETENTION_DELETED_KEY = 'retention_deleted_to';
   /** A shipper lock whose last beat is older than this is stale. */

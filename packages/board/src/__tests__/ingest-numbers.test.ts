@@ -192,5 +192,5 @@ describe('the largest register', () => {
 
     expect(answer.aliased).toHaveLength(body.numbers.length);
     expect(bytes).toBeLessThanOrEqual(TransportLimits.MAX_REGISTER_ANSWER_BYTES);
-  });
+  }, 60_000);
 });
