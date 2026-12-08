@@ -51,6 +51,53 @@ const ALLOWED = [
   'vulcan migrate plan',
 ];
 
+/** The token commands of an ingest server, in every way the command is reached. */
+const INGEST_TOKEN = [
+  'vulcan board ingest token add --projects ACME --config ingest.json',
+  'vulcan board ingest token list --config ingest.json',
+  'vulcan board ingest token revoke abc --config ingest.json',
+  'vulcan board ingest --config ingest.json token list',
+  'bun node_modules/.bin/vulcan board ingest token add --projects ACME --config ingest.json',
+  'bun --bun node_modules/.bin/vulcan board ingest token list',
+  'bun run vulcan board ingest token list',
+  'bunx @venizia/vulcan@0.5.0-18 board ingest token list',
+  'bun node_modules/@venizia/vulcan/src/entry/cli.ts board ingest token revoke abc',
+  'vulcan-board ingest token list',
+  'bun node_modules/.bin/vulcan-board ingest token list',
+  'bunx @venizia/vulcan-board@0.5.0-18 ingest token list',
+  'bun packages/board/dist/cli.js ingest token add --projects ACME --config ingest.json',
+  'bun node_modules/@venizia/vulcan-board/dist/cli.js ingest token revoke abc',
+  'node_modules/@venizia/vulcan-board/dist/cli.js ingest token list',
+  'mkdir -p sub && cd sub && bun dist/cli.js ingest token list',
+  'bun packages/board/src/entry/cli.ts ingest token list',
+  'A=add; vulcan board ingest token $A',
+  'G=ingest; vulcan board ${G} token list',
+  'echo list | xargs vulcan board ingest token',
+  'echo token list | xargs vulcan board ingest',
+  'echo ingest token list | xargs bunx @venizia/vulcan@0.5.0-18 board',
+  // A flag with a value anywhere between the words, and any number of flags of the runner before the program.
+  'vulcan --cwd sub board ingest token list',
+  'bunx @venizia/vulcan@0.5.0-18 board --since 2026-01-01 ingest token list',
+  'vulcan board ingest --log debug token list',
+  'vulcan board ingest token --log debug revoke abc',
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest token list',
+  'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest token list',
+];
+
+const INGEST_ALLOWED = [
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest serve --config ingest.json',
+  'vulcan --cwd sub board serve',
+  'vulcan board show',
+  'vulcan board serve --port 4317',
+  'vulcan board ingest serve --config ingest.json',
+  'vulcan board ingest serve --config "$CONFIG"',
+  'vulcan-board ingest serve --config ingest.json',
+  'bun packages/board/dist/cli.js show',
+  'echo board ingest token add',
+  'vulcan event add --type note --summary "ask the owner to run board ingest token add"',
+  'git commit -m "[#1] feat(events): vulcan board ingest token list is for the owner"',
+];
+
 const project = (): string => {
   const root = createProject({
     files: { 'package.json': '{}', [GUARD_MANIFEST_FILE]: guardManifest({ guard: {} }) },
@@ -161,4 +208,35 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
       }
     });
   }
+});
+
+describe('the token commands of an ingest server are refused to an agent on every host', () => {
+  const hosts = { claude, agy, omp };
+
+  for (const [host, run] of Object.entries(hosts)) {
+    test.each(INGEST_TOKEN)(`${host}: %s is refused`, async (command) => {
+      const answer = await run({ root: project(), command });
+
+      expect(answer.decision).toBe('deny');
+    });
+
+    test(`${host}: the other board commands stay allowed`, async () => {
+      const root = project();
+
+      for (const command of INGEST_ALLOWED) {
+        const result = await run({ root, command });
+
+        expect(result.reason, command).not.toContain('ingest server');
+      }
+    });
+  }
+
+  test('the refusal says the owner runs it', async () => {
+    const answer = await claude({
+      root: project(),
+      command: 'vulcan board ingest token list --config ingest.json',
+    });
+
+    expect(answer.reason).toContain('! vulcan board ingest token');
+  });
 });

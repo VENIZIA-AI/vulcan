@@ -1,4 +1,5 @@
 import { ConfigConstants } from '../config/common/index.ts';
+import { IngestOwnerCommands } from './ingest-owner.ts';
 import { LayoutConstants } from '../layout/common/index.ts';
 import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
@@ -569,6 +570,13 @@ export class ShellWrites {
 
     for (const write of ShellWrites.vulcanWritesOf({ program: program.name, name, args, isFed })) {
       targets.push({ ...write, base, isOwnerOnly: true });
+    }
+
+    if (IngestOwnerCommands.isOwnerOnly({ program: program.name, name, args, isFed })) {
+      const message = IngestOwnerCommands.MESSAGE;
+
+      // The word only names what the command writes: the database of the server.
+      targets.push({ word: 'ingest.db', message, base, isOwnerOnly: true });
     }
 
     const own = maker !== undefined && maker.names.length > 0 ? maker.destination : undefined;

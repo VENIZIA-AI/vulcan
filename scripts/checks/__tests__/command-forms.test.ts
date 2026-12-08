@@ -27,6 +27,7 @@ describe('the retired command forms', () => {
     'vulcan project sync',
     'vulcan board show --open',
     'vulcan board serve',
+    'vulcan board ingest token list',
     'vulcan atlas mcp',
     'vulcan event add --type commit',
     'vulcan event tail',
