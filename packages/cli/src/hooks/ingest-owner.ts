@@ -19,6 +19,17 @@ export class IngestOwnerCommands {
   /** A word whose value the shell makes: a variable or a substitution. */
   private static readonly EXPANSION = /[$`]/;
 
+  /** What may come right after a word the shell makes that holds `ingest`, `token` or `key` and what leads to it. */
+  private static readonly CONTINUES: ReadonlySet<string> = new Set([
+    'token',
+    'key',
+    'new',
+    ...IngestOwnerCommands.ACTIONS,
+  ]);
+
+  /** A program that is surely vulcan or the board: any project may have a `cli.js` of its own. */
+  private static readonly OURS = /vulcan|(^|\/)board\//;
+
   static isOwnerOnly(opts: {
     program: string;
     name: string;
@@ -34,19 +45,31 @@ export class IngestOwnerCommands {
       return false;
     }
 
+    const rest = args.slice(at + 1);
+    const isOurs = IngestOwnerCommands.OURS.test(isDirect ? opts.program : (args[at] ?? ''));
+    // The words that are no value of any flag, so they stand where a word of the command stands.
+    const bare = rest.filter(
+      (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
+    );
+
+    if (isOurs && IngestOwnerCommands.isHidden({ words: bare })) {
+      return true;
+    }
+
     // The words are looked for in their order, not at their places: a flag with a value may stand between any two.
-    const words = IngestOwnerCommands.positionals({ args: args.slice(at + 1) });
+    const words = IngestOwnerCommands.positionals({ args: rest });
     const group = IngestOwnerCommands.after({ words, word: 'ingest' });
 
     if (group === undefined) {
-      return isFed && words.at(-1) === 'board';
+      // Fed words stand after the last one: where `board` or `ingest` would.
+      return isFed && (bare.at(-1) === 'board' || (isOurs && bare.length === 0));
     }
 
     const token = IngestOwnerCommands.after({ words: group, word: 'token' });
     const key = IngestOwnerCommands.after({ words: group, word: 'key' });
 
     if (token === undefined && key === undefined) {
-      return isFed && group.length === 0;
+      return isFed && !group.includes('serve');
     }
 
     const isToken = token?.some(
@@ -54,7 +77,35 @@ export class IngestOwnerCommands {
     );
 
     // Whatever follows `key` is the owner's.
-    return isToken === true || (key?.length ?? 0) > 0 || (isFed && (token ?? key)?.length === 0);
+    return (
+      isToken === true ||
+      (key?.length ?? 0) > 0 ||
+      (isFed && (token?.length === 0 || key?.length === 0))
+    );
+  }
+
+  /**
+   * Whether a word the shell makes stands where `ingest`, `token` or `key` would, with nothing after it that says it is
+   * something else: unquoted, it may split into all the words of an owner's command.
+   */
+  private static isHidden(opts: { words: string[] }): boolean {
+    const { words } = opts;
+
+    return words.some((word, index) => {
+      const before = words[index - 1];
+      const after = words[index + 1];
+
+      return (
+        IngestOwnerCommands.EXPANSION.test(word) &&
+        (before === undefined || before === 'board' || before === 'ingest') &&
+        (after === undefined || IngestOwnerCommands.CONTINUES.has(after))
+      );
+    });
+  }
+
+  /** A flag whose value, if it takes one, is the next word. */
+  private static isFlag(word: string): boolean {
+    return word.startsWith('-') && !word.includes('=');
   }
 
   /** The words after `word`, or after the first one the shell makes, which may be it; `undefined` when neither is there. */
