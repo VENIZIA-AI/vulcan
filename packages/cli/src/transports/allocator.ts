@@ -14,7 +14,7 @@ import { EventStore } from '../events/store.ts';
 import { ActiveTransports } from './active.ts';
 import { AllocatorAnswers } from './allocator-answers.ts';
 import type { IMovedNumber } from './allocator-answers.ts';
-import { AllocatorConstants, TransportTypes } from './constants.ts';
+import { AllocatorConstants, TransportTypes, TransportLimits } from './constants.ts';
 import { HttpSender } from './http-sender.ts';
 import type { IHttpSenderOptions } from './http-sender.ts';
 import { ShipOutbox } from './outbox.ts';
@@ -545,6 +545,9 @@ export class FlowAllocator {
       url: url.href,
       body: opts.body,
       timeoutMs: Math.min(left, AllocatorConstants.BUDGET_MS),
+      ...(opts.path === AllocatorConstants.REGISTER_PATH
+        ? { maxAnswerBytes: TransportLimits.MAX_REGISTER_ANSWER_BYTES }
+        : {}),
     });
   }
 
