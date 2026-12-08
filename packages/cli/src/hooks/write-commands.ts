@@ -102,17 +102,8 @@ export class WriteCommands {
   /** The programs that give the command after their options its words: from their input, or from a list of their own. */
   static readonly FEEDERS: ReadonlySet<string> = new Set(['parallel', 'xargs']);
 
-  /** What GNU `parallel` replaces with a word of its source, with no `-I` to name another. */
-  private static readonly PARALLEL_PLACEHOLDERS: readonly string[] = [
-    '{}',
-    '{.}',
-    '{/}',
-    '{//}',
-    '{/.}',
-    '{1}',
-    '{2}',
-    '{3}',
-  ];
+  /** A replacement string of GNU `parallel` (`{}`, `{.}`, `{//}`, `{4}`, `{#}`), or the start of a `{= perl =}` one. */
+  private static readonly PARALLEL_PLACEHOLDER = /\{=|\{\d*(?:\/\/|\/\.|[./#%])?\}/g;
 
   /** Where the command template of GNU `parallel` ends: `:::`, `::::` and their `+` forms list the words to give it. */
   static readonly PARALLEL_SOURCES = /^:{3,4}\+?$/;
@@ -390,9 +381,8 @@ export class WriteCommands {
     const { command, placeholders } = opts;
     const { name, index, args } = ShellPrograms.programOf({ command });
     const program = ShellPrograms.basenameOf({ word: name });
-    const at = WriteCommands.feederAt({ words: command.words, index });
-    const feeder = at === -1 ? '' : ShellPrograms.basenameOf({ word: command.words[at] ?? '' });
-    const byFeeder = at === -1 ? [] : [program];
+    const feeder = WriteCommands.feederOf({ command, index });
+    const byFeeder = feeder === '' ? [] : [program];
     const byRg =
       program === 'rg' ? WriteCommands.valuesOf({ args, option: WriteCommands.RG_RUNS }) : [];
 
@@ -449,6 +439,32 @@ export class WriteCommands {
     );
   }
 
+  /**
+   * The program that feeds a command its words: `xargs` or `parallel` before it on the line, or a `parallel` whose quoted
+   * template (`parallel 'kubectl {}'`) is the script this command is part of. Empty when nothing does.
+   */
+  static feederOf(opts: { command: ISimpleCommand; index: number }): string {
+    const { words, carrier } = opts.command;
+    const at = WriteCommands.feederAt({ words, index: opts.index });
+
+    if (at !== -1) {
+      return ShellPrograms.basenameOf({ word: words[at] ?? '' });
+    }
+
+    if (carrier === undefined) {
+      return '';
+    }
+
+    const template = ShellPrograms.programOf({ command: carrier });
+    const isTemplate =
+      /\s/.test(template.name) &&
+      carrier.words
+        .slice(0, template.index)
+        .some((word) => ShellPrograms.basenameOf({ word }) === 'parallel');
+
+    return isTemplate ? 'parallel' : '';
+  }
+
   /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */
   static feederAt(opts: { words: readonly string[]; index: number }): number {
     return opts.words
@@ -497,7 +513,7 @@ export class WriteCommands {
 
     const standing =
       ShellPrograms.basenameOf({ word: words[start] ?? '' }) === 'parallel'
-        ? WriteCommands.PARALLEL_PLACEHOLDERS
+        ? words.flatMap((word) => word.match(WriteCommands.PARALLEL_PLACEHOLDER) ?? [])
         : [];
 
     const own = words.slice(start + 1).flatMap((word, index, rest) => {

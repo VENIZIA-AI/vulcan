@@ -56,6 +56,11 @@ const OWNER_WRITES = [
   'echo --write | xargs vulcan config codemod x',
   'echo format | parallel vulcan config',
   'parallel vulcan config ::: format',
+  // A placeholder of any form, and a quoted template.
+  'parallel vulcan migrate {4} ::: a ::: b ::: c ::: apply',
+  'parallel vulcan migrate {= s/x/apply/ =} ::: x',
+  'parallel "vulcan config" ::: format',
+  'parallel "vulcan migrate {}" ::: apply',
   'parallel vulcan migrate ::: apply',
   'echo key new | parallel vulcan board ingest {}',
   'parallel vulcan board ingest {} new ::: key',

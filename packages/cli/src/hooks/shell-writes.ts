@@ -480,8 +480,8 @@ export class ShellWrites {
     }
 
     // The vulcan forms of the owner: an agent never runs them, wherever its shell is.
-    const feeder = WriteCommands.feederAt({ words: opts.command.words, index: program.index - 1 });
-    const isFed = feeder !== -1;
+    const isFed =
+      WriteCommands.feederOf({ command: opts.command, index: program.index - 1 }) !== '';
     // `parallel vulcan config ::: format`: what follows `:::` is given to the command, not part of it.
     const end = isFed ? args.findIndex((word) => WriteCommands.PARALLEL_SOURCES.test(word)) : -1;
 

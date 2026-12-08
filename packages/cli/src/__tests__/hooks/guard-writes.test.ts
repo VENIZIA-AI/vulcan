@@ -1373,6 +1373,9 @@ describe('GNU parallel gives a program its words as xargs does', () => {
     'parallel kubectl ::: apply',
     'echo apply | parallel -I ,, kubectl ,,',
     'parallel kubectl :::: .agents/tmp/verbs',
+    // A quoted template is the command `parallel` gives to a shell.
+    "parallel 'kubectl {}' ::: apply",
+    "parallel 'kubectl --context x' ::: apply",
     // A read is asked too, as `echo pods | xargs kubectl get` is.
     'parallel kubectl get ::: pods',
   ])('%s asks', (command) => {
@@ -1383,6 +1386,7 @@ describe('GNU parallel gives a program its words as xargs does', () => {
     'parallel bun test ::: a b',
     'ls | parallel wc -l',
     'parallel prettier --check ::: a.ts',
+    "parallel 'wc -l {}' ::: a.ts",
   ])('%s stays quiet', (command) => {
     expect(hits(command)).toEqual([]);
   });
