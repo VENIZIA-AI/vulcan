@@ -74,7 +74,7 @@ const unstarted = async (
 };
 
 describe('a refused connection', () => {
-  /** A client that never closes its side. Sends `first`; resolves with whether the server closed it within two seconds. */
+  /** A client that never closes its side. Sends `first`; resolves with whether the server closed it within three seconds. */
   const held = async (opts: { port: number; first: Buffer[] }): Promise<boolean> => {
     const closed = Promise.withResolvers<boolean>();
     const timer = setTimeout(() => closed.resolve(false), 3000);
@@ -103,17 +103,22 @@ describe('a refused connection', () => {
     return closed.promise;
   };
 
+  // The client never closes, so the waits below are spent whole: 4.5 s before any work.
   test.each([
     ['a wrong token', (_: string) => [framed(auth('nope'))]],
     ['a bad frame after the token', (token: string) => [framed(auth(token)), framed('x')]],
-  ])('is gone soon after %s, though its client holds on, and holds no place', async (_, first) => {
-    const server = await listen();
+  ])(
+    'is gone soon after %s, though its client holds on, and holds no place',
+    async (_, first) => {
+      const server = await listen();
 
-    await held({ port: server.port, first: first(server.token) });
-    await Bun.sleep(1500);
+      await held({ port: server.port, first: first(server.token) });
+      await Bun.sleep(1500);
 
-    expect(server.tcp.counts()).toEqual(NOTHING);
-  });
+      expect(server.tcp.counts()).toEqual(NOTHING);
+    },
+    15_000,
+  );
 
   test('is still read by a client that was sending a large batch with no token', async () => {
     const server = await listen();
