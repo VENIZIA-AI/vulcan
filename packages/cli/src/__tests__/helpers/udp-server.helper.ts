@@ -33,6 +33,6 @@ export class UdpServerModel {
   }
 
   receive(opts: { batch: number; unit: TUdpUnit; now?: number }): TUdpAck | undefined {
-    return this.ledger.receive(opts);
+    return this.ledger.receive({ origin: '0123456789abcdef', ...opts });
   }
 }

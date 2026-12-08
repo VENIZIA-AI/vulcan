@@ -1,7 +1,7 @@
 import type { UdpSession } from '../transports/udp-session.ts';
 import { UdpWire } from '../transports/udp-wire.ts';
 import { IngestUdpLimits } from './constants.ts';
-import type { IUdpActive, IUdpGrant, IUdpHello } from './types.ts';
+import type { IUdpActive, IUdpGrant, IUdpHello, IUdpSource } from './types.ts';
 import { UdpBatchLedger } from './udp-ledger.ts';
 
 interface IPending {
@@ -12,6 +12,8 @@ interface IPending {
   expires: number;
   /** The refusal of its token, said again to every later AUTH. */
   refusal: number | undefined;
+  /** The highest counter its client has sent. */
+  highest: number;
 }
 
 interface IEntry {
@@ -20,6 +22,9 @@ interface IEntry {
   /** The order of authentication, which "oldest" goes by. */
   order: number;
   seen: number;
+  /** Where its answers may be longer than what asked for them: where the highest counter came from. */
+  pin: IUdpSource;
+  highest: number;
 }
 
 /**
@@ -89,6 +94,7 @@ export class UdpSessionTable {
       session: opts.session,
       expires: opts.now + IngestUdpLimits.PENDING_MS,
       refusal: undefined,
+      highest: 0,
     });
     this.hellos.set(key, sessionId);
     this.pairs.set(pair, (this.pairs.get(pair) ?? 0) + 1);
@@ -96,12 +102,14 @@ export class UdpSessionTable {
 
   /**
    * What a DATA datagram carries, under the session it names; `undefined` when there is none, or its tag does not verify.
-   * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret.
+   * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret. One with a
+   * higher counter than any before also moves the pin to its `source`; `isPinned` says whether `source` is the pin.
    */
   open(opts: {
     datagram: Buffer;
+    source: IUdpSource;
     now: number;
-  }): { sessionId: Buffer; plaintext: Buffer; active?: IUdpActive } | undefined {
+  }): { sessionId: Buffer; plaintext: Buffer; isPinned: boolean; active?: IUdpActive } | undefined {
     const data = UdpWire.dataOf(opts);
 
     if (data === undefined) {
@@ -110,16 +118,29 @@ export class UdpSessionTable {
 
     const { sessionId } = data;
     const found = this.find({ sessionId, now: opts.now });
-    const plaintext = found?.session.open(opts)?.plaintext;
+    const opened = found?.session.open(opts);
 
-    if (found === undefined || plaintext === undefined) {
+    if (found === undefined || opened === undefined) {
       return undefined;
     }
+
+    const { counter, plaintext } = opened;
 
     const key = sessionId.toString('hex');
     const active = this.active.get(key);
 
+    const pending = this.pending.get(key);
+
+    if (pending !== undefined) {
+      pending.highest = Math.max(pending.highest, counter);
+    }
+
     if (active !== undefined) {
+      if (counter > active.highest) {
+        active.highest = counter;
+        active.pin = opts.source;
+      }
+
       active.seen = opts.now;
       this.active.delete(key);
       this.active.set(key, active);
@@ -128,6 +149,7 @@ export class UdpSessionTable {
     return {
       sessionId,
       plaintext,
+      isPinned: active !== undefined && UdpSessionTable.isSame(active.pin, opts.source),
       ...(found.active === undefined ? {} : { active: found.active }),
     };
   }
@@ -159,6 +181,8 @@ export class UdpSessionTable {
    */
   authenticate(opts: {
     sessionId: Buffer;
+    /** Where the AUTH came from: the first pin of the session. */
+    source: IUdpSource;
     grant: IUdpGrant | undefined;
     now: number;
   }): 200 | 401 | 429 | undefined {
@@ -211,6 +235,8 @@ export class UdpSessionTable {
       active: { tokenId, ledger: new UdpBatchLedger({ store }) },
       order: this.authenticated,
       seen: opts.now,
+      pin: opts.source,
+      highest: pending.highest,
     });
     this.forget({ sessionId });
 
@@ -252,6 +278,10 @@ export class UdpSessionTable {
     } else {
       this.pairs.delete(one.pair);
     }
+  }
+
+  private static isSame(left: IUdpSource, right: IUdpSource): boolean {
+    return left.port === right.port && left.address.equals(right.address);
   }
 
   private static pairOf(hello: IUdpHello): string {

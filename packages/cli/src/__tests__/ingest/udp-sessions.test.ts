@@ -19,6 +19,9 @@ const idOf = (mark: number): Buffer => {
 
 const table = () => new UdpSessionTable();
 
+const HERE = { address: Buffer.alloc(16, 9), port: 4000 };
+const THERE = { address: Buffer.alloc(16, 8), port: 4000 };
+
 const keysOf = (mark: number) => ({
   sessionId: idOf(mark),
   clientToServer: Buffer.alloc(32, 1),
@@ -99,16 +102,21 @@ describe('pending handshakes', () => {
 
 describe('the token', () => {
   const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) =>
-    sessions.authenticate({ sessionId: add(sessions, mark, now), grant: grant(tokenId), now });
+    sessions.authenticate({
+      source: HERE,
+      sessionId: add(sessions, mark, now),
+      grant: grant(tokenId),
+      now,
+    });
 
   test('a good one makes the session active, which then outlives the handshake', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, 'a')).toBe(200);
-    expect(sessions.open({ datagram: from(1), now: 299_999 })?.active).toBeDefined();
-    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 })).toBe(
-      200,
-    );
+    expect(sessions.open({ datagram: from(1), source: HERE, now: 299_999 })?.active).toBeDefined();
+    expect(
+      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 300_000 }),
+    ).toBe(200);
     expect(sessions.find({ sessionId: idOf(1), now: 600_000 })).toBeUndefined();
   });
 
@@ -120,7 +128,7 @@ describe('the token', () => {
 
     const first = sessions.find({ sessionId: idOf(1), now: 0 })?.active;
 
-    sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 1 });
+    sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 1 });
 
     expect(first?.tokenId).toBe('a');
     expect(first?.ledger).toBe(sessions.find({ sessionId: idOf(1), now: 1 })?.active?.ledger);
@@ -130,9 +138,11 @@ describe('the token', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, undefined)).toBe(401);
-    expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 100 })).toBe(401);
     expect(
-      sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 5000 }),
+      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 100 }),
+    ).toBe(401);
+    expect(
+      sessions.authenticate({ source: HERE, sessionId: idOf(1), grant: grant('a'), now: 5000 }),
     ).toBeUndefined();
   });
 
@@ -157,7 +167,7 @@ describe('the token', () => {
       admit(sessions, mark, 'a');
     }
 
-    sessions.open({ datagram: from(1), now: 1 });
+    sessions.open({ datagram: from(1), source: HERE, now: 1 });
     admit(sessions, 5, 'a', 2);
 
     expect(sessions.find({ sessionId: idOf(1), now: 2 })).toBeUndefined();
@@ -174,11 +184,11 @@ describe('the token', () => {
 
     forged[forged.length - 1] = (forged.at(-1) ?? 0) ^ 1;
 
-    expect(sessions.open({ datagram: forged, now: 200_000 })).toBeUndefined();
+    expect(sessions.open({ datagram: forged, source: HERE, now: 200_000 })).toBeUndefined();
     sessions.find({ sessionId: idOf(1), now: 200_000 });
-    expect(sessions.open({ datagram: from(2), now: 200_000 })?.plaintext.toString()).toBe(
-      'still here',
-    );
+    expect(
+      sessions.open({ datagram: from(2), source: HERE, now: 200_000 })?.plaintext.toString(),
+    ).toBe('still here');
 
     expect(sessions.find({ sessionId: idOf(1), now: 300_000 })).toBeUndefined();
     expect(sessions.find({ sessionId: idOf(2), now: 300_000 })?.active).toBeDefined();
@@ -201,11 +211,56 @@ describe('the token', () => {
     }
 
     expect(admit(sessions, 1001, 'new')).toBe(429);
-    expect(sessions.authenticate({ sessionId: idOf(1001), grant: grant('new'), now: 1 })).toBe(429);
+    expect(
+      sessions.authenticate({ source: HERE, sessionId: idOf(1001), grant: grant('new'), now: 1 }),
+    ).toBe(429);
     expect(sessions.find({ sessionId: idOf(1), now: 0 })?.active).toBeDefined();
     // A token at its cap trades one of its own, full table or not.
     expect(admit(sessions, 1002, 'token 1')).toBe(200);
     // Idle ones make room.
     expect(admit(sessions, 1003, 'new', 300_000)).toBe(200);
+  });
+});
+
+describe('where the answers of a session go', () => {
+  const admitted = () => {
+    const sessions = table();
+
+    sessions.authenticate({
+      source: HERE,
+      sessionId: add(sessions, 1),
+      grant: grant('a'),
+      now: 0,
+    });
+
+    return sessions;
+  };
+
+  const pinned = (sessions: UdpSessionTable, datagram: Buffer, source: typeof HERE) =>
+    sessions.open({ datagram, source, now: 1 })?.isPinned;
+
+  test('to the address that authenticated it', () => {
+    const sessions = admitted();
+
+    expect(pinned(sessions, from(1), HERE)).toBe(true);
+  });
+
+  test('to another once a later datagram comes from there, not for one sent earlier', () => {
+    const sessions = admitted();
+    const early = from(1);
+    const late = from(1);
+    const after = from(1);
+
+    expect(pinned(sessions, late, THERE)).toBe(true);
+    expect(pinned(sessions, early, HERE)).toBe(false);
+    expect(pinned(sessions, after, THERE)).toBe(true);
+  });
+
+  test('nowhere before a token', () => {
+    const sessions = table();
+
+    add(sessions, 1);
+
+    expect(pinned(sessions, from(1), HERE)).toBe(false);
   });
 });

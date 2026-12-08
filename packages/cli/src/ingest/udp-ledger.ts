@@ -9,7 +9,7 @@ import {
 import type { TUdpUnit } from '../transports/types.ts';
 import type { TUdpAck } from '../transports/udp-batches.ts';
 import { IngestUdpLimits, PartAnswers } from './constants.ts';
-import type { IUdpRejected, TUdpStore } from './types.ts';
+import type { IUdpRefusal, IUdpRejected, TUdpStore } from './types.ts';
 import { UdpReassembly } from './udp-reassembly.ts';
 
 /** The longest ack that fits a datagram: its header, tag and payload type take the rest. */
@@ -40,9 +40,14 @@ export class UdpBatchLedger {
     this.store = opts.store;
   }
 
-  /** The ack of one EVENTS payload; `undefined` when none is sent. */
-  receive(opts: { batch: number; unit: TUdpUnit; now?: number }): TUdpAck | undefined {
-    const { batch, unit } = opts;
+  /** The ack of one EVENTS payload of the copy `origin`; `undefined` when none is sent. */
+  receive(opts: {
+    origin: string;
+    batch: number;
+    unit: TUdpUnit;
+    now?: number;
+  }): TUdpAck | undefined {
+    const { origin, batch, unit } = opts;
 
     // A fraction would stay among the counted for good, and `NaN` would spoil every ack after it.
     if (
@@ -60,18 +65,26 @@ export class UdpBatchLedger {
       }
 
       const rejected = this.store({
+        origin,
         entries: unit.events.map(({ seq, event }) => ({ seq, line: JSON.stringify(event) })),
       });
+
+      if (!Array.isArray(rejected)) {
+        return UdpBatchLedger.refusal({ ...rejected, batch });
+      }
 
       this.count({ batch, rejected });
 
       return this.ack({ batch, rejected });
     }
 
-    return this.part(opts.now === undefined ? { batch, unit } : { batch, unit, now: opts.now });
+    return this.part(
+      opts.now === undefined ? { origin, batch, unit } : { origin, batch, unit, now: opts.now },
+    );
   }
 
   private part(opts: {
+    origin: string;
     batch: number;
     unit: Extract<TUdpUnit, { part: unknown }>;
     now?: number;
@@ -117,7 +130,13 @@ export class UdpBatchLedger {
     }
 
     if (answer === PartAnswers.COMPLETE) {
-      rejected = this.commit(unit.part);
+      const stored = this.commit({ ...unit.part, origin: opts.origin });
+
+      if (!Array.isArray(stored)) {
+        return UdpBatchLedger.refusal({ ...stored, batch });
+      }
+
+      rejected = stored;
     }
 
     if (rejected.length > 0) {
@@ -130,24 +149,37 @@ export class UdpBatchLedger {
   }
 
   /** Stores the whole event; only then is it remembered, and the held last part counted. */
-  private commit(opts: { seq: number; project: string; id: string }): IUdpRejected[] {
+  private commit(opts: {
+    origin: string;
+    seq: number;
+    project: string;
+    id: string;
+  }): IUdpRejected[] | IUdpRefusal {
     const { released, line = '' } = this.reassembly;
-    let isCommitted = false;
-    let rejected: IUdpRejected[] = [{ seq: opts.seq, reason: ShipRejectReasons.BAD_EVENT }];
+    let isAnswered = false;
+    let rejected: IUdpRejected[] | IUdpRefusal = [
+      { seq: opts.seq, reason: ShipRejectReasons.BAD_EVENT },
+    ];
 
     try {
       if (UdpBatchLedger.isEvent({ ...opts, line })) {
-        rejected = this.store({ entries: [{ seq: opts.seq, line }] });
+        rejected = this.store({ origin: opts.origin, entries: [{ seq: opts.seq, line }] });
       }
 
-      isCommitted = true;
+      isAnswered = true;
     } finally {
-      if (isCommitted) {
-        this.reassembly.settle();
-      } else {
+      if (!isAnswered) {
         this.reassembly.revoke();
       }
     }
+
+    if (!Array.isArray(rejected)) {
+      this.reassembly.forget();
+
+      return rejected;
+    }
+
+    this.reassembly.settle();
 
     // Stored and refused share the places; `undefined` is stored.
     const key = UdpReassembly.keyOf(opts);
@@ -166,6 +198,20 @@ export class UdpBatchLedger {
     }
 
     return rejected;
+  }
+
+  /** The ack of a batch nothing was taken of: it counts nothing, and the client reads only why and when. */
+  private static refusal(opts: IUdpRefusal & { batch: number }): TUdpAck {
+    return {
+      v: UdpConstants.VERSION,
+      status: opts.status,
+      batch: opts.batch,
+      base: 0,
+      got: [],
+      flagged: [],
+      rejected: [],
+      retryMs: opts.retryMs ?? 0,
+    };
   }
 
   /** Whether a long line is the event its parts named, which is what is remembered of it. */

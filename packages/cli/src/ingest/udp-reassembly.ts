@@ -134,6 +134,15 @@ export class UdpReassembly {
     this.drop();
   }
 
+  /** The store took nothing of the event just completed and said why: nothing of it is kept, as stored or as lost. */
+  forget(): void {
+    if (this.completed !== undefined) {
+      this.committed.delete(UdpReassembly.keyOf(this.completed));
+      this.released = undefined;
+      this.settle();
+    }
+  }
+
   /** What a timeout or a rotation does with the event on the way. */
   drop(): void {
     if (this.open !== undefined) {
