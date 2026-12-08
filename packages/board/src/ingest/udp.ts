@@ -13,7 +13,7 @@ import {
   UdpPayloadTypes,
   UdpSessionTable,
 } from '@venizia/vulcan/ingest';
-import type { TUdpStore, UdpSession } from '@venizia/vulcan/ingest';
+import type { IUdpGrant, TUdpStore, UdpSession } from '@venizia/vulcan/ingest';
 import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestStatuses } from './constants.ts';
@@ -168,20 +168,12 @@ export class IngestUdp {
       return;
     }
 
-    const secret = body['token'];
-    // An active session is answered as it was: the token is looked up again with every batch.
-    const grant =
-      active === undefined && typeof secret === 'string'
-        ? IngestTokens.find({ db: this.opts.db, token: secret })
-        : undefined;
     const status = this.sessions.authenticate({
       sessionId,
       source,
       now,
-      grant:
-        grant === undefined || typeof secret !== 'string'
-          ? undefined
-          : { tokenId: grant.id, store: this.storeOf({ secret }) },
+      // An active session is answered as it was: the token is looked up again with every batch.
+      grant: active === undefined ? this.grantOf({ secret: body['token'] }) : undefined,
     });
 
     if (status !== IngestStatuses.OK) {
@@ -197,6 +189,19 @@ export class IngestUdp {
       { status, batch: 0, base: 0, got: [], flagged: [], rejected: [], retryMs: 0 },
       active === undefined || one.isPinned,
     );
+  }
+
+  /** What a token gives its session; `undefined` for one the server does not have. */
+  private grantOf(opts: { secret: unknown }): IUdpGrant | undefined {
+    const { secret } = opts;
+
+    if (typeof secret !== 'string') {
+      return undefined;
+    }
+
+    const found = IngestTokens.find({ db: this.opts.db, token: secret });
+
+    return found === undefined ? undefined : { tokenId: found.id, store: this.storeOf({ secret }) };
   }
 
   private events(opts: { one: TOpened; body: unknown; now: number }): void {

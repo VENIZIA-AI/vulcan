@@ -137,12 +137,16 @@ export class IngestTcpPeer {
 
   private authenticate(opts: { body: Record<string, unknown> }): void {
     const { op, token: secret } = opts.body;
-    const grant =
-      op === 'auth' && typeof secret === 'string'
-        ? IngestTokens.find({ db: this.opts.db, token: secret })
-        : undefined;
 
-    if (grant === undefined || typeof secret !== 'string') {
+    if (op !== 'auth' || typeof secret !== 'string') {
+      this.refuse({ status: IngestStatuses.UNAUTHORIZED });
+
+      return;
+    }
+
+    const grant = IngestTokens.find({ db: this.opts.db, token: secret });
+
+    if (grant === undefined) {
       this.refuse({ status: IngestStatuses.UNAUTHORIZED });
 
       return;
