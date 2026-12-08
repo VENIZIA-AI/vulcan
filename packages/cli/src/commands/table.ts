@@ -208,6 +208,11 @@ export class CommandTable {
           args: '[--port <n>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]',
           text: 'Serve the same page on 127.0.0.1 and push new events to it with no reload. The port is 4317, or a free one when that is busy; a busy --port fails.',
         },
+        {
+          command: 'board ingest',
+          args: 'serve | token add --projects <KEY,KEY> | token list | token revoke <id>, each with --config <file>',
+          text: 'Run a server that receives the events of projects over http, and manage its tokens. It listens on 127.0.0.1 only, for a TLS proxy in front. token add prints the token once. Exit 1 when the config or the data folder cannot be used; 2 on bad input.',
+        },
       ],
       flags: {
         [BoardFlags.OPEN]: 'Open the file in your browser when it is written',
@@ -216,16 +221,19 @@ export class CommandTable {
       values: {
         [BoardFlags.OUT]: 'The file to write; default .agents/local/reports/board.html',
         [BoardFlags.PORT]: 'serve only: the port to listen on; default 4317',
+        '--config': 'ingest only: the JSON file of the server',
+        '--projects':
+          'ingest token add only: the project keys the token may send, joined by commas',
         [BoardFlags.SINCE]:
           'Read events and pull requests changed at or after this date; default 7 days ago',
         [BoardFlags.DIR]: 'Gone: exits 2; the event log is the database .agents/local/vulz.db',
         [BoardFlags.REPO]:
           'A GitHub or GitLab repository, such as owner/name; repeat it to read several',
       },
-      positionals: 1,
+      positionals: 4,
       unknownExit: ExitCodes.USAGE,
       exits:
-        '0 on written or serve stopped; 1 when the file cannot be written or serve cannot start; 2 on bad input.',
+        '0 on written, or serve or ingest serve stopped; 1 when the file cannot be written, serve cannot start or ingest cannot use its config or data folder; 2 on bad input.',
     },
     [VulcanCommands.EVENT]: EventCommandSpec.SPEC,
     [VulcanCommands.VISUALIZE]: {

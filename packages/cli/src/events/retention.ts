@@ -338,8 +338,9 @@ export class EventRetention {
     const lost: number[] = [];
     const isCapped =
       loose > 2 * limits.maxBytes || (opts.isCrossing === true && loose > limits.maxBytes);
-    // `live` counts pages in use, indexes included, while a row subtracts only its payload: a size cut may remove a little more than
-    // needed to get under the limit, never less.
+    // `live` counts pages in use, indexes included: a row takes its line's share of them with it. An estimate, so a run that
+    // ends a little over the limit is followed by one that takes the rest.
+    const weight = staying.total === 0 ? 1 : opts.live / staying.total;
     let live = loose;
     let bytes = 0;
     let reason = '';
@@ -373,7 +374,7 @@ export class EventRetention {
             : 'over the size limit'
           : reason;
       seqs.push(row.seq);
-      live -= row.bytes;
+      live -= row.bytes * weight;
       bytes += row.bytes;
     }
 

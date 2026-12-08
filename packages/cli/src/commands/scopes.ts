@@ -69,6 +69,7 @@ export class CommandScopes {
     { scope: 'event', action: 'ship', command: VulcanCommands.EVENT, prefix: ['ship'] },
     { scope: 'board', action: 'show', command: VulcanCommands.BOARD },
     { scope: 'board', action: 'serve', command: VulcanCommands.BOARD, prefix: ['serve'] },
+    { scope: 'board', action: 'ingest', command: VulcanCommands.BOARD, prefix: ['ingest'] },
     { scope: 'page', action: 'new', command: VulcanCommands.VISUALIZE },
     { scope: 'page', action: 'schema', command: VulcanCommands.VISUALIZE, prefix: ['--schema'] },
   ];

@@ -1,0 +1,130 @@
+import 'reflect-metadata';
+import { BaseApplication } from '@venizia/ignis';
+import type { IApplicationInfo } from '@venizia/ignis';
+import { LoggerFactory } from '@venizia/ignis-helpers';
+import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
+import type { EventStore } from '@venizia/vulcan/ingest';
+import { IngestBindings } from './bindings.ts';
+import { IngestConstants, IngestStatuses } from './constants.ts';
+import { IngestController } from './controller.ts';
+import { IngestHttp } from './http.ts';
+import type { IngestSweeper } from './sweeper.ts';
+
+const logger = LoggerFactory.getLogger(['ingest']);
+
+/**
+ * One ingest server: the http listener, its retention and its database. It binds 127.0.0.1 and takes no host: a TLS proxy
+ * stands in front of it. Retention runs once before the port opens. A stop, whoever asks for it, closes the database after
+ * the retention run in flight has ended.
+ */
+export class IngestApplication extends BaseApplication {
+  private readonly http: IngestHttp;
+  private readonly store: EventStore;
+  private readonly sweeper: IngestSweeper | undefined;
+  private readonly ended = Promise.withResolvers<void>();
+  private releasing: Promise<void> | undefined;
+  private isAskedToStop = false;
+
+  constructor(opts: {
+    port: number;
+    base: string;
+    http: IngestHttp;
+    store: EventStore;
+    /** `undefined` when retention is off. */
+    sweeper?: IngestSweeper;
+  }) {
+    super({
+      scope: IngestApplication.name,
+      config: {
+        host: BoardServe.HOST,
+        port: opts.port,
+        path: { base: opts.base, isStrict: false },
+        server: {
+          idleTimeout: IngestConstants.IDLE_S,
+          maxRequestBodySize: IngestConstants.MAX_BODY_BYTES,
+          shutdownTimeout: IngestConstants.STOP_MS,
+        },
+      },
+    });
+    this.http = opts.http;
+    this.store = opts.store;
+    this.sweeper = opts.sweeper;
+  }
+
+  /** Resolved when a stop is done. */
+  get closed(): Promise<void> {
+    return this.ended.promise;
+  }
+
+  /** Whether a stop was asked for: a start that fails then is no failure. */
+  get isStopping(): boolean {
+    return this.isAskedToStop;
+  }
+
+  getAppInfo(): IApplicationInfo {
+    return {
+      name: '@venizia/vulcan-board',
+      version: VULCAN_VERSION,
+      description: 'A VULCAN ingest server',
+    };
+  }
+
+  staticConfigure(): void {}
+
+  preConfigure(): void {
+    this.bind({ key: IngestBindings.HTTP }).toValue(this.http);
+    this.controller(IngestController);
+  }
+
+  /**
+   * None of the framework's: its request log reads a JSON body sent to a path that is no route, before the 404 and with no
+   * token judged, and its favicon answers a path that is no route. A server writes no access log: its proxy does.
+   */
+  protected override registerDefaultMiddlewares(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** The framework opens the port after this: no request meets a database that the first retention run still holds. */
+  async postConfigure(): Promise<void> {
+    await this.sweeper?.start();
+  }
+
+  /** A path that is no route and a route that throws answer as the server does: the version and the status, nothing else. */
+  setupMiddlewares(): void {
+    const server = this.getServer();
+
+    server.notFound(() => IngestHttp.said({ status: IngestStatuses.NOT_FOUND }));
+    server.onError((error) => {
+      logger.error(`a request failed: ${error.message}`);
+
+      return IngestHttp.said({ status: IngestStatuses.FAILED });
+    });
+  }
+
+  override async stop(): Promise<void> {
+    this.isAskedToStop = true;
+
+    try {
+      await super.stop();
+    } finally {
+      this.releasing ??= this.release();
+      await this.releasing;
+    }
+  }
+
+  /** The server takes every setting from its config file; the environment, which the framework checks, is not its own. */
+  protected override validateEnvs(): void {
+    logger.debug('the environment is not checked: an ingest server reads none of it');
+  }
+
+  /** A request still being read answers 503 from here on; the database closes when retention has let it go. */
+  private async release(): Promise<void> {
+    try {
+      this.http.close();
+      await this.sweeper?.stop();
+    } finally {
+      this.store.close();
+      this.ended.resolve();
+    }
+  }
+}

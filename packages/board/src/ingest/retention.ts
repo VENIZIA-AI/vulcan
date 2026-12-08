@@ -40,22 +40,21 @@ const COLUMNS = 'seq, length(CAST(line AS BLOB)) AS bytes, project, received_ms 
  */
 export class IngestRetention {
   /**
-   * First every row received more than `maxAgeDays` ago. Then, while the file holds more than `maxBytes` besides what stays
-   * whatever the limits, the oldest row of
-   * the project that holds the most, so the flood of one project does not remove the history of a smaller one.
+   * First every row received more than `maxAgeDays` ago. Then, while the lines that may go are more than `maxBytes`, the
+   * oldest row of the project that holds the most, so the flood of one project does not remove the history of a smaller one.
+   * What no retention removes, rows and flow numbers alike, counts against no limit: the file is larger than `maxBytes`.
    */
   static async run(opts: {
     store: EventStore;
     now: number;
     maxAgeDays?: number;
     maxBytes?: number;
-    /** What the database holds; default what its pages say. */
-    liveBytes?: () => number;
+    /** Ends the run at the next range: what was removed stays removed, and no row that must stay has gone. */
+    signal?: AbortSignal;
   }): Promise<{ rows: number; bytes: number }> {
     const { store, now } = opts;
     const maxAgeDays = opts.maxAgeDays ?? IngestConstants.RETENTION_DAYS;
     const maxBytes = opts.maxBytes ?? IngestConstants.RETENTION_BYTES;
-    const liveBytes = opts.liveBytes ?? ((): number => store.liveBytes());
 
     if (!(maxAgeDays > 0) || !(maxBytes >= 0)) {
       throw getError({
@@ -64,33 +63,41 @@ export class IngestRetention {
     }
 
     const taken: ITaken = { store, pending: [], pendingBytes: 0, rows: 0, bytes: 0 };
-    const plan = await IngestRetention.plan({ db: store.database() });
+    const { signal } = opts;
+    const plan = await IngestRetention.plan({ db: store.database(), signal });
     const cutoff = now - maxAgeDays * EventConstants.DAY_MS;
 
-    await IngestRetention.byAge({ taken, plan, cutoff });
-
-    let removed = -1;
-    let live = liveBytes();
-    let stays = IngestRetention.shareOf({ plan, live });
-
-    // What cannot go counts against no limit, or every run would empty the rest. A row costs more than its line: the
-    // indexes hold it too, so each pass takes what that estimate says and measures again.
-    while (live - stays > maxBytes && removed !== taken.rows) {
-      removed = taken.rows;
-      await IngestRetention.bySize({ taken, plan, live, maxBytes: maxBytes + stays });
-      live = liveBytes();
-      stays = IngestRetention.shareOf({ plan, live });
+    // A plan cut short does not know every row that must stay, so nothing is removed by it.
+    if (signal?.aborted === true) {
+      return { rows: 0, bytes: 0 };
     }
 
-    if (taken.rows > 0) {
+    await IngestRetention.byAge({ taken, plan, cutoff, signal });
+
+    const loose = [...plan.removable.values()].reduce((sum, bytes) => sum + bytes, 0);
+
+    if (loose > maxBytes) {
+      await IngestRetention.bySize({ taken, plan, bytes: loose - maxBytes, signal });
+    }
+
+    if (taken.rows > 0 && !signal?.aborted) {
       store.shrink();
     }
 
     return { rows: taken.rows, bytes: taken.bytes };
   }
 
+  /** What to say when the file is far past the limit of its lines; `undefined` while it is not. */
+  static warningOf(opts: { fileBytes: number; maxBytes: number }): string | undefined {
+    const { fileBytes, maxBytes } = opts;
+
+    return fileBytes > 2 * maxBytes
+      ? `the database holds ${fileBytes} bytes, more than twice retention.maxBytes (${maxBytes}): the limit bounds the lines retention can remove, not the kept lines, the flow numbers or the indexes`
+      : undefined;
+  }
+
   /** One pass over the rows, a range at a time; it holds one entry per flow and alias, never the rows. */
-  private static async plan(opts: { db: Database }): Promise<IPlan> {
+  private static async plan(opts: { db: Database; signal?: AbortSignal }): Promise<IPlan> {
     const { db } = opts;
     const last = db.query<{ last: number | null }, []>('SELECT max(seq) AS last FROM event').get();
     const range = db.query<IKeepRow, [number, number]>(
@@ -105,6 +112,10 @@ export class IngestRetention {
     };
 
     for (let low = 0; low < plan.last; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        break;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {
@@ -125,7 +136,12 @@ export class IngestRetention {
     return plan;
   }
 
-  private static async byAge(opts: { taken: ITaken; plan: IPlan; cutoff: number }): Promise<void> {
+  private static async byAge(opts: {
+    taken: ITaken;
+    plan: IPlan;
+    cutoff: number;
+    signal?: AbortSignal;
+  }): Promise<void> {
     const { taken, plan, cutoff } = opts;
     const range = taken.store
       .database()
@@ -134,6 +150,10 @@ export class IngestRetention {
       );
 
     for (let low = 0; low < plan.last; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        return;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {
@@ -147,40 +167,28 @@ export class IngestRetention {
     }
   }
 
-  /** The part of `live` the rows that stay hold. */
-  private static shareOf(opts: { plan: IPlan; live: number }): number {
-    const { plan } = opts;
-    let total = 0;
-    let loose = 0;
-
-    for (const [project, bytes] of plan.bytes) {
-      total += bytes;
-      loose += plan.removable.get(project) ?? 0;
-    }
-
-    return total === 0 ? 0 : (opts.live * (total - loose)) / total;
-  }
-
   /**
    * One pass over the positions that takes, of each project above a common level, its oldest rows down to that level: the same
-   * rows as taking the oldest of the largest project one at a time.
+   * rows as taking the oldest of the largest project one at a time, until `bytes` of lines are gone.
    */
   private static async bySize(opts: {
     taken: ITaken;
     plan: IPlan;
-    live: number;
-    maxBytes: number;
+    bytes: number;
+    signal?: AbortSignal;
   }): Promise<void> {
     const { taken, plan } = opts;
     const db = taken.store.database();
-    const total = [...plan.bytes.values()].reduce((sum, bytes) => sum + bytes, 0);
-    const cost = total === 0 ? 1 : Math.max(1, opts.live / total);
-    const quotas = IngestRetention.quotasOf({ plan, bytes: (opts.live - opts.maxBytes) / cost });
+    const quotas = IngestRetention.quotasOf({ plan, bytes: opts.bytes });
     const range = db.query<IRetained, [number, number]>(
       `SELECT ${COLUMNS} FROM event WHERE seq > ? AND seq <= ? ORDER BY seq`,
     );
 
     for (let low = 0; low < plan.last && quotas.size > 0; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        return;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {

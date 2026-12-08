@@ -56,6 +56,8 @@ export class HttpSender implements IShipSender {
     url: string;
     body: unknown;
     timeoutMs: number;
+    /** The longest answer to read; default `TransportLimits.MAX_ANSWER_BYTES`. */
+    maxAnswerBytes?: number;
   }): Promise<{ status: number; body: unknown } | { error: string }> {
     const sent = await this.post({ ...opts, body: JSON.stringify(opts.body) });
 
@@ -69,7 +71,10 @@ export class HttpSender implements IShipSender {
       return { status, body: undefined };
     }
 
-    const body = await HttpSender.json({ response: sent.response });
+    const body = await HttpSender.json({
+      response: sent.response,
+      maxBytes: opts.maxAnswerBytes,
+    });
 
     return { status, body };
   }
@@ -148,7 +153,7 @@ export class HttpSender implements IShipSender {
   }
 
   /** The body as JSON, read up to the limit; a body that is longer, none or unreadable comes back as something no ack is. */
-  private static async json(opts: { response: Response }): Promise<unknown> {
+  private static async json(opts: { response: Response; maxBytes?: number }): Promise<unknown> {
     const reader = opts.response.body?.getReader();
 
     if (reader === undefined) {
@@ -171,7 +176,7 @@ export class HttpSender implements IShipSender {
 
         size += value.byteLength;
 
-        if (size > TransportLimits.MAX_ANSWER_BYTES) {
+        if (size > (opts.maxBytes ?? TransportLimits.MAX_ANSWER_BYTES)) {
           // oxlint-disable-next-line no-await-in-loop -- the last step of the loop
           await reader.cancel();
 

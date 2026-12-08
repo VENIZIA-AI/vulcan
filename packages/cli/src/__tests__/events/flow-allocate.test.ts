@@ -533,3 +533,29 @@ describe('a config the last sync did not see', () => {
     expect(got.note).toContain('vulcan project sync');
   });
 });
+
+describe('the answer to a register', () => {
+  test('is read whole when the project has many flows: it names every number', async () => {
+    const root = project();
+    const fake = server();
+
+    FlowId.next({ root, key: KEY });
+
+    const long = async (url: string, init: BunFetchRequestInit): Promise<Response> => {
+      const response = await fake.fetcher(url, init);
+
+      if (!url.endsWith('/flow/register')) {
+        return response;
+      }
+
+      const body: unknown = await response.json();
+
+      return Response.json({ ...Object(body), more: 'x'.repeat(200_000) });
+    };
+
+    const result = await next({ root, fake: { ...fake, fetcher: long } });
+
+    expect(result).toMatchObject({ id: 'VULZ-ACME-40' });
+    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow/register', '/in/flow']);
+  });
+});

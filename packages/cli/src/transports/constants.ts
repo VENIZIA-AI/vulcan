@@ -50,6 +50,11 @@ export class TransportLimits {
   static readonly MAX_FRAME_BYTES = 1_048_576;
   /** The longest answer of a server that is read: an ack lists at most the refused events of one batch. */
   static readonly MAX_ANSWER_BYTES = 65_536;
+  /**
+   * A register answers every number it was sent, so its answer can be many times the 1 MiB of the request: a request holds fewer
+   * than `MAX_FRAME_BYTES / 6` distinct numbers, and each answers with at most 66 bytes (two ids of 23 characters).
+   */
+  static readonly MAX_REGISTER_ANSWER_BYTES = Math.ceil(TransportLimits.MAX_FRAME_BYTES / 6) * 66;
   /** The largest CA or certificate file whose content a halt fingerprint hashes. */
   static readonly MAX_HASHED_FILE_BYTES = 65_536;
   /** The shortest wait a `Retry-After` can ask for. */

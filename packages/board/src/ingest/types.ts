@@ -1,3 +1,11 @@
+/** A config file as a server runs it: every default filled, `data` absolute. */
+export interface IIngestConfig {
+  data: string;
+  http: { port: number; base: string };
+  retention: { use: false } | { use: true; maxAgeDays: number; maxBytes: number };
+  quotaBytes: number;
+}
+
 /** What a request with a good token may do; `origin` once the token is bound. */
 export interface IIngestGrant {
   id: string;
@@ -35,3 +43,6 @@ export interface IIngestAnswer {
   rejected?: IIngestRejected[];
   retryMs?: number;
 }
+
+/** Whether bytes fit the day of a token: `count` takes them, or `retryMs` says when the next day starts. */
+export type TIngestRoom = { isFull: true; retryMs: number } | { isFull: false; count: () => void };

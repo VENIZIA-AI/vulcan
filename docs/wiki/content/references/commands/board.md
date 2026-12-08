@@ -122,6 +122,45 @@ NOT VERIFIED (it cannot run here):
 - Firefox and Safari (`EventSource`)
 - logs written live by Codex, Cursor, Antigravity or pi (the log format is the same; not exercised against a running agent)
 
+## Run an ingest server
+
+`vulcan board ingest` runs a server that receives the events of projects over `http`, from the entries of [`board.events.transports`](/references/configuration/) that ship to it, and gives out their flow numbers. It is for the one who runs the server. It is part of `@venizia/vulcan-board`, and the board page does not read its database.
+
+The server takes one JSON file, not a project's config:
+
+```json
+{
+  "data": "data",
+  "http": { "port": 8787, "base": "/ingest" },
+  "retention": { "use": true, "maxAgeDays": 90, "maxBytes": 2147483648 },
+  "quotaBytes": 268435456
+}
+```
+
+- `data`: the folder of the database, relative to the file. A folder made here is closed to other users. Refused: one that others can enter or read, a project's `.agents/local`, and one in a git work tree that does not ignore it.
+- `http.port`: the port. `http.base`: the path the `url` of a client ends with, such as `/ingest`, with no empty, `.` or `..` segment; default `/`.
+- `retention`: how long a line is kept (`maxAgeDays`, by when it was received) and how much is kept (`maxBytes`); over that, the oldest lines of the projects that hold the most go first. It runs before the port opens and then once an hour. Left out, it is on with 90 days and 2 GiB; `{ "use": false }` keeps everything.
+  - Kept whatever the limits: moves of flow ids, the newest work order of a project, and of each flow the line that says where it is (an open flow also its newest line). The flow numbers a server holds are kept for good too.
+  - `maxBytes` bounds the bytes of the lines that can be removed. What is kept and the database's indexes are not counted, so the file is larger than `maxBytes`. This differs from the [`maxSize` of a project's event log](/references/commands/event), which counts the pages of the file, indexes included. The server logs a warning when the file is more than twice `maxBytes`. Only `quotaBytes` bounds how fast the kept part grows: one byte of a flow call can become about 8 bytes of database. The file on disk stays at its largest size; its space is used again.
+  - A line that arrives already older than `maxAgeDays` is answered as received and not stored, unless it is a `flow`, `queue` or move line. A line removed for size and sent again is stored again.
+- `quotaBytes`: the bytes one token may send in one UTC day, lines and the bodies of flow calls together; over that the server answers 429 until the next day. Default 256 MiB. It is counted in memory, so a restart starts it again.
+
+The file must be a plain file, not a link, of at most 64 KiB, that only its owner can write (`chmod 600 ingest.json`). A key the server does not know is refused. The `token` commands are for you to run: the guards refuse them to an agent.
+
+```bash
+vulcan board ingest token add --projects ACME,SHOP --config ingest.json   # prints "<id> <token>", once
+vulcan board ingest serve --config ingest.json                             # prints its address; Ctrl+C or SIGTERM stops it
+vulcan board ingest token list --config ingest.json
+vulcan board ingest token revoke <id> --config ingest.json                 # refused from the next request on
+```
+
+- **TLS is a proxy's job.** The server listens on `127.0.0.1` only, with no setting to change that. A client sends over TLS 1.3 only, so put a TLS 1.3 proxy in front that does not redirect, and limit requests per source there: every request reaches the server from the same address.
+- **One token per copy of a project.** The first request of a token ties it to that copy of the project's event log; another copy gets 403. A database made again needs a new token unless `.agents/local/origin` is kept.
+- **A leaked token** can send lines and flow calls for its projects up to the quota and can use up their flow numbers. Revoke it.
+- **Bounds.** A request body is at most 1 MiB and must arrive within 15 seconds. The server reads 64 bodies at once, 8 of one token; past that it answers 503 and the client tries again. A server writes no access log: your proxy does.
+
+Only `http` is served: a `tcp` or `udp` entry has no server yet.
+
 ## How a line becomes a flow
 
 An event belongs to the flow named by its `flowId` (`VULZ-ACME-12`; an older `F-12` shows as `VULZ-<key>-12` once the project has a `project.key`). A line with no flow is in the flow called **Unsorted**, which is not a work item. The page lists it in no tab; its lines show only in **just happened**.
