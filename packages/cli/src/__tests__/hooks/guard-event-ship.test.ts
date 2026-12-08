@@ -76,6 +76,7 @@ const INGEST_TOKEN = [
   'echo token list | xargs vulcan board ingest',
   'echo ingest token list | xargs bunx @venizia/vulcan@0.5.0-18 board',
   'A="token add"; vulcan board ingest $A --projects ACME',
+  'A="token add"; mkdir -p sub && cd sub && bun dist/cli.js ingest $A --projects ACME',
   'A="ingest token add"; bunx @venizia/vulcan@0.5.0-18 board $A --projects ACME',
   'A="board ingest token"; vulcan $A add --projects ACME',
   'echo token list | xargs vulcan board ingest --config ingest.json',
@@ -133,6 +134,8 @@ const INGEST_KEY = [
   'echo new | xargs vulcan board ingest --since token key',
   'echo ingest key new | xargs bunx @venizia/vulcan@0.5.0-18 board --log debug',
   'echo board ingest key new | xargs vulcan',
+  'A="key new"; bun dist/cli.js ingest $A',
+  'A="ingest key new"; bun dist/cli.js board $A',
 ];
 
 const INGEST_ALLOWED = [

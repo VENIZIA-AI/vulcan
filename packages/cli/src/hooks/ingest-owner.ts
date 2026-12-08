@@ -52,7 +52,7 @@ export class IngestOwnerCommands {
       (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
     );
 
-    if (isOurs && IngestOwnerCommands.isHidden({ words: bare })) {
+    if (IngestOwnerCommands.isHidden({ words: bare, isOurs })) {
       return true;
     }
 
@@ -88,8 +88,8 @@ export class IngestOwnerCommands {
    * Whether a word the shell makes stands where `ingest`, `token` or `key` would, with nothing after it that says it is
    * something else: unquoted, it may split into all the words of an owner's command.
    */
-  private static isHidden(opts: { words: string[] }): boolean {
-    const { words } = opts;
+  private static isHidden(opts: { words: string[]; isOurs: boolean }): boolean {
+    const { words, isOurs } = opts;
 
     return words.some((word, index) => {
       const before = words[index - 1];
@@ -97,7 +97,8 @@ export class IngestOwnerCommands {
 
       return (
         IngestOwnerCommands.EXPANSION.test(word) &&
-        (before === undefined || before === 'board' || before === 'ingest') &&
+        // Right after the program, only its name says whose words these are; `board` or `ingest` say it themselves.
+        (before === undefined ? isOurs : before === 'board' || before === 'ingest') &&
         (after === undefined || IngestOwnerCommands.CONTINUES.has(after))
       );
     });
