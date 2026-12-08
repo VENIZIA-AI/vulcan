@@ -284,7 +284,7 @@ describe('a line older than the days a server keeps', () => {
         ts: new Date(NOW - 91 * DAY).toISOString(),
         project: 'ACME',
         actor: 'a',
-        type: 'flow',
+        type: 'commit',
         summary: 's',
         source: 'cli',
         ...over,
@@ -306,16 +306,31 @@ describe('a line older than the days a server keeps', () => {
   test('is acknowledged and not stored, so a resend does not bring it back', () => {
     const { ids, send } = sent();
 
-    expect(send({ type: 'flow', flowId: 'VULZ-ACME-3' })).toEqual({ status: 200, rejected: [] });
+    expect(send({ flowId: 'VULZ-ACME-3' })).toEqual({ status: 200, rejected: [] });
     expect(ids()).toEqual([]);
   });
 
   test('still holds its flow number for the copy that sent it', () => {
     const { db, send } = sent();
 
-    send({ type: 'flow', flowId: 'VULZ-ACME-3' });
+    send({ flowId: 'VULZ-ACME-3' });
 
     expect(IngestNumbers.ownerOf({ db, project: 'ACME', number: 3 })).toBe('aaaaaaaaaaaaaaaa');
+  });
+
+  test('is stored when it states a flow or the work order, which may be what a server must keep', () => {
+    const { ids, send } = sent();
+    const at = new Date(NOW - 120 * DAY).toISOString();
+
+    send({
+      type: 'flow',
+      flowId: 'VULZ-ACME-3',
+      ts: at,
+      said: { state: 'doing', by: 'a', at },
+    });
+    send({ id: 'event-000002', type: 'queue', queue: ['VULZ-ACME-3'], ts: at });
+
+    expect(ids()).toEqual(['event-000001', 'event-000002']);
   });
 
   test('is stored when it is a move, which is kept for ever, or when the server keeps longer', () => {

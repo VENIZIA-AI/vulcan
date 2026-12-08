@@ -27,6 +27,12 @@ interface IReadLine {
  * none.
  */
 export class IngestLines {
+  private static readonly AT_ANY_AGE: ReadonlySet<string> = new Set([
+    EventTypes.ALIAS,
+    EventTypes.FLOW,
+    EventTypes.QUEUE,
+  ]);
+
   /**
    * One immediate transaction. A line already stored is acknowledged whatever it says now. 409, and nothing stored, when a new
    * line names a number the sender was moved from. A copy that has not registered claims the free numbers it names, and an event
@@ -99,8 +105,9 @@ export class IngestLines {
           }
 
           // A line older than the server keeps is acknowledged and dropped here, its numbers held as above: stored, it would be
-          // removed again, and a resend would bring it back. A move is kept for ever.
-          if (one.event.type === EventTypes.ALIAS || Date.parse(one.event.ts) >= oldest) {
+          // removed again, and a resend would bring it back. Not a move, a flow or a queue line: retention keeps some of those
+          // at any age, and only it can tell which.
+          if (IngestLines.AT_ANY_AGE.has(one.event.type) || Date.parse(one.event.ts) >= oldest) {
             insert.run(one.line, now);
           }
         }
