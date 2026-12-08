@@ -260,7 +260,13 @@ describe('vulcan event ship against an ingest server', () => {
 
       const refused = await one.ship(() => false);
 
+      // The code of a locked cursor too, so the halt itself is read.
       expect(refused).toBe(1);
+      expect(
+        one.read(
+          'SELECT halted_fingerprint IS NOT NULL AS halted, last_error AS error FROM ship_cursor',
+        ),
+      ).toEqual([{ halted: 1, error: expect.stringContaining('401') }]);
       expect(stored()).toHaveLength(summaries.length);
     },
   );
