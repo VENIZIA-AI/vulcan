@@ -211,6 +211,12 @@ describe('the flow calls over http', () => {
     expect(result8).toBe(400);
     const result9 = await status('/ingest/flow/register', { ...register, numbers: [1.5] });
     expect(result9).toBe(400);
+
+    for (const numbers of [[1_000_000_000], ['3']]) {
+      const answered = await status('/ingest/flow/register', { ...register, numbers });
+      expect(answered).toBe(400);
+    }
+
     const result10 = await status('/ingest/flow', allocate);
     expect(result10).toBe(200);
     const result11 = await status('/ingest/flow', { ...allocate, origin: B });
