@@ -35,6 +35,8 @@ export class UdpBatchLedger {
   private readonly refusals = new Map<number, IUdpRejected[]>();
   /** The last long events that were whole, with why each was refused: said of every later part of it. */
   private readonly outcomes = new Map<string, string | undefined>();
+  /** The last long events the store would not take, with the round and what was said of it. */
+  private readonly refused = new Map<string, IUdpRefusal & { round: number }>();
 
   constructor(opts: { store: TUdpStore }) {
     this.store = opts.store;
@@ -109,6 +111,13 @@ export class UdpBatchLedger {
       return this.ack({ batch, rejected: this.refusals.get(batch) ?? [] });
     }
 
+    const refused = this.refused.get(UdpReassembly.keyOf(unit.part));
+
+    // The ack that refused may be lost: the parts it was said of are gone, so nothing else may be said of them.
+    if (refused !== undefined && unit.part.round <= refused.round) {
+      return UdpBatchLedger.refusal({ ...refused, batch });
+    }
+
     const answer = this.reassembly.feed({
       part: unit.part,
       batch,
@@ -133,6 +142,12 @@ export class UdpBatchLedger {
       const stored = this.commit({ ...unit.part, origin: opts.origin });
 
       if (!Array.isArray(stored)) {
+        UdpBatchLedger.remember({
+          in: this.refused,
+          key: UdpReassembly.keyOf(unit.part),
+          value: { ...stored, round: unit.part.round },
+        });
+
         return UdpBatchLedger.refusal({ ...stored, batch });
       }
 
@@ -182,22 +197,33 @@ export class UdpBatchLedger {
     this.reassembly.settle();
 
     // Stored and refused share the places; `undefined` is stored.
-    const key = UdpReassembly.keyOf(opts);
-
-    this.outcomes.delete(key);
-    this.outcomes.set(key, rejected[0]?.reason);
-
-    const [oldest] = this.outcomes.keys();
-
-    if (this.outcomes.size > IngestUdpLimits.REMEMBERED && oldest !== undefined) {
-      this.outcomes.delete(oldest);
-    }
+    UdpBatchLedger.remember({
+      in: this.outcomes,
+      key: UdpReassembly.keyOf(opts),
+      value: rejected[0]?.reason,
+    });
 
     if (released !== undefined && released > this.base) {
       this.counted.add(released);
     }
 
     return rejected;
+  }
+
+  /** Keeps only the latest of what is said of long events. */
+  private static remember<Value>(opts: {
+    in: Map<string, Value>;
+    key: string;
+    value: Value;
+  }): void {
+    opts.in.delete(opts.key);
+    opts.in.set(opts.key, opts.value);
+
+    const [oldest] = opts.in.keys();
+
+    if (opts.in.size > IngestUdpLimits.REMEMBERED && oldest !== undefined) {
+      opts.in.delete(oldest);
+    }
   }
 
   /** The ack of a batch nothing was taken of: it counts nothing, and the client reads only why and when. */

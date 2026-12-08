@@ -133,24 +133,41 @@ describe('a store that will not take a batch', () => {
     ]);
   });
 
-  // The client leaves the session on a 409 and sends the event again once its numbers are right.
-  test('leaves nothing of a long event, neither stored nor lost', () => {
+  // The client leaves the session on a refusal it hears. One it does not hear, it asks again for.
+  test.each([
+    ['the last part completed it', [1, 2]],
+    ['an earlier part completed it, the last one held', [2, 1]],
+  ])(
+    'says the refusal of a long event to every later part of that round, when %s',
+    (_, order) => {
+      const { store, asked } = refusing(409);
+      const ledger = new UdpBatchLedger({ store });
+      const send = (batch: number, index: number, round = 1, now = 0) =>
+        ledger.receive({ origin: ORIGIN, batch, unit: part(index, round), now });
+      const [first = 1, completing = 2] = order;
+      const refusal = { status: 409, base: 0, got: [], retryMs: 7 };
+
+      send(first, first);
+
+      expect(send(completing, completing)).toMatchObject(refusal);
+      expect(ledger.reassembly.line).toBeUndefined();
+      expect(send(completing, completing)).toMatchObject({ ...refusal, batch: completing });
+      expect(send(completing, completing, 1, 60_000)).toMatchObject(refusal);
+      expect(send(3, first)).toMatchObject({ ...refusal, batch: 3 });
+      expect(asked).toHaveLength(1);
+      expect(ledger.reassembly.isOpen).toBe(false);
+    },
+  );
+
+  test('keeps nothing of a long event it refused: a later round is stored', () => {
     const { store, asked } = refusing(409);
     const ledger = new UdpBatchLedger({ store });
 
     ledger.receive({ origin: ORIGIN, batch: 1, unit: part(1) });
+    ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) });
+    ledger.receive({ origin: ORIGIN, batch: 3, unit: part(1, 2) });
 
-    expect(ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) })).toMatchObject({
-      status: 409,
-      base: 0,
-      got: [],
-    });
-    expect(ledger.reassembly.line).toBeUndefined();
-
-    // The same round again, under new numbers: it is neither held as stored nor refused as lost.
-    ledger.receive({ origin: ORIGIN, batch: 3, unit: part(1) });
-
-    expect(ledger.receive({ origin: ORIGIN, batch: 4, unit: part(2) })).toMatchObject({
+    expect(ledger.receive({ origin: ORIGIN, batch: 4, unit: part(2, 2) })).toMatchObject({
       status: 200,
       got: [3, 4],
       rejected: [],
