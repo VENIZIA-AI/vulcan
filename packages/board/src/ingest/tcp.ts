@@ -14,6 +14,7 @@ import type { IIngestTcpConfig } from './types.ts';
 export interface ITcpLimits {
   handshakeMs?: number;
   authMs?: number;
+  frameMs?: number;
   lifeMs?: number;
   connections?: number;
   perToken?: number;
@@ -158,6 +159,7 @@ export class IngestTcp {
 
     const peer = new IngestTcpPeer({
       ...this.shared,
+      frameMs: this.opts.limits?.frameMs ?? IngestConstants.BODY_MS,
       write: (frame) => {
         socket.write(frame);
 
@@ -186,9 +188,15 @@ export class IngestTcp {
     return `${opts.socket.remoteAddress} ${opts.socket.remotePort}`;
   }
 
-  /** The private key of the certificate, which no one else on the machine may read. */
+  /** The private key of the certificate, closed to other users. A link is followed: certificate tools keep keys behind one. */
   private static keyOf(opts: { file: string }): string {
-    if (process.platform !== 'win32' && (statSync(opts.file).mode & 0o007) !== 0) {
+    const stat = statSync(opts.file);
+
+    if (!stat.isFile()) {
+      throw getError({ message: `${opts.file} is not a file` });
+    }
+
+    if (process.platform !== 'win32' && (stat.mode & 0o077) !== 0) {
       throw getError({ message: `${opts.file} is open to other users: chmod 600 ${opts.file}` });
     }
 

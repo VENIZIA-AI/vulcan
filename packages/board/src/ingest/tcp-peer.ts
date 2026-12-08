@@ -28,9 +28,13 @@ export class IngestTcpPeer {
   private size = 0;
   private token: { id: string; secret: string } | undefined;
   private isDone = false;
+  /** Runs while a frame of a known length is still arriving. */
+  private arriving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly opts: ITcpShared & {
+      /** The time a frame has to arrive once its length is here. */
+      frameMs: number;
       write: (frame: Buffer) => void;
       /** Ends the connection once what was written is sent. */
       end: () => void;
@@ -63,8 +67,16 @@ export class IngestTcpPeer {
       }
 
       if (this.size < 4 + length) {
+        // Up to 1 MiB is held for it, so it does not get the whole life of the connection.
+        this.arriving ??= setTimeout(
+          () => this.refuse({ status: IngestStatuses.BUSY }),
+          this.opts.frameMs,
+        );
+
         return;
       }
+
+      this.arrived();
 
       const all = this.head(4 + length);
       const rest = all.subarray(4 + length);
@@ -86,6 +98,7 @@ export class IngestTcpPeer {
   release(): void {
     this.isDone = true;
     this.chunks = [];
+    this.arrived();
 
     if (this.token !== undefined) {
       const left = (this.opts.held.get(this.token.id) ?? 1) - 1;
@@ -98,6 +111,11 @@ export class IngestTcpPeer {
 
       this.token = undefined;
     }
+  }
+
+  private arrived(): void {
+    clearTimeout(this.arriving);
+    this.arriving = undefined;
   }
 
   /** The held bytes as one buffer, joined only when at least `size` of them are there. */
@@ -214,6 +232,7 @@ export class IngestTcpPeer {
 
   private refuse(opts: { status: number; body?: Record<string, unknown> }): void {
     this.say(opts);
+    this.arrived();
     this.isDone = true;
     this.chunks = [];
     this.opts.end();

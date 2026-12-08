@@ -40,6 +40,8 @@ type TLimits = NonNullable<ConstructorParameters<typeof IngestTcp>[0]['limits']>
 const listen = async (
   opts: { limits?: TLimits; perSource?: number; quotaBytes?: number; clientCa?: string } = {},
 ) => {
+  chmodSync(join(pair.dir, 'k.pem'), 0o600);
+
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const { id, token } = IngestTokens.add({ db, projects: ['ACME'] });
@@ -309,6 +311,19 @@ describe('what a connection may take of the listener', () => {
     expect([first.isOpen, second.isOpen]).toEqual([true, false]);
   });
 
+  test('is 503 when a frame it began does not arrive in time', async () => {
+    const server = await listen({ limits: { frameMs: 100 } });
+    const link = await raw(server);
+
+    link.send(auth(server.token));
+    await answered(link, 1);
+    link.socket.write(Buffer.from([0x00, 0x00, 0x00, 0x64, 0x7b]));
+
+    await link.closed;
+
+    expect(link.answers[1]).toEqual({ v: 1, status: 503 });
+  });
+
   test('is no longer than a connection may live, token or not', async () => {
     const server = await listen({ limits: { lifeMs: 150 } });
     const link = await raw(server);
@@ -396,23 +411,42 @@ describe('who a tcp listener speaks to', () => {
     expect(after.isOpen).toBe(false);
   });
 
-  test('is not started with a key others can read', async () => {
-    chmodSync(join(pair.dir, 'k.pem'), 0o644);
+  test.each([
+    ['its group', 0o640],
+    ['everyone', 0o604],
+  ])('is not started with a key %s can read', async (_who, mode) => {
+    const other = await certificate();
+    const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
+    const db = store.database();
+    const key = join(other.dir, 'k.pem');
+    const tcp = new IngestTcp({
+      config: {
+        host: '127.0.0.1',
+        port: 0,
+        certificate: join(other.dir, 'c.pem'),
+        key,
+        perSource: 8,
+      },
+      db,
+      batches: new IngestBatches({ db }),
+    });
 
-    const started = listen();
+    chmodSync(key, mode);
 
-    const [refused] = await Promise.allSettled([started]);
-    chmodSync(join(pair.dir, 'k.pem'), 0o600);
+    const [refused] = await Promise.allSettled([tcp.listen()]);
     expect(refused.status).toBe('rejected');
   });
 });
 
 describe('a server with a tcp listener in its config', () => {
-  const configured = (tcp: Record<string, unknown>) => {
+  const configured = (tcp: Record<string, unknown>, more: Record<string, unknown> = {}) => {
     const root = createProject({ files: {} });
     const file = join(root, 'ingest.json');
 
-    writeFileSync(file, JSON.stringify({ data: 'data', http: { port: 0 }, tcp }), { mode: 0o600 });
+    writeFileSync(file, JSON.stringify({ data: 'data', http: { port: 0 }, tcp, ...more }), {
+      mode: 0o600,
+    });
+    chmodSync(join(pair.dir, 'k.pem'), 0o600);
 
     return { root, file };
   };
@@ -425,16 +459,24 @@ describe('a server with a tcp listener in its config', () => {
   };
 
   test('listens on both, over one database and one quota', async () => {
-    const { root, file } = configured(tcp);
+    // Room for one of these lines and not for two.
+    const { root, file } = configured(tcp, { quotaBytes: 250 });
     const store = IngestDatabase.open({ folder: join(root, 'data') });
     const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
 
     const started = await IngestServer.start({ config: IngestConfig.read({ file }) });
     const port = Number(new URL(started?.tcp ?? '').port);
-    const sent = await sender({ port, token }).send({ rows: [row(1)] });
+    const event: unknown = JSON.parse(row(1).line);
+    const overHttp = await fetch(started?.url ?? '', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ v: 1, origin: A, batch: 1, events: [{ seq: 1, event }] }),
+    });
+    const overTcp = await sender({ port, token }).send({ rows: [row(2)] });
 
     expect(started?.tcp).toStartWith('tcp://127.0.0.1:');
-    expect(sent).toMatchObject({ status: 'sent' });
+    expect(overHttp.status).toBe(200);
+    expect(overTcp).toMatchObject({ status: 'retry' });
     expect(store.database().query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 1 });
     store.close();
   });
