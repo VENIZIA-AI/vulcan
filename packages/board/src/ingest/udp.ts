@@ -6,6 +6,7 @@ import { LoggerFactory } from '@venizia/ignis-helpers';
 import { RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import {
+  IngestUdpLimits,
   UdpAdmission,
   UdpConstants,
   UdpEventsPayload,
@@ -44,6 +45,7 @@ export class IngestUdp {
   private isClosed = false;
   private readonly sessions = new UdpSessionTable();
   private admission: UdpAdmission | undefined;
+  private sweeper: ReturnType<typeof setInterval> | undefined;
   /** Settled by the socket, or by a close that comes first. */
   private readonly ready = Promise.withResolvers<void>();
 
@@ -96,12 +98,23 @@ export class IngestUdp {
       }
     });
 
+    // Nothing else lets go of what a client that went quiet left behind. A long event is held for two of these at most.
+    this.sweeper = setInterval(() => {
+      try {
+        this.sessions.sweep({ now: performance.now() });
+      } catch (error) {
+        logger.error(`the udp sweep failed: ${TextValue.messageOf({ error })}`);
+      }
+    }, IngestUdpLimits.REASSEMBLY_MS);
+    this.sweeper.unref();
+
     return socket.address().port;
   }
 
   close(): void {
     this.isClosed = true;
     this.ready.resolve();
+    clearInterval(this.sweeper);
 
     const { socket } = this;
 

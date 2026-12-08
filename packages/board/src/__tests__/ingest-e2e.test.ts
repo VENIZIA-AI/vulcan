@@ -24,8 +24,19 @@ const SHORT = 250;
 const LONG = 'é€𝄞'.repeat(900);
 
 const fronts: { stop: (force: boolean) => Promise<void> }[] = [];
+const databases: { close: () => void }[] = [];
+const shippers: { kill: () => void; exited: Promise<number> }[] = [];
 
 afterAll(async () => {
+  for (const shipper of shippers.splice(0)) {
+    shipper.kill();
+    await shipper.exited;
+  }
+
+  for (const database of databases.splice(0)) {
+    database.close();
+  }
+
   for (const front of fronts.splice(0)) {
     await front.stop(true);
   }
@@ -78,7 +89,10 @@ const serve = async () => {
 
   fronts.push(front);
 
-  const db = IngestDatabase.open({ folder: join(folder, 'data') }).database();
+  const store = IngestDatabase.open({ folder: join(folder, 'data') });
+  const db = store.database();
+
+  databases.push(store);
 
   const portOf = (address: string | undefined) => Number(new URL(address ?? '').port);
 
@@ -147,26 +161,39 @@ const client = (opts: {
     return db.query<TRow, []>(sql).all();
   };
 
-  /** Runs the shipper until `isDone`, or until it leaves by itself. */
-  const ship = async (isDone: () => boolean): Promise<number | 'stopped'> => {
-    const child = Bun.spawn([process.execPath, CLI, 'event', 'ship', 'central'], {
+  const spawn = (args: string[]) =>
+    Bun.spawn([process.execPath, CLI, ...args], {
       cwd: root,
       env,
-      stdout: 'ignore',
+      stdout: 'pipe',
       stderr: 'inherit',
     });
-    const until = Date.now() + 30_000;
 
-    while (child.exitCode === null && Date.now() < until && !isDone()) {
-      await Bun.sleep(50);
-    }
+  /** The shipper as a process of its own; `until` waits for `isDone`, or for it to leave, 30 s at most. */
+  const ship = () => {
+    const child = spawn(['event', 'ship', 'central']);
 
-    const { exitCode } = child;
+    shippers.push(child);
 
-    child.kill();
-    await child.exited;
+    const until = async (isDone: () => boolean): Promise<number | null> => {
+      const deadline = Date.now() + 30_000;
 
-    return exitCode ?? 'stopped';
+      while (child.exitCode === null && Date.now() < deadline && !isDone()) {
+        await Bun.sleep(50);
+      }
+
+      return child.exitCode;
+    };
+
+    return { until };
+  };
+
+  /** Not `runCli`: it blocks this process, which is the server the command calls. */
+  const run = async (args: string[]) => {
+    const child = spawn(args);
+    const [stdout, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+
+    return { stdout, code };
   };
 
   const isShipped = (): boolean => {
@@ -177,10 +204,7 @@ const client = (opts: {
     return state?.left === 0;
   };
 
-  /** A shipper that was killed leaves its lock behind. */
-  const unlock = () => read('DELETE FROM shipper_lock');
-
-  return { write, read, ship, isShipped, unlock };
+  return { write, read, ship, run, isShipped };
 };
 
 const ENTRIES = {
@@ -222,8 +246,24 @@ const ENTRIES = {
 };
 
 describe('vulcan event ship against an ingest server', () => {
+  test('a flow number is asked for and given through the TLS in front of http', async () => {
+    const server = await serve();
+    const { token } = IngestTokens.add({ db: server.db, projects: ['ACME'] });
+    const entry = ENTRIES.http(server);
+    const one = client({
+      tracked: { name: 'central', use: true, allocate: { use: true }, ...entry.tracked },
+      local: entry.local,
+      token,
+    });
+    const added = await one.run(['flow', 'add', '--title', 'numbered']);
+
+    expect(added).toEqual({ code: 0, stdout: 'VULZ-ACME-1\n' });
+    expect(server.db.query('SELECT num FROM ingest_number').all()).toEqual([{ num: 1 }]);
+    expect(server.db.query('SELECT project FROM ingest_copy').all()).toEqual([{ project: 'ACME' }]);
+  });
+
   test.each(['http', 'tcp', 'udp'] as const)(
-    'over %s stores every event once, then halts when the token is revoked',
+    'over %s stores every event once, then halts when the token is revoked under it',
     async (type) => {
       const server = await serve();
       const { id, token } = IngestTokens.add({ db: server.db, projects: ['ACME'] });
@@ -244,9 +284,11 @@ describe('vulcan event ship against an ingest server', () => {
 
       const written = eventsOf(one.read<{ line: string }>('SELECT line FROM event'));
       const longest = Math.max(...written.map((line) => Buffer.byteLength(line)));
-      const first = await one.ship(one.isShipped);
+      const shipper = one.ship();
 
-      expect(first).toBe('stopped');
+      // Still running: the revoke below meets its connection, or its session.
+      const result = await shipper.until(one.isShipped);
+      expect(result).toBeNull();
       expect(one.isShipped()).toBe(true);
       // Longer than a datagram, so over udp it goes in parts.
       expect(longest).toBeGreaterThan(UdpConstants.MAX_DATAGRAM_BYTES);
@@ -256,11 +298,10 @@ describe('vulcan event ship against an ingest server', () => {
 
       IngestTokens.revoke({ db: server.db, id });
       one.write(['after the revoke']);
-      one.unlock();
 
-      const refused = await one.ship(() => false);
+      const refused = await shipper.until(() => false);
 
-      // The code of a locked cursor too, so the halt itself is read.
+      // 1 is also the code for a lock another shipper holds, so the halt itself is read.
       expect(refused).toBe(1);
       expect(
         one.read(

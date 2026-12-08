@@ -234,6 +234,18 @@ export class UdpSessionTable {
     this.active.delete(opts.sessionId.toString('hex'));
   }
 
+  /**
+   * Ends what is idle or pending too long, and drops the long events with no part for 5 s. Every call that finds a session
+   * does the first for itself; a server that hears nothing, or nothing but whole events, needs this on a timer.
+   */
+  sweep(opts: { now: number }): void {
+    this.expire(opts);
+
+    for (const entry of this.active.values()) {
+      entry.active.ledger.reassembly.expire(opts);
+    }
+  }
+
   private expire(opts: { now: number }): void {
     for (const [sessionId, one] of this.pending) {
       if (one.expires > opts.now) {

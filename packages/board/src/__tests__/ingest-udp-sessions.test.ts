@@ -110,3 +110,41 @@ describe('what a refused AUTH says', () => {
     expect(said).toMatchObject({ status: 426, batch: 0, supported: [1] });
   });
 });
+
+describe('what a quiet udp server holds', () => {
+  test('is swept every 5 s by a timer that keeps no process alive and ends with the listener', async () => {
+    const started = spyOn(globalThis, 'setInterval');
+    const stopped = spyOn(globalThis, 'clearInterval');
+    const swept = spyOn(UdpSessionTable.prototype, 'sweep');
+
+    try {
+      const server = await listen();
+      const at = started.mock.calls.findIndex(([, every]) => every === 5000);
+      const [run] = started.mock.calls[at] ?? [];
+      const timer = started.mock.results[at]?.value;
+
+      const isKeeping =
+        typeof timer === 'object' &&
+        timer !== null &&
+        'hasRef' in timer &&
+        typeof timer.hasRef === 'function'
+          ? timer.hasRef()
+          : undefined;
+
+      expect(isKeeping).toBe(false);
+
+      if (typeof run === 'function') {
+        run();
+      }
+
+      expect(swept).toHaveBeenCalledTimes(1);
+
+      server.udp.close();
+      expect(stopped).toHaveBeenCalledWith(timer);
+    } finally {
+      started.mockRestore();
+      stopped.mockRestore();
+      swept.mockRestore();
+    }
+  });
+});

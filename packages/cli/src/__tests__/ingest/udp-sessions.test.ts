@@ -247,3 +247,49 @@ describe('where an answer may be longer than what asked for it', () => {
     expect(proven(sessions, PROVEN)).toBe(true);
   });
 });
+
+describe('a sweep, for a server that hears nothing', () => {
+  const part = (index: number) => ({
+    seq: 1,
+    project: 'ACME',
+    id: 'event-long-0001',
+    index,
+    of: 3,
+    round: 1,
+    data: Buffer.alloc(704, 'x').toString('base64'),
+  });
+
+  test('drops a long event with no part for 5 s, and the session stays', () => {
+    const sessions = table();
+    const sessionId = add(sessions, 1);
+
+    sessions.authenticate({ sessionId, grant: grant('t'), now: 0 });
+
+    const reassembly = sessions.find({ sessionId, now: 0 })?.active?.ledger.reassembly;
+
+    reassembly?.feed({ part: part(1), batch: 1, now: 0 });
+    sessions.sweep({ now: 5000 });
+    expect(reassembly?.isOpen).toBe(true);
+
+    sessions.sweep({ now: 5001 });
+    expect(reassembly?.isOpen).toBe(false);
+    expect(sessions.find({ sessionId, now: 5001 })?.active).toBeDefined();
+    // As after a part that came late: the round is lost, and the next one starts afresh.
+    expect(reassembly?.feed({ part: part(2), batch: 2, now: 5002 })).toBe('lost');
+  });
+
+  test('forgets what is idle or pending too long', () => {
+    const sessions = table();
+    const idle = add(sessions, 1);
+
+    sessions.authenticate({ sessionId: idle, grant: grant('t'), now: 0 });
+
+    const pending = add(sessions, 2);
+
+    sessions.sweep({ now: 300_000 });
+
+    // Asked at 0, where nothing is old: what is gone, the sweep removed.
+    expect(sessions.find({ sessionId: idle, now: 0 })).toBeUndefined();
+    expect(sessions.find({ sessionId: pending, now: 0 })).toBeUndefined();
+  });
+});

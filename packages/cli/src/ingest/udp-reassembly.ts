@@ -49,10 +49,7 @@ export class UdpReassembly {
 
     const key = UdpReassembly.keyOf(part);
 
-    // The timeout runs from the last new part received: a copy of one already there puts nothing off.
-    if (this.open !== undefined && now - this.open.at > IngestUdpLimits.REASSEMBLY_MS) {
-      this.drop();
-    }
+    this.expire({ now });
 
     if (this.committed.has(key)) {
       return PartAnswers.BUFFERED;
@@ -151,6 +148,16 @@ export class UdpReassembly {
       this.committed.delete(UdpReassembly.keyOf(this.completed));
       this.released = undefined;
       this.settle();
+    }
+  }
+
+  /**
+   * Drops an event with no new part for 5 s: a copy of one already there puts nothing off. Called with every part, and by a
+   * sweep for a session that sends none.
+   */
+  expire(opts: { now: number }): void {
+    if (this.open !== undefined && opts.now - this.open.at > IngestUdpLimits.REASSEMBLY_MS) {
+      this.drop();
     }
   }
 
