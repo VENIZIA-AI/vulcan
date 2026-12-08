@@ -149,7 +149,7 @@ describe('EventRetention.plan: each limit on its own', () => {
 describe('EventRetention.plan: what never goes', () => {
   const OLD = { ts: ago(100) };
 
-  test('a flow-alias row, the newest queue row and the newest flow row of an open flow stay; everything else old goes', () => {
+  test('a flow-alias row, the newest queue row, and of an open flow the row that states it and its newest row stay', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
@@ -164,10 +164,10 @@ describe('EventRetention.plan: what never goes', () => {
       ],
     });
 
-    expect(planned({ root })).toEqual([ids[0], ids[2], ids[4], ids[5]]);
+    expect(planned({ root })).toEqual([ids[0], ids[2], ids[4]]);
   });
 
-  test('the rows of a flow that is done or dropped go, a state carried over to a later row without one included', () => {
+  test('of a flow that is done or dropped only the row that closed it stays, whatever came after', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
@@ -180,7 +180,35 @@ describe('EventRetention.plan: what never goes', () => {
       ],
     });
 
-    expect(planned({ root })).toEqual(ids.slice(0, 4));
+    expect(planned({ root })).toEqual([ids[0], ids[2]]);
+  });
+
+  test('a row stored late that states something older takes nothing from the row that closed the flow', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(90), type: 'flow', flowId: 'F-1', state: 'done' },
+        { ts: ago(100), type: 'flow', flowId: 'F-1', state: 'doing' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[1]]);
+  });
+
+  test('a temporary id and the number it got are one flow', () => {
+    const root = createProject({ files: {} });
+    const temp = 'VULZ-ACME-TABCDEFGH';
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(100), type: 'flow', flowId: temp, state: 'doing' },
+        { ts: ago(100), type: 'flow-alias', flowId: temp, ref: 'VULZ-ACME-5' },
+        { ts: ago(99), type: 'flow', flowId: 'VULZ-ACME-5', state: 'done' },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[0]]);
   });
 
   test('they stay under the size limit too, and the rows around them go', () => {

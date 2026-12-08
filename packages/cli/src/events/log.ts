@@ -218,7 +218,7 @@ export class EventLog {
   }
 
   /** A stated state as the log keeps it; `undefined` when a part is missing or is not one. */
-  private static saidOf(opts: { value: unknown }): IFlowSaid | undefined {
+  static saidOf(opts: { value: unknown }): IFlowSaid | undefined {
     const { value } = opts;
 
     if (

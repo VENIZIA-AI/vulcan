@@ -4,9 +4,8 @@ import {
   EventSources,
   EventStoreConstants,
   EventTypes,
-  FlowStates,
 } from './common/index.ts';
-import type { IEventLimits, IEventSettings } from './common/index.ts';
+import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
 import { EventStore } from './store.ts';
@@ -15,7 +14,7 @@ import { EventLog } from './log.ts';
 import { ActiveTransports } from '../transports/active.ts';
 import type { ITransportSet } from '../transports/active.ts';
 import { TransportCursors } from '../transports/cursors.ts';
-import type { IRetentionRow } from './store.ts';
+import { RetentionKeeps } from './retention-keeps.ts';
 
 /** What a retention run would remove, or removed. */
 export interface IRetentionPlan {
@@ -77,8 +76,8 @@ export class EventRetention {
 
   /**
    * What goes from the database of `root`. First every row older than `maxAgeDays`; then, while what the file holds is
-   * over `maxBytes`, the oldest rows. Never in the list: a `flow-alias` row, the newest `queue` row and the newest `flow`
-   * row of each flow that is not done or dropped. Read-only; a project with no database has nothing to remove.
+   * over `maxBytes`, the oldest rows. Never in the list: what `RetentionKeeps` keeps. Read-only; a project with no database
+   * has nothing to remove.
    */
   static plan(opts: { root: string; limits: IEventLimits; now: number }): IRetentionPlan {
     using store = EventRetention.openRead(opts);
@@ -87,6 +86,7 @@ export class EventRetention {
       ? { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] }
       : EventRetention.choose({
           rows: store.retentionRows(),
+          db: store.database(),
           live: store.liveBytes(),
           bound: EventRetention.boundFor({
             store,
@@ -135,6 +135,7 @@ export class EventRetention {
     const rows = store.retentionRows();
     const plan = EventRetention.choose({
       rows,
+      db,
       live: store.liveBytes(),
       bound: EventRetention.boundFor({ store, set }),
       isCrossing: crossing !== undefined,
@@ -262,7 +263,8 @@ export class EventRetention {
   }
 
   private static choose(opts: {
-    rows: IRetentionRow[];
+    rows: IKeepRow[];
+    db: Database;
     live: number;
     /** The lowest position every active transport has acknowledged: no row past it goes. */
     bound?: number | undefined;
@@ -272,7 +274,11 @@ export class EventRetention {
     now: number;
   }): IRetentionPlan {
     const { rows, limits } = opts;
-    const kept = EventRetention.exempt({ rows });
+    const keeps = new RetentionKeeps({ db: opts.db });
+
+    rows.forEach((row) => keeps.see(row));
+
+    const kept = new Set(keeps.rows().map((row) => row.seq));
     const cutoff = new Date(opts.now - limits.maxAgeDays * EventConstants.DAY_MS).toISOString();
     const seqs: number[] = [];
     const lost: number[] = [];
@@ -325,38 +331,6 @@ export class EventRetention {
       isCapped,
       lost,
     };
-  }
-
-  private static exempt(opts: { rows: IRetentionRow[] }): Set<number> {
-    const kept = new Set<number>();
-    const newest = new Map<string, number>();
-    const state = new Map<string, string | null>();
-    let queue: number | undefined;
-
-    for (const row of opts.rows) {
-      if (row.type === EventTypes.ALIAS) {
-        kept.add(row.seq);
-      } else if (row.type === EventTypes.QUEUE) {
-        queue = row.seq;
-      } else if (row.type === EventTypes.FLOW && row.flowId !== null) {
-        newest.set(row.flowId, row.seq);
-        state.set(row.flowId, row.state ?? state.get(row.flowId) ?? null);
-      }
-    }
-
-    if (queue !== undefined) {
-      kept.add(queue);
-    }
-
-    for (const [flowId, seq] of newest) {
-      const stated = state.get(flowId);
-
-      if (stated !== FlowStates.DONE && stated !== FlowStates.DROPPED) {
-        kept.add(seq);
-      }
-    }
-
-    return kept;
   }
 
   private static chunks(opts: { seqs: number[]; sizes: Map<number, number> }): number[][] {

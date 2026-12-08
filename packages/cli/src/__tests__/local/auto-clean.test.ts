@@ -500,7 +500,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(EventRows.left({ root })).toEqual(['ago-1', 'ago-0']);
   });
 
-  test('the size limit takes the oldest rows, and never the newest queue row or the newest row of a flow that is not done', () => {
+  test('the size limit takes the oldest rows, never the newest queue row or the row that states where a flow is', () => {
     const root = project({ manifest: { events: { log: true, maxSize: '1KB', maxAgeDays: 3650 } } });
     const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => ({
       ...EventRows.aged({ ago: opts.ago, now: NOW, type: 'flow', flowId: opts.flowId }),
@@ -521,7 +521,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     });
     AutoCleanRun.run({ root, now: NOW });
 
-    expect(EventRows.left({ root })).toEqual(['F-1-doing', 'ago-5']);
+    expect(EventRows.left({ root })).toEqual(['F-1-doing', 'F-2-done', 'ago-5']);
   });
 
   test('more rows than one chunk are all removed, and a run over twice the limit leaves the cap marker', () => {
