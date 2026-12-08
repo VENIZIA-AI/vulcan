@@ -1,6 +1,7 @@
 import type { TConstValue } from '../common/types.ts';
 import type { ISimpleCommand, IWriteCheck, IWriteCommandRow, IWriteHit } from './common/index.ts';
 import { SqlUnseen, WritePatterns } from './common/index.ts';
+import { ParallelOptions } from './parallel-options.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { WriteCommandRows } from './write-command-rows.ts';
 
@@ -98,6 +99,15 @@ export class WriteCommands {
 
   /** A word the shell hands on as written: no expansion, substitution, glob or brace. */
   static readonly LITERAL_WORD = /^[A-Za-z0-9_@%+=:,./~-]*$/;
+
+  /** The programs that give the command after their options its words: from their input, or from a list of their own. */
+  static readonly FEEDERS: ReadonlySet<string> = new Set(['parallel', 'xargs']);
+
+  /** A replacement string of GNU `parallel` (`{}`, `{.}`, `{//}`, `{4}`, `{#}`), or the start of a `{= perl =}` one. */
+  private static readonly PARALLEL_PLACEHOLDER = /\{=|\{\d*(?:\/\/|\/\.|[./#%])?\}/g;
+
+  /** Where the command template of GNU `parallel` ends: `:::`, `::::` and their `+` forms list the words to give it. */
+  static readonly PARALLEL_SOURCES = /^:{3,4}\+?$/;
 
   /** An `xargs` option that sets a placeholder: the first group is `-I` or `-J`, the second a name attached to it. */
   static readonly XARGS_REPLACE = /^(?:-[0oprtx]*(?:([IJ])|i)|--r[eplac]*(?:=|$))(.*)$/;
@@ -360,9 +370,12 @@ export class WriteCommands {
   static inspectFed(opts: { command: ISimpleCommand }): IWriteHit[] {
     const placeholders = WriteCommands.placeholdersOf({ command: opts.command });
 
-    return WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
-      WriteCommands.fedOf({ command, placeholders }),
-    );
+    return [
+      ...ParallelOptions.hitsOf(opts),
+      ...WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
+        WriteCommands.fedOf({ command, placeholders }),
+      ),
+    ];
   }
 
   private static fedOf(opts: {
@@ -372,12 +385,13 @@ export class WriteCommands {
     const { command, placeholders } = opts;
     const { name, index, args } = ShellPrograms.programOf({ command });
     const program = ShellPrograms.basenameOf({ word: name });
-    const byXargs = WriteCommands.xargsAt({ words: command.words, index }) === -1 ? [] : [program];
+    const feeder = WriteCommands.feederOf({ command, index });
+    const byFeeder = feeder === '' ? [] : [program];
     const byRg =
       program === 'rg' ? WriteCommands.valuesOf({ args, option: WriteCommands.RG_RUNS }) : [];
 
     return [
-      ...byXargs.flatMap((fed) => WriteCommands.fedHitsOf({ program: fed, by: 'xargs' })),
+      ...byFeeder.flatMap((fed) => WriteCommands.fedHitsOf({ program: fed, by: feeder })),
       ...byRg.flatMap((fed) =>
         WriteCommands.fedHitsOf({ program: ShellPrograms.basenameOf({ word: fed }), by: 'rg' }),
       ),
@@ -429,11 +443,37 @@ export class WriteCommands {
     );
   }
 
-  /** Where `xargs` stands as a wrapper or the program, by its name or a path to it; -1 when it does not. */
-  private static xargsAt(opts: { words: readonly string[]; index: number }): number {
+  /**
+   * The program that feeds a command its words: `xargs` or `parallel` before it on the line, or a `parallel` whose quoted
+   * template (`parallel 'kubectl {}'`) is the script this command is part of. Empty when nothing does.
+   */
+  static feederOf(opts: { command: ISimpleCommand; index: number }): string {
+    const { words, carrier } = opts.command;
+    const at = WriteCommands.feederAt({ words, index: opts.index });
+
+    if (at !== -1) {
+      return ShellPrograms.basenameOf({ word: words[at] ?? '' });
+    }
+
+    if (carrier === undefined) {
+      return '';
+    }
+
+    const template = ShellPrograms.programOf({ command: carrier });
+    const isTemplate =
+      /\s/.test(template.name) &&
+      carrier.words
+        .slice(0, template.index)
+        .some((word) => ShellPrograms.basenameOf({ word }) === 'parallel');
+
+    return isTemplate ? 'parallel' : '';
+  }
+
+  /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */
+  static feederAt(opts: { words: readonly string[]; index: number }): number {
     return opts.words
       .slice(0, opts.index + 1)
-      .findIndex((word) => ShellPrograms.basenameOf({ word }) === 'xargs');
+      .findIndex((word) => WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word })));
   }
 
   /**
@@ -443,9 +483,9 @@ export class WriteCommands {
   private static readingsOf(opts: { command: ISimpleCommand }): ISimpleCommand[] {
     const { command } = opts;
     const { index } = ShellPrograms.programOf({ command });
-    const start = WriteCommands.xargsAt({ words: command.words, index });
+    const start = WriteCommands.feederAt({ words: command.words, index });
 
-    if (start === -1) {
+    if (ShellPrograms.basenameOf({ word: command.words[start] ?? '' }) !== 'xargs') {
       return [command];
     }
 
@@ -467,11 +507,18 @@ export class WriteCommands {
   static placeholdersOf(opts: { command: ISimpleCommand }): string[] {
     const { words, carrier } = opts.command;
     const carried = carrier === undefined ? [] : WriteCommands.placeholdersOf({ command: carrier });
-    const start = words.findIndex((word) => ShellPrograms.basenameOf({ word }) === 'xargs');
+    const start = words.findIndex((word) =>
+      WriteCommands.FEEDERS.has(ShellPrograms.basenameOf({ word })),
+    );
 
     if (start === -1) {
       return carried;
     }
+
+    const standing =
+      ShellPrograms.basenameOf({ word: words[start] ?? '' }) === 'parallel'
+        ? words.flatMap((word) => word.match(WriteCommands.PARALLEL_PLACEHOLDER) ?? [])
+        : [];
 
     const own = words.slice(start + 1).flatMap((word, index, rest) => {
       const match = WriteCommands.XARGS_REPLACE.exec(word);
@@ -485,7 +532,7 @@ export class WriteCommands {
       return name === '' ? [] : [name];
     });
 
-    return [...carried, ...own];
+    return [...carried, ...standing, ...own];
   }
 
   private static fedHitsOf(opts: { program: string; by: string }): IWriteHit[] {

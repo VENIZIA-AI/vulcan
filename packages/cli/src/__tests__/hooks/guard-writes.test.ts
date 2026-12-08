@@ -1362,3 +1362,99 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     ).toBeGreaterThan(0);
   });
 });
+
+describe('GNU parallel gives a program its words as xargs does', () => {
+  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+
+  test.each([
+    'echo apply | parallel kubectl {}',
+    'echo apply | parallel kubectl',
+    'parallel kubectl {} ::: apply',
+    'parallel kubectl ::: apply',
+    'echo apply | parallel -I ,, kubectl ,,',
+    'parallel kubectl :::: .agents/tmp/verbs',
+    // A quoted template is the command `parallel` gives to a shell.
+    "parallel 'kubectl {}' ::: apply",
+    "parallel 'kubectl --context x' ::: apply",
+    // A read is asked too, as `echo pods | xargs kubectl get` is.
+    'parallel kubectl get ::: pods',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  // An option the guard does not know may take the next word, which would hide the program.
+  test.each([
+    'parallel --env X kubectl ::: apply',
+    "parallel --env X 'kubectl {}' ::: apply",
+    'parallel --wd . docker compose ::: up',
+    'parallel --workdir . kubectl ::: apply',
+    'parallel --slf hosts kubectl ::: apply',
+    'parallel --sshloginfile hosts kubectl ::: apply',
+    'parallel --tagstring x kubectl ::: apply',
+    'parallel --tmpdir .agents/tmp kubectl ::: apply',
+    'parallel -B f kubectl ::: apply',
+    'parallel -J p kubectl ::: apply',
+    'parallel -C , kubectl ::: apply',
+    'parallel -E end kubectl ::: apply',
+    'parallel --memfree 1G kubectl ::: apply',
+    'parallel --transfer-file f kubectl ::: apply',
+    'parallel --return f kubectl ::: apply',
+    "parallel --rpl '{x} s/a/b/' kubectl ::: apply",
+    'parallel -k --delay 1 kubectl ::: apply',
+    'parallel -kB f kubectl ::: apply',
+    'env parallel --env X kubectl ::: apply',
+    'parallel --env X vulcan config ::: format',
+    'parallel --wd . vulcan migrate ::: apply',
+    'parallel --delay 1 vulcan event ship up ::: --forget',
+    'parallel --halt now,fail=1 vulcan board ingest {} new ::: key',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  // `-l`, `-i` and `-e` take a value only sometimes; `$PARALLEL` adds words before the command; some options take code.
+  test.each([
+    'parallel -l kubectl ::: apply',
+    'parallel -kl kubectl ::: apply',
+    'parallel --max-lines kubectl ::: apply',
+    'parallel -l -j 2 kubectl ::: apply',
+    'parallel --replace --env X kubectl ::: apply',
+    'parallel --replace -j 2 kubectl ::: apply',
+    'parallel --replace --wd . vulcan config ::: format',
+    'parallel -i echo vulcan config format ::: 1',
+    'parallel -i echo vulcan migrate apply ::: 1',
+    'parallel -e kubectl ::: apply',
+    'parallel --eof kubectl ::: apply',
+    'PARALLEL=kubectl parallel apply -f ::: x.yaml',
+    'PARALLEL=vulcan parallel config ::: format',
+    'export PARALLEL=kubectl; parallel apply ::: x',
+    'env PARALLEL=kubectl parallel apply ::: x',
+    'PARALLEL_CSH=x parallel apply ::: x',
+    'export PARALLEL_HOME=.agents/tmp; parallel apply ::: x',
+    'declare -x PARALLEL; parallel apply ::: x',
+    "parallel --ssh='x y' bun test ::: a",
+    "parallel --filter='1' bun test ::: a",
+    "parallel --rpl='{K} x' bun test ::: a",
+    'parallel --tmpl=a=b bun test ::: a',
+    'parallel --shebang-wrap=x bun test ::: a',
+    "parallel --parens=',,,,' bun test ::: a",
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'parallel -l2 -i@ -e_ bun test ::: a b',
+    'parallel --max-lines=2 --replace=@ bun test ::: a b',
+    'echo PARALLEL=kubectl',
+    'parallel -j4 -kv --tag bun test ::: a b',
+    'parallel --jobs=2 --will-cite --halt=now,fail=1 bun test ::: a b',
+    'parallel -i@ wc -l @ ::: a.ts',
+    'parallel --line-buffer --keep-order -- bun test ::: a b',
+    'echo parallel --env X',
+    'parallel bun test ::: a b',
+    'ls | parallel wc -l',
+    'parallel prettier --check ::: a.ts',
+    "parallel 'wc -l {}' ::: a.ts",
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+});

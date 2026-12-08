@@ -480,15 +480,18 @@ export class ShellWrites {
     }
 
     // The vulcan forms of the owner: an agent never runs them, wherever its shell is.
-    const isFed = opts.command.words
-      .slice(0, program.index)
-      .some((word) => ShellPrograms.basenameOf({ word }) === 'xargs');
+    const isFed =
+      WriteCommands.feederOf({ command: opts.command, index: program.index - 1 }) !== '';
+    // `parallel vulcan config ::: format`: what follows `:::` is given to the command, not part of it.
+    const end = isFed ? args.findIndex((word) => WriteCommands.PARALLEL_SOURCES.test(word)) : -1;
 
-    // A placeholder of `xargs` is a word made from its input, as a variable is one the shell makes.
+    // A placeholder is a word made from what the line feeds, as a variable is one the shell makes.
     const replaced = WriteCommands.placeholdersOf({ command: opts.command });
-    const said = args.map((word) =>
-      replaced.some((placeholder) => word.includes(placeholder)) ? `$${word}` : word,
-    );
+    const said = args
+      .slice(0, end === -1 ? undefined : end)
+      .map((word) =>
+        replaced.some((placeholder) => word.includes(placeholder)) ? `$${word}` : word,
+      );
 
     for (const write of VulcanOwnerCommands.writesOf({
       program: program.name,
