@@ -233,7 +233,7 @@ export class CommandTable {
       positionals: 4,
       unknownExit: ExitCodes.USAGE,
       exits:
-        '0 on written or serve stopped; 1 when the file cannot be written or serve cannot start; 2 on bad input.',
+        '0 on written, or serve or ingest serve stopped; 1 when the file cannot be written, serve cannot start or ingest cannot use its config or data folder; 2 on bad input.',
     },
     [VulcanCommands.EVENT]: EventCommandSpec.SPEC,
     [VulcanCommands.VISUALIZE]: {
