@@ -1411,7 +1411,40 @@ describe('GNU parallel gives a program its words as xargs does', () => {
     expect(hits(command).length).toBeGreaterThan(0);
   });
 
+  // `-l`, `-i` and `-e` take a value only sometimes; `$PARALLEL` adds words before the command; some options take code.
   test.each([
+    'parallel -l kubectl ::: apply',
+    'parallel -kl kubectl ::: apply',
+    'parallel --max-lines kubectl ::: apply',
+    'parallel -l -j 2 kubectl ::: apply',
+    'parallel --replace --env X kubectl ::: apply',
+    'parallel --replace -j 2 kubectl ::: apply',
+    'parallel --replace --wd . vulcan config ::: format',
+    'parallel -i echo vulcan config format ::: 1',
+    'parallel -i echo vulcan migrate apply ::: 1',
+    'parallel -e kubectl ::: apply',
+    'parallel --eof kubectl ::: apply',
+    'PARALLEL=kubectl parallel apply -f ::: x.yaml',
+    'PARALLEL=vulcan parallel config ::: format',
+    'export PARALLEL=kubectl; parallel apply ::: x',
+    'env PARALLEL=kubectl parallel apply ::: x',
+    'PARALLEL_CSH=x parallel apply ::: x',
+    'export PARALLEL_HOME=.agents/tmp; parallel apply ::: x',
+    'declare -x PARALLEL; parallel apply ::: x',
+    "parallel --ssh='x y' bun test ::: a",
+    "parallel --filter='1' bun test ::: a",
+    "parallel --rpl='{K} x' bun test ::: a",
+    'parallel --tmpl=a=b bun test ::: a',
+    'parallel --shebang-wrap=x bun test ::: a',
+    "parallel --parens=',,,,' bun test ::: a",
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'parallel -l2 -i@ -e_ bun test ::: a b',
+    'parallel --max-lines=2 --replace=@ bun test ::: a b',
+    'echo PARALLEL=kubectl',
     'parallel -j4 -kv --tag bun test ::: a b',
     'parallel --jobs=2 --will-cite --halt=now,fail=1 bun test ::: a b',
     'parallel -i@ wc -l @ ::: a.ts',

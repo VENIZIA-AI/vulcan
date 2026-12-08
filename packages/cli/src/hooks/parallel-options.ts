@@ -1,4 +1,20 @@
+import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { ShellPrograms } from './shell-programs.ts';
+
+/** `$PARALLEL` and the profiles of `$PARALLEL_HOME` put words of their own before the command. */
+const ENVIRONMENT = /^PARALLEL(?:_CSH|_HOME)?(?:\+?=|$)/;
+
+/** The builtins whose arguments name a variable that later programs get. */
+const ASSIGNERS: ReadonlySet<string> = new Set([
+  'declare',
+  'export',
+  'local',
+  'readonly',
+  'typeset',
+]);
+
+/** The long options whose value is code, in whatever form they are written. */
+const CODE_OPTIONS = ['--filter', '--parens', '--rpl', '--shebang-wrap', '--ssh', '--tmpl'];
 
 /** The options of GNU `parallel` that stand alone. */
 const SHORT_SWITCHES = '0VXghkmpqrtuvx';
@@ -56,8 +72,27 @@ const LONG_SWITCHES: ReadonlySet<string> = new Set([
  * value off as the program. So an option is read only when it is known to stand alone or to take the next word.
  */
 export class ParallelOptions {
-  /** The first option of a `parallel` standing before `end` that the guards do not know; undefined when all are. */
-  static unknownIn(opts: { words: readonly string[]; end: number }): string | undefined {
+  /** What of a command makes the words `parallel` runs unreadable: an option, or a variable it takes words from. */
+  static hitsOf(opts: { command: ISimpleCommand }): IWriteHit[] {
+    const { assignments, words } = opts.command;
+    const { name, index, args } = ShellPrograms.programOf(opts);
+    const end = index === -1 ? words.length : index + 1;
+    const option = ParallelOptions.unknownIn({ words, end });
+    const given = [...assignments, ...words.slice(0, end), ...(ASSIGNERS.has(name) ? args : [])];
+    const variable = given.find((word) => ENVIRONMENT.test(word));
+    const found = [
+      ...(option === undefined ? [] : [`the option \`${option}\`, which the guard does not read`]),
+      ...(variable === undefined ? [] : [`\`${variable}\`, whose words come before the command`]),
+    ];
+
+    return found.map((what) => ({
+      rule: 'V-W-06',
+      message: `what \`parallel\` runs cannot be told from the line: it has ${what}`,
+    }));
+  }
+
+  /** The first option of a `parallel` standing before `end` that the guards do not read; undefined when all are. */
+  private static unknownIn(opts: { words: readonly string[]; end: number }): string | undefined {
     const { words, end } = opts;
     const start = words
       .slice(0, end)
@@ -100,15 +135,28 @@ export class ParallelOptions {
     const { word } = opts;
 
     if (word.startsWith('--')) {
-      return LONG_SWITCHES.has(word) || word.includes('=');
+      const [name = ''] = word.split('=');
+
+      return (
+        LONG_SWITCHES.has(word) ||
+        (word.includes('=') && !CODE_OPTIONS.some((code) => code.startsWith(name)))
+      );
     }
 
-    for (const letter of word.slice(1)) {
-      // `-i` takes its replacement string attached, and so does a letter that takes a value.
-      if (
-        letter === 'i' ||
-        ShellPrograms.optionTakesNextWord({ wrapper: 'parallel', word: `-${letter}` })
-      ) {
+    for (let at = 1; at < word.length; at += 1) {
+      const letter = word[at] ?? '';
+      const rest = word.slice(at + 1);
+
+      // `-i`, `-e` and `-l` have an optional value: only an attached one says where the command starts.
+      if (letter === 'i' || letter === 'e') {
+        return rest !== '';
+      }
+
+      if (letter === 'l') {
+        return /^\d+$/.test(rest);
+      }
+
+      if (ShellPrograms.optionTakesNextWord({ wrapper: 'parallel', word: `-${letter}` })) {
         return true;
       }
 

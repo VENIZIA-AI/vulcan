@@ -371,29 +371,11 @@ export class WriteCommands {
     const placeholders = WriteCommands.placeholdersOf({ command: opts.command });
 
     return [
-      ...WriteCommands.unknownOptionHitsOf(opts),
+      ...ParallelOptions.hitsOf(opts),
       ...WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
         WriteCommands.fedOf({ command, placeholders }),
       ),
     ];
-  }
-
-  private static unknownOptionHitsOf(opts: { command: ISimpleCommand }): IWriteHit[] {
-    const { words } = opts.command;
-    const { index } = ShellPrograms.programOf(opts);
-    const option = ParallelOptions.unknownIn({
-      words,
-      end: index === -1 ? words.length : index + 1,
-    });
-
-    return option === undefined
-      ? []
-      : [
-          {
-            rule: 'V-W-06',
-            message: `\`parallel ${option}\` is an option the guard does not know, so what \`parallel\` runs cannot be told from the line`,
-          },
-        ];
   }
 
   private static fedOf(opts: {

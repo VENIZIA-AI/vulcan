@@ -119,18 +119,17 @@ const WRAPPER_OPTIONS: Record<string, IWrapperOptions> = {
       '--whitelist-environment',
     ],
   }),
-  // GNU parallel: the command template comes after its options and before `:::`.
+  // GNU parallel: the command template comes after its options and before `:::`. `-l`, `-i`, `-e`, `--max-lines`,
+  // `--replace` and `--eof` have an optional value and are not listed.
   parallel: wrapperOptions({
-    shortValues: 'jaSnNIdLlPW',
+    shortValues: 'jaSnNIdLPW',
     longValues: [
       '--jobs',
       '--arg-file',
       '--sshlogin',
       '--max-args',
       '--max-replace-args',
-      '--replace',
       '--delimiter',
-      '--max-lines',
       '--load',
       '--results',
       '--joblog',

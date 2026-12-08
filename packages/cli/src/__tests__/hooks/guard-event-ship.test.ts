@@ -60,6 +60,9 @@ const OWNER_WRITES = [
   'parallel vulcan migrate {4} ::: a ::: b ::: c ::: apply',
   'parallel vulcan migrate {= s/x/apply/ =} ::: x',
   'parallel "vulcan config" ::: format',
+  // `-l` and `--max-lines` take the next word only when it is a number.
+  'parallel -l vulcan config ::: format',
+  'parallel --max-lines vulcan migrate ::: apply',
   'parallel "vulcan migrate {}" ::: apply',
   'parallel vulcan migrate ::: apply',
   'echo key new | parallel vulcan board ingest {}',
