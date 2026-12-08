@@ -1,6 +1,7 @@
 import type { TConstValue } from '../common/types.ts';
 import type { ISimpleCommand, IWriteCheck, IWriteCommandRow, IWriteHit } from './common/index.ts';
 import { SqlUnseen, WritePatterns } from './common/index.ts';
+import { ParallelOptions } from './parallel-options.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { WriteCommandRows } from './write-command-rows.ts';
 
@@ -369,9 +370,30 @@ export class WriteCommands {
   static inspectFed(opts: { command: ISimpleCommand }): IWriteHit[] {
     const placeholders = WriteCommands.placeholdersOf({ command: opts.command });
 
-    return WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
-      WriteCommands.fedOf({ command, placeholders }),
-    );
+    return [
+      ...WriteCommands.unknownOptionHitsOf(opts),
+      ...WriteCommands.readingsOf({ command: opts.command }).flatMap((command) =>
+        WriteCommands.fedOf({ command, placeholders }),
+      ),
+    ];
+  }
+
+  private static unknownOptionHitsOf(opts: { command: ISimpleCommand }): IWriteHit[] {
+    const { words } = opts.command;
+    const { index } = ShellPrograms.programOf(opts);
+    const option = ParallelOptions.unknownIn({
+      words,
+      end: index === -1 ? words.length : index + 1,
+    });
+
+    return option === undefined
+      ? []
+      : [
+          {
+            rule: 'V-W-06',
+            message: `\`parallel ${option}\` is an option the guard does not know, so what \`parallel\` runs cannot be told from the line`,
+          },
+        ];
   }
 
   private static fedOf(opts: {

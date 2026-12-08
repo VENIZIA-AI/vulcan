@@ -1382,7 +1382,41 @@ describe('GNU parallel gives a program its words as xargs does', () => {
     expect(hits(command).length).toBeGreaterThan(0);
   });
 
+  // An option the guard does not know may take the next word, which would hide the program.
   test.each([
+    'parallel --env X kubectl ::: apply',
+    "parallel --env X 'kubectl {}' ::: apply",
+    'parallel --wd . docker compose ::: up',
+    'parallel --workdir . kubectl ::: apply',
+    'parallel --slf hosts kubectl ::: apply',
+    'parallel --sshloginfile hosts kubectl ::: apply',
+    'parallel --tagstring x kubectl ::: apply',
+    'parallel --tmpdir .agents/tmp kubectl ::: apply',
+    'parallel -B f kubectl ::: apply',
+    'parallel -J p kubectl ::: apply',
+    'parallel -C , kubectl ::: apply',
+    'parallel -E end kubectl ::: apply',
+    'parallel --memfree 1G kubectl ::: apply',
+    'parallel --transfer-file f kubectl ::: apply',
+    'parallel --return f kubectl ::: apply',
+    "parallel --rpl '{x} s/a/b/' kubectl ::: apply",
+    'parallel -k --delay 1 kubectl ::: apply',
+    'parallel -kB f kubectl ::: apply',
+    'env parallel --env X kubectl ::: apply',
+    'parallel --env X vulcan config ::: format',
+    'parallel --wd . vulcan migrate ::: apply',
+    'parallel --delay 1 vulcan event ship up ::: --forget',
+    'parallel --halt now,fail=1 vulcan board ingest {} new ::: key',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'parallel -j4 -kv --tag bun test ::: a b',
+    'parallel --jobs=2 --will-cite --halt=now,fail=1 bun test ::: a b',
+    'parallel -i@ wc -l @ ::: a.ts',
+    'parallel --line-buffer --keep-order -- bun test ::: a b',
+    'echo parallel --env X',
     'parallel bun test ::: a b',
     'ls | parallel wc -l',
     'parallel prettier --check ::: a.ts',
