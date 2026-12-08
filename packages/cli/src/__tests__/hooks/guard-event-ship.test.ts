@@ -74,9 +74,19 @@ const INGEST_TOKEN = [
   'G=ingest; vulcan board ${G} token list',
   'echo list | xargs vulcan board ingest token',
   'echo token list | xargs vulcan board ingest',
+  'echo ingest token list | xargs bunx @venizia/vulcan@0.5.0-18 board',
+  // A flag with a value anywhere between the words, and any number of flags of the runner before the program.
+  'vulcan --cwd sub board ingest token list',
+  'bunx @venizia/vulcan@0.5.0-18 board --since 2026-01-01 ingest token list',
+  'vulcan board ingest --log debug token list',
+  'vulcan board ingest token --log debug revoke abc',
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest token list',
+  'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest token list',
 ];
 
 const INGEST_ALLOWED = [
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest serve --config ingest.json',
+  'vulcan --cwd sub board serve',
   'vulcan board show',
   'vulcan board serve --port 4317',
   'vulcan board ingest serve --config ingest.json',

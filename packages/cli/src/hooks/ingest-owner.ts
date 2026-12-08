@@ -10,7 +10,7 @@ export class IngestOwnerCommands {
 
   private static readonly ACTIONS: ReadonlySet<string> = new Set(['add', 'list', 'revoke']);
 
-  /** The flags of `ingest` that take a value, which may stand between its words. */
+  /** The flags of `ingest` that take a value, so their value is not read as one of its words. */
   private static readonly VALUED: ReadonlySet<string> = new Set(['--config', '--projects']);
 
   private static readonly RUNNERS: ReadonlySet<string> = new Set(['bun', 'bunx', 'node', 'npx']);
@@ -26,29 +26,43 @@ export class IngestOwnerCommands {
   }): boolean {
     const { args, isFed } = opts;
     const isDirect = IngestOwnerCommands.isProgram({ word: opts.program });
-    const at = isDirect
-      ? -1
-      : args.slice(0, 3).findIndex((word) => IngestOwnerCommands.isProgram({ word }));
+    // A runner takes any number of its own flags before the program, so every argument is looked at.
+    const at = isDirect ? -1 : args.findIndex((word) => IngestOwnerCommands.isProgram({ word }));
 
     if (!isDirect && (at === -1 || !IngestOwnerCommands.RUNNERS.has(opts.name))) {
       return false;
     }
 
+    // The words are looked for in their order, not at their places: a flag with a value may stand between any two.
     const words = IngestOwnerCommands.positionals({ args: args.slice(at + 1) });
-    const isOpen = (word: string | undefined): boolean =>
-      word === undefined ? isFed : IngestOwnerCommands.EXPANSION.test(word);
-    // `vulcan` has `board` before `ingest`; the board's own program does not.
-    const [group, type, action] = words[0] === 'board' ? words.slice(1) : words;
+    const group = IngestOwnerCommands.after({ words, word: 'ingest' });
 
-    if (group !== 'ingest' && !(isOpen(group) && type === 'token')) {
-      return false;
+    if (group === undefined) {
+      return isFed && words.at(-1) === 'board';
     }
 
-    if (type !== 'token' && !isOpen(type)) {
-      return false;
+    const type = IngestOwnerCommands.after({ words: group, word: 'token' });
+
+    if (type === undefined) {
+      return isFed && group.length === 0;
     }
 
-    return isOpen(action) || IngestOwnerCommands.ACTIONS.has(action ?? '');
+    return type.length === 0
+      ? isFed
+      : type.some(
+          (word) =>
+            IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
+        );
+  }
+
+  /** The words after `word`, or after the first one the shell makes, which may be it; `undefined` when neither is there. */
+  private static after(opts: { words: string[]; word: string }): string[] | undefined {
+    const { words, word } = opts;
+    const named = words.indexOf(word);
+    const at =
+      named === -1 ? words.findIndex((one) => IngestOwnerCommands.EXPANSION.test(one)) : named;
+
+    return at === -1 ? undefined : words.slice(at + 1);
   }
 
   /** `vulcan` or `vulcan-board` by name, path or package spec, or a `cli.js` or `cli.ts` that may be the entry of either. */

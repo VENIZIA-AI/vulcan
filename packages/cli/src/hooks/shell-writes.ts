@@ -575,7 +575,8 @@ export class ShellWrites {
     if (IngestOwnerCommands.isOwnerOnly({ program: program.name, name, args, isFed })) {
       const message = IngestOwnerCommands.MESSAGE;
 
-      targets.push({ word: ShellWrites.SHIP_STATE_FILE, message, base, isOwnerOnly: true });
+      // The word only names what the command writes: the database of the server.
+      targets.push({ word: 'ingest.db', message, base, isOwnerOnly: true });
     }
 
     const own = maker !== undefined && maker.names.length > 0 ? maker.destination : undefined;
