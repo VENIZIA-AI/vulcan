@@ -354,18 +354,19 @@ describe('EventRetention.run: the cap marker', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), type: 'flow-alias', pad: 3000 })),
+      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), pad: 3000 })),
     });
 
     return { root, live: EventRetention.plan({ root, limits: LIMITS, now: NOW }).liveBytes };
   };
 
-  test('set when the file holds more than twice maxBytes, and it stays while the rows cannot go', () => {
-    const { root, live } = crowded();
-    const limits = { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 };
+  test('set when the file holds more than twice maxBytes, and it stays while the file is still over', () => {
+    const { root } = crowded();
+    // Less than an empty database holds, so no run gets under it.
+    const limits = { maxBytes: 1, maxAgeDays: 30 };
 
     expect(EventRetention.plan({ root, limits, now: NOW }).isCapped).toBe(true);
-    expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    EventRetention.run({ root, limits, now: NOW });
     expect(capMarker({ root })).toBe(String(NOW));
   });
 
@@ -380,19 +381,61 @@ describe('EventRetention.run: the cap marker', () => {
   });
 
   test('cleared when the file holds less than maxBytes again', () => {
-    const { root, live } = crowded();
+    const { root } = crowded();
 
-    EventRetention.run({
-      root,
-      limits: { maxBytes: Math.floor(live / 2) - 1, maxAgeDays: 30 },
-      now: NOW,
-    });
+    EventRetention.run({ root, limits: { maxBytes: 1, maxAgeDays: 30 }, now: NOW });
 
     expect(capMarker({ root })).toBeDefined();
 
     EventRetention.run({ root, limits: LIMITS, now: NOW + 1 });
 
     expect(capMarker({ root })).toBeUndefined();
+  });
+
+  test('rows that stay whatever the limits do not count against them: nothing unsent is lost for them', () => {
+    const root = createProject({ files: {} });
+
+    EventRows.insert({
+      root,
+      rows: [
+        ...Array.from({ length: 200 }, (_, index) => ({
+          ts: ago(100),
+          type: 'flow',
+          flowId: `F-${index}`,
+          state: 'done',
+          pad: 3000,
+        })),
+        { ts: ago(1) },
+        { ts: ago(1) },
+      ],
+    });
+    EventRows.acknowledge({ root, seq: 0 });
+
+    const live = EventRetention.liveBytes({ root });
+    // Far under what the closed flows hold alone, far over what the rest does.
+    const limits = { maxBytes: Math.floor(live / 4), maxAgeDays: 30 };
+    const plan = EventRetention.plan({ root, limits, now: NOW });
+
+    expect([plan.isCapped, plan.seqs, plan.lost]).toEqual([false, [], []]);
+    expect(EventRetention.run({ root, limits, now: NOW })).toEqual({ rows: 0, bytes: 0 });
+    expect(capMarker({ root })).toBeUndefined();
+    expect(EventRetention.keptBytes({ root })).toBeGreaterThan(limits.maxBytes);
+  });
+
+  test.each([
+    ['a state the reader does not know', 'bogus'],
+    ['no state', ''],
+  ])('a later line with %s takes nothing from the row that closed the flow', (_name, state) => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: [
+        { ts: ago(100), type: 'flow', flowId: 'F-1', state: 'done' },
+        { ts: ago(99), type: 'flow', flowId: 'F-1', state },
+      ],
+    });
+
+    expect(planned({ root })).toEqual([ids[1]]);
   });
 });
 

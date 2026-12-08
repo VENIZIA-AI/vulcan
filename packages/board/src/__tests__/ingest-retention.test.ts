@@ -324,6 +324,16 @@ describe('what a server removes over its size', () => {
     expect(ids()).toEqual([done]);
   });
 
+  test('leaves the other lines alone when only what stays is over the size', async () => {
+    const { store, put, ids } = server();
+    const done = put({ ...flow('VULZ-ACME-3', 'done', 2), context: 'x'.repeat(4000) });
+    const rest = [put(), put()];
+
+    await IngestRetention.run({ store, now: NOW, maxBytes: 1000, liveBytes: payload(store) });
+
+    expect(ids()).toEqual([done, ...rest]);
+  });
+
   test('is every line but the kept ones when nothing fits, and no number or token', async () => {
     const { store, put, ids } = server();
     const db = store.database();

@@ -420,7 +420,7 @@ export class EventStore implements Disposable {
   retentionRows(): IKeepRow[] {
     return this.db
       .query<IKeepRow, []>(
-        "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, line -> '$.said' AS said FROM event ORDER BY seq",
+        "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, CASE WHEN type = 'flow' THEN line -> '$.said' END AS said FROM event ORDER BY seq",
       )
       .all();
   }

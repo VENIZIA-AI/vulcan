@@ -91,14 +91,26 @@ export class SettingsChecks {
     const live = EventRetention.liveBytes(opts);
     const wal = statSync(`${EventStore.fileOf(opts)}-wal`, { throwIfNoEntry: false })?.size ?? 0;
     const file = relative(opts.root, EventStore.fileOf(opts));
+    // Read only when the file is over: it takes a pass over every row.
+    const kept = live > limits.maxBytes ? EventRetention.keptBytes(opts) : 0;
+    const maxSize = settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE;
 
     return [
-      ...(live > 2 * limits.maxBytes
+      ...(kept > limits.maxBytes
         ? [
             Violations.createViolation({
               check: DoctorChecks.EVENTS_SIZE,
               file: opts.configFile,
-              message: `${file} holds ${LocalFormat.formatBytes({ bytes: live })}, more than twice board.events.maxSize (${settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE}): run vulcan project clean --events --yes, or raise maxSize`,
+              message: `${file} holds ${LocalFormat.formatBytes({ bytes: kept })} that retention never removes (where each flow is, the work order, moved ids), more than board.events.maxSize (${maxSize}): raise maxSize`,
+            }),
+          ]
+        : []),
+      ...(live - kept > 2 * limits.maxBytes
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.EVENTS_SIZE,
+              file: opts.configFile,
+              message: `${file} holds ${LocalFormat.formatBytes({ bytes: live })}, more than twice board.events.maxSize (${maxSize}): run vulcan project clean --events --yes, or raise maxSize`,
             }),
           ]
         : []),
