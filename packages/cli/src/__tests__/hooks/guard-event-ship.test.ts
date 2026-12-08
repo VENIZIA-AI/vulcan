@@ -67,6 +67,21 @@ const OWNER_WRITES = [
   'parallel vulcan migrate ::: apply',
   // A word the shell makes where the action of `config` stands may be `format`.
   'A=format; vulcan config $A',
+  // The shell expands a glob to the name of a file, which the line can make first.
+  'touch format; vulcan config form*',
+  'vulcan config [f]ormat',
+  'vulcan config ?ormat',
+  'shopt -s extglob; vulcan config +(format)',
+  'shopt -s extglob; vulcan config @(format)',
+  'shopt -s extglob; vulcan event ship up !(x)',
+  'vulcan conf* format',
+  'vulcan migrate app*',
+  'vulcan config codemod x --wr*',
+  'vulcan event ship up --forg*',
+  'vulcan check layout --write-base*',
+  'vulcan check lay* --write-baseline',
+  'vulcan board ingest tok* add x',
+  'vulcan board ingest ke* new',
   'A=format; vulcan config "$A"',
   'vulcan config $(echo format)',
   'A="codemod x --write"; vulcan config $A',
@@ -80,6 +95,10 @@ const OWNER_WRITES = [
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
+  'vulcan event add --type note --summary "why? [x] *"',
+  'vulcan flow set X-1 doing --next "check src/*.ts"',
+  'vulcan check layout',
+  'ls src/*.ts && vulcan config show',
   'vulcan config show',
   'vulcan config effective --json',
   'parallel bun test ::: a b',

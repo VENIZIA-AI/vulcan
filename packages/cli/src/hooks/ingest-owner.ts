@@ -20,8 +20,11 @@ export class IngestOwnerCommands {
 
   private static readonly RUNNERS: ReadonlySet<string> = new Set(['bun', 'bunx', 'node', 'npx']);
 
-  /** A word whose value the shell makes: a variable or a substitution. */
-  private static readonly EXPANSION = /[$`]/;
+  /**
+   * A word whose value the shell makes: a variable, a substitution, or a glob that expands to the name of a file. The
+   * parser cuts an extended glob at its bracket, so `+(x)` arrives as a word that ends in `+`.
+   */
+  private static readonly EXPANSION = /[$`*?[]|[@+!](?:\(|$)/;
 
   /** What may come right after a word the shell makes that holds `ingest`, `token` or `key` and what leads to it. */
   private static readonly CONTINUES: ReadonlySet<string> = new Set([

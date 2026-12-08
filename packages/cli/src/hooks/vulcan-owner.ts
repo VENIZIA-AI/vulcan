@@ -17,8 +17,11 @@ export class VulcanOwnerCommands {
   private static readonly SHIP_MESSAGE =
     'vulcan event ship --forget, --backfill and --resume rewind or drop what was delivered: the owner runs it (! vulcan event ship <name> --forget | --backfill <time> | --resume)';
 
-  /** A word whose value the shell makes: a variable or a substitution. */
-  private static readonly EXPANSION = /[$`]/;
+  /**
+   * A word whose value the shell makes: a variable, a substitution, or a glob that expands to the name of a file. The
+   * parser cuts an extended glob at its bracket, so `+(x)` arrives as a word that ends in `+`.
+   */
+  private static readonly EXPANSION = /[$`*?[]|[@+!](?:\(|$)/;
 
   /** Whether a word names the vulcan program: `vulcan`, a path or a package spec that ends in it, or the package entry file. */
   private static isVulcan(opts: { word: string }): boolean {
@@ -88,8 +91,10 @@ export class VulcanOwnerCommands {
       return action === 'apply' || isOpen([action]) ? codemods : [];
     }
 
-    if (scope === 'check' && action === 'layout' && rest.includes('--write-baseline')) {
-      return writes(LayoutConstants.BASELINE_FILE);
+    if (scope === 'check' && (action === 'layout' || isMade(action))) {
+      const isWrite = rest.includes('--write-baseline') || rest.some(isMade);
+
+      return isWrite ? writes(LayoutConstants.BASELINE_FILE) : [];
     }
 
     if (scope !== 'config') {
