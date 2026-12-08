@@ -16,6 +16,18 @@ const VULCAN_BIN = 'node_modules/.bin/vulcan';
 /** The scopes of VULCAN whose arguments are titles and notes of the board: nothing in them is run. */
 const VULCAN_NOTE_SCOPES = new Set(['flow', 'event']);
 
+/** The one file a redirect may name on a line whose texts are skipped, bar a build step's log. */
+const NULL_DEVICE = '/dev/null';
+
+/** `>(cmd)` and `<(cmd)`: a command fed by, or feeding, the line through a file name. */
+const PROCESS_SUBSTITUTION = /[<>]\(/;
+
+/** A target of `make` written as a name: no option, assignment or path. */
+const MAKE_TARGET = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/** The flags `bun install` takes on such a line. */
+const INSTALL_FLAGS: ReadonlySet<string> = new Set(['--frozen-lockfile', '--silent']);
+
 /** Programs that read their heredoc as a query or a script: the body is part of what they run. */
 const HEREDOC_READERS = new Set([
   'ssh',
@@ -93,13 +105,56 @@ export class CommandView {
     return isCall && assignments.length === 0 && scope === undefined;
   }
 
-  /** A command that takes a text and never prints it back: a note of the board, a search, a commit, a text for GitHub. */
+  /** A command that is given a text of the person's own: a note of the board, a search, a commit, a text for GitHub. */
   private static isTextTaker(opts: { command: ISimpleCommand }): boolean {
     const { name, args } = ShellPrograms.programOf(opts);
 
     return (
       CommandView.isNote(opts) ||
-      (LineReader.isPlain(opts) && CommandForms.keepsItsText({ program: name, args }))
+      (LineReader.isPlain(opts) && CommandForms.takesText({ program: name, args }))
+    );
+  }
+
+  /** `make <target>...` or `bun install`: the project's own build, which runs the files the project holds. */
+  private static isBuildStep(opts: { command: ISimpleCommand }): boolean {
+    const [program, ...args] = opts.command.words;
+
+    if (program === 'make') {
+      return args.every((word) => word === '-k' || MAKE_TARGET.test(word));
+    }
+
+    return (
+      program === 'bun' &&
+      args[0] === 'install' &&
+      args.slice(1).every((word) => INSTALL_FLAGS.has(word))
+    );
+  }
+
+  /**
+   * Whether a command of a line that is not literal leaves every text where nothing runs it. A reading command or a text
+   * taker sends what it prints to no file; a build step may, to a `.log` file. Nothing else is on such a line, and a
+   * command inside another is one a text taker carries.
+   */
+  private static isHarmless(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, carrier, redirects, scope } = opts.command;
+    const isTop = scope === undefined;
+    const isCarried = carrier !== undefined && CommandView.isTextTaker({ command: carrier });
+
+    if (assignments.length > 0 || (!isTop && !isCarried)) {
+      return false;
+    }
+
+    if (CommandView.isBuildStep(opts)) {
+      return redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+    }
+
+    const { name, args } = ShellPrograms.programOf(opts);
+
+    return (
+      redirects.every((target) => target === NULL_DEVICE) &&
+      (CommandView.isTextTaker(opts) ||
+        LineReader.isPlain(opts) ||
+        CommandForms.isLinePrint({ program: name, args }))
     );
   }
 
@@ -120,9 +175,9 @@ export class CommandView {
 
   /**
    * The commands whose words nothing on the line runs, for a row whose program names are words of ordinary text
-   * (`http`). Nothing on the line is piped into another kind of command, and each carrier is a shell with a literal
-   * script. On a literal line: a reading command (`LineReader.isPlain`) and such a shell. On any other line (a
-   * redirect, a variable): only a command that never prints the text it is given (`isTextTaker`).
+   * (`http`). Nothing on the line is piped into another kind of command. On a literal line: a reading command
+   * (`LineReader.isPlain`) and a shell that carries a literal script. On any other line (a redirect, a variable): the
+   * text takers, and only when every command of the line is harmless (`isHarmless`) and no process substitution is on it.
    */
   private static unrunOf(opts: {
     line: string;
@@ -138,7 +193,15 @@ export class CommandView {
       return new Set();
     }
 
-    const isLiteral = LineReader.isLiteral({ line: opts.line });
+    if (!LineReader.isLiteral({ line: opts.line })) {
+      const isKept =
+        !PROCESS_SUBSTITUTION.test(opts.line) &&
+        commands.every((command) => CommandView.isHarmless({ command }));
+
+      return new Set(
+        isKept ? commands.filter((command) => CommandView.isTextTaker({ command })) : [],
+      );
+    }
 
     const isCarried = (command: ISimpleCommand): boolean =>
       command.carrier === undefined ||
@@ -147,9 +210,7 @@ export class CommandView {
     return new Set(
       commands.filter(
         (command) =>
-          (CommandView.isTextTaker({ command }) ||
-            (isLiteral &&
-              (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })))) &&
+          (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
           isCarried(command),
       ),
     );

@@ -122,10 +122,10 @@ const GH_TEXT: ICommandForm = {
 const GH_GROUPS = new Set(['issue', 'pr', 'release']);
 const GH_ACTIONS = new Set(['checks', 'comment', 'create', 'edit', 'list', 'ready', 'view']);
 
-/** The `gh pr` and `gh issue` actions that send a text away and print where it went. */
+/** The `gh pr` and `gh issue` actions that send a text away. */
 const GH_WRITES = new Set(['comment', 'create', 'edit']);
 
-/** Searches with no option that prints their pattern instead of what they found. */
+/** The searches: their arguments are patterns and paths. */
 const SEARCHES = new Set(['egrep', 'fgrep', 'grep']);
 
 /** Reading programs with no option that runs a program or writes a file. */
@@ -193,8 +193,11 @@ export class CommandForms {
     return false;
   }
 
-  /** Whether a command that is plain (`isPlain`) never prints the text it is given: a search, a commit, a text sent to GitHub. */
-  static keepsItsText(opts: { program: string; args: readonly string[] }): boolean {
+  /**
+   * Whether a command that is plain (`isPlain`) is given a text of the person's own: a search, a commit, a text sent to
+   * GitHub. Any of them can print it back, so what the line does with their output is judged apart.
+   */
+  static takesText(opts: { program: string; args: readonly string[] }): boolean {
     const { program, args } = opts;
 
     if (program === 'git') {
@@ -206,6 +209,18 @@ export class CommandForms {
     }
 
     return SEARCHES.has(program);
+  }
+
+  /** Whether a command is `sed -n <lines>p <file>...`, which prints those lines and can do nothing else. */
+  static isLinePrint(opts: { program: string; args: readonly string[] }): boolean {
+    const [flag, range = '', ...files] = opts.args;
+
+    return (
+      opts.program === 'sed' &&
+      flag === '-n' &&
+      /^\d+(?:,\d+)?p$/.test(range) &&
+      files.every((word) => !word.startsWith('-'))
+    );
   }
 
   /** Whether every option is one of the form's, written in full; the other words are operands. */

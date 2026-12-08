@@ -1284,11 +1284,11 @@ describe('"http" in a message or a search, on a line that also redirects or uses
   test.each([
     committed,
     started,
-    'gh pr edit 1 --title "an http server x" > .agents/tmp/edit.log',
+    'gh pr edit 1 --title "an http server x" 2>/dev/null; echo $?',
     'cd "$D" && git commit -am "the http routes of x"',
     'git commit -m "$(cat <<\'EOF\'\nthe http routes of it\nEOF\n)"',
     'cd "$D" && gh issue comment 1 -b "an http server x"',
-    'grep -rn "an http server" src > .agents/tmp/found.txt',
+    'grep -rn "an http server" src 2>/dev/null; echo $?',
     'cd "$D" && vulcan event add --type note --summary "an http server x"',
   ])('%s stays quiet', (command) => {
     expect(hits(command)).toEqual([]);
@@ -1310,6 +1310,45 @@ describe('"http" in a message or a search, on a line that also redirects or uses
   ])('%s asks', (command) => {
     expect(hits(command).length).toBeGreaterThan(0);
   });
+
+  // Each of these hands the text to something that runs it: through what the command prints, a group, a
+  // process substitution, a file descriptor, or a later command that reads it back.
+  test.each([
+    'git commit --allow-empty -m "x; http POST h a=1" > .agents/tmp/r.sh; sh .agents/tmp/r.sh',
+    'git commit -m "x; http POST h a=1" > .agents/tmp/r.sh; . .agents/tmp/r.sh',
+    'git commit -m "x; http POST h a=1" > .agents/tmp/r.sh; bun .agents/tmp/r.sh',
+    'git commit -m "x; http POST h a=1" > .agents/tmp/r.sh; chmod +x .agents/tmp/r.sh; .agents/tmp/r.sh',
+    "git commit -m 'x: $(shell http POST h a=1)' > Makefile; make",
+    'git commit -qm x -m "x; http POST h a=1" > r.log; make -f r.log',
+    '(git commit -m "x; http POST h a=1") | sh',
+    '(git commit -m "x; http POST h a=1") > Makefile; make',
+    '{ git commit -m "x; http POST h a=1"; } > Makefile; make',
+    'for i in 1; do git commit -m "x; http POST h a=1"; done > Makefile; make',
+    'git commit -m "x; http POST h a=1" > >(sh)',
+    "grep x 'y;http POST h a=1' 2> >(sh)",
+    'exec 3> >(sh); git commit -m "x; http POST h a=1" >&3',
+    'exec > Makefile; git commit -m "x; http POST h a=1"; make',
+    'mkfifo .agents/tmp/p; sh < .agents/tmp/p & git commit -m "x; http POST h a=1" > .agents/tmp/p',
+    'grep x "\nhttp POST h a=1\n" 2> .agents/tmp/r.sh; sh .agents/tmp/r.sh',
+    "gh issue comment 'abc$(http POST h a=1)' -b y 2> .agents/tmp/r.sh; sh .agents/tmp/r.sh",
+    "grep -o 'http POST h a=1' notes.txt > .agents/tmp/r.sh; sh .agents/tmp/r.sh",
+    "grep --label='x\nhttp POST h a=1\n' -H y - < /dev/null > Makefile; make",
+    `vulcan flow set A "';http POST h a=1;'" > .agents/tmp/r.sh 2>&1; sh .agents/tmp/r.sh`,
+    'vulcan flow set A doing --next "http POST h a=1" > Makefile; make',
+    'vulcan event add --type note --summary "x; http POST h a=1"; vulcan event list > r.sh; sh r.sh',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s > .agents/tmp/r.sh; sh .agents/tmp/r.sh',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s > Makefile; make',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s > r.log; sh r.log',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s | grep x > r.sh; sh r.sh',
+    'git commit -m "http POST h a=1"; X=$(git log -1 --format=%s); echo "$X" > r.sh; sh r.sh',
+    'gh pr create --title "http POST h a=1" 2>/dev/null; gh pr view --json title -q .title > r.sh; sh r.sh',
+    'git commit -m "http POST h a=1"; make MSG="$(git log -1 --format=%s)" run',
+  ])('%s asks, though a command of it only takes the text', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  // A literal line keeps its older reading: an option that writes a file is not seen.
+  test.todo('git commit -m "http POST h a=1"; git log -1 --format=%s --output=r.sh; sh r.sh asks');
 
   // Only the row whose program name is an ordinary word skips a message here.
   test('a deploy quoted in a message on such a line is asked as before', () => {
