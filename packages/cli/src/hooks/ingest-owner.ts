@@ -1,12 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { Fallback } from '../common/fallback.ts';
+import { RecordValue } from '../common/record.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /**
- * `vulcan board ingest token add|list|revoke` say who may send to an ingest server, so only the owner runs them. The same
- * words reach the board package's own program, by its name or by its entry file.
+ * `vulcan board ingest token add|list|revoke` say who may send to an ingest server, and `ingest key` makes the key its udp
+ * clients trust, so only the owner runs them. The same words reach the board package's own program, by its name or by its
+ * entry file.
  */
 export class IngestOwnerCommands {
   static readonly MESSAGE =
-    'vulcan board ingest token add, list and revoke say who may send to an ingest server: the owner runs it (! vulcan board ingest token ...)';
+    'vulcan board ingest token and key say who may send to an ingest server and what its clients trust: the owner runs them (! vulcan board ingest token ..., ! vulcan board ingest key new)';
 
   private static readonly ACTIONS: ReadonlySet<string> = new Set(['add', 'list', 'revoke']);
 
@@ -18,11 +23,29 @@ export class IngestOwnerCommands {
   /** A word whose value the shell makes: a variable or a substitution. */
   private static readonly EXPANSION = /[$`]/;
 
+  /** What may come right after a word the shell makes that holds `ingest`, `token` or `key` and what leads to it. */
+  private static readonly CONTINUES: ReadonlySet<string> = new Set([
+    'token',
+    'key',
+    'new',
+    ...IngestOwnerCommands.ACTIONS,
+  ]);
+
+  private static readonly PACKAGES: ReadonlySet<string> = new Set([
+    '@venizia/vulcan',
+    '@venizia/vulcan-board',
+  ]);
+
+  /** A program that is surely vulcan or the board: any project may have a `cli.js` of its own. */
+  private static readonly OURS = /vulcan|(^|\/)board\//;
+
   static isOwnerOnly(opts: {
     program: string;
     name: string;
     args: string[];
     isFed: boolean;
+    /** The folder the command runs in. */
+    base: string;
   }): boolean {
     const { args, isFed } = opts;
     const isDirect = IngestOwnerCommands.isProgram({ word: opts.program });
@@ -33,26 +56,94 @@ export class IngestOwnerCommands {
       return false;
     }
 
+    const rest = args.slice(at + 1);
+    const named = isDirect ? opts.program : (args[at] ?? '');
+    const isOurs =
+      IngestOwnerCommands.OURS.test(named) ||
+      IngestOwnerCommands.isInOurPackage({ file: resolve(opts.base, named) });
+    // The words that are no value of any flag, so they stand where a word of the command stands.
+    const bare = rest.filter(
+      (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
+    );
+
+    if (IngestOwnerCommands.isHidden({ words: bare, isOurs })) {
+      return true;
+    }
+
     // The words are looked for in their order, not at their places: a flag with a value may stand between any two.
-    const words = IngestOwnerCommands.positionals({ args: args.slice(at + 1) });
+    const words = IngestOwnerCommands.positionals({ args: rest });
     const group = IngestOwnerCommands.after({ words, word: 'ingest' });
 
     if (group === undefined) {
-      return isFed && words.at(-1) === 'board';
+      // Fed words stand after the last one: where `board` or `ingest` would.
+      return isFed && (bare.at(-1) === 'board' || (isOurs && bare.length === 0));
     }
 
-    const type = IngestOwnerCommands.after({ words: group, word: 'token' });
+    const token = IngestOwnerCommands.after({ words: group, word: 'token' });
+    const key = IngestOwnerCommands.after({ words: group, word: 'key' });
 
-    if (type === undefined) {
-      return isFed && group.length === 0;
+    if (token === undefined && key === undefined) {
+      // Fed words stand after the last one, so after `ingest` unless it already has its word.
+      return isFed && words.includes('ingest') && !group.includes('serve');
     }
 
-    return type.length === 0
-      ? isFed
-      : type.some(
-          (word) =>
-            IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
-        );
+    const isToken = token?.some(
+      (word) => IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
+    );
+
+    // Whatever follows `key` is the owner's.
+    return (
+      isToken === true ||
+      (key?.length ?? 0) > 0 ||
+      (isFed && (token?.length === 0 || key?.length === 0))
+    );
+  }
+
+  /**
+   * Whether a word the shell makes stands where `ingest`, `token` or `key` would, with nothing after it that says it is
+   * something else: unquoted, it may split into all the words of an owner's command.
+   */
+  private static isHidden(opts: { words: string[]; isOurs: boolean }): boolean {
+    const { words, isOurs } = opts;
+
+    return words.some((word, index) => {
+      const before = words[index - 1];
+      const after = words[index + 1];
+
+      return (
+        IngestOwnerCommands.EXPANSION.test(word) &&
+        // Right after the program, only its name says whose words these are; `board` or `ingest` say it themselves.
+        (before === undefined ? isOurs : before === 'board' || before === 'ingest') &&
+        (after === undefined || IngestOwnerCommands.CONTINUES.has(after))
+      );
+    });
+  }
+
+  /** Whether the nearest `package.json` with a name above `file` is that of vulcan or of the board. */
+  private static isInOurPackage(opts: { file: string }): boolean {
+    let folder = dirname(opts.file);
+
+    for (;;) {
+      const manifest: unknown = Fallback.of({
+        read: () => JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')),
+        orElse: undefined,
+      });
+
+      if (RecordValue.isRecord(manifest) && typeof manifest['name'] === 'string') {
+        return IngestOwnerCommands.PACKAGES.has(manifest['name']);
+      }
+
+      if (dirname(folder) === folder) {
+        return false;
+      }
+
+      folder = dirname(folder);
+    }
+  }
+
+  /** A flag whose value, if it takes one, is the next word. */
+  private static isFlag(word: string): boolean {
+    return word.startsWith('-') && !word.includes('=');
   }
 
   /** The words after `word`, or after the first one the shell makes, which may be it; `undefined` when neither is there. */

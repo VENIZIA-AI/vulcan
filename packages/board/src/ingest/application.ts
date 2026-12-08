@@ -10,6 +10,7 @@ import { IngestController } from './controller.ts';
 import { IngestHttp } from './http.ts';
 import type { IngestSweeper } from './sweeper.ts';
 import type { IngestTcp } from './tcp.ts';
+import type { IngestUdp } from './udp.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
 
@@ -24,6 +25,8 @@ export class IngestApplication extends BaseApplication {
   private readonly sweeper: IngestSweeper | undefined;
   private readonly tcp: IngestTcp | undefined;
   private tcpListening: number | undefined;
+  private readonly udp: IngestUdp | undefined;
+  private udpListening: number | undefined;
   private readonly ended = Promise.withResolvers<void>();
   private releasing: Promise<void> | undefined;
   private isAskedToStop = false;
@@ -37,6 +40,8 @@ export class IngestApplication extends BaseApplication {
     sweeper?: IngestSweeper;
     /** `undefined` when the config has no `tcp`. */
     tcp?: IngestTcp;
+    /** `undefined` when the config has no `udp`. */
+    udp?: IngestUdp;
   }) {
     super({
       scope: IngestApplication.name,
@@ -55,11 +60,17 @@ export class IngestApplication extends BaseApplication {
     this.store = opts.store;
     this.sweeper = opts.sweeper;
     this.tcp = opts.tcp;
+    this.udp = opts.udp;
   }
 
   /** The port of the tcp listener, once it listens. */
   get tcpPort(): number | undefined {
     return this.tcpListening;
+  }
+
+  /** The port of the udp listener, once it listens. */
+  get udpPort(): number | undefined {
+    return this.udpListening;
   }
 
   /** Resolved when a stop is done. */
@@ -100,11 +111,13 @@ export class IngestApplication extends BaseApplication {
     await this.sweeper?.start();
   }
 
-  /** The tcp listener opens after the http one, so retention has run by then too. */
+  /** The tcp and udp listeners open after the http one, so retention has run by then too. */
   override async start(): Promise<void> {
     await super.start();
     const result = await this.tcp?.listen();
     this.tcpListening = result;
+    const udpPort = await this.udp?.listen();
+    this.udpListening = udpPort;
   }
 
   /** A path that is no route and a route that throws answer as the server does: the version and the status, nothing else. */
@@ -139,6 +152,7 @@ export class IngestApplication extends BaseApplication {
   private async release(): Promise<void> {
     try {
       this.http.close();
+      this.udp?.close();
       await this.tcp?.close();
       await this.sweeper?.stop();
     } finally {

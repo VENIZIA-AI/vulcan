@@ -6,6 +6,7 @@ import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestRoutes, IngestStatuses } from './constants.ts';
+import { IngestFailure } from './failure.ts';
 import type { TIngestRoute } from './constants.ts';
 import { IngestNumbers } from './numbers.ts';
 import { IngestTokens } from './tokens.ts';
@@ -44,15 +45,7 @@ export class IngestHttp {
 
       return answer;
     } catch (error) {
-      const isBusy =
-        error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_BUSY');
-
-      if (!isBusy) {
-        // The message only: a line of a project never reaches the server's log.
-        logger.error(`a request failed: ${TextValue.messageOf({ error })}`);
-      }
-
-      return IngestHttp.said({ status: isBusy ? IngestStatuses.BUSY : IngestStatuses.FAILED });
+      return IngestHttp.said({ status: IngestFailure.statusOf({ error, what: 'a request' }) });
     }
   }
 

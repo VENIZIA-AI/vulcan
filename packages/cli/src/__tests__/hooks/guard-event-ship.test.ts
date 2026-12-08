@@ -14,6 +14,14 @@ const AGY_SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 /** The forms the owner runs by hand: each rewinds or drops what the event log delivered. */
 const OWNER_ONLY = [
+  // A placeholder of `xargs`, or a variable, where the words of the command would stand.
+  'echo up --forget | xargs -I{} sh -c "vulcan event ship {}"',
+  'echo ship up --forget | xargs -I{} sh -c "vulcan event {}"',
+  'echo --forget | xargs -I % vulcan event ship up %',
+  'A="ship up --forget"; vulcan event $A',
+  'A="ship --forget"; vulcan event $A up',
+  'A="event ship --forget"; vulcan $A up',
+  'echo event | xargs -I{} vulcan {} ship up --forget',
   'vulcan event ship up --forget',
   'bun node_modules/.bin/vulcan event ship up --backfill 2026-01-01T00:00:00Z',
   'bunx @venizia/vulcan@0.5.0-9 event ship central --resume',
@@ -31,6 +39,8 @@ const OWNER_ONLY = [
 
 /** The other owner forms, by the same rule: wherever the shell is, however vulcan is named, whatever supplies the words. */
 const OWNER_WRITES = [
+  'A="migrate apply"; vulcan $A x',
+  'A="config format"; vulcan $A x',
   'mkdir -p sub && cd sub && vulcan config format',
   'mkdir -p sub && cd sub && vulcan migrate apply',
   'bun node_modules/@venizia/vulcan/src/entry/cli.ts migrate apply',
@@ -42,6 +52,7 @@ const OWNER_WRITES = [
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
+  'echo x | xargs -I{} vulcan event add --type note --summary {}',
   'vulcan event ship up',
   'bun node_modules/.bin/vulcan event ship --wake',
   'vulcan event add --type note --summary "ask the owner to run event ship up --forget"',
@@ -53,6 +64,14 @@ const ALLOWED = [
 
 /** The token commands of an ingest server, in every way the command is reached. */
 const INGEST_TOKEN = [
+  'echo add | xargs -I{} vulcan board ingest token {} --projects ACME',
+  'echo token add --projects ACME | xargs -I{} sh -c "vulcan board ingest {}"',
+  'echo ingest token add | xargs -I{} sh -c "bunx @venizia/vulcan@0.5.0-18 board {}"',
+  'echo add | xargs -I WORD vulcan board ingest token WORD',
+  'echo token add | xargs -iX vulcan board ingest X',
+  'echo token add | xargs --replace=@@ vulcan board ingest @@',
+  'echo token add | xargs -i vulcan board ingest {}',
+  'cd pkg && echo ingest token add | xargs bun dist/cli.js',
   'vulcan board ingest token add --projects ACME --config ingest.json',
   'vulcan board ingest token list --config ingest.json',
   'vulcan board ingest token revoke abc --config ingest.json',
@@ -75,6 +94,12 @@ const INGEST_TOKEN = [
   'echo list | xargs vulcan board ingest token',
   'echo token list | xargs vulcan board ingest',
   'echo ingest token list | xargs bunx @venizia/vulcan@0.5.0-18 board',
+  'A="token add"; vulcan board ingest $A --projects ACME',
+  'A="token add"; mkdir -p sub && cd sub && bun dist/cli.js ingest $A --projects ACME',
+  'A="ingest token add"; bunx @venizia/vulcan@0.5.0-18 board $A --projects ACME',
+  'A="board ingest token"; vulcan $A add --projects ACME',
+  'echo token list | xargs vulcan board ingest --config ingest.json',
+  'echo token list | xargs vulcan board ingest --log debug',
   // A flag with a value anywhere between the words, and any number of flags of the runner before the program.
   'vulcan --cwd sub board ingest token list',
   'bunx @venizia/vulcan@0.5.0-18 board --since 2026-01-01 ingest token list',
@@ -84,7 +109,72 @@ const INGEST_TOKEN = [
   'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest token list',
 ];
 
+/** `key new` makes the key a udp server is trusted by: every form of `key`, reached every way the token commands are. */
+const INGEST_KEY = [
+  'echo ingest key new | xargs -I{} sh -c "bunx @venizia/vulcan@0.5.0-18 board {}"',
+  'echo ingest key new | xargs bun pkg/dist/cli.js',
+  'vulcan board ingest key new --config ingest.json',
+  'vulcan board ingest key rotate --config ingest.json',
+  'vulcan board ingest --config ingest.json key new',
+  'bun node_modules/.bin/vulcan board ingest key new --config ingest.json',
+  'bun --bun node_modules/.bin/vulcan board ingest key new',
+  'bun run vulcan board ingest key new',
+  'bunx @venizia/vulcan@0.5.0-18 board ingest key new',
+  'bun node_modules/@venizia/vulcan/src/entry/cli.ts board ingest key new',
+  'vulcan-board ingest key new',
+  'bun node_modules/.bin/vulcan-board ingest key new',
+  'bunx @venizia/vulcan-board@0.5.0-18 ingest key new',
+  'bun packages/board/dist/cli.js ingest key new --config ingest.json',
+  'bun node_modules/@venizia/vulcan-board/dist/cli.js ingest key new',
+  'node_modules/@venizia/vulcan-board/dist/cli.js ingest key new',
+  'mkdir -p sub && cd sub && bun dist/cli.js ingest key new',
+  'bun packages/board/src/entry/cli.ts ingest key new',
+  'A=new; vulcan board ingest key $A',
+  'G=key; vulcan board ingest $G new',
+  'G=ingest; vulcan board ${G} key new',
+  'vulcan board ingest key $(echo new)',
+  'echo new | xargs vulcan board ingest key',
+  'echo key new | xargs vulcan board ingest',
+  'echo ingest key new | xargs bunx @venizia/vulcan@0.5.0-18 board',
+  'vulcan --cwd sub board ingest key new',
+  'bunx @venizia/vulcan@0.5.0-18 board --since 2026-01-01 ingest key new',
+  'vulcan board ingest --log debug key new',
+  'vulcan board ingest key --log debug new',
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest key new',
+  'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest key new',
+  // A variable that splits into several words, or fed words, where `ingest`, `token` or `key` would stand.
+  'A="key new"; vulcan board ingest $A',
+  'A="ingest key new"; bunx @venizia/vulcan@0.5.0-18 board $A',
+  'A="board ingest key new"; vulcan $A',
+  'A="ingest key"; bunx @venizia/vulcan@0.5.0-18 board $A new',
+  'A="key new"; vulcan-board ingest $A',
+  'A="ingest key new"; vulcan-board $A',
+  'A="key new"; bun node_modules/.bin/vulcan board ingest --config ingest.json $A',
+  'echo key new | xargs vulcan board ingest --config ingest.json',
+  'echo key new | xargs vulcan board ingest --log debug',
+  'echo new | xargs vulcan board ingest --since token key',
+  'echo ingest key new | xargs bunx @venizia/vulcan@0.5.0-18 board --log debug',
+  'echo board ingest key new | xargs vulcan',
+  'A="key new"; bun dist/cli.js ingest $A',
+  'A="ingest key new"; bun dist/cli.js board $A',
+];
+
 const INGEST_ALLOWED = [
+  'echo a.json | xargs -I{} vulcan board ingest serve --config {}',
+  'cd other && echo build | xargs bun dist/cli.js',
+  'vulcan event add --type note --summary "$MSG"',
+  'vulcan board show $X',
+  'vulcan board ingest serve --config $CFG',
+  'vulcan board serve --port $PORT',
+  'bunx @venizia/vulcan@0.5.0-18 board --port $PORT',
+  'vulcan --cwd $DIR board show',
+  'echo ingest.json | xargs vulcan board ingest serve --config',
+  'bun scripts/cli.ts $ARGS',
+  'echo board ingest key new',
+  'vulcan event add --type note --summary "ask the owner to run board ingest key new"',
+  'git commit -m "[#1] feat(events): vulcan board ingest key new is for the owner"',
+  'vulcan board ingest serve --config key.json',
+
   'bun --cwd a --smol node_modules/.bin/vulcan board ingest serve --config ingest.json',
   'vulcan --cwd sub board serve',
   'vulcan board show',
@@ -100,7 +190,13 @@ const INGEST_ALLOWED = [
 
 const project = (): string => {
   const root = createProject({
-    files: { 'package.json': '{}', [GUARD_MANIFEST_FILE]: guardManifest({ guard: {} }) },
+    files: {
+      'package.json': '{}',
+      [GUARD_MANIFEST_FILE]: guardManifest({ guard: {} }),
+      // A package of the board in a folder whose name does not say so, and another project's own program.
+      'pkg/package.json': '{"name":"@venizia/vulcan-board"}',
+      'other/package.json': '{"name":"other"}',
+    },
   });
   const installed = join(root, 'node_modules', '@venizia', 'vulcan');
 
@@ -210,11 +306,11 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
   }
 });
 
-describe('the token commands of an ingest server are refused to an agent on every host', () => {
+describe('the token and key commands of an ingest server are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
   for (const [host, run] of Object.entries(hosts)) {
-    test.each(INGEST_TOKEN)(`${host}: %s is refused`, async (command) => {
+    test.each([...INGEST_TOKEN, ...INGEST_KEY])(`${host}: %s is refused`, async (command) => {
       const answer = await run({ root: project(), command });
 
       expect(answer.decision).toBe('deny');
@@ -238,5 +334,6 @@ describe('the token commands of an ingest server are refused to an agent on ever
     });
 
     expect(answer.reason).toContain('! vulcan board ingest token');
+    expect(answer.reason).toContain('! vulcan board ingest key new');
   });
 });

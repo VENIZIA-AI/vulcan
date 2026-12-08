@@ -1,11 +1,13 @@
 import type { UdpSession } from '../transports/udp-session.ts';
 import { UdpWire } from '../transports/udp-wire.ts';
 import { IngestUdpLimits } from './constants.ts';
-import type { IUdpActive, IUdpGrant, IUdpHello } from './types.ts';
+import type { IUdpActive, IUdpGrant, IUdpHello, IUdpSource } from './types.ts';
 import { UdpBatchLedger } from './udp-ledger.ts';
 
 interface IPending {
   key: string;
+  /** Where the cookie of its HELLO was proved. */
+  proven: IUdpSource;
   pair: string;
   reply: Buffer;
   session: UdpSession;
@@ -20,6 +22,7 @@ interface IEntry {
   /** The order of authentication, which "oldest" goes by. */
   order: number;
   seen: number;
+  proven: IUdpSource;
 }
 
 /**
@@ -89,6 +92,7 @@ export class UdpSessionTable {
       session: opts.session,
       expires: opts.now + IngestUdpLimits.PENDING_MS,
       refusal: undefined,
+      proven: { address: opts.hello.address, port: opts.hello.port },
     });
     this.hellos.set(key, sessionId);
     this.pairs.set(pair, (this.pairs.get(pair) ?? 0) + 1);
@@ -97,11 +101,16 @@ export class UdpSessionTable {
   /**
    * What a DATA datagram carries, under the session it names; `undefined` when there is none, or its tag does not verify.
    * Only a datagram that verifies keeps an authenticated session from going idle: the id it names is no secret.
+   *
+   * `isProven` says whether `source` is the address the cookie of the handshake proved. Only there may an answer be longer
+   * than what asked for it: the holder of the keys can send from any address it likes, so a datagram from one proves
+   * nothing. A client whose address changed proves the new one with its next handshake.
    */
   open(opts: {
     datagram: Buffer;
+    source: IUdpSource;
     now: number;
-  }): { sessionId: Buffer; plaintext: Buffer; active?: IUdpActive } | undefined {
+  }): { sessionId: Buffer; plaintext: Buffer; isProven: boolean; active?: IUdpActive } | undefined {
     const data = UdpWire.dataOf(opts);
 
     if (data === undefined) {
@@ -110,14 +119,15 @@ export class UdpSessionTable {
 
     const { sessionId } = data;
     const found = this.find({ sessionId, now: opts.now });
-    const plaintext = found?.session.open(opts)?.plaintext;
+    const opened = found?.session.open(opts);
 
-    if (found === undefined || plaintext === undefined) {
+    if (found === undefined || opened === undefined) {
       return undefined;
     }
 
     const key = sessionId.toString('hex');
     const active = this.active.get(key);
+    const proven = (active ?? this.pending.get(key))?.proven;
 
     if (active !== undefined) {
       active.seen = opts.now;
@@ -127,7 +137,8 @@ export class UdpSessionTable {
 
     return {
       sessionId,
-      plaintext,
+      plaintext: opened.plaintext,
+      isProven: proven !== undefined && UdpSessionTable.isSame(proven, opts.source),
       ...(found.active === undefined ? {} : { active: found.active }),
     };
   }
@@ -211,10 +222,16 @@ export class UdpSessionTable {
       active: { tokenId, ledger: new UdpBatchLedger({ store }) },
       order: this.authenticated,
       seen: opts.now,
+      proven: pending.proven,
     });
     this.forget({ sessionId });
 
     return 200;
+  }
+
+  /** Ends an authenticated session: its keys, its ledger and what it holds of a long event. */
+  end(opts: { sessionId: Buffer }): void {
+    this.active.delete(opts.sessionId.toString('hex'));
   }
 
   private expire(opts: { now: number }): void {
@@ -252,6 +269,10 @@ export class UdpSessionTable {
     } else {
       this.pairs.delete(one.pair);
     }
+  }
+
+  private static isSame(left: IUdpSource, right: IUdpSource): boolean {
+    return left.port === right.port && left.address.equals(right.address);
   }
 
   private static pairOf(hello: IUdpHello): string {

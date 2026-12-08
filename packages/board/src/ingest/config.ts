@@ -1,10 +1,11 @@
 import { lstatSync, readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { getError } from '@venizia/ignis-helpers/core';
 import { RecordValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import { IngestConstants } from './constants.ts';
-import type { IIngestConfig, IIngestTcpConfig } from './types.ts';
+import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.ts';
 
 /**
  * The JSON file `--config` names. It is a server's own, not a project's config. A key it does not know is refused: a misspelt
@@ -22,7 +23,7 @@ export class IngestConfig {
     const top = IngestConfig.section({
       value: root,
       name: '',
-      keys: ['data', 'http', 'tcp', 'retention', 'quotaBytes'],
+      keys: ['data', 'http', 'tcp', 'udp', 'retention', 'quotaBytes'],
     });
     const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
     const base = http.base ?? '/';
@@ -56,6 +57,9 @@ export class IngestConfig {
       ...(top.tcp === undefined
         ? {}
         : { tcp: IngestConfig.tcp({ value: top.tcp, folder: dirname(resolve(opts.file)) }) }),
+      ...(top.udp === undefined
+        ? {}
+        : { udp: IngestConfig.udp({ value: top.udp, folder: dirname(resolve(opts.file)) }) }),
       retention: IngestConfig.retention({ value: top.retention }),
       quotaBytes: IngestConfig.integer({
         value: top.quotaBytes ?? IngestConstants.QUOTA_BYTES,
@@ -101,6 +105,34 @@ export class IngestConfig {
         min: 1,
         max: IngestConstants.TCP_CONNECTIONS,
       }),
+    };
+  }
+
+  private static udp(opts: { value: unknown; folder: string }): IIngestUdpConfig {
+    const given = IngestConfig.section({
+      value: opts.value,
+      name: 'udp.',
+      keys: ['host', 'port', 'key'],
+    });
+    const { host, key } = given;
+
+    if (typeof host !== 'string' || isIP(host) === 0) {
+      throw getError({ message: 'udp.host is an IP address, such as 0.0.0.0 or ::' });
+    }
+
+    if (typeof key !== 'string' || key === '') {
+      throw getError({ message: 'udp.key is a path: ingest key new makes the file' });
+    }
+
+    return {
+      host,
+      port: IngestConfig.integer({
+        value: given.port,
+        name: 'udp.port',
+        min: 0,
+        max: IngestConstants.MAX_PORT,
+      }),
+      key: resolve(opts.folder, key),
     };
   }
 

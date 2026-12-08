@@ -1,11 +1,11 @@
-import { ConfigConstants } from '../config/common/index.ts';
 import { IngestOwnerCommands } from './ingest-owner.ts';
-import { LayoutConstants } from '../layout/common/index.ts';
 import { LinkMakers } from './link-makers.ts';
 import { ProtectedNames } from './protected-names.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import type { IOptionValues, ISimpleCommand, IWriteTarget } from './common/index.ts';
 import { ShellArguments } from './shell-arguments.ts';
+import { VulcanOwnerCommands } from './vulcan-owner.ts';
+import { WriteCommands } from './write-commands.ts';
 import { WriteTargets } from './write-targets.ts';
 
 /** The programs an `-exec` of `find` may run that write or move the files they are given, besides the removers. */
@@ -173,90 +173,6 @@ export class ShellWrites {
     }
 
     return [];
-  }
-
-  /** The flags of `vulcan event ship` that only the owner runs: each rewinds or drops what was delivered. */
-  private static readonly SHIP_OWNER_FLAGS: ReadonlySet<string> = new Set([
-    '--forget',
-    '--backfill',
-    '--resume',
-  ]);
-
-  /** The file those flags rewrite through vulcan: the cursors, dead letters and loss records of the event log. */
-  private static readonly SHIP_STATE_FILE = '.agents/local/vulz.db';
-
-  private static readonly SHIP_MESSAGE =
-    'vulcan event ship --forget, --backfill and --resume rewind or drop what was delivered: the owner runs it (! vulcan event ship <name> --forget | --backfill <time> | --resume)';
-
-  /** A word whose value the shell makes: a variable or a substitution. */
-  private static readonly EXPANSION = /[$`]/;
-
-  /** Whether a word names the vulcan program: `vulcan`, a path or a package spec that ends in it, or the package entry file. */
-  private static isVulcan(opts: { word: string }): boolean {
-    return (
-      ShellPrograms.basenameOf(opts).replace(/@[^/]*$/, '') === 'vulcan' ||
-      /(^|\/)entry\/cli\.ts$/.test(opts.word)
-    );
-  }
-
-  /**
-   * The `vulcan` forms only the owner runs, each with the file it writes: the config for `config format` (it writes unless it is given
-   * `--check`), for `config codemod ... --write` and for `migrate apply`, with the first module for the codemods, the layout baseline for
-   * `check layout --write-baseline` (it accepts every finding there is, which is the owner's policy), and the event database for the owner
-   * flags of `event ship`. They are refused whatever folder the shell is in, as vulcan finds the project by walking up. A word the shell
-   * makes, or words `xargs` adds, may be any of those, so they are refused too. The program is `vulcan` itself or its entry file, or
-   * `bun`, `bunx`, `node` or `npx` given one.
-   */
-  private static vulcanWritesOf(opts: {
-    program: string;
-    name: string;
-    args: string[];
-    isFed: boolean;
-  }): { word: string; message: string }[] {
-    const { name, args, isFed } = opts;
-    const isDirect = ShellWrites.isVulcan({ word: opts.program });
-    const at = isDirect ? -1 : args.slice(0, 3).findIndex((word) => ShellWrites.isVulcan({ word }));
-
-    if (!isDirect && (at === -1 || !['bun', 'bunx', 'node', 'npx'].includes(name))) {
-      return [];
-    }
-
-    const [scope, action, ...rest] = args.slice(at + 1);
-    const config = `${ConfigConstants.DIRECTORY}/${ConfigConstants.FILE}`;
-    const writes = (...words: string[]) =>
-      words.map((word) => ({ word, message: `vulcan writes ${word}` }));
-    const codemods = writes(config, `${ConfigConstants.DIRECTORY}/vulcan/index.mts`);
-    const isOpen = (words: (string | undefined)[]): boolean =>
-      isFed || words.some((word) => word !== undefined && ShellWrites.EXPANSION.test(word));
-
-    // `event ship <name> --forget|--backfill|--resume` drops or rewinds what was delivered. The plain run and `--wake` only send.
-    if (scope === 'event' && (action === 'ship' || (action === undefined && isFed))) {
-      return rest.some((word) => ShellWrites.SHIP_OWNER_FLAGS.has(word)) || isOpen(rest)
-        ? [{ word: ShellWrites.SHIP_STATE_FILE, message: ShellWrites.SHIP_MESSAGE }]
-        : [];
-    }
-
-    // `migrate apply` runs the codemods of a migration, which write the config (and stage what they wrote).
-    if (scope === 'migrate') {
-      return action === 'apply' || isOpen([action]) ? codemods : [];
-    }
-
-    if (scope === 'check' && action === 'layout' && rest.includes('--write-baseline')) {
-      return writes(LayoutConstants.BASELINE_FILE);
-    }
-
-    if (scope !== 'config') {
-      return [];
-    }
-
-    if (action === 'format') {
-      return rest.includes('--check') ? [] : writes(config);
-    }
-
-    return (action === 'codemod' && (rest.includes('--write') || isOpen(rest))) ||
-      (action === undefined && isFed)
-      ? codemods
-      : [];
   }
 
   /**
@@ -568,11 +484,22 @@ export class ShellWrites {
       .slice(0, program.index)
       .some((word) => ShellPrograms.basenameOf({ word }) === 'xargs');
 
-    for (const write of ShellWrites.vulcanWritesOf({ program: program.name, name, args, isFed })) {
+    // A placeholder of `xargs` is a word made from its input, as a variable is one the shell makes.
+    const replaced = WriteCommands.placeholdersOf({ command: opts.command });
+    const said = args.map((word) =>
+      replaced.some((placeholder) => word.includes(placeholder)) ? `$${word}` : word,
+    );
+
+    for (const write of VulcanOwnerCommands.writesOf({
+      program: program.name,
+      name,
+      args: said,
+      isFed,
+    })) {
       targets.push({ ...write, base, isOwnerOnly: true });
     }
 
-    if (IngestOwnerCommands.isOwnerOnly({ program: program.name, name, args, isFed })) {
+    if (IngestOwnerCommands.isOwnerOnly({ program: program.name, name, args: said, isFed, base })) {
       const message = IngestOwnerCommands.MESSAGE;
 
       // The word only names what the command writes: the database of the server.

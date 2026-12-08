@@ -1,10 +1,10 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs';
 import { getError } from '@venizia/ignis-helpers/core';
 import { IngestConstants } from './constants.ts';
 
 /**
- * The PEM files of a TLS listener. Each is opened once and judged by what was opened. A link is followed: certificate tools keep
- * their files behind one.
+ * The PEM files a server reads. Each is opened once and judged by what was opened. A link is followed unless refused:
+ * certificate tools keep their files behind one.
  */
 export class IngestTlsFile {
   /** An empty or wrong file stops the start: `node:tls` takes an empty CA for none set, and trusts the system's. */
@@ -17,7 +17,7 @@ export class IngestTlsFile {
   }
 
   /** A private key, closed to the other users of the machine. */
-  static key(opts: { file: string }): string {
+  static key(opts: { file: string; isLinkRefused?: boolean }): string {
     return IngestTlsFile.read({ ...opts, mark: 'PRIVATE KEY-----', what: 'key', isSecret: true });
   }
 
@@ -26,10 +26,19 @@ export class IngestTlsFile {
     mark: string;
     what: string;
     isSecret?: boolean;
+    isLinkRefused?: boolean;
   }): string {
     const { file } = opts;
+
+    if (opts.isLinkRefused && lstatSync(file).isSymbolicLink()) {
+      throw getError({ message: `${file} is a link, not a file` });
+    }
+
     // Without blocking: opening a pipe for reading would wait for a writer.
-    const descriptor = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
+    const descriptor = openSync(
+      file,
+      constants.O_RDONLY | constants.O_NONBLOCK | (opts.isLinkRefused ? constants.O_NOFOLLOW : 0),
+    );
 
     try {
       const stat = fstatSync(descriptor);

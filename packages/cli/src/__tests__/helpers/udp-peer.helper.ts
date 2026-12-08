@@ -146,7 +146,11 @@ export class UdpPeer {
   }
 
   private data(opts: { datagram: Buffer; from: RemoteInfo }): void {
-    const opened = this.sessions.open({ datagram: opts.datagram, now: Date.now() });
+    const opened = this.sessions.open({
+      datagram: opts.datagram,
+      source: { address: LOOPBACK, port: opts.from.port },
+      now: Date.now(),
+    });
 
     if (opened === undefined) {
       return;
@@ -225,7 +229,7 @@ export class UdpPeer {
       return;
     }
 
-    const { batch, unit } = read;
+    const { origin, batch, unit } = read;
     const part = 'part' in unit ? unit.part : undefined;
 
     this.events += 1;
@@ -240,7 +244,7 @@ export class UdpPeer {
       return;
     }
 
-    const ack = active.ledger.receive({ batch, unit, now: Date.now() });
+    const ack = active.ledger.receive({ origin, batch, unit, now: Date.now() });
 
     if (part !== undefined && this.behaviour.dropsAfter?.(part) === true) {
       active.ledger.reassembly.drop();

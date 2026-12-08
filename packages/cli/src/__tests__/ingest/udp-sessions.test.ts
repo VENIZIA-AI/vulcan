@@ -19,6 +19,9 @@ const idOf = (mark: number): Buffer => {
 
 const table = () => new UdpSessionTable();
 
+const HERE = { address: Buffer.alloc(16, 9), port: 4000 };
+const THERE = { address: Buffer.alloc(16, 8), port: 4000 };
+
 const keysOf = (mark: number) => ({
   sessionId: idOf(mark),
   clientToServer: Buffer.alloc(32, 1),
@@ -105,7 +108,7 @@ describe('the token', () => {
     const sessions = table();
 
     expect(admit(sessions, 1, 'a')).toBe(200);
-    expect(sessions.open({ datagram: from(1), now: 299_999 })?.active).toBeDefined();
+    expect(sessions.open({ datagram: from(1), source: HERE, now: 299_999 })?.active).toBeDefined();
     expect(sessions.authenticate({ sessionId: idOf(1), grant: grant('a'), now: 300_000 })).toBe(
       200,
     );
@@ -157,7 +160,7 @@ describe('the token', () => {
       admit(sessions, mark, 'a');
     }
 
-    sessions.open({ datagram: from(1), now: 1 });
+    sessions.open({ datagram: from(1), source: HERE, now: 1 });
     admit(sessions, 5, 'a', 2);
 
     expect(sessions.find({ sessionId: idOf(1), now: 2 })).toBeUndefined();
@@ -174,11 +177,11 @@ describe('the token', () => {
 
     forged[forged.length - 1] = (forged.at(-1) ?? 0) ^ 1;
 
-    expect(sessions.open({ datagram: forged, now: 200_000 })).toBeUndefined();
+    expect(sessions.open({ datagram: forged, source: HERE, now: 200_000 })).toBeUndefined();
     sessions.find({ sessionId: idOf(1), now: 200_000 });
-    expect(sessions.open({ datagram: from(2), now: 200_000 })?.plaintext.toString()).toBe(
-      'still here',
-    );
+    expect(
+      sessions.open({ datagram: from(2), source: HERE, now: 200_000 })?.plaintext.toString(),
+    ).toBe('still here');
 
     expect(sessions.find({ sessionId: idOf(1), now: 300_000 })).toBeUndefined();
     expect(sessions.find({ sessionId: idOf(2), now: 300_000 })?.active).toBeDefined();
@@ -207,5 +210,40 @@ describe('the token', () => {
     expect(admit(sessions, 1002, 'token 1')).toBe(200);
     // Idle ones make room.
     expect(admit(sessions, 1003, 'new', 300_000)).toBe(200);
+  });
+});
+
+describe('where an answer may be longer than what asked for it', () => {
+  /** The address the cookie of session 1 proved. */
+  const PROVEN = hello(1);
+
+  const admitted = () => {
+    const sessions = table();
+
+    sessions.authenticate({ sessionId: add(sessions, 1), grant: grant('a'), now: 0 });
+
+    return sessions;
+  };
+
+  const proven = (sessions: UdpSessionTable, source: typeof HERE) =>
+    sessions.open({ datagram: from(1), source, now: 1 })?.isProven;
+
+  test('at the address its handshake proved, also before a token', () => {
+    const pending = table();
+
+    add(pending, 1);
+
+    expect(proven(pending, PROVEN)).toBe(true);
+    expect(proven(admitted(), PROVEN)).toBe(true);
+  });
+
+  test('nowhere else, however often or late a datagram comes from there', () => {
+    const sessions = admitted();
+
+    const elsewhere = [proven(sessions, THERE), proven(sessions, THERE), proven(sessions, HERE)];
+
+    expect(elsewhere).toEqual([false, false, false]);
+    expect(proven(sessions, { ...PROVEN, port: PROVEN.port + 1 })).toBe(false);
+    expect(proven(sessions, PROVEN)).toBe(true);
   });
 });

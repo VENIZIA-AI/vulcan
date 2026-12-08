@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { certificate } from '../../../cli/src/__tests__/helpers/certificate.helper.ts';
 import {
@@ -231,6 +231,20 @@ describe('where connections come from', () => {
   });
 });
 
+describe('an address in bytes', () => {
+  test.each([
+    ['127.0.0.1', '00000000000000000000ffff7f000001'],
+    ['::ffff:127.0.0.1', '00000000000000000000ffff7f000001'],
+    ['::1', '00000000000000000000000000000001'],
+    ['fe80::1%eth0', 'fe800000000000000000000000000001'],
+    ['2001:db8::2:1', '20010db8000000000000000000020001'],
+    ['2001:db8:1:2:3:4:5:6', '20010db8000100020003000400050006'],
+    ['::', '00000000000000000000000000000000'],
+  ])('reads %s as the same 16 bytes whichever way it is written', (address, hex) => {
+    expect(IngestAddress.bytesOf({ address }).toString('hex')).toBe(hex);
+  });
+});
+
 describe('a start that fails, or is stopped', () => {
   test('a listener closed while it starts resolves, with no port', async () => {
     const tcp = await unstarted(() => ({}));
@@ -242,7 +256,8 @@ describe('a start that fails, or is stopped', () => {
     expect(port).toBe(0);
   });
 
-  test('a tcp listener that cannot start leaves the http port free', async () => {
+  /** A config with a fixed http port, so a test can ask whether it was let go. */
+  const configured = async (listeners: Record<string, unknown>) => {
     const free = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('') });
     const { port = 0 } = free;
 
@@ -251,23 +266,56 @@ describe('a start that fails, or is stopped', () => {
     const root = createProject({ files: {} });
     const file = join(root, 'ingest.json');
 
-    writeFileSync(
-      file,
-      JSON.stringify({
-        data: 'data',
-        http: { port },
-        tcp: { host: '127.0.0.1', port: 0, certificate: 'missing.pem', key: 'missing.pem' },
-      }),
-      { mode: 0o600 },
-    );
+    chmodSync(join(pair.dir, 'k.pem'), 0o600);
+    writeFileSync(file, JSON.stringify({ data: 'data', http: { port }, ...listeners }), {
+      mode: 0o600,
+    });
 
-    const [started] = await Promise.allSettled([
-      IngestServer.start({ config: IngestConfig.read({ file }) }),
-    ]);
-    const again = Bun.serve({ port, hostname: '127.0.0.1', fetch: () => new Response('') });
+    // The log of an open database: the last connection to close removes it.
+    return { file, port, wal: join(root, 'data', 'ingest.db-wal') };
+  };
 
-    expect(started.status).toBe('rejected');
-    await again.stop(true);
+  const good = {
+    host: '127.0.0.1',
+    port: 0,
+    certificate: join(pair.dir, 'c.pem'),
+    key: join(pair.dir, 'k.pem'),
+  };
+
+  test.each([
+    ['the tcp certificate is missing', () => ({ tcp: { ...good, certificate: 'missing.pem' } })],
+    ['the tcp port is taken', (taken: number) => ({ tcp: { ...good, port: taken } })],
+    [
+      'the udp key, opened last, is missing',
+      () => ({ tcp: good, udp: { host: '127.0.0.1', port: 0, key: 'missing.key' } }),
+    ],
+  ])(
+    'a start that fails because %s leaves the http port free and the database closed',
+    async (_, spoil) => {
+      const holder = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
+      const { file, port, wal } = await configured(spoil(holder.port));
+
+      const [started] = await Promise.allSettled([
+        IngestServer.start({ config: IngestConfig.read({ file }) }),
+      ]);
+      const again = Bun.serve({ port, hostname: '127.0.0.1', fetch: () => new Response('') });
+
+      holder.stop(true);
+      await again.stop(true);
+      expect(started.status).toBe('rejected');
+      expect(existsSync(wal)).toBe(false);
+    },
+  );
+
+  test('a database that is open has its log, which a stop removes', async () => {
+    const { file, wal } = await configured({ tcp: good });
+
+    await IngestServer.start({ config: IngestConfig.read({ file }) });
+
+    const isOpen = existsSync(wal);
+
+    await IngestServer.stop();
+    expect([isOpen, existsSync(wal)]).toEqual([true, false]);
   });
 
   test('an IPv6 host is written as a URL writes it', async () => {

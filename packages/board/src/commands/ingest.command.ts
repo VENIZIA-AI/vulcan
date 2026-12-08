@@ -4,11 +4,13 @@ import { IngestConfig } from '../ingest/config.ts';
 import { IngestConstants } from '../ingest/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
+import { IngestUdpKey } from '../ingest/udp-key.ts';
 
 const USAGE = `usage: vulcan board ingest serve --config <file>
        vulcan board ingest token add --projects <KEY,KEY> --config <file>
        vulcan board ingest token list --config <file>
        vulcan board ingest token revoke <id> --config <file>
+       vulcan board ingest key new --config <file>
 `;
 
 /** The words after `ingest`, split into the action and the flags. */
@@ -31,6 +33,10 @@ export class IngestCommand {
     }
 
     try {
+      if (args.action === 'key') {
+        return IngestCommand.key(args);
+      }
+
       if (args.action !== 'serve') {
         return IngestCommand.token(args);
       }
@@ -80,9 +86,25 @@ export class IngestCommand {
     }
 
     process.stdout.write(
-      `${[started.url, started.tcp].filter((url) => url !== undefined).join('\n')}\n`,
+      `${[started.url, started.tcp, started.udp].filter((url) => url !== undefined).join('\n')}\n`,
     );
     await started.closed;
+
+    return ExitCodes.OK;
+  }
+
+  /** Makes the key at `udp.key` and prints the public half. */
+  private static key(args: IIngestArgs): number {
+    const { udp } = IngestConfig.read({ file: args.config });
+
+    if (udp === undefined) {
+      process.stderr.write('ingest: the config has no udp section to name the key file\n');
+
+      return ExitCodes.FAILURE;
+    }
+
+    process.stdout.write(`${IngestUdpKey.make({ file: udp.key })}\n`);
+    process.stderr.write('ingest: this is the serverKey of the udp entry of a client\n');
 
     return ExitCodes.OK;
   }
@@ -161,6 +183,7 @@ export class IngestCommand {
     const action = first === 'token' ? second : first;
     const shapes: Record<string, boolean> = {
       serve: words.length === 1 && projects === undefined,
+      key: words.length === 2 && second === 'new' && projects === undefined,
       add: first === 'token' && words.length === 2 && projects !== undefined,
       list: first === 'token' && words.length === 2 && projects === undefined,
       revoke:

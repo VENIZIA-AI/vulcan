@@ -4,6 +4,8 @@ export interface IIngestConfig {
   http: { port: number; base: string };
   /** `undefined` when no tcp listener is run. */
   tcp?: IIngestTcpConfig;
+  /** `undefined` when no udp listener is run. */
+  udp?: IIngestUdpConfig;
   retention: { use: false } | { use: true; maxAgeDays: number; maxBytes: number };
   quotaBytes: number;
 }
@@ -17,6 +19,14 @@ export interface IIngestTcpConfig {
   /** Set: a client shows a certificate this CA signed, and its token. */
   clientCa?: string;
   perSource: number;
+}
+
+/** The udp listener of a config file; `key` absolute. */
+export interface IIngestUdpConfig {
+  /** An IP address: it says which family the socket is of. */
+  host: string;
+  port: number;
+  key: string;
 }
 
 /** What a request with a good token may do; `origin` once the token is bound. */
