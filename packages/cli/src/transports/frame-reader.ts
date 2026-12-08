@@ -1,6 +1,7 @@
 import type { TLSSocket } from 'node:tls';
 import { Fallback } from '../common/fallback.ts';
 import { TransportLimits } from './constants.ts';
+import { FrameDecoder } from './frames.ts';
 
 /** One answer of the server, or why none came. */
 export type TFrame = { body: unknown } | { error: string };
@@ -10,7 +11,9 @@ export class FrameReader {
   /** Why the connection is over, once it is. */
   reason = '';
 
-  private held = Buffer.alloc(0);
+  /** What came and is not decoded yet. */
+  private held: Buffer = Buffer.alloc(0);
+  private readonly decoder = new FrameDecoder();
   private isOpen = false;
   private wake: () => void = () => {};
 
@@ -38,7 +41,7 @@ export class FrameReader {
 
   /** Whether nothing the server sent is waiting to be read. */
   isDrained(): boolean {
-    return this.held.length === 0;
+    return this.held.length === 0 && !this.decoder.isMidFrame;
   }
 
   /** Ends the connection; the first reason said is the one kept. */
@@ -60,22 +63,22 @@ export class FrameReader {
 
   async next(): Promise<TFrame> {
     for (;;) {
-      const size = this.held.length >= 4 ? this.held.readUInt32BE(0) : undefined;
+      const read = this.decoder.read({ chunk: this.held, max: TransportLimits.MAX_ANSWER_BYTES });
 
-      if (size !== undefined && size > TransportLimits.MAX_ANSWER_BYTES) {
+      if (read !== undefined && 'isTooLong' in read) {
         this.stop({ reason: 'the answer of the server is longer than an ack' });
 
         return { error: this.reason };
       }
 
       // A frame that arrived is read even when the server closed behind it, as it does after a 413.
-      if (size !== undefined && this.held.length >= 4 + size) {
-        const text = this.held.subarray(4, 4 + size).toString('utf8');
+      if (read !== undefined) {
+        this.held = read.rest;
 
-        this.held = this.held.subarray(4 + size);
-
-        return FrameReader.parse({ text });
+        return FrameReader.parse({ text: read.frame.toString('utf8') });
       }
+
+      this.held = Buffer.alloc(0);
 
       if (this.reason !== '') {
         return { error: this.reason };

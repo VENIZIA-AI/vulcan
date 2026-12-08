@@ -7,6 +7,7 @@ import { BatchAck } from './batch-ack.ts';
 import type { IShipBatch } from './batch-ack.ts';
 import { ShipDeadReasons, ShipStatuses, TransportLimits } from './constants.ts';
 import { FrameReader } from './frame-reader.ts';
+import { Frames } from './frames.ts';
 import type { TFrame } from './frame-reader.ts';
 import { ServerPins } from './server-pins.ts';
 import type { ITlsTrust } from './server-pins.ts';
@@ -40,7 +41,7 @@ export class TcpSender implements IShipSender {
 
     // One batch per connection, so the number is a random one: no ack written ahead of the batch can name it.
     const sent = randomInt(1, 2 ** 31);
-    const frame = TcpSender.frame({
+    const frame = Frames.encode({
       body: { v: 1, origin: this.opts.origin, batch: sent, events: batch.events },
     });
 
@@ -54,7 +55,7 @@ export class TcpSender implements IShipSender {
 
     const { token } = this.opts;
     const greeting =
-      token === undefined ? undefined : TcpSender.frame({ body: { v: 1, op: 'auth', token } });
+      token === undefined ? undefined : Frames.encode({ body: { v: 1, op: 'auth', token } });
 
     if (greeting !== undefined && greeting.length > TransportLimits.MAX_AUTH_FRAME_BYTES) {
       return {
@@ -221,14 +222,5 @@ export class TcpSender implements IShipSender {
       status: ShipStatuses.RETRY,
       error: BatchAck.redact({ text: opts.error, token: this.opts.token }),
     };
-  }
-
-  private static frame(opts: { body: unknown }): Buffer {
-    const text = Buffer.from(JSON.stringify(opts.body), 'utf8');
-    const head = Buffer.alloc(4);
-
-    head.writeUInt32BE(text.length);
-
-    return Buffer.concat([head, text]);
   }
 }

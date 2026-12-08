@@ -56,9 +56,16 @@ export class IngestServer {
 
     return {
       url: `http://${BoardServe.HOST}:${app.getServerPort()}${path}`,
-      ...(config.tcp === undefined ? {} : { tcp: `tcp://${config.tcp.host}:${app.tcpPort}` }),
+      ...(config.tcp === undefined
+        ? {}
+        : { tcp: `tcp://${IngestServer.hostOf(config.tcp)}:${app.tcpPort}` }),
       closed: app.closed,
     };
+  }
+
+  /** An IPv6 address stands in brackets in a URL. */
+  private static hostOf(opts: { host: string }): string {
+    return opts.host.includes(':') ? `[${opts.host}]` : opts.host;
   }
 
   static async stop(): Promise<void> {

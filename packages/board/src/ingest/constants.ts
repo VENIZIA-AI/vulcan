@@ -32,6 +32,10 @@ export class IngestConstants {
   /** The time the token has after the handshake, and the longest a connection lives: a client waits 120 s at most. */
   static readonly TCP_AUTH_MS = 5000;
   static readonly TCP_LIFE_MS = 150_000;
+  /** How long a refused connection stays for its client to read why, before it is cut. */
+  static readonly TCP_LINGER_MS = 1000;
+  /** The longest certificate, CA or key file that is read. */
+  static readonly MAX_TLS_FILE_BYTES = 1_048_576;
   static readonly MAX_CONFIG_BYTES = 65_536;
   /** The positions retention reads before it lets other work run. */
   static readonly RETENTION_RANGE = 5000;

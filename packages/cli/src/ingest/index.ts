@@ -9,6 +9,7 @@ export { EventLog } from '../events/log.ts';
 export { RetentionKeeps } from '../events/retention-keeps.ts';
 export { AllocatorConstants, ShipRejectReasons, TransportLimits } from '../transports/constants.ts';
 export { ProjectKey } from '../events/project-key.ts';
+export { FrameDecoder, Frames } from '../transports/frames.ts';
 export * from './constants.ts';
 export type * from './types.ts';
 export { UdpAdmission } from './udp-admission.ts';

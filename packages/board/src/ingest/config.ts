@@ -75,7 +75,7 @@ export class IngestConfig {
     const text = (name: string): string => {
       const value = given[name];
 
-      if (typeof value !== 'string' || value === '') {
+      if (typeof value !== 'string' || value.trim() === '') {
         throw getError({ message: `tcp.${name} is a text` });
       }
 
