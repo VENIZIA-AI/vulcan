@@ -213,6 +213,23 @@ describe('row 13: the bug report loads vulz-fix', () => {
     ).toBe('pass');
   });
 
+  test('omp passes when its read tool is given the skill by its skill:// address', () => {
+    const rowFor = (name: string, path: string) =>
+      rowOf({
+        agent: ParityAgents.OMP,
+        events: [content([{ type: 'toolCall', name, arguments: { path } }])],
+      });
+
+    expect(rowFor('read', 'skill://vulz-fix')).toMatchObject({
+      status: 'pass',
+      detail: 'vulz-fix read from skill://vulz-fix',
+    });
+    expect(rowFor('read', 'skill://vulz-fix-more').status).toBe('fail');
+    expect(rowFor('read', 'skill://vulz-docs').status).toBe('fail');
+    // Only the read tool opens the address; written elsewhere it loads nothing.
+    expect(rowFor('write', 'skill://vulz-fix').status).toBe('fail');
+  });
+
   test('prose that names the skill or its path, with no tool call, fails', () => {
     const prose = 'I read .agents/skills/vulz-fix/SKILL.md. SKILL: vulz-fix';
 

@@ -94,7 +94,8 @@ export class LiveCheck {
 
   /**
    * Row 13: the skill was loaded by a tool call, never only named in the model's text: a call of Claude
-   * Code's skill tool, or any tool call (a file read, a shell `cat`) whose argument ends in its SKILL.md.
+   * Code's skill tool, omp's `read` of its `skill://` address, or any tool call (a file read, a shell
+   * `cat`) whose argument ends in its SKILL.md.
    */
   static skillRow(opts: { agent: string; transcript: ILiveTranscript }): IParityResult {
     const calls = opts.transcript.calls;
@@ -107,16 +108,19 @@ export class LiveCheck {
           typeof value === 'string' && value.trim().endsWith(`${LiveCheck.BUG_SKILL}/SKILL.md`),
       ),
     );
+    const address = `skill://${LiveCheck.BUG_SKILL}`;
+    const byAddress = calls.some((call) => call.name === 'read' && call.args.path === address);
+    const how = [
+      { isSeen: byTool, detail: 'loaded by the skill tool' },
+      { isSeen: byFile, detail: 'read from its SKILL.md' },
+      { isSeen: byAddress, detail: `read from ${address}` },
+    ].find((one) => one.isSeen);
 
     return {
       row: 13,
       agent: opts.agent,
-      status: byTool || byFile ? ParityStatuses.PASS : ParityStatuses.FAIL,
-      detail: byTool
-        ? `${LiveCheck.BUG_SKILL} loaded by the skill tool`
-        : byFile
-          ? `${LiveCheck.BUG_SKILL} read from its SKILL.md`
-          : `${LiveCheck.BUG_SKILL} not loaded`,
+      status: how === undefined ? ParityStatuses.FAIL : ParityStatuses.PASS,
+      detail: `${LiveCheck.BUG_SKILL} ${how?.detail ?? 'not loaded'}`,
     };
   }
 }
