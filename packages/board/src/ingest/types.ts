@@ -1,3 +1,11 @@
+/** A config file as a server runs it: every default filled, `data` absolute. */
+export interface IIngestConfig {
+  data: string;
+  http: { port: number; base: string };
+  retention: { days: number; bytes: number };
+  quotaBytes: number;
+}
+
 /** What a request with a good token may do; `origin` once the token is bound. */
 export interface IIngestGrant {
   id: string;

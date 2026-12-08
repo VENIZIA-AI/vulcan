@@ -11,7 +11,7 @@ const RETIRED = [
   new RegExp(
     String.raw`${CALL} (?:sync|doctor|init|upgrade|clean|add|agents|commit-check|runners|changelog|preset|visualize|layout|x)\b`,
   ),
-  new RegExp(String.raw`${CALL} board(?! show| serve| \$\{)\b`),
+  new RegExp(String.raw`${CALL} board(?! show| serve| ingest| \$\{)\b`),
   new RegExp(String.raw`${CALL} config --(?:effective|diff)\b`),
   new RegExp(String.raw`${CALL} (?:event|flow) step\b`),
   new RegExp(String.raw`${CALL} event add --type flow\b`),

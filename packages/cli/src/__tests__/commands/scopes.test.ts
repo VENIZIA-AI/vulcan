@@ -28,6 +28,7 @@ const PAIRS: { old: string; now: string; run: string[] }[] = [
   { old: 'event tail', now: 'event tail', run: ['event', 'tail'] },
   { old: 'board', now: 'board show', run: ['board'] },
   { old: 'board serve', now: 'board serve', run: ['board', 'serve'] },
+  { old: 'board ingest', now: 'board ingest', run: ['board', 'ingest'] },
   { old: 'visualize', now: 'page new', run: ['visualize'] },
   { old: 'visualize --schema', now: 'page schema', run: ['visualize', '--schema'] },
 ];

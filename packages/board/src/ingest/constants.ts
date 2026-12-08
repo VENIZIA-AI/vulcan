@@ -7,6 +7,13 @@ export class IngestConstants {
   /** How long a server keeps a line, and how much it keeps, unless its config says otherwise. */
   static readonly RETENTION_DAYS = 90;
   static readonly RETENTION_BYTES = 2 * 1024 * 1024 * 1024;
+  /** How often a running server removes what is past its limits. */
+  static readonly SWEEP_MS = 60 * 60 * 1000;
+  /** The largest body the listener reads at all: above the limit of a batch, so a token is judged before a size. */
+  static readonly MAX_BODY_BYTES = 2 * 1024 * 1024;
+  /** How long a stop waits for the requests in flight. */
+  static readonly STOP_MS = 5000;
+  static readonly MAX_PORT = 65_535;
   /** The database in the data folder: not the name a project's event database has. */
   static readonly FILE = 'ingest.db';
   static readonly TOKEN_BYTES = 32;

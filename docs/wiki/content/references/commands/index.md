@@ -238,6 +238,11 @@ board: the page made from the log
   vulcan board serve [--port <n>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]
       Serve the same page on 127.0.0.1 and push new events to it with no reload. The port is 4317,
       or a free one when that is busy; a busy --port fails.
+  vulcan board ingest serve | token add --projects <KEY,KEY> | token list | token revoke <id>, each
+      with --config <file>
+      Run a server that receives the events of projects over http, and manage its tokens. It listens
+      on 127.0.0.1 only, for a TLS proxy in front. token add prints the token once. Exit 1 when the
+      config or the data folder cannot be used; 2 on bad input.
 
 page: one-off HTML pages
 
@@ -358,8 +363,8 @@ The following list gives each command, its purpose, its exit codes, and its refe
 
 - `board` ([vulcan board show](/references/commands/board)): Fold the event log, and GitHub or GitLab pull requests when `gh` or `glab` can read them, into flows and write one read-only HTML page, by default `.agents/local/reports/board.html`.
   Exit codes:
-  - `0` written or when `board serve` was stopped.
-  - `1` the file cannot be written, or `board serve` cannot start.
+  - `0` written, or when `board serve` or `board ingest serve` was stopped.
+  - `1` the file cannot be written, `board serve` cannot start, or `board ingest` cannot use its config or data folder.
   - `2` on bad input.
 
 - `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)).

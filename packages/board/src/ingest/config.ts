@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { getError } from '@venizia/ignis-helpers/core';
+import { RecordValue } from '@venizia/vulcan/board';
+import { Fallback } from '@venizia/vulcan/board/shared';
+import { IngestConstants } from './constants.ts';
+import type { IIngestConfig } from './types.ts';
+
+/**
+ * The JSON file `--config` names. It is a server's own, not a project's config. A key it does not know is refused: a misspelt
+ * limit would leave the default in force with nothing said.
+ */
+export class IngestConfig {
+  static read(opts: { file: string }): IIngestConfig {
+    const text = readFileSync(opts.file, 'utf8');
+    const root: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
+
+    if (!RecordValue.isRecord(root)) {
+      throw getError({ message: `${opts.file} is not a JSON object` });
+    }
+
+    const top = IngestConfig.section({
+      value: root,
+      name: '',
+      keys: ['data', 'http', 'retention', 'quotaBytes'],
+    });
+    const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
+    const retention = IngestConfig.section({
+      value: top.retention ?? {},
+      name: 'retention.',
+      keys: ['days', 'bytes'],
+    });
+    const base = http.base ?? '/';
+
+    if (typeof top.data !== 'string' || top.data === '') {
+      throw getError({ message: 'data names the folder of the database' });
+    }
+
+    if (typeof base !== 'string' || !/^\/[A-Za-z0-9._~/-]*$/.test(base)) {
+      throw getError({ message: 'http.base is a path that starts with /' });
+    }
+
+    return {
+      data: resolve(dirname(resolve(opts.file)), top.data),
+      http: {
+        port: IngestConfig.integer({
+          value: http.port,
+          name: 'http.port',
+          min: 0,
+          max: IngestConstants.MAX_PORT,
+        }),
+        base,
+      },
+      retention: {
+        days: IngestConfig.integer({
+          value: retention.days ?? IngestConstants.RETENTION_DAYS,
+          name: 'retention.days',
+          min: 1,
+        }),
+        bytes: IngestConfig.integer({
+          value: retention.bytes ?? IngestConstants.RETENTION_BYTES,
+          name: 'retention.bytes',
+          min: 1,
+        }),
+      },
+      quotaBytes: IngestConfig.integer({
+        value: top.quotaBytes ?? IngestConstants.QUOTA_BYTES,
+        name: 'quotaBytes',
+        min: 1,
+      }),
+    };
+  }
+
+  private static section(opts: {
+    value: unknown;
+    name: string;
+    keys: string[];
+  }): Record<string, unknown> {
+    const { value, name, keys } = opts;
+
+    if (!RecordValue.isRecord(value)) {
+      throw getError({ message: `${name.slice(0, -1)} is an object with ${keys.join(', ')}` });
+    }
+
+    const unknown = Object.keys(value).find((key) => !keys.includes(key));
+
+    if (unknown !== undefined) {
+      throw getError({ message: `'${name}${unknown}' is not a key of an ingest config` });
+    }
+
+    return value;
+  }
+
+  private static integer(opts: {
+    value: unknown;
+    name: string;
+    min: number;
+    max?: number;
+  }): number {
+    const { value, name, min, max = Number.MAX_SAFE_INTEGER } = opts;
+
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
+      throw getError({ message: `${name} is a whole number from ${min} to ${max}` });
+    }
+
+    return value;
+  }
+}
