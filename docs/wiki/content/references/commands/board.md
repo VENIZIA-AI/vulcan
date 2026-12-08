@@ -140,11 +140,11 @@ The server takes one JSON file, not a project's config:
 - `data`: the folder of the database, relative to the file. A folder made here is closed to other users, and one that others can enter or read is refused.
 - `http.port`: the port. `http.base`: the path the `url` of a client ends with; default `/`.
 - `retention`: how long a line is kept (`maxAgeDays`, by when it was received) and how much is kept (`maxBytes`); over that, the oldest lines of the projects that hold the most go first. It runs at start and once an hour. Left out, it is on with 90 days and 2 GiB; `{ "use": false }` keeps everything.
-  - Kept whatever the limits: moves of flow ids, the newest work order of a project, and what says an open flow is open. So the moves grow for ever, and the file on disk stays at its largest size; its space is used again.
+  - Kept whatever the limits: moves of flow ids, the newest work order of a project, and of each flow the line that says where it is (an open flow also its newest line). The line that finished or dropped a flow is kept for good, so the database grows with the number of flows and moves; only `quotaBytes` bounds how fast. The file on disk stays at its largest size; its space is used again.
   - A line that arrives already older than `maxAgeDays` is answered as received and not stored, unless it is a `flow`, `queue` or move line. A line removed for size and sent again is stored again.
 - `quotaBytes`: the bytes of lines one token may send in one UTC day; default 256 MiB. It is counted in memory, so a restart starts it again.
 
-A key the server does not know is refused.
+A key the server does not know is refused. The `token` commands are for you to run: the guards refuse them to an agent.
 
 ```bash
 vulcan board ingest token add --projects ACME,SHOP --config ingest.json   # prints "<id> <token>", once
