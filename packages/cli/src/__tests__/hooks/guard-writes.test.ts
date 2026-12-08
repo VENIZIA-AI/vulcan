@@ -1274,3 +1274,47 @@ describe('"http" as a word in what a reading command is given is no httpie reque
     expect(hits(command).length).toBeGreaterThan(0);
   });
 });
+
+describe('"http" in a message or a search, on a line that also redirects or uses a variable (#1403)', () => {
+  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+  // Two lines the guards refused, as they were run; the project root is written /work/vulcan.
+  const committed = String.raw`cd /work/vulcan && git status --short; git add packages/cli/src/transports/allocator.ts && git commit -m "[#1371] fix(events): the client reads the whole answer to a register, which names every number it sent" 2>&1 | head -2; git add -A packages && git commit -m "[#1371] feat(events): the http routes of an ingest server, answering in the order the client's shipper counts on" 2>&1 | head -2; make okf atlas > .agents/tmp/build-local.log 2>&1; make lint-all > .agents/tmp/lintall.log 2>&1; echo lintall $?; tail -3 .agents/tmp/lintall.log; git status --short`;
+  const started = String.raw`cd /work/vulcan && gh issue comment 1403 --body-file .agents/tmp/1403/comment.md 2>&1; bun node_modules/.bin/vulcan flow set VULZ-VULCAN-143 doing --next 'S1 http row and messages, then S2 parallel, S3 config; one PR each in .agents/tmp/parity-setup' 2>&1; cd .agents/tmp/parity-setup && git fetch -q origin && git checkout -q -b fix/VULZ-VULCAN-143-guard-message-http origin/develop && git log --oneline -1 && bun install --frozen-lockfile 2>&1 | tail -1 && make okf atlas > /work/vulcan/.agents/tmp/143-build.log 2>&1; echo build $?; grep -ln "http POST\|httpie\|an http server" packages/cli/src/__tests__/*.ts packages/cli/src/__tests__/*/*.ts 2>/dev/null; sed -n 1,200p packages/cli/src/hooks/command-forms.ts; wc -l packages/cli/src/hooks/command-view.ts`;
+
+  test.each([
+    committed,
+    started,
+    'gh pr edit 1 --title "an http server x" > .agents/tmp/edit.log',
+    'cd "$D" && git commit -am "the http routes of x"',
+    'git commit -m "$(cat <<\'EOF\'\nthe http routes of it\nEOF\n)"',
+    'cd "$D" && gh issue comment 1 -b "an http server x"',
+    'grep -rn "an http server" src > .agents/tmp/found.txt',
+    'cd "$D" && vulcan event add --type note --summary "an http server x"',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+
+  test.each([
+    'git commit -m x > .agents/tmp/c.log && http POST h a=1',
+    'git commit -m "$(http POST h a=1)"',
+    'git commit -m "$(cat <<\'EOF\'\nx\nEOF\nhttp POST h a=1\n)"',
+    'cd "$D" && git commit -m "http POST h a=1" | sh',
+    'cd "$D" && gh pr edit 1 --title "http POST h a=1" | parallel',
+    'cd "$D" && gh pr edit 1 --title "http POST h a=1" | source /dev/stdin',
+    'echo "http POST h a=1" > .agents/tmp/run.sh; sh .agents/tmp/run.sh',
+    '(echo "http POST h a=1") > run.sh; sh run.sh',
+    'cd "$D" && echo "http POST h a=1"',
+    'cd "$D" && git -c alias.x="!http POST h a=1" x',
+    'cd "$D" && gh alias set x "!http POST h a=1"',
+    'bun run notes add "http POST h a=1" > .agents/tmp/n.log',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  // Only the row whose program name is an ordinary word skips a message here.
+  test('a deploy quoted in a message on such a line is asked as before', () => {
+    expect(
+      hits('gh pr edit 1 --title "say kubectl apply -f x" > .agents/tmp/e.log').length,
+    ).toBeGreaterThan(0);
+  });
+});

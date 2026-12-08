@@ -1,3 +1,4 @@
+import { CommandForms } from './command-forms.ts';
 import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { LineReader } from './line-reading.ts';
@@ -78,17 +79,27 @@ export class CommandView {
    * every command.
    */
   private static isPlainNote(opts: { command: ISimpleCommand; line?: ILineReading }): boolean {
-    const { command, line } = opts;
-    const [first, second, third] = command.words;
-    const isNote =
+    return CommandView.isNote(opts) && opts.line?.isOneCommand === true;
+  }
+
+  /** A `vulcan flow` or `vulcan event` call at the top of the line, with no assignment before it. */
+  private static isNote(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, scope, words } = opts.command;
+    const [first, second, third] = words;
+    const isCall =
       (first === 'vulcan' && VULCAN_NOTE_SCOPES.has(second ?? '')) ||
       (first === 'bun' && second === VULCAN_BIN && VULCAN_NOTE_SCOPES.has(third ?? ''));
 
+    return isCall && assignments.length === 0 && scope === undefined;
+  }
+
+  /** A command that takes a text and never prints it back: a note of the board, a search, a commit, a text for GitHub. */
+  private static isTextTaker(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+
     return (
-      isNote &&
-      command.assignments.length === 0 &&
-      command.scope === undefined &&
-      line?.isOneCommand === true
+      CommandView.isNote(opts) ||
+      (LineReader.isPlain(opts) && CommandForms.keepsItsText({ program: name, args }))
     );
   }
 
@@ -108,9 +119,10 @@ export class CommandView {
   }
 
   /**
-   * The commands whose words nothing on the line runs, whatever else the line does: a reading command (`LineReader.isPlain`),
-   * and a shell that only carries a literal script. The line is literal, nothing on it is piped into another kind of
-   * command, and each carrier is such a shell. For a row whose program names are words of ordinary text (`http`).
+   * The commands whose words nothing on the line runs, for a row whose program names are words of ordinary text
+   * (`http`). Nothing on the line is piped into another kind of command, and each carrier is a shell with a literal
+   * script. On a literal line: a reading command (`LineReader.isPlain`) and such a shell. On any other line (a
+   * redirect, a variable): only a command that never prints the text it is given (`isTextTaker`).
    */
   private static unrunOf(opts: {
     line: string;
@@ -122,9 +134,11 @@ export class CommandView {
       (command) => command.input?.pipedFrom === undefined || LineReader.isPlain({ command }),
     );
 
-    if (!opts.isRead || !isFedPlainly || !LineReader.isLiteral({ line: opts.line })) {
+    if (!opts.isRead || !isFedPlainly) {
       return new Set();
     }
+
+    const isLiteral = LineReader.isLiteral({ line: opts.line });
 
     const isCarried = (command: ISimpleCommand): boolean =>
       command.carrier === undefined ||
@@ -133,7 +147,9 @@ export class CommandView {
     return new Set(
       commands.filter(
         (command) =>
-          (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
+          (CommandView.isTextTaker({ command }) ||
+            (isLiteral &&
+              (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })))) &&
           isCarried(command),
       ),
     );

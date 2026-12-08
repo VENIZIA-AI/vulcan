@@ -122,6 +122,12 @@ const GH_TEXT: ICommandForm = {
 const GH_GROUPS = new Set(['issue', 'pr', 'release']);
 const GH_ACTIONS = new Set(['checks', 'comment', 'create', 'edit', 'list', 'ready', 'view']);
 
+/** The `gh pr` and `gh issue` actions that send a text away and print where it went. */
+const GH_WRITES = new Set(['comment', 'create', 'edit']);
+
+/** Searches with no option that prints their pattern instead of what they found. */
+const SEARCHES = new Set(['egrep', 'fgrep', 'grep']);
+
 /** Reading programs with no option that runs a program or writes a file. */
 const PURE = new Set([
   'cat',
@@ -185,6 +191,21 @@ export class CommandForms {
     }
 
     return false;
+  }
+
+  /** Whether a command that is plain (`isPlain`) never prints the text it is given: a search, a commit, a text sent to GitHub. */
+  static keepsItsText(opts: { program: string; args: readonly string[] }): boolean {
+    const { program, args } = opts;
+
+    if (program === 'git') {
+      return args[args[0] === '-C' ? 2 : 0] === 'commit';
+    }
+
+    if (program === 'gh') {
+      return args[0] !== 'release' && GH_WRITES.has(args[1] ?? '');
+    }
+
+    return SEARCHES.has(program);
   }
 
   /** Whether every option is one of the form's, written in full; the other words are operands. */
