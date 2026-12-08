@@ -3,12 +3,13 @@ import { LoggerFactory } from '@venizia/ignis-helpers';
 import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
+import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestRoutes, IngestStatuses } from './constants.ts';
 import type { TIngestRoute } from './constants.ts';
 import { IngestNumbers } from './numbers.ts';
 import { IngestTokens } from './tokens.ts';
-import type { IIngestEntry, IIngestGrant } from './types.ts';
+import type { IIngestGrant } from './types.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
 
@@ -142,33 +143,14 @@ export class IngestHttp {
     body: Record<string, unknown>;
   }): Response {
     const { grant, origin } = opts;
-    const { batch, events } = opts.body;
+    const sent = IngestBatchWire.read({ body: opts.body });
 
-    if (!Number.isSafeInteger(batch) || !Array.isArray(events)) {
-      return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
-    }
-
-    const entries = events.flatMap((one: unknown): IIngestEntry[] => {
-      if (
-        !RecordValue.isRecord(one) ||
-        typeof one['seq'] !== 'number' ||
-        !Number.isSafeInteger(one['seq'])
-      ) {
-        return [];
-      }
-
-      // A value nested deep enough cannot be written out again; no line a client keeps is.
-      const line = Fallback.of({ read: () => JSON.stringify(one['event']), orElse: undefined });
-
-      return line === undefined ? [] : [{ seq: one['seq'], line }];
-    });
-
-    if (entries.length !== events.length) {
+    if (sent === undefined) {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
     const now = (this.opts.now ?? Date.now)();
-    const answer = this.opts.batches.accept({ grant, origin, entries, now });
+    const answer = this.opts.batches.accept({ grant, origin, entries: sent.entries, now });
 
     if (answer.status !== IngestStatuses.OK) {
       return IngestHttp.said({
@@ -177,18 +159,9 @@ export class IngestHttp {
       });
     }
 
-    const rejected = answer.rejected ?? [];
-
-    // One request is one batch: the server keeps no state of it.
     return IngestHttp.said({
       status: IngestStatuses.OK,
-      body: {
-        batch,
-        base: batch,
-        got: [],
-        flagged: rejected.length === 0 ? [] : [batch],
-        rejected,
-      },
+      body: IngestBatchWire.ack({ batch: sent.batch, rejected: answer.rejected ?? [] }),
     });
   }
 

@@ -4,7 +4,7 @@ import { getError } from '@venizia/ignis-helpers/core';
 import { RecordValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import { IngestConstants } from './constants.ts';
-import type { IIngestConfig } from './types.ts';
+import type { IIngestConfig, IIngestTcpConfig } from './types.ts';
 
 /**
  * The JSON file `--config` names. It is a server's own, not a project's config. A key it does not know is refused: a misspelt
@@ -22,7 +22,7 @@ export class IngestConfig {
     const top = IngestConfig.section({
       value: root,
       name: '',
-      keys: ['data', 'http', 'retention', 'quotaBytes'],
+      keys: ['data', 'http', 'tcp', 'retention', 'quotaBytes'],
     });
     const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
     const base = http.base ?? '/';
@@ -53,11 +53,53 @@ export class IngestConfig {
         }),
         base,
       },
+      ...(top.tcp === undefined
+        ? {}
+        : { tcp: IngestConfig.tcp({ value: top.tcp, folder: dirname(resolve(opts.file)) }) }),
       retention: IngestConfig.retention({ value: top.retention }),
       quotaBytes: IngestConfig.integer({
         value: top.quotaBytes ?? IngestConstants.QUOTA_BYTES,
         name: 'quotaBytes',
         min: 1,
+      }),
+    };
+  }
+
+  private static tcp(opts: { value: unknown; folder: string }): IIngestTcpConfig {
+    const given = IngestConfig.section({
+      value: opts.value,
+      name: 'tcp.',
+      keys: ['host', 'port', 'certificate', 'key', 'clientCa', 'perSource'],
+    });
+
+    const text = (name: string): string => {
+      const value = given[name];
+
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw getError({ message: `tcp.${name} is a text` });
+      }
+
+      return value;
+    };
+
+    const file = (name: string): string => resolve(opts.folder, text(name));
+
+    return {
+      host: text('host'),
+      port: IngestConfig.integer({
+        value: given.port,
+        name: 'tcp.port',
+        min: 0,
+        max: IngestConstants.MAX_PORT,
+      }),
+      certificate: file('certificate'),
+      key: file('key'),
+      ...(given.clientCa === undefined ? {} : { clientCa: file('clientCa') }),
+      perSource: IngestConfig.integer({
+        value: given.perSource ?? IngestConstants.TCP_PER_SOURCE,
+        name: 'tcp.perSource',
+        min: 1,
+        max: IngestConstants.TCP_CONNECTIONS,
       }),
     };
   }
