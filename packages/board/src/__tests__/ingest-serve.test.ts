@@ -176,7 +176,7 @@ describe('the config file', () => {
     expect(() => IngestConfig.read({ file: root })).toThrow('plain file');
 
     chmodSync(file, 0o620);
-    expect(() => IngestConfig.read({ file })).toThrow('written by others');
+    expect(() => IngestConfig.read({ file })).toThrow(`written by others: chmod 600 ${file}`);
   });
 });
 

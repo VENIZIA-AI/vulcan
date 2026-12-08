@@ -73,7 +73,7 @@ export class IngestConfig {
     }
 
     if ((stat.mode & 0o022) !== 0) {
-      throw getError({ message: `${opts.file} can be written by others: chmod go-w ${opts.file}` });
+      throw getError({ message: `${opts.file} can be written by others: chmod 600 ${opts.file}` });
     }
 
     return readFileSync(opts.file, 'utf8');
