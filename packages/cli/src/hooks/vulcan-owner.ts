@@ -96,6 +96,11 @@ export class VulcanOwnerCommands {
       return [];
     }
 
+    // A word made by the shell may be `format` or `codemod` with its `--write`.
+    if (isMade(action)) {
+      return codemods;
+    }
+
     if (action === 'format') {
       return rest.includes('--check') ? [] : writes(config);
     }

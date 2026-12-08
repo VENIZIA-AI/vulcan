@@ -65,6 +65,11 @@ const OWNER_WRITES = [
   'parallel --max-lines vulcan migrate ::: apply',
   'parallel "vulcan migrate {}" ::: apply',
   'parallel vulcan migrate ::: apply',
+  // A word the shell makes where the action of `config` stands may be `format`.
+  'A=format; vulcan config $A',
+  'A=format; vulcan config "$A"',
+  'vulcan config $(echo format)',
+  'A="codemod x --write"; vulcan config $A',
   'echo key new | parallel vulcan board ingest {}',
   'parallel vulcan board ingest {} new ::: key',
   'echo key new | parallel vulcan board ingest',
@@ -72,6 +77,8 @@ const OWNER_WRITES = [
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
+  'vulcan config show',
+  'vulcan config effective --json',
   'parallel bun test ::: a b',
   'ls | parallel wc -l',
   'echo X-1 | parallel vulcan flow show {}',
