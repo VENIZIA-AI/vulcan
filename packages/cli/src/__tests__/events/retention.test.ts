@@ -21,6 +21,13 @@ const planned = (opts: { root: string; limits?: Partial<typeof LIMITS> }): strin
       .seqs,
   });
 
+/** The bytes of every line. */
+const payloadBytes = (opts: { root: string }): number => {
+  using store = EventStore.open({ root: opts.root });
+
+  return store.retentionRows().reduce((sum, row) => sum + row.bytes, 0);
+};
+
 const capMarker = (opts: { root: string }): string | undefined => {
   using store = EventStore.open({ root: opts.root });
 
@@ -93,10 +100,26 @@ describe('EventRetention.plan: each limit on its own', () => {
     expect(planned({ root, limits })).toEqual(ids.slice(0, plan.seqs.length));
     expect(plan.seqs.length).toBeGreaterThan(0);
     expect(plan.seqs.length).toBeLessThan(ids.length);
-    expect(plan.bytes).toBeGreaterThanOrEqual(10_000);
-    expect(plan.bytes - each).toBeLessThan(10_000);
+    // A line weighs more in the file than its own bytes: what goes is counted at that weight.
+    const weight = liveBytes / payloadBytes({ root });
+
+    expect(plan.bytes * weight).toBeGreaterThanOrEqual(10_000);
+    expect((plan.bytes - each) * weight).toBeLessThan(10_000);
     expect(plan.reason).toBe('over the size limit');
     expect(planned({ root })).toEqual([]);
+  });
+
+  test('size: a row counts for what it weighs in the file, so no more go than it takes', () => {
+    const root = createProject({ files: {} });
+    const ids = EventRows.insert({
+      root,
+      rows: Array.from({ length: 20 }, () => ({ ts: ago(1), pad: 3000 })),
+    });
+    const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
+    // Three rows and a half over the limit, a row being a twentieth of the file: the cut stops at the fourth.
+    const maxBytes = Math.round(liveBytes - 3.5 * (liveBytes / 20));
+
+    expect(planned({ root, limits: { maxBytes } })).toEqual(ids.slice(0, 4));
   });
 
   test('the reasons say which limit', () => {
@@ -138,7 +161,7 @@ describe('EventRetention.plan: each limit on its own', () => {
       ],
     });
     const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
-    const found = planned({ root, limits: { maxBytes: liveBytes - 8000 } });
+    const found = planned({ root, limits: { maxBytes: Math.floor(liveBytes / 2) } });
 
     expect(found[0]).toBe(ids[0]);
     expect(found.length).toBeGreaterThan(2);
