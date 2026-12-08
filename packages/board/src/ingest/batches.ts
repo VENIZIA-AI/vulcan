@@ -22,13 +22,8 @@ export class IngestBatches {
     const { db } = this.opts;
     const { grant, origin, entries, now } = opts;
 
-    // The write of a bind happens once per token; a revoked one is stopped where it is looked up.
-    const isOwn =
-      grant.origin === undefined
-        ? IngestTokens.bind({ db, id: grant.id, origin })
-        : grant.origin === origin;
-
-    if (!isOwn) {
+    // A revoked token is stopped where it is looked up.
+    if (!IngestTokens.isOf({ db, grant, origin })) {
       return { status: IngestStatuses.FORBIDDEN };
     }
 

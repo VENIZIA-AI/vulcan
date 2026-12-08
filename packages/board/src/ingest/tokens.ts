@@ -78,6 +78,15 @@ export class IngestTokens {
     return row === null ? undefined : IngestTokens.grantOf({ row });
   }
 
+  /** Whether `origin` is the copy of this token, binding it when it has none yet: the one write a token makes. */
+  static isOf(opts: { db: Database; grant: IIngestGrant; origin: string }): boolean {
+    const { db, grant, origin } = opts;
+
+    return grant.origin === undefined
+      ? IngestTokens.bind({ db, id: grant.id, origin })
+      : grant.origin === origin;
+  }
+
   /**
    * Binds an unbound token to `origin`; `true` when it is bound to that one. It takes the write lock even when nothing changes, so a
    * caller asks only when `find` gave no `origin`, and compares that one otherwise.

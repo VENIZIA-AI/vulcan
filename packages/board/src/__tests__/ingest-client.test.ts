@@ -6,35 +6,36 @@ import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { RecordValue } from '../../../cli/src/common/record.ts';
 import { FlowId } from '../../../cli/src/events/flow-id.ts';
 import { FlowAllocator } from '../../../cli/src/transports/allocator.ts';
+import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
+import { IngestHttp } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
+import { IngestTokens } from '../ingest/tokens.ts';
 
 afterAll(removeProjects);
 
-/** The client's flow calls, answered by the numbers of a real server database. */
+/** The client's flow calls, answered by the routes of a real server. */
 const answering = () => {
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
+  const http = new IngestHttp({ db, batches: new IngestBatches({ db }), base: '/in' });
+  const { token } = IngestTokens.add({ db, projects: [KEY] });
   const answers: unknown[] = [];
 
+  // The client reads its own secret; the server's token is put in its place.
   const fetcher = async (url: string, init: BunFetchRequestInit): Promise<Response> => {
-    const body: unknown = JSON.parse(String(init.body));
-    const sent = RecordValue.isRecord(body) ? body : {};
-    const numbers = Array.isArray(sent['numbers']) ? sent['numbers'].map(Number) : [];
-    const answer = IngestNumbers.register({
-      db,
-      project: String(sent['project']),
-      origin: String(sent['origin']),
-      numbers,
-    });
+    const headers = new Headers(init.headers);
 
-    expect(new URL(url).pathname).toBe('/in/flow/register');
-    answers.push(answer);
+    headers.set('authorization', `Bearer ${token}`);
 
-    return Response.json({ v: 1, status: 200, ...answer });
+    const response = await http.answer({ request: new Request(url, { ...init, headers }) });
+    const body: unknown = await response.clone().json();
+
+    answers.push(body);
+
+    return response;
   };
 
   return { db, fetcher, answers };
@@ -67,9 +68,11 @@ describe('a database made again, against the real numbers of a server', () => {
 
     await enroll();
 
+    const pair = { from: 'VULZ-ACME-1', to: 'VULZ-ACME-2' };
+
     expect(server.answers).toEqual([
-      { taken: [], aliased: [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-2' }] },
-      { taken: [], aliased: [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-2' }] },
+      { v: 1, status: 200, taken: [], aliased: [pair] },
+      { v: 1, status: 200, taken: [], aliased: [pair] },
     ]);
     expect(held()).toEqual(first);
     expect(read({ root, sql: 'SELECT alias, flow_id AS "to" FROM flow_alias' })).toEqual([

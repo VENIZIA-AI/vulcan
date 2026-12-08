@@ -1,5 +1,9 @@
 /** The bounds and names of an ingest server. */
 export class IngestConstants {
+  /** The protocol version a server speaks. */
+  static readonly VERSION = 1;
+  /** The temporary id of a flow of `project`. */
+  static readonly TEMP_ID = /^VULZ-([A-Z0-9]{2,8})-T[A-Z2-7]{8}$/;
   /** How long a server keeps a line, and how much it keeps, unless its config says otherwise. */
   static readonly RETENTION_DAYS = 90;
   static readonly RETENTION_BYTES = 2 * 1024 * 1024 * 1024;
@@ -18,6 +22,14 @@ export class IngestConstants {
 /** What a server answers a batch, as the status of the contract. */
 export class IngestStatuses {
   static readonly OK = 200;
+  static readonly BAD_REQUEST = 400;
+  static readonly UNAUTHORIZED = 401;
+  static readonly NOT_FOUND = 404;
+  static readonly TOO_LARGE = 413;
+  static readonly OTHER_VERSION = 426;
+  static readonly FAILED = 500;
+  /** Another process holds the database. */
+  static readonly BUSY = 503;
   /** The token is bound to another database copy. */
   static readonly FORBIDDEN = 403;
   /** The batch names a number the sender was moved from: it registers, renames and sends again. */

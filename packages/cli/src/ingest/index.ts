@@ -6,7 +6,7 @@ export { EventTypes } from '../events/common/index.ts';
 export type { IEvent } from '../events/common/index.ts';
 export { FlowAliases } from '../events/flow-aliases.ts';
 export { EventLog } from '../events/log.ts';
-export { ShipRejectReasons } from '../transports/constants.ts';
+export { AllocatorConstants, ShipRejectReasons, TransportLimits } from '../transports/constants.ts';
 export type { IRetentionRow } from '../events/store.ts';
 export { EventRetention } from '../events/retention.ts';
 export { ProjectKey } from '../events/project-key.ts';
