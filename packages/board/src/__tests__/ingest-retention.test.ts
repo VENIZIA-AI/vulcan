@@ -111,12 +111,13 @@ describe('what a server removes by age', () => {
     const open = put(flow('VULZ-ACME-2', 'waiting', 205), 200);
 
     put(flow('VULZ-ACME-3', 'doing', 210), 200);
-    put(flow('VULZ-ACME-3', 'done', 205), 200);
-    put(flow('VULZ-ACME-4', 'dropped', 205), 200);
+
+    const done = put(flow('VULZ-ACME-3', 'done', 205), 200);
+    const dropped = put(flow('VULZ-ACME-4', 'dropped', 205), 200);
 
     await IngestRetention.run({ store, now: NOW });
 
-    expect(ids()).toEqual([alias, queue, other, open]);
+    expect(ids()).toEqual([alias, queue, other, open, done, dropped]);
   });
 
   test('judges the newest queue by its time, whatever order the two arrived in', async () => {
@@ -139,7 +140,7 @@ describe('what a server removes by age', () => {
     expect(ids()).toEqual([doing]);
   });
 
-  test('keeps the statement that closed a flow while another line of the flow stays', async () => {
+  test('keeps the statement that closed a flow for ever, so an older line sent again takes no place', async () => {
     const { store, put, ids } = server();
 
     put(flow('VULZ-ACME-3', 'doing', 95), 95);
@@ -154,7 +155,47 @@ describe('what a server removes by age', () => {
 
     await IngestRetention.run({ store, now: NOW + 400 * DAY });
 
-    expect(ids()).toEqual([]);
+    expect(ids()).toEqual([done]);
+  });
+
+  test('keeps a flow closed when it aged out and its older line is sent again', async () => {
+    const { store, put, ids } = server();
+
+    put(flow('VULZ-ACME-4', 'doing', 120), 120);
+
+    const done = put(flow('VULZ-ACME-4', 'done', 110), 110);
+
+    await IngestRetention.run({ store, now: NOW });
+
+    put(flow('VULZ-ACME-4', 'doing', 120), 0);
+    await IngestRetention.run({ store, now: NOW + 400 * DAY });
+
+    expect(ids()).toEqual([done]);
+  });
+
+  test('judges a temporary id and the number it got as one flow', async () => {
+    const { store, put, ids } = server();
+    const temp = 'VULZ-ACME-TABCDEFGH';
+
+    put(flow(temp, 'doing', 100), 100);
+
+    const move = put({ type: 'flow-alias', flowId: temp, ref: 'VULZ-ACME-5' }, 100);
+    const done = put(flow('VULZ-ACME-5', 'done', 99), 99);
+
+    await IngestRetention.run({ store, now: NOW });
+
+    expect(ids()).toEqual([move, done]);
+  });
+
+  test('takes of two statements of one time the one the board takes, the later line', async () => {
+    const { store, put, ids } = server();
+    const done = flow('VULZ-ACME-3', 'done', 100);
+    const later = put({ ...done, ts: '2026-03-01T00:00:00.000Z' }, 100);
+
+    put({ ...flow('VULZ-ACME-3', 'doing', 100), ts: '2026-02-01T00:00:00.000Z' }, 99);
+    await IngestRetention.run({ store, now: NOW });
+
+    expect(ids()).toEqual([later]);
   });
 
   test('is every old line of a run longer than one delete', async () => {
@@ -244,6 +285,18 @@ describe('what a server removes over its size', () => {
     expect(ids().length).toBeGreaterThan(1000);
   });
 
+  test('is never the statement that closed a flow, though every other line of it goes', async () => {
+    const { store, put, ids } = server();
+
+    put(flow('VULZ-ACME-3', 'doing', 3), 0);
+
+    const done = put(flow('VULZ-ACME-3', 'done', 2), 0);
+
+    await IngestRetention.run({ store, now: NOW, maxBytes: 0 });
+
+    expect(ids()).toEqual([done]);
+  });
+
   test('is every line but the kept ones when nothing fits, and no number or token', async () => {
     const { store, put, ids } = server();
     const db = store.database();
@@ -256,7 +309,6 @@ describe('what a server removes over its size', () => {
       origin: 'aaaaaaaaaaaaaaaa',
       key: 'VULZ-ACME-TAAAAAAAA',
     });
-    put(flow('VULZ-ACME-3', 'done'));
     put({ project: 'BETA' });
 
     const tables = ['ingest_number', 'ingest_moved', 'ingest_token', 'ingest_copy', 'flow_counter'];
