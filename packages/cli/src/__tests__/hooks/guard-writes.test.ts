@@ -1362,3 +1362,28 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     ).toBeGreaterThan(0);
   });
 });
+
+describe('GNU parallel gives a program its words as xargs does', () => {
+  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+
+  test.each([
+    'echo apply | parallel kubectl {}',
+    'echo apply | parallel kubectl',
+    'parallel kubectl {} ::: apply',
+    'parallel kubectl ::: apply',
+    'echo apply | parallel -I ,, kubectl ,,',
+    'parallel kubectl :::: .agents/tmp/verbs',
+    // A read is asked too, as `echo pods | xargs kubectl get` is.
+    'parallel kubectl get ::: pods',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'parallel bun test ::: a b',
+    'ls | parallel wc -l',
+    'parallel prettier --check ::: a.ts',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+});

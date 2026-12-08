@@ -35,6 +35,12 @@ const OWNER_ONLY = [
   'vulcan event ship up $(echo --forget)',
   'F=--forget; vulcan event ship up $F',
   'echo --forget | xargs vulcan event ship up',
+  // GNU `parallel` gives its words as `xargs` does, from its input or after `:::`.
+  'echo --forget | parallel vulcan event ship up',
+  'echo --forget | parallel vulcan event ship up {}',
+  'parallel vulcan event ship up ::: --forget',
+  'echo --forget | parallel -I ,, vulcan event ship up ,,',
+  'echo up --forget | parallel sh -c "vulcan event ship {}"',
 ];
 
 /** The other owner forms, by the same rule: wherever the shell is, however vulcan is named, whatever supplies the words. */
@@ -48,10 +54,19 @@ const OWNER_WRITES = [
   'F=--write; vulcan config codemod x $F',
   'vulcan migrate $(echo apply)',
   'echo --write | xargs vulcan config codemod x',
+  'echo format | parallel vulcan config',
+  'parallel vulcan config ::: format',
+  'parallel vulcan migrate ::: apply',
+  'echo key new | parallel vulcan board ingest {}',
+  'parallel vulcan board ingest {} new ::: key',
+  'echo key new | parallel vulcan board ingest',
 ];
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
+  'parallel bun test ::: a b',
+  'ls | parallel wc -l',
+  'echo X-1 | parallel vulcan flow show {}',
   'echo x | xargs -I{} vulcan event add --type note --summary {}',
   'vulcan event ship up',
   'bun node_modules/.bin/vulcan event ship --wake',
