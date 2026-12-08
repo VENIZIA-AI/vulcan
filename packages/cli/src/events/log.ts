@@ -217,8 +217,11 @@ export class EventLog {
     };
   }
 
-  /** A stated state as the log keeps it; `undefined` when a part is missing or is not one. */
-  private static saidOf(opts: { value: unknown }): IFlowSaid | undefined {
+  /**
+   * A stated state as the log keeps it; `undefined` when a part is missing or is not one. This is what the board takes for a
+   * statement, and retention keeps rows by it (`RetentionKeeps`): a change here changes what is removed.
+   */
+  static saidOf(opts: { value: unknown }): IFlowSaid | undefined {
     const { value } = opts;
 
     if (
