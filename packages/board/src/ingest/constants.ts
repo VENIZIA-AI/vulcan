@@ -25,6 +25,13 @@ export class IngestConstants {
   /** How long a stop waits for the requests in flight. */
   static readonly STOP_MS = 5000;
   static readonly MAX_PORT = 65_535;
+  /** The connections of a tcp listener in all, and of one address unless the config says otherwise. */
+  static readonly TCP_CONNECTIONS = 256;
+  static readonly TCP_PER_SOURCE = 8;
+  static readonly TCP_HANDSHAKE_MS = 5000;
+  /** The time the token has after the handshake, and the longest a connection lives: a client waits 120 s at most. */
+  static readonly TCP_AUTH_MS = 5000;
+  static readonly TCP_LIFE_MS = 150_000;
   static readonly MAX_CONFIG_BYTES = 65_536;
   /** The positions retention reads before it lets other work run. */
   static readonly RETENTION_RANGE = 5000;

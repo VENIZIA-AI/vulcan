@@ -2,8 +2,21 @@
 export interface IIngestConfig {
   data: string;
   http: { port: number; base: string };
+  /** `undefined` when no tcp listener is run. */
+  tcp?: IIngestTcpConfig;
   retention: { use: false } | { use: true; maxAgeDays: number; maxBytes: number };
   quotaBytes: number;
+}
+
+/** The tcp listener of a config file; the paths absolute. */
+export interface IIngestTcpConfig {
+  host: string;
+  port: number;
+  certificate: string;
+  key: string;
+  /** Set: a client shows a certificate this CA signed, and its token. */
+  clientCa?: string;
+  perSource: number;
 }
 
 /** What a request with a good token may do; `origin` once the token is bound. */

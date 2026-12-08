@@ -9,6 +9,7 @@ import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestController } from './controller.ts';
 import { IngestHttp } from './http.ts';
 import type { IngestSweeper } from './sweeper.ts';
+import type { IngestTcp } from './tcp.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
 
@@ -21,6 +22,8 @@ export class IngestApplication extends BaseApplication {
   private readonly http: IngestHttp;
   private readonly store: EventStore;
   private readonly sweeper: IngestSweeper | undefined;
+  private readonly tcp: IngestTcp | undefined;
+  private tcpListening: number | undefined;
   private readonly ended = Promise.withResolvers<void>();
   private releasing: Promise<void> | undefined;
   private isAskedToStop = false;
@@ -32,6 +35,8 @@ export class IngestApplication extends BaseApplication {
     store: EventStore;
     /** `undefined` when retention is off. */
     sweeper?: IngestSweeper;
+    /** `undefined` when the config has no `tcp`. */
+    tcp?: IngestTcp;
   }) {
     super({
       scope: IngestApplication.name,
@@ -49,6 +54,12 @@ export class IngestApplication extends BaseApplication {
     this.http = opts.http;
     this.store = opts.store;
     this.sweeper = opts.sweeper;
+    this.tcp = opts.tcp;
+  }
+
+  /** The port of the tcp listener, once it listens. */
+  get tcpPort(): number | undefined {
+    return this.tcpListening;
   }
 
   /** Resolved when a stop is done. */
@@ -89,6 +100,13 @@ export class IngestApplication extends BaseApplication {
     await this.sweeper?.start();
   }
 
+  /** The tcp listener opens after the http one, so retention has run by then too. */
+  override async start(): Promise<void> {
+    await super.start();
+    const result = await this.tcp?.listen();
+    this.tcpListening = result;
+  }
+
   /** A path that is no route and a route that throws answer as the server does: the version and the status, nothing else. */
   setupMiddlewares(): void {
     const server = this.getServer();
@@ -121,6 +139,7 @@ export class IngestApplication extends BaseApplication {
   private async release(): Promise<void> {
     try {
       this.http.close();
+      await this.tcp?.close();
       await this.sweeper?.stop();
     } finally {
       this.store.close();

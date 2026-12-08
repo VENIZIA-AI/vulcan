@@ -211,7 +211,7 @@ export class CommandTable {
         {
           command: 'board ingest',
           args: 'serve | token add --projects <KEY,KEY> | token list | token revoke <id>, each with --config <file>',
-          text: 'Run a server that receives the events of projects over http, and manage its tokens. It listens on 127.0.0.1 only, for a TLS proxy in front. token add prints the token once. Exit 1 when the config or the data folder cannot be used; 2 on bad input.',
+          text: 'Run a server that receives the events of projects over http and tcp, and manage its tokens. http listens on 127.0.0.1 only, for a TLS proxy in front; tcp, when the config has it, speaks TLS 1.3 itself. token add prints the token once. Exit 1 when the config or the data folder cannot be used; 2 on bad input.',
         },
       ],
       flags: {

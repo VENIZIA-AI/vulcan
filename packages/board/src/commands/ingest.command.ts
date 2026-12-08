@@ -79,7 +79,9 @@ export class IngestCommand {
       return ExitCodes.OK;
     }
 
-    process.stdout.write(`${started.url}\n`);
+    process.stdout.write(
+      `${[started.url, started.tcp].filter((url) => url !== undefined).join('\n')}\n`,
+    );
     await started.closed;
 
     return ExitCodes.OK;
