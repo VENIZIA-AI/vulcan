@@ -38,8 +38,12 @@ export class IngestLines {
     projects: string[];
     entries: IIngestEntry[];
     now: number;
+    /** How many days the server keeps a line; default `IngestConstants.RETENTION_DAYS`. */
+    maxAgeDays?: number;
   }): IIngestAnswer {
     const { db, origin, now } = opts;
+    const oldest =
+      now - (opts.maxAgeDays ?? IngestConstants.RETENTION_DAYS) * EventConstants.DAY_MS;
     const rejected: IIngestRejected[] = [];
     const read = opts.entries.flatMap((entry) => {
       const one = IngestLines.read({ ...opts, entry });
@@ -94,7 +98,11 @@ export class IngestLines {
             IngestNumbers.keep({ db, project, origin, number, isClaim });
           }
 
-          insert.run(one.line, now);
+          // A line older than the server keeps is acknowledged and dropped here, its numbers held as above: stored, it would be
+          // removed again, and a resend would bring it back. A move is kept for ever.
+          if (one.event.type === EventTypes.ALIAS || Date.parse(one.event.ts) >= oldest) {
+            insert.run(one.line, now);
+          }
         }
 
         return {

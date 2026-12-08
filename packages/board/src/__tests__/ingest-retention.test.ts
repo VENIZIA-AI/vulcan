@@ -4,8 +4,11 @@ import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
+import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
+import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestRetention } from '../ingest/retention.ts';
+import { IngestTokens } from '../ingest/tokens.ts';
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -50,65 +53,283 @@ const server = () => {
   return { store, put, ids };
 };
 
-describe('what a server removes', () => {
-  test('goes by when it was received, not by the time the line says', () => {
+/** A line of `flowId` stating `state` `ago` days before now. */
+const flow = (flowId: string, state: string, ago = 200) => {
+  const at = new Date(NOW - ago * DAY).toISOString();
+
+  return { type: 'flow', flowId, ts: at, said: { state, by: 'a', at } };
+};
+
+/** The payload in place of the pages, so a test knows to the row where a size cut ends. */
+const payload = (store: ReturnType<typeof server>['store']) => (): number =>
+  store
+    .database()
+    .query<{ bytes: number }, []>(
+      'SELECT coalesce(sum(length(CAST(line AS BLOB))), 0) AS bytes FROM event',
+    )
+    .get()?.bytes ?? 0;
+
+describe('what a server removes by age', () => {
+  test('goes by when it was received, not by the time the line says', async () => {
     const { store, put, ids } = server();
 
     put({}, 91);
 
     const recent = put({ ts: '2020-01-01T00:00:00.000Z' }, 89);
 
-    expect(IngestRetention.run({ store, now: NOW })).toMatchObject({ rows: 1 });
+    const removed = await IngestRetention.run({ store, now: NOW });
+
+    expect(removed.rows).toBe(1);
     expect(ids()).toEqual([recent]);
   });
 
-  test('is never an alias, the newest queue of a project, or the newest line of an open flow', () => {
+  test('keeps a line received exactly its days ago, and one with no received time', async () => {
     const { store, put, ids } = server();
-    const flow = (flowId: string, state: string) => ({ type: 'flow', flowId, said: { state } });
+    const atTheLimit = put({}, 7);
 
-    put({ type: 'queue', queue: [] }, 200);
+    put({}, 7.001);
 
+    const noTime = put({}, 8);
+
+    store.database().query('UPDATE event SET received_ms = NULL WHERE id = ?').run(noTime);
+    await IngestRetention.run({ store, now: NOW, maxAgeDays: 7 });
+
+    expect(ids()).toEqual([atTheLimit, noTime]);
+  });
+
+  test('is never an alias, the newest queue of a project, or the lines of an open flow that say it', async () => {
+    const { store, put, ids } = server();
     const alias = put({ type: 'flow-alias', flowId: 'VULZ-ACME-1', ref: 'VULZ-ACME-2' }, 200);
+
+    put({ type: 'queue', queue: [], ts: '2026-01-01T00:00:00.000Z' }, 200);
+
     const queue = put({ type: 'queue', queue: [] }, 200);
     const other = put({ type: 'queue', queue: [], project: 'BETA' }, 200);
 
-    put(flow('VULZ-ACME-2', 'doing'), 200);
+    put(flow('VULZ-ACME-2', 'doing', 210), 200);
 
-    const open = put(flow('VULZ-ACME-2', 'waiting'), 200);
+    const open = put(flow('VULZ-ACME-2', 'waiting', 205), 200);
 
-    put(flow('VULZ-ACME-3', 'doing'), 200);
-    put(flow('VULZ-ACME-3', 'done'), 200);
+    put(flow('VULZ-ACME-3', 'doing', 210), 200);
+    put(flow('VULZ-ACME-3', 'done', 205), 200);
+    put(flow('VULZ-ACME-4', 'dropped', 205), 200);
 
-    IngestRetention.run({ store, now: NOW });
+    await IngestRetention.run({ store, now: NOW });
 
     expect(ids()).toEqual([alias, queue, other, open]);
   });
 
-  test('over the size is the oldest of the project that holds the most', () => {
+  test('judges the newest queue by its time, whatever order the two arrived in', async () => {
     const { store, put, ids } = server();
-    const summary = 'x'.repeat(10_000);
-    const small = [1, 2, 3].map(() => put({ project: 'BETA', summary }));
-    const big = Array.from({ length: 20 }, () => put({ summary }));
+    const newest = put({ type: 'queue', queue: [] }, 200);
 
-    const removed = IngestRetention.run({
-      store,
-      now: NOW,
-      maxBytes: store.liveBytes() - 50_000,
-    });
+    put({ type: 'queue', queue: [], ts: '2026-01-01T00:00:00.000Z' }, 199);
+    await IngestRetention.run({ store, now: NOW });
 
-    expect(removed.rows).toBe(5);
-    expect(ids()).toEqual([...small, ...big.slice(5)]);
+    expect(ids()).toEqual([newest]);
   });
 
-  test('over a size nothing fits in is every line but the kept ones', () => {
+  test('keeps a flow open whose older statement of done arrives after the newer one', async () => {
     const { store, put, ids } = server();
+    const doing = put(flow('VULZ-ACME-3', 'doing', 100), 100);
+
+    put(flow('VULZ-ACME-3', 'done', 101), 99);
+    await IngestRetention.run({ store, now: NOW });
+
+    expect(ids()).toEqual([doing]);
+  });
+
+  test('keeps the statement that closed a flow while another line of the flow stays', async () => {
+    const { store, put, ids } = server();
+
+    put(flow('VULZ-ACME-3', 'doing', 95), 95);
+
+    const done = put(flow('VULZ-ACME-3', 'done', 80), 80);
+    // The older statement, sent again by a backfill.
+    const again = put(flow('VULZ-ACME-3', 'doing', 95), 0);
+
+    await IngestRetention.run({ store, now: NOW + 11 * DAY });
+
+    expect(ids()).toEqual([done, again]);
+
+    await IngestRetention.run({ store, now: NOW + 400 * DAY });
+
+    expect(ids()).toEqual([]);
+  });
+
+  test('is every old line of a run longer than one delete', async () => {
+    const { store, put, ids } = server();
+
+    store.database().transaction(() => {
+      for (let index = 0; index < 1300; index++) {
+        put({}, 91);
+      }
+    })();
+
+    const recent = put();
+    const removed = await IngestRetention.run({ store, now: NOW });
+
+    expect(removed.rows).toBe(1300);
+    expect(ids()).toEqual([recent]);
+  });
+
+  test.each([
+    ['days that are no number', { maxAgeDays: Number.NaN }],
+    ['no days', { maxAgeDays: 0 }],
+    ['a size that is no number', { maxBytes: Number.NaN }],
+    ['a size below nothing', { maxBytes: -1 }],
+  ])('refuses %s and removes nothing', async (_name, limits) => {
+    const { store, put, ids } = server();
+    const old = put({}, 200);
+
+    let refused = '';
+
+    try {
+      await IngestRetention.run({ store, now: NOW, ...limits });
+    } catch (error) {
+      refused = String(error);
+    }
+
+    expect(refused).toContain('retention');
+    expect(ids()).toEqual([old]);
+  });
+});
+
+describe('what a server removes over its size', () => {
+  const summary = 'x'.repeat(10_000);
+
+  test('is nothing at exactly the limit', async () => {
+    const { store, put } = server();
+
+    put({ summary });
+
+    const removed = await IngestRetention.run({ store, now: NOW, maxBytes: store.liveBytes() });
+
+    expect(removed.rows).toBe(0);
+  });
+
+  test('is the oldest of the project that holds the most, as that one changes', async () => {
+    const { store, put, ids } = server();
+    const first = Array.from({ length: 10 }, () => put({ summary }));
+    const second = Array.from({ length: 8 }, () => put({ summary, project: 'BETA' }));
+    const live = payload(store);
+    const row = live() / 18;
+
+    const removed = await IngestRetention.run({
+      store,
+      now: NOW,
+      liveBytes: live,
+      maxBytes: Math.round(live() - 3.5 * row),
+    });
+
+    expect(removed.rows).toBe(4);
+    expect(ids()).toEqual([...first.slice(3), ...second.slice(1)]);
+  });
+
+  test('stops at the limit and does not cut far past it', async () => {
+    const { store, put, ids } = server();
+
+    store.database().transaction(() => {
+      for (let index = 0; index < 3000; index++) {
+        put({ summary: 'x'.repeat(300) });
+      }
+    })();
+
+    const maxBytes = Math.round(store.liveBytes() / 2);
+
+    await IngestRetention.run({ store, now: NOW, maxBytes });
+
+    expect(store.liveBytes()).toBeLessThanOrEqual(maxBytes);
+    expect(store.liveBytes()).toBeGreaterThan(maxBytes * 0.85);
+    expect(ids().length).toBeGreaterThan(1000);
+  });
+
+  test('is every line but the kept ones when nothing fits, and no number or token', async () => {
+    const { store, put, ids } = server();
+    const db = store.database();
     const alias = put({ type: 'flow-alias', flowId: 'VULZ-ACME-1', ref: 'VULZ-ACME-2' });
 
-    put();
+    IngestTokens.add({ db, projects: ['ACME'] });
+    IngestNumbers.allocate({
+      db,
+      project: 'ACME',
+      origin: 'aaaaaaaaaaaaaaaa',
+      key: 'VULZ-ACME-TAAAAAAAA',
+    });
+    put(flow('VULZ-ACME-3', 'done'));
     put({ project: 'BETA' });
 
-    IngestRetention.run({ store, now: NOW, maxBytes: 0 });
+    const tables = ['ingest_number', 'ingest_moved', 'ingest_token', 'ingest_copy', 'flow_counter'];
+    const held = () => tables.map((table) => db.query(`SELECT * FROM ${table}`).all());
+    const before = held();
+
+    await IngestRetention.run({ store, now: NOW, maxBytes: 0 });
 
     expect(ids()).toEqual([alias]);
+    expect(held()).toEqual(before);
+  });
+});
+
+describe('a line older than the days a server keeps', () => {
+  const sent = (opts: { maxAgeDays?: number } = {}) => {
+    const { store, ids } = server();
+    const db = store.database();
+    const batches = new IngestBatches({ db, ...opts });
+    const { token } = IngestTokens.add({ db, projects: ['ACME'] });
+
+    const send = (over: Record<string, unknown>) => {
+      const grant = IngestTokens.find({ db, token });
+      const line = JSON.stringify({
+        id: 'event-000001',
+        ts: new Date(NOW - 91 * DAY).toISOString(),
+        project: 'ACME',
+        actor: 'a',
+        type: 'flow',
+        summary: 's',
+        source: 'cli',
+        ...over,
+      });
+
+      return grant === undefined
+        ? undefined
+        : batches.accept({
+            grant,
+            origin: 'aaaaaaaaaaaaaaaa',
+            entries: [{ seq: 1, line }],
+            now: NOW,
+          });
+    };
+
+    return { db, ids, send };
+  };
+
+  test('is acknowledged and not stored, so a resend does not bring it back', () => {
+    const { ids, send } = sent();
+
+    expect(send({ type: 'flow', flowId: 'VULZ-ACME-3' })).toEqual({ status: 200, rejected: [] });
+    expect(ids()).toEqual([]);
+  });
+
+  test('still holds its flow number for the copy that sent it', () => {
+    const { db, send } = sent();
+
+    send({ type: 'flow', flowId: 'VULZ-ACME-3' });
+
+    expect(IngestNumbers.ownerOf({ db, project: 'ACME', number: 3 })).toBe('aaaaaaaaaaaaaaaa');
+  });
+
+  test('is stored when it is a move, which is kept for ever, or when the server keeps longer', () => {
+    const move = sent();
+
+    // A temporary id is the sender's alone, so its move is taken.
+    move.send({ type: 'flow-alias', flowId: 'VULZ-ACME-TAAAAAAAA', ref: 'VULZ-ACME-2' });
+
+    expect(move.ids()).toEqual(['event-000001']);
+
+    const longer = sent({ maxAgeDays: 92 });
+
+    longer.send({});
+
+    expect(longer.ids()).toEqual(['event-000001']);
   });
 });
