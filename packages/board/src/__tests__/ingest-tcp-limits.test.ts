@@ -74,10 +74,9 @@ const unstarted = async (
 };
 
 describe('a refused connection', () => {
-  /** A client that never closes its side. Sends `first`; resolves with whether the server closed it within three seconds. */
-  const held = async (opts: { port: number; first: Buffer[] }): Promise<boolean> => {
-    const closed = Promise.withResolvers<boolean>();
-    const timer = setTimeout(() => closed.resolve(false), 3000);
+  /** A client that never closes its side. Sends `first`; resolves when the server has ended its own. */
+  const held = async (opts: { port: number; first: Buffer[] }): Promise<void> => {
+    const ended = Promise.withResolvers<void>();
 
     await Bun.connect({
       hostname: '127.0.0.1',
@@ -86,39 +85,37 @@ describe('a refused connection', () => {
       tls: { ca: pair.cert },
       socket: {
         data: () => {},
-        end: () => {},
+        end: () => ended.resolve(),
         error: () => {},
         handshake: (socket) => {
           for (const one of opts.first) {
             socket.write(one);
           }
         },
-        close: () => {
-          clearTimeout(timer);
-          closed.resolve(true);
-        },
+        close: () => ended.resolve(),
       },
     });
 
-    return closed.promise;
+    return ended.promise;
   };
 
-  // The client never closes, so the waits below are spent whole: 4.5 s before any work.
   test.each([
     ['a wrong token', (_: string) => [framed(auth('nope'))]],
     ['a bad frame after the token', (token: string) => [framed(auth(token)), framed('x')]],
-  ])(
-    'is gone soon after %s, though its client holds on, and holds no place',
-    async (_, first) => {
-      const server = await listen();
+  ])('is gone soon after %s, though its client holds on, and holds no place', async (_, first) => {
+    const server = await listen();
 
-      await held({ port: server.port, first: first(server.token) });
-      await Bun.sleep(1500);
+    await held({ port: server.port, first: first(server.token) });
 
-      expect(server.tcp.counts()).toEqual(NOTHING);
-    },
-    15_000,
-  );
+    // The server destroys what its client keeps open 1 s after the answer.
+    const deadline = Date.now() + 2500;
+
+    while (Date.now() < deadline && Object.values(server.tcp.counts()).some((count) => count > 0)) {
+      await Bun.sleep(20);
+    }
+
+    expect(server.tcp.counts()).toEqual(NOTHING);
+  });
 
   test('is still read by a client that was sending a large batch with no token', async () => {
     const server = await listen();
