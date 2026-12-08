@@ -238,12 +238,13 @@ board: the page made from the log
   vulcan board serve [--port <n>] [--open] [--since <date>] [--repo <owner/name>]... [--no-github]
       Serve the same page on 127.0.0.1 and push new events to it with no reload. The port is 4317,
       or a free one when that is busy; a busy --port fails.
-  vulcan board ingest serve | token add --projects <KEY,KEY> | token list | token revoke <id>, each
-      with --config <file>
-      Run a server that receives the events of projects over http and tcp, and manage its tokens.
-      http listens on 127.0.0.1 only, for a TLS proxy in front; tcp, when the config has it, speaks
-      TLS 1.3 itself. token add prints the token once. Exit 1 when the config or the data folder
-      cannot be used; 2 on bad input.
+  vulcan board ingest serve | token add --projects <KEY,KEY> | token list | token revoke <id> | key
+      new, each with --config <file>
+      Run a server that receives the events of projects over http, tcp and udp, and manage its
+      tokens and key. http listens on 127.0.0.1 only, for a TLS proxy in front; tcp speaks TLS 1.3
+      itself and udp its own sealed protocol, each when the config has it. token add prints the
+      token once; key new makes the udp key and prints the public half. Exit 1 when the config or
+      the data folder cannot be used; 2 on bad input.
 
 page: one-off HTML pages
 

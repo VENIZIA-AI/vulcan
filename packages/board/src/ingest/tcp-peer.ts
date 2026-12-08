@@ -1,14 +1,12 @@
 import type { Database } from 'bun:sqlite';
-import { LoggerFactory } from '@venizia/ignis-helpers';
-import { EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
+import { EventStoreConstants, RecordValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import { TransportLimits } from '@venizia/vulcan/ingest';
 import { IngestBatchWire } from './batch-wire.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
+import { IngestFailure } from './failure.ts';
 import { IngestTokens } from './tokens.ts';
-
-const logger = LoggerFactory.getLogger(['ingest']);
 
 /** What the peers of one listener share. */
 export interface ITcpShared {
@@ -131,15 +129,7 @@ export class IngestTcpPeer {
     try {
       this.judge(opts);
     } catch (error) {
-      const isBusy =
-        error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_BUSY');
-
-      if (!isBusy) {
-        // The message only: a line of a project never reaches the server's log.
-        logger.error(`a tcp frame failed: ${TextValue.messageOf({ error })}`);
-      }
-
-      this.refuse({ status: isBusy ? IngestStatuses.BUSY : IngestStatuses.FAILED });
+      this.refuse({ status: IngestFailure.statusOf({ error, what: 'a tcp frame' }) });
     }
   }
 

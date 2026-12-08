@@ -9,6 +9,7 @@ import { IngestHttp } from './http.ts';
 import { IngestRetention } from './retention.ts';
 import { IngestSweeper } from './sweeper.ts';
 import { IngestTcp } from './tcp.ts';
+import { IngestUdp } from './udp.ts';
 import type { IIngestConfig } from './types.ts';
 
 const logger = LoggerFactory.getLogger(['ingest']);
@@ -24,7 +25,7 @@ export class IngestServer {
   static async start(opts: {
     config: IIngestConfig;
     prepare?: (app: IngestApplication) => void;
-  }): Promise<{ url: string; tcp?: string; closed: Promise<void> } | undefined> {
+  }): Promise<{ url: string; tcp?: string; udp?: string; closed: Promise<void> } | undefined> {
     const { config } = opts;
 
     await IngestServer.stop();
@@ -57,6 +58,7 @@ export class IngestServer {
     return {
       url: `http://${BoardServe.HOST}:${app.getServerPort()}${path}`,
       ...(config.tcp === undefined ? {} : { tcp: `tcp://${config.tcp.host}:${app.tcpPort}` }),
+      ...(config.udp === undefined ? {} : { udp: `udp://${config.udp.host}:${app.udpPort}` }),
       closed: app.closed,
     };
   }
@@ -88,6 +90,9 @@ export class IngestServer {
       ...(config.tcp === undefined
         ? {}
         : { tcp: new IngestTcp({ config: config.tcp, db, batches }) }),
+      ...(config.udp === undefined
+        ? {}
+        : { udp: new IngestUdp({ config: config.udp, db, batches }) }),
       ...(retention.use
         ? {
             sweeper: new IngestSweeper({
