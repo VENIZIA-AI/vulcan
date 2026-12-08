@@ -41,6 +41,13 @@ export class IngestServer {
     try {
       app.init();
       await app.start();
+
+      // A stop that came while the other listeners opened: there is no port to say.
+      if (app.isStopping) {
+        await app.closed;
+
+        return undefined;
+      }
     } catch (error) {
       if (app.isStopping) {
         await app.closed;
@@ -57,10 +64,19 @@ export class IngestServer {
 
     return {
       url: `http://${BoardServe.HOST}:${app.getServerPort()}${path}`,
-      ...(config.tcp === undefined ? {} : { tcp: `tcp://${config.tcp.host}:${app.tcpPort}` }),
-      ...(config.udp === undefined ? {} : { udp: `udp://${config.udp.host}:${app.udpPort}` }),
+      ...(config.tcp === undefined
+        ? {}
+        : { tcp: `tcp://${IngestServer.hostOf(config.tcp)}:${app.tcpPort}` }),
+      ...(config.udp === undefined
+        ? {}
+        : { udp: `udp://${IngestServer.hostOf(config.udp)}:${app.udpPort}` }),
       closed: app.closed,
     };
+  }
+
+  /** An IPv6 address stands in brackets in a URL. */
+  private static hostOf(opts: { host: string }): string {
+    return opts.host.includes(':') ? `[${opts.host}]` : opts.host;
   }
 
   static async stop(): Promise<void> {

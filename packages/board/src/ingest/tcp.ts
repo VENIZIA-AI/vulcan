@@ -1,13 +1,13 @@
 import type { Database } from 'bun:sqlite';
-import { readFileSync, statSync } from 'node:fs';
 import type { Socket } from 'node:net';
 import { NetworkTlsTcpServer } from '@venizia/ignis-helpers';
-import { getError } from '@venizia/ignis-helpers/core';
 import { TransportLimits } from '@venizia/vulcan/ingest';
+import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestConstants } from './constants.ts';
 import { IngestTcpPeer } from './tcp-peer.ts';
 import type { ITcpShared } from './tcp-peer.ts';
+import { IngestTlsFile } from './tls-file.ts';
 import type { IIngestTcpConfig } from './types.ts';
 
 /** The bounds of a listener; default those of `IngestConstants`. */
@@ -15,6 +15,7 @@ export interface ITcpLimits {
   handshakeMs?: number;
   authMs?: number;
   frameMs?: number;
+  lingerMs?: number;
   lifeMs?: number;
   connections?: number;
   perToken?: number;
@@ -32,8 +33,10 @@ export class IngestTcp {
   /** Every connection, also one still in its handshake, which the server below does not know yet. */
   private readonly sockets = new Set<Socket>();
   private readonly sources = new Map<string, number>();
-  /** The connections still in their handshake, by address and port. */
-  private readonly shaking = new Map<string, ReturnType<typeof setTimeout>>();
+  /** The connections still in their handshake. Bun hands the same socket to `connection` and to `secureConnection`. */
+  private readonly shaking = new Map<Socket, ReturnType<typeof setTimeout>>();
+  /** Settled by the server, or by a close that comes first. */
+  private readonly ready = Promise.withResolvers<void>();
 
   constructor(
     private readonly opts: {
@@ -58,14 +61,16 @@ export class IngestTcp {
     }
 
     const { config, limits = {} } = this.opts;
-    const ready = Promise.withResolvers<void>();
+    const { ready } = this;
     const clientCa =
-      config.clientCa === undefined ? undefined : readFileSync(config.clientCa, 'utf8');
+      config.clientCa === undefined
+        ? undefined
+        : IngestTlsFile.certificate({ file: config.clientCa });
     const server = new NetworkTlsTcpServer({
       identifier: 'ingest-tcp',
       serverOptions: {
-        cert: readFileSync(config.certificate, 'utf8'),
-        key: IngestTcp.keyOf({ file: config.key }),
+        cert: IngestTlsFile.certificate({ file: config.certificate }),
+        key: IngestTlsFile.key({ file: config.key }),
         minVersion: TransportLimits.TLS_FLOOR.NAME,
         ...(clientCa === undefined
           ? {}
@@ -74,7 +79,8 @@ export class IngestTcp {
       listenOptions: { host: config.host, port: config.port },
       authenticateOptions: { required: false },
       onClientConnected: ({ id, socket }) => this.connected({ id, socket }),
-      onClientData: ({ id, data }) => this.peers.get(id)?.take(Buffer.from(data)),
+      onClientData: ({ id, data }) =>
+        this.peers.get(id)?.take(Buffer.isBuffer(data) ? data : Buffer.from(data)),
       onClientClose: ({ id }) => {
         this.peers.get(id)?.release();
         this.peers.delete(id);
@@ -90,13 +96,27 @@ export class IngestTcp {
 
     await ready.promise;
 
+    if (this.isClosed) {
+      return 0;
+    }
+
     const address = inner.address();
 
     return typeof address === 'object' && address !== null ? address.port : config.port;
   }
 
+  /** What it holds now: the connections, the sources they come from and the tokens they showed. */
+  counts(): { sockets: number; sources: number; tokens: number } {
+    return {
+      sockets: this.sockets.size,
+      sources: this.sources.size,
+      tokens: this.shared.held.size,
+    };
+  }
+
   async close(): Promise<void> {
     this.isClosed = true;
+    this.ready.resolve();
 
     for (const socket of this.sockets) {
       socket.destroy();
@@ -110,7 +130,16 @@ export class IngestTcp {
 
   private admit(opts: { socket: Socket }): void {
     const { socket } = opts;
-    const source = socket.remoteAddress ?? '';
+    const { remoteAddress } = socket;
+
+    // Reset before it was seen here: there is no source to count.
+    if (remoteAddress === undefined || socket.destroyed) {
+      socket.destroy();
+
+      return;
+    }
+
+    const source = IngestAddress.sourceOf({ address: remoteAddress });
     const held = this.sources.get(source) ?? 0;
 
     if (held >= this.opts.config.perSource) {
@@ -125,10 +154,8 @@ export class IngestTcp {
     );
 
     // Bun takes the `handshakeTimeout` of `node:tls` and does not keep it.
-    const peer = IngestTcp.peerOf({ socket });
-
     this.shaking.set(
-      peer,
+      socket,
       setTimeout(
         () => socket.destroy(),
         this.opts.limits?.handshakeMs ?? IngestConstants.TCP_HANDSHAKE_MS,
@@ -140,7 +167,7 @@ export class IngestTcp {
       const left = (this.sources.get(source) ?? 1) - 1;
 
       clearTimeout(life);
-      this.shaken({ peer });
+      this.shaken({ socket });
       this.sockets.delete(socket);
 
       if (left === 0) {
@@ -155,9 +182,9 @@ export class IngestTcp {
   private connected(opts: { id: string; socket: Socket }): void {
     const { id, socket } = opts;
 
-    this.shaken({ peer: IngestTcp.peerOf({ socket }) });
+    this.shaken({ socket });
 
-    const peer = new IngestTcpPeer({
+    const peer: IngestTcpPeer = new IngestTcpPeer({
       ...this.shared,
       frameMs: this.opts.limits?.frameMs ?? IngestConstants.BODY_MS,
       write: (frame) => {
@@ -165,10 +192,11 @@ export class IngestTcp {
 
         // A peer that sends and never reads would have the answers pile up here.
         if (socket.writableLength > TransportLimits.MAX_ANSWER_BYTES) {
+          peer.release();
           socket.destroy();
         }
       },
-      end: () => socket.end(),
+      end: () => this.end({ socket }),
     });
     const late = setTimeout(
       () => peer.late(),
@@ -179,27 +207,25 @@ export class IngestTcp {
     this.peers.set(id, peer);
   }
 
-  private shaken(opts: { peer: string }): void {
-    clearTimeout(this.shaking.get(opts.peer));
-    this.shaking.delete(opts.peer);
+  /**
+   * Closes after what was written is sent, and cuts the connection soon after: a client that never closes its side would hold
+   * its places. Not at once, which would lose the answer of a client still sending.
+   */
+  private end(opts: { socket: Socket }): void {
+    const { socket } = opts;
+
+    socket.end();
+
+    const cut = setTimeout(
+      () => socket.destroy(),
+      this.opts.limits?.lingerMs ?? IngestConstants.TCP_LINGER_MS,
+    );
+
+    socket.once('close', () => clearTimeout(cut));
   }
 
-  private static peerOf(opts: { socket: Socket }): string {
-    return `${opts.socket.remoteAddress} ${opts.socket.remotePort}`;
-  }
-
-  /** The private key of the certificate, closed to other users. A link is followed: certificate tools keep keys behind one. */
-  private static keyOf(opts: { file: string }): string {
-    const stat = statSync(opts.file);
-
-    if (!stat.isFile()) {
-      throw getError({ message: `${opts.file} is not a file` });
-    }
-
-    if (process.platform !== 'win32' && (stat.mode & 0o077) !== 0) {
-      throw getError({ message: `${opts.file} is open to other users: chmod 600 ${opts.file}` });
-    }
-
-    return readFileSync(opts.file, 'utf8');
+  private shaken(opts: { socket: Socket }): void {
+    clearTimeout(this.shaking.get(opts.socket));
+    this.shaking.delete(opts.socket);
   }
 }

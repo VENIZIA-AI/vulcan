@@ -244,7 +244,7 @@ board: the page made from the log
       tokens and key. http listens on 127.0.0.1 only, for a TLS proxy in front; tcp speaks TLS 1.3
       itself and udp its own sealed protocol, each when the config has it. token add prints the
       token once; key new makes the udp key and prints the public half. Exit 1 when the config or
-      the data folder cannot be used; 2 on bad input.
+      the data folder cannot be used, or key new finds its file there already; 2 on bad input.
 
 page: one-off HTML pages
 
@@ -366,7 +366,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
 - `board` ([vulcan board show](/references/commands/board)): Fold the event log, and GitHub or GitLab pull requests when `gh` or `glab` can read them, into flows and write one read-only HTML page, by default `.agents/local/reports/board.html`.
   Exit codes:
   - `0` written, or when `board serve` or `board ingest serve` was stopped.
-  - `1` the file cannot be written, `board serve` cannot start, or `board ingest` cannot use its config or data folder.
+  - `1` the file cannot be written, `board serve` cannot start, `board ingest` cannot use its config or data folder, or `board ingest key new` finds a key there.
   - `2` on bad input.
 
 - `event` ([vulcan event](/references/commands/event)): `flow add` and `flow set` keep the flows of the board ([Flows](/references/commands/flow)).

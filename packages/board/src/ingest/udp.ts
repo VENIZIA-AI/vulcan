@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
-import { isIPv4, isIPv6 } from 'node:net';
+import { isIPv6 } from 'node:net';
 import { LoggerFactory } from '@venizia/ignis-helpers';
 import { RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
@@ -14,6 +14,7 @@ import {
   UdpSessionTable,
 } from '@venizia/vulcan/ingest';
 import type { TUdpStore, UdpSession } from '@venizia/vulcan/ingest';
+import { IngestAddress } from './address.ts';
 import type { IngestBatches } from './batches.ts';
 import { IngestStatuses } from './constants.ts';
 import { IngestFailure } from './failure.ts';
@@ -43,6 +44,8 @@ export class IngestUdp {
   private isClosed = false;
   private readonly sessions = new UdpSessionTable();
   private admission: UdpAdmission | undefined;
+  /** Settled by the socket, or by a close that comes first. */
+  private readonly ready = Promise.withResolvers<void>();
 
   constructor(
     private readonly opts: { config: IIngestUdpConfig; db: Database; batches: IngestBatches },
@@ -61,13 +64,20 @@ export class IngestUdp {
       sessions: this.sessions,
     });
 
-    const socket = createSocket(isIPv6(config.host) ? 'udp6' : 'udp4');
-    const ready = Promise.withResolvers<void>();
+    // Said, not left to the system: `::` takes IPv4 clients too.
+    const socket = createSocket(
+      isIPv6(config.host) ? { type: 'udp6', ipv6Only: false } : { type: 'udp4' },
+    );
+    const { ready } = this;
 
     socket.once('error', ready.reject);
     socket.bind(config.port, config.host, () => ready.resolve());
     this.socket = socket;
     await ready.promise;
+
+    if (this.isClosed) {
+      return 0;
+    }
 
     socket.off('error', ready.reject);
     socket.on('error', (error) => logger.error(`udp: ${error.message}`));
@@ -85,6 +95,7 @@ export class IngestUdp {
 
   close(): void {
     this.isClosed = true;
+    this.ready.resolve();
 
     const { socket } = this;
 
@@ -92,33 +103,9 @@ export class IngestUdp {
     socket?.close();
   }
 
-  /** An address in 16 bytes, an IPv4 one mapped, so both ways of writing it give one cookie and one source. */
-  static bytesOf(opts: { address: string }): Buffer {
-    const [plain] = opts.address.split('%');
-    const text = isIPv4(plain) ? `::ffff:${plain}` : plain;
-    const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
-    // A dotted tail is the last two groups.
-    const hex =
-      dotted === null
-        ? text
-        : `${text.slice(0, dotted.index)}${IngestUdp.groupsOf({ dotted: dotted.slice(1) })}`;
-    const [head, tail] = hex.split('::');
-    const first = head === '' ? [] : head.split(':');
-    const last = tail === undefined || tail === '' ? [] : tail.split(':');
-    const groups = [...first, ...Array<string>(8 - first.length - last.length).fill('0'), ...last];
-
-    return Buffer.from(groups.map((group) => group.padStart(4, '0')).join(''), 'hex');
-  }
-
-  private static groupsOf(opts: { dotted: string[] }): string {
-    const [a, b, c, d] = opts.dotted.map(Number);
-
-    return `${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`;
-  }
-
   private receive(opts: IArrived): void {
     const { datagram, from } = opts;
-    const source = { address: IngestUdp.bytesOf(from), port: from.port };
+    const source = { address: IngestAddress.bytesOf(from), port: from.port };
     const now = performance.now();
 
     if (datagram[0] !== UdpMessageTypes.DATA) {

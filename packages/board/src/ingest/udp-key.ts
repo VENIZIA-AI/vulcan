@@ -1,8 +1,9 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, writeFileSync } from 'node:fs';
 import { getError } from '@venizia/ignis-helpers/core';
 import { Fallback } from '@venizia/vulcan/board/shared';
+import { IngestTlsFile } from './tls-file.ts';
 
 /** The Ed25519 key a udp server signs its handshakes with. Its public half, in base64, is the `serverKey` of a client. */
 export class IngestUdpKey {
@@ -35,17 +36,7 @@ export class IngestUdpKey {
 
   /** A plain file, no link, that no one else can read. */
   static load(opts: { file: string }): { signingKey: KeyObject; serverKey: Buffer } {
-    const stat = lstatSync(opts.file);
-
-    if (!stat.isFile()) {
-      throw getError({ message: `${opts.file} is not a file` });
-    }
-
-    if (process.platform !== 'win32' && (stat.mode & 0o077) !== 0) {
-      throw getError({ message: `${opts.file} is open to other users: chmod 600 ${opts.file}` });
-    }
-
-    const signingKey = createPrivateKey(readFileSync(opts.file, 'utf8'));
+    const signingKey = createPrivateKey(IngestTlsFile.key({ ...opts, isLinkRefused: true }));
 
     if (signingKey.asymmetricKeyType !== 'ed25519') {
       throw getError({ message: `${opts.file} is not an Ed25519 key: make one with key new` });

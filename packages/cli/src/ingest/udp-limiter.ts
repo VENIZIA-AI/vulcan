@@ -57,7 +57,7 @@ export class UdpHandshakeLimiter {
   }
 
   /** An IPv4 address counts whole (its mapped form); of an IPv6 one, the /64 that one host is given. */
-  private static sourceOf(opts: { address: Buffer }): string {
+  static sourceOf(opts: { address: Buffer }): string {
     const isMapped = opts.address.subarray(0, 12).toString('hex') === '00000000000000000000ffff';
 
     return opts.address.subarray(0, isMapped ? 16 : 8).toString('hex');
