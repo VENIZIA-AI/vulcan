@@ -25,11 +25,6 @@ export class IngestConfig {
       keys: ['data', 'http', 'retention', 'quotaBytes'],
     });
     const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
-    const retention = IngestConfig.section({
-      value: top.retention ?? {},
-      name: 'retention.',
-      keys: ['days', 'bytes'],
-    });
     const base = http.base ?? '/';
 
     if (typeof top.data !== 'string' || top.data === '') {
@@ -51,21 +46,47 @@ export class IngestConfig {
         }),
         base,
       },
-      retention: {
-        days: IngestConfig.integer({
-          value: retention.days ?? IngestConstants.RETENTION_DAYS,
-          name: 'retention.days',
-          min: 1,
-        }),
-        bytes: IngestConfig.integer({
-          value: retention.bytes ?? IngestConstants.RETENTION_BYTES,
-          name: 'retention.bytes',
-          min: 1,
-        }),
-      },
+      retention: IngestConfig.retention({ value: top.retention }),
       quotaBytes: IngestConfig.integer({
         value: top.quotaBytes ?? IngestConstants.QUOTA_BYTES,
         name: 'quotaBytes',
+        min: 1,
+      }),
+    };
+  }
+
+  /** Left out, a server removes by the default limits. */
+  private static retention(opts: { value: unknown }): IIngestConfig['retention'] {
+    const given = IngestConfig.section({
+      value: opts.value ?? { use: true },
+      name: 'retention.',
+      keys: ['use', 'maxAgeDays', 'maxBytes'],
+    });
+
+    if (typeof given.use !== 'boolean') {
+      throw getError({ message: 'retention.use is true or false' });
+    }
+
+    if (!given.use) {
+      const limit = Object.keys(given).find((key) => key !== 'use');
+
+      if (limit !== undefined) {
+        throw getError({ message: `retention.${limit} has no meaning with retention.use false` });
+      }
+
+      return { use: false };
+    }
+
+    return {
+      use: true,
+      maxAgeDays: IngestConfig.integer({
+        value: given.maxAgeDays ?? IngestConstants.RETENTION_DAYS,
+        name: 'retention.maxAgeDays',
+        min: 1,
+      }),
+      maxBytes: IngestConfig.integer({
+        value: given.maxBytes ?? IngestConstants.RETENTION_BYTES,
+        name: 'retention.maxBytes',
         min: 1,
       }),
     };

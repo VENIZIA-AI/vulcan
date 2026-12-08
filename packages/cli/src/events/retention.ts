@@ -327,11 +327,7 @@ export class EventRetention {
     };
   }
 
-  /**
-   * The positions no retention removes, of the rows of one project in their order: an alias, the newest queue, and the newest
-   * row of each flow that is not done or dropped.
-   */
-  static exempt(opts: { rows: IRetentionRow[] }): Set<number> {
+  private static exempt(opts: { rows: IRetentionRow[] }): Set<number> {
     const kept = new Set<number>();
     const newest = new Map<string, number>();
     const state = new Map<string, string | null>();
@@ -363,8 +359,7 @@ export class EventRetention {
     return kept;
   }
 
-  /** The positions in groups small enough to delete under one write lock. */
-  static chunks(opts: { seqs: number[]; sizes: Map<number, number> }): number[][] {
+  private static chunks(opts: { seqs: number[]; sizes: Map<number, number> }): number[][] {
     const chunks: number[][] = [];
     let current: number[] = [];
     let bytes = 0;

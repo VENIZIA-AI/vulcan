@@ -14,7 +14,9 @@ const logger = LoggerFactory.getLogger(['ingest']);
 interface IRunning {
   app: IngestApplication;
   store: EventStore;
-  sweep: ReturnType<typeof setInterval>;
+  timer: ReturnType<typeof setInterval>;
+  /** The run of retention in flight: one at a time, and the database stays open until it ends. */
+  sweeping: Promise<void> | undefined;
 }
 
 /** One ingest server in this process: its database, its listener and its retention. */
@@ -32,7 +34,12 @@ export class IngestServer {
 
     const store = IngestDatabase.open({ folder: config.data });
     const db = store.database();
-    const batches = new IngestBatches({ db, quotaBytes: config.quotaBytes });
+    const batches = new IngestBatches({
+      db,
+      quotaBytes: config.quotaBytes,
+      // With retention off nothing is too old to store.
+      maxAgeDays: config.retention.use ? config.retention.maxAgeDays : Number.POSITIVE_INFINITY,
+    });
     const app = new IngestApplication({
       port: config.http.port,
       http: new IngestHttp({ db, batches, base: config.http.base }),
@@ -47,14 +54,16 @@ export class IngestServer {
       throw error;
     }
 
-    IngestServer.sweep({ store, config });
+    const running: IRunning = {
+      app,
+      store,
+      sweeping: undefined,
+      timer: setInterval(() => IngestServer.kick({ running, config }), IngestConstants.SWEEP_MS),
+    };
 
-    const sweep = setInterval(
-      () => IngestServer.sweep({ store, config }),
-      IngestConstants.SWEEP_MS,
-    );
-
-    IngestServer.running = { app, store, sweep };
+    IngestServer.running = running;
+    IngestServer.kick({ running, config });
+    await running.sweeping;
 
     return { url: `http://${BoardServe.HOST}:${app.getServerPort()}${config.http.base}` };
   }
@@ -67,28 +76,39 @@ export class IngestServer {
     }
 
     IngestServer.running = undefined;
-    clearInterval(running.sweep);
+    clearInterval(running.timer);
 
     try {
       await running.app.stop();
+      await running.sweeping;
     } finally {
       running.store.close();
     }
   }
 
+  /** Starts a run of retention unless it is off or one is still going. */
+  private static kick(opts: { running: IRunning; config: IIngestConfig }): void {
+    const { running, config } = opts;
+
+    if (config.retention.use && running.sweeping === undefined) {
+      running.sweeping = IngestServer.sweep({ running, limits: config.retention });
+    }
+  }
+
   /** A run that fails is one logged line; the next one tries again. */
-  private static sweep(opts: { store: EventStore; config: IIngestConfig }): void {
-    const { days, bytes } = opts.config.retention;
+  private static async sweep(opts: {
+    running: IRunning;
+    limits: { maxAgeDays: number; maxBytes: number };
+  }): Promise<void> {
+    const { running, limits } = opts;
+    const { maxAgeDays, maxBytes } = limits;
 
     try {
-      IngestRetention.run({
-        store: opts.store,
-        now: Date.now(),
-        maxAgeDays: days,
-        maxBytes: bytes,
-      });
+      await IngestRetention.run({ store: running.store, now: Date.now(), maxAgeDays, maxBytes });
     } catch (error) {
       logger.error(`retention failed: ${TextValue.messageOf({ error })}`);
+    } finally {
+      running.sweeping = undefined;
     }
   }
 }

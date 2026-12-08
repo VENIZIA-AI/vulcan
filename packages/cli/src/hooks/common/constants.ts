@@ -78,6 +78,7 @@ export class HookConstants {
     '.agents/local/vulz.db-wal',
     '.agents/local/vulz.db-journal',
     '.agents/local/vulz.db-shm',
+    '.agents/local/origin',
     '.agents/local/secrets',
     '.agents/local/secrets/**',
     '.agents/vulcan.local.json',

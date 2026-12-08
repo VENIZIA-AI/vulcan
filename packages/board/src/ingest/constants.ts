@@ -14,6 +14,8 @@ export class IngestConstants {
   /** How long a stop waits for the requests in flight. */
   static readonly STOP_MS = 5000;
   static readonly MAX_PORT = 65_535;
+  /** The positions retention reads before it lets other work run. */
+  static readonly RETENTION_RANGE = 5000;
   /** The database in the data folder: not the name a project's event database has. */
   static readonly FILE = 'ingest.db';
   static readonly TOKEN_BYTES = 32;

@@ -2,7 +2,7 @@
 export interface IIngestConfig {
   data: string;
   http: { port: number; base: string };
-  retention: { days: number; bytes: number };
+  retention: { use: false } | { use: true; maxAgeDays: number; maxBytes: number };
   quotaBytes: number;
 }
 

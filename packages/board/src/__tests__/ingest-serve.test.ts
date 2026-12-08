@@ -82,7 +82,7 @@ describe('the config of a server', () => {
     expect(IngestConfig.read({ file })).toEqual({
       data: join(root, 'data'),
       http: { port: 0, base: '/ingest' },
-      retention: { days: 90, bytes: 2 * 1024 * 1024 * 1024 },
+      retention: { use: true, maxAgeDays: 90, maxBytes: 2 * 1024 * 1024 * 1024 },
       quotaBytes: 256 * 1024 * 1024,
     });
   });
@@ -95,7 +95,17 @@ describe('the config of a server', () => {
     ['no port', { data: 'd', http: {} }, 'http.port'],
     ['a port too high', { data: 'd', http: { port: 70_000 } }, 'http.port'],
     ['a base that is not a path', { data: 'd', http: { port: 1, base: 'x' } }, 'http.base'],
-    ['no days of retention', { data: 'd', http: { port: 1 }, retention: { days: 0 } }, 'days'],
+    [
+      'no days of retention',
+      { data: 'd', http: { port: 1 }, retention: { use: true, maxAgeDays: 0 } },
+      'retention.maxAgeDays',
+    ],
+    ['retention with no use', { data: 'd', http: { port: 1 }, retention: {} }, 'retention.use'],
+    [
+      'limits of a retention that is off',
+      { data: 'd', http: { port: 1 }, retention: { use: false, maxAgeDays: 9 } },
+      'retention.maxAgeDays',
+    ],
     ['a quota that is text', { data: 'd', http: { port: 1 }, quotaBytes: '9' }, 'quotaBytes'],
   ])('refuses %s', (_name, config, said) => {
     const { file } = configured(config);
@@ -142,6 +152,27 @@ describe('a running server', () => {
     await IngestServer.start({ config: IngestConfig.read({ file }) });
 
     expect(store.database().query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('the retention of a running server', () => {
+  const old = JSON.stringify({
+    ...batch,
+    events: [{ seq: 1, event: { ...batch.events[0].event, type: 'commit' } }],
+  });
+
+  test.each([
+    ['keeps 365 days', { use: true, maxAgeDays: 36_500 }],
+    ['is off', { use: false }],
+  ])('that %s stores a line older than the default days', async (_name, retention) => {
+    const { root, file } = configured({ data: 'data', http: { port: 0 }, retention });
+    const store = IngestDatabase.open({ folder: join(root, 'data') });
+    const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
+    const { url } = await IngestServer.start({ config: IngestConfig.read({ file }) });
+
+    const result = await post({ url, token, body: old });
+    expect(result).toBe(200);
+    expect(store.database().query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 1 });
   });
 });
 
