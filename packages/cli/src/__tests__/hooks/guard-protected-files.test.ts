@@ -24,6 +24,7 @@ const PROTECTED = [
   '.agents/local/vulz.db-wal',
   '.agents/local/vulz.db-shm',
   '.agents/local/secrets/token',
+  '.agents/local/origin',
   '.agents/vulcan.local.json',
   'node_modules/@venizia/vulcan/base/hooks/guard-outside.ts',
   'node_modules/@venizia/vulcan/package.json',

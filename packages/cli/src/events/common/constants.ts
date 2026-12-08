@@ -108,6 +108,11 @@ export class EventStoreConstants {
 
   /** `meta` key of `<url> <project key>`: the allocating server that holds the numbers given out here. */
   static readonly REGISTERED_KEY = 'flows_registered_for';
+  /** The file beside the database that holds its origin. */
+  static readonly ORIGIN_FILE = 'origin';
+  static readonly ORIGIN = /^[0-9a-f]{16}$/;
+  /** A name the origin file is written under before it is renamed into place. */
+  static readonly ORIGIN_DRAFT = /^origin\.\d+$/;
   /** `meta` key of the lease of a register call, `<pid>.<token> <expiry in ms>`: one runs at a time. */
   static readonly REGISTERING_KEY = 'flows_registering';
   /** `meta` key of the numbers a register call under way sends: a number given out locally meanwhile removes it. */
@@ -197,6 +202,19 @@ export class EventStoreConstants {
        SELECT transport, seq, id, line, reason, ts FROM ship_dead;
      DROP TABLE ship_dead;
      ALTER TABLE ship_dead_new RENAME TO ship_dead;`,
+    // M9: what an ingest server keeps. Every database gets it: on a client the column stays null and the tables stay empty.
+    // A number belongs to the `origin` of one database copy; `ingest_moved` is the new number a copy got for one another owned.
+    `ALTER TABLE event ADD COLUMN received_ms INTEGER;
+     CREATE INDEX event_received ON event (received_ms) WHERE received_ms IS NOT NULL;
+     CREATE TABLE ingest_token (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, projects TEXT NOT NULL, origin TEXT,
+       created TEXT NOT NULL, revoked TEXT) STRICT;
+     CREATE TABLE ingest_number (project TEXT NOT NULL, num INTEGER NOT NULL CHECK (num >= 1), origin TEXT NOT NULL,
+       PRIMARY KEY (project, num)) STRICT;
+     CREATE TABLE ingest_moved (project TEXT NOT NULL, origin TEXT NOT NULL, from_num INTEGER NOT NULL,
+       to_num INTEGER NOT NULL, PRIMARY KEY (project, origin, from_num),
+       FOREIGN KEY (project, to_num) REFERENCES ingest_number (project, num)) STRICT;
+     CREATE INDEX ingest_moved_pair ON ingest_moved (project, from_num, to_num);
+     CREATE TABLE ingest_copy (project TEXT NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (project, origin)) STRICT;`,
   ];
 
   static readonly VERSION =

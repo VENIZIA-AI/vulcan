@@ -10,7 +10,7 @@ export interface IUdpData {
   sealed: Buffer;
 }
 
-/** The bytes of the udp protocol as a client writes and reads them; integers are big-endian. */
+/** The bytes of the udp protocol, as both ends write and read them; integers are big-endian. */
 export class UdpWire {
   static hello0(opts: { random: Buffer }): Buffer {
     assert(opts.random.length === UdpConstants.RANDOM_BYTES, 'the client random is 16 bytes');
@@ -39,6 +39,52 @@ export class UdpWire {
       datagram.subarray(2, echoed).equals(opts.random)
       ? datagram.subarray(echoed)
       : undefined;
+  }
+
+  /** The client random of a HELLO0, exactly as long, padded and versioned as one is. */
+  static hello0Of(opts: { datagram: Buffer }): Buffer | undefined {
+    return UdpWire.paddedOf({
+      datagram: opts.datagram,
+      type: UdpMessageTypes.HELLO0,
+      length: UdpConstants.RANDOM_BYTES,
+    });
+  }
+
+  static helloOf(opts: {
+    datagram: Buffer;
+  }): { cookie: Buffer; ephemeral: Buffer; random: Buffer } | undefined {
+    const afterCookie = UdpConstants.COOKIE_BYTES;
+    const afterKey = afterCookie + UdpConstants.PUBLIC_KEY_BYTES;
+    const body = UdpWire.paddedOf({
+      datagram: opts.datagram,
+      type: UdpMessageTypes.HELLO,
+      length: afterKey + UdpConstants.RANDOM_BYTES,
+    });
+
+    return body === undefined
+      ? undefined
+      : {
+          cookie: body.subarray(0, afterCookie),
+          ephemeral: body.subarray(afterCookie, afterKey),
+          random: body.subarray(afterKey),
+        };
+  }
+
+  static cookie(opts: { random: Buffer; cookie: Buffer }): Buffer {
+    return Buffer.concat([
+      Buffer.from([UdpMessageTypes.COOKIE, UdpConstants.VERSION]),
+      opts.random,
+      opts.cookie,
+    ]);
+  }
+
+  static reply(opts: { ephemeral: Buffer; random: Buffer; signature: Buffer }): Buffer {
+    return Buffer.concat([
+      Buffer.from([UdpMessageTypes.REPLY, UdpConstants.VERSION]),
+      opts.ephemeral,
+      opts.random,
+      opts.signature,
+    ]);
   }
 
   /** The parts of a REPLY; its signature is not checked here. */
@@ -144,6 +190,21 @@ export class UdpWire {
     Buffer.concat(opts.parts).copy(message, 2);
 
     return message;
+  }
+
+  private static paddedOf(opts: {
+    datagram: Buffer;
+    type: number;
+    length: number;
+  }): Buffer | undefined {
+    const { datagram } = opts;
+    const end = 2 + opts.length;
+
+    return datagram.length === UdpConstants.HELLO_BYTES &&
+      UdpWire.isOpening(opts) &&
+      datagram.subarray(end).every((byte) => byte === 0)
+      ? datagram.subarray(2, end)
+      : undefined;
   }
 
   private static isOpening(opts: { datagram: Buffer; type: number }): boolean {

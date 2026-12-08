@@ -151,3 +151,19 @@ export interface IEventRead {
   /** Lines that were not an event; a reader reports the count and goes on. */
   skipped: number;
 }
+
+/** A position retention keeps, with its project and the bytes of its line. */
+export interface IKeptRow {
+  seq: number;
+  project: string;
+  bytes: number;
+}
+
+/** What `RetentionKeeps` reads of a row: `said` is the JSON text of that field of the line. */
+export interface IKeepRow extends IKeptRow {
+  id: string;
+  ts: string;
+  type: string;
+  flowId: string | null;
+  said: string | null;
+}

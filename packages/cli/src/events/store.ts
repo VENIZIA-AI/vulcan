@@ -2,7 +2,7 @@ import { Database, SQLiteError } from 'bun:sqlite';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EventStoreConstants } from './common/index.ts';
-import type { IEvent, IEventRead, TAliasOutcome } from './common/index.ts';
+import type { IEvent, IEventRead, IKeepRow, TAliasOutcome } from './common/index.ts';
 import { AliasStore } from './alias-store.ts';
 import { EventLog } from './log.ts';
 import { EventStoreError } from './store-error.ts';
@@ -20,16 +20,6 @@ export interface IEventStoreOptions {
   hook?: true;
   /** Never wait for a lock another process holds: the open throws at once. */
   noWait?: true;
-}
-
-/** A row as retention sees it. */
-export interface IRetentionRow {
-  seq: number;
-  bytes: number;
-  ts: string;
-  type: string;
-  flowId: string | null;
-  state: string | null;
 }
 
 /** Where a transcript was read to, written in the same transaction as the usage events it produced. */
@@ -178,7 +168,16 @@ export class EventStore implements Disposable {
    * for a read-only open of a file that is not there.
    */
   static open(opts: IEventStoreOptions): EventStore {
-    const file = EventStore.fileOf(opts);
+    return EventStore.connect({ ...opts, file: EventStore.fileOf(opts) });
+  }
+
+  /** The database at `file`, made and migrated as `open` does: the one of an ingest server, which belongs to no project. */
+  static openFile(opts: { file: string }): EventStore {
+    return EventStore.connect(opts);
+  }
+
+  private static connect(opts: Omit<IEventStoreOptions, 'root'> & { file: string }): EventStore {
+    const { file } = opts;
 
     if (opts.readonly === true && !existsSync(file)) {
       throw EventStoreError.of({ message: `${file} does not exist` });
@@ -417,11 +416,11 @@ export class EventStore implements Disposable {
     return (pages?.used ?? 0) * (pages?.size ?? 0);
   }
 
-  /** What retention needs to choose rows: the position, the payload bytes, the time, the type, the flow and, of a `flow` row, the state it states. */
-  retentionRows(): IRetentionRow[] {
+  /** What retention needs to choose rows, by position. */
+  retentionRows(): IKeepRow[] {
     return this.db
-      .query<IRetentionRow, []>(
-        "SELECT seq, length(CAST(line AS BLOB)) AS bytes, ts, type, flow_id AS flowId, json_extract(line, '$.said.state') AS state FROM event ORDER BY seq",
+      .query<IKeepRow, []>(
+        "SELECT seq, length(CAST(line AS BLOB)) AS bytes, project, type, flow_id AS flowId, id, ts, CASE WHEN type = 'flow' THEN line -> '$.said' END AS said FROM event ORDER BY seq",
       )
       .all();
   }
