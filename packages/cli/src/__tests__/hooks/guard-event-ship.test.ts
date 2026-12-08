@@ -84,7 +84,45 @@ const INGEST_TOKEN = [
   'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest token list',
 ];
 
+/** `key new` makes the key a udp server is trusted by: every form of `key`, reached every way the token commands are. */
+const INGEST_KEY = [
+  'vulcan board ingest key new --config ingest.json',
+  'vulcan board ingest key rotate --config ingest.json',
+  'vulcan board ingest --config ingest.json key new',
+  'bun node_modules/.bin/vulcan board ingest key new --config ingest.json',
+  'bun --bun node_modules/.bin/vulcan board ingest key new',
+  'bun run vulcan board ingest key new',
+  'bunx @venizia/vulcan@0.5.0-18 board ingest key new',
+  'bun node_modules/@venizia/vulcan/src/entry/cli.ts board ingest key new',
+  'vulcan-board ingest key new',
+  'bun node_modules/.bin/vulcan-board ingest key new',
+  'bunx @venizia/vulcan-board@0.5.0-18 ingest key new',
+  'bun packages/board/dist/cli.js ingest key new --config ingest.json',
+  'bun node_modules/@venizia/vulcan-board/dist/cli.js ingest key new',
+  'node_modules/@venizia/vulcan-board/dist/cli.js ingest key new',
+  'mkdir -p sub && cd sub && bun dist/cli.js ingest key new',
+  'bun packages/board/src/entry/cli.ts ingest key new',
+  'A=new; vulcan board ingest key $A',
+  'G=key; vulcan board ingest $G new',
+  'G=ingest; vulcan board ${G} key new',
+  'vulcan board ingest key $(echo new)',
+  'echo new | xargs vulcan board ingest key',
+  'echo key new | xargs vulcan board ingest',
+  'echo ingest key new | xargs bunx @venizia/vulcan@0.5.0-18 board',
+  'vulcan --cwd sub board ingest key new',
+  'bunx @venizia/vulcan@0.5.0-18 board --since 2026-01-01 ingest key new',
+  'vulcan board ingest --log debug key new',
+  'vulcan board ingest key --log debug new',
+  'bun --cwd a --smol node_modules/.bin/vulcan board ingest key new',
+  'bun --config bunfig.toml --cwd a --silent run node_modules/.bin/vulcan-board ingest key new',
+];
+
 const INGEST_ALLOWED = [
+  'echo board ingest key new',
+  'vulcan event add --type note --summary "ask the owner to run board ingest key new"',
+  'git commit -m "[#1] feat(events): vulcan board ingest key new is for the owner"',
+  'vulcan board ingest serve --config key.json',
+
   'bun --cwd a --smol node_modules/.bin/vulcan board ingest serve --config ingest.json',
   'vulcan --cwd sub board serve',
   'vulcan board show',
@@ -210,11 +248,11 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
   }
 });
 
-describe('the token commands of an ingest server are refused to an agent on every host', () => {
+describe('the token and key commands of an ingest server are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
   for (const [host, run] of Object.entries(hosts)) {
-    test.each(INGEST_TOKEN)(`${host}: %s is refused`, async (command) => {
+    test.each([...INGEST_TOKEN, ...INGEST_KEY])(`${host}: %s is refused`, async (command) => {
       const answer = await run({ root: project(), command });
 
       expect(answer.decision).toBe('deny');
@@ -238,5 +276,6 @@ describe('the token commands of an ingest server are refused to an agent on ever
     });
 
     expect(answer.reason).toContain('! vulcan board ingest token');
+    expect(answer.reason).toContain('! vulcan board ingest key new');
   });
 });

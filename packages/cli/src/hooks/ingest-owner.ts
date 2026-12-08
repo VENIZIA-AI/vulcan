@@ -1,12 +1,13 @@
 import { ShellPrograms } from './shell-programs.ts';
 
 /**
- * `vulcan board ingest token add|list|revoke` say who may send to an ingest server, so only the owner runs them. The same
- * words reach the board package's own program, by its name or by its entry file.
+ * `vulcan board ingest token add|list|revoke` say who may send to an ingest server, and `ingest key` makes the key its udp
+ * clients trust, so only the owner runs them. The same words reach the board package's own program, by its name or by its
+ * entry file.
  */
 export class IngestOwnerCommands {
   static readonly MESSAGE =
-    'vulcan board ingest token add, list and revoke say who may send to an ingest server: the owner runs it (! vulcan board ingest token ...)';
+    'vulcan board ingest token and key say who may send to an ingest server and what its clients trust: the owner runs them (! vulcan board ingest token ..., ! vulcan board ingest key new)';
 
   private static readonly ACTIONS: ReadonlySet<string> = new Set(['add', 'list', 'revoke']);
 
@@ -41,18 +42,19 @@ export class IngestOwnerCommands {
       return isFed && words.at(-1) === 'board';
     }
 
-    const type = IngestOwnerCommands.after({ words: group, word: 'token' });
+    const token = IngestOwnerCommands.after({ words: group, word: 'token' });
+    const key = IngestOwnerCommands.after({ words: group, word: 'key' });
 
-    if (type === undefined) {
+    if (token === undefined && key === undefined) {
       return isFed && group.length === 0;
     }
 
-    return type.length === 0
-      ? isFed
-      : type.some(
-          (word) =>
-            IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
-        );
+    const isToken = token?.some(
+      (word) => IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
+    );
+
+    // Whatever follows `key` is the owner's.
+    return isToken === true || (key?.length ?? 0) > 0 || (isFed && (token ?? key)?.length === 0);
   }
 
   /** The words after `word`, or after the first one the shell makes, which may be it; `undefined` when neither is there. */
