@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { IngestDatabase } from './database.ts';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
 import type { IIngestRegistered } from './types.ts';
@@ -70,21 +71,15 @@ export class IngestNumbers {
           IngestNumbers.nextOf({ db, project }) - 1,
         );
         const answer: IIngestRegistered = { taken: [], aliased: [] };
-        const movedTo = db.query<{ to: number }, [string, string, number]>(
-          'SELECT to_num AS "to" FROM ingest_moved WHERE project = ? AND origin = ? AND from_num = ?',
-        );
-        const ownerOf = db.query<{ origin: string }, [string, number]>(
-          'SELECT origin FROM ingest_number WHERE project = ? AND num = ?',
-        );
         const move = db.query(
           'INSERT INTO ingest_moved (project, origin, from_num, to_num) VALUES (?, ?, ?, ?) ON CONFLICT (project, origin, from_num) DO UPDATE SET to_num = excluded.to_num',
         );
 
         for (const number of numbers) {
-          let to = movedTo.get(project, origin, number)?.to;
+          let to = IngestNumbers.movedTo({ db, project, origin, number });
 
           if (to === undefined) {
-            const owner = ownerOf.get(project, number)?.origin;
+            const owner = IngestNumbers.ownerOf({ db, project, number });
 
             if (owner === undefined || owner === origin) {
               if (owner === undefined) {
@@ -120,6 +115,38 @@ export class IngestNumbers {
     });
   }
 
+  /** The number this copy was moved to from `number`; `undefined` when it was not moved. */
+  static movedTo(opts: {
+    db: Database;
+    project: string;
+    origin: string;
+    number: number;
+  }): number | undefined {
+    return opts.db
+      .query<{ to: number }, [string, string, number]>(
+        'SELECT to_num AS "to" FROM ingest_moved WHERE project = ? AND origin = ? AND from_num = ?',
+      )
+      .get(opts.project, opts.origin, opts.number)?.to;
+  }
+
+  /** Whether any copy of the project was moved from `from` to `to`. */
+  static isMovedPair(opts: { db: Database; project: string; from: number; to: number }): boolean {
+    return (
+      opts.db
+        .query('SELECT 1 FROM ingest_moved WHERE project = ? AND from_num = ? AND to_num = ?')
+        .get(opts.project, opts.from, opts.to) !== null
+    );
+  }
+
+  /** The origin that owns `number`; `undefined` while it is free. */
+  static ownerOf(opts: { db: Database; project: string; number: number }): string | undefined {
+    return opts.db
+      .query<{ origin: string }, [string, number]>(
+        'SELECT origin FROM ingest_number WHERE project = ? AND num = ?',
+      )
+      .get(opts.project, opts.number)?.origin;
+  }
+
   /**
    * A line that names `number` is stored: the server gives out none below it again, and a free one becomes this copy's when
    * `isClaim`. Inside the transaction of the caller.
@@ -131,19 +158,13 @@ export class IngestNumbers {
     number: number;
     isClaim: boolean;
   }): void {
-    const { db, project, number } = opts;
+    IngestNumbers.makeProject(opts);
 
-    IngestNumbers.makeProject({ db, project });
-
-    const isFree =
-      db.query('SELECT 1 FROM ingest_number WHERE project = ? AND num = ?').get(project, number) ===
-      null;
-
-    if (opts.isClaim && isFree) {
+    if (opts.isClaim && IngestNumbers.ownerOf(opts) === undefined) {
       IngestNumbers.own(opts);
     }
 
-    IngestNumbers.raise({ db, project, above: number });
+    IngestNumbers.raise({ db: opts.db, project: opts.project, above: opts.number });
   }
 
   /** Whether this copy has registered its numbers of `project`. */
@@ -155,10 +176,7 @@ export class IngestNumbers {
     );
   }
 
-  /**
-   * One immediate transaction at `synchronous = FULL`: a power loss must not give a number out twice. The project row is made on
-   * first use.
-   */
+  /** A flow call, on disk before it is answered: a number is never given out twice. The project row is made on first use. */
   private static durably<TResult>(opts: {
     db: Database;
     project: string;
@@ -166,19 +184,14 @@ export class IngestNumbers {
   }): TResult {
     const { db, project } = opts;
 
-    db.run('PRAGMA synchronous = FULL');
+    return IngestDatabase.durably({
+      db,
+      run: () => {
+        IngestNumbers.makeProject({ db, project });
 
-    try {
-      return db
-        .transaction(() => {
-          IngestNumbers.makeProject({ db, project });
-
-          return opts.run();
-        })
-        .immediate();
-    } finally {
-      db.run('PRAGMA synchronous = NORMAL');
-    }
+        return opts.run();
+      },
+    });
   }
 
   private static makeProject(opts: { db: Database; project: string }): void {

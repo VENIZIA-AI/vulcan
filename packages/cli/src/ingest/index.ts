@@ -1,6 +1,12 @@
 // `@venizia/vulcan/ingest`: the server half of the transports, with no socket. A listener gives it datagrams, a clock and a
 // store; the database a server keeps is an `EventStore` at a path of its own (`openFile`), never a project's.
 export { EventStore } from '../events/store.ts';
+export { AliasChecks } from '../events/alias-checks.ts';
+export { EventTypes } from '../events/common/index.ts';
+export type { IEvent } from '../events/common/index.ts';
+export { FlowAliases } from '../events/flow-aliases.ts';
+export { EventLog } from '../events/log.ts';
+export { ShipRejectReasons } from '../transports/constants.ts';
 export { ProjectKey } from '../events/project-key.ts';
 export * from './constants.ts';
 export type * from './types.ts';

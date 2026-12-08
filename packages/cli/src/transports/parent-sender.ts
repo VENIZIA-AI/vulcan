@@ -2,14 +2,13 @@ import { Database } from 'bun:sqlite';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, sep } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
-import { AliasStore } from '../events/alias-store.ts';
-import { EventConstants, EventStoreConstants, EventTypes } from '../events/common/index.ts';
-import { FlowAliases } from '../events/flow-aliases.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
+import { AliasChecks } from '../events/alias-checks.ts';
 import { EventLog } from '../events/log.ts';
 import { EventStore } from '../events/store.ts';
-import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
+import { ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
 import { ShipperSpawner } from './spawner.ts';
-import type { IShipDead, IShipRow, IShipSender, TShipDeadReason, TShipOutcome } from './types.ts';
+import type { IShipDead, IShipRow, IShipSender, TShipOutcome } from './types.ts';
 
 /** Sends a batch into another project's `vulz.db`: one transaction on that file, which is never created or migrated here. */
 export class ParentSender implements IShipSender {
@@ -172,7 +171,9 @@ export class ParentSender implements IShipSender {
         let inserted = 0;
 
         for (const row of opts.rows) {
-          const reason = ParentSender.refusalOf({ parent, line: row.line });
+          const event = EventLog.parse({ line: row.line });
+          const reason =
+            event === undefined ? undefined : AliasChecks.refusalOf({ db: parent, event });
 
           if (reason === undefined) {
             inserted += insert.run(row.line).changes;
@@ -184,36 +185,6 @@ export class ParentSender implements IShipSender {
         return { inserted, dead };
       })
       .immediate();
-  }
-
-  /**
-   * Why a relayed alias line is not taken: it would make the ids go round, or it renumbers a numbered flow of a project the
-   * parent numbers itself. A temporary id is the child's alone, so its alias is taken.
-   */
-  private static refusalOf(opts: { parent: Database; line: string }): TShipDeadReason | undefined {
-    const event = EventLog.parse({ line: opts.line });
-
-    if (event?.type !== EventTypes.ALIAS) {
-      return undefined;
-    }
-
-    const { flowId, ref, project } = event;
-
-    if (flowId === undefined || ref === undefined || project === undefined) {
-      return ShipDeadReasons.BAD_EVENT;
-    }
-
-    const isOwn = opts.parent.query('SELECT 1 FROM project WHERE key = ?').get(project) !== null;
-
-    if (isOwn && EventConstants.FLOW_NUMBERED.test(flowId)) {
-      return ShipDeadReasons.SCOPE;
-    }
-
-    const known = AliasStore.lines({ db: opts.parent, project });
-
-    return FlowAliases.closesCycle({ events: known, from: flowId, to: ref })
-      ? ShipDeadReasons.BAD_EVENT
-      : undefined;
   }
 
   /**
