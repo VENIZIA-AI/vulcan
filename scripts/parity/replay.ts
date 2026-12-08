@@ -490,11 +490,15 @@ export class ParityReplay {
     const { project } = opts;
     const results: IParityResult[] = [];
 
-    ParityScratch.cli({
-      project,
-      args: ['flow', 'add', '--title', 'Parity check', '--step', 'replay'],
-    });
-    ParityScratch.cli({ project, args: ['flow', 'set', project.flow, 'doing'] });
+    for (const args of [
+      ['flow', 'add', '--title', 'Parity check', '--step', 'replay'],
+      ['flow', 'set', project.flow, 'doing'],
+    ]) {
+      ParityScratch.must({
+        step: `vulcan ${args.join(' ')}`,
+        result: ParityScratch.cli({ project, args }),
+      });
+    }
 
     const agents = [
       ClaudeReplay.of({ project }),

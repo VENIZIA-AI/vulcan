@@ -74,35 +74,54 @@ export class ParityScratch {
       remote: join(folder, 'remote.git'),
     };
 
-    ParityScratch.run({ project, cmd: ['git', 'init', '-q', '-b', ParityScratch.BRANCH] });
-    ParityScratch.run({
-      project,
-      cmd: ['git', 'init', '-q', '--bare', '-b', 'main', project.remote],
+    const git = (...args: string[]): void => {
+      ParityScratch.must({
+        step: `git ${args.join(' ')}`,
+        result: ParityScratch.run({ project, cmd: ['git', ...args] }),
+      });
+    };
+
+    git('init', '-q', '-b', ParityScratch.BRANCH);
+    git('init', '-q', '--bare', '-b', 'main', project.remote);
+    git('remote', 'add', 'origin', project.remote);
+    git('add', '-A');
+
+    const sync = ['project', 'sync', '--agents', 'claude,omp,antigravity'];
+
+    ParityScratch.must({
+      step: `vulcan ${sync.join(' ')}`,
+      result: ParityScratch.cli({ project, args: sync }),
     });
-    ParityScratch.run({ project, cmd: ['git', 'remote', 'add', 'origin', project.remote] });
-    ParityScratch.run({ project, cmd: ['git', 'add', '-A'] });
-    ParityScratch.cli({
-      project,
-      args: ['project', 'sync', '--agents', 'claude,omp,antigravity'],
-    });
-    ParityScratch.run({ project, cmd: ['git', 'add', '-A'] });
-    ParityScratch.run({
-      project,
-      cmd: [
-        'git',
-        '-c',
-        'user.name=parity',
-        '-c',
-        'user.email=parity@parity.invalid',
-        'commit',
-        '-q',
-        '-m',
-        'scratch',
-      ],
-    });
-    ParityScratch.run({ project, cmd: ['git', 'push', '-q', 'origin', 'HEAD:main'] });
+    git('add', '-A');
+    git(
+      '-c',
+      'user.name=parity',
+      '-c',
+      'user.email=parity@parity.invalid',
+      'commit',
+      '-q',
+      '-m',
+      'scratch',
+    );
+    git('push', '-q', 'origin', 'HEAD:main');
 
     return project;
+  }
+
+  /** A setup step that fails ends the check with what it printed: the rows after it would only read the damage. */
+  static must(opts: {
+    step: string;
+    result: { code: number; stdout: string; stderr: string };
+  }): void {
+    const { code, stdout, stderr } = opts.result;
+
+    if (code === 0) {
+      return;
+    }
+
+    throw new TypeError(
+      `parity setup: ${opts.step} failed with exit ${code}\n${stderr}${stdout}\nAfter a pull, run bun install && make okf atlas and let it finish first.`,
+    );
   }
 
   /** The environment of every process the check starts: the person's own, minus what the check sets, with a private home. */

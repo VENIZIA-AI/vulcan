@@ -48,13 +48,15 @@ const main = async (): Promise<number> => {
       return gate.exitCode;
     }
 
-    ParityGate.writeStamp({ stamp: STAMP, now: Date.now() });
-
     const project = ParityScratch.create({
       repo: REPO,
       date: new Date().toISOString().slice(0, 10),
     });
     const replay = await ParityReplay.run({ project });
+
+    // Stamped here: a run that dies in the setup or the replay called no model.
+    ParityGate.writeStamp({ stamp: STAMP, now: Date.now() });
+
     const live = LiveRunner.run({ project });
     const results = LiveRunner.merge({ replay, live: live.results });
     const table = ParityTable.render({ results });
