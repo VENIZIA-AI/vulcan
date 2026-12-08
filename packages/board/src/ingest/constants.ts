@@ -1,3 +1,5 @@
+import { ConstClass, type TConstValue } from '@venizia/ignis-helpers/common';
+
 /** The bounds and names of an ingest server. */
 export class IngestConstants {
   /** The protocol version a server speaks. */
@@ -16,9 +18,14 @@ export class IngestConstants {
   static readonly MAX_READING_PER_TOKEN = 8;
   /** A body that has not arrived by then is given up. */
   static readonly BODY_MS = 15_000;
+  /** The seconds a connection may send nothing before it is closed. */
+  static readonly IDLE_S = 10;
+  /** A stop that has not finished by then ends the process: above `STOP_MS`, which cuts the requests still open. */
+  static readonly FORCED_EXIT_MS = 10_000;
   /** How long a stop waits for the requests in flight. */
   static readonly STOP_MS = 5000;
   static readonly MAX_PORT = 65_535;
+  static readonly MAX_CONFIG_BYTES = 65_536;
   /** The positions retention reads before it lets other work run. */
   static readonly RETENTION_RANGE = 5000;
   /** The database in the data folder: not the name a project's event database has. */
@@ -51,3 +58,12 @@ export class IngestStatuses {
   /** The token sent its share of the day. */
   static readonly SLOW_DOWN = 429;
 }
+
+/** The three calls a server answers. */
+export class IngestRoutes extends ConstClass {
+  static readonly EVENTS = 'events';
+  static readonly ALLOCATE = 'allocate';
+  static readonly REGISTER = 'register';
+}
+
+export type TIngestRoute = TConstValue<typeof IngestRoutes>;

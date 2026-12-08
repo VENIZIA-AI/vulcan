@@ -9,6 +9,7 @@ import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestHttp } from '../ingest/http.ts';
+import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
@@ -33,9 +34,12 @@ const line = (seq: number, over: Record<string, unknown> = {}) => ({
   }),
 });
 
+/** The route the controller would send a path to. */
+const routeOf = (path: string) =>
+  path.endsWith('/flow/register') ? 'register' : path.endsWith('/flow') ? 'allocate' : 'events';
+
 const server = (
   opts: {
-    base?: string;
     quotaBytes?: number;
     limits?: { reading?: number; perToken?: number; bodyMs?: number };
   } = {},
@@ -46,7 +50,6 @@ const server = (
   const http = new IngestHttp({
     db,
     batches,
-    base: opts.base ?? '/ingest',
     now: () => NOW,
     limits: opts.limits,
   });
@@ -56,6 +59,7 @@ const server = (
   const post = async (call: { path?: string; body: unknown; bearer?: string | null }) => {
     const bearer = call.bearer === undefined ? token : call.bearer;
     const response = await http.answer({
+      route: routeOf(call.path ?? '/ingest'),
       request: new Request(`http://127.0.0.1:1${call.path ?? '/ingest'}`, {
         method: 'POST',
         headers: bearer === null ? {} : { authorization: `Bearer ${bearer}` },
@@ -75,7 +79,11 @@ const server = (
       token,
       timeoutMs: 1000,
       tls: {},
-      fetcher: (target, init) => http.answer({ request: new Request(target, init) }),
+      fetcher: (target, init) => {
+        const request = new Request(target, init);
+
+        return http.answer({ request, route: routeOf(new URL(request.url).pathname) });
+      },
     });
 
   const batch = (over: Record<string, unknown> = {}) => {
@@ -89,6 +97,7 @@ const server = (
     const body = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
     const stream = new ReadableStream<Uint8Array>({ start: (control) => body.resolve(control) });
     const answered = http.answer({
+      route: 'events',
       request: new Request(URL_BASE, {
         method: 'POST',
         headers: { authorization: `Bearer ${call.bearer ?? token}`, ...call.headers },
@@ -102,6 +111,7 @@ const server = (
   /** The status of a batch sent with the scheme written as `scheme`. */
   const sent = async (scheme: string) => {
     const response = await http.answer({
+      route: 'events',
       request: new Request(URL_BASE, {
         method: 'POST',
         headers: { authorization: `${scheme} ${token}` },
@@ -112,7 +122,7 @@ const server = (
     return response.status;
   };
 
-  return { db, id, post, sender, batch, slow, sent };
+  return { db, id, http, post, sender, batch, slow, sent };
 };
 
 describe('a batch over http', () => {
@@ -124,20 +134,6 @@ describe('a batch over http', () => {
     expect(outcome).toMatchObject({ status: 'sent', ackedSeq: 2 });
     expect('dead' in outcome ? outcome.dead.map((one) => one.reason) : []).toEqual(['scope']);
     expect(db.query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 1 });
-  });
-
-  test('reaches a server at the root as at a path, with or without a slash', async () => {
-    const atRoot = server({ base: '/' });
-    const atPath = server();
-
-    const result = await atRoot.sender(A, 'http://127.0.0.1:1/').send({ rows: [line(1)] });
-    expect(result).toMatchObject({ status: 'sent' });
-    const result2 = await atPath.sender(A, `${URL_BASE}/`).send({ rows: [line(1)] });
-    expect(result2).toMatchObject({
-      status: 'sent',
-    });
-    const result3 = await atPath.post({ path: '/other', body: atPath.batch() });
-    expect(result3.status).toBe(404);
   });
 
   test('is judged in order: the token, the size, the JSON, the version, the shape', async () => {
@@ -281,6 +277,60 @@ describe('what a token may take of a server', () => {
       body: { v: 1, project: 'ACME', origin: A, key: TEMP },
     });
     expect(numbered.status).toBe(429);
+  });
+
+  test('is 503 once the server closes, also for a body still arriving', async () => {
+    const { http, post, batch, slow, db } = server();
+    const held = slow();
+    const control = await held.body;
+
+    http.close();
+    control.enqueue(new TextEncoder().encode(JSON.stringify(batch())));
+    control.close();
+
+    const answer = await held.answered;
+    expect(answer.status).toBe(503);
+
+    const next = await post({ body: batch() });
+    expect(next.status).toBe(503);
+    expect(db.query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 0 });
+  });
+
+  test('answers 409 for a number the copy was moved from, and refuses one of another copy', async () => {
+    const { db, post, batch, sender } = server();
+    const call = { v: 1, project: 'ACME', numbers: [1] };
+
+    IngestNumbers.register({ db, project: 'ACME', origin: B, numbers: [1] });
+
+    const unregistered = await sender(A).send({ rows: [line(1, { flowId: 'VULZ-ACME-1' })] });
+    expect('dead' in unregistered ? unregistered.dead.map((one) => one.reason) : []).toEqual([
+      'scope',
+    ]);
+
+    const moved = await post({ path: '/ingest/flow/register', body: { ...call, origin: A } });
+    expect(moved.status).toBe(200);
+
+    const event: unknown = JSON.parse(line(2, { flowId: 'VULZ-ACME-1' }).line);
+    const stale = await post({ body: batch({ events: [{ seq: 2, event }] }) });
+    expect(stale.status).toBe(409);
+  });
+
+  test('is 401 before any of a body arrives', async () => {
+    const { slow } = server();
+
+    const { answered } = slow({ bearer: 'not-a-token' });
+
+    const answer = await answered;
+    expect(answer.status).toBe(401);
+  });
+
+  test('says nothing of what failed inside', async () => {
+    const { post, batch, db } = server();
+
+    db.run('DROP TABLE event');
+
+    const answer = await post({ body: batch() });
+    expect([answer.status, answer.body]).toEqual([500, { v: 1, status: 500 }]);
   });
 
   test('is 413 for a body that says it is too long, before any of it arrives', async () => {

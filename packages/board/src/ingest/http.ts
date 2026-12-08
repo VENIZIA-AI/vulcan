@@ -2,9 +2,10 @@ import type { Database } from 'bun:sqlite';
 import { LoggerFactory } from '@venizia/ignis-helpers';
 import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
-import { AllocatorConstants, ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
+import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
 import type { IngestBatches } from './batches.ts';
-import { IngestConstants, IngestStatuses } from './constants.ts';
+import { IngestConstants, IngestRoutes, IngestStatuses } from './constants.ts';
+import type { TIngestRoute } from './constants.ts';
 import { IngestNumbers } from './numbers.ts';
 import { IngestTokens } from './tokens.ts';
 import type { IIngestEntry, IIngestGrant } from './types.ts';
@@ -16,42 +17,29 @@ const logger = LoggerFactory.getLogger(['ingest']);
  * client's shipper counts on: the token, the size, the JSON, the version, the shape.
  */
 export class IngestHttp {
-  /** The paths of the three routes. */
-  private readonly events: string;
-  private readonly allocate: string;
-  private readonly register: string;
   /** The bodies being read, in all and of each token. */
   private reading = 0;
   private readonly readingOf = new Map<string, number>();
+  private isClosed = false;
 
   constructor(
     private readonly opts: {
       db: Database;
       batches: IngestBatches;
-      /** The base path of the server: the `url` of a client ends with it. */
-      base: string;
       now?: () => number;
       /** The bounds on reading bodies; default those of `IngestConstants`. */
       limits?: { reading?: number; perToken?: number; bodyMs?: number };
     },
-  ) {
-    const base = opts.base.replace(/\/+$/, '');
+  ) {}
 
-    this.events = base;
-    this.allocate = `${base}${AllocatorConstants.FLOW_PATH}`;
-    this.register = `${base}${AllocatorConstants.REGISTER_PATH}`;
+  /** From here on nothing touches the database, which is about to close: a request still being read answers 503. */
+  close(): void {
+    this.isClosed = true;
   }
 
-  async answer(opts: { request: Request }): Promise<Response> {
-    const { request } = opts;
-    const path = new URL(request.url).pathname.replace(/\/+$/, '');
-
-    if (request.method !== 'POST' || ![this.events, this.allocate, this.register].includes(path)) {
-      return IngestHttp.said({ status: IngestStatuses.NOT_FOUND });
-    }
-
+  async answer(opts: { request: Request; route: TIngestRoute }): Promise<Response> {
     try {
-      const answer = await this.judge({ request, path });
+      const answer = await this.judge(opts);
 
       return answer;
     } catch (error) {
@@ -67,8 +55,33 @@ export class IngestHttp {
     }
   }
 
-  private async judge(opts: { request: Request; path: string }): Promise<Response> {
-    const { request, path } = opts;
+  /** An answer of the contract: the version, the status and what `body` adds. */
+  static said(opts: {
+    status: number;
+    body?: Record<string, unknown>;
+    retryMs?: number;
+  }): Response {
+    const { status, retryMs } = opts;
+
+    return Response.json(
+      { v: IngestConstants.VERSION, status, ...opts.body },
+      {
+        status,
+        headers:
+          retryMs === undefined
+            ? {}
+            : { 'retry-after': String(Math.max(1, Math.ceil(retryMs / 1000))) },
+      },
+    );
+  }
+
+  private async judge(opts: { request: Request; route: TIngestRoute }): Promise<Response> {
+    const { request, route } = opts;
+
+    if (this.isClosed) {
+      return IngestHttp.said({ status: IngestStatuses.BUSY });
+    }
+
     const token = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const grant = token === undefined ? undefined : IngestTokens.find({ db: this.opts.db, token });
 
@@ -81,6 +94,11 @@ export class IngestHttp {
     }
 
     const read = await this.bodyOf({ request, id: grant.id });
+
+    // Closed while the body arrived.
+    if (this.isClosed) {
+      return IngestHttp.said({ status: IngestStatuses.BUSY });
+    }
 
     if (read.text === undefined) {
       return IngestHttp.said({ status: read.status });
@@ -107,14 +125,14 @@ export class IngestHttp {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
     }
 
-    return path === this.events
+    return route === IngestRoutes.EVENTS
       ? this.batch({ grant, origin, body })
       : this.flow({
           grant,
           origin,
           body,
           bytes: Buffer.byteLength(text),
-          isRegister: path === this.register,
+          isRegister: route === IngestRoutes.REGISTER,
         });
   }
 
@@ -325,24 +343,5 @@ export class IngestHttp {
     return isLate
       ? { status: IngestStatuses.BUSY }
       : { text: Buffer.concat(chunks).toString('utf8'), status: IngestStatuses.OK };
-  }
-
-  private static said(opts: {
-    status: number;
-    body?: Record<string, unknown>;
-    retryMs?: number;
-  }): Response {
-    const { status, retryMs } = opts;
-
-    return Response.json(
-      { v: IngestConstants.VERSION, status, ...opts.body },
-      {
-        status,
-        headers:
-          retryMs === undefined
-            ? {}
-            : { 'retry-after': String(Math.max(1, Math.ceil(retryMs / 1000))) },
-      },
-    );
   }
 }

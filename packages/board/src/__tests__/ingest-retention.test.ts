@@ -225,6 +225,16 @@ describe('what a server removes by age', () => {
     expect(ids()).toEqual([dropped]);
   });
 
+  test('is nothing when the run is told to end before its plan is whole', async () => {
+    const { store, put, ids } = server();
+    const old = put({}, 91);
+
+    const removed = await IngestRetention.run({ store, now: NOW, signal: AbortSignal.abort() });
+
+    expect(removed.rows).toBe(0);
+    expect(ids()).toEqual([old]);
+  });
+
   test('is every old line of a run longer than one delete', async () => {
     const { store, put, ids } = server();
 

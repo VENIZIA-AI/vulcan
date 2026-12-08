@@ -49,6 +49,8 @@ export class IngestRetention {
     now: number;
     maxAgeDays?: number;
     maxBytes?: number;
+    /** Ends the run at the next range: what was removed stays removed, and no row that must stay has gone. */
+    signal?: AbortSignal;
   }): Promise<{ rows: number; bytes: number }> {
     const { store, now } = opts;
     const maxAgeDays = opts.maxAgeDays ?? IngestConstants.RETENTION_DAYS;
@@ -61,18 +63,24 @@ export class IngestRetention {
     }
 
     const taken: ITaken = { store, pending: [], pendingBytes: 0, rows: 0, bytes: 0 };
-    const plan = await IngestRetention.plan({ db: store.database() });
+    const { signal } = opts;
+    const plan = await IngestRetention.plan({ db: store.database(), signal });
     const cutoff = now - maxAgeDays * EventConstants.DAY_MS;
 
-    await IngestRetention.byAge({ taken, plan, cutoff });
+    // A plan cut short does not know every row that must stay, so nothing is removed by it.
+    if (signal?.aborted === true) {
+      return { rows: 0, bytes: 0 };
+    }
+
+    await IngestRetention.byAge({ taken, plan, cutoff, signal });
 
     const loose = [...plan.removable.values()].reduce((sum, bytes) => sum + bytes, 0);
 
     if (loose > maxBytes) {
-      await IngestRetention.bySize({ taken, plan, bytes: loose - maxBytes });
+      await IngestRetention.bySize({ taken, plan, bytes: loose - maxBytes, signal });
     }
 
-    if (taken.rows > 0) {
+    if (taken.rows > 0 && !signal?.aborted) {
       store.shrink();
     }
 
@@ -89,7 +97,7 @@ export class IngestRetention {
   }
 
   /** One pass over the rows, a range at a time; it holds one entry per flow and alias, never the rows. */
-  private static async plan(opts: { db: Database }): Promise<IPlan> {
+  private static async plan(opts: { db: Database; signal?: AbortSignal }): Promise<IPlan> {
     const { db } = opts;
     const last = db.query<{ last: number | null }, []>('SELECT max(seq) AS last FROM event').get();
     const range = db.query<IKeepRow, [number, number]>(
@@ -104,6 +112,10 @@ export class IngestRetention {
     };
 
     for (let low = 0; low < plan.last; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        break;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {
@@ -124,7 +136,12 @@ export class IngestRetention {
     return plan;
   }
 
-  private static async byAge(opts: { taken: ITaken; plan: IPlan; cutoff: number }): Promise<void> {
+  private static async byAge(opts: {
+    taken: ITaken;
+    plan: IPlan;
+    cutoff: number;
+    signal?: AbortSignal;
+  }): Promise<void> {
     const { taken, plan, cutoff } = opts;
     const range = taken.store
       .database()
@@ -133,6 +150,10 @@ export class IngestRetention {
       );
 
     for (let low = 0; low < plan.last; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        return;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {
@@ -150,7 +171,12 @@ export class IngestRetention {
    * One pass over the positions that takes, of each project above a common level, its oldest rows down to that level: the same
    * rows as taking the oldest of the largest project one at a time, until `bytes` of lines are gone.
    */
-  private static async bySize(opts: { taken: ITaken; plan: IPlan; bytes: number }): Promise<void> {
+  private static async bySize(opts: {
+    taken: ITaken;
+    plan: IPlan;
+    bytes: number;
+    signal?: AbortSignal;
+  }): Promise<void> {
     const { taken, plan } = opts;
     const db = taken.store.database();
     const quotas = IngestRetention.quotasOf({ plan, bytes: opts.bytes });
@@ -159,6 +185,10 @@ export class IngestRetention {
     );
 
     for (let low = 0; low < plan.last && quotas.size > 0; low += IngestConstants.RETENTION_RANGE) {
+      if (opts.signal?.aborted === true) {
+        return;
+      }
+
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
       for (const row of range.all(low, high)) {

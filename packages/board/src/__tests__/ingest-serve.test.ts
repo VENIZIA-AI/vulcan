@@ -1,5 +1,5 @@
-import { afterAll, afterEach, describe, expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { chmodSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createProject,
@@ -7,6 +7,8 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
+import { IngestRetention } from '../ingest/retention.ts';
+import { IngestSweeper } from '../ingest/sweeper.ts';
 import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
@@ -21,7 +23,9 @@ const configured = (config: unknown = { data: 'data', http: { port: 0, base: '/i
   const root = createProject({ files: {} });
   const file = join(root, 'ingest.json');
 
-  writeFileSync(file, typeof config === 'string' ? config : JSON.stringify(config));
+  writeFileSync(file, typeof config === 'string' ? config : JSON.stringify(config), {
+    mode: 0o600,
+  });
 
   return { root, file };
 };
@@ -56,6 +60,51 @@ const post = async (opts: { url: string; token?: string; body: string }): Promis
   await response.arrayBuffer();
 
   return response.status;
+};
+
+/** Starts the server and gives its address; a test that expects a stop calls `IngestServer.start` itself. */
+const listening = async (opts: Parameters<typeof IngestServer.start>[0]): Promise<string> => {
+  const started = await IngestServer.start(opts);
+
+  expect(started).toBeDefined();
+
+  return started?.url ?? '';
+};
+
+/** The status line a server answers a JSON request with, of which only the head is ever sent. */
+const headOnly = async (opts: { url: string; path: string }): Promise<string> => {
+  const { hostname, port, pathname } = new URL(opts.url);
+  const path = `${pathname.replace(/\/$/, '')}${opts.path}`;
+  const answered = Promise.withResolvers<string>();
+  const timer = setTimeout(() => answered.resolve('no answer'), 2000);
+  const socket = await Bun.connect({
+    hostname,
+    port: Number(port),
+    socket: {
+      data: (_socket, data) => answered.resolve(data.toString().split('\r\n')[0]),
+    },
+  });
+
+  socket.write(
+    `POST ${path} HTTP/1.1\r\nhost: ${hostname}\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n`,
+  );
+
+  const line = await answered.promise;
+
+  clearTimeout(timer);
+  socket.end();
+
+  return line;
+};
+
+/** A port no one listens on now. */
+const freePort = async (): Promise<number> => {
+  const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
+  const { port = 0 } = probe;
+
+  await probe.stop(true);
+
+  return port;
 };
 
 /** Runs `vulcan-board ingest ...` and waits for it. */
@@ -95,6 +144,9 @@ describe('the config of a server', () => {
     ['no port', { data: 'd', http: {} }, 'http.port'],
     ['a port too high', { data: 'd', http: { port: 70_000 } }, 'http.port'],
     ['a base that is not a path', { data: 'd', http: { port: 1, base: 'x' } }, 'http.base'],
+    ['a base with a . segment', { data: 'd', http: { port: 1, base: '/./in' } }, 'http.base'],
+    ['a base with a .. segment', { data: 'd', http: { port: 1, base: '/a/../in' } }, 'http.base'],
+    ['a base with an empty segment', { data: 'd', http: { port: 1, base: '//in' } }, 'http.base'],
     [
       'no days of retention',
       { data: 'd', http: { port: 1 }, retention: { use: true, maxAgeDays: 0 } },
@@ -114,13 +166,120 @@ describe('the config of a server', () => {
   });
 });
 
+describe('the config file', () => {
+  test('is refused when others can write it, when it is a link, and when it is no plain file', () => {
+    const { root, file } = configured();
+    const link = join(root, 'link.json');
+
+    symlinkSync(file, link);
+    expect(() => IngestConfig.read({ file: link })).toThrow('plain file');
+    expect(() => IngestConfig.read({ file: root })).toThrow('plain file');
+
+    chmodSync(file, 0o620);
+    expect(() => IngestConfig.read({ file })).toThrow('written by others');
+  });
+});
+
+describe('the data folder of a server', () => {
+  test('is refused in a git work tree that does not ignore it', () => {
+    const root = createProject({ files: {} });
+
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
+    expect(() => IngestDatabase.open({ folder: join(root, 'data') })).toThrow('work tree');
+
+    writeFileSync(join(root, '.gitignore'), 'data/\n');
+    IngestDatabase.open({ folder: join(root, 'data') }).close();
+  });
+});
+
+describe('the first retention run', () => {
+  test('is over before the port opens', async () => {
+    const port = await freePort();
+    const { file } = configured({ data: 'data', http: { port } });
+    const held = Promise.withResolvers<{ rows: number; bytes: number }>();
+    const run = spyOn(IngestRetention, 'run').mockImplementation(() => held.promise);
+    const starting = IngestServer.start({ config: IngestConfig.read({ file }) });
+
+    await Bun.sleep(200);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).rejects.toThrow();
+
+    held.resolve({ rows: 0, bytes: 0 });
+    await starting;
+
+    const status = await post({ url: `http://127.0.0.1:${port}/`, body: '{}' });
+    expect(status).toBe(401);
+    run.mockRestore();
+  });
+
+  test('is told to end by a stop, and the server then never listens', async () => {
+    const port = await freePort();
+    const { file } = configured({ data: 'data', http: { port } });
+    const run = spyOn(IngestRetention, 'run').mockImplementation(async ({ signal }) => {
+      while (signal?.aborted === false) {
+        await Bun.sleep(5);
+      }
+
+      return { rows: 0, bytes: 0 };
+    });
+    const starting = IngestServer.start({ config: IngestConfig.read({ file }) });
+
+    await Bun.sleep(100);
+    await IngestServer.stop();
+
+    const started = await starting;
+    expect(started).toBeUndefined();
+    expect(fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).rejects.toThrow();
+    run.mockRestore();
+  });
+});
+
+describe('the runs of a sweeper', () => {
+  test('come every time and never two at once, and a stop waits for the one in flight', async () => {
+    const held = Promise.withResolvers<void>();
+    let calls = 0;
+    let isStopped = false;
+    const sweeper = new IngestSweeper({
+      everyMs: 5,
+      run: () => {
+        calls += 1;
+
+        return calls === 1 ? Promise.resolve() : held.promise;
+      },
+    });
+
+    await sweeper.start();
+    await Bun.sleep(60);
+    expect(calls).toBe(2);
+
+    const stopping = sweeper.stop().then(() => {
+      isStopped = true;
+    });
+
+    await Bun.sleep(20);
+    expect(isStopped).toBe(false);
+
+    held.resolve();
+    await stopping;
+    expect(isStopped).toBe(true);
+  });
+});
+
 describe('a running server', () => {
   test('takes a batch of a token on 127.0.0.1, and nothing without one', async () => {
     const { root, file } = configured();
     const config = IngestConfig.read({ file });
     const store = IngestDatabase.open({ folder: join(root, 'data') });
     const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
-    const { url } = await IngestServer.start({ config });
+    let bound: string | undefined;
+    const url = await listening({
+      config,
+      prepare: (app) => {
+        bound = app.getServerHost();
+      },
+    });
+
+    expect(bound).toBe('127.0.0.1');
 
     expect(url).toStartWith('http://127.0.0.1:');
     expect(url).toEndWith('/ingest');
@@ -138,6 +297,66 @@ describe('a running server', () => {
     const result5 = await post({ url, token, body: 'x'.repeat(3 * 1024 * 1024) });
     expect(result5).toBe(413);
     expect(store.database().query('SELECT count(*) AS n FROM event').get()).toEqual({ n: 1 });
+  });
+
+  test.each([
+    ['POST', '/ingest/other'],
+    ['GET', '/ingest'],
+    ['GET', '/doc'],
+    ['GET', '/ingest/doc/openapi.json'],
+    ['GET', '/health'],
+    ['DELETE', '/ingest/flow'],
+  ])('answers %s %s with 404 and nothing but the version and status', async (method, path) => {
+    const { file } = configured();
+    const url = await listening({ config: IngestConfig.read({ file }) });
+    const response = await fetch(new URL(path, url), { method });
+    const body: unknown = await response.json();
+
+    expect([response.status, body]).toEqual([404, { v: 1, status: 404 }]);
+  });
+
+  test.each([['/'], ['/ingest']])(
+    'takes the three calls under the base %s, with or without a slash',
+    async (base) => {
+      const { root, file } = configured({ data: 'data', http: { port: 0, base } });
+      const store = IngestDatabase.open({ folder: join(root, 'data') });
+      const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
+      const url = await listening({ config: IngestConfig.read({ file }) });
+      const at = url.replace(/\/$/, '');
+      const call = { v: 1, project: 'ACME', origin: A };
+
+      const sent = await post({ url: `${at}/`, token, body: JSON.stringify(batch) });
+      expect(sent).toBe(200);
+
+      const numbered = await post({
+        url: `${at}/flow`,
+        token,
+        body: JSON.stringify({ ...call, key: 'VULZ-ACME-TAAAAAAAA' }),
+      });
+      expect(numbered).toBe(200);
+
+      const registered = await post({
+        url: `${at}/flow/register`,
+        token,
+        body: JSON.stringify({ ...call, numbers: [7] }),
+      });
+      expect(registered).toBe(200);
+    },
+  );
+
+  test.each([
+    ['/', 401],
+    ['/flow', 401],
+    ['/flow/register', 401],
+    ['/other', 404],
+    ['/doc', 404],
+  ])('answers %s with %i before any of a JSON body arrives', async (path, status) => {
+    const { file } = configured();
+    const url = await listening({ config: IngestConfig.read({ file }) });
+
+    const line = await headOnly({ url, path });
+
+    expect(line).toContain(String(status));
   });
 
   test('removes what is past its days when it starts', async () => {
@@ -168,7 +387,7 @@ describe('the retention of a running server', () => {
     const { root, file } = configured({ data: 'data', http: { port: 0 }, retention });
     const store = IngestDatabase.open({ folder: join(root, 'data') });
     const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
-    const { url } = await IngestServer.start({ config: IngestConfig.read({ file }) });
+    const url = await listening({ config: IngestConfig.read({ file }) });
 
     const result = await post({ url, token, body: old });
     expect(result).toBe(200);
@@ -208,6 +427,7 @@ describe('vulcan board ingest', () => {
     ['an action it does not know', ['start']],
     ['serve with no config', ['serve']],
     ['a token with no projects', ['token', 'add', '--config', 'x.json']],
+    ['a project that is no key', ['token', 'add', '--config', 'x.json', '--projects', 'acme']],
     ['a flag it does not know', ['serve', '--config', 'x.json', '--host', '0.0.0.0']],
   ])('exits 2 on %s', async (_name, args) => {
     const result = await command(args);

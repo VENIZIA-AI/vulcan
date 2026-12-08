@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { getError } from '@venizia/ignis-helpers/core';
 import { RecordValue } from '@venizia/vulcan/board';
@@ -12,7 +12,7 @@ import type { IIngestConfig } from './types.ts';
  */
 export class IngestConfig {
   static read(opts: { file: string }): IIngestConfig {
-    const text = readFileSync(opts.file, 'utf8');
+    const text = IngestConfig.textOf(opts);
     const root: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
 
     if (!RecordValue.isRecord(root)) {
@@ -31,8 +31,15 @@ export class IngestConfig {
       throw getError({ message: 'data names the folder of the database' });
     }
 
-    if (typeof base !== 'string' || !/^\/[A-Za-z0-9._~/-]*$/.test(base)) {
-      throw getError({ message: 'http.base is a path that starts with /' });
+    // Written as a request's path is read: a `.`, `..` or empty segment would match no request.
+    if (
+      typeof base !== 'string' ||
+      !/^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/.test(base) ||
+      base.split('/').some((segment) => segment === '.' || segment === '..')
+    ) {
+      throw getError({
+        message: 'http.base is a path such as / or /ingest, with no empty, . or .. segment',
+      });
     }
 
     return {
@@ -53,6 +60,23 @@ export class IngestConfig {
         min: 1,
       }),
     };
+  }
+
+  /** The file says where the database is and what is removed from it, so no one else may be able to write it. */
+  private static textOf(opts: { file: string }): string {
+    const stat = lstatSync(opts.file);
+
+    if (!stat.isFile() || stat.size > IngestConstants.MAX_CONFIG_BYTES) {
+      throw getError({
+        message: `${opts.file} is not a plain file of at most ${IngestConstants.MAX_CONFIG_BYTES} bytes`,
+      });
+    }
+
+    if ((stat.mode & 0o022) !== 0) {
+      throw getError({ message: `${opts.file} can be written by others: chmod go-w ${opts.file}` });
+    }
+
+    return readFileSync(opts.file, 'utf8');
   }
 
   /** Left out, a server removes by the default limits. */

@@ -22,11 +22,7 @@ export class IngestTokens {
   static add(opts: { db: Database; projects: string[] }): { id: string; token: string } {
     const { db, projects } = opts;
 
-    if (
-      projects.length === 0 ||
-      new Set(projects).size !== projects.length ||
-      !projects.every((key) => ProjectKey.PATTERN.test(key))
-    ) {
+    if (!IngestTokens.areProjects({ projects })) {
       throw getError({
         message: 'a token takes one project key or more, each once: 2 to 8 of A-Z and 0-9',
       });
@@ -43,6 +39,17 @@ export class IngestTokens {
     );
 
     return { id, token };
+  }
+
+  /** Whether a token can be made for these: one project key or more, each once. */
+  static areProjects(opts: { projects: string[] }): boolean {
+    const { projects } = opts;
+
+    return (
+      projects.length > 0 &&
+      new Set(projects).size === projects.length &&
+      projects.every((key) => ProjectKey.PATTERN.test(key))
+    );
   }
 
   static list(opts: { db: Database }): IIngestToken[] {

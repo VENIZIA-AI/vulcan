@@ -20,7 +20,7 @@ afterAll(removeProjects);
 const answering = () => {
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
-  const http = new IngestHttp({ db, batches: new IngestBatches({ db }), base: '/in' });
+  const http = new IngestHttp({ db, batches: new IngestBatches({ db }) });
   const { token } = IngestTokens.add({ db, projects: [KEY] });
   const answers: unknown[] = [];
 
@@ -30,7 +30,10 @@ const answering = () => {
 
     headers.set('authorization', `Bearer ${token}`);
 
-    const response = await http.answer({ request: new Request(url, { ...init, headers }) });
+    const response = await http.answer({
+      request: new Request(url, { ...init, headers }),
+      route: url.endsWith('/register') ? 'register' : 'allocate',
+    });
     const body: unknown = await response.clone().json();
 
     answers.push(body);

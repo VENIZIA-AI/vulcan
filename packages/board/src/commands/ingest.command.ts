@@ -1,6 +1,7 @@
 import { ExitCodes, TextValue } from '@venizia/vulcan/board';
 import type { Database } from 'bun:sqlite';
 import { IngestConfig } from '../ingest/config.ts';
+import { IngestConstants } from '../ingest/constants.ts';
 import { IngestDatabase } from '../ingest/database.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
@@ -46,27 +47,42 @@ export class IngestCommand {
 
   private static async serve(args: IIngestArgs): Promise<number> {
     const config = IngestConfig.read({ file: args.config });
-    // Listened for before the framework loads: an unheard SIGTERM kills the process with 143.
-    const signal = Promise.withResolvers<void>();
-    const onSignal = (): void => signal.resolve();
+    // Heard before the framework loads: an unheard SIGTERM kills the process with 143.
+    let isAskedToStop = false;
 
-    process.on('SIGINT', onSignal);
-    process.on('SIGTERM', onSignal);
+    const early = (): void => {
+      isAskedToStop = true;
+    };
 
-    try {
-      // Loaded here: a token command does not load the framework.
-      const { IngestServer } = await import('../ingest/server.ts');
-      const { url } = await IngestServer.start({ config });
+    process.on('SIGINT', early);
+    process.on('SIGTERM', early);
 
-      process.stdout.write(`${url}\n`);
-      await signal.promise;
-      await IngestServer.stop();
+    // Loaded here: a token command does not load the framework.
+    const { IngestServer } = await import('../ingest/server.ts');
+    const started = await IngestServer.start({
+      config,
+      prepare: (app) => {
+        // The framework stops the application on a signal, and ends the process when that takes too long.
+        app.installShutdownSignals({ timeoutMs: IngestConstants.FORCED_EXIT_MS });
+        process.off('SIGINT', early);
+        process.off('SIGTERM', early);
 
+        if (isAskedToStop) {
+          app.stop().catch((error: unknown) => {
+            process.stderr.write(`ingest: ${TextValue.messageOf({ error })}\n`);
+          });
+        }
+      },
+    });
+
+    if (started === undefined) {
       return ExitCodes.OK;
-    } finally {
-      process.off('SIGINT', onSignal);
-      process.off('SIGTERM', onSignal);
     }
+
+    process.stdout.write(`${started.url}\n`);
+    await started.closed;
+
+    return ExitCodes.OK;
   }
 
   private static token(args: IIngestArgs): number {
@@ -149,7 +165,12 @@ export class IngestCommand {
         first === 'token' && third !== undefined && rest.length === 0 && projects === undefined,
     };
 
-    if (config === undefined || action === undefined || shapes[action] !== true) {
+    if (
+      config === undefined ||
+      action === undefined ||
+      shapes[action] !== true ||
+      (projects !== undefined && !IngestTokens.areProjects({ projects: projects.split(',') }))
+    ) {
       return undefined;
     }
 
