@@ -555,7 +555,12 @@ export class ShellScanner {
 
       copy(1);
 
-      if (';&|()'.includes(char)) {
+      // The `&` and `|` of a redirect (`2>&1`, `&>file`, `>|file`) end no command.
+      const isAfterAngle = isWordStart && (text[index - 2] === '>' || text[index - 2] === '<');
+      const isRedirect =
+        (char === '&' && (next === '>' || isAfterAngle)) || (char === '|' && isAfterAngle);
+
+      if (';&|()'.includes(char) && !isRedirect) {
         context.commandStart = out.length;
       }
 

@@ -1,6 +1,5 @@
 import type {
   IBudget,
-  ICommandInput,
   IHeredoc,
   IParsedShell,
   IShellLayout,
@@ -9,14 +8,9 @@ import type {
 import { ShellBudget, ShellConstants } from './common/index.ts';
 import { NestedScripts } from './nested-scripts.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellRedirects } from './shell-redirects.ts';
 import { ShellScanner } from './shell-scanner.ts';
 import { ShellWords } from './shell-words.ts';
-
-const inputOf = (opts: { command: ISimpleCommand }): ICommandInput => {
-  opts.command.input ??= { files: [], texts: [], hasHeredoc: false };
-
-  return opts.command.input;
-};
 
 /** The mark of an open `case` among the groups the parser tracks: its `)` closes a pattern. */
 const CASE_GROUP = 'case';
@@ -55,13 +49,16 @@ export class ShellUnread {
 
 export class ShellParser {
   /**
-   * Whether a word of the command is `${x@P}`, which runs the commands in the value of `x` wherever it stands, an
-   * `echo` argument included.
+   * Whether a word or the operand of a redirect is `${x@P}`, which runs the commands in the value of `x` wherever it
+   * stands, an `echo` argument included.
    */
   static hasPromptExpansion(opts: { command: ISimpleCommand }): boolean {
     return [
       ...opts.command.words,
       ...opts.command.assignments,
+      ...opts.command.redirects,
+      ...(opts.command.input?.files ?? []),
+      ...(opts.command.input?.texts ?? []),
       ...(opts.command.expandedBodies ?? []),
     ].some((text) => /\$\{[^}]*@P\}/.test(text));
   }
@@ -135,11 +132,13 @@ export class ShellParser {
       const isEmpty =
         finished.words.length === 0 &&
         finished.redirects.length === 0 &&
-        finished.assignments.length === 0;
+        finished.assignments.length === 0 &&
+        // A redirect with no command still expands its operand.
+        !ShellParser.hasPromptExpansion({ command: finished });
 
       if (!isEmpty) {
         if (pipeSource !== undefined) {
-          inputOf({ command: finished }).pipedFrom = pipeSource;
+          ShellRedirects.inputOf({ command: finished }).pipedFrom = pipeSource;
         }
 
         const scope = scopeOf();
@@ -248,7 +247,7 @@ export class ShellParser {
       const heredoc = char === '<' ? layout.heredocAt.get(index) : undefined;
 
       if (heredoc !== undefined) {
-        inputOf({ command: current }).hasHeredoc = true;
+        ShellRedirects.inputOf({ command: current }).hasHeredoc = true;
 
         if (!heredoc.heredoc.isInline) {
           current.heredoc = heredoc.heredoc.body;
@@ -263,118 +262,35 @@ export class ShellParser {
         continue;
       }
 
-      if (char === '>' || char === '&') {
-        // `>`, `>>`, `>|`, `&>`, `&>>`; `>&2` duplicates a descriptor and names no file.
-        let cursor = index + (char === '&' ? 1 : 0);
-
-        while (text[cursor] === '>' || text[cursor] === '|') {
-          cursor += 1;
-        }
-
-        // `>&2` and `>&-` duplicate or close a descriptor; `>&file` writes the file, as `&>file` does.
-        const isAmpersand = char === '>' && text[cursor] === '&';
-
-        if (isAmpersand) {
-          cursor += 1;
-        }
-
-        while (text[cursor] === ' ' || text[cursor] === '\t') {
-          cursor += 1;
-        }
-
-        const target = ShellWords.readWord({ text, from: cursor, layout });
-
-        if (isAmpersand && /^(?:\d+-?|-)$/.test(target.value)) {
-          nest({ texts: target.nested });
-          index = Math.max(target.next, cursor + 1);
-          continue;
-        }
-
-        if (target.value !== '') {
-          current.redirects.push(target.value);
-          ShellWords.markLiteralDollar({
-            command: current,
-            value: target.value,
-            read: target,
-          });
-
-          if (isAmpersand && /[$`]/.test(target.value)) {
-            (current.copies ??= []).push(target.value);
-          }
-        }
-
-        nest({ texts: target.nested });
-        index = Math.max(target.next, cursor + 1);
-        continue;
-      }
-
-      if (char === '<') {
-        // `<<< text`: a here-string, its text fed to the command.
-        if (text[index + 1] === '<' && text[index + 2] === '<') {
-          let cursor = index + 3;
-
-          while (text[cursor] === ' ' || text[cursor] === '\t') {
-            cursor += 1;
-          }
-
-          const value = ShellWords.readWord({ text, from: cursor, layout });
-
-          inputOf({ command: current }).texts.push(value.value);
-          nest({ texts: value.nested });
-          index = Math.max(value.next, cursor);
-          continue;
-        }
+      if (char === '>' || char === '<' || char === '&') {
+        const operator = ShellRedirects.operatorAt({ text, from: index });
 
         // A `<<` the scanner did not read as a heredoc (it has no delimiter) names no file.
-        if (text[index + 1] === '<') {
-          index += 2;
+        if (operator.value.startsWith('<<') && operator.value !== '<<<') {
+          index = operator.end;
           continue;
         }
 
-        let cursor = index + 1;
+        const operand = ShellRedirects.operandAt({
+          text,
+          from: operator.end,
+          layout,
+          isDuplicate: operator.isDuplicate,
+        });
 
-        // `<&3` and `<&-` duplicate or close a descriptor and name no file.
-        if (text[cursor] === '&') {
-          index = cursor + 2;
-          continue;
-        }
-
-        // `<>` opens the file for reading and writing: it is a write target too.
-        const isReadWrite = text[cursor] === '>';
-
-        if (isReadWrite) {
-          cursor += 1;
-        }
-
-        while (text[cursor] === ' ' || text[cursor] === '\t') {
-          cursor += 1;
-        }
-
-        // The file is no word of the command (bash allows a redirect between any two): a reader finds it in `input.files`.
-        const source = ShellWords.readWord({ text, from: cursor, layout });
-
-        if (source.value !== '') {
-          inputOf({ command: current }).files.push(source.value);
-          ShellWords.markLiteralDollar({
-            command: current,
-            value: source.value,
-            read: source,
-          });
-
-          if (isReadWrite) {
-            current.redirects.push(source.value);
-          }
-        }
-
-        nest({ texts: source.nested });
-        index = Math.max(source.next, index + 1);
+        ShellRedirects.record({ command: current, operator, operand });
+        nest({ texts: operand.nested });
+        index = Math.max(operand.next, operator.end);
         continue;
       }
 
       const word = ShellWords.readWord({ text, from: index, layout });
 
-      // A digit just before `>` is a descriptor (`2>file`), not a word.
-      if (/^\d+$/.test(word.value) && (text[word.next] === '>' || text[word.next] === '<')) {
+      // A digit or a `{name}` just before `>` or `<` is a descriptor, not a word.
+      if (
+        ShellRedirects.isDescriptorName({ word: word.value }) &&
+        (text[word.next] === '>' || text[word.next] === '<')
+      ) {
         index = word.next;
         continue;
       }
