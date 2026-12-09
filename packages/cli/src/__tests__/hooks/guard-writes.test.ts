@@ -1507,3 +1507,33 @@ describe('GNU parallel gives a program its words as xargs does', () => {
     expect(hits(command)).toEqual([]);
   });
 });
+
+describe('a program or a shell that xargs or parallel feed is read by the write rules (#1417)', () => {
+  const hits = (command: string) => WriteGuard.inspectCommand({ command });
+
+  test.each([
+    "echo apply | xargs -I{} sh -c 'kubectl {}'",
+    "echo apply | parallel sh -c 'kubectl {}'",
+    "echo apply | xargs -I{} bash -c 'kubectl {}'",
+    "echo apply | parallel bash -c 'kubectl {}'",
+    'xargs sh -c \'kubectl apply -f "$@"\' _',
+    'parallel {} apply ::: kubectl',
+    'echo kubectl | xargs -I{} {} apply',
+    'echo kubectl | xargs -I % % apply',
+    "echo kubectl | xargs -I{} sh -c '{} apply'",
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'parallel bun test ::: a b',
+    'ls | xargs wc -l',
+    "echo a | xargs -I{} sh -c 'echo {}'",
+    'parallel echo {} ::: a b',
+    "git ls-files | xargs -I{} sh -c 'wc -l {}'",
+    'echo a | xargs -I{} echo {}',
+    "parallel sh -c 'echo {}' ::: a b",
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+});

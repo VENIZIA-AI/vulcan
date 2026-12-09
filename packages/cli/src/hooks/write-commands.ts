@@ -367,10 +367,32 @@ export class WriteCommands {
     const program = ShellPrograms.basenameOf({ word: name });
     const feeder = WriteCommands.feederOf({ command, index });
     const byFeeder = feeder === '' ? [] : [program];
+    // A placeholder where the program stands: the fed words name the program (`parallel {} apply ::: kubectl`).
+    const at = WriteCommands.feederAt({ words: command.words, index });
+    // GNU `xargs` runs the word after its options as written, and replaces in every later word: a wrapper's program or a script.
+    const isRunWord =
+      feeder === 'xargs' &&
+      at !== -1 &&
+      !command.words
+        .slice(at + 1, index)
+        .some((word) => ShellPrograms.WRAPPER_NAMES.includes(ShellPrograms.basenameOf({ word })));
+    const byName =
+      feeder !== '' &&
+      !/\s/.test(name) &&
+      placeholders.some((placeholder) =>
+        isRunWord && placeholder.length < 2 ? name === placeholder : name.includes(placeholder),
+      )
+        ? [
+            WriteCommands.hitOf({
+              message: `\`${feeder}\` gives the command its name, which the line does not show`,
+            }),
+          ]
+        : [];
     const byRg =
       program === 'rg' ? WriteCommands.valuesOf({ args, option: WriteCommands.RG_RUNS }) : [];
 
     return [
+      ...byName,
       ...byFeeder.flatMap((fed) => WriteCommands.fedHitsOf({ program: fed, by: feeder })),
       ...byRg.flatMap((fed) =>
         WriteCommands.fedHitsOf({ program: ShellPrograms.basenameOf({ word: fed }), by: 'rg' }),
@@ -440,13 +462,19 @@ export class WriteCommands {
     }
 
     const template = ShellPrograms.programOf({ command: carrier });
-    const isTemplate =
-      /\s/.test(template.name) &&
-      carrier.words
-        .slice(0, template.index)
-        .some((word) => ShellPrograms.basenameOf({ word }) === 'parallel');
+    const feeders = carrier.words
+      .slice(0, template.index)
+      .map((word) => ShellPrograms.basenameOf({ word }))
+      .filter((word) => WriteCommands.FEEDERS.has(word));
+    // A quoted template of `parallel`, or any script a command that `xargs` or `parallel` run carries: its words are fed.
+    const isTemplate = /\s/.test(template.name) && feeders.includes('parallel');
+    const wrapper = feeders[0] ?? '';
 
-    return isTemplate ? 'parallel' : '';
+    if (isTemplate) {
+      return 'parallel';
+    }
+
+    return wrapper !== '' ? wrapper : WriteCommands.feederOf({ command: carrier, index: -1 });
   }
 
   /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */
