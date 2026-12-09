@@ -223,7 +223,7 @@ export class WriteCommands {
     switch (client.mode) {
       case SqlClientModes.SQLITE: {
         return WriteCommands.sqliteHitsOf({
-          args: WriteCommands.withoutInput({ args, command: opts.command }),
+          args,
           values,
           hasHeredoc,
         });
@@ -251,26 +251,6 @@ export class WriteCommands {
         return WriteCommands.valueHitsOf({ values });
       }
     }
-  }
-
-  /** The words of a command without the files of its `<` redirects, which the shell puts among them. */
-  private static withoutInput(opts: {
-    args: readonly string[];
-    command: ISimpleCommand;
-  }): string[] {
-    const files = [...(opts.command.input?.files ?? [])];
-
-    return opts.args.filter((word) => {
-      const at = files.indexOf(word);
-
-      if (at === -1) {
-        return true;
-      }
-
-      files.splice(at, 1);
-
-      return false;
-    });
   }
 
   /** `sqlite3 [options] FILE [SQL...]`: no SQL reads the input; `-init` and `.read` run a file. */

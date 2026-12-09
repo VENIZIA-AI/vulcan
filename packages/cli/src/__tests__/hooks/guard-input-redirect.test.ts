@@ -36,3 +36,127 @@ describe('the file of an input redirect is no word of the command', () => {
     expect(hits.length).toBeGreaterThan(0);
   });
 });
+
+// Every redirect operator and its operand are skipped as bash reads them, or a later word is read as the action.
+describe('no part of a redirect is a word of the command', () => {
+  const wordsOf = (command: string) => ShellParser.parseChecked({ command }).commands[0]?.words;
+
+  test.each([
+    'git <&00 push --force',
+    'git <& 0 push --force',
+    'git <&$FD push --force',
+    'git <&-push --force',
+    'git <& -push --force',
+    'git >&-push --force',
+    'git >& - push --force',
+    'git 2>&-push --force',
+    'git {fd}</dev/null push --force',
+    'git {fd}>/dev/null push --force',
+    'git {fd}<&- push --force',
+    'git < <(echo) push --force',
+    'git > >(cat) push --force',
+    'git 2> >(cat) push --force',
+    'git &> >(cat) push --force',
+    'git >| >(cat) push --force',
+    'git <> <(echo) push --force',
+    'git >&>(cat) push --force',
+    'git <<< <(echo) push --force',
+    'git <<<<(echo) push --force',
+    'git < \\\n /dev/null push --force',
+    'git <\\\n&0 push --force',
+    'git <<< \\\n x push --force',
+    'git > \\\n >(cat) push --force',
+  ])('%j', (command) => {
+    expect(wordsOf(command)).toEqual(['git', 'push', '--force']);
+  });
+
+  test.each(['git < <(git push --force) status', 'cat <&$(git push --force)'])(
+    '%s reads the command inside',
+    (command) => {
+      const commands = ShellParser.parseChecked({ command }).commands;
+
+      expect(commands.map((one) => one.words)).toContainEqual(['git', 'push', '--force']);
+    },
+  );
+});
+
+// `${x@P}` runs the commands in the value of `x`, in the operand of a redirect too.
+describe('a prompt expansion in a redirect is not read as plain text', () => {
+  test.each([
+    'cat < ${x@P}',
+    'cat < "${x@P}"',
+    'cat > ${x@P}',
+    'cat <&${x@P}',
+    'cat <<< ${x@P}',
+    'cat <<< "${x@P}"',
+    '< ${x@P}',
+    '(true) <<< ${x@P}',
+  ])('%s', (command) => {
+    expect(ShellParser.parseChecked({ command }).hasUnknownProgram).toBe(true);
+  });
+});
+
+// The body of a heredoc fed to a shell is a script, wherever the redirects of that command stand.
+describe('a redirect does not hide the shell a heredoc is fed to', () => {
+  test.each([
+    'bash 2>&1',
+    'bash >&-',
+    '>&-bash',
+    '<&-bash',
+    '<& 0 bash',
+    'bash &>/dev/null',
+    'bash &>> log.txt',
+    'bash >|log.txt',
+    '{fd}</dev/null bash',
+    '{fd}>log.txt bash',
+    'bash < <(echo)',
+    'bash > >(cat)',
+    'bash <<< <(echo)',
+    'true && bash 2>&1',
+  ])('%s <<EOF', (program) => {
+    const hits = GitGuard.inspect({
+      command: `${program} <<EOF\ngit push --force\nEOF`,
+      cwd: '/p',
+      run: () => undefined,
+    });
+
+    expect(hits.length).toBeGreaterThan(0);
+  });
+
+  test.each(['cat 2>&1', 'cat >&2', 'bash -c true & cat', 'bash x | cat', 'bash > >(cat) | cat'])(
+    '%s <<EOF keeps the body as data',
+    (program) => {
+      const hits = GitGuard.inspect({
+        command: `${program} <<EOF\ngit push --force\nEOF`,
+        cwd: '/p',
+        run: () => undefined,
+      });
+
+      expect(hits).toEqual([]);
+    },
+  );
+});
+
+describe('a database client keeps every word of its own', () => {
+  test.each([
+    'sqlite3 < x.db x.db ".read e.sql" <<EOF\nEOF',
+    'sqlite3 x.db ".read e.sql" < x.db <<EOF\nEOF',
+  ])('%j asks', (command) => {
+    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('ordinary redirects and process substitutions stay quiet', () => {
+  test.each([
+    'diff <(sort a.txt) <(sort b.txt)',
+    'exec > >(tee -a build.log) 2>&1',
+    'while read -r line; do echo "$line"; done < <(git status --short)',
+    'make test 2> >(grep -v warning >&2)',
+    'exec {fd}>lock.txt',
+  ])('%s', (command) => {
+    const parsed = ShellParser.parseChecked({ command });
+
+    expect(parsed.isUncertain || parsed.hasUnknownProgram).toBe(false);
+    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+  });
+});
