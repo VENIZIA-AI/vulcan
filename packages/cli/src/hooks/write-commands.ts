@@ -368,14 +368,19 @@ export class WriteCommands {
     const feeder = WriteCommands.feederOf({ command, index });
     const byFeeder = feeder === '' ? [] : [program];
     // A placeholder where the program stands: the fed words name the program (`parallel {} apply ::: kubectl`).
+    const at = WriteCommands.feederAt({ words: command.words, index });
+    // GNU `xargs` runs the word after its options as written, and replaces in every later word: a wrapper's program or a script.
+    const isRunWord =
+      feeder === 'xargs' &&
+      at !== -1 &&
+      !command.words
+        .slice(at + 1, index)
+        .some((word) => ShellPrograms.WRAPPER_NAMES.includes(ShellPrograms.basenameOf({ word })));
     const byName =
       feeder !== '' &&
       !/\s/.test(name) &&
       placeholders.some((placeholder) =>
-        // GNU `xargs` takes the program word whole; one short name inside a program name (`-I c cat c`) is no placeholder.
-        feeder === 'parallel' || placeholder.length >= 2
-          ? name.includes(placeholder)
-          : name === placeholder,
+        isRunWord && placeholder.length < 2 ? name === placeholder : name.includes(placeholder),
       )
         ? [
             WriteCommands.hitOf({

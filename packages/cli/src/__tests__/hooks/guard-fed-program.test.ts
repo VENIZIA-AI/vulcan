@@ -22,6 +22,14 @@ describe('what xargs or parallel feed reaches a command however deep the script 
     "echo apply | xargs -I{} watch 'kubectl {}'",
     "parallel su -c 'kubectl {}' root ::: apply",
     "parallel flock /tmp/l -c 'kubectl {}' ::: apply",
+    "echo kube | xargs -I Z sh -c 'Zctl apply'",
+    'xargs -I Z env Zctl apply',
+    'xargs -I Z nice Zctl apply',
+    "xargs -I Z sh -c 'kubeZ apply'",
+    "xargs -I Z bash -c 'Zctl delete pod x'",
+    "xargs -I Z sh -c 'Zer compose up'",
+    "xargs -I Z sh -c 'Zan config format'",
+    'echo kube | xargs -I Z env Zctl apply',
   ])('%s asks', (command) => {
     expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
   });
