@@ -367,13 +367,17 @@ export class ShellScanner {
         continue;
       }
 
-      if (char === '$' && next === '(' && text[index + 2] === '(') {
-        open({ kind: ScanKinds.ARITHMETIC, close: '))', length: 3 });
+      // Bash joins the lines first, so a backslash-newline may split `$(` and `${`; the kept text holds them whole.
+      const after = char === '$' ? ShellTokens.pastJoins({ text, from: index + 1 }) : -1;
+      const joins = after - index - 1;
+
+      if (char === '$' && text[after] === '(' && text[after + 1] === '(') {
+        open({ kind: ScanKinds.ARITHMETIC, close: '))', length: 3, joins });
         continue;
       }
 
-      if (char === '$' && next === '(') {
-        open({ kind: ScanKinds.COMMAND, close: ')', length: 2 });
+      if (char === '$' && text[after] === '(') {
+        open({ kind: ScanKinds.COMMAND, close: ')', length: 2, joins });
         continue;
       }
 
@@ -382,8 +386,8 @@ export class ShellScanner {
         continue;
       }
 
-      if (char === '$' && next === '{') {
-        open({ kind: ScanKinds.BRACE, close: '}', length: 2 });
+      if (char === '$' && text[after] === '{') {
+        open({ kind: ScanKinds.BRACE, close: '}', length: 2, joins });
         continue;
       }
 
