@@ -96,6 +96,8 @@ export class FetchedRun {
     return (
       LineReader.isPlain(opts) ||
       JSON_READERS.has(program) ||
+      program === 'mkdir' ||
+      program === 'cd' ||
       CommandForms.isLinePrint({ program, args })
     );
   }
