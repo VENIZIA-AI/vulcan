@@ -121,9 +121,14 @@ export class ShellRedirects {
     const { value } = operand;
 
     if (operator.value === '<<<') {
+      ShellWords.markLiteralDollar({ command, value, read: operand });
       ShellRedirects.inputOf({ command }).texts.push(value);
 
       return;
+    }
+
+    if (operator.value === '<&' && /^\d+$/.test(value)) {
+      ShellRedirects.inputOf({ command }).isDuplicated = true;
     }
 
     if (value === '' || (operator.isDuplicate && DESCRIPTOR.test(value))) {

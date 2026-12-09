@@ -109,6 +109,8 @@ export interface ISimpleCommand {
    * expands variables must not expand these.
    */
   literalDollars?: string[];
+  /** For each word in `literalDollars`, how many of its `$` were quoted: any other `$` of the word still expands. */
+  quotedDollars?: Map<string, number>;
 }
 
 /** The standard input of a simple command, as far as the line shows it. */
@@ -119,6 +121,8 @@ export interface ICommandInput {
   pipedFrom?: ISimpleCommand;
   /** The text of each here-string (`<<< text`). */
   texts: string[];
+  /** A `<&N` copies another descriptor onto it: the line does not say what that holds. */
+  isDuplicated?: boolean;
   /** A heredoc feeds it: its body is on `heredoc`, or read as commands of the line when a shell reads it. */
   hasHeredoc: boolean;
 }
@@ -266,6 +270,8 @@ export interface IBudget {
   isUncertain: boolean;
   /** A command's program is a variable or a substitution. */
   hasUnknownProgram: boolean;
+  /** Some text of the line may rebind a printer, a descriptor or the home folder; it holds for every text nested in it. */
+  isRebound: boolean;
   /** The commands of heredoc bodies whose delimiter never came. */
   unterminated: ISimpleCommand[];
 }
