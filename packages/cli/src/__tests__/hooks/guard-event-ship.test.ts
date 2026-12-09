@@ -45,6 +45,10 @@ const OWNER_ONLY = [
 
 /** The other owner forms, by the same rule: wherever the shell is, however vulcan is named, whatever supplies the words. */
 const OWNER_WRITES = [
+  'vulcan config < /dev/null format',
+  'vulcan < /dev/null config format',
+  'vulcan config 0< /dev/null format',
+  'vulcan migrate < /dev/null apply',
   'A="migrate apply"; vulcan $A x',
   'A="config format"; vulcan $A x',
   'mkdir -p sub && cd sub && vulcan config format',
