@@ -22,6 +22,13 @@ export class OwnerWords {
     '--print',
   ]);
 
+  /** Whether a word is an option that gives the program code to run, attached (`--eval=x`) or not. */
+  private static isCodeOption(opts: { word: string }): boolean {
+    return (
+      OwnerWords.CODE_OPTIONS.has(opts.word) || /^--(?:eval|print)=|^-(?:pe|ep)$/.test(opts.word)
+    );
+  }
+
   /** The first words of the commands only the owner runs, which a script is given. */
   private static readonly SCOPES: ReadonlySet<string> = new Set([
     'config',
@@ -37,16 +44,18 @@ export class OwnerWords {
    * does not. -1 when there is none, and when the program is given code to run (`bun -e CODE`), whose words are no script.
    */
   static madeScriptAt(opts: { name: string; args: readonly string[] }): number {
-    if (
-      !OwnerWords.SCRIPT_RUNNERS.has(opts.name) ||
-      opts.args.some((word) => OwnerWords.CODE_OPTIONS.has(word))
-    ) {
+    if (!OwnerWords.SCRIPT_RUNNERS.has(opts.name)) {
       return -1;
     }
 
-    return opts.args.findIndex(
+    const at = opts.args.findIndex(
       (word, index) =>
         OwnerWords.isMade({ word }) && OwnerWords.SCOPES.has(opts.args[index + 1] ?? ''),
     );
+
+    // Only an option before the script is code to run; one after it is an argument of the script.
+    return at !== -1 && !opts.args.slice(0, at).some((word) => OwnerWords.isCodeOption({ word }))
+      ? at
+      : -1;
   }
 }

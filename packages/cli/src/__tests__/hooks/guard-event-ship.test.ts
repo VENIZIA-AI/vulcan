@@ -97,6 +97,12 @@ const OWNER_WRITES = [
   'node node_modules/@venizia/vulcan/src/entry/c?i.ts config format',
   'bun $V config format',
   'bun --cwd . $V config format',
+  // An eval option after the script is an argument of the script, not code to run.
+  'bun node_modules/.bin/[v]ulcan config format -e x',
+  'bun node_modules/.bin/[v]ulcan config format -p x',
+  'bun node_modules/.bin/[v]ulcan config format --print x',
+  'bun node_modules/.bin/[v]ulcan config format --eval=x',
+  'node $V/[v]ulcan migrate apply --print=x',
   // However many options come first, and whatever value each takes.
   'bun --smol --hot --silent --bun node_modules/.bin/[v]ulcan config format',
   'bun --cwd . --preload x [v]ulcan config format',
@@ -129,6 +135,9 @@ const ALLOWED = [
   "bun -e 'for (const v of [1,2]) { x(v, 3) }'",
   "node -e 'a*b { c, d } e?'",
   "bun --eval '$x { a, b }'",
+  "bun --eval='$x config { a, b }'",
+  "node --print='$x config' y",
+  "node -pe '$x config format'",
   'bun --cwd $DIR run build',
   'bun --preload $FILE x.ts',
   'bun $R/exp.ts $R/$v',
