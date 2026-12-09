@@ -74,7 +74,7 @@ export class NestedScripts {
     /** The text rebinds a descriptor (`exec`, `coproc`): what standard input holds is not what the line feeds it. */
     isRebound?: boolean;
     /** The files the line writes from something that is not a printer. */
-    written?: ReadonlySet<string>;
+    written?: ReadonlyMap<string, ReadonlySet<ISimpleCommand>>;
   }): string[] {
     const { command, program } = opts;
     const isRebound = opts.isRebound === true;

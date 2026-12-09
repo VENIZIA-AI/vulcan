@@ -373,9 +373,7 @@ export class ShellParser {
       );
     const isRebound = budget.isRebound;
 
-    for (const file of ShellWritten.filesOf({ commands })) {
-      budget.written.add(file);
-    }
+    ShellWritten.record({ commands, into: budget.written });
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -511,7 +509,7 @@ export class ShellParser {
       isUncertain: false,
       hasUnknownProgram: false,
       isRebound: false,
-      written: new Set(),
+      written: new Map(),
       unterminated: [],
     };
   }

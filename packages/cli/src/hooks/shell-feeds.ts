@@ -85,7 +85,7 @@ export class ShellFeeds {
   static feedOf(opts: {
     command: ISimpleCommand;
     isRebound: boolean;
-    written?: ReadonlySet<string>;
+    written?: ReadonlyMap<string, ReadonlySet<ISimpleCommand>>;
   }): string[] {
     const { input } = opts.command;
 
@@ -111,7 +111,7 @@ export class ShellFeeds {
       } else if (
         OwnerWords.isMade({ word }) ||
         ShellFeeds.isDevice({ word }) ||
-        opts.written?.has(posix.normalize(word)) === true
+        ShellFeeds.isNamedElsewhere({ word, command: opts.command, written: opts.written })
       ) {
         return [ShellFeeds.UNREADABLE];
       }
@@ -127,12 +127,23 @@ export class ShellFeeds {
     return isKnown ? scripts : [ShellFeeds.UNREADABLE];
   }
 
+  /** Whether a command other than `command`, and not a printer, names the file `word` by its last path part. */
+  static isNamedElsewhere(opts: {
+    word: string;
+    command: ISimpleCommand;
+    written: ReadonlyMap<string, ReadonlySet<ISimpleCommand>> | undefined;
+  }): boolean {
+    const others = opts.written?.get(posix.basename(opts.word));
+
+    return others !== undefined && [...others].some((other) => other !== opts.command);
+  }
+
   /** The script a shell or `source` is given as its operand, when the operand is not a literal local file. */
   static scriptOperandOf(opts: {
     word: string | undefined;
     command: ISimpleCommand;
     isRebound: boolean;
-    written?: ReadonlySet<string>;
+    written?: ReadonlyMap<string, ReadonlySet<ISimpleCommand>>;
   }): string[] {
     const { word } = opts;
 
@@ -149,7 +160,7 @@ export class ShellFeeds {
     }
 
     // A file the line wrote from something that is not a printer holds what the line does not show.
-    if (opts.written?.has(posix.normalize(word)) === true) {
+    if (ShellFeeds.isNamedElsewhere({ word, command: opts.command, written: opts.written })) {
       return [ShellFeeds.UNREADABLE];
     }
 
