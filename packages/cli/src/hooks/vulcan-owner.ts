@@ -1,5 +1,6 @@
 import { ConfigConstants } from '../config/common/index.ts';
 import { LayoutConstants } from '../layout/common/index.ts';
+import { OwnerWords } from './owner-words.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /** The `vulcan` commands only the owner runs, wherever the shell of an agent is. */
@@ -17,9 +18,6 @@ export class VulcanOwnerCommands {
   private static readonly SHIP_MESSAGE =
     'vulcan event ship --forget, --backfill and --resume rewind or drop what was delivered: the owner runs it (! vulcan event ship <name> --forget | --backfill <time> | --resume)';
 
-  /** A word whose value the shell makes: a variable or a substitution. */
-  private static readonly EXPANSION = /[$`]/;
-
   /** Whether a word names the vulcan program: `vulcan`, a path or a package spec that ends in it, or the package entry file. */
   private static isVulcan(opts: { word: string }): boolean {
     return (
@@ -34,7 +32,7 @@ export class VulcanOwnerCommands {
    * `check layout --write-baseline` (it accepts every finding there is, which is the owner's policy), and the event database for the owner
    * flags of `event ship`. They are refused whatever folder the shell is in, as vulcan finds the project by walking up. A word the shell
    * makes, or words `xargs` adds, may be any of those, so they are refused too. The program is `vulcan` itself or its entry file, or
-   * `bun`, `bunx`, `node` or `npx` given one.
+   * `bun`, `bunx`, `node` or `npx` given one, or given a script word the shell makes.
    */
   static writesOf(opts: {
     program: string;
@@ -44,9 +42,13 @@ export class VulcanOwnerCommands {
   }): { word: string; message: string }[] {
     const { name, args, isFed } = opts;
     const isDirect = VulcanOwnerCommands.isVulcan({ word: opts.program });
-    const at = isDirect
+    const named = isDirect
       ? -1
       : args.slice(0, 3).findIndex((word) => VulcanOwnerCommands.isVulcan({ word }));
+    // The script a runner is given may be vulcan when the shell makes its name.
+    const at = named === -1 && !isDirect ? OwnerWords.madeScriptAt({ name, args }) : named;
+    // Only a guess that it is vulcan: a made word after it is no reason to refuse, as one after `vulcan` itself is.
+    const isGuess = named === -1 && !isDirect;
 
     if (!isDirect && (at === -1 || !['bun', 'bunx', 'node', 'npx'].includes(name))) {
       return [];
@@ -57,15 +59,14 @@ export class VulcanOwnerCommands {
     const writes = (...words: string[]) =>
       words.map((word) => ({ word, message: `vulcan writes ${word}` }));
     const codemods = writes(config, `${ConfigConstants.DIRECTORY}/vulcan/index.mts`);
-    const isMade = (word: string | undefined): boolean =>
-      word !== undefined && VulcanOwnerCommands.EXPANSION.test(word);
+    const isMade = (word: string | undefined): boolean => OwnerWords.isMade({ word });
     const isOpen = (words: (string | undefined)[]): boolean => isFed || words.some(isMade);
     const ship = [
       { word: VulcanOwnerCommands.SHIP_STATE_FILE, message: VulcanOwnerCommands.SHIP_MESSAGE },
     ];
 
     // A word made by the shell where the scope would stand may be any scope, with all that it takes.
-    if (isMade(scope)) {
+    if (isMade(scope) && !isGuess) {
       return [...ship, ...codemods];
     }
 
@@ -88,12 +89,19 @@ export class VulcanOwnerCommands {
       return action === 'apply' || isOpen([action]) ? codemods : [];
     }
 
-    if (scope === 'check' && action === 'layout' && rest.includes('--write-baseline')) {
-      return writes(LayoutConstants.BASELINE_FILE);
+    if (scope === 'check' && (action === 'layout' || isMade(action))) {
+      const isWrite = rest.includes('--write-baseline') || rest.some(isMade);
+
+      return isWrite ? writes(LayoutConstants.BASELINE_FILE) : [];
     }
 
     if (scope !== 'config') {
       return [];
+    }
+
+    // A word made by the shell may be `format` or `codemod` with its `--write`.
+    if (isMade(action)) {
+      return codemods;
     }
 
     if (action === 'format') {
