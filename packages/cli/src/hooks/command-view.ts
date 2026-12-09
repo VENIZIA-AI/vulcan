@@ -2,6 +2,7 @@ import { CommandForms } from './command-forms.ts';
 import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { LineReader } from './line-reading.ts';
+import { ShellModes } from './common/index.ts';
 import type { ILineReading, ISimpleCommand } from './common/index.ts';
 
 /** Programs whose arguments are messages and titles for the write guards (a commit message, an issue body). */
@@ -208,6 +209,11 @@ export class CommandView {
       );
     }
 
+    // A file the line wrote (a commit message, `--output`) may be the one a shell runs, and the line does not show its text.
+    if (commands.some((command) => CommandView.runsFile({ command }))) {
+      return new Set();
+    }
+
     const isCarried = (command: ISimpleCommand): boolean =>
       command.carrier === undefined ||
       (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier));
@@ -218,6 +224,19 @@ export class CommandView {
           (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
           isCarried(command),
       ),
+    );
+  }
+
+  /** A shell given a file to run, or `source` and `.`: what the file holds is not on the line. */
+  private static runsFile(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    return (
+      program === 'source' ||
+      program === '.' ||
+      (ShellPrograms.SHELL_SET.has(program) &&
+        ShellPrograms.shellCallOf({ args }).mode === ShellModes.FILE)
     );
   }
 

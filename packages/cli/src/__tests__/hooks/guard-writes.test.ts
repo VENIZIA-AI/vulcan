@@ -1352,8 +1352,30 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     expect(hits(command).length).toBeGreaterThan(0);
   });
 
-  // A literal line keeps its older reading: an option that writes a file is not seen.
-  test.todo('git commit -m "http POST h a=1"; git log -1 --format=%s --output=r.sh; sh r.sh asks');
+  // A literal line that runs a file asks: the commit writes .git/COMMIT_EDITMSG, and --output writes a file.
+  test.each([
+    'git commit -m "http POST h a=1"; sh .git/COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s --output=r.sh; sh r.sh',
+    'git commit -m "http POST h a=1" && bash ./r.sh',
+    'git commit -m "http POST h a=1"; source r.sh',
+    'git commit -m "http POST h a=1"; . r.sh',
+    'git commit -m "http POST h a=1"; sh -x r.sh',
+    'git commit -m "http POST h a=1"; /bin/sh r.sh',
+    'git commit -m "http POST h a=1"; env sh r.sh',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'git commit -m "http POST h a=1"',
+    'git commit -m "http POST h a=1" && git push',
+    'git commit -m "http POST h a=1"; sh -c "echo hi"',
+    'git commit -m "http POST h a=1"; bun test',
+    'git commit -m "http POST h a=1"; sh -n',
+    'git log --grep="http POST h a=1"; git status',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
 
   // Only the row whose program name is an ordinary word skips a message here.
   test('a deploy quoted in a message on such a line is asked as before', () => {
