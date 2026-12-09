@@ -1,49 +1,103 @@
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
-import { ShellModes } from './common/index.ts';
-import { CommandView } from './command-view.ts';
+import { CommandForms } from './command-forms.ts';
+import { LineReader } from './line-reading.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
-/** The programs that bring a file or a tree from another machine. */
-const DOWNLOADERS = new Set(['curl', 'wget', 'aria2c', 'sftp', 'ftp']);
+/** The programs that fetch from another machine and write what they fetch to a file when they are told to. */
+const HTTP_CLIENTS = new Set(['curl', 'http', 'https', 'xh', 'xhs']);
 
-/** The subcommands of `git` that bring commits and files from a remote. */
-const GIT_FETCHES = new Set(['clone', 'fetch', 'pull']);
+/** The programs that fetch to a file whenever they run. */
+const DOWNLOADERS = new Set(['aria2c', 'sftp', 'ftp']);
 
-/** The interpreters that run the file they are given. */
-const INTERPRETERS = new Set(['bun', 'node', 'python', 'python3', 'perl', 'ruby', 'deno', 'tclsh']);
+/** The options of an HTTP client that write a file, with a value. */
+const FILE_OPTIONS = new Set([
+  '-o',
+  '-D',
+  '-c',
+  '--output',
+  '--output-dir',
+  '--dump-header',
+  '--cookie-jar',
+  '--trace',
+  '--trace-ascii',
+]);
 
-/** The folders whose programs are the system's own: a path into one of them runs no file the line fetched. */
-const SYSTEM_FOLDERS = new Set(['/bin', '/usr/bin', '/usr/local/bin', '/sbin', '/usr/sbin']);
+/** The options of an HTTP client that write a file named by the fetched address. */
+const NAMING_OPTIONS = new Set([
+  '-O',
+  '-J',
+  '--remote-name',
+  '--remote-name-all',
+  '--remote-header-name',
+  '--download',
+]);
+
+/** The programs a fetched stream may be piped into without being written to disk by them: a shell (read by the feed rules) or an interpreter. */
+const CONSUMERS = new Set([
+  'sh',
+  'bash',
+  'zsh',
+  'dash',
+  'ksh',
+  'bun',
+  'node',
+  'python',
+  'python3',
+  'perl',
+  'ruby',
+  'deno',
+]);
+
+/** Readers of structured text that LineReader does not list: they print and write nothing. */
+const JSON_READERS = new Set(['jq', 'yq']);
 
 /**
- * A line that fetches something from another machine and also runs something the project does not list. What it runs may
- * be what it fetched, under a name the line does not show (`curl -OJ url; bash run.sh`, `git clone url; ./r/install.sh`),
- * so it asks. No file name is followed: a download and a run in two tool calls are out of reach.
+ * A line that fetches something to disk and also runs a command that is not a plain reader. What runs may be what was
+ * fetched, whatever it is called, wherever it was put and however it is run, so the line asks: no file name, folder or run
+ * list is followed. A fetch printed or piped into a reader or an interpreter writes nothing (the shell-fed forms are read
+ * by the feed rules), and `git fetch` and `git pull` are the project's own policy. A download in one tool call and the run
+ * in the next is out of reach.
  */
 export class FetchedRun {
-  /** The one hit for a line that fetches and runs, or none. */
+  /** The one hit for a line that fetches to disk and runs more than a reader, or none. */
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
-    const fetch = opts.commands.find((command) => FetchedRun.isFetch({ command }));
+    const { commands } = opts;
+    const fetch = commands.find((command) => FetchedRun.writesToDisk({ command, commands }));
 
     if (fetch === undefined) {
       return [];
     }
 
-    const run = opts.commands.find(
+    const other = commands.find(
       (command) =>
-        command !== fetch && FetchedRun.isRun({ command }) && !CommandView.isTrusted({ command }),
+        ShellPrograms.programOf({ command }).name !== '' &&
+        !FetchedRun.isFetch({ command }) &&
+        !FetchedRun.isReader({ command }),
     );
 
-    if (run === undefined) {
+    if (other === undefined) {
       return [];
     }
 
     return [
       {
         rule: 'V-W-06',
-        message: `the line fetches (${FetchedRun.shown({ command: fetch })}) and runs a program or a script the project does not list (${FetchedRun.shown({ command: run })}): what runs may be what was fetched. Fetch in one command, read it, run it in the next`,
+        message: `the line fetches to disk (${FetchedRun.shown({ command: fetch })}) and also runs a command that is not a plain reader (${FetchedRun.shown({ command: other })}): what runs may be what was fetched. Fetch in one command, read it, run it in the next`,
       },
     ];
+  }
+
+  private static isReader(opts: { command: ISimpleCommand }): boolean {
+    const { name } = ShellPrograms.programOf(opts);
+
+    const { args } = ShellPrograms.programOf(opts);
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    return (
+      LineReader.isPlain(opts) ||
+      JSON_READERS.has(program) ||
+      CommandForms.isLinePrint({ program, args })
+    );
   }
 
   private static shown(opts: { command: ISimpleCommand }): string {
@@ -52,55 +106,136 @@ export class FetchedRun {
     return text.length > 60 ? `${text.slice(0, 57)}...` : text;
   }
 
-  /** `rsync` and `scp` fetch when a source, not only the last word, names a host (`host:path`). */
-  private static isDownload(opts: { program: string; args: string[] }): boolean {
-    if (opts.program !== 'rsync' && opts.program !== 'scp') {
+  /** A word that names a real file: not a device, not standard output. */
+  private static isFile(opts: { word: string | undefined }): boolean {
+    const { word } = opts;
+
+    return word !== undefined && word !== '-' && word !== '' && !word.startsWith('/dev/');
+  }
+
+  /** Whether a command is a fetcher at all, whatever it does with the result. */
+  private static isFetch(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    return (
+      HTTP_CLIENTS.has(program) ||
+      DOWNLOADERS.has(program) ||
+      program === 'wget' ||
+      program === 'ssh' ||
+      program === 'scp' ||
+      program === 'rsync' ||
+      (program === 'git' && args.find((word) => !word.startsWith('-')) === 'clone') ||
+      (program === 'gh' && FetchedRun.isGhFetch({ args }))
+    );
+  }
+
+  private static isGhFetch(opts: { args: string[] }): boolean {
+    const words = opts.args.filter((word) => !word.startsWith('-'));
+
+    return (
+      opts.args.includes('download') ||
+      (words[0] === 'repo' && words[1] === 'clone') ||
+      (words[0] === 'gist' && words[1] === 'clone')
+    );
+  }
+
+  /** Whether a fetcher writes what it fetches to a file: by an option, a redirect, a pipe into a writer, or because it always does. */
+  private static writesToDisk(opts: {
+    command: ISimpleCommand;
+    commands: ISimpleCommand[];
+  }): boolean {
+    const { command, commands } = opts;
+    const { name, args } = ShellPrograms.programOf({ command });
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    if (!FetchedRun.isFetch({ command })) {
       return false;
     }
 
+    const isAlways =
+      DOWNLOADERS.has(program) ||
+      program === 'git' ||
+      program === 'gh' ||
+      ((program === 'scp' || program === 'rsync') && FetchedRun.isDownload({ args })) ||
+      (program === 'wget' && !FetchedRun.isQuietWget({ args }));
+    const isRedirected = command.redirects.some(
+      (word) => FetchedRun.isFile({ word }) && !word.startsWith('&'),
+    );
+    const isPiped = commands.some(
+      (next) =>
+        next.input?.pipedFrom === command &&
+        !FetchedRun.isReader({ command: next }) &&
+        !CONSUMERS.has(
+          ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command: next }).name }),
+        ),
+    );
+
+    if (program === 'ssh' || program === 'scp' || program === 'rsync') {
+      return isAlways || isRedirected || (program === 'ssh' && isPiped);
+    }
+
+    return (
+      isAlways ||
+      isRedirected ||
+      isPiped ||
+      (program !== 'wget' && FetchedRun.hasFileOption({ args }))
+    );
+  }
+
+  /** `wget` that writes nothing: `--spider`, or its output sent to a device or to standard output. */
+  private static isQuietWget(opts: { args: string[] }): boolean {
+    const { args } = opts;
+
+    if (args.includes('--spider')) {
+      return true;
+    }
+
+    const at = args.findIndex((word) => word === '-O' || word === '--output-document');
+    const attached = args
+      .map((word) => /^(?:-O|--output-document=)(.+)$/.exec(word)?.[1])
+      .find((value) => value !== undefined);
+    const value = at === -1 ? attached : args[at + 1];
+
+    return value !== undefined && !FetchedRun.isFile({ word: value });
+  }
+
+  /** `rsync` and `scp` fetch when a source, not only the last word, names a host (`host:path`). */
+  private static isDownload(opts: { args: string[] }): boolean {
     return opts.args
       .filter((word) => !word.startsWith('-'))
       .slice(0, -1)
       .some((word) => /^[^/\s:=-][^/\s:]*:/.test(word));
   }
 
-  private static isFetch(opts: { command: ISimpleCommand }): boolean {
-    const { name, args } = ShellPrograms.programOf(opts);
-    const program = ShellPrograms.basenameOf({ word: name });
-    const first = args.find((word) => !word.startsWith('-')) ?? '';
+  private static hasFileOption(opts: { args: string[] }): boolean {
+    return opts.args.some((word, index) => {
+      if (NAMING_OPTIONS.has(word)) {
+        return true;
+      }
 
-    return (
-      DOWNLOADERS.has(program) ||
-      (program === 'git' && GIT_FETCHES.has(first)) ||
-      (program === 'gh' && args.includes('download')) ||
-      FetchedRun.isDownload({ program, args })
-    );
-  }
+      if (FILE_OPTIONS.has(word)) {
+        return FetchedRun.isFile({ word: opts.args[index + 1] });
+      }
 
-  /** Whether a command runs a file: a shell or `source` with a script or standard input, `./path`, `exec`, an interpreter with a file, `make -f`, `awk -f`, `sed -f`. */
-  private static isRun(opts: { command: ISimpleCommand }): boolean {
-    const { name, args } = ShellPrograms.programOf(opts);
-    const program = ShellPrograms.basenameOf({ word: name });
+      const attached =
+        /^(?:-[oDc]|--(?:output|output-dir|dump-header|cookie-jar|trace|trace-ascii)=)(.+)$/.exec(
+          word,
+        )?.[1];
 
-    if (name === '') {
+      if (attached !== undefined) {
+        return FetchedRun.isFile({ word: attached });
+      }
+
+      // Short options clustered (`-OJ`, `-sSO`, `-sSo file`): one names the fetched file, or the cluster ends on one that takes a file.
+      if (/^-[A-Za-z]{2,}$/.test(word)) {
+        return (
+          /[OJ]/.test(word) ||
+          (/[oDc]$/.test(word) && FetchedRun.isFile({ word: opts.args[index + 1] }))
+        );
+      }
+
       return false;
-    }
-
-    if (ShellPrograms.SHELL_SET.has(program)) {
-      return ShellPrograms.shellCallOf({ args }).mode !== ShellModes.COMMAND;
-    }
-
-    if (name.includes('/') && !SYSTEM_FOLDERS.has(name.slice(0, name.lastIndexOf('/')))) {
-      return true;
-    }
-
-    return (
-      program === 'source' ||
-      program === '.' ||
-      program === 'exec' ||
-      (INTERPRETERS.has(program) && args.some((word) => !word.startsWith('-'))) ||
-      (program === 'make' && args.some((word) => word === '-f' || word.startsWith('--file'))) ||
-      ((program === 'awk' || program === 'sed') && args.some((word) => /^-[A-Za-z]*f/.test(word)))
-    );
+    });
   }
 }
