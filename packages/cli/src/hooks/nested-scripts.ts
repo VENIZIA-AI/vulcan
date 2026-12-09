@@ -1,5 +1,6 @@
 import type { ISimpleCommand, IShellLayout } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
+import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
 import { ShellTokens } from './shell-tokens.ts';
@@ -90,6 +91,15 @@ export class NestedScripts {
       if (call.mode === ShellModes.STDIN) {
         scripts.push(...NestedScripts.stdinScriptsOf({ command }));
       }
+
+      if (call.mode === ShellModes.FILE) {
+        scripts.push(...NestedScripts.substitutedScriptsOf({ word: call.word }));
+      }
+    }
+
+    // `source` and `.` read their first operand as a script.
+    if (name === 'source' || name === '.') {
+      scripts.push(...NestedScripts.substitutedScriptsOf({ word: program.args[0] }));
     }
 
     if (name === 'eval') {
@@ -179,6 +189,33 @@ export class NestedScripts {
     }
 
     return scripts;
+  }
+
+  /**
+   * The text a process substitution prints, when a shell or `source` reads it as a script (`bash <(echo git push)`): what
+   * `echo` or `printf` prints, or the body of the heredoc of a `cat`, the same texts a pipe into a shell is read for.
+   */
+  private static substitutedScriptsOf(opts: { word: string | undefined }): string[] {
+    const inner = /^<\(([\s\S]*)\)$/.exec(opts.word ?? '')?.[1];
+
+    if (inner === undefined) {
+      return [];
+    }
+
+    const [printer] = ShellParser.parseChecked({ command: inner }).commands;
+
+    if (printer === undefined) {
+      return [];
+    }
+
+    const { name, args } = ShellPrograms.programOf({ command: printer });
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    if (program === 'echo' || program === 'printf') {
+      return [NestedScripts.printedBy({ program, args }).replaceAll('\\n', '\n')];
+    }
+
+    return program === 'cat' && printer.heredoc !== undefined ? [printer.heredoc] : [];
   }
 
   /**
