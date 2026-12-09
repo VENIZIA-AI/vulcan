@@ -73,9 +73,12 @@ export class NestedScripts {
     program: ReturnType<typeof ShellPrograms.programOf>;
     /** The text rebinds a descriptor (`exec`, `coproc`): what standard input holds is not what the line feeds it. */
     isRebound?: boolean;
+    /** The files the line writes from something that is not a printer. */
+    written?: ReadonlySet<string>;
   }): string[] {
     const { command, program } = opts;
     const isRebound = opts.isRebound === true;
+    const { written } = opts;
     const scripts: string[] = NestedScripts.commandStringsOf({ command, program });
 
     // `parallel` with no command runs the lines it is fed as commands.
@@ -85,7 +88,7 @@ export class NestedScripts {
       ShellPrograms.basenameOf({ word: first }) === 'parallel' &&
       others.every((word) => word.startsWith('-'))
     ) {
-      scripts.push(...ShellFeeds.feedOf({ command, isRebound }));
+      scripts.push(...ShellFeeds.feedOf({ command, isRebound, written }));
     }
 
     if (program.index === -1) {
@@ -112,16 +115,18 @@ export class NestedScripts {
           ShellFeeds.isFedByWrapper({ command }) &&
           ShellFeeds.isReplaced({ command, script: call.word })
         ) {
-          scripts.push(...ShellFeeds.feedOf({ command, isRebound }));
+          scripts.push(...ShellFeeds.feedOf({ command, isRebound, written }));
         }
       }
 
       if (call.mode === ShellModes.STDIN) {
-        scripts.push(...ShellFeeds.feedOf({ command, isRebound }));
+        scripts.push(...ShellFeeds.feedOf({ command, isRebound, written }));
       }
 
       if (call.mode === ShellModes.FILE) {
-        scripts.push(...ShellFeeds.scriptOperandOf({ word: call.word, command, isRebound }));
+        scripts.push(
+          ...ShellFeeds.scriptOperandOf({ word: call.word, command, isRebound, written }),
+        );
       }
     }
 
@@ -138,7 +143,9 @@ export class NestedScripts {
         at += 1;
       }
 
-      scripts.push(...ShellFeeds.scriptOperandOf({ word: program.args[at], command, isRebound }));
+      scripts.push(
+        ...ShellFeeds.scriptOperandOf({ word: program.args[at], command, isRebound, written }),
+      );
     }
 
     if (name === 'eval') {

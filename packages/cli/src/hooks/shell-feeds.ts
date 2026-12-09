@@ -82,7 +82,11 @@ export class ShellFeeds {
    * substitution prints. A feed the line does not show gives an unreadable word: no input, a descriptor copied from another
    * (`<&3`), a device or a made word as a file, a feeder that is not a printer, or a line that rebinds descriptors.
    */
-  static feedOf(opts: { command: ISimpleCommand; isRebound: boolean }): string[] {
+  static feedOf(opts: {
+    command: ISimpleCommand;
+    isRebound: boolean;
+    written?: ReadonlySet<string>;
+  }): string[] {
     const { input } = opts.command;
 
     if (opts.isRebound || input === undefined || input.isDuplicated === true) {
@@ -104,7 +108,11 @@ export class ShellFeeds {
     for (const word of input.files) {
       if (word.startsWith('<(')) {
         scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
-      } else if (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word })) {
+      } else if (
+        OwnerWords.isMade({ word }) ||
+        ShellFeeds.isDevice({ word }) ||
+        opts.written?.has(posix.normalize(word)) === true
+      ) {
         return [ShellFeeds.UNREADABLE];
       }
 
@@ -124,6 +132,7 @@ export class ShellFeeds {
     word: string | undefined;
     command: ISimpleCommand;
     isRebound: boolean;
+    written?: ReadonlySet<string>;
   }): string[] {
     const { word } = opts;
 
@@ -137,6 +146,11 @@ export class ShellFeeds {
 
     if (ShellFeeds.isDevice({ word })) {
       return ShellFeeds.feedOf(opts);
+    }
+
+    // A file the line wrote from something that is not a printer holds what the line does not show.
+    if (opts.written?.has(posix.normalize(word)) === true) {
+      return [ShellFeeds.UNREADABLE];
     }
 
     const isTrusted = !opts.isRebound && !word.includes('..') && TRUSTED_BASE.test(word);
