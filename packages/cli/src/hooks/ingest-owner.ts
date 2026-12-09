@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
+import { OwnerWords } from './owner-words.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /**
@@ -19,12 +20,6 @@ export class IngestOwnerCommands {
   private static readonly VALUED: ReadonlySet<string> = new Set(['--config', '--projects']);
 
   private static readonly RUNNERS: ReadonlySet<string> = new Set(['bun', 'bunx', 'node', 'npx']);
-
-  /**
-   * A word whose value the shell makes: a variable, a substitution, or a glob that expands to the name of a file. The
-   * parser cuts an extended glob at its bracket, so `+(x)` arrives as a word that ends in `+`.
-   */
-  private static readonly EXPANSION = /[$`*?[]|[@+!](?:\(|$)/;
 
   /** What may come right after a word the shell makes that holds `ingest`, `token` or `key` and what leads to it. */
   private static readonly CONTINUES: ReadonlySet<string> = new Set([
@@ -53,17 +48,21 @@ export class IngestOwnerCommands {
     const { args, isFed } = opts;
     const isDirect = IngestOwnerCommands.isProgram({ word: opts.program });
     // A runner takes any number of its own flags before the program, so every argument is looked at.
-    const at = isDirect ? -1 : args.findIndex((word) => IngestOwnerCommands.isProgram({ word }));
+    const named = isDirect ? -1 : args.findIndex((word) => IngestOwnerCommands.isProgram({ word }));
+    // The script a runner is given may be the board's when the shell makes its name.
+    const made =
+      named === -1 && !isDirect ? OwnerWords.madeScriptAt({ name: opts.name, args }) : -1;
+    const at = named === -1 ? made : named;
 
     if (!isDirect && (at === -1 || !IngestOwnerCommands.RUNNERS.has(opts.name))) {
       return false;
     }
 
     const rest = args.slice(at + 1);
-    const named = isDirect ? opts.program : (args[at] ?? '');
+    const script = isDirect ? opts.program : (args[at] ?? '');
     const isOurs =
-      IngestOwnerCommands.OURS.test(named) ||
-      IngestOwnerCommands.isInOurPackage({ file: resolve(opts.base, named) });
+      IngestOwnerCommands.OURS.test(script) ||
+      IngestOwnerCommands.isInOurPackage({ file: resolve(opts.base, script) });
     // The words that are no value of any flag, so they stand where a word of the command stands.
     const bare = rest.filter(
       (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
@@ -91,7 +90,7 @@ export class IngestOwnerCommands {
     }
 
     const isToken = token?.some(
-      (word) => IngestOwnerCommands.ACTIONS.has(word) || IngestOwnerCommands.EXPANSION.test(word),
+      (word) => IngestOwnerCommands.ACTIONS.has(word) || OwnerWords.isMade({ word }),
     );
 
     // Whatever follows `key` is the owner's.
@@ -114,7 +113,7 @@ export class IngestOwnerCommands {
       const after = words[index + 1];
 
       return (
-        IngestOwnerCommands.EXPANSION.test(word) &&
+        OwnerWords.isMade({ word }) &&
         // Right after the program, only its name says whose words these are; `board` or `ingest` say it themselves.
         (before === undefined ? isOurs : before === 'board' || before === 'ingest') &&
         (after === undefined || IngestOwnerCommands.CONTINUES.has(after))
@@ -153,8 +152,7 @@ export class IngestOwnerCommands {
   private static after(opts: { words: string[]; word: string }): string[] | undefined {
     const { words, word } = opts;
     const named = words.indexOf(word);
-    const at =
-      named === -1 ? words.findIndex((one) => IngestOwnerCommands.EXPANSION.test(one)) : named;
+    const at = named === -1 ? words.findIndex((one) => OwnerWords.isMade({ word: one })) : named;
 
     return at === -1 ? undefined : words.slice(at + 1);
   }
