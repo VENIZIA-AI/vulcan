@@ -367,10 +367,22 @@ export class WriteCommands {
     const program = ShellPrograms.basenameOf({ word: name });
     const feeder = WriteCommands.feederOf({ command, index });
     const byFeeder = feeder === '' ? [] : [program];
+    // A placeholder where the program stands: the fed words name the program (`parallel {} apply ::: kubectl`).
+    const byName =
+      feeder !== '' &&
+      !/\s/.test(name) &&
+      placeholders.some((placeholder) => name.includes(placeholder))
+        ? [
+            WriteCommands.hitOf({
+              message: `\`${feeder}\` gives the command its name, which the line does not show`,
+            }),
+          ]
+        : [];
     const byRg =
       program === 'rg' ? WriteCommands.valuesOf({ args, option: WriteCommands.RG_RUNS }) : [];
 
     return [
+      ...byName,
       ...byFeeder.flatMap((fed) => WriteCommands.fedHitsOf({ program: fed, by: feeder })),
       ...byRg.flatMap((fed) =>
         WriteCommands.fedHitsOf({ program: ShellPrograms.basenameOf({ word: fed }), by: 'rg' }),
@@ -440,13 +452,15 @@ export class WriteCommands {
     }
 
     const template = ShellPrograms.programOf({ command: carrier });
+    const wrapperAt = WriteCommands.feederAt({ words: carrier.words, index: template.index - 1 });
+    const wrapper = ShellPrograms.basenameOf({ word: carrier.words[wrapperAt] ?? '' });
+    // A quoted template of `parallel`, or the script of a shell that `xargs` or `parallel` run: its words are the fed ones.
     const isTemplate =
-      /\s/.test(template.name) &&
-      carrier.words
-        .slice(0, template.index)
-        .some((word) => ShellPrograms.basenameOf({ word }) === 'parallel');
+      wrapperAt !== -1 &&
+      ((/\s/.test(template.name) && wrapper === 'parallel') ||
+        ShellPrograms.SHELL_SET.has(ShellPrograms.basenameOf({ word: template.name })));
 
-    return isTemplate ? 'parallel' : '';
+    return isTemplate ? wrapper : '';
   }
 
   /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */
