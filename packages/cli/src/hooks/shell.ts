@@ -49,6 +49,9 @@ export class ShellUnread {
 }
 
 export class ShellParser {
+  /** Text that defines any function, exports one or sets `HOME`: what a name or a path stands for may not be what it reads as. */
+  static readonly REBINDING = /[\w%]\s*\(\s*\)|\bfunction\s+\S|BASH_FUNC_|\bexport\s+-\w*f|\bHOME=/;
+
   /**
    * Whether a word or the operand of a redirect is `${x@P}`, which runs the commands in the value of `x` wherever it
    * stands, an `echo` argument included.
@@ -358,16 +361,16 @@ export class ShellParser {
     // one nesting level deeper, and is read like any other.
     const synthesized: ISimpleCommand[] = [];
     const queue = commands.map((command) => ({ command, level: 0 }));
-    // `exec` and `coproc` bind descriptors; a function, an alias, `enable` or `hash` can stand in for a printer.
-    const isRebound =
-      /\b(?:echo|printf|cat|tee)\s*\(\s*\)|\bfunction\s+(?:echo|printf|cat|tee)\b/.test(
-        opts.command,
-      ) ||
+    // `exec` and `coproc` bind descriptors; a function (any, as it may wrap `command` or `builtin`), an exported
+    // function, an alias, `enable`, `hash` or a new `HOME` can stand in for a printer or a trusted path.
+    budget.isRebound ||=
+      ShellParser.REBINDING.test(opts.command) ||
       commands.some((command) =>
         ['exec', 'coproc', 'alias', 'enable', 'hash'].includes(
           ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
         ),
       );
+    const isRebound = budget.isRebound;
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -497,6 +500,7 @@ export class ShellParser {
       isOver: false,
       isUncertain: false,
       hasUnknownProgram: false,
+      isRebound: false,
       unterminated: [],
     };
   }

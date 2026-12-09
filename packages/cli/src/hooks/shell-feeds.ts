@@ -37,11 +37,15 @@ export class ShellFeeds {
    * backtick (and, for the words of a command, a glob). A `$` the line quoted (`'$X'`) is a character, not a variable.
    */
   static isLive(opts: { word: string; command: ISimpleCommand; isGlob: boolean }): boolean {
-    const text = opts.command.literalDollars?.includes(opts.word)
-      ? opts.word.replaceAll('$', '')
-      : opts.word;
+    const quoted = opts.command.quotedDollars?.get(opts.word) ?? 0;
+    const dollars = opts.word.split('$').length - 1;
+    const text = quoted > 0 ? opts.word.replaceAll('$', '') : opts.word;
 
-    return opts.isGlob ? OwnerWords.isMade({ word: text }) : /[$`]/.test(text);
+    if (dollars > quoted) {
+      return true;
+    }
+
+    return opts.isGlob ? OwnerWords.isMade({ word: text }) : text.includes('`');
   }
 
   /** Whether a command runs under `xargs` or `parallel`, which feed it words from their standard input. */
@@ -135,7 +139,9 @@ export class ShellFeeds {
       return ShellFeeds.feedOf(opts);
     }
 
-    return OwnerWords.isMade({ word }) && !TRUSTED_BASE.test(word) ? [ShellFeeds.UNREADABLE] : [];
+    const isTrusted = !opts.isRebound && !word.includes('..') && TRUSTED_BASE.test(word);
+
+    return OwnerWords.isMade({ word }) && !isTrusted ? [ShellFeeds.UNREADABLE] : [];
   }
 
   /**
