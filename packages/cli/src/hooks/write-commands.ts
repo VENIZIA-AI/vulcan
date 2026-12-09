@@ -371,7 +371,12 @@ export class WriteCommands {
     const byName =
       feeder !== '' &&
       !/\s/.test(name) &&
-      placeholders.some((placeholder) => name.includes(placeholder))
+      placeholders.some((placeholder) =>
+        // GNU `xargs` takes the program word whole; one short name inside a program name (`-I c cat c`) is no placeholder.
+        feeder === 'parallel' || placeholder.length >= 2
+          ? name.includes(placeholder)
+          : name === placeholder,
+      )
         ? [
             WriteCommands.hitOf({
               message: `\`${feeder}\` gives the command its name, which the line does not show`,
@@ -452,15 +457,19 @@ export class WriteCommands {
     }
 
     const template = ShellPrograms.programOf({ command: carrier });
-    const wrapperAt = WriteCommands.feederAt({ words: carrier.words, index: template.index - 1 });
-    const wrapper = ShellPrograms.basenameOf({ word: carrier.words[wrapperAt] ?? '' });
-    // A quoted template of `parallel`, or the script of a shell that `xargs` or `parallel` run: its words are the fed ones.
-    const isTemplate =
-      wrapperAt !== -1 &&
-      ((/\s/.test(template.name) && wrapper === 'parallel') ||
-        ShellPrograms.SHELL_SET.has(ShellPrograms.basenameOf({ word: template.name })));
+    const feeders = carrier.words
+      .slice(0, template.index)
+      .map((word) => ShellPrograms.basenameOf({ word }))
+      .filter((word) => WriteCommands.FEEDERS.has(word));
+    // A quoted template of `parallel`, or any script a command that `xargs` or `parallel` run carries: its words are fed.
+    const isTemplate = /\s/.test(template.name) && feeders.includes('parallel');
+    const wrapper = feeders[0] ?? '';
 
-    return isTemplate ? wrapper : '';
+    if (isTemplate) {
+      return 'parallel';
+    }
+
+    return wrapper !== '' ? wrapper : WriteCommands.feederOf({ command: carrier, index: -1 });
   }
 
   /** Where `xargs` or GNU `parallel` stands as a wrapper or the program, by its name or a path to it; -1 when neither does. */

@@ -1,5 +1,6 @@
 import { ShellParser, ShellUnread } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { WriteCommands } from './write-commands.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
 import type { IGitHit, TGitRunner, ISimpleCommand } from './common/index.ts';
 import { GitQueries } from './git-queries.ts';
@@ -441,7 +442,19 @@ const inspectOne = (opts: {
   const cwd = call.dir ?? opts.cwd;
 
   if (call.sub === 'push') {
-    return inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
+    const hits = inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
+
+    // A push that `xargs` or `parallel` gives words (or a script they run holds): the flag or the refspec is unseen.
+    if (WriteCommands.feederOf({ command: opts.command, index: program.index }) !== '') {
+      hits.push({
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message:
+          'a git push that xargs or parallel gives its words: the branch or a force flag is not shown by the line',
+      });
+    }
+
+    return hits;
   }
 
   if (call.sub === 'branch') {
