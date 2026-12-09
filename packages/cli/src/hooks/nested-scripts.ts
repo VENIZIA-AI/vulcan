@@ -238,12 +238,15 @@ export class NestedScripts {
       ];
     }
 
-    return program === 'cat'
-      ? [
-          ...(printer.heredoc === undefined ? [] : [printer.heredoc]),
-          ...(printer.input?.texts ?? []),
-        ]
-      : [];
+    // A local file (`cat install.sh`) is read like `bash install.sh`; any other program prints what the line does not show.
+    if (program !== 'cat') {
+      return ['$UNREADABLE'];
+    }
+
+    return [
+      ...(printer.heredoc === undefined ? [] : [printer.heredoc]),
+      ...(printer.input?.texts ?? []),
+    ];
   }
 
   /**
