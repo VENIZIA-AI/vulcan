@@ -218,3 +218,37 @@ describe('a backslash-newline inside `<<<` keeps the text a shell is fed', () =>
     expect(ShellParser.parseChecked({ command }).commands[0]?.input?.texts.length).toBe(1);
   });
 });
+
+// Bash joins a split `$(` before it reads it, inside double quotes and in a heredoc body too.
+describe('a substitution split by a backslash-newline is read', () => {
+  const join = '\\\n';
+  const hitsOf = (command: string) => [
+    ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
+    ...WriteGuard.inspectCommand({ command }),
+  ];
+
+  test.each([
+    `echo "$${join}(git push --force)"`,
+    `echo "$${join}${join}(git push --force)"`,
+    `x="$${join}(kubectl apply -f x)"`,
+    `cat <<EOF\n$${join}(git push --force)\nEOF`,
+    `cat <${join}<< "$${join}(kubectl apply -f x)"`,
+    `cat <<${join}< "$${join}(kubectl apply -f x)"`,
+    `cat <<<${join} "$${join}(kubectl apply -f x)"`,
+  ])('%j is seen', (command) => {
+    expect(hitsOf(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([`echo '$${join}(git push --force)'`, `cat <<'EOF'\n$${join}(git push --force)\nEOF`])(
+    '%j stays text',
+    (command) => {
+      expect(hitsOf(command)).toEqual([]);
+    },
+  );
+
+  test(`a split \`\${x@P}\` is seen`, () => {
+    const command = `echo "$${join}{x@P}"`;
+
+    expect(ShellParser.parseChecked({ command }).hasUnknownProgram).toBe(true);
+  });
+});
