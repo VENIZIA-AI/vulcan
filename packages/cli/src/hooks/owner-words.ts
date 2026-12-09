@@ -22,45 +22,31 @@ export class OwnerWords {
     '--print',
   ]);
 
-  /** Options of `bun` and `node` whose next word is their value, not the script. */
-  private static readonly VALUED_OPTIONS: ReadonlySet<string> = new Set([
-    '-r',
-    '--require',
-    '--import',
-    '--loader',
-    '--preload',
-    '--cwd',
-    '--env-file',
-    '--config',
-    '-c',
-    '--tsconfig-override',
-    '--conditions',
-    '-C',
+  /** The first words of the commands only the owner runs, which a script is given. */
+  private static readonly SCOPES: ReadonlySet<string> = new Set([
+    'config',
+    'migrate',
+    'event',
+    'check',
+    'board',
   ]);
 
   /**
-   * Where the script of `bun` or `node` stands when the shell makes its name, so it may be vulcan: the first argument
-   * that is no option and no value of one, among the first four, `run` aside. -1 when it is not such a word, and when the
-   * program is given code to run (`bun -e CODE`), whose words are no script.
+   * Where the script of `bun` or `node` stands when the shell makes its name, so it may be vulcan: a word the shell makes that
+   * a scope of the owner's commands follows. No option is taken apart, as one that takes a value cannot be told from one that
+   * does not. -1 when there is none, and when the program is given code to run (`bun -e CODE`), whose words are no script.
    */
   static madeScriptAt(opts: { name: string; args: readonly string[] }): number {
-    if (!OwnerWords.SCRIPT_RUNNERS.has(opts.name)) {
+    if (
+      !OwnerWords.SCRIPT_RUNNERS.has(opts.name) ||
+      opts.args.some((word) => OwnerWords.CODE_OPTIONS.has(word))
+    ) {
       return -1;
     }
 
-    const first = opts.args.slice(0, 4);
-
-    if (first.some((word) => OwnerWords.CODE_OPTIONS.has(word))) {
-      return -1;
-    }
-
-    const at = first.findIndex(
+    return opts.args.findIndex(
       (word, index) =>
-        !word.startsWith('-') &&
-        word !== 'run' &&
-        !OwnerWords.VALUED_OPTIONS.has(first[index - 1] ?? ''),
+        OwnerWords.isMade({ word }) && OwnerWords.SCOPES.has(opts.args[index + 1] ?? ''),
     );
-
-    return at !== -1 && OwnerWords.isMade({ word: opts.args[at] }) ? at : -1;
   }
 }
