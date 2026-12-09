@@ -94,12 +94,19 @@ export class NestedScripts {
 
       if (call.mode === ShellModes.FILE) {
         scripts.push(...NestedScripts.substitutedScriptsOf({ word: call.word }));
+
+        if (call.word === '/dev/stdin' || call.word === '/dev/fd/0') {
+          scripts.push(...NestedScripts.stdinScriptsOf({ command }));
+        }
       }
     }
 
     // `source` and `.` read their first operand as a script.
     if (name === 'source' || name === '.') {
-      scripts.push(...NestedScripts.substitutedScriptsOf({ word: program.args[0] }));
+      const operands = program.args[0] === '--' ? program.args.slice(1) : program.args;
+      const at = operands[0] === '-p' ? 2 : 0;
+
+      scripts.push(...NestedScripts.substitutedScriptsOf({ word: operands[at] }));
     }
 
     if (name === 'eval') {
@@ -172,20 +179,14 @@ export class NestedScripts {
       return [];
     }
 
-    const scripts = [...input.texts];
+    const scripts = [
+      ...input.texts,
+      ...input.files.flatMap((word) => NestedScripts.substitutedScriptsOf({ word })),
+    ];
     const source = input.pipedFrom;
 
     if (source !== undefined) {
-      const { name, args } = ShellPrograms.programOf({ command: source });
-      const program = ShellPrograms.basenameOf({ word: name });
-
-      if (program === 'echo' || program === 'printf') {
-        scripts.push(NestedScripts.printedBy({ program, args }).replaceAll('\\n', '\n'));
-      }
-
-      if (program === 'cat' && source.heredoc !== undefined) {
-        scripts.push(source.heredoc);
-      }
+      scripts.push(...NestedScripts.printedTextsOf({ printer: source }));
     }
 
     return scripts;
@@ -202,20 +203,39 @@ export class NestedScripts {
       return [];
     }
 
-    const [printer] = ShellParser.parseChecked({ command: inner }).commands;
+    return ShellParser.parseChecked({ command: inner }).commands.flatMap((printer) =>
+      NestedScripts.printedTextsOf({ printer }),
+    );
+  }
 
-    if (printer === undefined) {
-      return [];
-    }
-
+  /**
+   * What a command prints for a shell to read: `echo` and `printf`, the body of the heredoc of a `cat` and its here-strings. A
+   * text with an escape the guard does not decode (`\x67`, `%b`) is printed as a word the shell makes, so the line asks.
+   */
+  private static printedTextsOf(opts: { printer: ISimpleCommand }): string[] {
+    const { printer } = opts;
     const { name, args } = ShellPrograms.programOf({ command: printer });
     const program = ShellPrograms.basenameOf({ word: name });
 
     if (program === 'echo' || program === 'printf') {
-      return [NestedScripts.printedBy({ program, args }).replaceAll('\\n', '\n')];
+      const printed = NestedScripts.printedBy({ program, args });
+
+      const [format = ''] = args[0] === '--' ? args.slice(1) : args;
+      const isFormatted =
+        program === 'printf' &&
+        [...format.matchAll(/%[-+ #0-9.*]*[a-zA-Z]/g)].some((match) => match[0] !== '%s');
+
+      return [
+        isFormatted || /\\(?!n)/.test(printed) ? '$UNREADABLE' : printed.replaceAll('\\n', '\n'),
+      ];
     }
 
-    return program === 'cat' && printer.heredoc !== undefined ? [printer.heredoc] : [];
+    return program === 'cat'
+      ? [
+          ...(printer.heredoc === undefined ? [] : [printer.heredoc]),
+          ...(printer.input?.texts ?? []),
+        ]
+      : [];
   }
 
   /**
