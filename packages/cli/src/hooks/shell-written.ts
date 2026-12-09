@@ -12,13 +12,15 @@ export class ShellWritten {
   /** The names a word may give a file: its last part, a value after `=` (`of=f`), an option's attached value (`-ofile`), a URL's file. */
   static namesOf(opts: { word: string }): string[] {
     const { word } = opts;
-    // A word of code (`python -c 'open("f", "w")'`) names the files it holds as pieces of its own.
-    const parts = [
-      word,
-      word.slice(word.indexOf('=') + 1),
-      word.replace(/^-(?:-[\w-]+=|[A-Za-z])/, ''),
-      ...word.split(/[\s"'(),;=<>|&]+/),
-    ];
+    // A plain word names one file; a word of code (`python -c 'open("f", "w")'`) names the files it holds as pieces of its own.
+    const parts = /^[\w./@+-]+$/.test(word)
+      ? [word, word.replace(/^-[A-Za-z]/, '')]
+      : [
+          word,
+          word.slice(word.indexOf('=') + 1),
+          word.replace(/^-(?:-[\w-]+=|[A-Za-z])/, ''),
+          ...word.split(/[\s"'(),;=<>|&]+/),
+        ];
 
     return parts
       .map((part) => posix.basename(part.split(/[?#]/)[0] ?? ''))
@@ -30,33 +32,47 @@ export class ShellWritten {
     commands: ISimpleCommand[];
     into: Map<string, Set<ISimpleCommand>>;
   }): void {
-    // A second pass takes in a printer (`cat f > g`) whose operand a first-pass command names: it prints what that file holds.
-    for (let pass = 0; pass < 2; pass += 1) {
-      for (const command of opts.commands) {
+    const reads = new Map<ISimpleCommand, { names: string[]; operands: string[] }>();
+
+    for (const command of opts.commands) {
+      const names = [...command.words, ...command.redirects].flatMap((word) =>
+        ShellWritten.namesOf({ word }),
+      );
+      const isPrinter = !ShellFeeds.printedTextsOf({ printer: command }).includes(
+        ShellFeeds.UNREADABLE,
+      );
+
+      if (!isPrinter) {
+        ShellWritten.add({ command, names, into: opts.into });
+      } else if (ShellPrograms.basenameOf({ word: command.words[0] ?? '' }) === 'cat') {
         const operands = command.words.flatMap((word) => ShellWritten.namesOf({ word }));
-        const isPrinter = !ShellFeeds.printedTextsOf({ printer: command }).includes(
-          ShellFeeds.UNREADABLE,
-        );
-        const isReader = ShellPrograms.basenameOf({ word: command.words[0] ?? '' }) === 'cat';
-        const isFed =
-          isReader &&
-          operands.some((name) =>
-            [...(opts.into.get(name) ?? [])].some((other) => other !== command),
-          );
 
-        if (isPrinter && !(pass === 1 && isFed)) {
-          continue;
-        }
-
-        for (const word of [...command.words, ...command.redirects]) {
-          for (const name of ShellWritten.namesOf({ word })) {
-            const named = opts.into.get(name) ?? new Set<ISimpleCommand>();
-
-            named.add(command);
-            opts.into.set(name, named);
-          }
-        }
+        reads.set(command, { names, operands });
       }
+    }
+
+    // A `cat f > g` prints what `f` holds: when another command names `f`, it names `g` too.
+    for (const [command, { names, operands }] of reads) {
+      const isFed = operands.some((name) =>
+        [...(opts.into.get(name) ?? [])].some((other) => other !== command),
+      );
+
+      if (isFed) {
+        ShellWritten.add({ command, names, into: opts.into });
+      }
+    }
+  }
+
+  private static add(opts: {
+    command: ISimpleCommand;
+    names: string[];
+    into: Map<string, Set<ISimpleCommand>>;
+  }): void {
+    for (const name of opts.names) {
+      const named = opts.into.get(name) ?? new Set<ISimpleCommand>();
+
+      named.add(opts.command);
+      opts.into.set(name, named);
     }
   }
 }
