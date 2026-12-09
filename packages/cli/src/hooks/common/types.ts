@@ -272,8 +272,6 @@ export interface IBudget {
   hasUnknownProgram: boolean;
   /** Some text of the line may rebind a printer, a descriptor or the home folder; it holds for every text nested in it. */
   isRebound: boolean;
-  /** The files the line writes from something that is not a printer, in every text parsed so far. */
-  written: Map<string, Set<ISimpleCommand>>;
   /** The commands of heredoc bodies whose delimiter never came. */
   unterminated: ISimpleCommand[];
 }

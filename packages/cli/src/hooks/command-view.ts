@@ -244,7 +244,7 @@ export class CommandView {
    * short list of commands that run what the project holds (`make <targets>`, `bun install`, `bun test <paths>`, `bun run
    * <name>`, `bun node_modules/.bin/vulcan ...`, `sh -n`).
    */
-  private static isTrusted(opts: { command: ISimpleCommand }): boolean {
+  static isTrusted(opts: { command: ISimpleCommand }): boolean {
     const { command } = opts;
     const [program = '', ...args] = command.words;
     const isPath = (word: string): boolean => /^[\w./@-]+$/.test(word) && !word.startsWith('-');

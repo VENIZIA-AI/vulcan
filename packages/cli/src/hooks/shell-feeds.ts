@@ -85,7 +85,7 @@ export class ShellFeeds {
   static feedOf(opts: {
     command: ISimpleCommand;
     isRebound: boolean;
-    written?: ReadonlyMap<string, ReadonlySet<ISimpleCommand>>;
+    printed?: ReadonlyMap<string, string[]>;
   }): string[] {
     const { input } = opts.command;
 
@@ -108,11 +108,9 @@ export class ShellFeeds {
     for (const word of input.files) {
       if (word.startsWith('<(')) {
         scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
-      } else if (
-        OwnerWords.isMade({ word }) ||
-        ShellFeeds.isDevice({ word }) ||
-        ShellFeeds.isNamedElsewhere({ word, command: opts.command, written: opts.written })
-      ) {
+      } else if (opts.printed?.has(posix.normalize(word)) === true) {
+        scripts.push(...(opts.printed.get(posix.normalize(word)) ?? []));
+      } else if (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word })) {
         return [ShellFeeds.UNREADABLE];
       }
 
@@ -127,15 +125,32 @@ export class ShellFeeds {
     return isKnown ? scripts : [ShellFeeds.UNREADABLE];
   }
 
-  /** Whether a command other than `command`, and not a printer, names the file `word` by its last path part. */
-  static isNamedElsewhere(opts: {
-    word: string;
-    command: ISimpleCommand;
-    written: ReadonlyMap<string, ReadonlySet<ISimpleCommand>> | undefined;
-  }): boolean {
-    const others = opts.written?.get(posix.basename(opts.word));
+  /** The text each file holds that a printer of the commands redirects into (`echo ls > f`, `cat > f <<EOF`), by normalised path. */
+  static writtenByPrinters(opts: { commands: ISimpleCommand[] }): Map<string, string[]> {
+    const written = new Map<string, string[]>();
 
-    return others !== undefined && [...others].some((other) => other !== opts.command);
+    for (const command of opts.commands) {
+      const program = ShellPrograms.basenameOf({ word: command.words[0] ?? '' });
+
+      if (!['echo', 'printf', 'cat', 'tee'].includes(program)) {
+        continue;
+      }
+
+      for (const target of command.redirects) {
+        if (target.startsWith('&') || target.startsWith('/dev/')) {
+          continue;
+        }
+
+        const key = posix.normalize(target);
+
+        written.set(key, [
+          ...(written.get(key) ?? []),
+          ...ShellFeeds.printedTextsOf({ printer: command }),
+        ]);
+      }
+    }
+
+    return written;
   }
 
   /** The script a shell or `source` is given as its operand, when the operand is not a literal local file. */
@@ -143,12 +158,19 @@ export class ShellFeeds {
     word: string | undefined;
     command: ISimpleCommand;
     isRebound: boolean;
-    written?: ReadonlyMap<string, ReadonlySet<ISimpleCommand>>;
+    printed?: ReadonlyMap<string, string[]>;
   }): string[] {
     const { word } = opts;
 
     if (word === undefined) {
       return [];
+    }
+
+    // A file a printer of the line wrote is read as the script it holds, as the same text piped in would be.
+    const printed = opts.printed?.get(posix.normalize(word));
+
+    if (printed !== undefined) {
+      return printed;
     }
 
     if (word.startsWith('<(')) {
@@ -157,11 +179,6 @@ export class ShellFeeds {
 
     if (ShellFeeds.isDevice({ word })) {
       return ShellFeeds.feedOf(opts);
-    }
-
-    // A file the line wrote from something that is not a printer holds what the line does not show.
-    if (ShellFeeds.isNamedElsewhere({ word, command: opts.command, written: opts.written })) {
-      return [ShellFeeds.UNREADABLE];
     }
 
     const isTrusted = !opts.isRebound && !word.includes('..') && TRUSTED_BASE.test(word);
