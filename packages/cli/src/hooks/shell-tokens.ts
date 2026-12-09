@@ -104,15 +104,11 @@ export class ShellTokens {
     return isAfterAngle && (text[at] === '&' || text[at] === '|');
   }
 
-  /** The index of the second `<` of a `<<` at `index`, a backslash-newline between them allowed; -1 when there is none. */
+  /** The index of the second `<` of a `<<` at `index`, backslash-newlines between them allowed; -1 when there is none. */
   static secondAngleAt(opts: { text: string; index: number }): number {
-    const { text, index } = opts;
+    const at = ShellTokens.pastJoins({ text: opts.text, from: opts.index + 1 });
 
-    if (text[index + 1] === '<') {
-      return index + 1;
-    }
-
-    return text.startsWith('\\\n<', index + 1) ? index + 3 : -1;
+    return opts.text[at] === '<' ? at : -1;
   }
 
   /**
