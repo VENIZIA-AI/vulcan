@@ -121,6 +121,7 @@ export class ShellRedirects {
     const { value } = operand;
 
     if (operator.value === '<<<') {
+      ShellWords.markLiteralDollar({ command, value, read: operand });
       ShellRedirects.inputOf({ command }).texts.push(value);
 
       return;

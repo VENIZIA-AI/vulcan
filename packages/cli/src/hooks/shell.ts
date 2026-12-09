@@ -358,11 +358,16 @@ export class ShellParser {
     // one nesting level deeper, and is read like any other.
     const synthesized: ISimpleCommand[] = [];
     const queue = commands.map((command) => ({ command, level: 0 }));
-    const isRebound = commands.some((command) =>
-      ['exec', 'coproc'].includes(
-        ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
-      ),
-    );
+    // `exec` and `coproc` bind descriptors; a function, an alias, `enable` or `hash` can stand in for a printer.
+    const isRebound =
+      /\b(?:echo|printf|cat|tee)\s*\(\s*\)|\bfunction\s+(?:echo|printf|cat|tee)\b/.test(
+        opts.command,
+      ) ||
+      commands.some((command) =>
+        ['exec', 'coproc', 'alias', 'enable', 'hash'].includes(
+          ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
+        ),
+      );
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });

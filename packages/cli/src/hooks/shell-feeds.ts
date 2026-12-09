@@ -7,6 +7,12 @@ import { ShellPrograms } from './shell-programs.ts';
 /** The programs that run what they are fed as commands or give it to the program they run. */
 const FEEDING_WRAPPERS = new Set(['xargs', 'parallel']);
 
+/** The directories a printer may be named from: its own name, or a path that does not lead to a program the line made. */
+const PRINTER_DIRECTORIES = new Set(['/bin', '/usr/bin', '/usr/local/bin']);
+
+/** A path that starts at the home folder or the project's root, with no other variable: written like `~/...`. */
+const TRUSTED_BASE = /^(?:\$\{?HOME\}?|\$\(git rev-parse --show-toplevel\))\/[^$`*?[]*$/;
+
 /** A path under which standard input, a descriptor or a process is a file. */
 const DEVICE = /^\/(?:dev|proc)\//;
 
@@ -24,6 +30,18 @@ export class ShellFeeds {
     const path = posix.normalize(opts.word);
 
     return DEVICE.test(path) && path !== '/dev/null';
+  }
+
+  /**
+   * Whether the shell makes the value of a word of a command into text a shell will read: a variable, a substitution, a
+   * backtick (and, for the words of a command, a glob). A `$` the line quoted (`'$X'`) is a character, not a variable.
+   */
+  static isLive(opts: { word: string; command: ISimpleCommand; isGlob: boolean }): boolean {
+    const text = opts.command.literalDollars?.includes(opts.word)
+      ? opts.word.replaceAll('$', '')
+      : opts.word;
+
+    return opts.isGlob ? OwnerWords.isMade({ word: text }) : /[$`]/.test(text);
   }
 
   /** Whether a command runs under `xargs` or `parallel`, which feed it words from their standard input. */
@@ -67,6 +85,15 @@ export class ShellFeeds {
       return [ShellFeeds.UNREADABLE];
     }
 
+    const isLiveText = input.texts.some((word) =>
+      ShellFeeds.isLive({ word, command: opts.command, isGlob: false }),
+    );
+
+    // The shell expands a here-string and an unquoted heredoc before the shell that reads them sees the text.
+    if (isLiveText || (opts.command.expandedBodies ?? []).some((body) => /[$`]/.test(body))) {
+      return [ShellFeeds.UNREADABLE];
+    }
+
     const scripts = [...input.texts];
     let isKnown = input.texts.length > 0 || input.hasHeredoc;
 
@@ -101,14 +128,14 @@ export class ShellFeeds {
     }
 
     if (word.startsWith('<(')) {
-      return ShellFeeds.substitutedScriptsOf({ word });
+      return opts.isRebound ? [ShellFeeds.UNREADABLE] : ShellFeeds.substitutedScriptsOf({ word });
     }
 
     if (ShellFeeds.isDevice({ word })) {
       return ShellFeeds.feedOf(opts);
     }
 
-    return OwnerWords.isMade({ word }) ? [ShellFeeds.UNREADABLE] : [];
+    return OwnerWords.isMade({ word }) && !TRUSTED_BASE.test(word) ? [ShellFeeds.UNREADABLE] : [];
   }
 
   /**
@@ -142,8 +169,15 @@ export class ShellFeeds {
       return [ShellFeeds.UNREADABLE];
     }
 
+    // A printer named by a path may be a program the line made; only the system's own count.
+    if (name.includes('/') && !PRINTER_DIRECTORIES.has(posix.dirname(name))) {
+      return [ShellFeeds.UNREADABLE];
+    }
+
     if (program === 'echo' || program === 'printf') {
-      return [ShellFeeds.printedBy({ program, args })];
+      return args.some((word) => ShellFeeds.isLive({ word, command: printer, isGlob: true }))
+        ? [ShellFeeds.UNREADABLE]
+        : [ShellFeeds.printedBy({ program, args })];
     }
 
     if (program !== 'cat' && program !== 'tee') {
@@ -156,6 +190,16 @@ export class ShellFeeds {
         : args.filter(
             (word, index) => word === '-' || !word.startsWith('-') || args[index - 1] === '--',
           );
+    const isLive =
+      (printer.expandedBodies ?? []).some((body) => /[$`]/.test(body)) ||
+      (printer.input?.texts ?? []).some((word) =>
+        ShellFeeds.isLive({ word, command: printer, isGlob: false }),
+      );
+
+    if (isLive) {
+      return [ShellFeeds.UNREADABLE];
+    }
+
     const scripts = printer.heredoc === undefined ? [] : [printer.heredoc];
 
     for (const word of operands) {
