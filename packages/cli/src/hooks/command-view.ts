@@ -2,7 +2,6 @@ import { CommandForms } from './command-forms.ts';
 import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { LineReader } from './line-reading.ts';
-import { ShellModes } from './common/index.ts';
 import type { ILineReading, ISimpleCommand } from './common/index.ts';
 
 /** Programs whose arguments are messages and titles for the write guards (a commit message, an issue body). */
@@ -209,8 +208,9 @@ export class CommandView {
       );
     }
 
-    // A file the line wrote (a commit message, `--output`) may be the one a shell runs, and the line does not show its text.
-    if (commands.some((command) => CommandView.runsFile({ command }))) {
+    // A file the line wrote (a commit message, `--output`) may be the one something runs, and the line does not show its text:
+    // the skip holds only when every command is a reader or one of the few that run what the project holds.
+    if (!commands.every((command) => CommandView.isTrusted({ command }))) {
       return new Set();
     }
 
@@ -227,16 +227,39 @@ export class CommandView {
     );
   }
 
-  /** A shell given a file to run, or `source` and `.`: what the file holds is not on the line. */
-  private static runsFile(opts: { command: ISimpleCommand }): boolean {
-    const { name, args } = ShellPrograms.programOf(opts);
-    const program = ShellPrograms.basenameOf({ word: name });
+  /**
+   * Whether a command of a literal line runs nothing that the line did not write: a reader, a literal `sh -c` script, or the
+   * short list of commands that run what the project holds (`make <targets>`, `bun install`, `bun test <paths>`, `bun run
+   * <name>`, `bun node_modules/.bin/vulcan ...`, `sh -n`).
+   */
+  private static isTrusted(opts: { command: ISimpleCommand }): boolean {
+    const { command } = opts;
+    const [program = '', ...args] = command.words;
+    const isPath = (word: string): boolean => /^[\w./@-]+$/.test(word) && !word.startsWith('-');
+    const isOwnBin = program === 'bun' && args[0] === VULCAN_BIN;
+    const isTest = program === 'bun' && args[0] === 'test' && args.slice(1).every(isPath);
+    const isRun =
+      program === 'bun' &&
+      args[0] === 'run' &&
+      /^[\w:-]+$/.test(args[1] ?? '') &&
+      args.slice(2).every(isPath);
+    const isCheck = ShellPrograms.SHELL_SET.has(program) && args.length === 1 && args[0] === '-n';
+    // `cd` runs nothing, and `bun check` is the project's own type check.
+    const isMove = program === 'cd' && args.every((word) => /^[\w./@~-]+$/.test(word));
+    const isTypes =
+      program === 'bun' &&
+      args[0] === 'check' &&
+      args.slice(1).every((word) => /^[\w./@=-]+$/.test(word));
+    const isListed =
+      command.assignments.length === 0 &&
+      (isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
 
     return (
-      program === 'source' ||
-      program === '.' ||
-      (ShellPrograms.SHELL_SET.has(program) &&
-        ShellPrograms.shellCallOf({ args }).mode === ShellModes.FILE)
+      isListed ||
+      CommandView.isHarmless(opts) ||
+      LineReader.isPlain(opts) ||
+      CommandView.isLiteralScript(opts) ||
+      (command.carrier !== undefined && CommandView.isLiteralScript({ command: command.carrier }))
     );
   }
 
