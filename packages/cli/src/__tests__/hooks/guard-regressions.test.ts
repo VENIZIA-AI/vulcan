@@ -188,6 +188,7 @@ const BYPASSES: { id: string; found: string; command: string }[] = [
   },
   { id: 'F-52', found: '#1425', command: 'bash <<EOF\nls $X\nEOF' },
   { id: 'F-53', found: '#1425', command: 'bash <(echo ls $X)' },
+  { id: 'F-54', found: '#1425', command: 'bash -c "ls $DIR"' },
   { id: 'F-55', found: '#1425', command: './echo git push -f origin main | bash' },
   { id: 'F-56', found: '#1425', command: '/tmp/x/echo ls | bash' },
   { id: 'F-57', found: '#1425', command: 'bin/printf ls | bash' },

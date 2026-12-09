@@ -28,7 +28,7 @@ export class ShellUnread {
 
   /** A command runs a program the line does not show: a variable or a substitution in its place. */
   static readonly UNKNOWN_PROGRAM =
-    'a command on this line runs a program named by a variable, a substitution, a glob or a brace pattern, or runs a ${var@P} expansion, so it could not be checked';
+    'a command on this line runs a program named by a variable, a substitution, a glob or a brace pattern, or runs a ${var@P} expansion, so it could not be checked. A shell script written in double quotes with a variable or a substitution in it is such a program: write it in single quotes and pass the value as an argument, bash -c \'until [ -s "$1" ]; do sleep 1; done\' _ "$f"';
 
   /** The reason a parse was not read in full, or `undefined` when all of it was read. */
   static reasonOf(opts: {

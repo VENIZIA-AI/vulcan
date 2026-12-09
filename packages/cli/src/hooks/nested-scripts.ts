@@ -100,6 +100,11 @@ export class NestedScripts {
       if (call.mode === ShellModes.COMMAND) {
         if (call.word !== undefined) {
           scripts.push(call.word);
+
+          // The shell makes part of the script before the shell that runs it sees it: `bash -c "ls $DIR"`.
+          if (ShellFeeds.isLive({ word: call.word, command, isGlob: false })) {
+            scripts.push(ShellFeeds.UNREADABLE);
+          }
         }
 
         // `xargs bash -c` with no script, or one that is the replace string, runs the lines it is fed.
