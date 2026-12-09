@@ -1,5 +1,6 @@
 import type { ISimpleCommand, IShellLayout } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
+import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
 import { ShellTokens } from './shell-tokens.ts';
@@ -90,6 +91,30 @@ export class NestedScripts {
       if (call.mode === ShellModes.STDIN) {
         scripts.push(...NestedScripts.stdinScriptsOf({ command }));
       }
+
+      if (call.mode === ShellModes.FILE) {
+        scripts.push(...NestedScripts.substitutedScriptsOf({ word: call.word }));
+
+        if (call.word === '/dev/stdin' || call.word === '/dev/fd/0') {
+          scripts.push(...NestedScripts.stdinScriptsOf({ command }));
+        }
+      }
+    }
+
+    // `source` and `.` read their first operand as a script.
+    if (name === 'source' || name === '.') {
+      let at = 0;
+
+      // `-p PATH` may repeat, and `--` ends the options; the first operand after them is the script.
+      while (program.args[at] === '-p') {
+        at += 2;
+      }
+
+      if (program.args[at] === '--') {
+        at += 1;
+      }
+
+      scripts.push(...NestedScripts.substitutedScriptsOf({ word: program.args[at] }));
     }
 
     if (name === 'eval') {
@@ -162,23 +187,63 @@ export class NestedScripts {
       return [];
     }
 
-    const scripts = [...input.texts];
+    const scripts = [
+      ...input.texts,
+      ...input.files.flatMap((word) => NestedScripts.substitutedScriptsOf({ word })),
+    ];
     const source = input.pipedFrom;
 
     if (source !== undefined) {
-      const { name, args } = ShellPrograms.programOf({ command: source });
-      const program = ShellPrograms.basenameOf({ word: name });
-
-      if (program === 'echo' || program === 'printf') {
-        scripts.push(NestedScripts.printedBy({ program, args }).replaceAll('\\n', '\n'));
-      }
-
-      if (program === 'cat' && source.heredoc !== undefined) {
-        scripts.push(source.heredoc);
-      }
+      scripts.push(...NestedScripts.printedTextsOf({ printer: source }));
     }
 
     return scripts;
+  }
+
+  /**
+   * The text a process substitution prints, when a shell or `source` reads it as a script (`bash <(echo git push)`): what
+   * `echo` or `printf` prints, or the body of the heredoc of a `cat`, the same texts a pipe into a shell is read for.
+   */
+  private static substitutedScriptsOf(opts: { word: string | undefined }): string[] {
+    const inner = /^<\(([\s\S]*)\)$/.exec(opts.word ?? '')?.[1];
+
+    if (inner === undefined) {
+      return [];
+    }
+
+    return ShellParser.parseChecked({ command: inner }).commands.flatMap((printer) =>
+      NestedScripts.printedTextsOf({ printer }),
+    );
+  }
+
+  /**
+   * What a command prints for a shell to read: `echo` and `printf`, the body of the heredoc of a `cat` and its here-strings. A
+   * text with an escape the guard does not decode (`\x67`, `%b`) is printed as a word the shell makes, so the line asks.
+   */
+  private static printedTextsOf(opts: { printer: ISimpleCommand }): string[] {
+    const { printer } = opts;
+    const { name, args } = ShellPrograms.programOf({ command: printer });
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    if (program === 'echo' || program === 'printf') {
+      const printed = NestedScripts.printedBy({ program, args });
+
+      const [format = ''] = args[0] === '--' ? args.slice(1) : args;
+      const isFormatted =
+        program === 'printf' &&
+        [...format.matchAll(/%[-+ #0-9.*]*[a-zA-Z]/g)].some((match) => match[0] !== '%s');
+
+      return [
+        isFormatted || /\\(?!n)/.test(printed) ? '$UNREADABLE' : printed.replaceAll('\\n', '\n'),
+      ];
+    }
+
+    return program === 'cat'
+      ? [
+          ...(printer.heredoc === undefined ? [] : [printer.heredoc]),
+          ...(printer.input?.texts ?? []),
+        ]
+      : [];
   }
 
   /**
