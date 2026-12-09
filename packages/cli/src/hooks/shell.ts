@@ -10,6 +10,7 @@ import { NestedScripts } from './nested-scripts.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
 import { ShellScanner } from './shell-scanner.ts';
+import { ShellTokens } from './shell-tokens.ts';
 import { ShellWords } from './shell-words.ts';
 
 /** The mark of an open `case` among the groups the parser tracks: its `)` closes a pattern. */
@@ -222,7 +223,7 @@ export class ShellParser {
         continue;
       }
 
-      if (char === '&' && text[index + 1] !== '>') {
+      if (char === '&' && !ShellTokens.isAmpersandRedirect({ text, at: index })) {
         finish();
         index += 1;
         continue;

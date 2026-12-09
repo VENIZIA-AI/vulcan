@@ -159,7 +159,13 @@ export class ShellScanner {
       index += length;
     };
 
-    const open = (opener: { kind: TScanKind; close: string; length: number }): void => {
+    const open = (opener: {
+      kind: TScanKind;
+      close: string;
+      length: number;
+      /** The characters of the backslash-newlines inside the opener, which the kept text drops. */
+      joins?: number;
+    }): void => {
       const parent = stack[stack.length - 1] ?? outer;
 
       stack.push({
@@ -174,7 +180,9 @@ export class ShellScanner {
         isQuoted: opener.kind === ScanKinds.DOUBLE || parent.isQuoted,
         cases: 0,
       });
-      copy(opener.length);
+      copy(1);
+      index += opener.joins ?? 0;
+      copy(opener.length - 1);
       breakAt = index;
     };
 
@@ -477,8 +485,11 @@ export class ShellScanner {
         context.cases -= reserved === 'esac' && context.cases > 0 ? 1 : 0;
       }
 
-      if ((char === '<' || char === '>') && next === '(') {
-        open({ kind: ScanKinds.COMMAND, close: ')', length: 2 });
+      const isAngle = char === '<' || char === '>';
+      const paren = isAngle ? ShellTokens.pastJoins({ text, from: index + 1 }) : -1;
+
+      if (isAngle && text[paren] === '(') {
+        open({ kind: ScanKinds.COMMAND, close: ')', length: 2, joins: paren - index - 1 });
         continue;
       }
 
@@ -555,12 +566,10 @@ export class ShellScanner {
 
       copy(1);
 
-      // The `&` and `|` of a redirect (`2>&1`, `&>file`, `>|file`) end no command.
-      const isAfterAngle = isWordStart && (text[index - 2] === '>' || text[index - 2] === '<');
-      const isRedirect =
-        (char === '&' && (next === '>' || isAfterAngle)) || (char === '|' && isAfterAngle);
-
-      if (';&|()'.includes(char) && !isRedirect) {
+      if (
+        ';&|()'.includes(char) &&
+        !ShellTokens.isRedirectPart({ text, at: index - 1, isWordStart })
+      ) {
         context.commandStart = out.length;
       }
 

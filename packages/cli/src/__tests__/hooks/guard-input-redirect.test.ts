@@ -160,3 +160,42 @@ describe('ordinary redirects and process substitutions stay quiet', () => {
     expect(WriteGuard.inspectCommand({ command })).toEqual([]);
   });
 });
+
+// Bash removes a backslash-newline before it reads an operator, so one may split any of them.
+describe('a backslash-newline inside a redirect changes nothing', () => {
+  const join = '\\\n';
+  const hitsOf = (command: string) => [
+    ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
+    ...WriteGuard.inspectCommand({ command }),
+  ];
+
+  test.each([
+    `git &${join}>/dev/null push --force`,
+    `git &${join}>>/dev/null push --force`,
+    `kubectl &${join}>/dev/null apply -f x`,
+    `docker &${join}>/dev/null compose up`,
+    `echo $(git &${join}>/dev/null push --force)`,
+    `git < <${join}(echo) push --force`,
+    `git > >${join}(cat) push --force`,
+    `git <<< <${join}(echo) push --force`,
+    `bash &${join}>/dev/null <<EOF\ngit push --force\nEOF`,
+    `bash >${join}&2 <<EOF\ngit push --force\nEOF`,
+    `bash <${join}&0 <<EOF\ngit push --force\nEOF`,
+    `bash >${join}|f <<EOF\ngit push --force\nEOF`,
+    `sh 2>${join}&1 <<EOF\nkubectl apply -f x\nEOF`,
+    `bash < <${join}(echo) <<EOF\ngit push --force\nEOF`,
+    `bash 2> >${join}(cat) <<EOF\ngit push --force\nEOF`,
+  ])('%j is seen', (command) => {
+    expect(hitsOf(command).length).toBeGreaterThan(0);
+  });
+
+  test(`vulcan config keeps its action across the split`, () => {
+    const command = `vulcan config &${join}>/dev/null format`;
+
+    expect(ShellParser.parseChecked({ command }).commands[0]?.words).toEqual([
+      'vulcan',
+      'config',
+      'format',
+    ]);
+  });
+});

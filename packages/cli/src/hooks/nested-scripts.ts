@@ -2,6 +2,7 @@ import type { ISimpleCommand, IShellLayout } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
+import { ShellTokens } from './shell-tokens.ts';
 import { ShellWords } from './shell-words.ts';
 
 /** The programs that run the string their `-c` option gives in a shell. */
@@ -24,7 +25,7 @@ export class NestedScripts {
       }
 
       // A redirect and its operand are not words of the command.
-      if (char === '>' || char === '<' || (char === '&' && text[index + 1] === '>')) {
+      if (char === '>' || char === '<' || ShellTokens.isAmpersandRedirect({ text, at: index })) {
         const operator = ShellRedirects.operatorAt({ text, from: index });
         // A process substitution in the place of a word is skipped whole.
         const isProcess = text[index + 1] === '(';
