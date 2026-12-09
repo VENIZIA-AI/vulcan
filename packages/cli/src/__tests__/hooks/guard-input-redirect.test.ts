@@ -111,6 +111,8 @@ describe('a redirect does not hide the shell a heredoc is fed to', () => {
     '{fd}>log.txt bash',
     'bash < <(echo)',
     'bash > >(cat)',
+    // A shell with no input of its own reads a standard input the line does not show: it asks, whatever cat reads.
+    'bash > >(cat) | cat',
     'bash <<< <(echo)',
     'true && bash 2>&1',
   ])('%s <<EOF', (program) => {
@@ -123,7 +125,7 @@ describe('a redirect does not hide the shell a heredoc is fed to', () => {
     expect(hits.length).toBeGreaterThan(0);
   });
 
-  test.each(['cat 2>&1', 'cat >&2', 'bash -c true & cat', 'bash x | cat', 'bash > >(cat) | cat'])(
+  test.each(['cat 2>&1', 'cat >&2', 'bash -c true & cat', 'bash x | cat'])(
     '%s <<EOF keeps the body as data',
     (program) => {
       const hits = GitGuard.inspect({

@@ -10,6 +10,18 @@ const MESSAGE_PROGRAMS = new Set(['git', 'gh']);
 /** The options with which a shell is given its script as the next word. */
 const SCRIPT_OPTIONS = new Set(['-c', '-lc']);
 
+/** The names of `package.json` scripts that `bun run` is trusted with: a file the line wrote has no such name. */
+const CONVENTIONAL_SCRIPTS = new Set([
+  'build',
+  'lint',
+  'test',
+  'check',
+  'dev',
+  'format',
+  'typecheck',
+  'start',
+]);
+
 /** The project's own VULCAN bin, as `bun` is given it. */
 const VULCAN_BIN = 'node_modules/.bin/vulcan';
 
@@ -208,6 +220,12 @@ export class CommandView {
       );
     }
 
+    // A file the line wrote (a commit message, `--output`) may be the one something runs, and the line does not show its text:
+    // the skip holds only when every command is a reader or one of the few that run what the project holds.
+    if (!commands.every((command) => CommandView.isTrusted({ command }))) {
+      return new Set();
+    }
+
     const isCarried = (command: ISimpleCommand): boolean =>
       command.carrier === undefined ||
       (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier));
@@ -218,6 +236,47 @@ export class CommandView {
           (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
           isCarried(command),
       ),
+    );
+  }
+
+  /**
+   * Whether a command of a literal line runs nothing that the line did not write: a reader, a literal `sh -c` script, or the
+   * short list of commands that run what the project holds (`make <targets>`, `bun install`, `bun test <paths>`, `bun run
+   * <name>`, `bun node_modules/.bin/vulcan ...`, `sh -n`).
+   */
+  private static isTrusted(opts: { command: ISimpleCommand }): boolean {
+    const { command } = opts;
+    const [program = '', ...args] = command.words;
+    const isPath = (word: string): boolean => /^[\w./@-]+$/.test(word) && !word.startsWith('-');
+    const isOwnBin = program === 'bun' && args[0] === VULCAN_BIN;
+    const isTest = program === 'bun' && args[0] === 'test' && args.slice(1).every(isPath);
+    const isRun =
+      program === 'bun' &&
+      args[0] === 'run' &&
+      CONVENTIONAL_SCRIPTS.has(args[1] ?? '') &&
+      args.slice(2).every(isPath);
+    const isCheck = ShellPrograms.SHELL_SET.has(program) && args.length === 1 && args[0] === '-n';
+    // `cd` runs nothing, and `bun check` is the project's own type check.
+    const isMove =
+      program === 'cd' &&
+      args.every((word) => /^[\w./@~-]+$/.test(word) && !/(?:^|\/)\.git(?:\/|$)/.test(word));
+    const isTypes =
+      program === 'bun' &&
+      args[0] === 'check' &&
+      args.slice(1).every((word) => /^[\w./@=-]+$/.test(word));
+    // A build step inside a literal `sh -c` is the same build step.
+    const isBuild =
+      CommandView.isBuildStep(opts) &&
+      command.redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+    const isListed =
+      command.assignments.length === 0 &&
+      (isBuild || isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
+
+    return (
+      isListed ||
+      CommandView.isHarmless(opts) ||
+      LineReader.isPlain(opts) ||
+      CommandView.isLiteralScript(opts)
     );
   }
 

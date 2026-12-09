@@ -964,7 +964,6 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     'echo x > /etc/*.conf',
     'echo x > $HOME/.ssh/$X',
     'cd $w && echo x > /etc/$X',
-    'bash -c "echo > /etc/$X"',
     'cp a /etc/$X',
     'cp a ~/.config/$N/x',
     'touch /etc/$X',
@@ -980,6 +979,13 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       expect(hits.some((hit) => hit.isUnread)).toBe(false);
     },
   );
+
+  test('bash -c "echo > /etc/$X" lands outside the project and its script is not read, so it asks on both counts', () => {
+    const hits = hitsOf({ command: 'bash -c "echo > /etc/$X"' });
+
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.some((hit) => hit.isUnread)).toBe(true);
+  });
 
   test('an expansion after the scratchpad folder is the scratchpad', () => {
     const hits = hitsOf({ command: `echo x > ${SCRATCHPAD}/$X` });

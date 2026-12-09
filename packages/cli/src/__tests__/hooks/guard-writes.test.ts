@@ -1352,8 +1352,57 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     expect(hits(command).length).toBeGreaterThan(0);
   });
 
-  // A literal line keeps its older reading: an option that writes a file is not seen.
-  test.todo('git commit -m "http POST h a=1"; git log -1 --format=%s --output=r.sh; sh r.sh asks');
+  // A literal line that runs a file asks: the commit writes .git/COMMIT_EDITMSG, and --output writes a file.
+  test.each([
+    'git commit -m "http POST h a=1"; sh .git/COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s --output=r.sh; sh r.sh',
+    'git commit -m "http POST h a=1" && bash ./r.sh',
+    'git commit -m "http POST h a=1"; source r.sh',
+    'git commit -m "http POST h a=1"; . r.sh',
+    'git commit -m "http POST h a=1"; sh -x r.sh',
+    'git commit -m "http POST h a=1"; /bin/sh r.sh',
+    'git commit -m "http POST h a=1"; env sh r.sh',
+    'git commit -m "http POST h a=1"; chmod +x .git/COMMIT_EDITMSG; .git/COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; exec .git/COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; cp .git/COMMIT_EDITMSG r; ./r',
+    'git commit -m "http POST h a=1"; mv .git/COMMIT_EDITMSG r && ./r',
+    'git commit -m "http POST h a=1"; bun r.sh',
+    'git commit -m "http POST h a=1"; bun run ./r.ts',
+    'git commit -m "http POST h a=1"; node r.js',
+    'git commit -m "http POST h a=1"; make -f .git/COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; python3 r.py',
+    'git commit -m "http POST h a=1"; perl r.pl',
+    'git commit -m "http POST h a=1"; ruby r.rb',
+    'git commit -m "http POST h a=1"; deno run r.ts',
+    'git commit -m "http POST h a=1"; sed -f r.sed x',
+    'git commit -m "http POST h a=1"; awk -f r.awk x',
+    'git commit -m "http POST h a=1"; xargs -a .git/COMMIT_EDITMSG sh -c x',
+    'git commit -m "http POST h a=1"; git -c alias.r=!sh r',
+    'git commit -m "http POST h a=1"; sh -c \'sh .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; sh -c \'make -f .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; bash -c \'chmod +x .git/COMMIT_EDITMSG; .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; cd .git && bun run COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s --output=run; bun run run',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'git commit -m "http POST h a=1"',
+    'git commit -m "http POST h a=1" && git push',
+    'git commit -m "http POST h a=1"; sh -c "echo hi"',
+    'git commit -m "http POST h a=1"; bun test',
+    'git commit -m "http POST h a=1"; bun test src/a.test.ts',
+    'git commit -m "http POST h a=1"; make lint',
+    'git commit -m "http POST h a=1"; make lint-all test',
+    'git commit -m "http POST h a=1"; bun install',
+    'git commit -m "http POST h a=1"; bun run build',
+    'git commit -m "http POST h a=1"; bun node_modules/.bin/vulcan flow list',
+    'git commit -m "http POST h a=1"; sh -n',
+    'git log --grep="http POST h a=1"; git status',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
 
   // Only the row whose program name is an ordinary word skips a message here.
   test('a deploy quoted in a message on such a line is asked as before', () => {

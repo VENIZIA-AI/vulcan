@@ -28,7 +28,7 @@ export class ShellUnread {
 
   /** A command runs a program the line does not show: a variable or a substitution in its place. */
   static readonly UNKNOWN_PROGRAM =
-    'a command on this line runs a program named by a variable, a substitution, a glob or a brace pattern, or runs a ${var@P} expansion, so it could not be checked';
+    'a command on this line runs a program named by a variable, a substitution, a glob or a brace pattern, or runs a ${var@P} expansion, so it could not be checked. A shell script written in double quotes with a variable or a substitution in it is such a program: write it in single quotes and pass the value as an argument, bash -c \'until [ -s "$1" ]; do sleep 1; done\' _ "$f"';
 
   /** The reason a parse was not read in full, or `undefined` when all of it was read. */
   static reasonOf(opts: {
@@ -49,6 +49,9 @@ export class ShellUnread {
 }
 
 export class ShellParser {
+  /** Text that defines any function, exports one or sets `HOME`: what a name or a path stands for may not be what it reads as. */
+  static readonly REBINDING = /[\w%]\s*\(\s*\)|\bfunction\s+\S|BASH_FUNC_|\bexport\s+-\w*f|\bHOME=/;
+
   /**
    * Whether a word or the operand of a redirect is `${x@P}`, which runs the commands in the value of `x` wherever it
    * stands, an `echo` argument included.
@@ -358,6 +361,16 @@ export class ShellParser {
     // one nesting level deeper, and is read like any other.
     const synthesized: ISimpleCommand[] = [];
     const queue = commands.map((command) => ({ command, level: 0 }));
+    // `exec` and `coproc` bind descriptors; a function (any, as it may wrap `command` or `builtin`), an exported
+    // function, an alias, `enable`, `hash` or a new `HOME` can stand in for a printer or a trusted path.
+    budget.isRebound ||=
+      ShellParser.REBINDING.test(opts.command) ||
+      commands.some((command) =>
+        ['exec', 'coproc', 'alias', 'enable', 'hash'].includes(
+          ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
+        ),
+      );
+    const isRebound = budget.isRebound;
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -387,7 +400,7 @@ export class ShellParser {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({ command, program })) {
+      for (const script of NestedScripts.nestedScripts({ command, program, isRebound })) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }
@@ -487,6 +500,7 @@ export class ShellParser {
       isOver: false,
       isUncertain: false,
       hasUnknownProgram: false,
+      isRebound: false,
       unterminated: [],
     };
   }

@@ -440,7 +440,10 @@ export class ShellPrograms {
         continue;
       }
 
-      if (ShellWords.isAssignment({ word }) || KEYWORDS.has(word)) {
+      // `env` takes any word with an `=` before its command as an assignment, `BASH_FUNC_echo%%=...` included.
+      const isEnvAssignment = wrapper === 'env' && !word.startsWith('-') && word.includes('=');
+
+      if (ShellWords.isAssignment({ word }) || isEnvAssignment || KEYWORDS.has(word)) {
         index += 1;
         continue;
       }

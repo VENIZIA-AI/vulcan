@@ -8,6 +8,8 @@ interface IWordRead {
   nested: string[];
   /** A `$` of the word was quoted or escaped, so it is a character and not an expansion. */
   hasLiteralDollar: boolean;
+  /** How many of the word's `$` were quoted or escaped; the rest, if any, still expand. */
+  quotedDollars?: number;
 }
 
 /** What a backslash inside double quotes escapes, as the shell reads it. */
@@ -115,6 +117,14 @@ export class ShellWords {
     if (opts.read.hasLiteralDollar) {
       (opts.command.literalDollars ??= []).push(opts.value);
     }
+
+    // Every word with a `$` is recorded, so a live `$X` is not taken for a quoted one that reads the same.
+    if (opts.value.includes('$')) {
+      const counts = (opts.command.quotedDollars ??= new Map());
+      const quoted = opts.read.quotedDollars ?? 0;
+
+      counts.set(opts.value, Math.min(quoted, counts.get(opts.value) ?? quoted));
+    }
   }
 
   /** Appends every item; a spread into `push` overflows the stack at a few hundred thousand items. */
@@ -164,7 +174,7 @@ export class ShellWords {
     let value = '';
     let index = opts.from;
     let quote: string | undefined;
-    let hasLiteralDollar = false;
+    let quotedDollars = 0;
 
     while (index < text.length) {
       const char = text[index];
@@ -189,7 +199,7 @@ export class ShellWords {
           continue;
         }
 
-        hasLiteralDollar ||= next === '$';
+        quotedDollars += next === '$' ? 1 : 0;
         value += next;
         index += 2;
         continue;
@@ -199,7 +209,7 @@ export class ShellWords {
       if (quote === undefined && char === '$' && text[index + 1] === "'") {
         const decoded = readAnsiC({ text, from: index + 2 });
 
-        hasLiteralDollar ||= decoded.value.includes('$');
+        quotedDollars += decoded.value.split('$').length - 1;
         value += decoded.value;
         index = decoded.next;
         continue;
@@ -261,15 +271,18 @@ export class ShellWords {
 
       // A `$` that starts no expansion is a character: one in single quotes, or one before a closing quote, a backslash, a blank or the
       // end (`"$"S`, `$\S`), where the text after quote removal still reads as `$S`.
-      hasLiteralDollar ||=
+      if (
         char === '$' &&
-        (quote === "'" ||
-          (text[index - 1] !== '$' && !/[\w{(@*#?$!-]/.test(text[index + 1] ?? '')));
+        (quote === "'" || (text[index - 1] !== '$' && !/[\w{(@*#?$!-]/.test(text[index + 1] ?? '')))
+      ) {
+        quotedDollars += 1;
+      }
+
       value += char;
       index += 1;
     }
 
-    return { value, next: index, nested, hasLiteralDollar };
+    return { value, next: index, nested, hasLiteralDollar: quotedDollars > 0, quotedDollars };
   }
 
   /** `NAME=value`: a leading assignment, not a program. */
