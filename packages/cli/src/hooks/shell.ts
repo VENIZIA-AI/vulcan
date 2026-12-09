@@ -358,6 +358,11 @@ export class ShellParser {
     // one nesting level deeper, and is read like any other.
     const synthesized: ISimpleCommand[] = [];
     const queue = commands.map((command) => ({ command, level: 0 }));
+    const isRebound = commands.some((command) =>
+      ['exec', 'coproc'].includes(
+        ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
+      ),
+    );
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -387,7 +392,7 @@ export class ShellParser {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({ command, program })) {
+      for (const script of NestedScripts.nestedScripts({ command, program, isRebound })) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }

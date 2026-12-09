@@ -126,6 +126,10 @@ export class ShellRedirects {
       return;
     }
 
+    if (operator.value === '<&' && /^\d+$/.test(value)) {
+      ShellRedirects.inputOf({ command }).isDuplicated = true;
+    }
+
     if (value === '' || (operator.isDuplicate && DESCRIPTOR.test(value))) {
       return;
     }

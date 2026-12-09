@@ -119,6 +119,8 @@ export interface ICommandInput {
   pipedFrom?: ISimpleCommand;
   /** The text of each here-string (`<<< text`). */
   texts: string[];
+  /** A `<&N` copies another descriptor onto it: the line does not say what that holds. */
+  isDuplicated?: boolean;
   /** A heredoc feeds it: its body is on `heredoc`, or read as commands of the line when a shell reads it. */
   hasHeredoc: boolean;
 }
