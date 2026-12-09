@@ -238,15 +238,45 @@ export class NestedScripts {
       ];
     }
 
-    // A local file (`cat install.sh`) is read like `bash install.sh`; any other program prints what the line does not show.
-    if (program !== 'cat') {
+    // `tee` passes its standard input through, and so does `cat` with no operand or one that names it (`-`, /dev/stdin, a descriptor).
+    const operands = args.filter(
+      (word, index) => word === '-' || !word.startsWith('-') || args[index - 1] === '--',
+    );
+    const isPassing =
+      program === 'tee' ||
+      (program === 'cat' &&
+        (operands.length === 0 ||
+          operands.some(
+            (word) => word === '-' || word === '/dev/stdin' || word.startsWith('/dev/fd/'),
+          )));
+
+    if (program !== 'cat' && program !== 'tee') {
       return ['$UNREADABLE'];
     }
 
-    return [
+    const scripts = [
       ...(printer.heredoc === undefined ? [] : [printer.heredoc]),
       ...(printer.input?.texts ?? []),
     ];
+
+    // A local file (`cat install.sh`) is read like `bash install.sh`; a `<( )` operand prints what its commands print.
+    if (program === 'cat') {
+      scripts.push(...operands.flatMap((word) => NestedScripts.substitutedScriptsOf({ word })));
+    }
+
+    if (isPassing) {
+      const { input } = printer;
+
+      scripts.push(
+        ...(input?.files ?? []).flatMap((word) => NestedScripts.substitutedScriptsOf({ word })),
+      );
+
+      if (input?.pipedFrom !== undefined) {
+        scripts.push(...NestedScripts.printedTextsOf({ printer: input.pipedFrom }));
+      }
+    }
+
+    return scripts;
   }
 
   /**
