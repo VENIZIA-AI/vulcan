@@ -159,7 +159,13 @@ export class ShellScanner {
       index += length;
     };
 
-    const open = (opener: { kind: TScanKind; close: string; length: number }): void => {
+    const open = (opener: {
+      kind: TScanKind;
+      close: string;
+      length: number;
+      /** The characters of the backslash-newlines inside the opener, which the kept text drops. */
+      joins?: number;
+    }): void => {
       const parent = stack[stack.length - 1] ?? outer;
 
       stack.push({
@@ -174,7 +180,9 @@ export class ShellScanner {
         isQuoted: opener.kind === ScanKinds.DOUBLE || parent.isQuoted,
         cases: 0,
       });
-      copy(opener.length);
+      copy(1);
+      index += opener.joins ?? 0;
+      copy(opener.length - 1);
       breakAt = index;
     };
 
@@ -359,13 +367,17 @@ export class ShellScanner {
         continue;
       }
 
-      if (char === '$' && next === '(' && text[index + 2] === '(') {
-        open({ kind: ScanKinds.ARITHMETIC, close: '))', length: 3 });
+      // Bash joins the lines first, so a backslash-newline may split `$(` and `${`; the kept text holds them whole.
+      const after = char === '$' ? ShellTokens.pastJoins({ text, from: index + 1 }) : -1;
+      const joins = after - index - 1;
+
+      if (char === '$' && text[after] === '(' && text[after + 1] === '(') {
+        open({ kind: ScanKinds.ARITHMETIC, close: '))', length: 3, joins });
         continue;
       }
 
-      if (char === '$' && next === '(') {
-        open({ kind: ScanKinds.COMMAND, close: ')', length: 2 });
+      if (char === '$' && text[after] === '(') {
+        open({ kind: ScanKinds.COMMAND, close: ')', length: 2, joins });
         continue;
       }
 
@@ -374,8 +386,8 @@ export class ShellScanner {
         continue;
       }
 
-      if (char === '$' && next === '{') {
-        open({ kind: ScanKinds.BRACE, close: '}', length: 2 });
+      if (char === '$' && text[after] === '{') {
+        open({ kind: ScanKinds.BRACE, close: '}', length: 2, joins });
         continue;
       }
 
@@ -477,16 +489,20 @@ export class ShellScanner {
         context.cases -= reserved === 'esac' && context.cases > 0 ? 1 : 0;
       }
 
-      if ((char === '<' || char === '>') && next === '(') {
-        open({ kind: ScanKinds.COMMAND, close: ')', length: 2 });
+      const isAngle = char === '<' || char === '>';
+      const paren = isAngle ? ShellTokens.pastJoins({ text, from: index + 1 }) : -1;
+
+      if (isAngle && text[paren] === '(') {
+        open({ kind: ScanKinds.COMMAND, close: ')', length: 2, joins: paren - index - 1 });
         continue;
       }
 
-      // The second `<` of an operator, past a backslash-newline between the two.
+      // The second and third `<` of an operator, past any backslash-newline before each.
       const second = char === '<' ? ShellTokens.secondAngleAt({ text, index }) : -1;
+      const third = second === -1 ? -1 : ShellTokens.pastJoins({ text, from: second + 1 });
 
-      if (second !== -1 && text[second + 1] === '<') {
-        copy(second + 2 - index);
+      if (second !== -1 && text[third] === '<') {
+        copy(third + 1 - index);
         breakAt = index;
         continue;
       }
@@ -555,7 +571,10 @@ export class ShellScanner {
 
       copy(1);
 
-      if (';&|()'.includes(char)) {
+      if (
+        ';&|()'.includes(char) &&
+        !ShellTokens.isRedirectPart({ text, at: index - 1, isWordStart })
+      ) {
         context.commandStart = out.length;
       }
 

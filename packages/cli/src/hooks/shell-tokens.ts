@@ -64,15 +64,51 @@ export class ShellTokens {
     return count % 2 === 1;
   }
 
-  /** The index of the second `<` of a `<<` at `index`, a backslash-newline between them allowed; -1 when there is none. */
-  static secondAngleAt(opts: { text: string; index: number }): number {
-    const { text, index } = opts;
+  /** The first position from `from` that is not a backslash-newline, which joins two lines into one. */
+  static pastJoins(opts: { text: string; from: number }): number {
+    let at = opts.from;
 
-    if (text[index + 1] === '<') {
-      return index + 1;
+    while (opts.text[at] === '\\' && opts.text[at + 1] === '\n') {
+      at += 2;
     }
 
-    return text.startsWith('\\\n<', index + 1) ? index + 3 : -1;
+    return at;
+  }
+
+  /** Whether the `&` at `at` starts `&>`. */
+  static isAmpersandRedirect(opts: { text: string; at: number }): boolean {
+    const { text, at } = opts;
+
+    return text[at] === '&' && text[ShellTokens.pastJoins({ text, from: at + 1 })] === '>';
+  }
+
+  /**
+   * Whether the `&` or `|` at `at` belongs to a redirect (`2>&1`, `&>file`, `>|file`), so ends no command. The `<` or
+   * `>` before it counts only where `isWordStart` says it was read as an operator, not as an escaped character.
+   */
+  static isRedirectPart(opts: { text: string; at: number; isWordStart: boolean }): boolean {
+    const { text, at } = opts;
+
+    if (ShellTokens.isAmpersandRedirect({ text, at })) {
+      return true;
+    }
+
+    let before = at - 1;
+
+    while (text[before] === '\n' && text[before - 1] === '\\') {
+      before -= 2;
+    }
+
+    const isAfterAngle = opts.isWordStart && (text[before] === '<' || text[before] === '>');
+
+    return isAfterAngle && (text[at] === '&' || text[at] === '|');
+  }
+
+  /** The index of the second `<` of a `<<` at `index`, backslash-newlines between them allowed; -1 when there is none. */
+  static secondAngleAt(opts: { text: string; index: number }): number {
+    const at = ShellTokens.pastJoins({ text: opts.text, from: opts.index + 1 });
+
+    return opts.text[at] === '<' ? at : -1;
   }
 
   /**

@@ -1,6 +1,8 @@
 import type { ISimpleCommand, IShellLayout } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellRedirects } from './shell-redirects.ts';
+import { ShellTokens } from './shell-tokens.ts';
 import { ShellWords } from './shell-words.ts';
 
 /** The programs that run the string their `-c` option gives in a shell. */
@@ -22,27 +24,37 @@ export class NestedScripts {
         continue;
       }
 
+      // A redirect and its operand are not words of the command.
+      if (char === '>' || char === '<' || ShellTokens.isAmpersandRedirect({ text, at: index })) {
+        const operator = ShellRedirects.operatorAt({ text, from: index });
+        // A process substitution in the place of a word is skipped whole.
+        const isProcess = text[index + 1] === '(';
+        const operand = ShellRedirects.operandAt({
+          text,
+          from: isProcess ? index : operator.end,
+          layout,
+          isDuplicate: operator.isDuplicate,
+        });
+
+        index = Math.max(operand.next, operator.end);
+        continue;
+      }
+
       if (';|&()\n'.includes(char)) {
         words = [];
         index += 1;
         continue;
       }
 
-      if (char === '>' || char === '<') {
-        // A redirect and its target are not words of the command.
-        let cursor = index + 1;
+      const word = ShellWords.readWord({ text, from: index, layout });
+      const isDescriptor =
+        ShellRedirects.isDescriptorName({ word: word.value }) &&
+        (text[word.next] === '>' || text[word.next] === '<');
 
-        while (text[cursor] === '>' || text[cursor] === '&' || text[cursor] === ' ') {
-          cursor += 1;
-        }
-
-        index = Math.max(ShellWords.readWord({ text, from: cursor, layout }).next, index + 1);
-        continue;
+      if (!isDescriptor) {
+        words.push(word.value);
       }
 
-      const word = ShellWords.readWord({ text, from: index, layout });
-
-      words.push(word.value);
       index = Math.max(word.next, index + 1);
     }
 

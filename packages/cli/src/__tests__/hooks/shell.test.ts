@@ -845,10 +845,10 @@ describe('a redirect after a keyword that ends a compound command', () => {
     ).toBe('$CMD');
   });
 
-  test('a simple command keeps the file of its input redirect as a word', () => {
+  test('the file of an input redirect is in input.files and is no word of the command', () => {
     const [command] = ShellParser.parse({ command: 'read -r A < "$S"' });
 
-    expect(command?.words).toEqual(['read', '-r', 'A', '$S']);
+    expect(command?.words).toEqual(['read', '-r', 'A']);
     expect(command?.input?.files).toEqual(['$S']);
   });
 });
