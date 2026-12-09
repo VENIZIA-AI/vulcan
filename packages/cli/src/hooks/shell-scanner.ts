@@ -493,11 +493,12 @@ export class ShellScanner {
         continue;
       }
 
-      // The second `<` of an operator, past a backslash-newline between the two.
+      // The second and third `<` of an operator, past any backslash-newline before each.
       const second = char === '<' ? ShellTokens.secondAngleAt({ text, index }) : -1;
+      const third = second === -1 ? -1 : ShellTokens.pastJoins({ text, from: second + 1 });
 
-      if (second !== -1 && text[second + 1] === '<') {
-        copy(second + 2 - index);
+      if (second !== -1 && text[third] === '<') {
+        copy(third + 1 - index);
         breakAt = index;
         continue;
       }

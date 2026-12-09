@@ -199,3 +199,22 @@ describe('a backslash-newline inside a redirect changes nothing', () => {
     ]);
   });
 });
+
+describe('a backslash-newline inside `<<<` keeps the text a shell is fed', () => {
+  const join = '\\\n';
+
+  test.each([
+    `bash <<${join}< 'git push --force'`,
+    `bash <${join}<${join}< 'git push --force'`,
+    `bash <<${join}${join}< 'git push --force'`,
+    `sh <<${join}< 'kubectl apply -f x'`,
+  ])('%j is seen', (command) => {
+    const hits = [
+      ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
+      ...WriteGuard.inspectCommand({ command }),
+    ];
+
+    expect(hits.length).toBeGreaterThan(0);
+    expect(ShellParser.parseChecked({ command }).commands[0]?.input?.texts.length).toBe(1);
+  });
+});
