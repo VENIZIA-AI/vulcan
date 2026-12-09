@@ -103,10 +103,18 @@ export class NestedScripts {
 
     // `source` and `.` read their first operand as a script.
     if (name === 'source' || name === '.') {
-      const operands = program.args[0] === '--' ? program.args.slice(1) : program.args;
-      const at = operands[0] === '-p' ? 2 : 0;
+      let at = 0;
 
-      scripts.push(...NestedScripts.substitutedScriptsOf({ word: operands[at] }));
+      // `-p PATH` may repeat, and `--` ends the options; the first operand after them is the script.
+      while (program.args[at] === '-p') {
+        at += 2;
+      }
+
+      if (program.args[at] === '--') {
+        at += 1;
+      }
+
+      scripts.push(...NestedScripts.substitutedScriptsOf({ word: program.args[at] }));
     }
 
     if (name === 'eval') {
