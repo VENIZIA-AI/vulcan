@@ -1,4 +1,5 @@
 import type { ICommandInput, IShellLayout, ISimpleCommand } from './common/index.ts';
+import { ShellTokens } from './shell-tokens.ts';
 import { ShellWords } from './shell-words.ts';
 
 /** A redirect operator: its characters, and where the text after it starts. */
@@ -38,7 +39,7 @@ export class ShellRedirects {
     let end = opts.from;
 
     const take = (characters: string): boolean => {
-      const at = ShellRedirects.pastJoins({ text, from: end });
+      const at = ShellTokens.pastJoins({ text, from: end });
       const found = at < text.length && characters.includes(text[at] ?? '');
 
       if (found) {
@@ -82,7 +83,7 @@ export class ShellRedirects {
     let cursor = opts.from;
 
     for (;;) {
-      cursor = ShellRedirects.pastJoins({ text, from: cursor });
+      cursor = ShellTokens.pastJoins({ text, from: cursor });
 
       if (text[cursor] !== ' ' && text[cursor] !== '\t') {
         break;
@@ -146,16 +147,5 @@ export class ShellRedirects {
     if (operator.isDuplicate && operator.value !== '<&' && /[$`]/.test(value)) {
       (command.copies ??= []).push(value);
     }
-  }
-
-  /** The first position from `from` that is not a backslash-newline, which joins two lines into one. */
-  private static pastJoins(opts: { text: string; from: number }): number {
-    let at = opts.from;
-
-    while (opts.text[at] === '\\' && opts.text[at + 1] === '\n') {
-      at += 2;
-    }
-
-    return at;
   }
 }
