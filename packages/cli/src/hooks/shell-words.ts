@@ -116,9 +116,12 @@ export class ShellWords {
   }): void {
     if (opts.read.hasLiteralDollar) {
       (opts.command.literalDollars ??= []).push(opts.value);
+    }
 
+    // Every word with a `$` is recorded, so a live `$X` is not taken for a quoted one that reads the same.
+    if (opts.value.includes('$')) {
       const counts = (opts.command.quotedDollars ??= new Map());
-      const quoted = opts.read.quotedDollars ?? opts.value.split('$').length - 1;
+      const quoted = opts.read.quotedDollars ?? 0;
 
       counts.set(opts.value, Math.min(quoted, counts.get(opts.value) ?? quoted));
     }
