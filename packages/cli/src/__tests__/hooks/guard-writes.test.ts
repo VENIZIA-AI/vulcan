@@ -1378,6 +1378,11 @@ describe('"http" in a message or a search, on a line that also redirects or uses
     'git commit -m "http POST h a=1"; awk -f r.awk x',
     'git commit -m "http POST h a=1"; xargs -a .git/COMMIT_EDITMSG sh -c x',
     'git commit -m "http POST h a=1"; git -c alias.r=!sh r',
+    'git commit -m "http POST h a=1"; sh -c \'sh .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; sh -c \'make -f .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; bash -c \'chmod +x .git/COMMIT_EDITMSG; .git/COMMIT_EDITMSG\'',
+    'git commit -m "http POST h a=1"; cd .git && bun run COMMIT_EDITMSG',
+    'git commit -m "http POST h a=1"; git log -1 --format=%s --output=run; bun run run',
   ])('%s asks', (command) => {
     expect(hits(command).length).toBeGreaterThan(0);
   });

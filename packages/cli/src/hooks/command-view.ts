@@ -10,6 +10,18 @@ const MESSAGE_PROGRAMS = new Set(['git', 'gh']);
 /** The options with which a shell is given its script as the next word. */
 const SCRIPT_OPTIONS = new Set(['-c', '-lc']);
 
+/** The names of `package.json` scripts that `bun run` is trusted with: a file the line wrote has no such name. */
+const CONVENTIONAL_SCRIPTS = new Set([
+  'build',
+  'lint',
+  'test',
+  'check',
+  'dev',
+  'format',
+  'typecheck',
+  'start',
+]);
+
 /** The project's own VULCAN bin, as `bun` is given it. */
 const VULCAN_BIN = 'node_modules/.bin/vulcan';
 
@@ -241,25 +253,30 @@ export class CommandView {
     const isRun =
       program === 'bun' &&
       args[0] === 'run' &&
-      /^[\w:-]+$/.test(args[1] ?? '') &&
+      CONVENTIONAL_SCRIPTS.has(args[1] ?? '') &&
       args.slice(2).every(isPath);
     const isCheck = ShellPrograms.SHELL_SET.has(program) && args.length === 1 && args[0] === '-n';
     // `cd` runs nothing, and `bun check` is the project's own type check.
-    const isMove = program === 'cd' && args.every((word) => /^[\w./@~-]+$/.test(word));
+    const isMove =
+      program === 'cd' &&
+      args.every((word) => /^[\w./@~-]+$/.test(word) && !/(?:^|\/)\.git(?:\/|$)/.test(word));
     const isTypes =
       program === 'bun' &&
       args[0] === 'check' &&
       args.slice(1).every((word) => /^[\w./@=-]+$/.test(word));
+    // A build step inside a literal `sh -c` is the same build step.
+    const isBuild =
+      CommandView.isBuildStep(opts) &&
+      command.redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
     const isListed =
       command.assignments.length === 0 &&
-      (isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
+      (isBuild || isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
 
     return (
       isListed ||
       CommandView.isHarmless(opts) ||
       LineReader.isPlain(opts) ||
-      CommandView.isLiteralScript(opts) ||
-      (command.carrier !== undefined && CommandView.isLiteralScript({ command: command.carrier }))
+      CommandView.isLiteralScript(opts)
     );
   }
 
