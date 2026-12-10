@@ -295,6 +295,89 @@ describe('vulcan profile', () => {
     expect(existsSync(join(asDirectory, FILE))).toBe(true);
   });
 
+  test('free text is saved without the spaces around it', () => {
+    const root = project();
+    const result = profile({
+      root,
+      lines: [' en ', 'Sam ', '  I', 'informal', 'friendly', 'headline', 'y', 'n', ' Short. ', ''],
+    });
+
+    expect(result.code).toBe(0);
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.language).toBe('en');
+    expect(saved.address).toEqual({ you: 'Sam', self: 'I', formality: 'informal' });
+    expect(saved.about).toBe('Short.');
+  });
+
+  test('a saved value with spaces around it is read without them', () => {
+    const root = project();
+
+    mkdirSync(join(root, '.agents/local'), { recursive: true });
+    writeFileSync(join(root, FILE), '{"schemaVersion":1,"address":{"you":"anh "}}');
+
+    expect(profile({ root, args: ['reply'] }).stdout).toContain('"anh"');
+  });
+
+  test('set writes the named values with no questions, and keeps the others', () => {
+    const root = project();
+
+    profile({ root, lines: ANSWERS });
+
+    const result = profile({
+      root,
+      args: ['set', 'language=vi', 'tone=terse', 'address.you= anh ', 'habits.proposeCommits=true'],
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('saved .agents/local/profile.json');
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.language).toBe('vi');
+    expect(saved.tone).toBe('terse');
+    expect(saved.address).toEqual({ you: 'anh', self: 'I', formality: 'informal' });
+    expect(saved.habits).toEqual({ askBeforeReversible: true, proposeCommits: true });
+    expect(saved.about).toBe('Short answers.');
+  });
+
+  test('set makes the profile when there is none, and an empty value removes one', () => {
+    const root = project();
+
+    expect(profile({ root, args: ['set', 'address.you=anh', 'about=a=b'] }).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(root, FILE), 'utf8')).about).toBe('a=b');
+    expect(profile({ root, args: ['set', 'address.you=', 'about='] }).code).toBe(0);
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.address.you).toBeUndefined();
+    expect(saved.about).toBeUndefined();
+  });
+
+  test.each([
+    [['set'], 'key=value'],
+    [['set', 'tone'], 'key=value'],
+    [['set', 'tone=loud'], 'tone: one of: terse, neutral, friendly'],
+    [['set', 'colour=red'], "'colour' is not a key"],
+    [['set', 'schemaVersion=2'], "'schemaVersion' is not a key"],
+    [['set', 'habits.proposeCommits=maybe'], 'habits.proposeCommits'],
+  ])('set refuses %j and writes nothing', (args, message) => {
+    const root = project();
+    const result = profile({ root, args });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(existsSync(join(root, FILE))).toBe(false);
+  });
+
+  test('with no terminal and no answers it says which command sets the profile', () => {
+    const result = profile({ root: project(), lines: [] });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('vulcan profile set ');
+  });
+
   test('an unknown argument is refused', () => {
     expect(profile({ root: project(), args: ['wipe'] }).code).toBe(1);
   });
