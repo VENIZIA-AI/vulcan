@@ -383,26 +383,61 @@ describe('a guard process whose modules cannot load answers by the failure rule,
   });
 });
 
-// Sequence 2 of the design: the package moved to a release without the three scripts, and `sync` has not run, so the settings still hold the old entries.
+// A bump that has not synced yet: the settings still hold the three entries of 0.5.0-18, and a config the new release refuses
+// keeps `sync` from rewriting them (#1450). The package ships the three paths, so the session keeps working, guarded.
 describe('the old entries of the earlier release, with the new package installed and sync not run', () => {
-  const oldOutside = oldGuards[2]?.hooks[0]?.command ?? '';
+  const [oldWrites = '', oldGit = '', oldOutside = ''] = oldGuards.map(
+    (entry) => entry.hooks[0]?.command,
+  );
+  const entries = [
+    ['writes', oldWrites],
+    ['git', oldGit],
+    ['outside', oldOutside],
+  ];
 
-  test('the outside entry blocks every Bash call and passes a repair line; the write is not open', () => {
+  test.each(entries)('the %s entry lets an everyday call and sync through', (_, command) => {
     const root = installedRoot();
 
-    expect(oldOutside).toContain('guard-outside.ts');
-    expect(runHook({ command: oldOutside, root, stdin: BASH_INPUT('ls') }).code).toBe(2);
-    expect(
-      runHook({ command: oldOutside, root, stdin: WRITE_INPUT(join(root, 'a.txt')) }).code,
-    ).toBe(2);
-    expect(
-      runHook({
-        command: oldOutside,
-        root,
-        stdin: BASH_INPUT('bun node_modules/.bin/vulcan project sync'),
-      }).code,
-    ).toBe(0);
+    for (const line of ['ls', 'git status', 'bun node_modules/.bin/vulcan project sync']) {
+      const run = runHook({ command, root, stdin: BASH_INPUT(line) });
+
+      expect(run.code, line).toBe(0);
+      expect(run.stdout.trim(), line).toBe('');
+    }
   });
+
+  test.each(entries)('the %s entry still refuses what the guards refuse', (_, command) => {
+    const root = installedRoot();
+    const run = runHook({ command, root, stdin: BASH_INPUT('git push -f origin main') });
+
+    expect(run.stdout).toContain(DENY);
+  });
+
+  test('the outside entry lets a write inside the project through', () => {
+    const root = installedRoot();
+    const run = runHook({ command: oldOutside, root, stdin: WRITE_INPUT(join(root, 'a.txt')) });
+
+    expect(run.code).toBe(0);
+    expect(run.stdout.trim()).toBe('');
+  });
+});
+
+// Every file a release has wired as a hook stays: a project keeps naming it until `sync` runs.
+test.each([
+  'antigravity-guards',
+  'auto-clean',
+  'board-context',
+  'board-stop',
+  'codex-guards',
+  'event',
+  'guard',
+  'guard-git',
+  'guard-outside',
+  'guard-writes',
+  'session-start',
+  'subagent-start',
+])('the package ships base/hooks/%s.ts', (name) => {
+  expect(existsSync(join(PACKAGE_ROOT, 'base', 'hooks', `${name}.ts`))).toBe(true);
 });
 
 describe('bun does not read the .env or the bunfig.toml of the project into a hook', () => {
