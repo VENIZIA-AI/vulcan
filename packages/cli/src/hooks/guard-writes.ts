@@ -3,6 +3,7 @@ import type { ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
 import { CommandView } from './command-view.ts';
 import type { ICommandView } from './command-view.ts';
 import { FetchedRun } from './fetched-run.ts';
+import { GitHookWrites } from './git-hook-writes.ts';
 import { HookDecision } from './decision.ts';
 import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
@@ -35,6 +36,7 @@ export class WriteGuard {
       ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
       ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
       ...FetchedRun.hitsOf({ commands: view.parsed }),
+      ...GitHookWrites.hitsOf({ commands: view.parsed, text: opts.command }),
     ];
     const keys = new Set<string>();
 
