@@ -444,6 +444,16 @@ const inspectOne = (opts: {
   if (call.sub === 'push') {
     const hits = inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
 
+    const unseen = call.rest.find((word) => word.includes('$') || word.includes('`'));
+
+    if (unseen !== undefined) {
+      hits.push({
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message: `a git push with \`${unseen}\`: the line does not show the branch or whether it forces. Write the words out`,
+      });
+    }
+
     // A push that `xargs` or `parallel` gives words (or a script they run holds): the flag or the refspec is unseen.
     if (WriteCommands.feederOf({ command: opts.command, index: program.index }) !== '') {
       hits.push({

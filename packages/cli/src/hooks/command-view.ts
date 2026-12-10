@@ -253,7 +253,7 @@ export class CommandView {
     const isRun =
       program === 'bun' &&
       args[0] === 'run' &&
-      CONVENTIONAL_SCRIPTS.has(args[1] ?? '') &&
+      CommandView.isConventional({ name: args[1] ?? '' }) &&
       args.slice(2).every(isPath);
     const isCheck = ShellPrograms.SHELL_SET.has(program) && args.length === 1 && args[0] === '-n';
     // `cd` runs nothing, and `bun check` is the project's own type check.
@@ -278,6 +278,13 @@ export class CommandView {
       LineReader.isPlain(opts) ||
       CommandView.isLiteralScript(opts)
     );
+  }
+
+  /** `test`, or `test:unit`: a conventional name, alone or with parts after a colon. */
+  private static isConventional(opts: { name: string }): boolean {
+    const [base = '', ...parts] = opts.name.split(':');
+
+    return CONVENTIONAL_SCRIPTS.has(base) && parts.every((part) => /^[\w-]+$/.test(part));
   }
 
   /** The values of a command's own assignments. */
