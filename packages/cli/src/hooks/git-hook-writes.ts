@@ -21,9 +21,6 @@ const HOOK_SETTINGS = /hookspath|include(?:if\..*)?\.path|init\.templatedir/i;
 const GIT_ENV =
   /^GIT_(?:CONFIG(?:_(?!NOSYSTEM=)\w+)?|DIR|COMMON_DIR|TEMPLATE_DIR)=(?!(?:\/dev\/null)?$)/;
 
-/** A substitution that asks git about the repository: its answer can be the start of a path to a hook. */
-const GIT_ASKED = /(?:\$\(|`)[^)`\n]*\brev-parse\b/;
-
 /** The long options that give a repository another folder or a template, by the shortest prefix git takes. */
 const NEW_FOLDER_OPTIONS = [
   { option: '--template', shortest: '--te' },
@@ -31,7 +28,14 @@ const NEW_FOLDER_OPTIONS = [
 ];
 
 /** The options of `git` that take the next word, before the subcommand. */
-const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--namespace', '--work-tree']);
+const GIT_VALUE_OPTIONS = new Set([
+  '-C',
+  '-c',
+  '--config-env',
+  '--git-dir',
+  '--namespace',
+  '--work-tree',
+]);
 
 /** The programs that read the files they are given and write none of them. */
 const READERS = new Set([
@@ -169,6 +173,30 @@ export class GitHookWrites {
     });
   }
 
+  /**
+   * A `git rev-parse` inside a substitution or a subshell: it asks git about the repository, and the answer can be the
+   * start of a path to a hook.
+   */
+  private static asksGit(command: ISimpleCommand): boolean {
+    const { name, args } = ShellPrograms.programOf({ command });
+
+    return (
+      command.scope !== undefined &&
+      ShellPrograms.basenameOf({ word: name }) === 'git' &&
+      args.includes('rev-parse')
+    );
+  }
+
+  /** `-e` or `-f`, alone or with the script attached, or a long form of either, cut short or not. */
+  private static givesSedScript(word: string): boolean {
+    const [name = ''] = word.split('=');
+
+    return (
+      /^-[a-zA-Z]*[ef]/.test(word) ||
+      (name.length > 2 && ['--expression', '--file'].some((option) => option.startsWith(name)))
+    );
+  }
+
   private static subcommandOf(opts: { args: string[] }): string {
     const { args } = opts;
 
@@ -223,6 +251,8 @@ export class GitHookWrites {
       );
     });
 
+    const isAsked = commands.some(GitHookWrites.asksGit);
+
     return commands.some((command) => {
       const { name, args } = ShellPrograms.programOf({ command });
       const program = ShellPrograms.basenameOf({ word: name });
@@ -244,7 +274,7 @@ export class GitHookWrites {
       }
 
       // A target built on what git says about the repository.
-      if (GIT_ASKED.test(text) && written.some((word) => /[$`]/.test(word))) {
+      if (isAsked && written.some((word) => /[$`]/.test(word))) {
         return true;
       }
 
@@ -283,7 +313,7 @@ export class GitHookWrites {
 
     if (program === 'sed' && args.some((word) => /^(?:-[a-zA-Z]*i|--in-place)/.test(word))) {
       // With no `-e` or `-f`, the first operand is the script.
-      const isGiven = args.some((word) => /^(?:-[a-zA-Z]*[ef]$|--(?:expression|file))/.test(word));
+      const isGiven = args.some(GitHookWrites.givesSedScript);
 
       targets.push(...operands.slice(isGiven ? 0 : 1));
     }

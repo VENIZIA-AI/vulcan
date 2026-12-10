@@ -190,3 +190,23 @@ test.each(["sed -i 's/.*/x/' a.ts", "sed -i -E '202s/.*/y/' src/a.ts"])(
     expect(WriteGuard.inspectCommand({ command })).toEqual([]);
   },
 );
+
+test.each([
+  'cp f "$(git -C "$(pwd)" rev-parse --git-dir)/hooks/pre-commit"',
+  'd=$(git -C "$(pwd)" rev-parse --git-dir); cp f "$d/hooks/pre-commit"',
+  'sed -i -es/a/b/ .git/config',
+  'sed -i --expr=s/a/b/ .git/config',
+  'sed -i --ex=s/a/b/ .git/config',
+  'sed -i -fx.sed .git/config',
+  'git --config-env user.x=X init --template=tpl',
+])('%s asks (last round)', (command) => {
+  expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+});
+
+test.each([
+  "python3 - <<'E'\nprint('the `rev-parse` docs')\nE\necho x > d/$t.txt",
+  'echo "\\`rev-parse\\` docs" > d/$x.md',
+  "sed -i --follow-symlinks 's/.*/x/' a.ts",
+])('%s stays quiet (last round)', (command) => {
+  expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+});
