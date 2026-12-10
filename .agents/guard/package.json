@@ -3,6 +3,6 @@
   "private": true,
   "description": "The released VULCAN this repository runs its hooks from (agent.hooksFolder), pinned to one exact version; make pin-guard moves it.",
   "devDependencies": {
-    "@venizia/vulcan": "0.5.0-19"
+    "@venizia/vulcan": "0.5.0-20"
   }
 }
