@@ -48,8 +48,56 @@ const CONSUMERS = new Set([
   'deno',
 ]);
 
-/** Readers of structured text that LineReader does not list: they print and write nothing. */
-const JSON_READERS = new Set(['jq', 'yq']);
+/**
+ * The programs that print or tidy up and run nothing: readers of structured text that LineReader does not list, and the
+ * housekeeping around a download (a folder made, a mode set, a checksum taken, a file removed).
+ */
+const NON_RUNNING = new Set([
+  'jq',
+  'yq',
+  'cd',
+  'chmod',
+  // The header of a loop: what its list runs is a command of its own.
+  'for',
+  'md5sum',
+  'mkdir',
+  'rm',
+  'sha1sum',
+  'sha256sum',
+  'sha512sum',
+  'shasum',
+]);
+
+/** The `git` subcommands that run the hooks of the repository, so they are not readers after a download. */
+const GIT_HOOKED = new Set([
+  'am',
+  'checkout',
+  'commit',
+  'merge',
+  'pull',
+  'push',
+  'rebase',
+  'switch',
+]);
+
+/** The global options of `git` whose value is the next word. */
+const GIT_VALUED = new Set(['-c', '-C', '--git-dir', '--work-tree', '--namespace']);
+
+/** An option of an interpreter or a shell that takes its program from the command line, so its standard input is data. */
+const INLINE_PROGRAM = /^(?:-[A-Za-z]*[cepE][A-Za-z]*|--eval|--print|--command)(?:=.*)?$/;
+
+/** The options with which a fetcher is given a program of its own to run. */
+const CARRIED: ReadonlyMap<string, RegExp> = new Map([
+  [
+    'git',
+    /^(?:-u|--upload-pack(?:=.*)?)$|(?:command|helper|fsmonitor|hookspath|askpass|gitproxy|uploadpack)[^=]*=/i,
+  ],
+  ['rsync', /^(?:--rsh(?:=.*)?|-[A-Za-z]*e.*)$/],
+  ['scp', /^-S|(?:Proxy|Local|KnownHosts)Command/i],
+  ['sftp', /^-S|(?:Proxy|Local|KnownHosts)Command/i],
+  ['ssh', /(?:Proxy|Local|KnownHosts)Command/i],
+  ['wget', /^--use-askpass(?:=.*)?$/],
+]);
 
 /**
  * A line that fetches something to disk and also runs a command that is not a plain reader. What runs may be what was
@@ -68,10 +116,12 @@ export class FetchedRun {
       return [];
     }
 
+    // Another fetch is a download like the first, unless it carries a program of its own to run.
     const other = commands.find(
       (command) =>
+        command !== fetch &&
         ShellPrograms.programOf({ command }).name !== '' &&
-        !FetchedRun.isFetch({ command }) &&
+        (!FetchedRun.isFetch({ command }) || FetchedRun.carriesProgram({ command })) &&
         !FetchedRun.isReader({ command }),
     );
 
@@ -88,18 +138,46 @@ export class FetchedRun {
   }
 
   private static isReader(opts: { command: ISimpleCommand }): boolean {
-    const { name } = ShellPrograms.programOf(opts);
-
-    const { args } = ShellPrograms.programOf(opts);
+    const { name, args } = ShellPrograms.programOf(opts);
     const program = ShellPrograms.basenameOf({ word: name });
+
+    if (program === 'git' && GIT_HOOKED.has(FetchedRun.gitSubcommand({ args }))) {
+      return false;
+    }
 
     return (
       LineReader.isPlain(opts) ||
-      JSON_READERS.has(program) ||
-      program === 'mkdir' ||
-      program === 'cd' ||
+      NON_RUNNING.has(program) ||
       CommandForms.isLinePrint({ program, args })
     );
+  }
+
+  /** The subcommand of `git`, past its global options. */
+  private static gitSubcommand(opts: { args: string[] }): string {
+    const { args } = opts;
+
+    for (let index = 0; index < args.length; index += 1) {
+      const word = args[index] ?? '';
+
+      if (GIT_VALUED.has(word)) {
+        index += 1;
+        continue;
+      }
+
+      if (!word.startsWith('-')) {
+        return word;
+      }
+    }
+
+    return '';
+  }
+
+  /** Whether a fetcher is told to run a program: a proxy command, a remote shell, an upload pack, a password helper. */
+  private static carriesProgram(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+    const option = CARRIED.get(ShellPrograms.basenameOf({ word: name }));
+
+    return option !== undefined && args.some((word) => option.test(word));
   }
 
   private static shown(opts: { command: ISimpleCommand }): string {
@@ -127,7 +205,7 @@ export class FetchedRun {
       program === 'ssh' ||
       program === 'scp' ||
       program === 'rsync' ||
-      (program === 'git' && args.find((word) => !word.startsWith('-')) === 'clone') ||
+      (program === 'git' && FetchedRun.gitSubcommand({ args }) === 'clone') ||
       (program === 'gh' && FetchedRun.isGhFetch({ args }))
     );
   }
@@ -164,14 +242,7 @@ export class FetchedRun {
     const isRedirected = command.redirects.some(
       (word) => FetchedRun.isFile({ word }) && !word.startsWith('&'),
     );
-    const isPiped = commands.some(
-      (next) =>
-        next.input?.pipedFrom === command &&
-        !FetchedRun.isReader({ command: next }) &&
-        !CONSUMERS.has(
-          ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command: next }).name }),
-        ),
-    );
+    const isPiped = FetchedRun.isPipedToWriter({ command, commands });
 
     if (program === 'ssh' || program === 'scp' || program === 'rsync') {
       return isAlways || isRedirected || (program === 'ssh' && isPiped);
@@ -185,6 +256,33 @@ export class FetchedRun {
     );
   }
 
+  /** Whether anything down the pipe of a command may write what it reads: a redirect to a file, or a program that is no reader. */
+  private static isPipedToWriter(opts: {
+    command: ISimpleCommand;
+    commands: ISimpleCommand[];
+  }): boolean {
+    const { command, commands } = opts;
+
+    return commands.some(
+      (next) =>
+        next.input?.pipedFrom === command &&
+        (next.redirects.some((word) => FetchedRun.isFile({ word }) && !word.startsWith('&')) ||
+          (!FetchedRun.isReader({ command: next }) &&
+            !FetchedRun.isFedProgram({ command: next })) ||
+          FetchedRun.isPipedToWriter({ command: next, commands })),
+    );
+  }
+
+  /** Whether a shell or an interpreter takes its program from standard input: no script word and no inline program. */
+  private static isFedProgram(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+
+    return (
+      CONSUMERS.has(ShellPrograms.basenameOf({ word: name })) &&
+      args.every((word) => word.startsWith('-') && !INLINE_PROGRAM.test(word))
+    );
+  }
+
   /** `wget` that writes nothing: `--spider`, or its output sent to a device or to standard output. */
   private static isQuietWget(opts: { args: string[] }): boolean {
     const { args } = opts;
@@ -193,11 +291,17 @@ export class FetchedRun {
       return true;
     }
 
-    const at = args.findIndex((word) => word === '-O' || word === '--output-document');
-    const attached = args
-      .map((word) => /^(?:-O|--output-document=)(.+)$/.exec(word)?.[1])
-      .find((value) => value !== undefined);
-    const value = at === -1 ? attached : args[at + 1];
+    // The last `-O` wins.
+    let value: string | undefined;
+
+    for (const [index, word] of args.entries()) {
+      if (word === '-O' || word === '--output-document') {
+        value = args[index + 1];
+        continue;
+      }
+
+      value = /^(?:-O|--output-document=)(.+)$/.exec(word)?.[1] ?? value;
+    }
 
     return value !== undefined && !FetchedRun.isFile({ word: value });
   }
@@ -229,15 +333,23 @@ export class FetchedRun {
         return FetchedRun.isFile({ word: attached });
       }
 
-      // Short options clustered (`-OJ`, `-sSO`, `-sSo file`): one names the fetched file, or the cluster ends on one that takes a file.
-      if (/^-[A-Za-z]{2,}$/.test(word)) {
-        return (
-          /[OJ]/.test(word) ||
-          (/[oDc]$/.test(word) && FetchedRun.isFile({ word: opts.args[index + 1] }))
-        );
+      // Short options clustered (`-OJ`, `-sSO`, `-sSLof`): one names the fetched file, or one takes a file: the rest of the
+      // cluster, or the next word.
+      if (!/^-[A-Za-z]{2,}$/.test(word)) {
+        return false;
       }
 
-      return false;
+      if (/[OJ]/.test(word)) {
+        return true;
+      }
+
+      const at = word.search(/[oDc]/);
+
+      if (at === -1) {
+        return false;
+      }
+
+      return FetchedRun.isFile({ word: word.slice(at + 1) || opts.args[index + 1] });
     });
   }
 }

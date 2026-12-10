@@ -218,7 +218,7 @@ export class CommandForms {
     return (
       opts.program === 'sed' &&
       flag === '-n' &&
-      /^\d+(?:,\d+)?p$/.test(range) &&
+      /^\d+(?:,\d+)?p(?:;\d+(?:,\d+)?p)*$/.test(range) &&
       files.every((word) => !word.startsWith('-'))
     );
   }
