@@ -82,7 +82,11 @@ export class ShellFeeds {
    * substitution prints. A feed the line does not show gives an unreadable word: no input, a descriptor copied from another
    * (`<&3`), a device or a made word as a file, a feeder that is not a printer, or a line that rebinds descriptors.
    */
-  static feedOf(opts: { command: ISimpleCommand; isRebound: boolean }): string[] {
+  static feedOf(opts: {
+    command: ISimpleCommand;
+    isRebound: boolean;
+    printed?: ReadonlyMap<string, string[]>;
+  }): string[] {
     const { input } = opts.command;
 
     if (opts.isRebound || input === undefined || input.isDuplicated === true) {
@@ -104,6 +108,8 @@ export class ShellFeeds {
     for (const word of input.files) {
       if (word.startsWith('<(')) {
         scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
+      } else if (opts.printed?.has(posix.normalize(word)) === true) {
+        scripts.push(...(opts.printed.get(posix.normalize(word)) ?? []));
       } else if (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word })) {
         return [ShellFeeds.UNREADABLE];
       }
@@ -119,16 +125,52 @@ export class ShellFeeds {
     return isKnown ? scripts : [ShellFeeds.UNREADABLE];
   }
 
+  /** The text each file holds that a printer of the commands redirects into (`echo ls > f`, `cat > f <<EOF`), by normalised path. */
+  static writtenByPrinters(opts: { commands: ISimpleCommand[] }): Map<string, string[]> {
+    const written = new Map<string, string[]>();
+
+    for (const command of opts.commands) {
+      const program = ShellPrograms.basenameOf({ word: command.words[0] ?? '' });
+
+      if (!['echo', 'printf', 'cat', 'tee'].includes(program)) {
+        continue;
+      }
+
+      for (const target of command.redirects) {
+        if (target.startsWith('&') || target.startsWith('/dev/')) {
+          continue;
+        }
+
+        const key = posix.normalize(target);
+
+        written.set(key, [
+          ...(written.get(key) ?? []),
+          ...ShellFeeds.printedTextsOf({ printer: command }),
+        ]);
+      }
+    }
+
+    return written;
+  }
+
   /** The script a shell or `source` is given as its operand, when the operand is not a literal local file. */
   static scriptOperandOf(opts: {
     word: string | undefined;
     command: ISimpleCommand;
     isRebound: boolean;
+    printed?: ReadonlyMap<string, string[]>;
   }): string[] {
     const { word } = opts;
 
     if (word === undefined) {
       return [];
+    }
+
+    // A file a printer of the line wrote is read as the script it holds, as the same text piped in would be.
+    const printed = opts.printed?.get(posix.normalize(word));
+
+    if (printed !== undefined) {
+      return printed;
     }
 
     if (word.startsWith('<(')) {

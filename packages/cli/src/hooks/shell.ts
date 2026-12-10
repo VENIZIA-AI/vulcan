@@ -8,6 +8,7 @@ import type {
 import { ShellBudget, ShellConstants } from './common/index.ts';
 import { NestedScripts } from './nested-scripts.ts';
 import { ScriptVariables } from './script-variables.ts';
+import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
 import { ShellScanner } from './shell-scanner.ts';
@@ -373,6 +374,7 @@ export class ShellParser {
       );
     const isRebound = budget.isRebound;
     synthesized.push(...ScriptVariables.expand({ commands }));
+    const printed = ShellFeeds.writtenByPrinters({ commands });
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -402,7 +404,7 @@ export class ShellParser {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({ command, program, isRebound })) {
+      for (const script of NestedScripts.nestedScripts({ command, program, isRebound, printed })) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }
