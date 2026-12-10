@@ -9,6 +9,7 @@ import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellAliases } from './shell-aliases.ts';
+import { ShellFeeds } from './shell-feeds.ts';
 import { WriteCommands } from './write-commands.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
@@ -37,6 +38,7 @@ export class WriteGuard {
       ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
       ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
       ...FetchedRun.hitsOf({ commands: view.parsed }),
+      ...ShellFeeds.hitsOf({ commands: view.parsed }),
       ...GitHookWrites.hitsOf({ commands: view.parsed, text: opts.command }),
       ...ShellAliases.hitsOf({ commands: view.parsed, text: opts.command }),
     ];

@@ -95,6 +95,8 @@ export class NestedScripts {
       return scripts;
     }
 
+    scripts.push(...ShellFeeds.runByPath({ name: program.name, printed }));
+
     const name = ShellPrograms.basenameOf({ word: program.name });
 
     if (ShellPrograms.SHELL_SET.has(name)) {
