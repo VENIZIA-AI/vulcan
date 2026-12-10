@@ -52,6 +52,9 @@ const LOOPS = new Set(['for', 'select', 'until', 'while']);
 /** The commands that run text which may set any variable. */
 const SETS_ANYTHING = new Set(['.', 'eval', 'source']);
 
+/** The most calls of `git` one loop is read as. */
+const MAX_LOOP_CALLS = 12;
+
 /** One command `bun` or `node` run, as far as its expanded words go. */
 interface IScriptCall {
   command: ISimpleCommand;
@@ -72,6 +75,49 @@ export class ScriptVariables {
   /** The commands the line runs, with each value a loop or a plain assignment gives put in. */
   static expand(opts: { commands: ISimpleCommand[]; text: string }): ISimpleCommand[] {
     return ScriptVariables.callsOf(opts).flatMap((call) => ScriptVariables.copiesOf({ call }));
+  }
+
+  /**
+   * Each `git` call that has a variable of an enclosing `for` over literal words, as the calls it makes. A list of more
+   * than a few is left as written, so that reading it does not use up what a line may ask of git.
+   */
+  static loopCopiesOf(opts: { commands: ISimpleCommand[] }): Map<ISimpleCommand, ISimpleCommand[]> {
+    const { commands } = opts;
+    const copies = new Map<ISimpleCommand, ISimpleCommand[]>();
+    const open: { name: string; values: string[] }[] = [];
+
+    for (const command of commands) {
+      ScriptVariables.trackLoop({ command, open });
+
+      const { name } = ShellPrograms.programOf({ command });
+
+      if (ShellPrograms.basenameOf({ word: name }) !== 'git') {
+        continue;
+      }
+
+      const slots = command.words.flatMap((word, position) => {
+        const match = WHOLE_VARIABLE.exec(word);
+        const variable = match?.[1] ?? match?.[2];
+        const loop = open.findLast((entry) => entry.name === variable);
+
+        return variable !== undefined &&
+          loop !== undefined &&
+          loop.values.length > 0 &&
+          !ScriptVariables.isSetElsewhere({ commands, name: variable })
+          ? [{ position, values: loop.values }]
+          : [];
+      });
+      const combinations = slots.reduce((count, slot) => count * slot.values.length, 1);
+
+      if (slots.length > 0 && combinations <= MAX_LOOP_CALLS) {
+        copies.set(
+          command,
+          ScriptVariables.copiesOf({ call: { command, slots, unknown: undefined } }),
+        );
+      }
+    }
+
+    return copies;
   }
 
   /** One hit when `bun` or `node` get a word the line does not show, or none. */
