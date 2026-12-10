@@ -10,6 +10,8 @@ interface IWordRead {
   hasLiteralDollar: boolean;
   /** How many of the word's `$` were quoted or escaped; the rest, if any, still expand. */
   quotedDollars?: number;
+  /** The word is written as one double-quoted string and nothing else. */
+  isDoubleQuoted?: boolean;
 }
 
 /** What a backslash inside double quotes escapes, as the shell reads it. */
@@ -116,6 +118,12 @@ export class ShellWords {
   }): void {
     if (opts.read.hasLiteralDollar) {
       (opts.command.literalDollars ??= []).push(opts.value);
+    }
+
+    if (/^\$(?:\w+|\{\w+\})$/.test(opts.value)) {
+      const quoted = (opts.command.quotedVariables ??= new Map());
+
+      quoted.set(opts.value, opts.read.isDoubleQuoted === true && (quoted.get(opts.value) ?? true));
     }
 
     // Every word with a `$` is recorded, so a live `$X` is not taken for a quoted one that reads the same.
@@ -282,7 +290,16 @@ export class ShellWords {
       index += 1;
     }
 
-    return { value, next: index, nested, hasLiteralDollar: quotedDollars > 0, quotedDollars };
+    const isDoubleQuoted = text[opts.from] === '"' && text.slice(opts.from, index) === `"${value}"`;
+
+    return {
+      value,
+      next: index,
+      nested,
+      hasLiteralDollar: quotedDollars > 0,
+      quotedDollars,
+      isDoubleQuoted,
+    };
   }
 
   /** `NAME=value`: a leading assignment, not a program. */

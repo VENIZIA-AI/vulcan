@@ -7,6 +7,7 @@ import type {
 } from './common/index.ts';
 import { ShellBudget, ShellConstants } from './common/index.ts';
 import { NestedScripts } from './nested-scripts.ts';
+import { ScriptVariables } from './script-variables.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { ShellRedirects } from './shell-redirects.ts';
 import { ShellScanner } from './shell-scanner.ts';
@@ -371,6 +372,10 @@ export class ShellParser {
         ),
       );
     const isRebound = budget.isRebound;
+    const variables = ScriptVariables.expand({ commands });
+
+    budget.hasUnknownProgram ||= variables.isUnknown;
+    synthesized.push(...variables.commands);
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
