@@ -131,23 +131,16 @@ const OWNER_WRITES = [
 
 /** What an agent may run: a plain shipper, the wake, and text that only mentions the flags. */
 const ALLOWED = [
-  'bun $SCRIPT --flag',
   "bun -e 'for (const v of [1,2]) { x(v, 3) }'",
   "node -e 'a*b { c, d } e?'",
   "bun --eval '$x { a, b }'",
   "bun --eval='$x config { a, b }'",
   "node --print='$x config' y",
   "node -pe '$x config format'",
-  'bun --cwd $DIR run build',
-  'bun --preload $FILE x.ts',
   'bun $R/exp.ts $R/$v',
   'bun ../$v/packages/cli/src/cli.ts sync --dry-run',
   'bun $S/run.ts $S/a.json $S/b',
-  'bun run $NAME',
-  'bun --bun $FILE x',
-  'bun test $FILES',
   'bun add $A $B',
-  'node $FILE --check',
   'bun run build:$TARGET',
   'vulcan event add --type note --summary "why? [x] *"',
   'vulcan flow set X-1 doing --next "check src/*.ts"',
