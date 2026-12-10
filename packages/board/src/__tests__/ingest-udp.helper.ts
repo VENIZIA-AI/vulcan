@@ -1,6 +1,7 @@
 import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
 import { join } from 'node:path';
+import { ApplicationError, Execution } from '@venizia/ignis-helpers';
 import { createProject } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { UdpHandshake } from '../../../cli/src/transports/udp-handshake.ts';
 import { UdpSender } from '../../../cli/src/transports/udp-sender.ts';
@@ -11,6 +12,11 @@ import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 import { IngestUdpKey } from '../ingest/udp-key.ts';
 import { IngestUdp } from '../ingest/udp.ts';
+
+/** The longest an answer that must come is waited for: under a test's own time limit, far over a slow machine. */
+const REPLY_MS = 4000;
+/** How long no answer has to come for a datagram to count as unanswered. */
+const SILENCE_MS = 200;
 
 export const A = 'aaaaaaaaaaaaaaaa';
 export const B = 'bbbbbbbbbbbbbbbb';
@@ -177,11 +183,12 @@ export const byHand = async (
     return 'datagram' in made ? made.datagram : Buffer.alloc(0);
   };
 
-  /** What the ack of `datagram` sent from `from` says; `undefined` when none comes. */
-  const say = async (
-    datagram: Buffer,
-    from: Socket = socket,
-  ): Promise<Record<string, unknown> | undefined> => {
+  const wait = async (sent: {
+    datagram: Buffer;
+    from: Socket;
+    ms: number;
+  }): Promise<Record<string, unknown> | undefined> => {
+    const { datagram, from, ms } = sent;
     const answered = Promise.withResolvers<Record<string, unknown>>();
 
     const read = (reply: Buffer): void => {
@@ -195,12 +202,29 @@ export const byHand = async (
     from.on('message', read);
     from.send(datagram, server.port, '127.0.0.1');
 
-    const body = await Promise.race([answered.promise, Bun.sleep(200).then(() => undefined)]);
+    let body: Record<string, unknown> | undefined;
+
+    try {
+      const result = await Execution.withTimeout({ call: () => answered.promise, timeoutMs: ms });
+      body = result;
+    } catch (error) {
+      // The time ran out: no answer came, which is what `unheard` asserts. Anything else is a failure.
+      if (!ApplicationError.isApplicationError(error)) {
+        throw error;
+      }
+    }
 
     from.off('message', read);
 
     return body;
   };
+
+  /** What the ack of `datagram` sent from `from` says, as soon as it comes; `undefined` when none does. */
+  const say = (datagram: Buffer, from: Socket = socket) => wait({ datagram, from, ms: REPLY_MS });
+
+  /** For a datagram that must get no ack: what came back all the same, in the time one is given to. */
+  const unheard = (datagram: Buffer, from: Socket = socket) =>
+    wait({ datagram, from, ms: SILENCE_MS });
 
   /** The status of that ack. */
   const ask = async (datagram: Buffer, from?: Socket) => {
@@ -233,5 +257,5 @@ export const byHand = async (
       },
     });
 
-  return { say, ask, events, part, sealed };
+  return { say, ask, unheard, events, part, sealed };
 };
