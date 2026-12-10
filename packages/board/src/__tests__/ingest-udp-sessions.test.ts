@@ -16,8 +16,8 @@ describe('the address a udp server answers', () => {
     const elsewhere = await bound();
     // Refused, so the ack of each names it and is longer than it.
     const home = await client.ask(client.events(1));
-    const first = await client.ask(client.events(2), elsewhere);
-    const second = await client.ask(client.events(3), elsewhere);
+    const first = await client.unheard(client.events(2), elsewhere);
+    const second = await client.unheard(client.events(3), elsewhere);
     // Stored: its ack is shorter than it, so a client whose address changed still hears it.
     const short = await client.ask(client.events(4, JSON.parse(row(4).line)), elsewhere);
     const back = await client.ask(client.events(5));
@@ -30,7 +30,7 @@ describe('the address a udp server answers', () => {
     const client = await byHand(server, { isSilent: true });
     const elsewhere = await bound();
 
-    const bare = await client.ask(client.sealed(1, AUTH(server.token, 0)), elsewhere);
+    const bare = await client.unheard(client.sealed(1, AUTH(server.token, 0)), elsewhere);
     const padded = await client.ask(client.sealed(1, AUTH(server.token, 80)), elsewhere);
 
     expect([bare, padded]).toEqual([undefined, 200]);
@@ -46,7 +46,7 @@ describe('a session whose token may no longer send', () => {
     IngestTokens.revoke({ db: server.db, id: server.id });
 
     const refused = await client.say(client.part(2));
-    const after = await client.say(client.part(3));
+    const after = await client.unheard(client.part(3));
 
     expect(held).toBe(200);
     expect(refused).toMatchObject({ status: 401, batch: 2 });
@@ -70,7 +70,7 @@ describe('a session whose token may no longer send', () => {
     const first = await client.ask(client.part(1));
 
     const other = await client.say(client.part(2, B));
-    const after = await client.say(client.part(3));
+    const after = await client.unheard(client.part(3));
 
     expect(first).toBe(200);
     expect(other).toMatchObject({ status: 403, batch: 2 });
