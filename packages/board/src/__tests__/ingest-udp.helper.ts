@@ -1,6 +1,7 @@
 import { createSocket } from 'node:dgram';
 import type { Socket } from 'node:dgram';
 import { join } from 'node:path';
+import { ApplicationError, Execution } from '@venizia/ignis-helpers';
 import { createProject } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { UdpHandshake } from '../../../cli/src/transports/udp-handshake.ts';
 import { UdpSender } from '../../../cli/src/transports/udp-sender.ts';
@@ -201,11 +202,18 @@ export const byHand = async (
     from.on('message', read);
     from.send(datagram, server.port, '127.0.0.1');
 
-    const late = Promise.withResolvers<undefined>();
-    const timer = setTimeout(() => late.resolve(undefined), ms);
-    const body = await Promise.race([answered.promise, late.promise]);
+    let body: Record<string, unknown> | undefined;
 
-    clearTimeout(timer);
+    try {
+      const result = await Execution.withTimeout({ call: () => answered.promise, timeoutMs: ms });
+      body = result;
+    } catch (error) {
+      // The time ran out: no answer came, which is what `unheard` asserts. Anything else is a failure.
+      if (!ApplicationError.isApplicationError(error)) {
+        throw error;
+      }
+    }
+
     from.off('message', read);
 
     return body;
