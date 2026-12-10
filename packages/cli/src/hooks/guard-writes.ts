@@ -10,6 +10,7 @@ import { ScriptRunners } from './script-runners.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellAliases } from './shell-aliases.ts';
 import { ShellFeeds } from './shell-feeds.ts';
+import { WrittenRuns } from './written-runs.ts';
 import { WriteCommands } from './write-commands.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
@@ -41,6 +42,7 @@ export class WriteGuard {
       ...ShellFeeds.hitsOf({ commands: view.parsed }),
       ...GitHookWrites.hitsOf({ commands: view.parsed, text: opts.command }),
       ...ShellAliases.hitsOf({ commands: view.parsed, text: opts.command }),
+      ...WrittenRuns.hitsOf({ commands: view.parsed }),
     ];
     const keys = new Set<string>();
 
