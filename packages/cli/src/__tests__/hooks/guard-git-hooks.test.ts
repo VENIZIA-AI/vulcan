@@ -128,3 +128,65 @@ describe('a write of a git hook asks on its own (#1429)', () => {
     expect(hits(command)).toEqual([]);
   });
 });
+
+describe('more spellings of the same changes ask (#1438 review)', () => {
+  test.each([
+    'git init --templ=tpl',
+    'git clone --templ=tpl u r',
+    'git init --separate-git-dir=sep .',
+    'git init --sep sep',
+    'cp f "$(git rev-parse --absolute-git-dir)/hooks/pre-commit"',
+    'cp f "$(git rev-parse --git-path ./hooks)/pre-commit"',
+    'cp f `git rev-parse --absolute-git-dir`/hooks/pre-commit',
+    'git --git-dir=d commit -am x -- rev-parse',
+    'git --git-dir=d checkout rev-parse',
+    'bun node_modules/.bin/lefthook install',
+    'bun x lefthook install',
+    'bun --cwd d lefthook install',
+    'python3 -m pre_commit install',
+    'uvx pre-commit install',
+    'pipx run pre-commit install',
+    'pnpm exec lefthook install',
+    'husky',
+    'bun node_modules/.bin/husky',
+    'prek install',
+    'overcommit --install',
+    'echo x > .gi?/hooks/pre-commit',
+    'cp f .gi*/hooks/pre-commit',
+    'ln -s .gi? g',
+    'cd .g* && echo x > config',
+  ])('%s asks', (command) => {
+    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'bun add -d husky',
+    'bun remove lefthook',
+    'lefthook run pre-commit',
+    'pre-commit run --all-files',
+    'python3 -m pre_commit run -a',
+    'cat .husky/pre-commit',
+    'echo x > .gitignore',
+    'echo x > .git*ignore',
+    'cp .env* d/',
+    'git --git-dir=d rev-parse HEAD',
+    'ls .*',
+    'git commit --template=msg.txt',
+  ])('%s stays quiet', (command) => {
+    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+  });
+});
+
+test.each(["sed -i 's/a/b/' .git/config", "sed -i -e 's/a/b/' .git/config"])(
+  '%s asks',
+  (command) => {
+    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+  },
+);
+
+test.each(["sed -i 's/.*/x/' a.ts", "sed -i -E '202s/.*/y/' src/a.ts"])(
+  '%s stays quiet',
+  (command) => {
+    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+  },
+);

@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { CommandForms } from './command-forms.ts';
-import { ScriptRunners } from './script-runners.ts';
+import { HookInstallers } from './hook-installers.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
@@ -21,12 +21,17 @@ const HOOK_SETTINGS = /hookspath|include(?:if\..*)?\.path|init\.templatedir/i;
 const GIT_ENV =
   /^GIT_(?:CONFIG(?:_(?!NOSYSTEM=)\w+)?|DIR|COMMON_DIR|TEMPLATE_DIR)=(?!(?:\/dev\/null)?$)/;
 
-/** A substitution that asks git where its folder is, which a path to a hook can be built on. */
-const GIT_FOLDER_ASKED = /rev-parse[^\n;|&)]*--git-(?:path[ =]+['"]?hooks|dir|common-dir)/;
+/** A substitution that asks git about the repository: its answer can be the start of a path to a hook. */
+const GIT_ASKED = /(?:\$\(|`)[^)`\n]*\brev-parse\b/;
 
-/** The programs that put hooks of their own into the repository, and the words that make them do it. */
-const HOOK_INSTALLERS: ReadonlySet<string> = new Set(['lefthook', 'pre-commit']);
-const INSTALLS: ReadonlySet<string> = new Set(['add', 'install']);
+/** The long options that give a repository another folder or a template, by the shortest prefix git takes. */
+const NEW_FOLDER_OPTIONS = [
+  { option: '--template', shortest: '--te' },
+  { option: '--separate-git-dir', shortest: '--sep' },
+];
+
+/** The options of `git` that take the next word, before the subcommand. */
+const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--namespace', '--work-tree']);
 
 /** The programs that read the files they are given and write none of them. */
 const READERS = new Set([
@@ -83,7 +88,7 @@ export class GitHookWrites {
     if (
       !GitHookWrites.movesHooks({ commands, text }) &&
       !GitHookWrites.writesGit({ commands, text }) &&
-      !commands.some(GitHookWrites.installsHooks)
+      !commands.some(HookInstallers.isInstall)
     ) {
       return [];
     }
@@ -119,16 +124,15 @@ export class GitHookWrites {
 
       const words = GitHookWrites.withoutMessages({ args });
 
+      const subcommand = GitHookWrites.subcommandOf({ args: words });
+
       // `rev-parse --git-dir` asks where the folder is.
-      if (!words.includes('rev-parse') && words.some((word) => /^--git-dir(?:=|$)/.test(word))) {
+      if (subcommand !== 'rev-parse' && words.some((word) => /^--git-dir(?:=|$)/.test(word))) {
         return true;
       }
 
       // `commit --template` names the text of a message; only a new repository takes hooks from one.
-      if (
-        words.some((word) => word === 'init' || word === 'clone') &&
-        words.some((word) => /^--template(?:=.|$)/.test(word))
-      ) {
+      if (['clone', 'init'].includes(subcommand) && words.some(GitHookWrites.namesNewFolder)) {
         return true;
       }
 
@@ -165,13 +169,36 @@ export class GitHookWrites {
     });
   }
 
-  private static installsHooks(command: ISimpleCommand): boolean {
-    const { name, args } = ScriptRunners.launchedOf(ShellPrograms.programOf({ command }));
+  private static subcommandOf(opts: { args: string[] }): string {
+    const { args } = opts;
 
     return (
-      HOOK_INSTALLERS.has(ShellPrograms.basenameOf({ word: name })) &&
-      args.some((word) => INSTALLS.has(word))
+      args.find(
+        (word, index) => !word.startsWith('-') && !GIT_VALUE_OPTIONS.has(args[index - 1] ?? ''),
+      ) ?? ''
     );
+  }
+
+  /** `--template` or `--separate-git-dir`, written in full or cut short. */
+  private static namesNewFolder(word: string): boolean {
+    const [name = ''] = word.split('=');
+
+    return NEW_FOLDER_OPTIONS.some(
+      ({ option, shortest }) => name.startsWith(shortest) && option.startsWith(name),
+    );
+  }
+
+  /** A path with each part that is a pattern for `.git` read as `.git`: the shell makes `.gi?` into it. */
+  private static readPath(opts: { path: string }): string {
+    return posix
+      .normalize(opts.path)
+      .split('/')
+      .map((part) =>
+        part.startsWith('.') && /[*?[]/.test(part) && new Bun.Glob(part).match('.git')
+          ? '.git'
+          : part,
+      )
+      .join('/');
   }
 
   private static runsBuiltWords(command: ISimpleCommand): boolean {
@@ -191,7 +218,8 @@ export class GitHookWrites {
       const { name, args } = ShellPrograms.programOf({ command });
 
       return (
-        ['cd', 'pushd'].includes(name) && args.some((word) => IN_GIT.test(posix.normalize(word)))
+        ['cd', 'pushd'].includes(name) &&
+        args.some((word) => IN_GIT.test(GitHookWrites.readPath({ path: word })))
       );
     });
 
@@ -207,14 +235,16 @@ export class GitHookWrites {
       }
 
       const resolved = (word: string): string =>
-        posix.normalize(GitHookWrites.resolve({ word, command, commands, text }));
+        GitHookWrites.readPath({
+          path: GitHookWrites.resolve({ word, command, commands, text }),
+        });
 
       if (written.some((word) => IN_GIT.test(resolved(word)))) {
         return true;
       }
 
-      // A target built on where git says its folder is.
-      if (GIT_FOLDER_ASKED.test(text) && written.some((word) => /[$`]/.test(word))) {
+      // A target built on what git says about the repository.
+      if (GIT_ASKED.test(text) && written.some((word) => /[$`]/.test(word))) {
         return true;
       }
 
@@ -252,7 +282,10 @@ export class GitHookWrites {
     }
 
     if (program === 'sed' && args.some((word) => /^(?:-[a-zA-Z]*i|--in-place)/.test(word))) {
-      targets.push(...operands);
+      // With no `-e` or `-f`, the first operand is the script.
+      const isGiven = args.some((word) => /^(?:-[a-zA-Z]*[ef]$|--(?:expression|file))/.test(word));
+
+      targets.push(...operands.slice(isGiven ? 0 : 1));
     }
 
     for (const [index, word] of args.entries()) {
