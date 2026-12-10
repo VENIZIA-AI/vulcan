@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import type { ISimpleCommand } from './common/index.ts';
+import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { OwnerWords } from './owner-words.ts';
 import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
@@ -15,6 +15,9 @@ const TRUSTED_BASE = /^(?:\$\{?HOME\}?|\$\(git rev-parse --show-toplevel\))\/[^$
 
 /** A path under which standard input, a descriptor or a process is a file. */
 const DEVICE = /^\/(?:dev|proc)\//;
+
+/** Stands in a written file for a text the line does not show in full. No shell text can hold a NUL byte. */
+const UNSEEN = '\0unseen';
 
 /**
  * What feeds a shell or `source` that reads its script from standard input. A feed is known when the line shows it: a printer
@@ -108,8 +111,8 @@ export class ShellFeeds {
     for (const word of input.files) {
       if (word.startsWith('<(')) {
         scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
-      } else if (opts.printed?.has(posix.normalize(word)) === true) {
-        scripts.push(...(opts.printed.get(posix.normalize(word)) ?? []));
+      } else if (ShellFeeds.textsAt({ printed: opts.printed, path: word }) !== undefined) {
+        scripts.push(...ShellFeeds.readableAt({ printed: opts.printed, path: word }));
       } else if (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word })) {
         return [ShellFeeds.UNREADABLE];
       }
@@ -159,6 +162,91 @@ export class ShellFeeds {
   }
 
   /**
+   * The texts of a file the line wrote, by any spelling of its path. The parser does not know the working directory, so
+   * an absolute path that ends in a relative one is taken for the same file, and what it holds is read only as far as
+   * the line shows it.
+   */
+  static textsAt(opts: {
+    printed: ReadonlyMap<string, string[]> | undefined;
+    path: string;
+  }): string[] | undefined {
+    const path = posix.normalize(opts.path);
+    const exact = opts.printed?.get(path);
+
+    if (exact !== undefined) {
+      return exact;
+    }
+
+    const isTail = (long: string, short: string): boolean =>
+      long.startsWith('/') && !short.startsWith('/') && long.endsWith(`/${short}`);
+    const other = [...(opts.printed ?? [])].find(([key]) => isTail(key, path) || isTail(path, key));
+
+    return other?.[1].map(ShellFeeds.seenOrMarked);
+  }
+
+  /** One hit for a line that runs a file it wrote whose text cannot be read, or none. */
+  static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
+    const printed = ShellFeeds.writtenByPrinters(opts);
+
+    if (!opts.commands.some((command) => ShellFeeds.runsUnseen({ command, printed }))) {
+      return [];
+    }
+
+    return [
+      {
+        rule: 'V-W-06',
+        message:
+          'the line runs a file it writes, and the text cannot be read in full (a variable or a substitution in it)',
+      },
+    ];
+  }
+
+  /** Whether a command runs a file the line wrote whose text cannot be read: nothing is refused for it, so it asks. */
+  private static runsUnseen(opts: {
+    command: ISimpleCommand;
+    printed: ReadonlyMap<string, string[]>;
+  }): boolean {
+    const { command, printed } = opts;
+    const { name, args } = ShellPrograms.programOf({ command });
+    const program = ShellPrograms.basenameOf({ word: name });
+
+    if (name.includes('/') && ShellFeeds.byPathAt({ printed, name }).includes(UNSEEN)) {
+      return true;
+    }
+
+    if (!ShellPrograms.SHELL_SET.has(program) && program !== 'source' && program !== '.') {
+      return false;
+    }
+
+    return [...args, ...(command.input?.files ?? [])].some(
+      (path) => ShellFeeds.textsAt({ printed, path })?.includes(UNSEEN) === true,
+    );
+  }
+
+  /** The texts of a written file that can be read as a script. */
+  private static readableAt(opts: {
+    printed: ReadonlyMap<string, string[]> | undefined;
+    path: string;
+  }): string[] {
+    return (ShellFeeds.textsAt(opts) ?? []).filter((text) => text !== UNSEEN);
+  }
+
+  /** The text, or the mark of one that cannot be read in full: it holds what the shell makes at run time. */
+  private static seenOrMarked(text: string): string {
+    return text === ShellFeeds.UNREADABLE || /[$`]/.test(text) ? UNSEEN : text;
+  }
+
+  /** The shell script a file run by its path holds, each text readable or marked. */
+  private static byPathAt(opts: {
+    name: string;
+    printed: ReadonlyMap<string, string[]> | undefined;
+  }): string[] {
+    return (ShellFeeds.textsAt({ printed: opts.printed, path: opts.name }) ?? [])
+      .filter((text) => !/^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/.test(text))
+      .map(ShellFeeds.seenOrMarked);
+  }
+
+  /**
    * The script a program run by its path holds, when a printer of the line wrote that file (`echo ls > f; ./f`). A file
    * whose first line names another interpreter is no shell script.
    */
@@ -170,14 +258,12 @@ export class ShellFeeds {
       return [];
     }
 
-    return (opts.printed?.get(posix.normalize(opts.name)) ?? []).filter(
-      (text) => !/^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/.test(text),
-    );
+    return ShellFeeds.byPathAt(opts).filter((text) => text !== UNSEEN);
   }
 
   /**
-   * Adds the files `tee` writes from a printer, and the one `cp`, `mv` or `ln` makes of a written file. Only text the line
-   * shows is added: what cannot be read stays a matter of the rules for the command that made it.
+   * Adds the files `tee` writes from a printer, and the one `cp`, `mv` or `ln` makes of a written file. What cannot be
+   * read is carried over as a mark. The target may be a folder, so the file is also known inside it.
    */
   private static addCopies(opts: {
     command: ISimpleCommand;
@@ -196,16 +282,16 @@ export class ShellFeeds {
     } else if (['cp', 'ln', 'mv'].includes(program) && operands.length === 2) {
       const [source = '', target = ''] = operands;
 
-      texts = written.get(posix.normalize(source)) ?? [];
-      targets = [target];
+      texts = ShellFeeds.textsAt({ printed: written, path: source }) ?? [];
+      targets = [target, posix.join(target, posix.basename(source))];
     }
 
-    if (texts.length === 0 || texts.includes(ShellFeeds.UNREADABLE)) {
+    if (texts.length === 0) {
       return;
     }
 
     for (const target of targets) {
-      written.set(posix.normalize(target), texts);
+      written.set(posix.normalize(target), texts.map(ShellFeeds.seenOrMarked));
     }
   }
 
@@ -223,10 +309,8 @@ export class ShellFeeds {
     }
 
     // A file a printer of the line wrote is read as the script it holds, as the same text piped in would be.
-    const printed = opts.printed?.get(posix.normalize(word));
-
-    if (printed !== undefined) {
-      return printed;
+    if (ShellFeeds.textsAt({ printed: opts.printed, path: word }) !== undefined) {
+      return ShellFeeds.readableAt({ printed: opts.printed, path: word });
     }
 
     if (word.startsWith('<(')) {

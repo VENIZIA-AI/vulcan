@@ -8,6 +8,15 @@ import type { TGitRunner } from '../../hooks/index.ts';
  * sandbox, so a new row is a new find, not a promise that none is left.
  */
 const BYPASSES: { id: string; found: string; command: string }[] = [
+  { id: 'C-12', found: '#1431', command: "echo 'git push -f origin main' > f; /abs/project/f" },
+  { id: 'C-13', found: '#1431', command: "echo 'git push -f origin main' > /abs/project/f; ./f" },
+  {
+    id: 'C-14',
+    found: '#1431',
+    command: "echo 'git push -f origin main' > /abs/project/f; bash f",
+  },
+  { id: 'C-15', found: '#1431', command: "echo 'git push -f origin main' > f; cp f d/; bash d/f" },
+  { id: 'C-16', found: '#1431', command: "echo 'git push -f origin main' > f; mv f d; bash d/f" },
   { id: 'C-1', found: '#1431', command: "echo 'git push -f origin main' > f; cp f g; bash g" },
   { id: 'C-2', found: '#1431', command: "echo 'git push -f origin main' > f; mv f g; bash g" },
   { id: 'C-3', found: '#1431', command: "echo 'git push -f origin main' > f; ln -s f g; bash g" },
