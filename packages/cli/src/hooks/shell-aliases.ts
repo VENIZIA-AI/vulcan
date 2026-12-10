@@ -1,35 +1,33 @@
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
-import { OwnerWords } from './owner-words.ts';
+import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
-import { WriteCommandRows } from './write-command-rows.ts';
 
-/** The programs a guard has a rule for, beside the rows of the write table and the shells. */
-const GUARDED = [
-  'bun',
-  'bunx',
-  'cp',
-  'dd',
-  'eval',
-  'git',
-  'mariadb',
-  'mongo',
-  'mongosh',
-  'mv',
-  'mysql',
-  'node',
-  'npx',
-  'psql',
-  'rm',
-  'source',
-  'sqlite3',
-  'tee',
-  'vulcan',
-];
+/** The programs that only read, whatever words follow them where the alias is used. */
+const READERS = new Set([
+  'cat',
+  'cd',
+  'cut',
+  'diff',
+  'echo',
+  'egrep',
+  'fgrep',
+  'grep',
+  'head',
+  'ls',
+  'printf',
+  'pwd',
+  'stat',
+  'tail',
+  'tr',
+  'true',
+  'wc',
+  'which',
+]);
 
 /**
  * An alias that can hide a command. The guards read the words of a line as they stand, so what an alias stands for is
- * never checked where it is used: defining one for a program they check asks, and so does turning aliases on in a script
- * of several lines, where an alias from a sourced file takes effect.
+ * never checked where it is used: defining one for anything but a plain reader asks, and so does turning aliases on in a
+ * script of several lines, where an alias from a sourced file takes effect.
  */
 export class ShellAliases {
   /** One hit for a line that defines such an alias or turns aliases on, or none. */
@@ -38,7 +36,7 @@ export class ShellAliases {
       const { name, args } = ShellPrograms.programOf({ command });
 
       if (name === 'alias') {
-        return args.some((word) => ShellAliases.isGuarded({ definition: word }));
+        return args.some((word) => !ShellAliases.isReading({ definition: word }));
       }
 
       return (
@@ -57,38 +55,29 @@ export class ShellAliases {
       {
         rule: 'V-W-06',
         message:
-          'the line uses a shell alias for a command the guards check, or turns aliases on: they read the alias, not what it runs. Write the command out',
+          'the line defines a shell alias for more than a plain reader, or turns aliases on: the guards read the alias, not what it runs. Write the command out',
       },
     ];
   }
 
-  /** Whether `name=value` names a guarded program, or a program the shell makes at run time. */
-  private static isGuarded(opts: { definition: string }): boolean {
+  /** Whether a word of `alias` defines nothing, or a value in which every command only reads. */
+  private static isReading(opts: { definition: string }): boolean {
     const value = /^[^=-][^=]*=([\s\S]*)$/.exec(opts.definition)?.[1];
 
     if (value === undefined) {
-      return false;
+      return true;
     }
 
-    const words = value.split(/[\s;|&()'"]+/).filter((word) => word !== '');
+    const { commands, isUncertain } = ShellParser.parseChecked({ command: value });
 
     return (
-      OwnerWords.isMade({ word: words[0] }) ||
-      words.some((word) => ShellAliases.programs().has(ShellPrograms.basenameOf({ word })))
+      !isUncertain &&
+      commands.every(
+        (command) =>
+          command.redirects.length === 0 &&
+          command.assignments.length === 0 &&
+          READERS.has((command.words[0] ?? '').replace(/^\\/, '')),
+      )
     );
   }
-
-  private static programs(): ReadonlySet<string> {
-    ShellAliases.known ??= new Set([
-      ...GUARDED,
-      ...ShellPrograms.SHELL_SET,
-      ...WriteCommandRows.ROWS.flatMap((row) =>
-        row.programs.map((word) => ShellPrograms.basenameOf({ word })),
-      ),
-    ]);
-
-    return ShellAliases.known;
-  }
-
-  private static known: ReadonlySet<string> | undefined;
 }
