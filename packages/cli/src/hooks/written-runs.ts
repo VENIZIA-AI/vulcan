@@ -1,19 +1,27 @@
 import { posix } from 'node:path';
 import type { ISimpleCommand, IWriteHit } from './common/index.ts';
+import { ScriptVariables } from './script-variables.ts';
 import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /** The programs that make a file of the files they are given, with no redirect. */
 const COPIERS = new Set(['cp', 'dd', 'install', 'ln', 'mv', 'rsync', 'scp', 'tee']);
 
-/** A first line that names an interpreter that is no shell. */
-const OTHER_SHEBANG = /^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/;
+/** The names of the shells a script's first line may give. */
+const SHEBANG_SHELL = /^(?:ba|da|k|z)?sh$/;
+
+/** The options of a shell that take the next word, which is then not its script. */
+const SHELL_VALUE_OPTIONS = /^(?:-[a-zA-Z]*[oO]|--init-file|--rcfile)$/;
+
+/** A word as the path it names. */
+type TPathOf = (word: string, command: ISimpleCommand) => string;
 
 /** What a line wrote: the files a printer filled, and the files made from those, whose text is not followed. */
 interface IWritten {
   printed: ReadonlyMap<string, string[]>;
   derived: ReadonlySet<string>;
   hasMoved: boolean;
+  pathOf: TPathOf;
 }
 
 /**
@@ -22,13 +30,33 @@ interface IWritten {
  * `=( )`. A file written and run by its own name stays with the rules that read its text.
  */
 export class WrittenRuns {
-  static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
-    const { commands } = opts;
-    const printed = ShellFeeds.writtenByPrinters({ commands });
+  static hitsOf(opts: { commands: ISimpleCommand[]; text: string }): IWriteHit[] {
+    const { commands, text } = opts;
+    // A leading `$PWD/` and a variable the line sets once to a literal are put in.
+    const pathOf: TPathOf = (word, command) =>
+      posix.normalize(
+        word
+          .replace(/^\$(?:PWD|\{PWD\})\//, '')
+          .replace(/\$(?:(\w+)|\{(\w+)\})/g, (whole, bare, braced) => {
+            const name = String(bare ?? braced);
+
+            return ScriptVariables.plainValueOf({ commands, name, use: command, text }) ?? whole;
+          }),
+      );
+    const printed = new Map(
+      [...ShellFeeds.writtenByPrinters({ commands })].map(([path, texts]) => {
+        const writer = commands.find((command) => command.redirects.includes(path));
+
+        return [writer === undefined ? path : pathOf(path, writer), texts];
+      }),
+    );
     const written: IWritten = {
       printed,
-      derived: WrittenRuns.derivedOf({ commands, printed }),
-      hasMoved: commands.some((command) => ['cd', 'pushd'].includes(command.words[0] ?? '')),
+      derived: WrittenRuns.derivedOf({ commands, printed, pathOf }),
+      hasMoved: commands.some((command) =>
+        ['cd', 'pushd'].includes(ShellPrograms.programOf({ command }).name),
+      ),
+      pathOf,
     };
     const run = commands.find((command) => WrittenRuns.isUnreadRun({ command, written }));
 
@@ -48,28 +76,25 @@ export class WrittenRuns {
   private static derivedOf(opts: {
     commands: ISimpleCommand[];
     printed: ReadonlyMap<string, string[]>;
+    pathOf: TPathOf;
   }): Set<string> {
+    const { printed, pathOf } = opts;
     const derived = new Set<string>();
-
-    const isWritten = (word: string): boolean => {
-      const path = posix.normalize(word.replace(/^if=/, ''));
-
-      return opts.printed.has(path) || derived.has(path);
-    };
 
     for (const command of opts.commands) {
       const { name } = ShellPrograms.programOf({ command });
       const program = ShellPrograms.basenameOf({ word: name });
-      const from = command.input?.pipedFrom;
-      const read = [command, ...(from === undefined ? [] : [from])].flatMap((entry) => [
-        ...entry.words.slice(1),
-        ...(entry.input?.files ?? []),
-      ]);
-      const sources = read.filter(isWritten);
+      const read = WrittenRuns.readBy({ command, pathOf });
+      const known = [...printed.keys(), ...derived];
+      const sources = read.filter((path) => known.includes(path));
+      // A copy or a move of a folder takes the written files under it.
+      const folders = COPIERS.has(program)
+        ? read.filter((path) => known.some((file) => file.startsWith(`${path}/`)))
+        : [];
       // `dd of=` takes what is piped to it, whatever printed it.
-      const isFilled = program === 'dd' && from !== undefined;
+      const isFilled = program === 'dd' && command.input?.pipedFrom !== undefined;
 
-      if (sources.length === 0 && !isFilled) {
+      if (sources.length === 0 && folders.length === 0 && !isFilled) {
         continue;
       }
 
@@ -80,21 +105,73 @@ export class WrittenRuns {
             .map((word) => word.replace(/^of=/, ''))
         : [];
 
-      for (const target of [...operands, ...command.redirects]) {
-        if (target.startsWith('&') || target.startsWith('/dev/') || sources.includes(target)) {
+      for (const word of [...operands, ...command.redirects]) {
+        const target = pathOf(word, command);
+
+        if (
+          word.startsWith('&') ||
+          target.startsWith('/dev/') ||
+          sources.includes(target) ||
+          folders.includes(target)
+        ) {
           continue;
         }
 
-        derived.add(posix.normalize(target));
-
         // The target may be a folder.
+        if (sources.length > 0 || isFilled) {
+          derived.add(target);
+        }
+
         for (const source of sources) {
           derived.add(posix.join(target, posix.basename(source)));
+        }
+
+        for (const folder of folders) {
+          for (const file of known.filter((entry) => entry.startsWith(`${folder}/`))) {
+            const rest = file.slice(folder.length + 1);
+
+            derived.add(posix.join(target, rest));
+            derived.add(posix.join(target, posix.basename(folder), rest));
+          }
         }
       }
     }
 
     return derived;
+  }
+
+  /** The paths a command reads, with those of every command piped into it. */
+  private static readBy(opts: { command: ISimpleCommand; pathOf: TPathOf }): string[] {
+    const read: string[] = [];
+
+    for (
+      let entry: ISimpleCommand | undefined = opts.command;
+      entry !== undefined;
+      entry = entry.input?.pipedFrom
+    ) {
+      for (const word of [...entry.words.slice(1), ...(entry.input?.files ?? [])]) {
+        read.push(opts.pathOf(word.replace(/^if=/, ''), entry));
+      }
+    }
+
+    return read;
+  }
+
+  /** Whether a script's first line names an interpreter that is no shell, through `env` or not. */
+  private static isOtherShebang(text: string): boolean {
+    const line = /^#!\s*([^\n]*)/.exec(text)?.[1];
+
+    if (line === undefined) {
+      return false;
+    }
+
+    const [first = '', ...rest] = line.trim().split(/\s+/);
+    const interpreter =
+      posix.basename(first) === 'env'
+        ? (rest.find((word) => !word.startsWith('-') && !word.includes('=')) ?? '')
+        : first;
+
+    return !SHEBANG_SHELL.test(posix.basename(interpreter));
   }
 
   private static isUnreadRun(opts: { command: ISimpleCommand; written: IWritten }): boolean {
@@ -113,50 +190,67 @@ export class WrittenRuns {
       return (
         args.includes('-c') ||
         command.input !== undefined ||
-        operands.some((path) => WrittenRuns.isKnown({ path, written }))
+        operands.some((word) =>
+          WrittenRuns.isKnown({ path: written.pathOf(word, command), written }),
+        )
       );
     }
 
-    // `bun` runs a `.sh` file, and one with no extension, itself.
-    if (program === 'bun') {
-      const script = operands.find((word) => word !== 'run') ?? '';
-      const isScript = script.endsWith('.sh') || posix.extname(script) === '';
+    if (program === 'bun' || program === 'node') {
+      const word = operands.find((operand) => operand !== 'run') ?? '';
 
-      return isScript && WrittenRuns.isKnown({ path: script, written });
+      // `<( )` and zsh's `=( )` give code the line does not show.
+      if (word === '=' || word.startsWith('<(')) {
+        return true;
+      }
+
+      // `bun` runs a `.sh` file, and one with no extension, itself.
+      if (program === 'bun') {
+        const path = written.pathOf(word, command);
+        const isScript = path.endsWith('.sh') || posix.extname(path) === '';
+
+        return isScript && WrittenRuns.isKnown({ path, written });
+      }
     }
 
     // The word after `-c` is code, which is read as commands of its own, not a file.
     const isCode = args.some((word) => /^-[a-z]*c$/.test(word));
-    const run = isShell ? (isCode ? [] : operands) : name.includes('/') ? [name] : [];
+    // A shell runs its first operand; the others are the script's own.
+    const script = args.find(
+      (word, index) => !word.startsWith('-') && !SHELL_VALUE_OPTIONS.test(args[index - 1] ?? ''),
+    );
+    const run = isShell ? (isCode ? undefined : script) : name.includes('/') ? name : undefined;
 
-    return run.some((path) => {
-      const texts = written.printed.get(posix.normalize(path)) ?? [];
-      const isOtherLanguage = !isShell && texts.some((text) => OTHER_SHEBANG.test(text));
-
-      return (
-        isOtherLanguage ||
-        written.derived.has(posix.normalize(path)) ||
-        (written.hasMoved && WrittenRuns.isElsewhere({ path, written }))
-      );
-    });
-  }
-
-  private static isKnown(opts: { path: string; written: IWritten }): boolean {
-    const path = posix.normalize(opts.path);
-
-    return opts.written.printed.has(path) || opts.written.derived.has(path);
-  }
-
-  /** A name the line wrote under another folder: after a `cd` it may be the same file. */
-  private static isElsewhere(opts: { path: string; written: IWritten }): boolean {
-    const path = posix.normalize(opts.path);
-
-    if (opts.written.printed.has(path)) {
+    if (run === undefined) {
       return false;
     }
 
-    return [...opts.written.printed.keys(), ...opts.written.derived].some(
-      (other) => posix.basename(other) === posix.basename(path),
+    const path = written.pathOf(run, command);
+    const texts = written.printed.get(path) ?? [];
+
+    return (
+      (!isShell && texts.some(WrittenRuns.isOtherShebang)) ||
+      written.derived.has(path) ||
+      (written.hasMoved && WrittenRuns.isElsewhere({ path, written }))
+    );
+  }
+
+  private static isKnown(opts: { path: string; written: IWritten }): boolean {
+    return opts.written.printed.has(opts.path) || opts.written.derived.has(opts.path);
+  }
+
+  /** A file the line wrote that, after a `cd`, this other path may name: `d/f` as `f`, `f` as `../f`. */
+  private static isElsewhere(opts: { path: string; written: IWritten }): boolean {
+    const { path, written } = opts;
+
+    if (written.printed.has(path)) {
+      return false;
+    }
+
+    return [...written.printed.keys(), ...written.derived].some(
+      (other) =>
+        other.endsWith(`/${path}`) ||
+        (path.startsWith('../') && posix.basename(other) === posix.basename(path)),
     );
   }
 }

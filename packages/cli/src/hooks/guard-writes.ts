@@ -42,7 +42,7 @@ export class WriteGuard {
       ...ShellFeeds.hitsOf({ commands: view.parsed }),
       ...GitHookWrites.hitsOf({ commands: view.parsed, text: opts.command }),
       ...ShellAliases.hitsOf({ commands: view.parsed, text: opts.command }),
-      ...WrittenRuns.hitsOf({ commands: view.parsed }),
+      ...WrittenRuns.hitsOf({ commands: view.parsed, text: opts.command }),
     ];
     const keys = new Set<string>();
 

