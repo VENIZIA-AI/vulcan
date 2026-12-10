@@ -68,6 +68,11 @@ export class ShellAliases {
       return true;
     }
 
+    // The words after the alias follow its value, so one that ends in an operator runs them as a command of their own.
+    if (/[;&|\n]/.test(value)) {
+      return false;
+    }
+
     const { commands, isUncertain } = ShellParser.parseChecked({ command: value });
 
     return (

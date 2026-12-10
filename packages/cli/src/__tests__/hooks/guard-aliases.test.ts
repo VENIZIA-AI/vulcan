@@ -29,6 +29,12 @@ describe('an alias that can hide a command from the guards asks (#1419)', () => 
     "alias x='ls $(vulcan config format)'",
     "alias x='make deploy'",
     "alias ll='ls -la' g=git",
+    "alias x='ls;'",
+    "alias x='ls &&'",
+    "alias x='ls |'",
+    "alias x='ls &'",
+    "alias x='ls\n'",
+    "alias l='ls -la | head'",
   ])('%s asks', (command) => {
     expect(hits(command)).toHaveLength(1);
   });
@@ -46,7 +52,6 @@ describe('an alias that can hide a command from the guards asks (#1419)', () => 
     "cat > f <<'EOF'\nalias g=git\nEOF",
     "alias grep='grep --color=auto'",
     "alias ls='\\ls -la'",
-    "alias l='ls -la | head'",
     "alias ..='cd ..'",
   ])('%s stays quiet', (command) => {
     expect(hits(command)).toEqual([]);
