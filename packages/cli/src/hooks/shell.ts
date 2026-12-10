@@ -354,7 +354,8 @@ export class ShellParser {
     // At the depth limit nothing nests further; a command that would is a part of the line left unread.
     if (depth >= ShellConstants.MAX_DEPTH) {
       budget.isOver ||=
-        nestedTexts.length > 0 || commands.some((command) => NestedScripts.nests({ command }));
+        nestedTexts.length > 0 ||
+        commands.some((command) => NestedScripts.nests({ command, parse: ShellParser.commandsOf }));
 
       return commands;
     }
@@ -374,7 +375,8 @@ export class ShellParser {
       );
     const isRebound = budget.isRebound;
     synthesized.push(...ScriptVariables.expand({ commands, text: opts.command }));
-    const printed = ShellFeeds.writtenByPrinters({ commands });
+    const parse = ShellParser.commandsOf;
+    const printed = ShellFeeds.writtenByPrinters({ commands, parse });
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });
@@ -404,7 +406,13 @@ export class ShellParser {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({ command, program, isRebound, printed })) {
+      for (const script of NestedScripts.nestedScripts({
+        command,
+        program,
+        isRebound,
+        printed,
+        parse,
+      })) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }
@@ -485,6 +493,10 @@ export class ShellParser {
       hasUnknownProgram: budget.hasUnknownProgram,
       unterminatedHeredocCommands: budget.unterminated,
     };
+  }
+
+  static commandsOf(opts: { command: string }): ISimpleCommand[] {
+    return ShellParser.parseChecked(opts).commands;
   }
 
   static parse(opts: { command: string; depth?: number }): ISimpleCommand[] {
