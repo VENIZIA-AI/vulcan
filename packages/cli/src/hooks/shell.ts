@@ -372,10 +372,7 @@ export class ShellParser {
         ),
       );
     const isRebound = budget.isRebound;
-    const variables = ScriptVariables.expand({ commands });
-
-    budget.hasUnknownProgram ||= variables.isUnknown;
-    synthesized.push(...variables.commands);
+    synthesized.push(...ScriptVariables.expand({ commands }));
 
     for (const { command, level } of queue) {
       const program = ShellPrograms.programOf({ command });

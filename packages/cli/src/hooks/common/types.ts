@@ -111,8 +111,8 @@ export interface ISimpleCommand {
   literalDollars?: string[];
   /** For each word in `literalDollars`, how many of its `$` were quoted: any other `$` of the word still expands. */
   quotedDollars?: Map<string, number>;
-  /** For each word that is one variable, whether every time it stands in double quotes, so the shell cannot split it. */
-  quotedVariables?: Map<string, boolean>;
+  /** The words the shell may make several words of: an expansion outside quotes, or `"$@"`. */
+  splitWords?: Set<string>;
 }
 
 /** The standard input of a simple command, as far as the line shows it. */

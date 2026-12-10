@@ -10,8 +10,8 @@ interface IWordRead {
   hasLiteralDollar: boolean;
   /** How many of the word's `$` were quoted or escaped; the rest, if any, still expand. */
   quotedDollars?: number;
-  /** The word is written as one double-quoted string and nothing else. */
-  isDoubleQuoted?: boolean;
+  /** The shell may make several words of this one. */
+  isSplit?: boolean;
 }
 
 /** What a backslash inside double quotes escapes, as the shell reads it. */
@@ -120,10 +120,8 @@ export class ShellWords {
       (opts.command.literalDollars ??= []).push(opts.value);
     }
 
-    if (/^\$(?:\w+|\{\w+\})$/.test(opts.value)) {
-      const quoted = (opts.command.quotedVariables ??= new Map());
-
-      quoted.set(opts.value, opts.read.isDoubleQuoted === true && (quoted.get(opts.value) ?? true));
+    if (opts.read.isSplit === true) {
+      (opts.command.splitWords ??= new Set()).add(opts.value);
     }
 
     // Every word with a `$` is recorded, so a live `$X` is not taken for a quoted one that reads the same.
@@ -183,6 +181,7 @@ export class ShellWords {
     let index = opts.from;
     let quote: string | undefined;
     let quotedDollars = 0;
+    let isSplit = false;
 
     while (index < text.length) {
       const char = text[index];
@@ -241,6 +240,10 @@ export class ShellWords {
         continue;
       }
 
+      if (ShellWords.splitsAt({ text, index, quote })) {
+        isSplit = true;
+      }
+
       // `$((...))` and `$[...]` are arithmetic: only the substitutions inside them are commands.
       const arithmeticEnd = quote === "'" ? undefined : layout.ariths.get(index);
 
@@ -290,16 +293,32 @@ export class ShellWords {
       index += 1;
     }
 
-    const isDoubleQuoted = text[opts.from] === '"' && text.slice(opts.from, index) === `"${value}"`;
-
     return {
       value,
       next: index,
       nested,
       hasLiteralDollar: quotedDollars > 0,
       quotedDollars,
-      isDoubleQuoted,
+      isSplit,
     };
+  }
+
+  /** Whether an expansion starts here that may become several words: any one outside quotes, `$@` and `[@]` in double quotes. */
+  private static splitsAt(opts: {
+    text: string;
+    index: number;
+    quote: string | undefined;
+  }): boolean {
+    const { text, index, quote } = opts;
+    const char = text[index];
+
+    if (quote === undefined) {
+      return char === '`' || (char === '$' && /[\w{([@*#?$!=~^-]/.test(text[index + 1] ?? ''));
+    }
+
+    return (
+      quote === '"' && char === '$' && /^\$(?:@|\{@|\{\w+\[@\])/.test(text.slice(index, index + 40))
+    );
   }
 
   /** `NAME=value`: a leading assignment, not a program. */
