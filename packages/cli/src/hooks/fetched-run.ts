@@ -24,6 +24,7 @@ const FILE_OPTIONS = new Set([
   '--etag-save',
   '--hsts',
   '--libcurl',
+  '--stderr',
 ]);
 
 /** The options of an HTTP client that write a file named by the fetched address. */
@@ -78,6 +79,12 @@ const NON_RUNNING = new Set([
   'sha512sum',
   'shasum',
 ]);
+
+/**
+ * The commands whose redirect takes the output of others: `exec` with no program, and what closes a group, a subshell,
+ * a loop or a condition.
+ */
+const CLOSERS = new Set(['', 'done', 'exec', 'fi', '}']);
 
 /** The shell words that may stand before the command of a condition or of a loop body. */
 const KEYWORDS = new Set(['!', '{', 'do', 'elif', 'else', 'if', 'then', 'until', 'while']);
@@ -312,14 +319,16 @@ export class FetchedRun {
    */
   private static mayBeToldToWrite(opts: { args: string[]; commands: ISimpleCommand[] }): boolean {
     return (
-      opts.args.some((word) => word === '-K' || /^--config(?:=|$)/.test(word)) ||
+      opts.args.some(
+        (word) => word === '-K' || /^--config(?:=|$)/.test(word) || word.includes('%output{'),
+      ) ||
       opts.commands.some((command) => {
         return (
           [...command.assignments, ...command.words].some((word) =>
-            word.startsWith('CURL_HOME='),
+            /^(?:CURL_HOME|HOME|XDG_CONFIG_HOME)=/.test(word),
           ) ||
           command.redirects.some((word) => word.endsWith('.curlrc')) ||
-          (command.words.join(' ') === 'exec' &&
+          (CLOSERS.has(command.words.join(' ')) &&
             command.redirects.some((word) => FetchedRun.isFile({ word })))
         );
       })
@@ -368,7 +377,7 @@ export class FetchedRun {
       }
 
       const attached =
-        /^(?:-[oDc]|--(?:output|output-dir|dump-header|cookie-jar|trace|trace-ascii|alt-svc|etag-save|hsts|libcurl)=)(.+)$/.exec(
+        /^(?:-[oDc]|--(?:output|output-dir|dump-header|cookie-jar|trace|trace-ascii|alt-svc|etag-save|hsts|libcurl|stderr)=)(.+)$/.exec(
           word,
         )?.[1];
 
