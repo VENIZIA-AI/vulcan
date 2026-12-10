@@ -8,6 +8,20 @@ const RUNNERS = new Set(['bun', 'node', 'git', 'ssh']);
 /** The options of `git` that take the next word, before the subcommand. */
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c']);
 
+/**
+ * By program, the options that leave it plain which word says what runs. Any other may take the next word as its value,
+ * so which word the program runs is not known.
+ */
+const PLAIN_OPTIONS: ReadonlyMap<string, RegExp> = new Map([
+  ['bun', /^(?:-b|--bail|--bun|--hot|--silent|--smol|--watch|--[\w-]+=.*)$/],
+  ['node', /^(?:-c|--check|--test|--watch|--[\w-]+=.*)$/],
+  ['git', /^(?:-C|-c|-P|--literal-pathspecs|--no-pager|--[\w-]+=.*)$/],
+]);
+const PLAIN_SHELL_OPTIONS = /^(?:--|--noprofile|--norc|--posix|-[abcefhilmnouvx]+)$/;
+
+/** The programs that run the command their words make, so that with none written they take it from the input. */
+const WRAPPERS = new Set(['command', 'env', 'exec', 'nice', 'nohup', 'sudo', 'timeout']);
+
 /** The options with which `find` runs a command, and the words that end it. */
 const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir']);
 const FIND_ENDS = new Set([';', '+']);
@@ -23,7 +37,8 @@ export class UnseenWords {
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
     const command = opts.commands.find(
       (entry) =>
-        UnseenWords.isSplitByFeeder({ command: entry }) ||
+        UnseenWords.isFedWrapper({ command: entry }) ||
+        UnseenWords.isGivenAlias({ command: entry }) ||
         UnseenWords.isFedWhatRuns({ command: entry }) ||
         UnseenWords.foundBy({ command: entry }).some((run) =>
           UnseenWords.isFoundWhatRuns({ command: run }),
@@ -42,14 +57,43 @@ export class UnseenWords {
     ];
   }
 
-  /** `xargs env -S`: `env` makes the command of one string, and the input adds to it. */
-  private static isSplitByFeeder(opts: { command: ISimpleCommand }): boolean {
+  /**
+   * `xargs env`, `xargs nice`: `env` makes a command of whatever it is given (`-S`, or the words alone), and a wrapper
+   * with no program after it takes the program from the input.
+   */
+  private static isFedWrapper(opts: { command: ISimpleCommand }): boolean {
     const { words } = opts.command;
     const at = WriteCommands.feederAt({ words, index: words.length });
-    const after = at === -1 ? [] : words.slice(at + 1);
-    const env = after.findIndex((word) => ShellPrograms.basenameOf({ word }) === 'env');
 
-    return env !== -1 && after.slice(env + 1).some((word) => word.startsWith('-S'));
+    if (at === -1) {
+      return false;
+    }
+
+    const { index } = ShellPrograms.programOf(opts);
+    const names = words.map((word) => ShellPrograms.basenameOf({ word }));
+    const wraps = names.slice(at + 1, index === -1 ? names.length : index + 1);
+
+    if (wraps.includes('env')) {
+      return true;
+    }
+
+    return (
+      (index === -1 || WRAPPERS.has(names[index] ?? '')) && wraps.some((name) => WRAPPERS.has(name))
+    );
+  }
+
+  /** `git -c alias.p=push p`: the word that runs stands for another, which the git guard does not read. */
+  private static isGivenAlias(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+
+    return (
+      ShellPrograms.basenameOf({ word: name }) === 'git' &&
+      args.some(
+        (word, index) =>
+          (args[index - 1] === '-c' && /^alias\./i.test(word)) ||
+          /^--config-env=alias\./i.test(word),
+      )
+    );
   }
 
   private static isFedWhatRuns(opts: { command: ISimpleCommand }): boolean {
@@ -125,6 +169,14 @@ export class UnseenWords {
     }
 
     const operand = UnseenWords.operandOf({ program, args });
+    const plain = isShell ? PLAIN_SHELL_OPTIONS : PLAIN_OPTIONS.get(program);
+    const options = args
+      .slice(0, operand === undefined ? args.length : args.indexOf(operand))
+      .filter((word) => word.startsWith('-'));
+
+    if (options.some((word) => plain?.test(word) !== true) && (isFed || args.some(isPlaced))) {
+      return true;
+    }
 
     if (operand === undefined || FED_LIST.test(operand)) {
       return isFed;
@@ -141,7 +193,12 @@ export class UnseenWords {
     const { program, args } = opts;
 
     return args.find((word, index) => {
-      const isOptionValue = program === 'git' && GIT_VALUE_OPTIONS.has(args[index - 1] ?? '');
+      const previous = args[index - 1] ?? '';
+      // A shell's `-o`, alone or last of a group, takes a name: `bash -euo pipefail`.
+      const isOptionValue =
+        program === 'git'
+          ? GIT_VALUE_OPTIONS.has(previous)
+          : ShellPrograms.SHELL_SET.has(program) && /^-[a-z]*o$/.test(previous);
       const isRunWord = program === 'bun' && (word === 'run' || word === 'x');
 
       return !word.startsWith('-') && !isOptionValue && !isRunWord;

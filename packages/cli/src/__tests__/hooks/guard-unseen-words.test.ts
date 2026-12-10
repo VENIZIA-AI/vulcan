@@ -56,3 +56,59 @@ describe('a command that runs words the line does not show asks (#1438)', () => 
     expect(hits(command)).toEqual([]);
   });
 });
+
+describe('an option, a wrapper or an alias that hides what runs asks (#1438 review)', () => {
+  test.each([
+    'echo x.ts | xargs bun --cwd .',
+    'xargs bun -r ./p.ts < f',
+    'xargs bun --preload ./p.ts < f',
+    'xargs bun --env-file .env < f',
+    'xargs node -r ./p.js < f',
+    'xargs node --require ./p.js < f',
+    'xargs node --import ./p.mjs < f',
+    'xargs bash -O extglob < f',
+    'xargs bash --rcfile r < f',
+    'xargs sh -o posix < f',
+    'xargs git --git-dir .git < f',
+    'xargs git --work-tree . < f',
+    'find . -exec bun --cwd . {} \\;',
+    'find . -exec node -r ./p {} \\;',
+    "echo 'git push -f origin main' | xargs env --split-string",
+    "echo 'git push -f origin main' | xargs env --sp",
+    "echo 'git push -f origin main' | xargs env",
+    'xargs nice < f',
+    'xargs timeout 5 < f',
+    'git push {-f,} origin main',
+    'git push --{force,} origin main',
+    'git push origin {+main,}',
+    'git {push,-f} origin main',
+    'git -c alias.p=push p -f origin main',
+    "git -c 'alias.x=!sh x' x",
+    'bun exec "git push -f origin main"',
+    'bun --silent exec "git push -f origin main"',
+    'for b in main develop; do git push -f origin $b; done',
+    'for b in $(cat list); do git push origin --delete $b; done',
+  ])('%s asks', (command) => {
+    expect(hits(command).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'for b in feat/a feat/b; do git push origin --delete $b; done',
+    'for b in feat/a feat/b; do git push -u origin "${b}"; done',
+    "echo x | xargs -I{} sh -c 'echo {}'",
+    'ls | xargs bash -n',
+    'cat list | xargs bash -euo pipefail check.sh',
+    'cat list | xargs bun test --bail',
+    'cat list | xargs bun --silent run build',
+    'cat list | xargs -I{} git -C {} status',
+    'cat list | xargs git --no-pager log',
+    'ls | xargs grep env',
+    "find . -name '*.ts' -exec bun --bail test {} +",
+    'git log @{u}..HEAD',
+    'git push origin HEAD@{0}:feat/a',
+    'git -c core.quotepath=off status',
+    'bun exec "ls -la"',
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+});
