@@ -11,7 +11,7 @@ import {
 } from './constants.ts';
 
 /** One line of at most 80 characters, with no backtick, pipe or quote. */
-export const TextSchema = z.string().regex(OwnerConstants.LABEL_PATTERN, {
+export const TextSchema = z.string().trim().regex(OwnerConstants.LABEL_PATTERN, {
   message: 'one line of at most 80 characters, with no backtick, pipe or quote',
 });
 /** A language code such as `en` or `pt-BR`. */
@@ -116,9 +116,9 @@ export const ProfileSchema = z.strictObject({
     })
     .prefault({}),
   /** Free text in the person's own words, up to 2000 characters; the digest card shows the first 200, and it is never scored. */
-  about: z.string().max(2000).optional(),
+  about: z.string().trim().max(2000).optional(),
   /** Taste in code that no formatter or lint rule enforces, up to 1000 characters; absent means none. */
-  codeTaste: z.string().max(1000).optional(),
+  codeTaste: z.string().trim().max(1000).optional(),
   /** Own enforcement level: `off`, `advise` or `block`; only counts when stricter than the project's, else the project's wins. */
   enforce: EnforceSchema.optional(),
   /** Removed with the reply check, the only thing that read it. */
