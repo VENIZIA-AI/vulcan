@@ -3,6 +3,7 @@ import type { ISimpleCommand, IWriteHit } from './common/index.ts';
 import { ScriptVariables } from './script-variables.ts';
 import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';
+import { ShellParser } from './shell.ts';
 
 /** The programs that make a file of the files they are given, with no redirect. */
 const COPIERS = new Set(['cp', 'dd', 'install', 'ln', 'mv', 'rsync', 'scp', 'tee']);
@@ -53,11 +54,13 @@ export class WrittenRuns {
         // A folder is the same one with a `/` after it.
         .replace(/(?<=.)\/$/, '');
     const printed = new Map(
-      [...ShellFeeds.writtenByPrinters({ commands })].map(([path, texts]) => {
-        const writer = commands.find((command) => command.redirects.includes(path));
+      [...ShellFeeds.writtenByPrinters({ commands, parse: ShellParser.commandsOf })].map(
+        ([path, texts]) => {
+          const writer = commands.find((command) => command.redirects.includes(path));
 
-        return [writer === undefined ? path : pathOf(path, writer), texts];
-      }),
+          return [writer === undefined ? path : pathOf(path, writer), texts];
+        },
+      ),
     );
     const written: IWritten = {
       printed,

@@ -1,4 +1,4 @@
-import type { ISimpleCommand, IShellLayout } from './common/index.ts';
+import type { ISimpleCommand, IShellLayout, TCommandsOf } from './common/index.ts';
 import { ShellModes } from './common/index.ts';
 import { ShellFeeds } from './shell-feeds.ts';
 import { ShellPrograms } from './shell-programs.ts';
@@ -71,12 +71,13 @@ export class NestedScripts {
   static nestedScripts(opts: {
     command: ISimpleCommand;
     program: ReturnType<typeof ShellPrograms.programOf>;
+    parse: TCommandsOf;
     /** The text rebinds a descriptor (`exec`, `coproc`): what standard input holds is not what the line feeds it. */
     isRebound?: boolean;
     /** The text of each file a printer of the line writes: what a shell that runs the file runs. */
     printed?: ReadonlyMap<string, string[]>;
   }): string[] {
-    const { command, program } = opts;
+    const { command, program, parse } = opts;
     const isRebound = opts.isRebound === true;
     const { printed } = opts;
     const scripts: string[] = NestedScripts.commandStringsOf({ command, program });
@@ -88,7 +89,7 @@ export class NestedScripts {
       ShellPrograms.basenameOf({ word: first }) === 'parallel' &&
       others.every((word) => word.startsWith('-'))
     ) {
-      scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed }));
+      scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed, parse }));
     }
 
     if (program.index === -1) {
@@ -117,17 +118,17 @@ export class NestedScripts {
           ShellFeeds.isFedByWrapper({ command }) &&
           ShellFeeds.isReplaced({ command, script: call.word })
         ) {
-          scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed }));
+          scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed, parse }));
         }
       }
 
       if (call.mode === ShellModes.STDIN) {
-        scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed }));
+        scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed, parse }));
       }
 
       if (call.mode === ShellModes.FILE) {
         scripts.push(
-          ...ShellFeeds.scriptOperandOf({ word: call.word, command, isRebound, printed }),
+          ...ShellFeeds.scriptOperandOf({ word: call.word, command, isRebound, printed, parse }),
         );
       }
     }
@@ -146,7 +147,13 @@ export class NestedScripts {
       }
 
       scripts.push(
-        ...ShellFeeds.scriptOperandOf({ word: program.args[at], command, isRebound, printed }),
+        ...ShellFeeds.scriptOperandOf({
+          word: program.args[at],
+          command,
+          isRebound,
+          printed,
+          parse,
+        }),
       );
     }
 
@@ -233,12 +240,12 @@ export class NestedScripts {
   }
 
   /** Whether the command carries another command line to read: a script, an eval, a `watch` string, or an `env -S`. */
-  static nests(opts: { command: ISimpleCommand }): boolean {
+  static nests(opts: { command: ISimpleCommand; parse: TCommandsOf }): boolean {
     const program = ShellPrograms.programOf({ command: opts.command });
 
     return (
       program.splitCommands.length > 0 ||
-      NestedScripts.nestedScripts({ command: opts.command, program }).length > 0
+      NestedScripts.nestedScripts({ ...opts, program }).length > 0
     );
   }
 }

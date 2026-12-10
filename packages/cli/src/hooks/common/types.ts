@@ -278,6 +278,9 @@ export interface IBudget {
   unterminated: ISimpleCommand[];
 }
 
+/** The commands a text runs: the parser, handed to what it calls so that neither imports the other. */
+export type TCommandsOf = (opts: { command: string }) => ISimpleCommand[];
+
 export interface IParsedShell {
   commands: ISimpleCommand[];
   /** Part of the line was not read: it is larger, or nests deeper, than the parser's budget. */

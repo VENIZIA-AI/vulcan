@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
-import type { ISimpleCommand, IWriteHit } from './common/index.ts';
+import type { ISimpleCommand, IWriteHit, TCommandsOf } from './common/index.ts';
 import { OwnerWords } from './owner-words.ts';
-import { ShellParser } from './shell.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
 /** The programs that run what they are fed as commands or give it to the program they run. */
@@ -88,6 +87,7 @@ export class ShellFeeds {
   static feedOf(opts: {
     command: ISimpleCommand;
     isRebound: boolean;
+    parse: TCommandsOf;
     printed?: ReadonlyMap<string, string[]>;
   }): string[] {
     const { input } = opts.command;
@@ -110,7 +110,7 @@ export class ShellFeeds {
 
     for (const word of input.files) {
       if (word.startsWith('<(')) {
-        scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
+        scripts.push(...ShellFeeds.substitutedScriptsOf({ word, parse: opts.parse }));
       } else if (ShellFeeds.textsAt({ printed: opts.printed, path: word }) !== undefined) {
         scripts.push(...ShellFeeds.readableAt({ printed: opts.printed, path: word }));
       } else if (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word })) {
@@ -121,7 +121,7 @@ export class ShellFeeds {
     }
 
     if (input.pipedFrom !== undefined) {
-      scripts.push(...ShellFeeds.printedTextsOf({ printer: input.pipedFrom }));
+      scripts.push(...ShellFeeds.printedTextsOf({ printer: input.pipedFrom, parse: opts.parse }));
       isKnown = true;
     }
 
@@ -132,13 +132,16 @@ export class ShellFeeds {
    * The text each file holds that a printer of the commands writes into it, by normalised path: a redirect (`echo ls > f`,
    * `cat > f <<EOF`), `tee f` fed by a printer, and a copy or a move of such a file.
    */
-  static writtenByPrinters(opts: { commands: ISimpleCommand[] }): Map<string, string[]> {
+  static writtenByPrinters(opts: {
+    commands: ISimpleCommand[];
+    parse: TCommandsOf;
+  }): Map<string, string[]> {
     const written = new Map<string, string[]>();
 
     for (const command of opts.commands) {
       const program = ShellPrograms.basenameOf({ word: command.words[0] ?? '' });
 
-      ShellFeeds.addCopies({ command, program, written });
+      ShellFeeds.addCopies({ command, program, written, parse: opts.parse });
 
       if (!['echo', 'printf', 'cat', 'tee'].includes(program)) {
         continue;
@@ -153,7 +156,7 @@ export class ShellFeeds {
 
         written.set(key, [
           ...(written.get(key) ?? []),
-          ...ShellFeeds.printedTextsOf({ printer: command }),
+          ...ShellFeeds.printedTextsOf({ printer: command, parse: opts.parse }),
         ]);
       }
     }
@@ -185,7 +188,7 @@ export class ShellFeeds {
   }
 
   /** One hit for a line that runs a file it wrote whose text cannot be read, or none. */
-  static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
+  static hitsOf(opts: { commands: ISimpleCommand[]; parse: TCommandsOf }): IWriteHit[] {
     const printed = ShellFeeds.writtenByPrinters(opts);
 
     if (!opts.commands.some((command) => ShellFeeds.runsUnseen({ command, printed }))) {
@@ -269,6 +272,7 @@ export class ShellFeeds {
     command: ISimpleCommand;
     program: string;
     written: Map<string, string[]>;
+    parse: TCommandsOf;
   }): void {
     const { command, program, written } = opts;
     const operands = command.words.slice(1).filter((word) => !word.startsWith('-'));
@@ -277,7 +281,7 @@ export class ShellFeeds {
     let targets: string[] = [];
 
     if (program === 'tee' && from !== undefined) {
-      texts = ShellFeeds.printedTextsOf({ printer: from });
+      texts = ShellFeeds.printedTextsOf({ printer: from, parse: opts.parse });
       targets = operands;
     } else if (['cp', 'ln', 'mv'].includes(program) && operands.length === 2) {
       const [source = '', target = ''] = operands;
@@ -300,6 +304,7 @@ export class ShellFeeds {
     word: string | undefined;
     command: ISimpleCommand;
     isRebound: boolean;
+    parse: TCommandsOf;
     printed?: ReadonlyMap<string, string[]>;
   }): string[] {
     const { word } = opts;
@@ -314,7 +319,9 @@ export class ShellFeeds {
     }
 
     if (word.startsWith('<(')) {
-      return opts.isRebound ? [ShellFeeds.UNREADABLE] : ShellFeeds.substitutedScriptsOf({ word });
+      return opts.isRebound
+        ? [ShellFeeds.UNREADABLE]
+        : ShellFeeds.substitutedScriptsOf({ word, parse: opts.parse });
     }
 
     if (ShellFeeds.isDevice({ word })) {
@@ -330,16 +337,16 @@ export class ShellFeeds {
    * The text a process substitution prints, when a shell or `source` reads it as a script (`bash <(echo git push)`): what
    * each command inside it prints.
    */
-  static substitutedScriptsOf(opts: { word: string | undefined }): string[] {
+  static substitutedScriptsOf(opts: { word: string | undefined; parse: TCommandsOf }): string[] {
     const inner = /^<\(([\s\S]*)\)$/.exec(opts.word ?? '')?.[1];
 
     if (inner === undefined) {
       return [];
     }
 
-    return ShellParser.parseChecked({ command: inner }).commands.flatMap((printer) =>
-      ShellFeeds.printedTextsOf({ printer }),
-    );
+    return opts
+      .parse({ command: inner })
+      .flatMap((printer) => ShellFeeds.printedTextsOf({ printer, parse: opts.parse }));
   }
 
   /**
@@ -347,7 +354,7 @@ export class ShellFeeds {
    * and `tee` pass on from what feeds them. Any other program prints what the line does not show. A text with an escape the
    * guard does not decode (`\x67`, `%b`) is printed as a word the shell makes, so the line asks.
    */
-  static printedTextsOf(opts: { printer: ISimpleCommand }): string[] {
+  static printedTextsOf(opts: { printer: ISimpleCommand; parse: TCommandsOf }): string[] {
     const { printer } = opts;
     const { name, args } = ShellPrograms.programOf({ command: printer });
     const program = ShellPrograms.basenameOf({ word: name });
@@ -392,7 +399,7 @@ export class ShellFeeds {
 
     for (const word of operands) {
       if (word.startsWith('<(')) {
-        scripts.push(...ShellFeeds.substitutedScriptsOf({ word }));
+        scripts.push(...ShellFeeds.substitutedScriptsOf({ word, parse: opts.parse }));
       } else if (word !== '-' && (OwnerWords.isMade({ word }) || ShellFeeds.isDevice({ word }))) {
         return [ShellFeeds.UNREADABLE];
       }
@@ -402,7 +409,7 @@ export class ShellFeeds {
     if (program === 'tee' || operands.length === 0 || operands.includes('-')) {
       scripts.push(
         ...(printer.heredoc === undefined
-          ? ShellFeeds.feedOf({ command: printer, isRebound: false })
+          ? ShellFeeds.feedOf({ command: printer, isRebound: false, parse: opts.parse })
           : (printer.input?.texts ?? [])),
       );
     }
