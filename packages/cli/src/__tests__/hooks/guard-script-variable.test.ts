@@ -66,12 +66,36 @@ describe('a word bun or node get from an expansion outside quotes asks (#1422)',
     'bun $f; for f in a.ts; do :; done',
     'for f in a.ts; do :; done; bun $f',
     'timeout 3 bun $C',
+    'bun ${R//_/ }/x.ts',
+    'bun ${R/x/ }/x.ts',
+    'bun ${R:+a b}/x.ts',
+    'R=${X:-node_modules/.bin/vulcan config format .}; bun $R/x.ts',
+    'echo "bun -e \'"; R="a b ."; echo "\'"; bun $R/x.ts',
+    'echo "<<X"\nR="a b ."\necho "\nX"\nbun $R/x.ts',
+    'R="a b "; cat <<E\nR="a b "\nE\nbun $R/x.ts',
+    'source ./cfg.sh; bun $R/x.ts',
+    '. ./cfg.sh; bun $R/x.ts',
+    'false && V=a.ts; bun $V',
+    'true || V=a.ts; bun $V',
+    'if false; then :; V=a.ts; fi; bun $V',
+    '(V=a.ts); bun $V',
+    'V=a.ts | cat; bun $V',
+    'V=a.ts; V=$X; bun $V',
+    'V=a.ts; read V; bun $V',
+    'bun $V; V=a.ts',
+    'V=*.ts; bun $V',
+    'V=a.ts bun $V',
   ])('%s asks', (command) => {
     expect(hits(command)).toHaveLength(1);
   });
 
   test.each([
     'bun a.ts',
+    'f=src/a.test.ts; bun test $f',
+    'V=/abs/bin/tool; bun $V runners check',
+    'cd d; V=a.ts; bun $V',
+    'V="a.ts"\nbun $V',
+    'bun "${R// /}/x.ts"',
     'D=some/dir; bun $D/run.ts',
     'D=$PWD/dir; bun $D/run.ts',
     'D="/abs/dir"; bun $D/run.ts',
@@ -107,6 +131,16 @@ describe('a word bun or node get from an expansion outside quotes asks (#1422)',
 describe('a variable of a loop over literal words is read with its values (#1422)', () => {
   test('the owner guard reads the command the loop runs', () => {
     const command = 'for f in "node_modules/.bin/vulcan config format"; do bun $f; done';
+    const found = OutsideGuard.inspect({
+      input: { tool: 'Bash', command, cwd: '/p', filePath: undefined },
+      projectRoot: '/p',
+      env: { HOME: '/nonexistent-home' },
+    });
+
+    expect(found.length).toBeGreaterThan(0);
+  });
+  test('the owner guard reads the command a plain assignment makes', () => {
+    const command = 'V=node_modules/.bin/vulcan; bun $V config format';
     const found = OutsideGuard.inspect({
       input: { tool: 'Bash', command, cwd: '/p', filePath: undefined },
       projectRoot: '/p',

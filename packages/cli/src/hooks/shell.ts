@@ -373,7 +373,7 @@ export class ShellParser {
         ),
       );
     const isRebound = budget.isRebound;
-    synthesized.push(...ScriptVariables.expand({ commands }));
+    synthesized.push(...ScriptVariables.expand({ commands, text: opts.command }));
     const printed = ShellFeeds.writtenByPrinters({ commands });
 
     for (const { command, level } of queue) {

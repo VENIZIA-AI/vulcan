@@ -19,20 +19,23 @@ const BEFORE_SCRIPT = /^(?:run|test|x)$|(?:^|\/)vulcan$|(?:^|\/)cli\.ts$/;
  * the definition of a function.
  */
 const SETS_UNSEEN =
-  /\bIFS=|(?<![\w./-])(?:read|mapfile|readarray|eval)(?![\w./-])|(?<![\w-])set\s+--(?![\w-])|\bprintf\s+-v\b|(?:^|[;&|\n{])\s*(?:function\s+[\w-]+\s*(?:\(\s*\))?|[\w-]+\s*\(\s*\))\s*\{/;
+  /\bIFS=|(?<![\w./-])(?:read|mapfile|readarray|eval|source)(?![\w./-])|(?:^|[;&|\n{])\s*\.\s+\S|(?<![\w-])set\s+--(?![\w-])|\bprintf\s+-v\b|(?:^|[;&|\n{])\s*(?:function\s+[\w-]+\s*(?:\(\s*\))?|[\w-]+\s*\(\s*\))\s*\{/;
 
 /** An assignment as the text of a line writes it, with its value: quoted parts, escapes, substitutions and plain text. */
 const ASSIGNED =
   /(?<![\w$-])[A-Za-z_]\w*\+?=((?:\$?'[^']*'|"(?:[^"\\]|\\.)*"|\\.|\$\([^)]*\)?|`[^`]*`?|[^\s;&|<>"'`\\])*)/g;
 
-/**
- * A heredoc whose opening line names no shell, with its body: the opening line is kept, the body goes.
- */
-const DATA_HEREDOC =
-  /^((?![^\n]*\b(?:bash|dash|eval|ksh|sh|source|ssh|zsh)\b)[^\n]*<<-?[ \t]*\\?['"]?(\w+)['"]?[^\n]*\n)[\s\S]*?\n[ \t]*\2(?=\n|$)/gm;
+/** The programs that run what a heredoc gives them. */
+const RUNS_ITS_INPUT = new Set(['.', 'bash', 'dash', 'eval', 'ksh', 'sh', 'source', 'ssh', 'zsh']);
 
-/** The JavaScript given to `bun` or `node` on the line, in single quotes, after its option. */
-const INLINE_CODE = /\b((?:bun|node)\s+(?:-e|-p|--eval|--print)\s+)'[^']*'/g;
+/** The options after which `bun` and `node` take code. */
+const INLINE_OPTIONS = new Set(['-e', '-p', '--eval', '--print']);
+
+/** A value a plain assignment may give that the shell keeps as one word, as written. */
+const PLAIN_VALUE = /^[\w./@:+,-]+$/;
+
+/** What may keep an assignment before it from running. */
+const CONDITION = /\|\||\b(?:case|if|until|while)\b/;
 
 /** The list of a `for` loop as the text of a line writes it. */
 const LOOP_LIST = /\bfor\s+\w+\s+in\b([^;\n]*)/g;
@@ -66,11 +69,9 @@ interface IScriptCall {
  * after the script are its own. A word in double quotes stays one word and is left to the other rules.
  */
 export class ScriptVariables {
-  /** The commands the loops of the line run, with each value put in. */
-  static expand(opts: { commands: ISimpleCommand[] }): ISimpleCommand[] {
-    return ScriptVariables.callsOf({ ...opts, text: '' }).flatMap((call) =>
-      ScriptVariables.copiesOf({ call }),
-    );
+  /** The commands the line runs, with each value a loop or a plain assignment gives put in. */
+  static expand(opts: { commands: ISimpleCommand[]; text: string }): ISimpleCommand[] {
+    return ScriptVariables.callsOf(opts).flatMap((call) => ScriptVariables.copiesOf({ call }));
   }
 
   /** One hit when `bun` or `node` get a word the line does not show, or none. */
@@ -136,11 +137,22 @@ export class ScriptVariables {
           continue;
         }
 
+        const plain =
+          variable === undefined || loop !== undefined
+            ? undefined
+            : ScriptVariables.plainValueOf({ commands, name: variable, use: command, text });
+
+        if (plain !== undefined) {
+          call.slots.push({ position, values: [plain] });
+          continue;
+        }
+
         const isOnlyExpansions = ONLY_EXPANSIONS.test(word);
 
         if (
           isBeforeScript &&
-          (isOnlyExpansions || (!isOption && ScriptVariables.mayHoldBlank({ word, text })))
+          (isOnlyExpansions ||
+            (!isOption && ScriptVariables.mayHoldBlank({ commands, word, text })))
         ) {
           call.unknown ??= word;
         }
@@ -168,12 +180,20 @@ export class ScriptVariables {
    * or a substitution. Any name counts, so a blank handed from one variable to another needs no tracking. The line is read
    * as text, so what a string given to a shell sets counts too. A value from the environment is not made by this line.
    */
-  private static mayHoldBlank(opts: { word: string; text: string }): boolean {
+  private static mayHoldBlank(opts: {
+    commands: ISimpleCommand[];
+    word: string;
+    text: string;
+  }): boolean {
     const { word } = opts;
-    // A heredoc body given to no shell and the code of `bun -e` are another language: their `name="a b"` sets no variable.
-    const text = opts.text.replace(DATA_HEREDOC, '$1').replace(INLINE_CODE, '$1');
+    const text = ScriptVariables.shellTextOf(opts);
 
-    if (word.includes('$(') || word.includes('`') || SETS_UNSEEN.test(text)) {
+    if (
+      word.includes('$(') ||
+      word.includes('`') ||
+      SETS_UNSEEN.test(text) ||
+      ScriptVariables.hasBlankInBraces({ text })
+    ) {
       return true;
     }
 
@@ -186,6 +206,69 @@ export class ScriptVariables {
     return [...word.matchAll(/\$\{?[=~^]?([A-Za-z_]\w*)/g)].some(([, name = '']) =>
       new RegExp(`\\$\\{${name}:?=|\\b(?:declare|typeset)\\b[^;\\n]*\\b${name}\\b`).test(text),
     );
+  }
+
+  /**
+   * The line without what the parser read as another language: the heredoc body a command takes as data, and the code
+   * given to `bun` or `node` after `-e` or `-p`. Their `name="a b"` sets no variable. A part is left out only where the
+   * line holds it once, so no other copy of the same text goes with it.
+   */
+  private static shellTextOf(opts: { commands: ISimpleCommand[]; text: string }): string {
+    let { text } = opts;
+
+    for (const command of opts.commands) {
+      const { name, args } = ShellPrograms.programOf({ command });
+      const program = ShellPrograms.basenameOf({ word: name });
+      const spans: string[] = [];
+
+      if (command.heredoc !== undefined && !RUNS_ITS_INPUT.has(program)) {
+        spans.push(command.heredoc);
+      }
+
+      if (['bun', 'node'].includes(program)) {
+        const at = args.findIndex((word) => INLINE_OPTIONS.has(word));
+
+        if (at !== -1) {
+          spans.push(`'${args[at + 1] ?? ''}'`);
+        }
+      }
+
+      for (const span of spans) {
+        const start = text.indexOf(span);
+
+        if (span.length > 2 && start !== -1 && start === text.lastIndexOf(span)) {
+          text = text.slice(0, start) + text.slice(start + span.length);
+        }
+      }
+    }
+
+    return text;
+  }
+
+  /** Whether a `${…}` of the line, read as one unit, holds a blank or replaces text, so what it makes may hold one. */
+  private static hasBlankInBraces(opts: { text: string }): boolean {
+    const { text } = opts;
+
+    for (let start = text.indexOf('${'); start !== -1; start = text.indexOf('${', start + 2)) {
+      let depth = 0;
+      let end = start + 1;
+
+      for (; end < text.length; end += 1) {
+        depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
+
+        if (depth === 0) {
+          break;
+        }
+      }
+
+      const unit = text.slice(start, end + 1);
+
+      if (/\s/.test(unit) || /^\$\{[#!=~^]?\w+(?:\[[^\]]*\])?\//.test(unit)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /** Whether the text of a value holds a quoted or escaped blank, or a substitution, whose output may hold one. */
@@ -225,10 +308,19 @@ export class ScriptVariables {
   }
 
   /** Whether the line may give a loop variable another value than its list does, or split its values another way. */
-  private static isSetElsewhere(opts: { commands: ISimpleCommand[]; name: string }): boolean {
+  private static isSetElsewhere(opts: {
+    commands: ISimpleCommand[];
+    name: string;
+    /** The one assignment that is allowed to set it. */
+    except?: ISimpleCommand;
+  }): boolean {
     const setting = new RegExp(`^(?:${opts.name}|IFS)(?:\\+?=|\\[)|\\$\\{${opts.name}:?=`);
 
     return opts.commands.some((command) => {
+      if (command === opts.except) {
+        return false;
+      }
+
       const program = ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name });
       const isHeader = command.words.includes('for');
 
@@ -238,6 +330,50 @@ export class ScriptVariables {
         (!isHeader && command.words.includes(opts.name))
       );
     });
+  }
+
+  /**
+   * The value of a variable the line sets once, by a plain assignment of one literal word that always runs before the use:
+   * alone, after the start of the line, a `;` or a newline, with nothing before it that could skip it.
+   */
+  private static plainValueOf(opts: {
+    commands: ISimpleCommand[];
+    name: string;
+    use: ISimpleCommand;
+    text: string;
+  }): string | undefined {
+    const { commands, name, use, text } = opts;
+    const prefix = `${name}=`;
+    const [definition, ...others] = commands.filter(
+      (command) =>
+        command.words.length === 0 && command.assignments.some((word) => word.startsWith(prefix)),
+    );
+
+    if (
+      definition === undefined ||
+      others.length > 0 ||
+      definition.assignments.length !== 1 ||
+      definition.scope !== use.scope ||
+      commands.indexOf(definition) > commands.indexOf(use) ||
+      ScriptVariables.isSetElsewhere({ commands, name, except: definition })
+    ) {
+      return undefined;
+    }
+
+    const value = definition.assignments[0]?.slice(prefix.length) ?? '';
+    const written = new RegExp(
+      `(?:^|[;\\n])[ \\t]*${name}=["']?[^\\s;&|"']*["']?[ \\t]*(?=$|[;\\n]|&&)`,
+    ).exec(text);
+
+    if (
+      !PLAIN_VALUE.test(value) ||
+      written === null ||
+      CONDITION.test(text.slice(0, written.index))
+    ) {
+      return undefined;
+    }
+
+    return value;
   }
 
   private static copiesOf(opts: { call: IScriptCall }): ISimpleCommand[] {
