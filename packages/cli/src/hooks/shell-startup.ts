@@ -7,26 +7,34 @@ const SETTERS = new Set(['declare', 'env', 'export', 'typeset']);
 /** The variables that name a file every non-interactive bash, or every zsh, reads first. */
 const ALWAYS_READ = /^(?:BASH_ENV|ZDOTDIR)=(?!(?:\/dev\/null)?$)/;
 
-/** The variables an interactive shell finds its startup file through. */
-const READ_WHEN_INTERACTIVE = /^(?:ENV|HOME)=(?!(?:\/dev\/null)?$)/;
+/** The variables a shell may find a startup file through. */
+const READ_BY_A_SHELL = /^(?:ENV|HOME)=(?!(?:\/dev\/null)?$)/;
+
+/** The options that name a startup file for a shell. */
+const NAMES_STARTUP_FILE = /^--(?:init-file|rcfile)(?:=|$)/;
 
 /** An entry of the shell's table of aliases, set as a variable. */
 const ALIAS_TABLE = /^(?:BASH_ALIASES(?:\[|\+?=)|[gs]?aliases\[[^\]]*\]\+?=)/;
 
 /**
- * What makes a shell load commands the line does not show: a startup file named by a variable, or an alias put straight
- * into the shell's table. The guards read neither.
+ * What makes a shell load commands the line does not show: a startup file named by a variable or an option, or an alias
+ * put straight into the shell's table. The guards read none of it. A login or interactive shell with neither reads the
+ * person's own files, and does not ask.
  */
 export class ShellStartup {
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
     const settings = opts.commands.flatMap((command) => ShellStartup.settingsOf({ command }));
-    const isInteractive = opts.commands.some((command) => ShellStartup.isInteractive({ command }));
-    const setting = settings.find(
-      (word) =>
-        ALWAYS_READ.test(word) ||
-        ALIAS_TABLE.test(word) ||
-        (isInteractive && READ_WHEN_INTERACTIVE.test(word)),
-    );
+    const shells = opts.commands.filter((command) => ShellStartup.isShell({ command }));
+    const setting =
+      settings.find(
+        (word) =>
+          ALWAYS_READ.test(word) ||
+          ALIAS_TABLE.test(word) ||
+          (shells.length > 0 && READ_BY_A_SHELL.test(word)),
+      ) ??
+      shells
+        .flatMap((command) => ShellPrograms.programOf({ command }).args)
+        .find((word) => NAMES_STARTUP_FILE.test(word));
 
     if (setting === undefined) {
       return [];
@@ -52,12 +60,9 @@ export class ShellStartup {
     return [...assignments, ...first, ...(SETTERS.has(first[0] ?? '') ? words : before)];
   }
 
-  private static isInteractive(opts: { command: ISimpleCommand }): boolean {
-    const { name, args } = ShellPrograms.programOf(opts);
+  private static isShell(opts: { command: ISimpleCommand }): boolean {
+    const { name } = ShellPrograms.programOf(opts);
 
-    return (
-      ShellPrograms.SHELL_SET.has(ShellPrograms.basenameOf({ word: name })) &&
-      args.some((word) => /^-[a-z]*i[a-z]*$/.test(word))
-    );
+    return ShellPrograms.SHELL_SET.has(ShellPrograms.basenameOf({ word: name }));
   }
 }
