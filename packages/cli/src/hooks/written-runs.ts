@@ -11,7 +11,13 @@ const COPIERS = new Set(['cp', 'dd', 'install', 'ln', 'mv', 'rsync', 'scp', 'tee
 const SHEBANG_SHELL = /^(?:ba|da|k|z)?sh$/;
 
 /** The options of a shell that take the next word, which is then not its script. */
-const SHELL_VALUE_OPTIONS = /^(?:-[a-zA-Z]*[oO]|--init-file|--rcfile)$/;
+const SHELL_VALUE_OPTIONS = /^(?:[-+][a-zA-Z]*[oO]|--init-file|--rcfile)$/;
+
+/** The options of `env` that take the next word. */
+const ENV_VALUE_OPTIONS = /^(?:-[a-zA-Z]*[uC]|--chdir|--unset)$/;
+
+/** The programs that take code in their own language from a file they are given. */
+const INTERPRETERS = /^(?:bun|deno|node|python[\d.]*)$/;
 
 /** A word as the path it names. */
 type TPathOf = (word: string, command: ISimpleCommand) => string;
@@ -34,15 +40,18 @@ export class WrittenRuns {
     const { commands, text } = opts;
     // A leading `$PWD/` and a variable the line sets once to a literal are put in.
     const pathOf: TPathOf = (word, command) =>
-      posix.normalize(
-        word
-          .replace(/^\$(?:PWD|\{PWD\})\//, '')
-          .replace(/\$(?:(\w+)|\{(\w+)\})/g, (whole, bare, braced) => {
-            const name = String(bare ?? braced);
+      posix
+        .normalize(
+          word
+            .replace(/^\$(?:PWD|\{PWD\})\//, '')
+            .replace(/\$(?:(\w+)|\{(\w+)\})/g, (whole, bare, braced) => {
+              const name = String(bare ?? braced);
 
-            return ScriptVariables.plainValueOf({ commands, name, use: command, text }) ?? whole;
-          }),
-      );
+              return ScriptVariables.plainValueOf({ commands, name, use: command, text }) ?? whole;
+            }),
+        )
+        // A folder is the same one with a `/` after it.
+        .replace(/(?<=.)\/$/, '');
     const printed = new Map(
       [...ShellFeeds.writtenByPrinters({ commands })].map(([path, texts]) => {
         const writer = commands.find((command) => command.redirects.includes(path));
@@ -168,7 +177,12 @@ export class WrittenRuns {
     const [first = '', ...rest] = line.trim().split(/\s+/);
     const interpreter =
       posix.basename(first) === 'env'
-        ? (rest.find((word) => !word.startsWith('-') && !word.includes('=')) ?? '')
+        ? (rest.find(
+            (word, index) =>
+              !word.startsWith('-') &&
+              !word.includes('=') &&
+              !ENV_VALUE_OPTIONS.test(rest[index - 1] ?? ''),
+          ) ?? '')
         : first;
 
     return !SHEBANG_SHELL.test(posix.basename(interpreter));
@@ -196,28 +210,24 @@ export class WrittenRuns {
       );
     }
 
-    if (program === 'bun' || program === 'node') {
-      const word = operands.find((operand) => operand !== 'run') ?? '';
+    // `<( )` and zsh's `=( )` give code the line does not show, wherever they stand: an option may take a value.
+    if (INTERPRETERS.test(program) && args.some((word) => word === '=' || word.startsWith('<('))) {
+      return true;
+    }
 
-      // `<( )` and zsh's `=( )` give code the line does not show.
-      if (word === '=' || word.startsWith('<(')) {
-        return true;
-      }
+    // `bun` runs a `.sh` file, and one with no extension, itself.
+    if (program === 'bun') {
+      const path = written.pathOf(operands.find((operand) => operand !== 'run') ?? '', command);
+      const isScript = path.endsWith('.sh') || posix.extname(path) === '';
 
-      // `bun` runs a `.sh` file, and one with no extension, itself.
-      if (program === 'bun') {
-        const path = written.pathOf(word, command);
-        const isScript = path.endsWith('.sh') || posix.extname(path) === '';
-
-        return isScript && WrittenRuns.isKnown({ path, written });
-      }
+      return isScript && WrittenRuns.isKnown({ path, written });
     }
 
     // The word after `-c` is code, which is read as commands of its own, not a file.
     const isCode = args.some((word) => /^-[a-z]*c$/.test(word));
     // A shell runs its first operand; the others are the script's own.
     const script = args.find(
-      (word, index) => !word.startsWith('-') && !SHELL_VALUE_OPTIONS.test(args[index - 1] ?? ''),
+      (word, index) => !/^[-+]/.test(word) && !SHELL_VALUE_OPTIONS.test(args[index - 1] ?? ''),
     );
     const run = isShell ? (isCode ? undefined : script) : name.includes('/') ? name : undefined;
 
@@ -239,7 +249,10 @@ export class WrittenRuns {
     return opts.written.printed.has(opts.path) || opts.written.derived.has(opts.path);
   }
 
-  /** A file the line wrote that, after a `cd`, this other path may name: `d/f` as `f`, `f` as `../f`. */
+  /**
+   * A file the line wrote that, after a `cd`, this other path may name: `d/f` as `f`. A path from the parent, from `~`
+   * (`~-` is the folder before) or from the root can name any file of that name.
+   */
   private static isElsewhere(opts: { path: string; written: IWritten }): boolean {
     const { path, written } = opts;
 
@@ -250,7 +263,7 @@ export class WrittenRuns {
     return [...written.printed.keys(), ...written.derived].some(
       (other) =>
         other.endsWith(`/${path}`) ||
-        (path.startsWith('../') && posix.basename(other) === posix.basename(path)),
+        (/^(?:\.\.\/|~|\/)/.test(path) && posix.basename(other) === posix.basename(path)),
     );
   }
 }
