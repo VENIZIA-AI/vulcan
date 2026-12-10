@@ -20,6 +20,10 @@ const FILE_OPTIONS = new Set([
   '--cookie-jar',
   '--trace',
   '--trace-ascii',
+  '--alt-svc',
+  '--etag-save',
+  '--hsts',
+  '--libcurl',
 ]);
 
 /** The options of an HTTP client that write a file named by the fetched address. */
@@ -270,6 +274,7 @@ export class FetchedRun {
       isAlways ||
       isRedirected ||
       isPiped ||
+      (program === 'curl' && FetchedRun.mayBeToldToWrite({ args, commands })) ||
       (program !== 'wget' && FetchedRun.hasFileOption({ args }))
     );
   }
@@ -298,6 +303,26 @@ export class FetchedRun {
     return (
       CONSUMERS.has(ShellPrograms.basenameOf({ word: name })) &&
       args.every((word) => word.startsWith('-') && !INLINE_PROGRAM.test(word))
+    );
+  }
+
+  /**
+   * Whether `curl` may write a file its own words do not name: it reads options from a file (`-K`, a `.curlrc` the line
+   * writes, `CURL_HOME`), or its output may go to a descriptor the line opened with `exec`.
+   */
+  private static mayBeToldToWrite(opts: { args: string[]; commands: ISimpleCommand[] }): boolean {
+    return (
+      opts.args.some((word) => word === '-K' || /^--config(?:=|$)/.test(word)) ||
+      opts.commands.some((command) => {
+        return (
+          [...command.assignments, ...command.words].some((word) =>
+            word.startsWith('CURL_HOME='),
+          ) ||
+          command.redirects.some((word) => word.endsWith('.curlrc')) ||
+          (command.words.join(' ') === 'exec' &&
+            command.redirects.some((word) => FetchedRun.isFile({ word })))
+        );
+      })
     );
   }
 
@@ -343,7 +368,7 @@ export class FetchedRun {
       }
 
       const attached =
-        /^(?:-[oDc]|--(?:output|output-dir|dump-header|cookie-jar|trace|trace-ascii)=)(.+)$/.exec(
+        /^(?:-[oDc]|--(?:output|output-dir|dump-header|cookie-jar|trace|trace-ascii|alt-svc|etag-save|hsts|libcurl)=)(.+)$/.exec(
           word,
         )?.[1];
 
