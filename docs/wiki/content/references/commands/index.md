@@ -259,6 +259,9 @@ profile: how you like to work
   vulcan profile edit
       Say how you like to work (reply language, how to address you, tone, habits), saved in
       .agents/local/profile.json; vulcan profile alone does the same.
+  vulcan profile set <key=value>...
+      Set values with no questions, such as language=vi tone=friendly address.you=Sam; an empty
+      value removes one. The way in where there is no terminal.
   vulcan profile show
       Print your profile.
   vulcan profile reply

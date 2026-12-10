@@ -260,6 +260,11 @@ export class CommandTable {
           args: '',
           text: 'Say how you like to work (reply language, how to address you, tone, habits), saved in .agents/local/profile.json; vulcan profile alone does the same.',
         },
+        {
+          command: 'profile set',
+          args: '<key=value>...',
+          text: 'Set values with no questions, such as language=vi tone=friendly address.you=Sam; an empty value removes one. The way in where there is no terminal.',
+        },
         { command: 'profile show', args: '', text: 'Print your profile.' },
         {
           command: 'profile reply',
@@ -276,9 +281,10 @@ export class CommandTable {
         '--yes':
           "With reset: remove your answers; this machine's valid settings (agent, board, common) stay, and the file goes only when none is left",
       },
-      positionals: 1,
+      // `set` and one pair for each of its keys.
+      positionals: 12,
       exits:
-        '0 on saved, shown, reset or nothing to reset; 1 on cancelled, unreadable profile, .agents/local/ not gitignored, or unknown argument.',
+        '0 on saved, shown, reset or nothing to reset; 1 on cancelled, unreadable profile, .agents/local/ not gitignored, a value that does not fit, or unknown argument.',
     },
     [VulcanCommands.CONFIG]: {
       usage: [
