@@ -1,4 +1,5 @@
 import { ShellParser, ShellUnread } from './shell.ts';
+import { ScriptVariables } from './script-variables.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { WriteCommands } from './write-commands.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
@@ -10,6 +11,9 @@ import { ProjectGuards } from './project-guards.ts';
 const runQuery: TGitRunner = (opts) => GitQueries.run(opts);
 
 /** Options of `git` before its subcommand, and how many words each takes. */
+/** A word the shell makes several of: `{-f,}`, `{a..c}`. */
+const BRACE_EXPANSION = /\{[^{}\s]*(?:,|\.\.)[^{}\s]*\}/;
+
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 
 /** The subcommand of a `git` line and the words after it, past `-C <dir>`, `-c k=v` and the like. */
@@ -444,6 +448,18 @@ const inspectOne = (opts: {
   if (call.sub === 'push') {
     const hits = inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
 
+    const unseen = call.rest.find(
+      (word) => word.includes('$') || word.includes('`') || BRACE_EXPANSION.test(word),
+    );
+
+    if (unseen !== undefined) {
+      hits.push({
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message: `a git push with \`${unseen}\`: the line does not show the branch or whether it forces. Write the words out`,
+      });
+    }
+
     // A push that `xargs` or `parallel` gives words (or a script they run holds): the flag or the refspec is unseen.
     if (WriteCommands.feederOf({ command: opts.command, index: program.index }) !== '') {
       hits.push({
@@ -455,6 +471,16 @@ const inspectOne = (opts: {
     }
 
     return hits;
+  }
+
+  if (BRACE_EXPANSION.test(call.sub)) {
+    return [
+      {
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message: `git with \`${call.sub}\`: the shell makes the subcommand and its words of it. Write them out`,
+      },
+    ];
   }
 
   if (call.sub === 'branch') {
@@ -517,9 +543,13 @@ export class GitGuard {
       return run(call);
     };
 
-    const hits = parsed.commands.flatMap((command) =>
-      inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] }),
-    );
+    // A call inside a `for` over written words is read once for each of them.
+    const loops = ScriptVariables.loopCopiesOf({ commands: parsed.commands });
+    const hits = parsed.commands
+      .flatMap((command) => loops.get(command) ?? [command])
+      .flatMap((command) =>
+        inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] }),
+      );
 
     // The lines of a heredoc body that never ends are data to bash: what they would do is asked about, not denied.
     for (const command of parsed.unterminatedHeredocCommands) {
@@ -552,7 +582,8 @@ export class GitGuard {
 
     if (isCapped) {
       hits.push({
-        decision: GuardDecisions.DENY,
+        // A loop read once for each word needs more queries than the line as written: a person decides then.
+        decision: loops.size > 0 ? GuardDecisions.ASK : GuardDecisions.DENY,
         rule: 'V-W-06',
         message:
           'this command line needs more git or gh queries than the guard runs, so part of it could not be checked',

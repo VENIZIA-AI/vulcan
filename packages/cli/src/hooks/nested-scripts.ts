@@ -161,6 +161,13 @@ export class NestedScripts {
       scripts.push(program.args.join(' '));
     }
 
+    // `bun exec` hands its string to a shell.
+    const [subcommand, script] = program.args.filter((word) => !word.startsWith('-'));
+
+    if (name === 'bun' && subcommand === 'exec' && script !== undefined) {
+      scripts.push(script);
+    }
+
     const trapCode = NestedScripts.trapCodeOf({ args: program.args });
 
     if (name === 'trap' && trapCode !== undefined) {
