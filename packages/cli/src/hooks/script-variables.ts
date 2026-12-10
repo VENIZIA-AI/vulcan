@@ -345,7 +345,7 @@ export class ScriptVariables {
    * The value of a variable the line sets once, by a plain assignment of one literal word that always runs before the use:
    * alone, after the start of the line, a `;` or a newline, with nothing before it that could skip it.
    */
-  private static plainValueOf(opts: {
+  static plainValueOf(opts: {
     commands: ISimpleCommand[];
     name: string;
     use: ISimpleCommand;
