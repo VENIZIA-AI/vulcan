@@ -85,6 +85,8 @@ describe('a word bun or node get from an expansion outside quotes asks (#1422)',
     'bun $V; V=a.ts',
     'V=*.ts; bun $V',
     'V=a.ts bun $V',
+    'V=a; for V in "node_modules/.bin/vulcan config format"; do :; done; bun $V',
+    'cat > f.sh <<\'EOF\'\nR="node_modules/.bin/vulcan config format ."; bun $R/x.ts\nEOF\nbash f.sh',
   ])('%s asks', (command) => {
     expect(hits(command)).toHaveLength(1);
   });

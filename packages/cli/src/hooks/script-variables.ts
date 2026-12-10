@@ -215,13 +215,22 @@ export class ScriptVariables {
    */
   private static shellTextOf(opts: { commands: ISimpleCommand[]; text: string }): string {
     let { text } = opts;
+    // A shell that runs a file may run the one a heredoc of this line wrote, so then no heredoc body is left out.
+    const runsFile = opts.commands.some((command) => {
+      const { name, args } = ShellPrograms.programOf({ command });
+
+      return (
+        RUNS_ITS_INPUT.has(ShellPrograms.basenameOf({ word: name })) &&
+        args.some((word) => !word.startsWith('-'))
+      );
+    });
 
     for (const command of opts.commands) {
       const { name, args } = ShellPrograms.programOf({ command });
       const program = ShellPrograms.basenameOf({ word: name });
       const spans: string[] = [];
 
-      if (command.heredoc !== undefined && !RUNS_ITS_INPUT.has(program)) {
+      if (command.heredoc !== undefined && !runsFile && !RUNS_ITS_INPUT.has(program)) {
         spans.push(command.heredoc);
       }
 
@@ -354,6 +363,13 @@ export class ScriptVariables {
       others.length > 0 ||
       definition.assignments.length !== 1 ||
       definition.scope !== use.scope ||
+      // The header of a `for` or `select` loop sets its variable too.
+      commands.some((command) =>
+        command.words.some(
+          (word, position) =>
+            (word === 'for' || word === 'select') && command.words[position + 1] === name,
+        ),
+      ) ||
       commands.indexOf(definition) > commands.indexOf(use) ||
       ScriptVariables.isSetElsewhere({ commands, name, except: definition })
     ) {
