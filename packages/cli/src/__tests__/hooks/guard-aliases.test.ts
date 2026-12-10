@@ -1,0 +1,38 @@
+import { describe, expect, test } from 'bun:test';
+import { WriteGuard } from '../../hooks/index.ts';
+
+const hits = (command: string) =>
+  WriteGuard.inspectCommand({ command }).filter((hit) => hit.message.includes('alias'));
+
+describe('an alias that can hide a command from the guards asks (#1419)', () => {
+  test.each([
+    "shopt -s expand_aliases\nalias v='vulcan config format'\nv",
+    "alias v='vulcan config format'; v",
+    'alias g=git\ng push -f origin main',
+    "alias k='sudo kubectl'",
+    "alias d='rm -rf'",
+    'alias p="$TOOL --force"',
+    "alias -g F='bun node_modules/.bin/vulcan'",
+    'builtin alias q=psql',
+    'shopt -s expand_aliases\nsource f\nv',
+    'shopt -qs extglob expand_aliases\nv',
+    "bash -c 'alias g=git; g status'",
+  ])('%s asks', (command) => {
+    expect(hits(command)).toHaveLength(1);
+  });
+
+  test.each([
+    "alias ll='ls -la'",
+    'alias',
+    'alias ll',
+    "alias gs='echo status'",
+    'shopt -s expand_aliases; true',
+    'shopt -u expand_aliases\ntrue',
+    'shopt -s nullglob\nls',
+    'grep -n alias src/x.ts',
+    'git config alias.co checkout',
+    "cat > f <<'EOF'\nalias g=git\nEOF",
+  ])('%s stays quiet', (command) => {
+    expect(hits(command)).toEqual([]);
+  });
+});
