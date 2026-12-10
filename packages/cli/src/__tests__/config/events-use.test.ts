@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { ConfigEventsStore } from '../../config/events-store.ts';
+import { ConfigTypesCodemod } from '../../config/config-types.ts';
 import { ConfigEventsUse } from '../../config/events-use.ts';
+import { WorkspaceDocs } from '../../create/workspace-docs.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
 const BOARD = '.configs/vulcan/board.mts';
@@ -111,5 +114,86 @@ describe('the events-use codemod', () => {
     });
 
     expect(!result.ok && result.reason).not.toContain('SECRET-VALUE');
+  });
+});
+
+// What `vulcan project init` writes: the config imports its groups from `.configs/vulcan/` and names each by shorthand (#1450).
+describe('the codemods follow the layout of project init', () => {
+  const INDEX = '.configs/vulcan/index.mts';
+  const files = {
+    [CONFIG]: `import type { VulcanConfig } from '@venizia/vulcan';
+import { project, board } from './vulcan/index.mts';
+
+export default { project, board } satisfies VulcanConfig;
+`,
+    [INDEX]: "export { project } from './project.mts';\nexport { board } from './board.mts';\n",
+    '.configs/vulcan/project.mts': "export const project = { name: 'x' };\n",
+    [BOARD]: `import type { VulcanConfig } from '@venizia/vulcan';
+
+export const board = {
+  events: { log: true, maxFiles: 3 },
+} satisfies VulcanConfig.Board;
+`,
+  };
+  const read = (all: Record<string, string>) => (path: string) => all[path];
+
+  test('events-use changes the board module and leaves the others', () => {
+    const result = run({ files });
+
+    expect(result.ok && result.changes.map((change) => change.path)).toEqual([BOARD]);
+    expect(textOf({ result, path: BOARD })).toContain('hooks: { use: true }');
+  });
+
+  test('events-use reads a module of another name that the config imports, and a board: board', () => {
+    const other = '.configs/vulcan/mine.mts';
+    const result = run({
+      files: {
+        [CONFIG]: "import { board } from './vulcan/mine.mts';\nexport default { board: board };\n",
+        [other]: 'export const board = { events: { log: false } };\n',
+      },
+    });
+
+    expect(textOf({ result, path: other })).toContain('hooks: { use: false }');
+  });
+
+  test('events-store reads the same layout', () => {
+    const result = ConfigEventsStore.run({ root: process.cwd(), read: read(files) });
+
+    expect(result.ok && result.changes.map((change) => change.path)).toEqual([BOARD]);
+  });
+
+  test('config-types renames the type names in the same layout', () => {
+    const result = ConfigTypesCodemod.run({ root: process.cwd(), read: read(files) });
+
+    expect(result.ok && result.changes.map((change) => change.path).sort()).toEqual([
+      CONFIG,
+      BOARD,
+    ]);
+  });
+
+  test('the config of a new project is read, with nothing to change', () => {
+    const rendered = Object.fromEntries(
+      WorkspaceDocs.renderSplitConfig({
+        project: 'x',
+        key: 'X',
+        block: { layout: {}, packages: [], presets: [], sources: [] },
+      }).map((entry) => [entry.path, entry.content]),
+    );
+
+    expect(run({ files: rendered })).toMatchObject({ ok: true, changes: [] });
+  });
+
+  test.each([
+    ['is made by a call', 'export const board = makeBoard();\n', 'not an object written out'],
+    [
+      'is another name passed on',
+      "export { shared as board } from './shared.mts';\n",
+      'another name',
+    ],
+  ])('a board module whose board %s is refused', (_, text, reason) => {
+    const result = run({ files: { ...files, [BOARD]: text } });
+
+    expect(!result.ok && result.reason).toContain(reason);
+    expect(!result.ok && result.reason).toContain(BOARD);
   });
 });

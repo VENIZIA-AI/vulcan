@@ -21,7 +21,7 @@ export class ConfigEventsStore {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const changes: IFileChange[] = [];
 
-    for (const path of [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS]) {
+    for (const path of ConfigEventsUse.configPaths({ typescript, read: opts.read })) {
       const text = opts.read(path);
 
       if (text === undefined) {
@@ -40,6 +40,7 @@ export class ConfigEventsStore {
         source,
         path,
         isConfig: path === CodemodConstants.CONFIG_PATH,
+        read: opts.read,
       });
 
       if ('reason' in found) {
