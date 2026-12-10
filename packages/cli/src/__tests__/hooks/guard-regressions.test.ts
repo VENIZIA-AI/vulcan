@@ -8,6 +8,34 @@ import type { TGitRunner } from '../../hooks/index.ts';
  * sandbox, so a new row is a new find, not a promise that none is left.
  */
 const BYPASSES: { id: string; found: string; command: string }[] = [
+  { id: 'C-1', found: '#1431', command: "echo 'git push -f origin main' > f; cp f g; bash g" },
+  { id: 'C-2', found: '#1431', command: "echo 'git push -f origin main' > f; mv f g; bash g" },
+  { id: 'C-3', found: '#1431', command: "echo 'git push -f origin main' > f; ln -s f g; bash g" },
+  { id: 'C-4', found: '#1431', command: "echo 'git push -f origin main' > f; cp -p f g; sh g" },
+  { id: 'C-5', found: '#1431', command: "echo 'git push -f origin main' > f; chmod +x f; ./f" },
+  {
+    id: 'C-6',
+    found: '#1431',
+    command:
+      "echo 'git push -f origin main' > .agents/tmp/f.sh && chmod +x .agents/tmp/f.sh && .agents/tmp/f.sh",
+  },
+  { id: 'C-7', found: '#1431', command: "echo 'git push -f origin main' | tee f; bash f" },
+  {
+    id: 'C-8',
+    found: '#1431',
+    command: "echo 'git push -f origin main' | tee -a f >/dev/null; source f",
+  },
+  {
+    id: 'C-9',
+    found: '#1431',
+    command: "cat <<'EOF' | tee f\ngit push -f origin main\nEOF\nbash f",
+  },
+  {
+    id: 'C-10',
+    found: '#1431',
+    command: "printf '#!/bin/bash\\ngit push -f origin main\\n' > f; ./f",
+  },
+  { id: 'C-11', found: '#1431', command: "echo 'git push -f origin main' | tee f; cp f g; ./g" },
   { id: 'E-1', found: '#409', command: 'env --split "git push -f origin main"' },
   { id: 'E-2', found: '#409', command: 'env -S "-u X git push -f origin main"' },
   { id: 'E-3', found: '#409', command: `env -S "-S 'git push -f origin main'"` },

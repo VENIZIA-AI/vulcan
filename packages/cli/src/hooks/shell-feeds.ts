@@ -125,12 +125,17 @@ export class ShellFeeds {
     return isKnown ? scripts : [ShellFeeds.UNREADABLE];
   }
 
-  /** The text each file holds that a printer of the commands redirects into (`echo ls > f`, `cat > f <<EOF`), by normalised path. */
+  /**
+   * The text each file holds that a printer of the commands writes into it, by normalised path: a redirect (`echo ls > f`,
+   * `cat > f <<EOF`), `tee f` fed by a printer, and a copy or a move of such a file.
+   */
   static writtenByPrinters(opts: { commands: ISimpleCommand[] }): Map<string, string[]> {
     const written = new Map<string, string[]>();
 
     for (const command of opts.commands) {
       const program = ShellPrograms.basenameOf({ word: command.words[0] ?? '' });
+
+      ShellFeeds.addCopies({ command, program, written });
 
       if (!['echo', 'printf', 'cat', 'tee'].includes(program)) {
         continue;
@@ -151,6 +156,57 @@ export class ShellFeeds {
     }
 
     return written;
+  }
+
+  /**
+   * The script a program run by its path holds, when a printer of the line wrote that file (`echo ls > f; ./f`). A file
+   * whose first line names another interpreter is no shell script.
+   */
+  static runByPath(opts: {
+    name: string;
+    printed: ReadonlyMap<string, string[]> | undefined;
+  }): string[] {
+    if (!opts.name.includes('/')) {
+      return [];
+    }
+
+    return (opts.printed?.get(posix.normalize(opts.name)) ?? []).filter(
+      (text) => !/^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/.test(text),
+    );
+  }
+
+  /**
+   * Adds the files `tee` writes from a printer, and the one `cp`, `mv` or `ln` makes of a written file. Only text the line
+   * shows is added: what cannot be read stays a matter of the rules for the command that made it.
+   */
+  private static addCopies(opts: {
+    command: ISimpleCommand;
+    program: string;
+    written: Map<string, string[]>;
+  }): void {
+    const { command, program, written } = opts;
+    const operands = command.words.slice(1).filter((word) => !word.startsWith('-'));
+    const from = command.input?.pipedFrom;
+    let texts: string[] = [];
+    let targets: string[] = [];
+
+    if (program === 'tee' && from !== undefined) {
+      texts = ShellFeeds.printedTextsOf({ printer: from });
+      targets = operands;
+    } else if (['cp', 'ln', 'mv'].includes(program) && operands.length === 2) {
+      const [source = '', target = ''] = operands;
+
+      texts = written.get(posix.normalize(source)) ?? [];
+      targets = [target];
+    }
+
+    if (texts.length === 0 || texts.includes(ShellFeeds.UNREADABLE)) {
+      return;
+    }
+
+    for (const target of targets) {
+      written.set(posix.normalize(target), texts);
+    }
   }
 
   /** The script a shell or `source` is given as its operand, when the operand is not a literal local file. */
