@@ -112,3 +112,13 @@ describe('an option, a wrapper or an alias that hides what runs asks (#1438 revi
     expect(hits(command)).toEqual([]);
   });
 });
+
+test('a loop that needs more git queries than a line may make asks, and is not denied', () => {
+  const command = 'for b in a b c d e f g h i j; do git branch -d $b; done';
+  const found = GitGuard.inspect({ command, cwd: '.', run: () => undefined });
+
+  expect(found.map((hit) => hit.decision)).toContain('ask');
+  expect(found.filter((hit) => hit.message.includes('more git or gh queries'))).toEqual([
+    expect.objectContaining({ decision: 'ask' }),
+  ]);
+});

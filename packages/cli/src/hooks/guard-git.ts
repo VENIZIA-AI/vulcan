@@ -582,7 +582,8 @@ export class GitGuard {
 
     if (isCapped) {
       hits.push({
-        decision: GuardDecisions.DENY,
+        // A loop read once for each word needs more queries than the line as written: a person decides then.
+        decision: loops.size > 0 ? GuardDecisions.ASK : GuardDecisions.DENY,
         rule: 'V-W-06',
         message:
           'this command line needs more git or gh queries than the guard runs, so part of it could not be checked',
