@@ -1,4 +1,6 @@
+import { posix } from 'node:path';
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { CodemodOutputBuilder } from './codemod-output.ts';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigFormat } from './format.ts';
@@ -33,7 +35,7 @@ export class ConfigEventsUse {
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
-    for (const path of [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS]) {
+    for (const path of ConfigEventsUse.configPaths({ typescript, read: opts.read })) {
       const text = opts.read(path);
 
       if (text === undefined) {
@@ -53,6 +55,7 @@ export class ConfigEventsUse {
         path,
         isReverse: opts.isReverse === true,
         isConfig: path === CodemodConstants.CONFIG_PATH,
+        read: opts.read,
       });
 
       if ('reason' in found) {
@@ -118,6 +121,7 @@ export class ConfigEventsUse {
     path: string;
     isReverse: boolean;
     isConfig: boolean;
+    read: (path: string) => string | undefined;
   }): { edits: IEdit[] } | { reason: string } {
     const found = ConfigEventsUse.eventObjectsOf(opts);
 
@@ -146,6 +150,66 @@ export class ConfigEventsUse {
     return { edits };
   }
 
+  /** The config, the modules a split writes, and every module of `.configs/vulcan/` the config reaches through imports. */
+  static configPaths(opts: {
+    typescript: TTypeScript;
+    read: (path: string) => string | undefined;
+  }): string[] {
+    const { typescript, read } = opts;
+    const source = typescript.createSourceFile(
+      CodemodConstants.CONFIG_PATH,
+      read(CodemodConstants.CONFIG_PATH) ?? '',
+      typescript.ScriptTarget.Latest,
+      true,
+      typescript.ScriptKind.TS,
+    );
+
+    return [
+      ...new Set([
+        CodemodConstants.CONFIG_PATH,
+        ...CodemodConstants.STANDARD_MODULE_PATHS,
+        ...CodemodOutputBuilder.moduleFiles({ typescript, source, read }),
+      ]),
+    ];
+  }
+
+  /** The names a file imports, unrenamed, from a module of `.configs/vulcan/` that is there: a codemod reads that module too. */
+  private static importedNames(opts: {
+    typescript: TTypeScript;
+    source: TSourceFile;
+    path: string;
+    read: (path: string) => string | undefined;
+  }): Set<string> {
+    const { typescript } = opts;
+
+    return new Set(
+      opts.source.statements.flatMap((statement) => {
+        if (
+          !typescript.isImportDeclaration(statement) ||
+          !typescript.isStringLiteral(statement.moduleSpecifier)
+        ) {
+          return [];
+        }
+
+        const target = posix.join(posix.dirname(opts.path), statement.moduleSpecifier.text);
+        const named = statement.importClause?.namedBindings;
+
+        if (
+          !target.startsWith(`${CodemodConstants.MODULES_DIRECTORY}/`) ||
+          opts.read(target) === undefined ||
+          named === undefined ||
+          !typescript.isNamedImports(named)
+        ) {
+          return [];
+        }
+
+        return named.elements
+          .filter((element) => element.propertyName === undefined)
+          .map((element) => element.name.text);
+      }),
+    );
+  }
+
   /**
    * The objects written as `board.events` in a file, or the refusal of a file it cannot read without guessing: shared by the
    * codemods that change the keys of `events`.
@@ -155,6 +219,7 @@ export class ConfigEventsUse {
     source: TSourceFile;
     path: string;
     isConfig: boolean;
+    read: (path: string) => string | undefined;
   }):
     | { events: TNode[]; refuse: (node: TNode, why: string) => { reason: string } }
     | { reason: string } {
@@ -185,26 +250,43 @@ export class ConfigEventsUse {
     }
 
     let refusal: { reason: string } | undefined;
+    const isImported = ConfigEventsUse.importedNames(opts).has('board');
 
     const collect = (node: TNode): void => {
       if (refusal !== undefined) {
         return;
       }
 
+      // A `board` imported from a module of the config is changed where it is written.
       if (typescript.isShorthandPropertyAssignment(node) && node.name.text === 'board') {
-        refusal = refuse(node, 'board is a shorthand for a value written elsewhere');
+        if (!isImported) {
+          refusal = refuse(node, 'board is a shorthand for a value written elsewhere');
+        }
 
         return;
       }
 
       if (
-        typescript.isPropertyAssignment(node) &&
-        ConfigEventsUse.nameOf({ typescript, name: node.name }) === 'board' &&
-        !typescript.isObjectLiteralExpression(
-          ConfigEventsUse.unwrap({ typescript, node: node.initializer }),
-        )
+        (typescript.isPropertyAssignment(node) || typescript.isVariableDeclaration(node)) &&
+        node.initializer !== undefined &&
+        ConfigEventsUse.nameOf({ typescript, name: node.name }) === 'board'
       ) {
-        refusal = refuse(node, 'board is not an object written out in the file');
+        const value = ConfigEventsUse.unwrap({ typescript, node: node.initializer });
+        const isPassedOn = isImported && typescript.isIdentifier(value) && value.text === 'board';
+
+        if (!typescript.isObjectLiteralExpression(value) && !isPassedOn) {
+          refusal = refuse(node, 'board is not an object written out in the file');
+
+          return;
+        }
+      }
+
+      if (
+        typescript.isExportSpecifier(node) &&
+        node.propertyName !== undefined &&
+        node.name.getText(source) === 'board'
+      ) {
+        refusal = refuse(node, 'board is another name passed on');
 
         return;
       }
