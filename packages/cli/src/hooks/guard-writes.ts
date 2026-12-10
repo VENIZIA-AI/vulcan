@@ -7,6 +7,7 @@ import { GitHookWrites } from './git-hook-writes.ts';
 import { HookDecision } from './decision.ts';
 import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
+import { ScriptVariables } from './script-variables.ts';
 import { WriteCommands } from './write-commands.ts';
 import { ShellPrograms } from './shell-programs.ts';
 
@@ -33,6 +34,7 @@ export class WriteGuard {
       })),
       ...view.commands.flatMap((command) => WriteCommands.inspectClient({ command })),
       ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
+      ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
       ...FetchedRun.hitsOf({ commands: view.parsed }),
       ...GitHookWrites.hitsOf({ commands: view.parsed }),
     ];
