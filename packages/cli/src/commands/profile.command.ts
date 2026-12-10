@@ -1,9 +1,10 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
+import { RecordValue } from '../common/record.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ProjectNames } from '../create/names.ts';
-import { OwnerConstants, OwnerProfile, OwnerSurvey } from '../owner/index.ts';
+import { OwnerConstants, OwnerProfile, OwnerSurvey, ProfileSchema } from '../owner/index.ts';
 import type { ISurveyIo } from '../owner/index.ts';
 import { TerminalCapability, TerminalPrompt } from '../ui/index.ts';
 
@@ -11,12 +12,15 @@ const YES_FLAG = '--yes';
 
 /** The form in a terminal that can draw menus. */
 const menuIo: ISurveyIo = {
-  // An empty entry takes the default, so only what was typed is checked.
-  text: (opts) =>
-    TerminalPrompt.promptText({
+  // An empty entry takes the default, so only what was typed is checked, without the spaces around it.
+  text: async (opts) => {
+    const answer = await TerminalPrompt.promptText({
       ...opts,
-      validate: (value) => (value === '' ? undefined : opts.validate?.(value)),
-    }),
+      validate: (value) => (value.trim() === '' ? undefined : opts.validate?.(value.trim())),
+    });
+
+    return answer === null ? null : answer.trim() || opts.defaultValue;
+  },
   select: (opts) => TerminalPrompt.promptSelect(opts),
   confirm: (opts) => TerminalPrompt.promptConfirm(opts),
 };
@@ -90,6 +94,87 @@ const lineIo: ISurveyIo = {
   },
 };
 
+/** What `vulcan profile set` writes: the answers of the form, by their path in the file. */
+const SETTABLE_KEYS = [
+  'language',
+  'address.you',
+  'address.self',
+  'address.formality',
+  'tone',
+  'reportDetail',
+  'habits.askBeforeReversible',
+  'habits.proposeCommits',
+  'about',
+  'codeTaste',
+  'enforce',
+];
+
+const SET_EXAMPLE =
+  'bun node_modules/.bin/vulcan profile set language=vi tone=friendly address.you=Sam';
+
+const BOOLEANS: ReadonlyMap<string, boolean> = new Map([
+  ['true', true],
+  ['false', false],
+]);
+
+/** Writes `key=value` pairs over the profile with no question asked; an empty value removes the key. */
+const setProfile = (opts: { root: string; pairs: string[] }): number => {
+  const refuse = (message: string): number => {
+    process.stderr.write(`vulcan profile set: ${message}\n`);
+
+    return ExitCodes.FAILURE;
+  };
+
+  const current = OwnerProfile.read({ root: opts.root });
+
+  if (!current.ok) {
+    return refuse(`${current.error} - delete it with 'vulcan profile reset --yes' and run again`);
+  }
+
+  if (opts.pairs.length === 0 || opts.pairs.some((pair) => !pair.includes('='))) {
+    return refuse(`give each value as key=value, such as: ${SET_EXAMPLE}`);
+  }
+
+  const next: Record<string, unknown> = {
+    schemaVersion: OwnerConstants.PROFILE_SCHEMA_VERSION,
+    ...current.profile,
+  };
+
+  for (const pair of opts.pairs) {
+    const key = pair.slice(0, pair.indexOf('='));
+    const text = pair.slice(key.length + 1).trim();
+
+    if (!SETTABLE_KEYS.includes(key)) {
+      return refuse(`'${key}' is not a key you can set - use ${SETTABLE_KEYS.join(', ')}`);
+    }
+
+    const value = text === '' ? undefined : (BOOLEANS.get(text) ?? text);
+    const [head = '', leaf] = key.split('.');
+    const group = next[head];
+
+    next[head] =
+      leaf === undefined ? value : { ...(RecordValue.isRecord(group) ? group : {}), [leaf]: value };
+  }
+
+  const parsed = ProfileSchema.safeParse(next);
+
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+
+    return refuse(`${issue?.path.join('.')}: ${issue?.message}`);
+  }
+
+  const saved = OwnerProfile.write({ root: opts.root, profile: parsed.data });
+
+  if (!saved.ok) {
+    return refuse(saved.error);
+  }
+
+  process.stderr.write(`vulcan profile: saved ${OwnerConstants.PROFILE_FILE}\n`);
+
+  return ExitCodes.OK;
+};
+
 /** Runs the form and saves the profile; the exit code of the command. */
 const fillInProfile = async (opts: { root: string }): Promise<number> => {
   const current = OwnerProfile.read({ root: opts.root });
@@ -119,6 +204,12 @@ const fillInProfile = async (opts: { root: string }): Promise<number> => {
 
   if (profile === null) {
     process.stderr.write('vulcan profile: cancelled, nothing written\n');
+
+    if (process.stdin.isTTY !== true) {
+      process.stderr.write(
+        `vulcan profile: there is no terminal to ask in - set the values instead: ${SET_EXAMPLE}\n`,
+      );
+    }
 
     return ExitCodes.FAILURE;
   }
@@ -179,9 +270,13 @@ export const runProfileCommand = async (opts: ICommandContext): Promise<number> 
     return fillInProfile({ root: opts.cwd });
   }
 
+  if (sub === 'set') {
+    return setProfile({ root: opts.cwd, pairs: rest });
+  }
+
   if (rest.length > 0 || !['show', 'reply', 'reset'].includes(sub)) {
     process.stderr.write(
-      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, reply, edit or reset\n`,
+      `vulcan profile: unknown argument '${rest[0] ?? sub}' - use show, reply, set, edit or reset\n`,
     );
 
     return ExitCodes.FAILURE;

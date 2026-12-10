@@ -141,7 +141,7 @@ describe('the old names', () => {
 const listed = (scope: string): string[] => {
   const native: Record<string, string[]> = {
     migrate: ['plan', 'apply'],
-    profile: ['edit', 'show', 'reply', 'reset'],
+    profile: ['edit', 'set', 'show', 'reply', 'reset'],
     okf: ['<command>'],
     atlas: ['<command>'],
   };
