@@ -33,7 +33,7 @@ export class WriteGuard {
       })),
       ...view.commands.flatMap((command) => WriteCommands.inspectClient({ command })),
       ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
-      ...ScriptVariables.hitsOf({ commands: view.parsed }),
+      ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
       ...FetchedRun.hitsOf({ commands: view.parsed }),
     ];
     const keys = new Set<string>();
