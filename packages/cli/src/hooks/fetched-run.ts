@@ -55,6 +55,13 @@ const CONSUMERS = new Set([
 const NON_RUNNING = new Set([
   'jq',
   'yq',
+  '[',
+  '[[',
+  'break',
+  'continue',
+  'false',
+  'test',
+  'true',
   'cd',
   'chmod',
   // The header of a loop: what its list runs is a command of its own.
@@ -67,6 +74,9 @@ const NON_RUNNING = new Set([
   'sha512sum',
   'shasum',
 ]);
+
+/** The shell words that may stand before the command of a condition or of a loop body. */
+const KEYWORDS = new Set(['!', '{', 'do', 'elif', 'else', 'if', 'then', 'until', 'while']);
 
 /** The `git` subcommands that run the hooks of the repository, so they are not readers after a download. */
 const GIT_HOOKED = new Set([
@@ -145,8 +155,11 @@ export class FetchedRun {
       return false;
     }
 
+    const { command } = opts;
+    const first = command.words.findIndex((word) => !KEYWORDS.has(word));
+
     return (
-      LineReader.isPlain(opts) ||
+      LineReader.isPlain({ command: { ...command, words: command.words.slice(first) } }) ||
       NON_RUNNING.has(program) ||
       CommandForms.isLinePrint({ program, args })
     );
@@ -244,8 +257,13 @@ export class FetchedRun {
     );
     const isPiped = FetchedRun.isPipedToWriter({ command, commands });
 
-    if (program === 'ssh' || program === 'scp' || program === 'rsync') {
-      return isAlways || isRedirected || (program === 'ssh' && isPiped);
+    // `ssh` runs on the other machine; what it prints is ordinary operations work, so it is not taken for a download.
+    if (program === 'ssh') {
+      return false;
+    }
+
+    if (program === 'scp' || program === 'rsync') {
+      return isAlways || isRedirected;
     }
 
     return (
