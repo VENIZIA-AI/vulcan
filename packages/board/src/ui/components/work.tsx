@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, SyntheticEvent } from 'react';
 import { ListBase, useListContext } from 'ra-core';
 import { useUi } from '../i18n/context.ts';
 import { BoardTabs, TAB_LABELS } from '../state/lists.ts';
@@ -40,6 +40,19 @@ const Steps = (props: { row: IWorkRow; noWork: boolean }) => {
       <span className="f">{`${steps.done}/${steps.total}`}</span>
     </>
   );
+};
+
+/** The tooltip under a row is for a title its column cuts: the row says so when it is hovered or focused. */
+const markCut = (event: SyntheticEvent<HTMLElement>): void => {
+  const row = event.currentTarget;
+  const title = row.querySelector('.c-title');
+  const cut = title !== null && title.scrollWidth > title.clientWidth + 1;
+
+  if (cut) {
+    row.dataset['cut'] = 'true';
+  } else {
+    delete row.dataset['cut'];
+  }
 };
 
 /** The pull request of a row: a link when it has an address; else plain text, so a click on it opens the flow like the rest of the row. */
@@ -87,6 +100,8 @@ const Row = (props: {
     <tr
       className={`row${props.selected ? ' on' : ''}`}
       data-id={row.id}
+      onPointerEnter={markCut}
+      onFocus={markCut}
       aria-current={props.selected ? 'true' : undefined}
     >
       <td className="mk" title={ask ? t('st.ask') : undefined}>
