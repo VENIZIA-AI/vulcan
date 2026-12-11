@@ -16,7 +16,9 @@ const TITLES = [
   VIETNAMESE.normalize('NFC'),
   VIETNAMESE.normalize('NFD'),
   '注文システムの最適化とオフライン対応の計画をまとめて公開するための作業項目の一覧です'.repeat(2),
-  'Release the counter app 🚀👨‍👩‍👧‍👦 with every receipt printer the shop owners asked about 🎉🎉🎉'.repeat(2),
+  'Release the counter app 🚀👨‍👩‍👧‍👦 with every receipt printer the shop owners asked about 🎉🎉🎉'.repeat(
+    2,
+  ),
 ];
 
 /** The sample day with one flow being done per title, each long and with a next step to show after it. */
