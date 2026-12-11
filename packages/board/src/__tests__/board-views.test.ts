@@ -225,7 +225,6 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result).toMatchObject({ seen: 'seen', hidden: 'hidden', again: 'seen' });
   });
 
-
   test('j and k start from the focused row, k with nothing open starts at the last row, and Esc returns to the row that is open', async () => {
     const result = await run<{
       total: number;
