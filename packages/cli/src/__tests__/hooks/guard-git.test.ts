@@ -334,7 +334,6 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
 
   test.each([
     'git add src/a.ts src/b.ts',
-    'git add -A src',
     'git add -p',
     'git add -N src/a.ts',
     'git commit -m "x"',
@@ -457,6 +456,36 @@ describe('a blanket stage is counted file by file on a real repository', () => {
 
     expect(asks({ root, command: 'git add -u' })).toEqual(['deny']);
     expect(asks({ root, command: 'git commit -am x' })).toEqual(['deny']);
+  });
+
+  test.each([
+    'git add -A one two three',
+    'git add --all one two three',
+    'git add -A -- one two three',
+    'git add . one two three',
+  ])('several pathspecs are counted together: %s', (command) => {
+    const root = repository();
+
+    for (const folder of ['one', 'two', 'three']) {
+      files({ root, folder, count: 20 });
+    }
+
+    expect(asks({ root, command })).toEqual(['deny']);
+  });
+
+  test('only what the pathspecs name is counted', () => {
+    const root = repository({ tracked: 60 });
+
+    for (let index = 0; index < 60; index += 1) {
+      writeFileSync(join(root, `tracked/t${index}.txt`), 'changed');
+    }
+
+    files({ root, folder: 'one', count: 20 });
+    files({ root, folder: 'two', count: 20 });
+
+    expect(asks({ root, command: 'git add -A one two' })).toEqual([]);
+    expect(asks({ root, command: 'git add -u one two' })).toEqual([]);
+    expect(asks({ root, command: 'git add -u tracked one' })).toEqual(['deny']);
   });
 
   test('ignored files are not counted', () => {

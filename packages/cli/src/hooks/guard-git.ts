@@ -132,9 +132,9 @@ const inspectPush = (opts: {
 };
 
 /**
- * `git add -A`, `--all`, `.`, `-u` and `git commit -a` stage every change, a formatter's or a generator's included. Past
- * `HookConstants.BLANKET_STAGE_PATHS` changed paths the guard asks, so the files are named. A stage of named paths, `-p` and a
- * status that cannot be read pass: the guard asks, it does not deny, and it is not a sandbox.
+ * `git add -A`, `--all`, `.`, `-u` and `git commit -a` stage every change under their pathspecs (all of them with none). Past
+ * `HookConstants.BLANKET_STAGE_PATHS` changed paths the guard refuses. Named paths with none of these, `-p` and a status that
+ * cannot be read pass.
  */
 const inspectStage = (opts: {
   sub: string;
@@ -147,8 +147,7 @@ const inspectStage = (opts: {
   const everything =
     opts.sub === 'add' &&
     (flags.some((flag) => flag === '--all' || /^-[a-zA-Z]*A[a-zA-Z]*$/.test(flag)) ||
-      paths.includes('.')) &&
-    paths.every((path) => path === '.');
+      paths.includes('.'));
   const tracked =
     (opts.sub === 'add' && flags.some((flag) => flag === '-u' || flag === '--update')) ||
     (opts.sub === 'commit' &&
@@ -158,10 +157,13 @@ const inspectStage = (opts: {
     return [];
   }
 
+  // The words of `git commit` that are not flags are its message, not pathspecs.
+  const pathspecs = opts.sub === 'add' ? paths : [];
+
   // One line per file: the default status prints a new folder as one line, which would undercount what `git add -A` takes.
   const status = opts.run({
     program: 'git',
-    args: ['status', '--porcelain', '--untracked-files=all'],
+    args: ['status', '--porcelain', '-uall', '--', ...pathspecs],
     cwd: opts.cwd,
   });
 
