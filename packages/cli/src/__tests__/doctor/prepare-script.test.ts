@@ -222,7 +222,9 @@ describe('doctor and the prepare script', () => {
     const sync = 'bun node_modules/.bin/vulcan project sync --quiet';
     const check = (scripts: Record<string, string>, files: Record<string, string> = {}) =>
       CloneChecks.checkPrepareScript(
-        context(createProject({ files: { 'package.json': JSON.stringify({ scripts }), ...files } })),
+        context(
+          createProject({ files: { 'package.json': JSON.stringify({ scripts }), ...files } }),
+        ),
       );
 
     expect(check({ prepare: 'bun run setup', setup: sync })).toEqual([]);
