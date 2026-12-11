@@ -307,6 +307,7 @@ button:disabled {
 }
 
 .pick .nm i {
+  flex-shrink: 20;
   font-style: normal;
   color: var(--muted);
   white-space: nowrap;
