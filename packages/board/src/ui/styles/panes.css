@@ -90,6 +90,8 @@
   min-width: 0;
   container-type: inline-size;
   padding-top: 12px;
+  /* Above the splitter (8): the tabs sit on the top edge, which the splitter covers. */
+  z-index: 9;
 }
 
 .tabs {
