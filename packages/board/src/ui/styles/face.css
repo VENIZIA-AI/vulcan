@@ -82,9 +82,9 @@
 .m-wave {
   transform-origin: 33px 26px;
 }
-/* The faces move only when the viewer allows motion and the board's motion switch is on. */
+/* The faces move only when the viewer allows motion, the board's motion switch is on and the tab is seen. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='off']) {
+  :root:not([data-motion='off'], [data-tab='hidden']) {
     .m-hoe {
       animation: m-swing 1.1s cubic-bezier(0.55, 0, 0.35, 1) infinite;
     }
