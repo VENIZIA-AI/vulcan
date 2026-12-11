@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { StatedLines } from '../../events/fold/stated-lines.ts';
 import { EventLog, EventStore, EventStoreConstants } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -60,11 +61,12 @@ describe('EventStore', () => {
     expect(Object.keys(JSON.parse(line)).slice(0, 3)).toEqual(['id', 'ts', 'project']);
   });
 
-  test('reads oldest first, events of one moment by id, as the central board will order them', () => {
+  test('reads oldest first, events of one moment in the order they were written', () => {
     const root = rootOf();
     const late = eventOf({ summary: 'late', now: NOW + 5 });
-    const second = { ...eventOf({ summary: 'second' }), id: 'idid-aaaa' };
+    // The ids sort the other way round: ids made by two processes in one millisecond have no order.
     const first = { ...eventOf({ summary: 'first' }), id: 'idid-zzzz' };
+    const second = { ...eventOf({ summary: 'second' }), id: 'idid-aaaa' };
 
     withStore({
       root,
@@ -74,8 +76,57 @@ describe('EventStore', () => {
       },
     });
 
-    expect(summaries({ root })).toEqual(['second', 'first', 'late']);
+    expect(summaries({ root })).toEqual(['first', 'second', 'late']);
   });
+
+  test.each([
+    ['inside the window', NOW - 1],
+    ['older than the window', NOW + 1000],
+  ])(
+    'two statements and two work orders of one millisecond, %s: the one written last holds',
+    (_, since) => {
+      const root = rootOf();
+      const stated = (opts: { id: string; state: 'doing' | 'waiting' }) => ({
+        ...eventOf({ summary: opts.state }),
+        id: opts.id,
+        said: { state: opts.state, by: 'a', at: new Date(NOW).toISOString() },
+      });
+      const order = (opts: { id: string; queue: string[] }) => ({
+        ...EventLog.build({ type: 'queue', actor: 'a', source: 'cli', summary: 'order', now: NOW }),
+        id: opts.id,
+        queue: opts.queue,
+      });
+
+      withStore({
+        root,
+        run: (store) => {
+          store.append({
+            project: KEY,
+            events: [
+              stated({ id: 'idid-zzzz', state: 'doing' }),
+              order({ id: 'idid-yyyy', queue: ['VULZ-ACME-2', 'VULZ-ACME-1'] }),
+            ],
+          });
+          store.append({
+            project: KEY,
+            events: [
+              stated({ id: 'idid-aaaa', state: 'waiting' }),
+              order({ id: 'idid-bbbb', queue: ['VULZ-ACME-1', 'VULZ-ACME-2'] }),
+            ],
+          });
+        },
+      });
+
+      const { events } = StatedLines.read({ root, since, key: KEY });
+      const { flows } = StatedLines.shown({ events, since: NOW - 1, owner: 'o', key: KEY });
+
+      expect(flows.map((flow) => flow.state)).toEqual(['waiting']);
+      expect(events.filter((event) => event.type === 'queue').at(-1)?.queue).toEqual([
+        'VULZ-ACME-1',
+        'VULZ-ACME-2',
+      ]);
+    },
+  );
 
   test('since keeps the events at or after that moment, however their time was written', () => {
     const root = rootOf();

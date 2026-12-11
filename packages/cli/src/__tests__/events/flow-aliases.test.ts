@@ -430,7 +430,7 @@ describe('where the alias lines are read from', () => {
 
     const plan = db
       .query<{ detail: string }, []>(
-        "EXPLAIN QUERY PLAN SELECT line FROM event WHERE type = 'flow-alias' ORDER BY ts, id",
+        "EXPLAIN QUERY PLAN SELECT line FROM event WHERE type = 'flow-alias' ORDER BY +ts, seq",
       )
       .all()
       .map((row) => row.detail)

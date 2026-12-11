@@ -60,10 +60,11 @@ export class AliasStore {
 
   /** The alias lines, oldest first, found by the index of their type: one query however long the log is. */
   static lines(opts: { db: Database; project?: string }): IEvent[] {
-    // The type is written into the text: a bound value would not let the partial index be used.
+    // The type is written into the text: a bound value would not let the partial index be used. `+ts` for the same reason: a
+    // plain `ts` makes SQLite walk the whole index of times to avoid a sort.
     return opts.db
       .query<{ line: string }, []>(
-        "SELECT line FROM event WHERE type = 'flow-alias' ORDER BY ts, id",
+        "SELECT line FROM event WHERE type = 'flow-alias' ORDER BY +ts, seq",
       )
       .all()
       .flatMap(({ line }) => EventLog.parse({ line }) ?? [])
