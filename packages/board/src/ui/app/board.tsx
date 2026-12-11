@@ -26,6 +26,7 @@ import { BoardSnapshot } from './snapshot.ts';
 
 const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
 const FONT_CODEC = StorageCodecs.text({ allowed: ['system', 'mono'] });
+const RAIL_CODEC = StorageCodecs.text({ allowed: ['auto', 'on', 'off'] });
 const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
 /** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
@@ -64,6 +65,11 @@ export const Board = () => {
     defaultValue: 'system',
     codec: FONT_CODEC,
   });
+  const rail = useStoredState({
+    key: `${prefix}rail`,
+    defaultValue: 'auto',
+    codec: RAIL_CODEC,
+  });
   const tab = useStoredState<TBoardTab>({
     key: `${prefix}tab`,
     defaultValue: BoardTabs.RUNNING,
@@ -75,6 +81,9 @@ export const Board = () => {
     codec: ORDER_CODEC,
   });
   const systemDark = useMediaQuery({ query: '(prefers-color-scheme: dark)' });
+  const narrow = useMediaQuery({ query: '(max-width: 700px)' });
+  // Auto folds the agents on a narrow screen; a choice of the viewer stays.
+  const folded = rail.value === 'on' || (rail.value === 'auto' && narrow);
   const dark = theme.value === 'dark' || (theme.value === 'system' && systemDark);
   const [agent, setAgent] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -301,6 +310,11 @@ export const Board = () => {
           break;
         }
 
+        case 'a': {
+          rail.setValue(folded ? 'off' : 'on');
+          break;
+        }
+
         case 'f': {
           font.setValue(font.value === 'mono' ? 'system' : 'mono');
           break;
@@ -324,7 +338,7 @@ export const Board = () => {
 
   return (
     <NowContext.Provider value={now}>
-      <div className="board" id="board">
+      <div className={`board${folded ? ' rail' : ''}`} id="board">
         <button
           type="button"
           className="sr skip"
@@ -356,6 +370,8 @@ export const Board = () => {
               split.reset();
             }
 
+            rail.setValue('off');
+
             order.remove();
             say(t('ly.resetDone'));
           }}
@@ -368,6 +384,8 @@ export const Board = () => {
           picked={agent}
           order={order.value}
           onOrder={order.setValue}
+          rail={folded}
+          onRail={() => rail.setValue(folded ? 'off' : 'on')}
           onPick={(name) => {
             setAgent(name);
             say(name === null ? t('ag.everyone') : `${t('ag.only')} ${name}`);
