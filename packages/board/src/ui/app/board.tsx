@@ -3,7 +3,6 @@ import type { IStorageCodec } from '@venizia/ardor';
 import {
   StorageCodecs,
   useCopyToClipboard,
-  useDocumentTitle,
   useHtmlLang,
   useMediaQuery,
   useStoredState,
@@ -21,6 +20,7 @@ import { Header } from '../components/header.tsx';
 import { Keys } from '../components/keys.tsx';
 import { NeedsStrip, Ticker } from '../components/panes.tsx';
 import { WorkPane } from '../components/work.tsx';
+import { useAttention } from './attention.ts';
 import { useLive, useNow, useSplit } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
@@ -63,6 +63,11 @@ export const Board = () => {
     defaultValue: BoardTabs.RUNNING,
     codec: TAB_CODEC,
   });
+  const notify = useStoredState({
+    key: `${prefix}notify`,
+    defaultValue: 'off',
+    codec: MOTION_CODEC,
+  });
   const order = useStoredState({
     key: `${prefix}order`,
     defaultValue: NO_ORDER,
@@ -82,7 +87,6 @@ export const Board = () => {
   const { t } = useUi();
 
   useHtmlLang();
-  useDocumentTitle({ title: null, appTitle: data.title });
   useEffect(() => BoardSnapshot.subscribe(refresh), [refresh]);
 
   useEffect(() => {
@@ -118,6 +122,27 @@ export const Board = () => {
     [views],
   );
   const allNeeds = BoardLists.needsOf({ views, agent: null, search: '' });
+
+  useAttention({
+    needs: allNeeds,
+    title: data.title,
+    notify: notify.value === 'on',
+    label: t('nd.title'),
+  });
+
+  // Turning it on asks the browser once; a refusal leaves it off, so the button never says "on" for nothing.
+  const onNotify = (): void => {
+    if (notify.value === 'on') {
+      notify.setValue('off');
+
+      return;
+    }
+
+    Notification.requestPermission()
+      .then((permission) => notify.setValue(permission === 'granted' ? 'on' : 'off'))
+      .catch(() => notify.setValue('off'));
+  };
+
   const countOf = (one: TBoardTab): number =>
     BoardLists.viewsOf({ views, query: { tab: one, agent, search }, now }).length;
   const counts: Record<TBoardTab, number> = {
@@ -328,6 +353,8 @@ export const Board = () => {
           search={search}
           onSearch={onSearch}
           searchRef={searchRef}
+          notify={notify.value === 'on'}
+          onNotify={typeof Notification === 'undefined' ? undefined : onNotify}
           motion={motion.value === 'on'}
           onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
           dark={dark}
