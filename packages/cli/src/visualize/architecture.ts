@@ -23,9 +23,9 @@ const BOTTOM_PAD = 14;
 /** The least distance between two parallel lines, and so between two lanes, two margin lanes and two ends on one edge. */
 const SPACING = 24;
 const EDGE_INSET = 14;
-const TITLE_SIZE = 14;
-const SUB_SIZE = 12.5;
-const LABEL_SIZE = 12.5;
+const TITLE_SIZE = 13;
+const SUB_SIZE = 13;
+const LABEL_SIZE = 13;
 const TITLE_LINE = 18;
 const SUB_LINE = 15;
 /** How far from its own line a label may sit, and how much closer it must be to it than to any other line. */
