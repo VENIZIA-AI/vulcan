@@ -3,7 +3,7 @@
   padding: 14px 8px 6px;
   display: flex;
   flex-direction: column;
-  max-height: 150px;
+  max-height: 176px;
   container-type: inline-size;
 }
 
@@ -31,7 +31,7 @@
   gap: 8px;
   align-items: center;
   padding: 0 4px;
-  min-height: 24px;
+  min-height: 30px;
   border-radius: 2px;
 }
 
@@ -152,8 +152,8 @@
   color: var(--muted);
   font-weight: 400;
   text-align: left;
-  height: 22px;
-  padding: 0 5px;
+  height: 30px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
   overflow: hidden;
@@ -165,29 +165,34 @@
 }
 
 .t-work th:nth-child(2) {
-  width: calc(16ch + 10px);
+  width: calc(16.5ch + 16px);
 }
 
 .t-work th:nth-child(4) {
-  width: 106px;
+  width: 108px;
 }
 
 .t-work th:nth-child(5) {
-  width: 160px;
+  width: 116px;
 }
 
-.t-work th:nth-child(6),
+.t-work th:nth-child(6) {
+  width: calc(6.5ch + 16px);
+}
+
+/* The longest age: "! 59 phút". */
 .t-work th:nth-child(7) {
-  width: calc(5ch + 10px);
+  width: calc(10ch + 16px);
 }
 
+/* The longest: "#1468 chưa có CI". */
 .t-work th:nth-child(8) {
-  width: 122px;
+  width: calc(17.5ch + 8px);
 }
 
 .row td {
-  height: 24px;
-  padding: 0 5px;
+  height: 35px;
+  padding: 0 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -210,6 +215,7 @@
 .row .mk {
   color: var(--accent-text);
   text-align: center;
+  padding: 0 2px;
 }
 
 .row .cd {
@@ -410,7 +416,7 @@
   padding: 12px 6px 4px;
   display: flex;
   flex-direction: column;
-  height: 104px;
+  height: 140px;
 }
 
 .tl {
@@ -427,11 +433,11 @@
 
 .tl button {
   display: grid;
-  grid-template-columns: 92px 72px minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 92px 80px minmax(0, 1fr);
+  gap: 10px;
   align-items: baseline;
   text-align: left;
-  padding: 0 4px;
+  padding: 3px 4px;
   border-radius: 2px;
   width: 100%;
 }

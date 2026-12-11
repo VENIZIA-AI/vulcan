@@ -15,8 +15,8 @@ export class BoardTime {
       : date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
 
-  /** How long before `now`: `just now`, minutes, hours and minutes, or days. */
-  static ago(opts: { iso: string; now: number; translate: TTranslate }): string {
+  /** How long before `now`: `just now`, minutes, hours and minutes, or days; `short` leaves the minutes off the hours. */
+  static ago(opts: { iso: string; now: number; translate: TTranslate; short?: boolean }): string {
     const { translate } = opts;
     const minutes = Math.max(0, Math.round((opts.now - new Date(opts.iso).getTime()) / MINUTE_MS));
 
@@ -31,7 +31,9 @@ export class BoardTime {
     const hours = Math.floor(minutes / 60);
 
     if (hours < 24) {
-      return `${hours}${translate(' giờ')}${minutes % 60 ? ` ${minutes % 60}${translate(' phút')}` : ''}`;
+      const rest = opts.short || minutes % 60 === 0 ? '' : ` ${minutes % 60}${translate(' phút')}`;
+
+      return `${hours}${translate(' giờ')}${rest}`;
     }
 
     return `${Math.floor(hours / 24)}${translate(' ngày')}`;

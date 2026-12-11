@@ -117,7 +117,7 @@
 
 .kv {
   display: grid;
-  grid-template-columns: 12ch minmax(0, 1fr);
+  grid-template-columns: 15ch minmax(0, 1fr);
   gap: 0 8px;
 }
 

@@ -14,25 +14,26 @@ body {
   background: var(--ground);
   color: var(--ink);
   font:
-    13px/1.5 'JetBrains Mono',
-    'Noto Sans Mono',
-    'Liberation Mono',
-    'DejaVu Sans Mono',
-    ui-monospace,
-    monospace;
+    14px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
   scrollbar-width: thin;
   scrollbar-color: var(--stroke-strong) transparent;
 }
 
 .board {
-  --sbw-default: 324px;
+  --sbw-default: 288px;
   --dw-default: 500px;
 
   height: 100vh;
   overflow: hidden;
   display: grid;
   grid-template-columns: var(--sbw, var(--sbw-default)) 6px minmax(0, 1fr);
-  grid-template-rows: 34px minmax(0, 1fr);
+  grid-template-rows: 38px minmax(0, 1fr);
 }
 
 button,
@@ -229,6 +230,7 @@ button:disabled {
 .agents {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
@@ -273,7 +275,7 @@ button:disabled {
   gap: 0 8px;
   align-items: center;
   text-align: left;
-  padding: 5px 6px;
+  padding: 8px 6px;
   border-radius: 2px;
   min-width: 0;
 }
@@ -352,6 +354,7 @@ button:disabled {
 
 .pick .x2 {
   grid-row: 4;
+  white-space: normal;
 }
 
 /* The splitters: a thin band that lights when it has focus or is dragged. */
@@ -462,7 +465,7 @@ button:disabled {
   position: fixed;
   z-index: 40;
   right: 16px;
-  top: 40px;
+  top: 44px;
   background: var(--bg);
   border: 1px solid var(--stroke-strong);
   border-radius: 4px;
@@ -520,6 +523,7 @@ button:disabled {
 
 @media (max-width: 1320px) {
   .board {
+    --sbw-default: 264px;
     --dw-default: 400px;
   }
 

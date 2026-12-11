@@ -1,6 +1,4 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { IBoardData } from '../../../cli/src/board/common/index.ts';
 import { BrowserPage } from '../../../cli/src/__tests__/visualize/browser.helper.ts';
 import { BoardTestPage } from './board-page.helper.ts';
@@ -104,15 +102,4 @@ describe.skipIf(!hasBrowser)('long titles in the work list', () => {
     },
     30_000,
   );
-});
-
-// DejaVu Sans Mono draws the second mark of a letter such as ố or ế beside it, into the next cell.
-test('DejaVu Sans Mono is tried only after the fonts that stack Vietnamese marks', () => {
-  const css = readFileSync(join(import.meta.dir, '../ui/styles/base.css'), 'utf8');
-  const at = (font: string): number => css.indexOf(`'${font}'`);
-
-  for (const font of ['JetBrains Mono', 'Noto Sans Mono', 'Liberation Mono']) {
-    expect(at(font)).toBeGreaterThan(-1);
-    expect(at(font)).toBeLessThan(at('DejaVu Sans Mono'));
-  }
 });
