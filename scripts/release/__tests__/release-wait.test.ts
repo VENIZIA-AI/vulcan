@@ -142,3 +142,50 @@ describe('ReleaseWait.headStatusOf asks a real server', () => {
     expect(await ReleaseWait.headStatusOf({ url })).toBe(0);
   });
 });
+
+// npm shows a version before an install can get it: a resolver reads the short packument, which lags behind, and then the tarball.
+describe('ReleaseWait.tarballUrlOf reads what an installer reads', () => {
+  const answer = (opts: { versions: string[]; status?: number }) => {
+    const asked: { url: string; accept: string | null }[] = [];
+    const request = async (url: string, init: { headers: Record<string, string> }) => {
+      asked.push({ url, accept: init.headers['accept'] ?? null });
+
+      return new Response(
+        JSON.stringify({
+          versions: Object.fromEntries(
+            opts.versions.map((version) => [version, { dist: { tarball: `u/${version}` } }]),
+          ),
+        }),
+        { status: opts.status ?? 200 },
+      );
+    };
+
+    return { asked, request };
+  };
+
+  test('the tarball of a version the short packument lists', async () => {
+    const { asked, request } = answer({ versions: ['1.0.0'] });
+    const url = await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request });
+
+    expect(url).toBe('u/1.0.0');
+    expect(asked).toEqual([
+      { url: 'https://registry.npmjs.org/@v/okf', accept: 'application/vnd.npm.install-v1+json' },
+    ]);
+  });
+
+  test('nothing while the short packument does not list the version yet', async () => {
+    const { request } = answer({ versions: ['0.9.0'] });
+
+    expect(
+      await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request }),
+    ).toBeUndefined();
+  });
+
+  test('nothing when the registry does not answer 200', async () => {
+    const { request } = answer({ versions: ['1.0.0'], status: 503 });
+
+    expect(
+      await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request }),
+    ).toBeUndefined();
+  });
+});

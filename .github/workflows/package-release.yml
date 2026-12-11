@@ -63,7 +63,7 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   BUMP: ${{ inputs.bump }}
-  PUBLISH_ORDER: 'okf atlas cli board'
+  PUBLISH_ORDER: 'okf atlas board cli'
   # The tarballs bun packs and the validation checks, and the publish then publishes: one folder inside the workspace.
   # Absolute, because npm reads `.agents/x/y.tgz` as a package spec and `/abs/y.tgz` as a file.
   TARBALLS: ${{ github.workspace }}/.agents/tmp/release-tarballs
@@ -418,7 +418,8 @@ jobs:
       # -------------------------------------------------------------------------
       # The publish cannot be undone, so it runs first among the mutations: a rejected publish leaves
       # git untouched. A version already on npm is skipped, so a run that failed halfway is retried by
-      # dispatching again with bump `none`.
+      # dispatching again with bump `none`. npm lists a version minutes before its tarball is served, so a package
+      # goes out only once every one it pins can be installed: okf first, @venizia/vulcan (cli) last.
       - name: Publish to NPM
         run: |
           echo "IS_PUBLISHED=true" >> "$GITHUB_ENV"
@@ -426,8 +427,16 @@ jobs:
           # What is published is what was validated: the same files, byte for byte.
           (cd "$TARBALLS" && sha256sum --check --quiet SHA256SUMS)
 
+          PUBLISHED=""
+
           for directory in $PUBLISH_ORDER; do
             NAME=$(jq -r .name "packages/$directory/package.json")
+
+            case "$directory" in
+              atlas | cli) bun scripts/release/release-wait.ts --version "$NEW_VERSION" $PUBLISHED ;;
+            esac
+
+            PUBLISHED="$PUBLISHED $NAME"
 
             if npm view "$NAME@$NEW_VERSION" version > /dev/null 2>&1; then
               echo "publish: $NAME@$NEW_VERSION is already on npm - skipped"
@@ -607,6 +616,17 @@ jobs:
           ref: ${{ env.TAG_NAME }}
         env:
           ATLAS_INDEX_KEY: ${{ secrets.ATLAS_INDEX_KEY }}
+
+      # -------------------------------------------------------------------------
+      # INSTALLABLE
+      # -------------------------------------------------------------------------
+      # The last package published may still be on its way. It runs after git has the release, so a slow registry
+      # fails the run without leaving the version unrecorded.
+      - name: Check every package can be installed
+        run: |
+          NAMES=$(for directory in $PUBLISH_ORDER; do jq -r .name "packages/$directory/package.json"; done)
+          bun scripts/release/release-wait.ts --version "$NEW_VERSION" $NAMES
+          echo "release: all 4 installable at $NEW_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # -------------------------------------------------------------------------
       # FAILURE REPORTS

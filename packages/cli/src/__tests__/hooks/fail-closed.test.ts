@@ -303,6 +303,8 @@ describe('a guard process whose modules cannot load answers by the failure rule,
 
     expect(shell).toMatchObject({ code: 0 });
     expect(shell.stdout).toContain(DENY);
+    // A half-finished install ends here: the answer names the way out.
+    expect(shell.stdout).toContain('run bun install to repair the install');
     expect(write.code).toBe(0);
     expect(write.stdout).toContain(ASK);
     expect(repair).toMatchObject({ code: 0, stdout: '' });

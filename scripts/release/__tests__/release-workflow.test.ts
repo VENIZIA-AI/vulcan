@@ -1,5 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
@@ -791,5 +799,91 @@ describe('package-release.yml: the job graph', () => {
     expect(step.env?.PLAN_NPM_TAG).toBe('${{ needs.plan.outputs.npm_tag }}');
     expect(step.run).toContain('NPM_TAG="$PLAN_NPM_TAG"');
     expect(step.run).toContain('[ "$NEW_VERSION" != "$PLAN_VERSION" ]');
+  });
+});
+
+// npm lists a version minutes before its tarball is served. @venizia/vulcan pins its siblings, so it goes out only
+// once each of them can be installed: from the moment it is listed, an install of it gets everything.
+describe('package-release.yml: the publish waits for what a package pins', () => {
+  /** The publish step with an npm that has nothing yet and a bun that only writes down what it was asked to wait for. */
+  const publish = (opts: { isServed: boolean }) => {
+    const root = mkdtempSync(join(tmpdir(), 'release-publish-'));
+    const calls = join(root, 'calls');
+
+    roots.push(root);
+
+    for (const directory of ['okf', 'atlas', 'cli', 'board']) {
+      writeFile({
+        path: join(root, 'packages', directory, 'package.json'),
+        text: `{ "name": "@v/${directory}" }\n`,
+      });
+      writeFile({ path: join(root, 'tarballs', `${directory}.tgz`), text: directory });
+    }
+
+    writeFile({
+      path: join(root, 'bin', 'npm'),
+      text: `#!/bin/sh\n[ "$1" = view ] && exit 1\necho "publish $(basename "$2" .tgz) $6" >> "${calls}"\n`,
+    });
+    writeFile({
+      path: join(root, 'bin', 'bun'),
+      text: `#!/bin/sh\necho "wait $3 $4 $5 $6" >> "${calls}"\nexit ${opts.isServed ? 0 : 1}\n`,
+    });
+    writeFile({ path: join(root, 'bin', 'sha256sum'), text: '#!/bin/sh\nexit 0\n' });
+
+    for (const name of ['npm', 'bun', 'sha256sum']) {
+      chmodSync(join(root, 'bin', name), 0o755);
+    }
+
+    const workflow: { env: { PUBLISH_ORDER: string } } = JSON.parse(
+      JSON.stringify(Bun.YAML.parse(readFileSync(WORKFLOW, 'utf8'))),
+    );
+    const result = runSteps({
+      names: ['Publish to NPM'],
+      cwd: root,
+      env: {
+        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        PUBLISH_ORDER: workflow.env.PUBLISH_ORDER,
+        TARBALLS: join(root, 'tarballs'),
+        NEW_VERSION: '1.0.0',
+        NPM_TAG: 'next',
+      },
+    });
+    const lines = existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [];
+
+    return { ...result, lines: lines.map((line) => line.trim()) };
+  };
+
+  test('okf, a wait for it, atlas and board, a wait for all three, then the cli', () => {
+    const result = publish({ isServed: true });
+
+    expect(result.code, result.output).toBe(0);
+    expect(result.lines).toEqual([
+      'publish okf next',
+      'wait 1.0.0 @v/okf',
+      'publish atlas next',
+      'publish board next',
+      'wait 1.0.0 @v/okf @v/atlas @v/board',
+      'publish cli next',
+    ]);
+  });
+
+  test('a package that is never served stops the publish before anything that pins it', () => {
+    const result = publish({ isServed: false });
+
+    expect(result.code).not.toBe(0);
+    expect(result.lines).toEqual(['publish okf next', 'wait 1.0.0 @v/okf']);
+  });
+
+  test('the run says all four can be installed only after a last check of all four', () => {
+    const step = findStep({ name: 'Check every package can be installed' });
+    const names = readSteps().map((entry) => entry.name);
+
+    expect(step.run?.indexOf('release-wait.ts')).toBeGreaterThan(-1);
+    expect(step.run?.indexOf('all 4 installable')).toBeGreaterThan(
+      step.run?.indexOf('release-wait.ts') ?? Infinity,
+    );
+    expect(names.indexOf('Check every package can be installed')).toBeGreaterThan(
+      names.indexOf('Create tag'),
+    );
   });
 });
