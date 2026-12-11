@@ -16,6 +16,7 @@ import {
 import type { IEvent } from '../../events/index.ts';
 import { SessionMark } from '../../events/session-mark.ts';
 import { EventConstants } from '../../events/common/index.ts';
+import { git as inRepo, initRepo } from '../helpers/git-repo.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
@@ -451,6 +452,37 @@ describe('the Bash line of the event hook', () => {
     expect([opened?.type, opened?.summary]).toEqual(['pr', 'pull request opened']);
     expect([merged?.type, merged?.summary]).toEqual(['pr', 'pull request merge']);
     expect(JSON.stringify([commit, opened, merged])).not.toContain('secret');
+  });
+
+  test('a commit made through the hook says its subject: the first line, never the body', () => {
+    const root = project();
+
+    initRepo({ cwd: root });
+    flowLine({ root, at: Date.now() });
+    inRepo({
+      cwd: root,
+      args: ['commit', '--quiet', '--allow-empty', '-m', 'fix the parser', '-m', 'a secret body'],
+    });
+
+    const commit = bash({ root, activity: 'commit' });
+
+    expect(commit?.summary).toBe('fix the parser');
+    expect(JSON.stringify(commit)).not.toContain('secret');
+    expect(commit?.ref).toBe(inRepo({ cwd: root, args: ['rev-parse', 'HEAD'] }));
+  });
+
+  test('a commit that git has packed has no readable subject without git: the line keeps the fixed label and its sha', () => {
+    const root = project();
+
+    initRepo({ cwd: root });
+    flowLine({ root, at: Date.now() });
+    inRepo({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', 'packed away'] });
+    inRepo({ cwd: root, args: ['gc', '--quiet'] });
+
+    const commit = bash({ root, activity: 'commit' });
+
+    expect(commit?.summary).toBe('commit');
+    expect(commit?.ref).toBe(inRepo({ cwd: root, args: ['rev-parse', 'HEAD'] }));
   });
 
   test('a failed or interrupted call, and a flow that is over, write nothing', () => {

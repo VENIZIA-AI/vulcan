@@ -385,6 +385,8 @@ export class EventConstants {
     'the events folder is gone: the event log is the database .agents/local/vulz.db of the project';
 
   static readonly SUMMARY_MAX = 200;
+  /** Ends a text that was cut at its maximum. */
+  static readonly ELLIPSIS = '…';
   /** A flow's context is a few sentences, not a summary line. */
   static readonly CONTEXT_MAX = 600;
   /** What a sent message is called when its sender gave no label: the text of a message is never used. */

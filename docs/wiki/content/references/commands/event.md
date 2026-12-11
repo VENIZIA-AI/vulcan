@@ -191,7 +191,7 @@ The git `post-commit` hook runs it; you do not. `vulcan project sync` writes `.g
 
 The hook itself decides which commits count, before it starts anything: only a commit whose reflog line is `commit:`, `commit (initial):` or `commit (merge):`. An amend, and what a rebase, a cherry-pick or a clean merge make on their own, have another line or run no `post-commit` hook, so they log nothing. (A conflicted merge, a conflicted revert, or a stopped rebase finished with a plain `git commit` is a commit and is logged.) It then reads the sha and the branch, starts the command in the background with every stream closed, and exits `0` at once, so a commit never waits for it and never fails by it. Because the hook passes the sha and the branch it saw, a later commit or a branch switch cannot take their place. With no `bun`, or no installed `@venizia/vulcan` from the project up to the repository, the hook does nothing and prints nothing.
 
-The command logs a `commit` line (the fixed text `commit`, never the message) with that sha, on the flow the branch names, else the one flow whose stated state is `doing`. The writer is `VULCAN_ACTOR` when it is set in your shell, else `unknown`. It logs nothing when:
+The command logs a `commit` line (the first line of the commit message, at most 200 characters, never the body or the trailers) with that sha, on the flow the branch names, else the one flow whose stated state is `doing`. The writer is `VULCAN_ACTOR` when it is set in your shell, else `unknown`. It logs nothing when:
 
 - the top level of the repository that committed (`--repo`) is not the top level of the repository the project's own folder is in, such as a commit in a nested repository (a project in a subfolder of a monorepo still logs: both top levels are the monorepo's);
 - the commit was made in a Claude Code session (`CLAUDECODE` is set): the Claude Code hook logs it;
@@ -209,7 +209,7 @@ It prints nothing and exits `0` whatever happens. A project with `core.hooksPath
 | `SessionStart` | `session-start` | the `source` and the `model`; the model is also stored in `model` | `source`, `model` |
 | `SubagentStart` | `subagent-start` | the `agent_type` and the `agent_id` | `agent_type`, `agent_id` |
 | `SubagentStop` | `subagent-stop`, and a `usage` line for its tokens | the `agent_type` and the `agent_id` | `agent_type`, `agent_id`, `agent_transcript_path` (the tokens, see [Token usage](#token-usage)) |
-| `PostToolUse` of `Bash`, when a successful command commits, or opens or merges a pull request | `commit`, or `pr` | the fixed text `commit`, `pull request opened` or `pull request merge`: never the command or its message | `tool_input.command`, read only to tell which of the three it is (details below) |
+| `PostToolUse` of `Bash`, when a successful command commits, or opens or merges a pull request | `commit`, or `pr` | the first line of the commit message (the fixed text `commit` when git cannot say), or `pull request opened` or `pull request merge`: never the command, a commit body or a trailer | `tool_input.command`, read only to tell which of the three it is (details below); for a commit, the loose commit object gives the first line of its message |
 | `PostToolUse` of `SendMessage` | `msg-sent` | the sender's own `summary` label, else the fixed text `message sent`. The text of the message is never used | `tool_input.to`, `tool_input.summary`; first line of `tool_input.message` for `Flow: F-n` or `VULZ-<key>-<n>` |
 
 The `Bash` row in full. It logs only when the command succeeded and does one of these:
@@ -220,7 +220,7 @@ The `Bash` row in full. It logs only when the command succeeded and does one of 
 
 More on this row:
 
-- `tool_input.command` is read only to tell which of the three it is (the guards' shell parser).
+- `tool_input.command` is read only to tell which of the three it is (the guards' shell parser). For a commit, the first line of its message is then read from the repository's loose commit object, without starting git; a commit git has already packed keeps the fixed text `commit`.
 - The flow is the branch's, else the one [this session](#whose-flow) last opened.
 - Nothing is written on a flow that is over.
 - A failed or interrupted call writes nothing.

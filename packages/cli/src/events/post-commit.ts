@@ -77,7 +77,7 @@ export class PostCommitEvent {
 
     const event = EventLog.build({
       type: EventTypes.COMMIT,
-      summary: EventConstants.COMMIT_LABEL,
+      summary: EventFlow.subjectOf({ cwd: opts.top, sha }) ?? EventConstants.COMMIT_LABEL,
       actor: EventActor.resolve({ sessionId: '', env: opts.env }),
       source: EventSources.GIT_HOOK,
       flowId,

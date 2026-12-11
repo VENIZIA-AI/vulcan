@@ -136,7 +136,7 @@ export class GitActivity {
   /**
    * Which of the three the command line is, by the guards' own shell parser and call readers (`gitCall`, `ghCall`), so
    * `git -C dir commit`, `gh -R x pr create` and a line chained with `&&` read the same way as for the git guard, and
-   * whether it works elsewhere or amends. It returns a class and never the command: the event hook logs a fixed label.
+   * whether it works elsewhere or amends. It returns a class and never the command: the event hook logs a fixed label, and for a commit the first line of its message.
    */
   static describe(opts: { command: string }): IGitActivityDetail | undefined {
     const parsed = ShellParser.parseChecked({ command: opts.command });
