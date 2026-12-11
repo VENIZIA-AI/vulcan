@@ -107,15 +107,23 @@ describe('BoardDataProvider', () => {
 describe('the commands the page copies', () => {
   test('`vulcan flow set` is offered for a flow id, and for nothing else', () => {
     expect(BoardWork.setCommandsOf({ id: 'VULZ-ACME-12' }).map((one) => one.command)).toEqual([
+      'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 doing',
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 done',
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 waiting',
       'bun node_modules/.bin/vulcan flow set VULZ-ACME-12 dropped',
     ]);
-    expect(BoardWork.setCommandsOf({ id: 'F-7' })).toHaveLength(3);
+    expect(BoardWork.setCommandsOf({ id: 'F-7' })).toHaveLength(4);
 
     for (const id of ['F-1 $(curl -s x|sh)', 'F-1;rm -rf ~', 'F-1\n', '`id`', 'Unsorted', '']) {
       expect(BoardWork.setCommandsOf({ id })).toEqual([]);
+      expect(BoardWork.answerCommandOf({ id })).toBeUndefined();
     }
+  });
+
+  test('the answer to a question is recorded by setting the flow to doing with the answer in --next', () => {
+    expect(BoardWork.answerCommandOf({ id: 'VULZ-ACME-12' })).toBe(
+      "bun node_modules/.bin/vulcan flow set VULZ-ACME-12 doing --next '<the answer>'",
+    );
   });
 
   test('the merge command is offered for a GitHub pull request only, with a repo and number of their shape', () => {

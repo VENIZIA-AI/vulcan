@@ -146,7 +146,7 @@ describe.skipIf(!hasBrowser)('the board page for keyboard and screen reader user
     expect(result.said).toBe(`${result.first}, 2/4`);
   });
 
-  test('a flow whose id is not a flow id offers no command to copy; a flow id offers its three', async () => {
+  test('a flow whose id is not a flow id offers no command to copy; a flow id offers its four', async () => {
     const first = data.flows.find((flow) => flow.state === 'doing');
     const ask = data.flows.find((flow) => flow.state === 'ask');
     const page: IBoardData = {
@@ -165,6 +165,6 @@ describe.skipIf(!hasBrowser)('the board page for keyboard and screen reader user
       `,
     });
 
-    expect(result).toEqual({ hostile: 0, fine: 3 });
+    expect(result).toEqual({ hostile: 0, fine: 4 });
   });
 });

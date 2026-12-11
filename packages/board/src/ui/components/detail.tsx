@@ -49,6 +49,7 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
     .filter((event) => !event.plumbing)
     .sort((left, right) => right.ts.localeCompare(left.ts));
   const commands = BoardWork.setCommandsOf({ id: flow.id });
+  const answer = BoardWork.answerCommandOf({ id: flow.id });
   const who = [doc?.harness, doc?.model, data.roles?.[view.holder]].filter(Boolean).join(' · ');
 
   return (
@@ -129,6 +130,17 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
       {card.waiting ? (
         <Block title={t('it.waiting')} className="d-waiting">
           <p>{card.waiting}</p>
+          {answer === undefined ? null : (
+            <button
+              type="button"
+              className="mini"
+              title={answer}
+              aria-label={`${t('dt.copy')}: ${answer}`}
+              onClick={() => props.onCopy(answer)}
+            >
+              {t('nd.copyAnswer')}
+            </button>
+          )}
         </Block>
       ) : null}
       <Block title={t('dt.delivery')}>

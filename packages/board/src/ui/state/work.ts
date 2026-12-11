@@ -11,7 +11,7 @@ type TTokenCounts = Omit<IFlowTokenRow, 'name'>;
 /** States where a quiet flow is expected: it waits on the owner, or is not started. */
 const NEVER_STALE: string[] = [BoardStates.ASK, BoardStates.TODO];
 const STALE_MS = BoardUiConstants.STALE_HOURS * FlowFoldConstants.HOUR_MS;
-const SET_STATES = [BoardStates.DONE, BoardStates.WAITING, BoardStates.DROPPED];
+const SET_STATES = [BoardStates.DOING, BoardStates.DONE, BoardStates.WAITING, BoardStates.DROPPED];
 
 /** The facts of a work item the table and the detail draw. */
 export class BoardWork {
@@ -26,6 +26,13 @@ export class BoardWork {
           command: `bun node_modules/.bin/vulcan flow set ${opts.id} ${state}`,
         }))
       : [];
+  }
+
+  /** The line that records the owner's answer to a question of a flow: the flow goes on, the answer in `--next`. */
+  static answerCommandOf(opts: { id: string }): string | undefined {
+    return BoardConstants.FLOW_ID.test(opts.id)
+      ? `bun node_modules/.bin/vulcan flow set ${opts.id} ${BoardStates.DOING} --next '<the answer>'`
+      : undefined;
   }
 
   /** The newest line of the flow that is not plumbing, its own `flow` lines (a step ticked) included. */
