@@ -222,7 +222,6 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     );
   });
 
-||||||| d0248c16
   test('j and k start from the focused row, k with nothing open starts at the last row, and Esc returns to the row that is open', async () => {
     const result = await run<{
       total: number;
