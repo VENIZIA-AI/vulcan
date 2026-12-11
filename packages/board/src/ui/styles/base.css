@@ -438,6 +438,7 @@ button:disabled {
 
 .pick .now {
   grid-row: 2;
+  color: var(--ink);
 }
 
 .pick .x1 {
@@ -671,6 +672,27 @@ button:disabled {
 
   .srch {
     width: 170px;
+  }
+}
+
+/* A phone: the agents are a strip above the work, so the work list has the width. */
+@media (max-width: 700px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 26vh minmax(0, 1fr);
+  }
+
+  .board > .sep.v {
+    display: none;
+  }
+
+  .side {
+    overflow: auto;
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    padding: 6px 12px;
   }
 }
 

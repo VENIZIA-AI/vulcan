@@ -519,6 +519,56 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     }
   }
 
+  for (const width of [390, 800]) {
+    for (const dark of [false, true]) {
+      test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: the open panel fills the screen under the header, and nothing behind it shows through`, async () => {
+        const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+
+        if (flow === undefined) {
+          throw new Error('the sample day has no running flow with events');
+        }
+
+        const result = await run<{
+          left: number;
+          right: number;
+          bottom: number;
+          wide: number;
+          tall: number;
+          background: string;
+          behind: number;
+          closed: boolean;
+        }>({
+          width,
+          dark,
+          body: `
+            document.querySelector('tr.row[data-id="${flow.id}"] .rowbtn').click();
+            await settle();
+            const panel = document.getElementById('detail');
+            const box = panel.getBoundingClientRect();
+            let behind = 0;
+            for (let x = 2; x < innerWidth; x += 20) {
+              for (let y = box.top + 2; y < innerHeight; y += 20) {
+                if (!panel.contains(document.elementFromPoint(x, y))) behind += 1;
+              }
+            }
+            const out = { left: box.left, right: box.right, bottom: box.bottom, wide: innerWidth, tall: innerHeight, background: getComputedStyle(panel).backgroundColor, behind };
+            panel.querySelector('.c-x').click();
+            await settle();
+            out.closed = panel.hidden && getComputedStyle(panel).display === 'none';
+            return JSON.stringify(out);
+          `,
+        });
+
+        expect(result.left).toBe(0);
+        expect(result.right).toBe(result.wide);
+        expect(result.bottom).toBe(result.tall);
+        expect(result.background).not.toBe('rgba(0, 0, 0, 0)');
+        expect(result.behind).toBe(0);
+        expect(result.closed).toBe(true);
+      });
+    }
+  }
+
   test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long title or current step leaves the columns fixed', async () => {
     const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
     const running = WORK.filter((flow) => TAB_STATES['running']?.includes(flow.state));

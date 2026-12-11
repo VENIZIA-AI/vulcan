@@ -10,12 +10,16 @@ afterAll(() => BrowserPage.close());
 
 const DATA_TAG = '<script type="application/json"';
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
+/** Steps all done: the bar and the fraction of a flow of six, and of ten, must fit their column. */
+const manySteps = (opts: { total: number }) =>
+  Array.from({ length: opts.total }, (_, index) => ({ text: `step ${index}`, done: true }));
 /** The sample day, its first flow with the longest code the table is made for, its pull request in a named repository. */
 const longest: IBoardData = {
   ...data,
   flows: data.flows.map((flow) => ({
     ...flow,
-    ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234' } : {}),
+    ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234', steps: manySteps({ total: 6 }) } : {}),
+    ...(flow.id === 'F-2' ? { steps: manySteps({ total: 10 }) } : {}),
     events: flow.events.map((event) =>
       event.action === 'pr' ? { ...event, ref: { repo: 'acme/app', pr: 662 } } : event,
     ),
