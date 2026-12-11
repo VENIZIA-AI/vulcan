@@ -376,6 +376,62 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result.shortest).toBeGreaterThan(30);
   });
 
+  for (const dark of [false, true]) {
+    test(`the work tabs, ${dark ? 'dark' : 'light'}: a mouse reaches each one, and the splitter above them still takes a drag beside them`, async () => {
+      const result = await run<{ hit: string[]; splitter: boolean }>({
+        width: 1512,
+        dark,
+        body: `
+          const tabs = [...document.querySelectorAll('#work [role="tab"]')];
+          const hit = tabs.map((tab) => {
+            const box = tab.getBoundingClientRect();
+            return [box.top + 1, box.top + box.height / 2, box.bottom - 1]
+              .every((y) => tab.contains(document.elementFromPoint(box.left + box.width / 2, y))) ? tab.id : 'covered';
+          });
+          const bar = document.querySelector('#work').previousElementSibling;
+          const box = bar.getBoundingClientRect();
+          const splitter = document.elementFromPoint(box.right - 20, box.top + box.height / 2) === bar;
+          return JSON.stringify({ hit, splitter });
+        `,
+      });
+
+      expect(result.hit).toEqual(['tab-running', 'tab-paused', 'tab-todo', 'tab-done']);
+      expect(result.splitter).toBe(true);
+    });
+  }
+
+  test('a search with nothing in the open tab moves to the first tab that has a match; otherwise the tab stays', async () => {
+    const done = idsOf('done')[0] ?? '';
+    const running = idsOf('running')[0] ?? '';
+    const result = await run<Record<string, { tab: string | undefined; ids: string[] }>>({
+      body: `
+        const input = document.querySelector('.srch');
+        const at = () => ({ tab: document.querySelector('#work [role="tab"][aria-selected="true"]').dataset.tab, ids: ids() });
+        const out = {};
+        document.getElementById('tab-todo').click();
+        await settle();
+        await type(input, '${done}');
+        out.elsewhere = at();
+        document.getElementById('tab-todo').click();
+        await settle();
+        out.picked = at();
+        await type(input, '');
+        document.getElementById('tab-running').click();
+        await settle();
+        await type(input, '${running}');
+        out.here = at();
+        await type(input, 'nothing-has-these-words');
+        out.nowhere = at();
+        return JSON.stringify(out);
+      `,
+    });
+
+    expect(result['elsewhere']).toEqual({ tab: 'done', ids: [done] });
+    expect(result['picked']).toEqual({ tab: 'todo', ids: [] });
+    expect(result['here']).toEqual({ tab: 'running', ids: [running] });
+    expect(result['nowhere']).toEqual({ tab: 'running', ids: [] });
+  });
+
   for (const width of [1440, 390]) {
     for (const dark of [false, true]) {
       test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: in all events the time, the actor, the type and the summary never sit on each other`, async () => {

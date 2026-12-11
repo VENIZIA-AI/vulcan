@@ -127,6 +127,20 @@ export const Board = () => {
     done: countOf(BoardTabs.DONE),
   };
   const shown = views.find((view) => view.flow.id === open);
+
+  // A search whose matches are all in other tabs opens the first of them; a tab picked afterwards stays.
+  const onSearch = (value: string): void => {
+    setSearch(value);
+
+    const hasMatch = (one: TBoardTab): boolean =>
+      BoardLists.viewsOf({ views, query: { tab: one, agent, search: value }, now }).length > 0;
+    const other = BoardTabs.values().find(hasMatch);
+
+    if (value.trim() !== '' && !hasMatch(tab.value) && other !== undefined) {
+      tab.setValue(other);
+    }
+  };
+
   const work = BoardTabs.values().reduce((sum, one) => sum + counts[one], 0);
   const running = BoardLists.viewsOf({
     views,
@@ -312,7 +326,7 @@ export const Board = () => {
           summary={summary}
           live={data.live === undefined ? undefined : live}
           search={search}
-          onSearch={setSearch}
+          onSearch={onSearch}
           searchRef={searchRef}
           motion={motion.value === 'on'}
           onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
