@@ -267,4 +267,8 @@ if (watched.exitCode === 0 && isComplete) {
   }
 }
 
+if (watched.exitCode === 0 && isComplete) {
+  console.log(`release: all ${names.length} installable at ${releasedVersion}`);
+}
+
 process.exit(watched.exitCode === 0 && isComplete ? 0 : 1);

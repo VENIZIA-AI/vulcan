@@ -4,6 +4,8 @@
  * reported done only when every tarball of the train answers 200.
  */
 
+import { ReleaseConstants } from './release-args.ts';
+
 interface ITarballTarget {
   name: string;
   version: string;
@@ -104,4 +106,37 @@ export class ReleaseWait {
 
     return { ready: ready.sort((a, b) => order(a) - order(b)), missing: pending };
   }
+}
+
+/** `--version <version> <package name>...`: waits until an installer can get each one; exit 1 when one never is. */
+const main = async (): Promise<void> => {
+  const [flag, version, ...names] = process.argv.slice(2);
+
+  if (flag !== '--version' || version === undefined || names.length === 0) {
+    console.error('release-wait: --version <version> <package name>...');
+    process.exit(2);
+  }
+
+  const { missing } = await ReleaseWait.waitForTarballs({
+    targets: names.map((name) => ({ name, version })),
+    urlOf: (target) => ReleaseWait.tarballUrlOf(target),
+    statusOf: (url) => ReleaseWait.headStatusOf({ url }),
+    now: Date.now,
+    sleep: Bun.sleep,
+    timeoutMs: ReleaseConstants.TARBALL_WAIT_MS,
+    intervalMs: ReleaseConstants.TARBALL_POLL_MS,
+  });
+
+  if (missing.length > 0) {
+    console.error(
+      `release-wait: still not installable after ${ReleaseConstants.TARBALL_WAIT_MS / 60_000} minutes: ${missing.map((target) => `${target.name}@${version}`).join(', ')}`,
+    );
+    process.exit(1);
+  }
+
+  console.log(`release-wait: installable at ${version}: ${names.join(', ')}`);
+};
+
+if (import.meta.main) {
+  await main();
 }
