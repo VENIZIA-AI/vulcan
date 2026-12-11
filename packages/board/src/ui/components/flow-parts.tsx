@@ -57,6 +57,9 @@ export const Checklist = (props: { items: TFlowItem[]; numbered: boolean }) => {
             <span className="m" aria-hidden="true">
               {props.numbered ? { done: '✓', cur: '›', '': ' ' }[state] : item.done ? '[x]' : '[ ]'}
             </span>
+            {props.numbered ? null : (
+              <span className="sr">{t(item.done ? 'sp.done' : 'sp.left')}: </span>
+            )}
             {props.numbered ? <span className="n">{item.n ?? index + 1}</span> : null}
             <span className="t">{item.text}</span>
             {props.numbered ? <em>{t(`sp.${state || 'left'}`)}</em> : null}

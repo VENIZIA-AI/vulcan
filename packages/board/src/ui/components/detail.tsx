@@ -150,7 +150,10 @@ const FlowBody = (props: {
               {BoardAgentInfo.labelOf({ pr })}
             </a>
             <span className={pr.ci === 'fail' ? 'bad' : undefined}>
-              <span className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`} />{' '}
+              <span
+                className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`}
+                aria-hidden="true"
+              />{' '}
               {t(pr.merged ? 'ci.merged' : (CI_WORDS[pr.ci ?? ''] ?? 'ci.none'))}
             </span>
           </div>

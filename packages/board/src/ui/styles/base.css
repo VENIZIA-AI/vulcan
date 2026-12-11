@@ -158,8 +158,12 @@ button:disabled {
 
 .srch:hover,
 .srch:focus {
-  outline: 0;
   border-bottom-color: var(--muted);
+}
+
+.srch:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .srch::placeholder {
@@ -173,6 +177,10 @@ button:disabled {
   color: var(--muted);
   white-space: nowrap;
   border-radius: 2px;
+}
+
+.tb {
+  min-height: 24px;
 }
 
 .tb::before,
@@ -373,7 +381,8 @@ button:disabled {
 }
 
 .sep:focus-visible {
-  outline: 0;
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
 }
 
 .sep:focus-visible::after,
