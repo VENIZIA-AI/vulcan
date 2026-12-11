@@ -15,6 +15,8 @@ export const Header = (props: {
   searchRef: RefObject<HTMLInputElement | null>;
   motion: boolean;
   onMotion: () => void;
+  font: string;
+  onFont: () => void;
   dark: boolean;
   onTheme: () => void;
   language: string;
@@ -59,6 +61,9 @@ export const Header = (props: {
       {/* The word says the state, so the button carries no aria-pressed. */}
       <button type="button" className="tb" id="bMotion" onClick={props.onMotion}>
         {`${t('hd.motion')}: ${t(props.motion ? 'hd.on' : 'hd.off')}`}
+      </button>
+      <button type="button" className="tb" id="bFont" onClick={props.onFont}>
+        {`${t('hd.font')}: ${t(props.font === 'mono' ? 'hd.fontMono' : 'hd.fontSystem')}`}
       </button>
       <button type="button" className="tb" id="bTheme" onClick={props.onTheme}>
         {t(props.dark ? 'hd.dark' : 'hd.light')}

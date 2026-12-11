@@ -9,17 +9,24 @@ body {
   height: 100%;
 }
 
+/* Two faces, one attribute: the board sets data-font on the page. The mono stack tries DejaVu Sans Mono last, because it draws the second mark of a letter such as ố beside it. */
+:root {
+  --font-size: 14px;
+  --font-stack: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+:root[data-font='mono'] {
+  --font-size: 13px;
+  --font-stack:
+    'JetBrains Mono', 'Noto Sans Mono', 'Liberation Mono', 'DejaVu Sans Mono', ui-monospace,
+    monospace;
+}
+
 body {
   font-synthesis: none;
   background: var(--ground);
   color: var(--ink);
-  font:
-    14px/1.6 system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Noto Sans',
-    sans-serif;
+  font: var(--font-size) / 1.6 var(--font-stack);
   font-variant-numeric: tabular-nums;
   scrollbar-width: thin;
   scrollbar-color: var(--stroke-strong) transparent;
@@ -521,10 +528,18 @@ button:disabled {
   opacity: 1;
 }
 
+:root[data-font='mono'] .board {
+  --sbw-default: 336px;
+}
+
 @media (max-width: 1320px) {
   .board {
-    --sbw-default: 264px;
+    --sbw-default: 276px;
     --dw-default: 400px;
+  }
+
+  :root[data-font='mono'] .board {
+    --sbw-default: 296px;
   }
 
   .srch {
