@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { EventConstants } from './common/index.ts';
 import { Fallback } from '../common/fallback.ts';
+import { EventText } from './text.ts';
 
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
@@ -44,6 +45,69 @@ export class EventFlow {
     const gitdir = EventFlow.repositoryOf({ cwd: opts.cwd });
 
     return gitdir !== undefined && existsSync(join(gitdir, 'MERGE_HEAD'));
+  }
+
+  /**
+   * The subject of the commit `sha` in the repository at `cwd`: the first line of its message, control characters taken out and
+   * cut at `EventConstants.SUMMARY_MAX` with an ellipsis. The body and the trailers are never read. It reads the loose object
+   * itself, as `commitOf` reads `HEAD`, because a hook cannot afford to start git; `undefined` when the commit is packed or unreadable.
+   */
+  static subjectOf(opts: { cwd: string; sha: string }): string | undefined {
+    const gitdir = COMMIT_SHA.test(opts.sha)
+      ? EventFlow.repositoryOf({ cwd: opts.cwd })
+      : undefined;
+
+    if (gitdir === undefined) {
+      return undefined;
+    }
+
+    return Fallback.of({
+      read: () => {
+        const common = join(gitdir, 'commondir');
+        const folders = existsSync(common)
+          ? [gitdir, resolve(gitdir, readFileSync(common, 'utf8').trim())]
+          : [gitdir];
+
+        for (const folder of folders) {
+          const file = join(folder, 'objects', opts.sha.slice(0, 2), opts.sha.slice(2));
+
+          if (existsSync(file)) {
+            // A loose object is a zlib stream: Bun inflates the deflate data behind its two header bytes.
+            const object = new TextDecoder().decode(
+              Bun.inflateSync(readFileSync(file).subarray(2)),
+            );
+            const body = object.indexOf('\n\n', object.indexOf('\0'));
+
+            return object.startsWith('commit ') && body >= 0
+              ? EventFlow.firstLineOf({ message: object.slice(body + 2) })
+              : undefined;
+          }
+        }
+
+        return undefined;
+      },
+      orElse: undefined,
+    });
+  }
+
+  private static firstLineOf(opts: { message: string }): string | undefined {
+    const first = opts.message.split(/\r\n|\r|\n/).find((line) => line.trim() !== '');
+
+    if (first === undefined) {
+      return undefined;
+    }
+
+    const flat = EventText.stripControl({ text: first }).replace(/\s+/g, ' ').trim();
+    const letters = Array.from(flat);
+
+    if (letters.length <= EventConstants.SUMMARY_MAX) {
+      return flat === '' ? undefined : flat;
+    }
+
+    return `${letters
+      .slice(0, EventConstants.SUMMARY_MAX - 1)
+      .join('')
+      .trimEnd()}${EventConstants.ELLIPSIS}`;
   }
 
   /**

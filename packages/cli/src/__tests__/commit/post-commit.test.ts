@@ -248,13 +248,48 @@ describe('what the post-commit hook logs', () => {
     expect(line?.flowId).toBe(id);
     expect(line?.ref).toBe(first);
     expect(line?.source).toBe('git-hook');
-    expect(line?.summary).toBe('commit');
+    expect(line?.summary).toBe('work');
 
     commit(root, '--amend');
 
     const next = await sentinel({ project: found, runs: 2 });
 
     expect(refsOf(root)).toEqual([first, next]);
+  });
+
+  test('a commit logs its subject: the first line only, never the body or the trailers, cut at 200 characters, no control character', async () => {
+    const found = project();
+    const { root } = found;
+    const id = flow({ root, state: 'doing' });
+    const long = `${'subject '.repeat(40)}end`;
+
+    git({ cwd: root, args: ['switch', '-q', '-c', `fix/${id}-work`] });
+    git({
+      cwd: root,
+      args: [
+        'commit',
+        '--quiet',
+        '--allow-empty',
+        '-m',
+        'first line\x1b[31m red',
+        '-m',
+        'body words',
+        '-m',
+        'Co-Authored-By: someone',
+      ],
+    });
+    await waitForRuns({ runs: found.runs, count: 1 });
+    git({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', long] });
+    await waitForRuns({ runs: found.runs, count: 2 });
+
+    const summaries = commitsOf(root).map((event) => event.summary);
+
+    expect(summaries[0]).toBe('first line [31m red');
+    expect(summaries[1]).toHaveLength(200);
+    expect(summaries[1]?.endsWith('…')).toBe(true);
+    expect(JSON.stringify(summaries)).not.toContain('body words');
+    expect(JSON.stringify(summaries)).not.toContain('Co-Authored-By');
+    expect(summaries.join('')).not.toContain('\x1b');
   });
 
   test('a branch with no flow in its name takes the one flow that is doing; none or two log nothing', async () => {

@@ -501,6 +501,24 @@ describe('FlowFold.fold: the whole sample', () => {
   });
 });
 
+describe('a commit line', () => {
+  const summaryOf = (opts: { summary: string; ref?: string }) =>
+    flowOf({
+      id: 'F-3',
+      lines: [line({ minute: 1, kind: 'commit', actor: 'ignis', flow: 'F-3', ...opts })],
+    }).events[0]?.summary;
+  const ref = '567f875755021676118986cd3c958b2f69fea888';
+
+  test('says its short sha, then the subject the hook logged', () => {
+    expect(summaryOf({ summary: 'fix the parser', ref })).toBe('567f875 fix the parser');
+  });
+
+  test('a line from before the subject was logged says the short sha alone, and one with no sha is left as it is', () => {
+    expect(summaryOf({ summary: 'commit', ref })).toBe('567f875');
+    expect(summaryOf({ summary: 'commit' })).toBe('commit');
+  });
+});
+
 describe('BoardGithub.eventsOf', () => {
   const events = BoardGithub.eventsOf({ pr: PR_JSON, repo: 'VENIZIA-AI/vulcan' });
 
