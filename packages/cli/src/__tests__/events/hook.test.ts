@@ -25,6 +25,42 @@ const project = (opts: { events?: object; files?: Record<string, string> }): str
 
 const eventsOf = (opts: { root: string }) => EventStore.readAll({ root: opts.root }).events;
 
+describe('EventHook.run: who a message went to', () => {
+  const sentTo = (to: string): string | undefined => {
+    const root = project({
+      events: { log: true },
+      files: {
+        'config/sessions/19801.json': JSON.stringify({
+          sessionId: 'x',
+          name: 'veni-forge',
+          pid: 19801,
+        }),
+      },
+    });
+
+    return EventHook.run({
+      root,
+      input: wire({
+        hookEventName: 'PostToolUse',
+        toolName: 'SendMessage',
+        toolInput: { to, summary: 'done', message: 'm' },
+        toolResponse: { success: true },
+        sessionId: SESSION,
+        cwd: root,
+      }),
+      env: { CLAUDE_CONFIG_DIR: join(root, 'config'), VULCAN_ACTOR: 'pnt-vulcan-1' },
+    })?.ref;
+  };
+
+  test('a socket address is logged as the name of the session it reaches', () => {
+    expect(sentTo('uds:/run/user/1000/cc-socks/19801.sock')).toBe('to:veni-forge');
+  });
+
+  test('with no such session the address keeps its scheme and last part', () => {
+    expect(sentTo('uds:/run/user/1000/cc-socks/404.sock')).toBe('to:uds:404.sock');
+  });
+});
+
 describe('EventHook.map', () => {
   const map = (input: unknown) => EventHook.map({ input: wire(input) });
 

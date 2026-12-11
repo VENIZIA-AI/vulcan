@@ -8,6 +8,7 @@ import { Fallback } from '../common/fallback.ts';
 
 const SESSION_FILE = /^[\w.-]+\.json$/;
 const SESSION_ID_SHORT = 8;
+const SOCKET_ADDRESS = /^uds:.*[\\/](\d+)\.sock$/;
 /** A person has a handful of sessions; a folder with more is not the registry this expects. */
 const MAX_SESSION_FILES = 500;
 
@@ -37,6 +38,25 @@ export class EventActor {
     return named ?? `${EventConstants.UNNAMED_PREFIX}${sessionId.slice(0, SESSION_ID_SHORT)}`;
   }
 
+  /**
+   * The name of the session a Claude Code socket address (`uds:<folder>/<pid>.sock`) reaches, from the registry file of
+   * that process; `undefined` for any other address, or when the file has no name a person or a peer gave.
+   */
+  static nameOfSocket(opts: {
+    address: string;
+    env: Record<string, string | undefined>;
+  }): string | undefined {
+    const pid = SOCKET_ADDRESS.exec(opts.address)?.[1];
+
+    if (pid === undefined) {
+      return undefined;
+    }
+
+    const file = join(EventActor.registryOf({ env: opts.env }), `${pid}.json`);
+
+    return EventActor.candidateIn({ file })?.[0]?.name;
+  }
+
   static clean(opts: { text: string }): string {
     return EventText.oneLine({ text: opts.text, max: EventConstants.ACTOR_MAX });
   }
@@ -45,8 +65,7 @@ export class EventActor {
     sessionId: string;
     env: Record<string, string | undefined>;
   }): string | undefined {
-    const config = opts.env[EventConstants.CONFIG_DIR_ENV] ?? join(homedir(), '.claude');
-    const directory = join(config, 'sessions');
+    const directory = EventActor.registryOf({ env: opts.env });
 
     const files = Fallback.of({
       read: () =>
@@ -73,16 +92,25 @@ export class EventActor {
     return best?.name;
   }
 
-  /** The name, the process and the time of one registry file when it is the session's; a file that cannot be read is no match. */
+  private static registryOf(opts: { env: Record<string, string | undefined> }): string {
+    const config = opts.env[EventConstants.CONFIG_DIR_ENV] ?? join(homedir(), '.claude');
+
+    return join(config, 'sessions');
+  }
+
+  /** The name, the process and the time of one registry file, when it is the session's if one is named; a file that cannot be read is no match. */
   private static candidateIn(opts: {
     file: string;
-    sessionId: string;
+    sessionId?: string;
   }): { name: string; alive: boolean; updatedAt: number }[] | undefined {
     return Fallback.of({
       read: () => {
         const entry: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
 
-        if (!RecordValue.isRecord(entry) || entry.sessionId !== opts.sessionId) {
+        if (
+          !RecordValue.isRecord(entry) ||
+          (opts.sessionId !== undefined && entry.sessionId !== opts.sessionId)
+        ) {
           return undefined;
         }
 
