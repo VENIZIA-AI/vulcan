@@ -84,7 +84,24 @@ export class BoardAgentInfo {
         continue;
       }
 
-      const pr = (prs[`${event.ref.repo ?? ''}#${event.ref.pr}`] ??= {
+      // An update that leaves out the repository belongs to the one pull request of that number in its flow.
+      const { repo, pr: number } = event.ref;
+      const sameNumber = Object.entries(prs).filter(
+        ([, known]) => known.n === number && known.flow === event.flowId,
+      );
+      let key = `${repo ?? ''}#${number}`;
+
+      if (!(key in prs)) {
+        const other = sameNumber.find(
+          ([, known]) => repo === undefined || known.repo === undefined,
+        );
+
+        if (other !== undefined && (repo !== undefined || sameNumber.length === 1)) {
+          key = other[0];
+        }
+      }
+
+      const pr = (prs[key] ??= {
         repo: event.ref.repo,
         source: event.source,
         n: event.ref.pr,
@@ -95,6 +112,7 @@ export class BoardAgentInfo {
         closed: false,
       });
 
+      pr.repo ??= repo;
       pr.by ??= event.action === 'pr' ? event.actor : undefined;
       pr.merged ||= event.action === 'merge';
       pr.closed ||= event.status === 'closed';
@@ -125,8 +143,12 @@ export class BoardAgentInfo {
 
     return {
       mine: events.filter((event) => event.actor === name).sort(BoardView.byTime),
+      // Its own are those it opened and those of the flows it holds: a code host names a person's login, never the agent.
       open: BoardAgentInfo.prsOf({ events }).filter(
-        (pr) => pr.by === name && !pr.merged && !pr.closed,
+        (pr) =>
+          !pr.merged &&
+          !pr.closed &&
+          (pr.by === name || data.flows.find((flow) => flow.id === pr.flow)?.holder === name),
       ),
       // The messages to this agent that came after the last one it sent: it has not answered them yet.
       pending: BoardAgentInfo.pendingOf({ data, messages, name }),
