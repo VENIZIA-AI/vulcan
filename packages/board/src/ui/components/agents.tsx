@@ -76,7 +76,7 @@ const AgentRow = (props: {
       </button>
       <button
         type="button"
-        className="pick"
+        className={`pick${unanswered ? ' has-un' : ''}`}
         aria-pressed={props.picked}
         title={card.role}
         onClick={props.onPick}
@@ -89,11 +89,10 @@ const AgentRow = (props: {
           {card.lane === undefined ? null : <i>{`${t('ag.under')} ${card.lane}`}</i>}
           {card.role === undefined ? null : <i>{card.role}</i>}
         </span>
-        <span className={`st st-${row.st}${unanswered ? ' unans' : ''}`}>
-          {t(BoardStateWords.WORD[row.st])}
-          {unanswered ? ` · ${card.pending} ${t('ag.unanswered')}` : ''}{' '}
-          <span aria-hidden="true">{MARKS[row.st]}</span>
+        <span className={`st st-${row.st}`}>
+          {t(BoardStateWords.WORD[row.st])} <span aria-hidden="true">{MARKS[row.st]}</span>
         </span>
+        {unanswered ? <span className="un">{`${card.pending} ${t('ag.unanswered')}`}</span> : null}
         <span className="now">{now}</span>
         <span className="x1">
           {`token ${toShortCount({ value: props.tokens })} · ${row.lastAt === null ? '—' : BoardTime.clock({ iso: row.lastAt })}`}
@@ -109,9 +108,10 @@ const AgentRow = (props: {
             className="tgl"
             aria-expanded={listed}
             aria-controls={`pend-${row.n}`}
+            aria-label={`${card.pending} ${t('ag.pendingShort')}: ${t(listed ? 'ag.hidePending' : 'ag.showPending')}`}
             onClick={() => setListed(!listed)}
           >
-            {`${card.pending} ${t('ag.pendingShort')}`}
+            {t(listed ? 'ag.hidePending' : 'ag.showPending')}
           </button>
           {listed ? (
             <ul id={`pend-${row.n}`} className="pendl">

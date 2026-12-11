@@ -26,7 +26,7 @@ describe.skipIf(!hasBrowser)('an idle agent with messages it has not answered', 
         ${BoardTestPage.READY}
         const row = document.querySelector('#dock .arow[data-agent="pnt-web-1"]');
         const state = row.querySelector('.st');
-        const before = { text: state.textContent.replace(/\\s+/g, ' ').trim(), cls: state.className, listed: !!row.querySelector('.pendl') };
+        const before = { text: (row.querySelector('.un') || { textContent: '' }).textContent, cls: state.className, listed: !!row.querySelector('.pendl'), button: row.querySelector('.pend .tgl').textContent, label: row.querySelector('.pend .tgl').getAttribute('aria-label') };
         const button = row.querySelector('.pend .tgl');
         const expandedBefore = button.getAttribute('aria-expanded');
         button.click();
@@ -36,23 +36,24 @@ describe.skipIf(!hasBrowser)('an idle agent with messages it has not answered', 
           expandedBefore,
           expandedAfter: button.getAttribute('aria-expanded'),
           items: [...row.querySelectorAll('.pendl li')].map((li) => [...li.children].map((cell) => cell.textContent)),
-          other: document.querySelector('#dock .arow[data-agent="acme-forge"] .st').className,
+          other: !!document.querySelector('#dock .arow[data-agent="acme-forge"] .un'),
           errors: window.__errs,
         });
       })()`,
     });
     const result = JSON.parse(raw) as {
-      before: { text: string; cls: string; listed: boolean };
+      before: { text: string; cls: string; listed: boolean; button: string; label: string };
       expandedBefore: string;
       expandedAfter: string;
       items: string[][];
-      other: string;
+      other: boolean;
       errors: string[];
     };
 
     expect(result.errors).toEqual([]);
     expect(result.before.cls).toContain('st-idle');
-    expect(result.before.cls).toContain('unans');
+    expect(result.before.button).toBe('show');
+    expect(result.before.label).toContain('pending');
     expect(result.before.text).toContain(`${REAL_DAY.UNANSWERED} unanswered`);
     expect(result.before.listed).toBe(false);
     expect(result.expandedBefore).toBe('false');
@@ -65,6 +66,6 @@ describe.skipIf(!hasBrowser)('an idle agent with messages it has not answered', 
       expect(words.length).toBeGreaterThan(0);
     }
 
-    expect(result.other).not.toContain('unans');
+    expect(result.other).toBe(false);
   }, 30_000);
 });
