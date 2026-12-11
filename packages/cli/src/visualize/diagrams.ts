@@ -42,16 +42,14 @@ export class SpecDiagrams {
     if (diagram.type === 'row') {
       const longest = Math.max(
         ...diagram.nodes.flatMap((node) => [
-          FigureLayout.textWidth({ text: node.label, size: 14, isBold: true }),
-          node.sub === undefined ? 0 : FigureLayout.textWidth({ text: node.sub, size: 12.5 }),
+          FigureLayout.textWidth({ text: node.label, size: 13, isBold: true }),
+          node.sub === undefined ? 0 : FigureLayout.textWidth({ text: node.sub, size: 13 }),
         ]),
       );
       const bw = Math.max(124, Math.ceil(longest) + 24);
       const arrowWidth = Math.max(
         0,
-        ...(diagram.arrows ?? []).map((label) =>
-          FigureLayout.textWidth({ text: label, size: 12.5 }),
-        ),
+        ...(diagram.arrows ?? []).map((label) => FigureLayout.textWidth({ text: label, size: 13 })),
       );
       const gap = Math.max(78, Math.ceil(arrowWidth) + 24);
       const width = diagram.nodes.length * bw + (diagram.nodes.length - 1) * gap + 16;

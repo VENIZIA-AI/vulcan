@@ -288,7 +288,7 @@ export class FigureSvgConstants {
   /** No figure is narrower than this, so on a phone (390 px) the list always takes its place. */
   static readonly MIN_WIDTH = 480;
   static readonly LABEL_PX = 8.2;
-  static readonly SMALL_PX = 6.6;
+  static readonly SMALL_PX = 7.2;
 }
 
 /** Where the theme of a page came from. */
