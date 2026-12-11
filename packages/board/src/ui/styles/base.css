@@ -364,9 +364,27 @@ button:disabled {
   color: var(--muted);
 }
 
-.st.unans {
+.pick .un {
+  grid-column: 2 / 4;
+  grid-row: 2;
   color: var(--accent-text);
   font-weight: 600;
+}
+
+.pick.has-un .face {
+  grid-row: 1 / 6;
+}
+
+.pick.has-un .now {
+  grid-row: 3;
+}
+
+.pick.has-un .x1 {
+  grid-row: 4;
+}
+
+.pick.has-un .x2 {
+  grid-row: 5;
 }
 
 .pend {
