@@ -64,24 +64,24 @@
   text-wrap: balance;
 }
 
-.panel .who {
+.pin > .who {
   display: flex;
   gap: 10px;
   align-items: center;
   margin: 0 0 2px;
 }
 
-.panel .who .face svg {
+.pin > .who .face svg {
   display: block;
   width: 30px;
   height: auto;
 }
 
-.panel .who b {
+.pin > .who b {
   display: block;
 }
 
-.panel .who span {
+.pin > .who span {
   color: var(--muted);
 }
 
