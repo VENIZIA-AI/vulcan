@@ -6,6 +6,7 @@ import { BoardTables } from '../common/constants.ts';
 import { useUi } from '../i18n/context.ts';
 import type { INeedRow } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
+import { BoardWork } from '../state/work.ts';
 import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 
 /** A list of the snapshot, read through ra-core with the agent and the search as its filter. */
@@ -52,6 +53,8 @@ const Needs = (props: {
         <ul className="sgrid">
           {needs.map((need) => {
             const merge = need.pr?.merge;
+            const answer =
+              need.pr === undefined ? BoardWork.answerCommandOf({ id: need.flow }) : undefined;
 
             return (
               <li
@@ -69,6 +72,19 @@ const Needs = (props: {
                     {`${need.agent} · ${need.flow} · ${BoardTime.ago({ iso: need.since, now, translate: t })}`}
                   </i>
                 </button>
+                {answer === undefined ? null : (
+                  <span className="a">
+                    <button
+                      type="button"
+                      className="bt"
+                      title={answer}
+                      aria-label={`${t('dt.copy')}: ${answer}`}
+                      onClick={() => props.onCopy(answer)}
+                    >
+                      {t('nd.copyAnswer')}
+                    </button>
+                  </span>
+                )}
                 {merge === undefined ? null : (
                   <span className="a">
                     <button

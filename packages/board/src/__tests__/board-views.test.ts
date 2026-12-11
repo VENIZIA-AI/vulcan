@@ -204,6 +204,24 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result.toast).toBe(`Copied: ${result.first}`);
   });
 
+  test('a question that needs the owner has a button that copies the line recording the answer', async () => {
+    const result = await run<{ copied: string; buttons: number; errors: string[] }>({
+      body: `
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.__copied = text; } } });
+        const row = document.querySelector('#strip li.sc.ask[data-flow="${ASK?.id}"]');
+        row.querySelector('.a button').click();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return JSON.stringify({ copied: window.__copied, buttons: document.querySelectorAll('#strip li.sc.ask .a button').length, errors: window.__errs });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.buttons).toBeGreaterThan(0);
+    expect(result.copied).toBe(
+      `bun node_modules/.bin/vulcan flow set ${ASK?.id} doing --next '<the answer>'`,
+    );
+  });
+
   test('the ticker lists only merges, releases, messages, commits, pull requests and decisions, newest first', async () => {
     const result = await run<{ actions: string[]; times: string[] }>({
       body: `
