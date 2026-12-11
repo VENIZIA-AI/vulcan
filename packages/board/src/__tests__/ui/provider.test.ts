@@ -61,11 +61,11 @@ describe('BoardDataProvider', () => {
   });
 
   test('what waits on the owner and the latest lines are their own lists', async () => {
-    const needs = await list({ resource: BoardResources.NEEDS });
+    const needs = await list({ resource: BoardResources.NEEDS, params: { filter: { now: NOW } } });
     const lines = await list({ resource: BoardResources.LINES });
     const events = BoardView.eventsOf({ data, showAll: false });
 
-    expect(needs.data).toEqual(BoardLists.needsOf({ views, agent: null, search: '' }));
+    expect(needs.data).toEqual(BoardLists.needsOf({ views, agent: null, search: '', now: NOW }));
     expect(lines.data).toEqual(BoardLists.tickerOf({ data, events, agent: null, search: '' }));
   });
 

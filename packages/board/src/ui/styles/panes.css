@@ -47,6 +47,14 @@
   color: var(--ok);
 }
 
+.sc.risk .k {
+  color: var(--muted);
+}
+
+.sc.red .k {
+  color: var(--fail);
+}
+
 .sc .t {
   white-space: nowrap;
   overflow: hidden;
