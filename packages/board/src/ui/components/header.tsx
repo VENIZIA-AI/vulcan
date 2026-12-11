@@ -13,6 +13,9 @@ export const Header = (props: {
   search: string;
   onSearch: (value: string) => void;
   searchRef: RefObject<HTMLInputElement | null>;
+  /** Whether a notification says what is new; `onNotify` is missing where the browser has none. */
+  notify: boolean;
+  onNotify?: () => void;
   motion: boolean;
   onMotion: () => void;
   font: string;
@@ -59,6 +62,11 @@ export const Header = (props: {
         onChange={(event) => props.onSearch(event.target.value)}
       />
       {/* The word says the state, so the button carries no aria-pressed. */}
+      {props.onNotify === undefined ? null : (
+        <button type="button" className="tb" id="bNotify" onClick={props.onNotify}>
+          {`${t('hd.notify')}: ${t(props.notify ? 'hd.on' : 'hd.off')}`}
+        </button>
+      )}
       <button type="button" className="tb" id="bMotion" onClick={props.onMotion}>
         {`${t('hd.motion')}: ${t(props.motion ? 'hd.on' : 'hd.off')}`}
       </button>
