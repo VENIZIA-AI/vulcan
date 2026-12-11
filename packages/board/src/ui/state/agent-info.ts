@@ -143,8 +143,12 @@ export class BoardAgentInfo {
 
     return {
       mine: events.filter((event) => event.actor === name).sort(BoardView.byTime),
+      // Its own are those it opened and those of the flows it holds: a code host names a person's login, never the agent.
       open: BoardAgentInfo.prsOf({ events }).filter(
-        (pr) => pr.by === name && !pr.merged && !pr.closed,
+        (pr) =>
+          !pr.merged &&
+          !pr.closed &&
+          (pr.by === name || data.flows.find((flow) => flow.id === pr.flow)?.holder === name),
       ),
       // The messages to this agent that came after the last one it sent: it has not answered them yet.
       pending: BoardAgentInfo.pendingOf({ data, messages, name }),
