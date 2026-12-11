@@ -281,33 +281,40 @@ export class CloneChecks {
         targets: Makefile.parseMakeCalls({ text: script }),
         needle: /(?:\bvulcan|\$[({]\w+[)}])\s+project\s+sync\b/,
       });
+
     // A script that runs another script of the same package.json (`bun run setup`) runs what that one says; a few levels deep, never run.
-    const isViaScripts = (script: string, depth: number, seen: Set<string>): boolean => {
-      if (depth > MAX_SCRIPT_DEPTH) {
-        return false;
-      }
-
-      return [...script.matchAll(PACKAGE_SCRIPT_CALL)].some((call) => {
-        const name = call[1] ?? call[2];
-        const called = name === undefined || seen.has(name) ? undefined : scriptOf(name);
-
-        return (
-          name !== undefined &&
-          called !== undefined &&
-          (seen.add(name), isCurrent(called, depth + 1, seen))
-        );
-      });
-    };
     const isCurrent = (
       script: string | undefined,
       depth = 0,
       seen: Set<string> = new Set(),
-    ): boolean =>
-      script !== undefined &&
-      (['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
+    ): boolean => {
+      if (script === undefined) {
+        return false;
+      }
+
+      if (
+        ['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
         /vulcan\s+project\s+sync\b/.test(script) ||
-        isViaMake(script) ||
-        isViaScripts(script, depth, seen));
+        isViaMake(script)
+      ) {
+        return true;
+      }
+
+      for (const call of script.matchAll(PACKAGE_SCRIPT_CALL)) {
+        const name = call[1] ?? call[2];
+
+        if (name !== undefined && depth < MAX_SCRIPT_DEPTH && !seen.has(name)) {
+          seen.add(name);
+
+          if (isCurrent(scriptOf(name), depth + 1, seen)) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    };
+
     // The old name still runs in this release, but the script of a project is the form doctor prints now.
     const isOld = (script: string | undefined): boolean =>
       script !== undefined && !isCurrent(script) && /vulcan\s+sync\b/.test(script);
