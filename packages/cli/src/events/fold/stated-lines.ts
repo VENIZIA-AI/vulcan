@@ -9,6 +9,7 @@ import { EventLog } from '../log.ts';
 import { EventStore } from '../store.ts';
 import { EventText } from '../text.ts';
 import type { IFlowEvent, IFoldedFlow } from './types.ts';
+import { FlowFoldConstants } from './constants.ts';
 import { FlowFold } from './fold.ts';
 
 /** An older line not yet cleaned: only what puts it in its group and its place is read from it. */
@@ -212,21 +213,36 @@ export class StatedLines {
       return aliases.get(shownAs) ?? shownAs;
     };
 
+    // A pull request that names no flow is on the flow whose log has the commit its branch points to.
+    const committed = new Map<string, string>(
+      opts.events.flatMap(({ type, ref, flowId }): [string, string][] =>
+        type === EventTypes.COMMIT && ref !== undefined && flowId !== undefined
+          ? [[ref, flowId]]
+          : [],
+      ),
+    );
+    const host = (opts.host ?? []).map((event) => {
+      const flowId =
+        event.flowId === FlowFoldConstants.UNSORTED
+          ? committed.get(event.ref?.head ?? '')
+          : undefined;
+
+      return flowId === undefined ? event : { ...event, flowId };
+    });
+
     const recent = FlowFold.fromLog({
       events: opts.events.filter((event) => Date.parse(event.ts) >= opts.since),
     });
     const all = FlowFold.fromLog({ events: opts.events });
     const { flows, decisions } = FlowFold.fold({
-      events: [...all.events, ...(opts.host ?? [])].map((event) => ({
+      events: [...all.events, ...host].map((event) => ({
         ...event,
         flowId: canon(event.flowId),
       })),
       owner: opts.owner,
       ...(all.queue === undefined ? {} : { queue: all.queue.map(canon) }),
     });
-    const moving = new Set(
-      [...recent.events, ...(opts.host ?? [])].map((event) => canon(event.flowId)),
-    );
+    const moving = new Set([...recent.events, ...host].map((event) => canon(event.flowId)));
     const isShown = (flow: IFoldedFlow): boolean =>
       flow.said === undefined || !flow.closed || moving.has(flow.id);
 

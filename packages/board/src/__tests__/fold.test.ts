@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { FlowFold } from '../../../cli/src/events/fold/fold.ts';
+import { StatedLines } from '../../../cli/src/events/fold/stated-lines.ts';
 import { BoardGithub } from '../hosts/github.ts';
 import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
 import { line, sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper.ts';
@@ -512,6 +513,26 @@ describe('BoardGithub.eventsOf', () => {
       BoardGithub.eventsOf({ pr: { ...PR_JSON, body: '', headRefName: 'main' }, repo: 'a/b' })[0]
         .flowId,
     ).toBe('Unsorted');
+  });
+
+  test('a pull request that names no flow is on the flow that logged the commit its branch points to', () => {
+    const head = '567f875755021676118986cd3c958b2f69fea888';
+    const host = BoardGithub.eventsOf({
+      pr: { ...PR_JSON, body: '', headRefName: 'fix/unknown-operator', headRefOid: head },
+      repo: 'a/b',
+    });
+    const shownWith = (ref: string) =>
+      StatedLines.shown({
+        events: [
+          line({ minute: 1, kind: 'commit', actor: 'ignis', summary: 'commit', flow: 'F-3', ref }),
+        ],
+        since: 0,
+        owner: OWNER,
+        host,
+      }).flows.find((flow) => flow.events.some((event) => event.action === 'pr'))?.id;
+
+    expect(shownWith(head)).toBe('F-3');
+    expect(shownWith('0'.repeat(40))).toBe('Unsorted');
   });
 
   test('opened, each finished check, each review; a check still running is left out', () => {
