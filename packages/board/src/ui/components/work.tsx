@@ -52,6 +52,7 @@ const Row = (props: {
   const { t, now } = useUi();
   const { row } = props;
   const ago = BoardTime.ago({ iso: row.updated, now, translate: t });
+  const age = BoardTime.ago({ iso: row.updated, now, translate: t, short: true });
   const ask = row.state === 'ask';
 
   return (
@@ -97,7 +98,7 @@ const Row = (props: {
         className={`ago${row.stale ? ' stale' : ''}`}
         title={row.stale ? `${ago} · ${t('it.staleTip')}` : ago}
       >
-        <time dateTime={row.updated}>{`${row.stale ? '! ' : ''}${ago}`}</time>
+        <time dateTime={row.updated}>{`${row.stale ? '! ' : ''}${age}`}</time>
       </td>
       <td className="pr">
         {row.pr === undefined ? (
@@ -108,6 +109,7 @@ const Row = (props: {
             target="_blank"
             rel="noopener"
             translate="no"
+            title={row.pr.full}
           >
             <span className={`lamp ci-${row.pr.ci ?? 'none'}`} aria-hidden="true" />
             {row.pr.label}{' '}

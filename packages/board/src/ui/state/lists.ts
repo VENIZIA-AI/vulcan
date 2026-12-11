@@ -48,7 +48,8 @@ export interface IWorkRow {
   tokens?: number;
   updated: string;
   stale: boolean;
-  pr?: { label: string; href?: string; ci: string | null };
+  /** The number as the column shows it, and `full` with the repository, shown on hover. */
+  pr?: { label: string; full: string; href?: string; ci: string | null };
 }
 
 /** One thing that waits on the owner: a flow that asks, or an open pull request whose checks passed. */
@@ -137,7 +138,8 @@ export class BoardLists {
         ? {}
         : {
             pr: {
-              label: BoardAgentInfo.labelOf({ pr }),
+              label: BoardAgentInfo.labelOf({ pr: { ...pr, repo: undefined } }),
+              full: BoardAgentInfo.labelOf({ pr }),
               href: BoardAgentInfo.prHref({ pr }),
               ci: pr.merged ? 'merged' : pr.ci,
             },
