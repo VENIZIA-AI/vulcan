@@ -23,6 +23,10 @@ const longest: IBoardData = {
 };
 
 interface IMeasured {
+  titleWidth: number;
+  button: string;
+  stored: string[];
+  mode: string;
   family: string;
   size: string;
   line: string;
@@ -52,12 +56,16 @@ const longestIn = (opts: { vietnamese: boolean }): string => {
 };
 
 /** In the page: the type of the body, the height of each work row, and every short value that its box cuts. */
-const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
+const expressionOf = (opts: { vietnamese: boolean; mono: boolean }): string => `(async () => {
   ${BoardTestPage.READY}
   if (${opts.vietnamese}) {
     document.getElementById('bLang').click();
     for (let i = 0; i < 80 && document.documentElement.lang !== 'vi'; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
     ${BoardTestPage.READY}
+  }
+  if (${opts.mono}) {
+    document.getElementById('bFont').click();
+    ${BoardTestPage.SETTLE}
   }
   ${BoardTestPage.SETTLE}
   const body = getComputedStyle(document.body);
@@ -70,19 +78,21 @@ const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
     rows.push(...[...document.querySelectorAll('#list tr.row')].map((row) => row.getBoundingClientRect().height));
     pulls.push(...[...document.querySelectorAll('#list td.pr a')].map((link) => link.firstElementChild.nextSibling.textContent + ' | ' + link.title));
     ${longestIn(opts)}
-    for (const node of document.querySelectorAll('#list th, #list tr.row td:not(.ti), #tick .tl time, #tick .tl .k, #dock .st, #dock .pick .x2')) {
+    for (const node of document.querySelectorAll('#list th, #list tr.row td:not(.ti), #tick .tl time, #tick .tl .k, #dock .st, #dock .pick .x2, #dock .pick .nm b')) {
       if (node.getClientRects().length > 0 && node.scrollWidth > node.clientWidth + 1) {
         cut.push((node.className || node.tagName) + ': ' + node.textContent.trim());
       }
     }
   }
-  return JSON.stringify({ family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
+  const stored = Object.entries(localStorage).filter(([key]) => key.endsWith(':font')).map(([, value]) => value);
+  return JSON.stringify({ titleWidth: document.querySelector('#list tr.row td.ti').getBoundingClientRect().width, button: document.getElementById('bFont').textContent, stored, mode: document.documentElement.dataset.font, family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
 })()`;
 
 const measure = async (opts: {
   width: number;
   dark: boolean;
   vietnamese: boolean;
+  mono: boolean;
 }): Promise<IMeasured> => {
   const raw = await BrowserPage.measure<string>({
     html: BoardTestPage.html({ data: longest }).replace(
@@ -97,24 +107,46 @@ const measure = async (opts: {
   return JSON.parse(raw);
 };
 
-describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
-  for (const width of [1440, 1280]) {
-    for (const dark of [false, true]) {
-      for (const vietnamese of [false, true]) {
-        test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the system font at 14px, rows of 34 to 36px, no value cut`, async () => {
-          const measured = await measure({ width, dark, vietnamese });
+const FONTS = {
+  system: {
+    family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
+    size: '14px',
+    button: { en: 'font: system', vi: 'chữ: hệ thống' },
+  },
+  mono: {
+    family:
+      '"JetBrains Mono", "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", ui-monospace, monospace',
+    size: '13px',
+    button: { en: 'font: mono', vi: 'chữ: mono' },
+  },
+} as const;
 
-          expect(measured.errors).toEqual([]);
-          expect(measured.family).toStartWith(
-            'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
-          );
-          expect(measured.size).toBe('14px');
-          expect(Number.parseFloat(measured.line)).toBeCloseTo(22.4, 1);
-          expect(measured.rows.length).toBeGreaterThan(0);
-          expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
-          expect(measured.cut).toEqual([]);
-          expect(measured.pulls).toContain('#662 | acme/app#662');
-        }, 30_000);
+describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
+  for (const mode of ['system', 'mono'] as const) {
+    for (const width of [1440, 1280]) {
+      for (const dark of [false, true]) {
+        for (const vietnamese of [false, true]) {
+          test(`${mode}, ${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the font, rows of 34 to 36px, no value cut`, async () => {
+            const measured = await measure({ width, dark, vietnamese, mono: mode === 'mono' });
+            const font = FONTS[mode];
+
+            expect(measured.errors).toEqual([]);
+            expect(measured.mode).toBe(mode);
+            expect(measured.button).toBe(font.button[vietnamese ? 'vi' : 'en']);
+            expect(measured.stored).toEqual(mode === 'mono' ? ['mono'] : []);
+            expect(measured.family).toStartWith(font.family);
+            expect(measured.size).toBe(font.size);
+            expect(Number.parseFloat(measured.line)).toBeCloseTo(
+              Number.parseFloat(font.size) * 1.6,
+              1,
+            );
+            expect(measured.rows.length).toBeGreaterThan(0);
+            expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
+            expect(measured.cut).toEqual([]);
+            expect(measured.titleWidth).toBeGreaterThanOrEqual(width === 1440 ? 300 : 180);
+            expect(measured.pulls).toContain('#662 | acme/app#662');
+          }, 30_000);
+        }
       }
     }
   }

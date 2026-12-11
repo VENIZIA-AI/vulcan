@@ -25,6 +25,7 @@ import { useLive, useNow, useSplit } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
 const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
+const FONT_CODEC = StorageCodecs.text({ allowed: ['system', 'mono'] });
 const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
 /** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
@@ -58,6 +59,11 @@ export const Board = () => {
     defaultValue: 'on',
     codec: MOTION_CODEC,
   });
+  const font = useStoredState({
+    key: `${prefix}font`,
+    defaultValue: 'system',
+    codec: FONT_CODEC,
+  });
   const tab = useStoredState<TBoardTab>({
     key: `${prefix}tab`,
     defaultValue: BoardTabs.RUNNING,
@@ -89,13 +95,14 @@ export const Board = () => {
     const root = document.documentElement;
 
     root.dataset['motion'] = motion.value;
+    root.dataset['font'] = font.value;
 
     if (theme.value === 'system') {
       root.removeAttribute('data-board-theme');
     } else {
       root.dataset['boardTheme'] = theme.value;
     }
-  }, [motion.value, theme.value]);
+  }, [motion.value, theme.value, font.value]);
 
   const views = useMemo(() => BoardView.flowsOf({ data, showAll: false }), [data]);
   const events = useMemo(() => BoardView.eventsOf({ data, showAll: false }), [data]);
@@ -294,6 +301,11 @@ export const Board = () => {
           break;
         }
 
+        case 'f': {
+          font.setValue(font.value === 'mono' ? 'system' : 'mono');
+          break;
+        }
+
         case '?': {
           setKeysOpen(!keysOpen);
           break;
@@ -330,6 +342,8 @@ export const Board = () => {
           searchRef={searchRef}
           motion={motion.value === 'on'}
           onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
+          font={font.value}
+          onFont={() => font.setValue(font.value === 'mono' ? 'system' : 'mono')}
           dark={dark}
           onTheme={() => theme.setValue(dark ? 'light' : 'dark')}
           language={locale}
