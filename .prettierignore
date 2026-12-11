@@ -1,0 +1,6 @@
+# The files the guards read their policy from: no formatter rewrites them. bun fmt and prettier read this file.
+# The two manifests in .agents/ are not listed: `vulcan project sync` formats them through `bun fmt`, which leaves an
+# ignored file unformatted, and a formatter run writes them byte for byte as sync does.
+.configs/vulcan.config.*
+.configs/vulcan/
+.agents/guard/package.json
