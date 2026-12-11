@@ -15,7 +15,7 @@ type TState = TLifecycle['states'][number];
 const BOX_WIDTH = 148;
 const GAP = 104;
 const LEFT = 48;
-const LEVEL = 22;
+const LEVEL = 28;
 
 type TSide = 'top' | 'bottom';
 
@@ -73,6 +73,10 @@ export class LifecycleBuilder {
   }
 
   /** The offset of the n-th line leaving one side of a box: the middle, then to either side. */
+  private static gapKey(opts: { col: number }): string {
+    return `gap:${opts.col}`;
+  }
+
   private static portOffset(opts: { index: number }): number {
     return opts.index === 0
       ? 0
@@ -180,19 +184,16 @@ export class LifecycleBuilder {
     const height = topGutter + rows * boxHeight + (rows - 1) * gapGutter + bottomGutter;
     const ports = new Map<string, number>();
 
-    // A straight line between two stacked boxes sits in the middle of their facing sides: arcs start beside it.
+    // A straight line between two stacked boxes takes the middle of its column in the gap: other lines start beside it.
     for (const route of routes) {
       const a = places.get(route.from);
-      const b = places.get(route.to);
 
-      if (route.shape === 'v' && a !== undefined && b !== undefined) {
-        ports.set(`${a.state.id}:${a.row === 0 ? 'bottom' : 'top'}`, 1);
-        ports.set(`${b.state.id}:${b.row === 0 ? 'bottom' : 'top'}`, 1);
+      if (route.shape === 'v' && a !== undefined) {
+        ports.set(LifecycleBuilder.gapKey({ col: a.col }), 1);
       }
     }
 
-    const take = (port: { id: string; side: TSide }): number => {
-      const key = `${port.id}:${port.side}`;
+    const take = (key: string): number => {
       const index = ports.get(key) ?? 0;
 
       ports.set(key, index + 1);
@@ -223,7 +224,7 @@ export class LifecycleBuilder {
           chars: Math.floor((GAP - 16) / 6.6),
         });
         const above = !double || right;
-        const labelY = above ? y - 7 - (label.length - 1) * 14 : y + 17;
+        const labelY = above ? y - 10 - (label.length - 1) * 14 : y + 19;
 
         return {
           line: `<path class="kline" d="M${x1} ${y}H${x2}"/>${FigureSvg.head({ x: x2, y, dx: sign, dy: 0 })}`,
@@ -255,8 +256,9 @@ export class LifecycleBuilder {
       if (route.shape === 'cross') {
         const aSide: TSide = a.row === 0 ? 'bottom' : 'top';
         const bSide: TSide = b.row === 0 ? 'bottom' : 'top';
-        const x1 = colX(a.col) + BOX_WIDTH / 2 + take({ id: a.state.id, side: aSide });
-        const x2 = colX(b.col) + BOX_WIDTH / 2 + take({ id: b.state.id, side: bSide });
+        // Both rows share the gap, so a port is counted by column: two lines of one column never overlap.
+        const x1 = colX(a.col) + BOX_WIDTH / 2 + take(LifecycleBuilder.gapKey({ col: a.col }));
+        const x2 = colX(b.col) + BOX_WIDTH / 2 + take(LifecycleBuilder.gapKey({ col: b.col }));
         const down = b.row > a.row;
         const y1 = aSide === 'bottom' ? rowTop(a.row) + boxHeight : rowTop(a.row);
         const y2 = bSide === 'bottom' ? rowTop(b.row) + boxHeight : rowTop(b.row);
@@ -264,14 +266,14 @@ export class LifecycleBuilder {
 
         return {
           line: `<path class="kline" d="M${x1} ${y1}V${level}H${x2}V${y2}"/>${FigureSvg.head({ x: x2, y: y2, dx: 0, dy: down ? 1 : -1 })}`,
-          text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 6}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
+          text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 10}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
         };
       }
 
       // An arc over the top of a row, or under the bottom of it.
       const side: TSide = route.gutter === 'top' ? 'top' : 'bottom';
-      const x1 = colX(a.col) + BOX_WIDTH / 2 + take({ id: a.state.id, side });
-      const x2 = colX(b.col) + BOX_WIDTH / 2 + take({ id: b.state.id, side });
+      const x1 = colX(a.col) + BOX_WIDTH / 2 + take(`${a.state.id}:${side}`);
+      const x2 = colX(b.col) + BOX_WIDTH / 2 + take(`${b.state.id}:${side}`);
       const edge = side === 'top' ? rowTop(a.row) : rowTop(a.row) + boxHeight;
       const level =
         side === 'top'
@@ -280,7 +282,7 @@ export class LifecycleBuilder {
 
       return {
         line: `<path class="kline" d="M${x1} ${edge}V${level}H${x2}V${edge}"/>${FigureSvg.head({ x: x2, y: edge, dx: 0, dy: side === 'top' ? 1 : -1 })}`,
-        text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 6}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
+        text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 10}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
       };
     });
     const lines = drawn.map((item) => item.line).join('');

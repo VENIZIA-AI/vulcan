@@ -4,12 +4,12 @@
  */
 export const NEW_KINDS_CSS = `.kfig{margin:0}
 .kfig .fig.at svg{margin-inline:max(0px,calc((100% - 928px)/2)) 0}
-.kfig figcaption{margin-top:14px;max-width:70ch;color:var(--muted);font-size:15px;line-height:1.5}
+.kfig figcaption{margin-top:14px;max-width:70ch;color:var(--muted);font-size:16px;line-height:1.5}
 .kf{display:block;max-width:100%;height:auto;background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);color:var(--ink);border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.kf text{fill:var(--body);font-size:12px}
-.kf .kt{fill:var(--ink);font-size:14px;font-weight:600;letter-spacing:-.01em}
-.kf .ks{fill:var(--muted);font-size:12px}
-.kf .kw{fill:var(--muted);font-size:12px;font-weight:600}
+.kf text{fill:var(--body);font-size:13px}
+.kf .kt{fill:var(--ink);font-size:13px;font-weight:600;letter-spacing:-.01em}
+.kf .ks{fill:var(--muted);font-size:13px}
+.kf .kw{fill:var(--muted);font-size:13px;font-weight:600}
 .kf .ke{fill:var(--body);font-size:13px}
 .kf .knum{fill:var(--muted);font-weight:600}
 .kf .kh{paint-order:stroke;stroke:var(--bg);stroke-width:8px;stroke-linejoin:round}
@@ -34,11 +34,11 @@ export const NEW_KINDS_CSS = `.kfig{margin:0}
 .path.kl li+li{border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
 .path.kl b{color:var(--ink);font-weight:600}
 .path.kl .mut{color:var(--muted)}
-.path.kl .verb{display:inline-block;margin:0 8px;padding:0 8px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:4px;color:var(--body);font-size:14px;line-height:1.6}
+.path.kl .verb{display:inline-block;margin:0 8px;padding:0 8px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:4px;color:var(--body);font-size:13px;line-height:1.6}
 .path.kl .kv-reply{border-style:dashed}
 .path.kl .kv-async{border-left-width:4px}
 .path.kl .kword{color:var(--muted);font-size:13px;font-weight:600}
-.path.kl .knote{display:block;margin-top:2px;color:var(--muted);font-size:14px}
+.path.kl .knote{display:block;margin-top:2px;color:var(--muted);font-size:13px}
 .path.kl .kparts{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
 .path.kl .kparts li,.path.kl .kparts li+li{padding:3px 0;border:0}
 .path.kl .kmsgs{padding-left:28px;list-style:decimal}
