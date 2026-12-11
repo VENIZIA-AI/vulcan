@@ -50,6 +50,8 @@ const AgentRow = (props: {
 }) => {
   const { t } = useUi();
   const { row, card } = props;
+  const [listed, setListed] = useState(false);
+  const unanswered = row.st === 'idle' && card.pending > 0;
   const flow = row.flow === null || row.flow === FlowFoldConstants.UNSORTED ? '' : ` · ${row.flow}`;
   const now = `${row.text}${flow}`;
   const counts = `${card.pending} ${t('ag.pendingShort')} · ${card.prs} pr · ${card.today} ${t('ag.eventsShort')}`;
@@ -110,8 +112,10 @@ const AgentRow = (props: {
           {card.lane === undefined ? null : <i>{`${t('ag.under')} ${card.lane}`}</i>}
           {card.role === undefined ? null : <i>{card.role}</i>}
         </span>
-        <span className={`st st-${row.st}`}>
-          {t(BoardStateWords.WORD[row.st])} <span aria-hidden="true">{MARKS[row.st]}</span>
+        <span className={`st st-${row.st}${unanswered ? ' unans' : ''}`}>
+          {t(BoardStateWords.WORD[row.st])}
+          {unanswered ? ` · ${card.pending} ${t('ag.unanswered')}` : ''}{' '}
+          <span aria-hidden="true">{MARKS[row.st]}</span>
         </span>
         <span className="now">{now}</span>
         <span className="x1">
@@ -121,6 +125,30 @@ const AgentRow = (props: {
           {counts}
         </span>
       </button>
+      {card.pending === 0 ? null : (
+        <div className="pend">
+          <button
+            type="button"
+            className="tgl"
+            aria-expanded={listed}
+            aria-controls={`pend-${row.n}`}
+            onClick={() => setListed(!listed)}
+          >
+            {`${card.pending} ${t('ag.pendingShort')}`}
+          </button>
+          {listed ? (
+            <ul id={`pend-${row.n}`} className="pendl">
+              {card.unanswered.map((one) => (
+                <li key={`${one.ts}|${one.from}|${one.summary}`}>
+                  <b translate="no">{one.from}</b>
+                  <span>{BoardTime.clock({ iso: one.ts })}</span>
+                  <span>{one.summary}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };

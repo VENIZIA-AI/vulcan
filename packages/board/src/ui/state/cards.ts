@@ -35,6 +35,8 @@ export interface IAgentCard {
   message?: TBoardViewEvent;
   prs: number;
   pending: number;
+  /** The messages it has not answered: who sent each, when, and its words; the newest last. */
+  unanswered: { from: string; ts: string; summary: string }[];
   today: number;
   since?: string;
   role?: string;
@@ -149,6 +151,11 @@ export class BoardCards {
         : message,
       prs: info.open.length,
       pending: info.pending.length,
+      unanswered: info.pending.map((waiting) => ({
+        from: BoardAgentInfo.endsOf({ data, message: waiting }).sender ?? '',
+        ts: waiting.ts,
+        summary: waiting.summary,
+      })),
       today: mine.filter((event) => BoardTime.isSameDay({ iso: event.ts, now })).length,
       // An idle agent that its record still calls working has been idle since it was last heard from.
       since: row.st === 'idle' && doc?.state === 'working' ? (row.lastAt ?? doc.since) : doc?.since,

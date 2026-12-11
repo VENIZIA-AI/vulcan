@@ -363,6 +363,36 @@ button:disabled {
   color: var(--muted);
 }
 
+.st.unans {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.pend {
+  grid-column: 2;
+  padding: 0 6px 6px 40px;
+  min-width: 0;
+}
+
+.pendl {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.pendl li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0 8px;
+  color: var(--muted);
+}
+
+.pendl li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .st-working {
   color: var(--ok);
 }
