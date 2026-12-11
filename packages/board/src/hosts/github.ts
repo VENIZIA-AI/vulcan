@@ -12,7 +12,7 @@ import {
 import type { IFlowEvent } from '@venizia/vulcan/board';
 
 const PR_FIELDS =
-  'number,title,author,headRefName,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
+  'number,title,author,headRefName,headRefOid,body,createdAt,updatedAt,mergedAt,closedAt,state,url,reviews,statusCheckRollup';
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 const FAILED = new Set([
   'FAILURE',
@@ -126,10 +126,11 @@ export class BoardGithub {
         body: text({ value: pr.body }),
         branch: text({ value: pr.headRefName }),
       }) ?? FlowFoldConstants.UNSORTED;
+    const head = text({ value: pr.headRefOid });
     const base = {
       flowId,
       source: FlowSources.GITHUB,
-      ref: { repo, pr: number },
+      ref: { repo, pr: number, ...(head === '' ? {} : { head }) },
       link: text({ value: pr.url }),
     };
     const id = (part: string): string => `gh:${repo}#${number}:${part}`;

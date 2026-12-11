@@ -11,6 +11,8 @@ export type TFlowAgentState = TConstValue<typeof FlowAgentStates>;
 export interface IFlowRef {
   repo?: string;
   pr?: number;
+  /** The commit a pull request's branch points to, as its code host says it. */
+  head?: string;
 }
 
 /** One line of a flow, in the shape the page draws. */
