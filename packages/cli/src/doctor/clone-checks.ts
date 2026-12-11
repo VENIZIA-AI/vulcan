@@ -25,6 +25,11 @@ import type { ICheckContext, IViolation } from './common/index.ts';
 import { Makefile } from './makefile.ts';
 import { Violations } from './violations.ts';
 
+/** How many package scripts deep a script that calls another is followed. */
+const MAX_SCRIPT_DEPTH = 3;
+/** `bun run x`, `npm run x`, `pnpm run x`, `yarn x` and `yarn run x`: the name of the script a script calls. */
+const PACKAGE_SCRIPT_CALL = /\b(?:bun|npm|pnpm)\s+run\s+([\w:.-]+)|\byarn\s+(?:run\s+)?([\w:.-]+)/g;
+
 /** The checks of what a clone gets from sync and install: the agent files, the commit hook, the install script and the atlas sources. */
 export class CloneChecks {
   static checkAdapters(opts: ICheckContext): IViolation[] {
@@ -276,17 +281,48 @@ export class CloneChecks {
         targets: Makefile.parseMakeCalls({ text: script }),
         needle: /(?:\bvulcan|\$[({]\w+[)}])\s+project\s+sync\b/,
       });
-    const isCurrent = (script: string | undefined): boolean =>
-      script !== undefined &&
-      (['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
+
+    // A script that runs another script of the same package.json (`bun run setup`) runs what that one says; a few levels deep, never run.
+    const isCurrent = (current: {
+      script: string | undefined;
+      depth?: number;
+      seen?: Set<string>;
+    }): boolean => {
+      const { script, depth = 0, seen = new Set<string>() } = current;
+
+      if (script === undefined) {
+        return false;
+      }
+
+      if (
+        ['vulcan project sync', 'vulcan-sync'].some((text) => script.includes(text)) ||
         /vulcan\s+project\s+sync\b/.test(script) ||
-        isViaMake(script));
+        isViaMake(script)
+      ) {
+        return true;
+      }
+
+      for (const call of script.matchAll(PACKAGE_SCRIPT_CALL)) {
+        const name = call[1] ?? call[2];
+
+        if (name !== undefined && depth < MAX_SCRIPT_DEPTH && !seen.has(name)) {
+          seen.add(name);
+
+          if (isCurrent({ script: scriptOf(name), depth: depth + 1, seen })) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    };
+
     // The old name still runs in this release, but the script of a project is the form doctor prints now.
     const isOld = (script: string | undefined): boolean =>
-      script !== undefined && !isCurrent(script) && /vulcan\s+sync\b/.test(script);
+      script !== undefined && !isCurrent({ script }) && /vulcan\s+sync\b/.test(script);
     const fix = `set "prepare": "${ProjectLayout.PREPARE_SCRIPT.replaceAll('"', '\\"')}" in scripts`;
 
-    if (names.some((name) => isCurrent(scriptOf(name)))) {
+    if (names.some((name) => isCurrent({ script: scriptOf(name) }))) {
       return [];
     }
 
