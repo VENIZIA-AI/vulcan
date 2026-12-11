@@ -261,7 +261,14 @@ export const Board = () => {
       }
 
       const buttons = [...document.querySelectorAll<HTMLElement>('#list .rowbtn')];
-      const at = buttons.findIndex((button) => button.closest('tr')?.dataset['id'] === open);
+      // Keys go on from the open row, else from the row that has focus; with neither, j starts at the first and k at the last.
+      const rowOf = (node: Element | null): string | undefined =>
+        node?.closest('tr')?.dataset['id'];
+      const at = buttons.findIndex((button) => rowOf(button) === open);
+      const focusedAt = buttons.findIndex(
+        (button) => rowOf(button) === rowOf(document.activeElement),
+      );
+      const from = at === -1 ? focusedAt : at;
 
       switch (event.key) {
         case '/': {
@@ -274,13 +281,20 @@ export const Board = () => {
         case 'j':
         case 'k': {
           event.preventDefault();
-          const next =
-            buttons[event.key === 'j' ? Math.min(buttons.length - 1, at + 1) : Math.max(0, at - 1)];
-          const id = next?.closest('tr')?.dataset['id'];
+          const to =
+            event.key === 'j'
+              ? Math.min(buttons.length - 1, from + 1)
+              : from === -1
+                ? buttons.length - 1
+                : Math.max(0, from - 1);
+          const next = buttons[to];
+          const id = rowOf(next ?? null);
 
-          if (id !== undefined) {
+          if (next !== undefined && id !== undefined) {
             next.focus();
             openFlow(id);
+            // Closing the panel goes back to the row that is open now, not the one the first key opened.
+            opener.current = next;
           }
 
           break;
