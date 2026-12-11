@@ -18,7 +18,8 @@ export class BoardTime {
   /** How long before `now`: `just now`, minutes, hours and minutes, or days; `short` leaves the minutes off the hours. */
   static ago(opts: { iso: string; now: number; translate: TTranslate; short?: boolean }): string {
     const { translate } = opts;
-    const minutes = Math.max(0, Math.round((opts.now - new Date(opts.iso).getTime()) / MINUTE_MS));
+    const elapsed = (opts.now - new Date(opts.iso).getTime()) / MINUTE_MS;
+    const minutes = Number.isNaN(elapsed) ? 0 : Math.max(0, Math.round(elapsed));
 
     if (minutes < 1) {
       return translate('vừa xong');

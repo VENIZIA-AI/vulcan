@@ -334,6 +334,12 @@
   text-decoration: none;
 }
 
+.row .pr .nolink {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .row .pr a:hover {
   text-decoration: underline;
 }
