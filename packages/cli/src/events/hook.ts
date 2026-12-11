@@ -94,6 +94,19 @@ export class EventHook {
     return scheme === undefined ? last : `${scheme}:${last}`;
   }
 
+  /** The `ref` of a sent message with the recipient's session name where its address leads to one. */
+  private static namedRef(opts: {
+    ref: string;
+    input: Record<string, unknown>;
+    env: Record<string, string | undefined>;
+  }): string {
+    const call = opts.input.tool_input;
+    const address = RecordValue.isRecord(call) ? text({ value: call.to }) : '';
+    const name = EventActor.nameOfSocket({ address, env: opts.env });
+
+    return name === undefined ? opts.ref : `to:${name}`;
+  }
+
   private static mapSend(opts: { input: Record<string, unknown> }): IHookEvent | undefined {
     const { input } = opts;
     const call = input.tool_input;
@@ -328,7 +341,9 @@ export class EventHook {
       }),
       source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
-      ...(mapped.ref === undefined ? {} : { ref: mapped.ref }),
+      ...(mapped.ref === undefined
+        ? {}
+        : { ref: EventHook.namedRef({ ref: mapped.ref, input: opts.input, env: opts.env }) }),
       ...(mapped.model === undefined ? {} : { model: mapped.model }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
