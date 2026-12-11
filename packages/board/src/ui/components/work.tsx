@@ -17,6 +17,8 @@ export const CI_WORDS: Record<string, string> = {
 };
 const COLUMNS = ['col.code', 'col.title', 'col.agent', 'col.steps', 'col.tokens', 'col.age'];
 
+const MAX_SEGMENTS = 6;
+
 /** How far along, as a line of segments: one per step, bright when done. Nothing to show, a dash; no work, says so. */
 const Steps = (props: { row: IWorkRow; noWork: boolean }) => {
   const { t } = useUi();
@@ -26,17 +28,18 @@ const Steps = (props: { row: IWorkRow; noWork: boolean }) => {
     return <span className="f">{props.noWork ? t('nw.chip') : '—'}</span>;
   }
 
-  const width = steps.total > 6 ? 1 : 2;
-
+  // The column holds six segments and the fraction; a longer list is the fraction alone.
   return (
     <>
-      <span className="seg" aria-hidden="true">
-        {Array.from({ length: steps.total }, (_, index) => (
-          <i key={index} className={index < steps.done ? 'on' : undefined}>
-            {(index < steps.done ? '━' : '─').repeat(width)}
-          </i>
-        ))}
-      </span>
+      {steps.total > MAX_SEGMENTS ? null : (
+        <span className="seg" aria-hidden="true">
+          {Array.from({ length: steps.total }, (_, index) => (
+            <i key={index} className={index < steps.done ? 'on' : undefined}>
+              {index < steps.done ? '━' : '─'}
+            </i>
+          ))}
+        </span>
+      )}
       <span className="f">{`${steps.done}/${steps.total}`}</span>
     </>
   );
@@ -57,7 +60,7 @@ const Row = (props: {
 
   return (
     <tr
-      className={`row${props.selected ? ' on' : ''}`}
+      className={`row${props.selected ? ' on' : ''}${ask ? ' ask' : ''}`}
       data-id={row.id}
       aria-current={props.selected ? 'true' : undefined}
     >
