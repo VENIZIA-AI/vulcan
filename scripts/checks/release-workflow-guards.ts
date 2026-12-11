@@ -32,6 +32,8 @@
  *        what it computed (the title cannot name a version, a package set or a commit the run does not release);
  *        the label is read nowhere else than the run name and the env of that step, and the plan job has no
  *        continue-on-error
+ *   C34  the publish goes to the `staging` tag, and the release's own tag moves in a later step, after the git tag, by
+ *        promote.ts, which waits until every package can be installed
  *   D6   every action is pinned by a full commit SHA (a local action is not an action to pin)
  */
 import { PublishCondition } from './publish-condition.ts';
@@ -53,6 +55,7 @@ const ATLAS_KEY = 'secrets.ATLAS_INDEX_KEY';
 const MINIMUM_NPM = [11, 21, 0];
 const INSTALL_NPM_STEP = 'Install the npm that publishes';
 const PUBLISH_STEP = 'Publish to NPM';
+const PROMOTE_STEP = 'Move the dist-tag when every package is served';
 const VALIDATE_STEP = 'Validate the packed manifests';
 const ATLAS_STEPS = ['Publish the atlas index of the release'];
 const SECRET_REFERENCE = /secrets\.[A-Za-z0-9_]+/g;
@@ -511,6 +514,23 @@ export class ReleaseWorkflowGuards {
     ) {
       violations.push(
         'C24: the validation must record the sha256 of each tarball and the publish must check it',
+      );
+    }
+
+    const promote = named({ name: PROMOTE_STEP });
+
+    if (
+      publish === undefined ||
+      !publish.run.includes('--tag staging') ||
+      publish.run.includes('--tag "$NPM_TAG"') ||
+      promote === undefined ||
+      !promote.run.includes(
+        'scripts/release/promote.ts --version "$NEW_VERSION" --tag "$NPM_TAG"',
+      ) ||
+      position({ name: PROMOTE_STEP }) < position({ name: TAG_STEP })
+    ) {
+      violations.push(
+        `C34: '${PUBLISH_STEP}' must publish with --tag staging, and '${PROMOTE_STEP}' must move the release's tag with promote.ts after '${TAG_STEP}'`,
       );
     }
 

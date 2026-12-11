@@ -418,7 +418,8 @@ jobs:
       # -------------------------------------------------------------------------
       # The publish cannot be undone, so it runs first among the mutations: a rejected publish leaves
       # git untouched. A version already on npm is skipped, so a run that failed halfway is retried by
-      # dispatching again with bump `none`.
+      # dispatching again with bump `none`. Everything goes to the `staging` tag: `next` and `latest` move
+      # further down, once an install can get all four.
       - name: Publish to NPM
         run: |
           echo "IS_PUBLISHED=true" >> "$GITHUB_ENV"
@@ -436,22 +437,12 @@ jobs:
 
             # Trusted publishing: no token; npm signs in with this job's identity and writes the provenance.
             # --ignore-scripts: the build above already ran; atlas's prepublishOnly would rebuild.
-            npm publish "$TARBALLS/$directory.tgz" --access public --tag "$NPM_TAG" --ignore-scripts --provenance
+            npm publish "$TARBALLS/$directory.tgz" --access public --tag staging --ignore-scripts --provenance
 
             # The line the release driver reads to learn what this run published.
             echo "+ $NAME@$NEW_VERSION"
-            echo "publish: $NAME@$NEW_VERSION ($NPM_TAG)"
+            echo "publish: $NAME@$NEW_VERSION (staging)"
           done
-
-      # `next` is never below `latest` (it may hold a newer prerelease). A stable release moves `latest`
-      # past a stale `next`, so every run - a bump `none` dispatch included, which publishes nothing -
-      # moves `next` up to `latest` where it lags. Non-fatal and loud, like IGNIS's `highest` tag: the
-      # script prints a warning for every move and every failure and always exits 0. The version just
-      # published is passed along because npm serves the old tags for minutes after a publish.
-      - name: Keep next at or above latest
-        run: |
-          NAMES=$(for directory in $PUBLISH_ORDER; do jq -r .name "packages/$directory/package.json"; done)
-          bun scripts/release/next-tag.ts --published "$NEW_VERSION" --tag "$NPM_TAG" $NAMES
 
       # A stable writes the day it is released into its version folder (`released:` in changelogs/<version>/log.md),
       # in the same commit as the version: a folder with that line is frozen. A project with no folder for the version
@@ -609,6 +600,28 @@ jobs:
           ATLAS_INDEX_KEY: ${{ secrets.ATLAS_INDEX_KEY }}
 
       # -------------------------------------------------------------------------
+      # DIST-TAG
+      # -------------------------------------------------------------------------
+      # npm offers a package minutes before its tarball and its siblings are served, and an install in that time
+      # ends half done. So the tag people install by moves only now, for all four, after each can be installed.
+      # It runs after git has the release: a failure here is finished by dispatching bump `none`.
+      - name: Move the dist-tag when every package is served
+        run: |
+          NAMES=$(for directory in $PUBLISH_ORDER; do jq -r .name "packages/$directory/package.json"; done)
+          bun scripts/release/promote.ts --version "$NEW_VERSION" --tag "$NPM_TAG" $NAMES
+          echo "IS_PROMOTED=true" >> "$GITHUB_ENV"
+
+      # `next` is never below `latest` (it may hold a newer prerelease). A stable release moves `latest`
+      # past a stale `next`, so every run - a bump `none` dispatch included, which publishes nothing -
+      # moves `next` up to `latest` where it lags. Non-fatal and loud, like IGNIS's `highest` tag: the
+      # script prints a warning for every move and every failure and always exits 0. The version just
+      # published is passed along because npm serves the old tags for minutes after a publish.
+      - name: Keep next at or above latest
+        run: |
+          NAMES=$(for directory in $PUBLISH_ORDER; do jq -r .name "packages/$directory/package.json"; done)
+          bun scripts/release/next-tag.ts --published "$NEW_VERSION" --tag "$NPM_TAG" $NAMES
+
+      # -------------------------------------------------------------------------
       # FAILURE REPORTS
       # -------------------------------------------------------------------------
       # Reported, never repaired: npm cannot un-publish, and force-pushing develop to chase a live
@@ -621,6 +634,12 @@ jobs:
           echo "  if it IS live: set all four package.json to $NEW_VERSION, run bun install, commit to $TARGET_BRANCH,"
           echo "                 then dispatch with bump 'none' from $TARGET_BRANCH - it publishes whatever is missing and tags"
           echo "  if it is NOT live: nothing to clean up - dispatch again with the same bump"
+
+      - name: Report - published, dist-tag not moved
+        if: failure() && env.IS_PUBLISHED == 'true' && env.IS_PROMOTED != 'true'
+        run: |
+          echo "WARNING | $NEW_VERSION may be on npm under the 'staging' tag only: '$NPM_TAG' still names the version before it"
+          echo "  once the steps above are mended, dispatch with bump 'none': it publishes what is missing and moves '$NPM_TAG'"
 
       - name: Report - tag missing
         if: failure() && env.IS_PUBLISHED == 'true' && env.IS_TAGGED != 'true' && env.TAG_CONFLICT == ''

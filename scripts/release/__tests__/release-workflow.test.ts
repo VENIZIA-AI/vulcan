@@ -323,11 +323,12 @@ describe('package-release.yml: the next dist-tag', () => {
     expect(step.run).toContain('$PUBLISH_ORDER');
   });
 
-  test('it runs after the publish and before the release is recorded in git', () => {
+  test('it runs once the new version is on its tag, which is after the release is recorded in git', () => {
     const names = stepNames();
+    const promote = names.indexOf('Move the dist-tag when every package is served');
 
-    expect(names.indexOf(STEP)).toBeGreaterThan(names.indexOf('Publish to NPM'));
-    expect(names.indexOf(STEP)).toBeLessThan(names.indexOf('Commit release'));
+    expect(promote).toBeGreaterThan(names.indexOf('Create tag'));
+    expect(names.indexOf(STEP)).toBeGreaterThan(promote);
   });
 
   test('bump none runs it too, so a dispatch with no publish heals the tags', () => {

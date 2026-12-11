@@ -238,14 +238,7 @@ if (watched.exitCode === 0 && isComplete) {
 
   const served = await ReleaseWait.waitForTarballs({
     targets,
-    urlOf: (target) => {
-      const url = capture({
-        command: ['npm', 'view', `${target.name}@${target.version}`, 'dist.tarball'],
-        isQuiet: true,
-      }).stdout;
-
-      return url.length > 0 ? url : undefined;
-    },
+    urlOf: (target) => ReleaseWait.tarballUrlOf(target),
     statusOf: (url) => ReleaseWait.headStatusOf({ url }),
     now: Date.now,
     sleep: Bun.sleep,

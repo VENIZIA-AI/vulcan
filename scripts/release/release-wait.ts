@@ -14,7 +14,36 @@ interface ITarballWait {
   missing: ITarballTarget[];
 }
 
+/** The packument an installer resolves from: shorter than the full one `npm view` reads, and cached apart from it. */
+const INSTALL_PACKUMENT = 'application/vnd.npm.install-v1+json';
+
 export class ReleaseWait {
+  /** The tarball of a version as an installer finds it; `undefined` while the registry does not offer the version to one. */
+  static async tarballUrlOf(opts: {
+    name: string;
+    version: string;
+    request?: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+  }): Promise<string | undefined> {
+    const request = opts.request ?? fetch;
+
+    try {
+      const response = await request(`https://registry.npmjs.org/${opts.name}`, {
+        headers: { accept: INSTALL_PACKUMENT },
+      });
+
+      if (response.status !== 200) {
+        return undefined;
+      }
+
+      const packument: { versions?: Record<string, { dist?: { tarball?: string } }> } =
+        await response.json();
+
+      return packument.versions?.[opts.version]?.dist?.tarball;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** The status a HEAD request gets; 0 when nothing answers. Only a 200 counts as served. */
   static async headStatusOf(opts: { url: string }): Promise<number> {
     try {

@@ -976,3 +976,40 @@ describe('the release workflow keeps the guard of the global npm install (C32)',
     ).not.toContain('C32');
   });
 });
+
+describe('the release workflow moves its dist-tag only after the publish can be installed (C34)', () => {
+  const PUBLISH = 'Publish to NPM';
+  const PROMOTE = 'Move the dist-tag when every package is served';
+
+  test('a publish straight to the tag, no promote step, or one before the git tag is noticed', () => {
+    expect(
+      mutated({
+        change: (workflow) => {
+          const holder = {
+            value: publishSteps({ workflow })[indexOfStep({ workflow, name: PUBLISH })],
+          };
+
+          if (isRecord(holder)) {
+            holder.value['run'] = String(holder.value['run']).replace(
+              '--tag staging',
+              '--tag "$NPM_TAG"',
+            );
+          }
+        },
+      }),
+    ).toContain('C34');
+    expect(mutated({ change: (workflow) => removeStep({ workflow, name: PROMOTE }) })).toContain(
+      'C34',
+    );
+    expect(
+      mutated({
+        change: (workflow) => {
+          const steps = publishSteps({ workflow });
+          const [moved] = steps.splice(indexOfStep({ workflow, name: PROMOTE }), 1);
+
+          steps.unshift(moved);
+        },
+      }),
+    ).toContain('C34');
+  });
+});
