@@ -222,6 +222,82 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     );
   });
 
+||||||| d0248c16
+  test('j and k start from the focused row, k with nothing open starts at the last row, and Esc returns to the row that is open', async () => {
+    const result = await run<{
+      total: number;
+      fromFocus: string | undefined;
+      expectedFromFocus: string | undefined;
+      lastOnK: string | undefined;
+      expectedLast: string | undefined;
+      backTo: string | undefined;
+      expectedBack: string | undefined;
+      errors: string[];
+    }>({
+      body: `
+        const buttons = () => [...document.querySelectorAll('#list .rowbtn')];
+        const idOf = (node) => node?.closest('tr')?.dataset.id;
+        const all = ids();
+        buttons()[0].focus();
+        await key(document, 'j');
+        const fromFocus = document.querySelector('tr.row[aria-current="true"]')?.dataset.id;
+        document.querySelector('#detail .c-x').click();
+        await settle();
+        document.activeElement.blur();
+        await key(document, 'k');
+        const lastOnK = document.querySelector('tr.row[aria-current="true"]')?.dataset.id;
+        document.querySelector('#detail .c-x').click();
+        await settle();
+        buttons()[0].focus();
+        await key(document, 'j');
+        await key(document, 'j');
+        document.querySelector('#detail .mini').focus();
+        await key(document, 'Escape');
+        return JSON.stringify({
+          total: all.length,
+          fromFocus,
+          expectedFromFocus: all[1],
+          lastOnK,
+          expectedLast: all[all.length - 1],
+          backTo: idOf(document.activeElement),
+          expectedBack: all[2],
+          errors: window.__errs,
+        });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.total).toBeGreaterThan(2);
+    expect(result.fromFocus).toBe(result.expectedFromFocus);
+    expect(result.lastOnK).toBe(result.expectedLast);
+    expect(result.backTo).toBe(result.expectedBack);
+  });
+
+  test('a row shows its whole title under it only when its column cuts the title', async () => {
+    const result = await run<{
+      short: string | undefined;
+      long: string | undefined;
+      errors: string[];
+    }>({
+      body: `
+        const row = document.querySelector('#list tr.row');
+        const hover = async () => {
+          row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+          await settle();
+          return row.dataset.cut;
+        };
+        const short = await hover();
+        row.querySelector('.c-title').textContent = 'a title that is much too long for its column '.repeat(12);
+        const long = await hover();
+        return JSON.stringify({ short, long, errors: window.__errs });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.short).toBeUndefined();
+    expect(result.long).toBe('true');
+  });
+
   test('the ticker lists only merges, releases, messages, commits, pull requests and decisions, newest first', async () => {
     const result = await run<{ actions: string[]; times: string[] }>({
       body: `

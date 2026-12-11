@@ -420,8 +420,8 @@
   transition: opacity 0.12s;
 }
 
-.row:hover .tip,
-.row:has(:focus-visible) .tip {
+.row[data-cut]:hover .tip,
+.row[data-cut]:has(:focus-visible) .tip {
   opacity: 1;
 }
 
