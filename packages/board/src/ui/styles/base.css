@@ -15,8 +15,9 @@ body {
   color: var(--ink);
   font:
     13px/1.5 'JetBrains Mono',
-    'DejaVu Sans Mono',
     'Noto Sans Mono',
+    'Liberation Mono',
+    'DejaVu Sans Mono',
     ui-monospace,
     monospace;
   scrollbar-width: thin;

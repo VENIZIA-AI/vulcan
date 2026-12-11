@@ -246,12 +246,21 @@
   overflow: visible;
 }
 
-.row .ti .c-title {
-  display: inline-block;
-  max-width: 100%;
+/* The cell lets the tooltip out, so the line inside it does the cutting. The next step gives up its room first. */
+.row .ti .line {
+  display: flex;
+  overflow: hidden;
+}
+
+.row .ti .c-title,
+.row .ti .c-now {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: bottom;
+}
+
+.row .ti .c-now {
+  flex-shrink: 1000;
 }
 
 .row .ti .c-now,
@@ -366,8 +375,13 @@
 }
 
 .row:hover .tip,
-.row:focus-within .tip {
+.row:has(:focus-visible) .tip {
   opacity: 1;
+}
+
+/* The open flow shows its whole title beside the list, so its row covers nothing. */
+.row.on .tip {
+  display: none;
 }
 
 @container (max-width: 900px) {

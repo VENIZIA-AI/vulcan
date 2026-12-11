@@ -75,9 +75,11 @@ const Row = (props: {
         </button>
       </td>
       <td className="ti">
-        <span className="c-title">{row.title}</span>
-        {props.now ? <span className="c-now">{props.now}</span> : null}
-        {row.state === 'dropped' ? <em>{t('st.dropped')}</em> : null}
+        <span className="line">
+          <span className="c-title">{row.title}</span>
+          {props.now ? <span className="c-now">{props.now}</span> : null}
+          {row.state === 'dropped' ? <em>{t('st.dropped')}</em> : null}
+        </span>
         <span className="tip" aria-hidden="true">
           {row.title}
         </span>
