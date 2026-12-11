@@ -10,6 +10,7 @@ import { BoardWork } from '../state/work.ts';
 import { BoardUrl } from '../app/url.ts';
 import { BoardFace, Mascot } from './face.tsx';
 import { CI_WORDS } from './work.tsx';
+import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { Block, Checklist, EventLine, KeyValue, Milestones, Tokens } from './flow-parts.tsx';
 
 /** The due day and how far off it is, as a person counts days; inside two days, or past, it is an alert. */
@@ -44,7 +45,7 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
   const stale = BoardWork.isStale({ flow, now });
   const updated = BoardWork.updatedAt({ view });
   const prs = BoardAgentInfo.prsOf({ events: view.evs }).filter((pr) => !pr.closed);
-  const all = flow.events
+  const all = BoardFlowChanges.linesOf({ events: flow.events, translate: t })
     .filter((event) => !event.plumbing)
     .sort((left, right) => right.ts.localeCompare(left.ts));
   const commands = BoardWork.setCommandsOf({ id: flow.id });

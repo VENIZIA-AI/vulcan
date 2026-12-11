@@ -7,6 +7,7 @@ import type { IFlowView, TBoardViewEvent } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
+import { BoardFlowChanges } from '../state/flow-changes.ts';
 import { BoardUrl } from '../app/url.ts';
 import { toShortCount } from './agents.tsx';
 
@@ -158,18 +159,31 @@ export const Tokens = (props: { tokens: IFlowTokens | undefined }) => {
 /** The lines that mark the flow's way: opened, decided, merged, deployed. Newest first. */
 export const Milestones = (props: { view: IFlowView }) => {
   const { t } = useUi();
-  const marks = props.view.evs
+  const lines = props.view.evs
     .filter((event, index) => index === 0 || event.action in MILESTONES)
-    .map((event, index) => ({ event, tag: index === 0 ? 'ms.open' : MILESTONES[event.action] }))
-    .reverse();
+    .map((event, index) => ({
+      event,
+      tag: index === 0 ? 'ms.open' : MILESTONES[event.action],
+      text: event.summary,
+    }));
+  // A state the flow moved to; its first one is what "Opened" already says.
+  const moves = BoardFlowChanges.of({ events: props.view.flow.events }).flatMap(
+    ({ event, state }) =>
+      state?.from === undefined
+        ? []
+        : [{ event, tag: BoardTables.STATE_TEXT[state.to], text: event.next ?? event.summary }],
+  );
+  const marks = [...lines, ...moves].sort((left, right) =>
+    right.event.ts.localeCompare(left.event.ts),
+  );
 
   return (
     <Block title={`${t('dt.milestones')} · ${marks.length}`}>
       <div className="ev">
-        {marks.map(({ event, tag }) => (
+        {marks.map(({ event, tag, text }) => (
           <div key={event.id} className="el d-u">
             <time dateTime={event.ts}>{BoardTime.clock({ iso: event.ts })}</time>
-            <span className="tg">{t(tag)}</span> <span className="tx">{event.summary}</span>
+            <span className="tg">{t(tag)}</span> <span className="tx">{text}</span>
           </div>
         ))}
       </div>
