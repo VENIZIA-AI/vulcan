@@ -69,7 +69,9 @@ const Needs = (props: {
           {needs.map((need) => {
             const merge = need.pr?.merge;
             const answer =
-              need.pr === undefined ? BoardWork.answerCommandOf({ id: need.flow }) : undefined;
+              need.pr === undefined && need.risk === undefined
+                ? BoardWork.answerCommandOf({ id: need.flow })
+                : undefined;
 
             return (
               <li
