@@ -190,7 +190,7 @@ export const DICTIONARY: Record<TBoardLanguage, Record<string, string>> = {
     'col.steps': 'Bước',
     'col.title': 'Tên',
     'col.updated': 'Cập nhật',
-    'col.age': 'mới',
+    'col.age': 'tuổi',
     'sp.done': 'xong',
     'sp.cur': 'đang làm',
     'sp.left': 'còn lại',

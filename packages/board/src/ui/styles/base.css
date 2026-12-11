@@ -342,6 +342,8 @@ button:disabled {
 }
 
 .pick .nm b {
+  flex: 0 0 auto;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
