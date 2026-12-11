@@ -430,6 +430,30 @@ describe('FlowFold.fold: state', () => {
 });
 
 describe('FlowFold.fold: holder, attempts', () => {
+  test('a login of the code host does not take a flow from the agent that works on it', () => {
+    const merged = BoardGithub.eventsOf({
+      pr: {
+        ...PR_JSON,
+        author: { login: 'octocat' },
+        body: 'Flow: F-3',
+        mergedAt: '2026-11-03T12:00:00Z',
+      },
+      repo: 'a/b',
+    });
+    const title = line({ minute: 1, kind: 'flow', actor: 'ardor', summary: 'A fix', flow: 'F-3' });
+    const commit = line({
+      minute: 2,
+      kind: 'commit',
+      actor: 'ardor',
+      summary: 'commit',
+      flow: 'F-3',
+    });
+
+    expect(flowOf({ id: 'F-3', lines: [title, commit], extra: merged }).holder).toBe('ardor');
+    expect(flowOf({ id: 'F-3', lines: [title], extra: merged }).holder).toBe('ardor');
+    expect(flowOf({ id: 'F-3', lines: [], extra: merged }).holder).toBe('octocat');
+  });
+
   test('the holder is the actor of the last work line; a named recipient later than the work takes it; an address does not', () => {
     expect(flowOf({ id: 'F-1', lines: sampleLines() }).holder).toBe('veni-forge');
 

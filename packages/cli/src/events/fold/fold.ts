@@ -135,9 +135,14 @@ export class FlowFold {
       }
 
       const flow = FlowFold.flowOf({ id, events, owner: opts.owner });
+      // With only lines of the code host, whose actors are people's logins, whoever wrote the flow's newest line holds it.
+      const writer = core.every((event) => FlowSources.HOSTS.has(event.source))
+        ? titles.findLast((event) => !FlowSources.HOSTS.has(event.source))?.actor
+        : undefined;
 
       flows.push({
         ...flow,
+        ...(writer === undefined || flow.state === FlowStates.ASK ? {} : { holder: writer }),
         ...FlowFold.headingOf({ named }),
         ...(quiet.length === 0 ? {} : { events: [...flow.events, ...quiet].sort(byTime) }),
         ...stated,
@@ -291,7 +296,11 @@ export class FlowFold {
       ...(repo === undefined ? {} : { repo }),
       state,
       closed,
-      holder: FlowFold.holderOf({ events, state, owner: opts.owner }),
+      holder: FlowFold.holderOf({
+        events: FlowFold.agentLinesOf({ events }),
+        state,
+        owner: opts.owner,
+      }),
       lastId: last.id,
       ...(ask === undefined ? {} : { askId: ask.id }),
       ciRuns: events.filter((event) => event.action === FlowActions.CI).length,
@@ -473,6 +482,13 @@ export class FlowFold {
           event.action === FlowActions.MERGE ||
           event.status === FlowOutcomes.DONE),
     );
+  }
+
+  /** The lines not read from a code host, or all of them when there is no other. */
+  private static agentLinesOf(opts: { events: IFlowEvent[] }): IFlowEvent[] {
+    const own = opts.events.filter((event) => !FlowSources.HOSTS.has(event.source));
+
+    return own.length === 0 ? opts.events : own;
   }
 
   private static holderOf(opts: {
