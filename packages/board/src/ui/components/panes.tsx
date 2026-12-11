@@ -14,15 +14,28 @@ const Listed = (props: {
   agent: string | null;
   search: string;
   children: ReactNode;
-}) => (
-  <ListBase
-    resource={props.resource}
-    filter={{ agent: props.agent, search: props.search }}
-    {...BOARD_LIST}
-  >
-    {props.children}
-  </ListBase>
-);
+}) => {
+  const { now } = useUi();
+
+  return (
+    <ListBase
+      resource={props.resource}
+      filter={{ agent: props.agent, search: props.search, now }}
+      {...BOARD_LIST}
+    >
+      {props.children}
+    </ListBase>
+  );
+};
+
+/** How a line of the list looks and is read, by its kind: a request, or one of the risks. */
+const KIND: Record<string, { cls: string; mark: string; word: string }> = {
+  ask: { cls: 'ask', mark: '◐', word: 'nd.ask' },
+  merge: { cls: 'merge', mark: '↗', word: 'nd.merge' },
+  red: { cls: 'risk red', mark: '✕', word: 'nd.redCi' },
+  blocked: { cls: 'risk blocked', mark: '◌', word: 'nd.blocked' },
+  stale: { cls: 'risk stale', mark: '…', word: 'nd.stale' },
+};
 
 /** What waits on the owner, one line each: a question opens its flow, a green pull request copies its merge command. */
 const Needs = (props: {
@@ -35,6 +48,7 @@ const Needs = (props: {
   const { t, now } = useUi();
   const needs: INeedRow[] = useListContext<INeedRow>().data ?? [];
   const count = needs.length === props.total ? '' : `/${props.total}`;
+  const reds = needs.filter((need) => need.risk === 'red').length;
 
   return (
     <section
@@ -45,6 +59,7 @@ const Needs = (props: {
     >
       <h2 className="ft" id="stripTitle">
         {t('nd.title')} <b>{`${needs.length}${count}`}</b>
+        {reds === 0 ? null : <b className="bad">{` · ${reds} ${t('nd.red')}`}</b>}
       </h2>
       {needs.length === 0 ? (
         <p className="none">{t(props.filtered ? 'nd.noneFiltered' : 'Không có gì chờ anh.')}</p>
@@ -56,15 +71,19 @@ const Needs = (props: {
             return (
               <li
                 key={need.id}
-                className={`sc${need.pr === undefined ? ' ask' : ' merge'}`}
+                className={`sc ${KIND[need.risk ?? (need.pr === undefined ? 'ask' : 'merge')].cls}`}
                 data-flow={need.flow}
               >
                 <span className="k" aria-hidden="true">
-                  {need.pr === undefined ? '◐' : '↗'}
+                  {KIND[need.risk ?? (need.pr === undefined ? 'ask' : 'merge')].mark}
                 </span>
                 <button type="button" className="t" onClick={() => props.onOpen(need.flow)}>
-                  <span className="sr">{t(need.pr === undefined ? 'nd.ask' : 'nd.merge')}: </span>
-                  {need.pr === undefined ? need.text : `${t('nd.mergeWord')} ${need.text}`}
+                  <span className="sr">
+                    {t(KIND[need.risk ?? (need.pr === undefined ? 'ask' : 'merge')].word)}:{' '}
+                  </span>
+                  {need.pr === undefined || need.risk !== undefined
+                    ? need.text
+                    : `${t('nd.mergeWord')} ${need.text}`}
                   <i translate="no">
                     {`${need.agent} · ${need.flow} · ${BoardTime.ago({ iso: need.since, now, translate: t })}`}
                   </i>

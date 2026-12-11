@@ -52,7 +52,10 @@ export interface IWorkRow {
   pr?: { label: string; full: string; href?: string; ci: string | null };
 }
 
-/** One thing that waits on the owner: a flow that asks, or an open pull request whose checks passed. */
+/** What makes a need a risk and not a request: checks that failed, a flow its rules blocked, a flow gone quiet. */
+export type TNeedRisk = 'red' | 'blocked' | 'stale';
+
+/** One thing that needs the owner: a flow that asks, an open pull request whose checks passed, or a risk. */
 export interface INeedRow {
   id: string;
   flow: string;
@@ -61,6 +64,8 @@ export interface INeedRow {
   since: string;
   /** For a pull request: its number, and the command that merges it when it is on GitHub. */
   pr?: { n: number; repo?: string; merge?: string };
+  /** Set for a flow or a pull request that needs a look though nobody asked: red checks, blocked, quiet. */
+  risk?: TNeedRisk;
 }
 
 const TICKER_ACTIONS = new Set(['merge', 'release', 'msg', 'commit', 'pr', 'decision']);
@@ -147,8 +152,16 @@ export class BoardLists {
     };
   }
 
-  /** What waits on the owner: each flow that asks, then each open pull request whose checks passed, oldest first. */
-  static needsOf(opts: { views: IFlowView[]; agent: string | null; search: string }): INeedRow[] {
+  /**
+   * What needs the owner, oldest first within each kind: the flows that ask, the open pull requests whose checks passed,
+   * then the risks: a pull request with red checks, a flow its rules blocked, a flow quiet for `STALE_HOURS`.
+   */
+  static needsOf(opts: {
+    views: IFlowView[];
+    agent: string | null;
+    search: string;
+    now: number;
+  }): INeedRow[] {
     const views = opts.views.filter(
       (view) =>
         view.flow.id !== FlowFoldConstants.UNSORTED &&
@@ -177,9 +190,47 @@ export class BoardLists {
         })),
     );
 
-    return [...asks.sort(BoardLists.oldestFirst), ...merges.sort(BoardLists.oldestFirst)].filter(
-      (need) =>
-        BoardLists.isMatch({ search: opts.search, texts: [need.flow, need.text, need.agent] }),
+    const reds = views.flatMap((view) =>
+      BoardAgentInfo.prsOf({ events: view.evs })
+        .filter((pr) => !pr.merged && !pr.closed && pr.ci === 'fail')
+        .map((pr) => ({
+          id: `red:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
+          flow: view.flow.id,
+          agent: pr.by ?? view.holder,
+          text: BoardAgentInfo.labelOf({ pr }),
+          since: view.last.ts,
+          pr: { n: pr.n, repo: pr.repo },
+          risk: 'red' as const,
+        })),
+    );
+    const quiet = views
+      .filter((view) => view.flow.state !== BoardStates.ASK)
+      .flatMap((view) => {
+        const { flow } = view;
+        const isBlocked =
+          flow.state === BoardStates.WAITING && flow.said === undefined && !flow.closed;
+
+        return isBlocked || BoardWork.isStale({ flow, now: opts.now })
+          ? [
+              {
+                id: `${isBlocked ? 'blocked' : 'stale'}:${flow.id}`,
+                flow: flow.id,
+                agent: view.holder,
+                text: flow.title,
+                since: BoardWork.updatedAt({ view }),
+                risk: isBlocked ? ('blocked' as const) : ('stale' as const),
+              },
+            ]
+          : [];
+      });
+
+    return [
+      ...asks.sort(BoardLists.oldestFirst),
+      ...merges.sort(BoardLists.oldestFirst),
+      ...reds.sort(BoardLists.oldestFirst),
+      ...quiet.sort(BoardLists.oldestFirst),
+    ].filter((need) =>
+      BoardLists.isMatch({ search: opts.search, texts: [need.flow, need.text, need.agent] }),
     );
   }
 

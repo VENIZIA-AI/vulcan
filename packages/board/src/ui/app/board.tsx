@@ -117,7 +117,7 @@ export const Board = () => {
     () => Object.fromEntries(views.map((view) => [view.flow.id, BoardCards.itemOf({ view })])),
     [views],
   );
-  const allNeeds = BoardLists.needsOf({ views, agent: null, search: '' });
+  const allNeeds = BoardLists.needsOf({ views, agent: null, search: '', now });
   const countOf = (one: TBoardTab): number =>
     BoardLists.viewsOf({ views, query: { tab: one, agent, search }, now }).length;
   const counts: Record<TBoardTab, number> = {

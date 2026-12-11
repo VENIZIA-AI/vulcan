@@ -196,17 +196,51 @@ describe('BoardLists.needsOf: what waits on the owner', () => {
     asked({ id: 'F-6', hoursAgo: 5, actor: 'api-lead' }),
     asked({ id: 'F-7', hoursAgo: 6, actor: 'api-lead', closed: true }),
     asked({ id: 'Unsorted', hoursAgo: 7, actor: 'api-lead' }),
+    viewOf({
+      id: 'F-8',
+      state: 'waiting',
+      holder: 'Ana',
+      events: [event({ flowId: 'F-8', ts: at(0.5) })],
+    }),
+    viewOf({
+      id: 'F-9',
+      state: 'doing',
+      holder: 'Ana',
+      steps: [{ text: 'last step', done: false }],
+      events: [event({ flowId: 'F-9', ts: at(5) })],
+    }),
+    viewOf({
+      id: 'F-10',
+      state: 'doing',
+      holder: 'Ana',
+      steps: [{ text: 'last step', done: false }],
+      events: [event({ flowId: 'F-10', ts: at(1) })],
+    }),
   ];
   const needs = (opts: { agent?: string; search?: string } = {}) =>
-    BoardLists.needsOf({ views: own, agent: opts.agent ?? null, search: opts.search ?? '' });
+    BoardLists.needsOf({
+      views: own,
+      agent: opts.agent ?? null,
+      search: opts.search ?? '',
+      now: NOW,
+    });
 
-  test('each flow that asks, oldest first, then each open pull request whose checks passed, oldest first', () => {
+  test('each flow that asks, oldest first, then each open pull request whose checks passed, then the risks', () => {
     expect(needs().map((need) => need.id)).toEqual([
       'ask:F-6',
       'ask:F-1',
       'merge:F-3:acme/api#9',
       'merge:F-2:acme/api#7',
+      'red:F-4:acme/api#11',
+      'stale:F-9',
+      'blocked:F-8',
     ]);
+    expect(needs().filter((need) => need.risk !== undefined)).toMatchObject([
+      { risk: 'red', pr: { n: 11, repo: 'acme/api' } },
+      { risk: 'stale', text: 'F-9' },
+      { risk: 'blocked', text: 'F-8' },
+    ]);
+    expect(needs().find((need) => need.id === 'red:F-4:acme/api#11')?.pr?.merge).toBeUndefined();
     expect(needs()[0]).toMatchObject({
       flow: 'F-6',
       agent: 'api-lead',
@@ -223,9 +257,9 @@ describe('BoardLists.needsOf: what waits on the owner', () => {
   });
 
   test('the real day has its one question and no pull request ready to merge', () => {
-    expect(BoardLists.needsOf({ views, agent: null, search: '' }).map((need) => need.id)).toEqual([
-      'ask:VULZ-ACME-2',
-    ]);
+    expect(
+      BoardLists.needsOf({ views, agent: null, search: '', now: NOW }).map((need) => need.id),
+    ).toEqual(['ask:VULZ-ACME-2']);
   });
 });
 
