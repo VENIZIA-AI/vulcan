@@ -376,6 +376,75 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result.shortest).toBeGreaterThan(30);
   });
 
+  for (const width of [1440, 390]) {
+    for (const dark of [false, true]) {
+      test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: in all events the time, the actor, the type and the summary never sit on each other`, async () => {
+        const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+        const first = flow?.events[0];
+
+        if (flow === undefined || first === undefined) {
+          throw new Error('the sample day has no running flow with events');
+        }
+
+        const actors = ['bana-forge', 'a-much-longer-agent-name-that-has-to-wrap-somewhere'];
+        const named: IBoardData = {
+          ...data,
+          flows: [
+            {
+              ...flow,
+              events: actors.map((actor, index) => ({
+                ...first,
+                id: `named-${index}`,
+                actor,
+                action: 'flow title',
+                summary: 'Backend dùng hết IGNIS (bảng adoption IGNIS)',
+              })),
+              lastId: 'named-1',
+            },
+          ],
+        };
+        const result = await run<{ count: number; overlaps: string[]; outside: number }>({
+          page: named,
+          width,
+          dark,
+          body: `
+            document.querySelector('tr.row[data-id="${flow.id}"] .rowbtn').click();
+            await settle();
+            document.querySelector('#detail .d-all').click();
+            await settle();
+            const lines = [...document.querySelectorAll('#detail ul.evs li.el')];
+            const overlaps = [];
+            let outside = 0;
+            for (const line of lines) {
+              const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+              const pieces = [];
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (node.textContent.trim() === '') continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const box of range.getClientRects()) pieces.push({ node, text: node.textContent.trim(), box });
+              }
+              const edge = line.getBoundingClientRect();
+              outside += pieces.filter(({ box }) => box.left < edge.left - 1 || box.right > edge.right + 1).length;
+              pieces.forEach((one, index) => {
+                for (const other of pieces.slice(index + 1)) {
+                  const across = Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left);
+                  const down = Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top);
+                  if (one.node !== other.node && across > 1 && down > 4) overlaps.push(one.text + ' / ' + other.text);
+                }
+              });
+            }
+            return JSON.stringify({ count: lines.length, overlaps, outside });
+          `,
+        });
+
+        expect(result.count).toBe(actors.length);
+        expect(result.overlaps).toEqual([]);
+        expect(result.outside).toBe(0);
+      });
+    }
+  }
+
   test('the table: the code column fits the whole id, three digits or a long key, with the id as title, and a long title or current step leaves the columns fixed', async () => {
     const longIds = ['VULZ-ACME-140', 'VULZ-ACME-175', 'VULZ-VULCAN-1234'];
     const running = WORK.filter((flow) => TAB_STATES['running']?.includes(flow.state));
