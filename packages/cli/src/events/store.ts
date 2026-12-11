@@ -296,7 +296,7 @@ export class EventStore implements Disposable {
   }
 
   /**
-   * Every event at or after `since` (milliseconds), oldest first, events of one moment by id;
+   * Every event at or after `since` (milliseconds), oldest first, events of one moment in the order they were written;
    * with `project` only that project's. A row that is not an event is counted and skipped.
    */
   read(opts: { since?: number; project?: string }): IEventRead {
@@ -305,12 +305,12 @@ export class EventStore implements Disposable {
       opts.project === undefined
         ? this.db
             .query<{ line: string }, [string]>(
-              'SELECT line FROM event WHERE ts >= ? ORDER BY ts, id',
+              'SELECT line FROM event WHERE ts >= ? ORDER BY ts, seq',
             )
             .all(from)
         : this.db
             .query<{ line: string }, [string, string]>(
-              'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, id',
+              'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, seq',
             )
             .all(from, opts.project);
     const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
@@ -397,7 +397,7 @@ export class EventStore implements Disposable {
   olderLines(opts: { before: number }): string[] {
     const lines = this.db
       .query<{ line: string }, [string]>(
-        "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, id",
+        "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, seq",
       )
       .all(new Date(opts.before).toISOString())
       .map((row) => row.line);

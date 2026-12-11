@@ -24,8 +24,9 @@ interface IOlderFlow {
   stated: (ILine & { at: string })[];
 }
 
-const inLogOrder = (left: Omit<ILine, 'text'>, right: Omit<ILine, 'text'>): number =>
-  left.ts === right.ts ? left.id.localeCompare(right.id) : left.ts.localeCompare(right.ts);
+/** By time only: the store gives lines of one moment in the order they were written, and a sort keeps that. */
+const inLogOrder = (left: Pick<ILine, 'ts'>, right: Pick<ILine, 'ts'>): number =>
+  left.ts.localeCompare(right.ts);
 
 /** What the page and the work order are made of: the lines of the days shown, and the little they need from before. */
 export class StatedLines {
@@ -179,7 +180,8 @@ export class StatedLines {
 
       const newest = StatedLines.newest({ lines: group.lines.sort(inLogOrder) });
 
-      kept.push(newest, ...(holding?.id === newest?.id ? [] : [holding]));
+      // The holding line was written no later than the newest one.
+      kept.push(...(holding?.id === newest?.id ? [] : [holding]), newest);
     }
 
     const events = [...kept.flatMap((event) => event ?? []), ...recent].sort(inLogOrder);
