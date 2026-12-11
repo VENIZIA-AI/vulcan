@@ -59,6 +59,7 @@ describe('BoardTime', () => {
 
   test('ago says just now, minutes, hours with minutes, and days', () => {
     expect(ago('2026-11-03T11:59:40.000Z')).toBe('just now');
+    expect(ago('not a time')).toBe('just now');
     expect(ago('2026-11-03T11:15:00.000Z')).toBe('45 min');
     expect(ago('2026-11-03T09:30:00.000Z')).toBe('2 h 30 min');
     expect(ago('2026-11-01T12:00:00.000Z')).toBe('2 d');

@@ -55,6 +55,34 @@ const markCut = (event: SyntheticEvent<HTMLElement>): void => {
   }
 };
 
+/** The pull request of a row: a link when it has an address; else plain text, so a click on it opens the flow like the rest of the row. */
+const PrLink = (props: { pr: NonNullable<IWorkRow['pr']> }) => {
+  const { t } = useUi();
+  const { pr } = props;
+  const inner = (
+    <>
+      <span className={`lamp ci-${pr.ci ?? 'none'}`} aria-hidden="true" />
+      {pr.label} <small>{pr.ci === null ? t('ci.none') : t(CI_WORDS[pr.ci] ?? pr.ci)}</small>
+    </>
+  );
+
+  return BoardUrl.safe({ value: pr.href }) === undefined ? (
+    <span className="nolink" translate="no" title={pr.full}>
+      {inner}
+    </span>
+  ) : (
+    <a
+      href={BoardUrl.safe({ value: pr.href })}
+      target="_blank"
+      rel="noopener"
+      translate="no"
+      title={pr.full}
+    >
+      {inner}
+    </a>
+  );
+};
+
 const Row = (props: {
   row: IWorkRow;
   now: string | undefined;
@@ -115,23 +143,7 @@ const Row = (props: {
       >
         <time dateTime={row.updated}>{`${row.stale ? '! ' : ''}${age}`}</time>
       </td>
-      <td className="pr">
-        {row.pr === undefined ? (
-          '—'
-        ) : (
-          <a
-            href={BoardUrl.safe({ value: row.pr.href })}
-            target="_blank"
-            rel="noopener"
-            translate="no"
-            title={row.pr.full}
-          >
-            <span className={`lamp ci-${row.pr.ci ?? 'none'}`} aria-hidden="true" />
-            {row.pr.label}{' '}
-            <small>{row.pr.ci === null ? t('ci.none') : t(CI_WORDS[row.pr.ci] ?? row.pr.ci)}</small>
-          </a>
-        )}
-      </td>
+      <td className="pr">{row.pr === undefined ? '—' : <PrLink pr={row.pr} />}</td>
     </tr>
   );
 };

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import { BoardTables } from '../common/constants.ts';
-import type { IFlowView } from '../common/types.ts';
+import type { IFlowView, TAgentStatus } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardAgentInfo } from '../state/agent-info.ts';
 import { BoardCards } from '../state/cards.ts';
@@ -34,7 +34,12 @@ const Due = (props: { due: string | undefined }) => {
 };
 
 /** One flow in full: what it is, how far along, what waits, its pull requests, tokens, milestones and every line. */
-const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: string) => void }) => {
+const FlowBody = (props: {
+  view: IFlowView;
+  data: IBoardData;
+  holderState: TAgentStatus;
+  onCopy: (text: string) => void;
+}) => {
   const { t, now } = useUi();
   const { view, data } = props;
   const { flow } = view;
@@ -57,7 +62,7 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
       <div className="who">
         <span className="face">
           <Mascot
-            state="working"
+            state={props.holderState}
             name={view.holder}
             shape={BoardFace.shapeOf({ name: view.holder, shapes: data.shapes })}
           />
@@ -195,6 +200,7 @@ const FlowBody = (props: { view: IFlowView; data: IBoardData; onCopy: (text: str
 export const DetailPanel = (props: {
   view: IFlowView | undefined;
   data: IBoardData;
+  holderState: TAgentStatus;
   onClose: () => void;
   onCopy: (text: string) => void;
 }) => {
@@ -233,7 +239,13 @@ export const DetailPanel = (props: {
               {t('Đóng')}
             </button>
           </div>
-          <FlowBody key={view.flow.id} view={view} data={props.data} onCopy={props.onCopy} />
+          <FlowBody
+            key={view.flow.id}
+            view={view}
+            data={props.data}
+            holderState={props.holderState}
+            onCopy={props.onCopy}
+          />
         </>
       )}
     </aside>

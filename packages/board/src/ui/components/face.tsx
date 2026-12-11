@@ -156,10 +156,13 @@ const Hoe = (props: { fill: string }) => (
 
 export class BoardFace {
   /** The shape an agent has: the one the config names, else the default. */
-  static shapeOf(opts: { name: string; shapes: Record<string, string> }): string {
-    const named = opts.shapes[opts.name];
+  static shapeOf(opts: { name: string; shapes: Record<string, string> | undefined }): string {
+    const named =
+      opts.shapes !== undefined && Object.hasOwn(opts.shapes, opts.name)
+        ? opts.shapes[opts.name]
+        : undefined;
 
-    return named in SHAPES ? named : 'bun';
+    return named !== undefined && Object.hasOwn(SHAPES, named) ? named : 'bun';
   }
 
   /** A solid colour from the fixed palette, chosen by a hash of the name: the same agent has the same colour everywhere. */
