@@ -399,7 +399,13 @@ export const Board = () => {
             />
           </div>
           <div className="sep v" hidden={shown === undefined} {...panel.props} />
-          <DetailPanel view={shown} data={data} onClose={close} onCopy={onCopy} />
+          <DetailPanel
+            view={shown}
+            data={data}
+            holderState={rows.find((row) => row.n === shown?.holder)?.st ?? 'working'}
+            onClose={close}
+            onCopy={onCopy}
+          />
         </div>
         <Keys open={keysOpen} />
         <div className={`toast${said === '' ? '' : ' on'}`} id="say" role="status">

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { BoardCards } from '../../ui/state/cards.ts';
+import type { TBoardViewEvent } from '../../ui/common/types.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
@@ -132,5 +134,53 @@ describe('BoardCards.agentOf', () => {
     const { card } = cardOf({ roles: { 'pnt-vulcan-1': 'Backend' }, name: 'pnt-vulcan-1' });
 
     expect(card.role).toBe('Backend');
+  });
+});
+
+describe('BoardAgentInfo.prsOf', () => {
+  const line = (opts: {
+    action: string;
+    repo?: string;
+    pr: number;
+    flowId?: string;
+  }): TBoardViewEvent => {
+    const { action, repo, pr, flowId = 'F-1' } = opts;
+
+    return {
+      id: `${action}-${repo}-${pr}`,
+      flowId,
+      ts: '2026-11-02T08:00:00Z',
+      action,
+      actor: 'ana',
+      summary: 'x',
+      source: 'github',
+      ref: repo === undefined ? { pr } : { repo, pr },
+    } as TBoardViewEvent;
+  };
+
+  test('an update with no repository joins the pull request of that number in its flow, in either order', () => {
+    const named = BoardAgentInfo.prsOf({
+      events: [line({ action: 'pr', repo: 'acme/app', pr: 7 }), line({ action: 'merge', pr: 7 })],
+    });
+    const bareFirst = BoardAgentInfo.prsOf({
+      events: [line({ action: 'merge', pr: 7 }), line({ action: 'pr', repo: 'acme/app', pr: 7 })],
+    });
+
+    expect(named).toHaveLength(1);
+    expect(named[0]?.merged).toBe(true);
+    expect(bareFirst).toHaveLength(1);
+    expect(bareFirst[0]?.repo).toBe('acme/app');
+    expect(bareFirst[0]?.merged).toBe(true);
+  });
+
+  test('the same number in two repositories stays two pull requests', () => {
+    const list = BoardAgentInfo.prsOf({
+      events: [
+        line({ action: 'pr', repo: 'acme/app', pr: 7 }),
+        line({ action: 'pr', repo: 'acme/web', pr: 7 }),
+      ],
+    });
+
+    expect(list).toHaveLength(2);
   });
 });

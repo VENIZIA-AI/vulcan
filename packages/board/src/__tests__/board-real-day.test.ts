@@ -234,13 +234,15 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
           you: parts('acme-web'),
           blocked: parts('pnt-web-1'),
         };
-        document.querySelector('#list tr.row[data-id="${REAL_DAY.RUNNING}"] .rowbtn').click();
-        ${BoardTestPage.SETTLE}
-        const detail = {
-          holder: document.querySelector('#dBody .who b').textContent,
-          ...partsOf(document.querySelector('#dBody .who svg.bot')),
-        };
-        return JSON.stringify({ rows, detail, errors: window.__errs });
+        const details = [];
+        for (const button of document.querySelectorAll('#list tr.row .rowbtn')) {
+          button.click();
+          ${BoardTestPage.SETTLE}
+          const holder = document.querySelector('#dBody .who b').textContent;
+          const dock = document.querySelector('#dock .arow[data-agent="' + holder + '"] .face svg.bot');
+          details.push({ holder, shown: partsOf(document.querySelector('#dBody .who svg.bot')), dock: dock ? partsOf(dock) : null });
+        }
+        return JSON.stringify({ rows, details, errors: window.__errs });
       })()`,
       });
       const seen: {
@@ -255,7 +257,11 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
             fills: string[];
           }
         >;
-        detail: { holder: string; hoe: boolean; fills: string[] };
+        details: {
+          holder: string;
+          shown: { hoe: boolean; sleep: boolean; bubble: boolean; stuck: boolean; fills: string[] };
+          dock: { hoe: boolean; sleep: boolean; bubble: boolean; stuck: boolean } | null;
+        }[];
         errors: string[];
       } = JSON.parse(raw);
 
@@ -271,8 +277,27 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       });
       // An agent's colour is the same wherever it is drawn: in its row and as the holder in the detail.
       expect(seen.rows.working.fills[0]).toBe(BoardFace.colorOf({ name: 'acme-forge' }));
-      expect(seen.detail.hoe).toBe(true);
-      expect(seen.detail.fills[0]).toBe(BoardFace.colorOf({ name: seen.detail.holder }));
+      // The detail draws its holder as the dock does: at work, asleep, asking or stuck, with the same colour.
+      expect(seen.details.length).toBeGreaterThan(1);
+
+      for (const one of seen.details) {
+        // A holder that is no agent of the board (a person) has no row, and is drawn at work.
+        if (one.dock === null) {
+          expect(one.shown.hoe, one.holder).toBe(true);
+        } else {
+          expect(one.shown.hoe, one.holder).toBe(one.dock.hoe);
+          expect(one.shown.sleep, one.holder).toBe(one.dock.sleep);
+          expect(one.shown.bubble, one.holder).toBe(one.dock.bubble);
+          expect(one.shown.stuck, one.holder).toBe(one.dock.stuck);
+        }
+
+        // A sleeping mascot is grey; the others have the colour of their name.
+        if (one.shown.hoe && one.shown.fills.length > 0) {
+          expect(one.shown.fills[0]).toBe(BoardFace.colorOf({ name: one.holder }));
+        }
+      }
+
+      expect(seen.details.some((one) => one.dock !== null && !one.shown.hoe)).toBe(true);
     },
     BROWSER_MS,
   );
