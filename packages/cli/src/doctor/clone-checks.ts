@@ -283,11 +283,13 @@ export class CloneChecks {
       });
 
     // A script that runs another script of the same package.json (`bun run setup`) runs what that one says; a few levels deep, never run.
-    const isCurrent = (
-      script: string | undefined,
-      depth = 0,
-      seen: Set<string> = new Set(),
-    ): boolean => {
+    const isCurrent = (current: {
+      script: string | undefined;
+      depth?: number;
+      seen?: Set<string>;
+    }): boolean => {
+      const { script, depth = 0, seen = new Set<string>() } = current;
+
       if (script === undefined) {
         return false;
       }
@@ -306,7 +308,7 @@ export class CloneChecks {
         if (name !== undefined && depth < MAX_SCRIPT_DEPTH && !seen.has(name)) {
           seen.add(name);
 
-          if (isCurrent(scriptOf(name), depth + 1, seen)) {
+          if (isCurrent({ script: scriptOf(name), depth: depth + 1, seen })) {
             return true;
           }
         }
@@ -317,10 +319,10 @@ export class CloneChecks {
 
     // The old name still runs in this release, but the script of a project is the form doctor prints now.
     const isOld = (script: string | undefined): boolean =>
-      script !== undefined && !isCurrent(script) && /vulcan\s+sync\b/.test(script);
+      script !== undefined && !isCurrent({ script }) && /vulcan\s+sync\b/.test(script);
     const fix = `set "prepare": "${ProjectLayout.PREPARE_SCRIPT.replaceAll('"', '\\"')}" in scripts`;
 
-    if (names.some((name) => isCurrent(scriptOf(name)))) {
+    if (names.some((name) => isCurrent({ script: scriptOf(name) }))) {
       return [];
     }
 
