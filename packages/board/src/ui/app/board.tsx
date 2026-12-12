@@ -27,7 +27,6 @@ import { useLive, useNow, useSplit } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
 const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
-const FONT_CODEC = StorageCodecs.text({ allowed: ['system', 'mono'] });
 const RAIL_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
@@ -61,11 +60,6 @@ export const Board = () => {
     key: `${prefix}motion`,
     defaultValue: 'on',
     codec: MOTION_CODEC,
-  });
-  const font = useStoredState({
-    key: `${prefix}font`,
-    defaultValue: 'system',
-    codec: FONT_CODEC,
   });
   const rail = useStoredState({
     key: `${prefix}rail`,
@@ -110,14 +104,13 @@ export const Board = () => {
     const root = document.documentElement;
 
     root.dataset['motion'] = motion.value;
-    root.dataset['font'] = font.value;
 
     if (theme.value === 'system') {
       root.removeAttribute('data-board-theme');
     } else {
       root.dataset['boardTheme'] = theme.value;
     }
-  }, [motion.value, theme.value, font.value]);
+  }, [motion.value, theme.value]);
 
   // A tab nobody sees keeps its faces still: no animation runs all day behind another tab.
   useEffect(() => {
@@ -373,11 +366,6 @@ export const Board = () => {
           break;
         }
 
-        case 'f': {
-          font.setValue(font.value === 'mono' ? 'system' : 'mono');
-          break;
-        }
-
         case '?': {
           setKeysOpen(!keysOpen);
           break;
@@ -416,8 +404,6 @@ export const Board = () => {
           onNotify={typeof Notification === 'undefined' ? undefined : onNotify}
           motion={motion.value === 'on'}
           onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
-          font={font.value}
-          onFont={() => font.setValue(font.value === 'mono' ? 'system' : 'mono')}
           dark={dark}
           onTheme={() => theme.setValue(dark ? 'light' : 'dark')}
           language={locale}

@@ -6,7 +6,6 @@ const KEYS: [string, string][] = [
   ['Enter', 'Mở chi tiết'],
   ['c', 'ky.copy'],
   ['a', 'ky.agents'],
-  ['f', 'ky.font'],
   ['Esc', 'Đóng'],
   ['?', 'Bảng này'],
 ];

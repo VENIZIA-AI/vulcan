@@ -28,9 +28,6 @@ const longest: IBoardData = {
 
 interface IMeasured {
   titleWidth: number;
-  button: string;
-  stored: string[];
-  mode: string;
   family: string;
   size: string;
   line: string;
@@ -60,16 +57,12 @@ const longestIn = (opts: { vietnamese: boolean }): string => {
 };
 
 /** In the page: the type of the body, the height of each work row, and every short value that its box cuts. */
-const expressionOf = (opts: { vietnamese: boolean; mono: boolean }): string => `(async () => {
+const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
   ${BoardTestPage.READY}
   if (${opts.vietnamese}) {
     document.getElementById('bLang').click();
     for (let i = 0; i < 80 && document.documentElement.lang !== 'vi'; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
     ${BoardTestPage.READY}
-  }
-  if (${opts.mono}) {
-    document.getElementById('bFont').click();
-    ${BoardTestPage.SETTLE}
   }
   ${BoardTestPage.SETTLE}
   const body = getComputedStyle(document.body);
@@ -88,15 +81,13 @@ const expressionOf = (opts: { vietnamese: boolean; mono: boolean }): string => `
       }
     }
   }
-  const stored = Object.entries(localStorage).filter(([key]) => key.endsWith(':font')).map(([, value]) => value);
-  return JSON.stringify({ titleWidth: document.querySelector('#list tr.row td.ti').getBoundingClientRect().width, button: document.getElementById('bFont').textContent, stored, mode: document.documentElement.dataset.font, family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
+  return JSON.stringify({ titleWidth: document.querySelector('#list tr.row td.ti').getBoundingClientRect().width, family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
 })()`;
 
 const measure = async (opts: {
   width: number;
   dark: boolean;
   vietnamese: boolean;
-  mono: boolean;
 }): Promise<IMeasured> => {
   const raw = await BrowserPage.measure<string>({
     html: BoardTestPage.html({ data: longest }).replace(
@@ -111,46 +102,31 @@ const measure = async (opts: {
   return JSON.parse(raw);
 };
 
-const FONTS = {
-  system: {
-    family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
-    size: '14px',
-    button: { en: 'font: system', vi: 'chữ: hệ thống' },
-  },
-  mono: {
-    family:
-      '"JetBrains Mono", "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", ui-monospace, monospace',
-    size: '13px',
-    button: { en: 'font: mono', vi: 'chữ: mono' },
-  },
+const FONT = {
+  family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
+  size: '14px',
 } as const;
 
 describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
-  for (const mode of ['system', 'mono'] as const) {
-    for (const width of [1440, 1280]) {
-      for (const dark of [false, true]) {
-        for (const vietnamese of [false, true]) {
-          test(`${mode}, ${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the font, rows of 34 to 36px, no value cut`, async () => {
-            const measured = await measure({ width, dark, vietnamese, mono: mode === 'mono' });
-            const font = FONTS[mode];
+  for (const width of [1440, 1280]) {
+    for (const dark of [false, true]) {
+      for (const vietnamese of [false, true]) {
+        test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the font, rows of 34 to 36px, no value cut`, async () => {
+          const measured = await measure({ width, dark, vietnamese });
 
-            expect(measured.errors).toEqual([]);
-            expect(measured.mode).toBe(mode);
-            expect(measured.button).toBe(font.button[vietnamese ? 'vi' : 'en']);
-            expect(measured.stored).toEqual(mode === 'mono' ? ['mono'] : []);
-            expect(measured.family).toStartWith(font.family);
-            expect(measured.size).toBe(font.size);
-            expect(Number.parseFloat(measured.line)).toBeCloseTo(
-              Number.parseFloat(font.size) * 1.6,
-              1,
-            );
-            expect(measured.rows.length).toBeGreaterThan(0);
-            expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
-            expect(measured.cut).toEqual([]);
-            expect(measured.titleWidth).toBeGreaterThanOrEqual(width === 1440 ? 300 : 180);
-            expect(measured.pulls).toContain('#662 | acme/app#662');
-          }, 30_000);
-        }
+          expect(measured.errors).toEqual([]);
+          expect(measured.family).toStartWith(FONT.family);
+          expect(measured.size).toBe(FONT.size);
+          expect(Number.parseFloat(measured.line)).toBeCloseTo(
+            Number.parseFloat(FONT.size) * 1.6,
+            1,
+          );
+          expect(measured.rows.length).toBeGreaterThan(0);
+          expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
+          expect(measured.cut).toEqual([]);
+          expect(measured.titleWidth).toBeGreaterThanOrEqual(width === 1440 ? 300 : 180);
+          expect(measured.pulls).toContain('#662 | acme/app#662');
+        }, 30_000);
       }
     }
   }

@@ -206,15 +206,6 @@
   width: calc(17.5ch + 8px);
 }
 
-/* The mono face is wider per letter: the agent name and "#1468 chưa có CI" need more room. */
-:root[data-font='mono'] .t-work th:nth-child(4) {
-  width: calc(12.5ch + 16px);
-}
-
-:root[data-font='mono'] .t-work th:nth-child(8) {
-  width: calc(20.5ch + 8px);
-}
-
 .row td {
   height: 35px;
   padding: 0 8px;
