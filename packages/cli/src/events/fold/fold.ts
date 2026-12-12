@@ -134,15 +134,10 @@ export class FlowFold {
         decisions[id] = decision;
       }
 
-      const flow = FlowFold.flowOf({ id, events, owner: opts.owner });
-      // With only lines of the code host, whose actors are people's logins, whoever wrote the flow's newest line holds it.
-      const writer = core.every((event) => FlowSources.HOSTS.has(event.source))
-        ? titles.findLast((event) => !FlowSources.HOSTS.has(event.source))?.actor
-        : undefined;
+      const flow = FlowFold.flowOf({ id, events, owner: opts.owner, titles });
 
       flows.push({
         ...flow,
-        ...(writer === undefined || flow.state === FlowStates.ASK ? {} : { holder: writer }),
         ...FlowFold.headingOf({ named }),
         ...(quiet.length === 0 ? {} : { events: [...flow.events, ...quiet].sort(byTime) }),
         ...stated,
@@ -265,7 +260,12 @@ export class FlowFold {
     };
   }
 
-  private static flowOf(opts: { id: string; events: IFlowEvent[]; owner: string }): IFoldedFlow {
+  private static flowOf(opts: {
+    id: string;
+    events: IFlowEvent[];
+    owner: string;
+    titles: IFlowEvent[];
+  }): IFoldedFlow {
     const { id, events } = opts;
     // A CI line after its pull request was closed is noise.
     const closedPrs = new Map<string, string>();
@@ -296,11 +296,7 @@ export class FlowFold {
       ...(repo === undefined ? {} : { repo }),
       state,
       closed,
-      holder: FlowFold.holderOf({
-        events: FlowFold.agentLinesOf({ events }),
-        state,
-        owner: opts.owner,
-      }),
+      holder: FlowFold.holderOf({ events, titles: opts.titles, state, owner: opts.owner }),
       lastId: last.id,
       ...(ask === undefined ? {} : { askId: ask.id }),
       ciRuns: events.filter((event) => event.action === FlowActions.CI).length,
@@ -484,15 +480,13 @@ export class FlowFold {
     );
   }
 
-  /** The lines not read from a code host, or all of them when there is no other. */
-  private static agentLinesOf(opts: { events: IFlowEvent[] }): IFlowEvent[] {
-    const own = opts.events.filter((event) => !FlowSources.HOSTS.has(event.source));
-
-    return own.length === 0 ? opts.events : own;
-  }
-
+  /**
+   * Who holds the flow. A flow that asks is held by the owner. Otherwise the lines of the agents decide, never the logins of
+   * a code host; with only host lines, the writer of the newest `flow` line holds it, and with none the host's own actor.
+   */
   private static holderOf(opts: {
     events: IFlowEvent[];
+    titles: IFlowEvent[];
     state: TFlowState;
     owner: string;
   }): string {
@@ -500,7 +494,17 @@ export class FlowFold {
       return opts.owner;
     }
 
-    const reversed = [...opts.events].reverse();
+    const own = opts.events.filter((event) => !FlowSources.HOSTS.has(event.source));
+    const writer =
+      own.length === 0
+        ? opts.titles.findLast((event) => !FlowSources.HOSTS.has(event.source))?.actor
+        : undefined;
+
+    if (writer !== undefined) {
+      return writer;
+    }
+
+    const reversed = [...(own.length === 0 ? opts.events : own)].reverse();
     const work = reversed.find(
       (event) =>
         FlowFoldConstants.WORK_ACTIONS.includes(event.action) && event.actor !== opts.owner,
