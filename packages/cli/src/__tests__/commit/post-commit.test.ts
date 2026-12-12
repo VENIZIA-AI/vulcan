@@ -281,8 +281,15 @@ describe('what the post-commit hook logs', () => {
     await waitForRuns({ runs: found.runs, count: 1 });
     git({ cwd: root, args: ['commit', '--quiet', '--allow-empty', '-m', long] });
     await waitForRuns({ runs: found.runs, count: 2 });
+    git({
+      cwd: root,
+      args: ['commit', '--quiet', '--allow-empty', '-m', `${'ab '.repeat(66)}😀tail`],
+    });
+    await waitForRuns({ runs: found.runs, count: 3 });
 
     const summaries = commitsOf(root).map((event) => event.summary);
+
+    expect(summaries[2]).toBe(`${'ab '.repeat(66)}😀…`);
 
     expect(summaries[0]).toBe('first line [31m red');
     expect(summaries[1]).toHaveLength(200);
