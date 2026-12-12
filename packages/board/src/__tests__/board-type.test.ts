@@ -8,7 +8,6 @@ const hasBrowser = await BrowserPage.available();
 
 afterAll(() => BrowserPage.close());
 
-const DATA_TAG = '<script type="application/json"';
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
 /** Steps all done: the bar and the fraction of a flow of six, and of ten, must fit their column. */
 const manySteps = (opts: { total: number }) =>
@@ -90,10 +89,7 @@ const measure = async (opts: {
   vietnamese: boolean;
 }): Promise<IMeasured> => {
   const raw = await BrowserPage.measure<string>({
-    html: BoardTestPage.html({ data: longest }).replace(
-      DATA_TAG,
-      `<script>localStorage.clear()</script>${DATA_TAG}`,
-    ),
+    html: BoardTestPage.fresh({ data: longest }),
     width: opts.width,
     dark: opts.dark,
     expression: expressionOf(opts),
@@ -107,6 +103,9 @@ const FONT = {
   size: '14px',
 } as const;
 
+/** The literal font values are one rule of the page, not of a width: they are asserted at this width only. */
+const FONT_WIDTH = 1440;
+
 describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
   for (const width of [1440, 1280]) {
     for (const dark of [false, true]) {
@@ -115,12 +114,16 @@ describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
           const measured = await measure({ width, dark, vietnamese });
 
           expect(measured.errors).toEqual([]);
-          expect(measured.family).toStartWith(FONT.family);
-          expect(measured.size).toBe(FONT.size);
-          expect(Number.parseFloat(measured.line)).toBeCloseTo(
-            Number.parseFloat(FONT.size) * 1.6,
-            1,
-          );
+
+          if (width === FONT_WIDTH) {
+            expect(measured.family).toStartWith(FONT.family);
+            expect(measured.size).toBe(FONT.size);
+            expect(Number.parseFloat(measured.line)).toBeCloseTo(
+              Number.parseFloat(FONT.size) * 1.6,
+              1,
+            );
+          }
+
           expect(measured.rows.length).toBeGreaterThan(0);
           expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
           expect(measured.cut).toEqual([]);

@@ -7,7 +7,6 @@ const hasBrowser = await BrowserPage.available();
 
 afterAll(() => BrowserPage.close());
 
-const DATA_TAG = '<script type="application/json"';
 const HOUR = 60 * 60_000;
 
 /** The busy day with a red pull request, a flow its rules blocked and a flow quiet for five hours. */
@@ -73,10 +72,7 @@ describe.skipIf(!hasBrowser)('what needs the owner, risks included, in a real br
   test('a red pull request, a blocked flow and a quiet flow are listed with their own marker; only a question offers an answer command', async () => {
     const { ids, data } = riskyData();
     const raw = await BrowserPage.measure<string>({
-      html: BoardTestPage.html({ data }).replace(
-        DATA_TAG,
-        `<script>localStorage.clear()</script>${DATA_TAG}`,
-      ),
+      html: BoardTestPage.fresh({ data }),
       width: 1440,
       dark: false,
       expression: `(async () => {

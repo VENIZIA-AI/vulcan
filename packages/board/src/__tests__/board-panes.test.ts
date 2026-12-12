@@ -28,10 +28,7 @@ const page = (): { html: string; ids: string[] } => {
   Object.assign(work[2], { due: dayOf(30) });
 
   return {
-    html: BoardTestPage.html({ data }).replace(
-      '<script type="application/json"',
-      '<script>localStorage.clear()</script><script type="application/json"',
-    ),
+    html: BoardTestPage.fresh({ data }),
     ids,
   };
 };

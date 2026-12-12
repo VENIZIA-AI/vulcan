@@ -25,6 +25,14 @@ export class BoardTestPage {
     return BoardTestPage.withErrors({ page: BoardPage.render(opts) });
   }
 
+  /** The page of {@link BoardTestPage.html}, with the storage of earlier pages emptied before the page's scripts read it. */
+  static fresh(opts: { data: IBoardData; template?: string }): string {
+    return BoardTestPage.html(opts).replace(
+      '<script type="application/json"',
+      '<script>localStorage.clear()</script><script type="application/json"',
+    );
+  }
+
   /** The error hook put before the data block, so it runs before the module script. */
   static withErrors(opts: { page: string }): string {
     return opts.page.replace(

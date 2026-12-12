@@ -29,10 +29,7 @@ const openDay = () => {
 describe.skipIf(!hasBrowser)('the tab of the board in a real browser', () => {
   test('the title counts what needs the owner, the icon has the colour of the state, and notify is an opt-in switch', async () => {
     const raw = await BrowserPage.measure<string>({
-      html: BoardTestPage.html({ data }).replace(
-        DATA_TAG,
-        `<script>localStorage.clear()</script>${DATA_TAG}`,
-      ),
+      html: BoardTestPage.fresh({ data }),
       width: 1440,
       dark: false,
       expression: `(async () => {
