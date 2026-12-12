@@ -204,6 +204,24 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result.toast).toBe(`Copied: ${result.first}`);
   });
 
+  test('a question that needs the owner has a button that copies the line recording the answer', async () => {
+    const result = await run<{ copied: string; buttons: number; errors: string[] }>({
+      body: `
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.__copied = text; } } });
+        const row = document.querySelector('#strip li.sc.ask[data-flow="${ASK?.id}"]');
+        row.querySelector('.a button').click();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return JSON.stringify({ copied: window.__copied, buttons: document.querySelectorAll('#strip li.sc.ask .a button').length, errors: window.__errs });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.buttons).toBeGreaterThan(0);
+    expect(result.copied).toBe(
+      `bun node_modules/.bin/vulcan flow set ${ASK?.id} doing --next '<the answer>'`,
+    );
+  });
+
   test('the page marks a hidden tab, which stops the faces, and marks it seen again', async () => {
     const result = await run<{ seen: string; hidden: string; again: string; errors: string[] }>({
       body: `
@@ -593,6 +611,56 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
         expect(result.count).toBe(actors.length);
         expect(result.overlaps).toEqual([]);
         expect(result.outside).toBe(0);
+      });
+    }
+  }
+
+  for (const width of [390, 800]) {
+    for (const dark of [false, true]) {
+      test(`the flow details at ${width}, ${dark ? 'dark' : 'light'}: the open panel fills the screen under the header, and nothing behind it shows through`, async () => {
+        const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
+
+        if (flow === undefined) {
+          throw new Error('the sample day has no running flow with events');
+        }
+
+        const result = await run<{
+          left: number;
+          right: number;
+          bottom: number;
+          wide: number;
+          tall: number;
+          background: string;
+          behind: number;
+          closed: boolean;
+        }>({
+          width,
+          dark,
+          body: `
+            document.querySelector('tr.row[data-id="${flow.id}"] .rowbtn').click();
+            await settle();
+            const panel = document.getElementById('detail');
+            const box = panel.getBoundingClientRect();
+            let behind = 0;
+            for (let x = 2; x < innerWidth; x += 20) {
+              for (let y = box.top + 2; y < innerHeight; y += 20) {
+                if (!panel.contains(document.elementFromPoint(x, y))) behind += 1;
+              }
+            }
+            const out = { left: box.left, right: box.right, bottom: box.bottom, wide: innerWidth, tall: innerHeight, background: getComputedStyle(panel).backgroundColor, behind };
+            panel.querySelector('.c-x').click();
+            await settle();
+            out.closed = panel.hidden && getComputedStyle(panel).display === 'none';
+            return JSON.stringify(out);
+          `,
+        });
+
+        expect(result.left).toBe(0);
+        expect(result.right).toBe(result.wide);
+        expect(result.bottom).toBe(result.tall);
+        expect(result.background).not.toBe('rgba(0, 0, 0, 0)');
+        expect(result.behind).toBe(0);
+        expect(result.closed).toBe(true);
       });
     }
   }

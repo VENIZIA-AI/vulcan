@@ -51,17 +51,17 @@ export class BoardDataProvider extends DefaultRestDataProvider {
     const where = Parser.isPlainRecord(filter['where']) ? filter['where'] : {};
     const agent = typeof where['agent'] === 'string' ? where['agent'] : null;
     const search = typeof where['search'] === 'string' ? where['search'] : '';
+    const now = typeof where['now'] === 'number' ? where['now'] : Date.now();
     let rows: { id: string }[];
 
     if (opts.resource === BoardResources.NEEDS) {
-      rows = BoardLists.needsOf({ views, agent, search });
+      rows = BoardLists.needsOf({ views, agent, search, now });
     } else if (opts.resource === BoardResources.LINES) {
       const events = BoardView.eventsOf({ data, showAll: false });
 
       rows = BoardLists.tickerOf({ data, events, agent, search });
     } else {
       const tab = BoardTabs.isValid(where['tab']) ? where['tab'] : BoardTabs.RUNNING;
-      const now = typeof where['now'] === 'number' ? where['now'] : Date.now();
 
       rows = BoardLists.rowsOf({ views, query: { tab, agent, search }, now });
     }

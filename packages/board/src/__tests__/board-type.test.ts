@@ -10,12 +10,16 @@ afterAll(() => BrowserPage.close());
 
 const DATA_TAG = '<script type="application/json"';
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
+/** Steps all done: the bar and the fraction of a flow of six, and of ten, must fit their column. */
+const manySteps = (opts: { total: number }) =>
+  Array.from({ length: opts.total }, (_, index) => ({ text: `step ${index}`, done: true }));
 /** The sample day, its first flow with the longest code the table is made for, its pull request in a named repository. */
 const longest: IBoardData = {
   ...data,
   flows: data.flows.map((flow) => ({
     ...flow,
-    ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234' } : {}),
+    ...(flow.id === 'F-1' ? { id: 'VULZ-VULCAN-1234', steps: manySteps({ total: 6 }) } : {}),
+    ...(flow.id === 'F-2' ? { steps: manySteps({ total: 10 }) } : {}),
     events: flow.events.map((event) =>
       event.action === 'pr' ? { ...event, ref: { repo: 'acme/app', pr: 662 } } : event,
     ),
@@ -23,6 +27,7 @@ const longest: IBoardData = {
 };
 
 interface IMeasured {
+  titleWidth: number;
   family: string;
   size: string;
   line: string;
@@ -70,13 +75,13 @@ const expressionOf = (opts: { vietnamese: boolean }): string => `(async () => {
     rows.push(...[...document.querySelectorAll('#list tr.row')].map((row) => row.getBoundingClientRect().height));
     pulls.push(...[...document.querySelectorAll('#list td.pr a')].map((link) => link.firstElementChild.nextSibling.textContent + ' | ' + link.title));
     ${longestIn(opts)}
-    for (const node of document.querySelectorAll('#list th, #list tr.row td:not(.ti), #tick .tl time, #tick .tl .k, #dock .st, #dock .pick .x2')) {
+    for (const node of document.querySelectorAll('#list th, #list tr.row td:not(.ti), #tick .tl time, #tick .tl .k, #dock .st, #dock .pick .x2, #dock .pick .nm b')) {
       if (node.getClientRects().length > 0 && node.scrollWidth > node.clientWidth + 1) {
         cut.push((node.className || node.tagName) + ': ' + node.textContent.trim());
       }
     }
   }
-  return JSON.stringify({ family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
+  return JSON.stringify({ titleWidth: document.querySelector('#list tr.row td.ti').getBoundingClientRect().width, family: body.fontFamily, size: body.fontSize, line: body.lineHeight, rows, cut: [...new Set(cut)], pulls, errors: window.__errs });
 })()`;
 
 const measure = async (opts: {
@@ -97,22 +102,29 @@ const measure = async (opts: {
   return JSON.parse(raw);
 };
 
+const FONT = {
+  family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
+  size: '14px',
+} as const;
+
 describe.skipIf(!hasBrowser)('the type and the spacing of the board', () => {
   for (const width of [1440, 1280]) {
     for (const dark of [false, true]) {
       for (const vietnamese of [false, true]) {
-        test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the system font at 14px, rows of 34 to 36px, no value cut`, async () => {
+        test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: the font, rows of 34 to 36px, no value cut`, async () => {
           const measured = await measure({ width, dark, vietnamese });
 
           expect(measured.errors).toEqual([]);
-          expect(measured.family).toStartWith(
-            'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
+          expect(measured.family).toStartWith(FONT.family);
+          expect(measured.size).toBe(FONT.size);
+          expect(Number.parseFloat(measured.line)).toBeCloseTo(
+            Number.parseFloat(FONT.size) * 1.6,
+            1,
           );
-          expect(measured.size).toBe('14px');
-          expect(Number.parseFloat(measured.line)).toBeCloseTo(22.4, 1);
           expect(measured.rows.length).toBeGreaterThan(0);
           expect(measured.rows.filter((height) => height < 34 || height > 36)).toEqual([]);
           expect(measured.cut).toEqual([]);
+          expect(measured.titleWidth).toBeGreaterThanOrEqual(width === 1440 ? 300 : 180);
           expect(measured.pulls).toContain('#662 | acme/app#662');
         }, 30_000);
       }

@@ -114,7 +114,7 @@ describe.skipIf(!hasBrowser)('the board page in a real browser', () => {
 
       // Neutral: the project's own name, nothing of any organisation, and no script error.
       expect(layout.errors).toEqual([]);
-      expect(layout.title).toBe('Acme Board');
+      expect(layout.title).toMatch(/^(\[! \d+\] )?Acme Board$/);
       expect(layout.heading).toBe('Acme Board');
       expect(layout.headerText).not.toMatch(NOT_A_DEFAULT);
       expect(layout.storageKeys.length).toBeGreaterThan(0);

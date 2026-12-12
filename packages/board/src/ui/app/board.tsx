@@ -12,6 +12,7 @@ import { useLocaleState, useRefresh } from 'ra-core';
 import { BoardLanguages } from '../common/constants.ts';
 import { NowContext, useUi } from '../i18n/context.ts';
 import { BoardCards } from '../state/cards.ts';
+import { BoardAttention } from '../state/attention.ts';
 import { BoardLists, BoardTabs } from '../state/lists.ts';
 import type { TBoardTab } from '../state/lists.ts';
 import { BoardView } from '../state/view.ts';
@@ -21,10 +22,12 @@ import { Header } from '../components/header.tsx';
 import { Keys } from '../components/keys.tsx';
 import { NeedsStrip, Ticker } from '../components/panes.tsx';
 import { WorkPane } from '../components/work.tsx';
+import { useAttention } from './attention.ts';
 import { useLive, useNow, useSplit } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
 const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
+const RAIL_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
 /** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
@@ -58,10 +61,20 @@ export const Board = () => {
     defaultValue: 'on',
     codec: MOTION_CODEC,
   });
+  const rail = useStoredState({
+    key: `${prefix}rail`,
+    defaultValue: 'off',
+    codec: RAIL_CODEC,
+  });
   const tab = useStoredState<TBoardTab>({
     key: `${prefix}tab`,
     defaultValue: BoardTabs.RUNNING,
     codec: TAB_CODEC,
+  });
+  const notify = useStoredState({
+    key: `${prefix}notify`,
+    defaultValue: 'off',
+    codec: MOTION_CODEC,
   });
   const order = useStoredState({
     key: `${prefix}order`,
@@ -69,6 +82,9 @@ export const Board = () => {
     codec: ORDER_CODEC,
   });
   const systemDark = useMediaQuery({ query: '(prefers-color-scheme: dark)' });
+  const narrow = useMediaQuery({ query: '(max-width: 700px)' });
+  // A phone has its own layout, the agents as a strip above the work, so the rail is for wider screens.
+  const folded = rail.value === 'on' && !narrow;
   const dark = theme.value === 'dark' || (theme.value === 'system' && systemDark);
   const [agent, setAgent] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -82,7 +98,6 @@ export const Board = () => {
   const { t } = useUi();
 
   useHtmlLang();
-  useDocumentTitle({ title: null, appTitle: data.title });
   useEffect(() => BoardSnapshot.subscribe(refresh), [refresh]);
 
   useEffect(() => {
@@ -131,7 +146,31 @@ export const Board = () => {
     () => Object.fromEntries(views.map((view) => [view.flow.id, BoardCards.itemOf({ view })])),
     [views],
   );
-  const allNeeds = BoardLists.needsOf({ views, agent: null, search: '' });
+  const allNeeds = BoardLists.needsOf({ views, agent: null, search: '', now });
+
+  useDocumentTitle({
+    title: null,
+    appTitle: BoardAttention.titleOf({ title: data.title, count: allNeeds.length }),
+  });
+  useAttention({
+    needs: allNeeds,
+    notify: notify.value === 'on',
+    label: t('nd.title'),
+  });
+
+  // Turning it on asks the browser once; a refusal leaves it off, so the button never says "on" for nothing.
+  const onNotify = (): void => {
+    if (notify.value === 'on') {
+      notify.setValue('off');
+
+      return;
+    }
+
+    Notification.requestPermission()
+      .then((permission) => notify.setValue(permission === 'granted' ? 'on' : 'off'))
+      .catch(() => notify.setValue('off'));
+  };
+
   const countOf = (one: TBoardTab): number =>
     BoardLists.viewsOf({ views, query: { tab: one, agent, search }, now }).length;
   const counts: Record<TBoardTab, number> = {
@@ -322,6 +361,11 @@ export const Board = () => {
           break;
         }
 
+        case 'a': {
+          rail.setValue(folded ? 'off' : 'on');
+          break;
+        }
+
         case '?': {
           setKeysOpen(!keysOpen);
           break;
@@ -340,7 +384,7 @@ export const Board = () => {
 
   return (
     <NowContext.Provider value={now}>
-      <div className="board" id="board">
+      <div className={`board${folded ? ' rail' : ''}`} id="board">
         <button
           type="button"
           className="sr skip"
@@ -356,6 +400,8 @@ export const Board = () => {
           search={search}
           onSearch={onSearch}
           searchRef={searchRef}
+          notify={notify.value === 'on'}
+          onNotify={typeof Notification === 'undefined' ? undefined : onNotify}
           motion={motion.value === 'on'}
           onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
           dark={dark}
@@ -365,11 +411,13 @@ export const Board = () => {
             setLocale(locale === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN)
           }
           onKeys={() => setKeysOpen(!keysOpen)}
+          keysOpen={keysOpen}
           onReset={() => {
             for (const split of [side, strip, tick, panel]) {
               split.reset();
             }
 
+            rail.remove();
             order.remove();
             say(t('ly.resetDone'));
           }}
@@ -382,6 +430,8 @@ export const Board = () => {
           picked={agent}
           order={order.value}
           onOrder={order.setValue}
+          rail={folded}
+          onRail={() => rail.setValue(folded ? 'off' : 'on')}
           onPick={(name) => {
             setAgent(name);
             say(name === null ? t('ag.everyone') : `${t('ag.only')} ${name}`);

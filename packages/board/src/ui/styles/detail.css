@@ -42,6 +42,7 @@
 }
 
 .panel .top .mini {
+  min-height: 24px;
   padding: 0 4px;
   background: var(--ground);
 }
@@ -340,4 +341,15 @@
 
 .cmds button:hover {
   background: var(--sunk);
+}
+
+/* Too narrow for three columns: the open flow covers the page under the header. */
+@media (max-width: 900px) {
+  .right.pane > .panel {
+    position: fixed;
+    z-index: 20;
+    inset: 46px 0 0;
+    background: var(--ground);
+    box-shadow: 0 -12px 0 var(--ground);
+  }
 }

@@ -54,6 +54,7 @@ const FlowBody = (props: {
     .filter((event) => !event.plumbing)
     .sort((left, right) => right.ts.localeCompare(left.ts));
   const commands = BoardWork.setCommandsOf({ id: flow.id });
+  const answer = BoardWork.answerCommandOf({ id: flow.id });
   const who = [doc?.harness, doc?.model, data.roles?.[view.holder]].filter(Boolean).join(' · ');
 
   return (
@@ -134,6 +135,17 @@ const FlowBody = (props: {
       {card.waiting ? (
         <Block title={t('it.waiting')} className="d-waiting">
           <p>{card.waiting}</p>
+          {answer === undefined ? null : (
+            <button
+              type="button"
+              className="mini"
+              title={answer}
+              aria-label={`${t('dt.copy')}: ${answer}`}
+              onClick={() => props.onCopy(answer)}
+            >
+              {t('nd.copyAnswer')}
+            </button>
+          )}
         </Block>
       ) : null}
       <Block title={t('dt.delivery')}>
@@ -150,7 +162,10 @@ const FlowBody = (props: {
               {BoardAgentInfo.labelOf({ pr })}
             </a>
             <span className={pr.ci === 'fail' ? 'bad' : undefined}>
-              <span className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`} />{' '}
+              <span
+                className={`lamp ci-${pr.merged ? 'merged' : (pr.ci ?? 'none')}`}
+                aria-hidden="true"
+              />{' '}
               {t(pr.merged ? 'ci.merged' : (CI_WORDS[pr.ci ?? ''] ?? 'ci.none'))}
             </span>
           </div>

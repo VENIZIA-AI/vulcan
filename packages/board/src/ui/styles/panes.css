@@ -47,6 +47,14 @@
   color: var(--ok);
 }
 
+.sc.risk .k {
+  color: var(--muted);
+}
+
+.sc.red .k {
+  color: var(--fail);
+}
+
 .sc .t {
   white-space: nowrap;
   overflow: hidden;
@@ -72,7 +80,7 @@
 }
 
 .none {
-  color: var(--ok);
+  color: var(--muted);
   margin: 2px 4px;
 }
 
@@ -162,6 +170,12 @@
   text-overflow: ellipsis;
 }
 
+.t-work th:nth-child(6),
+.t-work th:nth-child(7),
+.t-work th:nth-child(8) {
+  text-align: right;
+}
+
 .t-work th:nth-child(1) {
   width: 26px;
 }
@@ -212,6 +226,15 @@
 
 .row.on {
   background: var(--soft);
+}
+
+.row {
+  box-shadow: inset 0 -1px var(--line);
+}
+
+.row.ask .cd {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .row .mk {
@@ -398,7 +421,7 @@
   display: none;
 }
 
-@container (max-width: 900px) {
+@container (max-width: 1000px) {
   .t-work th:nth-child(4),
   .row .ag {
     display: none;
@@ -408,6 +431,15 @@
 @container (max-width: 740px) {
   .t-work th:nth-child(8),
   .row .pr {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .t-work th:nth-child(6),
+  .t-work th:nth-child(7),
+  .row .tk,
+  .row .ago {
     display: none;
   }
 }
@@ -477,6 +509,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tl .x b {
+  margin-right: 8px;
 }
 
 .tl .x i {

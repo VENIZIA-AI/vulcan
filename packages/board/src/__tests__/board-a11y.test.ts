@@ -42,6 +42,51 @@ const run = async <TResult>(opts: {
 };
 
 describe.skipIf(!hasBrowser)('the board page for keyboard and screen reader users', () => {
+  test('the header switches say what they are and what state they are in, and are 24px high', async () => {
+    const result = await run<{
+      lang: { name: string; text: string; own: string | null; inner: string | null };
+      theme: { name: string; text: string };
+      keys: {
+        before: string | null;
+        after: string | null;
+        controls: string | null;
+        target: boolean;
+      };
+      heights: number[];
+      errors: string[];
+    }>({
+      body: `
+        const bar = (id) => document.getElementById(id);
+        const lang = bar('bLang');
+        const before = bar('bKeys').getAttribute('aria-expanded');
+        bar('bKeys').click();
+        await settle();
+        document.querySelector('#list tr.row .rowbtn').click();
+        await settle();
+        const heights = ['bTheme', 'bLang', 'bKeys'].map((id) => bar(id).getBoundingClientRect().height);
+        heights.push(document.querySelector('#detail .top .mini').getBoundingClientRect().height);
+        return JSON.stringify({
+          lang: { name: lang.getAttribute('aria-label'), text: lang.textContent, own: lang.getAttribute('lang'), inner: lang.firstElementChild.getAttribute('lang') },
+          theme: { name: bar('bTheme').getAttribute('aria-label'), text: bar('bTheme').textContent },
+          keys: { before, after: bar('bKeys').getAttribute('aria-expanded'), controls: bar('bKeys').getAttribute('aria-controls'), target: document.getElementById('keys') !== null },
+          heights,
+          errors: window.__errs,
+        });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.lang.name).toContain(result.lang.text);
+    expect(result.lang.own).toBeNull();
+    expect(result.lang.inner).toBe(result.lang.text);
+    expect(result.theme.name).toBe(`Theme: ${result.theme.text}`);
+    expect(result.keys).toEqual({ before: 'false', after: 'true', controls: 'keys', target: true });
+
+    for (const height of result.heights) {
+      expect(height).toBeGreaterThanOrEqual(24);
+    }
+  });
+
   test('the skip button focuses the work list and leaves the page and its address alone', async () => {
     const result = await run<{ board: boolean; hash: string; focused: string; errors: string[] }>({
       body: `
@@ -146,7 +191,7 @@ describe.skipIf(!hasBrowser)('the board page for keyboard and screen reader user
     expect(result.said).toBe(`${result.first}, 2/4`);
   });
 
-  test('a flow whose id is not a flow id offers no command to copy; a flow id offers its three', async () => {
+  test('a flow whose id is not a flow id offers no command to copy; a flow id offers its four', async () => {
     const first = data.flows.find((flow) => flow.state === 'doing');
     const ask = data.flows.find((flow) => flow.state === 'ask');
     const page: IBoardData = {
@@ -165,6 +210,6 @@ describe.skipIf(!hasBrowser)('the board page for keyboard and screen reader user
       `,
     });
 
-    expect(result).toEqual({ hostile: 0, fine: 3 });
+    expect(result).toEqual({ hostile: 0, fine: 4 });
   });
 });

@@ -158,8 +158,12 @@ button:disabled {
 
 .srch:hover,
 .srch:focus {
-  outline: 0;
   border-bottom-color: var(--muted);
+}
+
+.srch:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .srch::placeholder {
@@ -173,6 +177,10 @@ button:disabled {
   color: var(--muted);
   white-space: nowrap;
   border-radius: 2px;
+}
+
+.tb {
+  min-height: 24px;
 }
 
 .tb::before,
@@ -204,6 +212,40 @@ button:disabled {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+}
+
+.dockhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.dockhead .all {
+  flex: 1;
+  min-width: 0;
+}
+
+.fold {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  border-radius: 2px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.fold:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.side.rail .dockhead {
+  justify-content: center;
+  padding: 0;
 }
 
 .all {
@@ -301,12 +343,15 @@ button:disabled {
 }
 
 .pick .nm b {
+  flex: 0 0 auto;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pick .nm i {
+  flex-shrink: 20;
   font-style: normal;
   color: var(--muted);
   white-space: nowrap;
@@ -320,6 +365,54 @@ button:disabled {
   grid-row: 1;
   justify-self: end;
   color: var(--muted);
+}
+
+.pick .un {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.pick.has-un .face {
+  grid-row: 1 / 6;
+}
+
+.pick.has-un .now {
+  grid-row: 3;
+}
+
+.pick.has-un .x1 {
+  grid-row: 4;
+}
+
+.pick.has-un .x2 {
+  grid-row: 5;
+}
+
+.pend {
+  grid-column: 2;
+  padding: 0 6px 6px 40px;
+  min-width: 0;
+}
+
+.pendl {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.pendl li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0 8px;
+  color: var(--muted);
+}
+
+.pendl li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .st-working {
@@ -346,6 +439,7 @@ button:disabled {
 
 .pick .now {
   grid-row: 2;
+  color: var(--ink);
 }
 
 .pick .x1 {
@@ -355,6 +449,48 @@ button:disabled {
 .pick .x2 {
   grid-row: 4;
   white-space: normal;
+}
+
+/* The rail: each agent is its mark and a state dot; the name is the tooltip and the accessible name. */
+.board.rail {
+  grid-template-columns: 56px 6px minmax(0, 1fr);
+}
+
+.board.rail .sep.v {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.side.rail .agents {
+  align-items: center;
+  padding: 0 4px 8px;
+}
+
+.arow.rail {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pick.rail {
+  position: relative;
+  grid-template-columns: 26px;
+  justify-content: center;
+  padding: 6px;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.pick.rail .face {
+  grid-row: 1;
+}
+
+.pick.rail .dot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  grid-column: auto;
+  grid-row: auto;
+  font-size: 10px;
+  line-height: 1;
 }
 
 /* The splitters: a thin band that lights when it has focus or is dragged. */
@@ -373,7 +509,8 @@ button:disabled {
 }
 
 .sep:focus-visible {
-  outline: 0;
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
 }
 
 .sep:focus-visible::after,
@@ -523,12 +660,36 @@ button:disabled {
 
 @media (max-width: 1320px) {
   .board {
-    --sbw-default: 264px;
     --dw-default: 400px;
   }
 
   .srch {
     width: 170px;
+  }
+}
+
+/* A phone: the agents are a strip above the work, so the work list has the width. */
+@media (max-width: 700px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 26vh minmax(0, 1fr);
+  }
+
+  .board > .sep.v {
+    display: none;
+  }
+
+  .side {
+    overflow: auto;
+  }
+
+  .fold {
+    display: none;
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    padding: 6px 12px;
   }
 }
 

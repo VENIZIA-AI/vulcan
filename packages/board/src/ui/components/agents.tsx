@@ -43,15 +43,40 @@ const AgentRow = (props: {
   tokens: number;
   picked: boolean;
   grabbed: boolean;
+  rail: boolean;
   onPick: () => void;
   onGrip: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onDrag: (event: PointerEvent<HTMLButtonElement>) => void;
 }) => {
   const { t } = useUi();
   const { row, card } = props;
+  const [listed, setListed] = useState(false);
+  const unanswered = row.st === 'idle' && card.pending > 0;
   const flow = row.flow === null || row.flow === FlowFoldConstants.UNSORTED ? '' : ` · ${row.flow}`;
   const now = `${row.text}${flow}`;
   const counts = `${card.pending} ${t('ag.pendingShort')} · ${card.prs} pr · ${card.today} ${t('ag.eventsShort')}`;
+
+  if (props.rail) {
+    return (
+      <div className={`arow rail${props.picked ? ' on' : ''}`} data-agent={row.n}>
+        <button
+          type="button"
+          className="pick rail"
+          aria-pressed={props.picked}
+          aria-label={`${row.n}, ${t(BoardStateWords.WORD[row.st])}`}
+          title={`${row.n} · ${t(BoardStateWords.WORD[row.st])}`}
+          onClick={props.onPick}
+        >
+          <span className="face">
+            <Mascot state={row.st} name={row.n} shape={props.shape} />
+          </span>
+          <span className={`st st-${row.st} dot`} aria-hidden="true">
+            {MARKS[row.st]}
+          </span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -74,7 +99,7 @@ const AgentRow = (props: {
       </button>
       <button
         type="button"
-        className="pick"
+        className={`pick${unanswered ? ' has-un' : ''}`}
         aria-pressed={props.picked}
         title={card.role}
         onClick={props.onPick}
@@ -90,6 +115,7 @@ const AgentRow = (props: {
         <span className={`st st-${row.st}`}>
           {t(BoardStateWords.WORD[row.st])} <span aria-hidden="true">{MARKS[row.st]}</span>
         </span>
+        {unanswered ? <span className="un">{`${card.pending} ${t('ag.unanswered')}`}</span> : null}
         <span className="now">{now}</span>
         <span className="x1">
           {`token ${toShortCount({ value: props.tokens })} · ${row.lastAt === null ? '—' : BoardTime.clock({ iso: row.lastAt })}`}
@@ -98,6 +124,31 @@ const AgentRow = (props: {
           {counts}
         </span>
       </button>
+      {card.pending === 0 ? null : (
+        <div className="pend">
+          <button
+            type="button"
+            className="tgl"
+            aria-expanded={listed}
+            aria-controls={`pend-${row.n}`}
+            aria-label={`${card.pending} ${t('ag.pendingShort')}: ${t(listed ? 'ag.hidePending' : 'ag.showPending')}`}
+            onClick={() => setListed(!listed)}
+          >
+            {t(listed ? 'ag.hidePending' : 'ag.showPending')}
+          </button>
+          {listed ? (
+            <ul id={`pend-${row.n}`} className="pendl">
+              {card.unanswered.map((one) => (
+                <li key={one.id}>
+                  <b translate="no">{one.from}</b>
+                  <span>{BoardTime.clock({ iso: one.ts })}</span>
+                  <span>{one.summary}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };
@@ -115,6 +166,8 @@ export const AgentSide = (props: {
   order: string[];
   onOrder: (order: string[]) => void;
   onPick: (name: string | null) => void;
+  rail: boolean;
+  onRail: () => void;
   say: (text: string) => void;
 }) => {
   const { t } = useUi();
@@ -182,17 +235,33 @@ export const AgentSide = (props: {
   };
 
   return (
-    <aside className="side" id="dock" aria-label={t('ag.title')}>
-      <button
-        type="button"
-        className="all"
-        id="dockAll"
-        aria-pressed={props.picked === null}
-        onClick={() => props.onPick(null)}
-      >
-        <span>{t('ag.title')}</span>
-        <span className="num">{props.rows.length}</span>
-      </button>
+    <aside className={`side${props.rail ? ' rail' : ''}`} id="dock" aria-label={t('ag.title')}>
+      <div className="dockhead">
+        {props.rail ? null : (
+          <button
+            type="button"
+            className="all"
+            id="dockAll"
+            aria-pressed={props.picked === null}
+            onClick={() => props.onPick(null)}
+          >
+            <span>{t('ag.title')}</span>
+            <span className="num">{props.rows.length}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="fold"
+          id="dockFold"
+          aria-expanded={!props.rail}
+          aria-controls="dock"
+          aria-label={t(props.rail ? 'ag.unfold' : 'ag.fold')}
+          title={t(props.rail ? 'ag.unfold' : 'ag.fold')}
+          onClick={props.onRail}
+        >
+          <span aria-hidden="true">{props.rail ? '>' : '<'}</span>
+        </button>
+      </div>
       <div className="agents" ref={list}>
         {ordered.map((name) => {
           const row = props.rows.find((one) => one.n === name);
@@ -206,6 +275,7 @@ export const AgentSide = (props: {
               tokens={toTokens({ flows: props.flows, name })}
               picked={props.picked === name}
               grabbed={grabbed?.name === name}
+              rail={props.rail}
               onPick={() => props.onPick(props.picked === name ? null : name)}
               onGrip={onGrip(name)}
               onDrag={onDrag(name)}
