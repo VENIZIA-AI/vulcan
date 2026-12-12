@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { AtlasTimeouts } from '@/common/constants';
 import { SourcesServer } from '@/server/index';
 import { SourceResolver } from '@/sources';
 import {
@@ -287,6 +288,11 @@ describe('a source without git on the machine', () => {
       process.env.VULCAN_GITHUB_URL = `http://127.0.0.1:${silent.port}`;
       withoutGit();
 
+      const shipped = AtlasTimeouts.REF_LOOKUP_MS;
+
+      // A short bound, so the test does not wait out the shipped one (timeouts.test.ts holds its value).
+      Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: 1_000 });
+
       const started = Date.now();
 
       try {
@@ -303,10 +309,11 @@ describe('a source without git on the machine', () => {
         }
 
         expect(failure).toContain('is unreachable and has no cache');
-        // The ref lookup's bound (10 s), and room around it.
-        expect(Date.now() - started).toBeLessThan(15_000);
+        // That bound, and room around it.
+        expect(Date.now() - started).toBeLessThan(6_000);
       } finally {
         silent.stop(true);
+        Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: shipped });
       }
 
       stderr.claim({
