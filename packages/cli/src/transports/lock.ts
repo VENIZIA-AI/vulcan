@@ -127,9 +127,4 @@ export class ShipperLock {
       .prepare('DELETE FROM shipper_lock WHERE transport = ? AND owner = ?')
       .run(opts.name, opts.owner);
   }
-
-  /** Removes the lock of a name whoever holds it: `--resume` and `--forget`, which run under it first. */
-  static clear(opts: { db: Database; name: string }): void {
-    opts.db.prepare('DELETE FROM shipper_lock WHERE transport = ?').run(opts.name);
-  }
 }

@@ -12,8 +12,8 @@ import { SpecSections } from './sections.ts';
 const table = (opts: { head: string[]; rows: string[][] }): string =>
   `<div class="tw"><table class="stack"><thead><tr>${opts.head.map((cell) => `<th>${FigureLayout.escapeText({ value: cell })}</th>`).join('')}</tr></thead><tbody>${opts.rows.map((row) => `<tr>${row.join('')}</tr>`).join('')}</tbody></table></div>`;
 
-const cell = (opts: { value: string; label?: string; tag?: boolean }): string =>
-  `<td${opts.tag === true ? ' class="tag"' : ''}${opts.label === undefined ? '' : ` data-label="${FigureLayout.escapeText({ value: opts.label })}"`}>${FigureLayout.escapeText({ value: opts.value })}</td>`;
+const cell = (opts: { value: string; label?: string }): string =>
+  `<td${opts.label === undefined ? '' : ` data-label="${FigureLayout.escapeText({ value: opts.label })}"`}>${FigureLayout.escapeText({ value: opts.value })}</td>`;
 
 /** Text with `code` spans: the text between a pair of backticks is code; an unpaired backtick is plain text. */
 const inline = (value: string): string => {

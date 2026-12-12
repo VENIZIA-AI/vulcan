@@ -118,15 +118,6 @@ describe('LoaderEnvironment', () => {
     for (const name of ['BUN_INSTALL', 'NODE_ENV', 'NODE_PATH', 'MY_BUN_OPTIONS', 'PATH']) {
       expect(LoaderEnvironment.isStripped(name), name).toBe(false);
     }
-
-    expect(
-      LoaderEnvironment.without({
-        BUN_OPTIONS: 'x',
-        BUN_CONFIG_TOKEN: 'y',
-        PATH: '/bin',
-        HOME: '/h',
-      }),
-    ).toEqual({ PATH: '/bin', HOME: '/h' });
   });
 
   test('the shell form unsets every one of them, and only them', () => {

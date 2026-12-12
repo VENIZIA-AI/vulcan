@@ -1,3 +1,4 @@
+import { SpecArchitecture } from './architecture.ts';
 import { SpecCharts } from './charts.ts';
 import { ChangeKinds, MinimapStates, NodeStates } from './constants.ts';
 import type { TChangeKind, TChrome } from './constants.ts';
@@ -204,7 +205,7 @@ export class SpecSections {
       title: opts.ctx.chrome.architecture,
       body: SpecSections.figure({
         ctx: opts.ctx,
-        drawing: SpecDiagrams.renderArchitecture({ architecture, chrome: opts.ctx.chrome }),
+        drawing: SpecArchitecture.render({ architecture, chrome: opts.ctx.chrome }),
       }),
     });
   }
@@ -412,14 +413,8 @@ export class SpecSections {
 
   /** A part of the page: its title, then its body, each part a slide of its own. */
   /** A part of the page. A part that holds a figure is wide (`isWide`): its figure may be wider than the text, which stays at the text measure. */
-  static section(opts: {
-    id: string;
-    title: string;
-    body: string;
-    extra?: string;
-    isWide?: boolean;
-  }): string {
-    return `<section class="part${opts.extra === undefined ? '' : ` ${opts.extra}`}" id="${opts.id}" data-slide><div class="wrap${opts.isWide === true ? ' fw' : ''}"><h2 class="sh">${FigureLayout.escapeText({ value: opts.title })}</h2>${opts.body}</div></section>`;
+  static section(opts: { id: string; title: string; body: string; isWide?: boolean }): string {
+    return `<section class="part" id="${opts.id}" data-slide><div class="wrap${opts.isWide === true ? ' fw' : ''}"><h2 class="sh">${FigureLayout.escapeText({ value: opts.title })}</h2>${opts.body}</div></section>`;
   }
 
   /** A drawing in a light window; below the width where its text would pass 12 px the list takes its place. */
