@@ -12,7 +12,6 @@ import type { IFlowActivity, IFlowAgent, IFlowEvent } from './types.ts';
 const PR_NUMBER = /^#?(\d+)$/;
 /** A `pr` line with this ref says the pull request was merged: `--ref merged:12`. */
 const MERGED_REF = /^merged:#?(\d+)$/;
-const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const SHORT_SHA = 7;
 const TO_PREFIX = 'to:';
 const FROM_PREFIX = 'from:';
@@ -47,7 +46,7 @@ export class FlowLineReader {
       case EventTypes.COMMIT: {
         // The line says its commit: the short sha, then the subject the hook logged. A line from before the subject was
         // logged carries only the fixed word, so it reads as the short sha alone.
-        const sha = COMMIT_SHA.exec(line.ref ?? '')?.[0]?.slice(0, SHORT_SHA);
+        const sha = EventConstants.COMMIT_SHA.exec(line.ref ?? '')?.[0]?.slice(0, SHORT_SHA);
 
         return {
           ...base,

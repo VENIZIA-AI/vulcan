@@ -384,6 +384,8 @@ export class EventConstants {
   static readonly DIR_GONE =
     'the events folder is gone: the event log is the database .agents/local/vulz.db of the project';
 
+  /** A full commit id: 40 hex digits, or 64 for SHA-256. */
+  static readonly COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
   static readonly SUMMARY_MAX = 200;
   /** Ends a text that was cut at its maximum. */
   static readonly ELLIPSIS = '…';

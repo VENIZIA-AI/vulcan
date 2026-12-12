@@ -7,7 +7,6 @@ import { EventText } from './text.ts';
 const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
 const HEAD_FULL_REF = /^ref:\s*(\S.*?)\s*$/m;
-const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const BRANCH_FLOW = new RegExp(`(?:^|/)(${EventConstants.FLOW_ID})(?=-|/|$)`);
 /** Enough parents for a deep folder inside a project; the walk stops at the filesystem root anyway. */
 const MAX_PARENTS = 40;
@@ -47,13 +46,9 @@ export class EventFlow {
     return gitdir !== undefined && existsSync(join(gitdir, 'MERGE_HEAD'));
   }
 
-  /**
-   * The subject of the commit `sha` in the repository at `cwd`: the first line of its message, control characters taken out and
-   * cut at `EventConstants.SUMMARY_MAX` with an ellipsis. The body and the trailers are never read. It reads the loose object
-   * itself, as `commitOf` reads `HEAD`, because a hook cannot afford to start git; `undefined` when the commit is packed or unreadable.
-   */
+  /** The first line of the message of commit `sha`, read from its loose object without starting git; `undefined` when it is packed or unreadable. */
   static subjectOf(opts: { cwd: string; sha: string }): string | undefined {
-    const gitdir = COMMIT_SHA.test(opts.sha)
+    const gitdir = EventConstants.COMMIT_SHA.test(opts.sha)
       ? EventFlow.repositoryOf({ cwd: opts.cwd })
       : undefined;
 
@@ -91,23 +86,16 @@ export class EventFlow {
   }
 
   private static firstLineOf(opts: { message: string }): string | undefined {
-    const first = opts.message.split(/\r\n|\r|\n/).find((line) => line.trim() !== '');
+    const first = opts.message.trimStart().split(/\r\n|\r|\n/, 1)[0] ?? '';
+    const clean = EventText.oneLine({ text: first, max: EventConstants.SUMMARY_MAX + 1 });
 
-    if (first === undefined) {
+    if (clean === '') {
       return undefined;
     }
 
-    const flat = EventText.stripControl({ text: first }).replace(/\s+/g, ' ').trim();
-    const letters = Array.from(flat);
-
-    if (letters.length <= EventConstants.SUMMARY_MAX) {
-      return flat === '' ? undefined : flat;
-    }
-
-    return `${letters
-      .slice(0, EventConstants.SUMMARY_MAX - 1)
-      .join('')
-      .trimEnd()}${EventConstants.ELLIPSIS}`;
+    return clean.length > EventConstants.SUMMARY_MAX
+      ? `${clean.slice(0, EventConstants.SUMMARY_MAX - 1)}${EventConstants.ELLIPSIS}`
+      : clean;
   }
 
   /**
@@ -126,7 +114,7 @@ export class EventFlow {
       read: () => {
         const head = readFileSync(join(gitdir, 'HEAD'), 'utf8').trim();
 
-        if (COMMIT_SHA.test(head)) {
+        if (EventConstants.COMMIT_SHA.test(head)) {
           return head;
         }
 
@@ -147,7 +135,7 @@ export class EventFlow {
           if (existsSync(loose)) {
             const sha = readFileSync(loose, 'utf8').trim();
 
-            return COMMIT_SHA.test(sha) ? sha : undefined;
+            return EventConstants.COMMIT_SHA.test(sha) ? sha : undefined;
           }
 
           const packed = join(folder, 'packed-refs');
@@ -158,7 +146,7 @@ export class EventFlow {
               .find((entry) => entry.endsWith(` ${name}`));
             const sha = line?.split(' ')[0];
 
-            if (sha !== undefined && COMMIT_SHA.test(sha)) {
+            if (sha !== undefined && EventConstants.COMMIT_SHA.test(sha)) {
               return sha;
             }
           }
