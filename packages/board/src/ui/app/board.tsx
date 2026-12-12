@@ -4,6 +4,7 @@ import {
   StorageCodecs,
   useCopyToClipboard,
   useDocumentTitle,
+  useDocumentVisibility,
   useHtmlLang,
   useMediaQuery,
   useStoredState,
@@ -96,6 +97,7 @@ export const Board = () => {
   const { copy } = useCopyToClipboard();
   const live = useLive({ stream: data.live?.stream });
   const { t } = useUi();
+  const visibility = useDocumentVisibility();
 
   useHtmlLang();
   useEffect(() => BoardSnapshot.subscribe(refresh), [refresh]);
@@ -114,17 +116,8 @@ export const Board = () => {
 
   // A tab nobody sees keeps its faces still: no animation runs all day behind another tab.
   useEffect(() => {
-    const root = document.documentElement;
-
-    const mark = (): void => {
-      root.dataset['tab'] = document.hidden ? 'hidden' : 'seen';
-    };
-
-    mark();
-    document.addEventListener('visibilitychange', mark);
-
-    return () => document.removeEventListener('visibilitychange', mark);
-  }, []);
+    document.documentElement.dataset['tab'] = visibility === 'hidden' ? 'hidden' : 'seen';
+  }, [visibility]);
 
   const views = useMemo(() => BoardView.flowsOf({ data }), [data]);
   const events = useMemo(() => BoardView.eventsOf({ data }), [data]);

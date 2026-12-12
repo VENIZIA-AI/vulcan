@@ -63,7 +63,7 @@ const installGlab = (opts: { fixtures?: Record<string, unknown> } = {}) => {
       readFileSync(join(folder, 'calls.log'), 'utf8')
         .split('\n')
         .filter((line) => line !== '')
-        .map((line) => JSON.parse(line) as string[]),
+        .map((line): string[] => JSON.parse(line)),
   };
 };
 
@@ -193,7 +193,7 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
       expect(call[3]).toStartWith(BASE);
     }
 
-    const endpoints = calls.map((call) => call[3] as string);
+    const endpoints = calls.map((call) => call[3] ?? '');
 
     expect(endpoints).toContain(
       `${BASE}/merge_requests?state=all&order_by=updated_at&updated_after=2026-11-01T00%3A00%3A00.000Z&per_page=30`,

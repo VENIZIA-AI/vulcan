@@ -8,18 +8,13 @@ const hasBrowser = await BrowserPage.available();
 
 afterAll(() => BrowserPage.close());
 
-const DATA_TAG = '<script type="application/json"';
-
 /** The busy day as it stood three days ago: every agent has been quiet since, so each is idle. */
 const idleData = (): IBoardData => realDayData({ now: Date.now() - 3 * 24 * 60 * 60 * 1000 });
 
 describe.skipIf(!hasBrowser)('an idle agent with messages it has not answered', () => {
   test('says how many, and the pending count opens who wrote, when and what', async () => {
     const raw = await BrowserPage.measure<string>({
-      html: BoardTestPage.html({ data: idleData() }).replace(
-        DATA_TAG,
-        `<script>localStorage.clear()</script>${DATA_TAG}`,
-      ),
+      html: BoardTestPage.fresh({ data: idleData() }),
       width: 1440,
       dark: false,
       expression: `(async () => {

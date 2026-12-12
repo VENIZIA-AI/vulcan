@@ -16,9 +16,6 @@ export type TUdpFamily = TConstValue<typeof UdpFamilies>;
 export type TUdpCurve = TConstValue<typeof UdpCurves>;
 export type TUdpSealRefusal = TConstValue<typeof UdpSealRefusals>;
 
-/** a-z, 0-9 and '-', 1 to 24 characters, starting with a letter; unique in the list. Checked in the config schema, not in SQL. */
-export type TTransportName = string;
-
 /** How loud a finding about the transports is: it fails the doctor, warns, or is a note. */
 export type TTransportLevel = TConstValue<typeof TransportLevels>;
 

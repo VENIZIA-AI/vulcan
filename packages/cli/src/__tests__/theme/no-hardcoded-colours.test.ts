@@ -104,7 +104,6 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
       '#f5f5f6',
       '#f6f6f7',
       '#f6f6f7',
-      '#ffffff14',
     ],
   },
 ];

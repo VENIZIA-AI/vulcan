@@ -15,13 +15,6 @@ export class LoaderEnvironment {
     );
   }
 
-  /** A copy of `env` without the stripped names. */
-  static without(env: Record<string, string | undefined>): Record<string, string | undefined> {
-    return Object.fromEntries(
-      Object.entries(env).filter(([name]) => !LoaderEnvironment.isStripped(name)),
-    );
-  }
-
   /**
    * POSIX sh that unsets the stripped names in the hook's own shell, so everything the entry starts (the guard, the
    * `bun -e` manifest check) inherits an environment without them. `env -u` takes no pattern, so a prefix is

@@ -264,10 +264,7 @@ describe.skipIf(!hasBrowser)(
   'the detail of a flow in the panel: what it is, how far, how it went',
   () => {
     // The browser keeps what earlier pages stored: it is cleared before the page starts.
-    const html = BoardTestPage.html({ data: data() }).replace(
-      '<script type="application/json"',
-      '<script>localStorage.clear()</script><script type="application/json"',
-    );
+    const html = BoardTestPage.fresh({ data: data() });
 
     const run = async (opts: { dark: boolean }): Promise<IResult> => {
       const raw = await BrowserPage.measure<string>({

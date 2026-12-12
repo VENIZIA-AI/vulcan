@@ -8,11 +8,10 @@ const hasBrowser = await BrowserPage.available();
 afterAll(() => BrowserPage.close());
 
 const WIDTH = 1440;
-const DATA_TAG = '<script type="application/json"';
 /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
-const html = BoardTestPage.html({
+const html = BoardTestPage.fresh({
   data: BoardSizesSample.of({ base: Date.now() - 100 * 60_000 }),
-}).replace(DATA_TAG, `<script>localStorage.clear()</script>${DATA_TAG}`);
+});
 
 interface IState {
   name: string;

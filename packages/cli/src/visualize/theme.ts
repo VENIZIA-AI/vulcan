@@ -29,14 +29,12 @@ export interface IThemePalette {
   /** The accent as a mark on the slab. */
   hot: string;
   hotInk: string;
-  hotGlow: string;
   slab: string;
   slab2: string;
   slab3: string;
   slabInk: string;
   slabBody: string;
   slabMuted: string;
-  slabDot: string;
 }
 
 export interface IResolvedTheme {
@@ -334,14 +332,12 @@ export class ProjectTheme {
       accentSoft,
       hot: dark,
       hotInk,
-      hotGlow: `${dark}40`,
       slab: tint(GROUNDS.slab.slab, dark),
       slab2: tint(GROUNDS.slab.slab2, dark),
       slab3: tint(GROUNDS.slab.slab3, dark),
       slabInk: GROUNDS.slab.ink,
       slabBody: GROUNDS.slab.body,
       slabMuted: GROUNDS.slab.muted,
-      slabDot: '#ffffff14',
     };
     const darkPalette: IThemePalette = {
       ...GROUNDS.dark,
@@ -351,14 +347,12 @@ export class ProjectTheme {
       accentSoft: darkSoft,
       hot: dark,
       hotInk,
-      hotGlow: `${dark}40`,
       slab: tint(GROUNDS.slabDark.slab, dark),
       slab2: tint(GROUNDS.slabDark.slab2, dark),
       slab3: tint(GROUNDS.slabDark.slab3, dark),
       slabInk: GROUNDS.slab.ink,
       slabBody: GROUNDS.slab.body,
       slabMuted: GROUNDS.slab.muted,
-      slabDot: '#ffffff14',
     };
 
     return { ok: true, theme: { source, light, dark: darkPalette, notes, warnings } };
