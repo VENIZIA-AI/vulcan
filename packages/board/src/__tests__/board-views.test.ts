@@ -227,7 +227,7 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       body: `
         const state = () => document.documentElement.dataset.tab;
         const set = async (hidden) => {
-          Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
           document.dispatchEvent(new Event('visibilitychange'));
           await settle();
         };
