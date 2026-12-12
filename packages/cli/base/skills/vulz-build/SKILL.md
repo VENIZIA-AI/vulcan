@@ -23,6 +23,8 @@ it creates), then describe the steps below.
 
 ## Checklist
 
+Simple first (V-C-11): reuse before you write, write the least code, and measure a performance claim.
+
 Copy it into your reply and tick each box when its criterion holds:
 
 ```

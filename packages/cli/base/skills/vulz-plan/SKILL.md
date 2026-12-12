@@ -16,6 +16,8 @@ The request names the change. With none, ask what to plan.
 
 ## Checklist
 
+Simple first (V-C-11): pick the simplest option that changes what already exists.
+
 Copy it into your reply and tick each box when its criterion holds:
 
 ```

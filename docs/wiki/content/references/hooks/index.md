@@ -38,7 +38,7 @@ The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is 
 ...
 ```
 
-The rules of the block come from the `agent.digest.oftenDropped` configuration key; run `vulcan project sync` after you change it. The default list contains eleven base rules: `V-P-07`, `V-B-03`, `V-P-05`, `V-P-06`, `V-B-04`, `V-C-02`, `V-C-09`, `V-C-10`, `V-P-08`, `V-B-07`, and `V-B-09`; when they do not all fit in 6 KB, the last ones are left out.
+The rules of the block come from the `agent.digest.oftenDropped` configuration key; run `vulcan project sync` after you change it. The default list contains twelve base rules: `V-C-11`, `V-P-08`, `V-P-07`, `V-B-03`, `V-P-05`, `V-P-06`, `V-B-04`, `V-C-02`, `V-C-09`, `V-C-10`, `V-B-07`, and `V-B-09`; when they do not all fit in 6 KB, the last ones are left out.
 
 To change which rules appear, define `agent.digest.oftenDropped` in `.configs/vulcan.config.mts`:
 

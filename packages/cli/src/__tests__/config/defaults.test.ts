@@ -52,6 +52,8 @@ describe('what the base and the venizia pack ship', () => {
     expect(base.claude.settings.permissions.allow).toHaveLength(42);
     expect(base.claude.settings.permissions.deny).toHaveLength(14);
     expect(base.digest?.oftenDropped).toEqual([
+      'V-C-11',
+      'V-P-08',
       'V-P-07',
       'V-B-03',
       'V-P-05',
@@ -60,7 +62,6 @@ describe('what the base and the venizia pack ship', () => {
       'V-C-02',
       'V-C-09',
       'V-C-10',
-      'V-P-08',
       'V-B-07',
       'V-B-09',
     ]);
@@ -224,7 +225,7 @@ describe('the effective config of a project that writes none of it', () => {
       } } };\n`);
     const allow = PERMISSIONS.parse(config.claude.settings.permissions).allow;
 
-    expect(config.digest.oftenDropped).toHaveLength(11);
+    expect(config.digest.oftenDropped).toHaveLength(12);
     expect(config.digest.oftenDropped).toContain('P-02');
     expect(config.digest.oftenDropped).not.toContain('V-P-07');
     expect(config.presets?.map((preset) => preset.spec)).toEqual(['ignis']);

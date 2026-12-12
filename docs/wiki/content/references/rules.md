@@ -243,7 +243,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - Fix the type instead: a generic on the setter, a narrower parameter, a typed helper, `satisfies`.
   - A pre-existing cast is removed when the line is touched, never copied.
   - Generic parameters are full words (`ApplicationType`, `TDocument`), never `App` or `TDoc` (V-C-04).
-- `V-C-11` - Keep it simple first, in code and in prose: fewest concepts, plainest words, smallest surface.
+- `V-C-11` - Simple first is the top priority of all work, second only to correctness and safety: simplest design, least code, highest performance, reuse first.
   - Enforced by: SOFT
   - Complexity must buy correctness, speed or safety the simple version cannot, and the artifact says what it bought.
   - Something a reader cannot follow in one pass is a defect even when it works.

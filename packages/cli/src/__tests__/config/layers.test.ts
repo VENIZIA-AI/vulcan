@@ -490,7 +490,7 @@ describe('vulcan config', () => {
 
     expect(result.code).toBe(0);
     expect(out.config.name).toBe('acme');
-    expect(out.config.digest.oftenDropped).toHaveLength(11);
+    expect(out.config.digest.oftenDropped).toHaveLength(12);
     expect(out.from['agent.digest.oftenDropped[V-P-07]']).toBe('base');
     expect(out.from['project.name']).toBe('project');
     expect(out.unmatchedRemove).toEqual(['knowledge.atlas.sources: ghost']);
