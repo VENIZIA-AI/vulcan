@@ -496,3 +496,20 @@ okf-spec-constants-removed:
     steps:
       - 'Pin the earlier `@venizia/vulcan-okf` and put `SpecConstants` back where you replaced it.'
   data: 'None.'
+atlas-old-entries-kept:
+  symbols:
+    - McpConfig.previousAtlasEntry
+    - McpConfig.legacyAtlasEntry
+  upgrade:
+    before: |-
+      const old = McpConfig.previousAtlasEntry();
+    after: |-
+      const current = McpConfig.canonicalAtlasEntry();
+    steps:
+      - 'Delete the `atlas` entry from `.mcp.json` and from any other MCP file of the project that still holds the form with `x atlas mcp`.'
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it writes the current entry, `bun node_modules/.bin/vulcan atlas mcp --root .`.'
+      - 'If your code calls `McpConfig.previousAtlasEntry` or `McpConfig.legacyAtlasEntry`, call `McpConfig.canonicalAtlasEntry`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; its sync rewrites the old entries again.'
+  data: 'None.'

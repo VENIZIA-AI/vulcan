@@ -31,10 +31,6 @@ export class EventSettings {
 
   /** What the manifest says; the log is off when the file, the block or a value is missing or is not what sync writes. It never throws: a hook reads it on every event. */
   static read(opts: { root: string }): IEventSettings {
-    return EventSettings.readManifest({ root: opts.root });
-  }
-
-  private static readManifest(opts: { root: string }): IEventSettings {
     const file = join(opts.root, EventConstants.MANIFEST_FILE);
 
     if (!existsSync(file)) {

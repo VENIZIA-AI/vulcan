@@ -237,6 +237,8 @@ describe('doctor and the prepare script', () => {
         { Makefile: 'hooks:\n\tbun node_modules/.bin/vulcan project sync\n' },
       ),
     ).toEqual([]);
+    expect(check({ prepare: 'bun run --silent setup', setup: sync })).toEqual([]);
+    expect(check({ prepare: 'npm run -s setup', setup: sync })).toEqual([]);
     expect(check({ prepare: 'bun run setup', setup: 'echo nothing' })).toHaveLength(1);
     expect(check({ prepare: 'bun run missing' })).toHaveLength(1);
     expect(check({ prepare: 'bun run a', a: 'bun run b', b: 'bun run a' })).toHaveLength(1);

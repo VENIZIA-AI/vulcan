@@ -13,7 +13,6 @@ export class DoctorChecks {
   static readonly SKILLS = 'skills';
   /** The Makefile include of vulcan.mk and clashes with shipped target names; a violation is an error. */
   static readonly MAKE = 'make';
-  /** Project hooks in the config; one that registers a shipped hook path is an error. */
   /** Generated tool files, settings and links against the config; a missing or stale one is an error. */
   static readonly ADAPTERS = 'adapters';
   /** Packages declare @venizia/dev-configs and lint configs import the shared style; a miss is an error. */

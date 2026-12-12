@@ -459,12 +459,6 @@ export class EventConstants {
   static readonly OWN_EDIT_DIR = '.own-edits';
 }
 
-/** The texts of a flow that `flow add` and `flow set` both take, with the longest each may be: one definition for both. */
-export class FlowQueue {
-  /** How often a move is made again on a newer order that came in while it was written. */
-  static readonly TRIES = 3;
-}
-
 /** The commands this release removed, each with what replaces it. */
 export class RemovedFlowForms {
   static readonly STEP =

@@ -14,7 +14,7 @@ const CANONICAL = {
   command: 'bun',
   args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
 };
-/** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. */
+/** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. Sync no longer recognises it. */
 const LEGACY = {
   command: 'bun',
   args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry an earlier release wrote, which a sync still recognises
@@ -44,7 +44,7 @@ const exclude = (opts: { root: string }): string =>
   readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
 
 describe('an .mcp.json an earlier sync wrote', () => {
-  test('the old line (bun x --no-install vulcan) is rewritten to the linked bin, and the user keys stay', () => {
+  test("the old line (bun x --no-install vulcan) is no longer sync's own: it stays as it is, and the user keys stay", () => {
     const root = repo({
       files: {
         '.mcp.json': JSON.stringify({
@@ -56,9 +56,8 @@ describe('an .mcp.json an earlier sync wrote', () => {
     const result = sync({ root, agents: 'claude' });
 
     expect(result.code).toBe(0);
-    expect(result.stderr).toContain('replaced  .mcp.json');
     expect(mcp({ root })).toEqual({
-      mcpServers: { atlas: CANONICAL, mine: { command: 'x' } },
+      mcpServers: { atlas: LEGACY, mine: { command: 'x' } },
       other: 1,
     });
   });
