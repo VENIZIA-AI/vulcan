@@ -255,15 +255,15 @@ Session starts and stops, subagent starts and stops and a prompt the harness wai
 
 One line at the top, then the agents on the left and the work on the right, with the detail of the open flow beside it. The page is built on ARDOR and React and still ships as one HTML file that opens from `file://`.
 
-- **The top line**: the project name, the counts (agents, running, needs you, items), a search box (`/`), and the switches for motion, theme, language, layout reset and the keys.
-- **Agents**: one row each with its face, state, what it does now, its tokens and its pending messages, open pull requests and events today. A click narrows the work, **needs you** and **just happened** to that agent; the **Agents** heading shows everyone again. Drag the grip, or press Space then the arrow keys, to reorder them.
+- **The top line**: the project name, the counts (agents, running, needs you, items), a search box (`/`), and the switches for notify, language and the keys.
+- **Agents**: one row each with its face, state, what it does now, its tokens and its pending messages, open pull requests and events today. A click narrows the work, **needs you** and **just happened** to that agent; the **Agents** heading shows everyone again.
 - **Needs you**: each question waiting on you, and each open pull request whose checks passed, with a button that copies its `gh pr merge` command.
 - **The work** in four tabs: **running** (doing and needs you), **paused** (waiting), **todo**, and **done** (done in the last week, and dropped). One row per flow: code, title, agent, steps, tokens, age and PR with CI. The flows that need you come first, then the latest update.
 - **Just happened**: the newest merges, releases, messages, commits, pull requests and decisions.
 
-The four borders between the panes move with the mouse or the arrow keys and are kept in the browser; **reset layout** puts them back.
+The panes have fixed sizes.
 
-The page has English and Vietnamese, and a light, dark or system theme (default system), and its keys are:
+The page has English and Vietnamese, and follows the light or dark setting of the system, and its keys are:
 
 - `/` to search
 - `j` and `k` to open the next or previous flow
@@ -271,7 +271,7 @@ The page has English and Vietnamese, and a light, dark or system theme (default 
 - `Esc` to close
 - `?` for the list
 
-The page is read-only: it sends nothing and saves nothing but your language, theme, motion, tab, agent order and pane sizes in the browser, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
+The page is read-only: it sends nothing and saves nothing but your language, tab, folded agents and notify switch in the browser, under keys that carry the project name. It holds no network call, so it works offline. The data is inside the file: labels and short titles, never message text.
 
 **Stale.** A work item that is being done (or, with no stated state, is waiting on a failed check), has a step still open and has had no line for two hours shows its age in red with a `!`. Any line of the flow counts, a `flow` line that ticks a step included; agent plumbing does not.
 

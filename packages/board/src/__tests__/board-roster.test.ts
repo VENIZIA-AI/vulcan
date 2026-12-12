@@ -159,52 +159,5 @@ describe.skipIf(!hasBrowser)(
       },
       BROWSER_MS,
     );
-
-    test(
-      'the viewer reorders the agents with the keyboard; the order is kept, and reset goes back to the roster',
-      async () => {
-        const raw = await BrowserPage.measure<string>({
-          html: pageOf({ data: dataWith({ roster: ['veni-forge', 'pnt-vulcan-1'] }) }),
-          width: 1440,
-          dark: false,
-          expression: `(async () => {
-        localStorage.clear();
-        ${BoardTestPage.READY}
-        const order = () => [...document.querySelectorAll('#dock .arow[data-agent]')].map((row) => row.dataset.agent);
-        const press = async (key) => {
-          document.querySelector('#dock .arow[data-agent="pnt-ignis-1"] .grip').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-          ${BoardTestPage.SETTLE}
-        };
-        await press(' ');
-        await press('ArrowUp');
-        await press('ArrowUp');
-        await press(' ');
-        const moved = { order: order(), stored: localStorage.getItem('board:acme:order') };
-        document.getElementById('bReset').click();
-        ${BoardTestPage.SETTLE}
-        return JSON.stringify({ moved, reset: { order: order(), stored: localStorage.getItem('board:acme:order') }, errors: window.__errs });
-      })()`,
-        });
-        const seen: {
-          moved: { order: string[]; stored: string | null };
-          reset: { order: string[]; stored: string | null };
-          errors: string[];
-        } = JSON.parse(raw);
-        const moved = ['veni-forge', 'pnt-ignis-1', 'pnt-vulcan-1', 'pnt-ardor-1'];
-        const stored: string[] = JSON.parse(seen.moved.stored ?? '[]');
-
-        expect(seen.errors).toEqual([]);
-        expect(seen.moved.order).toEqual(moved);
-        expect(stored).toEqual(moved);
-        expect(seen.reset.order).toEqual([
-          'veni-forge',
-          'pnt-vulcan-1',
-          'pnt-ardor-1',
-          'pnt-ignis-1',
-        ]);
-        expect(seen.reset.stored).toBeNull();
-      },
-      BROWSER_MS,
-    );
   },
 );

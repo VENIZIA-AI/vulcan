@@ -1,6 +1,6 @@
 /* The open flow: a frame beside the work, its code and buttons set into the top edge, framed blocks inside. */
 .panel {
-  grid-column: 3;
+  grid-column: 2;
   min-width: 0;
   min-height: 0;
 }
