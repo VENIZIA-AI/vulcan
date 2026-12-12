@@ -4,8 +4,8 @@ import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
-const sample = sampleData({ base: Date.now() });
-const flow = sample.flows[0];
+const sample = sampleData({ base: Date.UTC(2026, 11, 11, 8) });
+const flow = sample.flows.find((one) => one.id !== 'Unsorted');
 
 describe('BoardAgentInfo.of: the open pull requests of an agent', () => {
   test('one the code host lists under a login counts for the agent that holds its flow, until it is merged', () => {

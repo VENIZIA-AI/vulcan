@@ -1,4 +1,4 @@
-import { BoardConstants, FlowSources } from '@venizia/vulcan/board/shared';
+import { BoardConstants, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData } from '@venizia/vulcan/board/shared';
 import type { TBoardViewEvent } from '../common/types.ts';
 import { BoardUrl } from '../app/url.ts';
@@ -77,40 +77,38 @@ export class BoardAgentInfo {
     closed: boolean;
   })[] {
     const { events } = opts;
-    const prs: Record<string, IOpenPr & { by?: string; merged: boolean; closed: boolean }> = {};
+    const prs: (IOpenPr & { by?: string; merged: boolean; closed: boolean })[] = [];
 
     for (const event of events) {
       if (!event.ref?.pr) {
         continue;
       }
 
-      // An update that leaves out the repository belongs to the one pull request of that number in its flow.
+      // A line without a repository belongs to the one pull request of that number in its flow; a named line takes the pull request of its repository, else one that has no repository yet.
       const { repo, pr: number } = event.ref;
-      const sameNumber = Object.entries(prs).filter(
-        ([, known]) => known.n === number && known.flow === event.flowId,
-      );
-      let key = `${repo ?? ''}#${number}`;
+      const sameNumber = prs.filter((known) => known.n === number && known.flow === event.flowId);
+      const found =
+        repo === undefined
+          ? sameNumber.length === 1
+            ? sameNumber[0]
+            : sameNumber.find((known) => known.repo === undefined)
+          : (sameNumber.find((known) => known.repo === repo) ??
+            sameNumber.find((known) => known.repo === undefined));
+      let pr = found;
 
-      if (!(key in prs)) {
-        const other = sameNumber.find(
-          ([, known]) => repo === undefined || known.repo === undefined,
-        );
-
-        if (other !== undefined && (repo !== undefined || sameNumber.length === 1)) {
-          key = other[0];
-        }
+      if (pr === undefined) {
+        pr = {
+          repo,
+          source: event.source,
+          n: number,
+          flow: event.flowId,
+          ci: null,
+          link: null,
+          merged: false,
+          closed: false,
+        };
+        prs.push(pr);
       }
-
-      const pr = (prs[key] ??= {
-        repo: event.ref.repo,
-        source: event.source,
-        n: event.ref.pr,
-        flow: event.flowId,
-        ci: null,
-        link: null,
-        merged: false,
-        closed: false,
-      });
 
       pr.repo ??= repo;
       pr.by ??= event.action === 'pr' ? event.actor : undefined;
@@ -123,7 +121,7 @@ export class BoardAgentInfo {
           : pr.link;
     }
 
-    return Object.values(prs);
+    return prs;
   }
 
   static of(opts: { data: IBoardData; events: TBoardViewEvent[]; name: string }): {
@@ -132,6 +130,7 @@ export class BoardAgentInfo {
     pending: TBoardViewEvent[];
   } {
     const { data, events, name } = opts;
+    const holders = new Map(data.flows.map((flow) => [flow.id, flow.holder]));
     const messages = events
       .filter((event) => event.action === 'msg')
       .filter((event) => {
@@ -148,7 +147,8 @@ export class BoardAgentInfo {
         (pr) =>
           !pr.merged &&
           !pr.closed &&
-          (pr.by === name || data.flows.find((flow) => flow.id === pr.flow)?.holder === name),
+          (pr.by === name ||
+            (pr.flow !== FlowFoldConstants.UNSORTED && holders.get(pr.flow) === name)),
       ),
       // The messages to this agent that came after the last one it sent: it has not answered them yet.
       pending: BoardAgentInfo.pendingOf({ data, messages, name }),
