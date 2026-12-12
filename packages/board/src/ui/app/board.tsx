@@ -75,8 +75,8 @@ export const Board = () => {
     document.documentElement.dataset['tab'] = visibility === 'hidden' ? 'hidden' : 'seen';
   }, [visibility]);
 
-  const views = useMemo(() => BoardView.flowsOf({ data, showAll: false }), [data]);
-  const events = useMemo(() => BoardView.eventsOf({ data, showAll: false }), [data]);
+  const views = useMemo(() => BoardView.flowsOf({ data }), [data]);
+  const events = useMemo(() => BoardView.eventsOf({ data }), [data]);
   const rows = useMemo(
     () => BoardView.rowsOf({ data, flows: views, events, translate: t, now }),
     [data, views, events, t, now],
@@ -84,12 +84,9 @@ export const Board = () => {
   const cards = useMemo(
     () =>
       Object.fromEntries(
-        rows.map((row) => [
-          row.n,
-          BoardCards.agentOf({ data, events, views, row, doc: data.agents[row.n], now }),
-        ]),
+        rows.map((row) => [row.n, BoardCards.agentOf({ data, events, row, now })]),
       ),
-    [data, events, views, rows, now],
+    [data, events, rows, now],
   );
   const items = useMemo(
     () => Object.fromEntries(views.map((view) => [view.flow.id, BoardCards.itemOf({ view })])),

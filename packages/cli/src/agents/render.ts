@@ -24,11 +24,7 @@ export class McpConfig {
       return false;
     }
 
-    if (
-      JSON.stringify(entry) === JSON.stringify(McpConfig.canonicalAtlasEntry()) ||
-      JSON.stringify(entry) === JSON.stringify(McpConfig.previousAtlasEntry()) ||
-      JSON.stringify(entry) === JSON.stringify(McpConfig.legacyAtlasEntry())
-    ) {
+    if (JSON.stringify(entry) === JSON.stringify(McpConfig.canonicalAtlasEntry())) {
       return true;
     }
 
@@ -89,22 +85,6 @@ export class McpConfig {
     return {
       command: 'bun',
       args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
-    };
-  }
-
-  /** The entry of the release before the scopes (`x atlas mcp`): it still runs, and a sync rewrites it. */
-  static previousAtlasEntry(): { command: string; args: string[] } {
-    return {
-      command: 'bun',
-      args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry of the release before the scopes
-    };
-  }
-
-  /** The entry earlier versions wrote: recognised as sync's own, so a sync rewrites it, and named stale by `vulcan project doctor`. */
-  static legacyAtlasEntry(): { command: string; args: string[] } {
-    return {
-      command: 'bun',
-      args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry an earlier release wrote, which a sync still recognises
     };
   }
 

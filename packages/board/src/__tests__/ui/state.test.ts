@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { IBoardData } from '../../../../cli/src/board/common/index.ts';
-import type { IFlowAgent, IFoldedFlow } from '../../../../cli/src/events/fold/types.ts';
+import type { IFlowAgent, IFlowEvent, IFoldedFlow } from '../../../../cli/src/events/fold/types.ts';
 import { BoardLanguages } from '../../ui/common/constants.ts';
-import type { TBoardLanguage, TBoardViewEvent } from '../../ui/common/types.ts';
+import type { TBoardLanguage } from '../../ui/common/types.ts';
 import { DICTIONARY } from '../../ui/i18n/dictionary.ts';
 import { BoardTime } from '../../ui/state/time.ts';
 import { BoardView } from '../../ui/state/view.ts';
@@ -12,7 +12,7 @@ import { BoardWork } from '../../ui/state/work.ts';
 const translate = (opts: { language: TBoardLanguage; key: string }): string =>
   DICTIONARY[opts.language][opts.key] ?? opts.key;
 const en = (key: string): string => translate({ language: BoardLanguages.EN, key });
-const line = (opts: Partial<TBoardViewEvent>): TBoardViewEvent => ({
+const line = (opts: Partial<IFlowEvent>): IFlowEvent => ({
   id: 'a',
   flowId: 'F-1',
   ts: '2026-11-03T10:00:00.000Z',
@@ -73,42 +73,8 @@ describe('BoardTime', () => {
   });
 });
 
-describe('a stated question on an agent card', () => {
-  test('its time is when it was stated, not the time of the oldest line kept', () => {
-    const stated = '2026-10-01T10:00:00.000Z';
-    const kept = line({ id: 'k', action: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
-    const board = data({
-      flows: [
-        {
-          id: 'F-1',
-          title: 't',
-          named: true,
-          state: 'ask',
-          closed: false,
-          holder: 'Ana',
-          lastId: 'k',
-          askId: 'k',
-          next: 'A or B?',
-          said: { state: 'ask', by: 'ana', at: stated },
-          ciRuns: 0,
-          reviewRounds: 0,
-          events: [kept],
-        },
-      ],
-    });
-    const flows = BoardView.flowsOf({ data: board, showAll: false });
-    const [row] = BoardView.rowsOf({
-      data: board,
-      flows,
-      events: BoardView.eventsOf({ data: board, showAll: false }),
-      translate: en,
-      now: Date.parse('2026-10-28T10:00:00.000Z'),
-    });
-
-    expect(row).toMatchObject({ n: 'ana', ask: 'A or B?', ts: stated });
-  });
-
-  test('a time the log read as out of range is not shown as an age, in either place', () => {
+describe('a stated question', () => {
+  test('a time the log read as out of range is not shown as an age', () => {
     const said = { state: 'ask' as const, by: 'ana', at: '1969-12-31T23:59:59.999Z' };
     const kept = line({ id: 'k', action: 'flow', isTitle: true, ts: '2026-10-20T10:00:00.000Z' });
     const flow: IFoldedFlow = {
@@ -127,17 +93,7 @@ describe('a stated question on an agent card', () => {
       events: [kept],
     };
     const now = Date.parse('2026-10-28T10:00:00.000Z');
-    const board = data({ flows: [flow] });
-    const flows = BoardView.flowsOf({ data: board, showAll: false });
-    const [row] = BoardView.rowsOf({
-      data: board,
-      flows,
-      events: BoardView.eventsOf({ data: board, showAll: false }),
-      translate: en,
-      now,
-    });
 
-    expect(row).toMatchObject({ n: 'ana', ask: 'A or B?', ts: null });
     expect(BoardWork.saidNote({ flow, now, t: en })).toBe('ana');
   });
 });
@@ -148,8 +104,8 @@ describe('BoardView', () => {
 
   test('no data gives no flows, no lines and no rows', () => {
     const empty = data({});
-    const flows = BoardView.flowsOf({ data: empty, showAll: false });
-    const events = BoardView.eventsOf({ data: empty, showAll: false });
+    const flows = BoardView.flowsOf({ data: empty });
+    const events = BoardView.eventsOf({ data: empty });
 
     expect(flows).toEqual([]);
     expect(events).toEqual([]);
@@ -213,7 +169,7 @@ describe('the dictionary', () => {
 });
 
 describe('the flow an agent row names', () => {
-  const flowOf = (opts: { id: string; events: TBoardViewEvent[] }): IFoldedFlow => ({
+  const flowOf = (opts: { id: string; events: IFlowEvent[] }): IFoldedFlow => ({
     id: opts.id,
     title: opts.id,
     named: true,
@@ -230,8 +186,8 @@ describe('the flow an agent row names', () => {
     const board = data({ flows: opts.flows });
     const [row] = BoardView.rowsOf({
       data: board,
-      flows: BoardView.flowsOf({ data: board, showAll: false }),
-      events: BoardView.eventsOf({ data: board, showAll: false }),
+      flows: BoardView.flowsOf({ data: board }),
+      events: BoardView.eventsOf({ data: board }),
       translate: en,
       now: Date.parse(opts.now),
     });

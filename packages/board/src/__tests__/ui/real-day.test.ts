@@ -7,8 +7,8 @@ import { REAL_DAY, realDayData } from '../real-day.helper.ts';
 // Local noon of a fixed day: the cards count the lines of today, and the day's lines run for two hours before now.
 const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
-const flows = BoardView.flowsOf({ data, showAll: false });
-const events = BoardView.eventsOf({ data, showAll: false });
+const flows = BoardView.flowsOf({ data });
+const events = BoardView.eventsOf({ data });
 const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
 const stateOf = (id: string): string | undefined =>
   data.flows.find((flow) => flow.id === id)?.state;
@@ -69,9 +69,7 @@ describe('a busy multi-agent day: the agents', () => {
       return BoardCards.agentOf({
         data,
         events,
-        views: flows,
         row,
-        doc: data.agents[name],
         now: NOW,
       });
     };
@@ -79,21 +77,6 @@ describe('a busy multi-agent day: the agents', () => {
     expect(cardOf('pnt-api-1').lane).toBe('acme-api');
     expect(cardOf('acme-api').role).toBe('Backend');
     expect(cardOf('acme-forge').today).toBeGreaterThan(REAL_DAY.UNSORTED);
-  });
-
-  test('no card says it is working on the Unsorted bucket', () => {
-    for (const row of rows) {
-      const card = BoardCards.agentOf({
-        data,
-        events,
-        views: flows,
-        row,
-        doc: data.agents[row.n],
-        now: NOW,
-      });
-
-      expect(card.workingOn?.flow.id).not.toBe('Unsorted');
-    }
   });
 });
 

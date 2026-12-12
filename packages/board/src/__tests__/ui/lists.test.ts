@@ -10,7 +10,7 @@ import { sampleData } from '../sample-data.helper.ts';
 // Local noon of a fixed day: the day's lines run for two hours before it, and done flows count back a week from it.
 const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
-const views = BoardView.flowsOf({ data, showAll: false });
+const views = BoardView.flowsOf({ data });
 const idsOf = (opts: { tab: TBoardTab; agent?: string; search?: string }): string[] =>
   BoardLists.rowsOf({
     views,
@@ -268,7 +268,7 @@ describe('BoardLists.tickerOf: what just happened', () => {
 
   test('only merges, releases, messages, commits, pull requests and decisions, never plumbing, newest first', () => {
     const sample = sampleData();
-    const events = BoardView.eventsOf({ data: sample, showAll: false });
+    const events = BoardView.eventsOf({ data: sample });
     const newest =
       events
         .map((one) => one.ts)
@@ -299,7 +299,7 @@ describe('BoardLists.tickerOf: what just happened', () => {
   });
 
   test('at most fourteen lines, the newest ones', () => {
-    const events = BoardView.eventsOf({ data, showAll: true });
+    const events = BoardView.eventsOf({ data });
     const kept = events
       .filter((one) => KEPT.includes(one.action) && !one.plumbing)
       .map((one) => one.ts)
@@ -313,7 +313,7 @@ describe('BoardLists.tickerOf: what just happened', () => {
   });
 
   test('the agent keeps its own lines and the lines of the flows it holds; the search narrows them', () => {
-    const events = BoardView.eventsOf({ data, showAll: false });
+    const events = BoardView.eventsOf({ data });
     const holders = new Map(data.flows.map((flow) => [flow.id, flow.holder]));
     const mine = BoardLists.tickerOf({ data, events, agent: 'acme-api', search: '' });
 

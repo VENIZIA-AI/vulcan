@@ -32,14 +32,18 @@ export class FlowState {
 
   /** The ids of the flows whose stated state is `doing`, as the flow fold sees them. */
   static doingOf(opts: { events: IEvent[]; key?: string }): string[] {
+    return FlowState.foldedOf(opts)
+      .filter((flow) => flow.said?.state === FlowStates.DOING)
+      .map((flow) => flow.id);
+  }
+
+  private static foldedOf(opts: { events: IEvent[]; key?: string }): IFoldedFlow[] {
     const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
       ...event,
       flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
     }));
 
-    return FlowFold.fold({ events: lines, owner: '' })
-      .flows.filter((flow) => flow.said?.state === FlowStates.DOING)
-      .map((flow) => flow.id);
+    return FlowFold.fold({ events: lines, owner: '' }).flows;
   }
 
   private static flowOf(opts: {
@@ -52,11 +56,7 @@ export class FlowState {
       events: opts.events,
       id: FlowId.canon({ id: opts.flowId, key: opts.key }),
     });
-    const lines = FlowFold.fromLog({ events: opts.events }).events.map((event) => ({
-      ...event,
-      flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
-    }));
 
-    return FlowFold.fold({ events: lines, owner: '' }).flows.find((flow) => flow.id === wanted);
+    return FlowState.foldedOf(opts).find((flow) => flow.id === wanted);
   }
 }

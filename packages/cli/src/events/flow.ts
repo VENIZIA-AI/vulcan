@@ -8,8 +8,6 @@ const GITDIR_LINE = /^gitdir:\s*(.+)$/m;
 const HEAD_REF = /^ref:\s*refs\/heads\/(.+?)\s*$/m;
 const HEAD_FULL_REF = /^ref:\s*(\S.*?)\s*$/m;
 const BRANCH_FLOW = new RegExp(`(?:^|/)(${EventConstants.FLOW_ID})(?=-|/|$)`);
-/** Enough parents for a deep folder inside a project; the walk stops at the filesystem root anyway. */
-const MAX_PARENTS = 40;
 
 /** The flow a line of the log belongs to: `VULZ-<key>-<number>` (or the older `F-<number>`), from the writer, the first line of a message or the branch. */
 export class EventFlow {
@@ -170,14 +168,9 @@ export class EventFlow {
   /** The git folder of the repository `cwd` is in, found by walking up from it; `undefined` when there is none. */
   private static repositoryOf(opts: { cwd: string }): string | undefined {
     let directory = resolve(opts.cwd);
+    let gitdir = EventFlow.gitDirOf({ directory });
 
-    for (let step = 0; step < MAX_PARENTS; step++) {
-      const gitdir = EventFlow.gitDirOf({ directory });
-
-      if (gitdir !== undefined) {
-        return gitdir;
-      }
-
+    while (gitdir === undefined) {
       const parent = dirname(directory);
 
       if (parent === directory) {
@@ -185,9 +178,10 @@ export class EventFlow {
       }
 
       directory = parent;
+      gitdir = EventFlow.gitDirOf({ directory });
     }
 
-    return undefined;
+    return gitdir;
   }
 
   private static gitDirOf(opts: { directory: string }): string | undefined {

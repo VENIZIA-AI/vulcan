@@ -47,7 +47,7 @@ export class BoardDataProvider extends DefaultRestDataProvider {
     }
 
     const data = BoardSnapshot.get();
-    const views = BoardView.flowsOf({ data, showAll: false });
+    const views = BoardView.flowsOf({ data });
     const where = Parser.isPlainRecord(filter['where']) ? filter['where'] : {};
     const agent = typeof where['agent'] === 'string' ? where['agent'] : null;
     const search = typeof where['search'] === 'string' ? where['search'] : '';
@@ -57,7 +57,7 @@ export class BoardDataProvider extends DefaultRestDataProvider {
     if (opts.resource === BoardResources.NEEDS) {
       rows = BoardLists.needsOf({ views, agent, search, now });
     } else if (opts.resource === BoardResources.LINES) {
-      const events = BoardView.eventsOf({ data, showAll: false });
+      const events = BoardView.eventsOf({ data });
 
       rows = BoardLists.tickerOf({ data, events, agent, search });
     } else {

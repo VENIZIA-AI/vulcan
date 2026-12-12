@@ -312,13 +312,6 @@ export class EventCommand {
     return ExitCodes.OK;
   }
 
-  /** Adds the line to the log and prints `id`. */
-  private static write(opts: { root: string; event: IEvent; id: string }): number {
-    const written = EventCommand.append(opts);
-
-    return written === ExitCodes.OK ? EventCommand.printed({ id: opts.id }) : written;
-  }
-
   private static append(opts: { root: string; event: IEvent }): number {
     try {
       VulzLogger.commit({ root: opts.root, source: EventSources.CLI, events: [opts.event] });
@@ -494,11 +487,11 @@ export class EventCommand {
     });
 
     const numbered = [...(event.steps ?? []), ...(event.checks ?? [])];
-    const written = EventCommand.write({
-      root,
-      event,
-      id: isFlow && flowId !== undefined ? flowId : event.id,
-    });
+    const appended = EventCommand.append({ root, event });
+    const written =
+      appended === ExitCodes.OK
+        ? EventCommand.printed({ id: isFlow && flowId !== undefined ? flowId : event.id })
+        : appended;
 
     if (written === ExitCodes.OK && numbered.length > 0) {
       process.stderr.write(`steps and checks: ${FlowItems.listed({ items: numbered })}\n`);

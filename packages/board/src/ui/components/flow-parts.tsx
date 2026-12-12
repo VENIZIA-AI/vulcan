@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { FlowSources } from '@venizia/vulcan/board/shared';
-import type { IFlowTokenRow, IFlowTokens, TFlowItem } from '@venizia/vulcan/board/shared';
+import type {
+  IFlowTokenRow,
+  IFlowTokens,
+  IFlowEvent,
+  TFlowItem,
+} from '@venizia/vulcan/board/shared';
 import { BoardTables } from '../common/constants.ts';
-import type { IFlowView, TBoardViewEvent } from '../common/types.ts';
+import type { IFlowView } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
@@ -202,7 +207,7 @@ export const Milestones = (props: { view: IFlowView }) => {
 };
 
 /** One line of a flow: when, who to whom, what, and where it came from when that changes how to read it. */
-export const EventLine = (props: { event: TBoardViewEvent }) => {
+export const EventLine = (props: { event: IFlowEvent }) => {
   const { t } = useUi();
   const { event } = props;
   const approx = BoardTime.isApproximate({ source: event.source });

@@ -7,13 +7,8 @@ import { FlowItems } from './flow-items.ts';
 import type { IFlowItems } from './flow-items.ts';
 import { FlowSteps } from './flow-steps.ts';
 import { EventLog } from './log.ts';
+import type { IListFlag } from './command-args.ts';
 import { EventText } from './text.ts';
-
-/** The lists of a change, each in the order given. */
-export interface IFlowListChange {
-  flag: string;
-  value: string;
-}
 
 export type TFlowChange =
   /** `notes` name each step and check the change added, set done, opened again or removed. */
@@ -107,7 +102,7 @@ export class FlowSet {
     id: string;
     state?: string;
     values: Record<string, string>;
-    lists: IFlowListChange[];
+    lists: IListFlag[];
     key?: string;
     actor: string;
     source: string;
@@ -287,7 +282,7 @@ export class FlowSet {
       : `${EventFlags.DUE} must be a day such as 2026-11-08, or empty to clear it, got '${due}'`;
   }
 
-  private static listProblem(opts: { lists: IFlowListChange[] }): string | undefined {
+  private static listProblem(opts: { lists: IListFlag[] }): string | undefined {
     for (const { flag, value } of opts.lists) {
       const isApp = flag === EventFlags.APP;
       const max = isApp ? EventConstants.APP_TEXT_MAX : EventConstants.ITEM_TEXT_MAX;
@@ -307,7 +302,7 @@ export class FlowSet {
   }
 
   /** The apps after the change: each given one is added, an empty one clears them; `undefined` when none is given. */
-  private static appsOf(opts: { last: IEvent; lists: IFlowListChange[] }): string[] | undefined {
+  private static appsOf(opts: { last: IEvent; lists: IListFlag[] }): string[] | undefined {
     const given = opts.lists.filter(({ flag }) => flag === EventFlags.APP);
 
     return given.length === 0
@@ -329,7 +324,7 @@ export class FlowSet {
     used: number;
     flowId: string;
     key?: string;
-    lists: IFlowListChange[];
+    lists: IListFlag[];
     command: string;
   }):
     | ({ ok: true; used: number; removed: string[]; notes: string[] } & IFlowItems)

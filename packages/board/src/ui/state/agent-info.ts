@@ -1,6 +1,5 @@
 import { BoardConstants, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
-import type { IBoardData } from '@venizia/vulcan/board/shared';
-import type { TBoardViewEvent } from '../common/types.ts';
+import type { IBoardData, IFlowEvent } from '@venizia/vulcan/board/shared';
 import { BoardUrl } from '../app/url.ts';
 import { BoardView } from './view.ts';
 
@@ -16,7 +15,7 @@ export interface IOpenPr {
 /** What the card of one agent says beyond its row: its last lines, its open pull requests, the messages nobody answered. */
 export class BoardAgentInfo {
   /** Who sent a message line and who got it: a sent line is the actor's to `to`; a received one is the actor's from `from`. */
-  static endsOf(opts: { data: IBoardData; message: TBoardViewEvent }): {
+  static endsOf(opts: { message: IFlowEvent }): {
     sender?: string;
     receiver?: string;
   } {
@@ -71,7 +70,7 @@ export class BoardAgentInfo {
   }
 
   /** The pull requests the lines speak of, each with who opened it, whether it merged or closed, and the state of its newest check. */
-  static prsOf(opts: { events: TBoardViewEvent[] }): (IOpenPr & {
+  static prsOf(opts: { events: IFlowEvent[] }): (IOpenPr & {
     by?: string;
     merged: boolean;
     closed: boolean;
@@ -124,24 +123,22 @@ export class BoardAgentInfo {
     return prs;
   }
 
-  static of(opts: { data: IBoardData; events: TBoardViewEvent[]; name: string }): {
-    mine: TBoardViewEvent[];
+  static of(opts: { data: IBoardData; events: IFlowEvent[]; name: string }): {
     open: IOpenPr[];
-    pending: TBoardViewEvent[];
+    pending: IFlowEvent[];
   } {
     const { data, events, name } = opts;
     const holders = new Map(data.flows.map((flow) => [flow.id, flow.holder]));
     const messages = events
       .filter((event) => event.action === 'msg')
       .filter((event) => {
-        const { sender, receiver } = BoardAgentInfo.endsOf({ data, message: event });
+        const { sender, receiver } = BoardAgentInfo.endsOf({ message: event });
 
         return sender === name || receiver === name;
       })
       .sort(BoardView.byTime);
 
     return {
-      mine: events.filter((event) => event.actor === name).sort(BoardView.byTime),
       // Its own are those it opened and those of the flows it holds: a code host names a person's login, never the agent.
       open: BoardAgentInfo.prsOf({ events }).filter(
         (pr) =>
@@ -151,18 +148,14 @@ export class BoardAgentInfo {
             (pr.flow !== FlowFoldConstants.UNSORTED && holders.get(pr.flow) === name)),
       ),
       // The messages to this agent that came after the last one it sent: it has not answered them yet.
-      pending: BoardAgentInfo.pendingOf({ data, messages, name }),
+      pending: BoardAgentInfo.pendingOf({ messages, name }),
     };
   }
 
   /** The messages to `name` newer than the last one it sent, each message once (sender, receiver, words and minute). */
-  private static pendingOf(opts: {
-    data: IBoardData;
-    messages: TBoardViewEvent[];
-    name: string;
-  }): TBoardViewEvent[] {
-    const { data, messages, name } = opts;
-    const ends = (message: TBoardViewEvent) => BoardAgentInfo.endsOf({ data, message });
+  private static pendingOf(opts: { messages: IFlowEvent[]; name: string }): IFlowEvent[] {
+    const { messages, name } = opts;
+    const ends = (message: IFlowEvent) => BoardAgentInfo.endsOf({ message });
     const lastSent = messages.filter((message) => ends(message).sender === name).at(-1)?.ts ?? '';
     const seen = new Set<string>();
 

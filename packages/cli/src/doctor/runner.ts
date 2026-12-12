@@ -10,7 +10,7 @@ import { SettingsChecks } from './settings-checks.ts';
 import { OwnerChecks } from './owner-checks.ts';
 import { TransportChecks } from './transport-checks.ts';
 import { McpChecks } from './mcp-checks.ts';
-import { ConfigModulesCheck, ConfigOrderCheck } from './config-order.ts';
+import { ConfigOrderCheck } from './config-order.ts';
 import { FileLayoutCheck } from './file-layout.ts';
 import { SkillLint } from './skills.ts';
 import { TagCheck } from './tags.ts';
@@ -147,7 +147,7 @@ export class DoctorRunner {
       ...CloneChecks.checkGuardsPin(context),
       ...CloneChecks.checkRunWorkflow(context),
       ...SettingsChecks.checkStaleRemove(context),
-      ...ConfigModulesCheck.check(context),
+      ...SettingsChecks.checkConfigModules(context),
       ...CloneChecks.checkClaudeSettingsTracked(context),
       ...CloneChecks.checkAtlasSources(context),
       ...McpChecks.checkMcpAtlas(context),
