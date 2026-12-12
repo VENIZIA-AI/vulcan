@@ -12,11 +12,7 @@ const BROWSER_MS = 30_000;
 afterAll(() => BrowserPage.close());
 
 /** The page with `data`; the browser keeps what earlier pages stored, so it is cleared before the page starts. */
-const pageOf = (opts: { data: IBoardData }): string =>
-  BoardTestPage.html(opts).replace(
-    '<script type="application/json"',
-    '<script>localStorage.clear()</script><script type="application/json"',
-  );
+const pageOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
 
 /** In the page: the rows of every tab, by id, with the count each tab shows. */
 const TABS = `const tabsOf = async () => {

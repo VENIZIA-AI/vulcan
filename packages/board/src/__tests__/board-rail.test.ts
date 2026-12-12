@@ -8,7 +8,6 @@ const hasBrowser = await BrowserPage.available();
 
 afterAll(() => BrowserPage.close());
 
-const DATA_TAG = '<script type="application/json"';
 const data: IBoardData = BoardSizesSample.of({ base: Date.now() - 100 * 60_000 });
 
 interface IRail {
@@ -31,10 +30,7 @@ interface IRail {
 
 const run = async (opts: { width: number; dark: boolean; vietnamese: boolean }): Promise<IRail> => {
   const raw = await BrowserPage.measure<string>({
-    html: BoardTestPage.html({ data }).replace(
-      DATA_TAG,
-      `<script>localStorage.clear()</script>${DATA_TAG}`,
-    ),
+    html: BoardTestPage.fresh({ data }),
     width: opts.width,
     dark: opts.dark,
     expression: `(async () => {
@@ -127,10 +123,7 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
 
   test('390: the agents are a strip above the work, with no fold button, and the whole page fits', async () => {
     const raw = await BrowserPage.measure<string>({
-      html: BoardTestPage.html({ data }).replace(
-        DATA_TAG,
-        `<script>localStorage.clear()</script>${DATA_TAG}`,
-      ),
+      html: BoardTestPage.fresh({ data }),
       width: 390,
       dark: false,
       expression: `(async () => {

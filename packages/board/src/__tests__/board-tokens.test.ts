@@ -73,8 +73,6 @@ const data = (): IBoardData => {
   };
 };
 
-const DATA_TAG = '<script type="application/json"';
-
 /**
  * Opens F-1, reads its tokens block, opens the API fields, then reads the block again in Vietnamese. The language
  * switch draws the page anew, so the flow is opened again after it.
@@ -181,10 +179,7 @@ describe('the tokens of a flow in the data', () => {
 
 describe.skipIf(!hasBrowser)('the tokens block of the board page, in a real browser', () => {
   /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
-  const html = BoardTestPage.html({ data: data() }).replace(
-    DATA_TAG,
-    `<script>localStorage.clear()</script>${DATA_TAG}`,
-  );
+  const html = BoardTestPage.fresh({ data: data() });
 
   for (const dark of [false, true]) {
     test(`${dark ? 'dark' : 'light'}: totals, the agents and the words in both languages, no money`, async () => {

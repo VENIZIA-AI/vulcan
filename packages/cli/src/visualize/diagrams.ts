@@ -1,12 +1,9 @@
-import type { TChrome } from './constants.ts';
-import { SpecArchitecture } from './architecture.ts';
 import { GridSpans } from './grid-span.ts';
 import { IconSet } from './icons.ts';
 import { FigureLayout } from './layout.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
 type TDiagram = NonNullable<NonNullable<TVisualizeSpec['explainer']>['steps'][number]['diagram']>;
-type TArchitecture = NonNullable<TVisualizeSpec['architecture']>;
 
 /** A drawing, the width it needs to keep its text readable, and the list that replaces it on a phone. */
 export interface IDrawing {
@@ -22,13 +19,11 @@ const box = (opts: {
   height: number;
   label: string;
   sub?: string;
-  tone?: string;
-  icon?: string;
 }): string => {
   const { x, y, width, height } = opts;
-  const text = opts.icon === undefined ? 14 : 38;
+  const centre = x + width / 2;
 
-  return `<g class="dbox${opts.tone === undefined ? '' : ` c-${opts.tone}`}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="4"/>${opts.icon === undefined ? '' : `<g class="st" transform="translate(${x + 10} ${y + height / 2 - 10})">${opts.icon.replace('<svg', '<svg x="0" y="0"')}</g>`}<text class="t" x="${opts.icon === undefined ? x + width / 2 : x + text}" y="${y + height / 2 + (opts.sub === undefined ? 5 : -3)}" text-anchor="${opts.icon === undefined ? 'middle' : 'start'}">${FigureLayout.escapeText({ value: opts.label })}</text>${opts.sub === undefined ? '' : `<text class="s" x="${opts.icon === undefined ? x + width / 2 : x + text}" y="${y + height / 2 + 15}" text-anchor="${opts.icon === undefined ? 'middle' : 'start'}">${FigureLayout.escapeText({ value: opts.sub })}</text>`}</g>`;
+  return `<g class="dbox"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="4"/><text class="t" x="${centre}" y="${y + height / 2 + (opts.sub === undefined ? 5 : -3)}" text-anchor="middle">${FigureLayout.escapeText({ value: opts.label })}</text>${opts.sub === undefined ? '' : `<text class="s" x="${centre}" y="${y + height / 2 + 15}" text-anchor="middle">${FigureLayout.escapeText({ value: opts.sub })}</text>`}</g>`;
 };
 
 const arrowHead = (opts: { x: number; y: number }): string =>
@@ -103,11 +98,6 @@ export class SpecDiagrams {
       width,
       fallback: `<ul class="path">${diagram.layers.map((layer) => `<li><b>${FigureLayout.escapeText({ value: layer.label })}:</b> <span>${layer.items.map((value: string) => FigureLayout.escapeText({ value })).join(', ')}</span></li>`).join('')}</ul>`,
     };
-  }
-
-  /** The layered view: bands from top to bottom, boxes in each, and a line for every link that never crosses a box. */
-  static renderArchitecture(opts: { architecture: TArchitecture; chrome: TChrome }): IDrawing {
-    return SpecArchitecture.render(opts);
   }
 
   /** The idea map: the centre between two columns of branches, each branch a cluster of ideas. */
