@@ -1,7 +1,9 @@
+import { onTestFinished } from 'bun:test';
 import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { Fallback } from '../../common/fallback.ts';
 
-const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
+export const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 
 export interface ICliResult {
   code: number;
@@ -30,4 +32,15 @@ export const runCli = (opts: {
     stdout: child.stdout.toString(),
     stderr: child.stderr.toString(),
   };
+};
+
+/**
+ * `vulcan board` runs the board as a child of its own, so killing `vulcan` alone can leave a server behind. Spawn it
+ * `detached` and this kills its whole process group when the test ends, however it ends.
+ */
+export const killGroupAfterTest = (opts: { pid: number }): void => {
+  onTestFinished(() => {
+    // No group left is the normal case.
+    Fallback.of({ read: () => process.kill(-opts.pid, 'SIGKILL'), orElse: false });
+  });
 };
