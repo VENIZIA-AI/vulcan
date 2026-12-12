@@ -454,6 +454,33 @@ describe('FlowFold.fold: holder, attempts', () => {
     expect(flowOf({ id: 'F-3', lines: [], extra: merged }).holder).toBe('octocat');
   });
 
+  test('a flow that asks is held by the owner, whoever wrote its lines', () => {
+    const merged = BoardGithub.eventsOf({
+      pr: {
+        ...PR_JSON,
+        author: { login: 'octocat' },
+        body: 'Flow: F-3',
+        state: 'OPEN',
+        mergedAt: null,
+      },
+      repo: 'a/b',
+    });
+    const title = line({ minute: 1, kind: 'flow', actor: 'ardor', summary: 'A fix', flow: 'F-3' });
+    const ask = line({
+      minute: 900,
+      kind: 'needs-owner',
+      actor: 'ardor',
+      summary: 'Which way?',
+      flow: 'F-3',
+    });
+
+    expect(flowOf({ id: 'F-3', lines: [title, ask] }).holder).toBe(OWNER);
+    expect(flowOf({ id: 'F-3', lines: [title, ask], extra: merged })).toMatchObject({
+      state: 'ask',
+      holder: OWNER,
+    });
+  });
+
   test('the holder is the actor of the last work line; a named recipient later than the work takes it; an address does not', () => {
     expect(flowOf({ id: 'F-1', lines: sampleLines() }).holder).toBe('veni-forge');
 
