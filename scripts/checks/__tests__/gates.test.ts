@@ -66,12 +66,27 @@ describe("CI's own workflow is what make gates runs (drift)", () => {
       'test-scripts',
       'build',
       'lint-all',
-      'test',
+      'test-okf',
+      'test-atlas',
+      'test-cli',
+      'test-board',
       'smoke-cli',
       'smoke-atlas',
       'smoke-board',
     ]) {
       expect(targets).toContain(required);
+    }
+  });
+
+  test('every package in the Makefile has its suite run, so none drops out when CI names them one by one', () => {
+    const makefile = readFileSync(join(import.meta.dir, '..', '..', '..', 'Makefile'), 'utf8');
+    const packages = /^PACKAGES := (.+)$/m.exec(makefile)?.[1].split(/\s+/) ?? [];
+    const targets = Gates.commandsOf({ text }).flatMap((command) => command.targets);
+
+    expect(packages.length).toBeGreaterThan(0);
+
+    for (const name of packages) {
+      expect(targets).toContain(`test-${name}`);
     }
   });
 });

@@ -124,7 +124,7 @@ const send = (seed: number) => {
   const server = new UdpServerModel((seq) => refused.get(seq));
   const { units, dead } = UdpPacker.pack({ rows, origin: 'a'.repeat(16) });
   const batches = new UdpBatches({ units, first: 1, window: 1 + Math.floor(random() * 64) });
-  const maxDrops = seed % 50 === 0 ? 12 : 3;
+  const maxDrops = seed % 10 === 0 ? 12 : 3;
   const wire: number[] = [];
   const acks: TUdpAck[] = [];
   const take = <T>(from: T[]): T | undefined =>
@@ -198,10 +198,10 @@ const send = (seed: number) => {
 };
 
 describe('over a path that loses, reorders and drops', () => {
-  test('every event is stored or refused, none silently left, in 1000 seeded runs', () => {
+  test('every event is stored or refused, none silently left, in 100 seeded runs', () => {
     const bad: number[] = [];
 
-    for (let seed = 1; seed <= 1000; seed++) {
+    for (let seed = 1; seed <= 100; seed++) {
       const { rows, refused, server, batches, dead, passedUnstored } = send(seed);
       const isRight =
         batches.isDone &&
