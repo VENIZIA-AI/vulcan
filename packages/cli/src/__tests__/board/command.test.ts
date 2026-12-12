@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { EventConstants } from '../../events/common/constants.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { runCli } from '../helpers/run.helper.ts';
+import { killGroupAfterTest, runCli } from '../helpers/run.helper.ts';
 import { sampleLines, writeEvents } from '../helpers/log-lines.helper.ts';
 
 afterAll(removeProjects);
@@ -245,8 +245,17 @@ describe('vulcan board serve', () => {
           '--port',
           '0',
         ],
-        { cwd: root, env: { ...process.env, ...hermeticEnv() }, stdout: 'pipe', stderr: 'pipe' },
+        {
+          cwd: root,
+          env: { ...process.env, ...hermeticEnv() },
+          detached: true,
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
       );
+
+      killGroupAfterTest({ pid: child.pid });
+
       const reader = child.stdout.getReader();
       const first = await reader.read();
       const url = new TextDecoder().decode(first.value).trim();

@@ -13,7 +13,7 @@ import { LocalChoice } from '../../agents/local.ts';
 import { BoardAutoStart } from '../../board/auto-start.ts';
 import { VULCAN_VERSION } from '../../common/paths.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
-import { runCli } from '../helpers/run.helper.ts';
+import { CLI, killGroupAfterTest } from '../helpers/run.helper.ts';
 import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
@@ -550,13 +550,23 @@ describe('the board started by a session', () => {
   test('the real command with a busy explicit port exits non-zero and says it cannot serve (the race loser leaves no orphan)', async () => {
     const root = project({ autoStart: true });
     const busy = answering({});
-    const result = runCli({
-      args: ['board', 'serve', '--port', String(busy.port), '--no-github'],
+    const child = Bun.spawn({
+      cmd: [process.execPath, CLI, 'board', 'serve', '--port', String(busy.port), '--no-github'],
       cwd: root,
+      detached: true,
+      stdout: 'ignore',
+      stderr: 'pipe',
     });
 
+    killGroupAfterTest({ pid: child.pid });
+
+    const code = await child.exited;
+
+    const output = new Response(child.stderr);
+    const errors = await output.text();
+
     await busy.stop(true);
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toContain('cannot serve');
-  });
+    expect(code).not.toBe(0);
+    expect(errors).toContain('cannot serve');
+  }, 20_000);
 });
