@@ -225,7 +225,7 @@ describe('the effective config of a project that writes none of it', () => {
       } } };\n`);
     const allow = PERMISSIONS.parse(config.claude.settings.permissions).allow;
 
-    expect(config.digest.oftenDropped).toHaveLength(11);
+    expect(config.digest.oftenDropped).toHaveLength(12);
     expect(config.digest.oftenDropped).toContain('P-02');
     expect(config.digest.oftenDropped).not.toContain('V-P-07');
     expect(config.presets?.map((preset) => preset.spec)).toEqual(['ignis']);
