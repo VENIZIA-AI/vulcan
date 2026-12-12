@@ -46,8 +46,6 @@ export class LocalConstants {
   static readonly EVENTS_CLAIMS_NOTE =
     'the flow-number claims: keep this folder, new flows still write it';
 
-  /** `doctor` prints the size of `.agents/local/` once it passes this. */
-  static readonly NOTE_BYTES = 50 * 1024 * 1024;
   static readonly GIT_TIMEOUT_MS = 10_000;
   /** The most bytes of an answer read: the listing of a large index passes the 1 MiB default of `spawnSync`. */
   static readonly GIT_MAX_BYTES = 256 * 1024 * 1024;

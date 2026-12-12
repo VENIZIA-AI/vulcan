@@ -171,5 +171,3 @@ export const MetricsSchema = z
 export type TSequence = z.output<typeof SequenceSchema>;
 export type TLifecycle = z.output<typeof LifecycleSchema>;
 export type TTree = z.output<typeof TreeSchema>;
-export type TGrades = z.output<typeof GradesSchema>;
-export type TMetrics = z.output<typeof MetricsSchema>;

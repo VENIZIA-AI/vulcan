@@ -1,15 +1,12 @@
 import { EdgeSides } from './compare-schema.ts';
 import type { TCompare } from './compare-schema.ts';
+import { ChangeKinds } from './constants.ts';
 import type { TChrome } from './constants.ts';
 import type { IDrawing } from './diagrams.ts';
 import { FigureLayout } from './layout.ts';
 import { SpecSections } from './sections.ts';
 import type { ISectionContext } from './common/index.ts';
 import { SourceRefs } from './sources.ts';
-
-/** The two sides of an arrow that is not in both. */
-const ADDED = 'added';
-const REMOVED = 'removed';
 
 type TCompareEdge = TCompare['edges'][number];
 
@@ -24,7 +21,11 @@ export class CompareView {
   private static variantOf(opts: { edge: TCompareEdge }): string | undefined {
     const side = CompareView.sideOf(opts);
 
-    return side === EdgeSides.B ? ADDED : side === EdgeSides.A ? REMOVED : undefined;
+    return side === EdgeSides.B
+      ? ChangeKinds.ADDED
+      : side === EdgeSides.A
+        ? ChangeKinds.REMOVED
+        : undefined;
   }
 
   /** The words that tell a changed arrow from a shared one: a sign and who has it alone. Never colour alone. */
@@ -40,9 +41,9 @@ export class CompareView {
   private static signedLabel(opts: { edge: TCompareEdge }): string {
     const variant = CompareView.variantOf(opts);
 
-    return variant === ADDED
+    return variant === ChangeKinds.ADDED
       ? `+ ${opts.edge.label}`
-      : variant === REMOVED
+      : variant === ChangeKinds.REMOVED
         ? `- ${opts.edge.label}`
         : opts.edge.label;
   }
@@ -116,12 +117,12 @@ export class CompareView {
       {
         side: EdgeSides.B,
         head: CompareView.wordOf({ compare, chrome, side: EdgeSides.B }),
-        cls: ADDED,
+        cls: ChangeKinds.ADDED,
       },
       {
         side: EdgeSides.A,
         head: CompareView.wordOf({ compare, chrome, side: EdgeSides.A }),
-        cls: REMOVED,
+        cls: ChangeKinds.REMOVED,
       },
     ];
     const lists = groups
@@ -154,8 +155,14 @@ export class CompareView {
     const { compare, chrome } = opts;
     const key = [
       { variant: 'main', word: chrome.inBoth },
-      { variant: ADDED, word: CompareView.wordOf({ compare, chrome, side: EdgeSides.B }) },
-      { variant: REMOVED, word: CompareView.wordOf({ compare, chrome, side: EdgeSides.A }) },
+      {
+        variant: ChangeKinds.ADDED,
+        word: CompareView.wordOf({ compare, chrome, side: EdgeSides.B }),
+      },
+      {
+        variant: ChangeKinds.REMOVED,
+        word: CompareView.wordOf({ compare, chrome, side: EdgeSides.A }),
+      },
     ]
       .map(
         (item) =>
