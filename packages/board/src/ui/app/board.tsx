@@ -3,6 +3,7 @@ import type { IStorageCodec } from '@venizia/ardor';
 import {
   StorageCodecs,
   useCopyToClipboard,
+  useDocumentTitle,
   useHtmlLang,
   useMediaQuery,
   useStoredState,
@@ -11,6 +12,7 @@ import { useLocaleState, useRefresh } from 'ra-core';
 import { BoardLanguages } from '../common/constants.ts';
 import { NowContext, useUi } from '../i18n/context.ts';
 import { BoardCards } from '../state/cards.ts';
+import { BoardAttention } from '../state/attention.ts';
 import { BoardLists, BoardTabs } from '../state/lists.ts';
 import type { TBoardTab } from '../state/lists.ts';
 import { BoardView } from '../state/view.ts';
@@ -26,7 +28,7 @@ import { BoardSnapshot } from './snapshot.ts';
 
 const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
 const FONT_CODEC = StorageCodecs.text({ allowed: ['system', 'mono'] });
-const RAIL_CODEC = StorageCodecs.text({ allowed: ['auto', 'on', 'off'] });
+const RAIL_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
 /** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
@@ -67,7 +69,7 @@ export const Board = () => {
   });
   const rail = useStoredState({
     key: `${prefix}rail`,
-    defaultValue: 'auto',
+    defaultValue: 'off',
     codec: RAIL_CODEC,
   });
   const tab = useStoredState<TBoardTab>({
@@ -87,8 +89,8 @@ export const Board = () => {
   });
   const systemDark = useMediaQuery({ query: '(prefers-color-scheme: dark)' });
   const narrow = useMediaQuery({ query: '(max-width: 700px)' });
-  // Auto folds the agents on a narrow screen; a choice of the viewer stays.
-  const folded = rail.value === 'on' || (rail.value === 'auto' && narrow);
+  // A phone has its own layout, the agents as a strip above the work, so the rail is for wider screens.
+  const folded = rail.value === 'on' && !narrow;
   const dark = theme.value === 'dark' || (theme.value === 'system' && systemDark);
   const [agent, setAgent] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -153,9 +155,12 @@ export const Board = () => {
   );
   const allNeeds = BoardLists.needsOf({ views, agent: null, search: '', now });
 
+  useDocumentTitle({
+    title: null,
+    appTitle: BoardAttention.titleOf({ title: data.title, count: allNeeds.length }),
+  });
   useAttention({
     needs: allNeeds,
-    title: data.title,
     notify: notify.value === 'on',
     label: t('nd.title'),
   });
@@ -426,8 +431,7 @@ export const Board = () => {
               split.reset();
             }
 
-            rail.setValue('off');
-
+            rail.remove();
             order.remove();
             say(t('ly.resetDone'));
           }}

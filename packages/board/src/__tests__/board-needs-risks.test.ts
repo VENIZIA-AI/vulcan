@@ -95,12 +95,12 @@ describe.skipIf(!hasBrowser)('what needs the owner, risks included, in a real br
         });
       })()`,
     });
-    const result = JSON.parse(raw) as {
+    const result: {
       rows: { flow: string; cls: string; mark: string; buttons: number }[];
       heading: string;
       title: string;
       errors: string[];
-    };
+    } = JSON.parse(raw);
     const row = (flow: string) => result.rows.find((one) => one.flow === flow);
 
     expect(result.errors).toEqual([]);

@@ -41,14 +41,14 @@ describe.skipIf(!hasBrowser)('an idle agent with messages it has not answered', 
         });
       })()`,
     });
-    const result = JSON.parse(raw) as {
+    const result: {
       before: { text: string; cls: string; listed: boolean; button: string; label: string };
       expandedBefore: string;
       expandedAfter: string;
       items: string[][];
       other: boolean;
       errors: string[];
-    };
+    } = JSON.parse(raw);
 
     expect(result.errors).toEqual([]);
     expect(result.before.cls).toContain('st-idle');

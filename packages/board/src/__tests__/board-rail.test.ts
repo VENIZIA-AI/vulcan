@@ -116,15 +116,16 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
         vietnamese ? 'Mở rộng danh sách agent' : 'Unfold the agents',
       );
       expect(result.filtered.pressed).toBe('true');
+      expect(result.filtered.rows).toBeLessThan(0);
       expect(result.stored).toEqual(['on']);
       expect(result.unfolded).toEqual(result.start);
       expect(result.byKey).toEqual({ folded: true, back: true });
       expect(result.reset.expanded).toBe('true');
-      expect(result.reset.stored).toEqual(['off']);
+      expect(result.reset.stored).toEqual([]);
     }, 30_000);
   }
 
-  test('390: the agents start as a rail, and the whole page fits', async () => {
+  test('390: the agents are a strip above the work, with no fold button, and the whole page fits', async () => {
     const raw = await BrowserPage.measure<string>({
       html: BoardTestPage.html({ data }).replace(
         DATA_TAG,
@@ -135,14 +136,22 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
       expression: `(async () => {
         ${BoardTestPage.READY}
         ${BoardTestPage.SETTLE}
+        const dock = document.getElementById('dock').getBoundingClientRect();
+        const list = document.getElementById('list').getBoundingClientRect();
         return JSON.stringify({
-          expanded: document.getElementById('dockFold').getAttribute('aria-expanded'),
-          width: Math.round(document.getElementById('dock').getBoundingClientRect().width),
+          foldShown: document.getElementById('dockFold').getClientRects().length > 0,
+          dockWidth: Math.round(dock.width),
+          stacked: dock.bottom <= list.top + 1,
           sideways: document.documentElement.scrollWidth - window.innerWidth,
         });
       })()`,
     });
 
-    expect(JSON.parse(raw)).toEqual({ expanded: 'false', width: 56, sideways: 0 });
+    expect(JSON.parse(raw)).toEqual({
+      foldShown: false,
+      dockWidth: 390,
+      stacked: true,
+      sideways: 0,
+    });
   }, 30_000);
 });

@@ -53,7 +53,13 @@ export interface IWorkRow {
 }
 
 /** What makes a need a risk and not a request: checks that failed, a flow its rules blocked, a flow gone quiet. */
-export type TNeedRisk = 'red' | 'blocked' | 'stale';
+export class NeedRisks extends ConstClass {
+  static readonly RED = 'red';
+  static readonly BLOCKED = 'blocked';
+  static readonly STALE = 'stale';
+}
+
+export type TNeedRisk = TConstValue<typeof NeedRisks>;
 
 /** One thing that needs the owner: a flow that asks, an open pull request whose checks passed, or a risk. */
 export interface INeedRow {
@@ -183,7 +189,7 @@ export class BoardLists {
         .map((pr) => ({
           id: `merge:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
           flow: view.flow.id,
-          agent: pr.by ?? view.holder,
+          agent: view.holder,
           text: BoardAgentInfo.labelOf({ pr }),
           since: view.last.ts,
           pr: { n: pr.n, repo: pr.repo, merge: BoardAgentInfo.mergeOf({ pr }) },
@@ -193,19 +199,19 @@ export class BoardLists {
     const reds = views.flatMap((view) =>
       BoardAgentInfo.prsOf({ events: view.evs })
         .filter((pr) => !pr.merged && !pr.closed && pr.ci === 'fail')
-        .map((pr) => ({
+        .map((pr): INeedRow => ({
           id: `red:${view.flow.id}:${BoardAgentInfo.labelOf({ pr })}`,
           flow: view.flow.id,
-          agent: pr.by ?? view.holder,
+          agent: view.holder,
           text: BoardAgentInfo.labelOf({ pr }),
           since: view.last.ts,
           pr: { n: pr.n, repo: pr.repo },
-          risk: 'red' as const,
+          risk: NeedRisks.RED,
         })),
     );
     const quiet = views
       .filter((view) => view.flow.state !== BoardStates.ASK)
-      .flatMap((view) => {
+      .flatMap((view): INeedRow[] => {
         const { flow } = view;
         const isBlocked =
           flow.state === BoardStates.WAITING && flow.said === undefined && !flow.closed;
@@ -218,7 +224,7 @@ export class BoardLists {
                 agent: view.holder,
                 text: flow.title,
                 since: BoardWork.updatedAt({ view }),
-                risk: isBlocked ? ('blocked' as const) : ('stale' as const),
+                risk: isBlocked ? NeedRisks.BLOCKED : NeedRisks.STALE,
               },
             ]
           : [];

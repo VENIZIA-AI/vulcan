@@ -698,6 +698,10 @@ button:disabled {
     overflow: auto;
   }
 
+  .fold {
+    display: none;
+  }
+
   .bar {
     flex-wrap: wrap;
     padding: 6px 12px;

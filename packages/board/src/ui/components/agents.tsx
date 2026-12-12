@@ -139,7 +139,7 @@ const AgentRow = (props: {
           {listed ? (
             <ul id={`pend-${row.n}`} className="pendl">
               {card.unanswered.map((one) => (
-                <li key={`${one.ts}|${one.from}|${one.summary}`}>
+                <li key={one.id}>
                   <b translate="no">{one.from}</b>
                   <span>{BoardTime.clock({ iso: one.ts })}</span>
                   <span>{one.summary}</span>

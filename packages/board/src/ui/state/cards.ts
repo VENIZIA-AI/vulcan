@@ -36,7 +36,7 @@ export interface IAgentCard {
   prs: number;
   pending: number;
   /** The messages it has not answered: who sent each, when, and its words; the newest last. */
-  unanswered: { from: string; ts: string; summary: string }[];
+  unanswered: { id: string; from: string; ts: string; summary: string }[];
   today: number;
   since?: string;
   role?: string;
@@ -152,6 +152,7 @@ export class BoardCards {
       prs: info.open.length,
       pending: info.pending.length,
       unanswered: info.pending.map((waiting) => ({
+        id: waiting.id,
         from: BoardAgentInfo.endsOf({ data, message: waiting }).sender ?? '',
         ts: waiting.ts,
         summary: waiting.summary,

@@ -1,24 +1,33 @@
+import { ConstClass } from '@venizia/ignis-helpers/common';
+import type { TConstValue } from '@venizia/ignis-helpers/common';
+import { NeedRisks } from './lists.ts';
 import type { INeedRow } from './lists.ts';
 
 /** How urgent the needs of the owner are: nothing, a question or a pull request to merge, or something stuck. */
-export type TAttention = 'calm' | 'asked' | 'stuck';
+export class AttentionStates extends ConstClass {
+  static readonly CALM = 'calm';
+  static readonly ASKED = 'asked';
+  static readonly STUCK = 'stuck';
+}
+
+export type TAttention = TConstValue<typeof AttentionStates>;
 
 /** The design tokens the icon takes its colours from: ok, wait and fail. */
 export const ATTENTION_TOKENS: Record<TAttention, string> = {
-  calm: '--ok',
-  asked: '--wait',
-  stuck: '--fail',
+  [AttentionStates.CALM]: '--ok',
+  [AttentionStates.ASKED]: '--wait',
+  [AttentionStates.STUCK]: '--fail',
 };
 
 /** What the tab says about the needs of the owner: its title, its icon and which needs are new. */
 export class BoardAttention {
   /** The worst state among the needs: a red pull request or a blocked flow, else any need, else calm. */
   static worstOf(opts: { needs: INeedRow[] }): TAttention {
-    if (opts.needs.some((need) => need.risk === 'red' || need.risk === 'blocked')) {
-      return 'stuck';
+    if (opts.needs.some((need) => need.risk === NeedRisks.RED || need.risk === NeedRisks.BLOCKED)) {
+      return AttentionStates.STUCK;
     }
 
-    return opts.needs.length > 0 ? 'asked' : 'calm';
+    return opts.needs.length > 0 ? AttentionStates.ASKED : AttentionStates.CALM;
   }
 
   /** The title of the tab, `[! 3] Board` while three things need the owner, the plain title when none does. */
@@ -36,9 +45,9 @@ export class BoardAttention {
   /** The colour of each state, read from the design tokens of the page through `read`, which takes a token name. */
   static coloursOf(opts: { read: (token: string) => string }): Record<TAttention, string> {
     return {
-      calm: opts.read(ATTENTION_TOKENS.calm),
-      asked: opts.read(ATTENTION_TOKENS.asked),
-      stuck: opts.read(ATTENTION_TOKENS.stuck),
+      [AttentionStates.CALM]: opts.read(ATTENTION_TOKENS[AttentionStates.CALM]),
+      [AttentionStates.ASKED]: opts.read(ATTENTION_TOKENS[AttentionStates.ASKED]),
+      [AttentionStates.STUCK]: opts.read(ATTENTION_TOKENS[AttentionStates.STUCK]),
     };
   }
 
