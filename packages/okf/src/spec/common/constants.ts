@@ -24,9 +24,3 @@ export class ReservedFiles extends ConstClass {
   static readonly INDEX = 'index.md';
   static readonly LOG = 'log.md';
 }
-
-/** Fixed names of the spec: the root index file and the `okf_version` key of its front matter. */
-export class SpecConstants {
-  static readonly ROOT_INDEX = ReservedFiles.INDEX;
-  static readonly VERSION_KEY = 'okf_version';
-}

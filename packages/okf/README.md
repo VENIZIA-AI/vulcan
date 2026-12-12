@@ -74,7 +74,7 @@ The [renderers reference](../../docs/wiki/content/references/okf/renderers.md) s
 
 | Path | Role |
 |---|---|
-| `src/entry/cli.ts` | `vulcan-okf` entry; spawns `src/entry/run.ts`, the command runner |
+| `src/entry/cli.ts` | `vulcan-okf` entry and command runner |
 | `src/index.ts` | the public API: the OKF v0.2 conformance layer |
 | `src/source/` | source scanning and the shared fact collectors (one per fact, used by gen and coverage) |
 | `src/generate/` | `gen`: the built-in renderers, project modules (`defineRenderer`), regions and contents lists |

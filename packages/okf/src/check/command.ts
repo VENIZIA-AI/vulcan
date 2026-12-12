@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { RESERVED_FILES } from '../common/config.ts';
 import { OkfProject } from '../project/index.ts';
-import { IssueSeverities, OkfVersions, BundleConformance } from '../spec/index.ts';
+import { IssueSeverities, OkfVersions, BundleConformance, ReservedFiles } from '../spec/index.ts';
 import type { IBundleFile, IConformanceIssue } from '../spec/index.ts';
 import { GenerationRegistry } from '../generate/index.ts';
 import { DocsCodeCheck } from './docs-code.ts';
@@ -57,7 +56,7 @@ export const check = async (opts: { strict: boolean }): Promise<void> => {
   }
 
   const conceptCount = files.filter(
-    (file) => !RESERVED_FILES.has(file.path.split('/').pop() ?? ''),
+    (file) => !ReservedFiles.isValid(file.path.split('/').pop() ?? ''),
   ).length;
   const scope = opts.strict
     ? `OKF v${OkfVersions.LATEST} + house rules`

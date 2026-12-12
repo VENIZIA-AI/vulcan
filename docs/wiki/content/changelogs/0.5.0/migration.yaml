@@ -476,3 +476,23 @@ board-package:
     steps:
       - 'Pin the earlier `@venizia/vulcan` and remove `@venizia/vulcan-board`: the earlier cli has the board inside.'
   data: 'Nothing is rewritten. The board reads `.agents/local/vulz.db` as it is and never migrates it; any other `vulcan` command that writes the log brings it up.'
+okf-spec-constants-removed:
+  symbols:
+    - SpecConstants
+    - SpecConstants.ROOT_INDEX
+    - SpecConstants.VERSION_KEY
+  upgrade:
+    before: |-
+      if (path !== SpecConstants.ROOT_INDEX) {
+        read(parsed.data[SpecConstants.VERSION_KEY]);
+      }
+    after: |-
+      if (path !== ReservedFiles.INDEX) {
+        read(parsed.data['okf_version']);
+      }
+    steps:
+      - 'Replace `SpecConstants.ROOT_INDEX` with `ReservedFiles.INDEX` and `SpecConstants.VERSION_KEY` with the literal `okf_version`, and drop the `SpecConstants` import.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-okf` and put `SpecConstants` back where you replaced it.'
+  data: 'None.'
