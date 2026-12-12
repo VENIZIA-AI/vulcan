@@ -48,6 +48,7 @@
   },
   "dependencies": {
     "@venizia/vulcan-okf": "workspace:*",
+    "typescript": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -56,8 +57,7 @@
     "eslint": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "tsc-alias": "catalog:",
-    "typescript": "catalog:"
+    "tsc-alias": "catalog:"
   },
   "engines": {
     "bun": ">=1.4"

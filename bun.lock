@@ -19,6 +19,7 @@
       },
       "dependencies": {
         "@venizia/vulcan-okf": "workspace:*",
+        "typescript": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -28,7 +29,6 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "tsc-alias": "catalog:",
-        "typescript": "catalog:",
       },
     },
     "packages/board": {
