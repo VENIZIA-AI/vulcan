@@ -1,8 +1,7 @@
 import { EventActorNames, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData, IFlowAgent, IFlowEvent, IFoldedFlow } from '@venizia/vulcan/board/shared';
 import { BoardUiConstants } from '../common/constants.ts';
-import type { IAgentRow, TBoardViewEvent, IFlowView, TTranslate } from '../common/types.ts';
-import { BoardTime } from './time.ts';
+import type { IAgentRow, IFlowView, TTranslate } from '../common/types.ts';
 
 /** What the page draws, worked out from the data of a board. */
 export class BoardView {
@@ -32,21 +31,21 @@ export class BoardView {
     );
   }
 
-  /** The lines of a flow as drawn: plumbing only when asked for. */
-  static linesOf(opts: { flow: IFoldedFlow; showAll: boolean }): TBoardViewEvent[] {
-    return opts.flow.events.filter((event) => opts.showAll || !event.plumbing);
+  /** The lines of a flow as drawn: no plumbing. */
+  static linesOf(opts: { flow: IFoldedFlow }): IFlowEvent[] {
+    return opts.flow.events.filter((event) => !event.plumbing);
   }
 
-  static eventsOf(opts: { data: IBoardData; showAll: boolean }): TBoardViewEvent[] {
-    return opts.data.flows.flatMap((flow) => BoardView.linesOf({ flow, showAll: opts.showAll }));
+  static eventsOf(opts: { data: IBoardData }): IFlowEvent[] {
+    return opts.data.flows.flatMap((flow) => BoardView.linesOf({ flow }));
   }
 
   /** The flows the list draws; a flow with no line to show is left out. */
-  static flowsOf(opts: { data: IBoardData; showAll: boolean }): IFlowView[] {
+  static flowsOf(opts: { data: IBoardData }): IFlowView[] {
     const views: IFlowView[] = [];
 
     for (const flow of opts.data.flows) {
-      const evs = BoardView.linesOf({ flow, showAll: opts.showAll }).sort(BoardView.byTime);
+      const evs = BoardView.linesOf({ flow }).sort(BoardView.byTime);
       const last = evs.find((event) => event.id === flow.lastId) ?? evs.at(-1);
 
       if (last === undefined) {
@@ -70,7 +69,7 @@ export class BoardView {
   static rowsOf(opts: {
     data: IBoardData;
     flows: IFlowView[];
-    events: TBoardViewEvent[];
+    events: IFlowEvent[];
     translate: TTranslate;
     now: number;
   }): IAgentRow[] {
@@ -135,10 +134,8 @@ export class BoardView {
           n: name,
           lastAt,
           st,
-          ...(st === 'you' && youFlow?.lastAsk ? { ask: BoardView.askOf({ view: youFlow }) } : {}),
           flow: (blockedFlow ?? youFlow ?? runFlow ?? recentFlow)?.flow.id ?? null,
-          ...said,
-          key: `${lastLine?.id ?? lastLine?.ts ?? ''}|${doc?.checkedAt ?? ''}|${doc?.current ?? ''}`,
+          text: said,
         };
       })
       .sort((left, right) => rank(left.n) - rank(right.n) || left.n.localeCompare(right.n));
@@ -162,50 +159,30 @@ export class BoardView {
     return !opts.quiet && (opts.doc?.state === 'working' || opts.runFlow) ? 'working' : 'idle';
   }
 
-  /** What a row says and since when: the ask that waits, a newer note of the agent, its last line, or nothing yet. */
+  /** What a row says: the ask that waits, a newer note of the agent, its last line, or nothing yet. */
   private static saidOf(opts: {
     st: IAgentRow['st'];
     doc?: IFlowAgent;
-    lastLine?: TBoardViewEvent;
+    lastLine?: IFlowEvent;
     youFlow?: IFlowView;
     translate: TTranslate;
-  }): Pick<IAgentRow, 'text' | 'ts' | 'approx'> {
+  }): string {
     const { st, doc, lastLine, youFlow, translate } = opts;
     const time = (iso?: string): number => (iso ? Date.parse(iso) || 0 : 0);
-    const line = (event: TBoardViewEvent, text: string) => ({
-      text,
-      ts: event.ts,
-      approx: BoardTime.isApproximate({ source: event.source }),
-    });
-    let said: Pick<IAgentRow, 'text' | 'ts' | 'approx'>;
+    let said: string;
 
     if (st === 'you' && youFlow?.lastAsk) {
-      const asked = line(
-        youFlow.lastAsk,
-        `${translate('chờ anh: ')}${BoardView.askOf({ view: youFlow })}`,
-      );
-
-      // A stated question began when it was stated: the line shown may be a later one that repeats it.
-      const stated = youFlow.flow.said;
-
-      said = {
-        ...asked,
-        ts: stated === undefined ? asked.ts : (BoardTime.statedAt(stated) ?? null),
-      };
+      said = `${translate('chờ anh: ')}${BoardView.askOf({ view: youFlow })}`;
     } else if (doc?.current && (!lastLine || time(doc.checkedAt) > time(lastLine.ts))) {
-      said = { text: doc.current, ts: doc.since, approx: false };
+      said = doc.current;
     } else if (lastLine) {
-      said = line(lastLine, lastLine.summary);
+      said = lastLine.summary;
     } else {
-      said = {
-        text: doc?.current === '' || doc === undefined ? translate('chưa có việc') : doc.current,
-        ts: doc?.since ?? null,
-        approx: false,
-      };
+      said = doc?.current === '' || doc === undefined ? translate('chưa có việc') : doc.current;
     }
 
-    return st === 'idle' && !BoardUiConstants.IDLE_TEXT.test(said.text)
-      ? { ...said, text: `${translate('rảnh · ')}${said.text}` }
+    return st === 'idle' && !BoardUiConstants.IDLE_TEXT.test(said)
+      ? `${translate('rảnh · ')}${said}`
       : said;
   }
 }

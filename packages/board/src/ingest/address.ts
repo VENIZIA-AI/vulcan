@@ -8,11 +8,12 @@ export class IngestAddress {
     const [plain] = opts.address.split('%');
     const text = isIPv4(plain) ? `::ffff:${plain}` : plain;
     const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+    const [a, b, c, d] = (dotted ?? []).slice(1).map(Number);
     // A dotted tail is the last two groups.
     const hex =
       dotted === null
         ? text
-        : `${text.slice(0, dotted.index)}${IngestAddress.groupsOf({ dotted: dotted.slice(1) })}`;
+        : `${text.slice(0, dotted.index)}${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`;
     const [head, tail] = hex.split('::');
     const first = head === '' ? [] : head.split(':');
     const last = tail === undefined || tail === '' ? [] : tail.split(':');
@@ -24,11 +25,5 @@ export class IngestAddress {
   /** What one source is: an IPv4 address, or the /64 an IPv6 host is given. The rule of the udp handshakes. */
   static sourceOf(opts: { address: string }): string {
     return UdpHandshakeLimiter.sourceOf({ address: IngestAddress.bytesOf(opts) });
-  }
-
-  private static groupsOf(opts: { dotted: string[] }): string {
-    const [a, b, c, d] = opts.dotted.map(Number);
-
-    return `${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`;
   }
 }

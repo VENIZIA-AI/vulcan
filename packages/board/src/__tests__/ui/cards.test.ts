@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { BoardCards } from '../../ui/state/cards.ts';
-import type { TBoardViewEvent } from '../../ui/common/types.ts';
+import type { IFlowEvent } from '../../../../cli/src/events/fold/types.ts';
 import { BoardView } from '../../ui/state/view.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
@@ -66,7 +66,7 @@ describe('BoardCards.itemOf', () => {
       checks: [{ text: 'c', done: false }],
     });
 
-    return BoardView.flowsOf({ data, showAll: false });
+    return BoardView.flowsOf({ data });
   };
 
   test('the next step is one sentence, and the lists are counted', () => {
@@ -94,8 +94,8 @@ describe('BoardCards.itemOf', () => {
 describe('BoardCards.agentOf', () => {
   const cardOf = (opts: { roles?: Record<string, string>; name?: string }) => {
     const data = { ...sampleData({ base: BASE }), roles: opts.roles };
-    const flows = BoardView.flowsOf({ data, showAll: false });
-    const events = BoardView.eventsOf({ data, showAll: false });
+    const flows = BoardView.flowsOf({ data });
+    const events = BoardView.eventsOf({ data });
     const rows = BoardView.rowsOf({
       data,
       flows,
@@ -114,19 +114,15 @@ describe('BoardCards.agentOf', () => {
       card: BoardCards.agentOf({
         data,
         events,
-        views: flows,
         row,
-        doc: data.agents[row.n],
         now: Date.now(),
       }),
     };
   };
 
-  test('a fact there is none of is left out: no model, no harness, no role', () => {
+  test('a fact there is none of is left out: no role', () => {
     const { card } = cardOf({});
 
-    expect(card.model).toBeUndefined();
-    expect(card.harness).toBeUndefined();
     expect(card.role).toBeUndefined();
   });
 
@@ -143,7 +139,7 @@ describe('BoardAgentInfo.prsOf', () => {
     repo?: string;
     pr: number;
     flowId?: string;
-  }): TBoardViewEvent => {
+  }): IFlowEvent => {
     const { action, repo, pr, flowId = 'F-1' } = opts;
 
     return {
@@ -155,7 +151,7 @@ describe('BoardAgentInfo.prsOf', () => {
       summary: 'x',
       source: 'github',
       ref: repo === undefined ? { pr } : { repo, pr },
-    } as TBoardViewEvent;
+    } as IFlowEvent;
   };
 
   test('an update with no repository joins the pull request of that number in its flow, in either order', () => {

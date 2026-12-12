@@ -1,9 +1,11 @@
 import { ConstClass } from '@venizia/ignis-helpers/common';
 import type { TConstValue } from '@venizia/ignis-helpers/common';
 import { BoardStates, FlowFoldConstants } from '@venizia/vulcan/board/shared';
-import type { IBoardData } from '@venizia/vulcan/board/shared';
-import type { IFlowView, TBoardViewEvent } from '../common/types.ts';
+import type { IBoardData, IFlowEvent } from '@venizia/vulcan/board/shared';
+import { BoardUiConstants } from '../common/constants.ts';
+import type { IFlowView } from '../common/types.ts';
 import { BoardAgentInfo } from './agent-info.ts';
+import { BoardTime } from './time.ts';
 import { BoardView } from './view.ts';
 import { BoardWork } from './work.ts';
 
@@ -90,15 +92,27 @@ export class BoardLists {
 
   /** The flows of a tab, for an agent and a search: the work list without its order. */
   static viewsOf(opts: { views: IFlowView[]; query: IWorkQuery; now: number }): IFlowView[] {
-    const { query } = opts;
+    const { query, now } = opts;
+    const isInvolved = (view: IFlowView): boolean =>
+      query.agent === null || BoardView.involves({ view, name: query.agent });
 
-    return BoardWork.listOf({ views: opts.views, agent: query.agent, now: opts.now })
+    // The work items: no Unsorted, done only for `DONE_DAYS`; the dropped flows come last.
+    return opts.views
+      .filter(
+        (view) =>
+          view.flow.id !== FlowFoldConstants.UNSORTED &&
+          (view.flow.state !== BoardStates.DONE ||
+            BoardTime.isWithin({
+              // A flow just stated done may have had no other line for long.
+              iso: [view.last.ts, view.flow.said?.at ?? ''].sort().at(-1) ?? view.last.ts,
+              now,
+              days: BoardUiConstants.DONE_DAYS,
+            })) &&
+          view.flow.state !== BoardStates.DROPPED &&
+          isInvolved(view),
+      )
       .concat(
-        opts.views.filter(
-          (view) =>
-            view.flow.state === BoardStates.DROPPED &&
-            (query.agent === null || BoardView.involves({ view, name: query.agent })),
-        ),
+        opts.views.filter((view) => view.flow.state === BoardStates.DROPPED && isInvolved(view)),
       )
       .filter(
         (view) =>
@@ -243,10 +257,10 @@ export class BoardLists {
   /** The newest lines of note across the flows (merges, releases, messages, commits, pull requests, decisions). */
   static tickerOf(opts: {
     data: IBoardData;
-    events: TBoardViewEvent[];
+    events: IFlowEvent[];
     agent: string | null;
     search: string;
-  }): TBoardViewEvent[] {
+  }): IFlowEvent[] {
     const holders = new Map(opts.data.flows.map((flow) => [flow.id, flow.holder]));
 
     return opts.events

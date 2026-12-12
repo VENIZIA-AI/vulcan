@@ -11,7 +11,7 @@ import { sampleData } from '../sample-data.helper.ts';
 
 const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = sampleData({ base: NOW - 100 * 60_000 });
-const views = BoardView.flowsOf({ data, showAll: false });
+const views = BoardView.flowsOf({ data });
 const provider = new BoardDataProvider(
   { url: '' },
   { name: 'board', version: '0', description: '' },
@@ -63,7 +63,7 @@ describe('BoardDataProvider', () => {
   test('what waits on the owner and the latest lines are their own lists', async () => {
     const needs = await list({ resource: BoardResources.NEEDS, params: { filter: { now: NOW } } });
     const lines = await list({ resource: BoardResources.LINES });
-    const events = BoardView.eventsOf({ data, showAll: false });
+    const events = BoardView.eventsOf({ data });
 
     expect(needs.data).toEqual(BoardLists.needsOf({ views, agent: null, search: '', now: NOW }));
     expect(lines.data).toEqual(BoardLists.tickerOf({ data, events, agent: null, search: '' }));
