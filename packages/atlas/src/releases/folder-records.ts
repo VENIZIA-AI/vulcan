@@ -1,6 +1,6 @@
 import { VersionFolders, VersionSectionNames } from '@/changelogs/version-folder';
 import type { IVersionFolder } from '@/changelogs/version-folder';
-import { Resolve } from '@/changelogs/resolve';
+import { PackageMap } from '@/common/package-map';
 import type { IAtlasProject } from '@/common/project-config';
 import { BreakingBadge } from '@/migrations/badges';
 import { ChangelogLayouts } from './common';
@@ -85,7 +85,10 @@ export class FolderRecords {
 
       return folder.items.map((item) => {
         const named = item.packages.length === 0 ? folder.packages : item.packages;
-        const packages = Resolve.resolveAll({ values: named, packages: opts.project.packages });
+        const packages = PackageMap.directoriesOf({
+          values: named,
+          packages: opts.project.packages,
+        });
         const order = FolderRecords.orderOf({ ...opts, folder, packages });
         const block = folder.blocks[item.id];
         const isBreaking = item.section === VersionSectionNames.BREAKING;

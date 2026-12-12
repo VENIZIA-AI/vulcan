@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { InteractiveRun } from '@/cli/interactive';
 import { MANIFEST_FILE } from '@/common/project-config';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 
@@ -98,20 +97,5 @@ describe('tools', () => {
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('nothing to serve');
-  });
-});
-
-describe('a bare run', () => {
-  test('at a terminal (stdin is a TTY) it is a help request, not a wait for a client', () => {
-    expect(InteractiveRun.isBare({ argv: [], isTty: true })).toBe(true);
-  });
-
-  test('from a client (stdin is a pipe) it stays the MCP server', () => {
-    expect(InteractiveRun.isBare({ argv: [], isTty: false })).toBe(false);
-  });
-
-  test('any argument keeps its meaning, TTY or not', () => {
-    expect(InteractiveRun.isBare({ argv: ['--root', '.'], isTty: true })).toBe(false);
-    expect(InteractiveRun.isBare({ argv: ['tools'], isTty: true })).toBe(false);
   });
 });

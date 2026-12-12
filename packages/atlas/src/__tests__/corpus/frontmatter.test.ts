@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { Resolve } from '@/changelogs/resolve';
 import { CorpusFrontmatter } from '@/corpus/frontmatter';
 
 describe('CorpusFrontmatter.parse', () => {
@@ -22,7 +21,6 @@ describe('CorpusFrontmatter.parse', () => {
 
 describe.each([
   ['CorpusFrontmatter.parse', (text: string) => CorpusFrontmatter.parse({ text, path: 'a.md' })],
-  ['Resolve.splitFrontmatter', (text: string) => Resolve.splitFrontmatter(text)],
 ])('%s: the block', (_name, parse) => {
   test('spaces and tabs may follow both fence lines', () => {
     expect(parse('--- \ntitle: A\n---\t\nbody\n')).toEqual({

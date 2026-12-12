@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 import { VersionFolders } from '@/changelogs/version-folder';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import { PackageMap } from '@/common/package-map';
@@ -240,7 +240,7 @@ const changelogPositionsOf = (opts: {
 export class ReleaseCompute {
   /** The frontmatter `title`, falling back to the file stem - never blank. */
   static titleOfChangelog(opts: { text: string; file: string }): string {
-    const { data } = Resolve.splitFrontmatter(opts.text);
+    const { data } = CorpusFrontmatter.parse({ text: opts.text, path: opts.file });
 
     return typeof data.title === 'string' && data.title.length > 0
       ? data.title
@@ -323,7 +323,7 @@ export class ReleaseCompute {
 
       for (const file of files) {
         const text = readFileSync(`${directory}/${file}`, 'utf8');
-        const { data } = Resolve.splitFrontmatter(text);
+        const { data } = CorpusFrontmatter.parse({ text, path: file });
         const listed: unknown[] = Array.isArray(data.packages) ? data.packages : [];
         const override =
           typeof data.release === 'string' ? RELEASE_OVERRIDE_PATTERN.exec(data.release) : null;
@@ -337,7 +337,7 @@ export class ReleaseCompute {
           file,
           date: DATE_PREFIX_PATTERN.exec(file)?.[1] ?? '',
           title: ReleaseCompute.titleOfChangelog({ text, file }),
-          packages: Resolve.resolveAll({
+          packages: PackageMap.directoriesOf({
             values: listed.filter((item): item is string => typeof item === 'string'),
             packages: project.packages,
           }),
