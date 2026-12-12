@@ -33,6 +33,46 @@ describe('BoardFlowChanges', () => {
     ]);
   });
 
+  test('a step edited or one done while another reopens is a change, though the count stays', () => {
+    const lines = BoardFlowChanges.linesOf({
+      events: [
+        flowLine(1, {
+          steps: [
+            { text: 'a', done: true },
+            { text: 'b', done: false },
+          ],
+        }),
+        flowLine(2, {
+          steps: [
+            { text: 'a', done: false },
+            { text: 'b', done: true },
+          ],
+        }),
+        flowLine(3, {
+          steps: [
+            { text: 'a', done: false },
+            { text: 'c', done: true },
+          ],
+        }),
+      ],
+      translate,
+    });
+
+    expect(lines).toHaveLength(3);
+  });
+
+  test('clearing the next step is a change', () => {
+    const lines = BoardFlowChanges.linesOf({
+      events: [flowLine(1, { next: 'merge' }), flowLine(2, {})],
+      translate,
+    });
+
+    expect(lines.map((line) => line.summary)).toEqual([
+      'Fix the winston exit · dt.next: merge',
+      'dt.next: -',
+    ]);
+  });
+
   test('a line that is not a flow line stays as it is', () => {
     const commit = flowLine(5, { id: 'c', action: 'commit', isTitle: false, summary: 'commit' });
 
