@@ -16,11 +16,11 @@ const SOURCE_GLOBS = [
   'packages/cli/base/**/*.{md,js,mjs,ts,mts,mk,json,sh}',
 ];
 /**
- * The registry of published presets and the config of the `venizia` rule pack are data that name the frameworks by design
- * (a pack is the stack's own); nothing else is exempt.
+ * The registry of published presets and the config and rules of the `venizia` rule pack are data that name the
+ * frameworks by design (the pack is the Venizia-only pack, a stack's own); nothing else is exempt.
  */
 const EXEMPT =
-  /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$|\/packages\/cli\/base\/packs\/venizia\.config\.json$/;
+  /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$|\/packages\/cli\/base\/packs\/venizia\.(config\.json|md)$/;
 
 /**
  * `@venizia/vulcan-board` is built on the frameworks (the owner's decision of 2026-12-08), so its source may name their

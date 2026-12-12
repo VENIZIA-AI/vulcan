@@ -99,3 +99,17 @@ test('what VULCAN ships under base/ names no project either', () => {
   expect(result.code).toBe(1);
   expect(result.stderr).toContain('packages/cli/base/skills/syncing/SKILL.md:3');
 });
+
+test('the venizia pack may name the frameworks; another file under base/ still fails', () => {
+  const root = plant({
+    files: {
+      'packages/cli/base/packs/venizia.md': 'Use IGNIS and ARDOR fully.\n',
+      'packages/cli/base/packs/other.md': 'Use IGNIS fully.\n',
+    },
+  });
+  const result = run({ root });
+
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain('packages/cli/base/packs/other.md:1');
+  expect(result.stderr).not.toContain('venizia.md');
+});

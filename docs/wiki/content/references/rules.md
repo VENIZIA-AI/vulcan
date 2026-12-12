@@ -329,8 +329,8 @@ The `venizia` pack holds the seven rules that bind the Venizia stack (Bun, `devz
     - The constants of one protocol live in one namespace (`HTTP.*`), and the classes that work with it share one prefix (`Http*`).
 - `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
   - Enforced by: SOFT - the rules block of AGENTS.md
-  - A Venizia project builds on the Venizia server framework, the Venizia UI framework and the Venizia tools, and uses them fully.
-  - Before you write a new helper, hook, class or constant, look it up with atlas (`symbol`, `search`) in every source atlas serves.
+  - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
+  - Before you write a new helper, hook, class or constant, look it up with atlas (`symbol`, `search`) in ignis, ardor and vulcan.
   - The pull request names what it reused.
 
 ## Identifiers are never reused
