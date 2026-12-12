@@ -662,7 +662,6 @@ button:disabled {
 
 @media (max-width: 1320px) {
   .board {
-    --sbw-default: 276px;
     --dw-default: 400px;
   }
 
