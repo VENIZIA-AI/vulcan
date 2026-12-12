@@ -26,9 +26,14 @@ describe('what the tab says about the needs of the owner', () => {
   });
 
   test('the icon is a round svg of the colour of the state, three different ones', () => {
+    const colours = BoardAttention.coloursOf({ read: (token) => `color-of(${token})` });
     const icons = (['calm', 'asked', 'stuck'] as const).map((worst) =>
-      decodeURIComponent(BoardAttention.iconOf({ worst })),
+      decodeURIComponent(BoardAttention.iconOf({ worst, colours })),
     );
+
+    expect(icons[0]).toContain('fill="color-of(--ok)"');
+    expect(icons[1]).toContain('fill="color-of(--wait)"');
+    expect(icons[2]).toContain('fill="color-of(--fail)"');
 
     expect(new Set(icons).size).toBe(3);
 

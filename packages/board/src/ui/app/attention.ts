@@ -29,7 +29,12 @@ export const useAttention = (opts: {
     link.id = ICON_ID;
     link.rel = 'icon';
     link.type = 'image/svg+xml';
-    link.href = BoardAttention.iconOf({ worst });
+    const style = getComputedStyle(document.documentElement);
+
+    link.href = BoardAttention.iconOf({
+      worst,
+      colours: BoardAttention.coloursOf({ read: (token) => style.getPropertyValue(token).trim() }),
+    });
 
     if (existing === null) {
       document.head.append(link);

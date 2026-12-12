@@ -3,7 +3,12 @@ import type { INeedRow } from './lists.ts';
 /** How urgent the needs of the owner are: nothing, a question or a pull request to merge, or something stuck. */
 export type TAttention = 'calm' | 'asked' | 'stuck';
 
-const COLOURS: Record<TAttention, string> = { calm: '#3a9d5d', asked: '#d9a21c', stuck: '#d03a3a' };
+/** The design tokens the icon takes its colours from: ok, wait and fail. */
+export const ATTENTION_TOKENS: Record<TAttention, string> = {
+  calm: '--ok',
+  asked: '--wait',
+  stuck: '--fail',
+};
 
 /** What the tab says about the needs of the owner: its title, its icon and which needs are new. */
 export class BoardAttention {
@@ -21,11 +26,20 @@ export class BoardAttention {
     return opts.count > 0 ? `[! ${opts.count}] ${opts.title}` : opts.title;
   }
 
-  /** A small round icon in the colour of the state, as an image address a `link` can hold. */
-  static iconOf(opts: { worst: TAttention }): string {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${COLOURS[opts.worst]}"/></svg>`;
+  /** A small round icon in the colour given for the state, as an image address a `link` can hold. */
+  static iconOf(opts: { worst: TAttention; colours: Record<TAttention, string> }): string {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${opts.colours[opts.worst]}"/></svg>`;
 
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
+  /** The colour of each state, read from the design tokens of the page through `read`, which takes a token name. */
+  static coloursOf(opts: { read: (token: string) => string }): Record<TAttention, string> {
+    return {
+      calm: opts.read(ATTENTION_TOKENS.calm),
+      asked: opts.read(ATTENTION_TOKENS.asked),
+      stuck: opts.read(ATTENTION_TOKENS.stuck),
+    };
   }
 
   /** The needs whose id is not in `seen`: the ones that are new since the last look. */
