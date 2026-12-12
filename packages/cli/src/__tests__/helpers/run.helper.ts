@@ -35,7 +35,7 @@ export const runCli = (opts: {
 };
 
 /**
- * `vulcan board` runs the board as a child of its own, so killing `vulcan` alone can leave a server behind. Spawn it
+ * The CLI runs the board as a child of its own, so killing the CLI alone can leave a server behind. Spawn it
  * `detached` and this kills its whole process group when the test ends, however it ends.
  */
 export const killGroupAfterTest = (opts: { pid: number }): void => {
