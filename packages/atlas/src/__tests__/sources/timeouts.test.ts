@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { AtlasTimeouts } from '@/common/constants';
 import { SourceCache, SourceResolver } from '@/sources';
 import {
   makeSourceRepository,
@@ -34,8 +35,11 @@ afterEach(() => {
   delete process.env.VULCAN_NPM_REGISTRY;
 });
 
-/** The ref lookup's bound (10 s), and room for the cached start after it. */
-const REF_LOOKUP_BOUND_MS = 15_000;
+const SHIPPED_REF_LOOKUP_MS = AtlasTimeouts.REF_LOOKUP_MS;
+/** The bound the test runs with, so it does not wait out the shipped one. */
+const REF_LOOKUP_MS = 1_000;
+/** That bound, and room for the cached start after it. */
+const REF_LOOKUP_BOUND_MS = 6_000;
 
 /** A host that accepts a connection and never answers - the hang no remote call may wait out. */
 const listenSilently = () =>
@@ -76,6 +80,9 @@ test(
       SourceCache.cacheRootOf({ repo, cacheBase: cacheDir }),
     );
 
+    expect(SHIPPED_REF_LOOKUP_MS).toBe(10_000);
+    Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: REF_LOOKUP_MS });
+
     const started = Date.now();
 
     try {
@@ -90,6 +97,7 @@ test(
       expect(Date.now() - started).toBeLessThan(REF_LOOKUP_BOUND_MS);
     } finally {
       silent.stop(true);
+      Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: SHIPPED_REF_LOOKUP_MS });
     }
 
     await fetches.claimUnfetched({ stderr });

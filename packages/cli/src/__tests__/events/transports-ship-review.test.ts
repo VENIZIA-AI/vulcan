@@ -182,7 +182,8 @@ describe('the lock', () => {
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(true);
     hold(20_000, 2_000_000_000);
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(true);
-    hold(90_000, process.ppid);
+    // As old as this boot allows: a fixed age passes for older than the boot on a host that just started (a CI runner).
+    hold(uptime() * 1000 - 5_000, process.ppid);
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(false);
     hold(uptime() * 1000 + 60_000, process.ppid);
     expect(ShipperLock.take({ db, name: 'up', owner: 'new', now: Date.now() })).toBe(true);
