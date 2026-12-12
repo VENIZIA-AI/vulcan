@@ -121,7 +121,6 @@ export interface IEvent {
   source: string;
 }
 
-/** The manifest's `events` block, as `vulcan project sync` writes it. */
 /** How much of the log is kept: rows are removed, oldest first, past any of these. */
 export interface IEventLimits {
   maxBytes: number;

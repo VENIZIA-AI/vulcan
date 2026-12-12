@@ -1,6 +1,6 @@
 import type { IFoldedFlow } from './fold/types.ts';
 import { StatedLines } from './fold/stated-lines.ts';
-import { EventConstants, EventFlags, EventTypes, FlowQueue } from './common/index.ts';
+import { EventConstants, EventFlags, EventTypes } from './common/index.ts';
 import type { IEvent, TEventSource } from './common/index.ts';
 import { FlowId } from './flow-id.ts';
 import { EventLog } from './log.ts';
@@ -22,6 +22,9 @@ export type TFlowOrder = { ok: true; ids: string[] } | { ok: false; message: str
  * it was written, the move is made again on that one, so two moves at the same time both hold.
  */
 export class FlowOrder {
+  /** How often a move is made again on a newer order that came in while it was written. */
+  private static readonly TRIES = 3;
+
   /** The flows as the board shows them from this log: what a move orders and the command prints. */
   static shownOf(opts: {
     root: string;
@@ -110,7 +113,7 @@ export class FlowOrder {
     const mine = new Set<string>();
     let result: TFlowOrder = { ok: true, ids: [] };
 
-    for (let attempt = 0; attempt < FlowQueue.TRIES; attempt++) {
+    for (let attempt = 0; attempt < FlowOrder.TRIES; attempt++) {
       // The order lines that were there before this one is worked out and written.
       const seen = new Set(
         all.flatMap((event) => (event.type === EventTypes.QUEUE ? [event.id] : [])),

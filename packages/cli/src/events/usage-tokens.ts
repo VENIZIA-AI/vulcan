@@ -123,13 +123,16 @@ export class UsageTokens {
         continue;
       }
 
-      const total = byModel.get(part.model) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-
-      total.input += countOf({ value: part.source.input_tokens });
-      total.output += countOf({ value: part.source.output_tokens });
-      total.cacheRead += countOf({ value: part.source.cache_read_input_tokens });
-      total.cacheWrite += countOf({ value: part.source.cache_creation_input_tokens });
-      byModel.set(part.model, total);
+      UsageTokens.addTo({
+        totals: byModel,
+        model: part.model,
+        tokens: {
+          input: countOf({ value: part.source.input_tokens }),
+          output: countOf({ value: part.source.output_tokens }),
+          cacheRead: countOf({ value: part.source.cache_read_input_tokens }),
+          cacheWrite: countOf({ value: part.source.cache_creation_input_tokens }),
+        },
+      });
     }
 
     // The thinking count is the message's own, beside the counts of its model; an advisor's iteration reports none.

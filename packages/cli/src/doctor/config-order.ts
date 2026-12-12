@@ -2,20 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigFormat } from '../config/format.ts';
-import { ConfigImports } from '../config/imports.ts';
 import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
-
-/** The modules of the config the guards cannot protect, one warning each. A warning. */
-export class ConfigModulesCheck {
-  static check(opts: ICheckContext): IViolation[] {
-    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => ({
-      check: DoctorChecks.CONFIG_MODULES,
-      file: problem.file,
-      message: problem.message,
-    }));
-  }
-}
 
 export class ConfigOrderCheck {
   /**

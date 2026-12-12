@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import { BoardDispatch } from '../board/dispatch.ts';
 import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
+import { ConfigImports } from '../config/imports.ts';
 import { ProjectKey } from '../events/project-key.ts';
 import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
@@ -17,6 +18,15 @@ import { Violations } from './violations.ts';
 
 /** The checks of the settings of the config: the event log, the board, the project key and the shipped layers. */
 export class SettingsChecks {
+  /** The modules of the config the guards cannot protect, one warning each. A warning. */
+  static checkConfigModules(opts: ICheckContext): IViolation[] {
+    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => ({
+      check: DoctorChecks.CONFIG_MODULES,
+      file: problem.file,
+      message: problem.message,
+    }));
+  }
+
   /**
    * `board.serve.autoStart` with `events.hooks.use` off, or with no `@venizia/vulcan-board` the project can run: the
    * session start starts no board then. A note each.

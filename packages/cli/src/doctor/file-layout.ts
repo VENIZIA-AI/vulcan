@@ -32,12 +32,6 @@ const warningsOf = (opts: { open: ILayoutFinding[] }): IViolation[] =>
     ];
   });
 
-const problemOf = (opts: { file: string; message: string }): IViolation => ({
-  check: DoctorChecks.FILE_LAYOUT,
-  file: opts.file,
-  message: opts.message,
-});
-
 /** The layout check in the doctor, run once: warnings for the findings the baseline does not hold, notes for the ones it does. */
 export class FileLayoutCheck {
   /**
@@ -54,12 +48,17 @@ export class FileLayoutCheck {
     const baseline = LayoutBaseline.read({ root: opts.root });
 
     if ('error' in scan) {
-      return { warnings: [problemOf({ file: opts.configFile, message: scan.error })], notes: [] };
+      return {
+        warnings: [{ check: DoctorChecks.FILE_LAYOUT, file: opts.configFile, message: scan.error }],
+        notes: [],
+      };
     }
 
     if ('error' in baseline) {
       return {
-        warnings: [problemOf({ file: opts.configFile, message: baseline.error })],
+        warnings: [
+          { check: DoctorChecks.FILE_LAYOUT, file: opts.configFile, message: baseline.error },
+        ],
         notes: [],
       };
     }
