@@ -1,21 +1,17 @@
-/* The agents' faces. Their colours are their own; the ink and the cheeks follow the theme. */
+/* The agents' faces. Their colours are their own; the ink follows the theme. */
 :root {
   --face-ink: #18181b;
-  --cheek: #e8a8a0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-board-theme='light']) {
     --face-ink: #f4f4f5;
-    --cheek: #b8706a;
   }
 }
 :root[data-board-theme='dark'] {
   --face-ink: #f4f4f5;
-  --cheek: #b8706a;
 }
 :root[data-board-theme='light'] {
   --face-ink: #18181b;
-  --cheek: #e8a8a0;
 }
 .bot {
   width: 100%;
@@ -298,10 +294,4 @@
   50% {
     transform: rotate(-28deg);
   }
-}
-/* Detail. */
-.d-body {
-  padding: 20px;
-  line-height: 1.6;
-  color: var(--body);
 }

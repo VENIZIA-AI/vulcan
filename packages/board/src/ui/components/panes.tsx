@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ListBase, useListContext } from 'ra-core';
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
-import type { TBoardViewEvent } from '../common/types.ts';
+import type { IFlowEvent } from '@venizia/vulcan/board/shared';
 import { BoardTables } from '../common/constants.ts';
 import { useUi } from '../i18n/context.ts';
 import type { INeedRow } from '../state/lists.ts';
@@ -149,7 +149,7 @@ export const NeedsStrip = (props: {
 
 const Lines = (props: { style?: CSSProperties; onOpen: (id: string) => void }) => {
   const { t } = useUi();
-  const events: TBoardViewEvent[] = useListContext<TBoardViewEvent>().data ?? [];
+  const events: IFlowEvent[] = useListContext<IFlowEvent>().data ?? [];
 
   return (
     <section className="tick fr" id="tick" style={props.style} aria-labelledby="tickTitle">

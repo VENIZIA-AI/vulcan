@@ -5,7 +5,7 @@ import { BoardGitlab } from '../hosts/gitlab.ts';
 import { BoardSettings } from '../../../cli/src/board/settings.ts';
 import { BoardAgentInfo } from '../ui/state/agent-info.ts';
 import { BoardUrl } from '../ui/app/url.ts';
-import type { TBoardViewEvent } from '../ui/common/types.ts';
+import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
 import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
 import { ProjectManifest } from '../../../cli/src/manifest/index.ts';
 import { git, initRepo } from '../../../cli/src/__tests__/helpers/git-repo.helper.ts';
@@ -520,7 +520,7 @@ describe('the page', () => {
   });
 
   test('a merge request link is a pull request link of the agent card', () => {
-    const event = (opts: Partial<TBoardViewEvent>): TBoardViewEvent =>
+    const event = (opts: Partial<IFlowEvent>): IFlowEvent =>
       ({
         id: 'x',
         flowId: 'F-1',
@@ -532,7 +532,7 @@ describe('the page', () => {
         ref: { repo: PROJECT, pr: 7 },
         link: `${WEB}/-/merge_requests/7`,
         ...opts,
-      }) as TBoardViewEvent;
+      }) as IFlowEvent;
     const [pr] = BoardAgentInfo.prsOf({ events: [event({})] });
 
     expect(pr?.link).toBe(`${WEB}/-/merge_requests/7`);

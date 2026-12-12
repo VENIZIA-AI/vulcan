@@ -43,7 +43,7 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
   {
     file: 'packages/board/src/ui/styles/face.css',
     why: "the ink and cheeks of the agents' faces in each theme, and the colours of their props",
-    colours: ['#18181b', '#1f1f1f', '#3b4cca', '#b8706a', '#e8a8a0', '#f4f4f5'],
+    colours: ['#18181b', '#1f1f1f', '#3b4cca', '#f4f4f5'],
   },
   {
     file: 'packages/cli/src/visualize/assets.ts',

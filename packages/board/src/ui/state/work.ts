@@ -3,7 +3,6 @@ import type { IFlowTokenRow, IFoldedFlow } from '@venizia/vulcan/board/shared';
 import { BoardUiConstants } from '../common/constants.ts';
 import type { IFlowView, TTranslate } from '../common/types.ts';
 import { BoardTime } from './time.ts';
-import { BoardView } from './view.ts';
 
 /** The four counts of a flow, an agent or a model. */
 type TTokenCounts = Omit<IFlowTokenRow, 'name'>;
@@ -111,24 +110,5 @@ export class BoardWork {
     const read = BoardWork.readOf(opts);
 
     return read === 0 ? undefined : Math.floor((opts.counts.cacheRead * 100) / read);
-  }
-
-  /** The work items: no Unsorted, done only for `DONE_DAYS`, no dropped flow; with an agent, the flows it holds or has a line in. */
-  static listOf(opts: { views: IFlowView[]; agent: string | null; now: number }): IFlowView[] {
-    const { agent, now } = opts;
-
-    return opts.views.filter(
-      (view) =>
-        view.flow.id !== FlowFoldConstants.UNSORTED &&
-        (view.flow.state !== BoardStates.DONE ||
-          BoardTime.isWithin({
-            // A flow just stated done may have had no other line for long.
-            iso: [view.last.ts, view.flow.said?.at ?? ''].sort().at(-1) ?? view.last.ts,
-            now,
-            days: BoardUiConstants.DONE_DAYS,
-          })) &&
-        view.flow.state !== BoardStates.DROPPED &&
-        (agent === null || BoardView.involves({ view, name: agent })),
-    );
   }
 }
