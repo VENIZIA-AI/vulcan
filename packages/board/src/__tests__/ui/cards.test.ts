@@ -173,6 +173,40 @@ describe('BoardAgentInfo.prsOf', () => {
     expect(bareFirst[0]?.merged).toBe(true);
   });
 
+  test('a bare line, then two named lines of one pull request, are one pull request and it stays merged', () => {
+    const list = BoardAgentInfo.prsOf({
+      events: [
+        line({ action: 'merge', pr: 7 }),
+        line({ action: 'pr', repo: 'acme/app', pr: 7 }),
+        line({ action: 'ci', repo: 'acme/app', pr: 7 }),
+      ],
+    });
+
+    expect(list).toHaveLength(1);
+    expect(list[0]?.merged).toBe(true);
+  });
+
+  test('a bare number of one flow never joins the pull request of that number in another flow', () => {
+    const list = BoardAgentInfo.prsOf({
+      events: [
+        line({ action: 'merge', pr: 7, flowId: 'F-1' }),
+        line({ action: 'pr', pr: 7, flowId: 'F-2' }),
+      ],
+    });
+
+    expect(list).toHaveLength(2);
+    expect(list.find((one) => one.flow === 'F-2')?.merged).toBe(false);
+  });
+
+  test('an agent that holds the Unsorted bucket does not own the pull requests in it', () => {
+    const base = sampleData({ base: BASE });
+    const data = { ...base, flows: [{ ...base.flows[0]!, id: 'Unsorted', holder: 'bob' }] };
+    const events = [line({ action: 'pr', repo: 'acme/app', pr: 7, flowId: 'Unsorted' })];
+
+    expect(BoardAgentInfo.of({ data, events, name: 'bob' }).open).toHaveLength(0);
+    expect(BoardAgentInfo.of({ data, events, name: 'ana' }).open).toHaveLength(1);
+  });
+
   test('the same number in two repositories stays two pull requests', () => {
     const list = BoardAgentInfo.prsOf({
       events: [
