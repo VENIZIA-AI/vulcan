@@ -7,10 +7,6 @@
   container-type: inline-size;
 }
 
-.strip.sized {
-  max-height: none;
-}
-
 .sgrid {
   list-style: none;
   margin: 0;
