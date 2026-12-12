@@ -420,6 +420,7 @@ export const Board = () => {
             setLocale(locale === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN)
           }
           onKeys={() => setKeysOpen(!keysOpen)}
+          keysOpen={keysOpen}
           onReset={() => {
             for (const split of [side, strip, tick, panel]) {
               split.reset();

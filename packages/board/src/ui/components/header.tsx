@@ -25,6 +25,7 @@ export const Header = (props: {
   language: string;
   onLanguage: () => void;
   onKeys: () => void;
+  keysOpen: boolean;
   onReset: () => void;
 }) => {
   const { t } = useUi();
@@ -73,18 +74,23 @@ export const Header = (props: {
       <button type="button" className="tb" id="bFont" onClick={props.onFont}>
         {`${t('hd.font')}: ${t(props.font === 'mono' ? 'hd.fontMono' : 'hd.fontSystem')}`}
       </button>
-      <button type="button" className="tb" id="bTheme" onClick={props.onTheme}>
+      <button
+        type="button"
+        className="tb"
+        id="bTheme"
+        aria-label={`${t('hd.theme')}: ${t(props.dark ? 'hd.dark' : 'hd.light')}`}
+        onClick={props.onTheme}
+      >
         {t(props.dark ? 'hd.dark' : 'hd.light')}
       </button>
       <button
         type="button"
         className="tb"
         id="bLang"
-        lang={other}
-        aria-label={`${t('lang.label')}: ${t(`lang.${props.language}`)}`}
+        aria-label={`${t('lang.label')}: ${t(`lang.${props.language}`)} · ${other}`}
         onClick={props.onLanguage}
       >
-        {other}
+        <span lang={other}>{other}</span>
       </button>
       <button type="button" className="tb" id="bReset" onClick={props.onReset}>
         {t('hd.reset')}
@@ -94,6 +100,8 @@ export const Header = (props: {
         className="tb"
         id="bKeys"
         aria-label={t('Phím tắt')}
+        aria-expanded={props.keysOpen}
+        aria-controls="keys"
         onClick={props.onKeys}
       >
         ?
