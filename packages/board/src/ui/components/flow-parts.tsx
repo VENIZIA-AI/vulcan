@@ -174,10 +174,17 @@ export const Milestones = (props: { view: IFlowView }) => {
     ({ event, state }) =>
       state?.from === undefined
         ? []
-        : [{ event, tag: BoardTables.STATE_TEXT[state.to], text: event.next ?? event.summary }],
+        : [
+            {
+              event,
+              tag: BoardTables.STATE_TEXT[state.to] ?? state.to,
+              text: event.next ?? event.summary,
+            },
+          ],
   );
-  const marks = [...lines, ...moves].sort((left, right) =>
-    right.event.ts.localeCompare(left.event.ts),
+  const shown = new Set(lines.map(({ event }) => event.id));
+  const marks = [...lines, ...moves.filter(({ event }) => !shown.has(event.id))].sort(
+    (left, right) => right.event.ts.localeCompare(left.event.ts),
   );
 
   return (

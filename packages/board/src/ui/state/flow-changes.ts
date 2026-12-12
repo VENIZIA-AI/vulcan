@@ -9,6 +9,7 @@ export interface IFlowChange {
   /** `from` is not there for the first state a flow was given. */
   state?: { from?: string; to: string };
   steps?: { done: number; total: number };
+  /** An empty text means the next step was cleared. */
   next?: string;
 }
 
@@ -33,7 +34,8 @@ export class BoardFlowChanges {
         };
 
         if (event.summary !== title) {
-          change.title = title = event.summary;
+          change.title = event.summary;
+          title = event.summary;
         }
 
         if (said !== undefined && said !== state) {
@@ -41,13 +43,18 @@ export class BoardFlowChanges {
           state = said;
         }
 
-        if (counted && `${counted.done}/${counted.total}` !== steps) {
+        const listed = event.steps
+          ?.map((step) => `${step.done ? 'x' : '-'} ${step.text}`)
+          .join('\n');
+
+        if (counted && listed !== steps) {
           change.steps = counted;
-          steps = `${counted.done}/${counted.total}`;
+          steps = listed;
         }
 
-        if (event.next !== undefined && event.next !== next) {
-          change.next = next = event.next;
+        if (event.next !== next) {
+          change.next = event.next ?? '';
+          next = event.next;
         }
 
         return Object.keys(change).length > 1 ? [change] : [];
@@ -65,7 +72,8 @@ export class BoardFlowChanges {
       state &&
         (state.from === undefined ? word(state.to) : `${word(state.from)} → ${word(state.to)}`),
       steps && `${translate('col.steps')} ${steps.done}/${steps.total}`,
-      change.next && `${translate('dt.next')}: ${change.next}`,
+      change.next !== undefined &&
+        `${translate('dt.next')}: ${change.next === '' ? '-' : change.next}`,
     ]
       .filter(Boolean)
       .join(' · ');
