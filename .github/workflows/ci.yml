@@ -129,12 +129,16 @@ jobs:
           make smoke-cli
           make smoke-board
 
-  # The package suites, in two jobs so they run side by side: cli is as long as the other three together.
+  # The package suites run side by side: cli is the longest, so its files are split across two runners.
   # The scripts suite runs in Source gates. The make targets own the test flags (BUN_TEST_FLAGS, default
   # --parallel=6), so CI and a developer's `make test` run the very same command.
   test-cli:
-    name: Test cli
+    name: Test cli ${{ matrix.shard }} of ${{ strategy.job-total }}
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -164,6 +168,8 @@ jobs:
 
       - name: Test
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          BUN_TEST_FLAGS: --parallel=6 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         run: make test-cli
 
   test:
