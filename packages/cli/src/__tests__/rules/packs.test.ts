@@ -6,7 +6,7 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { BaseRules, RulePacks, RuleParser } from '../../rules/index.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
-const PACK_RULES = [...MOVED, 'V-C-21'];
+const PACK_RULES = [...MOVED, 'V-C-21', 'V-P-14'];
 
 describe('RulePacks', () => {
   test('the venizia pack is shipped and holds the five rules that left the base, with their IDs, and the rule that was written for it', () => {

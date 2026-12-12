@@ -356,77 +356,6 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     expect(result).toEqual({ asks: asks.sort(), merges: 0, count: String(asks.length) });
   });
 
-  test('a grip moves an agent with Space, ArrowDown, Space, and the order is stored', async () => {
-    const result = await run<{ before: string[]; after: string[]; stored: string[] }>({
-      body: `
-        const names = () => [...document.querySelectorAll('#dock .arow')].map((row) => row.dataset.agent);
-        const before = names();
-        const grip = () => document.querySelector('#dock .arow[data-agent="' + before[0] + '"] .grip');
-        grip().focus();
-        await key(grip(), ' ');
-        await key(grip(), 'ArrowDown');
-        await key(grip(), ' ');
-        return JSON.stringify({ before, after: names(), stored: JSON.parse(localStorage.getItem('board:acme:order')) });
-      `,
-    });
-    const [one, two, ...rest] = result.before;
-    const moved = [two ?? '', one ?? '', ...rest];
-
-    expect(result.before.length).toBeGreaterThan(1);
-    expect(result.after).toEqual(moved);
-    expect(result.stored).toEqual(moved);
-  });
-
-  test('a splitter moves with ArrowRight and its size is stored', async () => {
-    const result = await run<{ before: number; after: number; stored: number; now: string | null }>(
-      {
-        body: `
-        const dock = document.getElementById('dock');
-        const sep = document.querySelector('.sep.v[role="separator"]');
-        const before = dock.offsetWidth;
-        sep.focus();
-        await key(sep, 'ArrowRight');
-        return JSON.stringify({ before, after: dock.offsetWidth, stored: JSON.parse(localStorage.getItem('board:acme:side')), now: sep.getAttribute('aria-valuenow') });
-      `,
-      },
-    );
-
-    expect(result.stored).toBe(result.before + 16);
-    expect(result.after).toBe(result.stored);
-    expect(result.now).toBe(String(result.stored));
-  });
-
-  test('the theme and motion buttons set the page and are stored', async () => {
-    const result = await run<Record<string, string | null>>({
-      body: `
-        const root = document.documentElement;
-        const out = { motionAtStart: root.dataset.motion ?? null, themeAtStart: root.dataset.boardTheme ?? null };
-        document.getElementById('bTheme').click();
-        await settle();
-        out.theme = root.dataset.boardTheme ?? null;
-        out.themeStored = localStorage.getItem('board:acme:theme');
-        out.themeText = document.getElementById('bTheme').textContent;
-        document.getElementById('bMotion').click();
-        await settle();
-        out.motion = root.dataset.motion ?? null;
-        out.motionStored = localStorage.getItem('board:acme:motion');
-        out.motionText = document.getElementById('bMotion').textContent;
-        return JSON.stringify(out);
-      `,
-    });
-
-    expect(result).toEqual({
-      motionAtStart: 'on',
-      themeAtStart: null,
-      theme: 'dark',
-      themeStored: 'dark',
-      themeText: 'dark',
-      motion: 'off',
-      motionStored: 'off',
-      motionText: 'motion: off',
-    });
-  });
-
   test('the flow details: the long summaries of all events wrap in the panel, and the text of a line ends above the next', async () => {
     const flow = WORK.find((one) => one.state === 'doing' && one.events.length > 0);
     const first = flow?.events[0];
@@ -491,8 +420,8 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
   });
 
   for (const dark of [false, true]) {
-    test(`the work tabs, ${dark ? 'dark' : 'light'}: a mouse reaches each one, and the splitter above them still takes a drag beside them`, async () => {
-      const result = await run<{ hit: string[]; splitter: boolean }>({
+    test(`the work tabs, ${dark ? 'dark' : 'light'}: a mouse reaches each one`, async () => {
+      const result = await run<{ hit: string[] }>({
         width: 1512,
         dark,
         body: `
@@ -502,15 +431,11 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
             return [box.top + 1, box.top + box.height / 2, box.bottom - 1]
               .every((y) => tab.contains(document.elementFromPoint(box.left + box.width / 2, y))) ? tab.id : 'covered';
           });
-          const bar = document.querySelector('#work').previousElementSibling;
-          const box = bar.getBoundingClientRect();
-          const splitter = document.elementFromPoint(box.right - 20, box.top + box.height / 2) === bar;
-          return JSON.stringify({ hit, splitter });
+          return JSON.stringify({ hit });
         `,
       });
 
       expect(result.hit).toEqual(['tab-running', 'tab-paused', 'tab-todo', 'tab-done']);
-      expect(result.splitter).toBe(true);
     });
   }
 

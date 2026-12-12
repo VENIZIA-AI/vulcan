@@ -275,7 +275,7 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-The `venizia` pack holds the six rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules). Five of them were base rules and keep the IDs they had there; `V-C-21` was never a base rule. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
+The `venizia` pack holds the seven rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five of them were base rules and keep the IDs they had there; `V-C-21` and `V-P-14` were never base rules. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
 
 - `V-B-05` - One script set for every app, backend and frontend.
   - Enforced by: SOFT
@@ -327,6 +327,11 @@ The `venizia` pack holds the six rules that bind the Venizia stack (Bun, `devz`,
     - One that makes several types has a method for each, `XFactory.<type>()`, never `build({ type })`.
   - A constants class holds `static readonly` values only and is named for the group: `HTTP`, `RequestTypes`, `CoreBindings`.
     - The constants of one protocol live in one namespace (`HTTP.*`), and the classes that work with it share one prefix (`Http*`).
+- `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
+  - Enforced by: SOFT - the rules block of AGENTS.md
+  - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
+  - Before you write a new helper, hook, class or constant, look it up with atlas (`symbol`, `search`) in ignis, ardor and vulcan.
+  - The pull request names what it reused.
 
 ## Identifiers are never reused
 

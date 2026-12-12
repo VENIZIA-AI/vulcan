@@ -24,7 +24,6 @@ interface IRail {
   stored: string[];
   unfolded: { expanded: string | null; width: number };
   byKey: { folded: boolean; back: boolean };
-  reset: { expanded: string | null; stored: string[] };
   errors: string[];
 }
 
@@ -74,11 +73,6 @@ const run = async (opts: { width: number; dark: boolean; vietnamese: boolean }):
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
       ${BoardTestPage.SETTLE}
       out.byKey = { folded: byKey, back: fold().getAttribute('aria-expanded') === 'true' };
-      fold().click();
-      ${BoardTestPage.SETTLE}
-      document.getElementById('bReset').click();
-      ${BoardTestPage.SETTLE}
-      out.reset = { expanded: fold().getAttribute('aria-expanded'), stored: stored() };
       out.errors = window.__errs;
       return JSON.stringify(out);
     })()`,
@@ -94,7 +88,7 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
     [1280, false, true],
     [1280, true, true],
   ] as const) {
-    test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: a button, a key and the reset fold and unfold it, and a mark still picks an agent`, async () => {
+    test(`${width}, ${dark ? 'dark' : 'light'}, ${vietnamese ? 'vi' : 'en'}: a button and a key fold and unfold it, and a mark still picks an agent`, async () => {
       const result = await run({ width, dark, vietnamese });
 
       expect(result.errors).toEqual([]);
@@ -116,8 +110,6 @@ describe.skipIf(!hasBrowser)('the agents pane folds to a rail', () => {
       expect(result.stored).toEqual(['on']);
       expect(result.unfolded).toEqual(result.start);
       expect(result.byKey).toEqual({ folded: true, back: true });
-      expect(result.reset.expanded).toBe('true');
-      expect(result.reset.stored).toEqual([]);
     }, 30_000);
   }
 

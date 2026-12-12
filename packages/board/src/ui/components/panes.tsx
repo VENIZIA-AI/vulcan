@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ListBase, useListContext } from 'ra-core';
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
 import type { IFlowEvent } from '@venizia/vulcan/board/shared';
@@ -42,7 +42,6 @@ const KIND: Record<string, { cls: string; mark: string; word: string }> = {
 const Needs = (props: {
   total: number;
   filtered: boolean;
-  style?: CSSProperties;
   onOpen: (id: string) => void;
   onCopy: (text: string) => void;
 }) => {
@@ -52,12 +51,7 @@ const Needs = (props: {
   const reds = needs.filter((need) => need.risk === 'red').length;
 
   return (
-    <section
-      className={`strip fr${props.style === undefined ? '' : ' sized'}`}
-      id="strip"
-      style={props.style}
-      aria-labelledby="stripTitle"
-    >
+    <section className="strip fr" id="strip" aria-labelledby="stripTitle">
       <h2 className="ft" id="stripTitle">
         {t('nd.title')} <b>{`${needs.length}${count}`}</b>
         {reds === 0 ? null : <b className="bad">{` · ${reds} ${t('nd.red')}`}</b>}
@@ -132,7 +126,6 @@ export const NeedsStrip = (props: {
   agent: string | null;
   search: string;
   total: number;
-  style?: CSSProperties;
   onOpen: (id: string) => void;
   onCopy: (text: string) => void;
 }) => (
@@ -140,19 +133,18 @@ export const NeedsStrip = (props: {
     <Needs
       total={props.total}
       filtered={props.agent !== null || props.search !== ''}
-      style={props.style}
       onOpen={props.onOpen}
       onCopy={props.onCopy}
     />
   </Listed>
 );
 
-const Lines = (props: { style?: CSSProperties; onOpen: (id: string) => void }) => {
+const Lines = (props: { onOpen: (id: string) => void }) => {
   const { t } = useUi();
   const events: IFlowEvent[] = useListContext<IFlowEvent>().data ?? [];
 
   return (
-    <section className="tick fr" id="tick" style={props.style} aria-labelledby="tickTitle">
+    <section className="tick fr" id="tick" aria-labelledby="tickTitle">
       <h2 className="ft" id="tickTitle">
         {t('tl.title')}
       </h2>
@@ -196,10 +188,9 @@ const Lines = (props: { style?: CSSProperties; onOpen: (id: string) => void }) =
 export const Ticker = (props: {
   agent: string | null;
   search: string;
-  style?: CSSProperties;
   onOpen: (id: string) => void;
 }) => (
   <Listed resource={BoardResources.LINES} agent={props.agent} search={props.search}>
-    <Lines style={props.style} onOpen={props.onOpen} />
+    <Lines onOpen={props.onOpen} />
   </Listed>
 );

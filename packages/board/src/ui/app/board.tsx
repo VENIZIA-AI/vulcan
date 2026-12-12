@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { IStorageCodec } from '@venizia/ardor';
 import {
   StorageCodecs,
   useCopyToClipboard,
@@ -24,25 +23,11 @@ import { Keys } from '../components/keys.tsx';
 import { NeedsStrip, Ticker } from '../components/panes.tsx';
 import { WorkPane } from '../components/work.tsx';
 import { useAttention } from './attention.ts';
-import { useLive, useNow, useSplit } from './hooks.ts';
+import { useLive, useNow } from './hooks.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
-const THEME_CODEC = StorageCodecs.text({ allowed: ['system', 'light', 'dark'] });
-const RAIL_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
-const MOTION_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
+const SWITCH_CODEC = StorageCodecs.text({ allowed: ['on', 'off'] });
 const TAB_CODEC = StorageCodecs.text({ allowed: BoardTabs.values() });
-/** The viewer's order of the agents: the names of a stored list, anything else in it dropped. */
-const ORDER_CODEC: IStorageCodec<string[]> = {
-  encode: (value) => JSON.stringify(value),
-  decode: (text) => {
-    const value: unknown = JSON.parse(text);
-
-    return Array.isArray(value)
-      ? value.filter((one): one is string => typeof one === 'string')
-      : [];
-  },
-};
-const NO_ORDER: string[] = [];
 const TYPING = 'input,textarea,select,[contenteditable="true"]';
 
 /** The whole board: the header, the agents, what waits on the owner, the work, the latest lines and the open flow. */
@@ -52,20 +37,10 @@ export const Board = () => {
   const refresh = useRefresh();
   const [locale, setLocale] = useLocaleState();
   const prefix = `board:${data.key}:`;
-  const theme = useStoredState({
-    key: `${prefix}theme`,
-    defaultValue: 'system',
-    codec: THEME_CODEC,
-  });
-  const motion = useStoredState({
-    key: `${prefix}motion`,
-    defaultValue: 'on',
-    codec: MOTION_CODEC,
-  });
   const rail = useStoredState({
     key: `${prefix}rail`,
     defaultValue: 'off',
-    codec: RAIL_CODEC,
+    codec: SWITCH_CODEC,
   });
   const tab = useStoredState<TBoardTab>({
     key: `${prefix}tab`,
@@ -75,18 +50,11 @@ export const Board = () => {
   const notify = useStoredState({
     key: `${prefix}notify`,
     defaultValue: 'off',
-    codec: MOTION_CODEC,
+    codec: SWITCH_CODEC,
   });
-  const order = useStoredState({
-    key: `${prefix}order`,
-    defaultValue: NO_ORDER,
-    codec: ORDER_CODEC,
-  });
-  const systemDark = useMediaQuery({ query: '(prefers-color-scheme: dark)' });
   const narrow = useMediaQuery({ query: '(max-width: 700px)' });
   // A phone has its own layout, the agents as a strip above the work, so the rail is for wider screens.
   const folded = rail.value === 'on' && !narrow;
-  const dark = theme.value === 'dark' || (theme.value === 'system' && systemDark);
   const [agent, setAgent] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -101,18 +69,6 @@ export const Board = () => {
 
   useHtmlLang();
   useEffect(() => BoardSnapshot.subscribe(refresh), [refresh]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-
-    root.dataset['motion'] = motion.value;
-
-    if (theme.value === 'system') {
-      root.removeAttribute('data-board-theme');
-    } else {
-      root.dataset['boardTheme'] = theme.value;
-    }
-  }, [motion.value, theme.value]);
 
   // A tab nobody sees keeps its faces still: no animation runs all day behind another tab.
   useEffect(() => {
@@ -191,41 +147,6 @@ export const Board = () => {
     now,
   }).length;
   const summary = `${rows.length} ${t('sm.agents')} · ${running} ${t('sm.running')} · ${allNeeds.length} ${t('sm.needs')} · ${work} ${t('sm.items')}`;
-  const side = useSplit({
-    storageKey: `${prefix}side`,
-    label: t('ly.side'),
-    vertical: true,
-    min: 180,
-    max: 480,
-    pane: 'dock',
-  });
-  const strip = useSplit({
-    storageKey: `${prefix}strip`,
-    label: t('ly.strip'),
-    vertical: false,
-    min: 56,
-    max: 340,
-    pane: 'strip',
-  });
-  const tick = useSplit({
-    storageKey: `${prefix}tick`,
-    label: t('ly.tick'),
-    vertical: false,
-    min: 56,
-    max: 320,
-    inverted: true,
-    pane: 'tick',
-  });
-  const panel = useSplit({
-    storageKey: `${prefix}panel`,
-    label: t('ly.panel'),
-    vertical: true,
-    min: 340,
-    max: 900,
-    inverted: true,
-    pane: 'detail',
-  });
-
   const say = (text: string): void => setSaid(text);
 
   const onCopy = (text: string): void => {
@@ -255,22 +176,6 @@ export const Board = () => {
 
     opener.current = null;
   };
-
-  // The two widths are custom properties of the page, which the grid of the board reads.
-  useEffect(() => {
-    const root = document.documentElement;
-
-    for (const [name, size] of [
-      ['--sbw', side.size],
-      ['--dw', panel.size],
-    ] as const) {
-      if (size === null) {
-        root.style.removeProperty(name);
-      } else {
-        root.style.setProperty(name, `${size}px`);
-      }
-    }
-  }, [side.size, panel.size]);
 
   useEffect(() => {
     if (said === '') {
@@ -392,25 +297,12 @@ export const Board = () => {
           searchRef={searchRef}
           notify={notify.value === 'on'}
           onNotify={typeof Notification === 'undefined' ? undefined : onNotify}
-          motion={motion.value === 'on'}
-          onMotion={() => motion.setValue(motion.value === 'on' ? 'off' : 'on')}
-          dark={dark}
-          onTheme={() => theme.setValue(dark ? 'light' : 'dark')}
           language={locale}
           onLanguage={() =>
             setLocale(locale === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN)
           }
           onKeys={() => setKeysOpen(!keysOpen)}
           keysOpen={keysOpen}
-          onReset={() => {
-            for (const split of [side, strip, tick, panel]) {
-              split.reset();
-            }
-
-            rail.remove();
-            order.remove();
-            say(t('ly.resetDone'));
-          }}
         />
         <AgentSide
           rows={rows}
@@ -418,28 +310,22 @@ export const Board = () => {
           flows={data.flows}
           shapes={data.shapes}
           picked={agent}
-          order={order.value}
-          onOrder={order.setValue}
           rail={folded}
           onRail={() => rail.setValue(folded ? 'off' : 'on')}
           onPick={(name) => {
             setAgent(name);
             say(name === null ? t('ag.everyone') : `${t('ag.only')} ${name}`);
           }}
-          say={say}
         />
-        <div className="sep v" {...side.props} />
         <div className={`right${shown === undefined ? '' : ' pane'}`}>
           <div className="mainc">
             <NeedsStrip
               agent={agent}
               search={search}
               total={allNeeds.length}
-              style={strip.size === null ? undefined : { height: strip.size }}
               onOpen={openFlow}
               onCopy={onCopy}
             />
-            <div className="sep h" {...strip.props} />
             <WorkPane
               tab={tab.value}
               onTab={tab.setValue}
@@ -458,15 +344,8 @@ export const Board = () => {
               selected={open}
               onOpen={openFlow}
             />
-            <div className="sep h" {...tick.props} />
-            <Ticker
-              agent={agent}
-              search={search}
-              style={tick.size === null ? undefined : { height: tick.size }}
-              onOpen={openFlow}
-            />
+            <Ticker agent={agent} search={search} onOpen={openFlow} />
           </div>
-          <div className="sep v" hidden={shown === undefined} {...panel.props} />
           <DetailPanel
             view={shown}
             data={data}

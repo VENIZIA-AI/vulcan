@@ -68,7 +68,7 @@ export class BoardPage {
 
   /**
    * The `style` with the tokens as the shell names them: light on `:root`, the system dark setting unless the page
-   * was set to light, then each explicit setting (the embedding wiki's `data-theme` and the board's own). The default
+   * was set to light, then the embedding wiki's `data-theme`. The default
    * preset when no tokens are given.
    */
   static tokensStyle(opts: { tokens?: IThemeTokens }): string {
@@ -81,10 +81,8 @@ export class BoardPage {
     return [
       '<style id="board-tokens">',
       `:root{${light}}`,
-      `@media (prefers-color-scheme: dark){:root:not([data-theme='light']):not([data-board-theme='light']){${dark}}}`,
+      `@media (prefers-color-scheme: dark){:root:not([data-theme='light']){${dark}}}`,
       `:root[data-theme='dark']{${dark}}`,
-      `:root[data-board-theme='dark']{${dark}}`,
-      `:root[data-board-theme='light']{${light}}`,
       '</style>',
     ].join('\n');
   }

@@ -16,15 +16,10 @@ export const Header = (props: {
   /** Whether a notification says what is new; `onNotify` is missing where the browser has none. */
   notify: boolean;
   onNotify?: () => void;
-  motion: boolean;
-  onMotion: () => void;
-  dark: boolean;
-  onTheme: () => void;
   language: string;
   onLanguage: () => void;
   onKeys: () => void;
   keysOpen: boolean;
-  onReset: () => void;
 }) => {
   const { t } = useUi();
   const other = props.language === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN;
@@ -66,18 +61,6 @@ export const Header = (props: {
           {`${t('hd.notify')}: ${t(props.notify ? 'hd.on' : 'hd.off')}`}
         </button>
       )}
-      <button type="button" className="tb" id="bMotion" onClick={props.onMotion}>
-        {`${t('hd.motion')}: ${t(props.motion ? 'hd.on' : 'hd.off')}`}
-      </button>
-      <button
-        type="button"
-        className="tb"
-        id="bTheme"
-        aria-label={`${t('hd.theme')}: ${t(props.dark ? 'hd.dark' : 'hd.light')}`}
-        onClick={props.onTheme}
-      >
-        {t(props.dark ? 'hd.dark' : 'hd.light')}
-      </button>
       <button
         type="button"
         className="tb"
@@ -86,9 +69,6 @@ export const Header = (props: {
         onClick={props.onLanguage}
       >
         <span lang={other}>{other}</span>
-      </button>
-      <button type="button" className="tb" id="bReset" onClick={props.onReset}>
-        {t('hd.reset')}
       </button>
       <button
         type="button"
