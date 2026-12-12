@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import { AtlasCommands, AtlasConstants } from '../common';
-import { InteractiveRun, ModeArguments, ModeUsageError, SourceArguments } from './index';
+import { ModeArguments, ModeUsageError, SourceArguments } from './index';
 import { AtlasStatus } from './status';
 import { ReleasesCommand } from '../releases/command';
 import {
@@ -35,7 +35,8 @@ const HELP_FLAGS = new Set(['--help', '-h']);
 const readSubcommand = (opts: { argv: string[] }): string => {
   const [first] = opts.argv;
 
-  if (InteractiveRun.isBare({ argv: opts.argv, isTty: process.stdin.isTTY === true })) {
+  // A bare `vulcan-atlas` at a terminal is a help request: a client's stdin is a pipe and gets MCP.
+  if (opts.argv.length === 0 && process.stdin.isTTY === true) {
     return AtlasCommands.HELP;
   }
 

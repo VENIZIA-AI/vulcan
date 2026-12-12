@@ -1,3 +1,4 @@
+import { TextValue } from '@/common/text';
 import { RpcError, RpcErrorCodes } from '@/protocol/common';
 
 /** One package as the generated tables record it: its directory, its npm name, its other names. */
@@ -10,6 +11,15 @@ export interface IPackageMapEntry {
 const unscopedOf = (opts: { name: string }): string => opts.name.replace(/^@[^/]+\//, '');
 
 export class PackageMap {
+  /** The sorted, distinct directories the values name; a value that names none is left out. */
+  static directoriesOf(opts: { values: string[]; packages: IPackageMapEntry[] }): string[] {
+    const resolved = opts.values
+      .map((value) => PackageMap.directoryOf({ value, packages: opts.packages }))
+      .filter((name): name is string => name !== undefined);
+
+    return [...new Set(resolved)].sort((left, right) => TextValue.compare({ left, right }));
+  }
+
   /**
    * The directory a value names, or `undefined`: by npm name, by that name without its scope, or by
    * directory first, then by alias. Backticks and surrounding space are ignored; the match is exact,

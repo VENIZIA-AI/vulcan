@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import type { IAtlasPackage, IAtlasProject } from '@/common/project-config';
 import { CodemodRunner } from '@/common/codemod-runner';
@@ -64,7 +64,7 @@ export class ChangelogCheck {
       let data: Record<string, unknown>;
 
       try {
-        data = Resolve.splitFrontmatter(text).data;
+        data = CorpusFrontmatter.parse({ text, path: file }).data;
       } catch (error) {
         problems.push({ file, message: `invalid frontmatter: ${TextValue.messageOf({ error })}` });
 

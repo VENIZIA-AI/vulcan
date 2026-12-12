@@ -9,7 +9,7 @@ import { TextValue } from '@/common/text';
 import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '@/migrations/schema';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import type { TMigrationItem } from '@/migrations/schema';
-import { Resolve } from './resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 
 /** The names of the sections of a version's `log.md`. */
 export class VersionSectionNames {
@@ -254,7 +254,7 @@ export class VersionFolders {
     let body: string;
 
     try {
-      ({ data, body } = Resolve.splitFrontmatter(opts.text));
+      ({ data, body } = CorpusFrontmatter.parse({ text: opts.text, path: 'log.md' }));
     } catch (error) {
       folder.unreadable.push('frontmatter');
       fail({ file: 'log.md', message: `invalid frontmatter: ${TextValue.messageOf({ error })}` });
