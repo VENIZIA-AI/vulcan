@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import type { IAtlasProject } from '@/common/project-config';
@@ -206,7 +206,7 @@ export class ChangelogHistory {
   /** Whether a `log.md` carries a `released:` date; one that cannot be read is not released (the default check reports it). */
   private static isReleased(opts: { log: string }): boolean {
     try {
-      const released = Resolve.splitFrontmatter(opts.log).data.released;
+      const released = CorpusFrontmatter.parse({ text: opts.log, path: 'log.md' }).data.released;
 
       return typeof released === 'string' && released !== '';
     } catch (error) {

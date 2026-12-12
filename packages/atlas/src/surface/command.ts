@@ -1,4 +1,3 @@
-import { RegenerateHint } from '@/common/regenerate-hint';
 import { writeFileSync } from 'node:fs';
 import { PublicSurface, SurfaceVerdicts } from './generator';
 
@@ -25,7 +24,7 @@ export class SurfaceCommand {
         if (verdict === SurfaceVerdicts.MISSING) {
           console.error(
             'not set up .agents/knowledge/reference/public-surface.md - no public surface is committed yet; ' +
-              `${RegenerateHint.of({ command: 'surface' })} once to adopt it, then commit the file`,
+              `run \`vulcan atlas surface gen\` once to adopt it, then commit the file`,
           );
 
           return 1;
@@ -33,7 +32,7 @@ export class SurfaceCommand {
 
         console.error(
           'stale .agents/knowledge/reference/public-surface.md - the public surface changed; ' +
-            `${RegenerateHint.of({ command: 'surface' })} only if the change is intended`,
+            `run \`vulcan atlas surface gen\` only if the change is intended`,
         );
 
         return 1;

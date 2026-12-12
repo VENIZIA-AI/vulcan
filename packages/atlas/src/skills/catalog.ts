@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 import { SkillSources } from '@/common/constants';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import type { TSkillSource } from '@/common/types';
@@ -30,9 +30,11 @@ const namesIn = (opts: { directory: string }): string[] => {
 /** The description of `<directory>/<name>/SKILL.md`; empty when the file cannot be read or has none. */
 const descriptionOf = (opts: { directory: string; name: string }): string => {
   try {
-    const { description } = Resolve.splitFrontmatter(
-      readFileSync(join(opts.directory, opts.name, SKILL_FILE), 'utf8'),
-    ).data;
+    const path = join(opts.directory, opts.name, SKILL_FILE);
+    const { description } = CorpusFrontmatter.parse({
+      text: readFileSync(path, 'utf8'),
+      path,
+    }).data;
 
     return typeof description === 'string' ? description : '';
   } catch (error) {
