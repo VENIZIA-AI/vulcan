@@ -52,6 +52,8 @@ describe('what the base and the venizia pack ship', () => {
     expect(base.claude.settings.permissions.allow).toHaveLength(42);
     expect(base.claude.settings.permissions.deny).toHaveLength(14);
     expect(base.digest?.oftenDropped).toEqual([
+      'V-C-11',
+      'V-P-08',
       'V-P-07',
       'V-B-03',
       'V-P-05',
@@ -60,7 +62,6 @@ describe('what the base and the venizia pack ship', () => {
       'V-C-02',
       'V-C-09',
       'V-C-10',
-      'V-P-08',
       'V-B-07',
       'V-B-09',
     ]);

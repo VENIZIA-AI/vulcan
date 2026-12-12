@@ -15,6 +15,8 @@ is read-only: it reports, it does not fix. Nothing is committed.
 
 ## Checklist
 
+Simple first (V-C-11): reject code that reuses nothing that exists, or adds complexity with no measured gain.
+
 ```
 - [ ] 1. Fixed point pinned   - the diff command, and the diff is not empty
 - [ ] 2. Independence and axes chosen by the lane

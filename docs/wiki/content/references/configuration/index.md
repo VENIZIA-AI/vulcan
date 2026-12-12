@@ -708,7 +708,7 @@ The `digest` object configures which rule IDs `vulcan project sync` names, one l
 
 About `oftenDropped`:
 
-- The shipped list it is added to is `['V-P-07', 'V-B-03', 'V-P-05', 'V-P-06', 'V-B-04', 'V-C-02', 'V-C-09', 'V-C-10', 'V-P-08', 'V-B-07', 'V-B-09']`.
+- The shipped list it is added to is `['V-C-11', 'V-P-08', 'V-P-07', 'V-B-03', 'V-P-05', 'V-P-06', 'V-B-04', 'V-C-02', 'V-C-09', 'V-C-10', 'V-B-07', 'V-B-09']`.
 - Yours come after the shipped ones.
 - `remove: { 'digest.oftenDropped': [...] }` takes ids out.
 
