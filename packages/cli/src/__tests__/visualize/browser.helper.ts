@@ -80,7 +80,10 @@ export class BrowserPage {
     );
   }
 
-  /** Starts the browser; false when there is none or it does not answer in time (for example a socket path that is too long). */
+  /**
+   * Starts the browser; false when there is none or it does not answer in time (for example a socket path that is too
+   * long). In CI a browser that is there and does not start throws: a skipped file would leave the run green.
+   */
   static async available(): Promise<boolean> {
     if (BrowserPage.socket !== undefined) {
       return true;
@@ -123,11 +126,17 @@ export class BrowserPage {
     }
 
     await BrowserPage.close();
-    console.warn(
+
+    const reason =
       candidates.length === 0
-        ? `browser tests skipped: no folder is short enough for Chrome's socket (${BrowserSocket.PATH_MAX} characters at most, \`${BrowserSocket.longest()}\` included); set VULCAN_BROWSER_TMPDIR to a short folder`
-        : 'browser tests skipped: Chrome did not answer in time',
-    );
+        ? `no folder is short enough for Chrome's socket (${BrowserSocket.PATH_MAX} characters at most, \`${BrowserSocket.longest()}\` included); set VULCAN_BROWSER_TMPDIR to a short folder`
+        : 'Chrome did not answer in time';
+
+    if (process.env['CI'] !== undefined) {
+      throw new Error(`browser tests cannot run: ${reason}`);
+    }
+
+    console.warn(`browser tests skipped: ${reason}`);
 
     return false;
   }
@@ -157,7 +166,8 @@ export class BrowserPage {
 
     const portFile = join(folder, 'profile', 'DevToolsActivePort');
 
-    for (let attempt = 0; attempt < 30; attempt += 1) {
+    // 30 s: a cold start on a loaded runner takes longer than a few seconds, and the loop ends as soon as Chrome answers.
+    for (let attempt = 0; attempt < 200; attempt += 1) {
       if (existsSync(portFile)) {
         const port = readFileSync(portFile, 'utf8').split('\n')[0];
 
