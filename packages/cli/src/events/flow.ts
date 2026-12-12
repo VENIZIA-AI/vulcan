@@ -87,15 +87,18 @@ export class EventFlow {
 
   private static firstLineOf(opts: { message: string }): string | undefined {
     const first = opts.message.trimStart().split(/\r\n|\r|\n/, 1)[0] ?? '';
-    const clean = EventText.oneLine({ text: first, max: EventConstants.SUMMARY_MAX + 1 });
+    const letters = Array.from(
+      EventText.oneLine({ text: first, max: EventConstants.SUMMARY_MAX + 1 }),
+    );
 
-    if (clean === '') {
-      return undefined;
+    if (letters.length <= EventConstants.SUMMARY_MAX) {
+      return letters.length === 0 ? undefined : letters.join('');
     }
 
-    return clean.length > EventConstants.SUMMARY_MAX
-      ? `${clean.slice(0, EventConstants.SUMMARY_MAX - 1)}${EventConstants.ELLIPSIS}`
-      : clean;
+    return `${letters
+      .slice(0, EventConstants.SUMMARY_MAX - 1)
+      .join('')
+      .trimEnd()}${EventConstants.ELLIPSIS}`;
   }
 
   /**

@@ -54,7 +54,7 @@ export class EventActor {
 
     const file = join(EventActor.registryOf({ env: opts.env }), `${pid}.json`);
 
-    return EventActor.candidateIn({ file })?.[0]?.name;
+    return EventActor.candidateIn({ file })?.name;
   }
 
   static clean(opts: { text: string }): string {
@@ -79,10 +79,14 @@ export class EventActor {
       return undefined;
     }
 
-    const matches = files.flatMap(
-      (file) =>
-        EventActor.candidateIn({ file: join(directory, file), sessionId: opts.sessionId }) ?? [],
-    );
+    const matches = files.flatMap((file) => {
+      const found = EventActor.candidateIn({
+        file: join(directory, file),
+        sessionId: opts.sessionId,
+      });
+
+      return found === undefined ? [] : [found];
+    });
     // Several files can hold one session id (a resumed session leaves its old file): a live process wins, then the newest.
     const live = matches.filter((match) => match.alive);
     const best = [...(live.length > 0 ? live : matches)].sort(
@@ -102,7 +106,7 @@ export class EventActor {
   private static candidateIn(opts: {
     file: string;
     sessionId?: string;
-  }): { name: string; alive: boolean; updatedAt: number }[] | undefined {
+  }): { name: string; alive: boolean; updatedAt: number } | undefined {
     return Fallback.of({
       read: () => {
         const entry: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
@@ -125,16 +129,14 @@ export class EventActor {
           return undefined;
         }
 
-        return [
-          {
-            name,
-            alive: typeof entry.pid === 'number' && EventActor.isAlive({ pid: entry.pid }),
-            updatedAt:
-              typeof entry.updatedAt === 'number'
-                ? entry.updatedAt
-                : Number(statSync(opts.file).mtimeMs),
-          },
-        ];
+        return {
+          name,
+          alive: typeof entry.pid === 'number' && EventActor.isAlive({ pid: entry.pid }),
+          updatedAt:
+            typeof entry.updatedAt === 'number'
+              ? entry.updatedAt
+              : Number(statSync(opts.file).mtimeMs),
+        };
       },
       orElse: undefined,
     });
