@@ -289,8 +289,6 @@ interface ISweep {
   steps: string[];
 }
 
-const DATA_TAG = '<script type="application/json"';
-
 /**
  * Runs in the page: switches to the language, then goes through the list, each tab, the panel of a flow with all its
  * events and its API fields, a need of the strip and a line of the ticker. After each step it reads every text and
@@ -369,10 +367,7 @@ describe.skipIf(!hasBrowser)(
   'the rendered page shows no raw key, in either language and theme',
   () => {
     /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
-    const html = BoardTestPage.html({ data: busyData() }).replace(
-      DATA_TAG,
-      `<script>localStorage.clear()</script>${DATA_TAG}`,
-    );
+    const html = BoardTestPage.fresh({ data: busyData() });
 
     for (const lang of ['en', 'vi']) {
       for (const dark of [false, true]) {

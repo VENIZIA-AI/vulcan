@@ -212,10 +212,7 @@ describe.skipIf(!hasBrowser)("today's detail shows the lists", () => {
       });
 
       // The browser keeps what earlier pages stored (the tab too): it is cleared before the page starts.
-      const html = BoardTestPage.html({ data }).replace(
-        '<script type="application/json"',
-        '<script>localStorage.clear()</script><script type="application/json"',
-      );
+      const html = BoardTestPage.fresh({ data });
       const raw = await BrowserPage.measure<string>({
         html,
         width: 1440,

@@ -30,11 +30,7 @@ const MEASURE_DOCK = `(async () => {
 })()`;
 
 /** The page with `data`; the browser keeps what earlier pages stored (an agent order too), so it is cleared before the page starts. */
-const pageOf = (opts: { data: IBoardData }): string =>
-  BoardTestPage.html(opts).replace(
-    '<script type="application/json"',
-    '<script>localStorage.clear()</script><script type="application/json"',
-  );
+const pageOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
 
 const dataWith = (opts: Partial<IBoardData>): IBoardData => ({
   ...sampleData({ base: Date.now() - 100 * 60_000 }),

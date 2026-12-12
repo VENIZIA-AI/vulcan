@@ -29,11 +29,7 @@ const hasBrowser = await BrowserPage.available();
 afterAll(() => BrowserPage.close());
 
 /** The page, its storage emptied before the application reads it. */
-const htmlOf = (opts: { data: IBoardData }): string =>
-  BoardTestPage.html(opts).replace(
-    '<script type="application/json"',
-    '<script>localStorage.clear()</script><script type="application/json"',
-  );
+const htmlOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
 
 /** Runs in the page: counts the rows of every tab, opens the first flow, then reads whether anything sticks out. */
 const MEASURE = `(async () => {

@@ -143,8 +143,6 @@ interface IResult {
   vi: { lang: string; heading: string; labels: string[] };
 }
 
-const DATA_TAG = '<script type="application/json"';
-
 /**
  * Reads the rows of every tab and the needs strip, opens F-1 and reads its panel with the line list closed and open,
  * then the all-events block in Vietnamese. The language switch draws the page anew, so F-1 is opened again after it.
@@ -214,10 +212,7 @@ describe.skipIf(!hasBrowser)(
   'the board page: the title of a flow and the agent plumbing, in a real browser',
   () => {
     /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
-    const html = BoardTestPage.html({ data: data() }).replace(
-      DATA_TAG,
-      `<script>localStorage.clear()</script>${DATA_TAG}`,
-    );
+    const html = BoardTestPage.fresh({ data: data() });
 
     const run = async (opts: { dark: boolean }): Promise<IResult> => {
       const raw = await BrowserPage.measure<string>({
