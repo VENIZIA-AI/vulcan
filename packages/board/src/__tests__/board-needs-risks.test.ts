@@ -28,7 +28,7 @@ const riskyData = () => {
     ids: { red: withPr.id, blocked: blocked.id, stale: stale.id },
     data: {
       ...data,
-      flows: data.flows.map((flow) => {
+      flows: data.flows.map((flow): (typeof data.flows)[number] => {
         if (flow.id === withPr.id) {
           const last = flow.events.at(-1)?.ts ?? pr.ts;
 
