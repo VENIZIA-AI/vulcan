@@ -51,11 +51,7 @@ const Needs = (props: {
   const reds = needs.filter((need) => need.risk === 'red').length;
 
   return (
-    <section
-      className="strip fr"
-      id="strip"
-      aria-labelledby="stripTitle"
-    >
+    <section className="strip fr" id="strip" aria-labelledby="stripTitle">
       <h2 className="ft" id="stripTitle">
         {t('nd.title')} <b>{`${needs.length}${count}`}</b>
         {reds === 0 ? null : <b className="bad">{` · ${reds} ${t('nd.red')}`}</b>}

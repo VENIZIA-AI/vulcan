@@ -344,11 +344,7 @@ export const Board = () => {
               selected={open}
               onOpen={openFlow}
             />
-            <Ticker
-              agent={agent}
-              search={search}
-              onOpen={openFlow}
-            />
+            <Ticker agent={agent} search={search} onOpen={openFlow} />
           </div>
           <DetailPanel
             view={shown}

@@ -75,10 +75,7 @@ const AgentRow = (props: {
   }
 
   return (
-    <div
-      className={`arow${props.picked ? ' on' : ''}`}
-      data-agent={row.n}
-    >
+    <div className={`arow${props.picked ? ' on' : ''}`} data-agent={row.n}>
       <button
         type="button"
         className={`pick${unanswered ? ' has-un' : ''}`}
@@ -150,6 +147,7 @@ export const AgentSide = (props: {
   onRail: () => void;
 }) => {
   const { t } = useUi();
+
   return (
     <aside className={`side${props.rail ? ' rail' : ''}`} id="dock" aria-label={t('ag.title')}>
       <div className="dockhead">
