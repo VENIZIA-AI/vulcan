@@ -16,8 +16,5 @@ export const PRUNE_DIRS = new Set([
   '__tests__',
 ]);
 
-/** Reserved OKF filenames that carry no `type:` frontmatter and are never counted as concepts. */
-export const RESERVED_FILES = new Set(['index.md', 'log.md']);
-
 /** What a stale check tells the person: the tool command works in any project, a make target may not exist. */
 export const REGENERATE_HINT = 'run `vulcan okf gen`';

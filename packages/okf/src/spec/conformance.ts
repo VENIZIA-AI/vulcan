@@ -1,14 +1,11 @@
 import { RecordValue } from '../common/record.ts';
-import {
-  ConceptStatuses,
-  IssueSeverities,
-  OkfVersions,
-  ReservedFiles,
-  SpecConstants,
-} from './common/index.ts';
+import { ConceptStatuses, IssueSeverities, OkfVersions, ReservedFiles } from './common/index.ts';
 import type { IBundleFile, IConformanceIssue, TIssueSeverity } from './common/index.ts';
 import { OkfFrontmatter } from './frontmatter.ts';
 import type { TYamlMapping } from './frontmatter.ts';
+
+/** The one key the root index may carry in its front matter. */
+const VERSION_KEY = 'okf_version';
 
 const ISO_DATE = /^(\d{4}-\d{2}-\d{2})\b/;
 const ISO_DATETIME_WITH_OFFSET =
@@ -203,7 +200,7 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
     return [];
   }
 
-  if (path !== SpecConstants.ROOT_INDEX) {
+  if (path !== ReservedFiles.INDEX) {
     return [
       createIssue({
         file: path,
@@ -228,7 +225,7 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
   }
 
   const issues: IConformanceIssue[] = [];
-  const extraKeys = Object.keys(parsed.data).filter((key) => key !== SpecConstants.VERSION_KEY);
+  const extraKeys = Object.keys(parsed.data).filter((key) => key !== VERSION_KEY);
 
   if (extraKeys.length > 0) {
     issues.push(
@@ -236,12 +233,12 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
         file: path,
         rule: '§8',
         severity: IssueSeverities.ERROR,
-        message: `the root index may carry only ${SpecConstants.VERSION_KEY} - remove: ${extraKeys.join(', ')}`,
+        message: `the root index may carry only ${VERSION_KEY} - remove: ${extraKeys.join(', ')}`,
       }),
     );
   }
 
-  const version = parsed.data[SpecConstants.VERSION_KEY];
+  const version = parsed.data[VERSION_KEY];
 
   if (version !== undefined && String(version) !== OkfVersions.LATEST) {
     issues.push(
@@ -249,7 +246,7 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
         file: path,
         rule: '§12',
         severity: IssueSeverities.WARNING,
-        message: `declares ${SpecConstants.VERSION_KEY} ${String(version)}; the latest is ${OkfVersions.LATEST} (read best-effort)`,
+        message: `declares ${VERSION_KEY} ${String(version)}; the latest is ${OkfVersions.LATEST} (read best-effort)`,
       }),
     );
   }

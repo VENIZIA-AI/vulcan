@@ -76,8 +76,4 @@ export class SourceScanner {
       .filter((entry) => !project.denylist.has(entry.dir))
       .sort((left, right) => (left.dir < right.dir ? -1 : left.dir > right.dir ? 1 : 0));
   }
-
-  static packageDirs(): string[] {
-    return SourceScanner.listPackages().map((entry) => entry.dir);
-  }
 }

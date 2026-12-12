@@ -1,17 +1,15 @@
 /**
  * lib.ts - shared loader/parser for the OKF knowledge bundle.
  * Used by the generator, the checks and the coverage report.
- *
- * Repo-specific paths and denylists live in ../common/config.ts.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { posix, relative } from 'node:path';
 import { VulcanError } from '../common/error.ts';
-import { StderrLogger } from '../common/stderr-logger.ts';
 
-import { PRUNE_DIRS, RESERVED_FILES } from '../common/config.ts';
 import { OkfProject } from '../project/index.ts';
+import { ReservedFiles } from '../spec/common/index.ts';
 import { OkfFrontmatter } from '../spec/frontmatter.ts';
+import { SourceScanner } from '../source/index.ts';
 import { TextValue } from '../common/text.ts';
 
 export type TConcept = {
@@ -29,31 +27,6 @@ export type TConcept = {
 };
 
 // ---
-
-const walkMarkdown = (opts: { dir: string }): string[] => {
-  const { dir } = opts;
-
-  const out: string[] = [];
-
-  for (const name of readdirSync(dir)) {
-    if (PRUNE_DIRS.has(name)) {
-      continue;
-    }
-
-    const full = join(dir, name);
-
-    if (statSync(full).isDirectory()) {
-      out.push(...walkMarkdown({ dir: full }));
-      continue;
-    }
-
-    if (full.endsWith('.md')) {
-      out.push(full);
-    }
-  }
-
-  return out;
-};
 
 const MARKDOWN_LINK = /\]\(([^)\s]+)\)/g;
 
@@ -99,10 +72,6 @@ export class MarkdownText {
   }
 }
 
-const asString = (opts: { value: unknown; fallback: string }): string => {
-  return typeof opts.value === 'string' ? opts.value : opts.fallback;
-};
-
 const asTags = (opts: { value: unknown }): string[] => {
   const { value } = opts;
 
@@ -146,42 +115,29 @@ export class ConceptLoader {
   static load(): TConcept[] {
     const { bundle } = OkfProject.read();
 
-    return walkMarkdown({ dir: bundle }).map((file) => {
-      const raw = readFileSync(file, 'utf8');
-      const base = file.split('/').pop() ?? '';
-      const reserved = RESERVED_FILES.has(base);
+    return SourceScanner.walkFiles({ dir: bundle })
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => {
+        const raw = readFileSync(file, 'utf8');
+        const base = file.split('/').pop() ?? '';
+        const reserved = ReservedFiles.isValid(base);
 
-      const { data, body } = ConceptLoader.parseFrontmatter({ text: raw, file });
-      const id = '/' + relative(bundle, file).replace(/\.md$/, '');
+        const { data, body } = ConceptLoader.parseFrontmatter({ text: raw, file });
+        const id = '/' + relative(bundle, file).replace(/\.md$/, '');
 
-      return {
-        id,
-        file,
-        type: asString({ value: data.type, fallback: reserved ? '' : 'Unknown' }),
-        title: asString({ value: data.title, fallback: base.replace(/\.md$/, '') }),
-        description: asString({ value: data.description, fallback: '' }),
-        resource: asString({ value: data.resource, fallback: '' }),
-        tags: asTags({ value: data.tags }),
-        body: body.trim(),
-        raw,
-        links: MarkdownText.extractLinks({ text: raw, id }),
-        reserved,
-      };
-    });
-  }
-
-  /**
-   * `ConceptLoader.load()`, printing `okf: <message>` to stderr and exiting 1 on a bad frontmatter instead
-   * of an unhandled exception. `check()` handles the same failure itself (it reports every problem
-   * together rather than stopping at the first); every other command that reads the whole bundle
-   * calls this instead of `ConceptLoader.load()` directly.
-   */
-  static loadOrExit(): TConcept[] {
-    try {
-      return ConceptLoader.load();
-    } catch (error) {
-      StderrLogger.note(`okf: ${TextValue.messageOf({ error })}`);
-      process.exit(1);
-    }
+        return {
+          id,
+          file,
+          type: TextValue.stringOr({ value: data.type, fallback: reserved ? '' : 'Unknown' }),
+          title: TextValue.stringOr({ value: data.title, fallback: base.replace(/\.md$/, '') }),
+          description: TextValue.stringOr({ value: data.description, fallback: '' }),
+          resource: TextValue.stringOr({ value: data.resource, fallback: '' }),
+          tags: asTags({ value: data.tags }),
+          body: body.trim(),
+          raw,
+          links: MarkdownText.extractLinks({ text: raw, id }),
+          reserved,
+        };
+      });
   }
 }

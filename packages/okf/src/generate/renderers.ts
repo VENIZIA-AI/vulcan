@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { VulcanError } from '../common/error.ts';
+import { TextValue } from '../common/text.ts';
 import { defineRenderer } from './define.ts';
 import type { IRenderContext, IRenderer } from './define.ts';
 import { SourceCollector } from '../source/index.ts';
@@ -9,9 +10,7 @@ import { SourceCollector } from '../source/index.ts';
 
 /** A string option, or the built-in's default. */
 const stringOption = (opts: { context: IRenderContext; key: string; fallback: string }): string => {
-  const value = opts.context.options[opts.key];
-
-  return typeof value === 'string' ? value : opts.fallback;
+  return TextValue.stringOr({ value: opts.context.options[opts.key], fallback: opts.fallback });
 };
 
 /**

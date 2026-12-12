@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { VulcanError } from '../common/error.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { OkfProjectConstants } from './common/index.ts';
 import type {
   IOkfPackage,
@@ -15,9 +16,6 @@ type TRecord = Record<string, unknown>;
 const recordOf = (opts: { value: unknown }): TRecord =>
   RecordValue.isRecord(opts) ? opts.value : {};
 
-const stringOf = (opts: { value: unknown; fallback: string }): string =>
-  typeof opts.value === 'string' ? opts.value : opts.fallback;
-
 const arrayOf = (opts: { value: unknown }): unknown[] =>
   Array.isArray(opts.value) ? opts.value : [];
 
@@ -28,7 +26,7 @@ const stringsOf = (opts: { value: unknown }): string[] =>
 const brandOf = (opts: { root: string }): string => {
   const manifest = join(opts.root, 'package.json');
   const parsed = { value: existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : {} };
-  const name = stringOf({
+  const name = TextValue.stringOr({
     value: recordOf(parsed).name,
     fallback: opts.root.split('/').pop() ?? '',
   });
@@ -48,8 +46,11 @@ const packagesOf = (opts: { value: unknown; root: string }): IOkfPackage[] =>
       ? [
           {
             dir,
-            name: stringOf({ value: entry.name, fallback: dir }),
-            path: resolve(opts.root, stringOf({ value: entry.path, fallback: `packages/${dir}` })),
+            name: TextValue.stringOr({ value: entry.name, fallback: dir }),
+            path: resolve(
+              opts.root,
+              TextValue.stringOr({ value: entry.path, fallback: `packages/${dir}` }),
+            ),
             retired: entry.retired === true,
           },
         ]
@@ -161,7 +162,7 @@ export class OkfProject {
     const okf = recordOf({ value: config.okf });
     const bundle = resolve(
       root,
-      stringOf({ value: knowledge.bundle, fallback: OkfProjectConstants.DEFAULT_BUNDLE }),
+      TextValue.stringOr({ value: knowledge.bundle, fallback: OkfProjectConstants.DEFAULT_BUNDLE }),
     );
     const changelogs = knowledge.changelogs;
     const wiki = knowledge.wiki;
@@ -171,7 +172,7 @@ export class OkfProject {
       root,
       bundle,
       ...(typeof changelogs === 'string' ? { changelogs: resolve(root, changelogs) } : {}),
-      tagPattern: stringOf({
+      tagPattern: TextValue.stringOr({
         value: atlas.tagPattern,
         fallback: OkfProjectConstants.DEFAULT_TAG_PATTERN,
       }),
@@ -187,7 +188,7 @@ export class OkfProject {
       regions: regionsOf({ value: okf.regions, bundle }),
       coverage: coverageOf({ value: okf.coverage }),
       denylist: new Set(stringsOf({ value: okf.denylist })),
-      brand: stringOf({ value: okf.brand, fallback: brandOf({ root }) }),
+      brand: TextValue.stringOr({ value: okf.brand, fallback: brandOf({ root }) }),
     };
 
     if (typeof wiki === 'string') {

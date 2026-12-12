@@ -1,4 +1,4 @@
-import type { TConstValue } from '../../common/index.ts';
+import type { TConstValue } from '../../common/types.ts';
 import type { IssueSeverities } from './constants.ts';
 
 /** `error` or `warning`: a value of `IssueSeverities`. */

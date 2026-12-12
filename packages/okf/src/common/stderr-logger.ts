@@ -32,21 +32,15 @@ const LEVEL_RANK: Record<TLogLevel, number> = {
   [LogLevels.EMERG]: 4,
 };
 
-/** The only values `APP_ENV_LOGGER_LEVEL` may set the threshold to - `emerg` is never a configured floor. */
-const CONFIGURABLE_LEVEL_BY_NAME: Record<string, TLogLevel> = {
-  [LogLevels.DEBUG]: LogLevels.DEBUG,
-  [LogLevels.INFO]: LogLevels.INFO,
-  [LogLevels.WARN]: LogLevels.WARN,
-  [LogLevels.ERROR]: LogLevels.ERROR,
-};
-
 const DEFAULT_LEVEL: TLogLevel = LogLevels.INFO;
 
 /** `APP_ENV_LOGGER_LEVEL` if it names a configurable level, else the default - read once per logger instance. */
 const resolveThreshold = (): TLogLevel => {
   const configured = (process.env.APP_ENV_LOGGER_LEVEL ?? '').trim().toLowerCase();
 
-  return CONFIGURABLE_LEVEL_BY_NAME[configured] ?? DEFAULT_LEVEL;
+  return LogLevels.isValid(configured) && configured !== LogLevels.EMERG
+    ? configured
+    : DEFAULT_LEVEL;
 };
 
 /**
