@@ -222,6 +222,27 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
     );
   });
 
+  test('the page marks a hidden tab, which stops the faces, and marks it seen again', async () => {
+    const result = await run<{ seen: string; hidden: string; again: string; errors: string[] }>({
+      body: `
+        const state = () => document.documentElement.dataset.tab;
+        const set = async (hidden) => {
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+          document.dispatchEvent(new Event('visibilitychange'));
+          await settle();
+        };
+        const seen = state();
+        await set(true);
+        const hidden = state();
+        await set(false);
+        return JSON.stringify({ seen, hidden, again: state(), errors: window.__errs });
+      `,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result).toMatchObject({ seen: 'seen', hidden: 'hidden', again: 'seen' });
+  });
+
   test('j and k start from the focused row, k with nothing open starts at the last row, and Esc returns to the row that is open', async () => {
     const result = await run<{
       total: number;

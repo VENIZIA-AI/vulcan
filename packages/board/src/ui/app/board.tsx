@@ -117,6 +117,20 @@ export const Board = () => {
     }
   }, [motion.value, theme.value, font.value]);
 
+  // A tab nobody sees keeps its faces still: no animation runs all day behind another tab.
+  useEffect(() => {
+    const root = document.documentElement;
+
+    const mark = (): void => {
+      root.dataset['tab'] = document.hidden ? 'hidden' : 'seen';
+    };
+
+    mark();
+    document.addEventListener('visibilitychange', mark);
+
+    return () => document.removeEventListener('visibilitychange', mark);
+  }, []);
+
   const views = useMemo(() => BoardView.flowsOf({ data, showAll: false }), [data]);
   const events = useMemo(() => BoardView.eventsOf({ data, showAll: false }), [data]);
   const rows = useMemo(
