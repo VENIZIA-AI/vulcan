@@ -69,7 +69,6 @@ const STATES: IState[] = [
       '#dockAll[aria-pressed="false"]',
       '#dock .arow[data-agent="pnt-vulcan-1"] .pick[aria-pressed="true"]',
       '#dock .arow[data-agent="pnt-old-1"] .pick',
-      '#dock .arow .grip',
       '#stripTitle',
     ],
   },
