@@ -12,8 +12,6 @@ import { VulzLogger } from './vulz-logger.ts';
 import { Fallback } from '../common/fallback.ts';
 import { GitAnswer } from '../common/git-answer.ts';
 
-const COMMIT_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
-
 interface IPostCommitOptions {
   root: string;
   /** The top level of the repository that committed, as the hook read it. */
@@ -51,7 +49,7 @@ export class PostCommitEvent {
       !settings.log ||
       (opts.env[EnvVariables.CLAUDECODE] ?? '') !== '' ||
       own === undefined ||
-      !COMMIT_SHA.test(sha) ||
+      !EventConstants.COMMIT_SHA.test(sha) ||
       realpathSync(own) !== realpathSync(opts.top)
     ) {
       return undefined;
