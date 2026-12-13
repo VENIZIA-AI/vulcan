@@ -102,6 +102,25 @@ describe('runAnchorsCommand', () => {
       quietly(() => runAnchorsCommand({ args: ['--dist', join(root, 'no-dist')], root })),
     ).toBe(1);
   });
+
+  test('--skip leaves out the pages the build excludes, which have no ids of their own', () => {
+    const root = repository({ link: 'packages/x/y.ts' });
+    const content = join(root, 'docs/wiki/content');
+    const dist = join(root, 'dist');
+    const excluded = join(content, 'umbras/_template');
+
+    mkdirSync(excluded, { recursive: true });
+    mkdirSync(dist);
+    writeFileSync(join(excluded, 'api.md'), '[Payload](#payload-schemas)\n');
+
+    const run = (args: string[]): number =>
+      quietly(() =>
+        runAnchorsCommand({ args: ['--content', content, '--dist', dist, ...args], root }),
+      );
+
+    expect(run([])).toBe(1);
+    expect(run(['--skip', excluded])).toBe(0);
+  });
 });
 
 describe('the shipped entry scripts', () => {
@@ -117,6 +136,26 @@ describe('the shipped entry scripts', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain('--repo <owner/name> is required');
+  });
+
+  test('wiki-anchors takes --skip spelled from the root, as the default --content is', () => {
+    const root = repository({ link: 'packages/x/y.ts' });
+    const run = (args: string[]) =>
+      SpawnUtility.spawnSyncBounded({ cmd: ['bun', entry('wiki-anchors'), ...args], cwd: root });
+
+    mkdirSync(join(root, 'docs/wiki/content/umbras/_template'), { recursive: true });
+    mkdirSync(join(root, 'docs/wiki/site/.vitepress/dist'), { recursive: true });
+    writeFileSync(
+      join(root, 'docs/wiki/content/umbras/_template/api.md'),
+      '[Payload](#payload-schemas)\n',
+    );
+
+    const all = run([]);
+    const skipped = run(['--skip', 'docs/wiki/content/umbras/_template']);
+
+    expect(all.exitCode).toBe(1);
+    expect(skipped.exitCode).toBe(0);
+    expect(skipped.stdout.toString()).toContain('0 anchors checked, 0 broken');
   });
 
   test('wiki-source-links exits 0 on a tracked path and 1 on a missing one', () => {
