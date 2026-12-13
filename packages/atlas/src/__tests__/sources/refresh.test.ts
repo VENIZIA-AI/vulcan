@@ -174,22 +174,23 @@ describe('a remote source keeps up with its ref while the server runs', () => {
       cacheDir,
       sources: [{ name: 'src', repo: source.url, ref: 'develop' }],
     });
-    const records: ISourceRecord[] = [];
+    const written = Promise.withResolvers<ISourceRecord>();
     const boot = new SourceBoot({
       sources: [],
       memory: {
         lastGood: () => undefined,
         expectedMs: () => undefined,
         prune: () => {},
-        record: ({ entry }) => records.push(entry),
+        record: ({ entry }) => written.resolve(entry),
       },
       indexer: async () => sources[0],
     });
+    let clock = 0;
     const transport = SourcesServer.build({
       sources,
       cwd: sources[0].root,
       version: '0.0.0',
-      refresh: { intervalMs: 20 },
+      refresh: { intervalMs: 1000, now: () => clock },
       boot,
     });
 
@@ -197,18 +198,15 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     commitAll({ work: source.work, message: 'chore(kernel): release v1.1.0' });
     git({ cwd: source.work, args: ['tag', 'kernel-v1.1.0'] });
     git({ cwd: source.work, args: ['push', '-q', 'origin', 'develop', '--tags'] });
-    await Bun.sleep(40);
 
-    const recorded = async () => {
-      await newestOf({ transport });
+    // Past the interval: this one call starts the refresh, and the record is what ends it.
+    clock = 1000;
+    await newestOf({ transport });
 
-      return records.map((entry) => entry.state);
-    };
+    const entry = await written.promise;
 
-    const states = await eventually({ read: recorded, expected: ['ready'] });
-
-    expect(states).toEqual(['ready']);
-    expect(records[0]?.resolved?.sha).not.toBe(sources[0].sha);
+    expect(entry.state).toBe('ready');
+    expect(entry.resolved?.sha).not.toBe(sources[0].sha);
 
     await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });
   });
