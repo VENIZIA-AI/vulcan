@@ -90,7 +90,7 @@ describe('ConfigLoader.load', () => {
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
-      expect(result.error).toContain('agents');
+      expect(result.error).toContain('agent.list');
     }
   });
 

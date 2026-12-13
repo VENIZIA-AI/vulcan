@@ -54,7 +54,6 @@ export const KNOWLEDGE_SECTION = {
           return parsed.href;
         })
         .optional(),
-      /** A map of code areas to concepts; no shipped skill reads it. */
     })
     .default({ bundle: ConfigConstants.DEFAULT_KNOWLEDGE_BUNDLE }),
 };

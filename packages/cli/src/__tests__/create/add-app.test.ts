@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { ConfigGroups } from '../../config/groups.ts';
 import { ConfigLoader, ProjectPackages } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { checkManifests } from '../helpers/format.helper.ts';
@@ -1075,7 +1076,9 @@ describe('the vulcan:apps block of a split monorepo', () => {
     }
 
     expect(effective.code, effective.stderr).toBe(0);
-    expect(JSON.parse(effective.stdout).config).toEqual(JSON.parse(JSON.stringify(before.config)));
+    expect(JSON.parse(effective.stdout).config).toEqual(
+      JSON.parse(JSON.stringify(ConfigGroups.toGrouped({ flat: before.config }))),
+    );
 
     const config = readFileSync(join(root, CONFIG), 'utf8');
     const lib = runCli({

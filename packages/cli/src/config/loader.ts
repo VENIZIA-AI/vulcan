@@ -210,7 +210,7 @@ export class ConfigLoader {
           const path =
             issue.code === 'unrecognized_keys'
               ? issue.keys.join(', ')
-              : issue.path.join('.') || '(root)';
+              : ConfigGroups.groupedPathOf({ path: issue.path.join('.') || '(root)' });
 
           return `  ${path}: ${issue.message}`;
         })

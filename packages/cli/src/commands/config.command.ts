@@ -255,7 +255,7 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
     process.stdout.write(
       `${JSON.stringify(
         {
-          config: loaded.config,
+          config: ConfigGroups.toGrouped({ flat: loaded.config }),
           from: Object.fromEntries(
             Object.entries(loaded.layers.merge.from).map(([path, layer]) => [
               ConfigGroups.groupedPathOf({ path }),

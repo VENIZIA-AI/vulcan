@@ -15,7 +15,7 @@ vulcan config codemod --list
 
 The commands read one config: the shipped defaults, then the config of each rule pack the project turns on (`packs`), then `.configs/vulcan.config.mts`, merged as plain data and checked by one schema. This command shows that result. It is read-only and works in the project root or below.
 
-- `--effective` prints JSON with three parts: `config` (the merged config, every default filled in), `from` (the layer that set each value: `base`, `pack <name>` or `project`; a scalar by its dotted path in the groups (`agent.digest.oftenDropped[P-09]`, `board.page.title`, `project.name`), an item of an array as `path[identity]`) and `unmatchedRemove` (the `remove` entries that matched no item: a stale opt-out).
+- `--effective` prints JSON with three parts: `config` (the merged config, every default filled in, in the seven groups), `from` (the layer that set each value: `base`, `pack <name>` or `project`; a scalar by its dotted path in the groups (`agent.digest.oftenDropped[P-09]`, `board.page.title`, `project.name`), an item of an array as `path[identity]`) and `unmatchedRemove` (the `remove` entries that matched no item: a stale opt-out).
 - `--diff` lists the values the project file states that a shipped layer already gives, by the same paths. They can be deleted from the project file. It does not rewrite the file: the config is TypeScript and may hold code.
 
 Exit codes: `0` shown; `1` when the config cannot be loaded; `2` on bad input (neither or both flags, an unknown argument).
@@ -243,7 +243,7 @@ Both are written in the groups. A shipped layer may set only `project.presets`, 
 
 - the allow list for Claude Code of commands that only read (42 lines: 28 commands and 14 git read subcommands)
 - 14 companion denies for flags of those commands that write a file or run a program the repository names (`date -s`, `rg --pre`, `git ... --output`, `git cat-file --filters`...)
-- the 11 rule ids the session digest repeats (`agent.digest.oftenDropped`)
+- the 12 rule ids the session digest repeats (`agent.digest.oftenDropped`)
 - one standing acknowledgement, `**/Dockerfile*` with `types: ['machine-path']` (paths inside a container, under `/home`)
 
 `base/packs/venizia.config.json` holds:
