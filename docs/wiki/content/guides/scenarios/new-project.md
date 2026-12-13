@@ -14,7 +14,7 @@ You need Bun 1.4 or newer (1.4.4 or newer if a preset's `typecheck` script is `b
 
 ## Commands
 
-### 1. Create the project with the backend
+### 1. Create a new project with its backend app
 
 Run this where the project folder should go:
 
