@@ -76,25 +76,15 @@ if (args === undefined) {
   process.exit(2);
 }
 
-// Always fetched: the versions below are read from the local checkout, and a stale one makes the
-// repository and the registry look like they disagree when they do not.
+// The workflow releases origin/<branch>, so every version is read there: the checkout may be on any branch.
 capture({ command: ['git', 'fetch', 'origin', '--quiet'] });
 
-const counts = capture({
-  command: ['git', 'rev-list', '--left-right', '--count', `HEAD...origin/${args.branch}`],
-}).stdout.split(/\s+/);
-const blockers = ReleaseRequest.findBlockers({
-  branch: capture({ command: ['git', 'rev-parse', '--abbrev-ref', 'HEAD'] }).stdout,
-  dirtyPaths: capture({ command: ['git', 'status', '--porcelain'] })
-    .stdout.split('\n')
-    .filter(Boolean).length,
-  ahead: Number(counts[0] ?? 0),
-  behind: Number(counts[1] ?? 0),
-  target: args.branch,
-});
-
-const manifests = await Promise.all(
-  PACKAGE_DIRECTORIES.map((directory) => Bun.file(`packages/${directory}/package.json`).json()),
+const manifests: { name: string; version: string }[] = PACKAGE_DIRECTORIES.map((directory) =>
+  JSON.parse(
+    capture({
+      command: ['git', 'show', `origin/${args.branch}:packages/${directory}/package.json`],
+    }).stdout,
+  ),
 );
 const trainVersion: string = manifests[2].version;
 // The run title the workflow shows: the plan job works the same string out and refuses a different one. A machine
@@ -126,7 +116,7 @@ const label = ((): string | undefined => {
     return ReleasePlan.labelOf({
       version,
       kind: ReleasePlan.kindOf({ version }),
-      train: ReleasePlan.readTrain({ directory: 'packages' }),
+      train: manifests.map((manifest) => `${manifest.name}@${manifest.version}`),
       issue: args.issue,
       sha: capture({ command: ['git', 'rev-parse', `origin/${args.branch}`] }).stdout,
     });
@@ -136,7 +126,9 @@ const label = ((): string | undefined => {
 })();
 const command = ReleaseRequest.buildDispatchCommand({ args, label });
 
-console.log(`release: the train is at ${trainVersion}; bump '${args.bump}'`);
+console.log(
+  `release: the train is at ${trainVersion} on origin/${args.branch}; bump '${args.bump}'`,
+);
 console.log(`release: ${command.join(' ')}`);
 
 if (!declaresLabel) {
@@ -145,18 +137,8 @@ if (!declaresLabel) {
   );
 }
 
-// Reported rather than refused on a dry run: it publishes nothing, and it is most useful while the
-// tree is still dirty.
-for (const blocker of blockers) {
-  console.log(`release: ! ${blocker}`);
-}
-
 if (args.isDryRun) {
   process.exit(0);
-}
-
-if (blockers.length > 0) {
-  process.exit(1);
 }
 
 if (!args.isConfirmed && prompt('release: dispatch? [y/N]')?.trim().toLowerCase() !== 'y') {

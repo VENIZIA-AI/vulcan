@@ -887,3 +887,86 @@ describe('package-release.yml: the publish waits for what a package pins', () =>
     );
   });
 });
+
+// The stub stands in for pin-guard.ts, which asks npm: it writes the two files where the step tells it to.
+const PIN_STUB = `const at = (flag: string) => Bun.argv[Bun.argv.indexOf(flag) + 1];
+
+if (!Bun.argv.includes('--lock-only')) {
+  process.exit(1);
+}
+
+for (const file of ['package.json', 'bun.lock']) {
+  await Bun.write(at('--repo') + '/.agents/guard/' + file, at('--version') + '\\n');
+}
+`;
+
+describe('package-release.yml: the guard of this repository', () => {
+  const STEP = 'Pin the guard to the release';
+
+  /** develop pins 0.1.0-0 and moved past the runner's checkout by one commit. */
+  const createPinRemote = () => {
+    const { root, checkout } = createRemote();
+    const verify = join(root, 'verify');
+
+    for (const file of ['package.json', 'bun.lock']) {
+      writeFile({ path: join(checkout, '.agents', 'guard', file), text: '0.1.0-0\n' });
+    }
+
+    writeFile({ path: join(checkout, 'scripts', 'release', 'pin-guard.ts'), text: PIN_STUB });
+    git({ args: ['add', '.'], cwd: checkout });
+    git({ args: ['commit', '--quiet', '-m', 'guard'], cwd: checkout });
+    git({ args: ['push', '--quiet', 'origin', 'HEAD:develop'], cwd: checkout });
+    git({ args: ['commit', '--quiet', '--allow-empty', '-m', 'merged mid-run'], cwd: checkout });
+    git({ args: ['push', '--quiet', 'origin', 'HEAD:develop'], cwd: checkout });
+    git({ args: ['reset', '--quiet', '--hard', 'HEAD~1'], cwd: checkout });
+    git({ args: ['clone', '--quiet', join(root, 'origin.git'), verify], cwd: root });
+
+    const pin = (opts: { version: string }) => {
+      const result = runSteps({
+        names: [STEP],
+        cwd: checkout,
+        env: { NEW_VERSION: opts.version, RUNNER_TEMP: mkdtempSync(join(root, 'runner-')) },
+      });
+
+      git({ args: ['fetch', '--quiet', 'origin'], cwd: verify });
+
+      return result;
+    };
+
+    return { pin, verify };
+  };
+
+  test('one commit on develop, on top of what was merged meanwhile, with the two files', () => {
+    const { pin, verify } = createPinRemote();
+    const result = pin({ version: '0.1.0-1' });
+
+    expect(result.code, result.output).toBe(0);
+    expect(git({ args: ['log', '-2', '--format=%s', 'origin/develop'], cwd: verify })).toBe(
+      'chore(guard): pin the guard to 0.1.0-1\nmerged mid-run',
+    );
+    expect(git({ args: ['show', '--name-only', '--format=', 'origin/develop'], cwd: verify })).toBe(
+      '.agents/guard/bun.lock\n.agents/guard/package.json',
+    );
+  });
+
+  test('develop that already pins the version gets no commit', () => {
+    const { pin, verify } = createPinRemote();
+    const result = pin({ version: '0.1.0-0' });
+
+    expect(result.code, result.output).toBe(0);
+    expect(git({ args: ['log', '-1', '--format=%s', 'origin/develop'], cwd: verify })).toBe(
+      'merged mid-run',
+    );
+  });
+
+  test('it runs last, after every package is installable, and cannot fail a published release', () => {
+    const names = readSteps().map((entry) => entry.name);
+
+    expect(names.indexOf(STEP)).toBeGreaterThan(
+      names.indexOf('Check every package can be installed'),
+    );
+    expect(names.indexOf(STEP)).toBeGreaterThan(names.indexOf('Merge main back into develop'));
+    expect(findStep({ name: STEP }).continueOnError).toBe(true);
+    expect(findStep({ name: STEP }).run).not.toContain('HEAD:main');
+  });
+});

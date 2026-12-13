@@ -629,6 +629,38 @@ jobs:
           echo "release: all 4 installable at $NEW_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # -------------------------------------------------------------------------
+      # THE GUARD OF THIS REPOSITORY
+      # -------------------------------------------------------------------------
+      # The pinned guard (.agents/guard) moves to this release, in one commit on develop: for a stable on top of its
+      # merge back, never on main. Only the two files are written: nothing from the new package is installed or run in
+      # this job. It never fails a release that has published.
+      - name: Pin the guard to the release
+        id: pin
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          git fetch --quiet origin develop
+          git worktree add --detach "$RUNNER_TEMP/develop-pin" origin/develop
+          bun scripts/release/pin-guard.ts --version "$NEW_VERSION" --repo "$RUNNER_TEMP/develop-pin" --lock-only
+          cd "$RUNNER_TEMP/develop-pin"
+
+          if git diff --quiet -- .agents/guard; then
+            echo "pin: develop already pins $NEW_VERSION - skipped"
+            exit 0
+          fi
+
+          git add .agents/guard/package.json .agents/guard/bun.lock
+          git commit -m "chore(guard): pin the guard to $NEW_VERSION"
+          git push origin HEAD:develop || {
+            git pull --rebase origin develop
+            git push origin HEAD:develop
+          }
+
+      - name: Report - guard not pinned
+        if: steps.pin.outcome == 'failure'
+        run: echo "WARNING | develop does not pin $NEW_VERSION - run make pin-guard VERSION=$NEW_VERSION and open a pull request" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # -------------------------------------------------------------------------
       # FAILURE REPORTS
       # -------------------------------------------------------------------------
       # Reported, never repaired: npm cannot un-publish, and force-pushing develop to chase a live
