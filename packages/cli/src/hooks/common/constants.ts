@@ -67,7 +67,7 @@ export class HookConstants {
   static readonly PROTECTED_FILES = [
     '.agents/local/vulcan.manifest.json',
     '.agents/atlas.manifest.json',
-    // The temporary copy of the descriptor: for atlas of 0.5.0-6 and before it is the committed trust anchor (`atlas.index.keys`, `sources`). Removed with the stable release.
+    // The temporary copy of the descriptor: for atlas of 0.5.0-6 and before it is the committed trust anchor (`atlas.index.keys`, `sources`). Removed in a later release.
     '.agents/vulcan.manifest.json',
     '.configs/vulcan.config.*',
     // A config split into modules keeps them here: each is policy as much as the config file.

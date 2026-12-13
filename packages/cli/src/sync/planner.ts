@@ -302,8 +302,8 @@ export class SyncPlanner {
 
   /**
    * The manifests (Project Contract v1, C1), rendered from the config: the local manifest every hook reads, and in a
-   * repository that publishes (`ProjectManifest.publishes`) the descriptor atlas reads (committed) and, until the stable
-   * 0.5.0 release, a copy of it at the path of earlier releases, `.agents/vulcan.manifest.json` (committed too): atlas of
+   * repository that publishes (`ProjectManifest.publishes`) the descriptor atlas reads (committed) and, until a later
+   * release, a copy of it at the path of earlier releases, `.agents/vulcan.manifest.json` (committed too): atlas of
    * 0.5.0-6 and before finds a source's manifest only there. Elsewhere the two are not written, and one left untracked
    * from an earlier sync is removed; a tracked one is left as it is.
    */
