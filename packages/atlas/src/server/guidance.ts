@@ -1,3 +1,4 @@
+import { SourcePins } from '@/common/constants';
 import { SkillCatalog } from '@/skills/catalog';
 import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
 
@@ -82,10 +83,14 @@ const statusOf = (opts: {
       `- ${source.name}: UNAVAILABLE (${source.repo}@${source.ref}) - ${reason}; nothing from it is served`,
   );
 
-  const waiting = (opts.indexing ?? []).map(
-    (source) =>
-      `- ${source.name}: INDEXING (${source.repo}@${source.ref}) - not searchable yet; every answer says which sources it left out`,
-  );
+  // These lines are written before the pin is decided, and a client keeps them for its whole session.
+  const waiting = (opts.indexing ?? []).map((source) => {
+    const atRef = source.pin === SourcePins.REF;
+    const where = atRef ? `${source.repo}@${source.ref}` : source.repo;
+    const docs = atRef ? '' : ` Docs are read at your installed release, else ${source.ref}.`;
+
+    return `- ${source.name}: INDEXING (${where}) - still building at start: ask anyway, a call waits for it.${docs}`;
+  });
 
   return [...lines, ...waiting, ...missing];
 };

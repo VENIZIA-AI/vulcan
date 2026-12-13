@@ -287,6 +287,20 @@ export class SourceBoot {
     this.handlers = opts;
   }
 
+  /** A refresh replaced what is served: the record follows, for `atlas status` and the next start. */
+  remember(opts: { resolved: IResolvedSource }): void {
+    const { declared } = opts.resolved;
+
+    if (declared === undefined) {
+      return;
+    }
+
+    this.options.memory?.record({
+      source: declared,
+      entry: { state: 'ready', since: Date.now(), resolved: opts.resolved },
+    });
+  }
+
   /** Starts the background work; a second call does nothing. */
   start(): void {
     if (this.started) {

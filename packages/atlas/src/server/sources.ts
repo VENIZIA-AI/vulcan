@@ -151,6 +151,8 @@ const remoteTarget = (opts: {
   resolve: (source: IAtlasSource) => Promise<IResolvedSource>;
   /** True while the boot's child is still building this source. */
   isBusy?: () => boolean;
+  /** Told after a swap what is now served. */
+  onReplaced?: (opts: { resolved: IResolvedSource }) => void;
 }): IRefreshTarget | undefined => {
   let { served } = opts;
   const { declared } = served;
@@ -177,6 +179,7 @@ const remoteTarget = (opts: {
 
       opts.entry.replace(storesOf({ source: next, cwd: opts.cwd }));
       served = next;
+      opts.onReplaced?.({ resolved: next });
     },
   };
 };
@@ -281,6 +284,7 @@ export class SourcesServer {
                 ?.progress()
                 .some((item) => item.source === opts2.source.name && item.state === 'building') ===
               true,
+            onReplaced: ({ resolved }) => boot?.remember({ resolved }),
           });
     const targetOf = new Map<string, IRefreshTarget>();
     const targets = opts.sources.flatMap((source, index): IRefreshTarget[] => {

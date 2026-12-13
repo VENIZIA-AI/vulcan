@@ -195,3 +195,37 @@ describe('vulcan atlas status', () => {
     expect(text).toContain('@venizia/ignis-helpers: not installed');
   });
 });
+
+describe('vulcan atlas status: the ref a source was built from', () => {
+  const sourcesOf = (opts: { ref: string }): string => {
+    const root = project();
+    const declared = { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: opts.ref };
+
+    write({
+      root,
+      path: '.agents/local/cache/atlas/status.json',
+      text: JSON.stringify({
+        version: 1,
+        sources: {
+          ignis: {
+            state: 'ready',
+            since: 0,
+            resolved: { name: 'ignis', declared, pin: { ref: 'core-server-v0.4.8-14' } },
+          },
+        },
+      }),
+    });
+
+    return AtlasStatus.report({ root });
+  };
+
+  test('replaces the configured ref; a record of another configured ref is not believed', () => {
+    const built = sourcesOf({ ref: 'core-server-v0.4.8-16' });
+
+    expect(built).toContain('- ignis: VENIZIA-AI/ignis@core-server-v0.4.8-14\n');
+    expect(built).not.toContain('ignis@core-server-v0.4.8-16');
+    expect(sourcesOf({ ref: 'develop' })).toContain(
+      '- ignis: VENIZIA-AI/ignis@core-server-v0.4.8-16\n',
+    );
+  });
+});

@@ -290,3 +290,26 @@ describe('a server built from a project', () => {
     }
   });
 });
+
+describe('ServerGuidance.instructionsOf, a source still indexing', () => {
+  const source = { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' };
+  const acme = repositoryOf({ name: 'acme', packages: ['@acme/core'] });
+  const textOf = (opts: { pin?: 'ref' }): string =>
+    ServerGuidance.instructionsOf({
+      sources: [acme],
+      unavailable: [],
+      indexing: [{ ...source, ...opts }],
+    });
+
+  test('the configured ref is named as the fallback, not as what is served', () => {
+    expect(textOf({})).toContain(
+      '- ignis: INDEXING (VENIZIA-AI/ignis) - still building at start: ask anyway, a call waits for it. Docs are read at your installed release, else develop.',
+    );
+  });
+
+  test("a source with pin 'ref' names its ref", () => {
+    expect(textOf({ pin: 'ref' })).toContain(
+      '- ignis: INDEXING (VENIZIA-AI/ignis@develop) - still building at start: ask anyway, a call waits for it.\n',
+    );
+  });
+});
