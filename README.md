@@ -66,8 +66,8 @@ The guards stop accidental commands; they are not a sandbox.
 - **A knowledge bundle and a search server** for your docs and symbols: [knowledge bundle](https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle) and [atlas](https://vulcan.venizia.ai/guides/core-concepts/atlas).
 
 > [!NOTE]
-> VULCAN is on the 0.4 line: the config and the commands still change, and every release is a patch
-> release, breaking ones included. Read the [changelog](https://vulcan.venizia.ai/changelogs/) before upgrading.
+> The stable line is 0.5. VULCAN is before 1.0, so the config and the commands can still change. Read the
+> [changelog](https://vulcan.venizia.ai/changelogs/) before upgrading.
 
 ## Packages
 
