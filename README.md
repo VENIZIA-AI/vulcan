@@ -29,11 +29,8 @@ build, deploy or run your code.
 
 ## Install
 
-> [!NOTE]
-> Until 0.5.0 is stable, write `@next` as below: a bare name installs the 0.4 line.
-
 ```bash
-bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
+bun add -d --exact @venizia/vulcan @venizia/dev-configs
 bun node_modules/.bin/vulcan project init
 bun node_modules/.bin/vulcan project sync
 bun node_modules/.bin/vulcan project doctor
@@ -42,7 +39,7 @@ bun node_modules/.bin/vulcan project doctor
 `doctor` fails with `[scaffold]` until you describe the project in `.agents/knowledge/index.md` and delete the `vulcan:scaffold` line; it is the first item `init` lists under `left to do`.
 
 Needs Bun 1.4.4 or newer. `--no-install` matters: the unscoped npm name `vulcan` belongs to an unrelated
-package. A new project is one command: `bun x @venizia/vulcan@next project init --preset ignis@next`. Moving an existing
+package. A new project is one command: `bun x @venizia/vulcan project init --preset ignis`. Moving an existing
 project: [Adopt VULCAN](https://vulcan.venizia.ai/guides/get-started/adopt-vulcan).
 
 ## A guard at work
@@ -69,8 +66,8 @@ The guards stop accidental commands; they are not a sandbox.
 - **A knowledge bundle and a search server** for your docs and symbols: [knowledge bundle](https://vulcan.venizia.ai/guides/core-concepts/knowledge-bundle) and [atlas](https://vulcan.venizia.ai/guides/core-concepts/atlas).
 
 > [!NOTE]
-> VULCAN is on the 0.4 line: the config and the commands still change, and every release is a patch
-> release, breaking ones included. Read the [changelog](https://vulcan.venizia.ai/changelogs/) before upgrading.
+> The stable line is 0.5. VULCAN is before 1.0, so the config and the commands can still change. Read the
+> [changelog](https://vulcan.venizia.ai/changelogs/) before upgrading.
 
 ## Packages
 
