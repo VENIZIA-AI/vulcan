@@ -308,8 +308,9 @@ describe('ServerGuidance.instructionsOf, a source still indexing', () => {
   });
 
   test("a source with pin 'ref' names its ref", () => {
-    expect(textOf({ pin: 'ref' })).toContain(
-      '- ignis: INDEXING (VENIZIA-AI/ignis@develop) - still building at start: ask anyway, a call waits for it.\n',
+    // The last line of the instructions: nothing about an installed release follows it.
+    expect(textOf({ pin: 'ref' })).toEndWith(
+      '\n- ignis: INDEXING (VENIZIA-AI/ignis@develop) - still building at start: ask anyway, a call waits for it.',
     );
   });
 });

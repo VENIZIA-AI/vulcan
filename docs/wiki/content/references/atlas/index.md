@@ -244,7 +244,7 @@ For tool arguments and reply schemas, see the [atlas tools reference](/reference
 
 ## Pull
 
-To see what atlas reads, run `vulcan atlas status` (`--root <dir>` for another project). It lists the sources the project declares and, for each `@venizia/*` package the app declares, the copy atlas reads its symbols from (the first one found, nearest the root) with its version and folder, then every other copy found, and says when the versions differ. It reads the disk only; whether a source's docs are pinned to the installed version or follow their ref is in the answer of the `version` tool.
+To see what atlas reads, run `vulcan atlas status` (`--root <dir>` for another project). It lists the sources the project declares, each with the ref the last build read (the configured ref until one has run), and, for each `@venizia/*` package the app declares, the copy atlas reads its symbols from (the first one found, nearest the root) with its version and folder, then every other copy found, and says when the versions differ. It reads the disk only, so after an update the ref is the old one until a server has looked again.
 
 To fetch external sources, run `vulcan atlas pull`.
 Inside a project, it fetches sources declared in the manifest plus any `--source` arguments.
