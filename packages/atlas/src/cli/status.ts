@@ -97,11 +97,21 @@ export class AtlasStatus {
       ? ProjectConfig.readAtlasProject({ root }).sources
       : [];
 
+    const records = AtlasStatus.recordsOf(opts);
+
     lines.push('Sources:');
     lines.push(
       ...(sources.length === 0
         ? ['- none declared']
-        : sources.map((source) => `- ${source.name}: ${source.repo}@${source.ref}`)),
+        : sources.map((source) => {
+            const built = records[source.name]?.resolved;
+            // A record of another repo or ref is from before the config changed.
+            const isCurrent =
+              built?.declared?.repo === source.repo && built.declared.ref === source.ref;
+            const ref = isCurrent ? (built.pin?.ref ?? source.ref) : source.ref;
+
+            return `- ${source.name}: ${source.repo}@${ref}`;
+          })),
     );
     const recorded = AtlasStatus.recordedLines(opts);
 
@@ -139,11 +149,6 @@ export class AtlasStatus {
         lines.push('  the versions differ: atlas reads the first copy; make the install agree');
       }
     }
-
-    lines.push(
-      '',
-      'The docs pin of each source (pinned to the installed version, or following its ref) is in the answer of the `version` tool.',
-    );
 
     return `${lines.join('\n')}\n`;
   }

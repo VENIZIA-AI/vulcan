@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { ProjectConfig } from '@/common/project-config';
-import { Refresher, SourcesServer } from '@/server/index';
+import { Refresher, SourceBoot, SourcesServer } from '@/server/index';
+import type { ISourceRecord } from '@/server/status';
 import { SourceResolver } from '@/sources';
 import type { IResolvedSource } from '@/sources';
 import {
@@ -164,6 +165,52 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     expect(result2).toBe(1);
 
     await fetches.claimUnfetched({ stderr, some: true });
+  });
+
+  test('a swap is written to the record, so status names what is served now', async () => {
+    const source = makeSourceRepository();
+    const sources = await SourceResolver.resolve({
+      cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
+      cacheDir,
+      sources: [{ name: 'src', repo: source.url, ref: 'develop' }],
+    });
+    const written = Promise.withResolvers<ISourceRecord>();
+    const boot = new SourceBoot({
+      sources: [],
+      memory: {
+        lastGood: () => undefined,
+        expectedMs: () => undefined,
+        prune: () => {},
+        record: ({ entry }) => written.resolve(entry),
+      },
+      indexer: async () => sources[0],
+    });
+    let clock = 0;
+    const transport = SourcesServer.build({
+      sources,
+      cwd: sources[0].root,
+      version: '0.0.0',
+      refresh: { intervalMs: 1000, now: () => clock },
+      boot,
+    });
+
+    writeSourceFile({ work: source.work, path: 'docs/notes.md', text: 'a release commit\n' });
+    commitAll({ work: source.work, message: 'chore(kernel): release v1.1.0' });
+    git({ cwd: source.work, args: ['tag', 'kernel-v1.1.0'] });
+    git({ cwd: source.work, args: ['push', '-q', 'origin', 'develop', '--tags'] });
+
+    // Past the interval: this one call starts the refresh, and the record is what ends it.
+    clock = 1000;
+    await newestOf({ transport });
+
+    const entry = await written.promise;
+
+    expect(entry.state).toBe('ready');
+    expect(entry.resolved?.sha).not.toBe(sources[0].sha);
+
+    // Both sets were asked for their symbols: the one served at the start and the one swapped in.
+    await fetches.claimUnfetched({ stderr, some: true });
+    await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });
   });
 
   test('inside the interval nothing is looked up again', async () => {

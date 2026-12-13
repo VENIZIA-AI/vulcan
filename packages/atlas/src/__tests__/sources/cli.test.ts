@@ -113,7 +113,7 @@ describe('vulcan-atlas over git sources', () => {
 
     expect(result.stderr).not.toContain('Error');
     // The first answer comes before the source is indexed; a call waits for it (the status lines after it are covered in boot.test.ts).
-    expect(replies[0].result.instructions).toContain(`- source: INDEXING (${source.url}@develop)`);
+    expect(replies[0].result.instructions).toContain(`- source: INDEXING (${source.url})`);
     expect(JSON.parse(replies[1].result.content[0].text).hits[0].source).toBe('source');
   });
 
