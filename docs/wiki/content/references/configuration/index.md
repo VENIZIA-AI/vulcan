@@ -186,6 +186,24 @@ The `project.key` is the key a flow is named by: `VULZ-<key>-<number>`, such as 
 - The event log and the board read it from the manifest.
 - `vulcan project doctor` warns when the log is on and it is missing.
 
+## How layers combine
+
+A command reads one config, built from these layers. A later layer wins:
+
+| # | Layer | Where |
+|---|---|---|
+| 1 | The shipped defaults | `base/defaults.config.json` in the package |
+| 2 | The config of each pack in `agent.packs`, in that order | `base/packs/<name>.config.json` |
+| 3 | The project file | `.configs/vulcan.config.mts` and the modules it imports |
+
+The layers are merged as plain data and then checked by one schema. A key no layer sets takes the default of the schema, given on this page for each key. `project.packages` is read from the workspaces when no layer writes it.
+
+An object merges key by key, and a later scalar or array replaces the earlier one. Seven arrays add up instead: `agent.claude.settings.permissions.allow`, `agent.claude.settings.permissions.ask`, `agent.claude.settings.permissions.deny`, `agent.digest.oftenDropped`, `project.presets`, `knowledge.atlas.sources` and `check.doctor.privateValues.acknowledged`. To take an item out of one of them, use [`common.remove`](#common-remove). The full rules are in [the merge](/references/commands/config#the-merge).
+
+Two things act outside this merge. [The personal profile](#the-personal-profile) changes how a reply is written for one developer, and [environment variables](#environment-variables) change what a hook or a command does in one shell.
+
+`vulcan config effective` prints the result in the seven groups, with the layer each value came from. `vulcan config diff` lists the lines of the project file that equal a value of a shipped layer; it does not report a line that equals a default of the schema.
+
 ## project.name
 
 The `name` property assigns the project identifier written to `.agents/atlas.manifest.json`. It appears as the `source` of every atlas result and names the server `<name>-atlas`.
@@ -200,95 +218,6 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 export default {
   project: {
     name: 'shop-service',
-  },
-} satisfies VulcanConfigType;
-```
-
-## agent.list
-
-An optional list of agents the project suggests. Each developer's own choice lives in `.agents/local/profile.json` (see [`vulcan project sync`](/references/commands/sync#choosing-your-agents)); this list is used only when a machine has not chosen yet. `vulcan project init` does not write it. Accepted ids: `claude`, `omp`, `codex`, `cursor`, `copilot-cli`, `copilot-vscode`, `antigravity`, `pi`.
-
-When `claude` is chosen, `vulcan project sync` writes `CLAUDE.md`, `.claude/settings.json`, and links skills in `.claude/skills/`. The `vulcan project doctor` command checks these generated files with the `[adapters]` label.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `agent.list` | `string[]` | unset | The agents the project suggests when a machine has not chosen |
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  agent: {
-    list: ['claude'],
-  },
-} satisfies VulcanConfigType;
-```
-
-## agent.packs
-
-`packs` lists the shipped rule packs the project follows, by name.
-
-The only pack today is `venizia`. Its rules are the rules of the Venizia stack: one script set per app, bun for scripts, verb-first names, const classes, and the instance declared before it is awaited.
-
-These rules are not in the base rules. A project that does not list the pack is not held to them.
-
-`vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`. A name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules#rule-packs).
-
-```ts
-export default {
-  agent: {
-    packs: ['venizia'],
-  },
-} satisfies VulcanConfigType;
-```
-
-`packs` also brings the config of the pack: `base/packs/<name>.config.json` is merged under the project file. See [vulcan config](/references/commands/config#the-merge) for the merge rules and `remove`.
-
-## agent.rules
-
-The `rules` map assigns choices to base rule slots. `vulcan project sync` updates generated assistant settings and session digests from these choices.
-
-The SessionStart hook reads your choices and displays them during session startup. The base defines the `V-W-01` slot with two choices:
-
-- `on-user-word`: Git operations occur only when you request them in conversation.
-- `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules#read-only-takes-no-exceptions)).
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `agent.rules` | `Record<string, string>` | `{}` | Map of base rule slot IDs to selected choices |
-
-Every slot key must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
-
-The `vulcan project doctor` command validates rule slots under the `[rule-slots]` label. The check reports when a key is not a recognized slot:
-
-```text
-bogus is not a slot - only V-W-01 take a choice
-```
-
-It reports when a choice is not an available option:
-
-```text
-V-W-01: 'invalid' is not an option (on-user-word | read-only)
-```
-
-It also reports when a slot has no choice configured:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W-01 needs a choice: rules: { 'V-W-01': on-user-word | read-only }
-vulcan project doctor: 1 violation(s)
-```
-
-The command exits with code 1.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  agent: {
-    rules: {
-      'V-W-01': 'on-user-word',
-    },
   },
 } satisfies VulcanConfigType;
 ```
@@ -454,207 +383,25 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-## knowledge
+## agent.list
 
-The `knowledge` object configures paths for knowledge bundles and documentation. `vulcan project sync` writes these paths to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`.
+An optional list of agents the project suggests. Each developer's own choice lives in `.agents/local/profile.json` (see [`vulcan project sync`](/references/commands/sync#choosing-your-agents)); this list is used only when a machine has not chosen yet. `vulcan project init` does not write it. Accepted ids: `claude`, `omp`, `codex`, `cursor`, `copilot-cli`, `copilot-vscode`, `antigravity`, `pi`.
 
-`vulcan project doctor` verifies that the `bundle` directory exists using the `[layout]` label. Atlas reads `bundle`, `wiki`, and `changelogs` from the manifest to index concepts and release notes.
+When `claude` is chosen, `vulcan project sync` writes `CLAUDE.md`, `.claude/settings.json`, and links skills in `.claude/skills/`. The `vulcan project doctor` command checks these generated files with the `[adapters]` label.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `bundle` | `string` | `'.agents/knowledge'` | Location of the Open Knowledge Format bundle |
-| `wiki` | `string` | `undefined` | Location of the documentation wiki content |
-| `changelogs` | `string` | `undefined` | Location of changelog files |
-| `migrationFrom` | `string` (`YYYY-MM-DD`) or `string` (`X.Y.Z`) | `undefined` | The first day whose Breaking Change changelog entries must carry a `migration:` block |
-| `codemodCommand` | `string[]` | `['devz', 'codemod']` | The command that runs the codemods of this project's migrations |
-| `datedUntil` | `string` (`YYYY-MM-DD`) | `undefined` | The last date a dated changelog file may carry |
-| `siteUrl` | `string` | `undefined` | Set to the project wiki's https address; `vulcan migrate plan` links upgrade guides there |
-
-`migrationFrom` with a version - version folders from that version on are the changelog, and dated files are history.
-
-`vulcan check changelog` never reads an entry earlier than `migrationFrom`.
+| `agent.list` | `string[]` | unset | The agents the project suggests when a machine has not chosen |
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
-  knowledge: {
-    bundle: '.agents/knowledge',
-    wiki: 'docs/wiki/content',
-    changelogs: 'docs/wiki/content/changelogs',
+  agent: {
+    list: ['claude'],
   },
 } satisfies VulcanConfigType;
 ```
-
-## knowledge.okf
-
-The `okf` object configures renderers, region replacements, coverage tracking and the brand for `vulcan okf` commands.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `renderers` | `Array<string \| object>` | `[]` | Built-in renderer identifiers or custom generator modules |
-| `regions` | `Array<object>` | `[]` | Target files and renderers for generated documentation blocks |
-| `coverage` | `Array<object>` | `[]` | Directory axes checked for concept documentation coverage |
-| `denylist` | `string[]` | `[]` | Directory names omitted across every coverage axis |
-| `contents` | `object` | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
-| `brand` | `string` | root package name, unscoped, upper-cased | How the project's name is written in prose; the brand rule of `okf check --strict` flags its title-case spelling |
-
-### knowledge.okf.renderers
-
-Each entry is a string identifier or an object configuring a renderer:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `id` | `string` | none | Built-in renderer name or custom renderer identifier |
-| `module` | `string` | `undefined` | Module path exporting the custom renderer function |
-| `options` | `Record<string, unknown>` | `{}` | Options passed to the renderer function |
-
-### knowledge.okf.regions
-
-Each region binds a generated block in a markdown file to a renderer:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `id` | `string` | none | Unique region identifier |
-| `file` | `string` | none | Target file path relative to the repository root |
-| `renderer` | `string` | none | Identifier of the renderer generating the block |
-
-### knowledge.okf.coverage
-
-Each entry defines a directory axis checked for concept documentation coverage:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | Unique name for the coverage axis |
-| `path` | `string` | none | Directory path or pattern to scan |
-| `exclude` | `string[]` | `[]` | Root-relative glob patterns omitted from this axis |
-| `denylist` | `string[]` | `[]` | Directory names omitted from this axis only |
-
-The top-level `knowledge.okf.denylist` array omits directory names across every coverage axis.
-
-### knowledge.okf.contents
-
-The `contents` object configures files outside the bundle that receive generated contents tables when exceeding 100 lines:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `files` | `string[]` | `['AGENTS.md', '.agents/rules.md']` | File paths or glob patterns receiving generated tables |
-
-### knowledge.okf.brand
-
-The brand is the spelling of the project's name in prose. When it is all capitals of two letters or more (for example `VULCAN`), `okf check --strict` flags its title-case spelling (`Vulcan`). Unset, it is the root `package.json` name without scope and `-workspace`, upper-cased; with no name, the directory name.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  knowledge: {
-    okf: {
-      renderers: [
-        'source-map',
-        { id: 'custom-docs', module: '.agents/okf/custom.ts' },
-      ],
-      regions: [
-        { id: 'packages-table', file: 'overview/monorepo-layout.md', renderer: 'packages-table' },
-      ],
-      coverage: [
-        { name: 'packages', path: 'packages/*' },
-      ],
-    },
-  },
-} satisfies VulcanConfigType;
-```
-
-To configure custom generators and view built-in renderer options, see the [renderers reference](/references/okf/renderers).
-
-## knowledge.atlas
-
-The `atlas` object configures release tags and external repository sources. `vulcan project sync` writes `release: { tagPattern, ignoreTags }` and `sources` to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`. Atlas reads `sources` from the manifest to clone and query knowledge across external repositories.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `tagPattern` | `string` | `'<dir>-v<version>'` | Tag template containing `<version>` and optional `<dir>` |
-| `legacyTagPatterns` | `string[]` | `undefined` | Tag templates of an earlier layout, read after `tagPattern` ([details](#knowledge-atlas-legacytagpatterns)) |
-| `sources` | `Array<object>` | `[]` | External repositories to query through atlas |
-| `ignoreTags` | `string[]` | `undefined` | Glob patterns of git tags ignored by checks |
-| `index.keys` | `string[]` | `[]` | The public keys a prebuilt atlas index of this repository may be signed with |
-| `prebuilt` | `boolean` | `true` | `false`: atlas never downloads a prebuilt index for a source this project reads |
-| `limits.download` | `number` | `134217728` (128 MiB) | The most bytes atlas reads of one tarball it downloads |
-
-- `tagPattern`: `<issue>` and `<date>` are the only other placeholders, and any other `<word>` is refused.
-- `index.keys`: each key is the base64 of 32 bytes, as `vulcan atlas index keygen` prints it.
-- `limits.download` counts the commit of a GitHub source, or an npm package read for its declarations. A larger one is refused, nothing is kept, and the error names this setting. It is an integer from `1048576` (1 MiB) to `1073741824` (1 GiB); a value outside it is a schema error. It is written to the manifest as `knowledge.atlas.limits.download`, and only when set.
-
-### knowledge.atlas.legacyTagPatterns
-
-After you rename your release tags, `legacyTagPatterns` keeps the old tags readable as releases. List the templates of the earlier layout.
-
-Atlas and the changelog check read a tag through `tagPattern` first. A tag that template reads is never read again by a legacy one.
-
-A legacy template reads only a tag whose version starts with a digit. Without that rule, `v<version>` would read `vulcan-v0.4.8` as the version `ulcan-v0.4.8`.
-
-A release read through a legacy template keeps the name of its tag, so a pin to it names the old tag.
-
-```ts
-atlas: { tagPattern: 'vulcan-v<version>', legacyTagPatterns: ['v<version>'] },
-```
-
-Unlike `ignoreTags`, a tag a legacy template reads counts as a release. The key is written to the manifest as `release.legacyTagPatterns`, and only when it lists something, so `schemaVersion` stays 1; an atlas that does not know it reads the new tags only. The `[tags]` doctor check reads `tagPattern` only.
-
-### knowledge.atlas.index and prebuilt
-
-`index.keys`, `prebuilt` and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set: a project that sets neither has the manifest it always had (`schemaVersion` stays 1, and an atlas that does not know the block ignores it).
-
-A key that is not the base64 of 32 bytes fails when the config is read.
-
-Listing keys lets the projects that read this one as a source use the signed index its CI publishes; replacing the list is how a key is rotated.
-
-See [the prebuilt index](/references/atlas/prebuilt-index).
-
-### knowledge.atlas.tagPattern and the tags check
-
-The `tagPattern` template must contain `<version>`. The `<dir>` placeholder is optional. A template may hold only `<dir>`, `<version>`, `<issue>` and `<date>`: any other `<word>` is refused when the config loads, and `<package>` is told to be `<dir>`. A release train that tags once leaves it out (`v<version>`). `vulcan project doctor` skips the `[tags]` check when there is no `<dir>`.
-
-The `[tags]` doctor check does not require every tag to match `tagPattern`. It parses tags using the template. It reports any tag that names a package no `packages` entry declares by `dir` or alias. Glob patterns in `ignoreTags` skip tags:
-
-```text
-$ bun node_modules/.bin/vulcan project doctor
-  [tags] git tags: tag ghost-v1.0.0 reads as a release of 'ghost', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (knowledge.atlas.ignoreTags)
-vulcan project doctor: 1 violation(s)
-```
-
-The command exits with code 1.
-
-### knowledge.atlas.sources
-
-The `sources` array lists external repositories indexed by atlas:
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | External source identifier in atlas results |
-| `repo` | `string` | none | GitHub repository identifier in `owner/repo` format, or a git URL; it must not start with `-` |
-| `ref` | `string` | `'develop'` | Git branch, tag, or commit reference to index; it must not start with `-` |
-| `pin` | `'installed'` or `'ref'` | `'installed'` | Which version of the docs atlas reads: `installed` or `ref` |
-
-`installed`: the docs are read at the release tag of the newest installed package of the source. `ref`: always at `ref`. See [Which version of the docs](/references/atlas/sources#which-version-of-the-docs).
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  knowledge: {
-    atlas: {
-      tagPattern: '<dir>-v<version>',
-      sources: [
-        { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' },
-      ],
-      ignoreTags: ['legacy-*'],
-    },
-  },
-} satisfies VulcanConfigType;
-```
-
-To configure external repositories, see the [atlas sources reference](/references/atlas/sources).
 
 ## agent.hooksFolder
 
@@ -669,6 +416,106 @@ A folder and not a dependency of the root project: an alias of the version the w
 The release pinned there must have `base/hooks/guard.ts`. The Claude Code wiring depends on the pin alone. With a pin that has it, `sync` writes the one guard entry. With a pin that has not (an earlier release), or none installed, `sync` writes the three guard entries of release 0.5.0-18, pointing into the pin: they work with that release, and fail closed until `bun install` has run, which is a repair line. `sync` warns, and `vulcan project doctor` reports `guards-pin`. Move the pin, then run `sync`, and one entry replaces the three. The old wiring is deleted in the round after the pin moves past this release.
 
 Set the key only when the release installed there knows the key, or its hooks report a config problem each session. When the copy is not installed after a sync with a pin that has `guard.ts`, the guard prints `.agents/guard/node_modules/@venizia/vulcan is missing - run bun install --cwd .agents/guard` and denies every call except the repair lines (`bun install`, `bun install --cwd .agents/guard`, `bun node_modules/.bin/vulcan project sync`). A project that does not set the key is unchanged, except that the omp and pi extension file is rewritten once with the same behaviour.
+
+## agent.packs
+
+`packs` lists the shipped rule packs the project follows, by name.
+
+The only pack today is `venizia`. Its rules are the rules of the Venizia stack: one script set per app, bun for scripts, verb-first names, const classes, and the instance declared before it is awaited.
+
+These rules are not in the base rules. A project that does not list the pack is not held to them.
+
+`vulcan project sync` names each pack, its file and its rule IDs in the rules block of `AGENTS.md`. A name VULCAN does not ship is refused when the config is read. See [Rule packs](/references/rules#rule-packs).
+
+```ts
+export default {
+  agent: {
+    packs: ['venizia'],
+  },
+} satisfies VulcanConfigType;
+```
+
+`packs` also brings the config of the pack: `base/packs/<name>.config.json` is merged under the project file. See [vulcan config](/references/commands/config#the-merge) for the merge rules and `remove`.
+
+## agent.rules
+
+The `rules` map assigns choices to base rule slots. `vulcan project sync` updates generated assistant settings and session digests from these choices.
+
+The SessionStart hook reads your choices and displays them during session startup. The base defines the `V-W-01` slot with two choices:
+
+- `on-user-word`: Git operations occur only when you request them in conversation.
+- `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules#read-only-takes-no-exceptions)).
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `agent.rules` | `Record<string, string>` | `{}` | Map of base rule slot IDs to selected choices |
+
+Every slot key must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
+
+The `vulcan project doctor` command validates rule slots under the `[rule-slots]` label. The check reports when a key is not a recognized slot:
+
+```text
+bogus is not a slot - only V-W-01 take a choice
+```
+
+It reports when a choice is not an available option:
+
+```text
+V-W-01: 'invalid' is not an option (on-user-word | read-only)
+```
+
+It also reports when a slot has no choice configured:
+
+```text
+$ bun node_modules/.bin/vulcan project doctor
+  [rule-slots] .configs/vulcan.config.mts: V-W-01 needs a choice: rules: { 'V-W-01': on-user-word | read-only }
+vulcan project doctor: 1 violation(s)
+```
+
+The command exits with code 1.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  agent: {
+    rules: {
+      'V-W-01': 'on-user-word',
+    },
+  },
+} satisfies VulcanConfigType;
+```
+
+## agent.digest
+
+The `digest` object configures which rule IDs `vulcan project sync` names, one line each, in the rules block of `AGENTS.md`, after the write boundaries. The block holds at most 6 KB, so the last IDs of a long list are the ones left out. If you omit `digest`, the default list below is used. Run `vulcan project sync` after you change it.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `oftenDropped` | `string[]` | `[]`, added to the shipped list (below) | Rule IDs the rules block names, most important first (details below) |
+
+About `oftenDropped`:
+
+- The shipped list it is added to is `['V-C-11', 'V-P-08', 'V-P-07', 'V-B-03', 'V-P-05', 'V-P-06', 'V-B-04', 'V-C-02', 'V-C-09', 'V-C-10', 'V-B-07', 'V-B-09']`.
+- Yours come after the shipped ones.
+- `common: { remove: { 'agent.digest.oftenDropped': [...] } }` takes ids out.
+
+Every rule ID in `oftenDropped` must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  agent: {
+    digest: {
+      oftenDropped: ['P-02'],
+    },
+  },
+  common: {
+    remove: { 'agent.digest.oftenDropped': ['V-C-02'] },
+  },
+} satisfies VulcanConfigType;
+```
 
 ## agent.claude
 
@@ -697,105 +544,6 @@ export default {
   },
 } satisfies VulcanConfigType;
 ```
-
-## agent.digest
-
-The `digest` object configures which rule IDs `vulcan project sync` names, one line each, in the rules block of `AGENTS.md`, after the write boundaries. The block holds at most 6 KB, so the last IDs of a long list are the ones left out. If you omit `digest`, the default list below is used. Run `vulcan project sync` after you change it.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `oftenDropped` | `string[]` | `[]`, added to the shipped list (below) | Rule IDs the rules block names, most important first (details below) |
-
-About `oftenDropped`:
-
-- The shipped list it is added to is `['V-C-11', 'V-P-08', 'V-P-07', 'V-B-03', 'V-P-05', 'V-P-06', 'V-B-04', 'V-C-02', 'V-C-09', 'V-C-10', 'V-B-07', 'V-B-09']`.
-- Yours come after the shipped ones.
-- `remove: { 'digest.oftenDropped': [...] }` takes ids out.
-
-Every rule ID in `oftenDropped` must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  agent: {
-    digest: {
-      oftenDropped: ['P-02'],
-    },
-  },
-  common: {
-    remove: { 'agent.digest.oftenDropped': ['V-C-02'] },
-  },
-} satisfies VulcanConfigType;
-```
-
-## common.theme
-
-The colours, fonts and corner radius of the pages VULCAN makes.
-
-The token names are fixed. The values come from a preset and from your project.
-
-`vulcan project sync` resolves the set, checks it, and writes it to `.agents/local/vulcan.manifest.json`. [`vulcan page new`](/references/commands/visualize) and [`vulcan board show`](/references/commands/board) read it from there.
-
-A spec's own `accent` wins over the project's.
-
-A project with no `theme` gets the `venizia` preset.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `preset` | `'venizia' \| 'slate'` | `'venizia'` | The values every token starts from |
-| `accent` | `string` | the preset's | A six-digit hex colour, such as `#8a5a20`, for marks and fills; the accent tint and the text on it are derived |
-| `accentDark` | `string` | derived | Needs `accent`. The same colour on the dark ground |
-| `accentText` | `string` | `accent` | Needs `accent`. A darker colour for text, when `accent` is too light to read as text on the page |
-| `tokens` | `Record<string, string \| { light?, dark? }>` | `{}` | A colour for one token: a hex (six digits, or eight with an alpha channel) for both modes, or one per mode |
-| `font` | `string` | the preset's | The sans font stack. `vulcan board show` keeps its own font and ignores this |
-| `mono` | `string` | the preset's | The monospace font stack. `vulcan board show` keeps its own and ignores this |
-| `radius` | `string` | `'4px'` | The corner radius: `0`, or a number with `px`, `rem` or `em`, such as `4px` or `0.25rem`; anything else is refused |
-
-The `venizia` preset is the bronze accent (`#8a5a20` light, `#dead6a` dark).
-
-`slate` keeps the same grounds, text and states with a slate accent (`#3f5266`, `#9fb4cc`).
-
-When `accentDark` is absent, `accent` is mixed toward white (up to 60%) until it passes the contrast check.
-
-The tokens are:
-
-- `ground`, `bg`, `line`, `line-strong`, `ink`, `body`, `muted`, `accent`, `accent-ink`, `accent-soft`, `accent-text`
-- `ok`, `wait`, `fail`, `info`, with a `-soft` tint each
-
-A preset gives every token a value for both the light and the dark mode.
-
-Text needs a 4.5:1 contrast and marks 3:1, on the light and on the dark ground.
-
-That covers:
-
-- `ink`, `body`, `muted` and `accent-text` on `bg` and `ground` (and on the three greys of the board's panes, which are the same in every project)
-- `accent-ink` on `accent`
-- `ink`, `body` and `muted` on `accent-soft` (the tint of a selected card)
-- each state on its tint
-- `accent` and the states as marks
-
-A pair below it is refused when the config loads. The error carries the pair, the colours and the ratio it reached. The pair is never swapped for another colour.
-
-An accent close to the fixed `blocked` red or `done` green of the visualize pages gets a warning, because those state colours do not change.
-
-A colour that carries an alpha channel is judged over the ground it sits on.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  common: {
-    theme: {
-      preset: 'slate',
-      tokens: { 'line-strong': '#6b6b6b', ok: { dark: '#3ddc97' } },
-      radius: '2px',
-    },
-  },
-} satisfies VulcanConfigType;
-```
-
-`theme: { accent: '#8a5a20', accentDark: '#dead6a' }` means the `venizia` preset.
 
 ## agent.owner
 
@@ -1051,137 +799,6 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-## check.commit
-
-The `commit` object configures `vulcan check commit` and the `commit-msg` hook that `vulcan project sync` installs in each clone. Every check is off until you turn it on, so a project that sets nothing gets no hook.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `message.agent.signature` | `'allow' \| 'deny'` | `'allow'`; `'deny'` with the `venizia` pack | `'deny'` rejects an agent's signature in a commit message |
-| `message.agent.names` | `string[]` | `[]` | Agent names added to the shipped list |
-| `message.agent.allow` | `string[]` | `[]` | Whole co-author names never flagged |
-| `message.subject` | `{ pattern, hint? }` | none | The project's one-line shape for the first line |
-
-`vulcan project sync` writes the block to the manifest only when a check is on, and the command reads it from there. See [vulcan check commit](/references/commands/commit-check) for what is checked and what the hook does.
-
-### check.commit.message.agent.signature
-
-`'deny'` rejects a `Co-Authored-By` or `Signed-off-by` trailer, or a `Generated with` line, that names an agent. It also makes `sync` install the hook and write Claude Code's empty `attribution` into `.claude/settings.json`. `'allow'` checks and installs nothing, and removes what `sync` wrote.
-
-### check.commit.message.agent.names
-
-Agent names added to the shipped list: a co-author whose name begins with one is flagged, and so is a `Generated with` line that names one. Spaces, case and hyphens do not matter. Used only with `'deny'`; it cannot remove a shipped name.
-
-### check.commit.message.agent.allow
-
-Whole co-author names never flagged, for a person who shares a name with an agent (`Claude Dupont`); an agent's address still is. Used only with `'deny'`.
-
-Every entry of `names` and `allow` holds a letter or a digit; the config refuses an entry of punctuation or spaces.
-
-### check.commit.message.subject
-
-The project's one-line shape: the first line of a message must match `pattern`, a regular expression source (an invalid one is refused when the config loads). `hint` is shown beside a failure. Setting it installs the hook too.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  check: {
-    commit: {
-      message: {
-        agent: { signature: 'deny', names: ['windsurf'], allow: ['Claude Dupont'] },
-        subject: { pattern: '^\\[#\\d+\\] ', hint: '[#N] type(scope): subject' },
-      },
-    },
-  },
-} satisfies VulcanConfigType;
-```
-
-## board.events
-
-The `events` object configures the agent event log ([vulcan event](/references/commands/event)). It is off until you turn it on.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
-| `maxSize` | `string` | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
-| `maxAgeDays` | `number` | `30` | The oldest a row may be |
-| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
-
-`vulcan event add` and `tail` work whatever `hooks.use` says.
-
-The two limits apply when `hooks.use` is `true`, or when you set one of them.
-
-Past either of them, rows are removed, oldest first:
-
-- First those older than `maxAgeDays`.
-- Then the oldest until what the database holds is within `maxSize`.
-
-The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
-
-
-`dir` is gone: the config and the profile refuse it, and name the database `.agents/local/vulz.db` as where the log lives.
-
-`sync` writes the block to the manifest only when `hooks.use` is `true` or a limit is set. The manifest keeps its own `log` key for the value; it is not a config key, and nothing in the config is called `log` any more.
-
-```ts
-import type { VulcanConfigType } from '@venizia/vulcan';
-
-export default {
-  board: {
-    events: { hooks: { use: true }, maxSize: '200MB' },
-  },
-} satisfies VulcanConfigType;
-```
-
-## check.doctor
-
-The `doctor` object tells [`vulcan project doctor`](/references/commands/doctor#private-values) what the project has decided. Nothing is required.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `privateValues.acknowledged` | `Array<{ path, types?, reason, standing? }>` | the shipped `**/Dockerfile*` row for `machine-path` | Files that may keep private values, each with a reason |
-
-- `path` is a glob relative to the repo root (no absolute path, no `..`).
-- `types` is some of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` (all when absent).
-- `reason` is required and not blank.
-
-An acknowledged file is counted in one summary line, never dropped silently. A row marked `standing: true`, such as the Dockerfile row VULCAN ships, is not reported when it matches no file and does not start the summary on its own.
-
-## check.layout
-
-The `layout` object of the `check` group sets what [`vulcan check layout`](/references/commands/layout) reads as a finding. Nothing is required. It is not [`project.layout`](#project-layout), which names the folders of a monorepo.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `maxLines` | `number` | `600` | A source file with more lines, a test file excepted, is a `long-file` finding |
-| `minSubfolders` | `number` | `3` | A folder with at least this many subfolders may keep no loose source file but its index (`mixed-folder`) |
-| `pluralAllow` | `string[]` | `[]` | Role words that end in s and are not plurals, added to the shipped list (`plural-suffix`) |
-| `generated` | `string[]` | `[]` | Globs relative to the repo root of generated files, which `long-file` skips |
-
-## common.local
-
-The `local` object configures what VULCAN keeps tidy in `.agents/local/` by itself ([The .agents folder](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `autoClean` | `boolean` | `true` | The session-start hook cleans the safe part of `.agents/local/` by itself, at most once a day |
-| `tmp` | `string` | `.agents/tmp` | A folder of the project, written from its root, for the temporary files of a session |
-
-### common.local.autoClean
-
-The safe part is stale `tmp/`, browser folders older than an hour, event rows past their limits, and release candidates whose version is tagged. It never removes a worktree or a clone. `false` turns it off; `sync` then writes `local: { autoClean: false }` to the manifest.
-
-`VULCAN_AUTO_CLEAN=off` in the environment turns it off for one shell.
-
-### common.local.tmp
-
-It is written like a [layout](#project-layout) folder: 1 to 4 plain lower-case segments, never absolute, never climbing, so `tmp` (recommended) or `tools/tmp`, not `.tmp`.
-
-`vulcan project sync` creates it, adds it to `.gitignore` when it is outside `.agents/local/`, and writes it to the manifest. The guard, the session digest, the session-start export, `vulcan project clean` and `vulcan package add` then use it. To keep Claude Code's own temp files in the project too, export `CLAUDE_CODE_TMPDIR` in your shell (see [Agents](/references/agents#temporary-files)).
-
-A browser puts a socket below it, so a deep checkout sets it short; `vulcan project doctor` fails when even this folder is too deep.
-
 ## board.page
 
 The `board` object names what [`vulcan board show`](/references/commands/board) puts on its page. Nothing is required.
@@ -1232,6 +849,446 @@ export default {
   },
 } satisfies VulcanConfigType;
 ```
+
+## board.events
+
+The `events` object configures the agent event log ([vulcan event](/references/commands/event)). It is off until you turn it on.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
+| `maxSize` | `string` | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
+| `maxAgeDays` | `number` | `30` | The oldest a row may be |
+| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+
+`vulcan event add` and `tail` work whatever `hooks.use` says.
+
+The two limits apply when `hooks.use` is `true`, or when you set one of them.
+
+Past either of them, rows are removed, oldest first:
+
+- First those older than `maxAgeDays`.
+- Then the oldest until what the database holds is within `maxSize`.
+
+The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
+
+
+`dir` is gone: the config and the profile refuse it, and name the database `.agents/local/vulz.db` as where the log lives.
+
+`sync` writes the block to the manifest only when `hooks.use` is `true` or a limit is set. The manifest keeps its own `log` key for the value; it is not a config key, and nothing in the config is called `log` any more.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  board: {
+    events: { hooks: { use: true }, maxSize: '200MB' },
+  },
+} satisfies VulcanConfigType;
+```
+
+### board.events.transports
+
+A list of places the event log is also sent to, at most 8 entries. An entry is `{ name, type, use }`. It sends from a machine only when that machine's `.agents/local/profile.json` has an entry with the same name and type and `use: true`; secrets and the path of a `parent` database live there, never in the config.
+
+| `type` | Sends to | Fields, when `use` is `true` |
+|---|---|---|
+| `parent` | another project's event database | none |
+| `http` | an `https://` address | `url`; optional `tls`, `batch`, `timeoutMs`, `allocate` |
+| `tcp` | a server | `host`, `port`; optional `tls`, `batch`, `timeoutMs` |
+| `udp` | a server | `host`, `port`, `family` (`ip4` or `ip6`); optional `rotate`, `window` |
+
+| Field | Default | Meaning |
+|---|---|---|
+| `name` | required | `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter; unique; not `wake` or `all` |
+| `tls` | `{}` | `ca.file`, a CA file inside the project trusted instead of the system's; `pins`, up to 4 sha256 key pins |
+| `batch` | 200 events, 262144 bytes | The most in one request |
+| `timeoutMs` | `10000` | How long one request may take, 1000 to 120000 |
+| `allocate` | `{ use: false }` | `{ use: true }` makes this `http` entry hand out flow numbers; at most one |
+| `rotate` | 600000 ms, 100000 packets | When a `udp` session key is renewed |
+| `window` | `32` | `udp` batches on the way at once, 1 to 64 |
+
+[`vulcan project doctor`](/references/commands/doctor#transports) checks the config against the profile.
+
+## knowledge
+
+The `knowledge` object configures paths for knowledge bundles and documentation. `vulcan project sync` writes these paths to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`.
+
+`vulcan project doctor` verifies that the `bundle` directory exists using the `[layout]` label. Atlas reads `bundle`, `wiki`, and `changelogs` from the manifest to index concepts and release notes.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `bundle` | `string` | `'.agents/knowledge'` | Location of the Open Knowledge Format bundle |
+| `wiki` | `string` | `undefined` | Location of the documentation wiki content |
+| `changelogs` | `string` | `undefined` | Location of changelog files |
+| `migrationFrom` | `string` (`YYYY-MM-DD`) or `string` (`X.Y.Z`) | `undefined` | The first day whose Breaking Change changelog entries must carry a `migration:` block |
+| `codemodCommand` | `string[]` | `['devz', 'codemod']` | The command that runs the codemods of this project's migrations |
+| `datedUntil` | `string` (`YYYY-MM-DD`) | `undefined` | The last date a dated changelog file may carry |
+| `siteUrl` | `string` | `undefined` | Set to the project wiki's https address; `vulcan migrate plan` links upgrade guides there |
+
+`migrationFrom` with a version - version folders from that version on are the changelog, and dated files are history.
+
+`vulcan check changelog` never reads an entry earlier than `migrationFrom`.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  knowledge: {
+    bundle: '.agents/knowledge',
+    wiki: 'docs/wiki/content',
+    changelogs: 'docs/wiki/content/changelogs',
+  },
+} satisfies VulcanConfigType;
+```
+
+## knowledge.okf
+
+The `okf` object configures renderers, region replacements, coverage tracking and the brand for `vulcan okf` commands.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `renderers` | `Array<string \| object>` | `[]` | Built-in renderer identifiers or custom generator modules |
+| `regions` | `Array<object>` | `[]` | Target files and renderers for generated documentation blocks |
+| `coverage` | `Array<object>` | `[]` | Directory axes checked for concept documentation coverage |
+| `denylist` | `string[]` | `[]` | Directory names omitted across every coverage axis |
+| `contents` | `object` | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
+| `brand` | `string` | root package name, unscoped, upper-cased | How the project's name is written in prose; the brand rule of `okf check --strict` flags its title-case spelling |
+
+### knowledge.okf.renderers
+
+Each entry is a string identifier or an object configuring a renderer:
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | `string` | none | Built-in renderer name or custom renderer identifier |
+| `module` | `string` | `undefined` | Module path exporting the custom renderer function |
+| `options` | `Record<string, unknown>` | `{}` | Options passed to the renderer function |
+
+### knowledge.okf.regions
+
+Each region binds a generated block in a markdown file to a renderer:
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | `string` | none | Unique region identifier |
+| `file` | `string` | none | Target file path relative to the repository root |
+| `renderer` | `string` | none | Identifier of the renderer generating the block |
+
+### knowledge.okf.coverage
+
+Each entry defines a directory axis checked for concept documentation coverage:
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | `string` | none | Unique name for the coverage axis |
+| `path` | `string` | none | Directory path or pattern to scan |
+| `exclude` | `string[]` | `[]` | Root-relative glob patterns omitted from this axis |
+| `denylist` | `string[]` | `[]` | Directory names omitted from this axis only |
+
+The top-level `knowledge.okf.denylist` array omits directory names across every coverage axis.
+
+### knowledge.okf.contents
+
+The `contents` object configures files outside the bundle that receive generated contents tables when exceeding 100 lines:
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `files` | `string[]` | `['AGENTS.md', '.agents/rules.md']` | File paths or glob patterns receiving generated tables |
+
+### knowledge.okf.brand
+
+The brand is the spelling of the project's name in prose. When it is all capitals of two letters or more (for example `VULCAN`), `okf check --strict` flags its title-case spelling (`Vulcan`). Unset, it is the root `package.json` name without scope and `-workspace`, upper-cased; with no name, the directory name.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  knowledge: {
+    okf: {
+      renderers: [
+        'source-map',
+        { id: 'custom-docs', module: '.agents/okf/custom.ts' },
+      ],
+      regions: [
+        { id: 'packages-table', file: 'overview/monorepo-layout.md', renderer: 'packages-table' },
+      ],
+      coverage: [
+        { name: 'packages', path: 'packages/*' },
+      ],
+    },
+  },
+} satisfies VulcanConfigType;
+```
+
+To configure custom generators and view built-in renderer options, see the [renderers reference](/references/okf/renderers).
+
+## knowledge.atlas
+
+The `atlas` object configures release tags and external repository sources. `vulcan project sync` writes `release: { tagPattern, ignoreTags }` and `sources` to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`. Atlas reads `sources` from the manifest to clone and query knowledge across external repositories.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `tagPattern` | `string` | `'<dir>-v<version>'` | Tag template containing `<version>` and optional `<dir>` |
+| `legacyTagPatterns` | `string[]` | `undefined` | Tag templates of an earlier layout, read after `tagPattern` ([details](#knowledge-atlas-legacytagpatterns)) |
+| `sources` | `Array<object>` | `[]` | External repositories to query through atlas |
+| `ignoreTags` | `string[]` | `undefined` | Glob patterns of git tags ignored by checks |
+| `index.keys` | `string[]` | `[]` | The public keys a prebuilt atlas index of this repository may be signed with |
+| `prebuilt` | `boolean` | `true` | `false`: atlas never downloads a prebuilt index for a source this project reads |
+| `limits.download` | `number` | `134217728` (128 MiB) | The most bytes atlas reads of one tarball it downloads |
+
+- `tagPattern`: `<issue>` and `<date>` are the only other placeholders, and any other `<word>` is refused.
+- `index.keys`: each key is the base64 of 32 bytes, as `vulcan atlas index keygen` prints it.
+- `limits.download` counts the commit of a GitHub source, or an npm package read for its declarations. A larger one is refused, nothing is kept, and the error names this setting. It is an integer from `1048576` (1 MiB) to `1073741824` (1 GiB); a value outside it is a schema error. It is written to the manifest as `knowledge.atlas.limits.download`, and only when set.
+
+### knowledge.atlas.legacyTagPatterns
+
+After you rename your release tags, `legacyTagPatterns` keeps the old tags readable as releases. List the templates of the earlier layout.
+
+Atlas and the changelog check read a tag through `tagPattern` first. A tag that template reads is never read again by a legacy one.
+
+A legacy template reads only a tag whose version starts with a digit. Without that rule, `v<version>` would read `vulcan-v0.4.8` as the version `ulcan-v0.4.8`.
+
+A release read through a legacy template keeps the name of its tag, so a pin to it names the old tag.
+
+```ts
+atlas: { tagPattern: 'vulcan-v<version>', legacyTagPatterns: ['v<version>'] },
+```
+
+Unlike `ignoreTags`, a tag a legacy template reads counts as a release. The key is written to the manifest as `release.legacyTagPatterns`, and only when it lists something, so `schemaVersion` stays 1; an atlas that does not know it reads the new tags only. The `[tags]` doctor check reads `tagPattern` only.
+
+### knowledge.atlas.index and prebuilt
+
+`index.keys`, `prebuilt` and `limits.download` are written to the manifest as `atlas: { index: { keys }, prebuilt, limits: { download } }`, and only when set: a project that sets neither has the manifest it always had (`schemaVersion` stays 1, and an atlas that does not know the block ignores it).
+
+A key that is not the base64 of 32 bytes fails when the config is read.
+
+Listing keys lets the projects that read this one as a source use the signed index its CI publishes; replacing the list is how a key is rotated.
+
+See [the prebuilt index](/references/atlas/prebuilt-index).
+
+### knowledge.atlas.tagPattern and the tags check
+
+The `tagPattern` template must contain `<version>`. The `<dir>` placeholder is optional. A template may hold only `<dir>`, `<version>`, `<issue>` and `<date>`: any other `<word>` is refused when the config loads, and `<package>` is told to be `<dir>`. A release train that tags once leaves it out (`v<version>`). `vulcan project doctor` skips the `[tags]` check when there is no `<dir>`.
+
+The `[tags]` doctor check does not require every tag to match `tagPattern`. It parses tags using the template. It reports any tag that names a package no `packages` entry declares by `dir` or alias. Glob patterns in `ignoreTags` skip tags:
+
+```text
+$ bun node_modules/.bin/vulcan project doctor
+  [tags] git tags: tag ghost-v1.0.0 reads as a release of 'ghost', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (knowledge.atlas.ignoreTags)
+vulcan project doctor: 1 violation(s)
+```
+
+The command exits with code 1.
+
+### knowledge.atlas.sources
+
+The `sources` array lists external repositories indexed by atlas:
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | `string` | none | External source identifier in atlas results |
+| `repo` | `string` | none | GitHub repository identifier in `owner/repo` format, or a git URL; it must not start with `-` |
+| `ref` | `string` | `'develop'` | Git branch, tag, or commit reference to index; it must not start with `-` |
+| `pin` | `'installed'` or `'ref'` | `'installed'` | Which version of the docs atlas reads: `installed` or `ref` |
+
+`installed`: the docs are read at the release tag of the newest installed package of the source. `ref`: always at `ref`. See [Which version of the docs](/references/atlas/sources#which-version-of-the-docs).
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  knowledge: {
+    atlas: {
+      tagPattern: '<dir>-v<version>',
+      sources: [
+        { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' },
+      ],
+      ignoreTags: ['legacy-*'],
+    },
+  },
+} satisfies VulcanConfigType;
+```
+
+To configure external repositories, see the [atlas sources reference](/references/atlas/sources).
+
+## check.doctor
+
+The `doctor` object tells [`vulcan project doctor`](/references/commands/doctor#private-values) what the project has decided. Nothing is required.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `privateValues.acknowledged` | `Array<{ path, types?, reason, standing? }>` | the shipped `**/Dockerfile*` row for `machine-path` | Files that may keep private values, each with a reason |
+
+- `path` is a glob relative to the repo root (no absolute path, no `..`).
+- `types` is some of `private-key`, `token`, `url-credentials`, `ipv4`, `machine-path` (all when absent).
+- `reason` is required and not blank.
+
+An acknowledged file is counted in one summary line, never dropped silently. A row marked `standing: true`, such as the Dockerfile row VULCAN ships, is not reported when it matches no file and does not start the summary on its own.
+
+## check.layout
+
+The `layout` object of the `check` group sets what [`vulcan check layout`](/references/commands/layout) reads as a finding. Nothing is required. It is not [`project.layout`](#project-layout), which names the folders of a monorepo.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `maxLines` | `number` | `600` | A source file with more lines, a test file excepted, is a `long-file` finding |
+| `minSubfolders` | `number` | `3` | A folder with at least this many subfolders may keep no loose source file but its index (`mixed-folder`) |
+| `pluralAllow` | `string[]` | `[]` | Role words that end in s and are not plurals, added to the shipped list (`plural-suffix`) |
+| `generated` | `string[]` | `[]` | Globs relative to the repo root of generated files, which `long-file` skips |
+
+## check.commit
+
+The `commit` object configures `vulcan check commit` and the `commit-msg` hook that `vulcan project sync` installs in each clone. Every check is off until you turn it on, so a project that sets nothing gets no hook.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `message.agent.signature` | `'allow' \| 'deny'` | `'allow'`; `'deny'` with the `venizia` pack | `'deny'` rejects an agent's signature in a commit message |
+| `message.agent.names` | `string[]` | `[]` | Agent names added to the shipped list |
+| `message.agent.allow` | `string[]` | `[]` | Whole co-author names never flagged |
+| `message.subject` | `{ pattern, hint? }` | none | The project's one-line shape for the first line |
+
+`vulcan project sync` writes the block to the manifest only when a check is on, and the command reads it from there. See [vulcan check commit](/references/commands/commit-check) for what is checked and what the hook does.
+
+### check.commit.message.agent.signature
+
+`'deny'` rejects a `Co-Authored-By` or `Signed-off-by` trailer, or a `Generated with` line, that names an agent. It also makes `sync` install the hook and write Claude Code's empty `attribution` into `.claude/settings.json`. `'allow'` checks and installs nothing, and removes what `sync` wrote.
+
+### check.commit.message.agent.names
+
+Agent names added to the shipped list: a co-author whose name begins with one is flagged, and so is a `Generated with` line that names one. Spaces, case and hyphens do not matter. Used only with `'deny'`; it cannot remove a shipped name.
+
+### check.commit.message.agent.allow
+
+Whole co-author names never flagged, for a person who shares a name with an agent (`Claude Dupont`); an agent's address still is. Used only with `'deny'`.
+
+Every entry of `names` and `allow` holds a letter or a digit; the config refuses an entry of punctuation or spaces.
+
+### check.commit.message.subject
+
+The project's one-line shape: the first line of a message must match `pattern`, a regular expression source (an invalid one is refused when the config loads). `hint` is shown beside a failure. Setting it installs the hook too.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  check: {
+    commit: {
+      message: {
+        agent: { signature: 'deny', names: ['windsurf'], allow: ['Claude Dupont'] },
+        subject: { pattern: '^\\[#\\d+\\] ', hint: '[#N] type(scope): subject' },
+      },
+    },
+  },
+} satisfies VulcanConfigType;
+```
+
+## common.theme
+
+The colours, fonts and corner radius of the pages VULCAN makes.
+
+The token names are fixed. The values come from a preset and from your project.
+
+`vulcan project sync` resolves the set, checks it, and writes it to `.agents/local/vulcan.manifest.json`. [`vulcan page new`](/references/commands/visualize) and [`vulcan board show`](/references/commands/board) read it from there.
+
+A spec's own `accent` wins over the project's.
+
+A project with no `theme` gets the `venizia` preset.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `preset` | `'venizia' \| 'slate'` | `'venizia'` | The values every token starts from |
+| `accent` | `string` | the preset's | A six-digit hex colour, such as `#8a5a20`, for marks and fills; the accent tint and the text on it are derived |
+| `accentDark` | `string` | derived | Needs `accent`. The same colour on the dark ground |
+| `accentText` | `string` | `accent` | Needs `accent`. A darker colour for text, when `accent` is too light to read as text on the page |
+| `tokens` | `Record<string, string \| { light?, dark? }>` | `{}` | A colour for one token: a hex (six digits, or eight with an alpha channel) for both modes, or one per mode |
+| `font` | `string` | the preset's | The sans font stack. `vulcan board show` keeps its own font and ignores this |
+| `mono` | `string` | the preset's | The monospace font stack. `vulcan board show` keeps its own and ignores this |
+| `radius` | `string` | `'4px'` | The corner radius: `0`, or a number with `px`, `rem` or `em`, such as `4px` or `0.25rem`; anything else is refused |
+
+The `venizia` preset is the bronze accent (`#8a5a20` light, `#dead6a` dark).
+
+`slate` keeps the same grounds, text and states with a slate accent (`#3f5266`, `#9fb4cc`).
+
+When `accentDark` is absent, `accent` is mixed toward white (up to 60%) until it passes the contrast check.
+
+The tokens are:
+
+- `ground`, `bg`, `line`, `line-strong`, `ink`, `body`, `muted`, `accent`, `accent-ink`, `accent-soft`, `accent-text`
+- `ok`, `wait`, `fail`, `info`, with a `-soft` tint each
+
+A preset gives every token a value for both the light and the dark mode.
+
+Text needs a 4.5:1 contrast and marks 3:1, on the light and on the dark ground.
+
+That covers:
+
+- `ink`, `body`, `muted` and `accent-text` on `bg` and `ground` (and on the three greys of the board's panes, which are the same in every project)
+- `accent-ink` on `accent`
+- `ink`, `body` and `muted` on `accent-soft` (the tint of a selected card)
+- each state on its tint
+- `accent` and the states as marks
+
+A pair below it is refused when the config loads. The error carries the pair, the colours and the ratio it reached. The pair is never swapped for another colour.
+
+An accent close to the fixed `blocked` red or `done` green of the visualize pages gets a warning, because those state colours do not change.
+
+A colour that carries an alpha channel is judged over the ground it sits on.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  common: {
+    theme: {
+      preset: 'slate',
+      tokens: { 'line-strong': '#6b6b6b', ok: { dark: '#3ddc97' } },
+      radius: '2px',
+    },
+  },
+} satisfies VulcanConfigType;
+```
+
+`theme: { accent: '#8a5a20', accentDark: '#dead6a' }` means the `venizia` preset.
+
+## common.local
+
+The `local` object configures what VULCAN keeps tidy in `.agents/local/` by itself ([The .agents folder](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `autoClean` | `boolean` | `true` | The session-start hook cleans the safe part of `.agents/local/` by itself, at most once a day |
+| `tmp` | `string` | `.agents/tmp` | A folder of the project, written from its root, for the temporary files of a session |
+
+### common.local.autoClean
+
+The safe part is stale `tmp/`, browser folders older than an hour, event rows past their limits, and release candidates whose version is tagged. It never removes a worktree or a clone. `false` turns it off; `sync` then writes `local: { autoClean: false }` to the manifest.
+
+`VULCAN_AUTO_CLEAN=off` in the environment turns it off for one shell.
+
+### common.local.tmp
+
+It is written like a [layout](#project-layout) folder: 1 to 4 plain lower-case segments, never absolute, never climbing, so `tmp` (recommended) or `tools/tmp`, not `.tmp`.
+
+`vulcan project sync` creates it, adds it to `.gitignore` when it is outside `.agents/local/`, and writes it to the manifest. The guard, the session digest, the session-start export, `vulcan project clean` and `vulcan package add` then use it. To keep Claude Code's own temp files in the project too, export `CLAUDE_CODE_TMPDIR` in your shell (see [Agents](/references/agents#temporary-files)).
+
+A browser puts a socket below it, so a deep checkout sets it short; `vulcan project doctor` fails when even this folder is too deep.
+
+## common.remove
+
+`common.remove` takes items out of the seven arrays that add up ([how layers combine](#how-layers-combine)), after all layers are in. Each key is an array by its group path, each value the names of the items: the string itself, a preset's `spec`, an atlas source's `name`, or `path|type,type` for an acknowledgement.
+
+```ts
+import type { VulcanConfigType } from '@venizia/vulcan';
+
+export default {
+  common: {
+    remove: { 'knowledge.atlas.sources': ['vulcan'] },
+  },
+} satisfies VulcanConfigType;
+```
+
+A name that matches nothing is reported by `vulcan project doctor` and by `vulcan config effective` under `unmatchedRemove`.
 
 ## A complete config
 

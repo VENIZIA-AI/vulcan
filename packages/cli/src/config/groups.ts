@@ -47,6 +47,21 @@ export class ConfigGroups {
     },
   };
 
+  /**
+   * The flat keys a shipped layer may set: what is generic or stack specific. A project's own facts (name, layout, packages,
+   * owner, packs, agents) are not defaults.
+   */
+  static readonly SHIPPED = {
+    claude: true,
+    presets: true,
+    atlas: true,
+    digest: true,
+    guard: true,
+    commit: true,
+    doctor: true,
+    knowledge: true,
+  } as const;
+
   /** `knowledge` keeps its own keys and takes `okf` and `atlas`; `guard` is the key `guard`. */
   static readonly KNOWLEDGE_TOOLS: readonly string[] = ['okf', 'atlas'];
 
@@ -104,33 +119,30 @@ export class ConfigGroups {
   }
 
   /**
-   * The grouped paths a shipped layer (the defaults, a pack) may set, as a rule on the top key and, for a mixed group, the key inside:
-   * what is generic or stack specific. A project's own facts (its name, layout, packages, owner, packs, agents) are not defaults.
+   * The grouped paths a shipped layer (the defaults, a pack) sets that it may not: a key whose flat place is not in `SHIPPED`.
+   * `knowledge` may set its own keys and `atlas`, not `okf`. A group with no shipped key at all is named whole.
    */
   static strayOfShipped(opts: { value: Record<string, unknown> }): string[] {
-    const allowed: Record<string, string[] | true> = {
-      guard: true,
-      check: true,
-      project: ['presets'],
-      agent: ['claude', 'digest'],
-      knowledge: true,
-    };
-
     return Object.entries(opts.value).flatMap(([group, inner]) => {
-      const rule = Object.hasOwn(allowed, group) ? allowed[group] : undefined;
+      if (group === 'guard') {
+        return [];
+      }
 
-      if (rule === undefined) {
+      if (group === 'knowledge') {
+        return RecordValue.isRecord(inner) && 'okf' in inner ? [`${group}.okf`] : [];
+      }
+
+      const keys = Object.hasOwn(ConfigGroups.GROUPS, group) ? ConfigGroups.GROUPS[group] : {};
+      const isShipped = (key: string): boolean =>
+        Object.hasOwn(ConfigGroups.SHIPPED, keys[key]?.to ?? '');
+
+      if (!Object.keys(keys).some(isShipped)) {
         return [group];
       }
 
-      if (rule === true || !RecordValue.isRecord(inner)) {
-        return group === 'knowledge' && RecordValue.isRecord(inner) && 'okf' in inner
-          ? [`${group}.okf`]
-          : [];
-      }
-
-      return Object.keys(inner)
-        .filter((key) => !rule.includes(key))
+      // A key the group does not have is left to `toFlat`, which names it.
+      return Object.keys(RecordValue.isRecord(inner) ? inner : {})
+        .filter((key) => Object.hasOwn(keys, key) && !isShipped(key))
         .map((key) => `${group}.${key}`);
     });
   }
@@ -170,6 +182,61 @@ export class ConfigGroups {
         .filter((key) => known.has(key) && to(key) !== key)
         .map((key) => ({ key, to: to(key) })),
       unknown: keys.filter((key) => !known.has(key)),
+    };
+  }
+
+  /** A flat config back in its seven groups: the shape a project writes, for what a command shows. */
+  static toGrouped(opts: { flat: Record<string, unknown> }): Record<string, unknown> {
+    const { flat } = opts;
+    const targets = Object.values(ConfigGroups.GROUPS).flatMap((keys) => Object.values(keys));
+
+    const read = ({ to, inner }: IGroupKey): unknown => {
+      const value = flat[to];
+
+      if (inner !== undefined) {
+        return RecordValue.isRecord(value) ? value[inner] : undefined;
+      }
+
+      if (!RecordValue.isRecord(value)) {
+        return value;
+      }
+
+      // A key that has a grouped place of its own (`doctor.layout` is `check.layout`) is not shown twice.
+      const taken = targets.flatMap((target) => (target.to === to ? [target.inner] : []));
+
+      return Object.fromEntries(Object.entries(value).filter(([key]) => !taken.includes(key)));
+    };
+
+    const group = (name: string): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(ConfigGroups.GROUPS[name] ?? {}).map(([key, target]) => [key, read(target)]),
+      );
+
+    const remove = flat['remove'];
+    const knowledge = flat['knowledge'];
+
+    return {
+      project: group('project'),
+      agent: group('agent'),
+      guard: flat['guard'],
+      board: group('board'),
+      knowledge: {
+        ...(RecordValue.isRecord(knowledge) ? knowledge : {}),
+        okf: flat['okf'],
+        atlas: flat['atlas'],
+      },
+      check: group('check'),
+      common: {
+        ...group('common'),
+        remove: RecordValue.isRecord(remove)
+          ? Object.fromEntries(
+              Object.entries(remove).map(([path, items]) => [
+                ConfigGroups.groupedPathOf({ path }),
+                items,
+              ]),
+            )
+          : remove,
+      },
     };
   }
 

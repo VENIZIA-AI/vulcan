@@ -51,8 +51,8 @@ export type TVulcanConfigInput = z.input<typeof VulcanConfigSchema>;
 type TFlatDoctor = NonNullable<TVulcanConfigInput['doctor']>;
 
 /**
- * What a project writes in `.configs/vulcan.config.mts`: seven groups, each one optional (the flat shape of the earlier files is still read
- * until the release that refuses it). The group types are `VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`,
+ * What a project writes in `.configs/vulcan.config.mts`: seven groups, each one optional (the type still takes the flat shape of
+ * the earlier files, which the loader refuses). The group types are `VulcanConfig.ProjectType`, `.AgentType`, `.GuardType`, `.BoardType`,
  * `.KnowledgeType`, `.CheckType` and `.CommonType`.
  */
 export type VulcanConfigType = VulcanConfig.GroupsType | TVulcanConfigInput;

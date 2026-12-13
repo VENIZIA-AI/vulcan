@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { ConfigGroups } from '../../config/groups.ts';
 import { ConfigLayers, ConfigLoader, VulcanConfigSchema } from '../../config/index.ts';
 import type { IConfigLayer } from '../../config/index.ts';
 import { RulePacks } from '../../rules/packs.ts';
@@ -489,8 +490,21 @@ describe('vulcan config', () => {
     const out = JSON.parse(result.stdout);
 
     expect(result.code).toBe(0);
-    expect(out.config.name).toBe('acme');
-    expect(out.config.digest.oftenDropped).toHaveLength(12);
+    expect(out.config.project.name).toBe('acme');
+    expect(out.config.agent.digest.oftenDropped).toHaveLength(12);
+    expect(Object.keys(out.config)).toEqual([
+      'project',
+      'agent',
+      'guard',
+      'board',
+      'knowledge',
+      'check',
+      'common',
+    ]);
+    // The layout check has its own grouped place, not one inside the doctor's keys.
+    expect(out.config.check.doctor.layout).toBeUndefined();
+    expect(out.config.check.layout).toBeDefined();
+    expect(Object.keys(out.config.common.remove)).toEqual(['knowledge.atlas.sources']);
     expect(out.from['agent.digest.oftenDropped[V-P-07]']).toBe('base');
     expect(out.from['project.name']).toBe('project');
     expect(out.unmatchedRemove).toEqual(['knowledge.atlas.sources: ghost']);
@@ -501,6 +515,31 @@ describe('vulcan config', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('nothing in the project config equals the shipped defaults');
+  });
+
+  test('the grouped form of a loaded config holds every value of the flat one', async () => {
+    const loaded = await ConfigLoader.load({ root: project() });
+
+    if (!loaded.ok) {
+      throw new Error(loaded.error);
+    }
+
+    const grouped = ConfigGroups.toGrouped({ flat: loaded.config });
+
+    expect(ConfigGroups.toFlat({ value: grouped })).toEqual({ flat: loaded.config, issues: [] });
+  });
+
+  test('a schema error names the key by its grouped name, as the project writes it', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': "export default { check: { layout: { maxLines: 'x' } } };\n",
+      },
+    });
+    const result = runCli({ args: ['config', 'effective'], cwd: root });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('check.layout.maxLines: ');
+    expect(result.stderr).not.toContain('doctor.layout');
   });
 
   test('neither flag, both flags, an extra argument and a config that cannot load are refused', () => {

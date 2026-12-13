@@ -29,17 +29,6 @@ export interface IConfigMerge {
 }
 
 const DEFAULTS_FILE = 'defaults.config.json';
-/** The keys a shipped layer may set: what is generic or stack specific. A project's own facts (name, layout, packages, owner...) are not defaults. */
-const SHIPPED_MASK = {
-  claude: true,
-  presets: true,
-  atlas: true,
-  digest: true,
-  guard: true,
-  commit: true,
-  doctor: true,
-  knowledge: true,
-} as const;
 
 /** Whether a value is a plain object: a literal or `JSON.parse`, never a `Date`, a class instance or an array. */
 const isPlain = (value: unknown): value is Record<string, unknown> => {
@@ -68,7 +57,7 @@ const define = (opts: { into: Record<string, unknown>; key: string; value: unkno
  * of `ConfigLoader`, so every shipped value is checked by the same schema as the project's own.
  *
  * Rules: an object merges key by key; a scalar, and every array that is not listed in `ConfigConstants.LAYERED_ARRAYS`, is
- * replaced by the later layer. The six listed arrays add: the items of a later layer come after those of the earlier layers,
+ * replaced by the later layer. The seven listed arrays add: the items of a later layer come after those of the earlier layers,
  * an item the earlier layers already hold is not added again (a string) or replaces it in its place (an object of the same
  * identity). Items are compared with the earlier layers only, never with each other, so a layer that lists an item twice
  * keeps both, as the schema alone would. A top-level `remove` of the project takes items out of a listed array after all
@@ -149,7 +138,7 @@ export class ConfigLayers {
       return issues[0];
     }
 
-    const parsed = VulcanConfigSchema.pick(SHIPPED_MASK).safeParse(flat);
+    const parsed = VulcanConfigSchema.pick(ConfigGroups.SHIPPED).safeParse(flat);
 
     if (parsed.success) {
       return undefined;
