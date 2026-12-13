@@ -524,9 +524,10 @@ describe('vulcan config', () => {
       throw new Error(loaded.error);
     }
 
-    const grouped = ConfigGroups.toGrouped({ flat: loaded.config });
+    // As the command prints it: JSON drops the keys that have no value.
+    const printed = JSON.parse(JSON.stringify(ConfigGroups.toGrouped({ flat: loaded.config })));
 
-    expect(ConfigGroups.toFlat({ value: grouped })).toEqual({ flat: loaded.config, issues: [] });
+    expect(ConfigGroups.toFlat({ value: printed })).toEqual({ flat: loaded.config, issues: [] });
   });
 
   test('a schema error names the key by its grouped name, as the project writes it', () => {
