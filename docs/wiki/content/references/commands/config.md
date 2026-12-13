@@ -15,10 +15,28 @@ vulcan config codemod --list
 
 The commands read one config: the shipped defaults, then the config of each rule pack the project turns on (`packs`), then `.configs/vulcan.config.mts`, merged as plain data and checked by one schema. This command shows that result. It is read-only and works in the project root or below.
 
-- `--effective` prints JSON with three parts: `config` (the merged config, every default filled in, in the seven groups), `from` (the layer that set each value: `base`, `pack <name>` or `project`; a scalar by its dotted path in the groups (`agent.digest.oftenDropped[P-09]`, `board.page.title`, `project.name`), an item of an array as `path[identity]`) and `unmatchedRemove` (the `remove` entries that matched no item: a stale opt-out).
-- `--diff` lists the values the project file states that a shipped layer already gives, by the same paths. They can be deleted from the project file. It does not rewrite the file: the config is TypeScript and may hold code.
+## effective and diff: the output
 
-Exit codes: `0` shown; `1` when the config cannot be loaded; `2` on bad input (neither or both flags, an unknown argument).
+- `vulcan config effective` prints JSON with three parts: `config` (the merged config, every default filled in, in the seven groups), `from` (the layer that set each value: `base`, `pack <name>` or `project`; a scalar by its dotted path in the groups (`agent.digest.oftenDropped[P-09]`, `board.page.title`, `project.name`), an item of an array as `path[identity]`) and `unmatchedRemove` (the `remove` entries that matched no item: a stale opt-out).
+- `vulcan config diff` lists the values the project file states that a shipped layer already gives, by the same paths. They can be deleted from the project file. It does not rewrite the file: the config is TypeScript and may hold code.
+
+The `config effective` output of a project that writes its name and turns on the `venizia` pack, cut to a few keys:
+
+```json
+{
+  "config": {
+    "project": { "name": "acme" },
+    "guard": { "outside": "deny" }
+  },
+  "from": {
+    "project.name": "project",
+    "guard.outside": "pack venizia"
+  },
+  "unmatchedRemove": []
+}
+```
+
+Exit codes: `0` shown; `1` when the config cannot be loaded; `2` on bad input (no subcommand, or an unknown argument).
 
 ## format
 
