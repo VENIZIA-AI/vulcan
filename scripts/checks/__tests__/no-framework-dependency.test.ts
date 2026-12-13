@@ -42,3 +42,19 @@ test('no VULCAN package but the board declares the IGNIS framework; the root nam
     manifests.filter((file) => readFileSync(join(ROOT, file), 'utf8').includes(FRAMEWORK)),
   ).toEqual([]);
 });
+
+test('the board ships the IGNIS it runs on as ranges, so a project on a newer one keeps one copy', () => {
+  const root: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const board: unknown = JSON.parse(
+    readFileSync(join(ROOT, 'packages/board/package.json'), 'utf8'),
+  );
+  const catalog = Object(Reflect.get(Object(Reflect.get(Object(root), 'workspaces')), 'catalog'));
+  const framework = Object.keys(Object(Reflect.get(Object(board), 'dependencies'))).filter((name) =>
+    name.startsWith('@venizia/ignis'),
+  );
+
+  expect(framework.length).toBeGreaterThan(0);
+  expect(framework.filter((name) => !String(Reflect.get(catalog, name)).startsWith('^'))).toEqual(
+    [],
+  );
+});
