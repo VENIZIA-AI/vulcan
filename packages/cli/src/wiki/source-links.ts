@@ -86,9 +86,6 @@ const loadTracked = (opts: { root: string }): ITrackedPaths => {
   return { files, directories };
 };
 
-const isUnder = (opts: { path: string; directory: string }): boolean =>
-  opts.path === opts.directory || opts.path.startsWith(`${opts.directory}/`);
-
 const walkMarkdown = (opts: { directory: string }): string[] => {
   if (!existsSync(opts.directory)) {
     return [];
@@ -155,6 +152,11 @@ const extractResource = (opts: {
 };
 
 export class SourceLinkCheck {
+  /** Whether `path` is `directory` or a file below it: how the `--skip` lists of the wiki gates match. */
+  static isUnder(opts: { path: string; directory: string }): boolean {
+    return opts.path === opts.directory || opts.path.startsWith(`${opts.directory}/`);
+  }
+
   /**
    * Walks the `.md` files under `directories` (paths relative to `root`) and reports every source path
    * that git does not track. `skipFiles` are generated pages that are never held to the gate. `roots` are the
@@ -182,14 +184,19 @@ export class SourceLinkCheck {
       for (const file of walkMarkdown({ directory: resolve(root, directory) })) {
         const path = relative(root, file);
 
-        if (skipFiles.some((skip) => isUnder({ path, directory: skip }))) {
+        if (skipFiles.some((skip) => SourceLinkCheck.isUnder({ path, directory: skip }))) {
           continue;
         }
 
-        const skipProse = skipProseUnder.some((skip) => isUnder({ path, directory: skip }));
+        const skipProse = skipProseUnder.some((skip) =>
+          SourceLinkCheck.isUnder({ path, directory: skip }),
+        );
         const content = readFileSync(file, 'utf8');
         const lines = content.split('\n');
-        const resource = isUnder({ path, directory: WikiDefaults.KNOWLEDGE_DIRECTORY })
+        const resource = SourceLinkCheck.isUnder({
+          path,
+          directory: WikiDefaults.KNOWLEDGE_DIRECTORY,
+        })
           ? extractResource({ text: content, roots })
           : undefined;
 

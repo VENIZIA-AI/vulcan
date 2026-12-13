@@ -93,7 +93,9 @@ export const runAnchorsCommand = (opts: { args: string[]; root: string }): numbe
     fallback: WikiDefaults.DIST_DIRECTORY,
   });
 
-  if (content === undefined || dist === undefined) {
+  const skip = valueOf({ args: opts.args, flag: WikiFlags.SKIP, fallback: '' });
+
+  if (content === undefined || dist === undefined || skip === undefined) {
     console.error('wiki-anchors: a flag has no value after it');
 
     return ExitCodes.FAILURE;
@@ -105,7 +107,7 @@ export const runAnchorsCommand = (opts: { args: string[]; root: string }): numbe
     return ExitCodes.FAILURE;
   }
 
-  const { checked, broken } = AnchorCheck.check({ content, dist });
+  const { checked, broken } = AnchorCheck.check({ content, dist, skip: listOf({ value: skip }) });
 
   for (const entry of broken) {
     console.log(`${entry.file}:${entry.line} ${entry.reason}: ${entry.target}`);
