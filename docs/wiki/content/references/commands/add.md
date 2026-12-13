@@ -23,10 +23,13 @@ The command:
 
 In a terminal it asks. Without one, the kind and every name come from flags:
 
+> [!NOTE]
+> Until 0.5.0 is stable, write `@next` on the preset as below: a bare name takes the 0.4 line. Some sample output may still show `@latest`.
+
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis --app api2
-bun node_modules/.bin/vulcan package add --preset ignis --lib billing
-bun node_modules/.bin/vulcan package add --preset ignis --shared common
+bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
+bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis@next --shared common
 ```
 
 - `--app` makes a runnable app.
@@ -115,7 +118,7 @@ The output of the install, the lint and the build, and the timings, are cut or d
 Without a terminal, the same run is one command:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
 ```
 
 Without `--api` and `--no-api` it stops at once:

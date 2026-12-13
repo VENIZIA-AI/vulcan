@@ -13,6 +13,21 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
   { title: 'Your first day', text: 'Practice starting agent sessions, testing guards, and querying atlas.', href: '/guides/get-started/first-day' },
 ]" />
 
+## Scenarios
+
+One page per task: the commands in order, what you should see, and how to fix common errors.
+
+<WhereToStart :items="[
+  { title: 'Start a new project', text: 'Create a monorepo with an IGNIS backend and an ARDOR frontend.', href: '/guides/scenarios/new-project' },
+  { title: 'Add an app or a package', text: 'Add a backend, a frontend, a library or a shared package.', href: '/guides/scenarios/add-to-project' },
+  { title: 'Adopt an existing repository', text: 'Add VULCAN to a repository you already have.', href: '/guides/scenarios/adopt-repository' },
+  { title: 'Upgrade and migrate', text: 'Move VULCAN, IGNIS and ARDOR to newer releases.', href: '/guides/scenarios/upgrade' },
+  { title: 'Use several agents', text: 'Run Claude Code, Antigravity and omp on the same rules.', href: '/guides/scenarios/several-agents' },
+  { title: 'Track work with flows', text: 'Use flows and the board to see what runs and what waits for you.', href: '/guides/scenarios/board-and-flows' },
+  { title: 'Atlas for a private project', text: 'Search your private repositories with atlas.', href: '/guides/scenarios/private-atlas' },
+  { title: 'A guard blocked a command', text: 'See why it stopped and what to do next.', href: '/guides/scenarios/guard-blocked' },
+]" />
+
 ## Core concepts
 
 <div class="guide-cards">

@@ -19,10 +19,13 @@ New project: read [Start a new project](#start-a-new-project). Repository you al
 
 ## Start a new project
 
+> [!NOTE]
+> Until 0.5.0 is stable, write `@next` as below: a bare name installs the 0.4 line. Some sample output may still show `@latest`.
+
 A framework ships its app template as a preset (a ready-made template). One command turns it into a monorepo (one repository holding several packages) with its first app, already checked. Run it where the project folder should go. The project does not exist yet, so call the package by its full name:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis
+bun x @venizia/vulcan@next project init --preset ignis@next
 ```
 
 > In a terminal that can draw menus, the questions are menus, except the project key, which you type; see [Interactive prompts](/references/prompts). The samples below show what a plain terminal (`TERM=dumb`) asks.
@@ -65,7 +68,7 @@ The answer is stored in `.agents/local/profile.json`, which stays on your machin
 Without a terminal (CI, scripts), pass each answer as a flag:
 
 ```bash
-bun x @venizia/vulcan project init --preset ignis --project my-product --backend-dir services --app core-api --shared-dir libs
+bun x @venizia/vulcan@next project init --preset ignis@next --project my-product --backend-dir services --app core-api --shared-dir libs
 ```
 
 | Question | Flag |
@@ -149,14 +152,14 @@ For every file and message, see the [init reference](/references/commands/init#c
 Run `vulcan package add` at the monorepo root. `--app` adds another backend, or a frontend that proxies `/api` to a backend; `--lib` adds a library other apps import:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ignis --app api2
-bun node_modules/.bin/vulcan package add --preset ignis --lib billing
+bun node_modules/.bin/vulcan package add --preset ignis@next --app api2
+bun node_modules/.bin/vulcan package add --preset ignis@next --lib billing
 ```
 
 In a terminal `add` asks what to create. Without one, give `--app`, `--lib` or `--shared` (a package any side imports, when the preset ships that kind). A library goes into the shared code folder. Without `--dir`, a terminal always asks for the library folder. It offers a default when there is one: the single shared folder, or, when none is configured, the one folder your libraries already share. With several shared folders there is no default. Without a terminal that default is used; when there is none, or the config names several shared folders, pass `--dir <folder>`. A frontend also needs `--api <backend app>` or `--no-api` when there is no terminal, for example:
 
 ```bash
-bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
 ```
 
 See the [add reference](/references/commands/add).
@@ -170,7 +173,7 @@ Add VULCAN to a repository you already have in one sitting. Five steps, in order
 Every lint configuration builds on `@venizia/dev-configs`, and the `style` check in `vulcan project doctor` requires `@venizia/dev-configs` in `package.json`. Install both packages as dev dependencies, pinned with `--exact` so an upgrade is a step you take:
 
 ```bash
-bun add -d --exact @venizia/vulcan @venizia/dev-configs
+bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
 ```
 
 **Check:** Open `package.json` and confirm both packages appear under `devDependencies`.
