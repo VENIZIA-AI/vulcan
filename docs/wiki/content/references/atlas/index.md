@@ -242,6 +242,14 @@ The lines after them say how each source was reached; a source that is offline o
 
 For tool arguments and reply schemas, see the [atlas tools reference](/references/atlas/tools).
 
+## Why atlas shows develop
+
+`develop` is the ref a source is configured with, not always the one its docs are read at. Atlas reads the docs of a remote source at the release your project has installed. It reads them at the configured ref when no release of the source is installed, when the installed version has no release tag or the tag cannot be fetched, or with `pin: 'ref'` on the source.
+
+- The start line of a source that is still indexing says the docs are read at your installed release, else the ref. A client reads that line once and keeps it for the session.
+- `vulcan atlas status` names the ref the last build read.
+- The `version` tool says how each source was pinned, and why.
+
 ## Pull
 
 To see what atlas reads, run `vulcan atlas status` (`--root <dir>` for another project). It lists the sources the project declares, each with the ref the last build read (the configured ref until one has run), and, for each `@venizia/*` package the app declares, the copy atlas reads its symbols from (the first one found, nearest the root) with its version and folder, then every other copy found, and says when the versions differ. It reads the disk only, so after an update the ref is the old one until a server has looked again.

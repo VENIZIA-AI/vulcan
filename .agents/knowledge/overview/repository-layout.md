@@ -12,13 +12,15 @@ packages/
   cli/      @venizia/vulcan - the vulcan CLI, plus base/ (rules, slots, skills, hooks, settings, vulcan.mk, templates)
   okf/      @venizia/vulcan-okf - OKF v0.2 check (+ --strict), gen, coverage
   atlas/    @venizia/vulcan-atlas - MCP knowledge server + surface/symbols/releases generators
+  board/    @venizia/vulcan-board - the board, on IGNIS
 scripts/    root tooling by purpose: release/, checks/, build/, board-ui/, wiki-shared/ (own tsconfig; see scripts/README.md)
 .agents/    VULCAN's project layer: rules.md (extensions), knowledge/ (this bundle, OKF v0.2)
 .configs/   vulcan.config.mts
 docs/       wiki (VitePress) under docs/wiki/content
 .githooks/  git hooks
 .github/    workflows (Checks, Release, Docs), actions/ and issue templates
-docs/wiki/content/changelogs/   release notes, one file per change
+docs/wiki/content/changelogs/   release notes, one folder per version from 0.4.5 on
+docs/wiki/content/guides/scenarios/   task guides (new project, add an app, adopt, upgrade, a blocked command...), listed in guides/index.md and the sidebar
 make/       build, lint, fmt, gates, test, release, help, project (included by each package Makefile)
 ```
 

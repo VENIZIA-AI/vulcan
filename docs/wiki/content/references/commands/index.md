@@ -345,7 +345,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
   - `0` on success.
   - `1` when cancelled, unreadable, not gitignored or on an unknown argument.
 
-- `config` ([vulcan config](/references/commands/config)): `config effective` shows the config as the commands read it, merged from the shipped defaults, the config of each pack and the project file.
+- `config` ([vulcan config](/references/commands/config)): `config effective` shows the config the commands read, in its seven groups, merged from the shipped defaults, the config of each pack and the project file.
   `config diff` lists the values the project file repeats.
   `config format` puts the keys of the config file in the canonical order.
   `config codemod` moves a config to a new shape.
