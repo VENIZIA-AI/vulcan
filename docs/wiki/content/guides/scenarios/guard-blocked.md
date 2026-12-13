@@ -81,5 +81,4 @@ Guards catch accidents. They are not a sandbox, so keep branch protection on the
 
 - [Hooks and guards](/guides/core-concepts/hooks-and-guards)
 - [Hooks reference](/references/hooks/)
-```
 

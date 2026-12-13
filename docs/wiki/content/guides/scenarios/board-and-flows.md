@@ -60,13 +60,13 @@ bun node_modules/.bin/vulcan flow set VULZ-ACME-1 --done 1
 
 `flow show` now prints `[x] 1 Token`.
 
-### 4. Ask the owner a question
+### 4. Wait for a decision
 
 ```bash
 bun node_modules/.bin/vulcan flow set VULZ-ACME-1 ask --next "Keep the old cookie, yes or no?"
 ```
 
-The board lists the flow as waiting for the owner. When the answer comes, set `doing` again with the answer in `--next`.
+The board shows the flow as waiting for you. When you have decided, set `doing` again with the decision in `--next`.
 
 ### 5. Finish the flow
 
