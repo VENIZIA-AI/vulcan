@@ -102,6 +102,25 @@ describe('runAnchorsCommand', () => {
       quietly(() => runAnchorsCommand({ args: ['--dist', join(root, 'no-dist')], root })),
     ).toBe(1);
   });
+
+  test('--skip leaves out the pages the build excludes, which have no ids of their own', () => {
+    const root = repository({ link: 'packages/x/y.ts' });
+    const content = join(root, 'docs/wiki/content');
+    const dist = join(root, 'dist');
+    const excluded = join(content, 'umbras/_template');
+
+    mkdirSync(excluded, { recursive: true });
+    mkdirSync(dist);
+    writeFileSync(join(excluded, 'api.md'), '[Payload](#payload-schemas)\n');
+
+    const run = (args: string[]): number =>
+      quietly(() =>
+        runAnchorsCommand({ args: ['--content', content, '--dist', dist, ...args], root }),
+      );
+
+    expect(run([])).toBe(1);
+    expect(run(['--skip', excluded])).toBe(0);
+  });
 });
 
 describe('the shipped entry scripts', () => {

@@ -584,7 +584,7 @@ Three gates keep a VitePress wiki honest.
   - This gate reads the built site. Run `make docs` first.
   - It fails on a link to a heading, or to a page, that does not exist.
   - It reads the ids VitePress emitted, never a computed slug.
-  - `WIKI_ANCHORS_FLAGS` takes `--content` and `--dist`.
+  - `WIKI_ANCHORS_FLAGS` takes `--content`, `--dist` and `--skip <prefix,...>`: source files or folders that are not read, for pages your build excludes (VitePress `srcExclude`), spelled as `--content` is.
 
 The entry scripts are `base/checks/wiki-source-links.ts` and `wiki-anchors.ts`, run by bun from the repository root.
 

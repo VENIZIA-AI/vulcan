@@ -59,7 +59,7 @@ conflict-markers-check: ## Fail when a tracked file holds a git conflict marker
 	@bun $(VULCAN_BASE)/checks/conflict-markers.ts $(CONFLICT_MARKERS_FLAGS)
 
 # The wiki link gates. Set WIKI_REPO (owner/name) in the project's Makefile before the include. Flags go in
-# WIKI_LINKS_FLAGS (--dirs, --skip-prose, --skip) and WIKI_ANCHORS_FLAGS (--content, --dist).
+# WIKI_LINKS_FLAGS (--dirs, --skip-prose, --skip) and WIKI_ANCHORS_FLAGS (--content, --dist, --skip).
 wiki-links-check: conflict-markers-check ## Fail when the wiki or the knowledge bundle names a source path git does not track
 	@bun $(VULCAN_BASE)/checks/wiki-source-links.ts --repo "$(WIKI_REPO)" $(WIKI_LINKS_FLAGS)
 

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { AnchorProblems } from './constants.ts';
 import type { TAnchorProblem } from './constants.ts';
+import { SourceLinkCheck } from './source-links.ts';
 
 /**
  * Every in-page anchor the wiki links to must exist on the page it names. The truth is the BUILT html:
@@ -78,17 +79,24 @@ const readAnchors = (opts: { dist: string }): Map<string, Set<string>> => {
 
 /** Checks that the heading links in wiki content resolve to a built page anchor; run by `make wiki-anchors-check`. */
 export class AnchorCheck {
-  /** Checks every `](page#fragment)` link of the markdown under `content` against the ids built in `dist`. */
-  static check(opts: { content: string; dist: string }): {
+  /**
+   * Checks every `](page#fragment)` link of the markdown under `content` against the ids built in `dist`.
+   * A file under `skip` is not read: a page the build excludes has no ids of its own. A link into it is still checked.
+   */
+  static check(opts: { content: string; dist: string; skip?: string[] }): {
     checked: number;
     broken: IBrokenAnchor[];
   } {
-    const { content } = opts;
+    const { content, skip = [] } = opts;
     const anchorsByRoute = readAnchors({ dist: opts.dist });
     const broken: IBrokenAnchor[] = [];
     let checked = 0;
 
-    for (const file of walk({ directory: content, extension: '.md' })) {
+    const files = walk({ directory: content, extension: '.md' }).filter(
+      (path) => !skip.some((directory) => SourceLinkCheck.isUnder({ path, directory })),
+    );
+
+    for (const file of files) {
       // Fenced code carries example links that are not ours to resolve.
       const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) =>
         match.replace(/[^\n]/g, ' '),
