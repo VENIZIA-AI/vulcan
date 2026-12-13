@@ -7,12 +7,13 @@ run-name: '${{ github.event.pull_request.title || github.ref_name }}'
 # release bot's commits included) would pay for the same gates again, and the pull request already ran them.
 # A newer push to a pull request cancels its older run. The workflow can still be dispatched by hand.
 # Because nothing runs on a push, a pull request that was green is not run again when another one merges
-# first; the release workflow runs the gates once more before it publishes.
+# first; the release workflow calls this one and runs the gates once more before it publishes.
 # Nothing makes this a required status check; that is a repository setting, and it needs every job below.
 on:
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
