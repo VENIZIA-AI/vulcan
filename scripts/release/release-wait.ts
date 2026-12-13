@@ -2,6 +2,9 @@
  * After a publish the registry and the tarball URLs lag by minutes: IGNIS's tarball answered 404 for about eight
  * minutes after `npm view` showed the version, and a consumer that installs it at once gets that 404. The release is
  * reported done only when every tarball of the train answers 200.
+ *
+ * A CDN may keep the 404 of a URL for minutes, so each poll asks a URL of its own (`?t=`); the URL an installer asks
+ * is checked once that one answers.
  */
 
 import { ReleaseConstants } from './release-args.ts';
@@ -85,7 +88,12 @@ export class ReleaseWait {
       for (const target of pending) {
         const url = await opts.urlOf(target);
 
-        if (url !== undefined && (await opts.statusOf(url)) === 200) {
+        const isServed =
+          url !== undefined &&
+          (await opts.statusOf(`${url}?t=${opts.now()}`)) === 200 &&
+          (await opts.statusOf(url)) === 200;
+
+        if (isServed) {
           ready.push(target);
         } else {
           stillPending.push(target);

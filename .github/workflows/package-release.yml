@@ -418,8 +418,8 @@ jobs:
       # -------------------------------------------------------------------------
       # The publish cannot be undone, so it runs first among the mutations: a rejected publish leaves
       # git untouched. A version already on npm is skipped, so a run that failed halfway is retried by
-      # dispatching again with bump `none`. npm lists a version minutes before its tarball is served, so a package
-      # goes out only once every one it pins can be installed: okf first, @venizia/vulcan (cli) last.
+      # dispatching again with bump `none`. okf goes first and @venizia/vulcan (cli) last, the order of their pins; the
+      # one wait for the tarballs is the last step.
       - name: Publish to NPM
         run: |
           echo "IS_PUBLISHED=true" >> "$GITHUB_ENV"
@@ -427,16 +427,8 @@ jobs:
           # What is published is what was validated: the same files, byte for byte.
           (cd "$TARBALLS" && sha256sum --check --quiet SHA256SUMS)
 
-          PUBLISHED=""
-
           for directory in $PUBLISH_ORDER; do
             NAME=$(jq -r .name "packages/$directory/package.json")
-
-            case "$directory" in
-              atlas | cli) bun scripts/release/release-wait.ts --version "$NEW_VERSION" $PUBLISHED ;;
-            esac
-
-            PUBLISHED="$PUBLISHED $NAME"
 
             if npm view "$NAME@$NEW_VERSION" version > /dev/null 2>&1; then
               echo "publish: $NAME@$NEW_VERSION is already on npm - skipped"
