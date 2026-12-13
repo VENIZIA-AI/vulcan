@@ -20,7 +20,7 @@ const onlyOne = <T>(opts: { id: string; found: { source: string; value: T }[] })
 };
 
 /**
- * One search index per source, served as one: a query runs in each, the hits merge by score, every
+ * One search index per source, served as one: a query runs in each, the sources' hits take turns, every
  * hit names its source; \`source\` narrows a search to one. Ids stay as each source writes them;
  * \`get\` needs \`source\` only when two sources hold the same id. With one source, every call passes
  * straight through.
@@ -57,9 +57,16 @@ export class SourceChunks {
       source: entry.name,
       result: entry.chunks().search({ ...query, limit: query.offset + query.limit, offset: 0 }),
     }));
+    // Each source has its own index, so its bm25 scores compare with its own hits only: the sources take turns, by the place of
+    // a hit in its source, and the first source (the project) goes first.
     const merged = results
-      .flatMap(({ source, result }) => result.hits.map((hit) => ({ ...hit, source })))
-      .sort((left, right) => left.score - right.score);
+      .flatMap(({ source, result }) =>
+        result.hits
+          .toSorted((left, right) => left.score - right.score)
+          .map((hit, place) => ({ place, hit: { ...hit, source } })),
+      )
+      .sort((left, right) => left.place - right.place)
+      .map((entry) => entry.hit);
 
     return {
       total: results.reduce((sum, { result }) => sum + result.total, 0),

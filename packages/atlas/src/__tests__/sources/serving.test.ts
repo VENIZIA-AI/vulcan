@@ -62,6 +62,58 @@ afterEach(() => {
   stderr.restore();
 });
 
+describe('SourceChunks: sources of different size', () => {
+  // bm25 weighs a word by how rare it is in its own index, so the same match scores far higher in a large one.
+  const own = indexOf({
+    chunks: [
+      chunk({ id: 'wiki:list.md#top', document: 'list.md', body: 'A list with filters.' }),
+      chunk({ id: 'wiki:next.md#top', document: 'next.md', body: 'Another list, plain.' }),
+      ...Array.from({ length: 4 }, (_, at) =>
+        chunk({
+          id: `wiki:own-${at}.md#top`,
+          document: `own-${at}.md`,
+          body: 'Unrelated words here.',
+        }),
+      ),
+    ],
+  });
+  const large = indexOf({
+    chunks: [
+      chunk({ id: 'wiki:query.md#top', document: 'query.md', body: 'Filters of a list query.' }),
+      chunk({ id: 'wiki:page.md#top', document: 'page.md', body: 'A list of pages.' }),
+      ...Array.from({ length: 200 }, (_, at) =>
+        chunk({ id: `wiki:${at}.md#top`, document: `${at}.md`, body: 'Unrelated words here.' }),
+      ),
+    ],
+  });
+  const chunks = new SourceChunks({
+    sources: [
+      { name: 'own', chunks: () => own },
+      { name: 'large', chunks: () => large },
+    ],
+  });
+
+  test('the hits take turns by their place in their own source, the first source first', () => {
+    const { hits } = chunks.search({ query: 'list filters', limit: 4, offset: 0 });
+
+    expect(hits.map((hit) => `${hit.source} ${hit.id}`)).toEqual([
+      'own wiki:list.md#top',
+      'large wiki:query.md#top',
+      'own wiki:next.md#top',
+      'large wiki:page.md#top',
+    ]);
+    // The raw scores say otherwise: the large index's numbers are the bigger ones.
+    expect(hits[1]?.score).toBeLessThan(hits[0]?.score ?? 0);
+  });
+
+  test('a page starts where the page before it ended', () => {
+    const all = chunks.search({ query: 'list filters', limit: 4, offset: 0 }).hits;
+    const second = chunks.search({ query: 'list filters', limit: 2, offset: 2 }).hits;
+
+    expect(second.map((hit) => hit.id)).toEqual(all.slice(2).map((hit) => hit.id));
+  });
+});
+
 describe('SourceChunks', () => {
   const chunks = new SourceChunks({
     sources: [
