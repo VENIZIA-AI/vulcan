@@ -155,3 +155,24 @@ describe('ReleaseRequest.buildDispatchCommand: a stable', () => {
     expect(command.slice(4, 7)).toEqual(['--ref', 'main', '-f']);
   });
 });
+
+describe('ReleaseRequest.findPublishedVersions', () => {
+  test("reads the '+ <name>@<version>' lines the publish step prints, never an echo of them", () => {
+    const log = [
+      'release\tPublish to NPM\t + @venizia/vulcan-okf@0.1.0-1',
+      'release\tPublish to NPM\t echo "+ @venizia/vulcan-atlas@9.9.9"',
+      'release\tPublish to NPM\t + @venizia/vulcan-atlas@0.1.0-1',
+    ].join('\n');
+
+    expect(
+      ReleaseRequest.findPublishedVersions({
+        log,
+        packageNames: ['@venizia/vulcan-okf', '@venizia/vulcan-atlas', '@venizia/vulcan'],
+      }),
+    ).toEqual({
+      '@venizia/vulcan-okf': '0.1.0-1',
+      '@venizia/vulcan-atlas': '0.1.0-1',
+      '@venizia/vulcan': undefined,
+    });
+  });
+});
