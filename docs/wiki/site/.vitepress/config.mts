@@ -22,6 +22,19 @@ const guidesSidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Scenarios',
+    items: [
+      { text: 'Start a new project', link: '/guides/scenarios/new-project' },
+      { text: 'Add an app or a package', link: '/guides/scenarios/add-to-project' },
+      { text: 'Adopt an existing repository', link: '/guides/scenarios/adopt-repository' },
+      { text: 'Upgrade and migrate', link: '/guides/scenarios/upgrade' },
+      { text: 'Use several agents', link: '/guides/scenarios/several-agents' },
+      { text: 'Track work with flows', link: '/guides/scenarios/board-and-flows' },
+      { text: 'Atlas for a private project', link: '/guides/scenarios/private-atlas' },
+      { text: 'A guard blocked a command', link: '/guides/scenarios/guard-blocked' },
+    ],
+  },
+  {
     text: 'Core Concepts',
     items: [
       { text: 'The project layer', link: '/guides/core-concepts/the-project-layer' },
