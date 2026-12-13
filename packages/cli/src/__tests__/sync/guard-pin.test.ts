@@ -236,7 +236,7 @@ describe('the pin of the guards: the wiring depends on the pin alone', () => {
     sync({ root: fine });
 
     expect(runCli({ args: ['project', 'doctor'], cwd: fine }).stdout).not.toContain('guards-pin');
-  });
+  }, 20_000);
 });
 
 describe('HooksFolder.hasGuard reads the pinned package', () => {

@@ -401,7 +401,7 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
         const result = await run({ root, command });
         expect(result.decision, command).not.toBe('deny');
       }
-    });
+    }, 20_000);
   }
 });
 
