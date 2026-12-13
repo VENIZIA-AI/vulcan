@@ -78,7 +78,7 @@ Doctor runs `skills` twice: shipped-name checks run before `make`, while skill l
 
 Full text of the rows that were shortened:
 
-- `manifest`: `.agents/local/vulcan.manifest.json`, the committed `.agents/atlas.manifest.json` and the temporary data-only copy of it at `.agents/vulcan.manifest.json` match the project configuration. The copy is kept until the stable 0.5.0 release, for atlas of 0.5.0-6 and before.
+- `manifest`: `.agents/local/vulcan.manifest.json`, the committed `.agents/atlas.manifest.json` and the temporary data-only copy of it at `.agents/vulcan.manifest.json` match the project configuration. The copy is kept until a later release, for atlas of 0.5.0-6 and before.
 - `commit-hook`: `check.commit.message` has a check on and this clone's `commit-msg` hook is missing, stale or skips `vulcan check commit`; or `board.events.postCommit.use` is on and this clone's `post-commit` hook is missing, stale or does not run `vulcan event commit-hook`.
 - `events-store`: `.agents/local/vulz.db` is SQLite, passes its own check and was not written by a newer VULCAN.
 - `profile`: `.agents/local/profile.json` cannot be read, is not ignored by git, or is tracked by git. An unknown key is refused: the file takes the profile keys and `agent`, `board`, `common`. An old key (`agents`, `events`, `local`, `board.agents`) is refused by name until `vulcan project sync` has moved it.
@@ -221,7 +221,7 @@ When sync skips a file, it reports the reason or `shadows a shipped skill - rena
 
 A missing or outdated `.agents/local/vulcan.manifest.json`, `.agents/atlas.manifest.json` or `.agents/vulcan.manifest.json` triggers this check.
 
-The last one is a temporary data-only copy of the descriptor. It is kept until the stable 0.5.0 release, because atlas of 0.5.0-6 and before reads a source's manifest only at that path. The message says so.
+The last one is a temporary data-only copy of the descriptor. It is kept until a later release, because atlas of 0.5.0-6 and before reads a source's manifest only at that path. The message says so.
 
 For the temporary copy too, the fix is the same: run `vulcan project sync` and commit it.
 

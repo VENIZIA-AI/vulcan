@@ -17,14 +17,14 @@ The manifest is always written.
 | Claude settings | `.claude/settings.json` | No (gitignored adapter) | Shipped settings, slot choices, `agent.claude.settings` (project hooks included), and personal settings |
 | Skill links | `.claude/skills/<name>` | No (gitignored adapter) | Symbolic links to shipped and project skills |
 | Atlas descriptor | `.agents/atlas.manifest.json` | Yes (committed, generated); only in a repository that publishes | For atlas and the wiki build: name, packages, layout, presets, knowledge, release, sources, atlas, theme |
-| Descriptor copy (temporary) | `.agents/vulcan.manifest.json` | Yes (committed, generated); only in a repository that publishes | The same text as the descriptor, kept until the stable 0.5.0 release for older atlas |
+| Descriptor copy (temporary) | `.agents/vulcan.manifest.json` | Yes (committed, generated); only in a repository that publishes | The same text as the descriptor, kept until a later release for older atlas |
 | Local manifest | `.agents/local/vulcan.manifest.json` | No (gitignored; each clone writes its own) | Project configuration the hooks, board and doctor read, and base rule hashes |
 | Managed overlay | `.claude/vulcan-managed.json` | No (gitignored adapter) | Managed overlay record of settings written by VULCAN |
 
 The two descriptor files:
 
 - The Atlas descriptor is written only in a repository that publishes: it sets `knowledge.atlas.index.keys`, or git tracks the file.
-- The descriptor copy is kept until the stable 0.5.0 release: atlas of 0.5.0-6 and before finds a source's manifest only at this path.
+- The descriptor copy is kept until a later release: atlas of 0.5.0-6 and before finds a source's manifest only at this path.
 
 Only a repository that publishes gets the descriptor and the copy.
 A repository publishes when its config sets `knowledge.atlas.index.keys`, or git already tracks `.agents/atlas.manifest.json`.
