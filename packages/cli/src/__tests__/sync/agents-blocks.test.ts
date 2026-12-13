@@ -177,8 +177,8 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     );
 
     expect(block).toContain('| something is broken, throwing, failing, slow');
-    expect(block).toContain('| `vulz-fix` |');
-    expect(block).toContain('| asked to deploy a \\| b | `acme-deploy` |');
+    expect(block).toContain('| `vulz-fix` ');
+    expect(block).toMatch(/\| asked to deploy a \\\| b +\| `acme-deploy` +\|/);
     expect(text.indexOf('vulcan:skills:end')).toBeLessThan(text.indexOf('## Commands'));
   });
 
@@ -230,9 +230,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const row = readFileSync(join(root, 'AGENTS.md'), 'utf8')
       .split('\n')
-      .find((line) => line.endsWith('| `acme-long` |'));
+      .find((line) => line.includes('| `acme-long` '));
 
-    const cell = row?.slice(2, row.indexOf(' | `acme-long`')) ?? '';
+    const cell = row?.split('|')[1]?.trim() ?? '';
 
     expect(cell.length).toBeLessThanOrEqual(140);
     expect(cell.length).toBeGreaterThan(100);
@@ -251,7 +251,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
       expect(result.code).toBe(0);
       expect(result.stderr).not.toContain('    at ');
-      expect(readFileSync(join(opts.root, 'AGENTS.md'), 'utf8')).toContain('| `vulz-fix` |');
+      expect(readFileSync(join(opts.root, 'AGENTS.md'), 'utf8')).toContain('| `vulz-fix` ');
       const result2 = await DoctorRunner.runChecks({ root: opts.root });
       expect(Array.isArray(result2)).toBe(true);
       const result3 = await DoctorRunner.runNotes({ root: opts.root });
