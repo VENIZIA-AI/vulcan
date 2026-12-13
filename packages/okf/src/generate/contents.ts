@@ -201,9 +201,12 @@ export class ContentsList {
 
     const { start, end } = ManagedRegion.markers({ id: CONTENTS_ID });
     const list = headings.map((heading) => `- [${heading.text}](#${heading.anchor})`).join('\n');
-    const block = `${start}\n**Contents**\n\n${list}\n${end}\n\n`;
+    const block = `${start}\n\n**Contents**\n\n${list}\n\n${end}\n\n`;
     const at = insertionPointOf({ text: bare });
+    const written = bare.slice(0, at) + block + bare.slice(at);
+    // Blank lines are a formatter's choice: a file that differs by them alone is not stale.
+    const squeezed = (text: string): string => text.replace(/\n{2,}/g, '\n');
 
-    return bare.slice(0, at) + block + bare.slice(at);
+    return squeezed(written) === squeezed(opts.text) ? opts.text : written;
   }
 }
