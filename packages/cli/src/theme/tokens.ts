@@ -1,8 +1,19 @@
+import { VulcanError } from '@venizia/vulcan-okf';
 import { ProjectTheme, Theme } from '../visualize/theme.ts';
 import type { IThemeInput } from '../visualize/theme.ts';
+import type { TConstValue } from '../common/index.ts';
 
 /** One mode of the token set: token name to colour (`#rrggbb`, or `#rrggbbaa` for a line or a muted text). */
 export type TTokenMode = Record<string, string>;
+
+/** The two colour modes of a theme. */
+export class ThemeModes {
+  static readonly LIGHT = 'light';
+  static readonly DARK = 'dark';
+}
+
+/** A colour mode of the theme: light or dark. */
+export type TThemeMode = TConstValue<typeof ThemeModes>;
 
 /** What the project writes under `theme`: a preset, an accent, per-token overrides and the type and corner settings. */
 export interface IThemeConfig extends Partial<IThemeInput> {
@@ -97,8 +108,6 @@ const MARK_PAIRS: [string, string][] = [
   ['fail', 'bg'],
   ['info', 'bg'],
 ];
-const TEXT_RATIO = 4.5;
-const MARK_RATIO = 3;
 /** The text tokens a surface of the board carries; each is checked on each surface of the mode. */
 const SURFACE_TEXT = ['ink', 'body', 'muted', 'accent-text'];
 const SURFACE_NAMES = ['head', 'soft', 'sunk'];
@@ -142,6 +151,7 @@ export class ThemeTokens {
   static readonly FONT = "'Inter Display', system-ui, -apple-system, 'Segoe UI', sans-serif";
   static readonly MONO =
     "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
   static readonly RADIUS = '4px';
   /** A corner radius: a bare `0` or a length, so nothing else (a brace, a tag) can reach a style element. */
   static readonly RADIUS_PATTERN = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em))$/;
@@ -160,7 +170,7 @@ export class ThemeTokens {
   }
 
   /**
-   * The resolved tokens that `vulcan sync` wrote to the manifest of `root`, or the default preset when the manifest has
+   * The resolved tokens that `vulcan project sync` wrote to the manifest of `root`, or the default preset when the manifest has
    * none or holds a block this version cannot read (then with a warning to print). Nothing is requested and no config
    * is loaded.
    */
@@ -187,7 +197,7 @@ export class ThemeTokens {
     const resolved = ThemeTokens.resolve({});
 
     if (!resolved.ok) {
-      throw new Error('the default theme preset fails its own contrast check');
+      throw VulcanError.of({ message: 'the default theme preset fails its own contrast check' });
     }
 
     return resolved.tokens;
@@ -257,14 +267,14 @@ export class ThemeTokens {
   }
 
   /** Every pair of a mode below AA, each as a sentence that names the pair, the colours and the ratio. */
-  private static contrastProblems(opts: { name: 'light' | 'dark'; mode: TTokenMode }): string[] {
+  private static contrastProblems(opts: { name: TThemeMode; mode: TTokenMode }): string[] {
     const problems: string[] = [];
     // The greys of the board's panes sit beside the tokens, so a pair on one of them is read the same way.
     const mode = { ...opts.mode, ...ThemeTokens.SURFACES[opts.name] };
 
     for (const [pairs, needed, role] of [
-      [[...TEXT_PAIRS, ...SURFACE_PAIRS], TEXT_RATIO, 'text'],
-      [MARK_PAIRS, MARK_RATIO, 'a mark'],
+      [[...TEXT_PAIRS, ...SURFACE_PAIRS], Theme.TEXT_RATIO, 'text'],
+      [MARK_PAIRS, Theme.MARK_RATIO, 'a mark'],
     ] as const) {
       for (const [text, on] of pairs) {
         const ratio = ThemeTokens.ratio({ mode, text, on });

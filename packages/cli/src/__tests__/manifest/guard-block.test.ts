@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const root = createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
 const render = (config: object): string =>
-  ProjectManifest.render({ root, config: VULCAN_CONFIG_SCHEMA.parse(config) });
+  ProjectManifest.render({ root, config: VulcanConfigSchema.parse(config) });
 
 const GUARD = {
   writes: {
@@ -59,6 +59,21 @@ describe('the guard block of the manifest', () => {
     expect(
       JSON.parse(render({ guard: { writes: { commands: [GUARD.writes.commands[0]] } } })).guard,
     ).toEqual({ writes: { commands: [GUARD.writes.commands[0]] } });
+  });
+
+  test('guard.antigravity.runWorkflow is written only when it is on; the default and off write nothing', () => {
+    expect(
+      JSON.parse(render({ guard: { antigravity: { runWorkflow: { use: true } } } })).guard,
+    ).toEqual({
+      antigravity: { runWorkflow: { use: true } },
+    });
+    expect(
+      JSON.parse(render({ guard: { antigravity: { runWorkflow: { use: false } } } })),
+    ).not.toHaveProperty('guard');
+    expect(JSON.parse(render({}))).not.toHaveProperty('guard');
+    expect(() =>
+      VulcanConfigSchema.parse({ guard: { antigravity: { runWorkflow: { use: 'yes' } } } }),
+    ).toThrow();
   });
 
   test('guard.runners.allow is written when it lists a name, and a name that is not one is refused', () => {

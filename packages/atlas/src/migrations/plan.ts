@@ -1,101 +1,26 @@
 import { existsSync, statSync } from 'node:fs';
-import type { ISourceNotice } from '@/server/notice';
 import { RpcError } from '@/protocol/common';
 import { InstalledVersions, ToolErrors } from '@/tools/common';
 import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '@/releases';
-import type { TConstValue } from '@/common/types';
 import { VersionFolders } from '@/changelogs/version-folder';
 import { AppScan } from './scan';
-import type { IMigrationTouch } from './scan';
 import { CodemodRunner } from '@/common/codemod-runner';
 import { BreakingBadge } from './badges';
-import type { TMigrationDirection, TMigrationItem } from './schema';
+import type { TMigrationItem } from './schema';
 import { MigrateDirections } from './directions';
-import type { TMigrateDirection, TStepDirection } from './directions';
+import type { TStepDirection } from './directions';
+import { MigrateTargets } from './plan-result';
+import type {
+  IMigrationPlan,
+  IMigrationResult,
+  IMigrationStep,
+  TMigrateTarget,
+} from './plan-result';
 import { FolderStates } from './states';
 import type { IStateMove } from './states';
 
 export * from './directions';
-
-export class MigrateTargets {
-  /** `to` was `latest` or `next`: read from the release table; npm is asked only to say whether the table is behind it. */
-  static readonly RELEASE_TABLE = 'release table';
-  static readonly VERSION = 'version';
-}
-
-export type TMigrateTarget = TConstValue<typeof MigrateTargets>;
-
-/** One migration item of the window, in the direction the plan runs. */
-export interface IMigrationStep {
-  id: string;
-  /** The changelog entry the item is from: `get` reads it in full. */
-  entry: string;
-  title: string;
-  date: string;
-  symbols: string[];
-  /** Which way this step moves the app: `downgrade` undoes the item, `upgrade` applies it. A plan can hold both. */
-  direction: TStepDirection;
-  /** The item's `upgrade` for an upgrade step, its `downgrade` for a downgrade step. */
-  change: TMigrationDirection;
-  /** The item is in both versions and changed in between: it is undone as it was, then applied as it is. */
-  changed?: true;
-  data?: string;
-  codemod?: string;
-  /** Where the item's upgrade guide is on the source's wiki; set for a version-folder item when the source names its wiki. */
-  guide?: string;
-  /** Where the app's code reaches the item's symbols; empty when it does not. */
-  touches: IMigrationTouch[];
-}
-
-/** A breaking entry of the window with no structured block: read it with `get`. */
-export interface IUnstructuredEntry {
-  id: string;
-  title: string;
-  date: string;
-}
-
-export interface IMigrationPlan {
-  package: string;
-  from: string;
-  to: string;
-  direction: TMigrateDirection;
-  /** Where `to` came from: the release table (`latest`, `next`) or the version as given. */
-  target: TMigrateTarget;
-  /** How many changelog entries of the package fall in the window, with a migration block or not: 0 means the release table holds none between the two versions. */
-  entries: number;
-  /** The command that runs the codemods the steps link; absent when no step links one. */
-  apply?: string;
-  /** What `apply` runs the linked codemods with: the `knowledge.codemodCommand` of the source that serves the package (default `devz codemod`); set with `apply`. */
-  codemodCommand?: string[];
-  /** The packages of that source: the runner's binary must be installed inside one of them; set with `apply`. */
-  codemodPackages?: string[];
-  /** A warning about how to read the plan, e.g. `latest` is older than the installed version; absent otherwise. */
-  note?: string;
-  /** Set when the folder state of an end of the plan could not be read exactly (a tag git could not show): the steps may be wrong, so `apply` runs none of them without `--force`. */
-  degraded?: true;
-  /** Set when npm is ahead of the atlas source's ref: the plan stops short of what npm publishes. */
-  behind?: string;
-  steps: IMigrationStep[];
-  unstructured: IUnstructuredEntry[];
-  /** Files of the app that could not be read; the scan covered the rest. */
-  unreadable: string[];
-}
-
-/** A package left out of a run over every installed package, with why. */
-export interface ISkippedPackage {
-  package: string;
-  reason: string;
-}
-
-export interface IMigrationResult {
-  app: string;
-  /** Added by the server when a declared source was still indexing or could not be served: the plans cover only the rest. */
-  notServed?: ISourceNotice;
-  plans: IMigrationPlan[];
-  skipped: ISkippedPackage[];
-  /** Installed packages no atlas source serves, in a run over every installed package: VULCAN itself is one in every project. */
-  unserved: string[];
-}
+export * from './plan-result';
 
 const LATEST = 'latest';
 const NEXT = 'next';
@@ -191,7 +116,7 @@ export class MigratePlan {
 
   /** Why a package has no release: no source declares it - one may have failed (the server's notice says which) or was never pulled. */
   private static notServedReason(opts: { name: string }): string {
-    return `${opts.name} is not served by any atlas source: check atlas.sources in the config and run \`vulcan x atlas pull\`, or see which source failed`;
+    return `${opts.name} is not served by any atlas source: check knowledge.atlas.sources in the config and run \`vulcan atlas pull\`, or see which source failed`;
   }
 
   private static installedOf(opts: {
@@ -335,6 +260,7 @@ export class MigratePlan {
           });
         });
     const siteUrl = releases.siteUrlOf({ package: opts.package });
+
     const stateStep = (move: IStateMove): IMigrationStep | undefined => {
       const { block } = move.item;
 
@@ -371,6 +297,7 @@ export class MigratePlan {
 
       return step;
     };
+
     const stateSteps = (which: TStepDirection): IMigrationStep[] =>
       read.moves
         .filter((move) => move.direction === which)
@@ -418,10 +345,10 @@ export class MigratePlan {
           .filter(
             (entry) =>
               entry.migration === undefined &&
-              // `breaking` sees every badge; a table written without it still has the first badge in `kind`.
+              // `breaking` sees every badge; a table written without it still has the first badge in `badge`.
               (entry.breaking === true ||
-                (entry.kind !== null &&
-                  BreakingBadge.canonical({ text: entry.kind }) === BreakingBadge.CANONICAL)),
+                (entry.badge !== null &&
+                  BreakingBadge.canonical({ text: entry.badge }) === BreakingBadge.CANONICAL)),
           )
           .map((entry) => ({ id: entry.id, title: entry.title, date: entry.date })),
         ...unstructuredStates,
@@ -437,6 +364,15 @@ export class MigratePlan {
     }
 
     const notes = [...read.notes];
+    const line = FolderStates.lineOf({ version: newer });
+    const names = history === undefined ? [] : history.folders().map((folder) => folder.name);
+    const newest = names.sort((a, b) => Bun.semver.order(b, a))[0];
+
+    if (newest !== undefined && Bun.semver.order(line, newest) > 0) {
+      notes.push(
+        `the folders of this source end at ${newest} and hold none for ${line}: the steps of ${line} are not in this plan. Check the source's ref in .configs/vulcan.config.* (a branch such as develop), then run \`vulcan atlas pull\``,
+      );
+    }
 
     if (isAlias && !isUpgrade) {
       notes.push(

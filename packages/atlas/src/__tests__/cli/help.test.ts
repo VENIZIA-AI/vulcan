@@ -2,11 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { InteractiveRun } from '@/cli/interactive';
 import { MANIFEST_FILE } from '@/common/project-config';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
-const CLI = join(__dirname, '..', '..', 'cli.ts');
+const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
 const tempDirectories: string[] = [];
 
@@ -37,7 +36,7 @@ const makeProject = (): string => {
 };
 
 const run = (opts: { args: string[]; cwd: string }) => {
-  const result = spawnSyncBounded({
+  const result = SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, CLI, ...opts.args],
     cwd: opts.cwd,
     stdin: 'ignore',
@@ -77,7 +76,7 @@ describe('changelogs', () => {
     const result = run({ args: ['changelogs', 'migrate'], cwd: makeTempDirectory() });
 
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain('usage: vulcan x atlas changelogs check');
+    expect(result.stderr).toContain('usage: vulcan atlas changelogs check');
   });
 });
 
@@ -98,20 +97,5 @@ describe('tools', () => {
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('nothing to serve');
-  });
-});
-
-describe('a bare run', () => {
-  test('at a terminal (stdin is a TTY) it is a help request, not a wait for a client', () => {
-    expect(InteractiveRun.isBare({ argv: [], isTty: true })).toBe(true);
-  });
-
-  test('from a client (stdin is a pipe) it stays the MCP server', () => {
-    expect(InteractiveRun.isBare({ argv: [], isTty: false })).toBe(false);
-  });
-
-  test('any argument keeps its meaning, TTY or not', () => {
-    expect(InteractiveRun.isBare({ argv: ['--root', '.'], isTty: true })).toBe(false);
-    expect(InteractiveRun.isBare({ argv: ['tools'], isTty: true })).toBe(false);
   });
 });

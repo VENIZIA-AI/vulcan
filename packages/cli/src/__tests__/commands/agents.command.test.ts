@@ -1,19 +1,19 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hermeticEnv } from '../hermetic.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
-const CLI = join(import.meta.dir, '..', '..', 'cli.ts');
+const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
-const LOCAL = '.agents/vulcan.local.json';
+const LOCAL = '.agents/local/profile.json';
 const hasScript = Bun.which('script') !== null;
 
 const ENV = hermeticEnv();
@@ -31,16 +31,16 @@ const synced = (opts: { agents: string; files?: Record<string, string> }): strin
   const root = createProject({ files: { ...PROJECT, ...opts.files } });
 
   git({ root, args: ['init', '-q'] });
-  runCli({ args: ['sync', '--agents', opts.agents], cwd: root, env: ENV });
+  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: root, env: ENV });
 
   return root;
 };
 
 const agents = (opts: { root: string; args: string[] }) =>
-  runCli({ args: ['agents', ...opts.args], cwd: opts.root, env: ENV });
+  runCli({ args: ['agent', ...opts.args], cwd: opts.root, env: ENV });
 
 const stored = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agents;
+  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
 
 const exclude = (opts: { root: string }): string =>
   readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
@@ -48,7 +48,7 @@ const exclude = (opts: { root: string }): string =>
 const isLink = (opts: { path: string }): boolean =>
   existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
 
-describe('vulcan agents (list)', () => {
+describe('vulcan agent (list)', () => {
   test('prints the chosen agents, what was detected and the table, and writes nothing', () => {
     const root = synced({ agents: 'omp' });
     const before = readFileSync(join(root, LOCAL), 'utf8');
@@ -74,7 +74,7 @@ describe('vulcan agents (list)', () => {
   });
 });
 
-describe('vulcan agents add', () => {
+describe('vulcan agent add', () => {
   test('adds to the stored list in table order and writes the new adapters', () => {
     const root = synced({ agents: 'omp' });
     const result = agents({ root, args: ['add', 'pi,cursor'] });
@@ -125,7 +125,7 @@ describe('vulcan agents add', () => {
   });
 });
 
-describe('vulcan agents remove', () => {
+describe('vulcan agent remove', () => {
   test('takes back a file sync wrote whole, its folder, and the exclude lines', () => {
     const root = synced({ agents: 'cursor,omp' });
     const result = agents({ root, args: ['remove', 'cursor'] });
@@ -135,7 +135,7 @@ describe('vulcan agents remove', () => {
     expect(existsSync(join(root, '.cursor'))).toBe(false);
     expect(exclude({ root })).not.toContain('.cursor');
     expect(result.stderr, result.stderr).toContain('removed   .cursor/mcp.json');
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(true);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(true);
   });
 
   test("a file that also holds the user's servers keeps them: only the atlas key goes", () => {
@@ -187,10 +187,10 @@ describe('vulcan agents remove', () => {
     const root = synced({ agents: 'omp,codex' });
 
     agents({ root, args: ['remove', 'omp'] });
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(true);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(true);
 
     agents({ root, args: ['remove', 'codex'] });
-    expect(isLink({ path: join(root, '.agents/skills/docs-update') })).toBe(false);
+    expect(isLink({ path: join(root, '.agents/skills/vulz-docs') })).toBe(false);
     expect(stored({ root })).toEqual([]);
   });
 
@@ -210,7 +210,7 @@ describe('vulcan agents remove', () => {
     agents({ root, args: ['remove', 'claude'] });
 
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(false);
-    expect(isLink({ path: join(root, '.claude/skills/docs-update') })).toBe(false);
+    expect(isLink({ path: join(root, '.claude/skills/vulz-docs') })).toBe(false);
     expect(existsSync(join(root, '.claude/vulcan-managed.json'))).toBe(false);
     expect(stored({ root })).toEqual(['omp']);
 
@@ -269,7 +269,7 @@ describe('sync --agents does the same cleanup for agents that drop out', () => {
   test('an agent stored before and left out of the new list is taken back', () => {
     const root = synced({ agents: 'cursor,omp' });
 
-    runCli({ args: ['sync', '--agents', 'omp'], cwd: root, env: ENV });
+    runCli({ args: ['project', 'sync', '--agents', 'omp'], cwd: root, env: ENV });
 
     expect(existsSync(join(root, '.cursor'))).toBe(false);
     expect(stored({ root })).toEqual(['omp']);
@@ -278,13 +278,13 @@ describe('sync --agents does the same cleanup for agents that drop out', () => {
   test('a machine that never stored a choice loses nothing it did not choose to drop', () => {
     const root = createProject({ files: { ...PROJECT, 'CLAUDE.md': '@AGENTS.md\n' } });
 
-    runCli({ args: ['sync', '--agents', 'omp'], cwd: root, env: ENV });
+    runCli({ args: ['project', 'sync', '--agents', 'omp'], cwd: root, env: ENV });
 
     expect(readFileSync(join(root, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
   });
 });
 
-describe('vulcan agents setup', () => {
+describe('vulcan agent setup', () => {
   test('without a terminal it says so and points at add, remove and sync --agents', () => {
     const root = synced({ agents: 'omp' });
     const result = agents({ root, args: ['setup'] });
@@ -296,8 +296,8 @@ describe('vulcan agents setup', () => {
   describe.skipIf(!hasScript)('in a terminal', () => {
     test('Enter keeps the stored list and the question says so', () => {
       const root = synced({ agents: 'omp' });
-      const command = `'${process.execPath}' '${CLI}' agents setup`;
-      const child = spawnSyncBounded({
+      const command = `'${process.execPath}' '${CLI}' agent setup`;
+      const child = SpawnUtility.spawnSyncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },
@@ -313,8 +313,8 @@ describe('vulcan agents setup', () => {
 
     test('asks again with the stored list shown, and applies the answer', () => {
       const root = synced({ agents: 'omp' });
-      const command = `'${process.execPath}' '${CLI}' agents setup`;
-      const child = spawnSyncBounded({
+      const command = `'${process.execPath}' '${CLI}' agent setup`;
+      const child = SpawnUtility.spawnSyncBounded({
         cmd: ['script', '-qec', command, '/dev/null'],
         cwd: root,
         env: { ...process.env, TERM: 'dumb', ...ENV },
@@ -336,8 +336,8 @@ describe('the command line', () => {
   test('an unknown subcommand is refused with the choices', () => {
     const result = agents({ root: createProject({ files: PROJECT }), args: ['frobnicate'] });
 
-    expect(result.code).toBe(1);
-    expect(result.stderr, result.stderr).toContain('unknown subcommand');
+    expect(result.code).toBe(2);
+    expect(result.stderr, result.stderr).toContain("unknown action 'frobnicate'");
     expect(result.stderr, result.stderr).toContain('list, add, remove, setup');
   });
 

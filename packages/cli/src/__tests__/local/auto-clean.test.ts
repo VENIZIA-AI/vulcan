@@ -1,21 +1,27 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
-import { EventLog } from '../../events/log.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { EventStoreConstants } from '../../events/common/index.ts';
+import { EventStore } from '../../events/store.ts';
+import type { IEvent } from '../../events/common/index.ts';
 import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { AutoCleanRun } from '../../local/auto-clean-run.ts';
 import { LocalScan } from '../../local/index.ts';
-import { git } from '../git-repo.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { Directories } from '../../local/directories.ts';
+import { git } from '../helpers/git-repo.helper.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -25,21 +31,25 @@ const DAY = 24 * HOUR;
 const NOW = new Date().setHours(12, 0, 0, 0);
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'auto-clean.ts');
 const SESSION_START = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
-const day = (ago: number): string => EventLog.dayOf({ time: NOW - ago * DAY });
+const day = (ago: number): string => LocalAutoClean.dayOf({ time: NOW - ago * DAY });
 
 /** A git project with a manifest, the local folders and the files of an agent's week. `old` ages a path. */
 const project = (opts: { manifest?: object } = {}): string => {
   const root = createProject({
     files: {
-      '.agents/vulcan.manifest.json': JSON.stringify(opts.manifest ?? { events: { log: true } }),
+      '.agents/local/vulcan.manifest.json': JSON.stringify(
+        opts.manifest ?? { events: { log: true } },
+      ),
       '.gitignore': '.agents/local/\n',
       'package.json': '{}',
     },
   });
 
-  for (const name of ['tmp', 'worktrees', 'clones', 'cache', 'reports', 'prototypes']) {
+  for (const name of ['worktrees', 'clones', 'cache', 'reports', 'prototypes']) {
     mkdirSync(join(root, '.agents/local', name), { recursive: true });
   }
+
+  mkdirSync(join(root, '.agents/tmp'), { recursive: true });
 
   git({ cwd: root, args: ['init', '-q', '-b', 'develop'] });
   git({ cwd: root, args: ['config', 'user.email', 'a@example.com'] });
@@ -49,8 +59,15 @@ const project = (opts: { manifest?: object } = {}): string => {
 
   return root;
 };
+
+/** A path of the scan is relative to `.agents/local`, except `tmp/...`, which is the scratch folder `.agents/tmp`. */
+const placeOf = (opts: { root: string; path: string }): string =>
+  opts.path === 'tmp' || opts.path.startsWith('tmp/')
+    ? join(opts.root, '.agents', opts.path)
+    : join(opts.root, '.agents/local', opts.path);
+
 const put = (opts: { root: string; path: string; text?: string; ago?: number }): void => {
-  const target = join(opts.root, '.agents/local', opts.path);
+  const target = placeOf(opts);
 
   mkdirSync(join(target, '..'), { recursive: true });
   writeFileSync(target, opts.text ?? 'x'.repeat(2048));
@@ -61,12 +78,13 @@ const put = (opts: { root: string; path: string; text?: string; ago?: number }):
     utimesSync(target, then, then);
 
     for (const parent of [join(target, '..')]) {
-      if (!parent.endsWith('.agents/local')) {
+      if (!parent.endsWith('.agents/local') && !parent.endsWith('.agents')) {
         utimesSync(parent, then, then);
       }
     }
   }
 };
+
 /** Gives a file and everything under it the time of `ago` milliseconds before NOW, links not followed. */
 const ageTree = (opts: { path: string; ago: number }): void => {
   const then = new Date(NOW - opts.ago);
@@ -79,8 +97,8 @@ const ageTree = (opts: { path: string; ago: number }): void => {
 
   utimesSync(opts.path, then, then);
 };
-const has = (opts: { root: string; path: string }): boolean =>
-  existsSync(join(opts.root, '.agents/local', opts.path));
+
+const has = (opts: { root: string; path: string }): boolean => existsSync(placeOf(opts));
 
 describe('LocalAutoClean.tick: once a day, only when asked for', () => {
   const starts = (): { calls: string[]; start: (o: { root: string }) => void } => {
@@ -158,7 +176,7 @@ describe('LocalAutoClean.tick: once a day, only when asked for', () => {
   test('a manifest that is not JSON, or says nothing about it, leaves the clean on', () => {
     const spy = starts();
     const root = createProject({
-      files: { '.agents/vulcan.manifest.json': '{ nope', '.agents/local/tmp/.keep': '' },
+      files: { '.agents/local/vulcan.manifest.json': '{ nope', '.agents/tmp/.keep': '' },
     });
 
     LocalAutoClean.tick({ root, now: NOW, env: {}, start: spy.start });
@@ -253,10 +271,8 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     put({ root, path: 'release-candidates/1.0.0/a.txt' });
     put({ root, path: 'release-candidates/2.0.0/a.txt' });
     put({ root, path: 'release-candidates/notes/a.txt' });
-    // Events: past the age, within the limits, today.
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` });
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 3 * DAY })}.jsonl` });
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW })}.jsonl` });
+    // Event rows: past the age, within the limits, today.
+    EventRows.seed({ root, agos: [60, 3, 0], now: NOW });
     // What it must never touch, however old: reports, prototypes, a clone, the cache, an unknown file, and a worktree.
     put({ root, path: 'reports/r.md', ago: 90 * DAY });
     put({ root, path: 'prototypes/p.html', ago: 90 * DAY });
@@ -280,7 +296,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     return root;
   };
 
-  test('removes stale tmp, old browser folders, shipped candidates and event files past the limits', () => {
+  test('removes stale tmp, old browser folders, shipped candidates and event rows past the limits', () => {
     const root = week();
     const result = AutoCleanRun.run({ root, now: NOW });
 
@@ -288,9 +304,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(has({ root, path: 'com.google.Chrome.old1' })).toBe(false);
     expect(has({ root, path: '.com.google.Chrome.hid1' })).toBe(false);
     expect(has({ root, path: 'release-candidates/1.0.0' })).toBe(false);
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` })).toBe(
-      false,
-    );
+    expect(EventRows.left({ root })).not.toContain('ago-60');
     expect(result.files).toBe(5);
     expect(result.bytes).toBeGreaterThan(4 * 2048);
   });
@@ -304,10 +318,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     expect(has({ root, path: 'com.google.Chrome.young' })).toBe(true);
     expect(has({ root, path: 'release-candidates/2.0.0' })).toBe(true);
     expect(has({ root, path: 'release-candidates/notes' })).toBe(true);
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 3 * DAY })}.jsonl` })).toBe(
-      true,
-    );
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW })}.jsonl` })).toBe(true);
+    expect(EventRows.left({ root })).toEqual(['ago-3', 'ago-0']);
   });
 
   test('never a worktree, a clone, the cache, reports, prototypes or an unknown file, however old and however merged', () => {
@@ -335,45 +346,85 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
 
     // A scratch clone with a commit that was never pushed.
     put({ root, path: 'tmp/clone/README.md', ago: old });
-    git({ cwd: join(root, '.agents/local/tmp/clone'), args: ['init', '-q', '-b', 'main'] });
+    git({ cwd: join(root, '.agents/tmp/clone'), args: ['init', '-q', '-b', 'main'] });
     git({
-      cwd: join(root, '.agents/local/tmp/clone'),
+      cwd: join(root, '.agents/tmp/clone'),
       args: ['config', 'user.email', 'a@example.com'],
     });
-    git({ cwd: join(root, '.agents/local/tmp/clone'), args: ['config', 'user.name', 'a'] });
-    git({ cwd: join(root, '.agents/local/tmp/clone'), args: ['add', '.'] });
+    git({ cwd: join(root, '.agents/tmp/clone'), args: ['config', 'user.name', 'a'] });
+    git({ cwd: join(root, '.agents/tmp/clone'), args: ['add', '.'] });
     git({
-      cwd: join(root, '.agents/local/tmp/clone'),
+      cwd: join(root, '.agents/tmp/clone'),
       args: ['commit', '-q', '-m', 'unpushed work'],
     });
     // A worktree added straight into tmp: its .git is a file.
     git({
       cwd: root,
-      args: ['worktree', 'add', '-q', join(root, '.agents/local/tmp/wt'), '-b', 'wt'],
+      args: ['worktree', 'add', '-q', join(root, '.agents/tmp/wt'), '-b', 'wt'],
     });
     // A repository two levels down.
     put({ root, path: 'tmp/outer/inner/file.txt', ago: old });
-    git({ cwd: join(root, '.agents/local/tmp/outer/inner'), args: ['init', '-q'] });
+    git({ cwd: join(root, '.agents/tmp/outer/inner'), args: ['init', '-q'] });
     // Stale scratch that holds no repository; a .git inside node_modules is a package's, not work.
     put({ root, path: 'tmp/plain/a.txt', ago: old });
     put({ root, path: 'tmp/pkg/node_modules/dep/.git/HEAD', ago: old });
 
     for (const path of ['tmp/clone', 'tmp/wt', 'tmp/outer', 'tmp/plain', 'tmp/pkg']) {
-      ageTree({ path: join(root, '.agents/local', path), ago: old });
+      ageTree({ path: placeOf({ root, path }), ago: old });
     }
 
     AutoCleanRun.run({ root, now: NOW });
 
     expect(has({ root, path: 'tmp/clone/.git' })).toBe(true);
-    expect(
-      git({ cwd: join(root, '.agents/local/tmp/clone'), args: ['log', '--format=%s'] }).trim(),
-    ).toBe('unpushed work');
+    expect(git({ cwd: join(root, '.agents/tmp/clone'), args: ['log', '--format=%s'] }).trim()).toBe(
+      'unpushed work',
+    );
     expect(has({ root, path: 'tmp/wt/.git' })).toBe(true);
     expect(git({ cwd: root, args: ['worktree', 'list'] })).toContain('tmp/wt');
     expect(has({ root, path: 'tmp/outer/inner/.git' })).toBe(true);
     expect(has({ root, path: 'tmp/plain' })).toBe(false);
     expect(has({ root, path: 'tmp/pkg' })).toBe(false);
   });
+
+  test('a bare repository in tmp stays, whatever its name', () => {
+    const root = project();
+    const mirror = join(root, '.agents/tmp/mirror');
+
+    mkdirSync(mirror, { recursive: true });
+    git({ cwd: mirror, args: ['init', '-q', '--bare'] });
+    put({ root, path: 'tmp/plain/a.txt', ago: 3 * DAY });
+
+    for (const path of ['tmp/mirror', 'tmp/plain']) {
+      ageTree({ path: placeOf({ root, path }), ago: 3 * DAY });
+    }
+
+    AutoCleanRun.run({ root, now: NOW });
+
+    expect(has({ root, path: 'tmp/mirror/HEAD' })).toBe(true);
+    expect(has({ root, path: 'tmp/plain' })).toBe(false);
+  });
+
+  test.each(['normal', 'bare', 'git-file'])(
+    'nothing is removed from a tmp folder that is itself a repository (%s)',
+    (form) => {
+      const root = project();
+      const tmp = join(root, '.agents/tmp');
+
+      if (form === 'git-file') {
+        writeFileSync(join(tmp, '.git'), 'gitdir: ../../nowhere\n');
+      } else {
+        git({ cwd: tmp, args: form === 'bare' ? ['init', '-q', '--bare'] : ['init', '-q'] });
+      }
+
+      put({ root, path: 'tmp/plain/a.txt', ago: 3 * DAY });
+      ageTree({ path: tmp, ago: 3 * DAY });
+      const before = readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort();
+
+      AutoCleanRun.run({ root, now: NOW });
+
+      expect(readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort()).toEqual(before);
+    },
+  );
 
   test('a folder too big to look through counts as holding a repository, and one that cannot be read stays', () => {
     const big = createProject({ files: {} });
@@ -382,11 +433,54 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     writeFileSync(join(big, 'a', 'one'), 'x');
     writeFileSync(join(big, 'a', 'two'), 'x');
 
-    expect(AutoCleanRun.holdsRepository({ path: big })).toBe(false);
-    expect(AutoCleanRun.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
-    expect(AutoCleanRun.holdsRepository({ path: join(big, 'missing') })).toBe(true);
-    expect(AutoCleanRun.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
+    expect(Directories.holdsRepository({ path: big })).toBe(false);
+    expect(Directories.holdsRepository({ path: big, budget: { left: 1 } })).toBe(true);
+    expect(Directories.holdsRepository({ path: join(big, 'missing') })).toBe(true);
+    expect(Directories.holdsRepository({ path: join(big, 'a', 'one') })).toBe(false);
   });
+
+  test('a probe the guard runs never throws where the old catch did not: a missing entry and a file answer, not a throw', () => {
+    const root = createProject({ files: {} });
+    const file = join(root, 'plain.txt');
+
+    writeFileSync(file, 'x');
+
+    // A missing folder is not the only failure: a plain file is not a directory either.
+    expect(Directories.holdsRepository({ path: join(root, 'missing') })).toBe(true);
+    expect(Directories.isEmptyOrLink({ path: join(root, 'missing') })).toBe(false);
+    expect(Directories.isEmptyOrLink({ path: file })).toBe(false);
+    expect(Directories.isReal({ path: join(root, 'missing') })).toBe(false);
+    expect(Directories.isReal({ path: file })).toBe(false);
+    expect(Directories.isInRepository({ path: join(root, 'missing', 'x'), known: new Map() })).toBe(
+      true,
+    );
+  });
+
+  test.skipIf(process.getuid === undefined || process.getuid() === 0)(
+    'an unreadable folder is answered, not thrown over: holdsRepository keeps it, the empty and real checks refuse it',
+    () => {
+      const root = createProject({ files: {} });
+      const locked = join(root, 'locked');
+
+      mkdirSync(join(locked, 'child'), { recursive: true });
+      writeFileSync(join(locked, 'child', 'one'), 'x');
+      // Mode 644 leaves the group read bit here, so the owner could still list it; 000 is the form that denies.
+      chmodSync(locked, 0o000);
+
+      try {
+        // The old catch answered exactly these: an unreadable tree stays, is not empty, is a real directory.
+        expect(Directories.holdsRepository({ path: locked })).toBe(true);
+        expect(Directories.isEmptyOrLink({ path: locked })).toBe(false);
+        expect(Directories.isEmptyOrLink({ path: join(locked, 'child') })).toBe(false);
+        expect(Directories.isReal({ path: locked })).toBe(true);
+        expect(Directories.isInRepository({ path: join(locked, 'x'), known: new Map() })).toBe(
+          true,
+        );
+      } finally {
+        chmodSync(locked, 0o755);
+      }
+    },
+  );
 
   test('the scan the clean uses never looks at worktrees: no git call for them, and none of their entries', () => {
     const root = week();
@@ -397,45 +491,118 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     );
   });
 
-  test('the limits of the project decide the events: maxFiles 2 keeps the newest two', () => {
-    const root = project({ manifest: { events: { log: true, maxFiles: 2 } } });
+  test('the limits of the project decide the events: maxAgeDays 2 keeps the rows of the last two days', () => {
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 2 } } });
 
-    for (const ago of [4, 3, 2, 1, 0]) {
-      put({ root, path: `events/${EventLog.dayOf({ time: NOW - ago * DAY })}.jsonl` });
-    }
-
+    EventRows.seed({ root, agos: [5, 4, 3, 1, 0], now: NOW });
     AutoCleanRun.run({ root, now: NOW });
 
-    expect(
-      [4, 3, 2, 1, 0].filter((ago) =>
-        has({ root, path: `events/${EventLog.dayOf({ time: NOW - ago * DAY })}.jsonl` }),
-      ),
-    ).toEqual([1, 0]);
+    expect(EventRows.left({ root })).toEqual(['ago-1', 'ago-0']);
+  });
+
+  test('the size limit takes the oldest rows, never the newest queue row or the row that states where a flow is', () => {
+    const root = project({ manifest: { events: { log: true, maxSize: '1KB', maxAgeDays: 3650 } } });
+    const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => ({
+      ...EventRows.aged({ ago: opts.ago, now: NOW, type: 'flow', flowId: opts.flowId }),
+      summary: `${opts.flowId}-${opts.state}`,
+      said: { state: opts.state, by: 'a-1', at: new Date(NOW).toISOString() },
+    });
+
+    EventRows.append({
+      root,
+      events: [
+        EventRows.aged({ ago: 9, now: NOW, type: 'queue' }),
+        flow({ ago: 8, flowId: 'F-1', state: 'doing' }),
+        flow({ ago: 7, flowId: 'F-2', state: 'done' }),
+        EventRows.aged({ ago: 6, now: NOW }),
+        EventRows.aged({ ago: 5, now: NOW, type: 'queue' }),
+        EventRows.aged({ ago: 0, now: NOW }),
+      ],
+    });
+    AutoCleanRun.run({ root, now: NOW });
+
+    expect(EventRows.left({ root })).toEqual(['F-1-doing', 'F-2-done', 'ago-5']);
+  });
+
+  test('more rows than one chunk are all removed, and a run over twice the limit leaves the cap marker', () => {
+    const root = project({ manifest: { events: { log: true, maxSize: '1KB' } } });
+    const agos = Array.from({ length: 1200 }, () => 60);
+
+    EventRows.seed({ root, agos, now: NOW });
+
+    const result = AutoCleanRun.run({ root, now: NOW });
+    using store = EventStore.open({ root });
+
+    expect(result.files).toBe(1);
+    expect(EventRows.left({ root })).toEqual([]);
+    expect(store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY })).toBeDefined();
   });
 
   test('events are left alone when the log is off and the project set no limit', () => {
     const root = project({ manifest: {} });
 
-    put({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` });
+    EventRows.seed({ root, agos: [60], now: NOW });
     AutoCleanRun.run({ root, now: NOW });
 
-    expect(has({ root, path: `events/${EventLog.dayOf({ time: NOW - 60 * DAY })}.jsonl` })).toBe(
-      true,
-    );
+    expect(EventRows.left({ root })).toEqual(['ago-60']);
   });
 
-  test('a shared events.dir outside the project is kept within the same limits', () => {
-    const shared = createProject({ files: {} });
-    const root = project({ manifest: { events: { log: true, dir: shared, maxAgeDays: 10 } } });
+  for (const { name, make } of [
+    { name: 'a text file', make: (root: string) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root: string) => EventRows.makeNewer({ root }) },
+  ]) {
+    test(`${name} as vulz.db: the run does not throw, leaves the file, and writes the stamp`, () => {
+      const root = project({ manifest: { events: { log: true, maxAgeDays: 1, maxSize: '1KB' } } });
 
-    writeFileSync(join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`), 'x');
-    writeFileSync(join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`), 'x');
-    AutoCleanRun.run({ root, now: NOW });
+      make(root);
 
-    expect(existsSync(join(shared, `${EventLog.dayOf({ time: NOW - 20 * DAY })}.jsonl`))).toBe(
-      false,
+      const file = join(root, '.agents/local/vulz.db');
+      const before = readFileSync(file);
+
+      expect(LocalAutoClean.readStamp({ root })).toBeUndefined();
+      expect(AutoCleanRun.run({ root, now: NOW })).toEqual({ files: 0, bytes: 0 });
+      expect(LocalAutoClean.readStamp({ root })).toMatchObject({
+        removedFiles: 0,
+        removedBytes: 0,
+        reported: false,
+      });
+      expect(readFileSync(file).equals(before)).toBe(true);
+    });
+  }
+
+  test('the folder of the day files of an earlier release is never pruned, whatever its age', () => {
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
+    const old = join(
+      root,
+      '.agents/local/events',
+      `${LocalAutoClean.dayOf({ time: NOW - 20 * DAY })}.jsonl`,
     );
-    expect(existsSync(join(shared, `${EventLog.dayOf({ time: NOW - 2 * DAY })}.jsonl`))).toBe(true);
+    const recent = join(
+      root,
+      '.agents/local/events',
+      `${LocalAutoClean.dayOf({ time: NOW - 2 * DAY })}.jsonl`,
+    );
+
+    mkdirSync(join(root, '.agents/local/events'), { recursive: true });
+    writeFileSync(old, 'x');
+    writeFileSync(recent, 'x');
+
+    expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
+    expect(existsSync(old)).toBe(true);
+    expect(existsSync(recent)).toBe(true);
+  });
+
+  test('a symlinked events folder is never pruned, even when its path text is local', () => {
+    const shared = createProject({ files: {} });
+    const root = project({ manifest: { events: { log: true, maxAgeDays: 10 } } });
+    const events = join(root, '.agents/local/events');
+    symlinkSync(shared, events, 'dir');
+    const old = join(shared, `${LocalAutoClean.dayOf({ time: NOW - 20 * DAY })}.jsonl`);
+
+    writeFileSync(old, 'x');
+
+    expect(AutoCleanRun.run({ root, now: NOW })).toMatchObject({ files: 0, bytes: 0 });
+    expect(existsSync(old)).toBe(true);
   });
 
   test('the stamp says what went and that nobody has said it yet', () => {
@@ -475,7 +642,7 @@ describe('the detached script and the session-start hook', () => {
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
     put({ root, path: 'tmp/fresh/a.txt', ago: 5 * 60_000 });
 
-    const ok = spawnSyncBounded({
+    const ok = SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, SCRIPT, root],
       stdout: 'pipe',
       stderr: 'pipe',
@@ -485,11 +652,14 @@ describe('the detached script and the session-start hook', () => {
     expect(has({ root, path: 'tmp/old' })).toBe(false);
     expect(has({ root, path: 'tmp/fresh/a.txt' })).toBe(true);
     expect(
-      spawnSyncBounded({ cmd: [process.execPath, SCRIPT], stdout: 'pipe', stderr: 'pipe' })
-        .exitCode,
+      SpawnUtility.spawnSyncBounded({
+        cmd: [process.execPath, SCRIPT],
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }).exitCode,
     ).toBe(0);
     expect(
-      spawnSyncBounded({
+      SpawnUtility.spawnSyncBounded({
         cmd: [process.execPath, SCRIPT, join(root, 'nope')],
         stdout: 'pipe',
         stderr: 'pipe',
@@ -504,7 +674,7 @@ describe('the detached script and the session-start hook', () => {
 
     const start = (): { code: number; stderr: string; ms: number } => {
       const began = performance.now();
-      const child = spawnSyncBounded({
+      const child = SpawnUtility.spawnSyncBounded({
         cmd: [process.execPath, SESSION_START],
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, VULCAN_AUTO_CLEAN: '' },
         stdout: 'pipe',
@@ -517,6 +687,7 @@ describe('the detached script and the session-start hook', () => {
         ms: performance.now() - began,
       };
     };
+
     const first = start();
 
     expect(first.code).toBe(0);
@@ -543,7 +714,7 @@ describe('the detached script and the session-start hook', () => {
 
     put({ root, path: 'tmp/old/a.txt', ago: 3 * DAY });
 
-    const child = spawnSyncBounded({
+    const child = SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, SESSION_START],
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       stdout: 'pipe',

@@ -1,5 +1,8 @@
+import { VulcanError } from '../common/error.ts';
 import { GenerationRegistry } from '../generate/index.ts';
-import { ConceptLoader } from '../lib.ts';
+import { ConceptLoader } from '../bundle/lib.ts';
+import { StderrLogger } from '../common/stderr-logger.ts';
+import { TextValue } from '../common/text.ts';
 import { SourceScanner } from '../source/index.ts';
 import { CoverageAxes } from './axes.ts';
 
@@ -14,10 +17,17 @@ const pad = (opts: { value: string; width: number }): string => {
 };
 
 export const coverage = async (): Promise<void> => {
-  const concepts = ConceptLoader.loadOrExit().filter((concept) => !concept.reserved);
-  const ids = new Set(concepts.map((concept) => concept.id));
+  let loaded;
 
-  const hasId = (opts: { id: string }): boolean => ids.has(opts.id);
+  try {
+    loaded = ConceptLoader.load();
+  } catch (error) {
+    StderrLogger.note(`okf: ${TextValue.messageOf({ error })}`);
+    process.exit(1);
+  }
+
+  const concepts = loaded.filter((concept) => !concept.reserved);
+  const ids = new Set(concepts.map((concept) => concept.id));
   const resources = CoverageAxes.resourceKeysOf({ concepts });
   const lines: string[] = [];
   let structCovered = 0;
@@ -49,10 +59,11 @@ export const coverage = async (): Promise<void> => {
 
   // The report would count an axis that covers nothing as fully covered.
   if (problems.length > 0) {
-    throw new Error(`okf: ${problems.join('; ')}`);
+    throw VulcanError.of({ message: `okf: ${problems.join('; ')}` });
   }
 
   lines.push('STRUCTURAL  (target 100% - one curated concept each)');
+
   for (const axis of axes) {
     struct({
       name: axis.name,
@@ -63,6 +74,7 @@ export const coverage = async (): Promise<void> => {
 
   // Reference axes - advisory; exhaustive coverage comes from generation.
   lines.push('', 'REFERENCE  (advisory - generated)');
+
   const ref = (opts: { name: string; count: number; generated: boolean }): void => {
     lines.push(
       `  ${pad({ value: opts.name, width: 15 })} ${pad({ value: String(opts.count), width: 6 })}  ` +
@@ -87,7 +99,7 @@ export const coverage = async (): Promise<void> => {
       name: row.name,
       count: row.count,
       generated:
-        paths.length > 0 && paths.every((path) => hasId({ id: '/' + path.replace(/\.md$/, '') })),
+        paths.length > 0 && paths.every((path) => ids.has('/' + path.replace(/\.md$/, ''))),
     });
   }
 
@@ -98,7 +110,7 @@ export const coverage = async (): Promise<void> => {
     types[concept.type] = (types[concept.type] || 0) + 1;
   }
 
-  const playbookTarget = SourceScanner.packageDirs().length;
+  const playbookTarget = SourceScanner.listPackages().length;
 
   lines.push('', 'KNOWLEDGE TYPES  (Diátaxis / arc42)');
   lines.push(

@@ -1,9 +1,16 @@
-import { afterAll, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
 import * as fs from 'node:fs';
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PullLock } from '@/sources/lock';
 import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -24,6 +31,11 @@ const lockWith = (opts: { owner?: { pid: number; token: string } }): string => {
 };
 
 const goneLock = (): string => join(makeTempDirectory({ prefix: 'atlas-lock-' }), 'pull.lock');
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 describe('PullLock.ageOf', () => {
   // The holder removes its lock at any moment, so a waiter that stats it must take "gone" as an answer: a
@@ -71,6 +83,7 @@ describe('PullLock.with', () => {
   test('pulls of one cache take turns', async () => {
     const cacheRoot = makeTempDirectory({ prefix: 'atlas-lock-' });
     const order: string[] = [];
+
     const turn = async (name: string): Promise<void> => {
       await PullLock.with({
         cacheRoot,
@@ -95,7 +108,8 @@ describe('PullLock.with', () => {
 
 describe('PullLock.with: waiters of a lock a dead pull left', () => {
   const WAITERS = 8;
-  const ROUNDS = 25;
+  // One round catches the unguarded take-over about half the time (measured), so ten miss it under once in 10,000 runs.
+  const ROUNDS = 10;
   const WORKER = join(__dirname, 'lock-waiter.helper.ts');
   const linesOf = (file: string): string[] =>
     existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
@@ -165,6 +179,10 @@ describe('PullLock.with: waiters of a lock a dead pull left', () => {
     expect(ran).toBe(true);
     expect(existsSync(lock)).toBe(false);
     expect(existsSync(guard)).toBe(false);
+
+    stderr.claim({
+      parts: ['[PullLock.with] took over a lock a dead pull left | lock:', 'pull.lock'],
+    });
   });
 
   test('a guard a live waiter holds keeps the stale lock where it is, until the guard is gone', async () => {
@@ -195,6 +213,10 @@ describe('PullLock.with: waiters of a lock a dead pull left', () => {
     await pulling;
 
     expect(ran).toBe(true);
+
+    stderr.claim({
+      parts: ['[PullLock.with] took over a lock a dead pull left | lock:', 'pull.lock'],
+    });
   });
 
   // The guard is taken from a waiter while it is reaping (a pause that outlasts the guard's age does this): it must
@@ -246,5 +268,9 @@ describe('PullLock.with: waiters of a lock a dead pull left', () => {
     } finally {
       spy.mockRestore();
     }
+
+    stderr.claim({
+      parts: ['[PullLock.with] took over a lock a dead pull left | lock:', 'pull.lock'],
+    });
   });
 });

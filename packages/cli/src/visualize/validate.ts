@@ -1,46 +1,8 @@
 import { CompareChecks } from './compare-validate.ts';
+import type { ICell } from './compare-validate.ts';
 import { KindsValidate } from './kinds-validate.ts';
 import type { TVisualizeSpec } from './schema.ts';
 import { SourceRefs } from './sources.ts';
-
-interface ICell {
-  row: number;
-  col: number;
-}
-
-/** The boxes an arrow would cross: along the source's row to the target's column, then along that column. */
-const blockersOf = (opts: { from: ICell; to: ICell; cells: Map<string, string> }): string[] => {
-  const { from, to, cells } = opts;
-  const crossed: ICell[] = [];
-  const step = (start: number, end: number): number[] => {
-    if (start === end) {
-      return [];
-    }
-
-    const sign = end > start ? 1 : -1;
-    const between: number[] = [];
-
-    for (let at = start + sign; at !== end; at += sign) {
-      between.push(at);
-    }
-
-    return between;
-  };
-
-  for (const col of step(from.col, to.col)) {
-    crossed.push({ row: from.row, col });
-  }
-
-  if (from.row !== to.row && from.col !== to.col) {
-    crossed.push({ row: from.row, col: to.col });
-  }
-
-  for (const row of step(from.row, to.row)) {
-    crossed.push({ row, col: to.col });
-  }
-
-  return crossed.flatMap((cell) => cells.get(`${cell.row},${cell.col}`) ?? []);
-};
 
 /** The flow: ids are unique, every edge and step points at something that exists, a cell holds one box. */
 const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[] => {
@@ -102,7 +64,7 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
     const to = positions.get(edge.to);
 
     if (from !== undefined && to !== undefined && edge.from !== edge.to) {
-      for (const blocker of blockersOf({ from: from.cell, to: to.cell, cells })) {
+      for (const blocker of CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells })) {
         problems.push(`flow.edges: '${name}' would be drawn through box '${blocker}' - move a box`);
       }
     }
@@ -128,7 +90,7 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
 /** The other kinds: scores match the criteria, links point at boxes, chart data lines up with its labels. */
 const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
   const problems: string[] = [];
-  const { comparison, architecture, findings, explainer, decisionRecord } = opts.spec;
+  const { comparison, architecture, findings, explainer, decisionRecord, decisions } = opts.spec;
 
   if (comparison !== undefined) {
     for (const option of comparison.options) {
@@ -141,6 +103,12 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
 
     if (comparison.options.filter((option) => option.recommended === true).length > 1) {
       problems.push('comparison.options: only one option can be recommended');
+    }
+  }
+
+  for (const [index, decision] of (decisions ?? []).entries()) {
+    if (decision.options.filter((option) => option.recommended === true).length !== 1) {
+      problems.push(`decisions[${index}]: exactly one option is recommended`);
     }
   }
 
@@ -189,6 +157,44 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
 
     if (chart.type === 'donut' && chart.parts.every((part) => part.value === 0)) {
       problems.push(`findings.charts[${index}]: every part of the donut is zero`);
+    }
+
+    if (chart.type === 'line' && chart.emphasis !== undefined) {
+      if (!chart.series.some((series) => series.name === chart.emphasis)) {
+        problems.push(
+          `findings.charts[${index}]: emphasis '${chart.emphasis}' is not a series name`,
+        );
+      }
+    }
+
+    if (chart.type === 'stack') {
+      for (const series of chart.series) {
+        if (series.values.length !== chart.groups.length) {
+          problems.push(
+            `findings.charts[${index}]: series '${series.name}' has ${series.values.length} values for ${chart.groups.length} groups`,
+          );
+        }
+      }
+    }
+
+    if (chart.type === 'meter') {
+      for (const row of chart.rows) {
+        if (row.value > row.of * 10) {
+          problems.push(
+            `findings.charts[${index}]: '${row.label}' is more than ten times its limit`,
+          );
+        }
+      }
+    }
+
+    if (chart.type === 'table') {
+      for (const [at, row] of chart.rows.entries()) {
+        if (row.length !== chart.columns.length) {
+          problems.push(
+            `findings.charts[${index}]: row ${at + 1} has ${row.length} cells for ${chart.columns.length} columns`,
+          );
+        }
+      }
     }
   }
 

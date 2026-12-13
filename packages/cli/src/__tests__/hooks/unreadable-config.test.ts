@@ -1,16 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 import { ConfigLoader } from '../../config/index.ts';
 import { SessionDigest } from '../../hooks/index.ts';
-import { isolateOwnerReplySwitch } from '../owner-reply-env.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../guard-manifest.helper.ts';
+import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 
 afterAll(removeProjects);
 isolateOwnerReplySwitch();
-
-const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 /** A config this VULCAN reads: `outside` denies. */
 const READABLE = "export default { guard: { outside: 'deny' } };\n";
@@ -21,7 +19,7 @@ const UNREADABLE = "export default { guard: { outside: 'deny' }, aKeyOfANewerRel
 const NOTE = 'the project config could not be read by this VULCAN, so its defaults apply';
 
 const runHook = async (opts: { hook: string; stdin: string; root: string }) => {
-  const child = Bun.spawn([process.execPath, join(HOOKS, `${opts.hook}.ts`)], {
+  const child = Bun.spawn(CLAUDE_GUARD_COMMAND, {
     cwd: opts.root,
     stdin: new TextEncoder().encode(opts.stdin),
     stdout: 'pipe',
@@ -37,7 +35,7 @@ const runHook = async (opts: { hook: string; stdin: string; root: string }) => {
 
   await child.exited;
 
-  return { stdout: stdout.trim(), stderr: stderr.trim() };
+  return { stdout: quiet({ stdout }), stderr: stderr.trim() };
 };
 
 /** The hook input as Claude Code sends it: the wire names stay in a string, not in an object literal. */
@@ -77,7 +75,19 @@ describe('ConfigLoader.unreadableNote', () => {
 
     expect(note).toContain(NOTE);
     expect(note).toContain('aKeyOfANewerRelease');
-    expect(note).toContain('vulcan upgrade');
+    expect(note).toContain('vulcan project upgrade');
+  });
+
+  test('a config in the flat shape is told to run the codemod, not to upgrade', async () => {
+    const root = createProject({
+      files: { '.configs/vulcan.config.mts': "export default { agents: ['claude'] };\n" },
+    });
+    const result = await ConfigLoader.load({ root });
+    const note = ConfigLoader.unreadableNote({ loaded: result });
+
+    expect(note).toContain('config codemod config-groups . --write');
+    expect(note).toContain('--split');
+    expect(note).not.toContain('project upgrade');
   });
 
   test('a load error of several lines is told by its head, not by its second line', async () => {
@@ -128,8 +138,35 @@ describe('the guard-outside hook with a config that does not parse', () => {
     expect(decisionOf(result).decision).toBe('deny');
   });
 
-  test('with no manifest guard block the default is ask, config or no config', async () => {
-    const variants: Record<string, string>[] = [{}, { '.configs/vulcan.config.mts': UNREADABLE }];
+  test('with no manifest at all the default is ask without a config; with a config it is a deny, the clone has not synced', async () => {
+    const bare = createProject({ files: {} });
+    const bareResult = await runHook({
+      hook: 'guard-outside',
+      stdin: writeOutside({ root: bare }),
+      root: bare,
+    });
+
+    expect(decisionOf(bareResult).decision).toBe('ask');
+    expect(bareResult.stderr).toBe('');
+
+    const unsynced = createProject({ files: { '.configs/vulcan.config.mts': UNREADABLE } });
+    const result = await runHook({
+      hook: 'guard-outside',
+      stdin: writeOutside({ root: unsynced }),
+      root: unsynced,
+    });
+
+    expect(decisionOf(result).decision).toBe('deny');
+  });
+
+  test('with a manifest that has no guard block the default is ask, config or no config', async () => {
+    const variants: Record<string, string>[] = [
+      { '.agents/local/vulcan.manifest.json': '{ "schemaVersion": 1 }\n' },
+      {
+        '.agents/local/vulcan.manifest.json': '{ "schemaVersion": 1 }\n',
+        '.configs/vulcan.config.mts': UNREADABLE,
+      },
+    ];
 
     for (const files of variants) {
       const root = createProject({ files });

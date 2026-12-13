@@ -2,29 +2,39 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ProjectLayout } from '../../common/index.ts';
-import { EventLog } from '../../events/log.ts';
+import { GitQueries } from '../../hooks/git-queries.ts';
+import { GitReader } from '../../local/git-reader.ts';
+import { LocalAutoClean } from '../../local/auto-clean.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { SocketWarning } from '../doctor/socket-warning.helper.ts';
 import { CleanScopes, LocalClean, LocalConstants, LocalScan } from '../../local/index.ts';
-import { CLAUDE_LAUNCH_FILE, LaunchSettings } from '../../sync/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { WorktreeReader } from '../../local/worktree-reader.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { EventRows } from '../helpers/event-rows.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = "export default { name: 'acme', rules: { 'V-W-01': 'on-user-word' } };\n";
+const CONFIG =
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 const DAY = 24 * 60 * 60 * 1000;
 
 const git = (opts: { cwd: string; args: string[] }): string => {
-  const result = Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd });
+  const result = Bun.spawnSync(['git', ...opts.args], {
+    cwd: opts.cwd,
+    env: GitQueries.environment(),
+  });
 
   expect(result.exitCode, `git ${opts.args.join(' ')}: ${result.stderr.toString()}`).toBe(0);
 
@@ -41,12 +51,11 @@ const repository = (): string => {
     },
   });
 
-  for (const name of ['tmp', 'worktrees', 'clones', 'cache', 'reports', 'prototypes']) {
+  for (const name of ['worktrees', 'clones', 'cache', 'reports', 'prototypes']) {
     mkdirSync(join(root, '.agents/local', name), { recursive: true });
   }
 
-  // What sync leaves in the local folder, so the local-workspace check has nothing to say.
-  writeFileSync(join(root, CLAUDE_LAUNCH_FILE), LaunchSettings.renderClaude({ root }));
+  mkdirSync(join(root, '.agents/tmp'), { recursive: true });
 
   git({ cwd: root, args: ['init', '-q', '-b', 'develop'] });
   git({ cwd: root, args: ['config', 'user.email', 'a@example.com'] });
@@ -57,15 +66,21 @@ const repository = (): string => {
   return root;
 };
 
+/** The folder a path of the scan is relative to: the scratch folder `.agents/tmp` for `tmp/...`, else `.agents/local`. */
+const anchorOf = (opts: { root: string; path: string }): string =>
+  opts.path === 'tmp' || opts.path.startsWith('tmp/')
+    ? join(opts.root, '.agents')
+    : join(opts.root, '.agents/local');
+
 const file = (opts: { root: string; path: string; text?: string; ageDays?: number }): void => {
-  const target = join(opts.root, '.agents/local', opts.path);
+  const target = join(anchorOf(opts), opts.path);
 
   mkdirSync(join(target, '..'), { recursive: true });
   writeFileSync(target, opts.text ?? 'x');
 
   if (opts.ageDays !== undefined) {
     const then = new Date(Date.now() - opts.ageDays * DAY);
-    const local = join(opts.root, '.agents/local');
+    const local = anchorOf(opts);
 
     utimesSync(target, then, then);
 
@@ -117,7 +132,7 @@ describe('LocalScan.scan', () => {
     file({ root, path: 'tmp/fresh/a.txt', text: 'hello' });
     file({ root, path: 'tmp/old/a.txt', text: 'hello', ageDays: 3 });
     utimesSync(
-      join(root, '.agents/local/tmp/old'),
+      join(root, '.agents/tmp/old'),
       new Date(Date.now() - 3 * DAY),
       new Date(Date.now() - 3 * DAY),
     );
@@ -156,7 +171,7 @@ describe('LocalScan.scan', () => {
     expect(state).toEqual({
       'merged-one': ['merged', true],
       'unmerged-one': ['unmerged', false],
-      'gone-one': ['gone', true],
+      'gone-one': ['gone', false],
       'orphan-one': ['orphan', true],
     });
   });
@@ -193,7 +208,7 @@ describe('LocalScan.scan', () => {
 
     file({ root, path: 'tmp/long-task/deep/out.log', text: 'still writing' });
     utimesSync(
-      join(root, '.agents/local/tmp/long-task'),
+      join(root, '.agents/tmp/long-task'),
       new Date(Date.now() - 5 * DAY),
       new Date(Date.now() - 5 * DAY),
     );
@@ -223,15 +238,16 @@ describe('a link can never move clean out of the project', () => {
 
     expect(LocalScan.localRootOf({ root })).toBeUndefined();
     expect(LocalScan.scan({ root })).toEqual([]);
-    expect(LocalScan.isInside({ root, path: join(root, '.agents/local/tmp/x') })).toBe(false);
+    expect(LocalScan.isInside({ root, path: join(root, '.agents/tmp/x') })).toBe(false);
 
     const entry = {
       scope: 'tmp',
       name: 'x',
       where: 'tmp/x',
-      path: join(root, '.agents/local/tmp/x'),
+      path: join(root, '.agents/tmp/x'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -255,8 +271,8 @@ describe('a link can never move clean out of the project', () => {
     const root = repository();
     const outside = createProject({ files: { 'a.txt': 'x' } });
 
-    rmSync(join(root, '.agents/local/tmp'), { recursive: true });
-    writeFileSync(join(root, '.agents/local/tmp'), 'not a folder');
+    rmSync(join(root, '.agents/tmp'), { recursive: true });
+    writeFileSync(join(root, '.agents/tmp'), 'not a folder');
     rmSync(join(root, '.agents/local/clones'), { recursive: true });
     symlinkSync(outside, join(root, '.agents/local/clones'));
 
@@ -270,7 +286,7 @@ describe('a link can never move clean out of the project', () => {
   });
 });
 
-describe('LocalScan.parseWorktreeList', () => {
+describe('WorktreeReader.parseWorktreeList', () => {
   test('reads NUL separated records, a path with a line break whole', () => {
     const output =
       [
@@ -290,7 +306,7 @@ describe('LocalScan.parseWorktreeList', () => {
           'detached',
         ].join('\0'),
       ].join('\0\0') + '\0\0';
-    const map = LocalScan.parseWorktreeList({ output });
+    const map = WorktreeReader.parseWorktreeList({ output });
 
     expect(map.get('/repo/.agents/local/worktrees/odd\nname')?.branch).toBe('odd');
     expect(map.get('/repo/.agents/local/worktrees/loose')).toEqual({
@@ -333,7 +349,7 @@ describe('LocalClean.plan and runClean', () => {
     ]);
   });
 
-  test('removes a merged, a gone and an orphan worktree, keeps an unmerged one, and prunes git', () => {
+  test('removes a merged and an empty orphan worktree, keeps an unmerged and a gone one', () => {
     const root = repository();
 
     worktree({ root, name: 'merged-one', merged: true });
@@ -344,13 +360,12 @@ describe('LocalClean.plan and runClean', () => {
 
     const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
 
-    expect(names({ entries: plan.keep })).toEqual(['worktrees/unmerged-one']);
+    expect(names({ entries: plan.keep })).toEqual(['worktrees/gone-one', 'worktrees/unmerged-one']);
 
     const result = LocalClean.run({ root, plan });
 
     expect(result.failed).toEqual([]);
     expect(names({ entries: result.removed })).toEqual([
-      'worktrees/gone-one',
       'worktrees/merged-one',
       'worktrees/orphan-one',
     ]);
@@ -361,20 +376,20 @@ describe('LocalClean.plan and runClean', () => {
 
     expect(listed).toContain('/worktrees/unmerged-one');
     expect(listed).not.toContain('/worktrees/merged-one');
-    expect(listed).not.toContain('/worktrees/gone-one');
+    expect(listed).toContain('/worktrees/gone-one');
   });
 
   test('a symlink in a scope is unlinked, its target is never followed or touched', () => {
     const root = repository();
     const outside = createProject({ files: { 'keep.txt': 'precious' } });
 
-    symlinkSync(outside, join(root, '.agents/local/tmp/link'));
+    symlinkSync(outside, join(root, '.agents/tmp/link'));
 
     const plan = LocalClean.plan({ root, scopes: ['tmp'], includeFresh: true });
     const result = LocalClean.run({ root, plan });
 
     expect(result.removed).toHaveLength(1);
-    expect(existsSync(join(root, '.agents/local/tmp/link'))).toBe(false);
+    expect(existsSync(join(root, '.agents/tmp/link'))).toBe(false);
     expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe('precious');
   });
 
@@ -384,7 +399,7 @@ describe('LocalClean.plan and runClean', () => {
 
     expect(LocalScan.isInside({ root, path: join(outside, 'keep.txt') })).toBe(false);
     expect(LocalScan.isInside({ root, path: join(root, 'package.json') })).toBe(false);
-    expect(LocalScan.isInside({ root, path: join(root, '.agents/local/tmp/a') })).toBe(true);
+    expect(LocalScan.isInside({ root, path: join(root, '.agents/tmp/a') })).toBe(true);
 
     const entry = {
       scope: 'tmp',
@@ -393,6 +408,7 @@ describe('LocalClean.plan and runClean', () => {
       path: join(outside, 'keep.txt'),
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,
@@ -407,19 +423,61 @@ describe('LocalClean.plan and runClean', () => {
   });
 });
 
-describe('vulcan clean', () => {
+describe('vulcan project clean', () => {
+  test('a stale item written after the plan is kept, and an unchanged one still goes', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/late/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/still/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+
+    writeFileSync(join(root, '.agents/tmp/late/new.txt'), 'written after the plan');
+    const result = LocalClean.run({ root, plan });
+
+    expect(names({ entries: result.removed })).toEqual(['tmp/still']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0]?.error).toBe('changed since it was listed: kept');
+    expect(readFileSync(join(root, '.agents/tmp/late/new.txt'), 'utf8')).toBe(
+      'written after the plan',
+    );
+    expect(existsSync(join(root, '.agents/tmp/still'))).toBe(false);
+    expect(
+      readdirSync(join(root, '.agents/tmp')).some((name) => name.includes('.vulcan-removing')),
+    ).toBe(false);
+  });
+
+  test('a leftover aside directory keeps the item and the other items still go', () => {
+    const root = repository();
+
+    file({ root, path: 'tmp/job/a.txt', ageDays: 3 });
+    file({ root, path: 'tmp/other/a.txt', ageDays: 3 });
+    const plan = LocalClean.plan({ root, scopes: ['tmp'] });
+    const aside = join(root, '.agents/tmp/.job.vulcan-removing');
+
+    mkdirSync(join(aside, 'nested'), { recursive: true });
+    writeFileSync(join(aside, 'nested', 'keep.txt'), 'keep');
+    const result = LocalClean.run({ root, plan });
+
+    expect(names({ entries: result.removed })).toEqual(['tmp/other']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0]?.error).toContain('.vulcan-removing leftover is in the way');
+    expect(readFileSync(join(aside, 'nested', 'keep.txt'), 'utf8')).toBe('keep');
+    expect(readFileSync(join(root, '.agents/tmp/job/a.txt'), 'utf8')).toBe('x');
+    expect(existsSync(join(root, '.agents/tmp/other'))).toBe(false);
+  });
+
   test('is a dry run by default: it lists, and removes nothing', () => {
     const root = repository();
 
     file({ root, path: 'tmp/job/a.txt', text: 'hello', ageDays: 3 });
 
-    const result = runCli({ args: ['clean'], cwd: root });
+    const result = runCli({ args: ['project', 'clean'], cwd: root });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('dry run');
     expect(result.stderr).toContain('tmp/job');
     expect(result.stderr).toContain('would remove 1 item(s)');
-    expect(existsSync(join(root, '.agents/local/tmp/job'))).toBe(true);
+    expect(existsSync(join(root, '.agents/tmp/job'))).toBe(true);
   });
 
   test('--yes removes the default scope (tmp) and leaves the other scopes', () => {
@@ -429,11 +487,11 @@ describe('vulcan clean', () => {
     file({ root, path: 'cache/k/a.txt' });
     file({ root, path: 'reports/r.md' });
 
-    const result = runCli({ args: ['clean', '--yes'], cwd: root });
+    const result = runCli({ args: ['project', 'clean', '--yes'], cwd: root });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('removed 1 item(s)');
-    expect(existsSync(join(root, '.agents/local/tmp/job'))).toBe(false);
+    expect(existsSync(join(root, '.agents/tmp/job'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/cache/k'))).toBe(true);
     expect(existsSync(join(root, '.agents/local/reports/r.md'))).toBe(true);
   });
@@ -465,6 +523,54 @@ describe('vulcan clean', () => {
     ]);
   });
 
+  test('a git clone with local work is kept by --clones --yes and --all --yes --include-fresh', () => {
+    const root = repository();
+    const clone = join(root, '.agents/local/clones/work');
+
+    git({ cwd: root, args: ['clone', '-q', root, clone] });
+    writeFileSync(join(clone, 'local.txt'), 'local work');
+
+    // Age every file: the entry's age is its newest change anywhere inside it, not its folder's own time.
+    const then = new Date(Date.now() - 20 * DAY);
+
+    const age = (path: string): void => {
+      utimesSync(path, then, then);
+
+      if (statSync(path).isDirectory()) {
+        for (const name of readdirSync(path)) {
+          age(join(path, name));
+        }
+      }
+    };
+
+    age(clone);
+
+    const cases: { scopes: string[]; includeFresh: boolean }[] = [
+      { scopes: ['clones'], includeFresh: false },
+      { scopes: ['tmp', 'worktrees', 'clones', 'cache'], includeFresh: true },
+    ];
+
+    for (const { scopes, includeFresh } of cases) {
+      const plan = LocalClean.plan({ root, scopes, includeFresh });
+
+      expect(names({ entries: plan.remove })).not.toContain('clones/work');
+      expect(names({ entries: plan.keep })).toContain('clones/work');
+      expect(plan.keep.find((entry) => entry.where === 'clones/work')?.note).toContain(
+        'check it, then remove it by hand',
+      );
+    }
+
+    for (const args of [
+      ['project', 'clean', '--clones', '--yes'],
+      ['project', 'clean', '--all', '--yes', '--include-fresh'],
+    ]) {
+      const cli = runCli({ args, cwd: root });
+
+      expect(cli.code, args.join(' ')).toBe(0);
+      expect(readFileSync(join(clone, 'local.txt'), 'utf8')).toBe('local work');
+    }
+  });
+
   test("Claude Code's task folder is never removed, stale or not, with or without the flag", () => {
     const root = repository();
 
@@ -483,32 +589,35 @@ describe('vulcan clean', () => {
       );
     }
 
-    const result = runCli({ args: ['clean', '--all', '--include-fresh', '--yes'], cwd: root });
+    const result = runCli({
+      args: ['project', 'clean', '--all', '--include-fresh', '--yes'],
+      cwd: root,
+    });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('in use');
-    expect(existsSync(join(root, '.agents/local/tmp/claude-1000/tasks/out.txt'))).toBe(true);
-    expect(existsSync(join(root, '.agents/local/tmp/b945'))).toBe(false);
+    expect(existsSync(join(root, '.agents/tmp/claude-1000/tasks/out.txt'))).toBe(true);
+    expect(existsSync(join(root, '.agents/tmp/b945'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/cache/atlas'))).toBe(false);
   });
 
-  test('vulcan clean --yes leaves a fresh item and says why; --include-fresh --yes takes it', () => {
+  test('vulcan project clean --yes leaves a fresh item and says why; --include-fresh --yes takes it', () => {
     const root = repository();
 
     file({ root, path: 'tmp/live/a.txt' });
 
-    const kept = runCli({ args: ['clean', '--yes'], cwd: root });
+    const kept = runCli({ args: ['project', 'clean', '--yes'], cwd: root });
 
     expect(kept.code).toBe(0);
     expect(kept.stderr).toContain('kept tmp/live');
     expect(kept.stderr).toContain('--include-fresh');
-    expect(existsSync(join(root, '.agents/local/tmp/live'))).toBe(true);
+    expect(existsSync(join(root, '.agents/tmp/live'))).toBe(true);
 
-    const taken = runCli({ args: ['clean', '--include-fresh', '--yes'], cwd: root });
+    const taken = runCli({ args: ['project', 'clean', '--include-fresh', '--yes'], cwd: root });
 
     expect(taken.code).toBe(0);
     expect(taken.stderr).toContain('removed 1 item(s)');
-    expect(existsSync(join(root, '.agents/local/tmp/live'))).toBe(false);
+    expect(existsSync(join(root, '.agents/tmp/live'))).toBe(false);
   });
 
   test('--all --yes sweeps what can be recreated and keeps reports; --reports names them', () => {
@@ -518,10 +627,10 @@ describe('vulcan clean', () => {
     file({ root, path: 'cache/k/x' });
     file({ root, path: 'reports/r.md' });
 
-    expect(runCli({ args: ['clean', '--all', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/cache/k'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/reports/r.md'))).toBe(true);
-    expect(runCli({ args: ['clean', '--reports', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--reports', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/reports/r.md'))).toBe(false);
   });
 
@@ -530,17 +639,17 @@ describe('vulcan clean', () => {
 
     worktree({ root, name: 'busy', commit: true });
 
-    const kept = runCli({ args: ['clean', '--worktrees', '--yes'], cwd: root });
+    const kept = runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
 
     expect(kept.stderr).toContain('kept worktrees/busy');
     expect(kept.stderr).toContain('not merged');
     expect(existsSync(join(root, '.agents/local/worktrees/busy'))).toBe(true);
-    expect(runCli({ args: ['clean', '--everything'], cwd: root }).code).not.toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--everything'], cwd: root }).code).not.toBe(0);
   });
 
   test('with nothing there it says so', () => {
     const root = repository();
-    const result = runCli({ args: ['clean'], cwd: root });
+    const result = runCli({ args: ['project', 'clean'], cwd: root });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('nothing to remove');
@@ -553,7 +662,7 @@ describe('doctor and what an agent left behind', () => {
 
     file({ root, path: 'tmp/old/a.txt', ageDays: 3 });
     utimesSync(
-      join(root, '.agents/local/tmp/old'),
+      join(root, '.agents/tmp/old'),
       new Date(Date.now() - 3 * DAY),
       new Date(Date.now() - 3 * DAY),
     );
@@ -566,7 +675,7 @@ describe('doctor and what an agent left behind', () => {
     expect(warnings.map((entry) => entry.file)).toEqual(['.agents/local']);
     expect(warnings[0].message).toContain('2 entries have outlived their use');
     expect(warnings[0].message).toContain('1 stale in tmp, 1 merged in worktrees');
-    expect(warnings[0].message).toContain('run: vulcan clean --tmp --worktrees --yes');
+    expect(warnings[0].message).toContain('run: vulcan project clean --tmp --worktrees --yes');
   });
 
   test('forty stale entries are one warning with the count and the command, not forty lines', async () => {
@@ -575,7 +684,7 @@ describe('doctor and what an agent left behind', () => {
     for (let index = 0; index < 40; index++) {
       file({ root, path: `tmp/old-${index}/a.txt`, ageDays: 3 });
       utimesSync(
-        join(root, `.agents/local/tmp/old-${index}`),
+        join(root, `.agents/tmp/old-${index}`),
         new Date(Date.now() - 3 * DAY),
         new Date(Date.now() - 3 * DAY),
       );
@@ -589,7 +698,7 @@ describe('doctor and what an agent left behind', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('40 entries have outlived their use');
     expect(warnings[0].message).toContain('40 stale in tmp');
-    expect(warnings[0].message).toContain('vulcan clean --tmp --yes');
+    expect(warnings[0].message).toContain('vulcan project clean --tmp --yes');
   });
 
   test('forty entries it does not know are one warning that names the first ten', async () => {
@@ -623,9 +732,11 @@ describe('doctor and what an agent left behind', () => {
 
 describe("the layout: on-demand folders, release candidates, events and a browser's scratch folders", () => {
   const HOUR = 60 * 60 * 1000;
+
   const tagged = (opts: { root: string; version: string }): void => {
     git({ cwd: opts.root, args: ['tag', `v${opts.version}`] });
   };
+
   const old = (opts: { root: string; path: string; hours: number }): void => {
     const target = join(opts.root, '.agents/local', opts.path);
     const then = new Date(Date.now() - opts.hours * HOUR);
@@ -633,18 +744,21 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     utimesSync(join(target, 'SingletonSocket'), then, then);
     utimesSync(target, then, then);
   };
+
   const chrome = (opts: { root: string; name: string; hours: number }): void => {
     file({ root: opts.root, path: `${opts.name}/SingletonSocket`, text: 's' });
     old({ root: opts.root, path: opts.name, hours: opts.hours });
   };
 
-  test('agents, events and release-candidates are layout folders that sync does not create', () => {
+  test('agents, events, release-candidates and secrets are layout folders that sync does not create', () => {
     const layoutNames = ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name);
 
-    expect(layoutNames).toEqual(expect.arrayContaining(['agents', 'events', 'release-candidates']));
+    expect(layoutNames).toEqual(
+      expect.arrayContaining(['agents', 'events', 'release-candidates', 'secrets']),
+    );
     expect(
       ProjectLayout.LOCAL_LAYOUT.filter((entry) => 'onDemand' in entry).map((entry) => entry.name),
-    ).toEqual(['agents', 'events', 'release-candidates']);
+    ).toEqual(['agents', 'events', 'release-candidates', 'secrets']);
   });
 
   test('a release candidate is removable once its version is tagged, kept until then, and never in --all', () => {
@@ -666,13 +780,15 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       LocalClean.plan({ root, scopes: ['tmp', 'worktrees', 'clones', 'cache'] }).remove,
     ).toEqual([]);
 
-    const dry = runCli({ args: ['clean', '--release-candidates'], cwd: root });
+    const dry = runCli({ args: ['project', 'clean', '--release-candidates'], cwd: root });
 
     expect(dry.stderr).toContain('release-candidates/0.4.6');
     expect(dry.stderr).toContain('kept release-candidates/0.4.7');
     expect(existsSync(join(root, '.agents/local/release-candidates/0.4.6'))).toBe(true);
 
-    expect(runCli({ args: ['clean', '--release-candidates', '--yes'], cwd: root }).code).toBe(0);
+    expect(
+      runCli({ args: ['project', 'clean', '--release-candidates', '--yes'], cwd: root }).code,
+    ).toBe(0);
     expect(existsSync(join(root, '.agents/local/release-candidates/0.4.6'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/release-candidates/0.4.7'))).toBe(true);
   });
@@ -694,7 +810,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     expect(folded).toHaveLength(1);
     expect(folded[0].file).toBe('.agents/local');
-    expect(folded[0].message).toContain('vulcan clean --release-candidates --yes');
+    expect(folded[0].message).toContain('vulcan project clean --release-candidates --yes');
   });
 
   test('only a version can be a release candidate, and only a tag of that exact name ships it', () => {
@@ -735,7 +851,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       expect(byName[name].note, name).toContain('is not a version');
     }
 
-    runCli({ args: ['clean', '--release-candidates', '--yes'], cwd: root });
+    runCli({ args: ['project', 'clean', '--release-candidates', '--yes'], cwd: root });
 
     expect(existsSync(join(root, '.agents/local/release-candidates/1.0.0~0/a.txt'))).toBe(true);
     expect(existsSync(join(root, '.agents/local/release-candidates/HEAD/a.txt'))).toBe(true);
@@ -752,14 +868,14 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     expect(entry).toMatchObject({ state: 'unmerged', removable: false });
     expect(entry?.note).toContain('has no commits of its own yet');
-    expect(runCli({ args: ['clean', '--worktrees'], cwd: root }).stderr).toContain(
+    expect(runCli({ args: ['project', 'clean', '--worktrees'], cwd: root }).stderr).toContain(
       'kept worktrees/fresh',
     );
-    expect(runCli({ args: ['clean', '--worktrees', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root }).code).toBe(0);
     expect(readFileSync(join(root, '.agents/local/worktrees/fresh/.env'), 'utf8')).toBe('SECRET=1');
   });
 
-  test('a merged worktree is kept when it holds an ignored file a build cannot make again, and the note names it', () => {
+  test('a merged worktree is kept when it holds any ignored file, and the note names it', () => {
     const root = repository();
 
     writeFileSync(
@@ -767,7 +883,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       '.agents/local/\n.env\n*.db\nnode_modules/\ndist/\n.turbo/\ncoverage/\n.cache/\n*.tsbuildinfo\n',
     );
     git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
-    worktree({ root, name: 'rebuildable', merged: true });
+    worktree({ root, name: 'buildfiles', merged: true });
     worktree({ root, name: 'secret', merged: true });
     worktree({ root, name: 'many', merged: true });
     worktree({ root, name: 'gone-secret' });
@@ -779,7 +895,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       writeFileSync(target, text);
     };
 
-    for (const name of ['rebuildable', 'secret', 'many']) {
+    for (const name of ['buildfiles', 'secret', 'many']) {
       inside(name, 'node_modules/dep/index.js');
       inside(name, 'packages/a/node_modules/x.js');
       inside(name, 'dist/out.js');
@@ -805,22 +921,27 @@ describe("the layout: on-demand folders, release candidates, events and a browse
         .map((entry) => [entry.name, entry]),
     );
 
-    expect(byName.rebuildable).toMatchObject({ state: 'merged', removable: true });
+    expect(byName.buildfiles).toMatchObject({ state: 'dirty', removable: false });
+    expect(byName.buildfiles.note).toContain('ignored files:');
+    expect(byName.buildfiles.note).toContain('node_modules/');
+    expect(byName.buildfiles.note).toContain('remove it by hand once checked');
     expect(byName.secret).toMatchObject({ state: 'dirty', removable: false });
-    expect(byName.secret.note).toContain('ignored files that are not rebuildable: .env');
-    expect(byName.secret.note).not.toContain('node_modules');
-    expect(byName.many.note).toContain('and 1 more');
-    expect(byName['gone-secret']).toMatchObject({ state: 'dirty', removable: false });
-    expect(byName['gone-secret'].note).toContain('.env');
+    expect(byName.secret.note).toContain('.env');
+    // Seven build entries plus two more, .env and five databases: fifteen, of which five are named.
+    expect(byName.many.note).toContain(`and ${15 - 5} more`);
+    expect(byName['gone-secret']).toMatchObject({ state: 'gone', removable: false });
+    expect(byName['gone-secret'].note).toContain('check it, then remove it by hand');
 
-    const dry = runCli({ args: ['clean', '--worktrees'], cwd: root }).stderr;
+    const dry = runCli({ args: ['project', 'clean', '--worktrees'], cwd: root }).stderr;
 
     expect(dry).toContain('kept worktrees/secret');
     expect(dry).toContain('.env');
 
-    runCli({ args: ['clean', '--worktrees', '--yes'], cwd: root });
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
 
-    expect(existsSync(join(root, '.agents/local/worktrees/rebuildable'))).toBe(false);
+    expect(readFileSync(join(root, '.agents/local/worktrees/buildfiles/dist/out.js'), 'utf8')).toBe(
+      'x',
+    );
     expect(readFileSync(join(root, '.agents/local/worktrees/secret/.env'), 'utf8')).toBe(
       'SECRET=1',
     );
@@ -844,9 +965,15 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     }
 
     const note = LocalScan.scan({ root }).find((entry) => entry.name === 'deep')?.note ?? '';
-    const listed = note.split('not rebuildable: ')[1]?.split(', ') ?? [];
+    const listed = note.split('ignored files: ')[1]?.split(';')[0]?.split(', ') ?? [];
 
-    expect(listed.sort()).toEqual(['.env', 'apps/web/.env']);
+    expect(listed.sort()).toEqual([
+      '.env',
+      'apps/',
+      'apps/web/',
+      'apps/web/.env',
+      'apps/web/node_modules/',
+    ]);
   });
 
   test('either spelling of the tag ships the folder: 3.0.0 goes when only v3.0.0 exists', () => {
@@ -861,32 +988,32 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     });
   });
 
-  test('events are removed only when named, never by --all, and then only what the limits say: not today, not a recent day', () => {
+  test('events are removed only when named, never by --all, and then only what the limits say: rows older than the age, never the old events folder', () => {
     const root = repository();
-    const day = (ago: number): string => EventLog.dayOf({ time: Date.now() - ago * DAY });
-    const files = [`events/${day(60)}.jsonl`, `events/${day(5)}.jsonl`, `events/${day(0)}.jsonl`];
+    const now = Date.now();
+    const archived = 'events/2026-01-01.jsonl';
 
-    for (const path of files) {
-      file({ root, path, text: '{}\n' });
-    }
+    EventRows.seed({ root, agos: [60, 5, 0], now });
+    file({ root, path: archived, text: '{}\n' });
 
     const exists = (path: string): boolean => existsSync(join(root, '.agents/local', path));
 
     expect(
       LocalClean.plan({ root, scopes: ['tmp', 'worktrees', 'clones', 'cache'] }).remove,
     ).toEqual([]);
-    expect(runCli({ args: ['clean', '--all', '--yes'], cwd: root }).code).toBe(0);
-    expect(files.every(exists)).toBe(true);
+    expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
+    expect(EventRows.left({ root })).toEqual(['ago-60', 'ago-5', 'ago-0']);
+    expect(exists(archived)).toBe(true);
 
-    const dry = runCli({ args: ['clean', '--events'], cwd: root }).stderr;
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
 
-    expect(dry).toContain(`events/${day(60)}.jsonl`);
-    expect(dry).toContain('older than 30 days');
-    expect(dry).toContain(`kept events/${day(5)}.jsonl`);
-    expect(runCli({ args: ['clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-    expect(exists(files[0])).toBe(false);
-    expect(exists(files[1])).toBe(true);
-    expect(exists(files[2])).toBe(true);
+    expect(dry).toContain('vulz.db');
+    expect(dry).toContain('1 event(s) older than 30 days');
+    expect(dry).toContain(`kept ${archived}`);
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(EventRows.left({ root })).toEqual(['ago-5', 'ago-0']);
+    expect(exists(archived)).toBe(true);
+    expect(exists('vulz.db')).toBe(true);
   });
 
   test("a browser's scratch folder under .agents/local: tmp scope, by its own name, old ones only", () => {
@@ -915,18 +1042,63 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     expect(byName['com.google.Chrome.new333']).toMatchObject({ removable: false, state: 'ok' });
     expect(byName['com.google.Chrome.new333'].note).toContain('may be using it');
 
-    const dry = runCli({ args: ['clean'], cwd: root });
+    const dry = runCli({ args: ['project', 'clean'], cwd: root });
 
     expect(dry.stderr).toContain('  com.google.Chrome.old111  ');
     expect(dry.stderr).toContain('kept com.google.Chrome.new333');
     expect(existsSync(join(root, '.agents/local/com.google.Chrome.old111'))).toBe(true);
 
-    expect(runCli({ args: ['clean', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/com.google.Chrome.old111'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/org.chromium.Chromium.old222'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/.com.google.Chrome.hidden4'))).toBe(false);
     expect(existsSync(join(root, '.agents/local/com.google.Chrome.new333'))).toBe(true);
     expect(existsSync(join(root, '.agents/local/not-a-browser/x.txt'))).toBe(true);
+  });
+
+  test('the local manifest is a known file: never listed as unknown, and no clean mode removes it', async () => {
+    const root = repository();
+
+    file({ root, path: 'vulcan.manifest.json', text: '{}' });
+    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).not.toContain(
+      'vulcan.manifest.json',
+    );
+
+    for (const args of [
+      ['clean', '--yes'],
+      ['clean', '--all', '--yes'],
+      ['clean', '--tmp', '--yes'],
+    ]) {
+      runCli({ args, cwd: root });
+      expect(existsSync(join(root, '.agents/local/vulcan.manifest.json')), args.join(' ')).toBe(
+        true,
+      );
+    }
+  });
+
+  test('the database files and the secrets folder are known: never unknown, and no clean mode removes them', () => {
+    const root = repository();
+    const databaseFiles = ['vulz.db', 'vulz.db-wal', 'vulz.db-shm'];
+
+    for (const name of databaseFiles) {
+      file({ root, path: name, text: 'x' });
+    }
+
+    file({ root, path: 'secrets/token', text: 'x' });
+    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).toEqual([]);
+
+    for (const args of [
+      ['clean', '--yes'],
+      ['clean', '--all', '--yes'],
+    ]) {
+      runCli({ args, cwd: root });
+
+      for (const path of [...databaseFiles, 'secrets/token']) {
+        expect(existsSync(join(root, '.agents/local', path)), `${args.join(' ')} ${path}`).toBe(
+          true,
+        );
+      }
+    }
   });
 
   test('doctor warns about entries it does not know, by name and size, and never removes them', async () => {
@@ -965,9 +1137,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     const stale = warnings.find((entry) => entry.message.includes('outlived'));
 
     expect(stale?.message).toContain('1 stale in tmp');
-    expect(stale?.message).toContain('vulcan clean --tmp --yes');
+    expect(stale?.message).toContain('vulcan project clean --tmp --yes');
     expect(existsSync(join(root, '.agents/local/diag.ts'))).toBe(true);
-    expect(runCli({ args: ['clean', '--all', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/diag.ts'))).toBe(true);
     expect(existsSync(join(root, '.agents/local/audit/report.md'))).toBe(true);
   });
@@ -981,7 +1153,7 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     expect(LocalScan.unknown({ root })).toEqual([]);
     expect(warnings.filter((entry) => entry.file.includes('agents/scout'))).toEqual([]);
-    expect(runCli({ args: ['clean', '--all', '--yes'], cwd: root }).code).toBe(0);
+    expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/agents/scout/notes.md'))).toBe(true);
   });
 
@@ -1039,10 +1211,10 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     }
 
     // Every folder with a scope has a flag the clean page documents, and the router accepts it.
-    for (const scope of CleanScopes.SCHEME_SET) {
+    for (const scope of CleanScopes.values()) {
       expect(clean, scope).toContain(`--${scope}`);
       expect(
-        runCli({ args: ['clean', `--${scope}`], cwd: repository() }).stderr,
+        runCli({ args: ['project', 'clean', `--${scope}`], cwd: repository() }).stderr,
         scope,
       ).not.toContain('unknown argument');
     }
@@ -1072,14 +1244,469 @@ describe("the layout: on-demand folders, release candidates, events and a browse
   });
 });
 
-describe('vulcan clean --events and the configured log', () => {
-  const day = (ago: number): string => EventLog.dayOf({ time: Date.now() - ago * DAY });
-  const shared = (opts: { manifest?: object; days: number[] }): { root: string; dir: string } => {
-    const dir = createProject({ files: {} });
+describe('clean keeps gone, changed, locked and repository work', () => {
+  const entryOf = (opts: { root: string; scope: string; name: string }) =>
+    LocalScan.scan({ root: opts.root }).find(
+      (entry) => entry.scope === opts.scope && entry.name === opts.name,
+    );
+
+  test('a worktree whose branch is gone keeps staged work, and the note says how to remove it', () => {
     const root = repository();
 
+    worktree({ root, name: 'staged' });
+    const inside = join(root, '.agents/local/worktrees/staged');
+
+    writeFileSync(join(inside, 'staged.txt'), 'not committed');
+    git({ cwd: inside, args: ['add', 'staged.txt'] });
+    git({ cwd: root, args: ['update-ref', '-d', 'refs/heads/staged'] });
+
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(existsSync(join(inside, 'staged.txt'))).toBe(true);
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })).toMatchObject({
+      state: 'gone',
+      removable: false,
+    });
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })?.note).toContain(
+      'check it, then remove it by hand',
+    );
+    expect(entryOf({ root, scope: 'worktrees', name: 'staged' })?.note).not.toContain('--force');
+  });
+
+  test('in worktrees/, only an empty unlisted folder or a link goes; anything else stays', () => {
+    const root = repository();
+    const outside = createProject({ files: { 'keep.txt': 'precious' } });
+    const folder = join(root, '.agents/local/worktrees');
+
+    mkdirSync(join(folder, 'empty'));
+    mkdirSync(join(folder, 'full'));
+    writeFileSync(join(folder, 'full/work.txt'), 'work');
+    mkdirSync(join(folder, 'nested/deeper'), { recursive: true });
+    writeFileSync(join(folder, 'plain-file'), 'x');
+    symlinkSync(outside, join(folder, 'link'));
+
+    const result = LocalClean.run({ root, plan: LocalClean.plan({ root, scopes: ['worktrees'] }) });
+
+    expect(result.failed).toEqual([]);
+    expect(names({ entries: result.removed })).toEqual(['worktrees/empty', 'worktrees/link']);
+
+    for (const name of ['full/work.txt', 'nested/deeper', 'plain-file']) {
+      expect(existsSync(join(folder, name)), name).toBe(true);
+    }
+
+    expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe('precious');
+  });
+
+  test('a folder that filled up after the scan is not removed', () => {
+    const root = repository();
+    const folder = join(root, '.agents/local/worktrees/late');
+
+    mkdirSync(folder);
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    writeFileSync(join(folder, 'work.txt'), 'work');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(existsSync(join(folder, 'work.txt'))).toBe(true);
+  });
+
+  test('a merged worktree with an ignored file added after the plan is kept', () => {
+    const root = repository();
+
+    writeFileSync(join(root, '.gitignore'), '.agents/local/\n.env\n');
+    git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
+    worktree({ root, name: 'late-env', merged: true });
+    const inside = join(root, '.agents/local/worktrees/late-env');
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    writeFileSync(join(inside, '.env'), 'SECRET=1');
+    const result = LocalClean.run({ root, plan });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(readFileSync(join(inside, '.env'), 'utf8')).toBe('SECRET=1');
+    expect(existsSync(inside)).toBe(true);
+  });
+
+  test('a merged worktree with a change staged and then restored in the files is kept', () => {
+    const root = repository();
+
+    worktree({ root, name: 'restaged', merged: true });
+    const inside = join(root, '.agents/local/worktrees/restaged');
+
+    writeFileSync(join(inside, 'restaged.txt'), 'only in the index');
+    git({ cwd: inside, args: ['add', 'restaged.txt'] });
+    writeFileSync(join(inside, 'restaged.txt'), 'new');
+
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(existsSync(inside)).toBe(true);
+    expect(git({ cwd: inside, args: ['show', ':restaged.txt'] })).toBe('only in the index');
+    expect(entryOf({ root, scope: 'worktrees', name: 'restaged' })).toMatchObject({
+      state: 'dirty',
+      removable: false,
+    });
+  });
+
+  test('removing one worktree does not make git forget another whose folder was moved', () => {
+    const root = repository();
+
+    worktree({ root, name: 'moved', commit: true });
+    worktree({ root, name: 'finished', merged: true });
+    const from = join(root, '.agents/local/worktrees/moved');
+
+    writeFileSync(join(from, 'staged.txt'), 'not committed');
+    git({ cwd: from, args: ['add', 'staged.txt'] });
+    renameSync(from, join(root, 'moved-elsewhere'));
+
+    const result = runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(existsSync(join(root, '.agents/local/worktrees/finished'))).toBe(false);
+    const listed = git({ cwd: root, args: ['worktree', 'list', '--porcelain'] });
+
+    expect(listed).not.toContain('/worktrees/finished');
+    expect(listed).toContain('/worktrees/moved');
+    expect(existsSync(join(root, '.git/worktrees/moved/index'))).toBe(true);
+  });
+
+  /** A merged worktree, clean until a test changes it. */
+  const merged = (opts: { root: string; name: string }): string => {
+    worktree({ ...opts, merged: true });
+
+    return join(opts.root, '.agents/local/worktrees', opts.name);
+  };
+
+  const cleanWorktrees = (root: string, env: Record<string, string> = {}) =>
+    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root, env });
+
+  test('a merged worktree with a submodule is kept, with what only the submodule holds', () => {
+    const root = repository();
+    const lib = createProject({ files: { 'a.txt': 'a' } });
+
+    for (const args of [
+      ['init', '-q', '-b', 'main'],
+      ['config', 'user.email', 'a@example.com'],
+      ['config', 'user.name', 'a'],
+      ['add', '.'],
+      ['commit', '-q', '-m', 'lib'],
+    ]) {
+      git({ cwd: lib, args });
+    }
+
+    worktree({ root, name: 'sub' });
+    const inside = join(root, '.agents/local/worktrees/sub');
+
+    git({
+      cwd: inside,
+      args: ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'vendor'],
+    });
+    git({ cwd: inside, args: ['commit', '-q', '-m', 'vendor'] });
+    git({ cwd: root, args: ['merge', '-q', '--no-ff', '-m', 'merge sub', 'sub'] });
+    const vendor = join(inside, 'vendor');
+
+    git({ cwd: vendor, args: ['config', 'user.email', 'a@example.com'] });
+    git({ cwd: vendor, args: ['config', 'user.name', 'a'] });
+    writeFileSync(join(vendor, 'a.txt'), 'stashed');
+    git({ cwd: vendor, args: ['stash', '-q'] });
+
+    cleanWorktrees(root);
+
+    expect(existsSync(vendor)).toBe(true);
+    expect(git({ cwd: vendor, args: ['stash', 'list'] })).toContain('stash@{0}');
+    expect(entryOf({ root, scope: 'worktrees', name: 'sub' })?.removable).toBe(false);
+  });
+
+  test.each(['--assume-unchanged', '--skip-worktree'])(
+    'a merged worktree with an edited file marked %s is kept',
+    (flag) => {
+      const root = repository();
+      const inside = merged({ root, name: 'marked' });
+
+      git({ cwd: inside, args: ['update-index', flag, 'marked.txt'] });
+      writeFileSync(join(inside, 'marked.txt'), 'edited');
+
+      cleanWorktrees(root);
+
+      expect(existsSync(inside)).toBe(true);
+      expect(readFileSync(join(inside, 'marked.txt'), 'utf8')).toBe('edited');
+    },
+  );
+
+  test('a worktree with files added after the plan is kept by the re-check', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'refused' });
+
+    writeFileSync(join(inside, 'new.txt'), 'new');
+    const entry = entryOf({ root, scope: 'worktrees', name: 'refused' });
+
+    expect(entry?.registered).toBe(true);
+    const result = LocalClean.run({
+      root,
+      plan: { remove: entry === undefined ? [] : [{ ...entry, removable: true }], keep: [] },
+    });
+
+    expect(result.removed).toEqual([]);
+    expect(result.failed[0]?.error).toContain('uncommitted or untracked files');
+    expect(existsSync(join(inside, 'new.txt'))).toBe(true);
+  });
+
+  test('a worktree removed after the plan fails only that item and does not throw', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'vanished' });
+    const plan = LocalClean.plan({ root, scopes: ['worktrees'] });
+
+    git({ cwd: root, args: ['worktree', 'remove', inside] });
+    const other = merged({ root, name: 'still-there' });
+    const result = LocalClean.run({ root, plan: { ...plan, remove: [...plan.remove] } });
+
+    expect(() => LocalClean.run({ root, plan })).not.toThrow();
+    expect(result.removed.length + result.failed.length).toBeGreaterThanOrEqual(1);
+    expect(existsSync(other)).toBe(true);
+  });
+
+  test('GIT_INDEX_FILE does not change what clean sees', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'indexed' });
+    const index = git({ cwd: inside, args: ['rev-parse', '--git-path', 'index'] }).trim();
+    const decoy = join(root, 'decoy.index');
+
+    writeFileSync(decoy, readFileSync(index));
+    writeFileSync(join(inside, 'indexed.txt'), 'only in the index');
+    git({ cwd: inside, args: ['add', 'indexed.txt'] });
+    writeFileSync(join(inside, 'indexed.txt'), 'new');
+
+    // The dry run shows what the scan itself decides under the variable: git's own refusal cannot stand in for it.
+    const dry = runCli({
+      args: ['project', 'clean', '--worktrees'],
+      cwd: root,
+      env: { GIT_INDEX_FILE: decoy },
+    });
+
+    expect(dry.stderr).toContain('kept worktrees/indexed');
+
+    cleanWorktrees(root, { GIT_INDEX_FILE: decoy });
+
+    expect(existsSync(inside)).toBe(true);
+  });
+
+  test('an external diff tool of the repository does not hide an edit', () => {
+    const root = repository();
+    const inside = merged({ root, name: 'ext' });
+
+    git({ cwd: root, args: ['config', 'diff.external', 'true'] });
+    git({ cwd: root, args: ['config', 'diff.trustExitCode', 'true'] });
+    writeFileSync(join(inside, 'ext.txt'), 'edited');
+
+    expect(entryOf({ root, scope: 'worktrees', name: 'ext' })).toMatchObject({
+      state: 'dirty',
+      removable: false,
+    });
+
+    cleanWorktrees(root);
+
+    expect(existsSync(inside)).toBe(true);
+  });
+
+  test('a locked worktree is kept, with or without a reason, and doctor does not name it', async () => {
+    const root = repository();
+    const bare = merged({ root, name: 'held' });
+    const reasoned = merged({ root, name: 'kept' });
+
+    git({ cwd: root, args: ['worktree', 'lock', bare] });
+    git({ cwd: root, args: ['worktree', 'lock', '--reason', 'in use', reasoned] });
+
+    for (const name of ['held', 'kept']) {
+      const entry = entryOf({ root, scope: 'worktrees', name });
+
+      expect(entry?.removable, name).toBe(false);
+      expect(entry?.note, name).toContain('locked');
+    }
+
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(warnings.filter((entry) => entry.message.includes('outlived'))).toEqual([]);
+  });
+
+  test.each(['untracked', 'ignored'])(
+    'an %s file whose name is only spaces keeps a merged worktree',
+    (form) => {
+      const root = repository();
+
+      if (form === 'ignored') {
+        writeFileSync(join(root, '.gitignore'), '.agents/local/\n[ ]*\n');
+        git({ cwd: root, args: ['commit', '-q', '-am', 'ignore'] });
+      }
+
+      const inside = merged({ root, name: 'spaces' });
+
+      writeFileSync(join(inside, '  '), 'work');
+
+      expect(entryOf({ root, scope: 'worktrees', name: 'spaces' })).toMatchObject({
+        state: 'dirty',
+        removable: false,
+      });
+
+      cleanWorktrees(root);
+
+      expect(existsSync(join(inside, '  '))).toBe(true);
+    },
+  );
+
+  test.each(['normal', 'bare', 'git-file'])(
+    'manual clean removes nothing from a tmp folder that is itself a repository (%s)',
+    (form) => {
+      const root = repository();
+      const tmp = join(root, '.agents/tmp');
+      const old = new Date(Date.now() - 3 * DAY);
+
+      if (form === 'git-file') {
+        writeFileSync(join(tmp, '.git'), 'gitdir: ../../nowhere\n');
+      } else {
+        git({ cwd: tmp, args: form === 'bare' ? ['init', '-q', '--bare'] : ['init', '-q'] });
+      }
+
+      file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+      const before = readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort();
+
+      for (const name of before) {
+        utimesSync(join(tmp, name), old, old);
+      }
+
+      for (const flags of [[], ['--include-fresh']]) {
+        const result = runCli({
+          args: ['project', 'clean', '--tmp', ...flags, '--yes'],
+          cwd: root,
+        });
+
+        expect(result.code, result.stderr).toBe(0);
+        expect(readdirSync(tmp, { recursive: true, encoding: 'utf8' }).sort()).toEqual(before);
+        expect(result.stderr).toContain('is a repository');
+      }
+    },
+  );
+
+  test('a git listing over 1 MiB is read in full', () => {
+    const root = repository();
+    const blob = git({ cwd: root, args: ['hash-object', '-w', 'package.json'] }).trim();
+    const tracked = git({ cwd: root, args: ['ls-files'] })
+      .trim()
+      .split('\n').length;
+    // Index entries only: no file is written for them.
+    const entries = Array.from(
+      { length: 6000 },
+      (_, index) => `100644 ${blob}\t${'d'.repeat(180)}/${index}`,
+    );
+    const added = Bun.spawnSync(['git', 'update-index', '--index-info'], {
+      cwd: root,
+      env: GitQueries.environment(),
+      stdin: Buffer.from(`${entries.join('\n')}\n`),
+    });
+
+    expect(added.exitCode, added.stderr.toString()).toBe(0);
+
+    const listed = GitReader.run({ cwd: root, args: ['ls-files', '--stage', '-v', '-z'] }) ?? '';
+
+    expect(listed.length).toBeGreaterThan(1024 * 1024);
+    expect(listed.split('\0').filter((record) => record !== '')).toHaveLength(
+      entries.length + tracked,
+    );
+  });
+
+  test('doctor names no clean command for what clean would keep', async () => {
+    const root = repository();
+    const stale = new Date(Date.now() - 3 * DAY);
+
+    worktree({ root, name: 'gone-one' });
+    git({ cwd: root, args: ['update-ref', '-d', 'refs/heads/gone-one'] });
+    mkdirSync(join(root, '.agents/local/worktrees/full'));
+    writeFileSync(join(root, '.agents/local/worktrees/full/work.txt'), 'work');
+    mkdirSync(join(root, '.agents/tmp/clone'), { recursive: true });
+    git({ cwd: join(root, '.agents/tmp/clone'), args: ['init', '-q'] });
+
+    for (const path of ['.agents/tmp/clone/.git', '.agents/tmp/clone']) {
+      for (const name of readdirSync(join(root, path), { recursive: true, encoding: 'utf8' })) {
+        utimesSync(join(root, path, name), stale, stale);
+      }
+
+      utimesSync(join(root, path), stale, stale);
+    }
+
+    expect(entryOf({ root, scope: 'tmp', name: 'clone' })?.state).toBe('stale');
+
+    const stalesOf = async (): Promise<string[]> => {
+      const warnings = await DoctorRunner.runWarnings({ root });
+
+      return warnings
+        .filter((entry) => entry.message.includes('outlived'))
+        .map((entry) => entry.message);
+    };
+
+    const none = await stalesOf();
+
+    expect(none).toEqual([]);
+
+    file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+    utimesSync(join(root, '.agents/tmp/plain'), stale, stale);
+
+    const messages = await stalesOf();
+    const [message] = messages;
+
+    expect(message).toContain('1 entry has outlived its use');
+    expect(message).toContain('1 stale in tmp');
+    expect(message).toContain('run: vulcan project clean --tmp --yes');
+  });
+
+  test('clean --tmp --include-fresh keeps a scratch folder that holds a repository', () => {
+    const root = repository();
+    const tmp = join(root, '.agents/tmp');
+
+    for (const name of ['clone', 'outer/inner']) {
+      mkdirSync(join(tmp, name), { recursive: true });
+      git({ cwd: join(tmp, name), args: ['init', '-q'] });
+    }
+
+    mkdirSync(join(tmp, 'mirror'));
+    git({ cwd: join(tmp, 'mirror'), args: ['init', '-q', '--bare'] });
+    git({ cwd: root, args: ['worktree', 'add', '-q', join(tmp, 'wt'), '-b', 'wt'] });
+    file({ root, path: 'tmp/plain/a.txt', ageDays: 3 });
+
+    const result = runCli({
+      args: ['project', 'clean', '--tmp', '--include-fresh', '--yes'],
+      cwd: root,
+    });
+
+    expect(result.code).toBe(0);
+
+    for (const name of ['clone/.git', 'outer/inner/.git', 'mirror/HEAD', 'wt/.git']) {
+      expect(existsSync(join(tmp, name)), name).toBe(true);
+    }
+
+    expect(existsSync(join(tmp, 'plain'))).toBe(false);
+    expect(result.stderr).toContain('kept tmp/mirror');
+    expect(result.stderr).toContain('holds a repository');
+  });
+});
+
+describe('vulcan project clean --events and the configured log', () => {
+  const day = (ago: number): string => LocalAutoClean.dayOf({ time: Date.now() - ago * DAY });
+
+  const shared = (opts: {
+    manifest?: object;
+    days: number[];
+    inside?: boolean;
+  }): { root: string; dir: string } => {
+    const root = repository();
+    const dir =
+      opts.inside === true
+        ? join(root, '.agents/local/custom-events')
+        : createProject({ files: {} });
+
+    mkdirSync(dir, { recursive: true });
     writeFileSync(
-      join(root, '.agents/vulcan.manifest.json'),
+      join(root, '.agents/local/vulcan.manifest.json'),
       JSON.stringify({ events: { log: true, dir, ...opts.manifest } }),
     );
 
@@ -1090,39 +1717,148 @@ describe('vulcan clean --events and the configured log', () => {
     return { root, dir };
   };
 
-  test('the day files of events.dir are listed by their path and removed by the limits of the project', () => {
-    const { root, dir } = shared({ days: [60, 5, 0] });
-    const dry = runCli({ args: ['clean', '--events'], cwd: root }).stderr;
+  const rows = (opts: { manifest?: object; agos: number[] }): string => {
+    const root = repository();
 
-    expect(dry).toContain(`${dir}/${day(60)}.jsonl`);
-    expect(dry).toContain('older than 30 days');
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
-    expect(runCli({ args: ['clean', '--events', '--yes'], cwd: root }).code).toBe(0);
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
-    expect(existsSync(join(dir, `${day(5)}.jsonl`))).toBe(true);
-    expect(existsSync(join(dir, `${day(0)}.jsonl`))).toBe(true);
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ events: { log: true, ...opts.manifest } }),
+    );
+    EventRows.seed({ root, agos: opts.agos, now: Date.now() });
+
+    return root;
+  };
+
+  test('the rows of vulz.db are listed as vulz.db and removed by the limits of the project', () => {
+    const root = rows({ manifest: { maxAgeDays: 3 }, agos: [60, 5, 0] });
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
+
+    expect(dry).toContain('vulz.db');
+    expect(dry).toContain('2 event(s) older than 3 days');
+    expect(EventRows.left({ root })).toEqual(['ago-60', 'ago-5', 'ago-0']);
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(EventRows.left({ root })).toEqual(['ago-0']);
   });
 
-  test('the limits of the manifest apply: maxFiles 1 keeps only today', () => {
-    const { root, dir } = shared({ manifest: { maxFiles: 1 }, days: [4, 3, 0] });
+  test('the old events folder is listed but never removed, whatever the limits', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [] });
+    const folder = join(root, '.agents/local/events');
+    const old = join(folder, `${day(60)}.jsonl`);
 
-    runCli({ args: ['clean', '--events', '--yes'], cwd: root });
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(old, '{}\n');
 
-    expect([4, 3, 0].filter((ago) => existsSync(join(dir, `${day(ago)}.jsonl`)))).toEqual([0]);
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
+
+    expect(dry).toContain(LocalConstants.EVENTS_ARCHIVE_NOTE);
+    expect(
+      LocalScan.scan({ root, only: ['events'] }).map((entry) => [entry.name, entry.removable]),
+    ).toEqual([[`${day(60)}.jsonl`, false]]);
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(existsSync(old)).toBe(true);
   });
 
-  test('--all never reaches it, and a project folder named events/ is not read when events.dir is set', () => {
-    const { root, dir } = shared({ days: [60] });
+  test('in the old events folder the claims get the keep note and a day file the archive note; neither is removable and neither goes', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [] });
+    const folder = join(root, '.agents/local/events');
+    const claim = join(folder, '.flow-ids');
+    const old = join(folder, `${day(60)}.jsonl`);
 
-    file({ root, path: `events/${day(60)}.jsonl`, text: '{}\n' });
-    runCli({ args: ['clean', '--all', '--yes'], cwd: root });
+    mkdirSync(join(claim, 'ACME'), { recursive: true });
+    writeFileSync(join(claim, 'ACME', '1'), '');
+    writeFileSync(old, '{}\n');
 
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(true);
+    const found = LocalScan.scan({ root, only: ['events'] });
+    const notes = Object.fromEntries(found.map((entry) => [entry.name, entry.note]));
 
-    runCli({ args: ['clean', '--events', '--yes'], cwd: root });
+    expect(found.map((entry) => entry.removable)).toEqual([false, false]);
+    expect(notes).toEqual({
+      '.flow-ids': LocalConstants.EVENTS_CLAIMS_NOTE,
+      [`${day(60)}.jsonl`]: LocalConstants.EVENTS_ARCHIVE_NOTE,
+    });
 
-    expect(existsSync(join(dir, `${day(60)}.jsonl`))).toBe(false);
-    expect(existsSync(join(root, `.agents/local/events/${day(60)}.jsonl`))).toBe(true);
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root }).stderr;
+
+    expect(dry).toContain(LocalConstants.EVENTS_CLAIMS_NOTE);
+    expect(dry).toContain(LocalConstants.EVENTS_ARCHIVE_NOTE);
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(existsSync(join(claim, 'ACME', '1'))).toBe(true);
+    expect(existsSync(old)).toBe(true);
+  });
+
+  const unusable: { name: string; make: (root: string) => void }[] = [
+    { name: 'a text file', make: (root) => EventRows.damage({ root }) },
+    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+  ];
+
+  for (const { name, make } of unusable) {
+    test(`${name} as vulz.db: --events lists nothing for it, the dry run and --yes exit 0, and the file is left as it is`, () => {
+      const root = repository();
+
+      writeFileSync(
+        join(root, '.agents/local/vulcan.manifest.json'),
+        JSON.stringify({ events: { log: true, maxAgeDays: 1, maxSize: '1KB' } }),
+      );
+      make(root);
+
+      const dbFile = join(root, '.agents/local/vulz.db');
+      const before = readFileSync(dbFile);
+      const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root });
+      const yes = runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
+
+      expect(dry.code, dry.stderr).toBe(0);
+      expect(dry.stderr).toContain('vulz.db cannot be opened: run vulcan project doctor');
+      expect(yes.code, yes.stderr).toBe(0);
+      expect(yes.stderr).toContain('vulz.db cannot be opened: run vulcan project doctor');
+      expect(LocalScan.scan({ root, only: ['events'] })).toEqual([]);
+      expect(readFileSync(dbFile).equals(before)).toBe(true);
+    });
+  }
+
+  test('a symlinked events folder is kept by manual clean', () => {
+    const linkedTarget = createProject({ files: {} });
+    const root = repository();
+    const events = join(root, '.agents/local/events');
+
+    symlinkSync(linkedTarget, events, 'dir');
+    writeFileSync(
+      join(root, '.agents/local/vulcan.manifest.json'),
+      JSON.stringify({ events: { log: true, dir: events } }),
+    );
+    writeFileSync(join(linkedTarget, `${day(60)}.jsonl`), '{}\n');
+
+    const dry = runCli({ args: ['project', 'clean', '--events'], cwd: root });
+
+    expect(dry.code).toBe(0);
+    expect(dry.stderr).toContain('nothing to remove in events');
+    expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
+    expect(existsSync(join(linkedTarget, `${day(60)}.jsonl`))).toBe(true);
+  });
+
+  test('the limits of the manifest apply: maxAgeDays 1 keeps only the rows of the last day', () => {
+    const root = rows({ manifest: { maxAgeDays: 1 }, agos: [4, 3, 0] });
+
+    runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
+
+    expect(EventRows.left({ root })).toEqual(['ago-0']);
+  });
+
+  test('--all never reaches the rows, and --events removes rows but not the old events folder', () => {
+    const root = rows({ agos: [60] });
+    const own = join(root, '.agents/local/events', `${day(60)}.jsonl`);
+
+    mkdirSync(join(root, '.agents/local/events'), { recursive: true });
+    writeFileSync(own, '{}\n');
+
+    runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root });
+
+    expect(EventRows.left({ root })).toEqual(['ago-60']);
+    expect(existsSync(own)).toBe(true);
+
+    runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root });
+
+    expect(EventRows.left({ root })).toEqual([]);
+    expect(existsSync(own)).toBe(true);
   });
 
   test('a plan that names anything but a day file in that folder is refused', () => {
@@ -1139,6 +1875,7 @@ describe('vulcan clean --events and the configured log', () => {
       path,
       bytes: 1,
       ageMs: 0,
+      newestAt: 0,
       state: 'ok',
       removable: true,
       isSymlink: false,

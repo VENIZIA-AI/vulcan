@@ -1,8 +1,16 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { PublishCondition } from '../../checks/publish-condition.ts';
 
 const WORKFLOW = join(
@@ -94,7 +102,7 @@ const findStep = (opts: { name: string }): IWorkflowStep => {
 };
 
 const run = (opts: { cmd: string[]; cwd: string; env?: Record<string, string> }) => {
-  const result = spawnSyncBounded({
+  const result = SpawnUtility.spawnSyncBounded({
     cmd: opts.cmd,
     cwd: opts.cwd,
     env: {
@@ -137,7 +145,10 @@ const createRemote = (): { root: string; checkout: string } => {
   const checkout = join(root, 'checkout');
 
   roots.push(root);
-  git({ args: ['init', '--quiet', '--bare', '--initial-branch=develop', origin], cwd: root });
+  git({
+    args: ['init', '--quiet', '--bare', '--initial-branch=develop', origin],
+    cwd: root,
+  });
   git({ args: ['clone', '--quiet', origin, checkout], cwd: root });
   writeFile({
     path: join(checkout, 'packages', 'cli', 'package.json'),
@@ -457,7 +468,10 @@ const createStableRemote = (): { root: string; checkout: string; origin: string 
   const checkout = join(root, 'checkout');
 
   roots.push(root);
-  git({ args: ['init', '--quiet', '--bare', '--initial-branch=main', origin], cwd: root });
+  git({
+    args: ['init', '--quiet', '--bare', '--initial-branch=main', origin],
+    cwd: root,
+  });
   git({ args: ['clone', '--quiet', origin, checkout], cwd: root });
   writeFile({
     path: join(checkout, 'packages', 'cli', 'package.json'),
@@ -679,18 +693,21 @@ describe('package-release.yml: the job graph', () => {
     return isRecord(permissions) ? permissions.value : undefined;
   };
 
-  test('five jobs: plan, then the gates, then the approval of a stable, then the publish, then the docs run', () => {
+  test('six jobs: plan, the checks of ci.yml, the release gates, the approval of a stable, the publish, the docs run', () => {
     const workflow = { value: Bun.YAML.parse(readFileSync(WORKFLOW, 'utf8')) };
     const jobs = { value: isRecord(workflow) ? workflow.value.jobs : undefined };
 
     expect(isRecord(jobs) ? Object.keys(jobs.value) : []).toEqual([
       'plan',
+      'checks',
       'test',
       'approve',
       'publish',
       'docs',
     ]);
-    expect(needsOf({ name: 'test' })).toEqual(['plan']);
+    expect(needsOf({ name: 'checks' })).toEqual(['plan']);
+    expect(needsOf({ name: 'test' })).toEqual(['plan', 'checks']);
+    expect(readJob({ name: 'checks' }).uses).toBe('./.github/workflows/ci.yml');
     expect(needsOf({ name: 'approve' })).toEqual(['plan', 'test']);
     expect(needsOf({ name: 'publish' })).toEqual(['plan', 'test', 'approve']);
     expect(needsOf({ name: 'docs' })).toEqual(['plan', 'publish']);
@@ -736,7 +753,7 @@ describe('package-release.yml: the job graph', () => {
       'utf8',
     );
 
-    expect(text).toContain('vulcan changelog check --history --base "$CHANGELOG_BASE"');
+    expect(text).toContain('vulcan check changelog --history --base "$CHANGELOG_BASE"');
   });
 
   test('the environments: the stable approval is release-approval, the publish identity is npm-release, the rest have none', () => {
@@ -785,5 +802,165 @@ describe('package-release.yml: the job graph', () => {
     expect(step.env?.PLAN_NPM_TAG).toBe('${{ needs.plan.outputs.npm_tag }}');
     expect(step.run).toContain('NPM_TAG="$PLAN_NPM_TAG"');
     expect(step.run).toContain('[ "$NEW_VERSION" != "$PLAN_VERSION" ]');
+  });
+});
+
+// npm lists a version minutes before its tarball is served. @venizia/vulcan pins its siblings, so it goes out only
+// once each of them can be installed: from the moment it is listed, an install of it gets everything.
+describe('package-release.yml: the publish, then one wait', () => {
+  /** The publish step with an npm that has nothing yet and a bun that only writes down what it was asked to run. */
+  const publish = () => {
+    const root = mkdtempSync(join(tmpdir(), 'release-publish-'));
+    const calls = join(root, 'calls');
+
+    roots.push(root);
+
+    for (const directory of ['okf', 'atlas', 'cli', 'board']) {
+      writeFile({
+        path: join(root, 'packages', directory, 'package.json'),
+        text: `{ "name": "@v/${directory}" }\n`,
+      });
+      writeFile({ path: join(root, 'tarballs', `${directory}.tgz`), text: directory });
+    }
+
+    writeFile({
+      path: join(root, 'bin', 'npm'),
+      text: `#!/bin/sh\n[ "$1" = view ] && exit 1\necho "publish $(basename "$2" .tgz) $6" >> "${calls}"\n`,
+    });
+    writeFile({
+      path: join(root, 'bin', 'bun'),
+      text: `#!/bin/sh\necho "bun $*" >> "${calls}"\n`,
+    });
+    writeFile({ path: join(root, 'bin', 'sha256sum'), text: '#!/bin/sh\nexit 0\n' });
+
+    for (const name of ['npm', 'bun', 'sha256sum']) {
+      chmodSync(join(root, 'bin', name), 0o755);
+    }
+
+    const workflow: { env: { PUBLISH_ORDER: string } } = JSON.parse(
+      JSON.stringify(Bun.YAML.parse(readFileSync(WORKFLOW, 'utf8'))),
+    );
+    const result = runSteps({
+      names: ['Publish to NPM'],
+      cwd: root,
+      env: {
+        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        PUBLISH_ORDER: workflow.env.PUBLISH_ORDER,
+        TARBALLS: join(root, 'tarballs'),
+        NEW_VERSION: '1.0.0',
+        NPM_TAG: 'next',
+      },
+    });
+    const lines = existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [];
+
+    return { ...result, lines: lines.map((line) => line.trim()) };
+  };
+
+  test('all four go out in the order of their pins, with no wait between them', () => {
+    const result = publish();
+
+    expect(result.code, result.output).toBe(0);
+    expect(result.lines).toEqual([
+      'publish okf next',
+      'publish atlas next',
+      'publish board next',
+      'publish cli next',
+    ]);
+  });
+
+  test('the run says all four can be installed only after a last check of all four', () => {
+    const step = findStep({ name: 'Check every package can be installed' });
+    const names = readSteps().map((entry) => entry.name);
+
+    expect(step.run?.indexOf('release-wait.ts')).toBeGreaterThan(-1);
+    expect(step.run?.indexOf('all 4 installable')).toBeGreaterThan(
+      step.run?.indexOf('release-wait.ts') ?? Infinity,
+    );
+    expect(names.indexOf('Check every package can be installed')).toBeGreaterThan(
+      names.indexOf('Create tag'),
+    );
+  });
+});
+
+// The stub stands in for pin-guard.ts, which asks npm: it writes the two files where the step tells it to.
+const PIN_STUB = `const at = (flag: string) => Bun.argv[Bun.argv.indexOf(flag) + 1];
+
+if (!Bun.argv.includes('--lock-only')) {
+  process.exit(1);
+}
+
+for (const file of ['package.json', 'bun.lock']) {
+  await Bun.write(at('--repo') + '/.agents/guard/' + file, at('--version') + '\\n');
+}
+`;
+
+describe('package-release.yml: the guard of this repository', () => {
+  const STEP = 'Pin the guard to the release';
+
+  /** develop pins 0.1.0-0 and moved past the runner's checkout by one commit. */
+  const createPinRemote = () => {
+    const { root, checkout } = createRemote();
+    const verify = join(root, 'verify');
+
+    for (const file of ['package.json', 'bun.lock']) {
+      writeFile({ path: join(checkout, '.agents', 'guard', file), text: '0.1.0-0\n' });
+    }
+
+    writeFile({ path: join(checkout, 'scripts', 'release', 'pin-guard.ts'), text: PIN_STUB });
+    git({ args: ['add', '.'], cwd: checkout });
+    git({ args: ['commit', '--quiet', '-m', 'guard'], cwd: checkout });
+    git({ args: ['push', '--quiet', 'origin', 'HEAD:develop'], cwd: checkout });
+    git({ args: ['commit', '--quiet', '--allow-empty', '-m', 'merged mid-run'], cwd: checkout });
+    git({ args: ['push', '--quiet', 'origin', 'HEAD:develop'], cwd: checkout });
+    git({ args: ['reset', '--quiet', '--hard', 'HEAD~1'], cwd: checkout });
+    git({ args: ['clone', '--quiet', join(root, 'origin.git'), verify], cwd: root });
+
+    const pin = (opts: { version: string }) => {
+      const result = runSteps({
+        names: [STEP],
+        cwd: checkout,
+        env: { NEW_VERSION: opts.version, RUNNER_TEMP: mkdtempSync(join(root, 'runner-')) },
+      });
+
+      git({ args: ['fetch', '--quiet', 'origin'], cwd: verify });
+
+      return result;
+    };
+
+    return { pin, verify };
+  };
+
+  test('one commit on develop, on top of what was merged meanwhile, with the two files', () => {
+    const { pin, verify } = createPinRemote();
+    const result = pin({ version: '0.1.0-1' });
+
+    expect(result.code, result.output).toBe(0);
+    expect(git({ args: ['log', '-2', '--format=%s', 'origin/develop'], cwd: verify })).toBe(
+      'chore(guard): pin the guard to 0.1.0-1\nmerged mid-run',
+    );
+    expect(git({ args: ['show', '--name-only', '--format=', 'origin/develop'], cwd: verify })).toBe(
+      '.agents/guard/bun.lock\n.agents/guard/package.json',
+    );
+  });
+
+  test('develop that already pins the version gets no commit', () => {
+    const { pin, verify } = createPinRemote();
+    const result = pin({ version: '0.1.0-0' });
+
+    expect(result.code, result.output).toBe(0);
+    expect(git({ args: ['log', '-1', '--format=%s', 'origin/develop'], cwd: verify })).toBe(
+      'merged mid-run',
+    );
+  });
+
+  test('it runs last, after every package is installable, and cannot fail a published release', () => {
+    const names = readSteps().map((entry) => entry.name);
+
+    expect(names.indexOf(STEP)).toBeGreaterThan(
+      names.indexOf('Check every package can be installed'),
+    );
+    expect(names.indexOf(STEP)).toBeGreaterThan(names.indexOf('Merge main back into develop'));
+    expect(findStep({ name: STEP }).continueOnError).toBe(true);
+    expect(findStep({ name: STEP }).run).not.toContain('HEAD:main');
   });
 });

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const roots: string[] = [];
 
@@ -12,7 +12,7 @@ afterAll(() => {
   }
 });
 
-const CLI = join(__dirname, '..', '..', 'cli.ts');
+const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
 /** A project whose one package publishes its TypeScript source, with the files that package holds. */
 const sourceProject = (opts: { source: string; retired?: boolean }): string => {
@@ -54,14 +54,14 @@ const sourceProject = (opts: { source: string; retired?: boolean }): string => {
 };
 
 const run = (opts: { root: string; args: string[] }) =>
-  spawnSyncBounded({
+  SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, CLI, 'api', ...opts.args],
     cwd: opts.root,
     stdout: 'pipe',
     stderr: 'pipe',
   });
 
-describe('vulcan x atlas api undocumented, on a package that publishes its source', () => {
+describe('vulcan atlas api undocumented, on a package that publishes its source', () => {
   test('lists the exports without TSDoc and exits 1', () => {
     const root = sourceProject({
       source: '/** Documented. */\nexport const a = 1;\nexport function bare(): void {}\n',

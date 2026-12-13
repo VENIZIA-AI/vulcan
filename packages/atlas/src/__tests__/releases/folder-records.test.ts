@@ -54,7 +54,9 @@ const repo = (opts: { openBody?: string; inProgress?: boolean } = {}) => {
       stdio: 'ignore',
     });
   };
+
   const write = (path: string, text: string): void => writeFileSync(join(root, path), text);
+
   const release = (opts2: { tag: string }): void => {
     git(['commit', '-q', '--allow-empty', '-m', `chore: release ${opts2.tag}`]);
     git(['tag', '-a', opts2.tag, '-m', opts2.tag]);
@@ -124,7 +126,7 @@ describe('the release table reads version folders (A6)', () => {
       layout: ChangelogLayouts.FOLDER,
       version: '0.4.5',
       section: 'Breaking',
-      kind: 'Breaking Change',
+      badge: 'Breaking Change',
       breaking: true,
       date: '2026-11-03',
       file: '0.4.5/log.md',

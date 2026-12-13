@@ -1,15 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { ProjectLayout } from '../../common/index.ts';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
-import { ProjectContract } from '../../doctor/checks.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
+import { LocalChecks } from '../../doctor/local-checks.ts';
 import { LocalPlan } from '../../sync/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = VULCAN_CONFIG_SCHEMA.parse({});
+const CONFIG = VulcanConfigSchema.parse({});
 
 const apply = (opts: { root: string }): void => {
   for (const action of LocalPlan.planWorkspace(opts)) {
@@ -17,57 +17,60 @@ const apply = (opts: { root: string }): void => {
   }
 };
 
-describe('the Claude Code launch file', () => {
+describe('the launch file of an earlier release', () => {
   const LAUNCH = '.agents/local/claude.launch.settings.json';
-  const launchOf = (opts: { root: string }) =>
-    JSON.parse(readFileSync(join(opts.root, LAUNCH), 'utf8'));
 
-  test('sync writes it: the project temp folder, absolute, as TMPDIR and CLAUDE_CODE_TMPDIR', () => {
+  test('sync writes no launch file', () => {
     const root = createProject({ files: { '.gitignore': 'node_modules/\n' } });
 
     apply({ root });
-
-    const folder = join(root, '.agents/local/tmp');
-
-    expect(launchOf({ root })).toEqual({ env: { TMPDIR: folder, CLAUDE_CODE_TMPDIR: folder } });
+    expect(existsSync(join(root, LAUNCH))).toBe(false);
   });
 
-  test('it is under the gitignored folder, so it is personal and never committed', () => {
-    const root = createProject({ files: { '.gitignore': 'node_modules/\n' } });
+  test('a leftover that git does not track is removed by sync, and doctor says sync does it', () => {
+    const root = createProject({
+      files: { '.gitignore': '.agents/local/\n', [LAUNCH]: '{"env":{}}\n' },
+    });
 
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
+    const found = LocalChecks.checkLocalWorkspace({
+      root,
+      config: CONFIG,
+      configFile: '',
+    }).filter((entry) => entry.file === LAUNCH);
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain('no longer used');
+    expect(found[0]?.message).toContain('vulcan project sync');
     apply({ root });
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toContain('.agents/local/');
-    expect(LAUNCH.startsWith('.agents/local/')).toBe(true);
+    expect(existsSync(join(root, LAUNCH))).toBe(false);
+    expect(LocalChecks.checkLocalWorkspace({ root, config: CONFIG, configFile: '' })).toEqual([]);
   });
 
-  test('a second run changes nothing; a file written for another path is replaced', () => {
-    const root = createProject({ files: { '.gitignore': 'node_modules/\n' } });
+  test('a symlinked .agents/local: the leftover is removed where the link leads, and the link stays', () => {
+    const root = createProject({ files: { 'elsewhere/claude.launch.settings.json': '{}\n' } });
 
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
+
+    mkdirSync(join(root, '.agents'), { recursive: true });
+    symlinkSync(join(root, 'elsewhere'), join(root, '.agents/local'));
     apply({ root });
-    expect(LocalPlan.planWorkspace({ root }).map((action) => action.status)).toEqual(['unchanged']);
-
-    writeFileSync(join(root, LAUNCH), JSON.stringify({ env: { TMPDIR: '/elsewhere' } }));
-    expect(LocalPlan.planWorkspace({ root }).map((action) => action.status)).toContain('replaced');
-
-    apply({ root });
-    expect(launchOf({ root }).env.TMPDIR).toBe(join(root, '.agents/local/tmp'));
+    expect(existsSync(join(root, 'elsewhere/claude.launch.settings.json'))).toBe(false);
+    expect(lstatSync(join(root, '.agents/local')).isSymbolicLink()).toBe(true);
   });
 
-  test('doctor reports a missing or stale launch file and says sync fixes it', () => {
-    const root = createProject({ files: { '.gitignore': '.agents/local/\n' } });
+  test('a leftover that git tracks is never removed, and the note names the git command', () => {
+    const root = createProject({ files: { [LAUNCH]: '{}\n' } });
 
-    apply({ root });
-    expect(ProjectContract.checkLocalWorkspace({ root, config: CONFIG, configFile: '' })).toEqual(
-      [],
-    );
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
+    Bun.spawnSync(['git', 'add', '-f', LAUNCH], { cwd: root });
 
-    rmSync(join(root, LAUNCH));
+    const [action] = LocalPlan.planLegacyLaunch({ root });
 
-    const missing = ProjectContract.checkLocalWorkspace({ root, config: CONFIG, configFile: '' });
-
-    expect(missing.length).toBe(1);
-    expect(missing[0].message).toContain('vulcan sync');
-    expect(missing[0].file).toContain('claude.launch.settings.json');
+    expect(action?.status).toBe('skipped');
+    expect(action?.note).toContain(`git rm --cached ${LAUNCH}`);
+    action?.apply();
+    expect(existsSync(join(root, LAUNCH))).toBe(true);
   });
 });
 
@@ -77,14 +80,19 @@ describe('LocalPlan.planWorkspace', () => {
 
     apply({ root });
 
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules/\n.agents/local/\n');
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe(
+      'node_modules/\n.agents/local/\n/.claude/settings.json\n/.agents/tmp/\n',
+    );
 
     for (const entry of ProjectLayout.LOCAL_LAYOUT) {
       // On-demand folders (events, release-candidates) appear when something writes there, not on sync.
+      // `tmp` is the scratch folder `.agents/tmp` now, not a folder of `.agents/local`.
       expect(existsSync(join(root, '.agents/local', entry.name)), entry.name).toBe(
-        !('onDemand' in entry),
+        !('onDemand' in entry) && entry.name !== 'tmp',
       );
     }
+
+    expect(existsSync(join(root, '.agents/tmp'))).toBe(true);
   });
 
   test('a second run changes nothing', () => {
@@ -92,7 +100,10 @@ describe('LocalPlan.planWorkspace', () => {
 
     apply({ root });
 
-    expect(LocalPlan.planWorkspace({ root }).map((action) => action.status)).toEqual(['unchanged']);
+    expect(LocalPlan.planWorkspace({ root }).map((action) => action.status)).toEqual([
+      'unchanged',
+      'unchanged',
+    ]);
   });
 
   test('a project without a .gitignore keeps none, and still gets the directories', () => {
@@ -101,16 +112,67 @@ describe('LocalPlan.planWorkspace', () => {
     apply({ root });
 
     expect(existsSync(join(root, '.gitignore'))).toBe(false);
-    expect(existsSync(join(root, '.agents/local/tmp'))).toBe(true);
+    expect(existsSync(join(root, '.agents/tmp'))).toBe(true);
   });
 
   test('a line already there is not added twice', () => {
     const root = createProject({ files: { '.gitignore': '.agents/local/\n' } });
 
-    // The directories and the launch file are made; the .gitignore line is already there and is left alone.
+    // The directories are made; the .gitignore line is already there and is left alone, and only the Claude settings line is new.
     expect(
-      LocalPlan.planWorkspace({ root }).filter((action) => action.path.endsWith('.gitignore')),
+      LocalPlan.planWorkspace({ root })
+        .filter((action) => action.path.endsWith('.gitignore'))
+        .map((action) => action.note),
+    ).toEqual(['added /.claude/settings.json', 'added /.agents/tmp/']);
+
+    const covered = createProject({
+      files: { '.gitignore': '.agents/local/\n.claude/\n/.agents/tmp/\n' },
+    });
+
+    expect(
+      LocalPlan.planWorkspace({ root: covered }).filter((action) =>
+        action.path.endsWith('.gitignore'),
+      ),
     ).toEqual([]);
+  });
+
+  test('a custom local.tmp outside .agents is not covered by an .agents line; one under .agents is', () => {
+    const outside = createProject({ files: { '.gitignore': '.agents/\n.agents\n/.agents/\n' } });
+    const inside = createProject({ files: { '.gitignore': '.agents/\n' } });
+    const notes = (root: string, tmp: string) =>
+      LocalPlan.planTmp({ root, tmp })
+        .filter((action) => action.path.endsWith('.gitignore'))
+        .map((action) => action.note);
+
+    expect(notes(outside, 'tmp')).toEqual(['added /tmp/']);
+    expect(notes(inside, '.agents/work')).toEqual([]);
+  });
+
+  test('.agents/* with a negation does not cover the tmp folder, and the bare name without a slash does', () => {
+    const negated = createProject({ files: { '.gitignore': '.agents/*\n!.agents/tmp/\n' } });
+    const bare = createProject({ files: { '.gitignore': '.agents/tmp\n' } });
+    const notes = (root: string) =>
+      LocalPlan.planTmp({ root })
+        .filter((action) => action.path.endsWith('.gitignore'))
+        .map((action) => action.note);
+
+    expect(notes(negated)).toEqual(['added /.agents/tmp/']);
+    expect(notes(bare)).toEqual([]);
+  });
+
+  test('a parent folder line or the bare folder name already covers the tmp folder: no near-duplicate is added', () => {
+    for (const line of ['.agents/', '/.agents/', '.agents/tmp', '.agents/tmp/', '/.agents/tmp']) {
+      const root = createProject({
+        files: { '.gitignore': `.agents/local/\n.claude/\n${line}\n` },
+      });
+
+      expect(
+        LocalPlan.planWorkspace({ root })
+          .filter((action) => action.path.endsWith('.gitignore'))
+          .map((action) => action.note),
+        line,
+      ).toEqual([]);
+    }
   });
 
   test('every directory declares when it goes, and the agent-created ones are removed', () => {
@@ -128,10 +190,12 @@ describe('LocalPlan.planWorkspace', () => {
       agents: 'kept',
       events: 'kept',
       'release-candidates': 'release',
+      secrets: 'kept',
     });
   });
 
   test('the generated .gitignore of a new project lists it', () => {
     expect(ProjectLayout.GITIGNORE_ENTRIES).toContain('.agents/local/');
+    expect(ProjectLayout.GITIGNORE_ENTRIES).toContain('.agents/tmp/');
   });
 });

@@ -1,24 +1,24 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
 import { LayoutFolder } from '../common/layout-folder.ts';
-import { LibraryKinds, PackageKinds } from '../config/index.ts';
-import type { IProjectPackage, TLibraryKind, TResolvedConfig } from '../config/index.ts';
+import { LibraryTypes, PackageTypes } from '../config/index.ts';
+import type { IProjectPackage, TLibraryType, TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { AppChecks } from './checks.ts';
+import { ClosingWrites } from './closing-writes.ts';
 import { AddFailure, AppsBlockProblems, CreateConstants, CreateFlags } from './common/index.ts';
 import type { IAppsBlock, ILocatedPreset, IPresetSpec } from './common/index.ts';
 import { ProjectFile } from './files.ts';
 import { LibPreset } from './lib-preset.ts';
-import { ManifestJson } from './manifest-json.ts';
 import type { TLibPreset } from './lib-preset.ts';
 import { ABORTED, WritePlan } from './plan.ts';
 import { askInTerminal, ProjectNames, SCOPE_PATTERN } from './names.ts';
 import { Preset } from './preset.ts';
 import { SubProcess } from './process.ts';
-import { AppsBlock, WorkspaceDocs, WorkspaceManifest } from './workspace.ts';
+import { WorkspaceManifest } from './workspace.ts';
+import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
 
-const KNOWLEDGE_DIRECTORY = '.agents/knowledge';
 const DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** A folder from the root, written with slashes, never climbing out or absolute. */
@@ -39,14 +39,14 @@ const folderOf = async (opts: {
   args: string[];
   interactive: boolean;
   lib: string;
-  config: TResolvedConfig;
+  config: TVulcanConfigOutput;
   packages: IProjectPackage[];
 }): Promise<{ ok: true; folder: string } | { ok: false; error: string }> => {
   const given = ProjectNames.readFlag({ args: opts.args, flag: CreateFlags.DIR });
   const libFolders = [
     ...new Set(
       opts.packages
-        .filter((entry) => entry.kind === PackageKinds.LIB && !entry.retired)
+        .filter((entry) => entry.type === PackageTypes.LIB && !entry.retired)
         .map((entry) => dirname(entry.path)),
     ),
   ];
@@ -134,18 +134,18 @@ export class LibraryScaffold {
     presetValue: string;
     spec: IPresetSpec;
     located: ILocatedPreset;
-    config: TResolvedConfig;
+    config: TVulcanConfigOutput;
     configFile: string;
     configPath: string;
     manifest: Record<string, unknown>;
     packages: IProjectPackage[];
     libName: string;
     /** Which preset kind makes the package: `lib` (the default) or the side-neutral `shared`. */
-    kind?: TLibraryKind;
+    kind?: TLibraryType;
     recorded: (opts: { block: IAppsBlock }) => IAppsBlock;
   }): Promise<number> {
     const { cwd, config, located, libName } = opts;
-    const kind = opts.kind ?? LibraryKinds.LIB;
+    const kind = opts.kind ?? LibraryTypes.LIB;
 
     if (!CreateConstants.NAME_PATTERN.test(libName)) {
       return AddFailure.fail({
@@ -194,15 +194,20 @@ export class LibraryScaffold {
       return AddFailure.fail({ message: `${path} already exists` });
     }
 
-    const source = readFileSync(opts.configFile, 'utf8');
+    const found = AppsBlock.locate({ root: cwd, configFile: opts.configFile });
+    const outside = found !== undefined && 'outside' in found ? found.outside : undefined;
+    const blockPath = found !== undefined && 'path' in found ? found.path : opts.configPath;
+    const source = found !== undefined && 'source' in found ? found.source : '';
     const parsed = AppsBlock.parse({ source });
 
     if (!parsed.ok) {
       return AddFailure.fail({
         message:
-          parsed.reason === AppsBlockProblems.MISSING
-            ? `the vulcan:apps block is gone from ${opts.configPath} - add the package by hand: { dir: '${libName}', name: '${named.name}', path: '${path}', kind: 'lib' }`
-            : `the vulcan:apps block in ${opts.configPath} is not the JSON vulcan wrote - add the package by hand: { dir: '${libName}', name: '${named.name}', path: '${path}', kind: 'lib' }`,
+          outside !== undefined
+            ? `${outside} is outside .configs (a link out of it): the vulcan:apps block is not read from it - add the package by hand: { dir: '${libName}', name: '${named.name}', path: '${path}', kind: 'lib' }`
+            : parsed.reason === AppsBlockProblems.MISSING
+              ? `the vulcan:apps block is gone from ${opts.configPath} and .configs/vulcan/project.mts - add the package by hand: { dir: '${libName}', name: '${named.name}', path: '${path}', kind: 'lib' }`
+              : `the vulcan:apps block in ${blockPath} is not the JSON vulcan wrote - add the package by hand: { dir: '${libName}', name: '${named.name}', path: '${path}', kind: 'lib' }`,
       });
     }
 
@@ -227,8 +232,8 @@ export class LibraryScaffold {
             dir: libName,
             name: named.name,
             path,
-            kind: PackageKinds.LIB,
-            ...(kind === LibraryKinds.SHARED ? { presetKind: LibraryKinds.SHARED } : {}),
+            type: PackageTypes.LIB,
+            ...(kind === LibraryTypes.SHARED ? { presetType: LibraryTypes.SHARED } : {}),
           },
         ],
       },
@@ -237,7 +242,7 @@ export class LibraryScaffold {
 
     if (nextConfig === undefined) {
       return AddFailure.fail({
-        message: `the vulcan:apps block of ${opts.configPath} cannot be rewritten`,
+        message: `the vulcan:apps block of ${blockPath} cannot be rewritten`,
       });
     }
 
@@ -254,17 +259,19 @@ export class LibraryScaffold {
 
     // The folder is used all the same; the layout does not list it.
     if (notRecorded !== undefined && notRecorded !== '') {
-      process.stderr.write(`note: '${folder}' is not added to layout.shared (${notRecorded})\n`);
+      process.stderr.write(
+        `note: '${folder}' is not added to project.layout.shared (${notRecorded})\n`,
+      );
     }
 
     const rows: [string, string][] = [
-      [kind === LibraryKinds.SHARED ? 'shared package' : 'library', path],
+      [kind === LibraryTypes.SHARED ? 'shared package' : 'library', path],
     ];
 
     if (isNewFolder) {
       rows.push([
         'layout',
-        `adds '${folder}' to layout.shared (now ${LayoutFolder.describe({ folders: LayoutFolder.layoutFoldersOf({ value: grown }) })})`,
+        `adds '${folder}' to project.layout.shared (now ${LayoutFolder.describe({ folders: LayoutFolder.layoutFoldersOf({ value: grown }) })})`,
       ]);
     }
 
@@ -288,7 +295,7 @@ export class LibraryScaffold {
       target: join(cwd, path),
       tokens: {
         project,
-        [kind === LibraryKinds.SHARED ? 'shared' : 'lib']: libName,
+        [kind === LibraryTypes.SHARED ? 'shared' : 'lib']: libName,
         package: named.name,
       },
     });
@@ -310,48 +317,27 @@ export class LibraryScaffold {
       additions: { ...lib.dependencies, ...lib.devDependencies, ...lib.peerDependencies },
     });
 
-    ProjectFile.write({
+    ClosingWrites.write({
       root: cwd,
-      path: 'package.json',
-      content: ManifestJson.render({ value: nextManifest }),
-    });
-    ProjectFile.write({ root: cwd, path: opts.configPath, content: nextConfig });
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/packages/${libName}.md`,
-      content: WorkspaceDocs.renderLibConcept({
+      manifest: nextManifest,
+      config: { path: blockPath, content: nextConfig },
+      added: {
         name: libName,
-        path,
         summary: lib.summary,
-        presetPackage: located.packageName,
-        kind,
-      }),
-    });
-
-    const indexPath = join(cwd, KNOWLEDGE_DIRECTORY, 'index.md');
-
-    ProjectFile.write({
-      root: cwd,
-      path: `${KNOWLEDGE_DIRECTORY}/index.md`,
-      content: existsSync(indexPath)
-        ? AppsBlock.addBullet({
-            source: readFileSync(indexPath, 'utf8'),
-            app: { name: libName, summary: lib.summary },
-          })
-        : WorkspaceDocs.renderKnowledgeIndex({
-            project,
-            apps: [{ name: libName, summary: lib.summary }],
-          }),
+        concept: WorkspaceDocs.renderLibConcept({
+          name: libName,
+          path,
+          summary: lib.summary,
+          presetPackage: located.packageName,
+          kind,
+        }),
+      },
+      project,
     });
 
     for (const step of [
       () => SubProcess.runBun({ cwd, args: ['install'], label: 'bun install' }),
-      () =>
-        SubProcess.runBun({
-          cwd,
-          args: [join(cwd, 'node_modules', '.bin', 'vulcan'), 'sync'],
-          label: 'vulcan sync',
-        }),
+      () => SubProcess.runVulcan({ cwd, root: cwd, scope: 'project', action: 'sync' }),
       () => AppChecks.run({ root: cwd, appDirectory: join(cwd, path), checks: lib.checks }),
     ]) {
       const code = await step();

@@ -33,9 +33,9 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
       targets: TARGETS,
       urlOf: (target) => `u/${target.name.split('/')[1]}`,
       statusOf: async (url) => {
-        const queue = answers.get(url) ?? [];
+        const queue = answers.get(url.split('?')[0]) ?? [];
 
-        return queue.length > 1 ? (queue.shift() ?? 0) : (queue[0] ?? 0);
+        return url.includes('?') && queue.length > 1 ? (queue.shift() ?? 0) : (queue[0] ?? 0);
       },
       now: time.now,
       sleep: time.sleep,
@@ -72,7 +72,7 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
     const result = await ReleaseWait.waitForTarballs({
       targets: TARGETS,
       urlOf: (target) => `u/${target.name}`,
-      statusOf: async (url) => (url.endsWith('atlas') ? 404 : 200),
+      statusOf: async (url) => (url.includes('atlas') ? 404 : 200),
       now: time.now,
       sleep: time.sleep,
       timeoutMs: 60_000,
@@ -91,6 +91,42 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
       targets: [TARGETS[0]],
       urlOf: () => 'u/okf',
       statusOf: async () => 302,
+      now: time.now,
+      sleep: time.sleep,
+      timeoutMs: 30_000,
+      intervalMs: 10_000,
+    });
+
+    expect(result.missing).toHaveLength(1);
+  });
+
+  test('each poll asks a URL of its own, and the installer URL is asked only once that one answers 200', async () => {
+    const time = clock();
+    const asked: string[] = [];
+    const result = await ReleaseWait.waitForTarballs({
+      targets: [TARGETS[0]],
+      urlOf: () => 'u/okf',
+      statusOf: async (url) => {
+        asked.push(url);
+
+        return asked.length === 1 ? 404 : 200;
+      },
+      now: time.now,
+      sleep: time.sleep,
+      timeoutMs: 600_000,
+      intervalMs: 10_000,
+    });
+
+    expect(result.missing).toEqual([]);
+    expect(asked).toEqual(['u/okf?t=0', 'u/okf?t=10000', 'u/okf']);
+  });
+
+  test('an installer URL that still answers 404 is not served, whatever the queried one says', async () => {
+    const time = clock();
+    const result = await ReleaseWait.waitForTarballs({
+      targets: [TARGETS[0]],
+      urlOf: () => 'u/okf',
+      statusOf: async (url) => (url.includes('?') ? 200 : 404),
       now: time.now,
       sleep: time.sleep,
       timeoutMs: 30_000,
@@ -140,5 +176,52 @@ describe('ReleaseWait.headStatusOf asks a real server', () => {
 
     server.stop(true);
     expect(await ReleaseWait.headStatusOf({ url })).toBe(0);
+  });
+});
+
+// npm shows a version before an install can get it: a resolver reads the short packument, which lags behind, and then the tarball.
+describe('ReleaseWait.tarballUrlOf reads what an installer reads', () => {
+  const answer = (opts: { versions: string[]; status?: number }) => {
+    const asked: { url: string; accept: string | null }[] = [];
+    const request = async (url: string, init: { headers: Record<string, string> }) => {
+      asked.push({ url, accept: init.headers['accept'] ?? null });
+
+      return new Response(
+        JSON.stringify({
+          versions: Object.fromEntries(
+            opts.versions.map((version) => [version, { dist: { tarball: `u/${version}` } }]),
+          ),
+        }),
+        { status: opts.status ?? 200 },
+      );
+    };
+
+    return { asked, request };
+  };
+
+  test('the tarball of a version the short packument lists', async () => {
+    const { asked, request } = answer({ versions: ['1.0.0'] });
+    const url = await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request });
+
+    expect(url).toBe('u/1.0.0');
+    expect(asked).toEqual([
+      { url: 'https://registry.npmjs.org/@v/okf', accept: 'application/vnd.npm.install-v1+json' },
+    ]);
+  });
+
+  test('nothing while the short packument does not list the version yet', async () => {
+    const { request } = answer({ versions: ['0.9.0'] });
+
+    expect(
+      await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request }),
+    ).toBeUndefined();
+  });
+
+  test('nothing when the registry does not answer 200', async () => {
+    const { request } = answer({ versions: ['1.0.0'], status: 503 });
+
+    expect(
+      await ReleaseWait.tarballUrlOf({ name: '@v/okf', version: '1.0.0', request }),
+    ).toBeUndefined();
   });
 });

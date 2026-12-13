@@ -5,7 +5,7 @@ import { ThemeTokens } from '../../theme/index.ts';
 
 const ROOT = join(import.meta.dir, '../../../../..');
 const FOLDERS = [
-  'packages/cli/src/board/ui',
+  'packages/board/src/ui',
   'packages/cli/src/visualize',
   'docs/wiki/site/.vitepress',
 ];
@@ -21,7 +21,7 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
     colours: ['#c48a5a', '#e8930a'],
   },
   {
-    file: 'packages/cli/src/board/ui/components/face.tsx',
+    file: 'packages/board/src/ui/components/face.tsx',
     why: "the colours of the agents' faces",
     colours: [
       '#5bb6e8',
@@ -41,61 +41,41 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
     ],
   },
   {
-    file: 'packages/cli/src/board/ui/shell.html',
-    why: 'shadows, hover greys and the error tints of the page shell',
-    colours: [
-      '#00000026',
-      '#00000033',
-      '#18181b',
-      '#1f1f1f',
-      '#3b4cca',
-      '#b8706a',
-      '#e8a8a0',
-      '#f4f4f5',
-      '#ffffff33',
-    ],
+    file: 'packages/board/src/ui/styles/face.css',
+    why: "the ink and cheeks of the agents' faces in each theme, and the colours of their props",
+    colours: ['#18181b', '#1f1f1f', '#3b4cca', '#f4f4f5'],
   },
   {
     file: 'packages/cli/src/visualize/assets.ts',
     why: 'the ground-independent state and series colours of a generated page',
     colours: [
-      '#0f5c2a',
       '#13261b',
       '#14213a',
       '#157a3a',
-      '#164a9e',
       '#199e70',
       '#1baf7a',
       '#1c5ccc',
-      '#222222',
       '#2a78d6',
       '#2b2212',
       '#2d1816',
       '#3987e5',
-      '#444444',
-      '#5a3600',
       '#5fd18a',
-      '#7a4504',
       '#7ab0ff',
-      '#9a1d17',
       '#9c5a06',
       '#bd2820',
       '#c98500',
       '#d55181',
       '#d95926',
       '#e4f3e8',
-      '#e6e6e6',
       '#e6edfb',
       '#e87ba4',
       '#eb6834',
       '#eda100',
       '#f0b955',
-      '#f1f1f1',
       '#fbe8e6',
       '#fcefd8',
       '#ff8a80',
       '#ffffff0d',
-      '#ffffff14',
       '#ffffff1f',
     ],
   },
@@ -124,7 +104,6 @@ const ALLOWED: { file: string; why: string; colours: string[] }[] = [
       '#f5f5f6',
       '#f6f6f7',
       '#f6f6f7',
-      '#ffffff14',
     ],
   },
 ];
@@ -136,6 +115,7 @@ const normalise = (colour: string): string => {
     ? `#${lower[1]}${lower[1]}${lower[2]}${lower[2]}${lower[3]}${lower[3]}`
     : lower;
 };
+
 const walk = (folder: string): string[] =>
   readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name);
@@ -167,7 +147,7 @@ const files = FOLDERS.flatMap((folder) => walk(folder));
 describe('a consumer of the design tokens hard-codes no colour that is not a token or listed', () => {
   test('the consumers are found', () => {
     expect(files.length).toBeGreaterThan(20);
-    expect(files).toContain('packages/cli/src/board/ui/shell.html');
+    expect(files).toContain('packages/board/src/ui/styles/face.css');
     expect(files).toContain('packages/cli/src/visualize/theme.ts');
     expect(files).toContain('docs/wiki/site/.vitepress/config.mts');
   });

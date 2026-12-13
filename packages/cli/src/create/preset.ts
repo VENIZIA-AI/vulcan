@@ -11,15 +11,17 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { JsonValue } from '../common/index.ts';
+import { JsonValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
+import { PresetSchemaChecks } from './preset-schema-checks.ts';
+import { Fallback } from '../common/fallback.ts';
 
-const PRESET_SCHEMA = z
+const PresetSchema = z
   .object({
     presetVersion: z.number(),
     side: z.string().refine((value): value is TAppSide => AppSides.isValid(value), {
-      message: `one of: ${[...AppSides.SCHEME_SET].join(', ')}`,
+      message: `one of: ${AppSides.values().join(', ')}`,
     }),
     summary: z.string(),
     devPort: z.number().int().positive(),
@@ -33,27 +35,13 @@ const PRESET_SCHEMA = z
     files: z.string(),
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
-  // A check is run as `bun run <check>`; an entry that is not a script could be a bun flag.
   .superRefine((value, context) => {
-    for (const key of Object.keys(value.imports)) {
-      if (!key.startsWith('#')) {
-        context.addIssue({
-          code: 'custom',
-          path: ['imports', key],
-          message: `"${key}" is not a subpath import: a key starts with #`,
-        });
-      }
+    for (const issue of [
+      ...PresetSchemaChecks.importIssues(value),
+      ...PresetSchemaChecks.checkIssues(value),
+    ]) {
+      context.addIssue({ code: 'custom', ...issue });
     }
-
-    value.checks.forEach((check, index) => {
-      if (!Object.hasOwn(value.scripts, check)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checks', index],
-          message: `"${check}" is not a key of scripts`,
-        });
-      }
-    });
   });
 
 const TOKEN = /\{\{(\w+)\}\}/g;
@@ -79,7 +67,7 @@ const resolveInside = (opts: { root: string; from: string; path: string }): stri
   return resolved;
 };
 
-/** Locates a preset (name, path or spec), reads its files and copies them with names filled in; used by `vulcan init` and `vulcan add`. */
+/** Locates a preset (name, path or spec), reads its files and copies them with names filled in; used by `vulcan project init` and `vulcan package add`. */
 export class Preset {
   /** Text gets its tokens replaced; anything else is copied as it is. */
   private static substituteTokens(opts: {
@@ -99,11 +87,10 @@ export class Preset {
       return undefined;
     }
 
-    try {
-      return UTF8.decode(opts.content);
-    } catch {
-      return undefined;
-    }
+    return Fallback.of({
+      read: () => UTF8.decode(opts.content),
+      orElse: undefined,
+    });
   }
 
   static parseSpec(opts: { value: string; cwd: string }): IPresetSpec {
@@ -122,28 +109,12 @@ export class Preset {
     return { packageName, range };
   }
 
-  static readJson(opts: { file: string }): Record<string, unknown> | undefined {
-    if (!existsSync(opts.file)) {
-      return undefined;
-    }
-
-    try {
-      return JSON.parse(readFileSync(opts.file, 'utf8'));
-    } catch (error) {
-      console.error(
-        `[Preset.readJson] ${opts.file} | ${error instanceof Error ? error.message : String(error)}`,
-      );
-
-      return undefined;
-    }
-  }
-
   static locate(opts: { spec: IPresetSpec; root: string }): TPresetResult {
     const packageRoot =
       opts.spec.packageName === undefined
         ? opts.spec.range.slice(CreateConstants.PRESET_FILE_PREFIX.length)
         : join(opts.root, 'node_modules', opts.spec.packageName);
-    const manifest = Preset.readJson({ file: join(packageRoot, 'package.json') });
+    const manifest = ProjectFileReader.loggedJson({ file: join(packageRoot, 'package.json') });
 
     if (manifest === undefined) {
       return { ok: false, error: `no package at ${packageRoot} - was it installed?` };
@@ -177,7 +148,7 @@ export class Preset {
       };
     }
 
-    const raw = Preset.readJson({ file: presetFile });
+    const raw = ProjectFileReader.loggedJson({ file: presetFile });
 
     if (raw === undefined) {
       return { ok: false, error: `${shown}: ${field} is missing or not JSON` };
@@ -190,7 +161,7 @@ export class Preset {
       };
     }
 
-    const parsed = PRESET_SCHEMA.safeParse(raw);
+    const parsed = PresetSchema.safeParse(raw);
 
     if (!parsed.success) {
       const issues = parsed.error.issues

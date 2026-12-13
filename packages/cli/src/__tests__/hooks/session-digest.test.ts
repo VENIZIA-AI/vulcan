@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { RulesBlock } from '../../agents/index.ts';
 import { SessionDigest, SubagentCard } from '../../hooks/index.ts';
 import { BASE_DIRECTORY } from '../../common/index.ts';
-import { isolateOwnerReplySwitch } from '../owner-reply-env.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 isolateOwnerReplySwitch();
@@ -17,7 +17,7 @@ const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
 
 describe('SessionDigest.build', () => {
-  const CONFIG = "export default { rules: { 'V-W-01': 'on-user-word' } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 
   test('prints what only the session knows and points to the rules, which are in AGENTS.md', async () => {
     const digest = await SessionDigest.build({
@@ -27,6 +27,31 @@ describe('SessionDigest.build', () => {
     expect(digest).toContain('# VULCAN session');
     expect(digest).toContain('"Rules that must not be skipped"');
     expect(digest).toContain('node_modules/@venizia/vulcan/base/rules.md');
+  });
+
+  test('a project with no local manifest says so once, with the command; with the manifest there is no such section', async () => {
+    const missing = createProject({ files: { '.configs/vulcan.config.mts': CONFIG } });
+    const present = createProject({
+      files: { '.configs/vulcan.config.mts': CONFIG, '.agents/local/vulcan.manifest.json': '{}' },
+    });
+
+    const result = await SessionDigest.build({ projectRoot: missing });
+    expect(result).toContain('## Setup missing');
+    const result2 = await SessionDigest.build({ projectRoot: missing });
+    expect(result2).toContain('bun node_modules/.bin/vulcan project sync');
+    const result3 = await SessionDigest.build({ projectRoot: present });
+    expect(result3).not.toContain('Setup missing');
+  });
+
+  test('tells the agent to keep scratch in $TMPDIR, not in the scratchpad the tool offers, and has no launch warning', async () => {
+    const digest = await SessionDigest.build({
+      projectRoot: createProject({ files: { '.configs/vulcan.config.mts': CONFIG } }),
+      env: { CLAUDE_PROJECT_DIR: '/x', CLAUDE_CODE_TMPDIR: '/tmp' },
+    });
+
+    expect(digest).toContain("not the tool's offered scratchpad in /tmp");
+    expect(digest).toContain('guard-outside refuses that');
+    expect(digest).not.toContain('Launch warning');
   });
 
   test("holds no rule row, no project rule, no minimap and no Atlas block: those are AGENTS.md's", async () => {
@@ -75,10 +100,11 @@ describe('SessionDigest.build', () => {
 test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
   const root = createProject({
     files: {
-      '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'on-user-word' } };\n",
+      '.configs/vulcan.config.mts':
+        "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
     },
   });
-  const child = spawnSyncBounded({
+  const child = SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, HOOK],
     env: { ...process.env, CLAUDE_PROJECT_DIR: root },
     stdout: 'pipe',
@@ -91,7 +117,7 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
 });
 
 describe('the owner cards in the digest', () => {
-  const CONFIG = "export default { rules: { 'V-W-01': 'on-user-word' } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 
   test('every session gets the English shape card, with no profile card', async () => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': CONFIG } });
@@ -106,7 +132,7 @@ describe('the owner cards in the digest', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'on-user-word' }, owner: { report: { enforce: 'off' } } };\n",
+          "export default { agent: { rules: { 'V-W-01': 'on-user-word' }, owner: { report: { enforce: 'off' } } } };\n",
         '.agents/local/profile.json': JSON.stringify({
           schemaVersion: 1,
           address: { you: 'Sam' },
@@ -156,7 +182,7 @@ describe('the owner cards in the digest', () => {
     const block = RulesBlock.render({
       rows: [],
       slotLines: [],
-      tmp: '.agents/local/tmp',
+      tmp: '.agents/tmp',
       oftenDropped: [],
     });
 

@@ -11,19 +11,20 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DoctorRunner } from '../../doctor/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { initRepo } from '../helpers/git-repo.helper.ts';
 
 afterAll(removeProjects);
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 
 const READ_ONLY_PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 
-const runSync = (opts: { root: string }) => runCli({ args: ['sync'], cwd: opts.root });
+const runSync = (opts: { root: string }) => runCli({ args: ['project', 'sync'], cwd: opts.root });
 
 const readSettings = (opts: { root: string }) =>
   JSON.parse(readFileSync(join(opts.root, '.claude', 'settings.json'), 'utf8'));
@@ -82,7 +83,8 @@ describe('.claude/settings.json', () => {
     const settings = readSettings({ root });
 
     expect(settings.model).toBe('opus');
-    expect(settings.permissions.allow).toEqual(['Bash(ls)']);
+    expect(settings.permissions.allow[0]).toBe('Bash(ls)');
+    expect(settings.permissions.allow).toContain('Bash(rg:*)');
     expect(settings.permissions.deny).toContain('Bash(git commit:*)');
     expect(settings.hooks.SessionStart).toBeDefined();
     expect(settings.hooks.PreToolUse).toBeDefined();
@@ -147,23 +149,27 @@ describe('.claude/settings.json', () => {
     }
   });
 
-  test('on-user-word adds no deny list', () => {
+  test('on-user-word adds no git deny, only the companion denies of the allowed tools', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'on-user-word' } };\n",
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
       },
     });
 
     runSync({ root });
-    expect(readSettings({ root }).permissions?.deny).toBeUndefined();
+    const deny: string[] = readSettings({ root }).permissions.deny;
+
+    expect(deny).toContain('Bash(rg *--pre*)');
+    expect(deny.filter((rule) => /git (commit|push|add|checkout|reset)/.test(rule))).toEqual([]);
   });
 
   test('claude.settings hooks are appended after the shipped ones', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.configs/vulcan.config.mts': `export default { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } };\n`,
+        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
       },
     });
 
@@ -171,9 +177,9 @@ describe('.claude/settings.json', () => {
     const settings = readSettings({ root });
 
     expect(settings.hooks.Stop.at(-1).hooks[0].command).toBe('echo bye');
-    // guard-writes, guard-git and guard-outside ship; the config's hook comes after all three.
-    expect(settings.hooks.PreToolUse).toHaveLength(4);
-    expect(settings.hooks.PreToolUse[3].matcher).toBe('Edit');
+    // The one guard entry ships; the config's hook comes after it.
+    expect(settings.hooks.PreToolUse).toHaveLength(2);
+    expect(settings.hooks.PreToolUse[1].matcher).toBe('Edit');
   });
 
   test('switching V-W-01 back to on-user-word removes the deny list sync added', () => {
@@ -182,24 +188,29 @@ describe('.claude/settings.json', () => {
     runSync({ root });
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { rules: { 'V-W-01': 'on-user-word' } };\n",
+      "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
     );
     expect(runSync({ root }).stderr).toContain('replaced');
-    expect(readSettings({ root }).permissions?.deny).toBeUndefined();
+
+    const deny: string[] = readSettings({ root }).permissions.deny;
+
+    // The git denies of the slot go; the companion denies of the shipped allow list stay.
+    expect(deny).not.toContain('Bash(git commit:*)');
+    expect(deny).toContain('Bash(rg *--pre*)');
   });
 
   test('a hook removed from claude.settings is removed from the settings', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.configs/vulcan.config.mts': `export default { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } };\n`,
+        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { hooks: ${HOOKS_SETTING} } } } };\n`,
       },
     });
 
     runSync({ root });
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { rules: { 'V-W-01': 'read-only' } };\n",
+      "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
     );
     runSync({ root });
     expect(JSON.stringify(readSettings({ root }).hooks)).not.toContain('echo bye');
@@ -212,7 +223,7 @@ describe('.claude/settings.json', () => {
         ...READ_ONLY_PROJECT,
         '.claude/settings.json': '{ "model": "opus", "permissions": { "allow": ["Bash(ls)"] } }',
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, claude: { settings: { env: { CI: '1' }, permissions: { allow: ['Bash(make test)'] } } } };\n",
+          "export default { agent: { rules: { 'V-W-01': 'read-only' }, claude: { settings: { env: { CI: '1' }, permissions: { allow: ['Bash(make test)'] } } } } };\n",
       },
     });
 
@@ -220,17 +231,21 @@ describe('.claude/settings.json', () => {
     const shared = readSettings({ root });
 
     expect(shared.env).toEqual({ CI: '1' });
-    expect(shared.permissions.allow).toEqual(['Bash(ls)', 'Bash(make test)']);
+    expect(shared.permissions.allow.slice(0, 1)).toEqual(['Bash(ls)']);
+    expect(shared.permissions.allow).toContain('Bash(make test)');
+    expect(shared.permissions.allow).toContain('Bash(rg:*)');
 
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { rules: { 'V-W-01': 'read-only' } };\n",
+      "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
     );
     runSync({ root });
     const after = readSettings({ root });
 
     expect(after.env).toBeUndefined();
-    expect(after.permissions.allow).toEqual(['Bash(ls)']);
+    expect(after.permissions.allow).not.toContain('Bash(make test)');
+    expect(after.permissions.allow).toContain('Bash(rg:*)');
+    expect(after.permissions.allow[0]).toBe('Bash(ls)');
     expect(after.model).toBe('opus');
   });
 
@@ -248,7 +263,9 @@ describe('.claude/settings.json', () => {
 
     expect(second.stderr).toContain('unchanged .claude/settings.json');
     expect(Object.keys(readSettings({ root }))[0]).toBe('$schema');
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).not.toContain('.claude/settings.json');
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain(
+      '.claude/settings.json',
+    );
   });
 
   // What an older VULCAN shipped, recorded by its sync; a developer then hand-edited the entry.
@@ -258,7 +275,7 @@ describe('.claude/settings.json', () => {
   const guardCommandsOf = (opts: { root: string }): string[] =>
     Object.values(readSettings(opts).hooks as Record<string, { hooks: { command: string }[] }[]>)
       .flatMap((entries) => entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)))
-      .filter((command) => command.includes('guard-writes.ts'));
+      .filter((command) => command.includes('base/hooks/guard.ts'));
 
   test('an upgrade takes back a hand-edited shipped hook by its command; other hooks in its entry stay', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
@@ -322,8 +339,8 @@ describe('skills', () => {
     });
 
     runSync({ root });
-    expect(readlinkSync(join(root, '.claude', 'skills', 'research'))).toContain(
-      'base/skills/research',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-research'))).toContain(
+      'base/skills/vulz-research',
     );
     expect(existsSync(join(root, '.claude', 'skills', 'mine', 'SKILL.md'))).toBe(true);
   });
@@ -332,7 +349,7 @@ describe('skills', () => {
     const root = createProject({
       files: {
         ...READ_ONLY_PROJECT,
-        '.agents/skills/docs-writing/SKILL.md': '---\nname: docs-writing\n---\n',
+        '.agents/skills/vulz-docs/SKILL.md': '---\nname: vulz-docs\n---\n',
       },
     });
     const first = runSync({ root });
@@ -340,14 +357,14 @@ describe('skills', () => {
     expect(first.code).toBe(0);
     expect(first.stderr).not.toContain('    at ');
     expect(first.stderr).toContain('shadows a shipped skill');
-    expect(readlinkSync(join(root, '.claude', 'skills', 'docs-writing'))).toContain(
-      'base/skills/docs-writing',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-docs'))).toContain(
+      'base/skills/vulz-docs',
     );
     const second = runSync({ root });
 
     expect(second.stderr).not.toContain('replaced');
-    expect(readlinkSync(join(root, '.claude', 'skills', 'docs-writing'))).toContain(
-      'base/skills/docs-writing',
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-docs'))).toContain(
+      'base/skills/vulz-docs',
     );
   });
 
@@ -361,23 +378,26 @@ describe('skills', () => {
     symlinkSync(PACKAGE_ROOT, installed);
     runSync({ root });
 
-    expect(readlinkSync(join(root, '.claude', 'skills', 'research'))).toBe(
-      join(installed, 'base', 'skills', 'research'),
+    expect(readlinkSync(join(root, '.claude', 'skills', 'vulz-research'))).toBe(
+      join(installed, 'base', 'skills', 'vulz-research'),
     );
   });
 
   test('a dead link to a path that is gone is replaced by the stable one', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
     const installed = join(root, 'node_modules', '@venizia', 'vulcan');
-    const link = join(root, '.claude', 'skills', 'research');
+    const link = join(root, '.claude', 'skills', 'vulz-research');
 
     mkdirSync(dirname(installed), { recursive: true });
     symlinkSync(PACKAGE_ROOT, installed);
     mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(join(root, 'node_modules', '.bun', 'gone', 'base', 'skills', 'research'), link);
+    symlinkSync(
+      join(root, 'node_modules', '.bun', 'gone', 'base', 'skills', 'vulz-research'),
+      link,
+    );
 
     expect(runSync({ root }).stderr).toContain('replaced');
-    expect(readlinkSync(link)).toBe(join(installed, 'base', 'skills', 'research'));
+    expect(readlinkSync(link)).toBe(join(installed, 'base', 'skills', 'vulz-research'));
     expect(existsSync(join(link, 'SKILL.md'))).toBe(true);
   });
 
@@ -391,7 +411,7 @@ describe('skills', () => {
     const result = runSync({ root });
 
     expect(result.stderr).toContain('.claude/skills (a symlink - left untouched)');
-    expect(existsSync(join(elsewhere, 'research'))).toBe(false);
+    expect(existsSync(join(elsewhere, 'vulz-research'))).toBe(false);
   });
 
   test('a shipped skill this version no longer has: doctor flags its dead link, plain sync takes it back', async () => {
@@ -433,7 +453,7 @@ describe('skills', () => {
 
     expect(result.stderr).toContain('removed   .claude/skills/mine (a skill that is gone)');
     expect(() => lstatSync(join(root, '.claude', 'skills', 'mine'))).toThrow();
-    expect(lstatSync(join(root, '.claude', 'skills', 'research')).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(root, '.claude', 'skills', 'vulz-research')).isSymbolicLink()).toBe(true);
   });
 
   test('a skill the user adds later is linked on the next sync', () => {
@@ -448,11 +468,11 @@ describe('skills', () => {
 
   test('a real directory where a skill link belongs is left alone', () => {
     const root = createProject({
-      files: { ...READ_ONLY_PROJECT, '.claude/skills/research/SKILL.md': 'mine' },
+      files: { ...READ_ONLY_PROJECT, '.claude/skills/vulz-research/SKILL.md': 'mine' },
     });
 
     expect(runSync({ root }).stderr).toContain('skipped');
-    expect(readFileSync(join(root, '.claude', 'skills', 'research', 'SKILL.md'), 'utf8')).toBe(
+    expect(readFileSync(join(root, '.claude', 'skills', 'vulz-research', 'SKILL.md'), 'utf8')).toBe(
       'mine',
     );
   });
@@ -477,19 +497,22 @@ describe('idempotence and output', () => {
   test('--dry-run changes nothing', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
 
-    runCli({ args: ['sync', '--dry-run'], cwd: root });
+    runCli({ args: ['project', 'sync', '--dry-run'], cwd: root });
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(false);
   });
 
   test('--dry-run says what it would do, in one column; a real run keeps its labels', () => {
     const root = createProject({ files: READ_ONLY_PROJECT });
-    const dryRun = runCli({ args: ['sync', '--dry-run'], cwd: root }).stderr;
+    const dryRun = runCli({ args: ['project', 'sync', '--dry-run'], cwd: root }).stderr;
 
     expect(dryRun).toContain('  would create  CLAUDE.md\n');
     expect(dryRun).not.toMatch(/^ {2}(?:created|replaced|removed) /m);
 
     // The widest label is 'would replace': every path starts in the same column after it.
-    for (const line of dryRun.trimEnd().split('\n')) {
+    for (const line of dryRun
+      .trimEnd()
+      .split('\n')
+      .filter((entry) => entry.startsWith('  '))) {
       expect(line.slice(15, 17), line).toMatch(/^ \S$/);
     }
 
@@ -516,24 +539,26 @@ describe('SyncPlanner.plan with the resolved agents', () => {
       throw new Error(loaded.error);
     }
 
+    // A repository with no descriptor tracked: an app, which gets the local manifest only.
+    initRepo({ cwd: root });
+
     const without = SyncPlanner.plan({ root, config: loaded.config, agents: ['omp'] });
     const withClaude = SyncPlanner.plan({ root, config: loaded.config, agents: ['claude', 'omp'] });
 
     expect(without.map((action) => action.path)).toEqual([
-      join(root, '.agents/skills/build-a-feature'),
-      join(root, '.agents/skills/docs-update'),
-      join(root, '.agents/skills/docs-writing'),
-      join(root, '.agents/skills/fix-a-bug'),
-      join(root, '.agents/skills/plan-a-change'),
-      join(root, '.agents/skills/report-back'),
-      join(root, '.agents/skills/research'),
-      join(root, '.agents/skills/retro'),
-      join(root, '.agents/skills/review-a-change'),
-      join(root, '.agents/skills/ship'),
-      join(root, '.agents/skills/visualize-work'),
+      join(root, '.agents/skills/vulz-build'),
+      join(root, '.agents/skills/vulz-docs'),
+      join(root, '.agents/skills/vulz-fix'),
+      join(root, '.agents/skills/vulz-plan'),
+      join(root, '.agents/skills/vulz-report'),
+      join(root, '.agents/skills/vulz-research'),
+      join(root, '.agents/skills/vulz-retro'),
+      join(root, '.agents/skills/vulz-review'),
+      join(root, '.agents/skills/vulz-ship'),
+      join(root, '.agents/skills/vulz-visualize'),
       join(root, '.mcp.json'),
       join(root, '.omp/hooks/pre/vulcan-guards.ts'),
-      join(root, '.agents/vulcan.manifest.json'),
+      join(root, '.agents/local/vulcan.manifest.json'),
     ]);
     expect(without.some((action) => action.path === join(root, 'CLAUDE.md'))).toBe(false);
     expect(withClaude.length).toBeGreaterThan(without.length);
@@ -580,8 +605,8 @@ describe('.mcp.json approval for Claude', () => {
       },
     });
 
-    runCli({ args: ['sync', '--agents', 'claude'], cwd: root });
-    runCli({ args: ['agents', 'remove', 'claude'], cwd: root });
+    runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: root });
+    runCli({ args: ['agent', 'remove', 'claude'], cwd: root });
 
     expect(readSettings({ root }).enabledMcpjsonServers).toEqual(['mine']);
   });

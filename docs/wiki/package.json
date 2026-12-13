@@ -5,18 +5,24 @@
   "description": "The VULCAN wiki site, built with VitePress from docs/wiki/content.",
   "type": "module",
   "scripts": {
-    "docs:build": "vitepress build site",
+    "docs:build": "vitepress build site && bun site/.vitepress/theme/shared/search-index.ts",
     "docs:dev": "vitepress dev site",
     "docs:preview": "vitepress preview site"
   },
   "devDependencies": {
-    "@types/bun": "1.4.3",
-    "@venizia/dev-configs": "0.4.7-0",
-    "eslint": "10.13.0",
-    "oxlint": "1.89.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "@types/bun": "1.4.5",
+    "@venizia/dev-configs": "0.5.0",
+    "eslint": "10.17.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "pagefind": "1.6.0",
     "vitepress": "^1.6.4",
-    "vue": "^3.5.44",
+    "vue": "^3.5.46",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "vitepress": {
+      "vite": "6.4.6"
+    }
   }
 }

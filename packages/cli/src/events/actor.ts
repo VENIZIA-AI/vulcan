@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from './common/index.ts';
 import { EventText } from './text.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const SESSION_FILE = /^[\w.-]+\.json$/;
 const SESSION_ID_SHORT = 8;
+const SOCKET_ADDRESS = /^uds:.*[\\/](\d+)\.sock$/;
 /** A person has a handful of sessions; a folder with more is not the registry this expects. */
 const MAX_SESSION_FILES = 500;
 
@@ -36,6 +38,25 @@ export class EventActor {
     return named ?? `${EventConstants.UNNAMED_PREFIX}${sessionId.slice(0, SESSION_ID_SHORT)}`;
   }
 
+  /**
+   * The name of the session a Claude Code socket address (`uds:<folder>/<pid>.sock`) reaches, from the registry file of
+   * that process; `undefined` for any other address, or when the file has no name a person or a peer gave.
+   */
+  static nameOfSocket(opts: {
+    address: string;
+    env: Record<string, string | undefined>;
+  }): string | undefined {
+    const pid = SOCKET_ADDRESS.exec(opts.address)?.[1];
+
+    if (pid === undefined) {
+      return undefined;
+    }
+
+    const file = join(EventActor.registryOf({ env: opts.env }), `${pid}.json`);
+
+    return EventActor.candidateIn({ file })?.name;
+  }
+
   static clean(opts: { text: string }): string {
     return EventText.oneLine({ text: opts.text, max: EventConstants.ACTOR_MAX });
   }
@@ -44,23 +65,28 @@ export class EventActor {
     sessionId: string;
     env: Record<string, string | undefined>;
   }): string | undefined {
-    const config = opts.env[EventConstants.CONFIG_DIR_ENV] ?? join(homedir(), '.claude');
-    const directory = join(config, 'sessions');
+    const directory = EventActor.registryOf({ env: opts.env });
 
-    let files: string[];
+    const files = Fallback.of({
+      read: () =>
+        readdirSync(directory)
+          .filter((name) => SESSION_FILE.test(name))
+          .slice(0, MAX_SESSION_FILES),
+      orElse: undefined,
+    });
 
-    try {
-      files = readdirSync(directory)
-        .filter((name) => SESSION_FILE.test(name))
-        .slice(0, MAX_SESSION_FILES);
-    } catch {
+    if (files === undefined) {
       return undefined;
     }
 
-    const matches = files.flatMap(
-      (file) =>
-        EventActor.candidateIn({ file: join(directory, file), sessionId: opts.sessionId }) ?? [],
-    );
+    const matches = files.flatMap((file) => {
+      const found = EventActor.candidateIn({
+        file: join(directory, file),
+        sessionId: opts.sessionId,
+      });
+
+      return found === undefined ? [] : [found];
+    });
     // Several files can hold one session id (a resumed session leaves its old file): a live process wins, then the newest.
     const live = matches.filter((match) => match.alive);
     const best = [...(live.length > 0 ? live : matches)].sort(
@@ -70,42 +96,50 @@ export class EventActor {
     return best?.name;
   }
 
-  /** The name, the process and the time of one registry file when it is the session's; a file that cannot be read is no match. */
+  private static registryOf(opts: { env: Record<string, string | undefined> }): string {
+    const config = opts.env[EventConstants.CONFIG_DIR_ENV] ?? join(homedir(), '.claude');
+
+    return join(config, 'sessions');
+  }
+
+  /** The name, the process and the time of one registry file, when it is the session's if one is named; a file that cannot be read is no match. */
   private static candidateIn(opts: {
     file: string;
-    sessionId: string;
-  }): { name: string; alive: boolean; updatedAt: number }[] | undefined {
-    try {
-      const entry: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
+    sessionId?: string;
+  }): { name: string; alive: boolean; updatedAt: number } | undefined {
+    return Fallback.of({
+      read: () => {
+        const entry: unknown = JSON.parse(readFileSync(opts.file, 'utf8'));
 
-      if (!RecordValue.isRecord(entry) || entry.sessionId !== opts.sessionId) {
-        return undefined;
-      }
+        if (
+          !RecordValue.isRecord(entry) ||
+          (opts.sessionId !== undefined && entry.sessionId !== opts.sessionId)
+        ) {
+          return undefined;
+        }
 
-      const name = typeof entry.name === 'string' ? EventActor.clean({ text: entry.name }) : '';
+        const name = typeof entry.name === 'string' ? EventActor.clean({ text: entry.name }) : '';
 
-      // A name with no readable source counts as given: hiding a real agent is the worse mistake.
-      if (
-        name === '' ||
-        (typeof entry.nameSource === 'string' &&
-          EventConstants.MADE_UP_NAME_SOURCES.has(entry.nameSource))
-      ) {
-        return undefined;
-      }
+        // A name with no readable source counts as given: hiding a real agent is the worse mistake.
+        if (
+          name === '' ||
+          (typeof entry.nameSource === 'string' &&
+            EventConstants.MADE_UP_NAME_SOURCES.has(entry.nameSource))
+        ) {
+          return undefined;
+        }
 
-      return [
-        {
+        return {
           name,
           alive: typeof entry.pid === 'number' && EventActor.isAlive({ pid: entry.pid }),
           updatedAt:
             typeof entry.updatedAt === 'number'
               ? entry.updatedAt
               : Number(statSync(opts.file).mtimeMs),
-        },
-      ];
-    } catch {
-      return undefined;
-    }
+        };
+      },
+      orElse: undefined,
+    });
   }
 
   /** Whether a process with this id exists (signal 0 sends nothing); a process of another user exists too. */

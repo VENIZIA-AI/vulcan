@@ -1,6 +1,7 @@
 import { AtlasTimeouts } from '@/common/constants';
 import type { IReleaseIndex } from '@/releases';
 import { ToolErrors } from '@/tools/common';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IMigrationPlan, IMigrationResult } from './plan';
 
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
@@ -50,7 +51,12 @@ export class MigrateRegistry {
       );
 
       return { tags, versions: Object.keys(recordOf({ value: body.versions })) };
-    } catch {
+    } catch (error) {
+      StderrLogger.get('MigrateRegistry.published').debug(
+        'a registry reply that cannot be read | error: %s',
+        error,
+      );
+
       return undefined;
     }
   }
@@ -84,7 +90,7 @@ export class MigrateRegistry {
 
     if (published?.versions.includes(opts.to) === true) {
       throw ToolErrors.invalidParams(
-        `${name}@${opts.to} is published to npm but the atlas does not know it: the atlas source's ref is behind the registry; move the ref (atlas.sources) and run \`vulcan x atlas pull\`. The newest the atlas knows is ${known[0]}`,
+        `${name}@${opts.to} is published to npm but the atlas does not know it: the atlas source's ref is behind the registry; move the ref (knowledge.atlas.sources) and run \`vulcan atlas pull\`. The newest the atlas knows is ${known[0]}`,
       );
     }
   }
@@ -112,7 +118,7 @@ export class MigrateRegistry {
           return;
         }
 
-        plan.behind = `the atlas source's ref is behind npm ${opts.to} ${version} (the atlas resolves ${opts.to} to ${plan.to}): this plan stops short of it. Move the ref (atlas.sources), run \`vulcan x atlas pull\` and plan again`;
+        plan.behind = `the atlas source's ref is behind npm ${opts.to} ${version} (the atlas resolves ${opts.to} to ${plan.to}): this plan stops short of it. Move the ref (knowledge.atlas.sources), run \`vulcan atlas pull\` and plan again`;
       }),
     );
   }

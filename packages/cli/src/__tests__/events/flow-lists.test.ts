@@ -1,17 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { EventLog } from '../../events/index.ts';
-import { hermeticEnv } from '../hermetic.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { EventLog, EventStore } from '../../events/index.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const project = (): string =>
   createProject({
-    files: { '.agents/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }) },
+    files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }) },
   });
-const events = (root: string) => join(root, '.agents/local/events');
 const cli = (opts: { root: string; args: string[] }) =>
   runCli({
     args: ['event', ...opts.args],
@@ -19,7 +17,7 @@ const cli = (opts: { root: string; args: string[] }) =>
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
 const flow = (opts: { root: string; extra: string[] }) =>
-  cli({ root: opts.root, args: ['add', '--kind', 'flow', '--title', 'Sign in', ...opts.extra] });
+  cli({ root: opts.root, args: ['add', '--type', 'flow', '--title', 'Sign in', ...opts.extra] });
 
 describe('the lists of a flow line', () => {
   test('steps, checks and apps are written in the order the flags came, with their state, and the due date and the ref', () => {
@@ -27,15 +25,15 @@ describe('the lists of a flow line', () => {
     const result = flow({
       root,
       extra: [
-        '--step-done',
+        '--step',
         'Socket takes the token',
         '--step',
         'Refresh in the network service',
-        '--step-done',
+        '--step',
         'Logout clears the session',
         '--check',
         'Sign in, and the token renews on its own',
-        '--check-done',
+        '--check',
         'Sign out leaves no old session',
         '--app',
         'web-sale',
@@ -50,16 +48,24 @@ describe('the lists of a flow line', () => {
 
     expect(result.code, result.stderr).toBe(0);
 
-    const [line] = EventLog.read({ dir: events(root) }).events;
+    const done = runCli({
+      args: ['flow', 'set', result.stdout.trim(), '--done', '1', '--done', '3', '--done', '5'],
+      cwd: root,
+      env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
+    });
+
+    expect(done.code, done.stderr).toBe(0);
+
+    const line = EventStore.readAll({ root }).events[1];
 
     expect(line.steps).toEqual([
-      { text: 'Socket takes the token', done: true },
-      { text: 'Refresh in the network service', done: false },
-      { text: 'Logout clears the session', done: true },
+      { text: 'Socket takes the token', done: true, n: 1 },
+      { text: 'Refresh in the network service', done: false, n: 2 },
+      { text: 'Logout clears the session', done: true, n: 3 },
     ]);
     expect(line.checks).toEqual([
-      { text: 'Sign in, and the token renews on its own', done: false },
-      { text: 'Sign out leaves no old session', done: true },
+      { text: 'Sign in, and the token renews on its own', done: false, n: 4 },
+      { text: 'Sign out leaves no old session', done: true, n: 5 },
     ]);
     expect(line.apps).toEqual(['web-sale', 'admin']);
     expect(line.due).toBe('2026-11-08');
@@ -71,7 +77,7 @@ describe('the lists of a flow line', () => {
 
     expect(flow({ root, extra: ['--next', 'agent-a opens the pull request'] }).code).toBe(0);
 
-    const [line] = EventLog.read({ dir: events(root) }).events;
+    const [line] = EventStore.readAll({ root }).events;
 
     expect(line.steps).toBeUndefined();
     expect(line.checks).toBeUndefined();
@@ -82,7 +88,7 @@ describe('the lists of a flow line', () => {
   test.each([
     ['a step that is blank', ['--step', '   ']],
     ['a step over 200 characters', ['--step', 'x'.repeat(201)]],
-    ['a check over 200 characters', ['--check-done', 'x'.repeat(201)]],
+    ['a check over 200 characters', ['--check', 'x'.repeat(201)]],
     ['an app over 40 characters', ['--app', 'x'.repeat(41)]],
     ['31 steps', Array.from({ length: 31 }, (_, index) => ['--step', `s${index}`]).flat()],
     ['13 apps', Array.from({ length: 13 }, (_, index) => ['--app', `a${index}`]).flat()],
@@ -90,14 +96,14 @@ describe('the lists of a flow line', () => {
     ['a due date that does not exist', ['--due', '2026-02-30']],
     ['a flag with no value', ['--step']],
     ['a text of control characters only', ['--step', '\u0001\u0002']],
-    ['a flag where a list text should be', ['--step', '--step-done', 'x']],
+    ['a flag where a list text should be', ['--step', '--check', 'x']],
     ['a flag where an app name should be', ['--app', '--due']],
   ])('%s is refused, and nothing is written', (_name, extra) => {
     const root = project();
     const result = flow({ root, extra });
 
     expect(result.code).toBe(2);
-    expect(EventLog.read({ dir: events(root) }).events).toEqual([]);
+    expect(EventStore.readAll({ root }).events).toEqual([]);
   });
 
   test('30 steps and 12 apps are the most there is, and are accepted', () => {
@@ -110,16 +116,16 @@ describe('the lists of a flow line', () => {
     expect(flow({ root, extra }).code).toBe(0);
   });
 
-  test('the lists and the due date belong to a flow line: another kind refuses them', () => {
+  test('the lists and the due date belong to a flow line: another type refuses them', () => {
     const root = project();
 
     for (const extra of [
       ['--step', 'x'],
-      ['--check-done', 'x'],
+      ['--check', 'x'],
       ['--app', 'x'],
       ['--due', '2026-11-08'],
     ]) {
-      const result = cli({ root, args: ['add', '--kind', 'commit', '--summary', 'x', ...extra] });
+      const result = cli({ root, args: ['add', '--type', 'commit', '--summary', 'x', ...extra] });
 
       expect(result.code, extra.join(' ')).toBe(2);
       expect(result.stderr).toContain('flow line only');
@@ -131,7 +137,7 @@ describe('the lists of a flow line', () => {
 
     flow({ root, extra: ['--step', 'rotate ghp_abcdefghijklmnopqrstuvwxyz0123456789 now'] });
 
-    expect(JSON.stringify(EventLog.read({ dir: events(root) }).events[0].steps)).not.toContain(
+    expect(JSON.stringify(EventStore.readAll({ root }).events[0].steps)).not.toContain(
       'ghp_abcdefgh',
     );
   });
@@ -139,17 +145,9 @@ describe('the lists of a flow line', () => {
 
 describe('the usage of the command', () => {
   test('a flow line says its lists, its due day and its tracker id', () => {
-    const result = runCli({ args: ['event'], cwd: project(), env: hermeticEnv() });
+    const result = runCli({ args: ['flow'], cwd: project(), env: hermeticEnv() });
 
-    for (const flag of [
-      '--step',
-      '--step-done',
-      '--check',
-      '--check-done',
-      '--app',
-      '--due',
-      '--ref',
-    ]) {
+    for (const flag of ['--step', '--check', '--app', '--due', '--ref']) {
       expect(result.stderr, flag).toContain(flag);
     }
   });
@@ -162,7 +160,7 @@ describe('reading a line the way it is on disk', () => {
         id: 'x',
         ts: '2026-11-04T09:00:00Z',
         actor: 'a',
-        kind: 'flow',
+        type: 'flow',
         summary: 's',
         source: 'cli',
         ...value,
@@ -189,17 +187,17 @@ describe('reading a line the way it is on disk', () => {
   });
 });
 
-describe('the deploy kind and the model of a session', () => {
+describe('the deploy type and the model of a session', () => {
   test('a deploy line is a line of its flow, like a merge', () => {
     const root = project();
     const made = flow({ root, extra: [] }).stdout.trim();
     const result = cli({
       root,
-      args: ['add', '--kind', 'deploy', '--summary', 'block 10', '--flow', made],
+      args: ['add', '--type', 'deploy', '--summary', 'block 10', '--flow', made],
     });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(EventLog.read({ dir: events(root) }).events.map((event) => event.kind)).toEqual([
+    expect(EventStore.readAll({ root }).events.map((event) => event.type)).toEqual([
       'flow',
       'deploy',
     ]);

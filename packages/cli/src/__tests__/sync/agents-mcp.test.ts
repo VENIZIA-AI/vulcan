@@ -2,18 +2,18 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { McpConfig } from '../../agents/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 
 const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['sync', '--agents', opts.agents], cwd: opts.root });
+  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
 
 const readJson = (opts: { root: string; path: string }) =>
   JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
@@ -57,7 +57,7 @@ describe('a project that moved', () => {
   });
 });
 
-describe('vulcan sync writes the atlas entry where each agent reads it', () => {
+describe('vulcan project sync writes the atlas entry where each agent reads it', () => {
   for (const [agent, path, key] of PROJECT_FILES) {
     test(`${agent}: ${path} under ${key}`, () => {
       const root = createProject({ files: PROJECT });
@@ -164,7 +164,10 @@ describe('vulcan sync writes the atlas entry where each agent reads it', () => {
 
   test('--dry-run writes none of it', () => {
     const root = createProject({ files: PROJECT });
-    const result = runCli({ args: ['sync', '--dry-run', '--agents', 'cursor,codex'], cwd: root });
+    const result = runCli({
+      args: ['project', 'sync', '--dry-run', '--agents', 'cursor,codex'],
+      cwd: root,
+    });
 
     expect(result.stderr).toContain('would create  .cursor/mcp.json');
     expect(existsSync(join(root, '.cursor'))).toBe(false);

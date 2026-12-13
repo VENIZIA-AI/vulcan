@@ -1,5 +1,6 @@
 import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
+import { EventRetention } from '../events/retention.ts';
 import { CleanScopes, LocalClean, LocalFormat } from '../local/index.ts';
 import type { ILocalEntry } from '../local/index.ts';
 
@@ -15,7 +16,7 @@ const lineOf = (opts: { entry: ILocalEntry }): string => {
 };
 
 /**
- * `vulcan clean`: lists what the chosen scopes of `.agents/local/` would remove, with size and age, and
+ * `vulcan project clean`: lists what the chosen scopes of `.agents/local/` would remove, with size and age, and
  * removes it with `--yes`. A dry run by default. It touches only `.agents/local/` of this project.
  */
 export const runCleanCommand = async (opts: ICommandContext): Promise<number> => {
@@ -28,6 +29,13 @@ export const runCleanCommand = async (opts: ICommandContext): Promise<number> =>
       ? named
       : [CleanScopes.TMP];
   const yes = opts.args.includes(YES_FLAG);
+
+  if (scopes.includes(CleanScopes.EVENTS) && !EventRetention.isUsable({ root: opts.cwd })) {
+    process.stderr.write(
+      'vulcan project clean: vulz.db cannot be opened: run vulcan project doctor\n',
+    );
+  }
+
   const plan = LocalClean.plan({
     root: opts.cwd,
     scopes,
@@ -36,13 +44,15 @@ export const runCleanCommand = async (opts: ICommandContext): Promise<number> =>
   const total = plan.remove.reduce((sum, entry) => sum + entry.bytes, 0);
 
   if (plan.remove.length === 0 && plan.keep.length === 0) {
-    process.stderr.write(`vulcan clean: nothing to remove in ${scopes.join(', ')}\n`);
+    process.stderr.write(`vulcan project clean: nothing to remove in ${scopes.join(', ')}\n`);
 
     return ExitCodes.OK;
   }
 
   process.stderr.write(
-    yes ? 'vulcan clean: removing\n' : 'vulcan clean: dry run, nothing is removed (add --yes)\n',
+    yes
+      ? 'vulcan project clean: removing\n'
+      : 'vulcan project clean: dry run, nothing is removed (add --yes)\n',
   );
 
   for (const entry of plan.remove) {

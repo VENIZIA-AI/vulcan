@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { ProjectConfig } from '@/common/project-config';
-import { Refresher, SourcesServer } from '@/server/index';
+import { Refresher, SourceBoot, SourcesServer } from '@/server/index';
+import type { ISourceRecord } from '@/server/status';
 import { SourceResolver } from '@/sources';
 import type { IResolvedSource } from '@/sources';
 import {
@@ -13,6 +14,14 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+import { SymbolFetches } from './symbol-fetches.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -74,6 +83,21 @@ const newestOf = async (opts: { transport: ReturnType<typeof SourcesServer.build
   return answer.snapshot['@x/kernel'];
 };
 
+let fetches: SymbolFetches;
+
+beforeEach(() => {
+  fetches = SymbolFetches.watch();
+});
+
+afterEach(() => {
+  fetches.restore();
+});
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
+
 describe('a remote source keeps up with its ref while the server runs', () => {
   test('a release tag pushed after the start shows up after the interval, with no restart', async () => {
     const source = makeSourceRepository();
@@ -100,6 +124,9 @@ describe('a remote source keeps up with its ref while the server runs', () => {
 
     const result2 = await eventually({ read: () => newestOf({ transport }), expected: '1.1.0' });
     expect(result2).toBe('1.1.0');
+
+    await fetches.claimUnfetched({ stderr, some: true });
+    await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });
   });
 
   test('a new commit on the ref swaps the corpus: a search finds the new page', async () => {
@@ -115,6 +142,7 @@ describe('a remote source keeps up with its ref while the server runs', () => {
       version: '0.0.0',
       refresh: { intervalMs: 20 },
     });
+
     const total = async () => {
       const answer = await call({ transport, name: 'search', args: { query: 'bellows' } });
 
@@ -135,6 +163,54 @@ describe('a remote source keeps up with its ref while the server runs', () => {
 
     const result2 = await eventually({ read: total, expected: 1 });
     expect(result2).toBe(1);
+
+    await fetches.claimUnfetched({ stderr, some: true });
+  });
+
+  test('a swap is written to the record, so status names what is served now', async () => {
+    const source = makeSourceRepository();
+    const sources = await SourceResolver.resolve({
+      cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
+      cacheDir,
+      sources: [{ name: 'src', repo: source.url, ref: 'develop' }],
+    });
+    const written = Promise.withResolvers<ISourceRecord>();
+    const boot = new SourceBoot({
+      sources: [],
+      memory: {
+        lastGood: () => undefined,
+        expectedMs: () => undefined,
+        prune: () => {},
+        record: ({ entry }) => written.resolve(entry),
+      },
+      indexer: async () => sources[0],
+    });
+    let clock = 0;
+    const transport = SourcesServer.build({
+      sources,
+      cwd: sources[0].root,
+      version: '0.0.0',
+      refresh: { intervalMs: 1000, now: () => clock },
+      boot,
+    });
+
+    writeSourceFile({ work: source.work, path: 'docs/notes.md', text: 'a release commit\n' });
+    commitAll({ work: source.work, message: 'chore(kernel): release v1.1.0' });
+    git({ cwd: source.work, args: ['tag', 'kernel-v1.1.0'] });
+    git({ cwd: source.work, args: ['push', '-q', 'origin', 'develop', '--tags'] });
+
+    // Past the interval: this one call starts the refresh, and the record is what ends it.
+    clock = 1000;
+    await newestOf({ transport });
+
+    const entry = await written.promise;
+
+    expect(entry.state).toBe('ready');
+    expect(entry.resolved?.sha).not.toBe(sources[0].sha);
+
+    // Both sets were asked for their symbols: the one served at the start and the one swapped in.
+    await fetches.claimUnfetched({ stderr, some: true });
+    await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });
   });
 
   test('inside the interval nothing is looked up again', async () => {
@@ -164,6 +240,8 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     await Bun.sleep(30);
 
     expect(lookups).toBe(0);
+
+    await fetches.claimUnfetched({ stderr });
   });
 
   test('a source that cannot be reached keeps serving what it has', async () => {
@@ -190,6 +268,10 @@ describe('a remote source keeps up with its ref while the server runs', () => {
 
     const result = await newestOf({ transport });
     expect(result).toBe('1.0.0');
+
+    await stderr.arrival({ parts: ['[Refresher] kept what it served'] });
+    await fetches.claimUnfetched({ stderr });
+    stderr.claimSome({ parts: ['[Refresher] kept what it served | error: the remote is down'] });
   });
 });
 
@@ -226,7 +308,9 @@ describe('Refresher', () => {
   test('a poke inside the interval does nothing; after it, one refresh runs; a second poke while it runs is ignored', async () => {
     let now = 0;
     let runs = 0;
+
     let release: () => void = () => {};
+
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -287,6 +371,8 @@ describe('Refresher', () => {
     await Bun.sleep(0);
 
     expect(ran).toBe(true);
+
+    stderr.claim({ parts: ['[Refresher] kept what it served | error: boom'] });
   });
 });
 

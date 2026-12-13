@@ -1,8 +1,17 @@
-import { closeSync, mkdirSync, openSync, readdirSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { EventConstants } from './common/index.ts';
+import { EventConstants, EventTypes } from './common/index.ts';
 import type { IEvent } from './common/index.ts';
-import { EventLog } from './log.ts';
+import { FlowAliases } from './flow-aliases.ts';
+import { EventStore } from './store.ts';
 
 /** The number of a flow id of either format: `VULZ-ACME-15` or the older `F-15`. */
 const NUMBER = /-(\d+)$/;
@@ -28,7 +37,7 @@ export class FlowId {
     const seen = new Set<string>();
 
     for (const event of [...opts.events].reverse()) {
-      if (event.flowId !== undefined) {
+      if (event.flowId !== undefined && event.type !== EventTypes.ALIAS) {
         seen.add(FlowId.canon({ id: event.flowId, key: opts.key }));
       }
 
@@ -40,50 +49,137 @@ export class FlowId {
     return [...seen];
   }
 
+  /** The id the flow `id` has now: another one when it was given one, else `id` as typed. */
+  static current(opts: { events: IEvent[]; id: string; key?: string }): string {
+    return FlowAliases.of(opts).get(FlowId.canon(opts)) ?? opts.id;
+  }
+
   /** Whether any line of the log carries the flow, under either name of it. */
   static exists(opts: { events: IEvent[]; id: string; key?: string }): boolean {
-    const wanted = FlowId.canon({ id: opts.id, key: opts.key });
+    const wanted = FlowAliases.resolve({
+      events: opts.events,
+      id: FlowId.canon({ id: opts.id, key: opts.key }),
+    });
 
     return opts.events.some(
       (event) =>
-        event.flowId !== undefined && FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
+        event.type !== EventTypes.ALIAS &&
+        event.flowId !== undefined &&
+        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
     );
   }
 
   /**
-   * The next id for `key`. A number is claimed by creating the file `.flow-ids/<key>-<number>` beside the day files with
-   * `wx`, which only one process can do for a number: two processes never get the same id, and nothing is locked, so
-   * nothing can be left locked by a crash. The search starts above the highest number the log holds for the key (an older
-   * `F-n` counts) and above every claim already made, so a number is not given twice even after the retention dropped the
-   * day it was on; a claim that exists sends the search on to the next number.
+   * The next id for `key`, from the counter in `vulz.db`. The counter starts above the highest number an older vulcan left:
+   * the highest claim `.flow-ids/<key>-<n>` (read every time, because a guard pinned to an older release still makes
+   * claims and nothing else tells the counter) and, when the project has no counter yet, the highest flow number in the old
+   * day files. The number is claimed with `wx` too, for that same guard; a claim that exists is skipped.
    */
-  static next(opts: { dir: string; key: string }): string {
-    const claims = join(opts.dir, EventConstants.FLOW_CLAIM_DIR);
-    const prefix = `${EventConstants.FLOW_PREFIX}-${opts.key}-`;
+  static next(opts: { root: string; key: string }): string {
+    using store = EventStore.open({ root: opts.root });
 
-    mkdirSync(claims, { recursive: true });
+    const claims = FlowId.claimsOf(opts);
+    const claimed = FlowId.claimedMax({ claims, key: opts.key });
+    const logged = store.hasCounter({ project: opts.key }) ? 0 : FlowId.loggedMax(opts);
 
-    const logged = EventLog.read({ dir: opts.dir }).events.flatMap((event) =>
-      event.flowId !== undefined &&
-      (event.flowId.startsWith(prefix) || EventConstants.FLOW_LEGACY.test(event.flowId))
-        ? [FlowId.numberOf({ id: event.flowId })]
-        : [],
-    );
-    const claimed = readdirSync(claims)
-      .filter((name) => name.startsWith(`${opts.key}-`))
-      .map((name) => FlowId.numberOf({ id: name }))
-      .filter((number) => number > 0);
+    for (let seed = Math.max(claimed, logged); ;) {
+      const id = store.flowNext({ project: opts.key, seed });
 
-    for (let number = Math.max(0, ...logged, ...claimed) + 1; ; number++) {
       try {
-        closeSync(openSync(join(claims, `${opts.key}-${number}`), 'wx'));
+        closeSync(openSync(join(claims, `${opts.key}-${FlowId.numberOf({ id })}`), 'wx'));
 
-        return `${prefix}${number}`;
+        return id;
       } catch (error) {
         if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') {
           throw error;
         }
+
+        seed = FlowId.numberOf({ id });
       }
     }
+  }
+
+  /**
+   * Makes the counter of `key` in `vulz.db` from the numbers an older vulcan left, when the project has none yet, so the old day
+   * files are not needed again. Returns whether it made one. `project sync` calls it; the first `next` would do the same.
+   */
+  static seed(opts: { root: string; key: string }): boolean {
+    using store = EventStore.open({ root: opts.root });
+
+    if (store.hasCounter({ project: opts.key })) {
+      return false;
+    }
+
+    const claims = FlowId.claimsOf(opts);
+
+    return store.seedCounter({
+      project: opts.key,
+      seed: Math.max(FlowId.claimedMax({ claims, key: opts.key }), FlowId.loggedMax(opts)),
+    });
+  }
+
+  /**
+   * The numbers claimed for `key` that are not in `known` and whose claim file is empty, as a number given out is. A claim
+   * that names an id was made by an alias, which is its owner. A link that leads nowhere is no claim. Only the files of
+   * unknown numbers are looked at: this runs after every batch.
+   */
+  static claimed(opts: { root: string; key: string; known?: ReadonlySet<number> }): number[] {
+    const claims = FlowId.claimsOf(opts);
+
+    return readdirSync(claims).flatMap((name) => {
+      if (!name.startsWith(`${opts.key}-`)) {
+        return [];
+      }
+
+      const number = FlowId.numberOf({ id: name });
+
+      return opts.known?.has(number) !== true &&
+        statSync(join(claims, name), { throwIfNoEntry: false })?.size === 0
+        ? [number]
+        : [];
+    });
+  }
+
+  private static claimsOf(opts: { root: string }): string {
+    const claims = join(opts.root, EventConstants.DEFAULT_DIRECTORY, EventConstants.FLOW_CLAIM_DIR);
+
+    mkdirSync(claims, { recursive: true });
+
+    return claims;
+  }
+
+  private static claimedMax(opts: { claims: string; key: string }): number {
+    return Math.max(
+      0,
+      ...readdirSync(opts.claims)
+        .filter((name) => name.startsWith(`${opts.key}-`))
+        .map((name) => FlowId.numberOf({ id: name })),
+    );
+  }
+
+  /** The highest `"flowId":"VULZ-<key>-<n>"` (or an older `F-<n>`) in the day files, found by a pattern and not by parsing. */
+  private static loggedMax(opts: { root: string; key: string }): number {
+    const dir = join(opts.root, EventConstants.DEFAULT_DIRECTORY);
+
+    if (!existsSync(dir)) {
+      return 0;
+    }
+
+    const pattern = new RegExp(
+      `"flowId":"(?:${EventConstants.FLOW_PREFIX}-${opts.key}-|F-)(\\d+)"`,
+      'g',
+    );
+    let highest = 0;
+
+    for (const name of readdirSync(dir).filter((one) => EventConstants.DAY_FILE.test(one))) {
+      for (const found of readFileSync(join(dir, name), 'utf8').matchAll(pattern)) {
+        const number = Number(found[1]);
+
+        // A number past what an integer holds is no number a flow was given.
+        highest = Number.isSafeInteger(number) ? Math.max(highest, number) : highest;
+      }
+    }
+
+    return highest;
   }
 }

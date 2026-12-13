@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { PRUNE_DIRS } from '../config.ts';
+import { PRUNE_DIRS } from '../common/config.ts';
 import { OkfProject } from '../project/index.ts';
 
 export class SourceScanner {
@@ -75,9 +75,5 @@ export class SourceScanner {
     return listed
       .filter((entry) => !project.denylist.has(entry.dir))
       .sort((left, right) => (left.dir < right.dir ? -1 : left.dir > right.dir ? 1 : 0));
-  }
-
-  static packageDirs(): string[] {
-    return SourceScanner.listPackages().map((entry) => entry.dir);
   }
 }

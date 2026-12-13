@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OutsideGuard } from '../../hooks/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -79,7 +79,7 @@ describe('mktemp where the temp folder is inside the project', () => {
 
   test('a TMPDIR inside the project (the launch route) is the folder mktemp uses; one outside is not', () => {
     expect(
-      bash({ command: 'mktemp -d', env: { ...ENV, TMPDIR: join(PROJECT, '.agents/local/tmp') } }),
+      bash({ command: 'mktemp -d', env: { ...ENV, TMPDIR: join(PROJECT, '.agents/tmp') } }),
     ).toEqual([]);
     expect(bash({ command: 'mktemp -d', env: { ...ENV, TMPDIR: '/var/tmp' } }).length).toBe(1);
   });
@@ -189,16 +189,166 @@ describe('OutsideGuard.inspect flags what a review found', () => {
   });
 });
 
+describe('an appended variable is not read as its old value', () => {
+  test.each([
+    'S=.claude/settings; S+=.json; echo x > $S',
+    'S=.agents/local/; S+=vulcan.manifest.json; echo x > $S',
+    'S=sub; S+=/../../escaped; echo hit > $S',
+    'D=ok; D+=/../../../../tmp; cd $D && echo a > b',
+    'export S=ok; S+=/../../tmp; echo a > $S/b',
+    'S=ok && S+=/../../tmp && echo a > $S/b',
+    'S=ok; S+=/../../tmp true; echo a > $S/b',
+    'S=ok; S+=(x); echo a > $S/b',
+    'S=ok; export S+=/../../tmp; echo a > $S/b',
+    'HOME+=/x; echo a > $HOME/b',
+    'export HOME+=/x; echo a > $HOME/b',
+    'export TMPDIR+=/../../../tmp',
+    'TMPDIR+=/../../../tmp bun test',
+    'A+=$(true) export TMPDIR+=/../../../tmp',
+  ])('%s is flagged', (command) => {
+    expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  test('an appended variable of the environment is no longer read from it', () => {
+    expect(
+      bash({ command: 'S+=/../../tmp; echo a > $S/b', env: { ...ENV, S: 'ok' } }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'PWD+=/../../escaped; echo hit > $PWD',
+    'PWD=ok; PWD+=/../../escaped; echo hit > $PWD',
+    '{ CLAUDE_PROJECT_DIR+=/../escaped; echo hit > $CLAUDE_PROJECT_DIR; }',
+    '{ S+=/../../escaped; echo hit > $S; }',
+    'if true; then S+=/../../escaped; fi; echo hit > $S',
+    '! S+=/../../escaped; echo hit > $S',
+    'for i in 1; do S+=/../../escaped; done; echo hit > $S',
+    'f(){ S+=/../../escaped; }; f; echo hit > $S',
+    'eval S+=/../../escaped; echo hit > $S',
+    'S+=/../../escaped; bash -c "echo hit > $S"',
+    'for S in ok; do S+=/../../tmp; echo a > $S/b; done',
+    'time S+=/../../escaped; echo hit > $S',
+    'declare S+=/../../escaped; echo hit > $S',
+    'typeset S+=/../../escaped; echo hit > $S',
+    'readonly S+=/../../escaped; echo hit > $S',
+    'command export S+=/../../escaped; echo hit > $S',
+    'builtin export S+=/../../escaped; echo hit > $S',
+    'S+=/../../escaped > $S',
+    'true | S+=/../../escaped; echo hit > $S',
+    "S=.claude/settings; S+=.json; echo '{}' > $S",
+    'cd /etc && f+=$(date) && echo x > $f',
+  ])('%s is flagged, the name held by the environment or not', (command) => {
+    expect(bash({ command }).length).toBeGreaterThan(0);
+    expect(
+      bash({
+        command,
+        env: { ...ENV, S: 'sub', PWD: PROJECT, CLAUDE_PROJECT_DIR: PROJECT },
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'HOME=$HOME; cp a $HOME/x',
+    'HOME=/x true; touch $HOME/y',
+    'HOME=$HOME; echo a > $HOME/x',
+  ])('%s is still flagged: the environment reading stays', (command) => {
+    expect(bash({ command, env: { ...ENV, HOME: '/etc' } }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'HOME+=/../../escaped; mkdir -p $HOME/zz',
+    'HOME+=/x; touch $HOME',
+    'HOME+=/q && tee $HOME < a',
+    'export HOME+=/q; touch $HOME',
+    'HOME+=/x; cp a $HOME/y',
+    'S+=/q; cp a $S',
+    'S=ok; S+=/../..; cp a $S/x',
+    '{ S+=$(echo /../..); cp a $S/x; }',
+    'HOME=$HOME/../../escaped; mkdir -p $HOME/zz',
+    'HOME=/q; cp a $HOME/y',
+    'HOME=$HOME; rm $HOME/y',
+    "echo '{}' > .claude/settings.json; for [a in b; do :; done",
+    'echo hit > $UNSETVAR/../x\nfor [a in b; do :; done',
+    'PWD+=/$(echo ..)/..; cd $PWD && echo hit > x',
+    'PWD+=$(echo /../..); echo hit > ~+/x',
+    '{ CLAUDE_PROJECT_DIR+=$(echo /..); }; cd $CLAUDE_PROJECT_DIR && echo hit > x',
+    '{ S+=$(echo /../..); }; cd $S && echo hit > x',
+    'PWD+=/../..; cd $PWD && echo hit > x',
+    'PWD+=/../..; echo hit > ~+/x',
+    '{ CLAUDE_PROJECT_DIR+=/..; }; cd $CLAUDE_PROJECT_DIR && echo hit > x',
+    '{ S+=/..; }; pushd $S && echo hit > x',
+    'read S; echo a > $S',
+    'printf -v S x; cp a $S',
+    'for S in *; do :; done; cp a $S',
+  ])('%s is flagged: a name the line sets is not followed', (command) => {
+    for (const env of [ENV, { ...ENV, S: 'sub', PWD: PROJECT, CLAUDE_PROJECT_DIR: PROJECT }]) {
+      expect(bash({ command, env }).length).toBeGreaterThan(0);
+    }
+  });
+
+  test.each(['for [a in b; do echo a > out/x; done', 'for *( in b; do :; done'])(
+    '%s is read without a crash',
+    (command) => {
+      expect(() => bash({ command })).not.toThrow();
+    },
+  );
+
+  test.each([
+    'PWD=/etc; echo hit > $PWD/x',
+    'PWD=/etc; cp a $PWD/x',
+    'export PWD=/etc; touch $PWD/x',
+    'PWD=/etc; cd $PWD && echo hit > zz',
+    'PWD=/etc; echo hit > ~+/x',
+    'echo hit > $constructor/tmp/x',
+    'echo hit > $toString/tmp/x',
+    'echo hit > $__proto__/tmp/x',
+    'true; for f in a b; do :; done; echo x > $f',
+    'if true; then for d in *; do rm $d; done; fi',
+  ])('%s is flagged', (command) => {
+    expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'S=ok; echo a > $S/b',
+    'echo waiting for d; rm $d',
+    'for S in ok; do echo a > $S/b; done',
+    'for f in *.ts; do cp $f out/; done',
+    'cd build && make',
+    'D=build; mkdir -p $D && cd $D && make',
+    'i=0; i+=1; echo $i',
+    'PATH=$PWD/node_modules/.bin:$PATH; tsc',
+  ])('%s stays allowed', (command) => {
+    expect(bash({ command, env: { ...ENV, D: '/etc', f: '/etc' } })).toEqual([]);
+  });
+
+  test('a line of many sets and uses is judged quickly', () => {
+    const command = Array.from({ length: 3000 }, (_, n) => `{ A${n}+=x; }; echo a > $A${n}`).join(
+      '; ',
+    );
+    const started = performance.now();
+
+    expect(bash({ command }).length).toBeGreaterThan(0);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
+  test.each(['S=ok; echo a > $S/b', 'for S in ok; do echo a > $S/b; done'])(
+    '%s stays followed',
+    (command) => {
+      expect(bash({ command, env: { ...ENV, S: '/etc' } })).toEqual([]);
+    },
+  );
+});
+
 describe('OutsideGuard.inspect passes', () => {
   test.each([
-    'mkdir -p .agents/local/tmp/a',
+    'mkdir -p .agents/tmp/a',
     'echo hi > out.txt',
     'cp a.txt b.txt',
     'git worktree add .agents/local/worktrees/topic -b topic',
     'git clone https://example.test/r.git .agents/local/clones/r',
-    'mktemp -d -p .agents/local/tmp',
-    'mktemp .agents/local/tmp/work.XXXX',
-    'TMPDIR=.agents/local/tmp bun test',
+    'mktemp -d -p .agents/tmp',
+    'mktemp .agents/tmp/work.XXXX',
+    'TMPDIR=.agents/tmp bun test',
     'echo hi > /dev/null',
     'make build 2>&1 | tee build.log',
     'ls /tmp',
@@ -237,7 +387,7 @@ describe('$PWD is the folder the command runs in', () => {
     { command: 'export TMPDIR=$PWD/x', name: '$PWD and a folder' },
     { command: 'export TMPDIR=${PWD}/x', name: '${PWD} and a folder' },
     { command: 'export TMPDIR=$PWD/../x', name: 'one step up that stays in the project' },
-    { command: 'export TMPDIR=$PWD/../../.agents/local/tmp', name: 'two steps up, still inside' },
+    { command: 'export TMPDIR=$PWD/../../.agents/tmp', name: 'two steps up, still inside' },
   ])('$name passes from a subfolder', ({ command }) => {
     expect(bash({ command, cwd: DEEP })).toEqual([]);
   });
@@ -330,6 +480,12 @@ describe('the tool-owned allowlist', () => {
     expect(file({ tool: 'Write', path: settings }).length).toBe(1);
   });
 
+  test('the plan file of plan mode is allowed under the plans folder, and only there', () => {
+    expect(file({ tool: 'Write', path: join(HOME, '.claude/plans/a-plan.md') })).toEqual([]);
+    expect(file({ tool: 'Write', path: join(HOME, '.claude/plansx/a.md') }).length).toBe(1);
+    expect(file({ tool: 'Write', path: join(HOME, '.claude/settings.json') }).length).toBe(1);
+  });
+
   test('guard.toolOwnedPaths extends the defaults', () => {
     const store = join(HOME, 'custom-store');
 
@@ -413,7 +569,7 @@ describe('the agent tool scratchpad', () => {
   });
 
   test('a path inside the project is not flagged', () => {
-    expect(hitsOf({ command: 'mkdir -p .agents/local/tmp/x' })).toEqual([]);
+    expect(hitsOf({ command: 'mkdir -p .agents/tmp/x' })).toEqual([]);
   });
 });
 
@@ -808,7 +964,6 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     'echo x > /etc/*.conf',
     'echo x > $HOME/.ssh/$X',
     'cd $w && echo x > /etc/$X',
-    'bash -c "echo > /etc/$X"',
     'cp a /etc/$X',
     'cp a ~/.config/$N/x',
     'touch /etc/$X',
@@ -824,6 +979,13 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
       expect(hits.some((hit) => hit.isUnread)).toBe(false);
     },
   );
+
+  test('bash -c "echo > /etc/$X" lands outside the project and its script is not read, so it asks on both counts', () => {
+    const hits = hitsOf({ command: 'bash -c "echo > /etc/$X"' });
+
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.some((hit) => hit.isUnread)).toBe(true);
+  });
 
   test('an expansion after the scratchpad folder is the scratchpad', () => {
     const hits = hitsOf({ command: `echo x > ${SCRATCHPAD}/$X` });
@@ -842,7 +1004,7 @@ describe('OutsideGuard.inspect says which hits it could not read', () => {
     'cd /etc && cd $w && echo x > out-$t.log',
     'cd /etc && f=$(date) && echo x > $f',
     'cd /etc && for p in a b; do f=/home/u/$(date).txt; echo x > $f; done',
-    'echo x > .agents/local/tmp/$t.log',
+    'echo x > .agents/tmp/$t.log',
     'echo x > out-$t.log',
     'cd src && echo x > $f',
   ])('%s has no folder it can read outside the project: unread', (command) => {
@@ -956,16 +1118,16 @@ describe('a write target with a brace list is checked branch by branch', () => {
 
 describe('OutsideGuard.inspect reads the literal assignments of the line before it gives up', () => {
   test.each([
-    'S=.agents/local/tmp/x; echo hi > $S/a',
-    'S=.agents/local/tmp/x\necho hi > "$S/a"',
-    'export X=.agents/local/tmp/y; echo hi > $X/a',
-    'export X=.agents/local/tmp/y Y=z; echo hi > $X/$Y',
-    'X=.agents/local/tmp/y; export X; echo hi > "$X/a"',
-    'S=.agents/local/tmp; T=$S/x; echo hi > $T/a.log',
+    'S=.agents/tmp/x; echo hi > $S/a',
+    'S=.agents/tmp/x\necho hi > "$S/a"',
+    'export X=.agents/tmp/y; echo hi > $X/a',
+    'export X=.agents/tmp/y Y=z; echo hi > $X/$Y',
+    'X=.agents/tmp/y; export X; echo hi > "$X/a"',
+    'S=.agents/tmp; T=$S/x; echo hi > $T/a.log',
     'S=a; T=${S}/b; echo hi > $T',
     'for i in 1 2; do echo hi > f$i.log; done',
     'for i in 1 2; do echo hi > $i.log; done',
-    'for i in a b; do\n  echo hi > .agents/local/tmp/x/$i.log\ndone',
+    'for i in a b; do\n  echo hi > .agents/tmp/x/$i.log\ndone',
     'for i in 1 2; do for j in a b; do echo hi > $i$j.log; done; done',
     'for i in 1 2; do echo hi >> out/$i.log 2>&1; done',
     'for i in 1 2; do cp a out/$i.txt; done',
@@ -1285,7 +1447,7 @@ describe('OutsideGuard.inspect and the links a line makes', () => {
     'cp -s a b',
     'cp -r a b; echo x > c',
     'mv a b',
-    'ln -sf .agents/local/tmp/x fresh-name; echo y > .agents/local/tmp/z',
+    'ln -sf .agents/tmp/x fresh-name; echo y > .agents/tmp/z',
   ])(
     '%s passes: a symbolic link is read once it exists, and nothing goes through the new name',
     (command) => {
@@ -1310,6 +1472,7 @@ describe('OutsideGuard.inspect follows the links already on disk to the links of
 
     return root;
   };
+
   const hitsIn = (opts: { root: string; command: string }) =>
     OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: opts.root },
@@ -1388,6 +1551,7 @@ describe('OutsideGuard.inspect keeps the names of the links of the line as the s
 
     return root;
   };
+
   const hitsIn = (opts: { root: string; command: string }) =>
     OutsideGuard.inspect({
       input: { tool: 'Bash', filePath: undefined, command: opts.command, cwd: opts.root },

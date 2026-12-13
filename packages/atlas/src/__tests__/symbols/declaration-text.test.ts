@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { TypeScriptCompiler } from '@/common/compiler';
 import { PackageEntries } from '@/common/package-entries';
 import type { ISymbolRecord } from '@/symbols';
 import { AtlasSymbols } from '@/symbols/generator';
@@ -38,6 +39,12 @@ const DECLARATIONS = [
   'export type TId = (typeof Ids)[keyof typeof Ids];',
   'export declare function pick(id: TId): void;',
   'export * as ns from "./other.js";',
+  '/**',
+  ' * All the doors.',
+  ' *',
+  ' * @remarks one import for every door',
+  ' */',
+  'export * as allDoors from "./other.js";',
   'export {};',
   '',
 ].join('\n');
@@ -72,6 +79,7 @@ const recordsOfFixture = (): Map<string, ISymbolRecord> => {
 
 describe('the declaration a symbol record keeps', () => {
   const records = recordsOfFixture();
+
   const get = (name: string): ISymbolRecord => {
     const record = records.get(name);
 
@@ -109,14 +117,46 @@ describe('the declaration a symbol record keeps', () => {
     expect(get('Door').uses).not.toContain('Door');
   });
 
-  test('a module re-exported as a namespace has no declaration of its own, not the whole file', () => {
-    expect(get('ns').declaration).toBeUndefined();
+  test('a module re-exported as a namespace lists its members, not the file', () => {
+    expect(get('ns').declaration).toBe(
+      'export declare namespace ns {\n    /** Documented elsewhere. */\n    function inner(): void;\n}',
+    );
     expect(get('ns').doc).toBeUndefined();
+  });
+
+  test('a namespace export keeps the TSDoc written on the export statement', () => {
+    expect(get('allDoors').doc).toBe('All the doors.\n\n@remarks one import for every door');
+    expect(get('allDoors').declaration).toContain('export declare namespace allDoors {');
   });
 
   test('a variable declared with another keeps its own declaration', () => {
     expect(get('a').declaration).toBe('export declare const a: number;');
     expect(get('b').declaration).toBe('export declare const b: string;');
+  });
+});
+
+describe('a declaration listed twice in one run', () => {
+  test('is read once per checker, and a new checker reads it again', () => {
+    const compiler = TypeScriptCompiler.get();
+    const root = mkdtempSync(join(tmpdir(), 'atlas-declaration-cache-'));
+    const path = join(root, 'index.d.ts');
+
+    roots.push(root);
+    writeFileSync(path, 'export declare function plain(): void;\n');
+
+    const program = compiler.createProgram([path], {});
+    const declaration = program.getSourceFile(path)?.statements[0];
+
+    if (declaration === undefined || !compiler.isFunctionDeclaration(declaration)) {
+      throw new Error('no declaration');
+    }
+
+    const checker = program.getTypeChecker();
+    const first = DeclarationText.partsOf({ declaration, checker });
+    const other = compiler.createProgram([path], {}).getTypeChecker();
+
+    expect(DeclarationText.partsOf({ declaration, checker })).toBe(first);
+    expect(DeclarationText.partsOf({ declaration, checker: other })).not.toBe(first);
   });
 });
 
@@ -231,6 +271,7 @@ describe('a record of a source file never holds a value', () => {
     'declare function mixin(name: string): new () => object;\ninterface Marker<T> { value: T }',
     "export enum Level { Low = 'LEAK_ENUM' }",
     "export * as everything from './other.ts';",
+    "export class Statics {\n  static readonly TOKEN = 'LEAK_STATIC_FIELD';\n  static helper(a = 'LEAK_STATIC_DEFAULT'): string {\n    return 'LEAK_STATIC_BODY' + a;\n  }\n}",
   ].join('\n');
   const OTHER = "export const hidden = 'LEAK_OTHER_FILE';\n";
 
@@ -268,6 +309,7 @@ describe('a record of a source file never holds a value', () => {
       [
         'Level',
         'Named',
+        'Statics',
         'arrow',
         'body',
         'config',
@@ -309,5 +351,47 @@ describe('the exports of a source package that are and are not read', () => {
       { subpath: '.', types: './src/a.ts' },
       { subpath: './b', types: './src/b.ts' },
     ]);
+  });
+});
+
+describe('an export another package declares', () => {
+  test('points at the same declaration as the declaring package', () => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-re-export-'));
+
+    roots.push(root);
+
+    const files: Record<string, string> = {
+      'packages/kernel/package.json': JSON.stringify({
+        name: '@x/kernel',
+        version: '1.0.0',
+        exports: { '.': { types: './dist/index.d.ts' } },
+      }),
+      'packages/kernel/dist/index.d.ts':
+        '/** Waits. */\nexport declare function sleep(): Promise<void>;\n',
+      'packages/umbrella/package.json': JSON.stringify({
+        name: '@x/umbrella',
+        version: '1.0.0',
+        exports: { '.': { types: './dist/index.d.ts' } },
+      }),
+      'packages/umbrella/dist/index.d.ts': 'export * from "../../kernel/dist/index.js";\n',
+    };
+
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+
+    const records = AtlasSymbols.recordsOf({
+      repoRoot: root,
+      packages: ['kernel', 'umbrella'].map((dir) =>
+        PackageEntries.readDirectory({ directory: join(root, 'packages', dir) }),
+      ),
+    });
+    const kernel = records.find((record) => record.package === '@x/kernel');
+    const umbrella = records.find((record) => record.package === '@x/umbrella');
+
+    expect(umbrella?.doc).toBe('Waits.');
+    expect(`${umbrella?.file}:${umbrella?.line}`).toBe(`${kernel?.file}:${kernel?.line}`);
+    expect(umbrella?.shape).toBe(kernel?.shape);
   });
 });

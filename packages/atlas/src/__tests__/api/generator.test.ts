@@ -18,13 +18,172 @@ const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord 
   package: '@x/kit',
   subpath: '.',
   specifier: '@x/kit',
-  kind: 'function',
+  category: 'function',
   file: 'packages/kit/src/index.ts',
   line: 3,
   signature: `${opts.name}(): void`,
   doc: '',
   declaration: `export declare function ${opts.name}(): void;`,
   ...opts,
+});
+
+describe('ApiReference.filesOf with a long entry', () => {
+  const long = (name: string) =>
+    record({
+      name,
+      doc: 'Long.',
+      declaration: `export declare const ${name}: '${'x'.repeat(6000)}';`,
+    });
+  const names = [
+    ...Array.from({ length: 20 }, (_, at) => `value${String(at).padStart(2, '0')}`),
+    'with_mark',
+  ];
+  const files = ApiReference.filesOf({ records: names.map(long) });
+  const parts = [...files.keys()].filter((file) => file.startsWith('x-kit--part-')).sort();
+  const main = files.get('x-kit.md') ?? '';
+
+  test('the entry keeps its page and gets numbered parts, none over the limit', () => {
+    expect(parts).toEqual(['x-kit--part-1.md', 'x-kit--part-2.md', 'x-kit--part-3.md']);
+
+    for (const file of ['x-kit.md', ...parts]) {
+      expect((files.get(file) ?? '').length).toBeLessThanOrEqual(ApiReference.MAX_PAGE_CHARS);
+    }
+  });
+
+  test('every export is declared once, in a part, and keeps a heading on the entry page that links there', () => {
+    for (const name of names) {
+      const holders = parts.filter((file) => (files.get(file) ?? '').includes(`const ${name}:`));
+
+      expect(holders).toHaveLength(1);
+      expect(main).toContain(`## \`${name}\``);
+    }
+
+    expect(main).not.toContain('xxxxxxxxxx');
+    expect(main).toContain('[Declaration](/references/api/x-kit--part-1#value00)');
+    expect(main).toContain('[Declaration](/references/api/x-kit--part-3#with-mark)');
+  });
+
+  test('a part names its entry, its number and the way back', () => {
+    const part = files.get('x-kit--part-2.md') ?? '';
+
+    expect(part).toContain('title: "@x/kit (2 of 3)"');
+    expect(part).toContain('[`@x/kit`](/references/api/x-kit)');
+    expect(ApiReference.isGenerated({ text: part })).toBe(true);
+  });
+
+  test('names that differ only in case, on one part, link to the anchor the site numbers', () => {
+    const split = ApiReference.filesOf({
+      records: [
+        ...['applicationEnvironment', 'ApplicationEnvironment', 'APPLICATIONENVIRONMENT'].map(long),
+        ...Array.from({ length: 8 }, (_, at) => long(`value0${at}`)),
+      ],
+    });
+    const page = split.get('x-kit.md') ?? '';
+    // The order of the sections of the part is the order the site numbers its anchors in.
+    const order = [...(split.get('x-kit--part-1.md') ?? '').matchAll(/^## `(\w+)`/gm)]
+      .map((found) => found[1] ?? '')
+      .filter((name) => name.toLowerCase() === 'applicationenvironment');
+
+    expect(order).toHaveLength(3);
+    order.forEach((name, at) => {
+      const suffix = at === 0 ? '' : `-${at}`;
+
+      expect(page).toContain(
+        `## \`${name}\`\n\n*function* - [Declaration](/references/api/x-kit--part-1#applicationenvironment${suffix})`,
+      );
+    });
+  });
+
+  test('every name gets the anchor the site makes of it, numbered past one already taken', () => {
+    const huge = record({
+      name: 'zz',
+      declaration: `export declare const zz: '${'z'.repeat(ApiReference.MAX_PAGE_CHARS)}';`,
+    });
+    const odd = [
+      '_foo',
+      'foo',
+      'foo_1',
+      'MAX_PAGE_SIZE',
+      '$state',
+      '__esModule__',
+      'a$$b_',
+      '_9lives',
+    ];
+    const split = ApiReference.filesOf({ records: [...odd.map((name) => record({ name })), huge] });
+    const page = split.get('x-kit.md') ?? '';
+    const anchorOf = (name: string): string | undefined =>
+      page
+        .split(`## \`${name}\`\n\n*function* - [Declaration](/references/api/x-kit--part-1`)[1]
+        ?.split(')')[0];
+
+    // Lower case, a run of marks is one dash, none at an end, `_` before a digit, and `-1` past an anchor taken.
+    expect(odd.map((name) => [name, anchorOf(name)])).toEqual([
+      ['_foo', '#foo'],
+      ['foo', '#foo-1'],
+      ['foo_1', '#foo-1-1'],
+      ['MAX_PAGE_SIZE', '#max-page-size'],
+      ['$state', '#state'],
+      ['__esModule__', '#esmodule'],
+      ['a$$b_', '#a-b'],
+      ['_9lives', '#_9lives'],
+    ]);
+  });
+
+  test('the entry page of a very large entry grows past the limit, with a heading for each export and no code', () => {
+    const many = Array.from({ length: 600 }, (_, at) => `someLongerExportName${at}`);
+    const split = ApiReference.filesOf({ records: many.map(long) });
+    const page = split.get('x-kit.md') ?? '';
+
+    expect(page.length).toBeGreaterThan(ApiReference.MAX_PAGE_CHARS);
+    expect([...page.matchAll(/^## `/gm)]).toHaveLength(600);
+    expect(page).not.toContain('```');
+
+    for (const [file, text] of split) {
+      if (file.includes('--part-')) {
+        expect(text.length).toBeLessThanOrEqual(ApiReference.MAX_PAGE_CHARS);
+      }
+    }
+  });
+
+  test('a name outside ASCII is listed and linked to its part', () => {
+    const split = ApiReference.filesOf({
+      records: [...Array.from({ length: 12 }, (_, at) => long(`value${at}`)), long('đếm')],
+    });
+    const page = split.get('x-kit.md') ?? '';
+    const link =
+      /## `đếm`\n\n\*function\* - \[Declaration\]\(\/references\/api\/(x-kit--part-\d)#đem\)/.exec(
+        page,
+      )?.[1];
+
+    expect(split.get(`${link}.md`)).toContain('const đếm:');
+  });
+
+  test('a subpath named like a part gets files of its own', () => {
+    const split = ApiReference.filesOf({
+      records: [
+        ...names.map(long),
+        record({ name: 'other', specifier: '@x/kit/part-1', subpath: './part-1' }),
+      ],
+    });
+
+    expect(split.get('x-kit-part-1.md')).toContain('# `@x/kit/part-1`');
+    expect(split.get('x-kit--part-1.md')).toContain('# `@x/kit (1 of 3)`');
+  });
+
+  test('one export over the limit has a part of its own', () => {
+    const huge = record({
+      name: 'huge',
+      declaration: `export declare const huge: '${'y'.repeat(ApiReference.MAX_PAGE_CHARS)}';`,
+    });
+    const split = ApiReference.filesOf({ records: [huge, long('small')] });
+
+    expect([...split.keys()].sort()).toEqual([
+      'index.md',
+      'x-kit--part-1.md',
+      'x-kit--part-2.md',
+      'x-kit.md',
+    ]);
+  });
 });
 
 describe('ApiReference.filesOf', () => {
@@ -43,7 +202,7 @@ describe('ApiReference.filesOf', () => {
     expect([...files.keys()].sort()).toEqual(['index.md', 'x-kit-testing.md', 'x-kit.md']);
   });
 
-  test('a page lists the exports by name, with kind, TSDoc and the declaration without its leading comment', () => {
+  test('a page lists the exports by name, with category, TSDoc and the declaration without its leading comment', () => {
     const page = files.get('x-kit.md') ?? '';
 
     expect(page.indexOf('## `alpha`')).toBeLessThan(page.indexOf('## `zeta`'));
@@ -189,7 +348,7 @@ describe('ApiReference.undocumentedOf', () => {
         record({ name: 'known', doc: 'Known.' }),
         record({ name: 'hidden', doc: '@internal' }),
         record({ name: 'third', external: true, declaration: undefined }),
-        record({ name: 'ns', kind: 'namespace', declaration: undefined }),
+        record({ name: 'ns', category: 'namespace', declaration: undefined }),
         record({ name: 'other', specifier: '@x/kit/testing', subpath: './testing' }),
       ],
     });
@@ -302,6 +461,7 @@ describe('ApiReference.staleOf', () => {
 
     return join(root, 'api');
   };
+
   const expected = new Map([
     ['a.md', 'one'],
     ['index.md', 'two'],
@@ -353,6 +513,23 @@ describe('ApiReference.staleOf', () => {
     writeFileSync(join(dir, 'gone.md'), old);
 
     expect(ApiReference.staleOf({ expected: new Map(), directory: dir })).toEqual(['gone.md']);
+  });
+
+  test('the parts an entry no longer needs are named, which is what gen removes', () => {
+    const dir = directory();
+    const declaration = `export declare const big: '${'z'.repeat(ApiReference.MAX_PAGE_CHARS)}';`;
+    const long = ApiReference.filesOf({ records: [record({ name: 'big', declaration })] });
+
+    for (const [name, text] of long) {
+      writeFileSync(join(dir, name), text);
+    }
+
+    const short = ApiReference.filesOf({ records: [record({ name: 'big' })] });
+
+    expect(ApiReference.staleOf({ expected: short, directory: dir })).toEqual([
+      'x-kit--part-1.md',
+      'x-kit.md',
+    ]);
   });
 
   test('a directory that does not exist yet is all missing', () => {

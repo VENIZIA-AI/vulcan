@@ -1,3 +1,4 @@
+import { OkfFrontmatter } from '../spec/frontmatter.ts';
 import { ManagedRegion } from './regions.ts';
 
 /**
@@ -9,7 +10,6 @@ export const CONTENTS_MIN_LINES = 100;
 
 /** The managed region okf writes the contents list into; no `okf.regions` entry may take it. */
 export const CONTENTS_ID = 'contents';
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 /** A fence line: up to three spaces, a run of three or more backticks or tildes, then the rest. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*$/;
@@ -113,7 +113,7 @@ const anchorOf = (opts: { text: string; taken: Map<string, number> }): string =>
 
 /** The `##` headings outside code fences and frontmatter, in order: the text each shows, its anchor. */
 const headingsOf = (opts: { text: string }): { text: string; anchor: string }[] => {
-  const body = opts.text.slice(FRONTMATTER.exec(opts.text)?.[0].length ?? 0);
+  const { body } = OkfFrontmatter.split(opts);
   const taken = new Map<string, number>();
   const headings: { text: string; anchor: string }[] = [];
 
@@ -166,7 +166,7 @@ const withoutContents = (opts: { text: string }): string => {
 
 /** Where the list goes: after the frontmatter and the title, so it is among the first lines read. */
 const insertionPointOf = (opts: { text: string }): number => {
-  let at = FRONTMATTER.exec(opts.text)?.[0].length ?? 0;
+  let at = opts.text.length - OkfFrontmatter.split(opts).body.length;
   const rest = opts.text.slice(at);
   const title = /^\n*# [^\n]*\n/.exec(rest);
 
@@ -177,7 +177,7 @@ const insertionPointOf = (opts: { text: string }): number => {
   return at + (/^\n*/.exec(opts.text.slice(at))?.[0].length ?? 0);
 };
 
-/** The contents list a long agent-read file carries; `vulcan sync` writes it into the `AGENTS.md` it rewrites. */
+/** The contents list a long agent-read file carries; `vulcan project sync` writes it into the `AGENTS.md` it rewrites. */
 export class ContentsList {
   /**
    * The file as `okf gen` writes it: a contents list of its `##` headings near the top when it runs
@@ -201,9 +201,12 @@ export class ContentsList {
 
     const { start, end } = ManagedRegion.markers({ id: CONTENTS_ID });
     const list = headings.map((heading) => `- [${heading.text}](#${heading.anchor})`).join('\n');
-    const block = `${start}\n**Contents**\n\n${list}\n${end}\n\n`;
+    const block = `${start}\n\n**Contents**\n\n${list}\n\n${end}\n\n`;
     const at = insertionPointOf({ text: bare });
+    const written = bare.slice(0, at) + block + bare.slice(at);
+    // Blank lines are a formatter's choice: a file that differs by them alone is not stale.
+    const squeezed = (text: string): string => text.replace(/\n{2,}/g, '\n');
 
-    return bare.slice(0, at) + block + bare.slice(at);
+    return squeezed(written) === squeezed(opts.text) ? opts.text : written;
   }
 }

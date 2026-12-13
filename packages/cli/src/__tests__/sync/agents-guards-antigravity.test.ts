@@ -2,19 +2,19 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GUARD_HOOK_NAME } from '../../agents/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 const HOOKS = '.agents/hooks.json';
 
 const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['sync', '--agents', opts.agents], cwd: opts.root });
+  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
 
 const hooksOf = (opts: { root: string }): Record<string, unknown> =>
   JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
@@ -42,6 +42,17 @@ describe('the guard hook of Antigravity', () => {
 
     expect(Object.keys(hooksOf({ root }))).toEqual(['my-linter', GUARD_HOOK_NAME]);
     expect(sync({ root, agents: 'antigravity' }).stderr).toContain(`unchanged ${HOOKS}`);
+  });
+
+  test('an entry that makes agy ignore the file does not stop sync writing ours, and the line names it', () => {
+    const bad = { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [] }] } };
+    const root = createProject({ files: { ...PROJECT, [HOOKS]: JSON.stringify(bad) } });
+    const result = sync({ root, agents: 'antigravity' });
+
+    expect(result.code).toBe(0);
+    expect(Object.keys(hooksOf({ root }))).toEqual(['my-start', GUARD_HOOK_NAME]);
+    expect(result.stderr).toContain('agy ignores this whole file until it is mended');
+    expect(result.stderr).toContain('SessionStart[0]');
   });
 
   test('a hooks file that is not JSON is left alone and the line says so', () => {

@@ -1,4 +1,5 @@
 import { EnvVariables } from './env-variables.ts';
+import { ConstClass } from './types.ts';
 
 /** The names of the `vulcan` subcommands, shared by the router, the command registry and the help output. */
 export class VulcanCommands {
@@ -16,14 +17,16 @@ export class VulcanCommands {
   static readonly BOARD = 'board';
   static readonly EVENT = 'event';
   static readonly CHANGELOG = 'changelog';
+  static readonly CONFIG = 'config';
   static readonly RUNNERS = 'runners';
+  static readonly LAYOUT = 'layout';
   static readonly MIGRATE = 'migrate';
   static readonly X = 'x';
   static readonly HELP = 'help';
   static readonly VERSION = 'version';
 }
 
-/** The release channels `vulcan upgrade` picks between; the channel is a flag, never stored in the config. */
+/** The release channels `vulcan project upgrade` picks between; the channel is a flag, never stored in the config. */
 export class UpgradeFlags {
   static readonly STABLE = '--stable';
   static readonly NIGHTLY = '--nightly';
@@ -31,6 +34,7 @@ export class UpgradeFlags {
   static readonly DIST_TAGS_ENV = EnvVariables.VULCAN_DIST_TAGS;
 }
 
+/** The exit codes of every command: 0 done, 1 failed, 2 could not run as asked. */
 export class ExitCodes {
   static readonly OK = 0;
   static readonly FAILURE = 1;
@@ -38,14 +42,10 @@ export class ExitCodes {
   static readonly USAGE = 2;
 }
 
-/** The tools `vulcan x` runs; each is a dependency of @venizia/vulcan at the exact same version. */
-export class VulcanTools {
+/** The tools `vulcan atlas` or `vulcan okf` runs; each is a dependency of @venizia/vulcan at the exact same version. */
+export class VulcanTools extends ConstClass {
   static readonly OKF = 'okf';
   static readonly ATLAS = 'atlas';
-  static readonly SCHEME_SET = new Set<string>([this.OKF, this.ATLAS]);
-  static isValid(value: string): boolean {
-    return this.SCHEME_SET.has(value);
-  }
 }
 
 /** What a VULCAN project carries; shared by `init`, which writes it, and `doctor`, which checks it. */
@@ -53,7 +53,7 @@ export class ProjectLayout {
   /** How everything unattended runs vulcan: the linked bin of this project, never a package fetched by the name `vulcan` (V-S-08). */
   static readonly VULCAN_COMMAND = 'bun node_modules/.bin/vulcan';
 
-  /** `vulcan x` hands the resolved project config to the tool in these variables; the tools read nothing else. */
+  /** `vulcan atlas` or `vulcan okf` hands the resolved project config to the tool in these variables; the tools read nothing else. */
   static readonly CONFIG_ENV = EnvVariables.VULCAN_CONFIG;
   static readonly ROOT_ENV = EnvVariables.VULCAN_PROJECT_ROOT;
   /** `-include`: a fresh clone runs `make install` before node_modules exists. */
@@ -61,15 +61,27 @@ export class ProjectLayout {
   static readonly STYLE_PACKAGE = '@venizia/dev-configs';
   /** The one list of secret files, for `.gitignore` and for `.dockerignore`: the `.env` files stay out of git and out of every image, the example stays in. */
   static readonly SECRET_PATTERNS = ['**/.env', '**/.env.*', '!**/.env.example'];
+  /**
+   * The root `prepare` script: a fresh clone gets its manifest, hooks and adapters when `bun install` runs. It cannot fail an
+   * install: a missing bin is a note, a failing sync is a note, the exit is 0, and `sync` reads no terminal (`< /dev/null`), so it
+   * never stops at the question about agents.
+   */
+  static readonly PREPARE_SCRIPT =
+    "if [ -f node_modules/.bin/vulcan ]; then bun node_modules/.bin/vulcan project sync --quiet < /dev/null || echo 'vulcan: sync did not finish: if the config is in the flat shape run bun node_modules/.bin/vulcan config codemod config-groups . --write, if it still has board.events.log run bun node_modules/.bin/vulcan config codemod events-use . --write, else run bun node_modules/.bin/vulcan project sync'; else echo 'vulcan: not installed yet: run bun install'; fi; exit 0";
+
+  /** The default scratch folder of a session: short, so a browser's socket path fits, and outside `.agents/local/`. `local.tmp` replaces it. */
+  static readonly TMP_DIRECTORY = '.agents/tmp';
+  static readonly CLAUDE_SETTINGS_FILE = '.claude/settings.json';
   static readonly GITIGNORE_ENTRIES = [
     'CLAUDE.md',
     'CLAUDE.*.md',
     '.claude/',
     '.agents/plans',
-    '.agents/vulcan.local.json',
     '.agents/local/',
+    `${ProjectLayout.TMP_DIRECTORY}/`,
     ...ProjectLayout.SECRET_PATTERNS,
   ];
+
   /** Everything an agent creates while it works lives under here, gitignored: nothing goes outside the project. */
   static readonly LOCAL_DIRECTORY = '.agents/local';
   /** Each directory under it, with when it goes: the one list `sync`, `doctor` and `clean` read. */
@@ -95,7 +107,10 @@ export class ProjectLayout {
       removedWhen: 'the release ships',
       onDemand: true,
     },
+    // Credentials a transport resolves by reference; the guards deny an agent write to them (nothing yet stops a read).
+    { name: 'secrets', lifetime: 'kept', removedWhen: 'the user deletes it', onDemand: true },
   ] as const;
+
   /** What the scaffolded lint configs run; optional peers of dev-configs, so bun never installs them alone. */
   static readonly LINT_TOOLS = ['oxlint', 'oxlint-tsgolint', 'eslint'];
   /** Written into a scaffolded file the project must fill in; doctor fails the file while it holds this. */

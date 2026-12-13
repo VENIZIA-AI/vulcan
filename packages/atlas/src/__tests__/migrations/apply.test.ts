@@ -24,12 +24,13 @@ afterAll(() => {
   }
 });
 
-const item = (opts: { id: string; codemod?: string }): TMigrationItem => ({
+const item = (opts: { id: string; codemod?: string; data?: string }): TMigrationItem => ({
   id: opts.id,
   symbols: ['Thing'],
   upgrade: { steps: [`up ${opts.id}`] },
   downgrade: { steps: [`down ${opts.id}`] },
   codemod: opts.codemod,
+  data: opts.data,
 });
 
 const entry = (opts: {
@@ -42,7 +43,7 @@ const entry = (opts: {
   date: `2026-02-0${opts.order}`,
   title: opts.slug,
   packages: ['@venizia/kernel'],
-  kind: 'Breaking Change',
+  badge: 'Breaking Change',
   order: opts.order,
   migration: opts.items,
 });
@@ -65,7 +66,10 @@ const TABLE: IReleaseTable = {
     entry({
       slug: 'first',
       order: 1,
-      items: [item({ id: 'a-item', codemod: 'cm-a' }), item({ id: 'plain-item' })],
+      items: [
+        item({ id: 'a-item', codemod: 'cm-a', data: 'a-item stored data' }),
+        item({ id: 'plain-item' }),
+      ],
     }),
     entry({
       slug: 'second',
@@ -115,7 +119,9 @@ const installRunner = (opts: {
 };
 
 /** An app in a clean git repository with a stub `devz` that logs every call; `log` is read back by the tests. */
-const appWith = (opts: { git?: boolean; devz?: boolean } = {}): { app: string; log: string } => {
+const appWith = (
+  opts: { git?: boolean; devz?: boolean; script?: (opts: { log: string }) => string } = {},
+): { app: string; log: string } => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-apply-'));
   const app = join(root, 'app');
   const log = join(root, 'devz.log');
@@ -131,7 +137,11 @@ const appWith = (opts: { git?: boolean; devz?: boolean } = {}): { app: string; l
   writeFileSync(log, '');
 
   if (opts.devz !== false) {
-    installRunner({ nodeModules: join(app, 'node_modules'), name: 'devz', script: STUB({ log }) });
+    installRunner({
+      nodeModules: join(app, 'node_modules'),
+      name: 'devz',
+      script: (opts.script ?? STUB)({ log }),
+    });
   }
 
   if (opts.git !== false) {
@@ -172,6 +182,18 @@ const apply = (opts: { app: string; from: string; to: string; force?: boolean })
   return { code, out: out.join(''), err: err.join('') };
 };
 
+/** A runner like dev-configs: it refuses unstaged and untracked files, so `cm-b` refuses what `cm-a` wrote unless it is staged. */
+const SAVING_STUB = (opts: { log: string }): string => `#!/bin/sh
+echo "$@" >> "${opts.log}"
+case "$2" in
+  cm-a) echo "// a" >> src/a.ts; echo "// new" > src/new.ts ;;
+  cm-b)
+    if ! git diff --quiet || [ -n "$(git ls-files -o --exclude-standard)" ]; then echo "files with local changes" >&2; exit 1; fi
+    echo "// b" >> src/a.ts ;;
+esac
+exit 0
+`;
+
 const calls = (opts: { log: string }): string[] =>
   readFileSync(opts.log, 'utf8').split('\n').filter(Boolean);
 
@@ -195,7 +217,16 @@ describe('MigrateApply.run', () => {
     expect(out).toContain('plain-item');
     expect(out).toContain('up plain-item');
     expect(out).toContain('Ran `cm-a`');
-    expect(out).not.toContain('up a-item');
+    expect(out).toContain('### After the codemod, check each place it listed');
+    expect(out.indexOf('up a-item')).toBeGreaterThan(out.indexOf('After the codemod'));
+    expect(out.indexOf('up a-item')).toBeLessThan(out.indexOf('### Still manual'));
+  });
+
+  test('the Data line of a step its codemod ran is printed after the step text', () => {
+    const { app } = appWith();
+    const { out } = apply({ app, from: '1.0.0', to: '1.2.0' });
+
+    expect(out.indexOf('Data: a-item stored data')).toBeGreaterThan(out.indexOf('up a-item'));
   });
 
   test('C17: a downgrade runs the codemods with --reverse; one that is not reversible prints its downgrade steps', () => {
@@ -224,7 +255,9 @@ describe('MigrateApply.run', () => {
     expect(code).toBe(0);
     expect(out).toContain('not reversible');
     expect(out).toContain('down irr-item');
-    expect(out).not.toContain('down a-again');
+    expect(out.indexOf('down a-again')).toBeGreaterThan(out.indexOf('After the codemod'));
+    expect(out.indexOf('down irr-item')).toBeGreaterThan(out.indexOf('### Still manual'));
+    expect(out.indexOf('down a-again')).toBeLessThan(out.indexOf('### Still manual'));
   });
 
   test('a codemod that fails stops the run, exits 1 and names it; later codemods do not run', () => {
@@ -278,6 +311,59 @@ describe('MigrateApply.run', () => {
 
     expect(forced.code).toBe(0);
     expect(calls({ log })).toHaveLength(3);
+  });
+
+  test('each codemod that ran is staged, so the next one reads it as saved; the result is left staged', () => {
+    const { app, log } = appWith({ script: SAVING_STUB });
+    const { code, out } = apply({ app, from: '1.0.0', to: '1.2.0' });
+    const git = (args: string[]): string =>
+      execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
+
+    expect(code).toBe(0);
+    expect(calls({ log })).toHaveLength(3);
+    expect(readFileSync(join(app, 'src', 'a.ts'), 'utf8')).toContain('// b');
+    expect(git(['diff', '--name-only'])).toBe('');
+    expect(git(['diff', '--cached', '--name-only']).split('\n').sort()).toEqual([
+      'src/a.ts',
+      'src/new.ts',
+    ]);
+    expect(out).toContain('is staged');
+    expect(out.indexOf('is staged')).toBeLessThan(out.indexOf('### Still manual'));
+  });
+
+  test('a tree with a staged change of its own is refused before any codemod runs', () => {
+    const { app, log } = appWith({ script: SAVING_STUB });
+
+    writeFileSync(join(app, 'src', 'a.ts'), '// mine\n');
+    execFileSync('git', ['add', '-A'], { cwd: app, stdio: 'ignore' });
+
+    const refused = apply({ app, from: '1.0.0', to: '1.2.0' });
+
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain('commit or stash');
+    expect(calls({ log })).toEqual([]);
+  });
+
+  test("--force on a dirty tree runs the codemods and stages nothing of the user's", () => {
+    const { app } = appWith({ script: SAVING_STUB });
+
+    writeFileSync(join(app, 'src', 'a.ts'), '// mine\n');
+
+    const forced = apply({ app, from: '1.0.0', to: '1.2.0', force: true });
+
+    expect(forced.out).not.toContain('is staged');
+    expect(
+      execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: app, encoding: 'utf8' }),
+    ).toBe('');
+  });
+
+  test('outside git with --force the codemods run as before, and nothing is staged', () => {
+    const { app, log } = appWith({ git: false });
+    const forced = apply({ app, from: '1.0.0', to: '1.2.0', force: true });
+
+    expect(forced.code).toBe(0);
+    expect(calls({ log })).toHaveLength(3);
+    expect(forced.out).not.toContain('is staged');
   });
 
   test('an app outside any git repository is refused without --force', () => {
@@ -346,6 +432,9 @@ describe('MigrateApply.run', () => {
       notServed: {
         answeredFrom: ['app'],
         indexing: [],
+        building: [],
+        stale: [],
+        ready: { count: 1, total: 2 },
         failed: [{ source: 'ignis', reason: 'fetch failed' }],
         message: 'ignis could not be indexed (fetch failed) and is not searched',
       },
@@ -577,14 +666,14 @@ describe("MigrateApply.run: the runner is the source project's own", () => {
 });
 
 describe('MigrateApply.run: a runner is run only from a package of its source', () => {
-  const runFor = (opts: { app: string }) => {
+  const runFor = (opts: { app: string; command?: string[] }) => {
     const out: string[] = [];
     const err: string[] = [];
     const result = MigratePlan.plans({
       releases: new ReleaseStore({
         codemodPackages: PROJECT_PACKAGES,
         table: TABLE,
-        codemodCommand: ['rimraf', 'codemod'],
+        codemodCommand: opts.command ?? ['rimraf', 'codemod'],
       }),
       app: opts.app,
       package: '@venizia/kernel',
@@ -617,6 +706,23 @@ describe('MigrateApply.run: a runner is run only from a package of its source', 
     expect(err).toContain('not inside an installed package of the source');
     expect(calls({ log })).toEqual([]);
     expect(out).toContain('up a-item');
+  });
+
+  test('the bin of VULCAN is refused for a source that does not declare @venizia/vulcan', () => {
+    const { app, log } = appWith({ devz: false });
+
+    installRunner({
+      nodeModules: join(app, 'node_modules'),
+      name: 'vulcan',
+      pkg: '@venizia/vulcan',
+      script: STUB({ log }),
+    });
+
+    const { code, err } = runFor({ app, command: ['vulcan', 'project', 'upgrade'] });
+
+    expect(code).toBe(1);
+    expect(err).toContain('not inside an installed package of the source');
+    expect(calls({ log })).toEqual([]);
   });
 
   test('a link that escapes the package is refused, even when the package is the right one', () => {
@@ -853,6 +959,14 @@ describe('MigrateApply.run: each step runs in its own direction (C7)', () => {
     ]);
     expect(out.join('')).toContain('not reversible');
     expect(out.join('')).toContain('downgrade irr-item');
-    expect(out.join('')).not.toContain('upgrade irr-item');
+    expect(out.join('').indexOf('upgrade irr-item')).toBeGreaterThan(
+      out.join('').indexOf('After the codemod'),
+    );
+    expect(out.join('').indexOf('upgrade irr-item')).toBeLessThan(
+      out.join('').indexOf('### Still manual'),
+    );
+    expect(out.join('').indexOf('downgrade irr-item')).toBeGreaterThan(
+      out.join('').indexOf('### Still manual'),
+    );
   });
 });

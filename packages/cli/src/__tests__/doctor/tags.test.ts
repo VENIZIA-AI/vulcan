@@ -1,21 +1,19 @@
 import { afterAll, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = `export default {
-  packages: [
+const CONFIG = `export default { project: { packages: [
     { dir: 'core-server', name: '@a/server', aliases: ['core'] },
     { dir: 'old', name: '@a/old', retired: true },
-  ],
-  atlas: { tagPattern: '<dir>-v<version>', ignoreTags: ['legacy/*'] },
-};
+  ] }, knowledge: { atlas: { tagPattern: '<dir>-v<version>', ignoreTags: ['legacy/*'] } } };
 `;
 
 const projectWithTags = (opts: { tags: string[]; config?: string }): string => {
   const root = createProject({ files: { '.configs/vulcan.config.mts': opts.config ?? CONFIG } });
+
   const git = (args: string[]): void => {
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
       cwd: root,
@@ -53,18 +51,33 @@ test('a tag naming no declared package is a violation (positive control)', async
   const violations = await tagViolations({ root });
 
   expect(violations.map((violation) => violation.message)).toEqual([
-    "tag ghost-v1.0.0 reads as a release of 'ghost', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (atlas.ignoreTags)",
+    "tag ghost-v1.0.0 reads as a release of 'ghost', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (knowledge.atlas.ignoreTags)",
   ]);
 });
 
 test('a template with <package> is a config violation that names the placeholder and <dir>', async () => {
   const root = projectWithTags({
     tags: [],
-    config: "export default { atlas: { tagPattern: '<package>-v<version>' } };\n",
+    config: "export default { knowledge: { atlas: { tagPattern: '<package>-v<version>' } } };\n",
   });
   const violations = await DoctorRunner.runChecks({ root });
 
   expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.CONFIG]);
   expect(violations[0]?.message).toContain('<package> is not a placeholder of a release template');
   expect(violations[0]?.message).toContain('<dir> replaces <package>');
+});
+
+test('a nested directory in a tag is read whole: an alias that names it passes, an unknown one is named', async () => {
+  // A `dir` key holds no slash; a tag that names a folder is declared through an alias.
+  const config = `export default { project: { packages: [
+    { dir: 'core', name: '@a/core', path: 'apps/core', aliases: ['apps/core'] },
+  ] }, knowledge: { atlas: { tagPattern: '<dir>-v<version>' } } };
+`;
+  const root = projectWithTags({ config, tags: ['apps/core-v1.0.0', 'apps/other-v1.0.0'] });
+
+  const violations = await tagViolations({ root });
+
+  expect(violations.map((violation) => violation.message)).toEqual([
+    expect.stringContaining("tag apps/other-v1.0.0 reads as a release of 'apps/other'"),
+  ]);
 });

@@ -1,16 +1,16 @@
 import { MigrateDirections } from './directions';
 import { MigrateTargets } from './plan';
 import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan';
-import { TouchKinds } from './scan';
-import type { IMigrationTouch, TTouchKind } from './scan';
+import { TouchReaches } from './scan';
+import type { IMigrationTouch, TTouchReach } from './scan';
 import type { TMigrationDirection } from './schema';
 
-const ofKind = (opts: { touches: IMigrationTouch[]; kind: TTouchKind }): IMigrationTouch[] =>
-  opts.touches.filter((touch) => touch.kind === opts.kind);
+const ofReach = (opts: { touches: IMigrationTouch[]; reach: TTouchReach }): IMigrationTouch[] =>
+  opts.touches.filter((touch) => touch.reach === opts.reach);
 
 /** Places the app's own code reaches: a name used, or a module imported. A re-export is not one. */
 const isReached = (opts: { step: IMigrationStep }): boolean =>
-  opts.step.touches.some((touch) => touch.kind !== TouchKinds.REEXPORT);
+  opts.step.touches.some((touch) => touch.reach !== TouchReaches.REEXPORT);
 
 const isReexportOnly = (opts: { step: IMigrationStep }): boolean =>
   opts.step.touches.length > 0 && !isReached(opts);
@@ -82,17 +82,17 @@ const stepOf = (opts: { step: IMigrationStep; verbose: boolean; isMixed: boolean
     '',
   ];
 
-  const named = ofKind({ touches: step.touches, kind: TouchKinds.NAME });
-  const modules = ofKind({ touches: step.touches, kind: TouchKinds.MODULE });
-  const reexports = ofKind({ touches: step.touches, kind: TouchKinds.REEXPORT });
+  const named = ofReach({ touches: step.touches, reach: TouchReaches.NAME });
+  const modules = ofReach({ touches: step.touches, reach: TouchReaches.MODULE });
+  const reexports = ofReach({ touches: step.touches, reach: TouchReaches.REEXPORT });
 
   if (step.touches.length === 0) {
-    lines.push('No static import found.');
+    lines.push('No mention found.');
   }
 
   if (named.length > 0) {
     lines.push(
-      'Found in your code:',
+      'Mentions in your code (places that name a changed symbol; check each):',
       ...named.map((touch) => `- ${touch.file}:${touch.line} (${touch.symbol})`),
     );
   }
@@ -188,7 +188,7 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
   if (plan.entries === 0) {
     // An empty window is the one answer that must not read as a clean one.
     lines.push(
-      `${article} ${plan.direction}: No changelog entry falls between ${plan.from} and ${plan.to} in the release table. That proves nothing about the move: check that the package's source was indexed with its changelog (\`vulcan x atlas releases\`).${source}`,
+      `${article} ${plan.direction}: No changelog entry falls between ${plan.from} and ${plan.to} in the release table. That proves nothing about the move: check that the package's source was indexed with its changelog (\`vulcan atlas releases\`).${source}`,
       '',
     );
   } else {
@@ -198,7 +198,7 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
         : `; ${countOf({ count: plan.unstructured.length, one: 'breaking entry has', many: 'breaking entries have' })} no structured steps, so the scan could not check ${plan.unstructured.length === 1 ? 'it' : 'them'}`;
 
     lines.push(
-      `${article} ${plan.direction}: ${countOf({ count: plan.entries, one: 'changelog entry', many: 'changelog entries' })} in the window; ${countOf({ count: plan.steps.length, one: 'structured step', many: 'structured steps' })}, ${touched.length} found in your code${reexported === 0 ? '' : `, ${reexported} only re-exported`}${unchecked}.${source}`,
+      `${article} ${plan.direction}: ${countOf({ count: plan.entries, one: 'changelog entry', many: 'changelog entries' })} in the window; ${countOf({ count: plan.steps.length, one: 'structured step', many: 'structured steps' })}, ${touched.length} with mentions in your code (places that name a changed symbol; check each)${reexported === 0 ? '' : `, ${reexported} only re-exported`}${unchecked}.${source}`,
       '',
       ...touched.flatMap((step) => stepOf({ step, verbose: opts.verbose, isMixed })),
     );
@@ -206,7 +206,7 @@ const planOf = (opts: { plan: IMigrationPlan; verbose: boolean }): string[] => {
 
   if (rest.length > 0) {
     lines.push(
-      '### No static import found',
+      '### No mention found',
       '',
       ...rest.flatMap((step) => stepOf({ step, verbose: opts.verbose, isMixed })),
     );
@@ -250,7 +250,7 @@ export class MigrateReport {
       `# Migration plan for ${opts.result.app}`,
       '',
       ...warningOf({ result: opts.result }),
-      'Places are found by static imports of the package in `.ts`, `.tsx`, `.js` and similar files; `require()` calls and destructured namespaces are not scanned.',
+      'Mentions are places that name a changed symbol, found by static imports of the package in `.ts`, `.tsx`, `.js` and similar files; `require()` calls and destructured namespaces are not scanned.',
       '',
       ...opts.result.plans.flatMap((plan) => planOf({ plan, verbose })),
     ];

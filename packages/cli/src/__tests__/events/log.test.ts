@@ -1,24 +1,38 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import {
   EventActor,
   EventActorNames,
   EventConstants,
   EventFlow,
-  EventKinds,
+  EventTypes,
   EventLog,
   EventSecrets,
   EventSettings,
+  EventStore,
   EventText,
+  VulzLogger,
 } from '../../events/index.ts';
-import { git } from '../git-repo.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { git } from '../helpers/git-repo.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const NOW = Date.parse('2026-11-03T09:30:00.000Z');
+
+/** A project folder whose manifest has the key the events are written under. */
+const keyed = (): string =>
+  createProject({
+    files: {
+      '.agents/local/vulcan.manifest.json': JSON.stringify({
+        project: { key: 'ACME' },
+        events: { log: true },
+      }),
+    },
+  });
 /** Pieces that, repeated, make a long line of names, separators, runs and prefixes for the redaction to read. */
 const PIECES = [
   'key.',
@@ -64,14 +78,15 @@ const PIECES = [
   'hooks.slack.com/services/T',
 ];
 
-describe('EventKinds', () => {
-  test('the twelve kinds a board reads, and isValid', () => {
-    expect([...EventKinds.SCHEME_SET]).toEqual([
+describe('EventTypes', () => {
+  test('the sixteen types of line, and isValid', () => {
+    expect(EventTypes.values()).toEqual([
       'session-start',
       'session-stop',
       'msg-sent',
       'msg-received',
       'needs-owner',
+      'subagent-start',
       'subagent-stop',
       'commit',
       'pr',
@@ -79,9 +94,12 @@ describe('EventKinds', () => {
       'flow',
       'deploy',
       'tool-tick',
+      'usage',
+      'queue',
+      'flow-alias',
     ]);
-    expect(EventKinds.isValid('commit')).toBe(true);
-    expect(EventKinds.isValid('rollout')).toBe(false);
+    expect(EventTypes.isValid('commit')).toBe(true);
+    expect(EventTypes.isValid('rollout')).toBe(false);
   });
 });
 
@@ -398,13 +416,20 @@ describe('EventText', () => {
 
 describe('EventSecrets: each pattern takes time in proportion to its input', () => {
   const patterns = [...EventSecrets.PATTERNS, EventSecrets.ASSIGNMENT, EventSecrets.SPOKEN];
+
+  /** The fastest of a few runs: a pause of a busy machine in one run is not the pattern's time. */
   const timeOf = (opts: { pattern: RegExp; piece: string; size: number }): number => {
     const text = opts.piece.repeat(Math.ceil(opts.size / opts.piece.length)).slice(0, opts.size);
-    const start = performance.now();
 
-    text.replace(opts.pattern, EventConstants.REDACTED);
+    return Math.min(
+      ...Array.from({ length: 3 }, () => {
+        const start = performance.now();
 
-    return performance.now() - start;
+        text.replace(opts.pattern, EventConstants.REDACTED);
+
+        return performance.now() - start;
+      }),
+    );
   };
 
   test('8 times the input takes about 8 times as long, never about 64 times', () => {
@@ -476,7 +501,7 @@ describe('EventFlow', () => {
 describe('EventLog', () => {
   test('a built event has the documented fields in order, a clean summary and no empty field', () => {
     const event = EventLog.build({
-      kind: 'commit',
+      type: 'commit',
       summary: ' fixed  the\nlock ',
       actor: 'pnt-vulcan-1',
       source: 'cli',
@@ -490,7 +515,7 @@ describe('EventLog', () => {
       'ts',
       'flowId',
       'actor',
-      'kind',
+      'type',
       'summary',
       'ref',
       'source',
@@ -499,7 +524,7 @@ describe('EventLog', () => {
     expect(event.summary).toBe('fixed the lock');
 
     const bare = EventLog.build({
-      kind: 'pr',
+      type: 'pr',
       summary: 's',
       actor: 'a',
       source: 'cli',
@@ -507,12 +532,12 @@ describe('EventLog', () => {
       now: NOW,
     });
 
-    expect(Object.keys(bare)).toEqual(['id', 'ts', 'actor', 'kind', 'summary', 'source']);
+    expect(Object.keys(bare)).toEqual(['id', 'ts', 'actor', 'type', 'summary', 'source']);
   });
 
   test('a flow line keeps context (600 characters) and next (200) as one clean line each, after why and before source', () => {
     const event = EventLog.build({
-      kind: 'flow',
+      type: 'flow',
       summary: 'Title',
       actor: 'a',
       source: 'cli',
@@ -528,7 +553,7 @@ describe('EventLog', () => {
       'ts',
       'flowId',
       'actor',
-      'kind',
+      'type',
       'summary',
       'why',
       'context',
@@ -541,7 +566,7 @@ describe('EventLog', () => {
     expect(EventLog.parse({ line: JSON.stringify(event) })).toEqual(event);
     expect(
       EventLog.build({
-        kind: 'flow',
+        type: 'flow',
         summary: 'T',
         actor: 'a',
         source: 'cli',
@@ -558,7 +583,7 @@ describe('EventLog', () => {
       id: 'i1',
       ts: '2026-11-03T09:30:00.000Z',
       actor: 'a',
-      kind: 'flow',
+      type: 'flow',
       summary: `${token} ${'s '.repeat(1_000_000)}`,
       why: `line one\n${token} ${'w'.repeat(5000)}`,
       context: `${token} ${'c '.repeat(2000)}`,
@@ -584,7 +609,7 @@ describe('EventLog', () => {
         id: 'i1',
         ts: '2026-11-03T09:30:00.000Z',
         actor: 'a',
-        kind: 'flow',
+        type: 'flow',
         summary: piece.repeat(Math.ceil(100_000 / piece.length)),
         context: piece.repeat(Math.ceil(100_000 / piece.length)),
         source: 'cli',
@@ -602,7 +627,7 @@ describe('EventLog', () => {
     const token = 'ghp_abcdefghijklmnop1234567890';
     const long = `from:${token} ${'r'.repeat(5000)}`;
     const built = EventLog.build({
-      kind: 'msg-received',
+      type: 'msg-received',
       summary: 's',
       actor: 'a',
       source: 'cli',
@@ -614,7 +639,7 @@ describe('EventLog', () => {
         id: 'i1',
         ts: '2026-11-03T09:30:00.000Z',
         actor: 'a',
-        kind: 'msg-received',
+        type: 'msg-received',
         summary: 's',
         ref: long,
         source: 'cli',
@@ -634,7 +659,7 @@ describe('EventLog', () => {
       ts: '2026-11-03T09:30:00.000Z',
       flowId: 'F-1\u001b',
       actor: 'a\u001b[2Jb',
-      kind: 'commit',
+      type: 'commit',
       summary: 'x\u009by',
       ref: 'r\u0007',
       source: 'cli\u001b',
@@ -645,38 +670,59 @@ describe('EventLog', () => {
     expect(event).toMatchObject({ actor: 'a [2Jb', summary: 'x y', ref: 'r', source: 'cli ' });
   });
 
-  test('ids sort by time and do not collide', () => {
+  test('ids are UUIDv7, carry the time they were made for, sort by it and do not collide', () => {
     const first = EventLog.newId({ now: NOW });
     const later = EventLog.newId({ now: NOW + 1 });
-    // 32 random bits within one millisecond: 200 ids repeat once in 200 000 runs, 2000 once in 2 000 (birthday bound).
     const ids = new Set(Array.from({ length: 200 }, () => EventLog.newId({ now: NOW })));
 
     expect(first < later).toBe(true);
     expect(ids.size).toBe(200);
-    expect(first).toMatch(/^[0-9a-z]{9}[0-9a-f]{8}$/);
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(Number.parseInt(first.replaceAll('-', '').slice(0, 12), 16)).toBe(NOW);
   });
 
-  test('append writes one line to the file of the local day, creating the folder', () => {
-    const dir = join(createProject({ files: {} }), 'deep', 'events');
+  test('append commits one row with the project of the manifest, creating the database', () => {
+    const root = keyed();
     const event = EventLog.build({
-      kind: 'pr',
+      type: 'pr',
       summary: 'opened',
       actor: 'a',
       source: 'cli',
       now: NOW,
     });
-    const file = EventLog.append({ dir, event });
 
-    expect(file).toBe(join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`));
-    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(event)}\n`);
-    expect(readdirSync(dir)).toEqual([`${EventLog.dayOf({ time: NOW })}.jsonl`]);
+    expect(EventStore.exists({ root })).toBe(false);
+
+    const [written] = VulzLogger.commit({ source: 'cli', root, events: [event] });
+
+    expect(written).toEqual({ ...event, project: 'ACME' });
+    expect(EventStore.exists({ root })).toBe(true);
+
+    using db = new Database(EventStore.fileOf({ root }), { readonly: true });
+
+    const rows = db.query<{ line: string }, []>('SELECT line FROM event').all();
+
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]?.line ?? '')).toEqual({ ...event, project: 'ACME' });
+    expect(EventStore.readAll({ root }).events).toEqual([{ ...event, project: 'ACME' }]);
+    expect(
+      readdirSync(join(root, '.agents/local')).filter((name) => name.endsWith('.jsonl')),
+    ).toEqual([]);
+  });
+
+  test('append throws, writing nothing, when the project has no key', () => {
+    const root = createProject({ files: {} });
+    const event = EventLog.build({ type: 'pr', summary: 'x', actor: 'a', source: 'cli', now: NOW });
+
+    expect(() => VulzLogger.commit({ source: 'cli', root, events: [event] })).toThrow();
+    expect(EventStore.exists({ root })).toBe(false);
   });
 
   test('read returns the events oldest first, filtered by since, and counts what is not an event', () => {
-    const dir = createProject({ files: {} });
-    const at = (offset: number, kind: 'commit' | 'pr') =>
+    const root = keyed();
+    const at = (offset: number, type: 'commit' | 'pr') =>
       EventLog.build({
-        kind,
+        type,
         summary: `at ${offset}`,
         actor: 'a',
         source: 'cli',
@@ -684,53 +730,63 @@ describe('EventLog', () => {
       });
 
     for (const event of [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')]) {
-      EventLog.append({ dir, event });
+      VulzLogger.commit({ source: 'cli', root, events: [event] });
     }
 
-    // A day file two days back, a line that is not JSON, a JSON line of another shape, a line of an unknown kind.
+    // An event two days back, then rows the database accepts (an id, a time, a type, an actor, a project) that are not an event:
+    // one without a summary, one of an unknown type, one with a status that does not exist.
     const old = EventLog.build({
-      kind: 'commit',
+      type: 'commit',
       summary: 'old',
       actor: 'a',
       source: 'cli',
       now: NOW - 2 * 86_400_000,
     });
 
-    EventLog.append({ dir, event: old });
-    writeFileSync(
-      join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`),
-      `${readFileSync(join(dir, `${EventLog.dayOf({ time: NOW })}.jsonl`), 'utf8')}not json\n{"a":1}\n${JSON.stringify({ ...at(0, 'pr'), kind: 'rollout' })}\n\n`,
-    );
+    VulzLogger.commit({ source: 'cli', root, events: [old] });
 
-    const all = EventLog.read({ dir });
+    const db = new Database(EventStore.fileOf({ root }));
+    const bad = [
+      { id: 'bad-shape-1', ts: at(0, 'pr').ts, type: 'commit', actor: 'a', project: 'ACME' },
+      { ...at(0, 'pr'), type: 'rollout', project: 'ACME' },
+      { ...at(0, 'pr'), status: 'bogus', project: 'ACME' },
+    ];
+
+    for (const line of bad) {
+      db.run('INSERT INTO event (line) VALUES (?)', [JSON.stringify(line)]);
+    }
+
+    db.close();
+
+    const all = EventStore.readAll({ root });
 
     expect(all.events.map((event) => event.summary)).toEqual(['old', 'at 0', 'at 1000', 'at 2000']);
     expect(all.skipped).toBe(3);
 
-    const since = EventLog.read({ dir, since: NOW + 500 });
+    const since = EventStore.readAll({ root, since: NOW + 500 });
 
     expect(since.events.map((event) => event.summary)).toEqual(['at 1000', 'at 2000']);
   });
 
-  test('a folder that is not there holds no events', () => {
-    expect(EventLog.read({ dir: join(createProject({ files: {} }), 'none') })).toEqual({
-      events: [],
-      skipped: 0,
-    });
+  test('a project with no database holds no events, and reading makes none', () => {
+    const root = keyed();
+
+    expect(EventStore.readAll({ root })).toEqual({ events: [], skipped: 0 });
+    expect(EventStore.exists({ root })).toBe(false);
   });
 
   test('sessions appending at the same moment do not interleave or lose a line', () => {
-    const dir = createProject({ files: {} });
+    const root = keyed();
     const script = join(import.meta.dir, 'append-many.helper.ts');
     const children = Array.from({ length: 6 }, (_, index) =>
-      Bun.spawn([process.execPath, script, dir, String(index), '150'], {
+      Bun.spawn([process.execPath, script, root, String(index), '150'], {
         stdout: 'pipe',
         stderr: 'pipe',
       }),
     );
 
     return Promise.all(children.map((child) => child.exited)).then(() => {
-      const { events, skipped } = EventLog.read({ dir });
+      const { events, skipped } = EventStore.readAll({ root });
 
       expect(skipped).toBe(0);
       expect(events.length).toBe(6 * 150);
@@ -743,7 +799,7 @@ describe('EventSettings', () => {
   const projectWith = (opts: { events?: unknown; raw?: string }): string =>
     createProject({
       files: {
-        '.agents/vulcan.manifest.json':
+        '.agents/local/vulcan.manifest.json':
           opts.raw ?? JSON.stringify(opts.events === undefined ? {} : { events: opts.events }),
       },
     });
@@ -758,50 +814,34 @@ describe('EventSettings', () => {
     });
   });
 
-  test('log and dir are read; a dir that is not absolute is ignored', () => {
+  test('log is read; a dir in the manifest block is ignored, the folder is gone', () => {
     expect(EventSettings.read({ root: projectWith({ events: { log: true } }) })).toEqual({
       log: true,
     });
     expect(
       EventSettings.read({ root: projectWith({ events: { log: false, dir: '/shared/events' } }) }),
-    ).toEqual({
-      log: false,
-      dir: '/shared/events',
-    });
+    ).toEqual({ log: false });
     expect(
       EventSettings.read({ root: projectWith({ events: { log: true, dir: 'rel/events' } }) }),
-    ).toEqual({
-      log: true,
-    });
-  });
-
-  test('dirOf: the asked folder, else the manifest dir, else the project default', () => {
-    const root = projectWith({ events: { log: true, dir: '/shared/events' } });
-
-    expect(EventSettings.dirOf({ root, dir: '/other' })).toBe('/other');
-    expect(EventSettings.dirOf({ root })).toBe('/shared/events');
-    const plain = projectWith({ events: { log: true } });
-
-    expect(EventSettings.dirOf({ root: plain })).toBe(join(plain, '.agents/local/events'));
-    expect(EventSettings.dirOf({ root: '/p', dir: 'rel' })).toBe('/p/rel');
+    ).toEqual({ log: true });
   });
 
   test('rootOf: the nearest folder above with the manifest or .git, itself included', () => {
     const withManifest = createProject({
-      files: { '.agents/vulcan.manifest.json': '{}', 'a/b/c/x.txt': 'x' },
+      files: { '.agents/local/vulcan.manifest.json': '{}', 'a/b/c/x.txt': 'x' },
     });
     const gitOnly = createProject({
       files: { '.git/HEAD': 'ref: refs/heads/x\n', 'a/b/x.txt': 'x' },
     });
     const nested = createProject({
       files: {
-        '.agents/vulcan.manifest.json': '{}',
+        '.agents/local/vulcan.manifest.json': '{}',
         'inner/.git/HEAD': 'x',
         'inner/deep/x.txt': 'x',
       },
     });
     const both = createProject({
-      files: { '.agents/vulcan.manifest.json': '{}', '.git/HEAD': 'x', 'w/x.txt': 'x' },
+      files: { '.agents/local/vulcan.manifest.json': '{}', '.git/HEAD': 'x', 'w/x.txt': 'x' },
     });
 
     expect(EventSettings.rootOf({ cwd: join(withManifest, 'a/b/c') })).toBe(withManifest);
@@ -810,13 +850,6 @@ describe('EventSettings', () => {
     expect(EventSettings.rootOf({ cwd: join(both, 'w') })).toBe(both);
     // A repository inside a project is a project of its own.
     expect(EventSettings.rootOf({ cwd: join(nested, 'inner/deep') })).toBe(join(nested, 'inner'));
-  });
-
-  test('dirError names why a folder is refused', () => {
-    expect(EventSettings.dirError({ dir: '/abs/ok' })).toBeUndefined();
-    expect(EventSettings.dirError({ dir: '~/events' })).toContain('absolute');
-    expect(EventSettings.dirError({ dir: 'events' })).toContain('absolute');
-    expect(EventSettings.dirError({ dir: '/a\0b' })).toContain('NUL');
   });
 });
 
@@ -980,5 +1013,5 @@ describe('EventActor', () => {
 });
 
 test('git is available to the tests that need it', () => {
-  expect(spawnSyncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
+  expect(SpawnUtility.spawnSyncBounded({ cmd: ['git', '--version'], cwd: '.' }).exitCode).toBe(0);
 });

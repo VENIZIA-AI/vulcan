@@ -1,0 +1,517 @@
+/* What waits on the owner: two columns of one-line asks and merges, one when the strip is narrow. */
+.strip {
+  padding: 14px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  max-height: 176px;
+  container-type: inline-size;
+}
+
+.sgrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+
+.sc {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 0 4px;
+  min-height: 30px;
+  border-radius: 2px;
+}
+
+.sc:hover {
+  background: var(--sunk);
+}
+
+.sc .k {
+  color: var(--accent-text);
+}
+
+.sc.merge .k {
+  color: var(--ok);
+}
+
+.sc.risk .k {
+  color: var(--muted);
+}
+
+.sc.red .k {
+  color: var(--fail);
+}
+
+.sc .t {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  min-width: 0;
+}
+
+.sc .t i {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 10px;
+}
+
+.sc .a {
+  display: flex;
+  gap: 6px;
+}
+
+.bt {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.none {
+  color: var(--muted);
+  margin: 2px 4px;
+}
+
+@container (max-width: 880px) {
+  .sgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The work: tabs in the top edge over one table; columns give way as the pane narrows. */
+.work {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
+  padding-top: 12px;
+  /* Above the splitter (8): the tabs sit on the top edge, which the splitter covers. */
+  z-index: 9;
+}
+
+.tabs {
+  gap: 6px;
+}
+
+.tabs button {
+  padding: 0 3px;
+  color: var(--muted);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tabs button[aria-selected='true']::before {
+  content: '[';
+}
+
+.tabs button[aria-selected='true']::after {
+  content: ']';
+}
+
+.fr:focus-within .tabs button[aria-selected='true'] {
+  color: var(--accent-text);
+}
+
+.tabs button b {
+  font-weight: 400;
+  margin-left: 5px;
+  color: var(--muted);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.list:focus-visible {
+  outline-offset: -1px;
+}
+
+.t-work {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.t-work th {
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-work th:nth-child(6),
+.t-work th:nth-child(7),
+.t-work th:nth-child(8) {
+  text-align: right;
+}
+
+.t-work th:nth-child(1) {
+  width: 26px;
+}
+
+.t-work th:nth-child(2) {
+  width: calc(16.5ch + 16px);
+}
+
+.t-work th:nth-child(4) {
+  width: 108px;
+}
+
+.t-work th:nth-child(5) {
+  width: 116px;
+}
+
+.t-work th:nth-child(6) {
+  width: calc(6.5ch + 16px);
+}
+
+/* The longest age: "! 59 phút". */
+.t-work th:nth-child(7) {
+  width: calc(10ch + 16px);
+}
+
+/* The longest: "#1468 chưa có CI". */
+.t-work th:nth-child(8) {
+  width: calc(17.5ch + 8px);
+}
+
+.row td {
+  height: 35px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row {
+  position: relative;
+  transition: background-color 0.12s;
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--sunk);
+}
+
+.row.on {
+  background: var(--soft);
+}
+
+.row {
+  box-shadow: inset 0 -1px var(--line);
+}
+
+.row.ask .cd {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.row .mk {
+  color: var(--accent-text);
+  text-align: center;
+  padding: 0 2px;
+}
+
+.row .cd {
+  color: var(--muted);
+}
+
+.row.on .cd {
+  color: var(--accent-text);
+}
+
+/* The code is the button, and its box covers the whole row, so a click anywhere opens the flow. */
+.rowbtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.rowbtn {
+  color: inherit;
+}
+
+.rowbtn:focus-visible {
+  outline: 0;
+}
+
+.rowbtn:focus-visible::after {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.row .ti {
+  position: relative;
+  overflow: visible;
+}
+
+/* The cell lets the tooltip out, so the line inside it does the cutting. The next step gives up its room first. */
+.row .ti .line {
+  display: flex;
+  overflow: hidden;
+}
+
+.row .ti .c-title,
+.row .ti .c-now {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row .ti .c-now {
+  flex-shrink: 1000;
+}
+
+.row .ti .c-now,
+.row .ti em {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 12px;
+}
+
+.row .ag,
+.row .tk,
+.row .ago {
+  color: var(--muted);
+}
+
+.row .tk,
+.row .ago {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.row .ago.stale {
+  color: var(--fail);
+  font-weight: 700;
+}
+
+.row .sp2 > * {
+  vertical-align: middle;
+}
+
+.seg {
+  display: inline-flex;
+  white-space: pre;
+  line-height: 1;
+  margin-right: 8px;
+}
+
+.seg i {
+  font-style: normal;
+  color: var(--stroke-strong);
+}
+
+.seg i.on {
+  color: var(--ink);
+}
+
+.sp2 .f {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row .pr {
+  text-align: right;
+}
+
+.row .pr a {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row .pr .nolink {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.row .pr a:hover {
+  text-decoration: underline;
+}
+
+.pr small {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.lamp {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stroke-strong);
+}
+
+.lamp.ci-pass,
+.lamp.ci-merged {
+  background: var(--ok);
+}
+
+.lamp.ci-running {
+  background: var(--accent-text);
+}
+
+.lamp.ci-fail {
+  background: var(--fail);
+}
+
+/* The whole title, shown under a row whose title the column cuts. */
+.tip {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  top: 100%;
+  margin-top: -2px;
+  max-width: 60ch;
+  white-space: normal;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 2px 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.row[data-cut]:hover .tip,
+.row[data-cut]:has(:focus-visible) .tip {
+  opacity: 1;
+}
+
+/* The open flow shows its whole title beside the list, so its row covers nothing. */
+.row.on .tip {
+  display: none;
+}
+
+@container (max-width: 1000px) {
+  .t-work th:nth-child(4),
+  .row .ag {
+    display: none;
+  }
+}
+
+@container (max-width: 740px) {
+  .t-work th:nth-child(8),
+  .row .pr {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .t-work th:nth-child(6),
+  .t-work th:nth-child(7),
+  .row .tk,
+  .row .ago {
+    display: none;
+  }
+}
+
+@container (max-width: 680px) {
+  .t-work th:nth-child(5),
+  .row .sp2 {
+    display: none;
+  }
+}
+
+/* The latest lines of note, newest first. */
+.tick {
+  padding: 12px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  height: 140px;
+}
+
+.tl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+
+.tl button {
+  display: grid;
+  grid-template-columns: 92px 80px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  text-align: left;
+  padding: 3px 4px;
+  border-radius: 2px;
+  width: 100%;
+}
+
+.tl button:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.tl time {
+  color: var(--muted);
+}
+
+.tl .k {
+  font-weight: 700;
+  color: var(--body);
+}
+
+.tl .k-merge,
+.tl .k-release {
+  color: var(--ok);
+}
+
+.tl .k-commit,
+.tl .k-pr {
+  color: var(--accent-text);
+}
+
+.tl .x {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl .x b {
+  margin-right: 8px;
+}
+
+.tl .x i {
+  font-style: normal;
+  color: var(--muted);
+}

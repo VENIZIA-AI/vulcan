@@ -1,25 +1,30 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../guard-manifest.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
 
 const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
-/** What `vulcan sync` renders from the config below for the guards: the hooks read this. */
+/** What `vulcan project sync` renders from the config below for the guards: the hooks read this. */
 const MANIFEST = guardManifest({ guard: { toolOwnedPaths: ['/srv/store/**'] } });
 const CONFIG =
-  "export default { rules: { 'V-W-01': 'on-user-word' }, guard: { toolOwnedPaths: ['/srv/store/**'] } };\n";
+  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { toolOwnedPaths: ['/srv/store/**'] } };\n";
 
+// One guard process answers every guard that covers the call; a guard `hook` names selects nothing. Other hooks keep their own file.
 const runHook = async (opts: {
   hook: string;
   stdin: string;
   root: string;
   env?: Record<string, string>;
 }) => {
-  const child = Bun.spawn([process.execPath, join(HOOKS, `${opts.hook}.ts`)], {
+  const command = opts.hook.startsWith('guard-')
+    ? CLAUDE_GUARD_COMMAND
+    : [process.execPath, join(HOOKS, `${opts.hook}.ts`)];
+  const child = Bun.spawn(command, {
     cwd: opts.root,
     stdin: new TextEncoder().encode(opts.stdin),
     stdout: 'pipe',
@@ -32,7 +37,8 @@ const runHook = async (opts: {
   const stdout = await stdoutResponse.text();
 
   const result = await child.exited;
-  return { code: result, stdout: stdout.trim() };
+
+  return { code: result, stdout: quiet({ stdout }) };
 };
 
 const bash = (opts: { command: string; cwd: string }): string =>
@@ -109,7 +115,7 @@ describe('the guard-git hook', () => {
 
       expect(result.code).toBe(0);
       expect(decision.permissionDecision).toBe('ask');
-      expect(decision.permissionDecisionReason).toContain('the hook input could not be read');
+      expect(decision.permissionDecisionReason).toContain('A VULCAN guard failed (');
     }
   });
 
@@ -163,7 +169,7 @@ describe('the guard-outside hook', () => {
     expect(decision.permissionDecision).toBe('deny');
     expect(decision.permissionDecisionReason).toContain('V-B-08');
     expect(decision.permissionDecisionReason).toContain('scratchpad');
-    expect(decision.permissionDecisionReason).toContain('.agents/local/tmp/');
+    expect(decision.permissionDecisionReason).toContain('.agents/tmp/');
   });
 
   test('a deny wins when one call touches the scratchpad and another outside path', async () => {
@@ -200,7 +206,7 @@ describe('the guard-outside hook', () => {
 
       expect(result.code).toBe(0);
       expect(decision.permissionDecision).toBe('ask');
-      expect(decision.permissionDecisionReason).toContain('hook input could not be read');
+      expect(decision.permissionDecisionReason).toContain('A VULCAN guard failed (');
     }
   });
 
@@ -224,15 +230,15 @@ describe('the guard-outside hook', () => {
       expect(decision.permissionDecisionReason).toContain('V-B-08');
       expect(decision.permissionDecisionReason).toContain('could not be read');
       expect(decision.permissionDecisionReason).toContain('literal path');
-      expect(decision.permissionDecisionReason).toContain('.agents/local/tmp/<task>/');
+      expect(decision.permissionDecisionReason).toContain('.agents/tmp/<task>/');
       expect(decision.permissionDecisionReason).not.toContain('Confirm only if');
     },
   );
 
   test.each([
-    'S=.agents/local/tmp/x; echo x > $S/a',
-    'export X=.agents/local/tmp/y; echo x > $X/a',
-    'for i in 1 2; do echo x > .agents/local/tmp/f$i.log; done',
+    'S=.agents/tmp/x; echo x > $S/a',
+    'export X=.agents/tmp/y; echo x > $X/a',
+    'for i in 1 2; do echo x > .agents/tmp/f$i.log; done',
   ])('is silent for a variable it can resolve to a folder of the project: %s', async (command) => {
     const result = await runHook({
       hook: 'guard-outside',
@@ -281,7 +287,7 @@ describe('the guard-outside hook', () => {
     const result = await runHook({
       hook: 'guard-outside',
       root,
-      stdin: bash({ command: 'ln -s node_modules/.bin/vulcan .agents/local/tmp/v', cwd: root }),
+      stdin: bash({ command: 'ln -s node_modules/.bin/vulcan .agents/tmp/v', cwd: root }),
     });
 
     expect(result).toEqual({ code: 0, stdout: '' });
@@ -291,7 +297,7 @@ describe('the guard-outside hook', () => {
     const result = await runHook({
       hook: 'guard-outside',
       root,
-      stdin: bash({ command: 'mkdir -p .agents/local/tmp/x', cwd: root }),
+      stdin: bash({ command: 'mkdir -p .agents/tmp/x', cwd: root }),
     });
     expect(result).toEqual({ code: 0, stdout: '' });
     const result3 = await runHook({
@@ -306,7 +312,7 @@ describe('the guard-outside hook', () => {
 
 describe('the guard-outside hook with guard.outside set', () => {
   const configOf = (opts: { outside: string }) =>
-    `export default { rules: { 'V-W-01': 'on-user-word' }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
+    `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
   const manifestOf = (opts: { outside: string }) =>
     guardManifest({ guard: { outside: opts.outside, toolOwnedPaths: ['/srv/store/**'] } });
   const denyRoot = createProject({
@@ -340,7 +346,7 @@ describe('the guard-outside hook with guard.outside set', () => {
     expect(decision.permissionDecision).toBe('deny');
     expect(decision.permissionDecisionReason).toContain('V-B-08');
     expect(decision.permissionDecisionReason).toContain('/var/tmp/vulcan-outside-test');
-    expect(decision.permissionDecisionReason).toContain('.agents/local/tmp/');
+    expect(decision.permissionDecisionReason).toContain('.agents/tmp/');
     expect(decision.permissionDecisionReason).toContain('guard.toolOwnedPaths');
     expect(decision.permissionDecisionReason).toContain('Nothing was written');
     expect(decision.permissionDecisionReason).not.toContain('confirm only if');
@@ -365,7 +371,7 @@ describe('the guard-outside hook with guard.outside set', () => {
     const inside = await runHook({
       hook: 'guard-outside',
       root: denyRoot,
-      stdin: bash({ command: 'mkdir -p .agents/local/tmp/x', cwd: denyRoot }),
+      stdin: bash({ command: 'mkdir -p .agents/tmp/x', cwd: denyRoot }),
     });
 
     expect(listed).toEqual({ code: 0, stdout: '' });
@@ -423,7 +429,7 @@ describe('the guard-outside hook with guard.outside set', () => {
     const typoRoot = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'on-user-word' }, guard: { outside: 'deny', notAKey: true } };\n",
+          "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny', notAKey: true } };\n",
         [GUARD_MANIFEST_FILE]: guardManifest({ guard: { outside: 'deny' } }),
       },
     });
@@ -471,40 +477,40 @@ describe('the subagent-start hook', () => {
 });
 
 describe('the kill switch does not depend on the install being healthy', () => {
-  test.each(['guard-git', 'guard-outside'])(
-    '%s: with its modules unloadable it says so (guard-outside asks); with VULCAN_GUARDS=off it is silent',
-    async (hook) => {
-      // A copy of the hook where `../../src/hooks/*` does not exist: the import fails.
-      const broken = join(createProject({ files: {} }), 'a', 'b');
+  test('with its modules unloadable the guard process says so and denies a shell call, the kill switch included', async () => {
+    // A copy of the hook where `../../src/hooks/*` does not exist: the import fails.
+    const broken = join(createProject({ files: {} }), 'a', 'b');
 
-      mkdirSync(broken, { recursive: true });
-      copyFileSync(join(HOOKS, `${hook}.ts`), join(broken, `${hook}.ts`));
+    mkdirSync(broken, { recursive: true });
+    copyFileSync(join(HOOKS, 'guard.ts'), join(broken, 'guard.ts'));
 
-      const run = async (env: Record<string, string>) => {
-        const child = Bun.spawn([process.execPath, join(broken, `${hook}.ts`)], {
-          stdin: new TextEncoder().encode(bash({ command: 'ls', cwd: broken })),
-          stdout: 'pipe',
-          stderr: 'pipe',
-          env: { ...process.env, ...env },
-          timeout: SPAWN_TIMEOUT_MS,
-          killSignal: 'SIGKILL',
-        });
-        const stderrResponse = new Response(child.stderr);
-        const stderr = await stderrResponse.text();
-        const stdoutResponse = new Response(child.stdout);
-        const stdout = await stdoutResponse.text();
+    const run = async (env: Record<string, string>) => {
+      const child = Bun.spawn([process.execPath, join(broken, 'guard.ts'), 'claude'], {
+        stdin: new TextEncoder().encode(bash({ command: 'ls', cwd: broken })),
+        stdout: 'pipe',
+        stderr: 'pipe',
+        env: { ...process.env, ...env },
+        timeout: SPAWN_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+      });
+      const stderrResponse = new Response(child.stderr);
+      const stderr = await stderrResponse.text();
+      const stdoutResponse = new Response(child.stdout);
+      const stdout = await stdoutResponse.text();
 
-        const result = await child.exited;
-        return { code: result, stderr, stdout };
-      };
-      const failing = await run({});
-      const off = await run({ VULCAN_GUARDS: 'off' });
+      const result = await child.exited;
 
-      expect(failing.code).toBe(0);
-      expect(failing.stderr).toContain(`the ${hook} hook failed`);
-      // guard-outside asks about every call it could not check; guard-git only about git and gh; the advice hook stays silent.
-      expect(failing.stdout.includes('"permissionDecision":"ask"')).toBe(hook === 'guard-outside');
-      expect(off).toEqual({ code: 0, stderr: '', stdout: '' });
-    },
-  );
+      return { code: result, stderr, stdout };
+    };
+
+    const failing = await run({});
+    const off = await run({ VULCAN_GUARDS: 'off' });
+
+    expect(failing.code).toBe(0);
+    expect(failing.stderr).toContain('the guard failed');
+    expect(failing.stdout).toContain('"permissionDecision":"deny"');
+    // The hand-written answer cannot tell what the guards would have said, so VULCAN_GUARDS=off does not silence it.
+    expect(off.code).toBe(0);
+    expect(off.stdout).toContain('"permissionDecision":"deny"');
+  });
 });

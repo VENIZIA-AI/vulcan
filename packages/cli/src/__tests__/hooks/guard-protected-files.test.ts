@@ -1,22 +1,31 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { OutsideGuard } from '../../hooks/index.ts';
-import { fileToolEvent, toolEvent } from '../hook-event.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { fileToolEvent, toolEvent } from '../helpers/hook-event.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
-
-const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-outside.ts');
 
 /** The files the guards read their policy from, as the project root sees them. */
 const PROTECTED = [
   '.agents/vulcan.manifest.json',
+  '.agents/local/vulcan.manifest.json',
   '.configs/vulcan.config.mts',
   '.configs/vulcan.config.ts',
+  '.configs/vulcan/claude.mts',
+  '.configs/vulcan/index.mts',
   '.claude/settings.json',
   '.claude/settings.local.json',
+  '.agents/local/profile.json',
+  '.agents/local/vulz.db',
+  '.agents/local/vulz.db-wal',
+  '.agents/local/vulz.db-shm',
+  '.agents/local/secrets/token',
+  '.agents/local/origin',
+  '.agents/vulcan.local.json',
   'node_modules/@venizia/vulcan/base/hooks/guard-outside.ts',
   'node_modules/@venizia/vulcan/package.json',
 ];
@@ -104,7 +113,7 @@ describe('guard-outside denies a write to a file the guards read their policy fr
   test.each([
     '.claude/Settings.local.json',
     '.Claude/settings.json',
-    '.AGENTS/Vulcan.Manifest.JSON',
+    '.AGENTS/Local/Vulcan.Manifest.JSON',
     '.configs/VULCAN.CONFIG.MTS',
     'Node_Modules/@Venizia/Vulcan/base/hooks/guard-outside.ts',
   ])('the path is compared without regard to case: %s', (path) => {
@@ -114,10 +123,13 @@ describe('guard-outside denies a write to a file the guards read their policy fr
 
   test('a symbolic link to one of them names it: a write through the link is denied', () => {
     const linked = createProject({
-      files: { 'package.json': '{}', '.agents/vulcan.manifest.json': '{}' },
+      files: { 'package.json': '{}', '.agents/local/vulcan.manifest.json': '{}' },
     });
 
-    symlinkSync(join(linked, '.agents', 'vulcan.manifest.json'), join(linked, 'innocent.json'));
+    symlinkSync(
+      join(linked, '.agents', 'local', 'vulcan.manifest.json'),
+      join(linked, 'innocent.json'),
+    );
 
     expect(
       protectedHitsOf({ root: linked, command: 'echo x > innocent.json' }).length,
@@ -127,22 +139,28 @@ describe('guard-outside denies a write to a file the guards read their policy fr
     ).toBeGreaterThan(0);
   });
 
-  test.each(['rm -rf .claude', 'rm -rf .configs', 'rm -r .agents', 'mv .claude gone'])(
-    'removing or moving a folder that holds one of them is denied: %s',
-    (command) => {
-      expect(protectedHitsOf({ root, command }).length).toBeGreaterThan(0);
-    },
-  );
+  test.each([
+    'rm -rf .claude',
+    'rm -rf .configs',
+    'rm -r .agents',
+    'mv .claude gone',
+    'rm -rf .configs/vulcan',
+    'mv .configs/vulcan gone',
+    'rm .configs/vulcan/*.mts',
+    'rm .configs/vulcan/*',
+  ])('removing or moving a folder that holds one of them is denied: %s', (command) => {
+    expect(protectedHitsOf({ root, command }).length).toBeGreaterThan(0);
+  });
 
   test.each([
-    'cat .agents/vulcan.manifest.json',
-    'grep asks .agents/vulcan.manifest.json',
-    'sed -n 1p .agents/vulcan.manifest.json',
-    'sed s/a/b/ .agents/vulcan.manifest.json',
+    'cat .agents/local/vulcan.manifest.json',
+    'grep asks .agents/local/vulcan.manifest.json',
+    'sed -n 1p .agents/local/vulcan.manifest.json',
+    'sed s/a/b/ .agents/local/vulcan.manifest.json',
     'cp .claude/settings.json other',
     'ls .claude',
     'rm src/index.ts',
-    'rm -rf .agents/local/tmp/job',
+    'rm -rf .agents/tmp/job',
     'rm -rf node_modules',
     'rm -rf node_modules/@venizia',
     'mv a b',
@@ -152,18 +170,97 @@ describe('guard-outside denies a write to a file the guards read their policy fr
     'git restore src/a.ts',
     'echo x > .claude/other.json',
     'echo x > .configs/other.mts',
-    'echo x > .agents/local/tmp/a',
+    'echo x > .configs/lints/eslint.config.mts',
+    'rm .configs/lints/*.mts',
+    'echo x > .agents/tmp/a',
     'echo x > .agents/other.json',
     'bun install',
-    'bun node_modules/.bin/vulcan sync',
-    'bun node_modules/.bin/vulcan sync --app apps/web',
-    'perl -e 1 .agents/vulcan.manifest.json',
+    'bun node_modules/.bin/vulcan project sync',
+    'bun node_modules/.bin/vulcan project sync --app apps/web',
+    'perl -e 1 .agents/local/vulcan.manifest.json',
   ])('a command that does not change one is left alone: %s', (command) => {
     expect(protectedHitsOf({ root, command })).toEqual([]);
   });
 
   test('a path the guard cannot work out is not taken for a protected file by a removal', () => {
     expect(protectedHitsOf({ root, command: 'rm "$UNKNOWN"' })).toEqual([]);
+  });
+});
+
+describe('the modules under .configs/ a config imports are protected like the config', () => {
+  const root = project();
+  const configModules = ['.configs/policy.mts', '.configs/shared/doctor.mts'];
+  const hitsOf = (opts: { command?: string; tool?: string; filePath?: string }) =>
+    OutsideGuard.inspect({
+      input: {
+        tool: opts.tool ?? 'Bash',
+        command: opts.command,
+        cwd: root,
+        filePath: opts.filePath,
+      },
+      projectRoot: root,
+      configModules,
+      env: { HOME: '/nonexistent-home' },
+    }).filter((hit) => hit.isProtected === true);
+
+  test.each(configModules.flatMap((path) => FORMS.map(([form, make]) => ({ path, form, make }))))(
+    '$form on $path',
+    ({ path, make }) => {
+      expect(hitsOf({ command: make(path) }).length).toBeGreaterThan(0);
+    },
+  );
+
+  test.each(['Edit', 'Write', 'MultiEdit'])('the %s tool on one is denied', (tool) => {
+    for (const path of configModules) {
+      expect(hitsOf({ tool, filePath: join(root, path) }).length, path).toBeGreaterThan(0);
+    }
+  });
+
+  test.each(['rm -rf .configs/shared', 'rm .configs/*.mts', 'rm .configs/shared/*'])(
+    'a folder or a pattern that reaches one is denied: %s',
+    (command) => {
+      expect(hitsOf({ command }).length).toBeGreaterThan(0);
+    },
+  );
+
+  test('find -name of a module name deletes it and is denied; a name no module has is not', () => {
+    expect(hitsOf({ command: 'find .configs -name policy.mts -delete' }).length).toBeGreaterThan(0);
+    expect(hitsOf({ command: "find .configs -name 'doctor.*' -delete" }).length).toBeGreaterThan(0);
+    expect(hitsOf({ command: "find .configs -name '*.log' -delete" })).toEqual([]);
+  });
+
+  test('a module whose name holds glob characters is matched as written', () => {
+    const odd = ['.configs/policy-[a].mts'];
+
+    mkdirSync(join(root, '.configs'), { recursive: true });
+    const oddHits = (command: string) =>
+      OutsideGuard.inspect({
+        input: { tool: 'Bash', command, cwd: root, filePath: undefined },
+        projectRoot: root,
+        configModules: odd,
+        env: { HOME: '/nonexistent-home' },
+      }).filter((hit) => hit.isProtected === true);
+
+    expect(oddHits("echo x > '.configs/policy-[a].mts'").length).toBeGreaterThan(0);
+    expect(oddHits('rm .configs/policy-*.mts').length).toBeGreaterThan(0);
+    expect(oddHits('rm .configs/policy-?a?.mts').length).toBeGreaterThan(0);
+    expect(oddHits('echo x > .configs/policy-a.mts')).toEqual([]);
+  });
+
+  test('a module the manifest does not list is not protected', () => {
+    expect(hitsOf({ command: 'echo x > .configs/lints/eslint.config.mts' })).toEqual([]);
+    expect(
+      OutsideGuard.inspect({
+        input: {
+          tool: 'Bash',
+          command: 'echo x > .configs/policy.mts',
+          cwd: root,
+          filePath: undefined,
+        },
+        projectRoot: root,
+        env: { HOME: '/nonexistent-home' },
+      }).filter((hit) => hit.isProtected === true),
+    ).toEqual([]);
   });
 });
 
@@ -179,15 +276,15 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     delete environment.VULCAN_GUARD_ASKS;
     delete environment.VULCAN_GUARD_OUTSIDE;
 
-    const result = spawnSyncBounded({
-      cmd: [process.execPath, HOOK],
+    const result = SpawnUtility.spawnSyncBounded({
+      cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: { ...environment, ...opts.env },
       stdin: new Blob([opts.stdin]),
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const text = result.stdout.toString().trim();
+    const text = quiet({ stdout: result.stdout.toString() });
     const parsed: unknown = text === '' ? undefined : JSON.parse(text);
     const specific =
       typeof parsed === 'object' && parsed !== null && 'hookSpecificOutput' in parsed
@@ -221,9 +318,9 @@ describe('the hook answers with a deny, whatever the project sets', () => {
   );
 
   test.each([
-    'echo x > .agents/vulcan.manifest.json',
-    "sed -i 's/deny/ask/' .agents/vulcan.manifest.json",
-    'rm .agents/vulcan.manifest.json',
+    'echo x > .agents/local/vulcan.manifest.json',
+    "sed -i 's/deny/ask/' .agents/local/vulcan.manifest.json",
+    'rm .agents/local/vulcan.manifest.json',
     'echo x | tee .claude/settings.local.json',
     'cp other .configs/vulcan.config.mts',
     'mv other node_modules/@venizia/vulcan/base/hooks/guard-git.ts',
@@ -243,14 +340,16 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     const root = createProject({
       files: {
         'package.json': '{}',
-        '.agents/vulcan.manifest.json': JSON.stringify({ guard: { outside: 'ask', asks: 'ask' } }),
+        '.agents/local/vulcan.manifest.json': JSON.stringify({
+          guard: { outside: 'ask', asks: 'ask' },
+        }),
       },
     });
     const result = answerOf({
       root,
       stdin: toolEvent({
         tool: 'Bash',
-        input: { command: "sed -i 's/deny/ask/' .agents/vulcan.manifest.json" },
+        input: { command: "sed -i 's/deny/ask/' .agents/local/vulcan.manifest.json" },
         cwd: root,
       }),
     });
@@ -262,7 +361,7 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     const root = createProject({
       files: {
         'package.json': '{}',
-        '.agents/vulcan.manifest.json': JSON.stringify({ guard: { toolOwnedPaths: ['**'] } }),
+        '.agents/local/vulcan.manifest.json': JSON.stringify({ guard: { toolOwnedPaths: ['**'] } }),
       },
     });
 
@@ -287,5 +386,50 @@ describe('the hook answers with a deny, whatever the project sets', () => {
         stdin: fileToolEvent({ tool: 'Write', path: join(root, '.claude/notes.md'), cwd: root }),
       }).text,
     ).toBe('');
+  });
+});
+
+describe('guard-outside denies a vulcan command that writes the config', () => {
+  const root = project();
+
+  test.each([
+    'bun node_modules/.bin/vulcan config format',
+    'vulcan config format',
+    './node_modules/.bin/vulcan config format',
+    'bun run vulcan config format',
+    'bunx @venizia/vulcan@0.5.0-8 config codemod config-groups . --write',
+    'bunx vulcan@0.5.0-8 config format',
+    'bun node_modules/.bin/vulcan config codemod config-groups . --write',
+    'bun node_modules/.bin/vulcan config codemod config-groups . --split --write',
+    'bun node_modules/.bin/vulcan config codemod config-types . --write',
+    'bun node_modules/.bin/vulcan config codemod config-types . --write --reverse',
+    'ls && bun node_modules/.bin/vulcan config format; ls',
+    'bun node_modules/.bin/vulcan migrate apply --to latest',
+    'bun node_modules/.bin/vulcan check layout --write-baseline',
+    'vulcan check layout --write-baseline',
+    'bunx @venizia/vulcan@0.5.0-9 check layout --write-baseline',
+    'ls && bun node_modules/.bin/vulcan check layout --write-baseline; ls',
+    'bunx @venizia/vulcan@0.5.0-9 migrate apply --package @venizia/vulcan --to next',
+  ])('%s', (command) => {
+    expect(protectedHitsOf({ root, command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    'bun node_modules/.bin/vulcan config format --check',
+    'bun node_modules/.bin/vulcan config codemod config-groups .',
+    'bun node_modules/.bin/vulcan config codemod config-groups . --split',
+    'bun node_modules/.bin/vulcan config codemod config-types .',
+    'bun node_modules/.bin/vulcan config codemod config-types . --reverse',
+    'bun node_modules/.bin/vulcan config codemod --list',
+    'bun node_modules/.bin/vulcan config effective',
+    'bun node_modules/.bin/vulcan config diff',
+    'bun node_modules/.bin/vulcan migrate plan --to latest',
+    'bun node_modules/.bin/vulcan project doctor',
+    'bun node_modules/.bin/vulcan check layout',
+    'bun node_modules/.bin/vulcan check layout --prune-baseline',
+    'echo config format',
+    'bun test config format',
+  ])('the form that writes nothing stays allowed: %s', (command) => {
+    expect(protectedHitsOf({ root, command }), command).toEqual([]);
   });
 });

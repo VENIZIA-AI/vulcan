@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProjectConfig } from '@/common/project-config';
 import { PackageMap } from '@/common/package-map';
-import { clearAtlasProject, useAtlasProject } from '../project.helper';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
 
 const roots: string[] = [];
 
@@ -16,6 +16,54 @@ afterAll(() => {
 });
 
 const ROOT = '/work/project';
+
+describe('ProjectConfig.manifestFileOf', () => {
+  const folder = (files: string[]): string => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-manifest-'));
+
+    roots.push(root);
+    mkdirSync(join(root, '.agents', 'local'), { recursive: true });
+
+    for (const file of files) {
+      writeFileSync(join(root, '.agents', file), '{}');
+    }
+
+    return root;
+  };
+
+  test('the descriptor first, then the manifest of an older release, then nothing', () => {
+    expect(
+      ProjectConfig.manifestFileOf({
+        dir: folder(['atlas.manifest.json', 'vulcan.manifest.json']),
+      }),
+    ).toEndWith('.agents/atlas.manifest.json');
+    expect(ProjectConfig.manifestFileOf({ dir: folder(['vulcan.manifest.json']) })).toEndWith(
+      '.agents/vulcan.manifest.json',
+    );
+    expect(ProjectConfig.manifestFileOf({ dir: folder([]) })).toBeUndefined();
+  });
+
+  test('its own project with no descriptor (it publishes nothing) is read from the local manifest; a fetched source never is', () => {
+    const root = folder(['local/vulcan.manifest.json']);
+
+    writeFileSync(
+      join(root, '.agents', 'local', 'vulcan.manifest.json'),
+      JSON.stringify({ schemaVersion: 1, name: 'shop', packages: [] }),
+    );
+
+    expect(ProjectConfig.manifestFileOf({ dir: root })).toBeUndefined();
+    expect(ProjectConfig.ownManifestFileOf({ dir: root })).toEndWith(
+      '.agents/local/vulcan.manifest.json',
+    );
+    expect(ProjectConfig.hasAtlasProject({ root })).toBe(true);
+    expect(ProjectConfig.readAtlasProject({ root }).name).toBe('shop');
+    expect(
+      ProjectConfig.ownManifestFileOf({
+        dir: folder(['atlas.manifest.json', 'local/vulcan.manifest.json']),
+      }),
+    ).toEndWith('.agents/atlas.manifest.json');
+  });
+});
 
 describe('ProjectConfig.readAtlasProject', () => {
   test('reads the packages, compiles the release commit, resolves the paths', () => {
@@ -58,7 +106,7 @@ describe('ProjectConfig.readAtlasProject', () => {
     expect(project.typescriptFrom).toBe(ROOT);
   });
 
-  test('without vulcan x it reads the committed manifest at the project root', () => {
+  test('without vulcan atlas it reads the committed manifest at the project root', () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-manifest-'));
 
     roots.push(root);
@@ -81,7 +129,7 @@ describe('ProjectConfig.readAtlasProject', () => {
     process.env.VULCAN_PROJECT_ROOT = root;
 
     expect(() => ProjectConfig.readAtlasProject()).toThrow(
-      'atlas: no project manifest (.agents/vulcan.manifest.json) - run `vulcan sync`',
+      'atlas: no project manifest (.agents/atlas.manifest.json) - run `vulcan project sync`',
     );
   });
 

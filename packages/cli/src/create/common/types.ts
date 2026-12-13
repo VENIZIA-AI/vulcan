@@ -1,9 +1,12 @@
 import type { ILayout } from '../../common/layout-folder.ts';
 import type { TConstValue } from '../../common/index.ts';
-import type { TLibraryKind } from '../../config/common/index.ts';
-import type { AppSides, AppsBlockProblems } from './constants.ts';
+import type { PackageTypes, TLibraryType } from '../../config/common/index.ts';
+import type { TAppSide } from '@venizia/vulcan-atlas';
+import type { AppsBlockProblems } from './constants.ts';
 
-export type TAppSide = TConstValue<typeof AppSides>;
+export type { TAppSide };
+/** What `add` makes: an app, or one of the library kinds. */
+export type TAddKind = typeof PackageTypes.APP | TLibraryType;
 export type TAppsBlockProblem = TConstValue<typeof AppsBlockProblems>;
 
 /** One name init or add needs: the flag that carries it, the question that asks it. */
@@ -112,7 +115,7 @@ export interface IRecordedPreset {
 /** What `init` and `add` own in the config: the layout, the package list, the presets and the atlas sources. */
 export interface IAppsBlock {
   layout: ILayout;
-  packages: { dir: string; name: string; path: string; kind?: 'lib'; presetKind?: TLibraryKind }[];
+  packages: { dir: string; name: string; path: string; type?: 'lib'; presetType?: TLibraryType }[];
   presets: IRecordedPreset[];
   sources: { name: string; repo: string; ref: string }[];
 }

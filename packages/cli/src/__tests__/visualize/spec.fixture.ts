@@ -6,7 +6,6 @@ export const fullSpec = (): Record<string, unknown> => ({
   asOf: '2026-10-25',
   scope: 'the profile form',
   verdict: 'Answers go to one ignored file; nothing leaves the project.',
-  caption: 'Five boxes from a typed answer to the saved file.',
   strip: {
     healthy: 'Yes, the tests pass.',
     blockedBy: 'Nothing.',
@@ -26,13 +25,13 @@ export const fullSpec = (): Record<string, unknown> => ({
         sublabel: 'types answers',
         row: 0,
         col: 0,
-        kind: 'actor',
+        type: 'actor',
         detail: 'A person at a terminal.',
       },
-      { id: 'form', label: 'The form', sublabel: 'ten questions', row: 0, col: 1, kind: 'service' },
+      { id: 'form', label: 'The form', sublabel: 'ten questions', row: 0, col: 1, type: 'service' },
       { id: 'check', label: 'Ignore check', row: 0, col: 2 },
-      { id: 'file', label: 'profile.json', row: 1, col: 2, kind: 'store' },
-      { id: 'digest', label: 'Digest', row: 1, col: 0, kind: 'external' },
+      { id: 'file', label: 'profile.json', row: 1, col: 2, type: 'store' },
+      { id: 'digest', label: 'Digest', row: 1, col: 0, type: 'external' },
     ],
     edges: [
       { from: 'user', to: 'form', label: 'answers' },
@@ -74,8 +73,11 @@ export const fullSpec = (): Record<string, unknown> => ({
   decisions: [
     {
       question: 'Ask again after an upgrade?',
-      recommended: 'No.',
-      changes: 'Nothing is asked unless you run the form.',
+      options: [
+        { label: 'No', effect: 'Nothing is asked unless you run the form.', recommended: true },
+        { label: 'Yes', effect: 'The form opens after every upgrade.' },
+      ],
+      why: 'Answers rarely change, and a question nobody asked is noise.',
     },
   ],
   evidence: [{ claim: 'A symlink is refused', probe: 'test', result: 'passes', label: 'verified' }],

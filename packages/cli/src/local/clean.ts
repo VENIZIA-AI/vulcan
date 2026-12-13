@@ -1,13 +1,26 @@
+import { OwnerProfile } from '../owner/profile.ts';
+import { GitQueries } from '../hooks/git-queries.ts';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, rmSync, unlinkSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
-import { ProjectLayout } from '../common/index.ts';
+import {
+  existsSync,
+  lstatSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { ProjectLayout, TextValue } from '../common/index.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { CleanScopes, LocalConstants, LocalStates } from './constants.ts';
 import { LocalFormat } from './format.ts';
 import { LocalScan } from './scan.ts';
-import type { ILocalEntry } from './scan.ts';
+import { WorktreeReader } from './worktree-reader.ts';
+import type { ILocalEntry } from './common/index.ts';
+import { Directories } from './directories.ts';
 
 interface ICleanPlan {
   /** What the chosen scopes would remove. */
@@ -20,40 +33,12 @@ const git = (opts: { cwd: string; args: string[] }): boolean =>
   spawnSync('git', opts.args, {
     cwd: opts.cwd,
     timeout: LocalConstants.GIT_TIMEOUT_MS,
+    env: GitQueries.environment(),
   }).status === 0;
-
-/**
- * Removes one day file of an event log kept outside the project. Only a plain file named `yyyy-mm-dd.jsonl`, directly
- * in the folder the project's settings name, is ever removed; anything else is refused.
- */
-const removeSharedEvent = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
-  const { entry } = opts;
-
-  try {
-    if (
-      entry.scope !== CleanScopes.EVENTS ||
-      !EventRetention.isDayFile({ name: basename(entry.path) }) ||
-      dirname(entry.path) !== EventSettings.dirOf({ root: opts.root }) ||
-      !lstatSync(entry.path).isFile()
-    ) {
-      return 'refused: not a day file in the folder events.dir names';
-    }
-
-    unlinkSync(entry.path);
-
-    return undefined;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-};
 
 /** Removes one entry. Only a path inside `.agents/local/` is touched, and a symlink is unlinked, never followed. */
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
   const { entry } = opts;
-
-  if (entry.outside === true) {
-    return removeSharedEvent({ root: opts.root, entry });
-  }
 
   if (!LocalScan.isInside({ root: opts.root, path: entry.path })) {
     return 'refused: the path is not inside .agents/local/';
@@ -66,11 +51,36 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
       return undefined;
     }
 
-    if (
-      entry.registered &&
-      !git({ cwd: opts.root, args: ['worktree', 'remove', '--force', entry.path] })
-    ) {
-      return 'git worktree remove failed';
+    // The profile also holds this machine's keys: `clean --profile` resets the owner's answers like `vulcan profile reset`.
+    if (entry.scope === CleanScopes.PROFILE) {
+      OwnerProfile.reset({ root: opts.root });
+
+      return undefined;
+    }
+
+    // A folder in worktrees/ that git does not list was found empty: removed only while it still is.
+    if (entry.scope === CleanScopes.WORKTREES && !entry.registered) {
+      rmdirSync(entry.path);
+
+      return undefined;
+    }
+
+    // The rows of the event database go by the limits of `events`; the file stays.
+    if (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) {
+      EventRetention.run({
+        root: opts.root,
+        limits: EventRetention.limitsOf({ settings: EventSettings.read({ root: opts.root }) }),
+        now: Date.now(),
+      });
+
+      return undefined;
+    }
+
+    // Git removes a registered worktree or nothing does: without `--force` it applies its own checks too.
+    if (entry.registered) {
+      return git({ cwd: opts.root, args: ['worktree', 'remove', entry.path] })
+        ? undefined
+        : 'git worktree remove failed';
     }
 
     if (existsSync(entry.path) && !lstatSync(entry.path).isSymbolicLink()) {
@@ -79,12 +89,67 @@ const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undef
 
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return TextValue.messageOf({ error });
   }
 };
 
-/** Plans and runs the removal of old scratch files under `.agents/local`; used by `vulcan clean` and the automatic clean. */
+/** Plans and runs the removal of old scratch files under `.agents/local`; used by `vulcan project clean` and the automatic clean. */
 export class LocalClean {
+  /**
+   * Re-checks one entry's newest time and size after moving it aside. A writer that opened a path before the rename
+   * can still write into what follows; closing that needs a lock shared with every writer, which VULCAN does not have.
+   */
+  private static recheckEntry(opts: {
+    entry: ILocalEntry;
+  }): { path: string; error?: undefined } | { path?: undefined; error: string } {
+    const { entry } = opts;
+    const moved = join(
+      dirname(entry.path),
+      `.${basename(entry.path)}${LocalConstants.REMOVING_SUFFIX}`,
+    );
+
+    if (lstatSync(moved, { throwIfNoEntry: false }) !== undefined) {
+      return { error: 'a .vulcan-removing leftover is in the way: kept' };
+    }
+
+    const restore = (error: string): { path?: undefined; error: string } => {
+      const movedCopy = lstatSync(moved, { throwIfNoEntry: false });
+
+      if (movedCopy === undefined) {
+        return { error: `${error}; the item is gone` };
+      }
+
+      if (lstatSync(entry.path, { throwIfNoEntry: false }) === undefined) {
+        try {
+          renameSync(moved, entry.path);
+        } catch (restoreError) {
+          return {
+            error: `${error}; restoring failed: ${TextValue.messageOf({ error: restoreError })}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
+          };
+        }
+
+        return { error };
+      }
+
+      return {
+        error: `${error}; the copy stayed at ${basename(moved)}: check it, then remove it by hand`,
+      };
+    };
+
+    try {
+      renameSync(entry.path, moved);
+      const newestAt = LocalScan.newestModifiedAt({ path: moved });
+
+      if (newestAt !== entry.newestAt || LocalScan.sizeOf({ path: moved }) !== entry.bytes) {
+        return restore('changed since it was listed: kept');
+      }
+    } catch (error) {
+      return restore(TextValue.messageOf({ error }));
+    }
+
+    return { path: moved };
+  }
+
   /**
    * What the chosen scopes hold: what `clean` would remove and what it keeps, with the reason. An item of a scope that
    * goes stale (`tmp`, `clones`) that is not stale yet may belong to a live session: it is kept unless `includeFresh`
@@ -96,8 +161,10 @@ export class LocalClean {
     now?: number;
     includeFresh?: boolean;
   }): ICleanPlan {
+    const known = new Map<string, boolean>();
     const inScope = LocalScan.scan({ root: opts.root, now: opts.now })
       .filter((entry) => opts.scopes.includes(entry.scope))
+      .map((entry) => LocalClean.keepRepository({ entry, known }))
       .map((entry) =>
         entry.removable && opts.includeFresh !== true && LocalClean.isFresh({ entry })
           ? {
@@ -114,6 +181,31 @@ export class LocalClean {
     };
   }
 
+  /** A scratch entry whose own folder is a repository, or that holds one, stays, whatever the flags. */
+  private static keepRepository(opts: {
+    entry: ILocalEntry;
+    known: Map<string, boolean>;
+  }): ILocalEntry {
+    const { entry } = opts;
+
+    if (
+      (entry.scope !== CleanScopes.TMP && entry.scope !== CleanScopes.CLONES) ||
+      !entry.removable
+    ) {
+      return entry;
+    }
+
+    const reason = Directories.isInRepository({ path: entry.path, known: opts.known })
+      ? 'its folder is a repository, or cannot be read'
+      : Directories.holdsRepository({ path: entry.path })
+        ? 'holds a repository, or is too large or unreadable to check'
+        : undefined;
+
+    return reason === undefined
+      ? entry
+      : { ...entry, removable: false, note: `${reason}: check it, then remove it by hand` };
+  }
+
   /** An item of a scope that has a stale age, not past it yet. */
   private static isFresh(opts: { entry: ILocalEntry }): boolean {
     const { entry } = opts;
@@ -125,27 +217,71 @@ export class LocalClean {
     );
   }
 
-  /** Removes the plan's entries, then prunes git's worktree list. Returns what went and what failed. */
+  /** Re-checks one entry right before removal, so a change since the plan keeps it. */
+  private static recheck(opts: {
+    root: string;
+    entry: ILocalEntry;
+    registered: ReturnType<typeof WorktreeReader.registeredWorktrees>;
+  }): {
+    entry: ILocalEntry;
+    error?: string;
+  } {
+    const { entry } = opts;
+
+    if (
+      entry.isSymlink ||
+      (entry.scope === CleanScopes.EVENTS && entry.name === EventStoreConstants.FILE) ||
+      entry.scope === CleanScopes.PROFILE ||
+      !LocalScan.isInside({ root: opts.root, path: entry.path })
+    ) {
+      return { entry };
+    }
+
+    if (entry.registered) {
+      if (lstatSync(entry.path, { throwIfNoEntry: false }) === undefined) {
+        return { entry };
+      }
+
+      const verdict = WorktreeReader.classify({
+        root: opts.root,
+        real: realpathSync(entry.path),
+        registered: opts.registered,
+      });
+
+      return verdict.removable
+        ? { entry }
+        : { entry, error: verdict.note || 'changed since it was listed: kept' };
+    }
+
+    if (entry.scope === CleanScopes.WORKTREES) {
+      return { entry };
+    }
+
+    const moved = LocalClean.recheckEntry({ entry });
+
+    return moved.error === undefined
+      ? { entry: { ...entry, path: moved.path } }
+      : { entry, error: moved.error };
+  }
+
+  /** Removes the plan's entries. Returns what went and what failed. */
   static run(opts: { root: string; plan: ICleanPlan }): {
     removed: ILocalEntry[];
     failed: { entry: ILocalEntry; error: string }[];
   } {
     const removed: ILocalEntry[] = [];
     const failed: { entry: ILocalEntry; error: string }[] = [];
+    const registered = WorktreeReader.registeredWorktrees({ root: opts.root });
 
     for (const entry of opts.plan.remove) {
-      const error = removeEntry({ root: opts.root, entry });
+      const rechecked = LocalClean.recheck({ root: opts.root, entry, registered });
+      const error = rechecked.error ?? removeEntry({ root: opts.root, entry: rechecked.entry });
 
       if (error === undefined) {
         removed.push(entry);
       } else {
         failed.push({ entry, error });
       }
-    }
-
-    // Pruned after any worktree entry goes, registered or not: git then forgets one whose folder is gone.
-    if (removed.some((entry) => entry.scope === 'worktrees')) {
-      git({ cwd: opts.root, args: ['worktree', 'prune'] });
     }
 
     return { removed, failed };

@@ -9,8 +9,8 @@ import { SearchInputSchema, ToolInput, ToolTriggers } from './common';
 
 const DESCRIPTION =
   'Search the wiki, changelogs and knowledge bundle for chunks matching a keyword query, ranked ' +
-  "by relevance. Each hit's `score` is bm25 times authority, lower is better, only comparable " +
-  'within one response. The reply size budget can return fewer hits than `limit` - page with ' +
+  "by relevance. Each hit's `score` is bm25 times authority, lower is better, and compares only the hits " +
+  "of one source in one response: several sources' hits take turns, the project's own first. The reply size budget can return fewer hits than `limit` - page with " +
   '`offset: nextOffset` (present only when more hits remain) to see every hit exactly once. When ' +
   'atlas serves several sources, `source` restricts the hits to one of them.';
 
@@ -56,7 +56,7 @@ const symbolBriefOf = (opts: {
     name: record.name,
     package: record.package,
     specifier: record.specifier,
-    kind: record.kind,
+    category: record.category,
     file: record.file,
     line: record.line,
   };

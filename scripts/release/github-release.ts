@@ -3,7 +3,7 @@
  *
  *   bun scripts/release/github-release.ts create --tag <tag> --version <v> --kind stable|prerelease
  *
- * A stable whose version has a folder `changelogs/<v>/` is released with the notes `vulcan changelog notes` prints (the
+ * A stable whose version has a folder `changelogs/<v>/` is released with the notes `vulcan migrate notes` prints (the
  * body of its `log.md` and the packages) and, when its `migration.yaml` holds a block, with that file attached as
  * `migration-<v>.yaml`. A stable of a project that keeps dated entries is released with the entries added since the
  * previous stable. It never creates, edits or moves the `atlas-index` release.
@@ -19,7 +19,7 @@ import type { TReleaseKind } from './release-args.ts';
 export class GithubReleaseConstants {
   /** The release the atlas index publishes its pairs to. */
   static readonly ATLAS_INDEX_TAG = 'atlas-index';
-  static readonly MANIFEST = '.agents/vulcan.manifest.json';
+  static readonly MANIFEST = '.agents/atlas.manifest.json';
   static readonly DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
   static readonly DATE_HEADING = /^# Changelog - \d{4}-\d{2}-\d{2}\s*$/m;
   /** `## VULCAN X.Y.Z: title` or `## VULCAN 0.2.0-0: title`: the product and version prefix an older entry's heading carries; a heading with no prefix does not match and is left as written. */

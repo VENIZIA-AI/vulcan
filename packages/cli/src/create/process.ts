@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { CommandScopes } from '../commands/scopes.ts';
 import { ExitCodes } from '../common/index.ts';
 import { CreateConstants } from './common/index.ts';
 
@@ -71,6 +73,28 @@ export class SubProcess {
   }
 
   /**
+   * The `vulcan` the project installed, run as a child by its public name (`project sync`, `project doctor`, `okf check --strict`): a
+   * child of the version the project pins, never this process's own code. The words come from `CommandScopes`.
+   */
+  static async runVulcan(opts: {
+    cwd: string;
+    root: string;
+    scope: string;
+    action: string;
+    args?: string[];
+  }): Promise<number> {
+    return SubProcess.runBun({
+      cwd: opts.cwd,
+      args: [
+        join(opts.root, 'node_modules', '.bin', 'vulcan'),
+        ...CommandScopes.argvOf({ scope: opts.scope, action: opts.action }),
+        ...(opts.args ?? []),
+      ],
+      label: `vulcan ${opts.scope} ${opts.action}${(opts.args ?? []).map((arg) => ` ${arg}`).join('')}`,
+    });
+  }
+
+  /**
    * `git init` on the new project. A machine without git (or with one too old for `-b`) still gets a
    * working project: the missing step is printed for the user to run, and the flow goes on.
    */
@@ -86,13 +110,14 @@ export class SubProcess {
       });
 
       code = exitCode;
+      // eslint-disable-next-line @venizia/no-silent-catch -- Bun.spawn throws when the executable is not there; the message below says what to do
     } catch {
       // Bun.spawn throws when the executable is not there; the message below says what to do.
     }
 
     if (code !== ExitCodes.OK) {
       process.stderr.write(
-        `vulcan init: git init did not run - install git, then run: git init -b develop (in ${opts.cwd})\n`,
+        `vulcan project init: git init did not run - install git, then run: git init -b develop (in ${opts.cwd})\n`,
       );
     }
 

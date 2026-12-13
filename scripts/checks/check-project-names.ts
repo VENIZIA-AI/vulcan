@@ -15,9 +15,18 @@ const SOURCE_GLOBS = [
   'packages/*/src/**/*.{ts,mts,html,css,md}',
   'packages/cli/base/**/*.{md,js,mjs,ts,mts,mk,json,sh}',
 ];
-/** The registry of published presets is data that names the frameworks by design; nothing else is exempt. */
+/**
+ * The registry of published presets and the config and rules of the `venizia` rule pack are data that name the
+ * frameworks by design (the pack is the Venizia-only pack, a stack's own); nothing else is exempt.
+ */
 const EXEMPT =
-  /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$/;
+  /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$|\/packages\/cli\/base\/packs\/venizia\.(config\.json|md)$/;
+
+/**
+ * `@venizia/vulcan-board` is built on the frameworks (the owner's decision of 2026-12-08), so its source may name their
+ * packages in an import; any other mention there still fails.
+ */
+const FRAMEWORK_IMPORT = /^(import\b.*|})\s*from\s*['"]@venizia\/(ignis|ardor)[\w/-]*['"];?$/;
 
 const readRoot = (opts: { argv: string[] }): string => {
   const index = opts.argv.indexOf('--root');
@@ -38,7 +47,10 @@ for (const file of [...new Set(files)].sort()) {
   readFileSync(join(root, file), 'utf8')
     .split('\n')
     .forEach((line, index) => {
-      const found = PROJECT_NAMES.exec(line);
+      const found =
+        file.startsWith('packages/board/') && FRAMEWORK_IMPORT.test(line.trim())
+          ? null
+          : PROJECT_NAMES.exec(line);
 
       if (found) {
         offences.push(`${file}:${index + 1}: names a project ("${found[0]}")`);

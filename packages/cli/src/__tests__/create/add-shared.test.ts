@@ -3,9 +3,9 @@ import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppScaffold } from '../../create/add-app.ts';
-import { AppsBlock } from '../../create/workspace.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { AppsBlock } from '../../create/workspace-docs.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -18,7 +18,17 @@ const ENV = { VULCAN_NO_INSTALL: '1' };
 const initFrom = (opts: { preset: string; args: string[] }): string => {
   const parent = createProject({ files: {} });
   const result = runCli({
-    args: ['init', '--preset', opts.preset, '--project', 'p', '--key', 'TEST', ...opts.args],
+    args: [
+      'project',
+      'init',
+      '--preset',
+      opts.preset,
+      '--project',
+      'p',
+      '--key',
+      'TEST',
+      ...opts.args,
+    ],
     cwd: parent,
     env: ENV,
   });
@@ -37,14 +47,14 @@ const monorepo = (): string =>
 
 const add = (opts: { root: string; preset?: string; args: string[] }) =>
   runCli({
-    args: ['add', '--preset', opts.preset ?? WITH_SHARED, ...opts.args],
+    args: ['package', 'add', '--preset', opts.preset ?? WITH_SHARED, ...opts.args],
     cwd: opts.root,
     env: ENV,
   });
 
 const blockOf = (opts: { root: string }) => {
   const parsed = AppsBlock.parse({
-    source: readFileSync(join(opts.root, '.configs/vulcan.config.mts'), 'utf8'),
+    source: readFileSync(join(opts.root, '.configs/vulcan/project.mts'), 'utf8'),
   });
 
   if (!parsed.ok) {
@@ -57,7 +67,7 @@ const blockOf = (opts: { root: string }) => {
 const readJson = (opts: { root: string; path: string }) =>
   JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
 
-describe('vulcan add --shared', () => {
+describe('vulcan package add --shared', () => {
   test('makes the package in the shared folder from the shared kind, with its own tokens', () => {
     const root = monorepo();
     const result = add({ root, args: ['--shared', 'common'] });
@@ -86,9 +96,9 @@ describe('vulcan add --shared', () => {
     const block = blockOf({ root });
     const entry = (opts: { dir: string }) => block.packages.find((item) => item.dir === opts.dir);
 
-    expect(entry({ dir: 'common' })).toMatchObject({ kind: 'lib', presetKind: 'shared' });
-    expect(entry({ dir: 'billing' })).toMatchObject({ kind: 'lib' });
-    expect(entry({ dir: 'billing' })?.presetKind).toBeUndefined();
+    expect(entry({ dir: 'common' })).toMatchObject({ type: 'lib', presetType: 'shared' });
+    expect(entry({ dir: 'billing' })).toMatchObject({ type: 'lib' });
+    expect(entry({ dir: 'billing' })?.presetType).toBeUndefined();
     expect(block.presets?.[0]).toMatchObject({
       side: 'backend',
       lib: 'A fixture library.',
@@ -96,7 +106,7 @@ describe('vulcan add --shared', () => {
     });
   });
 
-  test('an app added after a shared package keeps the shared record and the presetKind of that package', () => {
+  test('an app added after a shared package keeps the shared record and the presetType of that package', () => {
     const root = monorepo();
 
     expect(add({ root, args: ['--shared', 'common'] }).code).toBe(0);
@@ -109,8 +119,8 @@ describe('vulcan add --shared', () => {
 
     expect(block.presets?.[0]?.shared).toBe('A fixture side-neutral package.');
     expect(block.packages.find((item) => item.dir === 'common')).toMatchObject({
-      kind: 'lib',
-      presetKind: 'shared',
+      type: 'lib',
+      presetType: 'shared',
     });
     expect(block.packages.map((item) => item.dir)).toContain('second-api');
   });
@@ -128,17 +138,17 @@ describe('vulcan add --shared', () => {
     const result = add({ root: monorepo(), args: [] });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`vulcan add --preset ${WITH_SHARED} --shared <name>`);
+    expect(result.stderr).toContain(`vulcan package add --preset ${WITH_SHARED} --shared <name>`);
   });
 });
 
-describe('vulcan add --shared with a preset that has no shared kind', () => {
+describe('vulcan package add --shared with a preset that has no shared kind', () => {
   test('refuses, writes nothing, says what the preset makes, and says no known preset has the kind', () => {
     const root = initFrom({
       preset: WITH_LIB,
       args: ['--backend-dir', 'services', '--app', 'core-api', '--shared-dir', 'libs'],
     });
-    const before = readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8');
+    const before = readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8');
     const result = add({ root, preset: WITH_LIB, args: ['--shared', 'x'] });
 
     expect(result.code).toBe(1);
@@ -147,7 +157,7 @@ describe('vulcan add --shared with a preset that has no shared kind', () => {
       'no preset known to this project or to the official list has one',
     );
     expect(existsSync(join(root, 'libs/x'))).toBe(false);
-    expect(readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8')).toBe(before);
+    expect(readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8')).toBe(before);
   });
 
   test('names the recorded preset that has a shared kind, with the exact command', () => {
@@ -157,13 +167,13 @@ describe('vulcan add --shared with a preset that has no shared kind', () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('has no shared kind');
     expect(result.stderr).toMatch(
-      /a preset with one: run bun node_modules\/\.bin\/vulcan add --preset file:\S+ --shared x/,
+      /a preset with one: run bun node_modules\/\.bin\/vulcan package add --preset file:\S+ --shared x/,
     );
     expect(existsSync(join(root, 'libs/x'))).toBe(false);
   });
 });
 
-describe('vulcan add --shared names the official presets that have a shared kind', () => {
+describe('vulcan package add --shared names the official presets that have a shared kind', () => {
   const OFFICIAL: IOfficialPreset[] = [
     {
       id: 'forge',
@@ -210,7 +220,7 @@ describe('vulcan add --shared names the official presets that have a shared kind
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      'a preset with one: run bun node_modules/.bin/vulcan add --preset forge --shared x\n',
+      'a preset with one: run bun node_modules/.bin/vulcan package add --preset forge --shared x\n',
     );
     expect(result.stderr).not.toContain('plain');
     expect(result.stderr).not.toContain('no preset known');
@@ -218,7 +228,7 @@ describe('vulcan add --shared names the official presets that have a shared kind
 
   test('it is listed once when the project recorded the same package with a shared kind', async () => {
     const root = libProject();
-    const config = join(root, '.configs/vulcan.config.mts');
+    const config = join(root, '.configs/vulcan/project.mts');
     const records = JSON.stringify(
       [{ spec: '@venizia/forge@1.2.3', side: 'backend', summary: 's', shared: 'Mine.' }],
       null,
@@ -236,13 +246,13 @@ describe('vulcan add --shared names the official presets that have a shared kind
     const result = await refuse({ root, official: OFFICIAL });
 
     expect(result.stderr).toContain(
-      'a preset with one: run bun node_modules/.bin/vulcan add --preset @venizia/forge@1.2.3 --shared x\n',
+      'a preset with one: run bun node_modules/.bin/vulcan package add --preset @venizia/forge@1.2.3 --shared x\n',
     );
     expect(result.stderr).not.toContain('--preset forge ');
   });
 });
 
-describe('vulcan add --shared in a project that has only a frontend app', () => {
+describe('vulcan package add --shared in a project that has only a frontend app', () => {
   test('works with no backend app, no backend folder and no preset package among the dependencies', () => {
     const root = initFrom({
       preset: FRONTEND,

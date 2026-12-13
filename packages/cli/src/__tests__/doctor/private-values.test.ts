@@ -1,19 +1,20 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
+import { PrivateValueScan } from '../../doctor/common/index.ts';
 import { PrivateValues } from '../../doctor/private-values.ts';
-import { git, initRepo } from '../git-repo.helper.ts';
-import { hermeticEnv } from '../hermetic.helper.ts';
-import { runCli } from '../run.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { git, initRepo } from '../helpers/git-repo.helper.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 const KEY_HEADER = '-----BEGIN RSA PRIVATE KEY-----';
 const TOKEN = `ghp_${'a1B2c3D4'.repeat(3)}`;
-const CONFIG = "export default { rules: { 'V-W-01': 'on-user-word' } };\n";
+const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 
 /** A committed project holding exactly `files`. */
 const repository = (files: Record<string, string>, opts: { config?: string } = {}): string => {
@@ -46,6 +47,21 @@ describe('PrivateValues.scan: what counts', () => {
     expect(countsOf({ root, file: 'url.txt' })).toEqual({ 'url-credentials': 1 });
     expect(countsOf({ root, file: 'ip.txt' })).toEqual({ ipv4: 2 });
     expect(countsOf({ root, file: 'path.md' })).toEqual({ 'machine-path': 3 });
+  });
+
+  test('an address stands on its own; numbers in SVG path data, versions and placeholders are not addresses', () => {
+    const matchesOf = (text: string): string[] =>
+      [...text.matchAll(PrivateValueScan.IPV4)].map((match) => match[0]);
+
+    expect(matchesOf('10.0.0.1')).toEqual(['10.0.0.1']);
+    expect(matchesOf('host: 192.168.1.10;')).toEqual(['192.168.1.10']);
+    expect(matchesOf('http://127.0.0.1:8080/')).toEqual(['127.0.0.1']);
+    expect(matchesOf('(10.0.0.1)')).toEqual(['10.0.0.1']);
+    expect(
+      matchesOf("'M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5'"),
+    ).toEqual([]);
+    expect(matchesOf('d="M1.2.3.4 c0.5.25.25.5,1.1.1.1-2.2.2.2 L1.2.3.4z"')).toEqual([]);
+    expect(matchesOf('1.2.3.4.5 0.5.0 1.2.3.4a v1.2.3.4 192.168.1.x 256.1.1.1')).toEqual([]);
   });
 
   test('prose about Bearer authentication is not a token, a Bearer credential is', () => {
@@ -251,17 +267,17 @@ describe('PrivateValues.scan: acknowledgments', () => {
     'infra/dev/b.env': `${KEY_HEADER}\n`,
     'src/c.ts': 'ip 10.0.0.9\n',
   };
-  const entry = (opts: { path: string; kinds?: ('private-key' | 'ipv4')[]; reason?: string }) => ({
+  const entry = (opts: { path: string; types?: ('private-key' | 'ipv4')[]; reason?: string }) => ({
     path: opts.path,
     reason: opts.reason ?? 'dev only',
-    ...(opts.kinds === undefined ? {} : { kinds: opts.kinds }),
+    ...(opts.types === undefined ? {} : { types: opts.types }),
   });
 
   test('an acknowledged kind in a matching file is not a finding and is counted', () => {
     const root = repository(files);
     const result = PrivateValues.scan({
       root,
-      acknowledged: [entry({ path: 'infra/dev/**', kinds: ['private-key'] })],
+      acknowledged: [entry({ path: 'infra/dev/**', types: ['private-key'] })],
     });
 
     expect(result.acknowledgedFiles).toBe(2);
@@ -291,7 +307,7 @@ describe('PrivateValues.scan: acknowledgments', () => {
   });
 });
 
-describe('vulcan doctor: the warning', () => {
+describe('vulcan project doctor: the warning', () => {
   test('one warning per file with the kinds and counts, and no text of the value', async () => {
     const root = repository({ 'env/dev.env': `${KEY_HEADER}\nip 10.0.0.9 and 10.0.0.10\n` });
     const result = await DoctorRunner.runWarnings({ root });
@@ -301,7 +317,7 @@ describe('vulcan doctor: the warning', () => {
     expect(warnings[0].file).toBe('env/dev.env');
     expect(warnings[0].message).toContain('1 private-key');
     expect(warnings[0].message).toContain('2 ipv4');
-    expect(warnings[0].message).toContain('doctor.privateValues.acknowledged');
+    expect(warnings[0].message).toContain('check.doctor.privateValues.acknowledged');
     expect(warnings[0].message).not.toContain('10.0.0.9');
   });
 
@@ -327,7 +343,7 @@ describe('vulcan doctor: the warning', () => {
     expect(mild?.message).toContain('docs/setup.md (1 machine-path)');
     expect(mild?.message).not.toContain('10.20.30');
     expect(mild?.message).not.toContain('alice');
-    expect(mild?.message).toContain('doctor.privateValues.acknowledged');
+    expect(mild?.message).toContain('check.doctor.privateValues.acknowledged');
   });
 
   test('one file that holds only an address keeps its own line', async () => {
@@ -345,7 +361,7 @@ describe('vulcan doctor: the warning', () => {
     const root = repository(
       { 'env/dev.env': `${KEY_HEADER}\n`, 'env/two.env': `${KEY_HEADER}\n` },
       {
-        config: `export default { rules: { 'V-W-01': 'on-user-word' }, doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', kinds: ['private-key'], reason: 'dev keys, replaced by the secret store' }] } } };\n`,
+        config: `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys, replaced by the secret store' }] } } } };\n`,
       },
     );
     const result = await DoctorRunner.runWarnings({ root });
@@ -356,14 +372,14 @@ describe('vulcan doctor: the warning', () => {
     expect(warnings).toEqual([]);
     expect(notes).toHaveLength(1);
     expect(notes[0].message).toContain('2 files acknowledged');
-    expect(notes[0].message).toContain('doctor.privateValues.acknowledged');
+    expect(notes[0].message).toContain('check.doctor.privateValues.acknowledged');
   });
 
   test('an entry that matches no file with that kind is a warning, so a stale or broad one is seen', async () => {
     const root = repository(
       { 'env/dev.env': `${KEY_HEADER}\n` },
       {
-        config: `export default { rules: { 'V-W-01': 'on-user-word' }, doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', kinds: ['private-key'], reason: 'dev keys' }, { path: 'gone/**', reason: 'old folder' }, { path: 'env/*.env', kinds: ['ipv4'], reason: 'no address here' }] } } };\n`,
+        config: `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, check: { doctor: { privateValues: { acknowledged: [{ path: 'env/*.env', types: ['private-key'], reason: 'dev keys' }, { path: 'gone/**', reason: 'old folder' }, { path: 'env/*.env', types: ['ipv4'], reason: 'no address here' }] } } } };\n`,
       },
     );
     const result = await DoctorRunner.runWarnings({ root });
@@ -397,8 +413,8 @@ describe('vulcan doctor: the warning', () => {
   test('the warning never changes the exit code: the same project with and without the value ends the same', async () => {
     const clean = repository({ 'a.txt': 'fine\n' });
     const leaky = repository({ 'a.txt': `${KEY_HEADER}\n` });
-    const without = runCli({ args: ['doctor'], cwd: clean, env: hermeticEnv() });
-    const withValue = runCli({ args: ['doctor'], cwd: leaky, env: hermeticEnv() });
+    const without = runCli({ args: ['project', 'doctor'], cwd: clean, env: hermeticEnv() });
+    const withValue = runCli({ args: ['project', 'doctor'], cwd: leaky, env: hermeticEnv() });
 
     expect(withValue.stderr).toContain('warning [private-values] a.txt');
     expect(without.stderr).not.toContain('[private-values]');
@@ -410,17 +426,17 @@ describe('vulcan doctor: the warning', () => {
 
 describe('doctor.privateValues in the config', () => {
   const parse = (acknowledged: unknown) =>
-    VULCAN_CONFIG_SCHEMA.safeParse({ doctor: { privateValues: { acknowledged } } });
+    VulcanConfigSchema.safeParse({ doctor: { privateValues: { acknowledged } } });
 
   test('defaults to nothing acknowledged', () => {
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).doctor.privateValues.acknowledged).toEqual([]);
+    expect(VulcanConfigSchema.parse({}).doctor.privateValues.acknowledged).toEqual([]);
   });
 
   test('a path, optional kinds and a reason are accepted', () => {
     expect(
       parse([
         { path: 'infra/dev/**', reason: 'dev only' },
-        { path: 'a.env', kinds: ['private-key', 'ipv4'], reason: 'dev only' },
+        { path: 'a.env', types: ['private-key', 'ipv4'], reason: 'dev only' },
       ]).success,
     ).toBe(true);
   });
@@ -433,8 +449,8 @@ describe('doctor.privateValues in the config', () => {
     ['a path that climbs', { path: '../x', reason: 'r' }],
     ['a path with a climbing segment', { path: 'a/../../x', reason: 'r' }],
     ['an empty path', { path: '', reason: 'r' }],
-    ['an unknown kind', { path: 'a', kinds: ['hostname'], reason: 'r' }],
-    ['an empty kinds list', { path: 'a', kinds: [], reason: 'r' }],
+    ['an unknown kind', { path: 'a', types: ['hostname'], reason: 'r' }],
+    ['an empty kinds list', { path: 'a', types: [], reason: 'r' }],
     ['an unknown key', { path: 'a', reason: 'r', until: '2027' }],
   ])('%s is refused', (_name, entry) => {
     expect(parse([entry]).success).toBe(false);

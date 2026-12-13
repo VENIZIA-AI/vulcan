@@ -11,6 +11,14 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from '../sources/source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+import { SymbolFetches } from '../sources/symbol-fetches.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start({ processWrites: true });
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -46,6 +54,21 @@ const gate = <T>() => {
 
   return { promise, release, fail };
 };
+
+let fetches: SymbolFetches;
+
+beforeEach(() => {
+  fetches = SymbolFetches.watch();
+});
+
+afterEach(() => {
+  fetches.restore();
+});
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 describe('SourceBoot', () => {
   test('never runs more builds at once than its cap, and every source finishes', async () => {
@@ -96,6 +119,10 @@ describe('SourceBoot', () => {
     expect(boot.unavailable().map((entry) => [entry.source.name, entry.reason])).toEqual([
       ['bad', 'the ref does not exist'],
     ]);
+
+    stderr.claim({
+      parts: ['[SourceBoot] source not served | source: bad | reason: the ref does not exist'],
+    });
   });
 
   test('waitFor returns at the time limit with sources still indexing, and at once when all are done', async () => {
@@ -246,7 +273,7 @@ describe('a server whose sources are still being indexed', () => {
 
     expect(early.hits.every((hit: { source: string }) => hit.source === 'own')).toBe(true);
     expect(early.notServed.indexing).toEqual(['src']);
-    expect(early.notServed.message).toContain('src is still being indexed');
+    expect(early.notServed.message).toContain('src is being indexed');
     expect(early.notServed.answeredFrom).toEqual(['own']);
 
     const landed = await SourceResolver.resolveRemote({ source, cwd, cacheDir });
@@ -261,6 +288,8 @@ describe('a server whose sources are still being indexed', () => {
     const again = await rpc({ server, method: 'initialize' });
 
     expect(again.result.instructions).not.toContain('INDEXING');
+
+    await fetches.claimUnfetched({ stderr });
   });
 
   test('a call waits for a source that lands inside its time limit, and answers complete', async () => {
@@ -284,6 +313,8 @@ describe('a server whose sources are still being indexed', () => {
 
     expect(answer.notServed).toBeUndefined();
     expect(answer.hits.map((hit: { source: string }) => hit.source)).toContain('src');
+
+    await fetches.claimUnfetched({ stderr });
   });
 
   test('a source that failed is named in every answer and in an error; the project still answers', async () => {
@@ -312,6 +343,18 @@ describe('a server whose sources are still being indexed', () => {
     expect(answer.notServed.indexing).toEqual([]);
     expect(unknown.error.message).toContain('unknown source');
     expect(unknown.error.message).toContain('gone could not be indexed');
+
+    stderr.claim({
+      parts: [
+        '[SourceBoot] source not served | source: gone | reason: the repository is not there',
+      ],
+    });
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: search |',
+        "unknown source 'gone'; known sources: own (1 of 2 sources are ready",
+      ],
+    });
   });
 
   test('sources are served in the config order whichever finishes first', async () => {
@@ -342,6 +385,9 @@ describe('a server whose sources are still being indexed', () => {
 
     expect(text.indexOf('- own: this repository')).toBeLessThan(text.indexOf('- one: '));
     expect(text.indexOf('- one: ')).toBeLessThan(text.indexOf('- two: '));
+
+    await fetches.claimUnfetched({ stderr, source: 'two' });
+    await fetches.claimUnfetched({ stderr, source: 'one' });
   });
 });
 
@@ -354,7 +400,15 @@ describe('SourceNotice', () => {
     expect(
       SourceNotice.attach({
         result: [1, 2],
-        notice: { answeredFrom: [], indexing: ['a'], failed: [], message: 'm' },
+        notice: {
+          answeredFrom: [],
+          indexing: ['a'],
+          building: [],
+          stale: [],
+          ready: { count: 0, total: 1 },
+          failed: [],
+          message: 'm',
+        },
       }),
     ).toEqual([1, 2]);
   });
@@ -386,6 +440,10 @@ describe('a source indexed in a child process', () => {
     const exists = await Bun.file(resolved.indexFile ?? '').exists();
 
     expect(exists).toBe(true);
+
+    // The line comes from a child process of this slow test, which has its own long limit.
+    await stderr.arrival({ parts: ['[fetchPublishedSymbols]'], ms: 60_000 });
+    await fetches.claimUnfetched({ stderr });
   }, 150_000);
 
   test('a source that cannot be reached fails with the child message, not a hang', async () => {
@@ -400,14 +458,33 @@ describe('a source indexed in a child process', () => {
       ),
     });
 
-    const failure = await SourceBoot.indexInChild({
-      source: { name: 'gone', repo: `file://${cwd}/no-such.git`, ref: 'develop' },
-      args: ['--root', cwd, `--cache-dir=${cacheDir}`],
-      timeoutMs: 120_000,
-    }).catch((error: unknown) => error);
+    let failure: unknown;
+
+    try {
+      await SourceBoot.indexInChild({
+        source: { name: 'gone', repo: `file://${cwd}/no-such.git`, ref: 'develop' },
+        args: ['--root', cwd, `--cache-dir=${cacheDir}`],
+        timeoutMs: 120_000,
+      });
+    } catch (error) {
+      failure = error;
+    }
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toContain('is unreachable');
+
+    stderr.claim({
+      parts: [
+        '[GitRepository.lsRemote] the remote could not be asked',
+        "/no-such.git' does not appear to be a git repository",
+      ],
+    });
+    stderr.claim({
+      parts: ["vulcan-atlas: atlas: source 'gone' (file://", 'is unreachable and has no cache'],
+    });
+    stderr.claim({ parts: ['fatal: Could not read from remote repository.'] });
+    stderr.claim({ parts: ['Please make sure you have the correct access rights'] });
+    stderr.claim({ parts: ['and the repository exists.'] });
   }, 150_000);
 
   test('a child past the time limit is stopped and the source fails', async () => {
@@ -423,11 +500,17 @@ describe('a source indexed in a child process', () => {
       ),
     });
 
-    const failure = await SourceBoot.indexInChild({
-      source: { name: 'src', repo: repository.url, ref: 'develop' },
-      args: ['--root', cwd, `--cache-dir=${cacheDir}`],
-      timeoutMs: 1,
-    }).catch((error: unknown) => error);
+    let failure: unknown;
+
+    try {
+      await SourceBoot.indexInChild({
+        source: { name: 'src', repo: repository.url, ref: 'develop' },
+        args: ['--root', cwd, `--cache-dir=${cacheDir}`],
+        timeoutMs: 1,
+      });
+    } catch (error) {
+      failure = error;
+    }
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toContain('took longer than');

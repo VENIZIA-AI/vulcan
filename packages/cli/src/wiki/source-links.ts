@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 import { GitFiles } from '../common/git-files.ts';
 import { LayoutFolder, LayoutKeys } from '../common/layout-folder.ts';
 import type { ILayout } from '../common/layout-folder.ts';
@@ -68,7 +69,7 @@ const loadTracked = (opts: { root: string }): ITrackedPaths => {
   const tracked = GitFiles.tracked({ root: opts.root });
 
   if ('error' in tracked) {
-    throw new Error(`git ls-files failed in ${opts.root}: ${tracked.error}`);
+    throw VulcanError.of({ message: `git ls-files failed in ${opts.root}: ${tracked.error}` });
   }
 
   const files = new Set(tracked.files);
@@ -84,9 +85,6 @@ const loadTracked = (opts: { root: string }): ITrackedPaths => {
 
   return { files, directories };
 };
-
-const isUnder = (opts: { path: string; directory: string }): boolean =>
-  opts.path === opts.directory || opts.path.startsWith(`${opts.directory}/`);
 
 const walkMarkdown = (opts: { directory: string }): string[] => {
   if (!existsSync(opts.directory)) {
@@ -131,30 +129,22 @@ const extractPaths = (opts: {
 
 /** The `resource:` line of a concept's frontmatter, or none when it has no tracked prefix. */
 const extractResource = (opts: {
-  lines: string[];
+  text: string;
   roots: string[];
 }): { line: number; path: string } | undefined => {
-  const { lines, roots } = opts;
+  const { roots } = opts;
+  const block = OkfFrontmatter.split(opts).yaml?.split('\n') ?? [];
 
-  if (lines[0] !== '---') {
-    return undefined;
-  }
-
-  const close = lines.indexOf('---', 1);
-
-  if (close === -1) {
-    return undefined;
-  }
-
-  for (let index = 1; index < close; index += 1) {
-    const match = RESOURCE_LINE_PATTERN.exec(lines[index] ?? '');
+  for (const [index, text] of block.entries()) {
+    const match = RESOURCE_LINE_PATTERN.exec(text);
     const value = match?.[1]
       ?.trim()
       .replace(/^["']|["']$/g, '')
       .replace(/\/+$/, '');
 
     if (value !== undefined && value !== '' && roots.some((root) => value.startsWith(root))) {
-      return { line: index + 1, path: value };
+      // the opening line of the block is line 1 of the file
+      return { line: index + 2, path: value };
     }
   }
 
@@ -162,6 +152,11 @@ const extractResource = (opts: {
 };
 
 export class SourceLinkCheck {
+  /** Whether `path` is `directory` or a file below it: how the `--skip` lists of the wiki gates match. */
+  static isUnder(opts: { path: string; directory: string }): boolean {
+    return opts.path === opts.directory || opts.path.startsWith(`${opts.directory}/`);
+  }
+
   /**
    * Walks the `.md` files under `directories` (paths relative to `root`) and reports every source path
    * that git does not track. `skipFiles` are generated pages that are never held to the gate. `roots` are the
@@ -189,14 +184,20 @@ export class SourceLinkCheck {
       for (const file of walkMarkdown({ directory: resolve(root, directory) })) {
         const path = relative(root, file);
 
-        if (skipFiles.some((skip) => isUnder({ path, directory: skip }))) {
+        if (skipFiles.some((skip) => SourceLinkCheck.isUnder({ path, directory: skip }))) {
           continue;
         }
 
-        const skipProse = skipProseUnder.some((skip) => isUnder({ path, directory: skip }));
-        const lines = readFileSync(file, 'utf8').split('\n');
-        const resource = isUnder({ path, directory: WikiDefaults.KNOWLEDGE_DIRECTORY })
-          ? extractResource({ lines, roots })
+        const skipProse = skipProseUnder.some((skip) =>
+          SourceLinkCheck.isUnder({ path, directory: skip }),
+        );
+        const content = readFileSync(file, 'utf8');
+        const lines = content.split('\n');
+        const resource = SourceLinkCheck.isUnder({
+          path,
+          directory: WikiDefaults.KNOWLEDGE_DIRECTORY,
+        })
+          ? extractResource({ text: content, roots })
           : undefined;
 
         if (resource !== undefined) {

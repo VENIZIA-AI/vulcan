@@ -1,14 +1,10 @@
 import { z } from 'zod';
 import type { TChrome } from './constants.ts';
 import { FigureLayout } from './layout.ts';
+import { SpecPrimitives } from './primitives.ts';
 import type { TVisualizeSpec } from './schema.ts';
 
-/** One line of plain text: no markup is interpreted anywhere, it is all escaped. */
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .regex(/^(?=.*\S)[^\p{Cc}‪-‮⁦-⁩]+$/u, 'one line of text, not blank');
+const { text } = SpecPrimitives;
 
 /** The limits of the sources and the terms. */
 export class SourceLimits {
@@ -22,26 +18,26 @@ export class SourceLimits {
  * Where a claim comes from: a repository, the commit it was read at, a path in it and, when it helps, the lines. The shape
  * is checked by `SourceRefs.check` (a commit is 40 lowercase hex characters, a path is relative), so the refusal says why.
  */
-export const SOURCE_SCHEMA = z.strictObject({
-  repo: text(100).describe('the repository, like owner/name'),
-  commit: text(64).describe('the full commit: exactly 40 lowercase hex characters'),
-  path: text(200).describe('a path inside the repository: relative, without ..'),
-  lines: text(16).optional().describe('12 or 12-30, the start not after the end'),
+export const SourceSchema = z.strictObject({
+  repo: text({ max: 100 }).describe('the repository, like owner/name'),
+  commit: text({ max: 64 }).describe('the full commit: exactly 40 lowercase hex characters'),
+  path: text({ max: 200 }).describe('a path inside the repository: relative, without ..'),
+  lines: text({ max: 16 }).optional().describe('12 or 12-30, the start not after the end'),
 });
 
 /** The words of the page that a reader may not know, each with what it means here. */
-export const TERMS_SCHEMA = z
+export const TermsSchema = z
   .array(
     z.strictObject({
-      term: text(SourceLimits.MAX_TERM),
-      meaning: text(SourceLimits.MAX_MEANING),
+      term: text({ max: SourceLimits.MAX_TERM }),
+      meaning: text({ max: SourceLimits.MAX_MEANING }),
     }),
   )
   .min(1)
   .max(SourceLimits.MAX_TERMS);
 
-export type TSource = z.output<typeof SOURCE_SCHEMA>;
-export type TTerms = z.output<typeof TERMS_SCHEMA>;
+export type TSource = z.output<typeof SourceSchema>;
+export type TTerms = z.output<typeof TermsSchema>;
 
 /** A source and every place on the page that points at it. */
 export interface ISourceEntry {
@@ -58,8 +54,6 @@ interface ISourceUse {
   label: string;
   source: TSource;
 }
-
-const escaped = (value: string): string => FigureLayout.escapeText({ value });
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -83,7 +77,7 @@ export class SourceRefs {
 
   /** The source as markup: its text in a code element, escaped like every other text. */
   static html(opts: { source: TSource }): string {
-    return `<code class="src">${escaped(SourceRefs.textOf({ source: opts.source }))}</code>`;
+    return `<code class="src">${FigureLayout.escapeText({ value: SourceRefs.textOf({ source: opts.source }) })}</code>`;
   }
 
   /** What is wrong with one source, in words, or nothing. */
@@ -224,7 +218,7 @@ export class SourceRefs {
     return `<ol class="srcs">${opts.entries
       .map(
         (entry) =>
-          `<li><code class="src">${escaped(entry.text)}</code><span class="by">${entry.by.map(escaped).join(', ')}</span></li>`,
+          `<li><code class="src">${FigureLayout.escapeText({ value: entry.text })}</code><span class="by">${entry.by.map((value: string) => FigureLayout.escapeText({ value })).join(', ')}</span></li>`,
       )
       .join('')}</ol>`;
   }
@@ -235,7 +229,10 @@ export class PageTerms {
   /** The body of the `terms` part: a definition list. */
   static listHtml(opts: { terms: TTerms }): string {
     return `<dl class="terms">${opts.terms
-      .map((item) => `<div><dt>${escaped(item.term)}</dt><dd>${escaped(item.meaning)}</dd></div>`)
+      .map(
+        (item) =>
+          `<div><dt>${FigureLayout.escapeText({ value: item.term })}</dt><dd>${FigureLayout.escapeText({ value: item.meaning })}</dd></div>`,
+      )
       .join('')}</dl>`;
   }
 

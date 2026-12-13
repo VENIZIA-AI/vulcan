@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { EnvVariables } from '../common/env-variables.ts';
 import { BASE_DIRECTORY } from '../common/paths.ts';
 import { RecordValue } from '../common/record.ts';
-import { EventLog } from '../events/log.ts';
 import { LocalFormat } from './format.ts';
+import { Fallback } from '../common/fallback.ts';
 
 export interface IAutoCleanStamp {
   /** The local day of the last run, `2026-11-03`. */
@@ -23,6 +23,15 @@ export interface IAutoCleanStamp {
  * small files, so a session that finds nothing due does not wait.
  */
 export class LocalAutoClean {
+  /** `yyyy-mm-dd` of a moment, in the local time zone: the day of the stamp. */
+  static dayOf(opts: { time: number }): string {
+    const date = new Date(opts.time);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
   static readonly STAMP = '.agents/local/auto-clean.json';
   static readonly OFF_ENV = EnvVariables.VULCAN_AUTO_CLEAN;
   static readonly SCRIPT = join('hooks', 'auto-clean.ts');
@@ -33,45 +42,47 @@ export class LocalAutoClean {
       return false;
     }
 
-    try {
-      const manifest: unknown = JSON.parse(
-        readFileSync(join(opts.root, '.agents/vulcan.manifest.json'), 'utf8'),
-      );
-      const local = RecordValue.isRecord(manifest) ? manifest.local : undefined;
+    return Fallback.of({
+      read: () => {
+        const manifest: unknown = JSON.parse(
+          readFileSync(join(opts.root, '.agents/local/vulcan.manifest.json'), 'utf8'),
+        );
+        const local = RecordValue.isRecord(manifest) ? manifest.local : undefined;
 
-      return !(RecordValue.isRecord(local) && local.autoClean === false);
-    } catch {
-      return true;
-    }
+        return !(RecordValue.isRecord(local) && local.autoClean === false);
+      },
+      orElse: true,
+    });
   }
 
   static readStamp(opts: { root: string }): IAutoCleanStamp | undefined {
-    try {
-      const value: unknown = JSON.parse(
-        readFileSync(join(opts.root, LocalAutoClean.STAMP), 'utf8'),
-      );
+    return Fallback.of({
+      read: () => {
+        const value: unknown = JSON.parse(
+          readFileSync(join(opts.root, LocalAutoClean.STAMP), 'utf8'),
+        );
 
-      if (
-        RecordValue.isRecord(value) &&
-        typeof value.day === 'string' &&
-        typeof value.startedAt === 'string' &&
-        typeof value.removedFiles === 'number' &&
-        typeof value.removedBytes === 'number' &&
-        typeof value.reported === 'boolean'
-      ) {
-        return {
-          day: value.day,
-          startedAt: value.startedAt,
-          removedFiles: value.removedFiles,
-          removedBytes: value.removedBytes,
-          reported: value.reported,
-        };
-      }
-    } catch {
-      // No stamp, or one that is not ours: the clean is due.
-    }
+        if (
+          RecordValue.isRecord(value) &&
+          typeof value.day === 'string' &&
+          typeof value.startedAt === 'string' &&
+          typeof value.removedFiles === 'number' &&
+          typeof value.removedBytes === 'number' &&
+          typeof value.reported === 'boolean'
+        ) {
+          return {
+            day: value.day,
+            startedAt: value.startedAt,
+            removedFiles: value.removedFiles,
+            removedBytes: value.removedBytes,
+            reported: value.reported,
+          };
+        }
 
-    return undefined;
+        return undefined;
+      },
+      orElse: undefined,
+    });
   }
 
   static writeStamp(opts: { root: string; stamp: IAutoCleanStamp }): void {
@@ -99,7 +110,7 @@ export class LocalAutoClean {
       return undefined;
     }
 
-    const today = EventLog.dayOf({ time: now });
+    const today = LocalAutoClean.dayOf({ time: now });
     const stamp = LocalAutoClean.readStamp({ root: opts.root });
     const pending =
       stamp !== undefined && !stamp.reported && stamp.removedBytes > 0 ? stamp : undefined;

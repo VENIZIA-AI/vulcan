@@ -1,22 +1,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { ProjectKey } from '../../events/project-key.ts';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/schema.ts';
+import { VulcanConfigSchema } from '../../config/schema.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { EventSettings } from '../../events/settings.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const keyOf = (key: unknown) => VULCAN_CONFIG_SCHEMA.safeParse({ project: { key } });
-const CONFIG = "export default { rules: { 'V-W-01': 'on-user-word' }, events: { log: true }";
+const keyOf = (key: unknown) => VulcanConfigSchema.safeParse({ project: { key } });
+const CONFIG =
+  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, board: { events: { hooks: { use: true } } }";
 
 describe('project.key: the key a flow is named by', () => {
   test.each(['ACME', 'AB', 'A1', 'ABCDEFGH', '12', 'X9Y8Z7'])('%s is accepted', (key) => {
     expect(keyOf(key).success).toBe(true);
   });
 
-  test.each(['A', 'ABCDEFGHI', 'acme', 'Bana', 'BA-NA', 'BA NA', 'ACME!', '', 5, null])(
+  test.each(['A', 'ABCDEFGHI', 'acme', 'Acme', 'BA-NA', 'BA NA', 'ACME!', '', 5, null])(
     '%p is refused',
     (key) => {
       expect(keyOf(key).success).toBe(false);
@@ -24,7 +25,7 @@ describe('project.key: the key a flow is named by', () => {
   );
 
   test('an unknown key of the block is a typo, and an error', () => {
-    expect(VULCAN_CONFIG_SCHEMA.safeParse({ project: { key: 'ACME', name: 'x' } }).success).toBe(
+    expect(VulcanConfigSchema.safeParse({ project: { key: 'ACME', name: 'x' } }).success).toBe(
       false,
     );
   });
@@ -43,7 +44,7 @@ describe('the manifest and the hook reader', () => {
     JSON.parse(
       ProjectManifest.render({
         root: createProject({ files: {} }),
-        config: VULCAN_CONFIG_SCHEMA.parse(project === undefined ? {} : { project }),
+        config: VulcanConfigSchema.parse(project === undefined ? {} : { project }),
       }),
     );
 
@@ -54,7 +55,7 @@ describe('the manifest and the hook reader', () => {
 
   test('the reader returns a valid key, and nothing for a missing, damaged or wrong one', () => {
     const rootWith = (manifest: string) =>
-      createProject({ files: { '.agents/vulcan.manifest.json': manifest } });
+      createProject({ files: { '.agents/local/vulcan.manifest.json': manifest } });
 
     expect(EventSettings.keyOf({ root: rootWith('{"project":{"key":"ACME"}}') })).toBe('ACME');
     expect(EventSettings.keyOf({ root: rootWith('{"project":{"key":"acme"}}') })).toBeUndefined();
@@ -65,7 +66,7 @@ describe('the manifest and the hook reader', () => {
   });
 });
 
-describe('vulcan doctor: the project key', () => {
+describe('vulcan project doctor: the project key', () => {
   const warningsOf = async (config: string): Promise<string[]> => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': config } });
     const warnings = await DoctorRunner.runWarnings({ root });
@@ -78,7 +79,7 @@ describe('vulcan doctor: the project key', () => {
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("project: { key: 'KEY' }");
-    expect(warnings[0]).toContain('vulcan sync');
+    expect(warnings[0]).toContain('vulcan project sync');
   });
 
   test('the log is on and the key is set: nothing to say', async () => {
@@ -87,7 +88,9 @@ describe('vulcan doctor: the project key', () => {
   });
 
   test('the log is off: a key is no concern', async () => {
-    const result = await warningsOf("export default { rules: { 'V-W-01': 'on-user-word' } };\n");
+    const result = await warningsOf(
+      "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+    );
     expect(result).toEqual([]);
   });
 });

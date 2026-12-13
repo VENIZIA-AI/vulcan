@@ -1,19 +1,23 @@
 /**
  * The API reference of a project's packages: one markdown page for each `exports` entry, listing every
  * export with its kind, its TSDoc and its declaration, read from the same symbol records the `symbol`
- * tool serves. The pages go under the wiki, are generated and are never edited; `check` fails when one is
- * stale. Usage: vulcan x atlas api gen|check
+ * tool serves. A long entry is split into numbered parts. The pages go under the wiki, are generated and are
+ * never edited; `check` fails when one is stale. Usage: vulcan atlas api gen|check
  */
-import { readdirSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ApiPackages } from './packages';
 import type { ISymbolRecord } from '@/symbols';
 import { DeclarationText } from '@/symbols/declaration-text';
-import { SymbolCompute } from '@/symbols/compute';
 
-/** One page: the file it is written to and the text. */
+/** A further page of a long entry. */
+export interface IApiPart {
+  file: string;
+  text: string;
+}
+
+/** The page of an entry: the file it is written to and the text, and the parts a long one is split into. */
 export interface IApiPage {
+  parts: IApiPart[];
   file: string;
   specifier: string;
   text: string;
@@ -37,8 +41,17 @@ export class ApiReference {
   /** Under the wiki content directory. */
   static readonly DIRECTORY = 'references/api';
   static readonly INDEX_FILE = 'index.md';
+  /**
+   * The longest a page is before its declarations move to parts. A built page was measured at up to eleven times its
+   * markdown, so this keeps its chunk under the bundler's default warning of 500 kB.
+   */
+  static readonly MAX_PAGE_CHARS = 45_000;
+  /** What of that a part keeps for its frontmatter, title and the way back. */
+  private static readonly PART_HEAD_CHARS = 1_000;
+  /** Between the file of an entry and the number of a part; two dashes, which an entry's own file name is not expected to hold. */
+  private static readonly PART_SEPARATOR = '--part-';
   private static readonly GENERATED_NOTE =
-    'Generated from the built declarations by `vulcan x atlas api gen` - do not edit.';
+    'Generated from the built declarations by `vulcan atlas api gen` - do not edit.';
 
   /** A file this command wrote carries its note; a page someone wrote by hand in the same folder does not. */
   static isGenerated(opts: { text: string }): boolean {
@@ -179,7 +192,9 @@ export class ApiReference {
     const pages = ApiReference.pagesOf(opts);
 
     return new Map<string, string>([
-      ...pages.map((page): [string, string] => [page.file, page.text]),
+      ...pages.flatMap((page): [string, string][] =>
+        [page, ...page.parts].map((file) => [file.file, file.text]),
+      ),
       [ApiReference.INDEX_FILE, ApiReference.indexOf({ pages })],
     ]);
   }
@@ -257,6 +272,10 @@ export class ApiReference {
     return '`'.repeat(Math.max(3, longest + 1));
   }
 
+  /**
+   * The page of one entry. When it would pass `MAX_PAGE_CHARS`, the declarations go to numbered parts and the page keeps
+   * a heading for every export, so a link to an export still lands on it, with the way to its declaration.
+   */
   private static pageOf(opts: {
     specifier: string;
     records: ISymbolRecord[];
@@ -266,9 +285,17 @@ export class ApiReference {
       left.name.localeCompare(right.name, 'en'),
     );
     const undocumented = records
-      .filter((record) => record.declaration !== undefined && (record.doc ?? '') === '')
+      .filter(
+        (record) =>
+          record.declaration !== undefined &&
+          record.isModuleNamespace !== true &&
+          (record.doc ?? '') === '',
+      )
       .map((record) => record.name);
-    const sections = records.map((record) => ApiReference.sectionOf({ record }));
+    const sections = records.map((record) => ({
+      record,
+      lines: ApiReference.sectionOf({ record }),
+    }));
     const gap =
       undocumented.length === 0
         ? []
@@ -276,29 +303,133 @@ export class ApiReference {
             `Without TSDoc (${undocumented.length}): ${undocumented.map((name) => `\`${name}\``).join(', ')}.`,
             '',
           ];
+    const file = ApiReference.fileOf({ specifier: opts.specifier });
+    const head = [
+      ...ApiReference.headOf({ title: opts.specifier, specifier: opts.specifier }),
+      `${records.length} exports, ${records.length - undocumented.length} with TSDoc.${opts.reexports.length === 0 ? '' : ` ${opts.reexports.length} more are re-exported from other entries (listed at the end).`}`,
+      '',
+      ...gap,
+    ];
+    const tail = ApiReference.reexportsOf({ reexports: opts.reexports });
+    const whole = [...head, ...sections.flatMap((section) => section.lines), ...tail].join('\n');
+    const page = { file, specifier: opts.specifier, total: records.length, undocumented };
+
+    if (whole.length <= ApiReference.MAX_PAGE_CHARS) {
+      return { ...page, text: whole, parts: [] };
+    }
+
+    const stem = file.replace(/\.md$/, '');
+    const groups = ApiReference.groupsOf({ sections });
+    const parts = groups.map((group, at): IApiPart => {
+      const title = `${opts.specifier} (${at + 1} of ${groups.length})`;
+
+      return {
+        file: `${stem}${ApiReference.PART_SEPARATOR}${at + 1}.md`,
+        text: [
+          ...ApiReference.headOf({ title, specifier: opts.specifier }),
+          `Part ${at + 1} of ${groups.length} of [\`${opts.specifier}\`](/${ApiReference.DIRECTORY}/${stem}).`,
+          '',
+          ...group.flatMap((section) => section.lines),
+        ].join('\n'),
+      };
+    });
+    const listed = groups.flatMap((group, at) => {
+      const anchors = ApiReference.anchorsOf({ names: group.map(({ record }) => record.name) });
+      const part = `/${ApiReference.DIRECTORY}/${stem}${ApiReference.PART_SEPARATOR}${at + 1}`;
+
+      return group.flatMap(({ record }, index) => [
+        `## \`${record.name}\``,
+        '',
+        `*${record.category}* - [Declaration](${part}${anchors[index]})`,
+        '',
+      ]);
+    });
 
     return {
-      file: ApiReference.fileOf({ specifier: opts.specifier }),
-      specifier: opts.specifier,
-      total: records.length,
-      undocumented,
+      ...page,
       text: [
-        '---',
-        `title: ${JSON.stringify(opts.specifier)}`,
-        `description: ${JSON.stringify(`Every export of ${opts.specifier}, from the built declarations (generated).`)}`,
-        '---',
+        ...head,
+        `The declarations are on ${groups.length} pages; each export below links to its own.`,
         '',
-        `# \`${opts.specifier}\``,
-        '',
-        `> ${ApiReference.GENERATED_NOTE}`,
-        '',
-        `${records.length} exports, ${records.length - undocumented.length} with TSDoc.${opts.reexports.length === 0 ? '' : ` ${opts.reexports.length} more are re-exported from other entries (listed at the end).`}`,
-        '',
-        ...gap,
-        ...sections.flat(),
-        ...ApiReference.reexportsOf({ reexports: opts.reexports }),
+        ...listed,
+        ...tail,
       ].join('\n'),
+      parts,
     };
+  }
+
+  /** The anchor of each heading of a part, in order, as the site spells them: `-1`, `-2` past one already taken. */
+  private static anchorsOf(opts: { names: string[] }): string[] {
+    const taken = new Set<string>();
+
+    return opts.names.map((name) => {
+      const slug = ApiReference.slugOf({ name });
+
+      if (slug === '') {
+        return '';
+      }
+
+      let anchor = slug;
+
+      for (let at = 1; taken.has(anchor); at++) {
+        anchor = `${slug}-${at}`;
+      }
+
+      taken.add(anchor);
+
+      return `#${anchor}`;
+    });
+  }
+
+  /** The anchor VitePress makes of a heading that is one name (its `slugify`). */
+  private static slugOf(opts: { name: string }): string {
+    return opts.name
+      .normalize('NFKD')
+      .replace(/[\u{300}-\u{36F}]/gu, '')
+      .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .replace(/^(\d)/, '_$1')
+      .toLowerCase();
+  }
+
+  /** The frontmatter, the title and the note every page of an entry starts with. */
+  private static headOf(opts: { title: string; specifier: string }): string[] {
+    return [
+      '---',
+      `title: ${JSON.stringify(opts.title)}`,
+      `description: ${JSON.stringify(`Every export of ${opts.specifier}, from the built declarations (generated).`)}`,
+      '---',
+      '',
+      `# \`${opts.title}\``,
+      '',
+      `> ${ApiReference.GENERATED_NOTE}`,
+      '',
+    ];
+  }
+
+  /** The sections in order, cut into runs that fit a page; a section longer than a page is a run of its own. */
+  private static groupsOf<Section extends { lines: string[] }>(opts: {
+    sections: Section[];
+  }): Section[][] {
+    const budget = ApiReference.MAX_PAGE_CHARS - ApiReference.PART_HEAD_CHARS;
+    const groups: Section[][] = [];
+    let size = 0;
+
+    for (const section of opts.sections) {
+      const length = section.lines.join('\n').length + 1;
+      const last = groups.at(-1);
+
+      if (last === undefined || size + length > budget) {
+        groups.push([section]);
+        size = length;
+      } else {
+        last.push(section);
+        size += length;
+      }
+    }
+
+    return groups;
   }
 
   /** One line for each export this entry only re-exports, linked to the page that declares it. */
@@ -331,7 +462,7 @@ export class ApiReference {
     return [
       `## \`${record.name}\``,
       '',
-      `*${record.kind}*`,
+      `*${record.category}*`,
       '',
       ...((record.doc ?? '') === '' ? [] : [ApiReference.proseOf({ text: record.doc ?? '' }), '']),
       `${fence}ts`,
@@ -342,109 +473,3 @@ export class ApiReference {
     ];
   }
 }
-
-const directoryOf = (opts: { wiki: string }): string => join(opts.wiki, ApiReference.DIRECTORY);
-
-const USAGE =
-  'usage: vulcan x atlas api gen|check | undocumented [--package <dir, name or path>]...';
-
-export const runApiCommand = (opts: { command?: string; args?: string[] }): number => {
-  if (opts.command !== 'gen' && opts.command !== 'check' && opts.command !== 'undocumented') {
-    console.error(USAGE);
-
-    return 2;
-  }
-
-  const project = ProjectConfig.readAtlasProject();
-  const wiki = project.knowledge.wiki;
-
-  if (wiki === undefined) {
-    console.error(
-      'vulcan x atlas api: this project declares no wiki (knowledge.wiki in the config)',
-    );
-
-    return 1;
-  }
-
-  const { names: only, unmatched } = ApiPackages.resolve({ args: opts.args ?? [], project });
-
-  if (unmatched.length > 0) {
-    console.error(
-      unmatched.includes('')
-        ? 'vulcan x atlas api: --package needs a value (a package dir, npm name or path)'
-        : `vulcan x atlas api: --package ${unmatched.map((value) => `'${value}'`).join(', ')} matches no package of this project (use its dir, npm name or path)`,
-    );
-
-    return 2;
-  }
-
-  // Only `undocumented` reads a package that publishes its source: a page or a check of pages needs declaration text.
-  const all = SymbolCompute.symbolsOfRepository({
-    project,
-    withSource: opts.command === 'undocumented',
-  });
-  const records = only === undefined ? all : all.filter((record) => only.includes(record.package));
-
-  if (records.length === 0) {
-    console.error('vulcan x atlas api: no exports found - build the packages first');
-
-    return 1;
-  }
-
-  if (opts.command === 'undocumented') {
-    const gaps = ApiReference.undocumentedOf({
-      records,
-      packages: project.packages.map((item) => ({ name: item.name, path: item.path })),
-    });
-
-    if (gaps.length === 0) {
-      console.log('every export has TSDoc');
-
-      return 0;
-    }
-
-    for (const gap of gaps) {
-      console.error(`${gap.specifier}: ${gap.names.join(', ')}`);
-    }
-
-    console.error(`${gaps.reduce((sum, gap) => sum + gap.names.length, 0)} exports have no TSDoc`);
-
-    return 1;
-  }
-
-  const packages = project.packages.map((item) => ({ name: item.name, path: item.path }));
-  const expected = ApiReference.filesOf({ records, packages });
-  const directory = directoryOf({ wiki });
-
-  if (opts.command === 'check') {
-    const stale = ApiReference.staleOf({ expected, directory });
-
-    if (stale.length === 0) {
-      console.log(`fresh ${ApiReference.DIRECTORY} (${expected.size} files)`);
-
-      return 0;
-    }
-
-    console.error(
-      `stale ${ApiReference.DIRECTORY}: ${stale.join(', ')} - the public API or its TSDoc changed; run \`vulcan x atlas api gen\``,
-    );
-
-    return 1;
-  }
-
-  mkdirSync(directory, { recursive: true });
-
-  for (const name of ApiReference.staleOf({ expected, directory })) {
-    if (!expected.has(name)) {
-      rmSync(join(directory, name));
-    }
-  }
-
-  for (const [file, text] of expected) {
-    writeFileSync(join(directory, file), text);
-  }
-
-  console.log(`wrote ${expected.size} files to ${ApiReference.DIRECTORY}`);
-
-  return 0;
-};

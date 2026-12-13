@@ -1,22 +1,28 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { CodemodRunner } from './codemod-runner';
+import { VulcanError } from '@venizia/vulcan-okf';
+import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
 import { GitArgument } from './git-argument';
 import { AtlasLimits } from './limits';
 import { SiteUrl } from './site-url';
 import { WireValue } from './wire';
-import { LibraryKinds, PackageKinds, SourcePins } from './constants';
-import type { TAppSide, TLibraryKind, TPackageKind, TSourcePin } from './types';
+import { LibraryTypes, PackageTypes, SourcePins } from './constants';
+import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types';
 
-/** The project manifest (Project Contract v1, C1) - what atlas reads, and nothing else. */
-export const MANIFEST_FILE = '.agents/vulcan.manifest.json';
+/** The project's descriptor (Project Contract v1, C1): committed and generated, it holds what atlas reads, and nothing else. */
+export const MANIFEST_FILE = '.agents/atlas.manifest.json';
+/**
+ * The one manifest file of VULCAN before 0.5.0, committed. A source pinned to an older ref still has only this one, so atlas
+ * reads it when the descriptor is missing. Removed after one release.
+ */
+export const LEGACY_MANIFEST_FILE = '.agents/vulcan.manifest.json';
+/** The manifest `vulcan project sync` writes in every clone, not committed: what atlas reads of its own project when the project publishes nothing and so has no descriptor. */
+export const LOCAL_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 const MANIFEST_ENV = 'VULCAN_MANIFEST';
 const ROOT_ENV = 'VULCAN_PROJECT_ROOT';
 /** The manifest versions this atlas reads (V2); outside it, it says which VULCAN to upgrade to. */
 const MANIFEST_SCHEMA_VERSION = 1;
 
-/** An npm package name, lower case: every character is safe in a path and a URL. */
-const NPM_NAME_PATTERN = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 const NPM_NAME_MAX_LENGTH = 214;
 
 const DEFAULT_TAG_PATTERN = '<dir>-v<version>';
@@ -30,12 +36,12 @@ export interface IAtlasPackage {
   aliases: string[];
   retired: boolean;
   /** `lib` for a library a preset made; absent for an app or a plain package. */
-  kind?: TPackageKind;
+  type?: TPackageType;
   /** Which preset kind made a library; absent means `lib`. */
-  presetKind?: TLibraryKind;
+  presetType?: TLibraryType;
 }
 
-/** A preset an app of the project came from, as `vulcan add --preset` takes it back. */
+/** A preset an app of the project came from, as `vulcan package add --preset` takes it back. */
 export interface IAtlasPreset {
   spec: string;
   side: TAppSide;
@@ -52,7 +58,7 @@ export interface IAtlasProject {
   name: string;
   /** Release order; retired ones included, so their old changelogs and tags stay readable. */
   packages: IAtlasPackage[];
-  /** The folders `vulcan add` puts apps and packages in, each a folder or a list of folders; absent in an older manifest. */
+  /** The folders `vulcan package add` puts apps and packages in, each a folder or a list of folders; absent in an older manifest. */
   layout?: {
     backend?: string | string[];
     frontend?: string | string[];
@@ -109,7 +115,9 @@ const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] =>
     const name = WireValue.stringOf({ value: entry.name }) ?? dir;
 
     if (!isNpmName({ name })) {
-      throw new Error(`atlas: ${opts.label} - package name '${name}' is not an npm package name`);
+      throw VulcanError.of({
+        message: `atlas: ${opts.label} - package name '${name}' is not an npm package name`,
+      });
     }
 
     return [
@@ -119,11 +127,11 @@ const packagesOf = (opts: { value: unknown; label: string }): IAtlasPackage[] =>
         path: WireValue.stringOf({ value: entry.path }) ?? `packages/${dir}`,
         aliases: aliases.filter((alias): alias is string => typeof alias === 'string'),
         retired: entry.retired === true,
-        ...(entry.kind === PackageKinds.LIB || entry.kind === PackageKinds.APP
-          ? { kind: entry.kind }
+        ...(entry.type === PackageTypes.LIB || entry.type === PackageTypes.APP
+          ? { type: entry.type }
           : {}),
-        ...(entry.presetKind === LibraryKinds.LIB || entry.presetKind === LibraryKinds.SHARED
-          ? { presetKind: entry.presetKind }
+        ...(entry.presetType === LibraryTypes.LIB || entry.presetType === LibraryTypes.SHARED
+          ? { presetType: entry.presetType }
           : {}),
       },
     ];
@@ -203,11 +211,11 @@ const legacyTagPatternsOf = (opts: { value: unknown }): { legacyTagPatterns?: st
   return patterns.length === 0 ? {} : { legacyTagPatterns: patterns };
 };
 
-/** `root` when given (`--root`), else the one `vulcan x` named, else the working directory. */
+/** `root` when given (`--root`), else the one `vulcan atlas` or `vulcan okf` named, else the working directory. */
 const projectRoot = (opts: { root?: string }): string =>
   resolve(opts.root ?? process.env[ROOT_ENV] ?? process.cwd());
 
-/** The manifest `vulcan x` handed over - only for the root it named. */
+/** The manifest `vulcan atlas` or `vulcan okf` handed over - only for the root it named. */
 const handedManifest = (opts: { root: string }): string | undefined =>
   resolve(process.env[ROOT_ENV] ?? process.cwd()) === opts.root
     ? process.env[MANIFEST_ENV]
@@ -220,7 +228,7 @@ export class ProjectConfig {
   }
 
   /**
-   * A project from its manifest (`vulcan sync` rendered it from a validated config): defaults for
+   * A project from its manifest (`vulcan project sync` rendered it from a validated config): defaults for
    * anything absent, every path absolute. A schemaVersion this atlas does not read fails loudly.
    * `source` names a fetched source in an error; a project names itself.
    */
@@ -236,19 +244,20 @@ export class ProjectConfig {
 
     // compared as text with the date of a dated file: anything but a plain day would silently decide wrong
     if (datedUntil !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(datedUntil)) {
-      throw new Error(
-        `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.datedUntil '${datedUntil}' is not a date (YYYY-MM-DD)`,
-      );
+      throw VulcanError.of({
+        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.datedUntil '${datedUntil}' is not a date (YYYY-MM-DD)`,
+      });
     }
+
     const rawSiteUrl = WireValue.stringOf({ value: knowledge.siteUrl });
     // a fetched manifest is data from elsewhere: only a plain web address becomes a link, normalized here once
     const parsedSiteUrl =
       rawSiteUrl === undefined ? undefined : SiteUrl.parse({ value: rawSiteUrl });
 
     if (parsedSiteUrl !== undefined && 'problem' in parsedSiteUrl) {
-      throw new Error(
-        `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteUrl.problem}`,
-      );
+      throw VulcanError.of({
+        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteUrl.problem}`,
+      });
     }
 
     const siteUrl = parsedSiteUrl?.href;
@@ -259,9 +268,9 @@ export class ProjectConfig {
     });
 
     if (manifest.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
-      throw new Error(
-        `atlas: the manifest is schemaVersion ${String(manifest.schemaVersion)}; @venizia/vulcan-atlas reads ${MANIFEST_SCHEMA_VERSION} - upgrade @venizia/vulcan`,
-      );
+      throw VulcanError.of({
+        message: `atlas: the manifest is schemaVersion ${String(manifest.schemaVersion)}; @venizia/vulcan-atlas reads ${MANIFEST_SCHEMA_VERSION} - upgrade @venizia/vulcan`,
+      });
     }
 
     return {
@@ -327,22 +336,41 @@ export class ProjectConfig {
     };
   }
 
-  /** Whether `root` is a project: `vulcan x` handed its manifest over, or it carries one. */
+  /** The descriptor of a folder, else the manifest of an older release; `undefined` when it has neither. */
+  static manifestFileOf(opts: { dir: string }): string | undefined {
+    return [MANIFEST_FILE, LEGACY_MANIFEST_FILE]
+      .map((file) => join(opts.dir, file))
+      .find((file) => existsSync(file));
+  }
+
+  /** Whether `root` is a project: `vulcan atlas` or `vulcan okf` handed its manifest over, or it carries one. */
   static hasAtlasProject(opts: { root?: string } = {}): boolean {
     const root = projectRoot(opts);
 
-    return handedManifest({ root }) !== undefined || existsSync(join(root, MANIFEST_FILE));
+    return (
+      handedManifest({ root }) !== undefined ||
+      ProjectConfig.ownManifestFileOf({ dir: root }) !== undefined
+    );
   }
 
-  /** The project's manifest: the one `vulcan x` rendered fresh, else the committed file. */
+  /** The manifest of the project atlas runs in: its descriptor or the file of an older release, else its local manifest (a project that publishes nothing has only that). */
+  static ownManifestFileOf(opts: { dir: string }): string | undefined {
+    const local = join(opts.dir, LOCAL_MANIFEST_FILE);
+
+    return ProjectConfig.manifestFileOf(opts) ?? (existsSync(local) ? local : undefined);
+  }
+
+  /** The project's manifest: the one `vulcan atlas` or `vulcan okf` rendered fresh, else the committed file, else the local one. */
   static readAtlasProject(opts: { root?: string } = {}): IAtlasProject {
     const root = projectRoot(opts);
-    const file = join(root, MANIFEST_FILE);
+    const file = ProjectConfig.ownManifestFileOf({ dir: root });
     const text =
-      handedManifest({ root }) ?? (existsSync(file) ? readFileSync(file, 'utf8') : undefined);
+      handedManifest({ root }) ?? (file === undefined ? undefined : readFileSync(file, 'utf8'));
 
     if (text === undefined) {
-      throw new Error(`atlas: no project manifest (${MANIFEST_FILE}) - run \`vulcan sync\``);
+      throw VulcanError.of({
+        message: `atlas: no project manifest (${MANIFEST_FILE}) - run \`vulcan project sync\``,
+      });
     }
 
     return ProjectConfig.toAtlasProject({ root, manifest: JSON.parse(text) });
@@ -353,9 +381,10 @@ export class ProjectConfig {
     const live = opts.project.packages.filter((entry) => !entry.retired).map((entry) => entry.dir);
 
     if (live.length === 0) {
-      throw new Error(
-        'atlas: add packages to .configs/vulcan.config.* - the package directories under packages/, in release order',
-      );
+      throw VulcanError.of({
+        message:
+          'atlas: add packages to .configs/vulcan.config.* - the package directories under packages/, in release order',
+      });
     }
 
     return live;

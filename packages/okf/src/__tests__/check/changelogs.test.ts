@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ChangelogCheck } from '../../check/changelogs.ts';
-import { clearProjectConfig, useProjectConfig } from '../project.helper.ts';
+import { clearProjectConfig, useProjectConfig } from '../helpers/project.helper.ts';
 
 afterEach(clearProjectConfig);
 
@@ -102,6 +102,27 @@ test('a CRLF entry is read like any other', () => {
   });
 
   expect(ChangelogCheck.collectProblems()).toEqual([]);
+});
+
+test('an entry whose fence lines end in spaces is read', () => {
+  project({
+    entries: {
+      '2026-01-01-a.md': entry({ frontmatter: "packages: ['@acme/kernel']" }).replace(
+        /^---$/gm,
+        '--- ',
+      ),
+    },
+  });
+
+  expect(ChangelogCheck.collectProblems()).toEqual([]);
+});
+
+test.each(['---x', '----'])('a line %s does not close the block of an entry', (line) => {
+  project({ entries: { '2026-01-01-a.md': `---\npackages: ['@acme/kernel']\n${line}\n` } });
+
+  expect(ChangelogCheck.collectProblems()).toEqual([
+    'changelog: changes/2026-01-01-a.md declares no packages - add `packages: [<npm name>, ...]` to its frontmatter (`packages: []` for an entry about no package)',
+  ]);
 });
 
 test('an unknown name fails, naming it (positive control)', () => {

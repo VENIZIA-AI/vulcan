@@ -1,22 +1,37 @@
+import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
+import { ProjectGuards } from '../hooks/project-guards.ts';
 import { CommitAgents } from './agents.ts';
 import { AgentSignaturePolicies } from './common/index.ts';
 import type { ICommitPolicy, ICommitSubject, TAgentSignaturePolicy } from './common/index.ts';
+import { TextValue } from '../common/text.ts';
 
-const MANIFEST_FILE = '.agents/vulcan.manifest.json';
+const MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
 export class CommitPolicy {
   /**
-   * The checks the project turned on, from the manifest `vulcan sync` wrote; undefined when the
+   * The checks the project turned on, from the manifest `vulcan project sync` wrote; undefined when the
    * project turned none on, or when the block is not what sync writes (a note says so, and nothing is checked).
    */
   static read(opts: { root: string }): ICommitPolicy | undefined {
     const file = join(opts.root, MANIFEST_FILE);
 
     if (!existsSync(file)) {
-      return undefined;
+      // A project with a config and no local manifest is a clone that did not sync: no signature passes until it does.
+      if (!ProjectGuards.hasConfig({ root: opts.root })) {
+        return undefined;
+      }
+
+      StderrLogger.note(
+        `[CommitPolicy.read] ${MANIFEST_FILE} is missing: agent signatures are refused until you run vulcan project sync`,
+      );
+
+      return {
+        agentSignature: CommitPolicy.policyOf({ value: AgentSignaturePolicies.DENY }),
+        agents: CommitAgents.read({ extra: [], allow: [] }),
+      };
     }
 
     let manifest: unknown;
@@ -24,8 +39,8 @@ export class CommitPolicy {
     try {
       manifest = JSON.parse(readFileSync(file, 'utf8'));
     } catch (error) {
-      console.error(
-        `[CommitPolicy.read] ${MANIFEST_FILE} is not JSON | ${error instanceof Error ? error.message : String(error)}`,
+      StderrLogger.note(
+        `[CommitPolicy.read] ${MANIFEST_FILE} is not JSON | ${TextValue.messageOf({ error })}`,
       );
 
       return undefined;
@@ -41,8 +56,8 @@ export class CommitPolicy {
     const policy = CommitPolicy.parse({ block });
 
     if (policy === undefined) {
-      console.error(
-        `[CommitPolicy.read] ignoring commit.message in ${MANIFEST_FILE}: not the shape vulcan sync writes - run vulcan sync`,
+      StderrLogger.note(
+        `[CommitPolicy.read] ignoring check.commit.message in ${MANIFEST_FILE}: not the shape vulcan project sync writes - run vulcan project sync`,
       );
     }
 

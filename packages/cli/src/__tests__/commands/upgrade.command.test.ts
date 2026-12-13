@@ -1,11 +1,18 @@
-import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:test';
 import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UpgradeTarget } from '../../commands/upgrade.command.ts';
 import { UpgradeFlags } from '../../common/index.ts';
-import { createFakeCommand } from '../fake-command.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createFakeCommand } from '../helpers/fake-command.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start({ processWrites: true });
+});
 
 afterAll(removeProjects);
 afterEach(() => {
@@ -16,6 +23,11 @@ afterEach(() => {
 const withDistTags = (opts: { latest?: string; next?: string }): void => {
   process.env[UpgradeFlags.DIST_TAGS_ENV] = JSON.stringify(opts);
 };
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 test('defaults to the latest dist-tag, pinned exactly, as a devDependency', () => {
   expect(UpgradeTarget.buildArgs({})).toEqual([
@@ -52,6 +64,12 @@ test('--nightly falls back to the one tag that exists, and fails when there is n
   withDistTags({});
   const result2 = await UpgradeTarget.resolve({ args: ['--nightly'], cwd: '/nowhere' });
   expect(result2).toBeUndefined();
+
+  stderr.claim({
+    parts: [
+      'vulcan project upgrade: --nightly could not read the dist-tags of @venizia/vulcan - pass a version instead',
+    ],
+  });
 });
 
 test('UpgradeTarget.pickNightly compares prereleases by semver, not by text', () => {
@@ -69,7 +87,7 @@ test('an explicit version or tag wins over the mode, and never reads the registr
 
 test('--stable with --nightly is refused naming both, before anything is installed', () => {
   const root = createProject({ files: {} });
-  const result = runCli({ args: ['upgrade', '--stable', '--nightly'], cwd: root });
+  const result = runCli({ args: ['project', 'upgrade', '--stable', '--nightly'], cwd: root });
 
   expect(result.code).toBe(1);
   expect(result.stderr).toContain('--stable and --nightly');
@@ -78,7 +96,7 @@ test('--stable with --nightly is refused naming both, before anything is install
 test('upgrade --nightly pins the resolved version (offline run)', () => {
   const root = createProject({ files: {} });
   const result = runCli({
-    args: ['upgrade', '--nightly'],
+    args: ['project', 'upgrade', '--nightly'],
     cwd: root,
     env: {
       VULCAN_NO_INSTALL: '1',
@@ -95,7 +113,7 @@ const NIGHTLY_FAILURE = 'could not read the dist-tags of @venizia/vulcan';
 describe('--nightly with an unusable registry answer', () => {
   const runNightly = (opts: { tags: string }) =>
     runCli({
-      args: ['upgrade', '--nightly'],
+      args: ['project', 'upgrade', '--nightly'],
       cwd: createProject({ files: {} }),
       env: { VULCAN_NO_INSTALL: '1', [UpgradeFlags.DIST_TAGS_ENV]: opts.tags },
     });
@@ -129,7 +147,7 @@ describe('--nightly with an unusable registry answer', () => {
 
 test('when bun pm view fails its own stderr is printed', () => {
   const result = runCli({
-    args: ['upgrade', '--nightly'],
+    args: ['project', 'upgrade', '--nightly'],
     cwd: createProject({ files: {} }),
     env: {
       VULCAN_BUN: createFakeCommand({ body: 'echo "registry unreachable: 401" >&2; exit 1' }),
@@ -153,14 +171,53 @@ describe('an installed prerelease on the stable channel', () => {
       },
     });
   const upgrade = (opts: { root: string; args: string[] }) =>
-    runCli({ args: ['upgrade', ...opts.args], cwd: opts.root, env: { VULCAN_NO_INSTALL: '1' } });
+    runCli({
+      args: ['project', 'upgrade', ...opts.args],
+      cwd: opts.root,
+      env: { VULCAN_NO_INSTALL: '1' },
+    });
 
   test('prints one note naming the installed version', () => {
+    withDistTags({ latest: '0.3.0' });
+
     const result = upgrade({ root: withInstalled({ version: '0.3.0-2' }), args: [] });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('0.3.0-2');
     expect(result.stderr.split(NOTE).length - 1).toBe(1);
+  });
+
+  test('an older latest installs nothing without --stable, and says what to type', () => {
+    withDistTags({ latest: '0.2.9', next: '0.3.0-2' });
+
+    const result = upgrade({ root: withInstalled({ version: '0.3.0-2' }), args: [] });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('latest is 0.2.9, which is older');
+    expect(result.stderr).toContain('--nightly');
+    expect(result.stderr).not.toContain('bun add');
+  });
+
+  test('a latest that cannot be read installs nothing without --stable', () => {
+    withDistTags({});
+
+    const result = upgrade({ root: withInstalled({ version: '0.3.0-2' }), args: [] });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('could not be read');
+    expect(result.stderr).not.toContain('bun add');
+  });
+
+  test('--stable installs an older latest, since it was asked', () => {
+    withDistTags({ latest: '0.2.9' });
+
+    const result = upgrade({
+      root: withInstalled({ version: '0.3.0-2' }),
+      args: ['--stable'],
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('skipped  bun add --dev --exact @venizia/vulcan@latest');
   });
 
   test('--stable prints it too', () => {
@@ -203,10 +260,32 @@ test('after the install, sync runs from the NEWLY installed CLI, not the one alr
   expect(readFileSync(join(root, 'sync-ran.txt'), 'utf8')).toBe('sync');
 });
 
+test('the installed CLI of the target can be a 0.4.x one: it has `sync` and no `project`, and the upgrade still syncs', async () => {
+  const root = createProject({
+    files: {
+      'node_modules/.bin/vulcan':
+        "#!/usr/bin/env bun\nconst [command] = process.argv.slice(2);\nif (command !== 'sync') {\n  console.error(`vulcan: unknown command '${command}'`);\n  process.exit(1);\n}\nawait Bun.write('sync-ran.txt', 'old');\n",
+    },
+  });
+
+  chmodSync(join(root, 'node_modules', '.bin', 'vulcan'), 0o755);
+
+  const result = await UpgradeTarget.runInstalledSync({ cwd: root });
+  expect(result).toBe(0);
+  expect(readFileSync(join(root, 'sync-ran.txt'), 'utf8')).toBe('old');
+});
+
 test('no installed CLI after the install: exit 1, never a fallback to the old code', async () => {
   const root = createProject({ files: {} });
 
   const result = await UpgradeTarget.runInstalledSync({ cwd: root });
   expect(result).toBe(1);
   expect(existsSync(join(root, '.claude'))).toBe(false);
+
+  stderr.claim({
+    parts: [
+      'vulcan project upgrade: no installed vulcan at ',
+      '/node_modules/.bin/vulcan - the install did not complete',
+    ],
+  });
 });

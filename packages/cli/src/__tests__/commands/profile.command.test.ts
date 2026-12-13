@@ -1,14 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 afterAll(removeProjects);
 
-const CLI = join(import.meta.dir, '..', '..', 'cli.ts');
+const CLI = join(import.meta.dir, '..', '..', 'entry', 'cli.ts');
 const FILE = '.agents/local/profile.json';
-const CONFIG = "export default { name: 'acme', rules: { 'V-W-01': 'on-user-word' } };\n";
+const CONFIG =
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 
 /** Runs `vulcan profile ...` with `lines` on stdin, as a pipe: the plain questions, not the menus. */
 const profile = (opts: {
@@ -17,7 +18,7 @@ const profile = (opts: {
   lines?: string[];
   env?: Record<string, string>;
 }) => {
-  const child = spawnSyncBounded({
+  const child = SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, CLI, 'profile', ...(opts.args ?? [])],
     cwd: opts.root,
     env: { ...process.env, TERM: 'dumb', LANG: 'en_US.UTF-8', ...opts.env },
@@ -146,6 +147,37 @@ describe('vulcan profile', () => {
     ).toBe(0);
   });
 
+  // The digest reaches only Claude Code; any other agent reads the same owner part from this command.
+  test('reply prints how to answer the owner and the profile card, the part the session digest carries', () => {
+    const root = project();
+
+    profile({ root, lines: ANSWERS });
+
+    const shown = profile({ root, args: ['reply'] });
+
+    expect(shown.code).toBe(0);
+    expect(shown.stdout).toContain('## How to answer the owner');
+    expect(shown.stdout).toContain('## Working with this person');
+    expect(shown.stdout).toContain('"Sam"');
+    expect(shown.stdout).not.toContain('# VULCAN session');
+    expect(profile({ root, args: ['reply'], env: { VULCAN_OWNER_REPLY: 'off' } }).stdout).toBe('');
+  });
+
+  test('reply on a config it cannot read says so on stderr and prints the default shape', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': 'export default { nope: 1 };\n',
+        '.gitignore': '.agents/local/\n',
+        'package.json': '{}',
+      },
+    });
+    const shown = profile({ root, args: ['reply'] });
+
+    expect(shown.code).toBe(0);
+    expect(shown.stderr).toContain('vulcan profile reply:');
+    expect(shown.stdout).toContain('## How to answer the owner');
+  });
+
   test('reset is a dry run until --yes, and removes only the profile', () => {
     const root = project();
 
@@ -155,7 +187,7 @@ describe('vulcan profile', () => {
 
     const dry = profile({ root, args: ['reset'] });
 
-    expect(dry.stderr).toContain('would delete');
+    expect(dry.stderr).toContain('would remove your answers');
     expect(existsSync(join(root, FILE))).toBe(true);
     expect(profile({ root, args: ['reset', '--yes'] }).stderr).toContain('deleted');
     expect(existsSync(join(root, FILE))).toBe(false);
@@ -261,6 +293,89 @@ describe('vulcan profile', () => {
     expect(directory.code).toBe(1);
     expect(directory.stderr).toContain('is not a file');
     expect(existsSync(join(asDirectory, FILE))).toBe(true);
+  });
+
+  test('free text is saved without the spaces around it', () => {
+    const root = project();
+    const result = profile({
+      root,
+      lines: [' en ', 'Sam ', '  I', 'informal', 'friendly', 'headline', 'y', 'n', ' Short. ', ''],
+    });
+
+    expect(result.code).toBe(0);
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.language).toBe('en');
+    expect(saved.address).toEqual({ you: 'Sam', self: 'I', formality: 'informal' });
+    expect(saved.about).toBe('Short.');
+  });
+
+  test('a saved value with spaces around it is read without them', () => {
+    const root = project();
+
+    mkdirSync(join(root, '.agents/local'), { recursive: true });
+    writeFileSync(join(root, FILE), '{"schemaVersion":1,"address":{"you":"anh "}}');
+
+    expect(profile({ root, args: ['reply'] }).stdout).toContain('"anh"');
+  });
+
+  test('set writes the named values with no questions, and keeps the others', () => {
+    const root = project();
+
+    profile({ root, lines: ANSWERS });
+
+    const result = profile({
+      root,
+      args: ['set', 'language=vi', 'tone=terse', 'address.you= anh ', 'habits.proposeCommits=true'],
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('saved .agents/local/profile.json');
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.language).toBe('vi');
+    expect(saved.tone).toBe('terse');
+    expect(saved.address).toEqual({ you: 'anh', self: 'I', formality: 'informal' });
+    expect(saved.habits).toEqual({ askBeforeReversible: true, proposeCommits: true });
+    expect(saved.about).toBe('Short answers.');
+  });
+
+  test('set makes the profile when there is none, and an empty value removes one', () => {
+    const root = project();
+
+    expect(profile({ root, args: ['set', 'address.you=anh', 'about=a=b'] }).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(root, FILE), 'utf8')).about).toBe('a=b');
+    expect(profile({ root, args: ['set', 'address.you=', 'about='] }).code).toBe(0);
+
+    const saved = JSON.parse(readFileSync(join(root, FILE), 'utf8'));
+
+    expect(saved.address.you).toBeUndefined();
+    expect(saved.about).toBeUndefined();
+  });
+
+  test.each([
+    [['set'], 'key=value'],
+    [['set', 'tone'], 'key=value'],
+    [['set', 'tone=loud'], 'tone: one of: terse, neutral, friendly'],
+    [['set', 'colour=red'], "'colour' is not a key"],
+    [['set', 'schemaVersion=2'], "'schemaVersion' is not a key"],
+    [['set', 'habits.proposeCommits=maybe'], 'habits.proposeCommits'],
+  ])('set refuses %j and writes nothing', (args, message) => {
+    const root = project();
+    const result = profile({ root, args });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(existsSync(join(root, FILE))).toBe(false);
+  });
+
+  test('with no terminal and no answers it says which command sets the profile', () => {
+    const result = profile({ root: project(), lines: [] });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('vulcan profile set ');
   });
 
   test('an unknown argument is refused', () => {

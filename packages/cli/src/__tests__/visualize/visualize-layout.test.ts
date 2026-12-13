@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { SpecPage } from '../../visualize/index.ts';
 import { FigureLayout } from '../../visualize/layout.ts';
 import { architectureSpec } from './architecture.fixture.ts';
 import { figuresSpec } from './figures.fixture.ts';
+import { renderSpec } from './render.helper.ts';
 
 const pageOf = (spec: Record<string, unknown>): string => {
-  const result = SpecPage.renderText({ text: JSON.stringify(spec) });
+  const result = renderSpec(spec);
 
   if (!result.ok) {
     throw new Error(result.problems.join('; '));
@@ -13,6 +13,7 @@ const pageOf = (spec: Record<string, unknown>): string => {
 
   return result.page.html;
 };
+
 const nodeOf = (id: string, label = 'x') => ({ id, label, row: 0, col: Number(id.slice(1)) });
 const flowOf = (opts: { nodes: ReturnType<typeof nodeOf>[]; label?: string }) => ({
   nodes: opts.nodes,
@@ -100,7 +101,7 @@ describe('the figure is sized from its text', () => {
             sublabel: 'thấy dữ liệu của người khác nữa',
             row: 0,
             col: 0,
-            kind: 'actor',
+            type: 'actor',
           },
         ],
         edges: [],
@@ -157,6 +158,17 @@ describe('the explainer step diagrams', () => {
     expect(html).toContain('.estep .dg .win{width:fit-content;max-width:100%}');
   });
 
+  test('the explainer figures are not sent to the list earlier than their own room needs', () => {
+    const html = pageOf(figuresSpec());
+    const width = Number(/class="fig f(\d+)i128p32"/.exec(html)?.[1]);
+    const least = Math.ceil(width * 0.92);
+    const narrow = least + 66 + 32;
+
+    // The band where the page is wide enough for two columns but the figure would shrink: from 861 px to narrow + 128.
+    expect(html).toContain(`(min-width:861px) and (max-width:${narrow + 128}px)`);
+    expect(html).not.toContain(`(max-width:${narrow + 128 + 160}px)`);
+  });
+
   test('its row gap fits the arrow labels', () => {
     const html = pageOf(figuresSpec());
     const first = /<g class="dbox"><rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/.exec(html);
@@ -171,13 +183,13 @@ describe('the explainer step diagrams', () => {
 });
 
 describe('the architecture figure', () => {
-  test('six boxes in a layer are drawn, not given up for the list, and the frame is counted in the fit rule', () => {
+  test('three boxes in a layer are drawn, not given up for the list, and the frame is counted in the fit rule', () => {
     const html = pageOf(architectureSpec());
     const name = /class="fig (f\d+p32)"/.exec(html)?.[1] ?? '';
     const width = Number(/^f(\d+)/.exec(name)?.[1]);
 
     expect(name).not.toBe('');
-    expect(width).toBeLessThanOrEqual(1270);
+    expect(width).toBeLessThanOrEqual(970);
     expect(html).toMatch(
       new RegExp(`@media \\(max-width:\\d+px\\)\\{\\.fig\\.${name}\\{display:none\\}`),
     );
@@ -222,7 +234,7 @@ describe('the architecture figure', () => {
     }));
     const widest = Math.max(...boxes.map((box) => box.x + box.w));
 
-    expect(paths.length).toBe(9);
+    expect(paths.length).toBe(8);
 
     for (const path of paths) {
       // Every vertex of every link is outside every box (the ends touch an edge, never the inside).

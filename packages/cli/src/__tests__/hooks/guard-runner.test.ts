@@ -1,13 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { RunnerGuard } from '../../hooks/guard-runner.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
 
 afterAll(removeProjects);
-
-const GIT_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 /** A project whose `node_modules/.bin` holds the given bins. */
 const projectWithBins = (opts: { bins: string[]; files?: Record<string, string> }): string => {
@@ -92,19 +91,19 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
   });
 
   test.each([
-    'bun run vulcan sync',
+    'bun run vulcan project sync',
     'bun run ardor',
     './node_modules/.bin/ardor codemod',
-    'bun x --no-install vulcan sync',
-    'bun x --bun --no-install vulcan sync',
+    'bun x --no-install vulcan project sync',
+    'bun x --bun --no-install vulcan project sync',
     'bun x @venizia/vulcan@0.4.10 init',
-    'bunx @venizia/vulcan init',
+    'bunx @venizia/vulcan project init',
     'npx @acme/tool run',
     "npx -c 'echo hi'",
     "npm exec -c 'echo hi'",
     "npm exec --call 'echo hi'",
     'bun x --package @venizia/ardor ardor codemod',
-    'npx @venizia/vulcan init',
+    'npx @venizia/vulcan project init',
     'bun add -d @venizia/vulcan',
     'bun test',
     'git status',
@@ -123,8 +122,10 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
 
     mkdirSync(nested, { recursive: true });
 
-    expect(refusedBy({ command: 'bun x --no-install vulcan sync', cwd: root })).toEqual([]);
-    expect(refusedBy({ command: 'bun x --no-install vulcan sync', cwd: nested })).toEqual([]);
+    expect(refusedBy({ command: 'bun x --no-install vulcan project sync', cwd: root })).toEqual([]);
+    expect(refusedBy({ command: 'bun x --no-install vulcan project sync', cwd: nested })).toEqual(
+      [],
+    );
     // a bin no folder above holds (the test folder lives inside a checkout that has vulcan and devz linked)
     expect(refusedBy({ command: 'bun x --no-install no-such-bin-xyz sync', cwd: root })).toEqual([
       'V-S-08:deny',
@@ -193,8 +194,8 @@ describe('RunnerGuard: an agent that runs a package by name', () => {
 
 describe('the guard-git hook runs it, for every agent that runs that script', () => {
   const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
-    const child = spawnSyncBounded({
-      cmd: [process.execPath, GIT_HOOK],
+    const child = SpawnUtility.spawnSyncBounded({
+      cmd: CLAUDE_GUARD_COMMAND,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '', ...opts.env },
       stdin: Buffer.from(
         JSON.stringify(
@@ -209,7 +210,7 @@ describe('the guard-git hook runs it, for every agent that runs that script', ()
       stderr: 'pipe',
     });
 
-    return { stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+    return { stdout: quiet({ stdout: child.stdout.toString() }), stderr: child.stderr.toString() };
   };
 
   test('denies a bare bunx with V-S-08 and the way out', () => {
@@ -234,7 +235,7 @@ describe('the guard-git hook runs it, for every agent that runs that script', ()
     const root = projectWithBins({
       bins: [],
       files: {
-        '.agents/vulcan.manifest.json': JSON.stringify({
+        '.agents/local/vulcan.manifest.json': JSON.stringify({
           schemaVersion: 1,
           guard: { runners: { allow: ['shadcn'] } },
         }),

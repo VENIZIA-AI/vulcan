@@ -2,15 +2,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GitGuard } from '../../hooks/index.ts';
-import type { IGitRunner } from '../../hooks/index.ts';
-import { git as runGit, initRepo } from '../git-repo.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import type { TGitRunner } from '../../hooks/index.ts';
+import { git as runGit, initRepo } from '../helpers/git-repo.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
 /** A fake `git`/`gh`: the current branch, the merged branches and the head branch of a pull request. */
 const runner =
-  (opts: { current?: string; merged?: string[]; head?: string }): IGitRunner =>
+  (opts: { current?: string; merged?: string[]; head?: string }): TGitRunner =>
   (call) => {
     const text = [call.program, ...call.args].join(' ');
 
@@ -28,7 +28,8 @@ const runner =
 
     return undefined;
   };
-const decisions = (opts: { command: string; run?: IGitRunner }): string[] =>
+
+const decisions = (opts: { command: string; run?: TGitRunner }): string[] =>
   GitGuard.inspect({
     command: opts.command,
     cwd: '/p',
@@ -37,6 +38,8 @@ const decisions = (opts: { command: string; run?: IGitRunner }): string[] =>
 
 describe('GitGuard.inspect denies', () => {
   test.each([
+    'A+=1 git push --force origin main',
+    'ls | xargs -J git push --force origin main',
     'git branch -D develop',
     'git branch -d main',
     'git branch --delete develop',
@@ -230,6 +233,7 @@ describe('GitGuard.inspect against a real repository', () => {
   const git = (opts: { cwd: string; args: string[] }): void => {
     expect(Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd }).exitCode).toBe(0);
   };
+
   const repository = (): string => {
     const root = createProject({ files: { 'a.txt': 'a' } });
 
@@ -267,7 +271,8 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
   /** A fake `git status --porcelain` of `tracked` modified paths and `untracked` new ones; counts the queries made. */
   const status = (opts: { tracked: number; untracked: number }) => {
     const calls: string[] = [];
-    const run: IGitRunner = (call) => {
+
+    const run: TGitRunner = (call) => {
       calls.push([call.program, ...call.args].join(' '));
 
       if (call.args[0] === 'status') {
@@ -282,6 +287,7 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
 
     return { run, calls };
   };
+
   const answer = (opts: { command: string; tracked: number; untracked?: number }) => {
     const fake = status({ tracked: opts.tracked, untracked: opts.untracked ?? 0 });
     const hits = GitGuard.inspect({ command: opts.command, cwd: '/p', run: fake.run });
@@ -328,7 +334,6 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
 
   test.each([
     'git add src/a.ts src/b.ts',
-    'git add -A src',
     'git add -p',
     'git add -N src/a.ts',
     'git commit -m "x"',
@@ -344,7 +349,7 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
   });
 
   test('a status that cannot be read lets the command pass', () => {
-    const run: IGitRunner = () => undefined;
+    const run: TGitRunner = () => undefined;
 
     expect(GitGuard.inspect({ command: 'git add -A', cwd: '/p', run })).toEqual([]);
   });
@@ -369,6 +374,7 @@ describe('a blanket stage is counted file by file on a real repository', () => {
   const git = (opts: { cwd: string; args: string[] }): void => {
     expect(Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd }).exitCode).toBe(0);
   };
+
   const repository = (opts: { tracked?: number } = {}): string => {
     const files: Record<string, string> = { 'a.txt': 'a', '.gitignore': 'ignored/\n' };
 
@@ -386,6 +392,7 @@ describe('a blanket stage is counted file by file on a real repository', () => {
 
     return root;
   };
+
   const files = (opts: { root: string; folder: string; count: number; text?: string }): void => {
     mkdirSync(join(opts.root, opts.folder), { recursive: true });
 
@@ -393,6 +400,7 @@ describe('a blanket stage is counted file by file on a real repository', () => {
       writeFileSync(join(opts.root, opts.folder, `f${index}.txt`), opts.text ?? 'new');
     }
   };
+
   const asks = (opts: { root: string; command: string }): string[] =>
     GitGuard.inspect({ command: opts.command, cwd: opts.root }).map((hit) => hit.decision);
 
@@ -448,6 +456,36 @@ describe('a blanket stage is counted file by file on a real repository', () => {
 
     expect(asks({ root, command: 'git add -u' })).toEqual(['deny']);
     expect(asks({ root, command: 'git commit -am x' })).toEqual(['deny']);
+  });
+
+  test.each([
+    'git add -A one two three',
+    'git add --all one two three',
+    'git add -A -- one two three',
+    'git add . one two three',
+  ])('several pathspecs are counted together: %s', (command) => {
+    const root = repository();
+
+    for (const folder of ['one', 'two', 'three']) {
+      files({ root, folder, count: 20 });
+    }
+
+    expect(asks({ root, command })).toEqual(['deny']);
+  });
+
+  test('only what the pathspecs name is counted', () => {
+    const root = repository({ tracked: 60 });
+
+    for (let index = 0; index < 60; index += 1) {
+      writeFileSync(join(root, `tracked/t${index}.txt`), 'changed');
+    }
+
+    files({ root, folder: 'one', count: 20 });
+    files({ root, folder: 'two', count: 20 });
+
+    expect(asks({ root, command: 'git add -A one two' })).toEqual([]);
+    expect(asks({ root, command: 'git add -u one two' })).toEqual([]);
+    expect(asks({ root, command: 'git add -u tracked one' })).toEqual(['deny']);
   });
 
   test('ignored files are not counted', () => {

@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
-const HOOK = join(ROOT, 'packages', 'cli', 'base', 'hooks', 'guard-writes.ts');
+const HOOK = join(ROOT, 'packages', 'cli', 'base', 'hooks', 'guard.ts');
 
 const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } =>
   typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
 
-/** What the shipped guard-writes hook answers for a command in this repository: its decision and the first reason line. */
+/** What the shipped guard process answers for a command in this repository: its decision and the first reason line. */
 const decide = (opts: { command: string }): { decision?: string; reason: string } => {
-  const result = spawnSyncBounded({
-    cmd: ['bun', HOOK],
+  const result = SpawnUtility.spawnSyncBounded({
+    cmd: ['bun', HOOK, 'claude'],
     cwd: ROOT,
     env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
     stdin: new Blob([

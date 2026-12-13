@@ -1,9 +1,9 @@
-import { AgentConstants, AgentScopes } from './common/index.ts';
 import { LOCAL_AGENTS_FILE } from './local.ts';
+import { AgentConstants, AgentScopes } from './common/index.ts';
 import { AgentTable } from './table.ts';
 
 const EXCLUDE_BLOCK_START =
-  '# vulcan:start - written by vulcan sync for the agents you chose; do not edit';
+  '# vulcan:start - written by vulcan project sync for the agents you chose; do not edit';
 const EXCLUDE_BLOCK_END = '# vulcan:end';
 const START_PREFIX = '# vulcan:start';
 /** A block's start line: the project it belongs to sits in brackets after the marker, none for the git top level. */
@@ -54,6 +54,12 @@ export class AgentExclude {
 
       if (entry.guards !== null) {
         paths.push(`/${entry.guards.path}`);
+      }
+
+      const events = AgentTable.eventsExtensionOf({ entry });
+
+      if (events !== undefined) {
+        paths.push(`/${events}`);
       }
 
       if (entry.skills.dir !== CLAUDE_SKILLS_DIRECTORY && !listedSkills.has(entry.skills.dir)) {

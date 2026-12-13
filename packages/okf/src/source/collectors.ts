@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
+import { VulcanError } from '../common/error.ts';
+import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
-import type { BindingClass, MakeTarget, SourceMapEntry } from './common/types.ts';
+import type { TBindingClass, TMakeTarget, TSourceMapEntry } from './common/types.ts';
 import { SourceScanner } from './scanner.ts';
+import { TextValue } from '../common/text.ts';
 
 /** A path under the project root. */
 const projectPath = (opts: { path: string }): string => join(OkfProject.read().root, opts.path);
@@ -16,13 +19,13 @@ const firstSentence = (opts: { text: string }): string => {
 
 export class SourceCollector {
   /** Const-classes of binding keys in one file: `static readonly X = '...'` grouped by declaring class. */
-  static collectBindingKeys(opts: { file: string }): BindingClass[] {
+  static collectBindingKeys(opts: { file: string }): TBindingClass[] {
     if (!existsSync(opts.file)) {
       return [];
     }
 
     const src = readFileSync(opts.file, 'utf8');
-    const out: BindingClass[] = [];
+    const out: TBindingClass[] = [];
 
     for (const cls of src.matchAll(/export\s+class\s+(\w+)[^{]*\{([\s\S]*?)\n\}/g)) {
       // Line-anchored and single-line on purpose: `^\s*static` skips a `private static` member, and a
@@ -46,7 +49,7 @@ export class SourceCollector {
    * Without one, from a `target: ## description` line in any makefile make read - how a shipped module
    * such as vulcan.mk describes its targets.
    */
-  static collectMakefileTargets(): MakeTarget[] {
+  static collectMakefileTargets(): TMakeTarget[] {
     if (!existsSync(projectPath({ path: 'Makefile' }))) {
       return [];
     }
@@ -61,10 +64,10 @@ export class SourceCollector {
         stderr: 'pipe',
       });
     } catch (error) {
-      throw new Error(
-        `okf: make is not on PATH - the Makefile targets page needs it (${error instanceof Error ? error.message : String(error)})`,
-        { cause: error },
-      );
+      throw VulcanError.of({
+        message: `okf: make is not on PATH - the Makefile targets page needs it (${TextValue.messageOf({ error })})`,
+        cause: error,
+      });
     }
 
     // Asking for the target `:` prints the database and always ends in "No rule to make target ':'";
@@ -76,7 +79,7 @@ export class SourceCollector {
       .find((line) => line.includes('*** ') && !line.includes("No rule to make target ':'"));
 
     if (reason !== undefined) {
-      throw new Error(`okf: make failed: ${reason}`);
+      throw VulcanError.of({ message: `okf: make failed: ${reason}` });
     }
 
     const db = (made.stdout ?? '').toString();
@@ -95,7 +98,7 @@ export class SourceCollector {
 
       for (const name of row[1].split(' / ')) {
         const bare = name.replace(/ ARGS=.*$/, '').trim();
-        const escaped = bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('<pkg>', pkgPattern);
+        const escaped = TextValue.escapeLiteral({ text: bare }).replace('<pkg>', pkgPattern);
 
         help.push({ pattern: new RegExp(`^${escaped}$`), description });
       }
@@ -118,7 +121,7 @@ export class SourceCollector {
       }
     }
 
-    const out: MakeTarget[] = [];
+    const out: TMakeTarget[] = [];
 
     for (let index = 0; index < lines.length; index++) {
       if (lines[index] === '# Not a target:') {
@@ -143,8 +146,8 @@ export class SourceCollector {
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  static collectMap(): SourceMapEntry[] {
-    const out: SourceMapEntry[] = [];
+  static collectMap(): TSourceMapEntry[] {
+    const out: TSourceMapEntry[] = [];
 
     for (const { dir: pkg, path } of SourceScanner.listPackages()) {
       const src = join(path, 'src');
@@ -214,18 +217,16 @@ export class SourceCollector {
         continue;
       }
 
-      const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
-        name?: string;
-        description?: string;
-      };
+      const parsed = { value: JSON.parse(readFileSync(manifest, 'utf8')) };
+      const fields = RecordValue.isRecord(parsed) ? parsed.value : {};
 
       // Deliberately no `version` - it churns the bundle on every release.
       out.push({
         dir,
-        name: parsed.name ?? dir,
+        name: typeof fields.name === 'string' ? fields.name : dir,
         description: firstSentence({
           text: SourceCollector.sanitizeProse({
-            text: parsed.description ?? '',
+            text: typeof fields.description === 'string' ? fields.description : '',
             brand: OkfProject.read().brand,
           }),
         }),

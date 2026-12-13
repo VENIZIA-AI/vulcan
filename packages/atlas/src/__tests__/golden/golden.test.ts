@@ -1,11 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { IGNIS_IS_BUILT } from '../helpers/ignis-root.helper';
 import { GOLDEN_QUESTIONS } from './golden-questions';
 import { GoldenProjects, GoldenRunner, GoldenVerdicts } from './golden.helper';
 import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper';
 
 const FLYWHEEL_SEARCH = { tool: 'search', args: { query: 'flywheel', limit: 10 } };
 
-const acmeQuestion = (opts: Pick<IGoldenQuestion, 'holds' | 'closedBy'>): IGoldenQuestion => ({
+const acmeQuestion = (
+  opts: Pick<IGoldenQuestion, 'holds' | 'closedBy' | 'firstPage'>,
+): IGoldenQuestion => ({
   id: 'A1',
   question: 'What does the core package boot?',
   project: GoldenProjects.ACME,
@@ -59,16 +62,68 @@ describe('golden questions: the mechanism, on the acme fixture', () => {
     expect(result).toBe(GoldenVerdicts.REGRESSED);
   });
 
+  test('a question with a first page is answered by the first hit of that page', async () => {
+    const question = acmeQuestion({
+      firstPage: 'changelog:2026-01-01-flywheel',
+      holds: ['flywheel'],
+    });
+
+    const result = await GoldenRunner.verdictOf({ question });
+    expect(result).toBe(GoldenVerdicts.ANSWERED);
+  });
+
+  test('a first page that moved down is a regression, even with the phrases in a lower hit', async () => {
+    const lower = { firstPage: 'okf:overview/core.md', holds: ['flywheel'] };
+
+    const anywhere = await GoldenRunner.verdictOf({
+      question: acmeQuestion({ holds: lower.holds }),
+    });
+    expect(anywhere).toBe(GoldenVerdicts.ANSWERED);
+
+    const result = await GoldenRunner.verdictOf({ question: acmeQuestion(lower) });
+    expect(result).toBe(GoldenVerdicts.REGRESSED);
+  });
+
+  test('phrases only a lower hit holds do not answer a question with a first page', async () => {
+    const question = acmeQuestion({
+      firstPage: 'changelog:2026-01-01-flywheel',
+      holds: ['boots the flywheel engine', 'spins faster'],
+    });
+
+    const result = await GoldenRunner.verdictOf({ question });
+    expect(result).toBe(GoldenVerdicts.REGRESSED);
+  });
+
+  test('a first page on a tool that is not a search is refused, not ignored', async () => {
+    const question: IGoldenQuestion = {
+      ...acmeQuestion({ firstPage: 'okf:overview/core.md', holds: [] }),
+      ask: { tool: 'get', args: { id: 'okf:overview/core.md#' } },
+    };
+
+    let failure = '';
+
+    try {
+      await GoldenRunner.verdictOf({ question });
+    } catch (error) {
+      failure = String(error);
+    }
+
+    expect(failure).toContain('firstPage is read for a search only, not for get');
+  });
+
   test('a tool that fails makes the question fail loudly', async () => {
     const question: IGoldenQuestion = {
       ...acmeQuestion({ holds: ['x'] }),
       ask: { tool: 'no-such-tool', args: {} },
     };
 
-    const failure = await GoldenRunner.verdictOf({ question }).then(
-      () => '',
-      (error) => String(error),
-    );
+    let failure = '';
+
+    try {
+      await GoldenRunner.verdictOf({ question });
+    } catch (error) {
+      failure = String(error);
+    }
 
     expect(failure).toContain('no-such-tool failed');
   });
@@ -78,20 +133,30 @@ describe('golden questions: the scoreboard', () => {
   const verdicts = new Map<string, TGoldenVerdict>();
 
   for (const question of GOLDEN_QUESTIONS) {
-    const present = GoldenProjects.isPresent({ project: question.project });
+    // `symbol` answers from built declarations: a checkout that is not built (CI reads IGNIS and runs none of it), or
+    // that another session is editing and rebuilding, cannot be asked.
+    const canAnswer =
+      question.project !== GoldenProjects.IGNIS || question.ask.tool !== 'symbol' || IGNIS_IS_BUILT;
+    const present = GoldenProjects.isPresent({ project: question.project }) && canAnswer;
 
     if (!present) {
       verdicts.set(question.id, GoldenVerdicts.SKIPPED);
     }
 
-    test.skipIf(!present)(`${question.id}: ${question.question}`, async () => {
-      const verdict = await GoldenRunner.verdictOf({ question });
+    test.skipIf(!present)(
+      `${question.id}: ${question.question}`,
+      async () => {
+        const verdict = await GoldenRunner.verdictOf({ question });
 
-      verdicts.set(question.id, verdict);
+        verdicts.set(question.id, verdict);
 
-      // A stale mark and a regression both fail: the list says what atlas serves today, or it says nothing.
-      expect([GoldenVerdicts.ANSWERED, GoldenVerdicts.OPEN]).toContain(verdict);
-    });
+        // A stale mark and a regression both fail: the list says what atlas serves today, or it says nothing.
+        expect([GoldenVerdicts.ANSWERED, GoldenVerdicts.OPEN]).toContain(verdict);
+      },
+      // The first question of a project indexes its whole checkout, and the first `symbol` one compiles its
+      // declarations: seconds on a loaded machine, past the five a test gets by default.
+      60_000,
+    );
   }
 
   afterAll(() => {
@@ -100,7 +165,7 @@ describe('golden questions: the scoreboard', () => {
 
     console.log(
       `golden questions: ${count(GoldenVerdicts.ANSWERED)} answered, ${count(GoldenVerdicts.OPEN)} open, ` +
-        `${count(GoldenVerdicts.SKIPPED)} skipped (no checkout), of ${GOLDEN_QUESTIONS.length}`,
+        `${count(GoldenVerdicts.SKIPPED)} skipped (no checkout or no build), of ${GOLDEN_QUESTIONS.length}`,
     );
   });
 });

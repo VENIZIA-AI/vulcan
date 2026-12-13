@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { AgentSignaturePolicies, CommitCheckFlags } from './common/index.ts';
 import type { ICommentStyle, ICommitPolicy } from './common/index.ts';
@@ -9,7 +9,7 @@ import { CommitPolicy } from './policy.ts';
 import { AgentSignature } from './signature.ts';
 import { SubjectShape } from './subject.ts';
 
-const USAGE = `usage: vulcan commit-check <message-file> | ${CommitCheckFlags.RANGE} <revs> | ${CommitCheckFlags.TEXT} <message>`;
+const USAGE = `usage: vulcan check commit <message-file> | ${CommitCheckFlags.RANGE} <revs> | ${CommitCheckFlags.TEXT} <message>`;
 
 interface ICheckedMessage {
   label: string;
@@ -23,7 +23,7 @@ type TSource =
 
 type TMessages = { ok: true; messages: ICheckedMessage[] } | { ok: false; error: string };
 
-/** Checks commit messages against the project commit-message rules and returns an exit code; used by `vulcan commit-check`, which the commit-msg hook calls. */
+/** Checks commit messages against the project commit-message rules and returns an exit code; used by `vulcan check commit`, which the commit-msg hook calls. */
 export class CommitCheck {
   static async run(opts: ICommandContext): Promise<number> {
     const source = CommitCheck.sourceOf({ args: opts.args });
@@ -46,7 +46,7 @@ export class CommitCheck {
 
     if (policy === undefined) {
       process.stderr.write(
-        'commit-check: no commit check is configured (commit.message in .configs/vulcan.config.mts); nothing checked\n',
+        'commit-check: no commit check is configured (check.commit.message in .configs/vulcan.config.mts); nothing checked\n',
       );
 
       return ExitCodes.OK;
@@ -129,7 +129,7 @@ export class CommitCheck {
     } catch (error) {
       return {
         ok: false,
-        error: `cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`,
+        error: `cannot read ${value}: ${TextValue.messageOf({ error })}`,
       };
     }
   }

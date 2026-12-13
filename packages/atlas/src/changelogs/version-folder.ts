@@ -2,12 +2,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import type { TConstValue } from '@/common/types';
+import { FenceTracker } from '@/common/fence-tracker';
 import { DirectoryPath } from '@/common/paths';
 import { RecordValue } from '@/common/record';
 import { TextValue } from '@/common/text';
 import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '@/migrations/schema';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import type { TMigrationItem } from '@/migrations/schema';
-import { Resolve } from './resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 
 /** The names of the sections of a version's `log.md`. */
 export class VersionSectionNames {
@@ -21,6 +23,15 @@ export class VersionSectionNames {
 
 export type TVersionSection = TConstValue<typeof VersionSectionNames>;
 
+/** What of a `log.md` frontmatter could not be read: the block, or one field of it. */
+export class UnreadableParts {
+  static readonly FRONTMATTER = 'frontmatter';
+  static readonly SUMMARY = 'summary';
+  static readonly HIGHLIGHTS = 'highlights';
+}
+
+export type TUnreadablePart = TConstValue<typeof UnreadableParts>;
+
 /** The sections of a version's `log.md`, in the order they must appear. */
 export class VersionSections {
   static readonly ORDER: TVersionSection[] = [
@@ -31,6 +42,7 @@ export class VersionSections {
     VersionSectionNames.FIXED,
     VersionSectionNames.SECURITY,
   ];
+
   /** The sections whose items owe a block in `migration.yaml`. */
   static readonly OWING: TVersionSection[] = [
     VersionSectionNames.BREAKING,
@@ -88,7 +100,7 @@ export interface IVersionFolder {
   /** `highlights:` of the frontmatter: the lines a version box shows; absent when the log has none. */
   highlights?: string[];
   /** What of the frontmatter could not be read: `frontmatter` (it does not parse), `summary` or `highlights` (the wrong type). The gate does not ask again for what is already reported. */
-  unreadable: ('frontmatter' | 'summary' | 'highlights')[];
+  unreadable: TUnreadablePart[];
   /** The blocks of `migration.yaml` by item id; empty when the file is absent or `{}`. */
   blocks: Record<string, TMigrationBlock>;
   /** Everything wrong with the folder that parsing can see; the gate adds the rules that need the project. */
@@ -99,10 +111,10 @@ type TFail = (opts: { file: string; message: string }) => void;
 
 /** A stable version: the name of a version folder and the form of a version cutover. */
 export const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
-/** Up to three spaces of indent, a run of three or more backticks or tildes, then the rest of the line. */
+/** The name of a dated changelog entry file; the group is its date. */
+export const DATED_ENTRY = /^(\d{4}-\d{2}-\d{2})-.*\.md$/;
 /** The part of a version after its stable: `-3` of `0.4.8-3`. */
 export const PRERELEASE_PART = /-.+$/;
-const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const ITEM_LINE = /^- \*\*(.+?)\*\* `([^`]+)`(?: \(([^)]*)\))?/;
 const BULLET_LINE = /^[-*] /;
 const SECTION_LINE = /^## (.+?)\s*$/;
@@ -165,7 +177,12 @@ export class VersionFolders {
         (opts.within === undefined ||
           DirectoryPath.isWithin({ path: opts.path, directory: opts.within }))
       );
-    } catch {
+    } catch (error) {
+      StderrLogger.get('VersionFolders.isDirectory').debug(
+        'not a readable directory | error: %s',
+        error,
+      );
+
       return false;
     }
   }
@@ -182,7 +199,12 @@ export class VersionFolders {
       }
 
       return readFileSync(opts.file, 'utf8');
-    } catch {
+    } catch (error) {
+      StderrLogger.get('VersionFolders.textOf').debug(
+        'a file that cannot be read | error: %s',
+        error,
+      );
+
       return undefined;
     }
   }
@@ -203,6 +225,7 @@ export class VersionFolders {
     };
     // Ids of items the log already reported and dropped: the migration file does not report them again.
     const rejected = new Set<string>();
+
     const fail: TFail = ({ file, message }) => {
       folder.problems.push({ file: `${opts.name}/${file}`, message });
     };
@@ -231,7 +254,7 @@ export class VersionFolders {
     let body: string;
 
     try {
-      ({ data, body } = Resolve.splitFrontmatter(opts.text));
+      ({ data, body } = CorpusFrontmatter.parse({ text: opts.text, path: 'log.md' }));
     } catch (error) {
       folder.unreadable.push('frontmatter');
       fail({ file: 'log.md', message: `invalid frontmatter: ${TextValue.messageOf({ error })}` });
@@ -294,11 +317,12 @@ export class VersionFolders {
     let section: TVersionSection | undefined;
     let previous = -1;
     const seen = new Set<string>();
-    let fence = '';
+    const fence = new FenceTracker();
     let isBeforeSections = true;
     const introLines: string[] = [];
     let current: IVersionItem | undefined;
     let currentLines: string[] = [];
+
     const closeItem = (): void => {
       if (current !== undefined) {
         current.body = currentLines.join('\n').trim();
@@ -307,6 +331,7 @@ export class VersionFolders {
       current = undefined;
       currentLines = [];
     };
+
     const keep = (text: string): void => {
       if (current !== undefined) {
         currentLines.push(text);
@@ -315,30 +340,11 @@ export class VersionFolders {
       }
     };
 
-    body.split('\n').forEach((text, index) => {
+    body.split(/\r?\n/).forEach((text, index) => {
       const line = index + 1 + offset;
 
-      // A code block shows an example: its bullets and `## ` lines are not items and sections. A fence closes only on
-      // a run of the same character, at least as long, with nothing after it.
-      const marker = FENCE_LINE.exec(text);
-
-      if (fence !== '') {
-        if (
-          marker !== null &&
-          marker[1][0] === fence[0] &&
-          marker[1].length >= fence.length &&
-          marker[2].trim() === ''
-        ) {
-          fence = '';
-        }
-
-        keep(text);
-
-        return;
-      }
-
-      if (marker !== null && !(marker[1][0] === '`' && marker[2].includes('`'))) {
-        fence = marker[1];
+      // A code block shows an example: its bullets and `## ` lines are not items and sections.
+      if (fence.consume({ line: text })) {
         keep(text);
 
         return;

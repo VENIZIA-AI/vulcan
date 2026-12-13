@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -6,7 +6,7 @@ import { AtlasConstants } from '@/common';
 import { Envelope, IndexPair, PrebuiltKeys } from '@/prebuilt';
 import { GitRepository } from '@/sources/git';
 import { SourceResolver } from '@/sources';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { payloadOf, rowsOf } from './pair.helper';
 import {
   commitAll,
@@ -17,6 +17,14 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from '../sources/source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+import { SymbolFetches } from '../sources/symbol-fetches.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -32,11 +40,26 @@ const pair = PrebuiltKeys.generatePair();
 const checkout = (): { work: string; out: string; bare: string; url: string } => {
   const source = makeSourceRepository();
 
-  return { ...source, out: join(source.work, '.agents/local/tmp/pair') };
+  return { ...source, out: join(source.work, '.agents/tmp/pair') };
 };
 
 const files = (opts: { out: string }): string[] =>
   existsSync(opts.out) ? readdirSync(opts.out) : [];
+
+let fetches: SymbolFetches;
+
+beforeEach(() => {
+  fetches = SymbolFetches.watch();
+});
+
+afterEach(() => {
+  fetches.restore();
+});
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 describe('atlas index: build and sign the index of HEAD (C5)', () => {
   test('a checkout with history gives a pair for HEAD that verifies and says what it holds', () => {
@@ -90,15 +113,13 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
 
     const built = IndexPair.build({
       root: shallow,
-      out: join(shallow, '.agents/local/tmp/pair'),
+      out: join(shallow, '.agents/tmp/pair'),
       repo: 'acme/src',
       privateKey: pair.privateKey,
       atlasVersion: '9.9.9',
     });
 
-    expect(files({ out: join(shallow, '.agents/local/tmp/pair') })).toContain(
-      `${built.sha}.atlas.gz`,
-    );
+    expect(files({ out: join(shallow, '.agents/tmp/pair') })).toContain(`${built.sha}.atlas.gz`);
     // Part of the history: the pair says so, and a reader computes the release table itself.
     expect(payloadOf({ envelope: readFileSync(built.envelope, 'utf8') }).history).toBe(false);
   });
@@ -148,10 +169,10 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
   test('the command runs from the command line, reading the key from the environment', () => {
     const { work, out } = checkout();
     const run = (opts: { env: Record<string, string> }) =>
-      spawnSyncBounded({
+      SpawnUtility.spawnSyncBounded({
         cmd: [
           process.execPath,
-          join(PACKAGE_ROOT, 'src/cli.ts'),
+          join(PACKAGE_ROOT, 'src/cli/main.ts'),
           'index',
           '--out',
           out,
@@ -271,5 +292,7 @@ describe('atlas index equals what pull builds (C7)', () => {
 
     expect(fromPull.length).toBeGreaterThan(1);
     expect(fromBuild).toEqual(fromPull);
+
+    await fetches.claimUnfetched({ stderr });
   });
 });

@@ -1,4 +1,5 @@
 import type { TConstValue } from '../common/index.ts';
+import { ConstClass } from '../common/types.ts';
 
 /** Which side of a before/after page a row is on: what was added, what was removed. */
 export class ChangeKinds {
@@ -8,30 +9,21 @@ export class ChangeKinds {
 
 export type TChangeKind = TConstValue<typeof ChangeKinds>;
 
-export class StatusStates {
+export class StatusStates extends ConstClass {
   static readonly OK = 'ok';
   static readonly WARN = 'warn';
   static readonly BLOCKED = 'blocked';
   static readonly INFO = 'info';
-  static readonly SCHEME_SET = new Set<string>([this.OK, this.WARN, this.BLOCKED, this.INFO]);
 }
 
 /** Where a task stands on the minimap: a shape and a word each, never colour alone. */
-export class MinimapStates {
+export class MinimapStates extends ConstClass {
   static readonly DONE = 'done';
   static readonly IN_PROGRESS = 'in progress';
   static readonly WAITING = 'waiting';
   static readonly NOT_STARTED = 'not started';
   static readonly BLOCKED = 'blocked';
   static readonly DROPPED = 'dropped';
-  static readonly SCHEME_SET = new Set<string>([
-    this.DONE,
-    this.IN_PROGRESS,
-    this.WAITING,
-    this.NOT_STARTED,
-    this.BLOCKED,
-    this.DROPPED,
-  ]);
 
   /** The class and chrome key of a state: the words have spaces, the keys do not. */
   static keyOf(value: string): string {
@@ -41,7 +33,7 @@ export class MinimapStates {
 
 /** The state of a box, a milestone or a chart part: a minimap state, or plain information. Never told by colour alone. */
 export class NodeStates {
-  static readonly SCHEME_SET = new Set<string>([...MinimapStates.SCHEME_SET, 'info']);
+  static readonly SCHEME_SET = new Set<string>([...MinimapStates.values(), 'info']);
 
   /** The colour family of a state: green, blue, amber, red, or neutral. */
   static toneOf(value: string): string {
@@ -65,42 +57,27 @@ export class NodeStates {
 }
 
 /** How an edge reads: the main path, a branch, a return, a fan-out or a failure. Never by colour alone. */
-export class EdgeVariants {
+export class EdgeVariants extends ConstClass {
   static readonly MAIN = 'main';
   static readonly BRANCH = 'branch';
   static readonly RETURN = 'return';
   static readonly FANOUT = 'fanout';
   static readonly ERROR = 'error';
-  static readonly SCHEME_SET = new Set<string>([
-    this.MAIN,
-    this.BRANCH,
-    this.RETURN,
-    this.FANOUT,
-    this.ERROR,
-  ]);
 }
 
-export class NodeKinds {
+export class NodeKinds extends ConstClass {
   static readonly STEP = 'step';
   static readonly SERVICE = 'service';
   static readonly STORE = 'store';
   static readonly ACTOR = 'actor';
   static readonly EXTERNAL = 'external';
-  static readonly SCHEME_SET = new Set<string>([
-    this.STEP,
-    this.SERVICE,
-    this.STORE,
-    this.ACTOR,
-    this.EXTERNAL,
-  ]);
 }
 
 /** What a claim in the evidence table rests on. An analogy is never shown as a fact. */
-export class EvidenceLabels {
+export class EvidenceLabels extends ConstClass {
   static readonly VERIFIED = 'verified';
   static readonly INFERRED = 'inferred';
   static readonly GUESS = 'guess';
-  static readonly SCHEME_SET = new Set<string>([this.VERIFIED, this.INFERRED, this.GUESS]);
 }
 
 export class VisualizeLimits {
@@ -111,7 +88,7 @@ export class VisualizeLimits {
   static readonly MAX_GRID = 10;
   static readonly MAX_STEPS = 12;
   static readonly MAX_ROWS_PER_TABLE = 30;
-  static readonly MAX_TITLE = 120;
+  static readonly MAX_TITLE = 60;
   static readonly MAX_SENTENCE = 300;
   static readonly MAX_LABEL = 60;
   /** An arrow label has to fit the gap between two boxes. */
@@ -127,11 +104,30 @@ export class VisualizeLimits {
   static readonly MAX_LINKS = 20;
   static readonly MAX_TIMELINE = 20;
   static readonly MAX_TILES = 6;
-  static readonly MAX_CHARTS = 4;
+  static readonly MAX_CHARTS = 6;
   static readonly MAX_POINTS = 12;
-  static readonly MAX_SERIES = 3;
-  static readonly MAX_PARTS = 5;
+  static readonly MAX_STACK_SERIES = 8;
+  static readonly MAX_TABLE_COLUMNS = 6;
+  static readonly MAX_TABLE_ROWS = 12;
+  static readonly MAX_METERS = 8;
+  static readonly MAX_CELL = 60;
+  static readonly MAX_SERIES = 5;
+  static readonly MAX_PARTS = 12;
   static readonly MAX_LIST = 6;
+  /** A step of the plan is a name and a note that read on one line each. */
+  static readonly MAX_STEP_NAME = 40;
+  static readonly MAX_STEP_NOTE = 80;
+  /** A decision is a question, two or three options and a reason; the code goes in its detail. */
+  static readonly MAX_QUESTION = 80;
+  static readonly MAX_OPTION_LABEL = 24;
+  static readonly MAX_OPTION_EFFECT = 120;
+  static readonly MAX_WHY = 160;
+  static readonly MAX_DECISION_DETAIL = 300;
+  /** Body blocks of a written section. */
+  static readonly MAX_SECTIONS = 6;
+  static readonly MAX_BLOCKS = 12;
+  static readonly MAX_CODE_LINES = 40;
+  static readonly MAX_CODE_LINE = 120;
   /** Typical pages are 30-60 KB; a page past `FAIL_BYTES` is refused: two pages, not one dense one. */
   static readonly WARN_BYTES = 80 * 1024;
   static readonly FAIL_BYTES = 150 * 1024;
@@ -153,7 +149,7 @@ export const DEFAULT_CHROME = {
   blockedBy: 'Blocked by',
   changed: 'What changed',
   next: 'What you need to do',
-  minimap: 'Where things stand',
+  minimap: 'Steps',
   task: 'Task',
   minimapStates: {
     done: 'done',
@@ -165,7 +161,7 @@ export const DEFAULT_CHROME = {
     info: 'for information',
   },
   actions: 'Do these, in order',
-  footer: 'Static page by vulcan visualize; it loads nothing.',
+  footer: 'Static page by vulcan page new; it loads nothing.',
   flow: 'How it flows',
   legend: 'Legend',
   play: 'Play',
@@ -182,7 +178,6 @@ export const DEFAULT_CHROME = {
   removed: 'removed',
   decisions: 'Decisions needed',
   recommended: 'Recommended',
-  changesClaim: 'Changes',
   evidence: 'Evidence',
   claim: 'Claim',
   probe: 'Probe',
@@ -251,13 +246,12 @@ export const DEFAULT_CHROME = {
   gradeB: 'has gaps',
   gradeC: 'weak',
   metrics: 'Numbers',
-  /** The small label above a section: the group its part of the page belongs to. */
-  kickOverview: 'Overview',
-  kickStructure: 'Structure',
-  kickDecision: 'Decision',
-  kickEvidence: 'Evidence',
-  kickPlan: 'Plan',
-  kickReference: 'Reference',
+  why: 'Why',
+  other: 'Other',
+  limit: 'Limit',
+  trendUp: 'rising',
+  trendDown: 'falling',
+  trendFlat: 'flat',
   /** The words that tell an added arrow from a removed one: never colour alone. */
   onlyHere: 'only here',
   addedEdge: 'added',
@@ -274,3 +268,76 @@ export const DEFAULT_CHROME = {
   countItems: 'items',
 };
 export type TChrome = typeof DEFAULT_CHROME;
+
+/** The sizes and words the figures of the sequence, the lifecycle and the tree share. */
+export class FigureSvgConstants {
+  /** The few words these figures say that the page's words may not have yet: English until the chrome has them. */
+  static readonly WORDS = {
+    kindCall: 'call',
+    kindReply: 'reply',
+    kindAsync: 'async',
+    stateStart: 'start',
+    stateEnd: 'end',
+    countMessages: 'messages',
+    countStates: 'states',
+    countTransitions: 'transitions',
+    countItems: 'items',
+  } as const;
+
+  static readonly MARGIN = 24;
+  /** No figure is narrower than this, so on a phone (390 px) the list always takes its place. */
+  static readonly MIN_WIDTH = 480;
+  static readonly LABEL_PX = 8.2;
+  static readonly SMALL_PX = 7.2;
+}
+
+/** Where the theme of a page came from. */
+export class ThemeSources {
+  static readonly SPEC = 'spec';
+  static readonly PROJECT = 'project';
+  static readonly DEFAULT = 'default';
+}
+
+export type TThemeSource = TConstValue<typeof ThemeSources>;
+
+/** The forms a bar chart's data takes. */
+export class BarForms {
+  static readonly STATS = 'stats';
+  static readonly LINE = 'line';
+  static readonly BARS = 'bars';
+}
+
+export type TBarForm = TConstValue<typeof BarForms>;
+
+/** The forms the parts of a whole take. */
+export class PartsForms {
+  static readonly SEGMENTED = 'segmented';
+  static readonly RANKED = 'ranked';
+}
+
+export type TPartsForm = TConstValue<typeof PartsForms>;
+
+/** The two ends of a link. */
+export class LinkEnds {
+  static readonly FROM = 'from';
+  static readonly TO = 'to';
+}
+
+export type TLinkEnd = TConstValue<typeof LinkEnds>;
+
+/** Which way an arrow head points. */
+export class ArrowDirections {
+  static readonly UP = 'up';
+  static readonly DOWN = 'down';
+}
+
+export type TArrowDirection = TConstValue<typeof ArrowDirections>;
+
+/** Where an SVG text is anchored. */
+export class TextAnchors {
+  static readonly MIDDLE = 'middle';
+  static readonly START = 'start';
+  static readonly END = 'end';
+}
+
+export type TTextAnchor = TConstValue<typeof TextAnchors>;

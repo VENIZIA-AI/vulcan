@@ -1,5 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { TThemeSource } from './constants.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** What a project (or one spec) says about its colour: the colour it is known by, and two optional helpers. */
 export interface IThemeInput {
@@ -10,8 +12,6 @@ export interface IThemeInput {
   /** The accent as text on light grounds, when `accent` is too light for text. */
   accentText?: string;
 }
-
-export type TThemeSource = 'spec' | 'project' | 'default';
 
 /** The colours of one theme, each already checked against the grounds it sits on. */
 export interface IThemePalette {
@@ -29,14 +29,12 @@ export interface IThemePalette {
   /** The accent as a mark on the slab. */
   hot: string;
   hotInk: string;
-  hotGlow: string;
   slab: string;
   slab2: string;
   slab3: string;
   slabInk: string;
   slabBody: string;
   slabMuted: string;
-  slabDot: string;
 }
 
 export interface IResolvedTheme {
@@ -51,9 +49,6 @@ export interface IResolvedTheme {
 export type TThemeResult = { ok: true; theme: IResolvedTheme } | { ok: false; problems: string[] };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-/** WCAG: text 4.5 to 1, a mark 3 to 1. */
-const TEXT_RATIO = 4.5;
-const MARK_RATIO = 3;
 const MAX_MIX = 0.6;
 const MIX_STEP = 0.05;
 /** A state hue the accent must keep away from: the blocked red and the done green of the page. */
@@ -98,6 +93,7 @@ const mix = (opts: { base: string; toward: string; amount: number }): string => 
 
 const luminance = (hex: string): number => {
   const { r, g, b } = parse(hex);
+
   const channel = (value: number): number => {
     const scaled = value / 255;
 
@@ -108,6 +104,10 @@ const luminance = (hex: string): number => {
 };
 
 export class Theme {
+  /** WCAG: text 4.5 to 1, a mark 3 to 1. */
+  static readonly TEXT_RATIO = 4.5;
+  static readonly MARK_RATIO = 3;
+
   static contrastOf(opts: { foreground: string; background: string }): number {
     const a = luminance(opts.foreground);
     const b = luminance(opts.background);
@@ -216,9 +216,9 @@ export class ProjectTheme {
     ] as const) {
       const mark = Theme.contrastOf({ foreground: given.accent, background: ground });
 
-      if (mark < MARK_RATIO) {
+      if (mark < Theme.MARK_RATIO) {
         problems.push(
-          `accent ${given.accent} as a mark on ${name} (${ground}) is ${ratioText(mark)}; a mark needs ${MARK_RATIO}:1`,
+          `accent ${given.accent} as a mark on ${name} (${ground}) is ${ratioText(mark)}; a mark needs ${Theme.MARK_RATIO}:1`,
         );
       }
     }
@@ -230,11 +230,11 @@ export class ProjectTheme {
     ] as const) {
       const text = Theme.contrastOf({ foreground: accentText, background: ground });
 
-      if (text < TEXT_RATIO) {
+      if (text < Theme.TEXT_RATIO) {
         const which = given.accentText === undefined ? 'accent' : 'accentText';
 
         problems.push(
-          `${which} ${accentText} as text on ${name} (${ground}) is ${ratioText(text)}; text needs ${TEXT_RATIO}:1${
+          `${which} ${accentText} as text on ${name} (${ground}) is ${ratioText(text)}; text needs ${Theme.TEXT_RATIO}:1${
             given.accentText === undefined ? ' - give a darker accentText' : ''
           }`,
         );
@@ -255,7 +255,7 @@ export class ProjectTheme {
     const darkNeeds = [darkGrounds.bg, darkGrounds.bgSoft, ...slabs];
     const darkPasses = (color: string): boolean =>
       darkNeeds.every(
-        (ground) => Theme.contrastOf({ foreground: color, background: ground }) >= TEXT_RATIO,
+        (ground) => Theme.contrastOf({ foreground: color, background: ground }) >= Theme.TEXT_RATIO,
       );
     let dark = given.accentDark;
 
@@ -275,16 +275,16 @@ export class ProjectTheme {
         );
       } else if (dark !== given.accent) {
         notes.push(
-          `accentDark ${dark} derived from ${given.accent} (mixed toward white until it passes ${TEXT_RATIO}:1)`,
+          `accentDark ${dark} derived from ${given.accent} (mixed toward white until it passes ${Theme.TEXT_RATIO}:1)`,
         );
       }
     } else {
       for (const ground of darkNeeds) {
         const value = Theme.contrastOf({ foreground: dark, background: ground });
 
-        if (value < TEXT_RATIO) {
+        if (value < Theme.TEXT_RATIO) {
           problems.push(
-            `accentDark ${dark} on ${ground} is ${ratioText(value)}; text needs ${TEXT_RATIO}:1`,
+            `accentDark ${dark} on ${ground} is ${ratioText(value)}; text needs ${Theme.TEXT_RATIO}:1`,
           );
         }
       }
@@ -299,12 +299,14 @@ export class ProjectTheme {
 
     if (accentInk === undefined) {
       problems.push(
-        `no black or white text reads at ${TEXT_RATIO}:1 on an accent fill ${given.accent}`,
+        `no black or white text reads at ${Theme.TEXT_RATIO}:1 on an accent fill ${given.accent}`,
       );
     }
 
     if (hotInk === undefined) {
-      problems.push(`no black or white text reads at ${TEXT_RATIO}:1 on an accent fill ${dark}`);
+      problems.push(
+        `no black or white text reads at ${Theme.TEXT_RATIO}:1 on an accent fill ${dark}`,
+      );
     }
 
     if (problems.length > 0 || accentInk === undefined || hotInk === undefined) {
@@ -330,14 +332,12 @@ export class ProjectTheme {
       accentSoft,
       hot: dark,
       hotInk,
-      hotGlow: `${dark}40`,
       slab: tint(GROUNDS.slab.slab, dark),
       slab2: tint(GROUNDS.slab.slab2, dark),
       slab3: tint(GROUNDS.slab.slab3, dark),
       slabInk: GROUNDS.slab.ink,
       slabBody: GROUNDS.slab.body,
       slabMuted: GROUNDS.slab.muted,
-      slabDot: '#ffffff14',
     };
     const darkPalette: IThemePalette = {
       ...GROUNDS.dark,
@@ -347,14 +347,12 @@ export class ProjectTheme {
       accentSoft: darkSoft,
       hot: dark,
       hotInk,
-      hotGlow: `${dark}40`,
       slab: tint(GROUNDS.slabDark.slab, dark),
       slab2: tint(GROUNDS.slabDark.slab2, dark),
       slab3: tint(GROUNDS.slabDark.slab3, dark),
       slabInk: GROUNDS.slab.ink,
       slabBody: GROUNDS.slab.body,
       slabMuted: GROUNDS.slab.muted,
-      slabDot: '#ffffff14',
     };
 
     return { ok: true, theme: { source, light, dark: darkPalette, notes, warnings } };
@@ -365,7 +363,7 @@ export class ProjectTheme {
     const candidates = ['#ffffff', '#0e0e0f'];
 
     return candidates.find(
-      (ink) => Theme.contrastOf({ foreground: ink, background: opts.fill }) >= TEXT_RATIO,
+      (ink) => Theme.contrastOf({ foreground: ink, background: opts.fill }) >= Theme.TEXT_RATIO,
     );
   }
 
@@ -382,16 +380,12 @@ export class ProjectTheme {
       `--accent:${p.accent}`,
       `--accent-ink:${p.accentInk}`,
       `--accent-soft:${p.accentSoft}`,
-      `--hot:${p.hot}`,
-      `--hot-ink:${p.hotInk}`,
-      `--hot-glow:${p.hotGlow}`,
       `--slab:${p.slab}`,
       `--slab-2:${p.slab2}`,
       `--slab-3:${p.slab3}`,
       `--slab-ink:${p.slabInk}`,
       `--slab-body:${p.slabBody}`,
       `--slab-muted:${p.slabMuted}`,
-      `--slab-dot:${p.slabDot}`,
     ].join(';');
   }
 
@@ -407,39 +401,50 @@ export class ProjectTheme {
   }
 
   /**
-   * The `theme` block of the manifest of the folder the command runs in. No config file is loaded and nothing is
-   * requested: a missing file, or a manifest with no `theme`, gives no block and no warning.
+   * One manifest file as text: `undefined` for a missing file, a symlink (the folder or the file), a device or a huge one. The
+   * manifest is a small file inside the project, so nothing else is read.
+   */
+  private static readSmallFile(opts: { directory: string; name: string }): string | undefined {
+    return Fallback.of({
+      read: () => {
+        const file = join(opts.directory, opts.name);
+        const folder = lstatSync(opts.directory);
+        const entry = lstatSync(file);
+
+        return folder.isDirectory() &&
+          entry.isFile() &&
+          entry.size <= ProjectTheme.MAX_MANIFEST_BYTES
+          ? readFileSync(file, 'utf8')
+          : undefined;
+      },
+      orElse: undefined,
+    });
+  }
+
+  /**
+   * The `theme` block of the manifest of the folder the command runs in: the local manifest, else the committed descriptor
+   * (a clone that did not sync has only that). No config file is loaded and nothing is requested: a missing file, or a
+   * manifest with no `theme`, gives no block and no warning.
    */
   static readManifestBlock(opts: { root: string }): { block?: object; warning?: string } {
-    let text: string;
+    const found = [
+      { directory: join(opts.root, '.agents', 'local'), name: 'vulcan.manifest.json' },
+      { directory: join(opts.root, '.agents'), name: 'atlas.manifest.json' },
+    ]
+      .map((candidate) => ({ ...candidate, text: ProjectTheme.readSmallFile(candidate) }))
+      .find((candidate) => candidate.text !== undefined);
 
-    try {
-      const directory = join(opts.root, '.agents');
-      const file = join(directory, 'vulcan.manifest.json');
-      const folder = lstatSync(directory);
-      const entry = lstatSync(file);
-
-      // A symlink (the folder or the file), a device or a huge file is not read: the manifest is a small file inside the project.
-      if (
-        !folder.isDirectory() ||
-        !entry.isFile() ||
-        entry.size > ProjectTheme.MAX_MANIFEST_BYTES
-      ) {
-        return {};
-      }
-
-      text = readFileSync(file, 'utf8');
-    } catch {
+    if (found?.text === undefined) {
       return {};
     }
 
     let manifest: unknown;
 
     try {
-      manifest = JSON.parse(text);
+      manifest = JSON.parse(found.text);
     } catch {
       return {
-        warning: '.agents/vulcan.manifest.json is not valid JSON, so the default colour is used',
+        warning: `.agents/${found.directory.endsWith('local') ? 'local/' : ''}${found.name} is not valid JSON, so the default colour is used`,
       };
     }
 
@@ -460,7 +465,7 @@ export class ProjectTheme {
   }
 
   /**
-   * The accent seeds of the project's `theme` in the manifest, for the pages `vulcan visualize` makes. A missing file, or a
+   * The accent seeds of the project's `theme` in the manifest, for the pages `vulcan page new` makes. A missing file, or a
    * manifest with no `theme`, is the default preset.
    */
   static readManifestTheme(opts: { root: string }): { theme?: IThemeInput; warning?: string } {
@@ -474,6 +479,7 @@ export class ProjectTheme {
     const tokens: unknown = Reflect.get(theme, 'tokens');
     const modeOf = (mode: string): unknown =>
       typeof tokens === 'object' && tokens !== null ? Reflect.get(tokens, mode) : undefined;
+
     const resolvedAccent = (mode: string): unknown => {
       const palette = modeOf(mode);
 
@@ -481,6 +487,7 @@ export class ProjectTheme {
         ? Reflect.get(palette, 'accent')
         : undefined;
     };
+
     const given: unknown = Reflect.get(theme, 'accent');
     const accent: unknown = given ?? resolvedAccent('light');
     const accentDark: unknown =

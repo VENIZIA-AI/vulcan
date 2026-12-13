@@ -3,13 +3,14 @@ import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ToolRunner } from '../../commands/x.command.ts';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
-import { checkFiles } from '../format.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { checkFiles } from '../helpers/format.helper.ts';
+import { groupsOf } from '../helpers/groups.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -26,7 +27,7 @@ const CONFIG = {
 };
 
 const render = (opts: { root: string; config: object }): string =>
-  ProjectManifest.render({ root: opts.root, config: VULCAN_CONFIG_SCHEMA.parse(opts.config) });
+  ProjectManifest.render({ root: opts.root, config: VulcanConfigSchema.parse(opts.config) });
 
 describe('ProjectManifest.render', () => {
   test('the text is already formatted for bun fmt: short arrays on one line, so lint stays green', () => {
@@ -55,7 +56,9 @@ describe('ProjectManifest.render', () => {
       'rules',
       'theme',
     ]);
-    expect(manifest.$generated).toBe('by vulcan sync from .configs/vulcan.config.* - do not edit');
+    expect(manifest.$generated).toBe(
+      'by vulcan project sync from .configs/vulcan.config.* - do not edit',
+    );
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.name).toBe('acme');
     expect(manifest.packages).toEqual([
@@ -250,7 +253,7 @@ describe('the prebuilt index in the manifest (C27)', () => {
     ['a key of the wrong length', Buffer.alloc(31).toString('base64')],
     ['a key with a trailing space', `${newPublicKey()} `],
   ])('%s is refused when the config is read', (_label, key) => {
-    const result = VULCAN_CONFIG_SCHEMA.safeParse({ atlas: { index: { keys: [key] } } });
+    const result = VulcanConfigSchema.safeParse({ atlas: { index: { keys: [key] } } });
 
     expect(result.success).toBe(false);
     expect(result.success ? '' : result.error.message).toContain('atlas index keygen');
@@ -280,7 +283,7 @@ describe('package kind in the manifest', () => {
               dir: 'merchant',
               name: '@nx/merchant',
               path: 'frontends/features/merchant',
-              kind: 'lib',
+              type: 'lib',
             },
           ],
         },
@@ -289,7 +292,7 @@ describe('package kind in the manifest', () => {
 
     expect(manifest.packages[0]).not.toHaveProperty('kind');
     expect(manifest.packages[1]).toMatchObject({
-      kind: 'lib',
+      type: 'lib',
       path: 'frontends/features/merchant',
     });
   });
@@ -342,7 +345,7 @@ describe('the preset kind of a package in the manifest', () => {
   const root = (): string =>
     createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
 
-  test('a package made from the shared kind carries presetKind after its kind', () => {
+  test('a package made from the shared kind carries presetType after its kind', () => {
     const text = render({
       root: root(),
       config: {
@@ -352,8 +355,8 @@ describe('the preset kind of a package in the manifest', () => {
             dir: 'common',
             name: '@x/common',
             path: 'libs/common',
-            kind: 'lib',
-            presetKind: 'shared',
+            type: 'lib',
+            presetType: 'shared',
           },
         ],
       },
@@ -366,49 +369,49 @@ describe('the preset kind of a package in the manifest', () => {
       path: 'libs/common',
       aliases: [],
       retired: false,
-      kind: 'lib',
-      presetKind: 'shared',
+      type: 'lib',
+      presetType: 'shared',
     });
-    expect(Object.keys(entry).slice(-2)).toEqual(['kind', 'presetKind']);
+    expect(Object.keys(entry).slice(-2)).toEqual(['type', 'presetType']);
   });
 
-  test('a package without it renders no presetKind at all, so a project that never used it keeps its manifest', () => {
+  test('a package without it renders no presetType at all, so a project that never used it keeps its manifest', () => {
     const text = render({
       root: root(),
       config: {
         ...CONFIG,
         packages: [
-          { dir: 'money', name: '@x/money', path: 'libs/money', kind: 'lib' },
+          { dir: 'money', name: '@x/money', path: 'libs/money', type: 'lib' },
           { dir: 'kernel', name: '@x/kernel' },
         ],
       },
     });
 
-    expect(text).not.toContain('presetKind');
+    expect(text).not.toContain('presetType');
     expect(JSON.parse(text).packages[0]).toEqual({
       name: '@x/money',
       dir: 'money',
       path: 'libs/money',
       aliases: [],
       retired: false,
-      kind: 'lib',
+      type: 'lib',
     });
   });
 });
 
-describe('the manifest in sync, doctor and vulcan x', () => {
+describe('the manifest in sync, doctor and vulcan atlas', () => {
   const PROJECT = {
-    '.configs/vulcan.config.mts': `export default ${JSON.stringify(CONFIG)};\n`,
+    '.configs/vulcan.config.mts': `export default ${JSON.stringify(groupsOf({ flat: CONFIG }))};\n`,
     'AGENTS.md': '# x\n',
   };
 
   test('sync writes it, and a second sync leaves it unchanged', () => {
     const root = createProject({ files: PROJECT });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     expect(existsSync(join(root, ManifestConstants.FILE))).toBe(true);
-    expect(runCli({ args: ['sync'], cwd: root }).stderr).toContain(
+    expect(runCli({ args: ['project', 'sync'], cwd: root }).stderr).toContain(
       `unchanged ${ManifestConstants.FILE}`,
     );
   });
@@ -417,12 +420,12 @@ describe('the manifest in sync, doctor and vulcan x', () => {
     const key = newPublicKey();
     const root = createProject({
       files: {
-        '.configs/vulcan.config.mts': `export default ${JSON.stringify({ ...CONFIG, atlas: { ...CONFIG.atlas, index: { keys: [key] } } })};\n`,
+        '.configs/vulcan.config.mts': `export default ${JSON.stringify(groupsOf({ flat: { ...CONFIG, atlas: { ...CONFIG.atlas, index: { keys: [key] } } } }))};\n`,
         'AGENTS.md': '# x\n',
       },
     });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     expect(JSON.parse(readFileSync(join(root, ManifestConstants.FILE), 'utf8')).atlas).toEqual({
       index: { keys: [key] },
@@ -434,15 +437,18 @@ describe('the manifest in sync, doctor and vulcan x', () => {
   test('doctor fails a manifest the config moved past', async () => {
     const root = createProject({ files: PROJECT });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     const fresh = await DoctorRunner.runChecks({ root });
 
     // Positive control: the same check, after the config changes under the committed manifest - in
     // a new process, as doctor runs: this one has the first config module cached.
-    writeFileSync(join(root, '.configs/vulcan.config.mts'), "export default { name: 'moved' };\n");
+    writeFileSync(
+      join(root, '.configs/vulcan.config.mts'),
+      "export default { project: { name: 'moved' } };\n",
+    );
 
-    const stale = runCli({ args: ['doctor'], cwd: root });
+    const stale = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(fresh.map((violation) => violation.check)).not.toContain(DoctorChecks.MANIFEST);
     expect(stale.code).toBe(1);
@@ -453,7 +459,7 @@ describe('the manifest in sync, doctor and vulcan x', () => {
   test('a manifest without $generated is not current: doctor flags it as stale', async () => {
     const root = createProject({ files: PROJECT });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     const path = join(root, ManifestConstants.FILE);
     const { $generated, ...old } = JSON.parse(readFileSync(path, 'utf8'));
@@ -469,13 +475,13 @@ describe('the manifest in sync, doctor and vulcan x', () => {
   test('a sync after a manifest lost its $generated key writes the key back', () => {
     const root = createProject({ files: PROJECT });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     const path = join(root, ManifestConstants.FILE);
     const { $generated, ...old } = JSON.parse(readFileSync(path, 'utf8'));
 
     writeFileSync(path, `${JSON.stringify(old, null, 2)}\n`);
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     expect($generated).toBeDefined();
     expect(JSON.parse(readFileSync(path, 'utf8')).$generated).toBe($generated);
@@ -484,7 +490,7 @@ describe('the manifest in sync, doctor and vulcan x', () => {
   test('a hand-edited manifest fails C1 and the message says it is generated and how to fix it', () => {
     const root = createProject({ files: PROJECT });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     const path = join(root, ManifestConstants.FILE);
     const edited = JSON.parse(readFileSync(path, 'utf8'));
@@ -492,22 +498,24 @@ describe('the manifest in sync, doctor and vulcan x', () => {
     edited.name = 'edited-by-hand';
     writeFileSync(path, `${JSON.stringify(edited, null, 2)}\n`);
 
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`[${DoctorChecks.MANIFEST}]`);
     expect(result.stderr).toContain('generated');
-    expect(result.stderr).toContain("run 'bun node_modules/.bin/vulcan sync'");
+    expect(result.stderr).toContain("run 'bun node_modules/.bin/vulcan project sync'");
   });
 
-  test('vulcan x hands the tool the manifest, rendered fresh', async () => {
+  test('vulcan atlas hands the tool the manifest, rendered fresh', async () => {
     const root = createProject({ files: PROJECT });
     const environment = await ToolRunner.buildEnvironment({ root });
 
     expect(environment.ok).toBe(true);
 
     if (environment.ok) {
-      expect(environment.env.VULCAN_MANIFEST).toBe(render({ root, config: CONFIG }));
+      expect(environment.env.VULCAN_MANIFEST).toBe(
+        ProjectManifest.renderDescriptor({ root, config: VulcanConfigSchema.parse(CONFIG) }),
+      );
       expect(readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8')).toContain('@x/kernel');
     }
   });

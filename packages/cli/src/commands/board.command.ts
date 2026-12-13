@@ -1,5 +1,5 @@
 import type { ICommandContext } from '../common/index.ts';
-import { BoardCommand } from '../board/command.ts';
+import { BoardDispatch } from '../board/dispatch.ts';
 
 export const runBoardCommand = async (opts: ICommandContext): Promise<number> =>
-  BoardCommand.run(opts);
+  BoardDispatch.run(opts);

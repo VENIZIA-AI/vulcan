@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 
-const parse = (guard: unknown) => VULCAN_CONFIG_SCHEMA.safeParse({ guard });
+const parse = (guard: unknown) => VulcanConfigSchema.safeParse({ guard });
 const messageOf = (result: ReturnType<typeof parse>): string =>
   result.success ? '' : result.error.message;
 
@@ -18,9 +18,9 @@ describe('guard.writes.commands and guard.git.askPush', () => {
     });
 
     expect(result.success).toBe(true);
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).guard.writes.commands).toEqual([]);
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).guard.git.askPush).toEqual([]);
-    expect(VULCAN_CONFIG_SCHEMA.parse({ guard: { writes: {} } }).guard.git).toEqual({
+    expect(VulcanConfigSchema.parse({}).guard.writes.commands).toEqual([]);
+    expect(VulcanConfigSchema.parse({}).guard.git.askPush).toEqual([]);
+    expect(VulcanConfigSchema.parse({ guard: { writes: {} } }).guard.git).toEqual({
       askPush: [],
     });
   });
@@ -56,7 +56,7 @@ describe('guard.writes.commands and guard.git.askPush', () => {
 
 describe('claude.settings.env', () => {
   const parseEnv = (env: Record<string, unknown>) =>
-    VULCAN_CONFIG_SCHEMA.safeParse({ claude: { settings: { env } } });
+    VulcanConfigSchema.safeParse({ claude: { settings: { env } } });
 
   test.each([
     'VULCAN_GUARD_ASKS',
@@ -70,22 +70,41 @@ describe('claude.settings.env', () => {
     expect(JSON.stringify(result.error?.issues)).toContain(name);
   });
 
+  test.each([
+    'BUN_OPTIONS',
+    'NODE_OPTIONS',
+    'BUN_CONFIG_REGISTRY',
+    'BUN_CONFIG_VERBOSE_FETCH',
+    'BUN_INSPECT',
+    'BUN_INSPECT_CONNECT_TO',
+  ])('refuses %s: bun loads it before a guard runs, and every hook inherits this env', (name) => {
+    const result = parseEnv({ [name]: '--preload=./x.ts' });
+
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain(name);
+  });
+
+  test('takes the other BUN_ and NODE_ names, and settings with no env', () => {
+    expect(parseEnv({ BUN_INSTALL: '/x', NODE_ENV: 'test', MY_BUN_OPTIONS: '1' }).success).toBe(
+      true,
+    );
+  });
+
   test('takes the other variables, and settings with no env', () => {
     expect(parseEnv({ MY_FLAG: '1', VULCAN_ACTOR: 'a' }).success).toBe(true);
     expect(
-      VULCAN_CONFIG_SCHEMA.safeParse({ claude: { settings: { permissions: { deny: [] } } } })
-        .success,
+      VulcanConfigSchema.safeParse({ claude: { settings: { permissions: { deny: [] } } } }).success,
     ).toBe(true);
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).claude.settings).toEqual({});
+    expect(VulcanConfigSchema.parse({}).claude.settings).toEqual({});
   });
 });
 
 describe('guard.asks', () => {
   test('defaults to ask, and takes ask or deny', () => {
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).guard.asks).toBe('ask');
-    expect(VULCAN_CONFIG_SCHEMA.parse({ guard: {} }).guard.asks).toBe('ask');
+    expect(VulcanConfigSchema.parse({}).guard.asks).toBe('ask');
+    expect(VulcanConfigSchema.parse({ guard: {} }).guard.asks).toBe('ask');
     expect(parse({ asks: 'ask' }).success).toBe(true);
-    expect(VULCAN_CONFIG_SCHEMA.parse({ guard: { asks: 'deny' } }).guard.asks).toBe('deny');
+    expect(VulcanConfigSchema.parse({ guard: { asks: 'deny' } }).guard.asks).toBe('deny');
   });
 
   test('anything else is refused', () => {
@@ -97,10 +116,10 @@ describe('guard.asks', () => {
 
 describe('guard.outside', () => {
   test('defaults to ask, and takes ask or deny', () => {
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).guard.outside).toBe('ask');
-    expect(VULCAN_CONFIG_SCHEMA.parse({ guard: {} }).guard.outside).toBe('ask');
+    expect(VulcanConfigSchema.parse({}).guard.outside).toBe('ask');
+    expect(VulcanConfigSchema.parse({ guard: {} }).guard.outside).toBe('ask');
     expect(parse({ outside: 'ask' }).success).toBe(true);
-    expect(VULCAN_CONFIG_SCHEMA.parse({ guard: { outside: 'deny' } }).guard.outside).toBe('deny');
+    expect(VulcanConfigSchema.parse({ guard: { outside: 'deny' } }).guard.outside).toBe('deny');
   });
 
   test('anything else is refused', () => {

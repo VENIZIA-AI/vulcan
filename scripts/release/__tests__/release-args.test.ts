@@ -156,49 +156,6 @@ describe('ReleaseRequest.buildDispatchCommand: a stable', () => {
   });
 });
 
-describe('ReleaseRequest.findBlockers', () => {
-  test('a stable is judged against main, and says so', () => {
-    expect(
-      ReleaseRequest.findBlockers({
-        branch: 'main',
-        dirtyPaths: 0,
-        ahead: 0,
-        behind: 0,
-        target: 'main',
-      }),
-    ).toEqual([]);
-    expect(
-      ReleaseRequest.findBlockers({
-        branch: 'develop',
-        dirtyPaths: 0,
-        ahead: 0,
-        behind: 1,
-        target: 'main',
-      }),
-    ).toEqual([
-      "On 'develop', not 'main'. The workflow releases from 'main'.",
-      '1 commit(s) behind origin/main. Pull first, or you will read stale versions.',
-    ]);
-  });
-
-  test('on develop, clean, level with origin: nothing blocks', () => {
-    expect(
-      ReleaseRequest.findBlockers({ branch: 'develop', dirtyPaths: 0, ahead: 0, behind: 0 }),
-    ).toEqual([]);
-  });
-
-  test('every way the release would not match the tree is named', () => {
-    expect(
-      ReleaseRequest.findBlockers({ branch: 'main', dirtyPaths: 3, ahead: 2, behind: 1 }),
-    ).toEqual([
-      "On 'main', not 'develop'. The workflow releases from 'develop'.",
-      'Working tree is not clean - 3 path(s). The workflow builds from the remote, so uncommitted work would NOT be released.',
-      '2 commit(s) not pushed. The workflow builds origin/develop; push first.',
-      '1 commit(s) behind origin/develop. Pull first, or you will read stale versions.',
-    ]);
-  });
-});
-
 describe('ReleaseRequest.findPublishedVersions', () => {
   test("reads the '+ <name>@<version>' lines the publish step prints, never an echo of them", () => {
     const log = [

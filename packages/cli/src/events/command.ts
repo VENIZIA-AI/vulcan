@@ -1,62 +1,119 @@
-import { existsSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { ExitCodes } from '../common/index.ts';
+import { ExitCodes, ProjectLayout, TextValue } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import {
   EventConstants,
   EventFlags,
-  EventKinds,
+  EventTypes,
   EventSources,
   EventStatuses,
   EventSubcommands,
+  FlowFields,
+  FlowStates,
 } from './common/index.ts';
-import type { IEvent, IEventItem, TEventKind, TEventStatus } from './common/index.ts';
-import { BoardFold } from '../board/fold.ts';
-import { BoardStates } from '../board/common/index.ts';
+import type { IEvent } from './common/index.ts';
 import { EventActor } from './actor.ts';
+import { EventCommandArgs } from './command-args.ts';
+import type { IListFlag, TFlagValues } from './command-args.ts';
 import { EventFlow } from './flow.ts';
 import { FlowId } from './flow-id.ts';
-import { ProjectKey } from './project-key.ts';
+import { FlowItems } from './flow-items.ts';
+import { FlowOrder } from './flow-order.ts';
+import { FlowPlacement } from './flow-placement.ts';
+import { FlowSteps } from './flow-steps.ts';
+import { FlowSet } from './flow-set.ts';
+import { FlowShow } from './flow-show.ts';
 import { EventLog } from './log.ts';
+import { EventStore } from './store.ts';
+import { VulzLogger } from './vulz-logger.ts';
+import { PostCommitEvent } from './post-commit.ts';
 import { EventSettings } from './settings.ts';
-import { EventText } from './text.ts';
 
-const USAGE = `usage: vulcan event add ${EventFlags.KIND} <kind> ${EventFlags.SUMMARY} <text> [${EventFlags.FLOW} <flow id>] [${EventFlags.REF} <ref>] [${EventFlags.STATUS} <${[...EventStatuses.SCHEME_SET].join('|')}>] [${EventFlags.ACTOR} <name>] [${EventFlags.DIR} <folder>]
-       vulcan event add ${EventFlags.KIND} ${EventKinds.FLOW} [${EventFlags.FLOW} <flow id>] ${EventFlags.TITLE} <text> [${EventFlags.WHY} <text>] [${EventFlags.CONTEXT} <text>] [${EventFlags.NEXT} <text>] [${EventFlags.DUE} <YYYY-MM-DD>] [${EventFlags.REF} <tracker id>]
-         [${EventFlags.STEP} <text> | ${EventFlags.STEP_DONE} <text>]... [${EventFlags.CHECK} <text> | ${EventFlags.CHECK_DONE} <text>]... [${EventFlags.APP} <name>]... [${EventFlags.ACTOR} <name>] [${EventFlags.DIR} <folder>]
-       vulcan event tail [${EventFlags.SINCE} <time>] [${EventFlags.JSON}] [${EventFlags.DIR} <folder>]
-kinds: ${[...EventKinds.SCHEME_SET].join(', ')}
-A flow line without ${EventFlags.FLOW} makes a new flow and prints its id (VULZ-<project.key>-<number>); give that id to every other line of the flow. Ids are never typed by hand.`;
+/** Where the usage is: the command table holds it, and this module is kept free of what the table loads. */
+const USAGE = 'usage: bun node_modules/.bin/vulcan help flow (add, set), or help event (add, tail)';
 
-type TFlagValues = Record<string, string>;
+/** The kinds of line that, on a flow, `flow set` replaces. */
+const FLOW_ANSWERS = new Set<string>([EventTypes.NEEDS_OWNER, EventTypes.DECISION]);
 
-/** A flag that may be given again, and the order of the given ones matters: the lists of a flow line. */
-interface IListFlag {
-  flag: string;
-  value: string;
-}
-
-const LIST_FLAGS = new Set<string>([
-  EventFlags.STEP,
-  EventFlags.STEP_DONE,
-  EventFlags.CHECK,
-  EventFlags.CHECK_DONE,
-  EventFlags.APP,
+/** The flags of `set` that move the flow; `--top` and `--end` stand alone. */
+const MOVE_FLAGS: string[] = [EventFlags.TOP, EventFlags.AFTER, EventFlags.END];
+/** The flags of `set` that change the flow line itself, beside the state and the lists. */
+const CHANGE_FLAGS = new Set<string>([
+  ...FlowFields.TEXTS.map((text) => text.flag),
+  EventFlags.DUE,
 ]);
 
 /** `vulcan event`: write a line to the agent event log, or read the log. */
 export class EventCommand {
   static async run(opts: ICommandContext): Promise<number> {
-    const [subcommand, ...rest] = opts.args;
-    const parsed = EventCommand.parse({ args: rest });
+    const [subcommand, ...given] = opts.args;
+
+    // The git hook runs this: it writes nothing to the terminal and its exit code is never a failure.
+    if (subcommand === EventSubcommands.COMMIT_HOOK) {
+      const value = (flag: string): string | undefined => {
+        const at = given.indexOf(flag);
+
+        return at === -1 ? undefined : given[at + 1];
+      };
+
+      const repo = value(EventFlags.REPO);
+      const sha = value(EventFlags.SHA);
+
+      if (repo !== undefined && sha !== undefined) {
+        PostCommitEvent.run({
+          root: opts.cwd,
+          top: repo,
+          sha,
+          branch: value(EventFlags.BRANCH) ?? '',
+          env: process.env,
+        });
+      }
+
+      return ExitCodes.OK;
+    }
+
+    if (subcommand === EventSubcommands.SHOW) {
+      return FlowShow.run({ cwd: opts.cwd, args: given });
+    }
+
+    // `set` takes the flow id and the state as words, before any flag.
+    const flagAt = given.findIndex((arg) => arg.startsWith('--'));
+    const words =
+      subcommand === EventSubcommands.SET
+        ? given.slice(0, flagAt === -1 ? given.length : flagAt)
+        : [];
+    const rest = given.slice(words.length);
+    const removed = EventCommandArgs.removedOf({ subcommand, args: rest });
+
+    if (rest.includes(EventFlags.DIR)) {
+      process.stderr.write(`event: ${EventFlags.DIR} is gone: ${EventConstants.DIR_GONE}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    if (removed !== undefined) {
+      process.stderr.write(`event: ${removed}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    const parsed = EventCommandArgs.parse({
+      args: rest,
+      isSet: subcommand === EventSubcommands.SET,
+    });
+
+    if (subcommand === EventSubcommands.SET) {
+      const [id, state, ...extra] = words;
+
+      return parsed === undefined || parsed.json || id === undefined || extra.length > 0
+        ? EventCommand.usage()
+        : EventCommand.set({ cwd: opts.cwd, id, state, ...parsed });
+    }
 
     if (
       parsed === undefined ||
       (subcommand !== EventSubcommands.ADD && subcommand !== EventSubcommands.TAIL)
     ) {
-      process.stderr.write(`event: ${USAGE}\n`);
-
-      return ExitCodes.USAGE;
+      return EventCommand.usage();
     }
 
     return subcommand === EventSubcommands.ADD
@@ -64,66 +121,226 @@ export class EventCommand {
       : EventCommand.tail({ cwd: opts.cwd, values: parsed.values, json: parsed.json });
   }
 
-  /** Flags with a value, and `--json`; `undefined` for anything else (the router has already refused unknown flags). */
-  private static parse(opts: {
-    args: string[];
-  }): { values: TFlagValues; lists: IListFlag[]; json: boolean } | undefined {
-    const values: TFlagValues = {};
-    const lists: IListFlag[] = [];
-    let json = false;
+  private static usage(): number {
+    process.stderr.write(`event: ${USAGE}\n`);
 
-    for (let index = 0; index < opts.args.length; index++) {
-      const arg = opts.args[index];
+    return ExitCodes.USAGE;
+  }
 
-      if (arg === EventFlags.JSON) {
-        json = true;
-        continue;
-      }
+  /** The agent session that runs this command, for a flow line; nothing in a terminal. */
+  private static sessionOf(): { session?: string } {
+    const session = process.env[EventConstants.SESSION_ENV];
 
-      const value = opts.args[index + 1];
+    return session === undefined || session === '' ? {} : { session };
+  }
 
-      if (
-        !arg.startsWith('--') ||
-        value === undefined ||
-        (!LIST_FLAGS.has(arg) && Object.hasOwn(values, arg)) ||
-        (LIST_FLAGS.has(arg) && EventFlags.KNOWN.has(value))
-      ) {
-        return undefined;
-      }
+  /** A stated state and changes of one flow, written as one line or not at all. */
+  private static set(opts: {
+    cwd: string;
+    id: string;
+    state: string | undefined;
+    values: TFlagValues;
+    lists: IListFlag[];
+  }): number {
+    const { values } = opts;
+    const allowed = new Set<string>([
+      ...FlowFields.TEXTS.map((text) => text.flag),
+      EventFlags.DUE,
+      EventFlags.ACTOR,
+      ...MOVE_FLAGS,
+    ]);
+    const stray = [
+      ...Object.keys(values).filter((flag) => !allowed.has(flag)),
+      ...opts.lists
+        .map((list) => list.flag)
+        .filter((flag) => !EventCommandArgs.SET_LIST_FLAGS.has(flag)),
+    ].at(0);
 
-      if (LIST_FLAGS.has(arg)) {
-        lists.push({ flag: arg, value });
-      } else {
-        values[arg] = value;
-      }
+    if (stray !== undefined) {
+      process.stderr.write(`flow set: does not take ${stray}\n${USAGE}\n`);
 
-      index++;
+      return ExitCodes.USAGE;
     }
 
-    return { values, lists, json };
-  }
+    const [flag, second] = MOVE_FLAGS.filter((one) => values[one] !== undefined);
 
-  /** The folder to use: `--dir`, else the manifest's `events.dir`, else the project's own. */
-  private static dirOf(opts: { cwd: string; values: TFlagValues }): string {
-    return EventSettings.dirOf({
-      root: EventSettings.rootOf({ cwd: opts.cwd }),
-      ...(opts.values[EventFlags.DIR] === undefined
-        ? {}
-        : { dir: resolve(opts.cwd, opts.values[EventFlags.DIR]) }),
+    if (second !== undefined) {
+      process.stderr.write(`flow set: give one of ${MOVE_FLAGS.join(', ')}\n${USAGE}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const key = EventSettings.keyOf({ root });
+    const actor = EventCommand.actorOf({ values });
+    const events = EventStore.readAll({ root }).events;
+    const current = (one: string): string => FlowId.current({ events, id: one, key });
+    const id = current(opts.id);
+    const behind = flag === EventFlags.AFTER ? current(values[flag] ?? '') : undefined;
+    const move =
+      flag === undefined ? undefined : { flag, ...(behind === undefined ? {} : { after: behind }) };
+    // A move names flows by the id the board shows; both ids pass the check a change does.
+    const named = move === undefined ? [] : [id, ...(move.after === undefined ? [] : [move.after])];
+
+    for (const one of named) {
+      const checked = FlowSet.flowOf({ events, id: one, key });
+
+      if (!checked.ok) {
+        process.stderr.write(`flow set: ${checked.message}\n`);
+
+        return ExitCodes.USAGE;
+      }
+    }
+
+    const isChange =
+      move === undefined ||
+      opts.state !== undefined ||
+      opts.lists.length > 0 ||
+      Object.keys(values).some((one) => CHANGE_FLAGS.has(one));
+    const changed = isChange
+      ? FlowSet.change({
+          events,
+          id,
+          ...(opts.state === undefined ? {} : { state: opts.state }),
+          values,
+          lists: opts.lists,
+          key,
+          actor,
+          source: EventSources.CLI,
+          ...EventCommand.sessionOf(),
+        })
+      : undefined;
+
+    if (changed !== undefined && !changed.ok) {
+      process.stderr.write(`flow set: ${changed.message}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    const command = `${ProjectLayout.VULCAN_COMMAND} flow set ${id}`;
+
+    // The move is checked on the log with the change in it, before either is written.
+    if (move !== undefined) {
+      const pending = changed?.event === undefined ? [] : [changed.event];
+      const checked = FlowOrder.moved({
+        ids: FlowOrder.idsOf({ root, key, pending }),
+        id,
+        move,
+        command,
+        key,
+      });
+
+      if (!checked.ok) {
+        process.stderr.write(`flow set: ${checked.message}\n`);
+
+        return ExitCodes.USAGE;
+      }
+    }
+
+    if (changed?.event !== undefined) {
+      const written = EventCommand.append({ root, event: changed.event });
+
+      if (written !== ExitCodes.OK) {
+        return written;
+      }
+
+      // Said only now: the line is in the log.
+      for (const note of changed.notes) {
+        process.stderr.write(`${note}\n`);
+      }
+
+      const after = EventStore.readAll({ root }).events;
+
+      if (FlowSet.overlapped({ before: events, after, event: changed.event, key })) {
+        const number = changed.notes.length > 0 ? ' and a number said above' : '';
+
+        process.stderr.write(
+          `flow set: another change of ${id} may have met this one: this line is in the log, but the list of steps${number} may be wrong${move === undefined ? '' : ', and the flow was not moved'}\n  read the flow on the board or with ${ProjectLayout.VULCAN_COMMAND} event tail --json, then run what is still missing\n`,
+        );
+
+        return ExitCodes.USAGE;
+      }
+    }
+
+    if (move === undefined) {
+      // A change that changes nothing writes nothing: the id printed is the line that already says it.
+      return EventCommand.printed({ id: changed?.event?.id ?? changed?.last.id ?? id });
+    }
+
+    const moved = FlowOrder.write({
+      root,
+      id,
+      move,
+      command,
+      key,
+      actor,
+      source: EventSources.CLI,
     });
+
+    if (!moved.ok) {
+      process.stderr.write(`flow set: ${moved.message}\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    // Printed as the page numbers them: flows to do or being done.
+    const numbered = FlowOrder.shownOf({ root, key })
+      .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
+      .sort((left, right) => left.order - right.order);
+
+    process.stderr.write(`order: ${numbered.map((one) => `${one.order} ${one.id}`).join(', ')}\n`);
+
+    return EventCommand.printed({ id });
   }
 
-  private static add(opts: { cwd: string; values: TFlagValues; lists: IListFlag[] }): number {
+  private static actorOf(opts: { values: TFlagValues }): string {
+    const given = opts.values[EventFlags.ACTOR];
+    const actor =
+      given === undefined
+        ? EventActor.resolve({
+            sessionId: process.env[EventConstants.SESSION_ENV],
+            env: process.env,
+          })
+        : EventActor.clean({ text: given });
+
+    return actor === '' ? EventConstants.UNKNOWN_ACTOR : actor;
+  }
+
+  private static printed(opts: { id: string }): number {
+    process.stdout.write(`${opts.id}\n`);
+
+    return ExitCodes.OK;
+  }
+
+  private static append(opts: { root: string; event: IEvent }): number {
+    try {
+      VulzLogger.commit({ root: opts.root, source: EventSources.CLI, events: [opts.event] });
+    } catch (error) {
+      process.stderr.write(
+        `event: cannot write the log of ${opts.root}: ${TextValue.messageOf({ error })}\n`,
+      );
+
+      return ExitCodes.FAILURE;
+    }
+
+    return ExitCodes.OK;
+  }
+
+  private static async add(opts: {
+    cwd: string;
+    values: TFlagValues;
+    lists: IListFlag[];
+  }): Promise<number> {
     const { values } = opts;
-    const kind = values[EventFlags.KIND];
-    const isFlow = kind === EventKinds.FLOW;
+    const type = values[EventFlags.TYPE];
+    const isFlow = type === EventTypes.FLOW;
     // A flow line is named by its title: the title is its summary, and `--summary` is not a second way to say it.
     const summary = isFlow ? values[EventFlags.TITLE] : values[EventFlags.SUMMARY];
     const flow = values[EventFlags.FLOW];
 
-    if (kind === undefined || !EventKinds.isValid(kind)) {
+    if (type === undefined || !EventTypes.isValid(type) || EventTypes.RESERVED.includes(type)) {
       process.stderr.write(
-        `event: ${EventFlags.KIND} must be one of ${[...EventKinds.SCHEME_SET].join(', ')}\n`,
+        `event: ${EventFlags.TYPE} must be one of ${EventTypes.addable().join(', ')}\n`,
       );
 
       return ExitCodes.USAGE;
@@ -154,7 +371,11 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const items = EventCommand.itemsOf({ lists: opts.lists, due: values[EventFlags.DUE], isFlow });
+    const items = EventCommandArgs.itemsOf({
+      lists: opts.lists,
+      due: values[EventFlags.DUE],
+      isFlow,
+    });
 
     if (!items.ok) {
       process.stderr.write(`event: ${items.message}\n`);
@@ -162,12 +383,20 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    for (const flag of [EventFlags.CONTEXT, EventFlags.NEXT]) {
-      if (values[flag] !== undefined && values[flag].trim() === '') {
-        process.stderr.write(`event: ${flag} needs a short text, or leave it out\n`);
+    const blank = EventCommandArgs.blankFlag({ values });
 
-        return ExitCodes.USAGE;
-      }
+    if (blank !== undefined) {
+      process.stderr.write(`event: ${blank} needs a short text, or leave it out\n`);
+
+      return ExitCodes.USAGE;
+    }
+
+    const long = isFlow ? FlowSet.textProblem({ values }) : undefined;
+
+    if (long !== undefined) {
+      process.stderr.write(`event: ${long}\n`);
+
+      return ExitCodes.USAGE;
     }
 
     if (flow !== undefined && !EventFlow.isValid({ flow })) {
@@ -182,29 +411,30 @@ export class EventCommand {
 
     // A decision says which way it went; no other line has a status.
     if (
-      kind === EventKinds.DECISION
+      type === EventTypes.DECISION
         ? status === undefined || !EventStatuses.isValid(status)
         : status !== undefined
     ) {
       process.stderr.write(
-        kind === EventKinds.DECISION
-          ? `event: a decision needs ${EventFlags.STATUS} <${[...EventStatuses.SCHEME_SET].join('|')}>\n`
+        type === EventTypes.DECISION
+          ? `event: a decision needs ${EventFlags.STATUS} <${EventStatuses.values().join('|')}>\n`
           : `event: ${EventFlags.STATUS} belongs to a decision only\n`,
       );
 
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommand.dirOf(opts);
-    const key = EventSettings.keyOf({ root: EventSettings.rootOf({ cwd: opts.cwd }) });
-    const known = EventLog.read({ dir }).events;
-    const named = flow ?? EventFlow.fromBranch({ cwd: opts.cwd });
-    const placed = EventCommand.flowOf({
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const key = EventSettings.keyOf({ root });
+    const known = EventStore.readAll({ root }).events;
+    // A flow line with no `--flow` is a new flow, whatever the branch: the branch id only places the other lines of a flow.
+    const named = flow ?? (isFlow ? undefined : EventFlow.fromBranch({ cwd: opts.cwd }));
+    const placed = await FlowPlacement.of({
       flow: named,
       known,
       key,
       isFlow,
-      dir,
+      root,
       explicit: flow !== undefined,
     });
 
@@ -213,176 +443,61 @@ export class EventCommand {
     }
 
     const { flowId } = placed;
-    const actor =
-      values[EventFlags.ACTOR] === undefined
-        ? EventActor.resolve({
-            sessionId: process.env[EventConstants.SESSION_ENV],
-            env: process.env,
-          })
-        : EventActor.clean({ text: values[EventFlags.ACTOR] });
+
+    if (flowId !== undefined && FLOW_ANSWERS.has(type)) {
+      // A flow with no flow line has no state to set: the way in is a flow of its own.
+      const has = FlowSteps.lastLine({ events: known, flowId, key }) !== undefined;
+      const command = `${ProjectLayout.VULCAN_COMMAND} flow set ${has ? flowId : '<the id flow add prints>'}`;
+      const first = has
+        ? ''
+        : `  ${flowId} has no flow line: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>'\n`;
+
+      process.stderr.write(
+        `event: a question or an answer of a flow is its state, set with flow set\n${first}  ask the owner: ${command} ${FlowStates.ASK} ${EventFlags.NEXT} '<question>'\n  record the answer: ${command} ${FlowStates.DOING} (or ${FlowStates.WAITING}, ${FlowStates.DROPPED})\n`,
+      );
+
+      return ExitCodes.USAGE;
+    }
+
+    const actor = EventCommand.actorOf({ values });
+    const now = Date.now();
+    // A new flow is planned until someone states otherwise.
     const event: IEvent = EventLog.build({
-      kind: kind as TEventKind,
+      type,
       summary,
-      actor: actor === '' ? EventConstants.UNKNOWN_ACTOR : actor,
+      actor,
       source: EventSources.CLI,
+      now,
+      ...(isFlow
+        ? { said: { state: FlowStates.TODO, by: actor, at: new Date(now).toISOString() } }
+        : {}),
       ...(flowId === undefined ? {} : { flowId }),
       ...(values[EventFlags.REF] === undefined ? {} : { ref: values[EventFlags.REF] }),
-      ...(status === undefined ? {} : { status: status as TEventStatus }),
+      ...(status === undefined || !EventStatuses.isValid(status) ? {} : { status }),
       ...(values[EventFlags.WHY] === undefined ? {} : { why: values[EventFlags.WHY] }),
       ...(values[EventFlags.CONTEXT] === undefined ? {} : { context: values[EventFlags.CONTEXT] }),
       ...(values[EventFlags.NEXT] === undefined ? {} : { next: values[EventFlags.NEXT] }),
-      steps: items.steps,
-      checks: items.checks,
+      ...FlowItems.numbered(items),
+      ...(items.steps.length + items.checks.length === 0
+        ? {}
+        : { used: items.steps.length + items.checks.length }),
       apps: items.apps,
       ...(values[EventFlags.DUE] === undefined ? {} : { due: values[EventFlags.DUE] }),
+      ...(isFlow ? EventCommand.sessionOf() : {}),
     });
 
-    try {
-      EventLog.append({ dir, event });
-    } catch (error) {
-      process.stderr.write(
-        `event: cannot write the log in ${dir}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+    const numbered = [...(event.steps ?? []), ...(event.checks ?? [])];
+    const appended = EventCommand.append({ root, event });
+    const written =
+      appended === ExitCodes.OK
+        ? EventCommand.printed({ id: isFlow && flowId !== undefined ? flowId : event.id })
+        : appended;
 
-      return ExitCodes.FAILURE;
+    if (written === ExitCodes.OK && numbered.length > 0) {
+      process.stderr.write(`steps and checks: ${FlowItems.listed({ items: numbered })}\n`);
     }
 
-    process.stdout.write(
-      `${isFlow && flow === undefined && flowId !== undefined ? flowId : event.id}\n`,
-    );
-
-    return ExitCodes.OK;
-  }
-
-  /**
-   * The lists of a flow line from the flags, in the order given, and the due date. They belong to a flow line only; a text
-   * that is empty or over its limit, too many of them, or a due date that is not a day, is refused (the other texts are
-   * cut, but a list an agent restates in full must not lose a word without a word said).
-   */
-  private static itemsOf(opts: {
-    lists: IListFlag[];
-    due: string | undefined;
-    isFlow: boolean;
-  }):
-    | { ok: true; steps: IEventItem[]; checks: IEventItem[]; apps: string[] }
-    | { ok: false; message: string } {
-    const steps: IEventItem[] = [];
-    const checks: IEventItem[] = [];
-    const apps: string[] = [];
-
-    if (!opts.isFlow && (opts.lists.length > 0 || opts.due !== undefined)) {
-      return {
-        ok: false,
-        message: `${[...LIST_FLAGS, EventFlags.DUE].join(', ')} belong to a flow line only`,
-      };
-    }
-
-    for (const { flag, value } of opts.lists) {
-      const isApp = flag === EventFlags.APP;
-      const max = isApp ? EventConstants.APP_TEXT_MAX : EventConstants.ITEM_TEXT_MAX;
-
-      // The text as it will be kept: a text of control characters only is as empty as a blank one.
-      if (EventText.oneLine({ text: value, max }) === '' || Array.from(value).length > max) {
-        return { ok: false, message: `${flag} needs a text of 1 to ${max} characters` };
-      }
-
-      if (flag === EventFlags.STEP || flag === EventFlags.STEP_DONE) {
-        steps.push({ text: value, done: flag === EventFlags.STEP_DONE });
-      } else if (flag === EventFlags.CHECK || flag === EventFlags.CHECK_DONE) {
-        checks.push({ text: value, done: flag === EventFlags.CHECK_DONE });
-      } else {
-        apps.push(value);
-      }
-    }
-
-    for (const [flag, count, limit] of [
-      [`${EventFlags.STEP}/${EventFlags.STEP_DONE}`, steps.length, EventConstants.ITEM_COUNT_MAX],
-      [
-        `${EventFlags.CHECK}/${EventFlags.CHECK_DONE}`,
-        checks.length,
-        EventConstants.ITEM_COUNT_MAX,
-      ],
-      [EventFlags.APP, apps.length, EventConstants.APP_COUNT_MAX],
-    ] as const) {
-      if (count > limit) {
-        return { ok: false, message: `at most ${limit} of ${flag}, got ${count}` };
-      }
-    }
-
-    if (opts.due !== undefined && !EventText.isDay({ value: opts.due })) {
-      return {
-        ok: false,
-        message: `${EventFlags.DUE} must be a day such as 2026-11-08, got '${opts.due}'`,
-      };
-    }
-
-    return { ok: true, steps, checks, apps };
-  }
-
-  /**
-   * Whether the board would show the flow as Done or Parked: the board's own fold decides, so the command and the page
-   * cannot disagree. A merge only the GitHub reader sees is not in the log, so it is not seen here.
-   */
-  private static isOver(opts: { events: IEvent[]; id: string; key: string | undefined }): boolean {
-    const wanted = FlowId.canon({ id: opts.id, key: opts.key });
-    const lines = BoardFold.fromLog({ events: opts.events }).events.map((event) => ({
-      ...event,
-      flowId: FlowId.canon({ id: event.flowId, key: opts.key }),
-    }));
-    const state = BoardFold.fold({ events: lines, owner: '' }).flows.find(
-      (flow) => flow.id === wanted,
-    )?.state;
-
-    return state === BoardStates.DONE || state === BoardStates.PARKED;
-  }
-
-  /**
-   * The flow a line belongs to. A flow named with `--flow` must exist (an id is never made up by hand). A flow line that
-   * names none either updates the flow of its branch, when the branch names one that exists and is not over, or starts a
-   * new flow with the next number. The exit code comes back when the line cannot be written.
-   */
-  private static flowOf(opts: {
-    flow: string | undefined;
-    known: IEvent[];
-    key: string | undefined;
-    isFlow: boolean;
-    dir: string;
-    explicit: boolean;
-  }): { ok: true; flowId: string | undefined } | { ok: false; code: number } {
-    const { flow, known, key } = opts;
-
-    // The flow of the branch is taken only while it is open: work on a merged or parked flow's branch is a new flow.
-    if (
-      flow !== undefined &&
-      FlowId.exists({ events: known, id: flow, key }) &&
-      (opts.explicit || !opts.isFlow || !EventCommand.isOver({ events: known, id: flow, key }))
-    ) {
-      return { ok: true, flowId: flow };
-    }
-
-    if (flow !== undefined && opts.explicit) {
-      const recent = FlowId.recent({ events: known, key, count: EventConstants.FLOW_RECENT_COUNT });
-
-      process.stderr.write(
-        `event: no flow ${flow} in the log. ${recent.length === 0 ? 'The log has no flow yet' : `Recent flows: ${recent.join(', ')}`}. Make a new flow with: vulcan event add ${EventFlags.KIND} ${EventKinds.FLOW} ${EventFlags.TITLE} <text>\n`,
-      );
-
-      return { ok: false, code: ExitCodes.USAGE };
-    }
-
-    if (!opts.isFlow) {
-      return { ok: true, flowId: flow };
-    }
-
-    if (key === undefined) {
-      process.stderr.write(
-        `event: the project has no key for its flows: set project.key in the config (${ProjectKey.MESSAGE}) and run vulcan sync\n`,
-      );
-
-      return { ok: false, code: ExitCodes.USAGE };
-    }
-
-    return { ok: true, flowId: FlowId.next({ dir: opts.dir, key }) };
+    return written;
   }
 
   private static tail(opts: { cwd: string; values: TFlagValues; json: boolean }): number {
@@ -397,25 +512,15 @@ export class EventCommand {
       return ExitCodes.USAGE;
     }
 
-    const dir = EventCommand.dirOf(opts);
+    const root = EventSettings.rootOf({ cwd: opts.cwd });
+    const { events, skipped } = EventStore.readAll({ root, since });
 
-    // A folder named on purpose that is not there is a typo; the default folder does not exist until the first write.
-    if (
-      values[EventFlags.DIR] !== undefined &&
-      (!existsSync(dir) || !statSync(dir).isDirectory())
-    ) {
-      process.stderr.write(`event: ${dir} is not a folder\n`);
-
-      return ExitCodes.USAGE;
-    }
-
-    const { events, skipped } = EventLog.read({ dir, since });
-
-    for (const event of events) {
+    // A read brings the alias lines from before its window along; they are not part of what was asked for.
+    for (const event of events.filter((one) => Date.parse(one.ts) >= since)) {
       process.stdout.write(
         opts.json
           ? `${JSON.stringify(event)}\n`
-          : `${event.ts} ${event.kind.padEnd(13)} ${event.actor} ${event.flowId ?? '-'} ${event.summary}\n`,
+          : `${event.ts} ${event.type.padEnd(13)} ${event.actor} ${event.flowId ?? '-'} ${event.summary}\n`,
       );
     }
 

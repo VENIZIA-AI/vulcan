@@ -15,6 +15,7 @@ export class GitQueries {
     'GIT_ASKPASS',
     'GIT_PAGER',
   ];
+
   /** `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`: configuration given through the environment. */
   private static readonly CONFIG_PAIR = /^GIT_CONFIG_(?:KEY|VALUE)_\d+$/;
   /** The queries that read the content of tracked files, so git may run a filter on it. */
@@ -88,6 +89,10 @@ export class GitQueries {
     program?: string;
     args: string[];
     cwd: string | undefined;
+    /** The most bytes of output read; the default of `spawnSync` (1 MiB) when absent. A longer answer is no answer. */
+    maxBuffer?: number;
+    /** Give the output as written; without it the output is trimmed. */
+    raw?: true;
   }): string | undefined {
     const program = opts.program ?? 'git';
 
@@ -106,8 +111,13 @@ export class GitQueries {
       encoding: 'utf8',
       timeout: HookConstants.QUERY_TIMEOUT_MS,
       env: GitQueries.environment(),
+      ...(opts.maxBuffer === undefined ? {} : { maxBuffer: opts.maxBuffer }),
     });
 
-    return result.status === 0 ? result.stdout.trim() : undefined;
+    if (result.status !== 0) {
+      return undefined;
+    }
+
+    return opts.raw === true ? result.stdout : result.stdout.trim();
   }
 }

@@ -13,7 +13,7 @@ import { startFakeGithub } from './fake-github.helper';
 import type { IFakeGithub } from './fake-github.helper';
 import { makePrebuiltSource } from './pair.helper';
 
-const CLI = join(__dirname, '..', '..', 'cli.ts');
+const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -31,7 +31,7 @@ afterEach(async () => {
   await fake.stop();
 });
 
-/** A project that reads `acme/src` as a source, with its manifest as `vulcan sync` would write it. */
+/** A project that reads `acme/src` as a source, with its manifest as `vulcan project sync` would write it. */
 const consumer = (opts: { atlas?: Record<string, unknown> }): string => {
   const root = makeTempDirectory({ prefix: 'atlas-consumer-' });
   const manifest = {
@@ -82,6 +82,7 @@ const pull = async (opts: { root: string; cache: string; bare: string; flags?: s
   const stdoutResponse = new Response(child.stdout);
 
   const result = await stdoutResponse.text();
+
   return { code: child.exitCode, stdout: result };
 };
 

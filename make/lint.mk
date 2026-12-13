@@ -1,18 +1,18 @@
 # Lint and format the packages.
 
 # Each package lints itself, from its own .configs/lints/ and with its own tools (its node_modules/.bin); `bun fmt` formats with the root bunfig.toml.
-# oxlint owns the rules, ESLint runs only naming-convention (oxlint has no port yet), bun fmt formats.
+# oxlint owns the rules it has a port of, ESLint runs the house rules (houseConfigs of @venizia/dev-configs), bun fmt formats.
 LINT_PKG_TARGETS := $(addprefix lint-,$(PACKAGES))
 FIX_PKG_TARGETS := $(addprefix lint-fix-,$(PACKAGES))
 TYPECHECK_PKG_TARGETS := $(addprefix typecheck-,$(PACKAGES))
 
-.PHONY: lint lint-fix lint-all lint-packages lint-scripts lint-wiki lint-files project-names-check public-api-check changelog-check agent-signature-check wiki-shared-check lint-fix-packages lint-fix-wiki fmt-files \
+.PHONY: lint lint-fix lint-all lint-packages lint-scripts lint-wiki lint-files project-names-check command-forms-check config-forms-check public-api-check changelog-check layout-check agent-signature-check wiki-shared-check lint-fix-packages lint-fix-wiki fmt-files \
         typecheck typecheck-packages $(LINT_PKG_TARGETS) $(FIX_PKG_TARGETS) $(TYPECHECK_PKG_TARGETS)
 
 lint: lint-packages
 	@echo "lint: done"
 
-lint-all: lint-packages lint-wiki lint-scripts lint-files project-names-check public-api-check changelog-check runners-check
+lint-all: lint-packages lint-wiki lint-scripts lint-files project-names-check command-forms-check config-forms-check public-api-check changelog-check runners-check layout-check
 	@echo "lint: all packages done"
 
 lint-packages: $(LINT_PKG_TARGETS)
@@ -68,6 +68,13 @@ lint-files:
 	@bun fmt $(BUN_FMT_FLAGS) --check $(FMT_GLOB) $(ROOT_FMT_IGNORE)
 
 # Project Contract v1, V1: VULCAN's shipped source names no project.
+command-forms-check:
+	@bun scripts/checks/command-forms.ts
+
+# The wiki, the base texts and the READMEs show the config in the seven groups, and name a key by its group path.
+config-forms-check:
+	@bun scripts/checks/config-forms.ts
+
 project-names-check:
 	@echo "lint: no project names in packages/*/src"
 	@bun scripts/checks/check-project-names.ts
@@ -75,7 +82,7 @@ project-names-check:
 # Every export of cli and okf has a doc comment (the generated reference reads it): atlas api undocumented lists the ones without. Needs atlas and the packages built.
 public-api-check:
 	@echo "lint: every cli and okf export has a doc comment"
-	@bun run vulcan x atlas api undocumented --package cli --package okf
+	@bun run vulcan atlas api undocumented --package cli --package okf
 
 # A changelog entry never carries the template placeholder X.Y.Z (a title is a plain sentence), and its `migration` block is valid:
 # a Breaking Change entry dated on or after knowledge.migrationFrom carries one. Needs atlas and the cli built.
@@ -83,14 +90,19 @@ changelog-check:
 	@echo "lint: no X.Y.Z placeholder in the changelogs"
 	@bun scripts/checks/check-changelog-placeholder.ts
 	@echo "lint: every changelog migration block is valid"
-	@bun run vulcan changelog check
+	@bun run vulcan check changelog
+
+# The source layout: fails on a finding the baseline does not hold, a long file excepted (printed only). Needs atlas and the cli built.
+layout-check:
+	@echo "lint: the source layout"
+	@bun run vulcan check layout
 
 # W-00: no commit of the branch signs itself as an agent (`commit.message.agent.signature: 'deny'` in the config). RANGE is the
 # branch, `origin/develop..HEAD` by default; a clone also gets the check at commit time from `make setup-hooks` (the commit-msg
 # hook runs the same command).
 agent-signature-check:
 	@echo "lint: no agent signature in the branch commits"
-	@bun run vulcan commit-check --range $(or $(RANGE),origin/develop..HEAD)
+	@bun run vulcan check commit --range $(or $(RANGE),origin/develop..HEAD)
 
 # C-21: the shared wiki theme is the same in the three wikis. It reads the SHARED.json that IGNIS and ARDOR publish on develop
 # (a public file, over the network) and fails when a copy differs; ARGS='../ignis ../ardor' compares local checkouts instead.

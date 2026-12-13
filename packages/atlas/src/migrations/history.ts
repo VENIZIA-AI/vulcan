@@ -1,15 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { FRONTMATTER_PATTERN } from '@/corpus/frontmatter';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
+import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import type { IAtlasProject } from '@/common/project-config';
 import { ReleaseCompute } from '@/releases/compute';
+import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
 import type { IChangelogProblem } from './check';
-
-const DATED_NAME = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */
 const git = (opts: { root: string; args: string[] }): string | undefined => {
@@ -25,7 +23,7 @@ const git = (opts: { root: string; args: string[] }): string | undefined => {
 };
 
 /**
- * The checks of `vulcan changelog check --history --base <ref>` that need git: a released version folder
+ * The checks of `vulcan check changelog --history --base <ref>` that need git: a released version folder
  * is frozen, a stable tag has its folder, and no dated file, dated after `knowledge.datedUntil`, is added or edited. Run by CI on a pull request
  * and by the stable release gate; the default check never runs git.
  */
@@ -164,7 +162,12 @@ export class ChangelogHistory {
           ChangelogHistory.withoutDisplayKeys({ text: before }) !==
             ChangelogHistory.withoutDisplayKeys({ text: after })
         );
-      } catch {
+      } catch (error) {
+        StderrLogger.get('ChangelogHistory.changedFiles').debug(
+          'a file whose text cannot be compared counts as changed | error: %s',
+          error,
+        );
+
         return true;
       }
     });
@@ -172,14 +175,15 @@ export class ChangelogHistory {
 
   /** `text` without the `summary:` and `highlights:` keys of its frontmatter, each with the lines that belong to it. */
   private static withoutDisplayKeys(opts: { text: string }): string {
-    const matched = opts.text.match(FRONTMATTER_PATTERN);
+    const { yaml, body } = OkfFrontmatter.split(opts);
 
-    if (matched === null) {
+    if (yaml === undefined) {
       return opts.text;
     }
 
+    const head = opts.text.slice(0, opts.text.length - body.length);
     let isSkipping = false;
-    const kept = matched[1].split('\n').filter((line) => {
+    const kept = head.split('\n').filter((line) => {
       if (/^(summary|highlights)\s*:/.test(line)) {
         isSkipping = true;
 
@@ -196,19 +200,21 @@ export class ChangelogHistory {
       return true;
     });
 
-    // by position: a replacement pattern in the frontmatter (`$&`, `$$`) is text, never a pattern
-    const start = matched[0].indexOf('\n') + 1;
-
-    return `${opts.text.slice(0, start)}${kept.join('\n')}${opts.text.slice(start + matched[1].length)}`;
+    return `${kept.join('\n')}${body}`;
   }
 
   /** Whether a `log.md` carries a `released:` date; one that cannot be read is not released (the default check reports it). */
   private static isReleased(opts: { log: string }): boolean {
     try {
-      const released = Resolve.splitFrontmatter(opts.log).data.released;
+      const released = CorpusFrontmatter.parse({ text: opts.log, path: 'log.md' }).data.released;
 
       return typeof released === 'string' && released !== '';
-    } catch {
+    } catch (error) {
+      StderrLogger.get('ChangelogHistory.isReleased').debug(
+        'a log whose frontmatter does not parse is not released | error: %s',
+        error,
+      );
+
       return false;
     }
   }
@@ -250,7 +256,7 @@ export class ChangelogHistory {
       .filter((file): file is string => file !== undefined && file !== '')
       .filter((file) => dirname(file) === opts.at)
       .map((file) => basename(file))
-      .filter((name) => DATED_NAME.test(name))
+      .filter((name) => DATED_ENTRY.test(name))
       .filter(
         (name) =>
           opts.project.knowledge.datedUntil === undefined ||

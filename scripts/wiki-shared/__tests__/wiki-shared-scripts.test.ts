@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SharedCopy } from '../copy.ts';
 import { BuildCheck } from '../../../docs/wiki/site/.vitepress/theme/shared/build-check.ts';
+import { SearchIndex } from '../../../docs/wiki/site/.vitepress/theme/shared/search-index.ts';
+import { WikiSearch } from '../../../docs/wiki/site/.vitepress/theme/shared/search.ts';
 import { SharedCheck } from '../check.ts';
 import { MANIFEST_FILE, SHARED_DIR, SharedManifest } from '../manifest.ts';
 
@@ -36,6 +38,20 @@ const createWiki = (opts: { files: Record<string, string>; manifest?: boolean })
   }
 
   return root;
+};
+
+/** A built site holding `files`, by their paths from its root. */
+const createDist = (opts: { files: Record<string, string> }): string => {
+  const dist = mkdtempSync(join(tmpdir(), 'wiki-search-'));
+
+  roots.push(dist);
+
+  for (const [path, content] of Object.entries(opts.files)) {
+    mkdirSync(join(dist, path, '..'), { recursive: true });
+    writeFileSync(join(dist, path), content);
+  }
+
+  return dist;
 };
 
 describe('the manifest', () => {
@@ -395,6 +411,24 @@ describe('BuildCheck', () => {
     expect(BuildCheck.scanHome({ html: `${home}<div class="economy"></div>` })).toEqual([]);
   });
 
+  test('the search is the Pagefind index, and the local search of VitePress is gone', () => {
+    const dist = createDist({ files: { 'pagefind/pagefind.js': '' } });
+
+    expect(BuildCheck.scanSearch({ dist })).toEqual([]);
+
+    const [missing] = BuildCheck.scanSearch({ dist: createDist({ files: {} }) });
+
+    expect(missing).toContain('search-index.ts');
+
+    const [local] = BuildCheck.scanSearch({
+      dist: createDist({
+        files: { 'pagefind/pagefind.js': '', 'assets/chunks/@localSearchIndexroot.a1.js': '' },
+      }),
+    });
+
+    expect(local).toContain("provider: 'local'");
+  });
+
   test('an inner page has the top bar and no footer', () => {
     expect(BuildCheck.scanInner({ html: bar, page: 'references/index.html' })).toEqual([]);
     expect(BuildCheck.scanInner({ html: home, page: 'references/index.html' })).toHaveLength(1);
@@ -448,6 +482,8 @@ describe('BuildCheck', () => {
     roots.push(dist);
     mkdirSync(join(dist, 'references'), { recursive: true });
     mkdirSync(join(dist, 'assets'), { recursive: true });
+    mkdirSync(join(dist, 'pagefind'), { recursive: true });
+    writeFileSync(join(dist, 'pagefind', 'pagefind.js'), '');
     writeFileSync(join(dist, 'index.html'), home);
     writeFileSync(join(dist, 'references', 'index.html'), bar);
     writeFileSync(join(dist, 'assets', 'style.css'), css);
@@ -474,6 +510,8 @@ describe('BuildCheck', () => {
     roots.push(root);
     mkdirSync(join(dist, 'references'), { recursive: true });
     mkdirSync(join(dist, 'assets'), { recursive: true });
+    mkdirSync(join(dist, 'pagefind'), { recursive: true });
+    writeFileSync(join(dist, 'pagefind', 'pagefind.js'), '');
     writeFileSync(join(dist, 'index.html'), home);
     writeFileSync(join(dist, 'references', 'index.html'), bar);
     writeFileSync(join(dist, 'assets', 'style.css'), css);
@@ -503,5 +541,108 @@ describe('BuildCheck', () => {
         process.env['WIKI_BUILD_CHECK'] = before;
       }
     }
+  });
+});
+
+describe('the search index of a wiki', () => {
+  test('a page marks its content for the index and keeps its table cells apart', () => {
+    const page = SearchIndex.mark({
+      html: '<div class="VPNav">menu</div><div class="VPContent x"><h1>Config</h1><table><tr><th>Export</th><th>Kind</th></tr><tr><td>a</td><td>b</td></tr></table></div>',
+    });
+
+    expect(page).toContain('<div class="VPContent x" data-pagefind-body="">');
+    // The h1 names the page in a result row, so it is not part of the text an excerpt is cut from.
+    expect(page).toContain('<h1 data-pagefind-meta="title" data-pagefind-ignore="">Config</h1>');
+    expect(page).toContain('<th>Export </th><th>Kind </th>');
+    expect(page).toContain('<td>a </td><td>b </td>');
+    expect(page).toContain('<div class="VPNav">menu</div>');
+
+    // Only the first h1 names the page: a changelog page has a second one.
+    expect(
+      SearchIndex.mark({ html: '<div class="VPContent"><h1>Title</h1><h1>Changelog</h1></div>' }),
+    ).toContain('<h1>Changelog</h1>');
+  });
+
+  test('the index gets the marked pages, and the pages a reader is served stay as built', async () => {
+    const wiki = mkdtempSync(join(tmpdir(), 'wiki-search-'));
+    const dist = join(wiki, 'site', '.vitepress', 'dist');
+    const engine = join(wiki, 'node_modules', 'pagefind', 'lib');
+    const html = '<div class="VPContent"><table><tr><th>Export</th></tr></table></div>';
+
+    mkdirSync(join(dist, 'guides'), { recursive: true });
+    mkdirSync(engine, { recursive: true });
+    writeFileSync(join(dist, 'guides', 'index.html'), html);
+    // A stand-in for Pagefind's module that writes down what it was asked.
+    writeFileSync(
+      join(engine, 'index.js'),
+      `import { writeFileSync } from 'node:fs';
+const asked = [];
+export const createIndex = async (config) => {
+  asked.push(config);
+  return {
+    errors: [],
+    index: {
+      addHTMLFile: async (file) => { asked.push(file); return { errors: [] }; },
+      writeFiles: async (options) => { asked.push(options); writeFileSync(${JSON.stringify(join(wiki, 'asked.json'))}, JSON.stringify(asked)); return { errors: [] }; },
+    },
+  };
+};
+export const close = async () => null;
+`,
+    );
+
+    try {
+      expect(await SearchIndex.run({ wiki })).toBe(0);
+      expect(readFileSync(join(dist, 'guides', 'index.html'), 'utf8')).toBe(html);
+      expect(JSON.parse(readFileSync(join(wiki, 'asked.json'), 'utf8'))).toEqual([
+        { excludeSelectors: expect.arrayContaining(['.VPDocFooter', 'button.copy']) },
+        { sourcePath: 'guides/index.html', content: SearchIndex.mark({ html }) },
+        { outputPath: join(dist, 'pagefind') },
+      ]);
+    } finally {
+      rmSync(wiki, { recursive: true, force: true });
+    }
+  });
+
+  test('a wiki without Pagefind installed fails and downloads nothing', async () => {
+    expect(await SearchIndex.run({ wiki: join(tmpdir(), 'wiki-without-pagefind') })).toBe(1);
+  });
+});
+
+describe('what a search lists for a page', () => {
+  const page = { url: '/a.html', excerpt: 'the page', meta: { title: 'Runtime config \u{200B}' } };
+
+  test('the page itself when no section matched', () => {
+    expect(WikiSearch.hitsOf({ page })).toEqual([
+      { url: '/a.html', title: 'Runtime config', excerpt: 'the page' },
+    ]);
+  });
+
+  test('at most three sections, and a section named like its page is not said twice', () => {
+    const section = (title: string, at: number) => ({
+      url: `/a.html#${at}`,
+      title,
+      excerpt: `${at}`,
+    });
+    const hits = WikiSearch.hitsOf({
+      page: {
+        ...page,
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- Pagefind's own name
+        sub_results: [
+          section('Runtime config', 1),
+          // Pagefind lists the page and the section of its first heading: one name, one row.
+          section('Runtime config \u{200B}', 5),
+          section('Options \u{200B}', 2),
+          section('Errors', 3),
+          section('More', 4),
+        ],
+      },
+    });
+
+    expect(hits.map((hit) => hit.title)).toEqual([
+      'Runtime config',
+      'Runtime config - Options',
+      'Runtime config - Errors',
+    ]);
   });
 });

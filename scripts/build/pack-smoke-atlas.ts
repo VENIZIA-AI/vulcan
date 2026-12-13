@@ -6,12 +6,15 @@
  * dependency the workspace hoists but the manifest never declared - the gate `bun test` cannot see.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { useRepoTmp } from '@venizia/dev-configs/testing';
+import { RepoTmp } from '@venizia/dev-configs/testing';
+import { PackedTarball } from './packed-tarball.ts';
 import { SmokeEnv } from './smoke-env.ts';
 
 const PACKAGE_DIRECTORY = resolve(import.meta.dir, '..', '..', 'packages', 'atlas');
+// atlas depends on okf at the train's version, which the registry does not serve before the release.
+const OKF_DIRECTORY = resolve(PACKAGE_DIRECTORY, '..', 'okf');
 const PACKAGE_NAME = '@venizia/vulcan-atlas';
 
 // A registry that refuses at once: the pull's npm symbol step skips instead of reaching npm.
@@ -50,7 +53,7 @@ const SOURCE_MANIFEST = {
 };
 
 const SOURCE_FILES: Record<string, string> = {
-  '.agents/vulcan.manifest.json': `${JSON.stringify(SOURCE_MANIFEST, null, 2)}\n`,
+  '.agents/atlas.manifest.json': `${JSON.stringify(SOURCE_MANIFEST, null, 2)}\n`,
   '.agents/knowledge/overview/bootstrap.md':
     '---\ntype: Concept\ntitle: Application bootstrap\ndescription: How the application boots.\n---\n\nThe application bootstrap starts the kernel.\n',
 };
@@ -88,37 +91,44 @@ const makeSource = (opts: { sandbox: string }): string => {
   return bare;
 };
 
-const main = (): void => {
-  const packed = run({ command: ['bun', 'pm', 'pack', '--quiet'], cwd: PACKAGE_DIRECTORY });
+/** Packs one package and answers the path of its tarball. */
+const pack = (opts: { directory: string }): string => {
+  const packed = run({ command: ['bun', 'pm', 'pack', '--quiet'], cwd: opts.directory });
 
   if (packed.status !== 0) {
     fail(`bun pm pack exited ${packed.status}\n${packed.stderr}`);
   }
 
-  const tarball = readdirSync(PACKAGE_DIRECTORY)
-    .filter(name => name.endsWith('.tgz'))
-    .map(name => join(PACKAGE_DIRECTORY, name))
-    .sort()
-    .at(-1);
+  const tarball = PackedTarball.of({ directory: opts.directory, output: packed.stdout });
 
-  if (!tarball) {
-    fail('no tarball produced');
-  }
+  return tarball ?? fail(`bun pm pack named no tarball in ${opts.directory}\n${packed.stdout}`);
+};
 
-  const sandbox = mkdtempSync(join(useRepoTmp(), 'vulcan-atlas-smoke-'));
+const main = (): void => {
+  const okfTarball = pack({ directory: OKF_DIRECTORY });
+  const tarball = pack({ directory: PACKAGE_DIRECTORY });
+
+  const sandbox = mkdtempSync(join(RepoTmp.apply(), 'vulcan-atlas-smoke-'));
 
   try {
     // Its own manifest first: without one `bun add` would take the nearest package.json above the sandbox.
-    writeFileSync(join(sandbox, 'package.json'), JSON.stringify({ name: 'smoke', private: true }));
+    writeFileSync(
+      join(sandbox, 'package.json'),
+      JSON.stringify({
+        name: 'smoke',
+        private: true,
+        overrides: { '@venizia/vulcan-okf': `file:${okfTarball}` },
+      }),
+    );
 
-    const installed = run({ command: ['bun', 'add', tarball!], cwd: sandbox });
+    const installed = run({ command: ['bun', 'add', tarball], cwd: sandbox });
 
     if (installed.status !== 0) {
       fail(`bun add ${tarball} exited ${installed.status}\n${installed.stderr}`);
     }
 
     const bare = makeSource({ sandbox });
-    const cli = join(sandbox, 'node_modules', ...PACKAGE_NAME.split('/'), 'dist', 'cjs', 'cli.js');
+    const cli = join(sandbox, 'node_modules', ...PACKAGE_NAME.split('/'), 'dist', 'esm', 'cli', 'main.js');
     const input = [
       {
         jsonrpc: '2.0',
@@ -188,7 +198,8 @@ const main = (): void => {
     );
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
-    rmSync(tarball!, { force: true });
+    rmSync(tarball, { force: true });
+    rmSync(okfTarball, { force: true });
   }
 };
 

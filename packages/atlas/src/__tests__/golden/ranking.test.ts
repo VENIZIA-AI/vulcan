@@ -3,7 +3,7 @@ import { Chunker, CorpusLoader, RepositoryRoots } from '@/corpus';
 import { ChunkStore } from '@/search';
 import { describe, expect, test } from 'bun:test';
 import golden from './queries.json';
-import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../ignis-root.helper';
+import { IGNIS_IS_PRESENT, IGNIS_ROOT } from '../helpers/ignis-root.helper';
 
 interface IGoldenQuery {
   query: string;
@@ -14,8 +14,6 @@ interface IGoldenQuery {
   why?: string;
 }
 
-// __dirname, not import.meta: tsconfig.json (unlike tsconfig.build.json) does not exclude
-// __tests__, and this package's module mode treats every file as CommonJS output.
 const REPOSITORY_ROOT = IGNIS_ROOT;
 const TOP_N = 3;
 

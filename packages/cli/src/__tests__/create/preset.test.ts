@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { LibPreset } from '../../create/lib-preset.ts';
 import { Preset } from '../../create/preset.ts';
 import type { ILocatedPreset } from '../../create/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
@@ -230,6 +230,7 @@ describe('Preset.locate shared kind', () => {
         ...opts.files,
       },
     });
+
   const locateSource = (opts: { source: string }): ILocatedPreset => {
     const result = Preset.locate({ spec: { range: `file:${opts.source}` }, root: '/unused' });
 

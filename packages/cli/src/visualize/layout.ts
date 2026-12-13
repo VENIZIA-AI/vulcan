@@ -14,7 +14,7 @@ const SIDE_PADDING = 24;
 const TOP_PADDING = 26;
 const MIN_COLUMN_GAP = 114;
 const MIN_ROW_GAP = 52;
-const TITLE_SIZE = 15;
+const TITLE_SIZE = 16;
 const SUBTITLE_SIZE = 13;
 const EDGE_SIZE = 13;
 const TITLE_LINE = 19;
@@ -177,7 +177,7 @@ interface IRoute {
 
 const boxOf = (opts: { node: TNode }): IBox => {
   const { node } = opts;
-  const isActor = node.kind === 'actor';
+  const isActor = node.type === 'actor';
   const textLeft =
     node.state === undefined ? (isActor ? 22 : 14) : node.state === 'waiting' ? 48 : 40;
   const textRight = isActor ? 22 : 14;
@@ -312,6 +312,7 @@ const routeOf = (opts: {
   const lines = edgeLinesOf({ edge: opts.edge });
   const right = to.centre.x > from.centre.x ? 1 : -1;
   const down = to.centre.y > from.centre.y ? 1 : -1;
+
   const columnGapMiddle = (): number => {
     const column = right === 1 ? from.node.col : from.node.col - 1;
 
@@ -321,6 +322,7 @@ const routeOf = (opts: {
       (geometry.columnGaps[column] ?? 0) / 2
     );
   };
+
   const rowGapMiddle = (): number => {
     const row = down === 1 ? from.node.row : from.node.row - 1;
 
@@ -481,7 +483,7 @@ export class FigureLayout {
           )
           .join('');
 
-        return `<g class="node ${FigureLayout.escaped(node.kind ?? 'step')}${tone}${gate ? ' gate' : ''}" tabindex="0" role="img" aria-label="${FigureLayout.escaped(node.label)}${node.sublabel === undefined ? '' : `, ${FigureLayout.escaped(node.sublabel)}`}" data-node="${FigureLayout.escaped(node.id)}" data-detail="${FigureLayout.escaped(node.detail ?? node.sublabel ?? node.label)}"><title>${FigureLayout.escaped(node.label)}</title><rect x="${left}" y="${top}" width="${box.width}" height="${box.height}" rx="4"/>${mark}${titles}${subtitles}</g>`;
+        return `<g class="node ${FigureLayout.escaped(node.type ?? 'step')}${tone}${gate ? ' gate' : ''}" tabindex="0" role="img" aria-label="${FigureLayout.escaped(node.label)}${node.sublabel === undefined ? '' : `, ${FigureLayout.escaped(node.sublabel)}`}" data-node="${FigureLayout.escaped(node.id)}" data-detail="${FigureLayout.escaped(node.detail ?? node.sublabel ?? node.label)}"><title>${FigureLayout.escaped(node.label)}</title><rect x="${left}" y="${top}" width="${box.width}" height="${box.height}" rx="4"/>${mark}${titles}${subtitles}</g>`;
       })
       .join('');
 
@@ -495,6 +497,7 @@ export class FigureLayout {
   static renderPathList(opts: { flow: TFlow }): string {
     const { flow } = opts;
     const byId = new Map(flow.nodes.map((node) => [node.id, node]));
+
     const nameOf = (id: string): string => {
       const node = byId.get(id);
       const mark =
@@ -504,6 +507,7 @@ export class FigureLayout {
 
       return `${mark}${FigureLayout.escaped(node?.label ?? id)}`;
     };
+
     const arrows = flow.edges
       .map(
         (edge) =>

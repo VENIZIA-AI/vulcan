@@ -2,29 +2,30 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
-import { ProjectLayout } from '../common/index.ts';
-import type { TResolvedConfig } from '../config/index.ts';
+import { SkillsBlock } from './skills-block.ts';
+import { BunFormatter, ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
 import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
-import { SyncStatuses } from './common/index.ts';
+import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
-
-const NO_CHANGE = (): void => {};
 
 const AGENTS_FILE = 'AGENTS.md';
 
-const readText = (opts: { file: string }): string =>
-  existsSync(opts.file) ? readFileSync(opts.file, 'utf8') : '';
-
 export class AgentsBlockPlan {
+  /** A block as `bun fmt` formats it, so a project's formatter finds nothing to change in what sync wrote. */
+  private static formatted(block: string): string {
+    return BunFormatter.format({ text: block, file: AGENTS_FILE });
+  }
+
   /** The rules block of this project: the base rules and the project's own, the slot choices and the config's often-dropped list. */
-  private static rulesBlockOf(opts: { root: string; config: TResolvedConfig }): string {
+  private static rulesBlockOf(opts: { root: string; config: TVulcanConfigOutput }): string {
     return RulesBlock.render({
       rows: [
         ...Object.values(BaseRules.read({ packs: opts.config.packs })),
         ...RuleParser.extractRows({
-          markdown: readText({ file: join(opts.root, '.agents', 'rules.md') }),
+          markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
         }),
       ],
       packs: opts.config.packs.map((name) => ({
@@ -43,13 +44,13 @@ export class AgentsBlockPlan {
   }
 
   /**
-   * AGENTS.md with the Atlas block and the rules block merged in, or undefined when AGENTS.md is absent. Every
+   * AGENTS.md with the Atlas, rules and skills blocks merged in, or undefined when AGENTS.md is absent. Every
    * project has the atlas server, and the blocks are what an agent that does not show the server's own text, or
    * that no session-start hook reaches, reads, so they do not wait for a per-machine file to exist.
    */
   static merged(opts: {
     root: string;
-    config: TResolvedConfig;
+    config: TVulcanConfigOutput;
   }): { path: string; changed: boolean; text: string } | undefined {
     const path = join(opts.root, AGENTS_FILE);
 
@@ -60,28 +61,34 @@ export class AgentsBlockPlan {
     const original = readFileSync(path, 'utf8');
     const atlas = AtlasBlock.merge({
       text: original,
-      block: AtlasBlock.render({
-        project: ProjectManifest.projectNameOf(opts),
-        sources: opts.config.atlas.sources.map((source) => source.name),
-      }),
+      block: AgentsBlockPlan.formatted(
+        AtlasBlock.render({
+          project: ProjectManifest.projectNameOf(opts),
+          sources: opts.config.atlas.sources.map((source) => source.name),
+        }),
+      ),
     });
     const rules = RulesBlock.merge({
       text: atlas.text,
-      block: AgentsBlockPlan.rulesBlockOf(opts),
+      block: AgentsBlockPlan.formatted(AgentsBlockPlan.rulesBlockOf(opts)),
+    });
+    const skills = SkillsBlock.merge({
+      text: rules.text,
+      block: AgentsBlockPlan.formatted(SkillsBlock.render(opts)),
     });
 
     // The blocks can make the file long, and a long agent-read file carries a contents list that `okf check --strict` wants fresh.
     const text = opts.config.okf.contents.files.some((pattern) =>
       new Bun.Glob(pattern).match(AGENTS_FILE),
     )
-      ? ContentsList.withContents({ text: rules.text })
-      : rules.text;
+      ? ContentsList.withContents({ text: skills.text })
+      : skills.text;
 
     return { path, changed: text !== original, text };
   }
 
   /** The committed AGENTS.md carries the blocks for every agent, Claude included. */
-  static plan(opts: { root: string; config: TResolvedConfig }): ISyncAction[] {
+  static plan(opts: { root: string; config: TVulcanConfigOutput }): ISyncAction[] {
     const merged = AgentsBlockPlan.merged(opts);
 
     if (merged === undefined) {
@@ -89,14 +96,14 @@ export class AgentsBlockPlan {
     }
 
     if (!merged.changed) {
-      return [{ path: merged.path, status: SyncStatuses.UNCHANGED, apply: NO_CHANGE }];
+      return [{ path: merged.path, status: SyncStatuses.UNCHANGED, apply: SyncActions.noChange }];
     }
 
     return [
       {
         path: merged.path,
         status: SyncStatuses.REPLACED,
-        note: 'Atlas and rules blocks',
+        note: 'Atlas, rules and skills blocks',
         apply: () => writeFileSync(merged.path, merged.text),
       },
     ];

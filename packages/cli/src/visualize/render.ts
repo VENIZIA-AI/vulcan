@@ -2,20 +2,21 @@ import { randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import { ProjectLayout } from '../common/index.ts';
+import { ProjectLayout, TextValue } from '../common/index.ts';
 import { LocalScan } from '../local/index.ts';
 import { VisualizeLimits } from './constants.ts';
 import { PageGate } from './gate.ts';
 import { PageShell } from './page.ts';
-import { VISUALIZE_SCHEMA } from './schema.ts';
+import { VisualizeSpecSchema } from './schema.ts';
 import { PageTerms } from './sources.ts';
 import { ProjectTheme } from './theme.ts';
 import type { IThemeInput } from './theme.ts';
+import { PlainWriting } from './plain.ts';
 import { SpecValidation } from './validate.ts';
 
 /** What the page takes from the project it is made in: the owner's language and the project's colour. */
 export interface IRenderContext {
-  /** The language a spec without `language` gets: the owner's profile language. */
+  /** The page's language: the owner's profile language, else English. A spec cannot choose it. */
   language?: string;
   /** The project's `theme` from the manifest. */
   project?: IThemeInput;
@@ -39,7 +40,7 @@ const CHECKS = [
   "no network, no font, no image, a policy that allows only the page's own style and script",
 ];
 
-/** Validates a JSON spec and renders it as one static HTML page; used by `vulcan visualize`. */
+/** Validates a JSON spec and renders it as one static HTML page; used by `vulcan page new`. */
 export class SpecPage {
   /** Spec text to a page: parse, validate, cross-check, render, size gate. Nothing is written here. */
   static renderText(opts: { text: string; context?: IRenderContext }): TRenderResult {
@@ -50,13 +51,11 @@ export class SpecPage {
     } catch (error) {
       return {
         ok: false,
-        problems: [
-          `the spec is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-        ],
+        problems: [`the spec is not valid JSON: ${TextValue.messageOf({ error })}`],
       };
     }
 
-    const parsed = VISUALIZE_SCHEMA.safeParse(payload);
+    const parsed = VisualizeSpecSchema.safeParse(payload);
 
     if (!parsed.success) {
       return {
@@ -90,7 +89,7 @@ export class SpecPage {
       return { ok: false, problems: themed.problems.map((problem) => `colour: ${problem}`) };
     }
 
-    const language = parsed.data.language ?? opts.context?.language ?? 'en';
+    const language = opts.context?.language ?? 'en';
     const html = PageShell.render({ spec: parsed.data, language, theme: themed.theme });
     const bytes = Buffer.byteLength(html, 'utf8');
     const gate = PageGate.problems({ html });
@@ -123,6 +122,7 @@ export class SpecPage {
         warnings: [
           ...themed.theme.warnings,
           ...PageTerms.warnings({ html, terms: parsed.data.terms }),
+          ...PlainWriting.warnings({ spec: parsed.data }),
           ...(bytes > VisualizeLimits.WARN_BYTES
             ? [
                 `the page is ${Math.round(bytes / 1024)} KB, past the ${VisualizeLimits.WARN_BYTES / 1024} KB a page should stay under: consider two pages`,
@@ -135,7 +135,7 @@ export class SpecPage {
 
   /** The spec's JSON Schema, for an agent that wants to check a spec before it runs the renderer. */
   static specSchemaText(): string {
-    return `${JSON.stringify(z.toJSONSchema(VISUALIZE_SCHEMA, { io: 'input' }), null, 2)}\n`;
+    return `${JSON.stringify(z.toJSONSchema(VisualizeSpecSchema, { io: 'input' }), null, 2)}\n`;
   }
 
   /** A page name as a file name: lowercase letters, digits and dashes. */
@@ -164,7 +164,7 @@ export class SpecPage {
     if (local === undefined) {
       return {
         ok: false,
-        error: `no .agents/local/ in ${opts.root} (or it is a symlink, or resolves outside the project) - run vulcan sync first`,
+        error: `no .agents/local/ in ${opts.root} (or it is a symlink, or resolves outside the project) - run vulcan project sync first`,
       };
     }
 
@@ -198,9 +198,7 @@ export class SpecPage {
 
       return { ok: true, path };
     } catch (error) {
-      return refusal(
-        `could not write the page: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      return refusal(`could not write the page: ${TextValue.messageOf({ error })}`);
     }
   }
 }

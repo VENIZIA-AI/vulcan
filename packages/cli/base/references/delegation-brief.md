@@ -12,7 +12,7 @@ A brief is built only from files you read this turn, never from memory. It holds
 
 1. **The goal**, in one paragraph, and the claim or claims this piece of work serves.
 2. **Pointers**, not pasted text: a work item first (`node_modules/@venizia/vulcan/base/references/work-item.md`; a tracker reference or its file), then the card, the notes and the files to read. When the work has an item the brief never restates it: the item holds the goal, the criteria and what is out of scope, and the brief adds only the rules, the limits and the format to return.
-3. **The skill**, when the work matches one (`research`, `review-a-change`, `fix-a-bug`, `plan-a-change` and the rest): name it and tell the receiver to load it before it starts. Never retype its steps: a copy written by hand goes stale, the receiver may follow it instead of the skill, and the skill is the one source of how that work is done. A message to another session is a brief too: it names the skill the same way.
+3. **The skill**, when the work matches one (`vulz-research`, `vulz-review`, `vulz-fix`, `vulz-plan` and the rest): name it and tell the receiver to load it before it starts. Never retype its steps: a copy written by hand goes stale, the receiver may follow it instead of the skill, and the skill is the one source of how that work is done. A message to another session is a brief too: it names the skill the same way.
 4. **The rules**: the digest reaches the subagent through the tool's subagent-start hook where one
    exists; otherwise name the rule IDs it must keep.
 5. **Limits**: read-only unless the brief says otherwise; **no git writes**; every file it creates goes
@@ -48,7 +48,7 @@ closes on its absence. A fix loop is capped at two rounds; then the owner decide
 
 List the steps to take and the evidence to return. Never write the answer you expect to find: a verifier
 told what a pass looks like rationalises toward it. A reviewer's brief also asks for the list of what it
-set aside and did not judge (see `review-a-change`).
+set aside and did not judge (see `vulz-review`).
 
 ## Parallel work
 
@@ -76,5 +76,5 @@ Start it with `VULCAN_OWNER_REPLY=off` on the command that starts it (`VULCAN_OW
 session then gets no owner shape card and no profile card; everything else (the guards, the rules) stays on. A session started for one piece of
 work is handed the item and the format ("take item X, return as Y"), not a long message. Say in the brief which plain
 format you want back (the four statuses and the evidence table above are the default), in the language
-you work in. Never set it in a shell the owner works in, or in the `env` of a settings file: `vulcan doctor` prints a
+you work in. Never set it in a shell the owner works in, or in the `env` of a settings file: `vulcan project doctor` prints a
 note when it is set in the shell that runs it and a warning when a Claude Code settings file sets it.

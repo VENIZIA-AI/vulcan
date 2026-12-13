@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { ProjectGuards } from '../hooks/project-guards.ts';
 import { RunnerScan } from '../hooks/runner-scan.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** One command in a tracked file that runs a package fetched by name. */
 export interface IRunnerFinding {
@@ -33,7 +35,7 @@ const MARKDOWN = /\.mdx?$/i;
 const BINARY_EXTENSION = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|eot|zip|gz|tgz|wasm|mp4|mov)$/i;
 
 /**
- * `vulcan runners check`: no tracked file of the project may run an unscoped package through `bunx`, `bun x`, `npx`,
+ * `vulcan check runners`: no tracked file of the project may run an unscoped package through `bunx`, `bun x`, `npx`,
  * `pnpm dlx`, `pnpx` or `yarn dlx`, with or without `--no-install`. A scoped package (`@scope/name`) passes. A name npm owns for somebody else would be fetched and run
  * wherever the bin is not linked, and bun runs a copy an earlier bare bunx saved even under `--no-install`. The safe
  * form is `bun node_modules/.bin/<bin>` from the project root (or a make target); `bun run <bin>` is a fallback.
@@ -47,7 +49,9 @@ export class RunnersCheck {
     });
 
     if (listed.exitCode !== 0) {
-      throw new Error(`git ls-files failed in ${opts.root}: ${listed.stderr.toString().trim()}`);
+      throw VulcanError.of({
+        message: `git ls-files failed in ${opts.root}: ${listed.stderr.toString().trim()}`,
+      });
     }
 
     return listed.stdout
@@ -68,17 +72,19 @@ export class RunnersCheck {
       return false;
     }
 
-    try {
-      return /^released:/m.test(
-        readFileSync(join(opts.root, `${version[1] ?? ''}${version[2]}`, 'log.md'), 'utf8'),
-      );
-    } catch {
-      return false;
-    }
+    return Fallback.of({
+      read: () =>
+        /^released:/m.test(
+          readFileSync(join(opts.root, `${version[1] ?? ''}${version[2]}`, 'log.md'), 'utf8'),
+        ),
+      orElse: false,
+    });
   }
 
   static scan(opts: { root: string }): IRunnersScan {
-    const { runnersAllow } = ProjectGuards.readPolicy({ root: opts.root });
+    // The check lists what git tracks, so its answer must not depend on who runs it: the project's own list
+    // counts whatever the launch environment holds (the live hook ignores the list there).
+    const { runnersAllow } = ProjectGuards.readPolicy({ root: opts.root, env: {} });
     const findings: IRunnerFinding[] = [];
     let examples = 0;
 

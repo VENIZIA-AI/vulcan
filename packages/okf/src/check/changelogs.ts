@@ -3,17 +3,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { OkfProject } from '../project/index.ts';
+import { TextValue } from '../common/text.ts';
+import { OkfFrontmatter } from '../spec/frontmatter.ts';
 
 const DATED_ENTRY = /^\d{4}-\d{2}-\d{2}-.*\.md$/;
 const VERSION_FOLDER = /^\d+\.\d+\.\d+$/;
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 /** `'<npm name>@<version>'` - the name may be scoped, so the version is after the LAST `@`. */
 const RELEASE_OVERRIDE = /^(.+)@([^@]+)$/;
 
 type TRecord = Record<string, unknown>;
 
 const frontmatterOf = (opts: { text: string }): TRecord => {
-  const block = FRONTMATTER.exec(opts.text)?.[1];
+  const block = OkfFrontmatter.split(opts).yaml;
   const parsed = { value: block === undefined ? undefined : Bun.YAML.parse(block) };
 
   return RecordValue.isRecord(parsed) ? parsed.value : {};
@@ -21,12 +22,12 @@ const frontmatterOf = (opts: { text: string }): TRecord => {
 
 /** The tag a release override names, by one template of the project; a `<date>` part matches any date. */
 const tagPatternOf = (opts: { template: string; dir: string; version: string }): RegExp => {
-  const escaped = opts.template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = TextValue.escapeLiteral({ text: opts.template });
 
   return new RegExp(
     `^${escaped
       .replace(/<dir>/g, opts.dir)
-      .replace(/<version>/g, opts.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .replace(/<version>/g, TextValue.escapeLiteral({ text: opts.version }))
       .replace(/<date>/g, '\\d{4}-\\d{2}-\\d{2}')}$`,
   );
 };
@@ -79,7 +80,7 @@ export class ChangelogCheck {
         frontmatter = frontmatterOf({ text: readFileSync(join(directory, file), 'utf8') });
       } catch (error) {
         problems.push(
-          `changelog: ${path}: the frontmatter is not valid YAML (${error instanceof Error ? error.message : String(error)})`,
+          `changelog: ${path}: the frontmatter is not valid YAML (${TextValue.messageOf({ error })})`,
         );
         continue;
       }

@@ -22,7 +22,7 @@ packages: ['@venizia/vulcan']
 
 ## Who is affected
 
-- **A Venizia project** (VULCAN, IGNIS, ARDOR, BANA) adds `packs: ['venizia']` to its config, runs `vulcan sync` and commits `AGENTS.md` and the manifest. Until then it is not held to those five rules, and `vulcan doctor` does not complain.
+- **A Venizia project** (VULCAN, IGNIS, ARDOR and the projects built on them) adds `packs: ['venizia']` to its config, runs `vulcan sync` and commits `AGENTS.md` and the manifest. Until then it is not held to those five rules, and `vulcan doctor` does not complain.
 - **Every other project** has five rules fewer in the base and nothing to do.
 
 ## Migration

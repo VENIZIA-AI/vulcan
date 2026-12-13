@@ -1,9 +1,11 @@
 import { basename, relative } from 'node:path';
 import { PRERELEASE_PART, VersionFolders } from '@/changelogs/version-folder';
 import { GitLocal } from '@/common/git-local';
-import { StderrLogger } from '@/common/logger';
+import { TextValue } from '@/common/text';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import type { IAtlasProject } from '@/common/project-config';
 import { ReleaseTemplate } from '@/releases/template';
+import { VulcanError } from '@venizia/vulcan-okf';
 import { GitRepository } from './git';
 
 const FETCH_CHUNK = 100;
@@ -53,7 +55,7 @@ export class FolderBlobs {
     const read = GitLocal.read(opts);
 
     if (read.stdout === undefined) {
-      throw new Error(read.error ?? `git ${opts.args[0]} failed`);
+      throw VulcanError.of({ message: read.error ?? `git ${opts.args[0]} failed` });
     }
 
     return read.stdout;
@@ -96,7 +98,7 @@ export class FolderBlobs {
       return FolderBlobs.failed({
         wanted,
         fetched,
-        message: error instanceof Error ? error.message : String(error),
+        message: TextValue.messageOf({ error }),
       });
     }
 
@@ -212,7 +214,7 @@ export class FolderBlobs {
     });
 
     if (checked.stdout === undefined) {
-      throw new Error(checked.error ?? 'git cat-file failed');
+      throw VulcanError.of({ message: checked.error ?? 'git cat-file failed' });
     }
 
     return checked.stdout

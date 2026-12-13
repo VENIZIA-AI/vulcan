@@ -7,10 +7,11 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
-import { findRepositoryRoot } from '@venizia/dev-configs/testing';
+import { RepoTmp } from '@venizia/dev-configs/testing';
+import { ProjectTmp } from '../../hooks/project-tmp.ts';
 import { BrowserSocket } from '../../local/browser-socket.ts';
+import { Fallback } from '../../common/fallback.ts';
 
 /** What a measuring run is asked: the page text, the width of the window, and the colour scheme. */
 export interface IBrowserRun {
@@ -55,7 +56,34 @@ export class BrowserPage {
     return undefined;
   }
 
-  /** Starts the browser; false when there is none or it does not answer in time (for example a socket path that is too long). */
+  /**
+   * The child gets the first of these folders in which Chrome's socket path fits: the one named by
+   * VULCAN_BROWSER_TMPDIR, the project's configured scratch folder, `.agents/local/tmp`, the project's
+   * `.agents/local` (shorter by `tmp/`), the test folder.
+   */
+  static candidatesOf(opts: {
+    root: string;
+    folder: string;
+    override: string | undefined;
+  }): string[] {
+    const local = join(opts.root, '.agents', 'local');
+    const named = [
+      opts.override ? resolvePath(opts.override) : undefined,
+      ProjectTmp.projectOf({ root: opts.root }),
+      join(local, 'tmp'),
+      local,
+      opts.folder,
+    ];
+
+    return [...new Set(named)].filter(
+      (entry): entry is string => entry !== undefined && existsSync(entry),
+    );
+  }
+
+  /**
+   * Starts the browser; false when there is none or it does not answer in time (for example a socket path that is too
+   * long). In CI a browser that is there and does not start throws: a skipped file would leave the run green.
+   */
   static async available(): Promise<boolean> {
     if (BrowserPage.socket !== undefined) {
       return true;
@@ -67,22 +95,16 @@ export class BrowserPage {
       return false;
     }
 
-    const folder = mkdtempSync(join(tmpdir(), 'vz-browser-'));
+    // The repository's test folder, also outside a test session: never the system temp folder.
+    const folder = mkdtempSync(join(RepoTmp.apply(), 'vz-browser-'));
 
     BrowserPage.folder = folder;
 
-    // The child gets the first of these folders in which Chrome's socket path fits: the one named by
-    // VULCAN_BROWSER_TMPDIR, the project's scratch folder, the project's `.agents/local` (shorter by `tmp/`), the test folder.
-    const local = join(findRepositoryRoot(import.meta.dir), '.agents', 'local');
-    const candidates = [
-      process.env['VULCAN_BROWSER_TMPDIR'],
-      join(local, 'tmp'),
-      local,
+    const candidates = BrowserPage.candidatesOf({
+      root: RepoTmp.findRoot({ start: import.meta.dir }),
       folder,
-    ].filter(
-      (entry): entry is string =>
-        entry !== undefined && existsSync(entry) && BrowserSocket.fits({ folder: entry }),
-    );
+      override: process.env['VULCAN_BROWSER_TMPDIR'],
+    }).filter((entry) => BrowserSocket.fits({ folder: entry }));
 
     for (const base of candidates) {
       // Where the path allows, Chrome gets a folder of this run alone: another run in the same folder is never
@@ -104,11 +126,17 @@ export class BrowserPage {
     }
 
     await BrowserPage.close();
-    console.warn(
+
+    const reason =
       candidates.length === 0
-        ? `browser tests skipped: no folder is short enough for Chrome's socket (${BrowserSocket.PATH_MAX} characters at most, \`${BrowserSocket.longest()}\` included); set VULCAN_BROWSER_TMPDIR to a short folder`
-        : 'browser tests skipped: Chrome did not answer in time',
-    );
+        ? `no folder is short enough for Chrome's socket (${BrowserSocket.PATH_MAX} characters at most, \`${BrowserSocket.longest()}\` included); set VULCAN_BROWSER_TMPDIR to a short folder`
+        : 'Chrome did not answer in time';
+
+    if (process.env['CI'] !== undefined) {
+      throw new Error(`browser tests cannot run: ${reason}`);
+    }
+
+    console.warn(`browser tests skipped: ${reason}`);
 
     return false;
   }
@@ -138,7 +166,8 @@ export class BrowserPage {
 
     const portFile = join(folder, 'profile', 'DevToolsActivePort');
 
-    for (let attempt = 0; attempt < 30; attempt += 1) {
+    // 30 s: a cold start on a loaded runner takes longer than a few seconds, and the loop ends as soon as Chrome answers.
+    for (let attempt = 0; attempt < 200; attempt += 1) {
       if (existsSync(portFile)) {
         const port = readFileSync(portFile, 'utf8').split('\n')[0];
 
@@ -153,6 +182,7 @@ export class BrowserPage {
 
             return connected;
           }
+          // eslint-disable-next-line @venizia/no-silent-catch -- Still starting
         } catch {
           // Still starting.
         }
@@ -219,6 +249,11 @@ export class BrowserPage {
     await BrowserPage.send({
       method: 'Emulation.setDeviceMetricsOverride',
       params: { width: run.width, height: 900, deviceScaleFactor: 1, mobile: run.width < 500 },
+    });
+    // The page counts days in the time zone the test counts them in (bun test runs in UTC), or a due day is off by one near midnight.
+    await BrowserPage.send({
+      method: 'Emulation.setTimezoneOverride',
+      params: { timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone },
     });
     await BrowserPage.send({
       method: 'Emulation.setEmulatedMedia',
@@ -343,16 +378,17 @@ export class BrowserPage {
    * `undefined` when there is no link, or it points anywhere but a scratch folder directly in `short`.
    */
   static scratchOf(opts: { profile: string; short: string }): string | undefined {
-    try {
-      const target = readlinkSync(join(opts.profile, 'SingletonSocket'));
-      const folder = dirname(resolvePath(opts.profile, target));
+    return Fallback.of({
+      read: () => {
+        const target = readlinkSync(join(opts.profile, 'SingletonSocket'));
+        const folder = dirname(resolvePath(opts.profile, target));
 
-      return dirname(folder) === resolvePath(opts.short) && SCRATCH_FOLDER.test(basename(folder))
-        ? folder
-        : undefined;
-    } catch {
-      return undefined;
-    }
+        return dirname(folder) === resolvePath(opts.short) && SCRATCH_FOLDER.test(basename(folder))
+          ? folder
+          : undefined;
+      },
+      orElse: undefined,
+    });
   }
 
   /** Ends the browser (a hard kill when it does not leave in 3 seconds) and removes the scratch folder of this run's Chrome. */

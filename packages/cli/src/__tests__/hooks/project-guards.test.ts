@@ -1,9 +1,17 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { CommandView, GitGuard, ProjectGuards, WriteGuard } from '../../hooks/index.ts';
-import type { IGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import type { TGitRunner, IProjectCommandCheck } from '../../hooks/index.ts';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 /** What a project with no guard block in its manifest gets. */
 const EMPTY_POLICY = {
@@ -12,13 +20,12 @@ const EMPTY_POLICY = {
   outside: 'ask',
   asks: 'ask',
   toolOwnedPaths: [],
+  configModules: [],
   runnersAllow: [],
+  runWorkflow: false,
 };
 
 afterAll(removeProjects);
-
-const WRITES_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-writes.ts');
-const GIT_HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'guard-git.ts');
 
 // A downstream project's own commands, which no fixed list could know.
 const MIGRATE: IProjectCommandCheck = {
@@ -37,6 +44,11 @@ const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): stri
   WriteGuard.inspectCommand({ command: opts.command, extra: opts.extra }).map(
     (hit) => `${hit.rule}: ${hit.message}`,
   );
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 describe("guard-writes asks on the project's own commands", () => {
   test("a project's migrate and deploy commands: nothing without the patterns, a V-W-02 and a V-W-03 ask with them", () => {
@@ -100,7 +112,7 @@ describe("guard-writes asks on the project's own commands", () => {
 });
 
 const runner =
-  (opts: { current?: string }): IGitRunner =>
+  (opts: { current?: string }): TGitRunner =>
   (call) =>
     [call.program, ...call.args].join(' ').includes('rev-parse') ? opts.current : undefined;
 
@@ -262,7 +274,7 @@ describe('ProjectGuards.matchesBranch', () => {
 const manifestWith = (opts: { guard: unknown }): string =>
   createProject({
     files: {
-      '.agents/vulcan.manifest.json': JSON.stringify({ schemaVersion: 1, guard: opts.guard }),
+      '.agents/local/vulcan.manifest.json': JSON.stringify({ schemaVersion: 1, guard: opts.guard }),
     },
   });
 
@@ -394,7 +406,7 @@ describe('ProjectGuards.readPolicy', () => {
       env: {},
     });
     const broken = ProjectGuards.readPolicy({
-      root: createProject({ files: { '.agents/vulcan.manifest.json': '{ nope' } }),
+      root: createProject({ files: { '.agents/local/vulcan.manifest.json': '{ nope' } }),
       env: {},
     });
 
@@ -404,12 +416,18 @@ describe('ProjectGuards.readPolicy', () => {
     expect(
       ProjectGuards.readPolicy({ root: manifestWith({ guard: {} }), env: {} }).asksNote,
     ).toBeUndefined();
+
+    stderr.claim({
+      parts: [
+        "vulcan: [guard] the manifest could not be read, so the project's own patterns are off and every ask is a deny (JSON Parse error: Expected '}'",
+      ],
+    });
   });
 
   test('a manifest that exists and cannot be read holds every ask and keeps nothing else', () => {
     for (const text of ['{ nope', '', '<<<<<<< HEAD\n{}\n>>>>>>> x', '[]', 'null', '"deny"']) {
       const policy = ProjectGuards.readPolicy({
-        root: createProject({ files: { '.agents/vulcan.manifest.json': text } }),
+        root: createProject({ files: { '.agents/local/vulcan.manifest.json': text } }),
         env: {},
       });
 
@@ -419,6 +437,26 @@ describe('ProjectGuards.readPolicy', () => {
         asksNote: undefined,
       });
     }
+
+    stderr.claim({
+      parts: [
+        "vulcan: [guard] the manifest could not be read, so the project's own patterns are off and every ask is a deny (JSON Parse error: Expected '}'",
+      ],
+    });
+    stderr.claim({
+      parts: [
+        "vulcan: [guard] the manifest could not be read, so the project's own patterns are off and every ask is a deny (JSON Parse error: Unexpected EOF",
+      ],
+    });
+    stderr.claim({
+      parts: [
+        "vulcan: [guard] the manifest could not be read, so the project's own patterns are off and every ask is a deny (JSON Parse error: Unrecognized token '<'",
+      ],
+    });
+    stderr.claim({
+      parts: ['vulcan: [guard] the manifest is not an object, so every ask is a deny'],
+      times: 3,
+    });
   });
 
   test('a project without a manifest has no extra patterns', () => {
@@ -445,12 +483,24 @@ describe('ProjectGuards.readPolicy', () => {
 
     expect(policy.commands.map((check) => check.what)).toEqual(['good']);
     expect(policy.askPush).toEqual(['develop']);
+
+    stderr.claim({
+      parts: [
+        "vulcan: [guard] ignoring the pattern '(' of guard.writes.commands (Invalid regular expression",
+      ],
+    });
+    stderr.claim({
+      parts: [
+        'vulcan: [guard] ignoring a guard.writes.commands entry that has no usable rule, what or pattern',
+      ],
+      times: 2,
+    });
   });
 });
 
-const hookRun = (opts: { hook: string; root: string; command: string }) => {
-  const child = spawnSyncBounded({
-    cmd: [process.execPath, opts.hook],
+const hookRun = (opts: { root: string; command: string }) => {
+  const child = SpawnUtility.spawnSyncBounded({
+    cmd: CLAUDE_GUARD_COMMAND,
     env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_GUARDS: '' },
     // The wire names are snake_case: tuples keep them out of our own property names (V-C-14).
     stdin: Buffer.from(
@@ -466,7 +516,11 @@ const hookRun = (opts: { hook: string; root: string; command: string }) => {
     stderr: 'pipe',
   });
 
-  return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+  return {
+    code: child.exitCode,
+    stdout: quiet({ stdout: child.stdout.toString() }),
+    stderr: child.stderr.toString(),
+  };
 };
 
 describe('the hooks read the manifest', () => {
@@ -488,16 +542,15 @@ describe('the hooks read the manifest', () => {
       'make deploy-develop-x',
       'cd a && make deploy-develop-x',
     ]) {
-      const result = hookRun({ hook: WRITES_HOOK, root, command });
+      const result = hookRun({ root, command });
 
       expect(result.code).toBe(0);
       expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
     }
 
-    expect(hookRun({ hook: WRITES_HOOK, root, command: 'make test' }).stdout).toBe('');
+    expect(hookRun({ root, command: 'make test' }).stdout).toBe('');
     expect(
       hookRun({
-        hook: WRITES_HOOK,
         root: manifestWith({ guard: undefined }),
         command: 'make deploy-develop-x',
       }).stdout,
@@ -506,13 +559,12 @@ describe('the hooks read the manifest', () => {
 
   test('guard-git asks for git push origin develop when develop is listed, and not for another branch', () => {
     const root = manifestWith({ guard });
-    const listed = hookRun({ hook: GIT_HOOK, root, command: 'git push origin develop' });
+    const listed = hookRun({ root, command: 'git push origin develop' });
 
     expect(JSON.parse(listed.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
-    expect(hookRun({ hook: GIT_HOOK, root, command: 'git push origin feature/x' }).stdout).toBe('');
+    expect(hookRun({ root, command: 'git push origin feature/x' }).stdout).toBe('');
     expect(
       hookRun({
-        hook: GIT_HOOK,
         root: manifestWith({ guard: undefined }),
         command: 'git push origin develop',
       }).stdout,
@@ -530,10 +582,73 @@ describe('the hooks read the manifest', () => {
         },
       },
     });
-    const result = hookRun({ hook: WRITES_HOOK, root, command: 'make deploy-x' });
+    const result = hookRun({ root, command: 'make deploy-x' });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('ignoring');
     expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
+  });
+});
+
+describe('a project with a config and no local manifest is a clone that did not sync', () => {
+  const CONFIG = '.configs/vulcan.config.mts';
+  const policyOf = (files: Record<string, string>) =>
+    ProjectGuards.readPolicy({ root: createProject({ files }), env: {} });
+
+  test('every ask and every outside write is a deny, with the note that names the repair', () => {
+    const policy = policyOf({ [CONFIG]: 'export default {};\n' });
+
+    expect(policy.asks).toBe('deny');
+    expect(policy.outside).toBe('deny');
+    expect(policy.asksNote).toContain('run bun node_modules/.bin/vulcan project sync');
+    expect(policy.commands).toEqual([]);
+  });
+
+  test('only the manifest of an earlier release is no help: the same hold, and its patterns are not read', () => {
+    const policy = policyOf({
+      [CONFIG]: 'export default {};\n',
+      '.agents/vulcan.manifest.json': JSON.stringify({
+        guard: {
+          writes: { commands: [{ rule: 'V-W-03', what: 'x', pattern: 'make deploy' }] },
+        },
+      }),
+    });
+
+    expect(policy.asks).toBe('deny');
+    expect(policy.outside).toBe('deny');
+    expect(policy.commands).toEqual([]);
+  });
+
+  test('with no config at all nothing changes, and with the manifest the manifest decides', () => {
+    expect(policyOf({})).toEqual(EMPTY_POLICY);
+    expect(policyOf({ 'package.json': '{}' })).toEqual(EMPTY_POLICY);
+
+    const synced = policyOf({
+      [CONFIG]: 'export default {};\n',
+      '.agents/local/vulcan.manifest.json': '{ "schemaVersion": 1 }\n',
+    });
+
+    expect(synced.asks).toBe('ask');
+    expect(synced.outside).toBe('ask');
+  });
+
+  test('the guard-outside hook denies a write outside the project in such a clone, and `vulcan project sync` passes', () => {
+    const root = createProject({ files: { [CONFIG]: 'export default {};\n' } });
+    const input = fileToolEvent({ tool: 'Write', path: '/srv/vulcan-fixture/x.txt', cwd: root });
+    const run = SpawnUtility.spawnSyncBounded({
+      cmd: CLAUDE_GUARD_COMMAND,
+      cwd: root,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: root,
+        VULCAN_GUARD_ASKS: '',
+        VULCAN_GUARD_OUTSIDE: '',
+      },
+      stdin: new TextEncoder().encode(input),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    expect(run.stdout.toString()).toContain('"permissionDecision":"deny"');
   });
 });

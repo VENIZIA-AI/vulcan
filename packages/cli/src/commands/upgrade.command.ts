@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { TNullable } from '@venizia/vulcan-okf';
 import { ExitCodes, JsonValue, PACKAGE_NAME, UpgradeFlags } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { CreateConstants } from '../create/common/index.ts';
 import { SubProcess } from '../create/process.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** `latest` is the stable channel: never a prerelease. */
 const DEFAULT_TARGET = 'latest';
@@ -14,7 +16,7 @@ interface IDistTags {
 }
 
 /** A tag that is present must be a plain version; anything else cannot be compared or installed. */
-const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): string | undefined | null => {
+const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): TNullable<string> => {
   const value = JsonValue.readProperty({ value: opts.tags, key: opts.key });
 
   if (value === undefined) {
@@ -26,11 +28,9 @@ const parseTag = (opts: { tags: unknown; key: keyof IDistTags }): string | undef
 
 /** The `latest` and `next` tags of a registry answer, or undefined when it is not an object of versions. */
 const parseDistTags = (opts: { text: string }): IDistTags | undefined => {
-  let parsed: unknown;
+  const parsed = JsonValue.parse({ text: opts.text });
 
-  try {
-    parsed = JSON.parse(opts.text);
-  } catch {
+  if (parsed === undefined) {
     return undefined;
   }
 
@@ -88,16 +88,17 @@ const readInstalledVersion = (opts: { cwd: string }): string | undefined => {
     return undefined;
   }
 
-  try {
-    const version = JsonValue.readProperty({
-      value: JSON.parse(readFileSync(file, 'utf8')),
-      key: 'version',
-    });
+  return Fallback.of({
+    read: () => {
+      const version = JsonValue.readProperty({
+        value: JSON.parse(readFileSync(file, 'utf8')),
+        key: 'version',
+      });
 
-    return typeof version === 'string' ? version : undefined;
-  } catch {
-    return undefined;
-  }
+      return typeof version === 'string' ? version : undefined;
+    },
+    orElse: undefined,
+  });
 };
 
 export class UpgradeTarget {
@@ -116,10 +117,31 @@ export class UpgradeTarget {
     return Bun.semver.order(next, latest) === 1 ? next : latest;
   }
 
+  /** Whether `latest` is not older than `installed`; says why on stderr when it is, or when it cannot be read. */
+  private static async isNewerStable(opts: { cwd: string; installed: string }): Promise<boolean> {
+    const tags = await readDistTags({ cwd: opts.cwd });
+    const latest = tags?.latest;
+
+    if (latest !== undefined && Bun.semver.order(latest, opts.installed) >= 0) {
+      return true;
+    }
+
+    const why =
+      latest === undefined
+        ? `the latest release of ${PACKAGE_NAME} could not be read, so it may be older`
+        : `latest is ${latest}, which is older`;
+
+    process.stderr.write(
+      `vulcan project upgrade: nothing was installed: ${opts.installed} is installed and ${why}; ${UpgradeFlags.NIGHTLY} keeps the prerelease line, ${UpgradeFlags.STABLE} installs latest anyway, or give a version\n`,
+    );
+
+    return false;
+  }
+
   /**
    * What to install: an explicit version or tag wins over the channel; `--nightly` is the newest of the
-   * `latest` and `next` tags; otherwise `latest`. Undefined, after saying why on stderr, when `--nightly`
-   * cannot be resolved.
+   * `latest` and `next` tags; otherwise `latest`, which without `--stable` never replaces a newer prerelease. Undefined,
+   * after saying why on stderr, when there is nothing to install.
    */
   static async resolve(opts: ICommandContext): Promise<string | undefined> {
     const explicit = opts.args.find((arg) => !arg.startsWith('-'));
@@ -131,11 +153,23 @@ export class UpgradeTarget {
     if (!opts.args.includes(UpgradeFlags.NIGHTLY)) {
       const installed = readInstalledVersion({ cwd: opts.cwd });
 
-      if (installed !== undefined && CreateConstants.PRERELEASE_PATTERN.test(installed)) {
-        process.stderr.write(
-          `vulcan upgrade: ${installed} is installed, a prerelease; ${UpgradeFlags.STABLE} installs the latest stable release and ${UpgradeFlags.NIGHTLY} keeps the prerelease line\n`,
-        );
+      if (installed === undefined || !CreateConstants.PRERELEASE_PATTERN.test(installed)) {
+        return DEFAULT_TARGET;
       }
+
+      const isAsked = opts.args.includes(UpgradeFlags.STABLE);
+
+      if (!isAsked) {
+        const isNewer = await UpgradeTarget.isNewerStable({ cwd: opts.cwd, installed });
+
+        if (!isNewer) {
+          return undefined;
+        }
+      }
+
+      process.stderr.write(
+        `vulcan project upgrade: ${installed} is installed, a prerelease; ${UpgradeFlags.STABLE} installs the latest stable release and ${UpgradeFlags.NIGHTLY} keeps the prerelease line\n`,
+      );
 
       return DEFAULT_TARGET;
     }
@@ -145,7 +179,7 @@ export class UpgradeTarget {
 
     if (target === undefined) {
       process.stderr.write(
-        `vulcan upgrade: ${UpgradeFlags.NIGHTLY} could not read the dist-tags of ${PACKAGE_NAME} - pass a version instead\n`,
+        `vulcan project upgrade: ${UpgradeFlags.NIGHTLY} could not read the dist-tags of ${PACKAGE_NAME} - pass a version instead\n`,
       );
     }
 
@@ -161,13 +195,15 @@ export class UpgradeTarget {
 
     if (!existsSync(bin)) {
       process.stderr.write(
-        `vulcan upgrade: no installed vulcan at ${bin} - the install did not complete\n`,
+        `vulcan project upgrade: no installed vulcan at ${bin} - the install did not complete\n`,
       );
 
       return ExitCodes.FAILURE;
     }
 
-    const child = Bun.spawn([process.execPath, bin, 'sync'], {
+    // The installed bin is the target of the upgrade, and it can predate the scopes (0.4.x has `sync` and no `project`; 0.5.0 forwards `sync`).
+    const args = [process.execPath, bin, 'sync']; // retired-form: the installed bin may predate the scopes
+    const child = Bun.spawn(args, {
       cwd: opts.cwd,
       stdio: ['inherit', 'inherit', 'inherit'],
     });
@@ -180,7 +216,7 @@ export class UpgradeTarget {
 export const runUpgradeCommand = async (opts: ICommandContext): Promise<number> => {
   if (opts.args.includes(UpgradeFlags.STABLE) && opts.args.includes(UpgradeFlags.NIGHTLY)) {
     process.stderr.write(
-      `vulcan upgrade: ${UpgradeFlags.STABLE} and ${UpgradeFlags.NIGHTLY} cannot be combined - pick one\n`,
+      `vulcan project upgrade: ${UpgradeFlags.STABLE} and ${UpgradeFlags.NIGHTLY} cannot be combined - pick one\n`,
     );
 
     return ExitCodes.FAILURE;
@@ -200,7 +236,7 @@ export const runUpgradeCommand = async (opts: ICommandContext): Promise<number> 
   }
 
   if (SubProcess.isInstallSkipped()) {
-    process.stderr.write('  skipped  vulcan sync (VULCAN_NO_INSTALL)\n');
+    process.stderr.write('  skipped  vulcan project sync (VULCAN_NO_INSTALL)\n');
 
     return ExitCodes.OK;
   }

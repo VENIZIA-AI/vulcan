@@ -3,14 +3,14 @@
  * Symbol table for the Atlas `symbol` tool: every exported symbol of every package `exports`
  * entry, with the kind the public surface records plus a one-line signature and the `file:line`
  * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
- * Usage: vulcan x atlas symbols
+ * Usage: vulcan atlas symbols
  */
 import { TypeScriptCompiler } from '@/common/compiler';
 import { DeclarationProgram } from '@/common/declaration-program';
 import { BunFormatter } from '@/common/format';
-import { StderrLogger } from '@/common/logger';
+import { TextValue } from '@/common/text';
+import { StderrLogger } from '@venizia/vulcan-okf';
 import { PackageEntries } from '@/common/package-entries';
-import type { IPackageMapEntry } from '@/common/package-map';
 import type { IPackageEntries } from '@/common/types';
 import { ProjectConfig } from '@/common/project-config';
 import { PROJECT_ROOT } from '@/common/project';
@@ -18,19 +18,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import type TypeScript from 'typescript';
 import { PublicSurface } from '@/surface';
-import type { ISymbolRecord } from './common';
+import type { ISymbolRecord, ISymbolTable } from './common';
 import { DeclarationText } from './declaration-text';
+import { NamespaceText } from './namespace-text';
+import { SymbolShape } from './shape';
 import { SourceSignature } from './source-signature';
+import { ThirdParty } from './third-party';
 
 const SIGNATURE_MAX_CHARS = 300;
-const SHAPE_LENGTH = 12;
-
-interface ISymbolTable {
-  generatedFrom: string;
-  packages: string[];
-  symbols: ISymbolRecord[];
-  packageMap: IPackageMapEntry[];
-}
 
 interface ILocation {
   file: string;
@@ -204,7 +199,7 @@ export class AtlasSymbols {
             });
           } catch (error) {
             AtlasSymbols.warnOnce({
-              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${error instanceof Error ? error.message : String(error)}`,
+              message: `skipped an export whose declaration file could not be read | package: ${item.manifest.name} | subpath: ${entry.subpath} | path: ${repoRelative({ repoRoot: opts.repoRoot, path: entry.file })} | error: ${TextValue.messageOf({ error })}`,
             });
 
             return [];
@@ -308,19 +303,22 @@ export class AtlasSymbols {
         ? AtlasSymbols.locationOf({ repoRoot, declaration })
         : { file: repoRelative({ repoRoot, path: file }), line: 1 };
 
-      const isExternal = location.file.includes('node_modules');
+      const isExternal = ThirdParty.isThirdParty({ repoRoot, path: location.file });
       const text =
         declaration !== undefined &&
         !isExternal &&
         !TypeScriptCompiler.get().isSourceFile(declaration)
           ? AtlasSymbols.textOf({ declaration, checker, name: symbol.getName() })
           : undefined;
+      const exportDoc = AtlasSymbols.exportDocOf({ symbol });
+      const doc =
+        exportDoc !== '' && (text === undefined || text.doc === '') ? exportDoc : text?.doc;
       const record: ISymbolRecord = {
         name: symbol.getName(),
         package: packageName,
         subpath,
         specifier,
-        kind: PublicSurface.kindOf({ checker, symbol }),
+        category: PublicSurface.categoryOf({ checker, symbol }),
         file: location.file,
         line: location.line,
         signature: declaration
@@ -330,14 +328,36 @@ export class AtlasSymbols {
                 : AtlasSymbols.signatureOf({ declaration }),
             })
           : '',
-        ...(declaration ? { shape: AtlasSymbols.shapeOf({ declaration }) } : {}),
-        ...(text === undefined
-          ? {}
-          : { declaration: text.declaration, doc: text.doc, uses: text.uses }),
+        ...(declaration ? { shape: SymbolShape.of({ declaration }) } : {}),
+        ...(text === undefined ? {} : { declaration: text.declaration, uses: text.uses }),
+        ...(doc === undefined ? {} : { doc }),
       };
 
-      return isExternal ? { ...record, external: true } : record;
+      if (isExternal) {
+        return { ...record, external: true };
+      }
+
+      return { ...record, ...NamespaceText.fieldsOf({ repoRoot, checker, symbol, resolved }) };
     });
+  }
+
+  /**
+   * The TSDoc written on the export statement itself (`export * as X from`, `export { X } from`); empty for a
+   * symbol declared where it is exported. It is the doc of a namespace export, and of a re-export whose target has none.
+   */
+  private static exportDocOf(opts: { symbol: TypeScript.Symbol }): string {
+    const compiler = TypeScriptCompiler.get();
+    const own = opts.symbol.getDeclarations()?.[0];
+
+    if (
+      own === undefined ||
+      !(opts.symbol.flags & compiler.SymbolFlags.Alias) ||
+      !(compiler.isNamespaceExport(own) || compiler.isExportSpecifier(own))
+    ) {
+      return '';
+    }
+
+    return DeclarationText.docOf({ declaration: own });
   }
 
   /**
@@ -470,19 +490,6 @@ export class AtlasSymbols {
   }
 
   /**
-   * The whole declaration as the compiler prints it without comments - so layout and comments never
-   * move it - reduced to a digest. A class or interface counts its members; a function, every parameter.
-   */
-  private static shapeOf(opts: { declaration: TypeScript.Declaration }): string {
-    const compiler = TypeScriptCompiler.get();
-    const printed = compiler
-      .createPrinter({ removeComments: true })
-      .printNode(compiler.EmitHint.Unspecified, opts.declaration, opts.declaration.getSourceFile());
-
-    return new Bun.CryptoHasher('sha256').update(printed).digest('hex').slice(0, SHAPE_LENGTH);
-  }
-
-  /**
    * The declaration without its body: a class or interface keeps its heritage clause, a type alias
    * and an enum keep their head, everything else is already bodiless in a `.d.ts`.
    */
@@ -526,17 +533,3 @@ export class AtlasSymbols {
     return textOf(declaration);
   }
 }
-
-/** A debug view: atlas reads declarations when asked (D2); no project commits a symbol table. */
-export const runSymbolsCommand = (opts: { command?: string }): number => {
-  // A flag is ignored, as it always was; a word is a subcommand that does not exist.
-  if (opts.command !== undefined && !opts.command.startsWith('-')) {
-    console.error(`usage: vulcan x atlas symbols (no subcommand: '${opts.command}' is not one)`);
-
-    return 2;
-  }
-
-  process.stdout.write(AtlasSymbols.render());
-
-  return 0;
-};

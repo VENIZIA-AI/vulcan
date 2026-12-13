@@ -1,12 +1,21 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { ConfigGroups } from '../../config/groups.ts';
 import { ConfigLoader, ProjectPackages } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
-import { checkManifests } from '../format.helper.ts';
-import { copyWithFields, copyWithUrls } from '../preset.helper.ts';
-import { createProject, packFolder, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { checkManifests } from '../helpers/format.helper.ts';
+import { copyWithFields, copyWithUrls } from '../helpers/preset.helper.ts';
+import { createProject, packFolder, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -22,6 +31,7 @@ const monorepo = (opts: { backend?: string } = {}): string => {
 
   runCli({
     args: [
+      'project',
       'init',
       '--preset',
       opts.backend ?? BACKEND,
@@ -68,7 +78,7 @@ const outsideBlock = (opts: { source: string }): string => {
   return opts.source.slice(0, start) + opts.source.slice(end + '// vulcan:apps:end'.length);
 };
 
-describe('vulcan add --preset', () => {
+describe('vulcan package add --preset', () => {
   test('every package.json is sorted for bun fmt right after init and after add', () => {
     const root = monorepo();
 
@@ -76,6 +86,7 @@ describe('vulcan add --preset', () => {
 
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         FRONTEND,
@@ -98,7 +109,17 @@ describe('vulcan add --preset', () => {
   test('{{appPath}} is the new app folder from the root, for a frontend in its own folder', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'apps', '--app', 'web', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'apps',
+        '--app',
+        'web',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -114,7 +135,11 @@ describe('vulcan add --preset', () => {
     const file = join(root, '.dockerignore');
 
     writeFileSync(file, 'mine\n');
-    runCli({ args: ['add', '--preset', BACKEND, '--app', 'worker'], cwd: root, env: ENV });
+    runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
     expect(readFileSync(file, 'utf8')).toBe('mine\n');
   });
 
@@ -122,6 +147,7 @@ describe('vulcan add --preset', () => {
     const root = monorepo();
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         FRONTEND,
@@ -145,7 +171,7 @@ describe('vulcan add --preset', () => {
 
     expect(manifest.workspaces.packages).toEqual(['services/*', 'web/*']);
 
-    const config = readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8');
+    const config = readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8');
 
     expect(config).toContain('"frontend": "web"');
     expect(config).toContain('"backend": "services"');
@@ -159,13 +185,13 @@ describe('vulcan add --preset', () => {
     expect(index).toContain('[core-api](packages/core-api.md) - A fixture backend.');
     expect(existsSync(join(root, '.agents/knowledge/log.md'))).toBe(false);
     expect(result.stderr).toContain('skipped  bun install');
-    expect(result.stderr).toContain('skipped  vulcan sync');
+    expect(result.stderr).toContain('skipped  vulcan project sync');
   });
 
   test('a second backend reuses the folder the user chose and takes the next port', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'worker'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
       cwd: root,
       env: ENV,
     });
@@ -179,7 +205,7 @@ describe('vulcan add --preset', () => {
   test('an app name already taken is refused', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'core-api'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'core-api'],
       cwd: root,
       env: ENV,
     });
@@ -190,35 +216,38 @@ describe('vulcan add --preset', () => {
 
   test('edited-away block markers: refused with the lines to add by hand', () => {
     const root = monorepo();
-    const edited = "export default { name: 'p', layout: { backend: 'services' } };\n";
+    const edited = readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8').replace(
+      '// vulcan:apps:start',
+      '// gone',
+    );
 
-    writeFileSync(join(root, '.configs/vulcan.config.mts'), edited);
+    writeFileSync(join(root, '.configs/vulcan/project.mts'), edited);
     const before = readFileSync(join(root, 'package.json'), 'utf8');
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'worker'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
       cwd: root,
       env: ENV,
     });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      'the vulcan:apps block is gone from .configs/vulcan.config.mts - add by hand:',
+      'the vulcan:apps block is gone from .configs/vulcan.config.mts and .configs/vulcan/project.mts - add by hand:',
     );
     expect(result.stderr).toContain("{ dir: 'worker', name: 'worker', path: 'services/worker' }");
     expect(existsSync(join(root, 'services/worker'))).toBe(false);
-    expect(readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8')).toBe(edited);
+    expect(readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8')).toBe(edited);
     expect(readFileSync(join(root, 'package.json'), 'utf8')).toBe(before);
     expect(existsSync(join(root, '.agents/knowledge/packages/worker.md'))).toBe(false);
   });
 
   test('a block that is no longer JSON is refused and the config is left as it was', () => {
     const root = monorepo();
-    const configPath = join(root, '.configs/vulcan.config.mts');
+    const configPath = join(root, '.configs/vulcan/project.mts');
     const edited = readFileSync(configPath, 'utf8').replace('"layout"', 'layout');
 
     writeFileSync(configPath, edited);
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'worker'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
       cwd: root,
       env: ENV,
     });
@@ -238,7 +267,17 @@ describe('vulcan add --preset', () => {
     writeFileSync(manifestPath, JSON.stringify(manifest));
     const before = readFileSync(manifestPath, 'utf8');
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -261,7 +300,7 @@ describe('vulcan add --preset', () => {
     expect(catalogOf({ manifest: readManifest({ root }) }).x).toBe('0.4.6-0');
 
     const result = runCli({
-      args: ['add', '--preset', `file:${preset}`, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', `file:${preset}`, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -286,7 +325,7 @@ describe('vulcan add --preset', () => {
     writeManifest({ root, manifest });
 
     const result = runCli({
-      args: ['add', '--preset', `file:${preset}`, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', `file:${preset}`, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -299,21 +338,31 @@ describe('vulcan add --preset', () => {
   test('outside a monorepo with a layout, add is refused', () => {
     const root = createProject({ files: { 'package.json': '{ "name": "x" }' } });
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'a'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'a'],
       cwd: root,
       env: ENV,
     });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      'vulcan add: run it at the root of a monorepo vulcan init created',
+      'vulcan package add: run it at the root of a monorepo vulcan project init created',
     );
   });
 
   test('add ends with the Next block: make dev and every app at its port', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -330,6 +379,7 @@ describe('vulcan add --preset', () => {
     const root = monorepo({ backend: `file:${backend}` });
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         `file:${frontend}`,
@@ -354,7 +404,7 @@ describe('vulcan add --preset', () => {
     const preset = copyWithFields({ fixture: BACKEND_PATH, fields: { imports } });
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', `file:${preset}`, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', `file:${preset}`, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -369,7 +419,11 @@ describe('vulcan add --preset', () => {
   test('a preset without imports leaves no imports key in the new app manifest', () => {
     const root = monorepo();
 
-    runCli({ args: ['add', '--preset', BACKEND, '--app', 'second-api'], cwd: root, env: ENV });
+    runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'second-api'],
+      cwd: root,
+      env: ENV,
+    });
 
     const manifest = JSON.parse(
       readFileSync(join(root, 'services/second-api/package.json'), 'utf8'),
@@ -385,7 +439,7 @@ describe('vulcan add --preset', () => {
     });
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', `file:${preset}`, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', `file:${preset}`, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -398,16 +452,32 @@ describe('vulcan add --preset', () => {
   test('the preset an app comes from is recorded once, and a new kind of preset is added beside it', () => {
     const root = monorepo();
 
-    runCli({ args: ['add', '--preset', BACKEND, '--app', 'second-api'], cwd: root, env: ENV });
     runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'second-api'],
+      cwd: root,
+      env: ENV,
+    });
+    runCli({
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
 
-    runCli({ args: ['sync', '--agents', 'none'], cwd: root });
+    runCli({ args: ['project', 'sync', '--agents', 'none'], cwd: root });
 
-    const manifest = JSON.parse(readFileSync(join(root, '.agents/vulcan.manifest.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(root, '.agents/local/vulcan.manifest.json'), 'utf8'),
+    );
 
     expect(manifest.presets.map((item: { side: string }) => item.side)).toEqual([
       'backend',
@@ -418,12 +488,12 @@ describe('vulcan add --preset', () => {
 
   test('a block without the presets list is refused and the config is left as it was', () => {
     const root = monorepo();
-    const configPath = join(root, '.configs/vulcan.config.mts');
+    const configPath = join(root, '.configs/vulcan/project.mts');
     const edited = readFileSync(configPath, 'utf8').replace('"presets"', '"others"');
 
     writeFileSync(configPath, edited);
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -437,7 +507,7 @@ describe('vulcan add --preset', () => {
   test('a new app on a taken port prints the port it was given', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'second-api'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -448,7 +518,7 @@ describe('vulcan add --preset', () => {
   test('an npm preset with --app missing is refused before the install is tried', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', '@fixture/none', '--frontend-dir', 'web', '--no-api'],
+      args: ['package', 'add', '--preset', '@fixture/none', '--frontend-dir', 'web', '--no-api'],
       cwd: root,
       env: ENV,
     });
@@ -461,7 +531,16 @@ describe('vulcan add --preset', () => {
   test('an npm preset for a frontend without --api or --no-api is refused before the install', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', '@fixture/none', '--frontend-dir', 'web', '--app', 'admin'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        '@fixture/none',
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -474,7 +553,7 @@ describe('vulcan add --preset', () => {
   test('an npm preset whose side has no folder yet is refused before the install, naming the flag', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', '@fixture/none', '--app', 'admin', '--no-api'],
+      args: ['package', 'add', '--preset', '@fixture/none', '--app', 'admin', '--no-api'],
       cwd: root,
       env: ENV,
     });
@@ -487,7 +566,7 @@ describe('vulcan add --preset', () => {
   test('an npm preset that names nothing about its side is not refused early', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', '@fixture/none', '--app', 'second-api'],
+      args: ['package', 'add', '--preset', '@fixture/none', '--app', 'second-api'],
       cwd: root,
       env: ENV,
     });
@@ -498,7 +577,7 @@ describe('vulcan add --preset', () => {
   test('a frontend without --api or --no-api and no terminal is refused naming both', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin'],
+      args: ['package', 'add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin'],
       cwd: root,
       env: ENV,
     });
@@ -512,6 +591,7 @@ describe('vulcan add --preset', () => {
     const root = monorepo();
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         FRONTEND,
@@ -534,14 +614,14 @@ describe('vulcan add --preset', () => {
   test('a folder the config does not list yet joins the side as a list', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'apps', '--app', 'worker'],
+      args: ['package', 'add', '--preset', BACKEND, '--backend-dir', 'apps', '--app', 'worker'],
       cwd: root,
       env: ENV,
     });
 
     expect(result.code, result.stderr).toBe(0);
     expect(existsSync(join(root, 'apps/worker/package.json'))).toBe(true);
-    const config = readFileSync(join(root, '.configs/vulcan.config.mts'), 'utf8');
+    const config = readFileSync(join(root, '.configs/vulcan/project.mts'), 'utf8');
 
     expect(config).toContain('"services",');
     expect(config).toContain('"apps"');
@@ -549,7 +629,7 @@ describe('vulcan add --preset', () => {
 
   test('neither --app nor --lib is refused with both commands, and nothing is written', () => {
     const root = monorepo();
-    const result = runCli({ args: ['add', '--preset', BACKEND], cwd: root, env: ENV });
+    const result = runCli({ args: ['package', 'add', '--preset', BACKEND], cwd: root, env: ENV });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('say what to create');
@@ -559,7 +639,11 @@ describe('vulcan add --preset', () => {
 
   test('a flag that takes a name but has none is an error naming it', () => {
     const root = monorepo();
-    const result = runCli({ args: ['add', '--preset', BACKEND, '--lib'], cwd: root, env: ENV });
+    const result = runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--lib'],
+      cwd: root,
+      env: ENV,
+    });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('--lib needs a name');
@@ -575,6 +659,7 @@ describe('vulcan add --preset', () => {
     const before = readFileSync(manifestPath, 'utf8');
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         `@fixture/frontend@file:${packFolder({ folder: FRONTEND_PATH })}`,
@@ -596,17 +681,22 @@ describe('vulcan add --preset', () => {
   });
   test('packages, sources and layout the user added outside the markers are not copied into the block', async () => {
     const root = monorepo();
-    const configPath = join(root, '.configs/vulcan.config.mts');
+    const configPath = join(root, '.configs/vulcan/project.mts');
     const edited = readFileSync(configPath, 'utf8')
       .replace('layout: apps.layout,', "layout: { ...apps.layout, shared: 'libs' },")
       .replace(
         'packages: apps.packages,',
         "packages: [...apps.packages, { dir: 'worker', name: 'worker', path: 'services/worker' }],",
-      )
-      .replace(
+      );
+    const knowledgePath = join(root, '.configs/vulcan/knowledge.mts');
+
+    writeFileSync(
+      knowledgePath,
+      readFileSync(knowledgePath, 'utf8').replace(
         'atlas: { sources: apps.sources },',
         "atlas: { sources: [...apps.sources, { name: 'extra', repo: 'example/extra', ref: 'main' }] },",
-      );
+      ),
+    );
     const manifest = readManifest({ root });
 
     writeFileSync(configPath, edited);
@@ -622,7 +712,7 @@ describe('vulcan add --preset', () => {
     });
 
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'billing'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'billing'],
       cwd: root,
       env: ENV,
     });
@@ -667,7 +757,17 @@ describe('vulcan add --preset', () => {
     });
 
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -692,7 +792,17 @@ describe('vulcan add --preset', () => {
     });
 
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -719,7 +829,17 @@ describe('vulcan add --preset', () => {
     });
 
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -738,7 +858,8 @@ describe('vulcan add --preset', () => {
 
     for (const app of ['worker', 'billing']) {
       expect(
-        runCli({ args: ['add', '--preset', BACKEND, '--app', app], cwd: root, env: ENV }).code,
+        runCli({ args: ['package', 'add', '--preset', BACKEND, '--app', app], cwd: root, env: ENV })
+          .code,
       ).toBe(0);
     }
 
@@ -758,7 +879,11 @@ describe('vulcan add --preset', () => {
     const indexPath = join(root, '.agents/knowledge/index.md');
 
     writeFileSync(indexPath, '# p\n\nAll by hand.\n');
-    runCli({ args: ['add', '--preset', BACKEND, '--app', 'worker'], cwd: root, env: ENV });
+    runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
 
     expect(readFileSync(indexPath, 'utf8')).toBe(
       '# p\n\nAll by hand.\n\n## Apps\n\n- [worker](packages/worker.md) - A fixture backend.\n',
@@ -769,6 +894,7 @@ describe('vulcan add --preset', () => {
     const root = monorepo();
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         FRONTEND,
@@ -790,7 +916,17 @@ describe('vulcan add --preset', () => {
   test('a file: preset warns that the catalog entry is not portable', () => {
     const root = monorepo();
     const result = runCli({
-      args: ['add', '--preset', FRONTEND, '--frontend-dir', 'web', '--app', 'admin', '--no-api'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        FRONTEND,
+        '--frontend-dir',
+        'web',
+        '--app',
+        'admin',
+        '--no-api',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -798,5 +934,178 @@ describe('vulcan add --preset', () => {
     expect(result.code).toBe(0);
     expect(result.stderr).toContain(`file:${FRONTEND_PATH}`);
     expect(result.stderr).toContain('not portable');
+  });
+});
+
+describe('the vulcan:apps block of a split monorepo', () => {
+  const CONFIG = '.configs/vulcan.config.mts';
+  const PROJECT = '.configs/vulcan/project.mts';
+  const WITH_LIB = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
+  test('add --app and add --lib rewrite project.mts, leave the config file alone, and package diff reads it', () => {
+    const root = monorepo({ backend: WITH_LIB });
+    const config = readFileSync(join(root, CONFIG), 'utf8');
+    const project = readFileSync(join(root, PROJECT), 'utf8');
+
+    expect(project).toContain('vulcan:apps:start');
+    expect(config).not.toContain('vulcan:apps:start');
+
+    const app = runCli({
+      args: ['package', 'add', '--preset', WITH_LIB, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
+    const lib = runCli({
+      args: ['package', 'add', '--preset', WITH_LIB, '--lib', 'billing', '--dir', 'libs'],
+      cwd: root,
+      env: ENV,
+    });
+    const after = readFileSync(join(root, PROJECT), 'utf8');
+
+    expect(app.code, app.stderr).toBe(0);
+    expect(lib.code, lib.stderr).toBe(0);
+    expect(after).toContain('"dir": "worker"');
+    expect(after).toContain('"dir": "billing"');
+    expect(after).toContain('export const apps = ');
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(config);
+
+    const diff = runCli({ args: ['package', 'diff', 'worker'], cwd: root, env: ENV });
+
+    expect(diff.stderr).not.toContain('apps block');
+  });
+
+  test('a block in the config file itself is still found and rewritten there', () => {
+    const root = monorepo();
+    const block = readFileSync(join(root, PROJECT), 'utf8');
+    const start = block.indexOf('// vulcan:apps:start');
+    const end = block.indexOf('// vulcan:apps:end') + '// vulcan:apps:end'.length;
+    const moved = block.slice(start, end).replace('export const apps', 'const apps');
+
+    writeFileSync(
+      join(root, PROJECT),
+      `${block.slice(0, start)}${block.slice(end)}`
+        .replace('apps.layout', "{ backend: 'services' }")
+        .replace('apps.packages', '[]')
+        .replace('apps.presets', '[]'),
+    );
+    writeFileSync(
+      join(root, '.configs/vulcan/knowledge.mts'),
+      "import type { VulcanConfig } from '@venizia/vulcan';\n\nexport const knowledge = {} satisfies VulcanConfig.KnowledgeType;\n",
+    );
+    writeFileSync(join(root, CONFIG), `${readFileSync(join(root, CONFIG), 'utf8')}\n${moved}\n`);
+
+    const result = runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toContain('"dir": "worker"');
+  });
+
+  test('a project module that is a link out of .configs/ is not read: the block is refused as missing', () => {
+    const root = monorepo();
+    const outside = join(root, 'elsewhere.mts');
+
+    writeFileSync(outside, readFileSync(join(root, PROJECT), 'utf8'));
+    rmSync(join(root, PROJECT));
+    mkdirSync(join(root, '.configs/vulcan'), { recursive: true });
+    symlinkSync(outside, join(root, PROJECT));
+
+    const result = runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('.configs/vulcan/project.mts is outside .configs');
+    expect(readFileSync(outside, 'utf8')).not.toContain('"dir": "worker"');
+  });
+
+  test('config codemod --split moves the block to project.mts: the config resolves the same, and package add --lib works right after', async () => {
+    const root = monorepo({ backend: WITH_LIB });
+    const project = readFileSync(join(root, PROJECT), 'utf8');
+    const start = project.indexOf('// vulcan:apps:start');
+    const end = project.indexOf('// vulcan:apps:end') + '// vulcan:apps:end'.length;
+    const block = project.slice(start, end).replace('export const apps', 'const apps');
+
+    rmSync(join(root, '.configs/vulcan'), { recursive: true });
+    writeFileSync(
+      join(root, CONFIG),
+      [
+        "import type { VulcanConfig } from '@venizia/vulcan';",
+        '',
+        block,
+        '',
+        '// The project.',
+        'export default {',
+        "  name: 'p',",
+        "  project: { key: 'TEST' },",
+        '  layout: apps.layout,',
+        '  packages: apps.packages,',
+        '  presets: apps.presets,',
+        '  atlas: { sources: apps.sources },',
+        "  rules: { 'V-W-01': 'on-user-word' },",
+        '} satisfies VulcanConfig;',
+        '',
+      ].join('\n'),
+    );
+
+    const before = await ConfigLoader.load({ root, isLenient: true });
+    const result = runCli({
+      args: ['config', 'codemod', 'config-groups', '.', '--split', '--write'],
+      cwd: root,
+      env: ENV,
+    });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(join(root, PROJECT), 'utf8')).toContain('export const apps = ');
+    expect(readFileSync(join(root, CONFIG), 'utf8')).not.toContain('vulcan:apps:start');
+    expect(readFileSync(join(root, '.configs/vulcan/knowledge.mts'), 'utf8')).toContain(
+      "import { apps } from './project.mts';",
+    );
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toContain('// The project.');
+
+    // A new process reads the files now on disk (this one has the flat module cached): the same resolved config as before.
+    const effective = runCli({ args: ['config', 'effective'], cwd: root, env: ENV });
+
+    if (!before.ok) {
+      throw new Error(before.error);
+    }
+
+    expect(effective.code, effective.stderr).toBe(0);
+    expect(JSON.parse(effective.stdout).config).toEqual(
+      JSON.parse(JSON.stringify(ConfigGroups.toGrouped({ flat: before.config }))),
+    );
+
+    const config = readFileSync(join(root, CONFIG), 'utf8');
+    const lib = runCli({
+      args: ['package', 'add', '--preset', WITH_LIB, '--lib', 'billing', '--dir', 'libs'],
+      cwd: root,
+      env: ENV,
+    });
+
+    expect(lib.code, lib.stderr).toBe(0);
+    expect(readFileSync(join(root, PROJECT), 'utf8')).toContain('"dir": "billing"');
+    expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(config);
+  });
+
+  test('a .configs that is a link out of the project is not read, and the refusal says so', () => {
+    const root = monorepo();
+    const real = join(root, 'elsewhere-configs');
+
+    renameSync(join(root, '.configs'), real);
+    symlinkSync(real, join(root, '.configs'));
+
+    const result = runCli({
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'worker'],
+      cwd: root,
+      env: ENV,
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('is outside .configs');
   });
 });

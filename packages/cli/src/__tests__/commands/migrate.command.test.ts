@@ -10,9 +10,10 @@ import {
 import { dirname, join } from 'node:path';
 import { ToolRunner } from '../../commands/x.command.ts';
 import { VulcanTools } from '../../common/index.ts';
-import { commitAll, git, initRepo } from '../git-repo.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { commitAll, git, initRepo } from '../helpers/git-repo.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import type { ICliResult } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -35,18 +36,18 @@ migration:
 <Badge type="danger" text="Breaking Change" />
 `;
 
+/** `migrate` asks npm whether it is ahead of the atlas: a test asks an address that refuses at once, never the real registry. */
+const run = (opts: { args: string[]; cwd: string }): ICliResult =>
+  runCli({ ...opts, env: { VULCAN_NPM_REGISTRY: 'http://127.0.0.1:9' } });
+
 /** A framework repository with two tagged releases and one breaking entry between them, and an app on the first. */
 const world = (): { framework: string; app: string } => {
   const framework = createProject({
     files: {
-      '.configs/vulcan.config.mts': `export default {
-  packages: [
+      '.configs/vulcan.config.mts': `export default { project: { packages: [
     { dir: 'kernel', name: '@venizia/kernel' },
     { dir: 'dev-configs', name: '@venizia/dev-configs' },
-  ],
-  knowledge: { bundle: '.agents/knowledge', changelogs: 'changes' },
-  atlas: { tagPattern: '<dir>-v<version>' },
-};
+  ] }, knowledge: { bundle: '.agents/knowledge', changelogs: 'changes', atlas: { tagPattern: '<dir>-v<version>' } } };
 `,
       '.agents/knowledge/index.md': '# Probe\n',
     },
@@ -75,10 +76,10 @@ describe('vulcan migrate', () => {
     const { framework } = world();
 
     for (const args of [['migrate'], ['migrate', 'nope']]) {
-      const result = runCli({ args, cwd: framework });
+      const result = run({ args, cwd: framework });
 
       expect(result.code, args.join(' ')).toBe(2);
-      expect(result.stderr, args.join(' ')).toContain('usage: vulcan migrate plan');
+      expect(result.stderr, args.join(' ')).toContain('vulcan migrate plan [--package <name>]');
     }
   });
 
@@ -86,7 +87,7 @@ describe('vulcan migrate', () => {
     'plan reads the project the command runs in and prints where the app is touched',
     () => {
       const { framework, app } = world();
-      const result = runCli({
+      const result = run({
         args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', 'latest', '--app', app],
         cwd: framework,
       });
@@ -101,7 +102,7 @@ describe('vulcan migrate', () => {
 
   test.skipIf(!built)('plan --format json is the tool answer, and a rollback reverses it', () => {
     const { framework, app } = world();
-    const up = runCli({
+    const up = run({
       args: [
         'migrate',
         'plan',
@@ -116,7 +117,7 @@ describe('vulcan migrate', () => {
       ],
       cwd: framework,
     });
-    const down = runCli({
+    const down = run({
       args: [
         'migrate',
         'plan',
@@ -167,14 +168,14 @@ describe('vulcan migrate', () => {
 
       writeFileSync(join(app, 'src', 'a.ts'), '// edited\n');
 
-      const refused = runCli({ args, cwd: framework });
+      const refused = run({ args, cwd: framework });
 
       expect(refused.code).toBe(1);
       expect(refused.stderr).toContain('uncommitted');
 
       commitAll({ cwd: app });
 
-      const applied = runCli({ args, cwd: framework });
+      const applied = run({ args, cwd: framework });
 
       expect(applied.stderr).toBe('');
       expect(applied.code).toBe(0);
@@ -183,10 +184,37 @@ describe('vulcan migrate', () => {
     },
   );
 
+  test.skipIf(!built)(
+    'plan reads a project whose config is still flat (the one tool allowed to); another command refuses it',
+    () => {
+      const { framework, app } = world();
+
+      writeFileSync(
+        join(framework, '.configs/vulcan.config.mts'),
+        `export default { packages: [
+    { dir: 'kernel', name: '@venizia/kernel' },
+  ], knowledge: { bundle: '.agents/knowledge', changelogs: 'changes' }, atlas: { tagPattern: '<dir>-v<version>' } };
+`,
+      );
+
+      const plan = run({
+        args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', 'latest', '--app', app],
+        cwd: framework,
+      });
+      const other = run({ args: ['project', 'doctor'], cwd: framework });
+
+      expect(plan.stderr).not.toContain('flat shape');
+      expect(plan.code, plan.stderr).toBe(0);
+      expect(plan.stdout).toContain('## @venizia/kernel: 1.0.0 to 1.1.0');
+      expect(other.stderr).toContain('the config is in the flat shape');
+      expect(other.code).toBe(1);
+    },
+  );
+
   test('a usage error of apply exits 2', () => {
     const { framework } = world();
 
-    expect(runCli({ args: ['migrate', 'apply'], cwd: framework }).code).toBe(2);
+    expect(run({ args: ['migrate', 'apply'], cwd: framework }).code).toBe(2);
   });
 
   test.skipIf(!built)(
@@ -205,7 +233,7 @@ describe('vulcan migrate', () => {
         "import { Thing } from '@venizia/kernel';\n\nThing.make();\n",
       );
 
-      const here = runCli({
+      const here = run({
         args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', 'latest'],
         cwd: web,
       });
@@ -216,7 +244,7 @@ describe('vulcan migrate', () => {
       expect(here.stdout).toContain('src/a.ts:3 (Thing.make)');
 
       // A relative --app is read from the folder the command was run in, not from the project root.
-      const above = runCli({
+      const above = run({
         args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', 'latest', '--app', 'web'],
         cwd: join(framework, 'apps'),
       });
@@ -231,14 +259,10 @@ describe('vulcan migrate', () => {
     () => {
       const framework = createProject({
         files: {
-          '.configs/vulcan.config.mts': `export default {
-  packages: [{ dir: 'kernel', name: '@venizia/kernel' }],
-  knowledge: { bundle: '.agents/knowledge' },
-  atlas: {
+          '.configs/vulcan.config.mts': `export default { project: { packages: [{ dir: 'kernel', name: '@venizia/kernel' }] }, knowledge: { bundle: '.agents/knowledge', atlas: {
     tagPattern: '<dir>-v<version>',
     sources: [{ name: 'ghost', repo: '/nonexistent/ghost.git', ref: 'v1' }],
-  },
-};
+  } } };
 `,
           '.agents/knowledge/index.md': '# Probe\n',
         },
@@ -248,7 +272,7 @@ describe('vulcan migrate', () => {
       git({ cwd: framework, args: ['tag', 'kernel-v1.0.0'] });
 
       const { app } = world();
-      const plan = runCli({
+      const plan = run({
         args: [
           'migrate',
           'plan',
@@ -263,7 +287,7 @@ describe('vulcan migrate', () => {
         ],
         cwd: framework,
       });
-      const missing = runCli({
+      const missing = run({
         args: [
           'migrate',
           'plan',
@@ -280,7 +304,9 @@ describe('vulcan migrate', () => {
       });
 
       expect(plan.code).toBe(0);
-      expect(plan.stdout).toContain('Warning: ghost could not be indexed');
+      expect(plan.stdout).toContain(
+        'Warning: 1 of 2 sources are ready; ghost could not be indexed',
+      );
       expect(missing.code).toBe(1);
       expect(missing.stderr).toContain('not served by any atlas source');
       expect(missing.stderr).toContain('ghost could not be indexed');
@@ -289,7 +315,7 @@ describe('vulcan migrate', () => {
 
   test('outside any project the old message stays', () => {
     const { app } = world();
-    const result = runCli({
+    const result = run({
       args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', 'latest'],
       cwd: app,
     });
@@ -300,7 +326,7 @@ describe('vulcan migrate', () => {
 
   test.skipIf(!built)('an unknown version exits 1 with the message on stderr', () => {
     const { framework, app } = world();
-    const result = runCli({
+    const result = run({
       args: ['migrate', 'plan', '--package', '@venizia/kernel', '--to', '9.9.9', '--app', app],
       cwd: framework,
     });

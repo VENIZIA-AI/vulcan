@@ -7,12 +7,13 @@ run-name: '${{ github.event.pull_request.title || github.ref_name }}'
 # release bot's commits included) would pay for the same gates again, and the pull request already ran them.
 # A newer push to a pull request cancels its older run. The workflow can still be dispatched by hand.
 # Because nothing runs on a push, a pull request that was green is not run again when another one merges
-# first; the release workflow runs the gates once more before it publishes.
-# Nothing makes this a required status check; that is a repository setting, and it needs both jobs below.
+# first; the release workflow calls this one and runs the gates once more before it publishes.
+# Nothing makes this a required status check; that is a repository setting, and it needs every job below.
 on:
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The release table is generated from release commits; a shallow clone has none.
           fetch-depth: 0
@@ -39,7 +40,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Install
         id: install
@@ -48,6 +49,10 @@ jobs:
       - name: No agent signature in the branch commits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: make agent-signature-check
+
+      - name: No git conflict marker in a tracked file
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: make conflict-markers-check
 
       - name: Dependency catalog
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -68,10 +73,13 @@ jobs:
         if: ${{ !cancelled() && steps.atlas.outcome == 'success' }}
         run: make vulcan-sync
 
-      # The manifest is generated: a committed copy that differs from what sync wrote is stale or edited by hand.
-      - name: Committed manifest matches sync
+      # The descriptor atlas reads is generated and committed: a copy that differs from what sync wrote is stale or edited by hand.
+      # The manifest the hooks read is local to each clone and not committed.
+      - name: Committed descriptor matches sync
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
-        run: git diff --exit-code -- .agents/vulcan.manifest.json
+        run: |
+          git ls-files --error-unmatch .agents/atlas.manifest.json
+          git diff --exit-code -- .agents/atlas.manifest.json
 
       - name: Agent setup checks (VULCAN doctor)
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
@@ -81,13 +89,13 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: make test-scripts
 
-  build-and-test:
-    name: Build, test and lint
+  lint:
+    name: Build, lint and pack smoke
     runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The release table is generated from release commits; a shallow clone has none.
           fetch-depth: 0
@@ -95,7 +103,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Install
         id: install
@@ -114,15 +122,102 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: make docs wiki-links-check wiki-anchors-check
 
-      # The make targets own the test flags (BUN_TEST_FLAGS, default --parallel), so CI and a
-      # developer's `make test` run the very same command.
-      - name: Test
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: make test
-
       # The packed tarballs, installed alone in an empty project and run.
       - name: Pack smoke
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           make smoke-atlas
           make smoke-cli
+          make smoke-board
+
+  # The package suites run side by side: cli is the longest, so its files are split across two runners.
+  # The scripts suite runs in Source gates. The make targets own the test flags (BUN_TEST_FLAGS, default
+  # --parallel=6), so CI and a developer's `make test` run the very same command.
+  test-cli:
+    name: Test cli ${{ matrix.shard }} of ${{ strategy.job-total }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release table is generated from release commits; a shallow clone has none.
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install
+        id: install
+        run: bun install
+
+      - name: Build
+        id: build
+        run: make build
+
+      # Some tests read the manifest of this repository, which is local to a clone: write it first.
+      - name: Agent setup (VULCAN)
+        id: sync
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: make vulcan-sync
+
+      - name: Test
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          BUN_TEST_FLAGS: --parallel=6 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: make test-cli
+
+  test:
+    name: Test okf, atlas and board
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release table is generated from release commits; a shallow clone has none.
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install
+        id: install
+        run: bun install
+
+      - name: Build
+        id: build
+        run: make build
+
+      # Some tests read the manifest of this repository, which is local to a clone: write it first.
+      - name: Agent setup (VULCAN)
+        id: sync
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: make vulcan-sync
+
+      # Atlas is tested against a real corpus: IGNIS at a fixed commit, read and never installed, built or run. Raise
+      # the commit by a pull request, which shows what the newer corpus changes.
+      - name: Checkout IGNIS to read
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: VENIZIA-AI/ignis
+          ref: 9d3b65f8334c7257b1a126b375a64ea6e82ead35
+          path: .agents/tmp/ignis
+          # Some tests derive its release table from its tags and history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          IGNIS_ROOT: ${{ github.workspace }}/.agents/tmp/ignis
+        run: make test-okf test-atlas test-board

@@ -1,13 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
-import { GUARD_MANIFEST_FILE, guardManifest } from '../guard-manifest.helper.ts';
-import { fileToolEvent } from '../hook-event.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { CLAUDE_GUARD_COMMAND, quiet } from '../helpers/claude-guard.helper.ts';
+import { GUARD_MANIFEST_FILE, guardManifest } from '../helpers/guard-manifest.helper.ts';
+import { fileToolEvent } from '../helpers/hook-event.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
-
-const HOOKS = join(import.meta.dir, '..', '..', '..', 'base', 'hooks');
 
 type THook = 'guard-writes' | 'guard-git' | 'guard-outside';
 
@@ -68,7 +67,7 @@ const SOURCES: IAskSource[] = [
 ];
 
 const git = (opts: { root: string; args: string[] }): void => {
-  const result = spawnSyncBounded({
+  const result = SpawnUtility.spawnSyncBounded({
     cmd: ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...opts.args],
     cwd: opts.root,
     env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
@@ -99,7 +98,7 @@ const projectOf = (opts: { guard: Record<string, unknown>; isRepository?: boolea
   return root;
 };
 
-/** What a hook answers to a Bash call (or to whatever `stdin` holds), as the decision and the whole text. */
+/** What a hook answers to a Bash call (or to whatever `stdin` holds), as the decision and the whole text. One guard process answers every guard; `hook` names the guard a case is about. */
 const answerOf = (opts: {
   hook: THook;
   root: string;
@@ -129,15 +128,15 @@ const answerOf = (opts: {
         ['cwd', opts.root],
       ]),
     );
-  const result = spawnSyncBounded({
-    cmd: [process.execPath, join(HOOKS, `${opts.hook}.ts`)],
+  const result = SpawnUtility.spawnSyncBounded({
+    cmd: CLAUDE_GUARD_COMMAND,
     cwd: opts.root,
     env: environment,
     stdin: new Blob([stdin]),
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  const text = result.stdout.toString().trim();
+  const text = quiet({ stdout: result.stdout.toString() });
   const parsed: unknown = text === '' ? undefined : JSON.parse(text);
   const specific =
     typeof parsed === 'object' && parsed !== null && 'hookSpecificOutput' in parsed
@@ -256,10 +255,10 @@ describe('every ask the hooks have becomes a deny with guard.asks: deny', () => 
   test('an agent cannot loosen a held project by editing the manifest: the edit is denied, and a loosened manifest does not weaken the environment', () => {
     const root = projectOf({ guard: { asks: 'deny' } });
     const edits = [
-      "sed -i 's/deny/ask/' .agents/vulcan.manifest.json",
-      'echo "{}" > .agents/vulcan.manifest.json',
-      'rm .agents/vulcan.manifest.json',
-      "perl -pi -e 's/deny/ask/' .agents/vulcan.manifest.json",
+      "sed -i 's/deny/ask/' .agents/local/vulcan.manifest.json",
+      'echo "{}" > .agents/local/vulcan.manifest.json',
+      'rm .agents/local/vulcan.manifest.json',
+      "perl -pi -e 's/deny/ask/' .agents/local/vulcan.manifest.json",
     ];
 
     for (const command of edits) {
@@ -272,7 +271,7 @@ describe('every ask the hooks have becomes a deny with guard.asks: deny', () => 
       root,
       stdin: fileToolEvent({
         tool: 'Write',
-        path: join(root, '.agents', 'vulcan.manifest.json'),
+        path: join(root, '.agents', 'local', 'vulcan.manifest.json'),
         cwd: root,
       }),
     });
@@ -331,7 +330,7 @@ describe('every ask the hooks have becomes a deny with guard.asks: deny', () => 
 
         expect(held.decision, `${hook} ${JSON.stringify(manifest)}`).toBe('deny');
         expect(held.text, hook).toContain('cannot be read');
-        expect(held.text, hook).toContain('vulcan sync');
+        expect(held.text, hook).toContain('vulcan project sync');
       }
     }
   });

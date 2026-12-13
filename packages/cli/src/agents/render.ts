@@ -1,3 +1,4 @@
+import { JsonValue } from '../common/index.ts';
 import { join } from 'node:path';
 import { RecordValue } from '../common/record.ts';
 import { RemoveOutcomes } from './common/index.ts';
@@ -23,22 +24,22 @@ export class McpConfig {
       return false;
     }
 
-    if (
-      JSON.stringify(entry) === JSON.stringify(McpConfig.canonicalAtlasEntry()) ||
-      JSON.stringify(entry) === JSON.stringify(McpConfig.legacyAtlasEntry())
-    ) {
+    if (JSON.stringify(entry) === JSON.stringify(McpConfig.canonicalAtlasEntry())) {
       return true;
     }
 
     const keys = Object.keys(entry).filter((key) => key !== 'type');
     const [bin, ...rest] = entry.args;
-    const root = rest[4];
+    // `atlas mcp --root <root>` now, `x atlas mcp --root <root>` before the scopes: both are sync's own.
+    const isPrevious = rest.slice(0, 4).join(' ') === 'x atlas mcp --root';
+    const isCurrent = rest.slice(0, 3).join(' ') === 'atlas mcp --root';
+    const root = isPrevious ? rest[4] : rest[3];
 
     return (
       keys.length === 2 &&
       (entry.type === undefined || entry.type === 'stdio') &&
-      entry.args.length === 6 &&
-      rest.slice(0, 4).join(' ') === 'x atlas mcp --root' &&
+      entry.args.length === (isPrevious ? 6 : 5) &&
+      (isPrevious || isCurrent) &&
       typeof root === 'string' &&
       bin === join(root, 'node_modules', '.bin', 'vulcan')
     );
@@ -66,7 +67,6 @@ export class McpConfig {
       command: 'bun',
       args: [
         join(opts.root, 'node_modules', '.bin', 'vulcan'),
-        'x',
         'atlas',
         'mcp',
         '--root',
@@ -84,15 +84,7 @@ export class McpConfig {
   static canonicalAtlasEntry(): { command: string; args: string[] } {
     return {
       command: 'bun',
-      args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.'],
-    };
-  }
-
-  /** The entry earlier versions wrote: recognised as sync's own, so a sync rewrites it, and named stale by `vulcan doctor`. */
-  static legacyAtlasEntry(): { command: string; args: string[] } {
-    return {
-      command: 'bun',
-      args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'],
+      args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
     };
   }
 
@@ -109,11 +101,9 @@ export class McpConfig {
     let document: Record<string, unknown> = {};
 
     if (opts.text !== undefined) {
-      let parsed: unknown;
+      const parsed = JsonValue.parse({ text: opts.text });
 
-      try {
-        parsed = JSON.parse(opts.text);
-      } catch {
+      if (parsed === undefined) {
         return { ok: false, reason: 'not valid JSON' };
       }
 
@@ -193,11 +183,9 @@ export class McpConfig {
    * nothing else is left in it; an entry of another shape is the user's and is reported, not removed.
    */
   static removeEntry(opts: { text: string; key: string }): TRemoveResult {
-    let document: unknown;
+    const document = JsonValue.parse({ text: opts.text });
 
-    try {
-      document = JSON.parse(opts.text);
-    } catch {
+    if (document === undefined) {
       return { ok: false, reason: 'not valid JSON - left untouched' };
     }
 

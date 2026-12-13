@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { Resolve } from '@/changelogs/resolve';
+import { CorpusFrontmatter } from '@/corpus/frontmatter';
 import { VersionFolders } from '@/changelogs/version-folder';
 import { AtlasGit, AtlasTimeouts } from '@/common/constants';
 import { PackageMap } from '@/common/package-map';
@@ -10,6 +10,7 @@ import type { IAtlasProject } from '@/common/project-config';
 import { TextValue } from '@/common/text';
 import { BreakingBadge } from '@/migrations/badges';
 import { MigrationSchema } from '@/migrations/schema';
+import { VulcanError } from '@venizia/vulcan-okf';
 import type { IChangelogRecord, IReleaseRecord, IReleaseTable } from './common';
 import { FolderRecords } from './folder-records';
 import { ReleaseTemplate } from './template';
@@ -36,9 +37,9 @@ const git = (opts: { root: string; args: string[] }): string => {
   });
 
   if (result.status !== 0) {
-    throw new Error(
-      `[ReleaseCompute.compute] git ${opts.args[0]} exited ${result.status}\n${result.stderr ?? ''}`,
-    );
+    throw VulcanError.of({
+      message: `[ReleaseCompute.compute] git ${opts.args[0]} exited ${result.status}\n${result.stderr ?? ''}`,
+    });
   }
 
   return result.stdout ?? '';
@@ -239,7 +240,7 @@ const changelogPositionsOf = (opts: {
 export class ReleaseCompute {
   /** The frontmatter `title`, falling back to the file stem - never blank. */
   static titleOfChangelog(opts: { text: string; file: string }): string {
-    const { data } = Resolve.splitFrontmatter(opts.text);
+    const { data } = CorpusFrontmatter.parse({ text: opts.text, path: opts.file });
 
     return typeof data.title === 'string' && data.title.length > 0
       ? data.title
@@ -247,7 +248,7 @@ export class ReleaseCompute {
   }
 
   /** The first `<Badge ... text="X" />` in the file, or `null` when it carries none; the short `Breaking` is reported as `Breaking Change`. */
-  static kindOfChangelog(opts: { text: string }): string | null {
+  static badgeOfChangelog(opts: { text: string }): string | null {
     const kind = BADGE_TEXT_PATTERN.exec(opts.text)?.[1];
 
     return kind === undefined ? null : BreakingBadge.canonical({ text: kind });
@@ -322,7 +323,7 @@ export class ReleaseCompute {
 
       for (const file of files) {
         const text = readFileSync(`${directory}/${file}`, 'utf8');
-        const { data } = Resolve.splitFrontmatter(text);
+        const { data } = CorpusFrontmatter.parse({ text, path: file });
         const listed: unknown[] = Array.isArray(data.packages) ? data.packages : [];
         const override =
           typeof data.release === 'string' ? RELEASE_OVERRIDE_PATTERN.exec(data.release) : null;
@@ -336,11 +337,11 @@ export class ReleaseCompute {
           file,
           date: DATE_PREFIX_PATTERN.exec(file)?.[1] ?? '',
           title: ReleaseCompute.titleOfChangelog({ text, file }),
-          packages: Resolve.resolveAll({
+          packages: PackageMap.directoriesOf({
             values: listed.filter((item): item is string => typeof item === 'string'),
             packages: project.packages,
           }),
-          kind: ReleaseCompute.kindOfChangelog({ text }),
+          badge: ReleaseCompute.badgeOfChangelog({ text }),
           ...(added === undefined
             ? {}
             : { order: placed?.order ?? countOf(added.get(file) ?? UNCOMMITTED_POSITION) }),

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ContentsFiles } from '../../generate/contents-files.ts';
-import { clearProjectConfig, useProjectConfig } from '../project.helper.ts';
+import { clearProjectConfig, useProjectConfig } from '../helpers/project.helper.ts';
 
 afterEach(clearProjectConfig);
 
@@ -47,8 +47,8 @@ test('every long agent-read file without a fresh contents list is a problem (pos
   project();
 
   expect(ContentsFiles.collectProblems({ skip: new Set() })).toEqual([
-    'contents: .agents/knowledge/overview/long.md has no fresh contents list - run `vulcan x okf gen`',
-    'contents: AGENTS.md has no fresh contents list - run `vulcan x okf gen`',
+    'contents: .agents/knowledge/overview/long.md has no fresh contents list - run `vulcan okf gen`',
+    'contents: AGENTS.md has no fresh contents list - run `vulcan okf gen`',
   ]);
 });
 
@@ -126,8 +126,8 @@ test('okf.contents.files takes globs: every match gets a list, a literal still w
       problem.includes('SKILL.md'),
     ),
   ).toEqual([
-    'contents: .agents/skills/alpha/SKILL.md has no fresh contents list - run `vulcan x okf gen`',
-    'contents: .agents/skills/beta/SKILL.md has no fresh contents list - run `vulcan x okf gen`',
+    'contents: .agents/skills/alpha/SKILL.md has no fresh contents list - run `vulcan okf gen`',
+    'contents: .agents/skills/beta/SKILL.md has no fresh contents list - run `vulcan okf gen`',
   ]);
   expect(ContentsFiles.write({ skip: new Set() })).toContain('.agents/skills/beta/SKILL.md');
   expect(ContentsFiles.collectProblems({ skip: new Set() })).toEqual([]);
@@ -146,4 +146,16 @@ test('a file named by both a glob and a literal path is listed once', () => {
       problem.includes('AGENTS.md'),
     ),
   ).toHaveLength(1);
+});
+
+test('a generated page whose fence lines end in spaces is left alone', () => {
+  const root = project();
+  const spaced = GENERATED.replace(/^---$/gm, '--- ');
+
+  writeFileSync(join(root, '.agents/knowledge/reference/gen.md'), spaced);
+
+  expect(ContentsFiles.write({ skip: new Set() })).not.toContain(
+    '.agents/knowledge/reference/gen.md',
+  );
+  expect(readFileSync(join(root, '.agents/knowledge/reference/gen.md'), 'utf8')).toBe(spaced);
 });

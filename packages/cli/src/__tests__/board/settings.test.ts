@@ -2,22 +2,24 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoardSettings } from '../../board/settings.ts';
-import { VULCAN_CONFIG_SCHEMA } from '../../config/index.ts';
+import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProjectManifest } from '../../manifest/index.ts';
-import { git } from '../git-repo.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
-import { hermeticEnv } from '../hermetic.helper.ts';
+import { git } from '../helpers/git-repo.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 
 afterAll(removeProjects);
 
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
-const parse = (board: unknown) => VULCAN_CONFIG_SCHEMA.safeParse({ board });
+const parse = (board: unknown) => VulcanConfigSchema.safeParse({ board });
 
 describe('board in the config', () => {
   test('nothing is set by default', () => {
-    expect(VULCAN_CONFIG_SCHEMA.parse({}).board).toEqual({ agents: {} });
+    expect(VulcanConfigSchema.parse({}).board).toEqual({
+      agents: {},
+    });
   });
 
   test('an owner, a title, a logo path and agent faces are accepted', () => {
@@ -46,7 +48,7 @@ describe('board in the config', () => {
       JSON.parse(
         ProjectManifest.render({
           root: createProject({ files: {} }),
-          config: VULCAN_CONFIG_SCHEMA.parse({ board }),
+          config: VulcanConfigSchema.parse({ board }),
         }),
       );
 
@@ -145,14 +147,14 @@ describe('BoardSettings.resolve', () => {
     });
 
     expect(settings.logo).toBeUndefined();
-    expect(settings.notes[0]).toContain('board.logo x.svg');
+    expect(settings.notes[0]).toContain('board.page.logo x.svg');
   });
 });
 
 describe('BoardSettings.read', () => {
   const project = (opts: { manifest: object; files?: Record<string, string> }) =>
     createProject({
-      files: { '.agents/vulcan.manifest.json': JSON.stringify(opts.manifest), ...opts.files },
+      files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest), ...opts.files },
     });
 
   test('reads the manifest, and an svg of the project as a data URL', () => {
@@ -262,18 +264,18 @@ describe('BoardSettings.read', () => {
   });
 
   test('a manifest that is not JSON is no settings, not a crash', () => {
-    const root = createProject({ files: { '.agents/vulcan.manifest.json': '{ nope' } });
+    const root = createProject({ files: { '.agents/local/vulcan.manifest.json': '{ nope' } });
 
     expect(BoardSettings.read({ root })).toMatchObject({ title: 'Project Board' });
   });
 });
 
-describe('vulcan board uses the settings', () => {
+describe('vulcan board show uses the settings', () => {
   test('title, owner, key and faces reach the page data; the logo too', () => {
     const root = createProject({
       files: {
         '.git/HEAD': 'x',
-        '.agents/vulcan.manifest.json': JSON.stringify({
+        '.agents/local/vulcan.manifest.json': JSON.stringify({
           name: 'Acme',
           board: {
             owner: 'Ana',
@@ -285,7 +287,11 @@ describe('vulcan board uses the settings', () => {
         'logo.svg': SVG,
       },
     });
-    const result = runCli({ args: ['board', '--no-github'], cwd: root, env: hermeticEnv() });
+    const result = runCli({
+      args: ['board', 'show', '--no-github'],
+      cwd: root,
+      env: hermeticEnv(),
+    });
 
     expect(result.code, result.stderr).toBe(0);
 
@@ -323,7 +329,9 @@ describe('board.agents: a face, or { shape?, lane? }', () => {
     const result = agents({ alpha: 'ember', 'pnt-x-1': { lane: 'nobody' } });
 
     expect(result.success).toBe(false);
-    expect(messageOf(result)).toContain("lane 'nobody' of 'pnt-x-1' is not a key of board.agents");
+    expect(messageOf(result)).toContain(
+      "lane 'nobody' of 'pnt-x-1' is not a key of board.page.agents",
+    );
   });
 
   test('no chain: a lane cannot itself have a lane', () => {
@@ -353,7 +361,7 @@ describe('board.agents: a face, or { shape?, lane? }', () => {
     const manifest = JSON.parse(
       ProjectManifest.render({
         root: createProject({ files: {} }),
-        config: VULCAN_CONFIG_SCHEMA.parse({ board }),
+        config: VulcanConfigSchema.parse({ board }),
       }),
     );
 
@@ -395,7 +403,7 @@ describe('BoardSettings.resolve: the roster and the lanes', () => {
 
     expect(settings).toMatchObject({ roster: [], lanes: {}, shapes: {} });
     expect(settings.notes).toEqual([
-      "board.agents is not used: lane 'nobody' of 'a' is not a key of board.agents",
+      "board.page.agents is not used: lane 'nobody' of 'a' is not a key of board.page.agents",
     ]);
   });
 
@@ -410,7 +418,7 @@ describe('BoardSettings.resolve: the roster and the lanes', () => {
 
 describe('BoardSettings.read: the git user', () => {
   test('is the one readGitUser gives, asked once per read, and git is not asked', () => {
-    const root = createProject({ files: { '.agents/vulcan.manifest.json': '{}' } });
+    const root = createProject({ files: { '.agents/local/vulcan.manifest.json': '{}' } });
     let asked = 0;
     const settings = BoardSettings.read({
       root,
@@ -427,7 +435,7 @@ describe('BoardSettings.read: the git user', () => {
 });
 
 describe('board.hostname: the name of the address of board serve', () => {
-  const hostnameOf = (hostname: unknown) => VULCAN_CONFIG_SCHEMA.safeParse({ board: { hostname } });
+  const hostnameOf = (hostname: unknown) => VulcanConfigSchema.safeParse({ board: { hostname } });
 
   test.each(['my-board.localhost', 'board.acme.localhost', 'a.localhost', 'a1-b2.c3.localhost'])(
     '%s is accepted',
@@ -461,7 +469,7 @@ describe('board.hostname: the name of the address of board serve', () => {
       JSON.parse(
         ProjectManifest.render({
           root: createProject({ files: {} }),
-          config: VULCAN_CONFIG_SCHEMA.parse({ board }),
+          config: VulcanConfigSchema.parse({ board }),
         }),
       );
 

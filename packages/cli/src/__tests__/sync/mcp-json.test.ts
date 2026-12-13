@@ -1,23 +1,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 const CANONICAL = {
   command: 'bun',
-  args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', '.'],
+  args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', '.'],
 };
-/** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. */
+/** What an earlier sync wrote: it runs a copy bunx cached when the bin is not linked where the editor starts it. Sync no longer recognises it. */
 const LEGACY = {
   command: 'bun',
-  args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'],
+  args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry an earlier release wrote, which a sync still recognises
 };
 
 const git = (opts: { root: string; args: string[] }) =>
@@ -32,10 +32,10 @@ const repo = (opts: { files?: Record<string, string> } = {}): string => {
 };
 
 const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['sync', '--agents', opts.agents], cwd: opts.root });
+  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
 
 const agents = (opts: { root: string; args: string[] }) =>
-  runCli({ args: ['agents', ...opts.args], cwd: opts.root });
+  runCli({ args: ['agent', ...opts.args], cwd: opts.root });
 
 const mcp = (opts: { root: string }) =>
   JSON.parse(readFileSync(join(opts.root, '.mcp.json'), 'utf8'));
@@ -44,7 +44,7 @@ const exclude = (opts: { root: string }): string =>
   readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
 
 describe('an .mcp.json an earlier sync wrote', () => {
-  test('the old line (bun x --no-install vulcan) is rewritten to the linked bin, and the user keys stay', () => {
+  test("the old line (bun x --no-install vulcan) is no longer sync's own: it stays as it is, and the user keys stay", () => {
     const root = repo({
       files: {
         '.mcp.json': JSON.stringify({
@@ -56,9 +56,8 @@ describe('an .mcp.json an earlier sync wrote', () => {
     const result = sync({ root, agents: 'claude' });
 
     expect(result.code).toBe(0);
-    expect(result.stderr).toContain('replaced  .mcp.json');
     expect(mcp({ root })).toEqual({
-      mcpServers: { atlas: CANONICAL, mine: { command: 'x' } },
+      mcpServers: { atlas: LEGACY, mine: { command: 'x' } },
       other: 1,
     });
   });
@@ -66,7 +65,7 @@ describe('an .mcp.json an earlier sync wrote', () => {
   test('an atlas entry the user wrote is still left alone', () => {
     const own = {
       command: 'bun',
-      args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '../ignis'],
+      args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '../ignis'], // retired-form: the entry an earlier release wrote, which a sync still recognises
     };
     const root = repo({ files: { '.mcp.json': JSON.stringify({ mcpServers: { atlas: own } }) } });
 
@@ -155,7 +154,7 @@ describe('sync writes the root .mcp.json for the agents that read it', () => {
 
   test('--dry-run says what it would write and writes nothing', () => {
     const root = repo();
-    const result = runCli({ args: ['sync', '--agents', 'omp', '--dry-run'], cwd: root });
+    const result = runCli({ args: ['project', 'sync', '--agents', 'omp', '--dry-run'], cwd: root });
 
     expect(result.stderr).toContain('would create  .mcp.json');
     expect(existsSync(join(root, '.mcp.json'))).toBe(false);
@@ -194,7 +193,7 @@ describe('a project that tracks .mcp.json today (the migration)', () => {
 
     sync({ root, agents: 'omp' });
 
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.stderr).not.toContain('[mcp]');
   });
@@ -223,7 +222,7 @@ describe('a project that tracks .mcp.json today (the migration)', () => {
 
     sync({ root, agents: 'cursor' });
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).not.toContain('is tracked');
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain('is tracked');
   });
 });
 
@@ -301,7 +300,7 @@ describe('doctor on an untracked .mcp.json', () => {
 
     sync({ root, agents: 'omp' });
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).not.toContain(WARNING);
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain(WARNING);
   });
 
   test('warns when nothing ignores it, and stops once .gitignore lists it', () => {
@@ -310,16 +309,16 @@ describe('doctor on an untracked .mcp.json', () => {
     sync({ root, agents: 'omp' });
     writeFileSync(join(root, '.git/info/exclude'), '');
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).toContain(WARNING);
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).toContain(WARNING);
 
     writeFileSync(join(root, '.gitignore'), '/.mcp.json\n');
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).not.toContain(WARNING);
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain(WARNING);
   });
 
   test('a project that is not a git repository gets no warning', () => {
     const root = createProject({ files: { ...PROJECT, '.mcp.json': '{}\n' } });
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).not.toContain(WARNING);
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain(WARNING);
   });
 });

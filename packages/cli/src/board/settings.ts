@@ -1,14 +1,19 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AgentConstants } from '../agents/common/constants.ts';
+import { LocalSettings } from '../common/local-settings.ts';
 import { RecordValue } from '../common/record.ts';
 import { BoardConstants, BoardServe, ProviderTypes } from './common/index.ts';
 import type { IBoardProvider } from './common/index.ts';
 import { BoardAgentSetting } from './agent-setting.ts';
 import { BoardLogo } from './logo.ts';
-import { BOARD_AGENT, BOARD_AGENTS } from './schema.ts';
+import { BoardAgentSettingSchema, BoardAgentsSchema } from './schema.ts';
 import type { TBoardAgentSetting } from './schema.ts';
+import { Fallback } from '../common/fallback.ts';
+import { ProjectTmp } from '../hooks/project-tmp.ts';
 
+/** The board settings of a project, resolved from its config, manifest and profile. */
 export interface IBoardSettings {
   title: string;
   owner: string;
@@ -56,12 +61,12 @@ export class BoardSettings {
     const logo = logoPath === undefined ? undefined : opts.readLogo(logoPath);
 
     if (problem !== undefined) {
-      notes.push(`board.agents is not used: ${problem}`);
+      notes.push(`board.page.agents is not used: ${problem}`);
     }
 
     if (logoPath !== undefined && logo === undefined) {
       notes.push(
-        `board.logo ${logoPath} is missing, outside the project, over 100 KB or not an SVG: no logo`,
+        `board.page.logo ${logoPath} is missing, outside the project, over 100 KB or not an SVG: no logo`,
       );
     }
 
@@ -108,14 +113,14 @@ export class BoardSettings {
     for (const [name, value] of Object.entries(
       RecordValue.isRecord(opts.value) ? opts.value : {},
     )) {
-      const entry = BOARD_AGENT.safeParse(value);
+      const entry = BoardAgentSettingSchema.safeParse(value);
 
       if (entry.success) {
         listed[name] = entry.data;
       }
     }
 
-    const parsed = BOARD_AGENTS.safeParse(listed);
+    const parsed = BoardAgentsSchema.safeParse(listed);
 
     if (!parsed.success) {
       return {
@@ -155,6 +160,11 @@ export class BoardSettings {
     return { shapes, roster, lanes, roles };
   }
 
+  /** The project's folder for temporary files (`ProjectTmp.projectOf`): where `--open` writes its page. */
+  static tmpOf(opts: { root: string }): string {
+    return ProjectTmp.projectOf(opts);
+  }
+
   /** `git config user.name` of the project, or `undefined`. */
   static gitUserOf(opts: { root: string }): string | undefined {
     const git = spawnSync('git', ['config', 'user.name'], {
@@ -168,18 +178,37 @@ export class BoardSettings {
 
   /** `resolve` for the project at `root`: its manifest, the git user (read by `readGitUser`, by default from git), and the logo file. */
   static read(opts: { root: string; readGitUser?: () => string | undefined }): IBoardSettings {
-    let manifest: unknown;
+    const manifest = Fallback.of({
+      read: (): unknown =>
+        JSON.parse(readFileSync(join(opts.root, BoardConstants.MANIFEST_FILE), 'utf8')),
+      orElse: {},
+    });
 
-    try {
-      manifest = JSON.parse(readFileSync(join(opts.root, BoardConstants.MANIFEST_FILE), 'utf8'));
-    } catch {
-      manifest = {};
-    }
-
-    return BoardSettings.resolve({
-      manifest,
+    const own = LocalSettings.read({ root: opts.root }).boardAgents;
+    const checked = own === undefined ? undefined : BoardAgentsSchema.safeParse(own);
+    const block =
+      RecordValue.isRecord(manifest) && RecordValue.isRecord(manifest.board) ? manifest.board : {};
+    const settings = BoardSettings.resolve({
+      // This checkout's roster replaces the committed one only when it is valid; the manifest is never written with it.
+      manifest: checked?.success
+        ? {
+            ...(RecordValue.isRecord(manifest) ? manifest : {}),
+            board: { ...block, agents: checked.data },
+          }
+        : manifest,
       gitUser: (opts.readGitUser ?? (() => BoardSettings.gitUserOf({ root: opts.root })))(),
       readLogo: (path) => BoardLogo.read({ root: opts.root, path }),
     });
+    const issue = checked === undefined || checked.success ? undefined : checked.error.issues[0];
+
+    return issue === undefined
+      ? settings
+      : {
+          ...settings,
+          notes: [
+            ...settings.notes,
+            `board.page.agents in ${AgentConstants.LOCAL_FILE} is not used: ${[issue.path.join('.'), issue.message].filter(Boolean).join(': ')}`,
+          ],
+        };
   }
 }

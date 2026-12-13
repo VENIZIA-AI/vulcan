@@ -5,7 +5,7 @@ import { GitFiles } from '../common/git-files.ts';
 import { EventSecrets } from '../events/common/constants.ts';
 import { PrivateValueKinds, PrivateValueScan } from './common/constants.ts';
 import type { TPrivateValueKind } from './common/types.ts';
-import type { TPrivateValueAcknowledgement } from './schema.ts';
+import type { TPrivateValueAcknowledgement } from '../config/sections/doctor/index.ts';
 
 type TCounts = Partial<Record<TPrivateValueKind, number>>;
 
@@ -42,7 +42,7 @@ export class PrivateValues {
         const covering = opts.acknowledged.filter(
           (entry) =>
             new Glob(entry.path).match(file) &&
-            (entry.kinds?.some((allowed) => allowed === kind) ?? true),
+            (entry.types?.some((allowed) => allowed === kind) ?? true),
         );
 
         covering.forEach((entry) => used.add(entry));

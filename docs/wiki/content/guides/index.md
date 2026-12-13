@@ -5,12 +5,27 @@ description: Learn how to adopt VULCAN, set the rules and guards your coding age
 
 # Guides
 
-VULCAN is the rules and workflow centre for the coding agents in your repository. These guides walk you through adopting it and show what each part does today. Follow the setup path to install it, then read the core concepts you need.
+VULCAN is the rules and workflow centre for the coding agents in your repository. These guides show you how to adopt it and explain what each part does. Start with the setup path to install it, then read the core concepts you need.
 
 <WhereToStart :items="[
   { title: 'What is VULCAN', text: 'See what VULCAN offers today, how mature each part is, and what it does not do.', href: '/guides/get-started/what-is-vulcan' },
   { title: 'Adopt VULCAN', text: 'Add VULCAN to an existing repository and verify the setup.', href: '/guides/get-started/adopt-vulcan' },
   { title: 'Your first day', text: 'Practice starting agent sessions, testing guards, and querying atlas.', href: '/guides/get-started/first-day' },
+]" />
+
+## Scenarios
+
+One page per task: the commands in order, what you should see, and how to fix common errors.
+
+<WhereToStart :items="[
+  { title: 'Start a new project', text: 'Create a monorepo with an IGNIS backend and an ARDOR frontend.', href: '/guides/scenarios/new-project' },
+  { title: 'Add an app or a package', text: 'Add a backend, a frontend, a library or a shared package.', href: '/guides/scenarios/add-to-project' },
+  { title: 'Adopt an existing repository', text: 'Add VULCAN to a repository you already have.', href: '/guides/scenarios/adopt-repository' },
+  { title: 'Upgrade and migrate', text: 'Move VULCAN, IGNIS and ARDOR to newer releases.', href: '/guides/scenarios/upgrade' },
+  { title: 'Use several agents', text: 'Run Claude Code, Antigravity and omp on the same rules.', href: '/guides/scenarios/several-agents' },
+  { title: 'Track work with flows', text: 'Use flows and the board to see what runs and what waits for you.', href: '/guides/scenarios/board-and-flows' },
+  { title: 'Atlas for a private project', text: 'Search your private repositories with atlas.', href: '/guides/scenarios/private-atlas' },
+  { title: 'A guard blocked a command', text: 'See why it stopped and what to do next.', href: '/guides/scenarios/guard-blocked' },
 ]" />
 
 ## Core concepts
@@ -19,22 +34,22 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
 
 <a href="/guides/core-concepts/the-project-layer" class="guide-card">
 <h3>The project layer</h3>
-<p>Distinguish authored project files from generated agent adapters.</p>
+<p>Tell the difference between files you write yourself and adapters generated for your agents.</p>
 </a>
 
 <a href="/guides/core-concepts/rules-and-slots" class="guide-card">
 <h3>Rules and slots</h3>
-<p>Choose a slot, add your own rules.</p>
+<p>Choose an option where a base rule leaves the choice to your project, and add your own rules.</p>
 </a>
 
 <a href="/guides/core-concepts/hooks-and-guards" class="guide-card">
 <h3>Hooks and guards</h3>
-<p>Make the agent ask before it writes to a database, deploys, force-pushes or reaches unlisted hosts, and see which agents run the guards.</p>
+<p>Make the agent ask before a database write or deploy command that VULCAN lists, and see which commands the guards ask about, how they handle force-pushes, and which agents run them.</p>
 </a>
 
 <a href="/guides/core-concepts/owner-and-replies" class="guide-card">
 <h3>The owner and the reply shape</h3>
-<p>Get answers in a fixed shape and your language, and let another agent get the plain format.</p>
+<p>Tell the agent to answer in a fixed shape and your language, and let another agent get the plain format.</p>
 </a>
 
 <a href="/guides/core-concepts/work-items" class="guide-card">
@@ -95,11 +110,11 @@ VULCAN is the rules and workflow centre for the coding agents in your repository
 <span class="stage-num">4</span>
 <h4>Look things up</h4>
 </div>
-<p><a href="/references/">References</a> then <a href="/references/commands/doctor">vulcan doctor</a></p>
+<p><a href="/references/">References</a> then <a href="/references/commands/doctor">vulcan project doctor</a></p>
 <span class="stage-desc">Look up configuration keys, command options, and contract verification checks.</span>
 </div>
 
 </div>
 
 > [!TIP]
-> Looking for an exact option or message? Check [References](/references/) for complete configuration schemas, command flags, and error messages.
+> Looking for an exact option or message? Check [References](/references/) for configuration schemas, command flags, and messages.

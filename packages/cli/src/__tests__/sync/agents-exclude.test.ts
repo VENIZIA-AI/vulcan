@@ -1,13 +1,21 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 
@@ -23,7 +31,7 @@ const repo = (opts: { files?: Record<string, string> } = {}): string => {
 };
 
 const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['sync', '--agents', opts.agents], cwd: opts.root });
+  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
 
 const exclude = (opts: { root: string }): string =>
   readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
@@ -43,8 +51,8 @@ describe('the chosen agents go to .git/info/exclude', () => {
     expect(result.stderr).toMatch(/(created|replaced)\s+\.git\/info\/exclude/);
     expect(block).toContain('# vulcan:start');
     expect(block).toContain('/.cursor/mcp.json');
-    expect(block).toContain('/.agents/skills/docs-update');
-    expect(block).toContain('/.agents/vulcan.local.json');
+    expect(block).toContain('/.agents/skills/vulz-docs');
+    expect(block).toContain('/.agents/local/profile.json');
     expect(block).not.toContain('CLAUDE.md');
     expect(existsSync(join(root, '.gitignore'))).toBe(false);
     expect(status({ root })).not.toContain('.cursor');
@@ -111,7 +119,10 @@ describe('the chosen agents go to .git/info/exclude', () => {
 
   test('--dry-run writes nothing', () => {
     const root = repo();
-    const result = runCli({ args: ['sync', '--dry-run', '--agents', 'cursor'], cwd: root });
+    const result = runCli({
+      args: ['project', 'sync', '--dry-run', '--agents', 'cursor'],
+      cwd: root,
+    });
 
     expect(result.stderr).toMatch(/would (create|replace)\s+\.git\/info\/exclude/);
     expect(exclude({ root })).not.toContain('vulcan:start');
@@ -197,10 +208,43 @@ describe('a project inside another git repository', () => {
     sync({ root, agents: 'claude' });
 
     const before = exclude({ root });
-    const scratch = nestedApp({ root, path: '.agents/local/tmp/smoke/demo' });
+    const scratch = nestedApp({ root, path: '.agents/tmp/smoke/demo' });
 
     sync({ root: scratch, agents: 'claude' });
 
     expect(exclude({ root })).toBe(before);
+  });
+});
+
+describe('an upgrade from the skill names before vulz-', () => {
+  test('sync takes back the old links of both skill folders and drops the old names from the exclude block', () => {
+    const root = repo();
+
+    sync({ root, agents: 'claude,omp' });
+
+    const stable = readlinkSync(join(root, '.claude/skills/vulz-docs')).replace(/vulz-docs$/, '');
+
+    for (const folder of ['.claude/skills', '.agents/skills']) {
+      for (const old of ['docs-update', 'build-a-feature']) {
+        symlinkSync(join(stable, old), join(root, folder, old));
+      }
+    }
+
+    writeFileSync(
+      join(root, '.git/info/exclude'),
+      exclude({ root }).replace('/.agents/skills/vulz-docs', '/.agents/skills/docs-update'),
+    );
+
+    const result = sync({ root, agents: 'claude,omp' });
+
+    for (const folder of ['.claude/skills', '.agents/skills']) {
+      expect(readdirSync(join(root, folder)).every((name) => name.startsWith('vulz-'))).toBe(true);
+      expect(result.stderr).toContain(
+        `removed   ${folder}/docs-update (a shipped skill this version no longer has)`,
+      );
+    }
+
+    expect(exclude({ root })).not.toContain('docs-update');
+    expect(exclude({ root })).toContain('/.agents/skills/vulz-docs');
   });
 });

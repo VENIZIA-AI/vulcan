@@ -56,7 +56,7 @@ export class ReleaseConstants {
 export interface IReleaseArgs {
   bump: string;
   issue: string | undefined;
-  /** The branch the run is dispatched on and the checkout is compared with. */
+  /** The branch the run is dispatched on, and whose versions are read. */
   branch: string;
   isDryRun: boolean;
   isConfirmed: boolean;
@@ -139,49 +139,6 @@ export class ReleaseRequest {
       ...(opts.args.issue === undefined ? [] : ['-f', `issue=${opts.args.issue}`]),
       ...(opts.label === undefined || opts.label === '' ? [] : ['-f', `label=${opts.label}`]),
     ];
-  }
-
-  /**
-   * Why the release would publish something other than the tree the operator is looking at: the
-   * workflow builds origin/<target> (develop, or main for a stable), so a dirty, unpushed or stale checkout is
-   * not what ships.
-   */
-  static findBlockers(opts: {
-    branch: string;
-    dirtyPaths: number;
-    ahead: number;
-    behind: number;
-    /** The branch the run is dispatched on; develop when absent. */
-    target?: string;
-  }): string[] {
-    const branch = opts.target ?? ReleaseConstants.BRANCH;
-    const blockers: string[] = [];
-
-    if (opts.branch !== branch) {
-      blockers.push(
-        `On '${opts.branch}', not '${branch}'. The workflow releases from '${branch}'.`,
-      );
-    }
-
-    if (opts.dirtyPaths > 0) {
-      blockers.push(
-        `Working tree is not clean - ${opts.dirtyPaths} path(s). The workflow builds from the remote, so uncommitted work would NOT be released.`,
-      );
-    }
-
-    if (opts.ahead > 0) {
-      blockers.push(
-        `${opts.ahead} commit(s) not pushed. The workflow builds origin/${branch}; push first.`,
-      );
-    }
-
-    if (opts.behind > 0) {
-      blockers.push(
-        `${opts.behind} commit(s) behind origin/${branch}. Pull first, or you will read stale versions.`,
-      );
-    }
-
-    return blockers;
   }
 
   /**

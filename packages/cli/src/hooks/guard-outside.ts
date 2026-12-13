@@ -1,81 +1,32 @@
-import { lstatSync, readdirSync, readlinkSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { ShellParser, ShellUnread } from './shell.ts';
 import { ShellFolders, loopCombinations } from './shell-folders.ts';
-import type { TEnvironment } from './shell-folders.ts';
+import { ShellNames } from './shell-names.ts';
+import { ShellPaths } from './shell-paths.ts';
 import { ShellWrites } from './shell-writes.ts';
-import type { IWriteTarget } from './shell-writes.ts';
 import { HookConstants } from './common/index.ts';
+import { OutsidePaths } from './outside-paths.ts';
 import { ProjectTmp } from './project-tmp.ts';
-import type { IManifestHookInput, IOutsideHit } from './common/index.ts';
+import type {
+  IManifestHookInput,
+  IOutsideHit,
+  IWriteTarget,
+  TEnvironment,
+  TProtectedMode,
+} from './common/index.ts';
+import { Fallback } from '../common/fallback.ts';
 
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
-/** The links one path may pass through before it is taken for a loop, as the OS counts them. */
-const MAX_LINKS = 40;
-
-/** The components of a path, without the empty and `.` ones, last first, so `pop` takes the next. */
-const partsOf = (opts: { path: string }): string[] =>
-  opts.path
-    .split('/')
-    .filter((part) => part !== '' && part !== '.')
-    .reverse();
-
-/**
- * The file the OS opens for an absolute path that has not been folded: each component in turn, a symlink
- * followed where it stands, so a `..` after a link goes to the parent of the link's target and not to the
- * parent of the link. What does not exist is kept as text, a dangling link followed to where it points. A path
- * that goes through more links than the OS follows has no file: `undefined`.
- */
-const realOf = (opts: { path: string }): string | undefined => {
-  const pending = partsOf({ path: opts.path });
-  let current = '/';
-  let links = 0;
-
-  while (pending.length > 0) {
-    const part = pending.pop() ?? '';
-
-    if (part === '..') {
-      current = dirname(current);
-      continue;
-    }
-
-    const next = join(current, part);
-    let target: string | undefined;
-
-    try {
-      target = lstatSync(next).isSymbolicLink() ? readlinkSync(next) : undefined;
-    } catch {
-      target = undefined;
-    }
-
-    if (target === undefined) {
-      current = next;
-      continue;
-    }
-
-    links += 1;
-
-    if (links > MAX_LINKS) {
-      return undefined;
-    }
-
-    if (isAbsolute(target)) {
-      current = '/';
-    }
-
-    pending.push(...partsOf({ path: target }));
-  }
-
-  return current;
-};
 /**
  * A path of plain folders (no `..`) whose last name holds one `[...]` of plain characters: a VitePress route file such as
  * `content/[version].md`. Nothing else in it is a pattern, an expansion or a shell metacharacter (a zsh glob qualifier
  * needs one), and the only glob is in the last name.
  */
 const BRACKET_NAME = /^\/?(?:(?!\.\.\/)[\w.-]+\/)*[\w.-]*\[[\w.-]+\][\w.-]*$/;
+
 /** The files that name a process by number or as `self`: their target depends on who opens them. */
 const PROCESS_FILES = /^\/(?:proc(?:\/|$)|dev\/fd(?:\/|$))/;
 
@@ -89,43 +40,19 @@ const matchesNothing = (opts: { word: string; base: string }): boolean => {
     ? opts.word.slice(0, at + 1)
     : join(opts.base, opts.word.slice(0, at + 1));
 
-  try {
-    // both sides in lower case: bash `nocaseglob` matches without regard to case, so this can only ask more often
-    const glob = new Bun.Glob(opts.word.slice(at + 1).toLowerCase());
+  return Fallback.of({
+    read: () => {
+      // both sides in lower case: bash `nocaseglob` matches without regard to case, so this can only ask more often
+      const glob = new Bun.Glob(opts.word.slice(at + 1).toLowerCase());
 
-    return !readdirSync(folder).some((entry) => glob.match(entry.toLowerCase()));
-  } catch {
-    return false;
-  }
+      return !readdirSync(folder).some((entry) => glob.match(entry.toLowerCase()));
+    },
+    orElse: false,
+  });
 };
 
-const isInside = (opts: { path: string; root: string }): boolean =>
-  opts.path === opts.root || opts.path.startsWith(`${opts.root}${sep}`);
-
-/**
- * Whether `path` is one of the files the guards read their policy from (`HookConstants.PROTECTED_FILES`), relative to the project
- * root. A removal or a move also takes a folder that holds one of them (`rm -rf .claude`), bar `node_modules`, whose removal leaves
- * the guards missing and the call blocked until `bun install`.
- */
-const isProtectedFile = (opts: { path: string; root: string; isRemoval: boolean }): boolean => {
-  if (!isInside({ path: opts.path, root: opts.root }) || opts.path === opts.root) {
-    return false;
-  }
-
-  // Without regard to case: on a case-insensitive file system `.claude/Settings.local.json` is the real file.
-  const relative = opts.path.slice(opts.root.length + 1).toLowerCase();
-  const globs = HookConstants.PROTECTED_FILES.map((pattern) => pattern.toLowerCase());
-
-  if (globs.some((pattern) => new Bun.Glob(pattern).match(relative))) {
-    return true;
-  }
-
-  return (
-    opts.isRemoval &&
-    !relative.startsWith('node_modules') &&
-    globs.some((pattern) => pattern.startsWith(`${relative}/`))
-  );
-};
+/** A word with a pattern in it: the shell expands `*`, `?` and `[...]` into the names that match. */
+const GLOB_CHARACTER = /[*?[]/;
 
 /**
  * A tool-owned pattern as an absolute glob: `~` and variables expanded, a bare directory taking everything
@@ -162,7 +89,7 @@ const matchesAny = (opts: { path: string; patterns: string[] }): boolean =>
 
 /**
  * The folder a bare `mktemp` uses in the command: the `TMPDIR` this hook runs with (Claude Code started
- * with the launch file or the variables), else the project's own folder when Claude Code's session-start
+ * with the variable in its environment), else the project's own folder when Claude Code's session-start
  * hook exports it (`CLAUDE_PROJECT_DIR` is set only by Claude Code), else the system temp directory.
  */
 const commandTmpdirOf = (opts: { env: TEnvironment; projectRoot: string }): string => {
@@ -187,12 +114,21 @@ export class OutsideGuard {
     input: IManifestHookInput;
     projectRoot: string;
     toolOwnedPaths?: string[];
+    /** The local modules the config imports, relative to the root (`guard.configModules` of the manifest): protected like the config. */
+    configModules?: string[];
     home?: string;
     env?: TEnvironment;
   }): IOutsideHit[] {
     const env = opts.env ?? process.env;
     const home = opts.home ?? env.HOME ?? '';
-    const root = realOf({ path: resolve(opts.projectRoot) }) ?? resolve(opts.projectRoot);
+    const root =
+      OutsidePaths.realOf({ path: resolve(opts.projectRoot) }) ?? resolve(opts.projectRoot);
+    const store = OutsidePaths.packageStoreOf({ root });
+    // A name is matched as a glob: a bracket or a star in a module's name stands for itself.
+    const modules = opts.configModules ?? [];
+    const extra = modules.map((file) =>
+      file.replace(/[*?[\]{}]/g, (character) => `\\${character}`),
+    );
     const patterns = allowPatterns({
       patterns: [...HookConstants.TOOL_OWNED_PATHS, ...(opts.toolOwnedPaths ?? [])],
       home,
@@ -237,13 +173,25 @@ export class OutsideGuard {
           continue;
         }
 
-        for (const target of ShellWrites.targetsOf({ command, base: folder.base, tmp })) {
+        for (const target of ShellWrites.targetsOf({
+          command,
+          base: folder.base,
+          tmp,
+          configModules: modules,
+        })) {
           // A word that names a `for` variable stands for each of its values in turn.
           for (const vars of loopCombinations({ word: target.word, loops: folder.loops })) {
+            const held = { ...folder.vars, ...vars };
+
             targets.push({
               ...target,
               pwd: folder.pwd,
-              vars: { ...folder.vars, ...vars },
+              vars: held,
+              isUnfollowed: ShellNames.isUnfollowed({
+                word: target.word,
+                setNames: folder.setNames,
+                held,
+              }),
               isKnown: folder.isKnown,
               links: folder.links,
               hasUnknownLink: folder.hasUnknownLink,
@@ -273,6 +221,18 @@ export class OutsideGuard {
           ];
 
     for (const target of targets) {
+      if (target.isOwnerOnly === true) {
+        hits.push({
+          path: target.word,
+          message: `${target.message}: it is one of the files the guards read their policy from`,
+          isAgentToolScratchpad: false,
+          isUnread: false,
+          isProtected: true,
+        });
+
+        continue;
+      }
+
       if (target.hasUnreadBrace === true && target.isProtectedOnly !== true) {
         hits.push({
           path: target.word,
@@ -283,7 +243,12 @@ export class OutsideGuard {
       }
 
       // A link the line made under a name this check could not work out may be on any path that follows.
-      if (target.hasUnknownLink === true && target.isLinkRead !== true) {
+      if (
+        target.hasUnknownLink === true &&
+        target.isLinkRead !== true &&
+        target.isNameInFolder !== true &&
+        target.isIntoFolder !== true
+      ) {
         hits.push({
           path: target.word,
           message: `${target.message}: the line made a symbolic link under a name this check cannot work out, so the path may go through it`,
@@ -291,6 +256,23 @@ export class OutsideGuard {
           isUnread: true,
         });
         continue;
+      }
+
+      // Judged on, too: the value of the environment may still be what the shell reads. A source and a name inside a folder
+      // are not the destination itself.
+      if (
+        target.isUnfollowed === true &&
+        target.isLinkRead !== true &&
+        target.isNameInFolder !== true &&
+        target.isIntoFolder !== true &&
+        target.hasLiteralDollar !== true
+      ) {
+        hits.push({
+          path: target.word,
+          message: `${target.message}: the target reads a variable the line sets, whose value this check cannot follow`,
+          isAgentToolScratchpad: false,
+          isUnread: true,
+        });
       }
 
       if (target.hasLiteralDollar === true) {
@@ -312,12 +294,49 @@ export class OutsideGuard {
         matchesNothing({ word: target.word, base: target.base });
       const expanded = isLiteralBracket
         ? target.word
-        : ShellFolders.expandPath({
+        : ShellPaths.expandPath({
             word: target.word,
             home,
             env: { ...env, ...target.vars },
             cwd: target.pwd,
           });
+
+      // A pattern in a removal or an edit: the names it matches are not known, so it is judged by what it can reach.
+      if (
+        (target.isProtectedOnly === true || target.isEdit === true) &&
+        target.isKnown !== false &&
+        GLOB_CHARACTER.test(target.word) &&
+        !/[$`~]/.test(target.word)
+      ) {
+        const pattern = isAbsolute(target.word) ? target.word : `${target.base}/${target.word}`;
+        const cut = pattern.search(GLOB_CHARACTER);
+        const folder = pattern.slice(0, pattern.lastIndexOf('/', cut) + 1) || '/';
+        const real = OutsidePaths.realOf({ path: folder });
+        const reaches =
+          real !== undefined &&
+          OutsidePaths.globReachesProtected({
+            glob: `${real === '/' ? '' : real}/${pattern.slice(folder.length)}`,
+            root,
+            modules,
+          });
+
+        if (reaches) {
+          hits.push({
+            path: pattern,
+            message: `${target.message}: the pattern can match one of the files the guards read their policy from`,
+            isAgentToolScratchpad: false,
+            isUnread: false,
+            isProtected: true,
+          });
+
+          continue;
+        }
+
+        // A removal of names this check cannot work out is left to the owner; an edit is judged like any write.
+        if (target.isProtectedOnly === true) {
+          continue;
+        }
+      }
 
       if (expanded === undefined && target.isProtectedOnly === true) {
         // A removal or an edit in place of a word this check cannot work out: nothing says it is a guard file.
@@ -326,7 +345,7 @@ export class OutsideGuard {
 
       if (expanded === undefined) {
         // Part of the word is unknown, but the folder in front of it may not be: that folder decides.
-        const lands = ShellFolders.folderOfUnknown({
+        const lands = ShellPaths.folderOfUnknown({
           word: target.word,
           home,
           env: { ...env, ...target.vars },
@@ -335,11 +354,11 @@ export class OutsideGuard {
           isKnown: target.isKnown ?? true,
           assigned,
         });
-        const folder = lands === undefined ? undefined : realOf({ path: lands });
+        const folder = lands === undefined ? undefined : OutsidePaths.realOf({ path: lands });
 
         if (
           folder !== undefined &&
-          !isInside({ path: folder, root }) &&
+          !OutsidePaths.isInside({ path: folder, root }) &&
           !matchesAny({ path: `${folder}/x`, patterns })
         ) {
           hits.push({
@@ -371,12 +390,16 @@ export class OutsideGuard {
 
       // A path at or through a link the line made is where the link points, which is not on disk yet to be followed. The name a
       // link command makes is its own, so it is the command's destination and not a path through an earlier link.
-      const through = ShellFolders.passesThrough({
-        path: expanded,
-        base: target.base,
-        links: target.links ?? [],
-        isLastCounted: target.isLinkName !== true,
-      });
+      // A name this check adds for a protected folder (`cp f dir` writes `dir/f`) is judged by what it is: the destination itself has said the rest.
+      const through =
+        target.isNameInFolder === true || target.isIntoFolder === true
+          ? undefined
+          : ShellPaths.passesThrough({
+              path: expanded,
+              base: target.base,
+              links: target.links ?? [],
+              isLastCounted: target.isLinkName !== true,
+            });
 
       if (through !== undefined) {
         hits.push({
@@ -424,7 +447,7 @@ export class OutsideGuard {
       }
 
       // Not folded here: a `..` after a symlink goes where the link points, which `realOf` follows.
-      const path = realOf({ path: written });
+      const path = OutsidePaths.realOf({ path: written });
 
       if (path === undefined) {
         hits.push({
@@ -438,11 +461,18 @@ export class OutsideGuard {
       }
 
       // A write to a file the guards read their policy from switches a guard off: denied whatever the project sets.
-      const isRemoval = target.isProtectedOnly === true;
+      const mode: TProtectedMode =
+        target.isIntoFolder === true
+          ? 'folder'
+          : target.isPut === true || target.isNameInFolder === true
+            ? 'put'
+            : target.isProtectedOnly === true
+              ? 'removal'
+              : 'file';
 
       if (
-        isProtectedFile({ path, root, isRemoval }) ||
-        isProtectedFile({ path: resolve(written), root, isRemoval })
+        OutsidePaths.isProtectedFile({ path, root, mode, store, extra }) ||
+        OutsidePaths.isProtectedFile({ path: resolve(written), root, mode, store, extra })
       ) {
         hits.push({
           path,
@@ -455,11 +485,11 @@ export class OutsideGuard {
         continue;
       }
 
-      if (isRemoval) {
+      if (target.isProtectedOnly === true || target.isIntoFolder === true) {
         continue;
       }
 
-      if (!isInside({ path, root }) && !matchesAny({ path, patterns })) {
+      if (!OutsidePaths.isInside({ path, root }) && !matchesAny({ path, patterns })) {
         hits.push({
           path,
           message: target.message,

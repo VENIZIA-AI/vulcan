@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { SourceArguments } from '@/cli/sources';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 import {
   git,
   makeSourceRepository,
@@ -50,10 +50,10 @@ describe('--source', () => {
 
 describe('vulcan-atlas over git sources', () => {
   const run = (opts: { args: string[]; cwd: string; cache: string; input?: string }) => {
-    const result = spawnSyncBounded({
+    const result = SpawnUtility.spawnSyncBounded({
       cmd: [
         process.execPath,
-        join(PACKAGE_ROOT, 'src/cli.ts'),
+        join(PACKAGE_ROOT, 'src/cli/main.ts'),
         ...opts.args,
         '--cache-dir',
         opts.cache,
@@ -73,8 +73,8 @@ describe('vulcan-atlas over git sources', () => {
   };
 
   test('--cache-dir with no value is a usage error: exit 2, nothing on stdout', () => {
-    const result = spawnSyncBounded({
-      cmd: [process.execPath, join(PACKAGE_ROOT, 'src/cli.ts'), 'mcp', '--cache-dir'],
+    const result = SpawnUtility.spawnSyncBounded({
+      cmd: [process.execPath, join(PACKAGE_ROOT, 'src/cli/main.ts'), 'mcp', '--cache-dir'],
       cwd: makeTempDirectory({ prefix: 'atlas-nocache-' }),
       env: { ...process.env, VULCAN_NPM_REGISTRY: NO_REGISTRY },
       stdin: 'ignore',
@@ -113,7 +113,7 @@ describe('vulcan-atlas over git sources', () => {
 
     expect(result.stderr).not.toContain('Error');
     // The first answer comes before the source is indexed; a call waits for it (the status lines after it are covered in boot.test.ts).
-    expect(replies[0].result.instructions).toContain(`- source: INDEXING (${source.url}@develop)`);
+    expect(replies[0].result.instructions).toContain(`- source: INDEXING (${source.url})`);
     expect(JSON.parse(replies[1].result.content[0].text).hits[0].source).toBe('source');
   });
 

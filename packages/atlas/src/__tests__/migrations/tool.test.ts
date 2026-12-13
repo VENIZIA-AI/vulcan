@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,13 @@ import { ReleaseStore } from '@/releases';
 import type { IReleaseTable } from '@/releases';
 import { SourceReleases } from '@/sources';
 import { MigrateTool } from '@/tools';
+import { CapturedStderr } from '../helpers/stderr.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 const roots: string[] = [];
 
@@ -35,7 +42,7 @@ const table = (opts: { dir: string; name: string; id: string }): IReleaseTable =
       date: '2026-02-01',
       title: `Change ${opts.id}`,
       packages: [opts.name],
-      kind: 'Breaking Change',
+      badge: 'Breaking Change',
       order: 1,
       migration: [
         {
@@ -80,6 +87,11 @@ const call = async (opts: {
   MigrateTool.build({ releases: opts.releases, published: opts.published ?? NOT_ASKED }).call({
     args: opts.args,
   });
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 describe('the migrate tool', () => {
   test('C15.1: it answers the plan the engine builds, as JSON-able data', async () => {
@@ -144,6 +156,13 @@ describe('the migrate tool', () => {
 
     expect(reply.error.code).toBe(-32602);
     expect(reply.error.message).toContain('to');
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: migrate |',
+        'to: expected string, received undefined',
+      ],
+    });
   });
 });
 
@@ -226,6 +245,7 @@ describe('the registry check', () => {
         serverName: 'test',
         serverVersion: '0',
       });
+
     const ask = async (opts: { to: string; published: TPublishedLookup }) => {
       const line = await transport({ published: opts.published }).handleLine({
         line: JSON.stringify({
@@ -247,6 +267,25 @@ describe('the registry check', () => {
     expect(behind).toContain('newest the atlas knows is 2.0.0');
     expect(missing).toContain("unknown version '4.0.0'");
     expect(unasked).toContain("unknown version '3.0.0'");
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: migrate |',
+        '@venizia/kernel@3.0.0 is published to npm but the atlas does not know it',
+      ],
+    });
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: migrate |',
+        "unknown version '4.0.0' for @venizia/kernel",
+      ],
+    });
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: migrate |',
+        "unknown version '3.0.0' for @venizia/kernel",
+      ],
+    });
   });
 
   test('apply refuses a plan that stops short of npm, and --force runs it', () => {
@@ -324,24 +363,28 @@ describe('MigrateReport.markdown', () => {
             id: 'only-reexported',
             symbols: ['Alpha', 'Beta'],
             touches: [
-              { file: 'src/index.ts', line: 4, symbol: 'Alpha', kind: 're-export' },
-              { file: 'src/index.ts', line: 4, symbol: 'Beta', kind: 're-export' },
+              { file: 'src/index.ts', line: 4, symbol: 'Alpha', reach: 're-export' },
+              { file: 'src/index.ts', line: 4, symbol: 'Beta', reach: 're-export' },
             ],
           }),
           stepWith({
             id: 'used',
             symbols: ['Gamma'],
-            touches: [{ file: 'src/a.ts', line: 2, symbol: 'Gamma', kind: 'name' }],
+            touches: [{ file: 'src/a.ts', line: 2, symbol: 'Gamma', reach: 'name' }],
           }),
         ],
       }),
     });
 
-    expect(text).toContain('2 structured steps, 1 found in your code, 1 only re-exported.');
+    expect(text).toContain(
+      '2 structured steps, 1 with mentions in your code (places that name a changed symbol; check each), 1 only re-exported.',
+    );
     expect(text).toContain(
       'Re-exported by your code (your consumers may be hit; your own code needs no change):\n- src/index.ts:4 (Alpha, Beta)',
     );
-    expect(text).not.toContain('Found in your code:\n- src/index.ts');
+    expect(text).not.toContain(
+      'Mentions in your code (places that name a changed symbol; check each):\n- src/index.ts',
+    );
     expect(text.indexOf('### used')).toBeLessThan(text.indexOf('### only-reexported'));
   });
 
@@ -352,8 +395,8 @@ describe('MigrateReport.markdown', () => {
           id: 'entry-import',
           symbols: ['@venizia/kernel'],
           touches: [
-            { file: 'src/a.ts', line: 1, symbol: '@venizia/kernel', kind: 'module' },
-            { file: 'src/b.ts', line: 3, symbol: '@venizia/kernel', kind: 'module' },
+            { file: 'src/a.ts', line: 1, symbol: '@venizia/kernel', reach: 'module' },
+            { file: 'src/b.ts', line: 3, symbol: '@venizia/kernel', reach: 'module' },
           ],
         }),
       ],
@@ -379,6 +422,9 @@ describe('MigrateReport.markdown', () => {
         notServed: {
           answeredFrom: ['app'],
           indexing: [],
+          building: [],
+          stale: [],
+          ready: { count: 1, total: 2 },
           failed: [{ source: 'ignis', reason: 'fetch failed' }],
           message:
             'ignis could not be indexed (fetch failed) and is not searched; this answer covers only app',
@@ -387,7 +433,7 @@ describe('MigrateReport.markdown', () => {
     });
 
     expect(text).toContain('Warning: ignis could not be indexed (fetch failed)');
-    expect(text.indexOf('Warning:')).toBeLessThan(text.indexOf('Places are found'));
+    expect(text.indexOf('Warning:')).toBeLessThan(text.indexOf('Mentions are places'));
   });
 
   test('prints the plan note, the skipped packages and the files not read, and says what the scan covers', () => {
@@ -437,7 +483,7 @@ describe('MigrateReport.markdown', () => {
     expect(text).toContain('Not read (1): src/locked.ts');
     // Entries and no structured step: the headline says so and does not read as clean.
     expect(text).toContain(
-      'A downgrade: 2 changelog entries in the window; 0 structured steps, 0 found in your code; 2 breaking entries have no structured steps, so the scan could not check them.',
+      'A downgrade: 2 changelog entries in the window; 0 structured steps, 0 with mentions in your code (places that name a changed symbol; check each); 2 breaking entries have no structured steps, so the scan could not check them.',
     );
     // An empty window says it is empty and why it proves nothing.
     expect(text).toContain('No changelog entry falls between 1.0.0 and 1.1.0 in the release table');
@@ -458,7 +504,7 @@ describe('MigrateReport.markdown', () => {
 
     expect(text).toContain('## @venizia/kernel: 1.0.0 to 2.0.0');
     expect(text).toContain(
-      'An upgrade: 1 changelog entry in the window; 1 structured step, 1 found in your code.',
+      'An upgrade: 1 changelog entry in the window; 1 structured step, 1 with mentions in your code (places that name a changed symbol; check each).',
     );
     expect(text).toContain('src/a.ts:3 (Thing.make)');
     expect(text).toContain('ThingFactory.build()');
@@ -490,9 +536,9 @@ describe('MigrateReport.markdown', () => {
     const text = MigrateReport.markdown({ result });
 
     expect(text).toContain(
-      'A downgrade: 1 changelog entry in the window; 1 structured step, 0 found in your code.',
+      'A downgrade: 1 changelog entry in the window; 1 structured step, 0 with mentions in your code (places that name a changed symbol; check each).',
     );
-    expect(text).toContain('### No static import found');
+    expect(text).toContain('### No mention found');
     expect(text).toContain('Use Thing.make() again');
   });
 });

@@ -1,18 +1,25 @@
 import { ShellParser, ShellUnread } from './shell.ts';
-import type { ISimpleCommand } from './shell.ts';
+import { ScriptVariables } from './script-variables.ts';
+import { ShellPrograms } from './shell-programs.ts';
+import { WriteCommands } from './write-commands.ts';
 import { GuardDecisions, HookConstants } from './common/index.ts';
-import type { IGitHit, IGitRunner } from './common/index.ts';
+import type { IGitHit, TGitRunner, ISimpleCommand } from './common/index.ts';
 import { GitQueries } from './git-queries.ts';
 import { ProjectGuards } from './project-guards.ts';
 
 /** `git` and `gh` read-only queries the guard makes, inert (`GitQueries`); `undefined` when the tool is missing, slow or fails. */
-const runQuery: IGitRunner = (opts) => GitQueries.run(opts);
+const runQuery: TGitRunner = (opts) => GitQueries.run(opts);
 
 /** Options of `git` before its subcommand, and how many words each takes. */
+/** A word the shell makes several of: `{-f,}`, `{a..c}`. */
+const BRACE_EXPANSION = /\{[^{}\s]*(?:,|\.\.)[^{}\s]*\}/;
+
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 
 /** The subcommand of a `git` line and the words after it, past `-C <dir>`, `-c k=v` and the like. */
-const gitCall = (opts: { args: string[] }): { sub: string; rest: string[]; dir?: string } => {
+export const gitCall = (opts: {
+  args: string[];
+}): { sub: string; rest: string[]; dir?: string } => {
   let index = 0;
   let dir: string | undefined;
 
@@ -48,7 +55,7 @@ const pushTargetOf = (opts: { refspec: string; current: () => string | undefined
 const inspectPush = (opts: {
   rest: string[];
   cwd: string | undefined;
-  run: IGitRunner;
+  run: TGitRunner;
   askPush: string[];
 }): IGitHit[] => {
   const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '-');
@@ -125,23 +132,22 @@ const inspectPush = (opts: {
 };
 
 /**
- * `git add -A`, `--all`, `.`, `-u` and `git commit -a` stage every change, a formatter's or a generator's included. Past
- * `HookConstants.BLANKET_STAGE_PATHS` changed paths the guard asks, so the files are named. A stage of named paths, `-p` and a
- * status that cannot be read pass: the guard asks, it does not deny, and it is not a sandbox.
+ * `git add -A`, `--all`, `.`, `-u` and `git commit -a` stage every change under their pathspecs (all of them with none). Past
+ * `HookConstants.BLANKET_STAGE_PATHS` changed paths the guard refuses. Named paths with none of these, `-p` and a status that
+ * cannot be read pass.
  */
 const inspectStage = (opts: {
   sub: string;
   rest: string[];
   cwd: string | undefined;
-  run: IGitRunner;
+  run: TGitRunner;
 }): IGitHit[] => {
   const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '--');
   const paths = opts.rest.filter((word) => !word.startsWith('-'));
   const everything =
     opts.sub === 'add' &&
     (flags.some((flag) => flag === '--all' || /^-[a-zA-Z]*A[a-zA-Z]*$/.test(flag)) ||
-      paths.includes('.')) &&
-    paths.every((path) => path === '.');
+      paths.includes('.'));
   const tracked =
     (opts.sub === 'add' && flags.some((flag) => flag === '-u' || flag === '--update')) ||
     (opts.sub === 'commit' &&
@@ -151,10 +157,13 @@ const inspectStage = (opts: {
     return [];
   }
 
+  // The words of `git commit` that are not flags are its message, not pathspecs.
+  const pathspecs = opts.sub === 'add' ? paths : [];
+
   // One line per file: the default status prints a new folder as one line, which would undercount what `git add -A` takes.
   const status = opts.run({
     program: 'git',
-    args: ['status', '--porcelain', '--untracked-files=all'],
+    args: ['status', '--porcelain', '-uall', '--', ...pathspecs],
     cwd: opts.cwd,
   });
 
@@ -180,7 +189,7 @@ const inspectStage = (opts: {
 const inspectBranch = (opts: {
   rest: string[];
   cwd: string | undefined;
-  run: IGitRunner;
+  run: TGitRunner;
 }): IGitHit[] => {
   const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '--');
   const renaming = flags.some(
@@ -270,7 +279,9 @@ const GH_CREATE_OPTIONS_WITH_VALUE = new Set([
 ]);
 
 /** The group, the action and the words after them of a `gh` line, past options such as `-R <repo>`. */
-const ghCall = (opts: { args: string[] }): { group: string; action: string; rest: string[] } => {
+export const ghCall = (opts: {
+  args: string[];
+}): { group: string; action: string; rest: string[] } => {
   const names: string[] = [];
   let index = 0;
 
@@ -333,7 +344,7 @@ const inspectGhApi = (opts: { args: string[] }): IGitHit[] => {
 const inspectGhMerge = (opts: {
   args: string[];
   cwd: string | undefined;
-  run: IGitRunner;
+  run: TGitRunner;
 }): IGitHit[] => {
   const { group, action, rest } = ghCall({ args: opts.args });
 
@@ -415,11 +426,11 @@ const inspectGhCreate = (opts: { args: string[] }): IGitHit[] => {
 const inspectOne = (opts: {
   command: ISimpleCommand;
   cwd: string | undefined;
-  run: IGitRunner;
+  run: TGitRunner;
   askPush: string[];
 }): IGitHit[] => {
-  const program = ShellParser.programOf({ command: opts.command });
-  const name = ShellParser.basenameOf({ word: program.name });
+  const program = ShellPrograms.programOf({ command: opts.command });
+  const name = ShellPrograms.basenameOf({ word: program.name });
 
   if (name === 'gh') {
     return [
@@ -437,7 +448,41 @@ const inspectOne = (opts: {
   const cwd = call.dir ?? opts.cwd;
 
   if (call.sub === 'push') {
-    return inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
+    const hits = inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
+
+    const unseen = call.rest.find(
+      (word) => word.includes('$') || word.includes('`') || BRACE_EXPANSION.test(word),
+    );
+
+    if (unseen !== undefined) {
+      hits.push({
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message: `a git push with \`${unseen}\`: the line does not show the branch or whether it forces. Write the words out`,
+      });
+    }
+
+    // A push that `xargs` or `parallel` gives words (or a script they run holds): the flag or the refspec is unseen.
+    if (WriteCommands.feederOf({ command: opts.command, index: program.index }) !== '') {
+      hits.push({
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message:
+          'a git push that xargs or parallel gives its words: the branch or a force flag is not shown by the line',
+      });
+    }
+
+    return hits;
+  }
+
+  if (BRACE_EXPANSION.test(call.sub)) {
+    return [
+      {
+        decision: GuardDecisions.ASK,
+        rule: 'V-W-06',
+        message: `git with \`${call.sub}\`: the shell makes the subcommand and its words of it. Write them out`,
+      },
+    ];
   }
 
   if (call.sub === 'branch') {
@@ -478,7 +523,7 @@ export class GitGuard {
   static inspect(opts: {
     command: string;
     cwd: string | undefined;
-    run?: IGitRunner;
+    run?: TGitRunner;
     /** Branches (names, `*` allowed) a plain `git push` asks about: `guard.git.askPush`. */
     askPush?: string[];
   }): IGitHit[] {
@@ -488,7 +533,7 @@ export class GitGuard {
     let isCapped = false;
 
     // Every query is a process and can take seconds: a line may make a few, and asks past them.
-    const limited: IGitRunner = (call) => {
+    const limited: TGitRunner = (call) => {
       queries += 1;
 
       if (queries > HookConstants.MAX_QUERIES) {
@@ -499,9 +544,14 @@ export class GitGuard {
 
       return run(call);
     };
-    const hits = parsed.commands.flatMap((command) =>
-      inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] }),
-    );
+
+    // A call inside a `for` over written words is read once for each of them.
+    const loops = ScriptVariables.loopCopiesOf({ commands: parsed.commands });
+    const hits = parsed.commands
+      .flatMap((command) => loops.get(command) ?? [command])
+      .flatMap((command) =>
+        inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] }),
+      );
 
     // The lines of a heredoc body that never ends are data to bash: what they would do is asked about, not denied.
     for (const command of parsed.unterminatedHeredocCommands) {
@@ -534,7 +584,8 @@ export class GitGuard {
 
     if (isCapped) {
       hits.push({
-        decision: GuardDecisions.DENY,
+        // A loop read once for each word needs more queries than the line as written: a person decides then.
+        decision: loops.size > 0 ? GuardDecisions.ASK : GuardDecisions.DENY,
         rule: 'V-W-06',
         message:
           'this command line needs more git or gh queries than the guard runs, so part of it could not be checked',

@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGENERATE_HINT } from '../config.ts';
+import { REGENERATE_HINT } from '../common/config.ts';
+import { StderrLogger } from '../common/stderr-logger.ts';
 import { OkfProject } from '../project/index.ts';
-import { ConceptLoader, MarkdownText } from '../lib.ts';
-import type { Concept } from '../lib.ts';
+import { ConceptLoader, MarkdownText } from '../bundle/lib.ts';
+import type { TConcept } from '../bundle/lib.ts';
 import type { IBundleFile } from '../spec/index.ts';
 import { CoverageAxes } from '../coverage-report/axes.ts';
 import { ContentsFiles } from '../generate/contents-files.ts';
@@ -12,6 +13,7 @@ import { DocsCodeCheck } from './docs-code.ts';
 import { GeneratedPages, ManagedRegion } from '../generate/index.ts';
 import type { ILoadedRegion, ILoadedRenderer } from '../generate/index.ts';
 import { SourceCollector, SourceScanner } from '../source/index.ts';
+import { TextValue } from '../common/text.ts';
 
 // --- docs style ---
 
@@ -56,14 +58,12 @@ export class HouseCheck {
     const problems: string[] = [];
 
     // A concept that fails to load is already reported by the spec layer; links need the loaded set.
-    let concepts: Concept[] = [];
+    let concepts: TConcept[] = [];
 
     try {
       concepts = ConceptLoader.load();
     } catch (error) {
-      console.error(
-        `check: links skipped - ${error instanceof Error ? error.message : String(error)}`,
-      );
+      StderrLogger.note(`check: links skipped - ${TextValue.messageOf({ error })}`);
     }
 
     const ids = new Set(concepts.map((concept) => concept.id));
@@ -128,9 +128,7 @@ export class HouseCheck {
           file: SourceScanner.repoRelative({ path: region.file }),
         });
       } catch (error) {
-        problems.push(
-          `freshness: ${(error instanceof Error ? error.message : String(error)).replace(/^okf: /, '')}`,
-        );
+        problems.push(`freshness: ${TextValue.messageOf({ error }).replace(/^okf: /, '')}`);
         continue;
       }
 

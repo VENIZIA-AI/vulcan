@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
-import { EventHook, EventLog } from '../../events/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
+import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
@@ -14,14 +15,51 @@ const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 const project = (opts: { events?: object; files?: Record<string, string> }): string =>
   createProject({
     files: {
-      '.agents/vulcan.manifest.json': JSON.stringify(
-        opts.events === undefined ? {} : { events: opts.events },
-      ),
+      '.agents/local/vulcan.manifest.json': JSON.stringify({
+        project: { key: 'ACME' },
+        ...(opts.events === undefined ? {} : { events: opts.events }),
+      }),
       ...opts.files,
     },
   });
 
-const eventsOf = (opts: { dir: string }) => EventLog.read({ dir: opts.dir }).events;
+const eventsOf = (opts: { root: string }) => EventStore.readAll({ root: opts.root }).events;
+
+describe('EventHook.run: who a message went to', () => {
+  const sentTo = (to: string): string | undefined => {
+    const root = project({
+      events: { log: true },
+      files: {
+        'config/sessions/19801.json': JSON.stringify({
+          sessionId: 'x',
+          name: 'veni-forge',
+          pid: 19801,
+        }),
+      },
+    });
+
+    return EventHook.run({
+      root,
+      input: wire({
+        hookEventName: 'PostToolUse',
+        toolName: 'SendMessage',
+        toolInput: { to, summary: 'done', message: 'm' },
+        toolResponse: { success: true },
+        sessionId: SESSION,
+        cwd: root,
+      }),
+      env: { CLAUDE_CONFIG_DIR: join(root, 'config'), VULCAN_ACTOR: 'pnt-vulcan-1' },
+    })?.ref;
+  };
+
+  test('a socket address is logged as the name of the session it reaches', () => {
+    expect(sentTo('uds:/run/user/1000/cc-socks/19801.sock')).toBe('to:veni-forge');
+  });
+
+  test('with no such session the address keeps its scheme and last part', () => {
+    expect(sentTo('uds:/run/user/1000/cc-socks/404.sock')).toBe('to:uds:404.sock');
+  });
+});
 
 describe('EventHook.map', () => {
   const map = (input: unknown) => EventHook.map({ input: wire(input) });
@@ -30,11 +68,11 @@ describe('EventHook.map', () => {
     expect(
       map({ hookEventName: 'SessionStart', source: 'resume', model: 'claude-sonnet-5-5' }),
     ).toEqual({
-      kind: 'session-start',
+      type: 'session-start',
       summary: 'resume claude-sonnet-5-5',
       model: 'claude-sonnet-5-5',
     });
-    expect(map({ hookEventName: 'SessionStart' })).toEqual({ kind: 'session-start', summary: '' });
+    expect(map({ hookEventName: 'SessionStart' })).toEqual({ type: 'session-start', summary: '' });
   });
 
   test('a turn that ends is not an event, whatever the reply', () => {
@@ -42,6 +80,17 @@ describe('EventHook.map', () => {
       map({ hookEventName: 'Stop', stopHookActive: false, lastAssistantMessage: 'SECRET REPLY' }),
     ).toBeUndefined();
     expect(map({ hookEventName: 'Stop', stopHookActive: true })).toBeUndefined();
+  });
+
+  test('SubagentStart: the agent type and id only', () => {
+    expect(
+      map({
+        hookEventName: 'SubagentStart',
+        agentType: 'Explore',
+        agentId: 'a1-b2',
+        prompt: 'SECRET',
+      }),
+    ).toEqual({ type: 'subagent-start', summary: 'Explore a1-b2' });
   });
 
   test('SubagentStop: the agent type and id, never the reply', () => {
@@ -52,11 +101,11 @@ describe('EventHook.map', () => {
         agentId: 'a1-b2',
         lastAssistantMessage: 'SECRET REPLY',
       }),
-    ).toEqual({ kind: 'subagent-stop', summary: 'Explore a1-b2' });
+    ).toEqual({ type: 'subagent-stop', summary: 'Explore a1-b2' });
   });
 
-  test('Notification: needs-owner for a prompt, nothing for a login that worked; the title, never the message', () => {
-    for (const type of ['permission_prompt', 'idle_prompt', 'elicitation_dialog']) {
+  test('Notification: not an event, whatever its type, title or message', () => {
+    for (const type of ['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'auth_success']) {
       expect(
         map({
           hookEventName: 'Notification',
@@ -64,21 +113,9 @@ describe('EventHook.map', () => {
           title: 'Claude needs you',
           message: 'rm -rf /',
         }),
-      ).toEqual({
-        kind: 'needs-owner',
-        summary: 'Claude needs you',
-        notification: type,
-      });
+      ).toBeUndefined();
     }
 
-    expect(map({ hookEventName: 'Notification', notificationType: 'idle_prompt' })).toEqual({
-      kind: 'needs-owner',
-      summary: 'idle_prompt',
-      notification: 'idle_prompt',
-    });
-    expect(
-      map({ hookEventName: 'Notification', notificationType: 'auth_success', title: 't' }),
-    ).toBeUndefined();
     expect(map({ hookEventName: 'Notification' })).toBeUndefined();
   });
 
@@ -95,7 +132,7 @@ describe('EventHook.map', () => {
     });
 
     expect(mapped).toMatchObject({
-      kind: 'msg-sent',
+      type: 'msg-sent',
       summary: 'design note for the event log',
       ref: 'to:veni-forge',
       flowText: 'Flow: F-9 BODY TEXT',
@@ -177,7 +214,8 @@ describe('EventHook.run: what is no longer logged', () => {
       ).toBeUndefined();
     }
 
-    expect(existsSync(join(root, '.agents/local'))).toBe(false);
+    expect(EventStore.exists({ root })).toBe(false);
+    expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
   });
 
   test('a SendMessage is still a msg-sent line', () => {
@@ -194,7 +232,7 @@ describe('EventHook.run: what is no longer logged', () => {
       now: Date.parse('2026-11-03T09:00:05Z'),
     });
 
-    expect(sent).toMatchObject({ kind: 'msg-sent' });
+    expect(sent).toMatchObject({ type: 'msg-sent' });
   });
 });
 
@@ -214,6 +252,7 @@ describe('EventHook.run', () => {
           env,
         }),
       ).toBeUndefined();
+      expect(EventStore.exists({ root })).toBe(false);
       expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
     }
   });
@@ -235,13 +274,13 @@ describe('EventHook.run', () => {
       env,
       now: Date.parse('2026-11-03T09:30:00Z'),
     });
-    const [event] = eventsOf({ dir: join(root, '.agents/local/events') });
+    const [event] = eventsOf({ root });
 
     expect(event).toEqual(written!);
     expect(event).toMatchObject({
-      kind: 'session-start',
+      type: 'session-start',
       actor: 'pnt-vulcan-1',
-      flowId: 'F-33',
+      flowId: 'VULZ-ACME-33',
       summary: 'startup m',
       source: 'claude-hook',
     });
@@ -264,21 +303,11 @@ describe('EventHook.run', () => {
       env,
     });
 
-    expect(eventsOf({ dir: join(root, '.agents/local/events') })[0]).toMatchObject({
-      kind: 'msg-sent',
-      flowId: 'F-40',
+    expect(eventsOf({ root })[0]).toMatchObject({
+      type: 'msg-sent',
+      flowId: 'VULZ-ACME-40',
       ref: 'to:veni-forge',
     });
-  });
-
-  test('events.dir sends the line to the shared folder, and the project folder stays empty', () => {
-    const shared = createProject({ files: {} });
-    const root = project({ events: { log: true, dir: shared } });
-
-    EventHook.run({ root, input: wire({ hookEventName: 'SessionStart' }), env });
-
-    expect(eventsOf({ dir: shared })).toHaveLength(1);
-    expect(existsSync(join(root, '.agents/local/events'))).toBe(false);
   });
 
   test('nothing of a body, a reply, a command or a path reaches the file', () => {
@@ -326,12 +355,15 @@ describe('EventHook.run', () => {
       EventHook.run({ root, input: wire(input), env });
     }
 
-    const dir = join(root, '.agents/local/events');
-    const text = readdirSync(dir)
-      .map((name) => readFileSync(join(dir, name), 'utf8'))
-      .join('');
+    using db = new Database(EventStore.fileOf({ root }), { readonly: true });
 
-    expect(text.trim().split('\n')).toHaveLength(4);
+    const lines = db
+      .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
+      .all()
+      .map((row) => row.line);
+    const text = lines.join('\n');
+
+    expect(lines).toHaveLength(3);
 
     for (const secret of [...secrets, '/home/me/private', 'secret-dir', '/run/user']) {
       expect(text).not.toContain(secret);
@@ -341,7 +373,7 @@ describe('EventHook.run', () => {
 
 describe('the hook script', () => {
   const run = (opts: { root: string; input: string; env?: Record<string, string> }) =>
-    spawnSyncBounded({
+    SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: 'a-1', ...opts.env },
@@ -359,10 +391,10 @@ describe('the hook script', () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toBe('');
-    expect(eventsOf({ dir: join(root, '.agents/local/events') })).toHaveLength(1);
+    expect(eventsOf({ root })).toHaveLength(1);
   });
 
-  test('fails open: unreadable input, a folder it cannot write and VULCAN_GUARDS=off all exit 0', () => {
+  test('fails open: unreadable input, a log it cannot write and VULCAN_GUARDS=off all exit 0', () => {
     const root = project({ events: { log: true } });
     const garbage = run({ root, input: 'SECRET { not json' });
 
@@ -370,7 +402,9 @@ describe('the hook script', () => {
     expect(garbage.stderr.toString()).toContain('unreadable input');
     expect(garbage.stderr.toString()).not.toContain('SECRET');
 
-    const blocked = project({ events: { log: true, dir: '/proc/vulcan-no-such/events' } });
+    const blocked = project({ events: { log: true } });
+
+    mkdirSync(join(blocked, '.agents/local/vulz.db'), { recursive: true });
     const unwritable = run({
       root: blocked,
       input: JSON.stringify(wire({ hookEventName: 'SessionStart' })),
@@ -386,7 +420,7 @@ describe('the hook script', () => {
     });
 
     expect(off.exitCode).toBe(0);
-    expect(eventsOf({ dir: join(root, '.agents/local/events') })).toHaveLength(0);
+    expect(eventsOf({ root })).toHaveLength(0);
   });
 
   test('is fast: the median of 20 runs stays far under a second even on a slow runner', () => {
@@ -412,9 +446,14 @@ describe('the hook script', () => {
 });
 
 describe('EventHook.run: the notification type is kept, so a title does not hide where the line came from', () => {
-  test('a needs-owner line from the hook carries its notification type; one written by hand carries none', () => {
+  test('the hook writes none; an old needs-owner line keeps its notification type, one written by hand carries none', () => {
     const root = createProject({
-      files: { '.agents/vulcan.manifest.json': JSON.stringify({ events: { log: true } }) },
+      files: {
+        '.agents/local/vulcan.manifest.json': JSON.stringify({
+          project: { key: 'ACME' },
+          events: { log: true },
+        }),
+      },
     });
     const written = EventHook.run({
       root,
@@ -427,20 +466,37 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
       env: { VULCAN_ACTOR: 'pnt-vulcan-1' },
     });
 
-    expect(written).toMatchObject({
-      kind: 'needs-owner',
+    expect(written).toBeUndefined();
+    expect(eventsOf({ root })).toHaveLength(0);
+
+    VulzLogger.commit({
+      source: 'claude-hook',
+      root,
+      events: [
+        EventLog.build({
+          type: 'needs-owner',
+          summary: 'Claude needs your permission to use Bash',
+          actor: 'pnt-vulcan-1',
+          source: 'claude-hook',
+          notification: 'permission_prompt',
+        }),
+      ],
+    });
+
+    expect(eventsOf({ root })[0]).toMatchObject({
+      type: 'needs-owner',
       summary: 'Claude needs your permission to use Bash',
       notification: 'permission_prompt',
       source: 'claude-hook',
     });
     expect(
-      EventLog.build({ kind: 'needs-owner', summary: 'Which way?', actor: 'a', source: 'cli' }),
+      EventLog.build({ type: 'needs-owner', summary: 'Which way?', actor: 'a', source: 'cli' }),
     ).not.toHaveProperty('notification');
   });
 
   test('the field is a short enum: a value that is not a prompt type is not written and is dropped on read', () => {
     const built = EventLog.build({
-      kind: 'needs-owner',
+      type: 'needs-owner',
       summary: 'x',
       actor: 'a',
       source: 'claude-hook',
@@ -451,7 +507,7 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
     expect(
       EventLog.parse({
         line: JSON.stringify({
-          ...EventLog.build({ kind: 'needs-owner', summary: 'x', actor: 'a', source: 'cli' }),
+          ...EventLog.build({ type: 'needs-owner', summary: 'x', actor: 'a', source: 'cli' }),
           notification: 'rm -rf /',
         }),
       }),

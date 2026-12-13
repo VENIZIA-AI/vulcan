@@ -11,3 +11,4 @@ export * from './rules-block.ts';
 export * from './exclude.ts';
 export * from './hooks-json.ts';
 export * from './codex-hooks.ts';
+export * from './hooks-folder.ts';

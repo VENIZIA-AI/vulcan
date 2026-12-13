@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { TextValue } from '../common/text.ts';
 import { ProjectPackages } from '../config/index.ts';
-import type { ICheckContext } from './checks.ts';
 import { DoctorChecks } from './common/index.ts';
-import type { IViolation } from './common/index.ts';
+import type { ICheckContext, IViolation } from './common/index.ts';
 
 /** The tag pattern as a regular expression that captures `<dir>`. */
 const tagPatternOf = (opts: { template: string }): RegExp =>
@@ -13,7 +12,7 @@ const tagPatternOf = (opts: { template: string }): RegExp =>
       .map((part) => {
         switch (part) {
           case '<dir>': {
-            return '(?<dir>[a-z0-9][a-z0-9.-]*)';
+            return '(?<dir>[a-z0-9][a-z0-9./-]*)';
           }
 
           case '<version>': {
@@ -73,7 +72,7 @@ export class TagCheck {
               {
                 check: DoctorChecks.TAGS,
                 file: 'git tags',
-                message: `tag ${tag} reads as a release of '${dir}', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (atlas.ignoreTags)`,
+                message: `tag ${tag} reads as a release of '${dir}', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (knowledge.atlas.ignoreTags)`,
               },
             ];
       });

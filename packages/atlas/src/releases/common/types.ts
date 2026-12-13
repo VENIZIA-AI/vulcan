@@ -36,7 +36,7 @@ export interface IFolderHistory {
   at(opts: { package: string; version: string; line: string }): TFolderAt;
 }
 
-/** One published version of one package, as `vulcan x atlas releases` reads it off a release commit. */
+/** One published version of one package, as `vulcan atlas releases` reads it off a release commit. */
 export interface IReleaseRecord {
   version: string;
   date: string;
@@ -59,8 +59,8 @@ export interface IChangelogRecord {
   date: string;
   title: string;
   packages: string[];
-  kind: string | null;
-  /** Present and true when any badge of the entry says breaking, whichever it is first: `kind` is only the first. */
+  badge: string | null;
+  /** Present and true when any badge of the entry says breaking, whichever it is first: `badge` is only the first. */
   breaking?: true;
   /** How an app migrates across the entry: present only when the file's `migration` block is valid. */
   migration?: TMigrationItem[];

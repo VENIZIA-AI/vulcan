@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { StderrLogger } from '@/common/logger';
+import { StderrLogger } from '@venizia/vulcan-okf';
+import { VulcanError } from '@venizia/vulcan-okf';
+import { ProcessProbe } from '@/common/process';
 
 const LOCK = 'pull.lock';
 const OWNER = 'owner.json';
@@ -34,17 +36,6 @@ const ownerOf = (opts: { lock: string }): ILockOwner | undefined => {
   }
 };
 
-const isAlive = (opts: { pid: number }): boolean => {
-  try {
-    process.kill(opts.pid, 0);
-
-    return true;
-  } catch (error) {
-    // EPERM: the process exists, under another user.
-    return error instanceof Error && 'code' in error && error.code === 'EPERM';
-  }
-};
-
 /** How long ago the lock was made, or undefined when it is gone: its holder may remove it at any moment, so no check comes first. */
 const ageOf = (opts: { lock: string }): number | undefined => {
   try {
@@ -64,7 +55,7 @@ const ageOf = (opts: { lock: string }): number | undefined => {
 const isStale = (opts: { lock: string }): boolean => {
   const owner = ownerOf(opts);
 
-  if (owner !== undefined && !isAlive({ pid: owner.pid })) {
+  if (owner !== undefined && !ProcessProbe.isAlive({ pid: owner.pid })) {
     return true;
   }
 
@@ -164,9 +155,9 @@ export class PullLock {
       }
 
       if (Date.now() > deadline) {
-        throw new Error(
-          `atlas: ${opts.label} - another pull has held ${lock} for over ${WAIT_MS / 60_000} minutes`,
-        );
+        throw VulcanError.of({
+          message: `atlas: ${opts.label} - another pull has held ${lock} for over ${WAIT_MS / 60_000} minutes`,
+        });
       }
 
       if (!waited) {
@@ -179,6 +170,7 @@ export class PullLock {
 
     try {
       const result = await opts.run();
+
       return result;
     } finally {
       if (ownerOf({ lock })?.token === token) {

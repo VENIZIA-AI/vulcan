@@ -10,7 +10,7 @@ on:
     inputs:
       bump:
         type: choice
-        description: 'Version bump for all three packages (none = publish the version already in package.json)'
+        description: 'Version bump for all four packages (none = publish the version already in package.json)'
         options:
           - prerelease
           - prepatch
@@ -33,8 +33,9 @@ on:
         required: false
         default: ''
 
-# The three packages are one release train: one version, one run. `@venizia/vulcan` pins
-# `@venizia/vulcan-okf` and `@venizia/vulcan-atlas` to that exact version, so they publish first.
+# The four packages are one release train: one version, one run. `@venizia/vulcan` pins
+# `@venizia/vulcan-okf` and `@venizia/vulcan-atlas` to that exact version, so they publish first; `@venizia/vulcan-board`
+# pins okf and asks for `@venizia/vulcan` at that version, so it publishes last.
 #
 # One release at a time, repository-wide: a release mutates `develop` and the registry. A second
 # dispatch WAITS (`cancel-in-progress: false`) rather than killing a run that is mid-publish.
@@ -62,10 +63,10 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   BUMP: ${{ inputs.bump }}
-  PUBLISH_ORDER: 'okf atlas cli'
+  PUBLISH_ORDER: 'okf atlas board cli'
   # The tarballs bun packs and the validation checks, and the publish then publishes: one folder inside the workspace.
   # Absolute, because npm reads `.agents/x/y.tgz` as a package spec and `/abs/y.tgz` as a file.
-  TARBALLS: ${{ github.workspace }}/.agents/local/tmp/release-tarballs
+  TARBALLS: ${{ github.workspace }}/.agents/tmp/release-tarballs
 
 jobs:
   # What this dispatch would release, from the bump and the ref, before anything is built: the target version, its
@@ -88,7 +89,7 @@ jobs:
     steps:
       # Full history: the merge trial of a stable needs the branches and their common ancestor.
       - name: Checkout the dispatched commit
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -96,12 +97,12 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       # The Node of the publish job, so that the global npm below lands in a folder this job owns: the runner's own
       # /usr/local is not writable, and a global install without a setup-node fails there with EACCES.
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.1
           package-manager-cache: false
@@ -120,16 +121,23 @@ jobs:
           RELEASE_LABEL: ${{ inputs.label }}
         run: bun scripts/release/plan.ts --bump "$BUMP" --ref "$GITHUB_REF" --issue "$RELEASE_ISSUE" --label "$RELEASE_LABEL" --train packages --merge-trial
 
-  # Build, lint, the unit tests and VULCAN's own contract, on the dispatched commit, in a job that holds no
-  # secret and cannot write: the publish job below needs it, so a failing gate publishes nothing.
+  # Every gate a pull request runs, on the dispatched commit, its legs side by side: ci.yml itself, so a release cannot
+  # check less than a pull request. It holds no secret and cannot write.
+  checks:
+    name: Checks
+    needs: plan
+    uses: ./.github/workflows/ci.yml
+
+  # What only a release checks. It needs `checks`, so a failed leg skips it, and the publish job needs it: a failing
+  # gate publishes nothing.
   test:
     name: Gates
     runs-on: ubuntu-26.04
-    needs: plan
+    needs: [plan, checks]
 
     steps:
       - name: Checkout the dispatched commit
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -137,16 +145,14 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Install
         run: bun install
 
-      - name: Build
-        run: make build
-
-      - name: Lint
-        run: make lint-all
+      # The changelog check runs the cli from source, which imports atlas's built output.
+      - name: Build atlas
+        run: make atlas
 
       # A stable releases a version folder: no released folder changed since the previous stable, and no dated entry
       # was added or edited. The default check already ran in the lint above.
@@ -154,24 +160,11 @@ jobs:
         if: ${{ needs.plan.outputs.kind == 'stable' && needs.plan.outputs.changelog_base != '' }}
         env:
           CHANGELOG_BASE: ${{ needs.plan.outputs.changelog_base }}
-        run: bun run vulcan changelog check --history --base "$CHANGELOG_BASE"
+        run: bun run vulcan check changelog --history --base "$CHANGELOG_BASE"
 
       # The shared wiki theme is the same in the three wikis (C-21): a release goes out with them in step.
       - name: Shared wiki theme
         run: make wiki-shared-check
-
-      - name: Dependency catalog
-        run: make catalog-check
-
-      - name: Test
-        run: make test
-
-      # The contract VULCAN ships, checked on VULCAN itself. CI has no adapters yet, so sync first.
-      - name: VULCAN contract
-        run: |
-          bun run vulcan sync
-          bun run vulcan doctor
-          bun run vulcan x okf check --strict
 
   # The one human stop, for a stable only: the plan says so, and the job is skipped for a prerelease. It runs after
   # the gates, so the owner never approves a release that fails them, and its name carries the target version. The
@@ -230,13 +223,13 @@ jobs:
       # the one the run title shows. The release commit is pushed to develop below with a rebase and a retry
       # if develop moved, and the tag goes on the commit as built.
       - name: Checkout the dispatched commit
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.1
           registry-url: 'https://registry.npmjs.org'
@@ -245,7 +238,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Setup Git
         run: |
@@ -282,7 +275,7 @@ jobs:
       # -------------------------------------------------------------------------
       # VERSION
       # -------------------------------------------------------------------------
-      # The plan job already worked out the version and the dist-tag. This step applies the bump to the three
+      # The plan job already worked out the version and the dist-tag. This step applies the bump to the four
       # package.json files and stops if its own arithmetic differs from the plan's: what was approved and what is
       # published cannot drift apart.
       - name: Set the release version
@@ -296,7 +289,7 @@ jobs:
             (cd packages/cli && npm version "$BUMP" --no-git-tag-version --workspaces-update=false > /dev/null)
             NEW_VERSION=$(jq -r .version packages/cli/package.json)
 
-            for directory in okf atlas; do
+            for directory in okf atlas board; do
               (cd "packages/$directory" && npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version --workspaces-update=false > /dev/null)
             done
           fi
@@ -305,7 +298,7 @@ jobs:
             VERSION=$(jq -r .version "packages/$directory/package.json")
 
             if [ "$VERSION" != "$NEW_VERSION" ]; then
-              echo "ERROR | packages/$directory is $VERSION, the train is $NEW_VERSION - one version for all three"
+              echo "ERROR | packages/$directory is $VERSION, the train is $NEW_VERSION - one version for all four"
               exit 1
             fi
           done
@@ -340,6 +333,7 @@ jobs:
         run: |
           make smoke-atlas
           make smoke-cli
+          make smoke-board
 
       # The files that get published, and the manifest in each, not the one in the tree. Only `bun pm pack`
       # resolves `catalog:` and `workspace:` while packing (npm ships them verbatim and breaks every consumer), so bun
@@ -412,7 +406,8 @@ jobs:
       # -------------------------------------------------------------------------
       # The publish cannot be undone, so it runs first among the mutations: a rejected publish leaves
       # git untouched. A version already on npm is skipped, so a run that failed halfway is retried by
-      # dispatching again with bump `none`.
+      # dispatching again with bump `none`. okf goes first and @venizia/vulcan (cli) last, the order of their pins; the
+      # one wait for the tarballs is the last step.
       - name: Publish to NPM
         run: |
           echo "IS_PUBLISHED=true" >> "$GITHUB_ENV"
@@ -603,6 +598,49 @@ jobs:
           ATLAS_INDEX_KEY: ${{ secrets.ATLAS_INDEX_KEY }}
 
       # -------------------------------------------------------------------------
+      # INSTALLABLE
+      # -------------------------------------------------------------------------
+      # The last package published may still be on its way. It runs after git has the release, so a slow registry
+      # fails the run without leaving the version unrecorded.
+      - name: Check every package can be installed
+        run: |
+          NAMES=$(for directory in $PUBLISH_ORDER; do jq -r .name "packages/$directory/package.json"; done)
+          bun scripts/release/release-wait.ts --version "$NEW_VERSION" $NAMES
+          echo "release: all 4 installable at $NEW_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # -------------------------------------------------------------------------
+      # THE GUARD OF THIS REPOSITORY
+      # -------------------------------------------------------------------------
+      # The pinned guard (.agents/guard) moves to this release, in one commit on develop: for a stable on top of its
+      # merge back, never on main. Only the two files are written: nothing from the new package is installed or run in
+      # this job. It never fails a release that has published.
+      - name: Pin the guard to the release
+        id: pin
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          git fetch --quiet origin develop
+          git worktree add --detach "$RUNNER_TEMP/develop-pin" origin/develop
+          bun scripts/release/pin-guard.ts --version "$NEW_VERSION" --repo "$RUNNER_TEMP/develop-pin" --lock-only
+          cd "$RUNNER_TEMP/develop-pin"
+
+          if git diff --quiet -- .agents/guard; then
+            echo "pin: develop already pins $NEW_VERSION - skipped"
+            exit 0
+          fi
+
+          git add .agents/guard/package.json .agents/guard/bun.lock
+          git commit -m "chore(guard): pin the guard to $NEW_VERSION"
+          git push origin HEAD:develop || {
+            git pull --rebase origin develop
+            git push origin HEAD:develop
+          }
+
+      - name: Report - guard not pinned
+        if: steps.pin.outcome == 'failure'
+        run: echo "WARNING | develop does not pin $NEW_VERSION - run make pin-guard VERSION=$NEW_VERSION and open a pull request" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # -------------------------------------------------------------------------
       # FAILURE REPORTS
       # -------------------------------------------------------------------------
       # Reported, never repaired: npm cannot un-publish, and force-pushing develop to chase a live
@@ -612,7 +650,7 @@ jobs:
         run: |
           echo "WARNING | a publish of v$NEW_VERSION was attempted, but $TARGET_BRANCH still records the old version"
           echo "  confirm first: npm view @venizia/vulcan versions"
-          echo "  if it IS live: set all three package.json to $NEW_VERSION, run bun install, commit to $TARGET_BRANCH,"
+          echo "  if it IS live: set all four package.json to $NEW_VERSION, run bun install, commit to $TARGET_BRANCH,"
           echo "                 then dispatch with bump 'none' from $TARGET_BRANCH - it publishes whatever is missing and tags"
           echo "  if it is NOT live: nothing to clean up - dispatch again with the same bump"
 

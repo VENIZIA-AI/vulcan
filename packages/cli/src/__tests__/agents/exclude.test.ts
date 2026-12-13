@@ -2,18 +2,18 @@ import { describe, expect, test } from 'bun:test';
 import { AgentExclude } from '../../agents/index.ts';
 
 const EXCLUDE_BLOCK_START =
-  '# vulcan:start - written by vulcan sync for the agents you chose; do not edit';
+  '# vulcan:start - written by vulcan project sync for the agents you chose; do not edit';
 const EXCLUDE_BLOCK_END = '# vulcan:end';
 
 describe('AgentExclude.excludePathsOf', () => {
-  const SKILLS = ['build-a-feature', 'docs-update', 'docs-writing', 'research'];
+  const SKILLS = ['vulz-build', 'vulz-docs', 'vulz-fix', 'vulz-research'];
 
-  test('always lists the local choice file', () => {
+  test('always lists the profile, so a project with no .gitignore never shows it in git status', () => {
     expect(
       AgentExclude.excludePathsOf({ agents: [], skillNames: SKILLS }).flatMap(
         (group) => group.paths,
       ),
-    ).toEqual(['/.agents/vulcan.local.json']);
+    ).toEqual(['/.agents/local/profile.json']);
   });
 
   test('claude: the shim and the folder', () => {
@@ -70,10 +70,11 @@ describe('AgentExclude.excludePathsOf', () => {
     expect(omp?.paths).toEqual([
       '/.mcp.json',
       '/.omp/hooks/pre/vulcan-guards.ts',
-      '/.agents/skills/build-a-feature',
-      '/.agents/skills/docs-update',
-      '/.agents/skills/docs-writing',
-      '/.agents/skills/research',
+      '/.omp/hooks/pre/vulcan-events.ts',
+      '/.agents/skills/vulz-build',
+      '/.agents/skills/vulz-docs',
+      '/.agents/skills/vulz-fix',
+      '/.agents/skills/vulz-research',
     ]);
   });
 
@@ -83,7 +84,7 @@ describe('AgentExclude.excludePathsOf', () => {
       skillNames: SKILLS,
     }).flatMap((group) => group.paths);
 
-    expect(all.filter((path) => path === '/.agents/skills/docs-update')).toHaveLength(1);
+    expect(all.filter((path) => path === '/.agents/skills/vulz-docs')).toHaveLength(1);
   });
 
   test('an agent that is not chosen lists nothing', () => {
@@ -101,7 +102,7 @@ describe('AgentExclude.renderBlock', () => {
     const block = AgentExclude.renderBlock({
       groups: [
         { title: 'cursor', paths: ['/.cursor/mcp.json'] },
-        { title: 'local', paths: ['/.agents/vulcan.local.json'] },
+        { title: 'local', paths: ['/.agents/local/profile.json'] },
       ],
     });
 
@@ -111,7 +112,7 @@ describe('AgentExclude.renderBlock', () => {
         '# cursor',
         '/.cursor/mcp.json',
         '# local',
-        '/.agents/vulcan.local.json',
+        '/.agents/local/profile.json',
         EXCLUDE_BLOCK_END,
         '',
       ].join('\n'),

@@ -1,16 +1,21 @@
 import { HookConstants } from './common/index.ts';
-import type { IHookCommand, IWriteCheck, IWriteHit } from './common/index.ts';
+import type { ISimpleCommand, IWriteCheck, IWriteHit } from './common/index.ts';
 import { CommandView } from './command-view.ts';
 import type { ICommandView } from './command-view.ts';
+import { FetchedRun } from './fetched-run.ts';
+import { GitHookWrites } from './git-hook-writes.ts';
 import { HookDecision } from './decision.ts';
 import type { IProjectCommandCheck } from './project-guards.ts';
 import { ScriptRunners } from './script-runners.ts';
+import { ScriptVariables } from './script-variables.ts';
+import { ShellAliases } from './shell-aliases.ts';
+import { ShellFeeds } from './shell-feeds.ts';
+import { UnseenWords } from './unseen-words.ts';
+import { WrittenRuns } from './written-runs.ts';
+import { ShellStartup } from './shell-startup.ts';
 import { WriteCommands } from './write-commands.ts';
+import { ShellPrograms } from './shell-programs.ts';
 import { ShellParser } from './shell.ts';
-import type { ISimpleCommand } from './shell.ts';
-
-const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } =>
-  typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
 
 interface IInspectOptions {
   command: string;
@@ -34,6 +39,15 @@ export class WriteGuard {
         message: check.what,
       })),
       ...view.commands.flatMap((command) => WriteCommands.inspectClient({ command })),
+      ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
+      ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
+      ...FetchedRun.hitsOf({ commands: view.parsed }),
+      ...ShellFeeds.hitsOf({ commands: view.parsed, parse: ShellParser.commandsOf }),
+      ...GitHookWrites.hitsOf({ commands: view.parsed, text: opts.command }),
+      ...ShellAliases.hitsOf({ commands: view.parsed, text: opts.command }),
+      ...UnseenWords.hitsOf({ commands: view.parsed }),
+      ...WrittenRuns.hitsOf({ commands: view.parsed, text: opts.command }),
+      ...ShellStartup.hitsOf({ commands: view.parsed }),
     ];
     const keys = new Set<string>();
 
@@ -68,10 +82,14 @@ export class WriteGuard {
           return check.pattern.test(text);
         }
 
+        if (check.isWordName && opts.view.unrun.has(command)) {
+          return false;
+        }
+
         const { program, args } = WriteGuard.callOf({ command });
         const { script } = ScriptRunners.callOf({ program, args });
         // `python manage.py migrate --plan`: the script is the program the row names.
-        const named = script === undefined ? program : ShellParser.basenameOf({ word: script });
+        const named = script === undefined ? program : ShellPrograms.basenameOf({ word: script });
 
         return (
           WriteCommands.isLive({ check, program, args }) &&
@@ -93,39 +111,9 @@ export class WriteGuard {
 
   /** The program a simple command runs, past wrappers (`sudo`, `env`) and launchers (`npx` then a program, `uv run`). */
   private static callOf(opts: { command: ISimpleCommand }): { program: string; args: string[] } {
-    const launched = ScriptRunners.launchedOf(ShellParser.programOf({ command: opts.command }));
+    const launched = ScriptRunners.launchedOf(ShellPrograms.programOf({ command: opts.command }));
 
-    return { program: ShellParser.basenameOf({ word: launched.name }), args: launched.args };
-  }
-
-  /** The Bash command and cwd from the hook's JSON; `undefined` when it is not what Claude Code sends. */
-  static parseHookCommand(opts: { text: string }): IHookCommand | undefined {
-    let payload: unknown;
-
-    try {
-      payload = JSON.parse(opts.text);
-    } catch (error) {
-      console.error(
-        `[WriteGuard.parseHookCommand] unreadable hook input | ${error instanceof Error ? error.message : String(error)}`,
-      );
-
-      return undefined;
-    }
-
-    const holder = { value: payload };
-
-    if (!isRecord(holder)) {
-      return undefined;
-    }
-
-    // The wire names are snake_case; they stay behind string-literal access here, at the boundary (V-C-14).
-    const toolInput = { value: holder.value['tool_input'] };
-    const command = isRecord(toolInput) ? toolInput.value['command'] : undefined;
-    const cwd = holder.value['cwd'];
-
-    return typeof command === 'string' && command !== ''
-      ? { command, cwd: typeof cwd === 'string' ? cwd : undefined }
-      : undefined;
+    return { program: ShellPrograms.basenameOf({ word: launched.name }), args: launched.args };
   }
 
   /** The hits the reason lists; a line of many commands can find dozens. */

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { AtlasTimeouts } from '@/common/constants';
 import { SourceCache, SourceResolver } from '@/sources';
 import {
   makeSourceRepository,
@@ -8,6 +9,14 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
 } from './source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+import { SymbolFetches } from './symbol-fetches.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -26,12 +35,30 @@ afterEach(() => {
   delete process.env.VULCAN_NPM_REGISTRY;
 });
 
-/** The ref lookup's bound (10 s), and room for the cached start after it. */
-const REF_LOOKUP_BOUND_MS = 15_000;
+const SHIPPED_REF_LOOKUP_MS = AtlasTimeouts.REF_LOOKUP_MS;
+/** The bound the test runs with, so it does not wait out the shipped one. */
+const REF_LOOKUP_MS = 1_000;
+/** That bound, and room for the cached start after it. */
+const REF_LOOKUP_BOUND_MS = 6_000;
 
 /** A host that accepts a connection and never answers - the hang no remote call may wait out. */
 const listenSilently = () =>
   Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => undefined } });
+
+let fetches: SymbolFetches;
+
+beforeEach(() => {
+  fetches = SymbolFetches.watch();
+});
+
+afterEach(() => {
+  fetches.restore();
+});
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
 
 test(
   'a remote that never answers falls back to the newest cache within the ref lookup bound',
@@ -53,6 +80,9 @@ test(
       SourceCache.cacheRootOf({ repo, cacheBase: cacheDir }),
     );
 
+    expect(SHIPPED_REF_LOOKUP_MS).toBe(10_000);
+    Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: REF_LOOKUP_MS });
+
     const started = Date.now();
 
     try {
@@ -67,7 +97,16 @@ test(
       expect(Date.now() - started).toBeLessThan(REF_LOOKUP_BOUND_MS);
     } finally {
       silent.stop(true);
+      Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: SHIPPED_REF_LOOKUP_MS });
     }
+
+    await fetches.claimUnfetched({ stderr });
+    stderr.claim({
+      parts: [
+        '[GitRepository.lsRemote] the remote could not be asked',
+        'git ls-remote exited on a timeout',
+      ],
+    });
   },
   { timeout: 40_000 },
 );

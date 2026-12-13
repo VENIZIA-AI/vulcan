@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { VulcanError } from '../common/error.ts';
 import { RecordValue } from '../common/record.ts';
+import { TextValue } from '../common/text.ts';
 import { OkfProjectConstants } from './common/index.ts';
 import type {
   IOkfPackage,
@@ -14,9 +16,6 @@ type TRecord = Record<string, unknown>;
 const recordOf = (opts: { value: unknown }): TRecord =>
   RecordValue.isRecord(opts) ? opts.value : {};
 
-const stringOf = (opts: { value: unknown; fallback: string }): string =>
-  typeof opts.value === 'string' ? opts.value : opts.fallback;
-
 const arrayOf = (opts: { value: unknown }): unknown[] =>
   Array.isArray(opts.value) ? opts.value : [];
 
@@ -27,7 +26,7 @@ const stringsOf = (opts: { value: unknown }): string[] =>
 const brandOf = (opts: { root: string }): string => {
   const manifest = join(opts.root, 'package.json');
   const parsed = { value: existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : {} };
-  const name = stringOf({
+  const name = TextValue.stringOr({
     value: recordOf(parsed).name,
     fallback: opts.root.split('/').pop() ?? '',
   });
@@ -47,8 +46,11 @@ const packagesOf = (opts: { value: unknown; root: string }): IOkfPackage[] =>
       ? [
           {
             dir,
-            name: stringOf({ value: entry.name, fallback: dir }),
-            path: resolve(opts.root, stringOf({ value: entry.path, fallback: `packages/${dir}` })),
+            name: TextValue.stringOr({ value: entry.name, fallback: dir }),
+            path: resolve(
+              opts.root,
+              TextValue.stringOr({ value: entry.path, fallback: `packages/${dir}` }),
+            ),
             retired: entry.retired === true,
           },
         ]
@@ -122,12 +124,14 @@ const contentsFilesOf = (opts: { patterns: string[]; root: string }): string[] =
   ),
 ];
 
-/** The handoff, parsed: only `vulcan x` writes it, so anything else is okf run by hand. */
+/** The handoff, parsed: only `vulcan atlas` or `vulcan okf` writes it, so anything else is okf run by hand. */
 const parsedOf = (opts: { text: string }): unknown => {
   try {
     return JSON.parse(opts.text);
   } catch (error) {
-    throw new Error('okf: VULCAN_CONFIG is not valid JSON - run okf through `vulcan x`', {
+    throw VulcanError.of({
+      message:
+        'okf: VULCAN_CONFIG is not valid JSON - run okf through `vulcan atlas` or `vulcan okf`',
       cause: error,
     });
   }
@@ -138,7 +142,7 @@ let cached: { text: string; root: string; project: IOkfProject } | undefined;
 
 export class OkfProject {
   /**
-   * okf's view of the project, from what `vulcan x` hands it. The cli validated the config already;
+   * okf's view of the project, from what `vulcan atlas` or `vulcan okf` hands it. The cli validated the config already;
    * this only reads it, with the schema's defaults for anything absent, and resolves every path.
    */
   static read(): IOkfProject {
@@ -146,7 +150,7 @@ export class OkfProject {
     const root = process.env[OkfProjectConstants.ROOT_ENV];
 
     if (text === undefined || root === undefined) {
-      throw new Error('okf: no project config - run through `vulcan x okf`');
+      throw VulcanError.of({ message: 'okf: no project config - run through `vulcan okf`' });
     }
 
     if (cached?.text === text && cached.root === root) {
@@ -158,7 +162,7 @@ export class OkfProject {
     const okf = recordOf({ value: config.okf });
     const bundle = resolve(
       root,
-      stringOf({ value: knowledge.bundle, fallback: OkfProjectConstants.DEFAULT_BUNDLE }),
+      TextValue.stringOr({ value: knowledge.bundle, fallback: OkfProjectConstants.DEFAULT_BUNDLE }),
     );
     const changelogs = knowledge.changelogs;
     const wiki = knowledge.wiki;
@@ -168,7 +172,7 @@ export class OkfProject {
       root,
       bundle,
       ...(typeof changelogs === 'string' ? { changelogs: resolve(root, changelogs) } : {}),
-      tagPattern: stringOf({
+      tagPattern: TextValue.stringOr({
         value: atlas.tagPattern,
         fallback: OkfProjectConstants.DEFAULT_TAG_PATTERN,
       }),
@@ -184,7 +188,7 @@ export class OkfProject {
       regions: regionsOf({ value: okf.regions, bundle }),
       coverage: coverageOf({ value: okf.coverage }),
       denylist: new Set(stringsOf({ value: okf.denylist })),
-      brand: stringOf({ value: okf.brand, fallback: brandOf({ root }) }),
+      brand: TextValue.stringOr({ value: okf.brand, fallback: brandOf({ root }) }),
     };
 
     if (typeof wiki === 'string') {

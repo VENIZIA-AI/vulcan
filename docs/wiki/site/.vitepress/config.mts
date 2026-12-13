@@ -4,9 +4,9 @@ import { writeChangelogFeed } from './theme/shared/changelog-loader.ts';
 import { venziaCodeTheme } from './theme/shared/code-theme.ts';
 import { WikiTheme } from './theme/shared/wiki-theme.ts';
 
-// The colours of the wiki are the project's resolved theme, as `vulcan sync` wrote it to the manifest.
+// The colours of the wiki are the project's resolved theme, as `vulcan project sync` wrote it to the committed descriptor.
 const THEME = WikiTheme.read({
-  manifest: new URL('../../../../.agents/vulcan.manifest.json', import.meta.url).pathname,
+  manifest: new URL('../../../../.agents/atlas.manifest.json', import.meta.url).pathname,
 });
 const ACCENT_2 = '#c48a5a';
 
@@ -19,6 +19,19 @@ const guidesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'What is VULCAN', link: '/guides/get-started/what-is-vulcan' },
       { text: 'Adopt VULCAN', link: '/guides/get-started/adopt-vulcan' },
       { text: 'Your first day', link: '/guides/get-started/first-day' },
+    ],
+  },
+  {
+    text: 'Scenarios',
+    items: [
+      { text: 'Start a new project', link: '/guides/scenarios/new-project' },
+      { text: 'Add an app or a package', link: '/guides/scenarios/add-to-project' },
+      { text: 'Adopt an existing repository', link: '/guides/scenarios/adopt-repository' },
+      { text: 'Upgrade and migrate', link: '/guides/scenarios/upgrade' },
+      { text: 'Use several agents', link: '/guides/scenarios/several-agents' },
+      { text: 'Track work with flows', link: '/guides/scenarios/board-and-flows' },
+      { text: 'Atlas for a private project', link: '/guides/scenarios/private-atlas' },
+      { text: 'A guard blocked a command', link: '/guides/scenarios/guard-blocked' },
     ],
   },
   {
@@ -60,8 +73,14 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'doctor', link: '/references/commands/doctor' },
       { text: 'commit-check', link: '/references/commands/commit-check' },
       { text: 'event', link: '/references/commands/event' },
+      { text: 'flow', link: '/references/commands/flow' },
       { text: 'board', link: '/references/commands/board' },
+      { text: 'config', link: '/references/commands/config' },
       { text: 'clean', link: '/references/commands/clean' },
+      { text: 'changelog', link: '/references/commands/changelog' },
+      { text: 'migrate', link: '/references/commands/migrate' },
+      { text: 'runners', link: '/references/commands/runners' },
+      { text: 'layout', link: '/references/commands/layout' },
       { text: 'preset', link: '/references/commands/preset' },
       { text: 'profile', link: '/references/commands/profile' },
       { text: 'visualize', link: '/references/commands/visualize' },
@@ -186,7 +205,6 @@ export default defineConfig({
       '/guides/': guidesSidebar,
       '/references/': referencesSidebar,
     },
-    search: { provider: 'local' },
     outline: {
       level: [2, 3],
       label: 'On this page',

@@ -1,16 +1,18 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GuardDecisions, HookConstants } from './common/index.ts';
+import type { TWriteRule } from './common/index.ts';
+import { Fallback } from '../common/fallback.ts';
 
 /** A command the project says is a database write or a deploy: guard-writes asks on a match. */
 export interface IProjectCommandCheck {
-  rule: 'V-W-02' | 'V-W-03';
+  rule: TWriteRule;
   what: string;
   pattern: RegExp;
 }
 
 /** What the project adds to the guards: the manifest's `guard` block, compiled. */
-interface IGuardPolicy {
+export interface IGuardPolicy {
   commands: IProjectCommandCheck[];
   askPush: string[];
   /** `guard.outside`: what guard-outside does with a write outside the project; the strictest of `VULCAN_GUARD_OUTSIDE` and the manifest, `ask` when neither says `deny`. */
@@ -24,12 +26,16 @@ interface IGuardPolicy {
   asksNote?: string;
   /** `guard.toolOwnedPaths`: stores a tool manages itself, which guard-outside lets through. */
   toolOwnedPaths: string[];
+  /** `guard.configModules`: the local modules under `.configs/` the config imports, which guard-outside protects like the config. */
+  configModules: string[];
   /** `guard.runners.allow`: the package names bunx, `bun x`, npx and `pnpm dlx` may run beyond `@venizia/*`. */
   runnersAllow: string[];
+  /** `guard.antigravity.runWorkflow.use`: the owner lets Antigravity's `run_workflow` through; false where the launch environment holds deny. */
+  runWorkflow: boolean;
 }
 
 /** Spelt out: the blocking hooks import nothing that reads the package. */
-const GUARD_MANIFEST_FILE = '.agents/vulcan.manifest.json';
+const GUARD_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
 const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unknown> } =>
   typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
@@ -76,11 +82,11 @@ const commandOf = (opts: { value: unknown }): IProjectCommandCheck | undefined =
 };
 
 export class ProjectGuards {
-  /** The committed manifest, which a hook reads instead of the config. */
+  /** The local manifest, which a hook reads instead of the config. */
   static readonly MANIFEST_FILE = GUARD_MANIFEST_FILE;
 
   /**
-   * The commands and push targets a project lists, from the committed manifest (`vulcan sync` renders
+   * The commands and push targets a project lists, from the local manifest (`vulcan project sync` renders
    * them from the config), so a hook reads them with no config loader and no zod. A project with no
    * manifest, or none of the block, has none; an entry that cannot be used is skipped, said once on
    * stderr, and the others stay.
@@ -101,6 +107,7 @@ export class ProjectGuards {
       ...policy,
       toolOwnedPaths: isEnvHeld ? [] : policy.toolOwnedPaths,
       runnersAllow: isEnvHeld ? [] : policy.runnersAllow,
+      runWorkflow: isEnvHeld ? false : policy.runWorkflow,
       asks: isAsksDenied ? GuardDecisions.DENY : GuardDecisions.ASK,
       asksNote: isEnvAsks ? HookConstants.HELD_ASK_ENV : policy.asksNote,
       outside:
@@ -108,6 +115,15 @@ export class ProjectGuards {
           ? GuardDecisions.DENY
           : GuardDecisions.ASK,
     };
+  }
+
+  /** Whether the project at `root` has a config file (`.configs/vulcan.config.*`): a project with none has no policy to miss. */
+  static hasConfig(opts: { root: string }): boolean {
+    return Fallback.of({
+      read: () =>
+        readdirSync(join(opts.root, '.configs')).some((name) => name.startsWith('vulcan.config.')),
+      orElse: false,
+    });
   }
 
   /** What the manifest sets, before the launch environment tightens it. A manifest that exists and cannot be read holds every ask. */
@@ -119,7 +135,9 @@ export class ProjectGuards {
       outside: GuardDecisions.ASK,
       asks: GuardDecisions.ASK,
       toolOwnedPaths: [],
+      configModules: [],
       runnersAllow: [],
+      runWorkflow: false,
     };
     const unreadable: IGuardPolicy = {
       ...empty,
@@ -128,7 +146,15 @@ export class ProjectGuards {
     };
 
     if (!existsSync(path)) {
-      return empty;
+      // A project that has a config but no local manifest is a clone that did not sync: it is held like an unreadable one.
+      return ProjectGuards.hasConfig({ root: opts.root })
+        ? {
+            ...empty,
+            asks: GuardDecisions.DENY,
+            outside: GuardDecisions.DENY,
+            asksNote: HookConstants.MANIFEST_MISSING,
+          }
+        : empty;
     }
 
     let manifest: unknown;
@@ -180,8 +206,23 @@ export class ProjectGuards {
       asks: guard.value['asks'] === GuardDecisions.DENY ? GuardDecisions.DENY : GuardDecisions.ASK,
       asksNote: guard.value['asks'] === GuardDecisions.DENY ? HookConstants.HELD_ASK : undefined,
       toolOwnedPaths: words(owned),
+      configModules: words(guard.value['configModules']),
       runnersAllow: isRecord(runners) ? words(runners.value['allow']) : [],
+      runWorkflow: ProjectGuards.isRunWorkflow({ guard: guard.value }),
     };
+  }
+
+  /** `guard.antigravity.runWorkflow.use` is exactly `true`: anything else, a malformed block included, is off. */
+  private static isRunWorkflow(opts: { guard: Record<string, unknown> }): boolean {
+    const antigravity = { value: opts.guard['antigravity'] };
+
+    if (!isRecord(antigravity)) {
+      return false;
+    }
+
+    const workflow = { value: antigravity.value['runWorkflow'] };
+
+    return isRecord(workflow) && workflow.value['use'] === true;
   }
 
   /** Whether a branch name is one of the listed names; `*` stands for any run of characters, nothing else is special. */

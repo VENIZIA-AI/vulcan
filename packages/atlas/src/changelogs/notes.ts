@@ -1,10 +1,10 @@
 /**
  * The release notes of a version folder, from the text of its two files. It imports nothing, so the release scripts load
- * it straight from the repository, and `vulcan changelog notes` runs the same file: the notes of a release and the
+ * it straight from the repository, and `vulcan migrate notes` runs the same file: the notes of a release and the
  * notes the command prints cannot differ.
  */
 export class VersionNotes {
-  /** The frontmatter block at the top of a markdown file. */
+  /** The frontmatter block at the top of a markdown file; its own pattern, because this file imports nothing. */
   static readonly FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
   /** The notes of a version whose `log.md` says nothing: the changelog records what affects users, and nothing did. */
@@ -25,6 +25,7 @@ export class VersionNotes {
       const parsed: unknown = Bun.YAML.parse(opts.migration);
 
       return typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0;
+      // eslint-disable-next-line @venizia/no-silent-catch -- this file imports nothing (the release scripts load it from the repository), so it has no logger; the gate reports the file
     } catch {
       // A file that does not parse is not "no block": it ships, and the gate is where it fails.
       return true;

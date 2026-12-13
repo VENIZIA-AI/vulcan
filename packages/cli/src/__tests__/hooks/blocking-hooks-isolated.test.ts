@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
+import { quiet } from '../helpers/claude-guard.helper.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 const roots: string[] = [];
@@ -32,6 +33,12 @@ const brokenInstall = (): string => {
   cpSync(join(PACKAGE_ROOT, 'base', 'hooks'), join(installed, 'base', 'hooks'), {
     recursive: true,
   });
+
+  // The event store a guard reads imports `@venizia/vulcan-okf`, a dependency of the package, so the copy gets it.
+  symlinkSync(
+    join(PACKAGE_ROOT, '..', 'okf'),
+    join(root, 'node_modules', '@venizia', 'vulcan-okf'),
+  );
 
   // `zod` is made to throw when it loads: the folder may sit inside a repository whose node_modules would
   // otherwise resolve it.
@@ -63,7 +70,8 @@ const run = async (opts: { hook: string; payload: string }) => {
   const child = Bun.spawn(
     [
       process.execPath,
-      join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks', `${opts.hook}.ts`),
+      join(root, 'node_modules', '@venizia', 'vulcan', 'base', 'hooks', 'guard.ts'),
+      'claude',
     ],
     {
       cwd: root,
@@ -77,13 +85,15 @@ const run = async (opts: { hook: string; payload: string }) => {
   );
   const stdoutResponse = new Response(child.stdout);
   const result = await stdoutResponse.text();
-  const stdout = result.trim();
+  const stdout = quiet({ stdout: result });
   const stderrResponse = new Response(child.stderr);
   const stderr = await stderrResponse.text();
 
   const result2 = await child.exited;
+
   return { code: result2, stdout, stderr };
 };
+
 const bash = (command: string): string =>
   `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(command)}},"cwd":${JSON.stringify(root)}}`;
 const decisionOf = (stdout: string): string =>
@@ -111,7 +121,7 @@ describe('the blocking hooks do not depend on config, rules, the digest or zod',
     const outside = await run({ hook: 'guard-outside', payload: bash('mkdir /var/tmp/x-vulcan') });
     const inside = await run({
       hook: 'guard-outside',
-      payload: bash('mkdir -p .agents/local/tmp/a'),
+      payload: bash('mkdir -p .agents/tmp/a'),
     });
 
     expect(decisionOf(outside.stdout)).toBe('ask');

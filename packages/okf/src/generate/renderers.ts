@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { VulcanError } from '../common/error.ts';
+import { TextValue } from '../common/text.ts';
 import { defineRenderer } from './define.ts';
 import type { IRenderContext, IRenderer } from './define.ts';
 import { SourceCollector } from '../source/index.ts';
@@ -8,9 +10,7 @@ import { SourceCollector } from '../source/index.ts';
 
 /** A string option, or the built-in's default. */
 const stringOption = (opts: { context: IRenderContext; key: string; fallback: string }): string => {
-  const value = opts.context.options[opts.key];
-
-  return typeof value === 'string' ? value : opts.fallback;
+  return TextValue.stringOr({ value: opts.context.options[opts.key], fallback: opts.fallback });
 };
 
 /**
@@ -125,9 +125,9 @@ const bindingKeysSource = (opts: { context: IRenderContext }): string => {
   const source = opts.context.options.source;
 
   if (typeof source !== 'string') {
-    throw new Error(
-      'okf: renderer binding-keys needs options.source (the file that declares the keys)',
-    );
+    throw VulcanError.of({
+      message: 'okf: renderer binding-keys needs options.source (the file that declares the keys)',
+    });
   }
 
   return source;

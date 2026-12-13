@@ -1,3 +1,5 @@
+import { SourcePins } from '@/common/constants';
+import { SkillCatalog } from '@/skills/catalog';
 import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
 
 const TRIGGER_MAX = 110;
@@ -7,20 +9,6 @@ interface ISkillLine {
   trigger: string;
 }
 
-/** A trigger cut at its last comma or space within the limit, so a line never ends mid-word. */
-const shortened = (opts: { text: string }): string => {
-  if (opts.text.length <= TRIGGER_MAX) {
-    return opts.text;
-  }
-
-  const head = opts.text.slice(0, TRIGGER_MAX + 1);
-  const comma = head.lastIndexOf(',');
-  const space = head.lastIndexOf(' ');
-  const at = comma > TRIGGER_MAX / 2 ? comma : space;
-
-  return head.slice(0, at === -1 ? TRIGGER_MAX : at).replace(/[,;:\s]+$/, '');
-};
-
 /** One line per skill, after the how-to-build paragraph and before the status lines, which a client may cut first. */
 const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] =>
   opts.skills.length === 0
@@ -29,7 +17,8 @@ const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] =>
         [
           'Skills: a request matches one, load it before you answer. A workflow question counts.',
           ...opts.skills.map(
-            (skill) => `- \`${skill.name}\`: ${shortened({ text: skill.trigger })}`,
+            (skill) =>
+              `- \`${skill.name}\`: ${SkillCatalog.shortened({ text: skill.trigger, max: TRIGGER_MAX })}`,
           ),
         ].join('\n'),
         '',
@@ -94,10 +83,14 @@ const statusOf = (opts: {
       `- ${source.name}: UNAVAILABLE (${source.repo}@${source.ref}) - ${reason}; nothing from it is served`,
   );
 
-  const waiting = (opts.indexing ?? []).map(
-    (source) =>
-      `- ${source.name}: INDEXING (${source.repo}@${source.ref}) - not searchable yet; every answer says which sources it left out`,
-  );
+  // These lines are written before the pin is decided, and a client keeps them for its whole session.
+  const waiting = (opts.indexing ?? []).map((source) => {
+    const atRef = source.pin === SourcePins.REF;
+    const where = atRef ? `${source.repo}@${source.ref}` : source.repo;
+    const docs = atRef ? '' : ` Docs are read at your installed release, else ${source.ref}.`;
+
+    return `- ${source.name}: INDEXING (${where}) - still building at start: ask anyway, a call waits for it.${docs}`;
+  });
 
   return [...lines, ...waiting, ...missing];
 };

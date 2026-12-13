@@ -1,8 +1,8 @@
 import { Glob } from 'bun';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { BASE_DIRECTORY, JsonValue, ProjectLayout } from '../common/index.ts';
-import { ConfigConstants, ConfigLoader } from '../config/index.ts';
+import { BASE_DIRECTORY, ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import { ConfigConstants, ConfigLoader, WorkspaceGlobs } from '../config/index.ts';
 import { InitConstants, InitStatuses } from './common/index.ts';
 import { Bunfig } from '../create/bunfig.ts';
 import { Dockerignore } from '../create/dockerignore.ts';
@@ -10,7 +10,7 @@ import type { IInitEntry, IScaffoldFile } from './common/index.ts';
 
 /** The atlas entry of the root `.mcp.json`, as `sync` writes it and `doctor` shows it. */
 export const MCP_SERVER_HINT =
-  '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "x", "atlas", "mcp", "--root", "."] }';
+  '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }';
 
 /** The files every project gets, apart from the config. */
 const SCAFFOLD_FILES: IScaffoldFile[] = [
@@ -33,32 +33,18 @@ interface IScaffoldResult {
   todo: string[];
 }
 
-interface IPackageManifest {
+interface IRootManifest {
   name?: unknown;
   workspaces?: unknown;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 }
 
-const readManifest = (opts: { root: string }): IPackageManifest | undefined => {
-  const file = join(opts.root, 'package.json');
-
-  if (!existsSync(file)) {
-    return undefined;
-  }
-
-  try {
-    const manifest: IPackageManifest = JSON.parse(readFileSync(file, 'utf8'));
-
-    return manifest;
-  } catch (error) {
-    console.error(
-      `[readManifest] ${file} is not valid JSON - using the directory name | ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    return undefined;
-  }
-};
+const readManifest = (opts: { root: string }): IRootManifest | undefined =>
+  ProjectFileReader.loggedJson<IRootManifest>({
+    file: join(opts.root, 'package.json'),
+    note: 'is not valid JSON - using the directory name',
+  });
 
 /** The `package.json` name, or the directory name when there is none. */
 const resolveProjectName = (opts: { root: string }): string => {
@@ -80,7 +66,7 @@ const writeIfAbsent = (opts: { root: string; path: string; content: string }): I
   return { status: InitStatuses.CREATED, subject: opts.path };
 };
 
-/** Writes the starter files of a project and detects workspace globs and the project name; used by `vulcan init` and the create flows. */
+/** Writes the starter files of a project and detects workspace globs and the project name; used by `vulcan project init` and the create flows. */
 export class ProjectScaffold {
   /** Whether the root `package.json` declares workspaces: the array form or `{ packages: [...] }`. */
   static declaresWorkspaces(opts: { root: string }): boolean {
@@ -91,15 +77,7 @@ export class ProjectScaffold {
 
   /** The root workspace globs, from either form; empty when there are none. */
   static readWorkspaceGlobs(opts: { root: string }): string[] {
-    const workspaces = readManifest(opts)?.workspaces;
-
-    if (Array.isArray(workspaces)) {
-      return workspaces.map(String);
-    }
-
-    const packages = JsonValue.readProperty({ value: workspaces, key: 'packages' });
-
-    return Array.isArray(packages) ? packages.map(String) : [];
+    return WorkspaceGlobs.read(opts);
   }
 
   /**
@@ -172,17 +150,16 @@ export class ProjectScaffold {
     const config = ConfigLoader.findFile({ root });
 
     if (config === undefined) {
-      entries.push(
-        writeIfAbsent({
-          root,
-          path: join(ConfigConstants.DIRECTORY, ConfigConstants.FILE),
-          content: ProjectScaffold.renderTemplate({
-            template: ConfigConstants.FILE,
-            name,
-            key: opts.key,
+      // The config is split: the file composes the seven groups, each a module of .configs/vulcan/.
+      for (const template of [ConfigConstants.FILE, ...ConfigConstants.SPLIT_MODULES]) {
+        entries.push(
+          writeIfAbsent({
+            root,
+            path: join(ConfigConstants.DIRECTORY, template),
+            content: ProjectScaffold.renderTemplate({ template, name, key: opts.key }),
           }),
-        }),
-      );
+        );
+      }
     } else {
       entries.push({ status: InitStatuses.KEPT, subject: relative(root, config) });
     }
@@ -245,7 +222,7 @@ export class ProjectScaffold {
       ...entries
         .filter((entry) => entry.status === InitStatuses.ADD)
         .map((entry) => `add ${entry.subject}`),
-      `${ProjectLayout.VULCAN_COMMAND} sync && ${ProjectLayout.VULCAN_COMMAND} doctor`,
+      `${ProjectLayout.VULCAN_COMMAND} project sync && ${ProjectLayout.VULCAN_COMMAND} project doctor`,
     ];
 
     return { entries, install, todo };

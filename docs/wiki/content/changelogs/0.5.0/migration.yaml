@@ -1,0 +1,515 @@
+const-classes-extend-const-class:
+  symbols:
+    - Corpora.SCHEME_SET
+    - AtlasCommands.SCHEME_SET
+    - SkillSources.SCHEME_SET
+    - PackageKinds.SCHEME_SET
+    - LibraryKinds.SCHEME_SET
+    - AppSides.SCHEME_SET
+    - SourcePins.SCHEME_SET
+    - LogLevels.SCHEME_SET
+    - ConceptStatuses.SCHEME_SET
+    - IssueSeverities.SCHEME_SET
+    - ReservedFiles.SCHEME_SET
+  upgrade:
+    before: |-
+      if (Corpora.SCHEME_SET.has(value)) {
+        use(value);
+      }
+      const all = [...Corpora.SCHEME_SET];
+    after: |-
+      if (Corpora.isValid(value)) {
+        use(value);
+      }
+      const all = Corpora.values();
+    steps:
+      - 'Replace `X.SCHEME_SET.has(value)` with `X.isValid(value)`: it also narrows `value` to the type of the class values.'
+      - 'Replace `[...X.SCHEME_SET]`, a loop over it and `X.SCHEME_SET.size` with `X.values()`, `for (const v of X.values())` and `X.values().length`; the result is a read-only list, copy it if you need to change it.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and put `X.SCHEME_SET` and `X.isValid` back where you replaced them.'
+launch-file-and-loader-variables:
+  symbols:
+    - BUN_OPTIONS
+    - NODE_OPTIONS
+    - claude.settings
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync` in a terminal after upgrading; if `claude.settings.env` in `.configs/vulcan.config.*` sets `BUN_OPTIONS`, `NODE_OPTIONS` or any `BUN_CONFIG_*`, it refuses and names the key.'
+      - 'Delete each of those keys from `claude.settings.env` and set it in your shell instead (your shell profile or the command that starts the agent): the hooks no longer pass them on.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` again and commit what git tracks that it changed; `.claude/settings.json` and the local manifest are not committed.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`, put the keys back in `claude.settings.env` if you want the agent to receive them, and run `bun node_modules/.bin/vulcan sync`.'
+  data: 'A loader variable that was set through `claude.settings.env` is no longer applied to the hooks, so what it changed (a preload, a config file) stops until you set it in your shell.'
+guards-read-more-write-forms:
+  symbols:
+    - tar
+    - unzip
+    - sed
+    - perl
+    - truncate
+  upgrade:
+    steps:
+      - 'Run archive extractions in a subfolder instead of the project root: `tar xf a.tar -C dist`, `unzip a.zip -d dist`. A copy, a move, an install, a link or an extraction into the folder of a protected file now asks.'
+      - 'Clear `.agents/tmp/*` and not `.agents/local/*`: a pattern or `find -delete` or `git clean -x` that can reach a protected file now asks.'
+      - 'Expect a question for `sed -i`, `perl -pi`, `truncate`, `tar`, `unzip` and `git init` outside the project, and for an edit in place of a protected file. Codex and Cursor cannot ask on a tool call, so there it is a denial: run the command yourself in a terminal.'
+      - 'Do not write `.codex/hooks.json`, `.agents/hooks.json`, `.omp/hooks/pre/vulcan-guards.ts` or `.pi/extensions/vulcan-guards.ts` from an agent: `vulcan project sync` writes them.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; its guards read fewer spellings and ask for none of these.'
+guards-read-more-launchers:
+  symbols:
+    - taskset
+    - flock
+    - runuser
+    - parallel
+    - npm
+    - pnpm
+    - yarn
+  upgrade:
+    steps:
+      - 'Run `make runners-check` after upgrading: it now fails on a `bun create`, an `npm init` with a package name, an `npm`, `pnpm` or `yarn` `create` or a `bun add -g` in your docs or scripts, as it does for `bunx`.'
+      - 'For each one it names, add the package to the project dependencies and run its bin from `node_modules/.bin`, or list it in `guard.runners.allow` in `.configs/vulcan.config.*` (for a scaffolder such as `vite`, the name goes there).'
+      - 'Run `bun node_modules/.bin/vulcan project sync` and commit the manifest.'
+      - 'An agent can no longer run a package through `taskset`, `flock`, `runuser`, `parallel`, `su -c`, `script -c` or `find -exec sh -c`: run the package from its bin in `node_modules/.bin` instead.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; its guards and `runners check` read only the earlier list of launchers. Remove from `guard.runners.allow` only what you added for this release.'
+visualize-pages-simplified:
+  symbols:
+    - titleMuted
+    - tiles
+    - caption
+    - language
+    - decisions
+  upgrade:
+    steps:
+      - 'Delete `titleMuted`, `tiles`, `caption` and `language` from each visualize spec; put key numbers in `findings.numbers`, and set the page language in your owner profile (`vulcan profile`).'
+      - 'Shorten each title to 60 characters with no status word, each step name to 40 characters and each step note to 80.'
+      - 'Rewrite each decision as `{ question, options, why, detail? }`: a question that ends with `?`, two or three options of `{ label, effect, recommended? }` with exactly one recommended, and a reason; move code out of the question and the labels into `detail`.'
+      - 'Render again with `bun node_modules/.bin/vulcan page new <spec> --out <name>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; its renderer reads the earlier spec.'
+  data: 'No stored data changes: a rendered page is a file in `.agents/local/prototypes/`, and it is written again by the next render.'
+flow-required-for-commit:
+  symbols:
+    - events.log
+    - FlowGuard
+  upgrade:
+    steps:
+      - 'The rule applies with `events.log` on and a `project.key` set; a project without a key is not refused. Set `project.key` in the config and run `vulcan project sync` to turn the rule on.'
+      - "In a project with `events.log` on, make the flow before the first commit of a piece of work: `bun node_modules/.bin/vulcan flow add --title '<what this work is>'` prints the id."
+      - 'If the work already has a flow, put `Flow: <id>` in the commit message or the pull request body, or name the branch with that id (for example `feature/VULZ-ACME-12-sign-in`), then run `git commit` or `gh pr create` again. The contents of a `-F` or `--body-file` file are not read, so give the line inline.'
+      - 'A script or CI job that commits or opens pull requests through an agent shell and has no flow: turn `events.log` off for that project, or run it with `VULCAN_GUARDS=off`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package: the commit is no longer refused for a missing flow.'
+digest-add-replaces-often-dropped:
+  symbols:
+    - digest.oftenDropped
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config effective` and read `config.digest.oftenDropped`: the shipped ids first, then yours.'
+      - "If you had put the ids in your own order, the order is gone: the shipped ids come first, then yours. If you listed fewer ids than the 11 shipped ones to drop the rest, delete the list and write `remove: { 'digest.oftenDropped': ['<the ids you do not want>'] }`; keep in `oftenDropped` only ids the shipped list lacks."
+      - 'Run `bun node_modules/.bin/vulcan project sync` and commit `AGENTS.md`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and list every id you want in `digest.oftenDropped` again: it replaced the default there.'
+config-defaults-from-base-and-pack:
+  symbols:
+    - claude.settings
+    - presets
+    - atlas.sources
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config effective` and read `config.claude.settings.permissions`, `config.presets` and `config.atlas.sources`: they now hold the shipped lines before yours.'
+      - 'Run `bun node_modules/.bin/vulcan config diff`: it lists the lines of your config that the shipped layers already give. Delete them from the config.'
+      - "To refuse a shipped line, add `remove: { 'claude.settings.permissions.allow': ['Bash(date:*)'] }` (or `deny`, `presets`, `atlas.sources`). A shipped deny can refuse a command your own allow line used to permit (for example a `git diff --output`): `remove` it from `claude.settings.permissions.deny`."
+      - "A repository that uses the venizia pack and is itself one of its atlas sources (IGNIS, ARDOR, VULCAN) adds `remove: { 'atlas.sources': ['<its own name>'] }`, or it lists itself twice."
+      - 'Run `bun node_modules/.bin/vulcan project sync`; `.claude/settings.json` is written by sync in every clone and is not committed.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and put back the allow, deny, presets and atlas sources lines you deleted.'
+pack-guard-and-commit-defaults:
+  symbols:
+    - guard.outside
+    - commit.message
+  upgrade:
+    steps:
+      - "Run `bun node_modules/.bin/vulcan config effective`: with `packs: ['venizia']`, `config.guard.outside` is `deny` and `config.commit.message.agent.signature` is `deny` unless you wrote otherwise."
+      - "To keep the earlier behaviour, write `guard: { outside: 'ask' }` and `commit: { message: { agent: { signature: 'allow' } } }` in the config; the project value wins over the pack."
+      - 'If you wrote the same values as the pack, delete them: `bun node_modules/.bin/vulcan config diff` lists them.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` and commit what git tracks that it changed (`.agents/atlas.manifest.json`): with the signature denied, sync blanks the attribution Claude Code adds to a commit and a pull request.'
+      - 'Every clone runs `bun node_modules/.bin/vulcan project sync` once, which installs the commit-msg hook that refuses a signature.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and write `guard.outside` and the signature value you want in the config.'
+claude-launch-file-dropped:
+  symbols:
+    - LaunchSettings
+    - ClaudeLaunch
+  upgrade:
+    steps:
+      - 'Stop starting Claude Code with `claude --settings .agents/local/claude.launch.settings.json`: start it as you start any project (nothing replaces the flag); remove it from your shell alias or script.'
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it deletes a leftover `.agents/local/claude.launch.settings.json` that git does not track. If git tracks it, run `git rm --cached .agents/local/claude.launch.settings.json` and delete it.'
+      - 'To keep Claude Code''s own task-output and MCP temp files in the project, export `CLAUDE_CODE_TMPDIR="$PWD/.agents/tmp"` in your own shell before you start it; VULCAN no longer writes a file for this.'
+      - 'A script or a Makefile that reads `.agents/local/claude.launch.settings.json` loses the file: read `.agents/tmp` (or your `local.tmp` folder) instead.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and run `bun node_modules/.bin/vulcan sync`: it writes the launch file again.'
+  data: "Claude Code's own task-output files, the scratchpad it offers and its MCP servers use /tmp/claude-<uid> unless you export CLAUDE_CODE_TMPDIR in your shell. Commands the agent runs still use the project tmp folder (the session start exports TMPDIR), and guard-outside refuses a write into the offered scratchpad."
+manifest-local-and-descriptor:
+  symbols:
+    - ManifestConstants.FILE
+    - ManifestConstants.DESCRIPTOR_FILE
+    - ProjectConfig.manifestFileOf
+    - ProjectConfig.ownManifestFileOf
+    - ProjectManifest.publishes
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it writes `.agents/local/vulcan.manifest.json` (gitignored) and `.agents/atlas.manifest.json`, and rewrites `.agents/vulcan.manifest.json` as a data-only copy of the descriptor (the old manifest, with its policy keys, is replaced).'
+      - 'In an app (a repository that publishes nothing: its config sets no `atlas.index.keys` and git tracks no `.agents/atlas.manifest.json`), `vulcan project sync` writes neither file and deletes one left untracked. A tracked descriptor is never touched and keeps being written, because atlas reads a source through it whether it signs or not; untrack both files yourself only if no project reads this one through atlas. A new source that signs nothing sets `atlas.index.keys` once, runs `vulcan project sync` and commits the descriptor. The steps below about committing the descriptor are for a repository that publishes.'
+      - 'Commit `.agents/atlas.manifest.json` and the rewritten `.agents/vulcan.manifest.json`: keep both tracked until the stable 0.5.0 release; atlas of 0.5.0-6 and before reads the project at `ref` only through the old path. `vulcan project doctor` names either one when it is missing or stale.'
+      - 'If your wiki config reads `.agents/vulcan.manifest.json` for the theme (`WikiTheme.read`), point it at `.agents/atlas.manifest.json`. A repository that copies the shared wiki theme also takes the new `changelog-prereleases.ts` (`PrereleaseTags`), which reads the descriptor and falls back to the old file; the copies of IGNIS and ARDOR must be updated together with VULCAN.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` before any CI step that reads the local manifest (the guards, `vulcan project doctor`, `vulcan board show`): a clone has none until it runs. Replace a CI step that checks `.agents/vulcan.manifest.json` against sync with `git diff --exit-code -- .agents/atlas.manifest.json`.'
+      - 'A script that reads `.agents/vulcan.manifest.json` reads `.agents/atlas.manifest.json` (packages, knowledge, release) or `.agents/local/vulcan.manifest.json` (everything else).'
+      - 'A repository that other projects read through atlas commits the descriptor before those projects upgrade; until then atlas reads its old manifest file from the ref they pin, for this release only.'
+  downgrade:
+    steps:
+      - 'Pin the earlier packages and run `bun node_modules/.bin/vulcan sync`: it writes the old `.agents/vulcan.manifest.json` again (the full manifest); commit it and delete `.agents/atlas.manifest.json`.'
+  data: 'Atlas of 0.5.0-6 and before reads a source only through `.agents/vulcan.manifest.json`, and resolves the source ref through it before it can pin a release tag: a repository that drops that file makes `vulcan migrate plan` and its atlas source fail for those readers, so the data-only copy stays until the stable release. A clone with no local manifest (a fresh clone, or one just upgraded) is held until `vulcan project sync` runs: every call that would ask is denied, writes outside the project are refused and agent signatures in a commit message are refused. `vulcan project sync` itself passes. Without a config file nothing is held.'
+local-json-folds-into-profile:
+  symbols:
+    - LocalChoice.unknownKeys
+    - AgentConstants.LOCAL_FILE
+  upgrade:
+    steps:
+      - "Run `bun node_modules/.bin/vulcan project sync`: it moves the keys of `.agents/vulcan.local.json` (agents, board, local, events) into `.agents/local/profile.json`, keeps the profile's own value where both have one (`board`, `local` and `events` merge one level down), and deletes the old file when git does not track it and it holds no other key."
+      - 'If git tracks `.agents/vulcan.local.json`, `vulcan project sync` moves the keys first and leaves the file; then run `git rm --cached .agents/vulcan.local.json` and delete the file: `vulcan project doctor` names it until you do. A key the profile does not take stays in the old file and is named: fix or delete it.'
+      - 'A script, an alias or a doc that reads or writes `.agents/vulcan.local.json` uses `.agents/local/profile.json` (the same keys, in the same shape).'
+      - 'Run `bun node_modules/.bin/vulcan project doctor`: the profile is strict, so a key it does not know (a typo in `board`, `events`, `local`) is named.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package, move `agents`, `board`, `local` and `events` from `.agents/local/profile.json` back into `.agents/vulcan.local.json`, and delete them from the profile: an earlier release refuses unknown keys in the profile.'
+  data: "The profile file now also holds this machine's keys. `vulcan profile reset` (and `vulcan project clean --profile`) keeps the valid ones; deleting the file by hand drops your choice of agents, board roster, tmp folder and events folder."
+claude-settings-never-committed:
+  symbols:
+    - ProjectLayout.PREPARE_SCRIPT
+    - ProjectContract.checkClaudeSettingsTracked
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it adds `/.claude/settings.json` to a committed `.gitignore` that does not already ignore `.claude/`. Commit that `.gitignore` change.'
+      - 'If git tracks `.claude/settings.json`, run `git rm --cached .claude/settings.json` and commit: `vulcan project doctor` names it until you do. A teammate who pulls that commit loses their local `.claude/settings.json` (git removes the file), so their hooks stay off until they run `bun install` (with the `prepare` script) or `bun node_modules/.bin/vulcan project sync`.'
+      - 'Add the `prepare` script to the root `package.json` (`vulcan project doctor` prints it; `vulcan project init --preset` writes it for a new project): `bun install` then runs `vulcan project sync` in a fresh clone. It reads no terminal and always exits 0; it needs a POSIX `sh`, so Windows is untested.'
+      - 'A machine with no stored choice of agents and no terminal takes `claude`: users of Codex, omp or pi run `bun node_modules/.bin/vulcan project sync --agents <list>` once.'
+      - 'Run `vulcan project sync` (or `bun install`) in CI before any step that reads the manifest or runs a hook.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package, run `vulcan sync`, and either remove the `/.claude/settings.json` line from `.gitignore` or run `git add -f .claude/settings.json` to commit it again if your team wants it shared.'
+  data: 'A fresh clone has no `.claude/settings.json`, so no hook runs and no guard is active, until `bun install` (with the `prepare` script) or `vulcan project sync` has run. AGENTS.md says so in its first line of rules.'
+tmp-default-agents-tmp:
+  symbols:
+    - HookConstants.PROJECT_TMP
+    - ProjectLayout.TMP_DIRECTORY
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it creates `.agents/tmp` and adds `/.agents/tmp/` to a committed `.gitignore`. Commit that `.gitignore` change.'
+      - 'Change every script, Makefile, workflow and doc that names `.agents/local/tmp` to `.agents/tmp` (`grep -rn ".agents/local/tmp" .`). Rule V-B-08 names the new folder; the session start exports `TMPDIR` to it.'
+      - 'A project that set `local.tmp` only to shorten the browser socket path can delete the key: the default is shorter now.'
+      - 'Remove `.agents/local/tmp` when it holds nothing you need: `bun node_modules/.bin/vulcan project clean --tmp --yes` takes its stale items, and the folder is yours to delete.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package, run `vulcan sync`, and move what you need from `.agents/tmp` to `.agents/local/tmp`; remove the `/.agents/tmp/` line from `.gitignore`.'
+  data: 'Scratch files already in `.agents/local/tmp` stay where they are; new ones go to `.agents/tmp`, so a script that looks in the old folder for a file made after the upgrade finds none.'
+command-scopes:
+  symbols:
+    - CommandScopes.COMMANDS
+    - CommandScopes.RETIRED
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync` once: it rewrites the commit-msg hook (`vulcan check commit`) and the `atlas` entry of `.mcp.json` (`vulcan atlas mcp`). Until you do, the old forms of those three call sites keep working and print a notice.'
+      - 'Change every script, Makefile, workflow, hook and doc that runs `vulcan <command>` to the new form: sync, doctor, init, upgrade, clean become `project <action>`; add becomes `package add`; preset diff becomes `package diff`; agents becomes `agent`; config --effective and --diff become `config effective` and `config diff`; commit-check becomes `check commit`; layout check becomes `check layout`; runners check becomes `check runners`; changelog check becomes `check changelog`; changelog notes becomes `migrate notes`; event add --kind flow and event step become `flow add` and `flow step`; board becomes `board show`; visualize becomes `page new` (`--schema` is `page schema`); `x atlas` and `x okf` become `atlas` and `okf`.'
+      - 'Change the `prepare` script of the root `package.json` to the form `vulcan project doctor` prints (`bun node_modules/.bin/vulcan project sync --quiet ...`); the old script still runs in this release.'
+      - 'Every other retired name exits 2 and names the new form: a CI step that ran one fails until it is changed.'
+  downgrade:
+    steps:
+      - 'Pin the earlier package and use the old names; run `vulcan sync` so the commit-msg hook and the `.mcp.json` entry are written in the old form again.'
+  data: 'A commit-msg hook or an `.mcp.json` entry written by this release calls `vulcan check commit` and `vulcan atlas`; an earlier vulcan does not know them (the hook says so and lets the commit through, the MCP server does not start) until `vulcan project sync` of that version rewrites them.'
+config-groups:
+  symbols:
+    - VulcanConfig
+  codemod: config-groups
+  upgrade:
+    steps:
+      - 'Move the config into the groups: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod config-groups . --write` (add `--split` for one module per group under `.configs/vulcan/`). The codemod rewrites `.configs/vulcan.config.mts` from the flat shape into the seven groups with every value, comment and import kept, and retypes the modules of an earlier split.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan config format --check` and `bun node_modules/.bin/vulcan project doctor`, and commit the config.'
+      - 'A config the codemod refuses (a spread, a computed key, a statement before `export default` when splitting, a module that holds more than its one value) is named with the reason and nothing is written: move that part by hand, then run it again.'
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it moves the machine keys of `.agents/local/profile.json` to their new paths (`agents` is `agent.list`, `events` is `board.events`, `local` is `common.local`, `board.agents` is `board.page.agents`).'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and restore `.configs/vulcan.config.mts` and the modules under `.configs/vulcan/` from git (the codemod has no way back); run `vulcan sync` to write the machine keys in the old form again.'
+  data: 'None: the manifests keep their keys. The profile of a machine moved by the new `sync` has the new key paths, which an earlier VULCAN does not read: delete the keys it names, or run `vulcan profile` again.'
+type-names:
+  symbols:
+    - VulcanConfig
+  codemod: type-names
+  upgrade:
+    steps:
+      - 'Rename the keys that said `kind` in the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod type-names . --write`. In every `packages` entry (an object with a `dir` and a `name`) `kind` is `type` and `presetKind` is `presetType`; in every acknowledgement of `check.doctor.privateValues.acknowledged` (an object with a `path` and a `reason`) `kinds` is `types`. It reads `.configs/vulcan.config.mts`, the modules of `.configs/vulcan/` and the `vulcan:apps` block.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (the manifest keeps the new names) and `bun node_modules/.bin/vulcan project doctor`, and commit.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and restore the config files from git (the earlier VULCAN refuses `type`, `presetType` and `types`).'
+  data: 'None: the manifests are rendered by sync with the new key names. An earlier atlas does not read `type` or `presetType` of a package.'
+events-hooks-use:
+  symbols:
+    - '@venizia/vulcan'
+  codemod: events-use
+  upgrade:
+    steps:
+      - 'Change `board.events.log` to `board.events.hooks.use` in the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod events-use . --write` (without `--write` it lists what it would write). `events: { log: true }` becomes `events: { hooks: { use: true } }`; it reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`.'
+      - 'A config the codemod refuses (a `board` or `events` that is not written out in the file, a shorthand, an identifier or a spread, a computed key, a `log` that is not `true` or `false`, both `log` and `hooks`) is named with the line and the reason and nothing is written: change that part by hand, then run it again.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` and `bun node_modules/.bin/vulcan project doctor`, and commit the config.'
+  downgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config codemod events-use . --write --reverse` while the new `@venizia/vulcan` is still installed (`vulcan migrate apply --to <old version>` runs it), then pin the earlier version.'
+  data: 'None: the manifest the hooks read keeps its `events.log`, which sync writes from `hooks.use`.'
+guards-fail-closed:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun install` (put `bun` on `PATH`), then `bun node_modules/.bin/vulcan project sync`. Until the install is back, the Antigravity and Codex guards deny every call except `bun install` and `bun node_modules/.bin/vulcan project sync` run through the shell tool; with `agent.hooksFolder` the repair is `bun install --cwd .agents/guard`.'
+      - 'Codex: the hook command changed, so Codex asks you to trust it again. Open `/hooks` in Codex and approve the hook named "VULCAN guards"; until you do, Codex does not run the guards.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`. To get out of a lock-out without an install, remove the `vulcan-guards` entry from `.agents/hooks.json` (Antigravity) or the entry that runs `codex-guards.ts` from `.codex/hooks.json` (Codex) by hand.'
+  data: 'None.'
+guard-runner:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun install` (put `bun` on `PATH`), then `bun node_modules/.bin/vulcan project sync`. With `agent.hooksFolder` move the pinned release first (`bun install --cwd .agents/guard` after changing its `package.json`): until the pinned package has `base/hooks/guard.ts`, the Antigravity, Codex and omp guards deny every call except `bun install` and `bun node_modules/.bin/vulcan project sync`, and `sync` writes the three Claude Code entries of release 0.5.0-18 (they work with that release) and warns. Once the pin has `guard.ts`, `sync` writes the one entry. Restart the Claude Code session after `sync`; it reads the hooks at start, and it may ask you to review the changed hooks in `/hooks` (not verified).'
+      - 'If you set `VULCAN_GUARDS=off` to get past a prompt about a database write or a deploy (a line that names `kubectl apply`, `terraform apply`, `docker compose up` or a command of `guard.writes.commands`), expect the prompt again: the switch does not silence that guard any more.'
+      - 'If a script or an agent sends the hook an event with no tool name or a call with no command or path, it asks (Codex: is denied) where it was allowed; fix the sender.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`. To get out of a lock-out without an install, remove the `vulcan-guards` entry from `.agents/hooks.json` (Antigravity), the entry that runs `codex-guards.ts` from `.codex/hooks.json` (Codex), the `PreToolUse` entry of `.claude/settings.json` that runs `guard.ts` (Claude Code), or the `vulcan-guards.ts` file of omp or pi by hand. The `sync` of the earlier release takes the new entry back (through `.claude/vulcan-managed.json`) and writes its three. If that file is gone, or you edited the command of the entry, remove the entry that runs `guard.ts` by hand. Restart the Claude Code session.'
+  data: 'None.'
+event-type-field:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync` once: it rewrites `kind` to `type` in every line of the day files of the event log (`.agents/local/events/` or `board.events.dir`), and says how many lines it moved. A line that has a `type` already, or a `kind` that is not an event type, is left as it is, so a second run changes nothing.'
+      - 'Change every script, hook and doc that runs `vulcan event add --kind <t>` to `--type <t>`, and every reader of the log that reads the `kind` field to read `type`.'
+      - 'Repos that share one events dir (`board.events.dir`) should upgrade together: until each one is on this release, a session on an earlier one does not see the lines the sync of another has moved.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`: it reads `kind`, so the lines the new sync moved are not read by it. Rename `type` back to `kind` in the day files of the log.'
+  data: 'The event log of a machine is moved by `project sync` in place; a log copied from a machine that has not run it still has `kind` and is not read by the new board.'
+events-vulz-db:
+  symbols:
+    - '@venizia/vulcan'
+  codemod: events-store
+  upgrade:
+    steps:
+      - 'Delete `board.events.maxFiles` from the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod events-store . --write` (without `--write` it lists what it would write). It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`; a config it refuses (an `events` not written out in the file, or one with a `board.events.dir`, which is gone: its folder is not read any more) is named with the line and nothing is written: delete the key by hand.'
+      - 'Run `bun node_modules/.bin/vulcan project sync` (it makes the flow counter from the numbers the old log used, so flow ids are not given out again). The board starts empty on `.agents/local/vulz.db`: the flows and lines of the day files in `.agents/local/events/` are not on it, and a flow that was open is gone. Start it again with `vulcan flow`, or insert an old line by hand with `sqlite3 .agents/local/vulz.db "insert into event (line) values (...)"`: the line is the JSON of the old line with `project`, `actor` and `type` (not `kind`), its `id` 8 to 64 characters of letters, digits and `-`, and never a `usage` line (the usage cursor would count it twice).'
+      - 'The step of `event-type-field` that said `project sync` rewrites `kind` to `type` in the day files no longer runs: nothing moves the old lines, the day files are left as they are, and a line you insert by hand must say `type`.'
+      - 'Keep `.agents/local/events/.flow-ids/`: new flows still write their number claims there. After `bun node_modules/.bin/vulcan project sync` has run on this version (it makes the flow counter in `vulz.db` from the claims and the day files), the day files `*.jsonl` may be deleted; until it has, deleting them restarts the flow numbers at 1. A project that used `board.events.dir` copies `<dir>/.flow-ids` into `.agents/local/events/` before it removes that key.'
+      - 'With a `parent` transport, upgrade the parent projects first: a child ships only to a parent database of its own schema, so it waits until its parent is upgraded to the same build.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`. It reads the day files again, which the new version did not touch, and refuses nothing about `maxFiles` (add it back by hand if you want it). Events written to `vulz.db` after the upgrade are not in the day files.'
+  data: 'The event log moves to `.agents/local/vulz.db` and starts empty; the day files stay as they were. Do not copy `vulz.db` to a machine that runs an earlier VULCAN.'
+atlas-ships-esm:
+  symbols:
+    - '@venizia/vulcan-atlas'
+  upgrade:
+    steps:
+      - 'In a CommonJS file that `require()`s `@venizia/vulcan-atlas`, load it with `await import(...)`, or make the file an ES module and use `import`.'
+      - 'Run `bun install`, then restart your agent sessions: a running atlas MCP server was started by a path that moved to `dist/esm/`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas`; an `import` of it keeps working there.'
+  data: 'None: only the module format and the folder of the built files change.'
+atlas-field-names:
+  symbols:
+    - '@venizia/vulcan-atlas'
+  upgrade:
+    steps:
+      - 'The atlas tools and the plan name their fields without `kind`: `presets` takes and answers `type` (it was `kind`); `symbol` and `search` records and the surface lines carry `category` (const, function, class, interface, type; it was `kind`); a `changes` entry carries `badge`, the text of its first badge (it was `kind`); the `touches` of a `migrate` plan carry `reach` (`name`, `module` or `re-export`; it was `kind`). Change any script or agent text that reads them.'
+      - 'Run `bun node_modules/.bin/vulcan atlas pull` once: the stored sets are at a new format and are rebuilt.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas`: it rebuilds the sets at its own format.'
+  data: 'The index format is 3: a prebuilt index of a source published at format 2 is not read and the source is built from its files until it is published again.'
+visualize-type-field:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'In a `vulcan page new` spec, a node, a sequence message and a lifecycle state say `type` where they said `kind` (`{ "id": "db", "label": "Store", "type": "store" }`). A spec with `kind` is refused naming the key: rename it in each spec file you keep.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and rename `type` back to `kind` in the spec files.'
+config-type-names:
+  symbols:
+    - VulcanConfig
+    - VulcanConfig.Project
+    - VulcanConfig.Agent
+    - VulcanConfig.Guard
+    - VulcanConfig.Board
+    - VulcanConfig.Knowledge
+    - VulcanConfig.Check
+    - VulcanConfig.Common
+    - VulcanConfig.Groups
+    - TFlatConfig
+    - TResolvedConfig
+  codemod: config-types
+  upgrade:
+    steps:
+      - 'Rename the types in the config: `bun node_modules/.bin/vulcan migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod config-types . --write` (without `--write` it lists what it would write). It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`; fix by hand what it prints a note for.'
+      - 'Rename the same types in any other file of yours that imports them from `@venizia/vulcan`.'
+      - 'Run `bun check .configs/vulcan.config.mts` to type-check the config, then `bun node_modules/.bin/vulcan project doctor`, and commit.'
+  downgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config codemod config-types . --write --reverse` while the new `@venizia/vulcan` is still installed (`vulcan migrate apply --to <old version>` runs it), then pin the earlier version.'
+      - 'Rename back by hand the other files you changed.'
+  data: 'None: only type names change.'
+frontmatter-one-reader:
+  symbols:
+    - OkfFrontmatter.split
+    - ContentsList.withContents
+    - BundleConformance.check
+  upgrade:
+    steps:
+      - 'Close every frontmatter block with a line that is three dashes; only spaces or tabs may follow them. A line with more text, a fourth dash or any other character no longer closes a block. In a `log.md`, keep both lines exactly `---`: `vulcan migrate notes` reads no other.'
+      - 'Run `bun node_modules/.bin/vulcan okf check --strict` and `make wiki-links-check`, and fix the files they name. `vulcan check changelog` does not name every such entry: it names a dated one only where `knowledge.migrationFrom` is not a version, and, where it is a date, only one dated on or after it.'
+      - 'Give a nested index.md no frontmatter, an empty block of two `---` lines included.'
+      - 'Where your code needs an LF body from `OkfFrontmatter.split`, convert it: `body.replace(/\r\n/g, "\n")`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier packages, remove the CRLF conversion you added, and take the spaces and tabs off the `---` lines: earlier releases do not read a block opened with them, and `okf` and the doctor do not read one closed with them.'
+  data: 'The upgrade rewrites no file. In a long file whose block is now read (spaces or tabs after `---`, or an empty block), `vulcan okf gen` and `vulcan project sync` move its contents list below the block, and `vulcan okf check --strict` names it until then.'
+flow-set-state:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'State where each flow you work on is: `bun node_modules/.bin/vulcan flow set <id> doing` before work (without it a commit is refused unless the branch or `Flow: <id>` names the flow), `ask --next "<question>"` for a question to the owner, `done` when all of it is live, `dropped` when it will not be done.'
+      - 'In scripts, prompts and rules of yours, replace `vulcan event add --type needs-owner --flow <id> --summary "<question>"` with `vulcan flow set <id> ask --next "<question>"`, and `event add --type decision --flow <id>` with `flow set <id> doing`, `waiting` or `dropped`.'
+      - 'A script that writes a flow title, reason or next step longer than 200 characters, a context longer than 600 or a ref longer than 120 now exits 2: shorten the text.'
+      - 'An `event add --type needs-owner` or `decision` with no `--flow` is refused too when the branch names the flow: use `flow set <id>`.'
+      - 'Name a step or check by its number: `flow add` and `flow set` print the numbers, and `flow set <id> --done <number>`, `--open <number>` and `--drop <number>` use them. A script that passed a text reads the number from that output. `--step` and `--check` only add.'
+      - 'The board has no stages; its states are ask, doing, waiting, todo, done and dropped. A flow with no stated state is shown as a guess from its lines.'
+      - 'Upgrade every project that writes to one shared events folder together: an earlier release does not read the stated state, and a line it writes drops the numbers of the steps, so a number may then name another step, and one that was used can be given again.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`: it ignores the stated state and reads the flows from their lines. A flow whose last step was removed shows its older steps again, because the earlier release reads an empty list as no list.'
+      - 'Put back the `event add` lines you replaced.'
+      - 'An earlier release ignores the numbers of the steps: its commands name a step by text.'
+  data: 'No line of the log is rewritten. Lines written by this release carry `said` and `removed`, and `n` on each step and check with `used` on the line, which earlier releases ignore.'
+flow-queue-order:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'In scripts, prompts and rules of yours, replace `vulcan flow step --flow <id> --done "<step>"` (and `event step`) with `vulcan flow set <id> --done <number of the step>`, `--todo "<step>"` with `--open <number>` (a new step: `--step "<step>"`), and `--next` or `--context` with the same flag of `flow set`.'
+      - 'Replace `flow add --flow <id> ...` with `flow set <id> ...` (`--title`, `--why`, `--context`, `--next`, `--step`, `--check`, `--app`, `--due`, `--ref`). `flow set` adds the steps, checks and apps you give and keeps the rest, where `flow add --flow` replaced the lists and dropped the fields left out: remove an item with `--drop <number>`, clear a field with an empty value, and open a done step again with `--open <number>`.'
+      - '`flow set` always needs the flow id: it does not take it from the branch as `flow step` did. A `--done` number that no step or check has is refused. `--order none` has no replacement: a flow is moved, not unnumbered.'
+      - 'Upgrade every project that writes to one shared events folder together: an earlier release does not read the order lines, and a step or an order number it leaves out of the newest line of a flow may be missing from the board.'
+      - 'Flows the order does not name now follow by the number in their id, not by when they began: move one with `flow set <id> --top`, `--after <id>` or `--end` where the new place is wrong.'
+      - 'Replace `--order <n>` with `flow set <id> --top`, `--after <id>` or `--end`. A number an earlier release wrote orders the flows until the first move.'
+      - 'Instead of `--step-done` or `--check-done`, add the step and then set it done with `flow set <id> --done <number>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and put the earlier commands back. It counts a `queue` line as a line it cannot read and shows no order for the moves; the `--order` numbers written before apply again.'
+  data: 'No line of the log is rewritten. A move writes a new `queue` line, which earlier releases skip.'
+flow-one-reminder:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan project sync` in every clone: it changes the Claude Code hooks it installed.'
+      - 'A task list of your tool no longer becomes the steps of a flow: add and tick steps with `vulcan flow set <id> --step "<text>"` and `--done <number>`.'
+      - 'A rule or prompt of yours that relies on the earlier Stop holds (after a commit, a merge, or two quiet hours) states the flow itself: `vulcan flow set <id> <state>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync` again.'
+  data: 'No line of the log is rewritten; the lines the removed hooks wrote are read as before.'
+config-groups-refuses-loss:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun node_modules/.bin/vulcan config codemod config-groups .` (it writes nothing without `--write`). If it refuses, open the file and line it names.'
+      - 'Move the comment above a key, or put the imported value in the config by hand. Run it again with `--write` and read the diff.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`. It writes the result without these checks, so read the diff.'
+skills-vulz-prefix:
+  symbols:
+    - '@venizia/vulcan'
+  upgrade:
+    steps:
+      - 'Run `bun install`, then `bun node_modules/.bin/vulcan project sync`: it takes back the links of the old skill names and links the new ones (build-a-feature is vulz-build, fix-a-bug vulz-fix, plan-a-change vulz-plan, review-a-change vulz-review, report-back vulz-report, research vulz-research, retro vulz-retro, ship vulz-ship, visualize-work vulz-visualize, and docs-update and docs-writing are both vulz-docs), and adds the skills block to `AGENTS.md`. Commit `AGENTS.md`, then restart the agent session: an agent reads its skills when the session starts.'
+      - 'Change the old names in your own files: `git grep -nE "build-a-feature|fix-a-bug|plan-a-change|review-a-change|report-back|visualize-work|docs-update|docs-writing|\b(research|retro|ship)\b"` finds them (the last three are common words: read each hit) in `AGENTS.md`, `.agents/rules.md`, `.agents/knowledge/`, your own skills and a `Skill(...)` permission in `.claude/settings.json`. A slash command is now `/vulz-build` and so on.'
+      - 'A project skill whose name starts with `vulz-` fails `bun node_modules/.bin/vulcan project doctor`: rename it, for example to `<project>-<name>`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`: it takes back the `vulz-*` links and links the old names. Delete the block between `<!-- vulcan:skills:start` and `<!-- vulcan:skills:end -->` from `AGENTS.md` by hand: the earlier sync does not know it.'
+  data: 'None.'
+board-package:
+  symbols:
+    - '@venizia/vulcan'
+    - '@venizia/vulcan-board'
+  upgrade:
+    steps:
+      - 'If you use `vulcan board show` or `vulcan board serve`, add the board at the version of `@venizia/vulcan`: `bun add -d --exact @venizia/vulcan-board@<that version>`. Upgrade both together from now on.'
+      - 'A script that runs `node_modules/@venizia/vulcan/src/board/...` or reads `node_modules/@venizia/vulcan/base/templates/board.html` reads `@venizia/vulcan-board` instead: the page is `node_modules/@venizia/vulcan-board/base/board.html`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and remove `@venizia/vulcan-board`: the earlier cli has the board inside.'
+  data: 'Nothing is rewritten. The board reads `.agents/local/vulz.db` as it is and never migrates it; any other `vulcan` command that writes the log brings it up.'
+okf-spec-constants-removed:
+  symbols:
+    - SpecConstants
+    - SpecConstants.ROOT_INDEX
+    - SpecConstants.VERSION_KEY
+  upgrade:
+    before: |-
+      if (path !== SpecConstants.ROOT_INDEX) {
+        read(parsed.data[SpecConstants.VERSION_KEY]);
+      }
+    after: |-
+      if (path !== ReservedFiles.INDEX) {
+        read(parsed.data['okf_version']);
+      }
+    steps:
+      - 'Replace `SpecConstants.ROOT_INDEX` with `ReservedFiles.INDEX` and `SpecConstants.VERSION_KEY` with the literal `okf_version`, and drop the `SpecConstants` import.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-okf` and put `SpecConstants` back where you replaced it.'
+  data: 'None.'
+atlas-old-entries-kept:
+  symbols:
+    - McpConfig.previousAtlasEntry
+    - McpConfig.legacyAtlasEntry
+  upgrade:
+    before: |-
+      const old = McpConfig.previousAtlasEntry();
+    after: |-
+      const current = McpConfig.canonicalAtlasEntry();
+    steps:
+      - 'Delete the `atlas` entry from `.mcp.json` and from any other MCP file of the project that still holds the form with `x atlas mcp`.'
+      - 'Run `bun node_modules/.bin/vulcan project sync`: it writes the current entry, `bun node_modules/.bin/vulcan atlas mcp --root .`.'
+      - 'If your code calls `McpConfig.previousAtlasEntry` or `McpConfig.legacyAtlasEntry`, call `McpConfig.canonicalAtlasEntry`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`; its sync rewrites the old entries again.'
+  data: 'None.'

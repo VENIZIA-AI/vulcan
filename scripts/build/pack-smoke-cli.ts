@@ -6,8 +6,8 @@
  *
  * It also runs every hook the generated `.claude/settings.json` registers, from the installed tarball:
  * each hook runs one benign call and must exit 0; with `zod` made unresolvable the blocking hooks still
- * work; with a module of the hook path removed a crashed safety hook still lets `bun install` through,
- * and the drift guards pass the call, except that guard-git asks about a git command it could not check.
+ * work; with a module of the hook path removed the one guard process answers by hand: a shell call is denied, a write asks, and a
+ * bare `bun install` still passes.
  * A release whose hooks cannot load stops every tool call in every
  * project that syncs it, so none goes out before this step passes.
  */
@@ -16,14 +16,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { useRepoTmp } from '@venizia/dev-configs/testing';
+import { RepoTmp } from '@venizia/dev-configs/testing';
+import { PackedTarball } from './packed-tarball.ts';
 import { SmokeEnv } from './smoke-env.ts';
 
 interface IStepResult {
@@ -42,7 +42,7 @@ const CATALOG: Record<string, string> = JSON.parse(
 
 /**
  * A project module as a project writes one: it imports the renderer API from `@venizia/vulcan/okf`,
- * the only VULCAN package a project installs. Type-checked, then run by `vulcan x okf gen`.
+ * the only VULCAN package a project installs. Type-checked, then run by `vulcan okf gen`.
  */
 const PROBE_MODULE = `import { defineRenderer } from '@venizia/vulcan/okf';
 
@@ -59,8 +59,10 @@ export default defineRenderer({
 `;
 
 const probeConfigOf = (opts: { sourceUrl: string }): string => `export default {
-  okf: { renderers: [{ id: 'probe', module: '.agents/okf/probe.ts' }] },
-  atlas: { sources: [{ name: 'remote', repo: '${opts.sourceUrl}', ref: 'develop' }] },
+  knowledge: {
+    okf: { renderers: [{ id: 'probe', module: '.agents/okf/probe.ts' }] },
+    atlas: { sources: [{ name: 'remote', repo: '${opts.sourceUrl}', ref: 'develop' }] },
+  },
 };
 `;
 
@@ -69,7 +71,7 @@ const NO_REGISTRY = 'http://127.0.0.1:9';
 
 /** What the source commits for atlas - its manifest and one concept the search below must find. */
 const SOURCE_FILES: Record<string, string> = {
-  '.agents/vulcan.manifest.json': `${JSON.stringify(
+  '.agents/local/vulcan.manifest.json': `${JSON.stringify(
     {
       schemaVersion: 1,
       name: 'remote',
@@ -132,7 +134,7 @@ const runStep = (opts: {
   };
 };
 
-/** The tarball `bun pm pack` leaves in the package directory, or `undefined` when packing failed. */
+/** The tarball `bun pm pack` names, or `undefined` when packing failed or it named none. */
 const packPackage = (opts: { directory: string }): string | undefined => {
   const cwd = join(PACKAGES_DIRECTORY, opts.directory);
   const packed = runStep({
@@ -148,9 +150,7 @@ const packPackage = (opts: { directory: string }): string | undefined => {
     return undefined;
   }
 
-  const tarball = readdirSync(cwd).find((file) => file.endsWith('.tgz'));
-
-  return tarball === undefined ? undefined : join(cwd, tarball);
+  return PackedTarball.of({ directory: cwd, output: packed.stdout });
 };
 
 interface IManifest {
@@ -367,8 +367,7 @@ const runHook = (opts: { hook: IHookEntry; sandbox: string; payload: string }) =
   return { code: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 };
 
-const BLOCKING = new Set(['guard-writes', 'guard-git', 'guard-outside']);
-const SAFETY = new Set(['guard-writes']);
+const BLOCKING = new Set(['guard']);
 
 /** A path of the installed package moved aside while `run` executes, then put back. */
 const withoutFile = <T>(opts: { path: string; run: () => T }): T => {
@@ -469,37 +468,34 @@ const smokeHooks = (opts: { sandbox: string }): string | undefined => {
     return `hooks: ${hookNameOf({ hook: withoutZod.hook })} exited ${withoutZod.bad.code} with zod unresolvable: ${withoutZod.bad.stderr.slice(-300)}`;
   }
 
-  // A module of the hook path gone: a safety hook crashes and blocks - except a bare `bun install`,
-  // the escape - and the drift guards pass the call; guard-git asks about a git command it could not check.
+  // A module of the hook path gone: the guard process answers by hand and exits 0 - a shell call is denied, a write asks - except a bare `bun install`,
+  // the escape, which passes with nothing printed.
   return withoutFile({
     path: join(installed, 'src', 'hooks', 'common', 'constants.ts'),
     run: () => {
-      for (const hook of blocking) {
-        const name = hookNameOf({ hook });
-        const expected = SAFETY.has(name) ? 2 : 0;
-        const bad = firstUnexpected({ hook, sandbox, expected });
+      const [guard] = blocking;
 
-        if (bad !== undefined) {
-          return `hooks: with a module of the hook path removed ${name} exited ${bad.code} on a benign call, expected ${expected}`;
-        }
-
-        const install = firstUnexpected({ hook, sandbox, expected: 0, command: 'bun install' });
-
-        if (hook.matcher.includes('Bash') && install !== undefined) {
-          return `hooks: with a module of the hook path removed ${name} blocked a bare bun install (exit ${install.code}) - the agent could not repair the install`;
-        }
+      if (guard === undefined) {
+        return 'hooks: nothing registers the guard';
       }
 
-      const git = blocking.find((hook) => hookNameOf({ hook }) === 'guard-git');
-      const gitStatus = '{"tool_name":"Bash","tool_input":{"command":"git status"},"cwd":"/tmp"}';
+      const send = (tool: string, input: string) =>
+        runHook({
+          hook: guard,
+          sandbox,
+          payload: `{"tool_name":"${tool}","tool_input":${input},"cwd":${JSON.stringify(sandbox)}}`,
+        });
+      const bash = (command: string) => send('Bash', JSON.stringify({ command }));
+      const install = bash('bun install');
+      const write = send('Write', JSON.stringify({ file_path: join(sandbox, 'a.txt') }));
+      const wrong = [
+        ...(install.code === 0 && install.stdout.trim() === '' ? [] : ['let bun install through']),
+        ...['ls', 'git status'].filter((line) => !bash(line).stdout.includes('"permissionDecision":"deny"')).map((line) => `deny ${line}`),
+        ...(write.stdout.includes('"permissionDecision":"ask"') ? [] : ['ask about a write']),
+      ];
 
-      if (
-        git !== undefined &&
-        !runHook({ hook: git, sandbox, payload: gitStatus }).stdout.includes(
-          '"permissionDecision":"ask"',
-        )
-      ) {
-        return 'hooks: with a module of the hook path removed guard-git passed a git command unchecked instead of asking';
+      if (wrong.length > 0) {
+        return `hooks: with a module of the hook path removed the guard did not ${wrong.join(', ')}`;
       }
 
       return undefined;
@@ -508,9 +504,9 @@ const smokeHooks = (opts: { sandbox: string }): string | undefined => {
 };
 
 const tarballs: string[] = [];
-const sandbox = mkdtempSync(join(useRepoTmp(), 'vulcan-cli-smoke-'));
+const sandbox = mkdtempSync(join(RepoTmp.apply(), 'vulcan-cli-smoke-'));
 // The source lives beside the project, never inside it: the project's okf and git see none of it.
-const sourceSandbox = mkdtempSync(join(useRepoTmp(), 'vulcan-cli-smoke-source-'));
+const sourceSandbox = mkdtempSync(join(RepoTmp.apply(), 'vulcan-cli-smoke-source-'));
 let failure: string | undefined;
 
 try {
@@ -554,12 +550,12 @@ try {
 
     const steps = [
       { name: 'install', command: ['bun', 'install'], expectedCode: 0 },
-      { name: 'init', command: ['bun', 'x', 'vulcan', 'init'], expectedCode: 0 },
-      { name: 'sync', command: ['bun', 'x', 'vulcan', 'sync'], expectedCode: 0 },
+      { name: 'init', command: ['bun', 'x', 'vulcan', 'project', 'init'], expectedCode: 0 },
+      { name: 'sync', command: ['bun', 'x', 'vulcan', 'project', 'sync'], expectedCode: 0 },
       // The raw scaffold is not done: doctor names the index marker until the project fills it in.
       {
         name: 'doctor on the raw scaffold',
-        command: ['bun', 'x', 'vulcan', 'doctor'],
+        command: ['bun', 'x', 'vulcan', 'project', 'doctor'],
         expectedCode: 1,
       },
       {
@@ -571,10 +567,10 @@ try {
         ],
         expectedCode: 0,
       },
-      { name: 'doctor', command: ['bun', 'x', 'vulcan', 'doctor'], expectedCode: 0 },
+      { name: 'doctor', command: ['bun', 'x', 'vulcan', 'project', 'doctor'], expectedCode: 0 },
       {
         name: 'x okf check',
-        command: ['bun', 'x', 'vulcan', 'x', 'okf', 'check'],
+        command: ['bun', 'x', 'vulcan', 'okf', 'check'],
         expectedCode: 0,
       },
     ];
@@ -607,13 +603,13 @@ try {
 
       for (const step of [
         // The source rides in the manifest, which atlas reads - never the config.
-        { name: 'sync with a source', command: ['bun', 'x', 'vulcan', 'sync'], expectedCode: 0 },
+        { name: 'sync with a source', command: ['bun', 'x', 'vulcan', 'project', 'sync'], expectedCode: 0 },
         {
           name: 'okf module type-checks',
           command: ['bun', 'check', '--no-pretty', '-p', '.'],
           expectedCode: 0,
         },
-        { name: 'x okf gen', command: ['bun', 'x', 'vulcan', 'x', 'okf', 'gen'], expectedCode: 0 },
+        { name: 'x okf gen', command: ['bun', 'x', 'vulcan', 'okf', 'gen'], expectedCode: 0 },
       ]) {
         const result = runStep({ ...step, cwd: sandbox });
 
@@ -636,7 +632,7 @@ try {
     if (failure === undefined) {
       const mcp = runStep({
         name: 'x atlas mcp',
-        command: ['bun', 'x', 'vulcan', 'x', 'atlas', 'mcp'],
+        command: ['bun', 'x', 'vulcan', 'atlas', 'mcp'],
         cwd: sandbox,
         expectedCode: 0,
         input: buildMcpRequests(),

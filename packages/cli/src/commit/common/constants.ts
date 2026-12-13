@@ -1,12 +1,14 @@
-export class AgentSignaturePolicies {
+import { ConstClass } from '../../common/types.ts';
+
+export class AgentSignaturePolicies extends ConstClass {
   static readonly ALLOW = 'allow';
   static readonly DENY = 'deny';
+}
 
-  static readonly SCHEME_SET = new Set<string>([this.ALLOW, this.DENY]);
-
-  static isValid(value: string): boolean {
-    return this.SCHEME_SET.has(value);
-  }
+/** The git hooks sync can write: the file name each has under `hooks/`. */
+export class GitHooks extends ConstClass {
+  static readonly COMMIT_MSG = 'commit-msg';
+  static readonly POST_COMMIT = 'post-commit';
 }
 
 export class CommitCheckFlags {
@@ -18,7 +20,7 @@ export class CommitHookStates {
   static readonly OFF = 'off';
   static readonly NOT_GIT = 'not-git';
   static readonly MISSING = 'missing';
-  /** The hook calls `vulcan commit-check`: ours and current, or the developer's own wiring. */
+  /** The hook calls `vulcan check commit`: ours and current, or the developer's own wiring. */
   static readonly WIRED = 'wired';
   static readonly STALE = 'stale';
   /** A hook that is not ours and does not call the check: the developer adds the line. */

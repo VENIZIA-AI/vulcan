@@ -2,8 +2,6 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { SPAWN_TIMEOUT_MS } from '@venizia/dev-configs/testing';
 
-// __dirname, not import.meta: tsconfig.json (unlike tsconfig.build.json) does not exclude
-// __tests__, and this package's module mode treats every file as CommonJS output.
 const PACKAGE_ROOT = join(__dirname, '../../..');
 // A project read from its own committed manifest - no IGNIS checkout needed.
 const REPOSITORY_ROOT = join(__dirname, '..', 'fixtures', 'acme');
@@ -29,6 +27,7 @@ const isJsonRpcLine = (line: string): boolean => {
     const parsed: unknown = JSON.parse(line);
 
     return isRecord(parsed) && parsed.jsonrpc === '2.0';
+    // eslint-disable-next-line @venizia/no-silent-catch -- a line that is not JSON is not a JSON-RPC line, which is what the test counts
   } catch {
     return false;
   }
@@ -65,12 +64,12 @@ const collectStdout = async (opts: {
 };
 
 /**
- * Black-box, not in-process: spawns the real `bun src/cli.ts mcp` a client would run, so anything
+ * Black-box, not in-process: spawns the real `bun src/cli/main.ts mcp` a client would run, so anything
  * writing to stdout outside `Transport.run()` fails here, not at a client's stdio stream.
  */
 describe('stdout discipline - the mcp subprocess over real stdio', () => {
   test('writes nothing but JSON-RPC frames to stdout for initialize, tools/list and search', async () => {
-    const child = Bun.spawn(['bun', 'src/cli.ts', 'mcp', '--root', REPOSITORY_ROOT], {
+    const child = Bun.spawn(['bun', 'src/cli/main.ts', 'mcp', '--root', REPOSITORY_ROOT], {
       env: { ...process.env, VULCAN_MANIFEST: '', VULCAN_PROJECT_ROOT: '' },
       cwd: PACKAGE_ROOT,
       stdin: 'pipe',

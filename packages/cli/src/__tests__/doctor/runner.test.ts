@@ -1,12 +1,20 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DoctorChecks, DoctorRunner, Makefile } from '../../doctor/index.ts';
 import { LocalChoice } from '../../agents/index.ts';
 import { Bunfig } from '../../create/bunfig.ts';
-import { isolateOwnerReplySwitch } from '../owner-reply-env.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
+import { initRepo } from '../helpers/git-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(removeProjects);
 isolateOwnerReplySwitch();
@@ -19,14 +27,14 @@ const LINT_CONFIGS = {
     "import { namingConventionConfigs } from '@venizia/dev-configs/linters';\n\nexport default namingConventionConfigs;\n",
 };
 const CONFORMANT: Record<string, string> = {
-  '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'package.json': '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
   'AGENTS.md': '# x\n',
   '.agents/rules.md': '| ID | Rule | Enforced by |\n|---|---|---|\n| W-06 | stay | SOFT |\n',
   '.agents/knowledge/index.md': '# k\n',
   Makefile: `${MAKE_INCLUDE}\nbuild:\n\t@echo build\n`,
   '.mcp.json':
-    '{ "mcpServers": { "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "x", "atlas", "mcp", "--root", "."] } } }\n',
+    '{ "mcpServers": { "atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] } } }\n',
   'bunfig.toml': Bunfig.render(),
   ...LINT_CONFIGS,
 };
@@ -34,7 +42,7 @@ const CONFORMANT: Record<string, string> = {
 const createSyncedProject = (opts: { files: Record<string, string> }): string => {
   const root = createProject({ files: opts.files });
 
-  runCli({ args: ['sync'], cwd: root });
+  runCli({ args: ['project', 'sync'], cwd: root });
 
   return root;
 };
@@ -45,20 +53,25 @@ const findChecks = async (opts: { root: string }): Promise<string[]> => {
   return violations.map((violation) => violation.check);
 };
 
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
+
 describe('doctor', () => {
   test('a conformant, synced project has no violations and exits 0', async () => {
     const root = createSyncedProject({ files: CONFORMANT });
 
     const result2 = await DoctorRunner.runChecks({ root });
     expect(result2).toEqual([]);
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(0);
-    expect(result.stderr).toContain('vulcan doctor: OK');
+    expect(result.stderr).toContain('vulcan project doctor: OK');
   });
 
   test('no config: a config violation, exit 1, no stack trace', () => {
-    const result = runCli({ args: ['doctor'], cwd: createProject({ files: {} }) });
+    const result = runCli({ args: ['project', 'doctor'], cwd: createProject({ files: {} }) });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('no .configs/vulcan.config.mts found');
@@ -69,10 +82,10 @@ describe('doctor', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { packages: [{ dir: 'kernel', name: '@Acme/Kernel' }] };\n",
+          "export default { project: { packages: [{ dir: 'kernel', name: '@Acme/Kernel' }] } };\n",
       },
     });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("package name '@Acme/Kernel' is not an npm package name");
@@ -104,7 +117,7 @@ describe('doctor', () => {
         '.agents/rules.md': '| **W-06** | **Extends V-W-06 and V-Z-99.** stay | SOFT |\n',
       },
     });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
@@ -120,14 +133,14 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, packs: ['venizia'] };\n",
+          "export default { agent: { rules: { 'V-W-01': 'read-only' }, packs: ['venizia'] } };\n",
         '.agents/rules.md': rules,
       },
     });
 
     const result = await DoctorRunner.runChecks({ root: off });
     expect(result.map((item) => item.message)).toEqual([
-      "V-C-08 is in the venizia pack - add 'venizia' to packs in the config",
+      "V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config",
     ]);
     const result2 = await findChecks({ root: on });
     expect(result2).toEqual([]);
@@ -180,11 +193,12 @@ describe('doctor', () => {
     const root = createProject({
       files: {
         ...CONFORMANT,
-        '.configs/vulcan.config.mts': "export default { rules: { 'W-01': 'read-only' } };\n",
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'W-01': 'read-only' } } };\n",
       },
     });
 
-    expect(runCli({ args: ['doctor'], cwd: root }).stderr).toContain(
+    expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).toContain(
       'W-01 is not a slot - only V-W-01 take a choice',
     );
   });
@@ -202,7 +216,8 @@ describe('doctor', () => {
     const root = createSyncedProject({
       files: {
         ...CONFORMANT,
-        '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'sometimes' } };\n",
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'V-W-01': 'sometimes' } } };\n",
       },
     });
 
@@ -215,7 +230,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only', 'V-P-02': 'x' } };\n",
+          "export default { agent: { rules: { 'V-W-01': 'read-only', 'V-P-02': 'x' } } };\n",
       },
     });
 
@@ -227,7 +242,7 @@ describe('doctor', () => {
     const root = createSyncedProject({
       files: {
         ...CONFORMANT,
-        '.agents/skills/research/SKILL.md': '---\nname: research\n---\n',
+        '.agents/skills/vulz-research/SKILL.md': '---\nname: vulz-research\n---\n',
       },
     });
 
@@ -259,7 +274,7 @@ describe('doctor', () => {
         'make/knowledge.mk': 'okf-check:\n\t@echo mine\nproject-only:\n\t@echo fine\n',
       },
     });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
@@ -277,10 +292,21 @@ describe('doctor', () => {
     expect(result).toEqual([]);
   });
 
-  test('never synced: one adapters violation, and the missing manifest', async () => {
-    const checks = await findChecks({ root: createProject({ files: CONFORMANT }) });
+  test('never synced: one adapters violation, and the missing manifest (a project that publishes nothing has no descriptor)', async () => {
+    const root = createProject({ files: CONFORMANT });
 
-    expect(checks).toEqual([DoctorChecks.ADAPTERS, DoctorChecks.MANIFEST]);
+    initRepo({ cwd: root });
+
+    const result = await findChecks({ root });
+    expect(result).toEqual([DoctorChecks.ADAPTERS, DoctorChecks.MANIFEST]);
+    // Outside a repository git cannot say whether the descriptor is tracked: it is kept, so it is missing too.
+    const result2 = await findChecks({ root: createProject({ files: CONFORMANT }) });
+    expect(result2).toEqual([
+      DoctorChecks.ADAPTERS,
+      DoctorChecks.MANIFEST,
+      DoctorChecks.MANIFEST,
+      DoctorChecks.MANIFEST,
+    ]);
   });
 
   test('a hand-written CLAUDE.md', async () => {
@@ -296,6 +322,8 @@ describe('doctor', () => {
     writeFileSync(join(root, '.claude', 'settings.json'), '{ nope');
     const result = await findChecks({ root });
     expect(result).toEqual([DoctorChecks.ADAPTERS]);
+
+    stderr.claim({ parts: ['[readSettingsFile] ', '/.claude/settings.json | JSON Parse error'] });
   });
 
   test('no @venizia/dev-configs devDependency', async () => {
@@ -311,7 +339,7 @@ describe('doctor', () => {
     const root = createSyncedProject({
       files: {
         ...CONFORMANT,
-        '.configs/lints/oxlint.config.mts': 'export default { rules: {} };\n',
+        '.configs/lints/oxlint.config.mts': 'export default { agent: { rules: {} } };\n',
       },
     });
 
@@ -400,7 +428,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] };\n",
+          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
         'backends/kit/package.json': '{ "name": "@demo/kit" }',
         'backends/kit/.configs/lints/oxlint.config.mts': 'export default {};\n',
       },
@@ -416,7 +444,7 @@ describe('doctor', () => {
     const root = createProject({
       files: { ...CONFORMANT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
     });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`[${DoctorChecks.RULE_IDS}]`);
@@ -433,7 +461,7 @@ describe('doctor on a clean checkout', () => {
 
     expect(adapters).toHaveLength(1);
     expect(adapters[0]?.message).toBe(
-      "not synced yet - run 'bun node_modules/.bin/vulcan sync' (make vulcan-sync) first",
+      "not synced yet - run 'bun node_modules/.bin/vulcan project sync' (make vulcan-sync) first",
     );
     expect(adapters[0]?.message).not.toContain('stale');
   });
@@ -470,7 +498,7 @@ describe('doctor: the scaffold is filled in', () => {
         ...CONFORMANT,
         'package.json': WORKSPACES_PACKAGE,
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] };\n",
+          "export default { project: { packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
       },
     });
 
@@ -508,7 +536,7 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] };\n",
+          "export default { project: { layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
       },
     });
     const violations = await DoctorRunner.runChecks({ root });
@@ -527,7 +555,7 @@ describe('doctor: apps', () => {
       ...CONFORMANT,
       'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
       '.configs/vulcan.config.mts':
-        "export default { rules: { 'V-W-01': 'read-only' }, layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', kind: 'lib' }] };\n",
+        "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
     });
     const covered = createSyncedProject({
       files: files({ workspaces: '["services/*", "frontends/features/*"]' }),
@@ -553,7 +581,7 @@ describe('doctor: apps', () => {
           ...CONFORMANT,
           'package.json': `{ "name": "demo", "workspaces": ${JSON.stringify(globs)}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
           '.configs/vulcan.config.mts':
-            "export default { rules: { 'V-W-01': 'read-only' }, layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] };\n",
+            "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
         },
       });
 
@@ -569,7 +597,7 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["./other/**"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { rules: { 'V-W-01': 'read-only' }, layout: { backend: 'services' } };\n",
+          "export default { project: { layout: { backend: 'services' } }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
       },
     });
     const result = await DoctorRunner.runChecks({ root });
@@ -586,10 +614,60 @@ describe('doctor: apps', () => {
   });
 });
 
+describe('doctor: agent-hooks', () => {
+  const hooks = (opts: {
+    value: Record<string, unknown>;
+    agents?: string[];
+  }): Record<string, string> => ({
+    ...CONFORMANT,
+    '.agents/local/profile.json': LocalChoice.render({
+      agents: opts.agents ?? ['claude', 'antigravity'],
+    }),
+    '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
+  });
+
+  const found = async (files: Record<string, string>) => {
+    const result = await DoctorRunner.runChecks({ root: createSyncedProject({ files }) });
+
+    return result.filter((violation) => violation.check === DoctorChecks.AGENT_HOOKS);
+  };
+
+  const COMMAND = { type: 'command', command: 'true' };
+
+  test('a SessionStart written as a matcher group, which makes agy ignore the whole file, is a violation naming it', async () => {
+    const result = await found(
+      hooks({ value: { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } } }),
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.file).toBe('.agents/hooks.json');
+    expect(result[0]?.message).toContain('my-start');
+    expect(result[0]?.message).toContain('SessionStart[0]');
+    expect(result[0]?.message).toContain('VULCAN guards do not run');
+  });
+
+  test('a flat SessionStart and Stop, a file that is not there and an empty object are clean', async () => {
+    const flat = await found(
+      hooks({ value: { ok: { SessionStart: [COMMAND], Stop: [COMMAND] } } }),
+    );
+    const none = await found(CONFORMANT);
+    const empty = await found(hooks({ value: {} }));
+
+    expect([flat, none, empty]).toEqual([[], [], []]);
+  });
+
+  test('a project that does not use Antigravity is not told about its hooks file', async () => {
+    const bad = { 'my-start': { SessionStart: [{ matcher: '.*', hooks: [COMMAND] }] } };
+
+    const result2 = await found(hooks({ value: bad, agents: ['claude'] }));
+    expect(result2).toEqual([]);
+  });
+});
+
 describe('doctor: agents', () => {
   test('a broken local choice file is a violation that says how to fix it', async () => {
     const root = createSyncedProject({
-      files: { ...CONFORMANT, '.agents/vulcan.local.json': '{ nope' },
+      files: { ...CONFORMANT, '.agents/local/profile.json': '{ nope' },
     });
     const result = await DoctorRunner.runChecks({ root });
     const agents = result.filter((violation) => violation.check === DoctorChecks.AGENTS);
@@ -597,9 +675,9 @@ describe('doctor: agents', () => {
     expect(agents).toEqual([
       {
         check: DoctorChecks.AGENTS,
-        file: '.agents/vulcan.local.json',
+        file: '.agents/local/profile.json',
         message:
-          '.agents/vulcan.local.json is not valid JSON - delete it and run: vulcan sync --agents <list>',
+          '.agents/local/profile.json is not valid JSON - fix it (or move it aside), then run: vulcan project sync --agents <list>',
       },
     ]);
   });
@@ -608,11 +686,11 @@ describe('doctor: agents', () => {
     const root = createProject({
       files: {
         ...CONFORMANT,
-        '.agents/vulcan.local.json': LocalChoice.render({ agents: ['omp'] }),
+        '.agents/local/profile.json': LocalChoice.render({ agents: ['omp'] }),
       },
     });
 
-    runCli({ args: ['sync'], cwd: root });
+    runCli({ args: ['project', 'sync'], cwd: root });
 
     const result = await DoctorRunner.runChecks({ root });
     expect(result.map((violation) => violation.check)).not.toContain(DoctorChecks.ADAPTERS);
@@ -634,6 +712,7 @@ describe('doctor: bun fmt (warnings)', () => {
 
     return warnings.filter((item) => item.check === DoctorChecks.FORMAT);
   };
+
   const PACKAGES = "[{ dir: 'api', name: 'api', path: 'services/api' }]";
   const project = (opts: { files: Record<string, string | null> }): string =>
     createSyncedProject({
@@ -642,7 +721,7 @@ describe('doctor: bun fmt (warnings)', () => {
           ...CONFORMANT,
           'package.json':
             '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
-          '.configs/vulcan.config.mts': `export default { rules: { 'V-W-01': 'read-only' }, layout: { backend: 'services' }, packages: ${PACKAGES} };\n`,
+          '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W-01': 'read-only' } } };\n`,
           'services/api/package.json': JSON.stringify({ name: 'api', scripts: { lint: 'x' } }),
           ...opts.files,
         }).filter((entry): entry is [string, string] => entry[1] !== null),
@@ -810,7 +889,7 @@ describe('doctor: bun fmt (warnings)', () => {
 
   test('doctor prints the warning lines and stays green', () => {
     const root = project({ files: { 'bunfig.toml': null } });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toContain('  warning [format] bunfig.toml: missing - ');
@@ -819,28 +898,30 @@ describe('doctor: bun fmt (warnings)', () => {
 
 describe('doctor: the atlas server is registered the canonical way (warnings)', () => {
   const ENTRY =
-    '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "x", "atlas", "mcp", "--root", "."] }';
+    '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }';
   const MCP = (opts: { name?: string; root?: string }): string =>
     JSON.stringify({
       mcpServers: {
         [opts.name ?? 'atlas']: {
           command: 'bun',
-          args: ['node_modules/.bin/vulcan', 'x', 'atlas', 'mcp', '--root', opts.root ?? '.'],
+          args: ['node_modules/.bin/vulcan', 'atlas', 'mcp', '--root', opts.root ?? '.'],
         },
       },
     });
+
   const mcpWarnings = async (opts: { root: string }) => {
     const warnings = await DoctorRunner.runWarnings(opts);
 
     return warnings.filter((item) => item.check === DoctorChecks.MCP);
   };
+
   // sync writes the canonical file; a test then replaces it, as a hand edit or a tracked file would.
   const project = (opts: { mcp?: string; agents?: string[] }) => {
     const root = createSyncedProject({ files: CONFORMANT });
 
     if (opts.agents !== undefined) {
       writeFileSync(
-        join(root, '.agents/vulcan.local.json'),
+        join(root, '.agents/local/profile.json'),
         LocalChoice.render({ agents: opts.agents }),
       );
     }
@@ -892,7 +973,7 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
       mcpServers: {
         atlas: {
           command: 'bun',
-          args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'],
+          args: ['x', '--no-install', 'vulcan', 'x', 'atlas', 'mcp', '--root', '.'], // retired-form: the entry an earlier release wrote, which a sync still recognises
         },
       },
     });
@@ -901,7 +982,7 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('out of date');
     expect(warnings[0].message).toContain('bunx');
-    expect(warnings[0].message).toContain('vulcan sync');
+    expect(warnings[0].message).toContain('vulcan project sync');
   });
 
   test('an atlas entry that serves another root', async () => {
@@ -909,7 +990,7 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toBe(
-      `the atlas entry is { "command": "bun", "args": ["node_modules/.bin/vulcan", "x", "atlas", "mcp", "--root", "../ignis"] }, expected ${ENTRY}`,
+      `the atlas entry is { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "../ignis"] }, expected ${ENTRY}`,
     );
   });
 
@@ -934,7 +1015,7 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
         check: DoctorChecks.MCP,
         file: '.claude/settings.json',
         message:
-          'enabledMcpjsonServers does not include atlas (has: ignis-knowledge): Claude asks before using the server - run vulcan sync',
+          'enabledMcpjsonServers does not include atlas (has: ignis-knowledge): Claude asks before using the server - run vulcan project sync',
       },
     ]);
   });
@@ -949,7 +1030,7 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
 
   test('doctor prints them as warnings and stays green', () => {
     const root = project({ mcp: MCP({ root: '../ignis' }) });
-    const result = runCli({ args: ['doctor'], cwd: root });
+    const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toContain('  warning [mcp] .mcp.json: the atlas entry is');
@@ -960,9 +1041,11 @@ describe('the owner reply switch', () => {
   test('a note says when VULCAN_OWNER_REPLY=off is set in the shell that runs doctor', async () => {
     const root = createProject({
       files: {
-        '.configs/vulcan.config.mts': "export default { rules: { 'V-W-01': 'read-only' } };\n",
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
       },
     });
+
     const notesOf = async (env: Record<string, string>): Promise<string[]> => {
       const notes = await DoctorRunner.runNotes({ root, env });
 
@@ -980,7 +1063,7 @@ describe('the owner reply switch', () => {
   });
 
   test('a warning says when a Claude Code settings file of the project sets the switch in env', async () => {
-    const config = "export default { rules: { 'V-W-01': 'read-only' } };\n";
+    const config = "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n";
     const flagged = createProject({
       files: {
         '.configs/vulcan.config.mts': config,
@@ -993,6 +1076,7 @@ describe('the owner reply switch', () => {
         '.claude/settings.json': JSON.stringify({ env: { VULCAN_OWNER_REPLY: 'on' } }),
       },
     });
+
     const warningsOf = async (root: string): Promise<string[]> => {
       const warnings = await DoctorRunner.runWarnings({ root });
 

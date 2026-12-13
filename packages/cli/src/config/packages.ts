@@ -1,5 +1,5 @@
-import type { TLibraryKind, TPackageKind } from './common/index.ts';
-import type { TResolvedConfig } from './schema.ts';
+import type { TLibraryType, TPackageType } from './common/index.ts';
+import type { TVulcanConfigOutput } from './schema.ts';
 
 const DEFAULT_PACKAGES_DIRECTORY = 'packages';
 
@@ -10,22 +10,22 @@ export interface IProjectPackage {
   path: string;
   aliases: string[];
   retired: boolean;
-  kind?: TPackageKind;
+  type?: TPackageType;
   /** Which preset kind made a library; absent means `lib`. */
-  presetKind?: TLibraryKind;
+  presetType?: TLibraryType;
 }
 
 export class ProjectPackages {
   /** The project's packages in release order. */
-  static resolve(opts: { config: TResolvedConfig }): IProjectPackage[] {
+  static resolve(opts: { config: TVulcanConfigOutput }): IProjectPackage[] {
     return opts.config.packages.map((entry) => ({
       dir: entry.dir,
       name: entry.name,
       path: entry.path ?? `${DEFAULT_PACKAGES_DIRECTORY}/${entry.dir}`,
       aliases: entry.aliases,
       retired: entry.retired,
-      ...(entry.kind === undefined ? {} : { kind: entry.kind }),
-      ...(entry.presetKind === undefined ? {} : { presetKind: entry.presetKind }),
+      ...(entry.type === undefined ? {} : { type: entry.type }),
+      ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
     }));
   }
 }

@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSyncBounded } from '@venizia/dev-configs/testing';
+import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(ROOT, 'scripts', 'checks', 'check-project-names.ts');
@@ -15,7 +15,7 @@ afterAll(() => {
 });
 
 const run = (opts: { root: string }) => {
-  const result = spawnSyncBounded({
+  const result = SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, SCRIPT, '--root', opts.root],
     stdout: 'pipe',
     stderr: 'pipe',
@@ -74,6 +74,22 @@ test('the registry of published presets may name the frameworks; the same names 
   expect(result.stderr).not.toContain('official-presets.ts');
 });
 
+test('the board package may import the frameworks; any other mention there, or an import elsewhere, fails', () => {
+  const root = plant({
+    files: {
+      'packages/board/src/a.ts':
+        "import { BaseApplication } from '@venizia/ignis';\n// the IGNIS way\n",
+      'packages/okf/src/b.ts': "import { x } from '@venizia/ignis';\n",
+    },
+  });
+  const result = run({ root });
+
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain('packages/board/src/a.ts:2');
+  expect(result.stderr).not.toContain('packages/board/src/a.ts:1');
+  expect(result.stderr).toContain('packages/okf/src/b.ts:1');
+});
+
 test('what VULCAN ships under base/ names no project either', () => {
   const root = plant({
     files: { 'packages/cli/base/skills/syncing/SKILL.md': '# Syncing\n\nThe ARDOR way.\n' },
@@ -82,4 +98,18 @@ test('what VULCAN ships under base/ names no project either', () => {
 
   expect(result.code).toBe(1);
   expect(result.stderr).toContain('packages/cli/base/skills/syncing/SKILL.md:3');
+});
+
+test('the venizia pack may name the frameworks; another file under base/ still fails', () => {
+  const root = plant({
+    files: {
+      'packages/cli/base/packs/venizia.md': 'Use IGNIS and ARDOR fully.\n',
+      'packages/cli/base/packs/other.md': 'Use IGNIS fully.\n',
+    },
+  });
+  const result = run({ root });
+
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain('packages/cli/base/packs/other.md:1');
+  expect(result.stderr).not.toContain('venizia.md');
 });

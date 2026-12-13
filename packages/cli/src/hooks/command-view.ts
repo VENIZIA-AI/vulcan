@@ -1,46 +1,47 @@
-import { ShellParser, ShellPrograms } from './shell.ts';
-import type { ISimpleCommand } from './shell.ts';
-
-/** Programs that only read or print what they are given: their arguments are text to find or show, never a command to run. */
-const READ_ONLY_PROGRAMS = new Set([
-  'rg',
-  'grep',
-  'egrep',
-  'fgrep',
-  'ag',
-  'ack',
-  'cat',
-  'less',
-  'more',
-  'head',
-  'tail',
-  'wc',
-  'ls',
-  'diff',
-  'sort',
-  'uniq',
-  'echo',
-  'printf',
-  'man',
-  'file',
-  'stat',
-  'which',
-]);
+import { CommandForms } from './command-forms.ts';
+import { ShellParser } from './shell.ts';
+import { ShellPrograms } from './shell-programs.ts';
+import { LineReader } from './line-reading.ts';
+import type { ILineReading, ISimpleCommand } from './common/index.ts';
 
 /** Programs whose arguments are messages and titles for the write guards (a commit message, an issue body). */
 const MESSAGE_PROGRAMS = new Set(['git', 'gh']);
 
-/**
- * The `gh` subcommands whose arguments are a request and not a message: the project's own patterns match them
- * (`gh api -X PUT .../rulesets`, `gh secret set`). The arguments of every other `gh` subcommand stay data.
- */
-const GH_REQUESTS = new Set(['api', 'secret', 'variable']);
+/** The options with which a shell is given its script as the next word. */
+const SCRIPT_OPTIONS = new Set(['-c', '-lc']);
 
-/** The `gh` options that take the repository as their value: that value is not the subcommand. */
-const GH_REPOSITORY_FLAGS = new Set(['-R', '--repo']);
+/** The names of `package.json` scripts that `bun run` is trusted with: a file the line wrote has no such name. */
+const CONVENTIONAL_SCRIPTS = new Set([
+  'build',
+  'lint',
+  'test',
+  'check',
+  'dev',
+  'format',
+  'typecheck',
+  'start',
+]);
 
-/** `find` runs a command only with these; without them it only lists. */
-const FIND_RUNS = new Set([...ShellPrograms.FIND_RUN_OPTIONS, '-delete']);
+/** The project's own VULCAN bin, as `bun` is given it. */
+const VULCAN_BIN = 'node_modules/.bin/vulcan';
+
+/** The scopes of VULCAN whose arguments are titles and notes of the board: nothing in them is run. */
+const VULCAN_NOTE_SCOPES = new Set(['flow', 'event']);
+
+/** The one file a redirect may name on a line whose texts are skipped, bar a build step's log. */
+const NULL_DEVICE = '/dev/null';
+
+/** `>(cmd)` and `<(cmd)`: a command fed by, or feeding, the line through a file name. */
+const PROCESS_SUBSTITUTION = /[<>]\(/;
+
+/** `>&3`: output sent to a descriptor the line did not start with. */
+const OTHER_DESCRIPTOR = />&\s*(?:[3-9$]|[12]\d)/;
+
+/** A target of `make` written as a name: no option, assignment or path. */
+const MAKE_TARGET = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/** The flags `bun install` takes on such a line. */
+const INSTALL_FLAGS: ReadonlySet<string> = new Set(['--frozen-lockfile', '--silent']);
 
 /** Programs that read their heredoc as a query or a script: the body is part of what they run. */
 const HEREDOC_READERS = new Set([
@@ -88,6 +89,8 @@ export interface ICommandView {
   commands: ISimpleCommand[];
   /** Every simple command of the line, data too, in the parser's order. */
   parsed: ISimpleCommand[];
+  /** The commands whose words nothing on the line runs (`CommandView.unrunOf`). */
+  unrun: ReadonlySet<ISimpleCommand>;
   /** Part of the line was not read: the guard asks. */
   isOverBudget: boolean;
   /** Part of the line could not be followed to its end: the guard asks. */
@@ -96,51 +99,240 @@ export interface ICommandView {
   hasUnknownProgram: boolean;
 }
 
-/** Whether a `gh` command is a request: its subcommand (the first word that is not an option or an option's value) is one of `GH_REQUESTS`. */
-const isGhRequest = (opts: { command: ISimpleCommand }): boolean => {
-  const { args } = ShellParser.programOf({ command: opts.command });
-  const subcommand = args.find(
-    (word, index) =>
-      !word.startsWith('-') && !(index > 0 && GH_REPOSITORY_FLAGS.has(args[index - 1] ?? '')),
-  );
-
-  return subcommand !== undefined && GH_REQUESTS.has(subcommand);
-};
-
 export class CommandView {
-  /** The text of one simple command: the words, a bare name for data, a reader's heredoc body appended. */
-  private static textOf(opts: { command: ISimpleCommand; withMessages: boolean }): string {
-    const { command } = opts;
-    const name = ShellParser.basenameOf({ word: ShellParser.programOf({ command }).name });
+  /**
+   * Whether a command is `vulcan flow ...` or `vulcan event ...` and the whole line: its first word is `vulcan`, or
+   * `bun` with the project's bin, and the line holds nothing besides that one command. Anything else is read like
+   * every command.
+   */
+  private static isPlainNote(opts: { command: ISimpleCommand; line?: ILineReading }): boolean {
+    return CommandView.isNote(opts) && opts.line?.isOneCommand === true;
+  }
 
-    if (CommandView.isDataOnly({ command, withMessages: opts.withMessages })) {
+  /** A `vulcan flow` or `vulcan event` call at the top of the line, with no assignment before it. */
+  private static isNote(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, scope, words } = opts.command;
+    const [first, second, third] = words;
+    const isCall =
+      (first === 'vulcan' && VULCAN_NOTE_SCOPES.has(second ?? '')) ||
+      (first === 'bun' && second === VULCAN_BIN && VULCAN_NOTE_SCOPES.has(third ?? ''));
+
+    return isCall && assignments.length === 0 && scope === undefined;
+  }
+
+  /** A command that is given a text of the person's own: a note of the board, a search, a commit, a text for GitHub. */
+  private static isTextTaker(opts: { command: ISimpleCommand }): boolean {
+    const { name, args } = ShellPrograms.programOf(opts);
+
+    return (
+      CommandView.isNote(opts) ||
+      (LineReader.isPlain(opts) && CommandForms.takesText({ program: name, args }))
+    );
+  }
+
+  /** `make <target>...` or `bun install`: the project's own build, which runs the files the project holds. */
+  private static isBuildStep(opts: { command: ISimpleCommand }): boolean {
+    const [program, ...args] = opts.command.words;
+
+    if (program === 'make') {
+      return args.every((word) => word === '-k' || MAKE_TARGET.test(word));
+    }
+
+    return (
+      program === 'bun' &&
+      args[0] === 'install' &&
+      args.slice(1).every((word) => INSTALL_FLAGS.has(word))
+    );
+  }
+
+  /**
+   * Whether a command of a line that is not literal leaves every text where nothing runs it. A reading command or a text
+   * taker sends what it prints to no file; a build step may, to a `.log` file. Nothing else is on such a line, and a
+   * command inside another is one a text taker carries.
+   */
+  private static isHarmless(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, carrier, redirects, scope } = opts.command;
+    const isTop = scope === undefined;
+    const isCarried = carrier !== undefined && CommandView.isTextTaker({ command: carrier });
+
+    if (assignments.length > 0 || (!isTop && !isCarried)) {
+      return false;
+    }
+
+    if (CommandView.isBuildStep(opts)) {
+      return redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+    }
+
+    // The words as written: a wrapper (`xargs`, `parallel`) would add arguments to `sed` that the line does not show.
+    const [program = '', ...args] = opts.command.words;
+
+    return (
+      redirects.every((target) => target === NULL_DEVICE) &&
+      (CommandView.isTextTaker(opts) ||
+        LineReader.isPlain(opts) ||
+        CommandForms.isLinePrint({ program, args }))
+    );
+  }
+
+  /** `sh -c '<script>'` with nothing else, the script written with literal words: what it runs is read on its own. */
+  private static isLiteralScript(opts: { command: ISimpleCommand }): boolean {
+    const { assignments, words } = opts.command;
+    const [shell = '', option = '', script] = words;
+
+    return (
+      assignments.length === 0 &&
+      words.length === 3 &&
+      ShellPrograms.SHELL_SET.has(shell) &&
+      SCRIPT_OPTIONS.has(option) &&
+      script !== undefined &&
+      LineReader.isLiteral({ line: script })
+    );
+  }
+
+  /**
+   * The commands whose words nothing on the line runs, for a row whose program names are words of ordinary text
+   * (`http`). Nothing on the line is piped into another kind of command. On a literal line: a reading command
+   * (`LineReader.isPlain`) and a shell that carries a literal script. On any other line (a redirect, a variable): the
+   * text takers, and only when every command of the line is harmless (`isHarmless`) and no process substitution is on it.
+   */
+  private static unrunOf(opts: {
+    line: string;
+    commands: ISimpleCommand[];
+    isRead: boolean;
+  }): ReadonlySet<ISimpleCommand> {
+    const { commands } = opts;
+    const isFedPlainly = commands.every(
+      (command) => command.input?.pipedFrom === undefined || LineReader.isPlain({ command }),
+    );
+
+    if (!opts.isRead || !isFedPlainly) {
+      return new Set();
+    }
+
+    if (!LineReader.isLiteral({ line: opts.line })) {
+      const isKept =
+        !PROCESS_SUBSTITUTION.test(opts.line) &&
+        !OTHER_DESCRIPTOR.test(opts.line) &&
+        commands.every((command) => CommandView.isHarmless({ command }));
+
+      return new Set(
+        isKept ? commands.filter((command) => CommandView.isTextTaker({ command })) : [],
+      );
+    }
+
+    // A file the line wrote (a commit message, `--output`) may be the one something runs, and the line does not show its text:
+    // the skip holds only when every command is a reader or one of the few that run what the project holds.
+    if (!commands.every((command) => CommandView.isTrusted({ command }))) {
+      return new Set();
+    }
+
+    const isCarried = (command: ISimpleCommand): boolean =>
+      command.carrier === undefined ||
+      (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier));
+
+    return new Set(
+      commands.filter(
+        (command) =>
+          (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
+          isCarried(command),
+      ),
+    );
+  }
+
+  /**
+   * Whether a command of a literal line runs nothing that the line did not write: a reader, a literal `sh -c` script, or the
+   * short list of commands that run what the project holds (`make <targets>`, `bun install`, `bun test <paths>`, `bun run
+   * <name>`, `bun node_modules/.bin/vulcan ...`, `sh -n`).
+   */
+  static isTrusted(opts: { command: ISimpleCommand }): boolean {
+    const { command } = opts;
+    const [program = '', ...args] = command.words;
+    const isPath = (word: string): boolean => /^[\w./@-]+$/.test(word) && !word.startsWith('-');
+    const isOwnBin = program === 'bun' && args[0] === VULCAN_BIN;
+    const isTest = program === 'bun' && args[0] === 'test' && args.slice(1).every(isPath);
+    const isRun =
+      program === 'bun' &&
+      args[0] === 'run' &&
+      CommandView.isConventional({ name: args[1] ?? '' }) &&
+      args.slice(2).every(isPath);
+    const isCheck = ShellPrograms.SHELL_SET.has(program) && args.length === 1 && args[0] === '-n';
+    // `cd` runs nothing, and `bun check` is the project's own type check.
+    const isMove =
+      program === 'cd' &&
+      args.every((word) => /^[\w./@~-]+$/.test(word) && !/(?:^|\/)\.git(?:\/|$)/.test(word));
+    const isTypes =
+      program === 'bun' &&
+      args[0] === 'check' &&
+      args.slice(1).every((word) => /^[\w./@=-]+$/.test(word));
+    // A build step inside a literal `sh -c` is the same build step.
+    const isBuild =
+      CommandView.isBuildStep(opts) &&
+      command.redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+    const isListed =
+      command.assignments.length === 0 &&
+      (isBuild || isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
+
+    return (
+      isListed ||
+      CommandView.isHarmless(opts) ||
+      LineReader.isPlain(opts) ||
+      CommandView.isLiteralScript(opts)
+    );
+  }
+
+  /** `test`, or `test:unit`: a conventional name, alone or with parts after a colon. */
+  private static isConventional(opts: { name: string }): boolean {
+    const [base = '', ...parts] = opts.name.split(':');
+
+    return CONVENTIONAL_SCRIPTS.has(base) && parts.every((part) => /^[\w-]+$/.test(part));
+  }
+
+  /** The values of a command's own assignments. */
+  private static assignedOf(opts: { command: ISimpleCommand }): string[] {
+    return opts.command.assignments.map((word) => word.slice(word.indexOf('=') + 1));
+  }
+
+  /** The text of one simple command: the words, a bare name for data, a reader's heredoc body appended. */
+  private static textOf(opts: {
+    command: ISimpleCommand;
+    withMessages: boolean;
+    line: ILineReading;
+  }): string {
+    const { command } = opts;
+    const name = ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name });
+
+    if (CommandView.isDataOnly(opts)) {
       return name;
     }
 
     const body =
       command.heredoc !== undefined && HEREDOC_READERS.has(name) ? `\n${command.heredoc}` : '';
 
-    return `${command.words.join(' ')}${body}`;
+    // An assignment before a program is given to it, and some programs run what it holds.
+    const given = command.words.length === 0 ? [] : CommandView.assignedOf({ command });
+    const words = [...command.words, ...given, ...LineReader.ranOf({ command })];
+
+    return `${words.join(' ')}${body}`;
   }
 
   /**
-   * Whether the arguments of a command are data. `withMessages` adds `git` and `gh` (their arguments are
-   * messages to the write guards).
+   * Whether the arguments of a command are data: only on a line that keeps them (`LineReader.read`), where every
+   * command is a reading one in a form that neither runs nor writes. `withMessages` adds `git`, `gh` and a plain
+   * `vulcan flow` or `vulcan event` call (their arguments are messages to the write guards).
    */
-  static isDataOnly(opts: { command: ISimpleCommand; withMessages: boolean }): boolean {
-    const name = ShellParser.basenameOf({
-      word: ShellParser.programOf({ command: opts.command }).name,
-    });
-
-    if (name === 'find') {
-      return !opts.command.words.some((word) => FIND_RUNS.has(word));
+  static isDataOnly(opts: {
+    command: ISimpleCommand;
+    withMessages: boolean;
+    /** What the whole line allows; without it nothing is data. */
+    line?: ILineReading;
+  }): boolean {
+    if (opts.withMessages && CommandView.isPlainNote(opts)) {
+      return true;
     }
 
-    if (name === 'gh' && isGhRequest({ command: opts.command })) {
-      return false;
-    }
+    const name = ShellPrograms.programOf({ command: opts.command }).name;
 
-    return READ_ONLY_PROGRAMS.has(name) || (opts.withMessages && MESSAGE_PROGRAMS.has(name));
+    return opts.line?.keepsData === true && (opts.withMessages || !MESSAGE_PROGRAMS.has(name));
   }
 
   /**
@@ -158,19 +350,27 @@ export class CommandView {
   static viewOf(opts: { command: string; withMessages: boolean }): ICommandView {
     const { text } = ShellParser.splitHeredocs({ command: opts.command });
     const parsed = ShellParser.parseChecked({ command: opts.command });
+    const read = {
+      line: opts.command,
+      commands: parsed.commands,
+      isRead: !parsed.isOverBudget && !parsed.isUncertain,
+    };
+    const line = LineReader.read(read);
     const commands = parsed.commands.filter(
-      (command) => !CommandView.isDataOnly({ command, withMessages: opts.withMessages }),
+      (command) => !CommandView.isDataOnly({ command, withMessages: opts.withMessages, line }),
     );
     // Read from the commands, not the text, so a `| sh` in a comment or in quotes feeds nothing.
     const isWholeLine = parsed.commands.some(
       (command) =>
         command.input?.pipedFrom !== undefined &&
-        PIPE_RUNNERS.has(ShellParser.basenameOf({ word: ShellParser.programOf({ command }).name })),
+        PIPE_RUNNERS.has(
+          ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
+        ),
     );
     const texts = isWholeLine
       ? [text]
       : parsed.commands.map((command) =>
-          CommandView.textOf({ command, withMessages: opts.withMessages }),
+          CommandView.textOf({ command, withMessages: opts.withMessages, line }),
         );
     const sources = isWholeLine ? [undefined] : parsed.commands;
 
@@ -179,6 +379,7 @@ export class CommandView {
       sources,
       commands,
       parsed: parsed.commands,
+      unrun: CommandView.unrunOf(read),
       isOverBudget: parsed.isOverBudget,
       isUncertain: parsed.isUncertain,
       hasUnknownProgram: parsed.hasUnknownProgram,

@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { OwnerSurvey, PROFILE_SCHEMA } from '../../owner/index.ts';
+import type { TNullable } from '@venizia/vulcan-okf';
+import { OwnerSurvey, ProfileSchema } from '../../owner/index.ts';
 import type { ISurveyIo } from '../../owner/index.ts';
 
 /** A form io fed from a queue of answers; `undefined` takes the default, `null` cancels. */
-const ioWith = (
-  answers: (string | boolean | null | undefined)[],
-): { io: ISurveyIo; asked: string[] } => {
+const ioWith = (answers: TNullable<string | boolean>[]): { io: ISurveyIo; asked: string[] } => {
   const queue = [...answers];
   const asked: string[] = [];
 
@@ -67,7 +66,7 @@ describe('OwnerSurvey.run', () => {
     const profile = await OwnerSurvey.run({ io, systemLanguage: 'en' });
 
     expect(profile).toEqual(
-      PROFILE_SCHEMA.parse({
+      ProfileSchema.parse({
         schemaVersion: 1,
         language: 'en',
         address: { formality: 'neutral' },
@@ -151,7 +150,7 @@ describe('OwnerSurvey.run', () => {
 
     expect(keep?.labels).toEqual({});
 
-    const existing = PROFILE_SCHEMA.parse({
+    const existing = ProfileSchema.parse({
       schemaVersion: 1,
       language: 'fr',
       labels: {
@@ -176,7 +175,7 @@ describe('OwnerSurvey.run', () => {
   });
 
   test('run again, the earlier answers are the defaults and the stricter enforce is kept', async () => {
-    const existing = PROFILE_SCHEMA.parse({
+    const existing = ProfileSchema.parse({
       schemaVersion: 1,
       language: 'en',
       address: { you: 'Alex', formality: 'formal' },
@@ -195,7 +194,7 @@ describe('OwnerSurvey.run', () => {
   });
 
   test.each([0, 1, 3, 6, 9])('a cancel at question %d gives nothing', async (position) => {
-    const answers: (string | null | undefined)[] = Array.from({ length: 10 }, () => undefined);
+    const answers: TNullable<string>[] = Array.from({ length: 10 }, () => undefined);
 
     answers[position] = null;
 

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { LayoutFolder } from '../../common/layout-folder.ts';
 import { ConfigLoader } from '../../config/index.ts';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
-import { runCli } from '../run.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
@@ -100,7 +100,7 @@ describe('the layout as a whole', () => {
 const configOf = async (opts: { layout: string }) => {
   const root = createProject({
     files: {
-      '.configs/vulcan.config.mts': `export default { layout: ${opts.layout} };\n`,
+      '.configs/vulcan.config.mts': `export default { project: { layout: ${opts.layout} } };\n`,
     },
   });
 
@@ -143,6 +143,7 @@ const monorepo = (opts: { backendDir?: string; shared?: string } = {}): string =
   const parent = createProject({ files: {} });
   const result = runCli({
     args: [
+      'project',
       'init',
       '--preset',
       BACKEND,
@@ -171,7 +172,7 @@ const layoutOf = async (opts: { root: string }) => {
   return loaded.ok ? loaded.config.layout : undefined;
 };
 
-describe('vulcan init --preset with folder paths', () => {
+describe('vulcan project init --preset with folder paths', () => {
   test('a backend folder and a shared folder two levels deep', async () => {
     const root = monorepo({ backendDir: 'frontends/apps', shared: 'frontends/kits' });
 
@@ -190,6 +191,7 @@ describe('vulcan init --preset with folder paths', () => {
     const parent = createProject({ files: {} });
     const result = runCli({
       args: [
+        'project',
         'init',
         '--preset',
         BACKEND,
@@ -211,11 +213,20 @@ describe('vulcan init --preset with folder paths', () => {
   });
 });
 
-describe('vulcan add with several folders per side', () => {
+describe('vulcan package add with several folders per side', () => {
   test('a second folder grows the string into a list, and the app lands in it', async () => {
     const root = monorepo({ backendDir: 'backends' });
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2/services', '--app', 'worker'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        BACKEND,
+        '--backend-dir',
+        'backends-2/services',
+        '--app',
+        'worker',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -232,23 +243,32 @@ describe('vulcan add with several folders per side', () => {
     const root = monorepo({ backendDir: 'backends' });
 
     runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'worker'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        BACKEND,
+        '--backend-dir',
+        'backends-2',
+        '--app',
+        'worker',
+      ],
       cwd: root,
       env: ENV,
     });
 
     const missing = runCli({
-      args: ['add', '--preset', BACKEND, '--app', 'job'],
+      args: ['package', 'add', '--preset', BACKEND, '--app', 'job'],
       cwd: root,
       env: ENV,
     });
     const listed = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'job'],
+      args: ['package', 'add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'job'],
       cwd: root,
       env: ENV,
     });
     const first = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends', '--app', 'queue'],
+      args: ['package', 'add', '--preset', BACKEND, '--backend-dir', 'backends', '--app', 'queue'],
       cwd: root,
       env: ENV,
     });
@@ -267,12 +287,21 @@ describe('vulcan add with several folders per side', () => {
 
   test('the hand-added lines show the list when the apps block cannot be extended', () => {
     const root = monorepo({ backendDir: 'backends' });
-    const config = join(root, '.configs/vulcan.config.mts');
+    const config = join(root, '.configs/vulcan/project.mts');
 
     writeFileSync(config, readFileSync(config, 'utf8').replace('// vulcan:apps:start', '// gone'));
 
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'worker'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        BACKEND,
+        '--backend-dir',
+        'backends-2',
+        '--app',
+        'worker',
+      ],
       cwd: root,
       env: ENV,
     });
@@ -283,7 +312,7 @@ describe('vulcan add with several folders per side', () => {
 
   test('a folder listed under other is not an app target, and the error says so', async () => {
     const root = monorepo({ backendDir: 'backends' });
-    const config = join(root, '.configs/vulcan.config.mts');
+    const config = join(root, '.configs/vulcan/project.mts');
 
     writeFileSync(
       config,
@@ -291,13 +320,13 @@ describe('vulcan add with several folders per side', () => {
     );
 
     const result = runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'docs', '--app', 'worker'],
+      args: ['package', 'add', '--preset', BACKEND, '--backend-dir', 'docs', '--app', 'worker'],
       cwd: root,
       env: ENV,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('listed under layout.other');
+    expect(result.stderr).toContain('listed under project.layout.other');
   });
 
   test('a folder that is not a folder, nested in another, or another key is refused, nothing written', async () => {
@@ -310,7 +339,7 @@ describe('vulcan add with several folders per side', () => {
 
     for (const [folder, why] of cases) {
       const result = runCli({
-        args: ['add', '--preset', BACKEND, '--backend-dir', folder, '--app', 'worker'],
+        args: ['package', 'add', '--preset', BACKEND, '--backend-dir', folder, '--app', 'worker'],
         cwd: root,
         env: ENV,
       });
@@ -329,13 +358,23 @@ describe('vulcan add with several folders per side', () => {
     const root = monorepo({ backendDir: 'backends' });
 
     runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'worker'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        BACKEND,
+        '--backend-dir',
+        'backends-2',
+        '--app',
+        'worker',
+      ],
       cwd: root,
       env: ENV,
     });
 
     const result = runCli({
       args: [
+        'package',
         'add',
         '--preset',
         FRONTEND,
@@ -360,12 +399,13 @@ describe('vulcan add with several folders per side', () => {
   });
 });
 
-describe('vulcan add --lib with several shared folders', () => {
+describe('vulcan package add --lib with several shared folders', () => {
   test('--dir picks a listed folder; without it the error lists them; a new valid one is added', async () => {
     const root = createProject({ files: {} });
     const lib = join(FIXTURES, 'preset-with-lib');
     const init = runCli({
       args: [
+        'project',
         'init',
         '--preset',
         `file:${lib}`,
@@ -388,7 +428,7 @@ describe('vulcan add --lib with several shared folders', () => {
 
     const repo = join(root, 'p');
     const second = runCli({
-      args: ['add', '--preset', `file:${lib}`, '--lib', 'money', '--dir', 'kits/b'],
+      args: ['package', 'add', '--preset', `file:${lib}`, '--lib', 'money', '--dir', 'kits/b'],
       cwd: repo,
       env: ENV,
     });
@@ -399,7 +439,7 @@ describe('vulcan add --lib with several shared folders', () => {
     expect(layout?.shared).toEqual(['kits/a', 'kits/b']);
 
     const missing = runCli({
-      args: ['add', '--preset', `file:${lib}`, '--lib', 'tax'],
+      args: ['package', 'add', '--preset', `file:${lib}`, '--lib', 'tax'],
       cwd: repo,
       env: ENV,
     });
@@ -408,7 +448,7 @@ describe('vulcan add --lib with several shared folders', () => {
     expect(missing.stderr).toContain("the layout lists 'kits/a', 'kits/b'");
 
     const listed = runCli({
-      args: ['add', '--preset', `file:${lib}`, '--lib', 'tax', '--dir', 'kits/a'],
+      args: ['package', 'add', '--preset', `file:${lib}`, '--lib', 'tax', '--dir', 'kits/a'],
       cwd: repo,
       env: ENV,
     });
@@ -420,12 +460,14 @@ describe('vulcan add --lib with several shared folders', () => {
   });
 });
 
-describe('vulcan add --lib says why a folder it used was not recorded', () => {
+describe('vulcan package add --lib says why a folder it used was not recorded', () => {
   const lib = `file:${join(FIXTURES, 'preset-with-lib')}`;
+
   const project = (): string => {
     const parent = createProject({ files: {} });
     const init = runCli({
       args: [
+        'project',
         'init',
         '--preset',
         lib,
@@ -448,9 +490,10 @@ describe('vulcan add --lib says why a folder it used was not recorded', () => {
 
     return join(parent, 'p');
   };
+
   const addLib = (opts: { root: string; name: string; dir: string }) =>
     runCli({
-      args: ['add', '--preset', lib, '--lib', opts.name, '--dir', opts.dir],
+      args: ['package', 'add', '--preset', lib, '--lib', opts.name, '--dir', opts.dir],
       cwd: opts.root,
       env: ENV,
     });
@@ -466,7 +509,7 @@ describe('vulcan add --lib says why a folder it used was not recorded', () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(existsSync(join(root, dir, 'money/package.json'))).toBe(true);
-    expect(result.stderr).toContain(`note: '${dir}' is not added to layout.shared`);
+    expect(result.stderr).toContain(`note: '${dir}' is not added to project.layout.shared`);
     expect(result.stderr).toContain(why);
     const layout = await layoutOf({ root });
 
@@ -505,12 +548,12 @@ const groupedProject = (opts: { other?: string[]; extraPackage?: string } = {}):
   const entries = packages
     .map(
       ([dir, path]) =>
-        `{ dir: '${dir}', name: '${dir}', path: '${path}'${path.includes('/kits/') ? ", kind: 'lib'" : ''} }`,
+        `{ dir: '${dir}', name: '${dir}', path: '${path}'${path.includes('/kits/') ? ", type: 'lib'" : ''} }`,
     )
     .join(', ');
   const other = JSON.stringify(opts.other ?? ['frontends/tools', 'docs', 'qc', 'third-parties']);
   const files: Record<string, string> = {
-    '.configs/vulcan.config.mts': `export default { layout: { backend: 'backends', frontend: ['frontends/apps', 'frontends/guests', 'frontends/public'], shared: 'frontends/kits', other: ${other} }, packages: [${entries}] };\n`,
+    '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'backends', frontend: ['frontends/apps', 'frontends/guests', 'frontends/public'], shared: 'frontends/kits', other: ${other} }, packages: [${entries}] } };\n`,
     'package.json': JSON.stringify({
       name: 'grouped',
       private: true,
@@ -580,7 +623,7 @@ describe('doctor on a grouped monorepo', () => {
     expect(
       violations.filter((message) => message.startsWith("layout.frontend 'frontends/public'")),
     ).toHaveLength(1);
-    expect(violations.some((message) => message.includes('layout.other'))).toBe(false);
+    expect(violations.some((message) => message.includes('project.layout.other'))).toBe(false);
   });
 });
 
@@ -629,12 +672,21 @@ describe('preset diff for an app in a later folder of a list', () => {
     const root = monorepo({ backendDir: 'backends' });
 
     runCli({
-      args: ['add', '--preset', BACKEND, '--backend-dir', 'backends-2', '--app', 'worker'],
+      args: [
+        'package',
+        'add',
+        '--preset',
+        BACKEND,
+        '--backend-dir',
+        'backends-2',
+        '--app',
+        'worker',
+      ],
       cwd: root,
       env: ENV,
     });
 
-    const result = runCli({ args: ['preset', 'diff', 'worker', '--check'], cwd: root, env: ENV });
+    const result = runCli({ args: ['package', 'diff', 'worker', '--check'], cwd: root, env: ENV });
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stdout).toContain('backends-2/worker against');

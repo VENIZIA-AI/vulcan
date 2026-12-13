@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import type { IChunk } from '@/corpus';
 import { Transport } from '@/protocol';
 import { RpcErrorCodes } from '@/protocol/common';
@@ -7,6 +7,13 @@ import { ChunkStore } from '@/search/store';
 import { SourceChunks, SourceReleases, SourceSymbols } from '@/sources';
 import { SymbolStore } from '@/symbols';
 import { ChangesTool, SearchTool } from '@/tools';
+import { CapturedStderr } from '../helpers/stderr.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 const chunk = (opts: { id: string; document: string; body: string }): IChunk => ({
   id: opts.id,
@@ -48,6 +55,63 @@ const ARDOR = indexOf({
     }),
     chunk({ id: 'wiki:shared.md#x', document: 'shared.md', body: 'Other shared words.' }),
   ],
+});
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
+
+describe('SourceChunks: sources of different size', () => {
+  // bm25 weighs a word by how rare it is in its own index, so the same match scores far higher in a large one.
+  const own = indexOf({
+    chunks: [
+      chunk({ id: 'wiki:list.md#top', document: 'list.md', body: 'A list with filters.' }),
+      chunk({ id: 'wiki:next.md#top', document: 'next.md', body: 'Another list, plain.' }),
+      ...Array.from({ length: 4 }, (_, at) =>
+        chunk({
+          id: `wiki:own-${at}.md#top`,
+          document: `own-${at}.md`,
+          body: 'Unrelated words here.',
+        }),
+      ),
+    ],
+  });
+  const large = indexOf({
+    chunks: [
+      chunk({ id: 'wiki:query.md#top', document: 'query.md', body: 'Filters of a list query.' }),
+      chunk({ id: 'wiki:page.md#top', document: 'page.md', body: 'A list of pages.' }),
+      ...Array.from({ length: 200 }, (_, at) =>
+        chunk({ id: `wiki:${at}.md#top`, document: `${at}.md`, body: 'Unrelated words here.' }),
+      ),
+    ],
+  });
+  const chunks = new SourceChunks({
+    sources: [
+      { name: 'own', chunks: () => own },
+      { name: 'large', chunks: () => large },
+    ],
+  });
+
+  test('the hits take turns by their place in their own source, the first source first', () => {
+    const { hits } = chunks.search({ query: 'list filters', limit: 4, offset: 0 });
+
+    expect(hits.map((hit) => `${hit.source} ${hit.id}`)).toEqual([
+      'own wiki:list.md#top',
+      'large wiki:query.md#top',
+      'own wiki:next.md#top',
+      'large wiki:page.md#top',
+    ]);
+    // The raw scores say otherwise: the large index's numbers are the bigger ones.
+    expect(hits[1]?.score).toBeLessThan(hits[0]?.score ?? 0);
+  });
+
+  test('a page starts where the page before it ended', () => {
+    const all = chunks.search({ query: 'list filters', limit: 4, offset: 0 }).hits;
+    const second = chunks.search({ query: 'list filters', limit: 2, offset: 2 }).hits;
+
+    expect(second.map((hit) => hit.id)).toEqual(all.slice(2).map((hit) => hit.id));
+  });
 });
 
 describe('SourceChunks', () => {
@@ -110,6 +174,13 @@ describe('SourceChunks', () => {
 
     expect(reply.error?.code).toBe(RpcErrorCodes.INVALID_PARAMS);
     expect(reply.error?.message).toBe("unknown source 'other'; known sources: ignis, ardor");
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: search |',
+        "unknown source 'other'; known sources: ignis, ardor",
+      ],
+    });
   });
 
   test('the search tool schema offers the source filter', () => {
@@ -144,7 +215,7 @@ const releasesOf = (opts: { dir: string; name: string; version: string }): Relea
           date: '2026-01-02',
           title: 'x',
           packages: [opts.dir],
-          kind: null,
+          badge: null,
           order: 1,
         },
       ],
@@ -196,6 +267,13 @@ describe('SourceReleases', () => {
     expect(reply.error.message).toContain(
       '@venizia/ignis-kernel (ignis), @venizia/ardor-kernel (ardor)',
     );
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: changes |',
+        "'kernel' names a package in more than one source",
+      ],
+    });
   });
 
   test('a date window spans every source, each entry naming its source', () => {
@@ -215,7 +293,7 @@ describe('SourceSymbols', () => {
       package: opts.pkg,
       subpath: '.',
       specifier: opts.pkg,
-      kind: 'function',
+      category: 'function',
       file: 'x.d.ts',
       line: 1,
       signature: 'boot(): void',
@@ -252,7 +330,7 @@ describe('SourceReleases with a local project that has no release on this ref', 
           date: '2026-10-05',
           title: 'core',
           packages: ['backends-core'],
-          kind: null,
+          badge: null,
         },
       ],
     },
@@ -266,6 +344,7 @@ describe('SourceReleases with a local project that has no release on this ref', 
       { name: 'other', releases: local },
     ],
   });
+
   const ask = async (args: Record<string, unknown>) => {
     const transport = new Transport({
       tools: [ChangesTool.build({ releases })],
@@ -304,5 +383,12 @@ describe('SourceReleases with a local project that has no release on this ref', 
     const reply = await ask({ package: '@nx/nope' });
 
     expect(reply.error.message).toContain("unknown package '@nx/nope'");
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: changes |',
+        "unknown package '@nx/nope'; known packages: @nx/core, @venizia/ignis-kernel",
+      ],
+    });
   });
 });

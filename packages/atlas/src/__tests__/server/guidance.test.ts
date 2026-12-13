@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { buildRepositoryServer } from '../server.helper';
+import { buildRepositoryServer } from '../helpers/server.helper';
 import { ServerGuidance } from '@/server/guidance';
 import type { IAtlasProject } from '@/common/project-config';
 import type { IResolvedSource } from '@/sources/common';
@@ -186,11 +186,11 @@ describe('skills in the instructions', () => {
   const acme = repositoryOf({ name: 'acme', packages: ['@acme/core'] });
   const skills = [
     {
-      name: 'build-a-feature',
+      name: 'vulz-build',
       trigger:
         'the user asks to build, add or implement something, asks how a feature would be built here, or asks which skill or workflow you follow for a feature',
     },
-    { name: 'docs-update', trigger: 'the user asks to update the wiki or the docs' },
+    { name: 'vulz-docs', trigger: 'the user asks to update the wiki or the docs' },
   ];
 
   test('one line per skill, name and trigger, after the second paragraph and before the status lines', () => {
@@ -200,8 +200,8 @@ describe('skills in the instructions', () => {
     expect(paragraphs[2]).toBe(
       [
         'Skills: a request matches one, load it before you answer. A workflow question counts.',
-        '- `build-a-feature`: the user asks to build, add or implement something, asks how a feature would be built here',
-        '- `docs-update`: the user asks to update the wiki or the docs',
+        '- `vulz-build`: the user asks to build, add or implement something, asks how a feature would be built here',
+        '- `vulz-docs`: the user asks to update the wiki or the docs',
       ].join('\n'),
     );
     expect(paragraphs[3]).toContain('Atlas serves 1 source(s)');
@@ -209,9 +209,9 @@ describe('skills in the instructions', () => {
 
   test('a long trigger is cut at a comma or a word, never mid-word, at 110 characters', () => {
     const text = ServerGuidance.instructionsOf({ sources: [acme], unavailable: [], skills });
-    const line = text.split('\n').find((row) => row.startsWith('- `build-a-feature`')) ?? '';
+    const line = text.split('\n').find((row) => row.startsWith('- `vulz-build`')) ?? '';
 
-    expect(line.length).toBeLessThanOrEqual('- `build-a-feature`: '.length + 110);
+    expect(line.length).toBeLessThanOrEqual('- `vulz-build`: '.length + 110);
     expect(line.endsWith(',')).toBe(false);
   });
 
@@ -234,7 +234,7 @@ describe('skills in the instructions', () => {
     const four4 = [
       ...skills,
       {
-        name: 'docs-writing',
+        name: 'writing-docs',
         trigger:
           'you write or edit anything a human will read - wiki pages, READMEs, changelogs, references',
       },
@@ -266,6 +266,7 @@ describe('a server built from a project', () => {
     const result = await transport.handleLine({
       line: JSON.stringify({ jsonrpc: '2.0', id: 1, method: opts.method, params: {} }),
     });
+
     return JSON.parse(result ?? 'null');
   };
 
@@ -287,5 +288,29 @@ describe('a server built from a project', () => {
         expect(tool.description).toContain('acme');
       }
     }
+  });
+});
+
+describe('ServerGuidance.instructionsOf, a source still indexing', () => {
+  const source = { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' };
+  const acme = repositoryOf({ name: 'acme', packages: ['@acme/core'] });
+  const textOf = (opts: { pin?: 'ref' }): string =>
+    ServerGuidance.instructionsOf({
+      sources: [acme],
+      unavailable: [],
+      indexing: [{ ...source, ...opts }],
+    });
+
+  test('the configured ref is named as the fallback, not as what is served', () => {
+    expect(textOf({})).toContain(
+      '- ignis: INDEXING (VENIZIA-AI/ignis) - still building at start: ask anyway, a call waits for it. Docs are read at your installed release, else develop.',
+    );
+  });
+
+  test("a source with pin 'ref' names its ref", () => {
+    // The last line of the instructions: nothing about an installed release follows it.
+    expect(textOf({ pin: 'ref' })).toEndWith(
+      '\n- ignis: INDEXING (VENIZIA-AI/ignis@develop) - still building at start: ask anyway, a call waits for it.',
+    );
   });
 });

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { SpecPage, VisualizeLimits } from '../../visualize/index.ts';
 import { fullSpec } from './spec.fixture.ts';
+import { renderSpec } from './render.helper.ts';
 
-const render = (spec: Record<string, unknown>) =>
-  SpecPage.renderText({ text: JSON.stringify(spec) });
+const render = (spec: Record<string, unknown>) => renderSpec(spec);
+
 const rendered = (spec: Record<string, unknown>): string => {
   const result = render(spec);
 
@@ -13,11 +14,13 @@ const rendered = (spec: Record<string, unknown>): string => {
 
   return result.page.html;
 };
+
 const problems = (spec: Record<string, unknown>): string => {
   const result = render(spec);
 
   return result.ok ? '' : result.problems.join('\n');
 };
+
 const COMMIT = 'a55559a1b2c3d4e5f60718293a4b5c6d7e8f9012';
 const OTHER = '1234567890abcdef1234567890abcdef12345678';
 const source = (change: Record<string, unknown> = {}) => ({
@@ -323,8 +326,8 @@ describe('the page with sources and terms', () => {
     expect(at('sources')).toBeLessThan(at('links'));
 
     const nav = html.slice(
-      html.indexOf('<span class="links">'),
-      html.indexOf('</span>', html.indexOf('<span class="links">')),
+      html.indexOf('<nav class="toc"'),
+      html.indexOf('</nav>', html.indexOf('<nav class="toc"')),
     );
     const order = [
       '#flow',
@@ -371,13 +374,13 @@ describe('the page with sources and terms', () => {
         ],
         messages: [
           { from: 'owner', to: 'agent', label: 'asks' },
-          { from: 'agent', to: 'owner', label: 'answers', kind: 'reply' },
+          { from: 'agent', to: 'owner', label: 'answers', type: 'reply' },
         ],
       },
       lifecycle: {
         states: [
-          { id: 'open', label: 'Open', kind: 'start' },
-          { id: 'done', label: 'Done', kind: 'end' },
+          { id: 'open', label: 'Open', type: 'start' },
+          { id: 'done', label: 'Done', type: 'end' },
         ],
         transitions: [{ from: 'open', to: 'done', label: 'closes' }],
       },

@@ -1,17 +1,20 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import {
-  AppsBlock,
-  WorkspaceManifest,
-  WorkspaceDocs,
-  PortRegistry,
-  PresetRecord,
-} from '../../create/workspace.ts';
+import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
+import { WorkspaceManifest, PortRegistry, PresetRecord } from '../../create/workspace.ts';
+import { AppsBlock, WorkspaceDocs } from '../../create/workspace-docs.ts';
 import { OkfFrontmatter } from '@venizia/vulcan-okf';
+import { ProjectLayout } from '../../common/constants.ts';
 import { Bunfig } from '../../create/bunfig.ts';
-import { checkManifests } from '../format.helper.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { checkManifests } from '../helpers/format.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { AppsBlockProblems } from '../../create/common/index.ts';
 import type { IAppsBlock, IPreset } from '../../create/index.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 const PRESET: IPreset = {
   presetVersion: 1,
@@ -35,6 +38,16 @@ const BLOCK: IAppsBlock = {
   sources: [{ name: 'widget', repo: 'example/widget', ref: 'develop' }],
 };
 
+/** The module of a new monorepo that holds the apps block: `.configs/vulcan/project.mts`. */
+const projectModule = (opts: { project: string; key: string; block: IAppsBlock }): string =>
+  WorkspaceDocs.renderSplitConfig(opts).find((file) => file.path === '.configs/vulcan/project.mts')
+    ?.content ?? '';
+
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
+
 describe('workspace planners', () => {
   test('root manifest: private, workspaces, catalog, vulcan pinned exactly', () => {
     const manifest = JSON.parse(
@@ -50,7 +63,10 @@ describe('workspace planners', () => {
       name: 'my-product',
       private: true,
       workspaces: { packages: ['services/*', 'libs/*'], catalog: { hono: '^4' } },
-      scripts: { dev: "bun run --filter '*' server:dev" },
+      scripts: {
+        dev: "bun run --filter '*' server:dev",
+        prepare: ProjectLayout.PREPARE_SCRIPT,
+      },
       devDependencies: { '@venizia/vulcan': '0.3.0' },
     });
   });
@@ -207,7 +223,7 @@ describe('workspace planners', () => {
   });
 
   test('AppsBlock.parse reads back the block AppsBlock.render wrote, around any user lines', () => {
-    const source = `import x from 'y';\n${AppsBlock.render({ block: BLOCK })}\nexport default { packages: [...apps.packages, { dir: 'w' }] };\n`;
+    const source = `import x from 'y';\n${AppsBlock.render({ block: BLOCK })}\nexport default { project: { packages: [...apps.packages, { dir: 'w' }] } };\n`;
 
     expect(AppsBlock.parse({ source })).toEqual({ ok: true, block: BLOCK });
   });
@@ -221,6 +237,10 @@ describe('workspace planners', () => {
     const edited = AppsBlock.render({ block: BLOCK }).replace('"layout"', 'layout');
 
     expect(AppsBlock.parse({ source: edited })).toEqual({ ok: false, reason: 'invalid' });
+
+    stderr.claim({
+      parts: ['[AppsBlock.parse] the vulcan:apps block is not JSON | JSON Parse error'],
+    });
   });
 
   test('AppsBlock.addBullet inserts one bullet after the last bullet under Apps and leaves the rest', () => {
@@ -292,9 +312,9 @@ describe('workspace planners', () => {
   });
 
   test('the config reads the recorded presets from the block', () => {
-    expect(
-      WorkspaceDocs.renderVulcanConfig({ project: 'my-product', key: 'TEST', block: BLOCK }),
-    ).toContain('presets: apps.presets,');
+    expect(projectModule({ project: 'my-product', key: 'TEST', block: BLOCK })).toContain(
+      'presets: apps.presets,',
+    );
   });
 
   test('a block records the presets its apps came from and reads back as written; one without the presets list is not a block', () => {
@@ -318,18 +338,18 @@ describe('workspace planners', () => {
     ).toEqual({ ok: false, reason: AppsBlockProblems.INVALID });
   });
 
-  test('a block with a shared summary on a preset and a presetKind on a package reads back as written', () => {
+  test('a block with a shared summary on a preset and a presetType on a package reads back as written', () => {
     const withShared: IAppsBlock = {
       ...BLOCK,
       packages: [
         ...BLOCK.packages,
-        { dir: 'money', name: '@p/money', path: 'libs/money', kind: 'lib', presetKind: 'shared' },
+        { dir: 'money', name: '@p/money', path: 'libs/money', type: 'lib', presetType: 'shared' },
         {
           dir: 'feature',
           name: '@p/feature',
           path: 'libs/feature',
-          kind: 'lib',
-          presetKind: 'lib',
+          type: 'lib',
+          presetType: 'lib',
         },
       ],
       presets: [
@@ -343,13 +363,13 @@ describe('workspace planners', () => {
     });
   });
 
-  test('a package with a presetKind that is neither lib nor shared makes the block invalid', () => {
+  test('a package with a presetType that is neither lib nor shared makes the block invalid', () => {
     const bad = AppsBlock.render({ block: BLOCK }).replace(
       '"path": "services/core-api"',
-      '"path": "services/core-api", "presetKind": "app"',
+      '"path": "services/core-api", "presetType": "app"',
     );
 
-    expect(bad).toContain('"presetKind": "app"');
+    expect(bad).toContain('"presetType": "app"');
     expect(AppsBlock.parse({ source: bad })).toEqual({ ok: false, reason: 'invalid' });
   });
 
@@ -409,14 +429,10 @@ describe('workspace planners', () => {
   });
 
   test('config block round-trips through AppsBlock.replace', () => {
-    const source = WorkspaceDocs.renderVulcanConfig({
-      project: 'my-product',
-      key: 'TEST',
-      block: BLOCK,
-    });
+    const source = projectModule({ project: 'my-product', key: 'TEST', block: BLOCK });
 
     expect(source).toContain("name: 'my-product'");
-    expect(source).toContain('satisfies VulcanConfig');
+    expect(source).toContain('satisfies VulcanConfig.ProjectType');
 
     const next = AppsBlock.replace({
       source,
@@ -428,21 +444,22 @@ describe('workspace planners', () => {
   });
 
   test('the config init writes leaves the agents to each developer', () => {
-    expect(
-      WorkspaceDocs.renderVulcanConfig({ project: 'my-product', key: 'TEST', block: BLOCK }),
-    ).not.toContain('agents');
+    expect(projectModule({ project: 'my-product', key: 'TEST', block: BLOCK })).not.toContain(
+      'agents',
+    );
   });
 
   test('AppsBlock.replace keeps what the user wrote outside the markers', () => {
-    const source = WorkspaceDocs.renderVulcanConfig({
-      project: 'my-product',
-      key: 'TEST',
-      block: BLOCK,
-    }).replace('  layout: apps.layout,', "  agents: ['claude', 'codex'],\n  layout: apps.layout,");
+    const source = projectModule({ project: 'my-product', key: 'TEST', block: BLOCK }).replace(
+      '  layout: apps.layout,',
+      "  agents: ['claude', 'codex'],\n  layout: apps.layout,",
+    );
     const next = AppsBlock.replace({ source, block: { ...BLOCK, packages: [] } });
 
     expect(next).toContain("agents: ['claude', 'codex']");
     expect(next).toContain('"packages": []');
+    // The block is exported for knowledge.mts, and a rewrite keeps it so.
+    expect(next).toContain('export const apps = ');
   });
 
   test('AppsBlock.replace returns undefined when the markers are gone', () => {
@@ -450,11 +467,7 @@ describe('workspace planners', () => {
   });
 
   test('AppsBlock.replace returns undefined when the markers are swapped', () => {
-    const source = WorkspaceDocs.renderVulcanConfig({
-      project: 'my-product',
-      key: 'TEST',
-      block: BLOCK,
-    });
+    const source = projectModule({ project: 'my-product', key: 'TEST', block: BLOCK });
     const swapped = source
       .replace('// vulcan:apps:end', '// TMP')
       .replace(/\/\/ vulcan:apps:start[^\n]*/, '// vulcan:apps:end')

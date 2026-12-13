@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { AtlasTimeouts } from '@/common/constants';
 import { SourcesServer } from '@/server/index';
 import { SourceResolver } from '@/sources';
 import {
@@ -14,6 +15,13 @@ import {
   TEMP_DIRECTORIES,
   writeSourceFile,
 } from './source-repo.helper';
+import { CapturedStderr } from '../helpers/stderr.helper';
+
+let stderr: CapturedStderr;
+
+beforeEach(() => {
+  stderr = CapturedStderr.start();
+});
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
@@ -110,6 +118,11 @@ const serveGitHub = (opts: { bare: string; prefix: string }) => {
   return { server, seen };
 };
 
+/** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
+afterEach(() => {
+  stderr.restore();
+});
+
 describe('a source without git on the machine', () => {
   test('the commit from the ref advertisement, the declared paths from the tarball of that commit', async () => {
     const source = makeSourceRepository();
@@ -151,6 +164,7 @@ describe('a source without git on the machine', () => {
         cwd: resolved.root,
         version: '0.0.0',
       });
+
       const call = async (opts: { name: string; arguments: object }) => {
         const line = await server.handleLine({
           line: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: opts }),
@@ -158,6 +172,7 @@ describe('a source without git on the machine', () => {
 
         return JSON.parse(line ?? 'null');
       };
+
       const version = await call({ name: 'version', arguments: {} });
       const byPackage = await call({ name: 'changes', arguments: { package: '@x/kernel' } });
       const byDate = await call({ name: 'changes', arguments: { to: '2026-01-01' } });
@@ -170,6 +185,19 @@ describe('a source without git on the machine', () => {
     } finally {
       await github.server.stop(true);
     }
+
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: version |',
+        'no release history: src was fetched without git',
+      ],
+    });
+    stderr.claim({
+      parts: [
+        '[Transport-callTool] Tool call failed | tool: changes |',
+        'no release history: src was fetched without git',
+      ],
+    });
   });
 
   test('a private repository: the token goes in the request headers, never in a message', async () => {
@@ -198,14 +226,17 @@ describe('a source without git on the machine', () => {
       expect(github.seen.length).toBeGreaterThan(1);
       expect(github.seen.every((request) => carries(request.authorization))).toBe(true);
 
-      const failure = await SourceResolver.resolve({
-        cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
-        cacheDir,
-        sources: [{ name: 'missing', repo: 'acme/missing', ref: 'develop' }],
-      }).then(
-        () => undefined,
-        (error: unknown) => String(error),
-      );
+      let failure: string | undefined;
+
+      try {
+        await SourceResolver.resolve({
+          cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
+          cacheDir,
+          sources: [{ name: 'missing', repo: 'acme/missing', ref: 'develop' }],
+        });
+      } catch (error) {
+        failure = String(error);
+      }
 
       expect(failure).toContain("source 'missing'");
       expect(failure).not.toContain('ghs_secret_value');
@@ -257,24 +288,37 @@ describe('a source without git on the machine', () => {
       process.env.VULCAN_GITHUB_URL = `http://127.0.0.1:${silent.port}`;
       withoutGit();
 
+      const shipped = AtlasTimeouts.REF_LOOKUP_MS;
+
+      // A short bound, so the test does not wait out the shipped one (timeouts.test.ts holds its value).
+      Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: 1_000 });
+
       const started = Date.now();
 
       try {
-        const failure = await SourceResolver.resolve({
-          cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
-          cacheDir,
-          sources: [{ name: 'src', repo: 'acme/src', ref: 'develop' }],
-        }).then(
-          () => undefined,
-          (error: unknown) => String(error),
-        );
+        let failure: string | undefined;
+
+        try {
+          await SourceResolver.resolve({
+            cwd: makeTempDirectory({ prefix: 'atlas-consumer-' }),
+            cacheDir,
+            sources: [{ name: 'src', repo: 'acme/src', ref: 'develop' }],
+          });
+        } catch (error) {
+          failure = String(error);
+        }
 
         expect(failure).toContain('is unreachable and has no cache');
-        // The ref lookup's bound (10 s), and room around it.
-        expect(Date.now() - started).toBeLessThan(15_000);
+        // That bound, and room around it.
+        expect(Date.now() - started).toBeLessThan(6_000);
       } finally {
         silent.stop(true);
+        Object.defineProperty(AtlasTimeouts, 'REF_LOOKUP_MS', { value: shipped });
       }
+
+      stderr.claim({
+        parts: ['[fetchBody] the request failed', 'TimeoutError', 'The operation timed out.'],
+      });
     },
     { timeout: 40_000 },
   );

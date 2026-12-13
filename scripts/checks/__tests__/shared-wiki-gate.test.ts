@@ -28,12 +28,9 @@ const runsOf = (opts: { job: string }): string[] => {
 };
 
 describe('the shared wiki theme is checked by the release, and the rule that allows it says so', () => {
-  test('the release gates job runs make wiki-shared-check, after lint and before the tests', () => {
-    const runs = runsOf({ job: 'test' });
-    const at = runs.indexOf('make wiki-shared-check');
-
-    expect(at).toBeGreaterThan(runs.indexOf('make lint-all'));
-    expect(at).toBeLessThan(runs.indexOf('make test'));
+  // Lint and the tests are the legs of ci.yml, which the gates job needs (release-workflow-guards, C3).
+  test('the release gates job runs make wiki-shared-check', () => {
+    expect(runsOf({ job: 'test' })).toContain('make wiki-shared-check');
   });
 
   test('the make target compares against the published copies unless ARGS names checkouts, and is listed in help', () => {

@@ -35,12 +35,14 @@ describe('ContentsList.withContents', () => {
 
     expect(LONG.split('\n').length).toBeGreaterThan(CONTENTS_MIN_LINES);
     expect(lines[start - 2]).toBe('# Kernel');
-    expect(lines.slice(start, start + 6)).toEqual([
+    expect(lines.slice(start, start + 8)).toEqual([
       '<!-- okf:generated:contents start -->',
+      '',
       '**Contents**',
       '',
       '- [How it boots](#how-it-boots)',
       '- [Bindings & keys](#bindings--keys)',
+      '',
       '<!-- okf:generated:contents end -->',
     ]);
     expect(start).toBeLessThan(15);
@@ -50,6 +52,15 @@ describe('ContentsList.withContents', () => {
     const once = ContentsList.withContents({ text: LONG });
 
     expect(ContentsList.withContents({ text: once })).toBe(once);
+  });
+
+  test('a list that differs by blank lines alone, as an earlier release wrote it, is not stale', () => {
+    const unspaced = ContentsList.withContents({ text: LONG })
+      .replace('contents start -->\n\n', 'contents start -->\n')
+      .replace('\n\n<!-- okf:generated:contents end', '\n<!-- okf:generated:contents end');
+
+    expect(unspaced).not.toBe(ContentsList.withContents({ text: LONG }));
+    expect(ContentsList.withContents({ text: unspaced })).toBe(unspaced);
   });
 
   test('a stale list is rewritten from the headings the file has now', () => {
@@ -103,6 +114,17 @@ describe('ContentsList.withContents', () => {
     expect(ContentsList.withContents({ text: prose })).toBe(prose);
   });
 
+  test.each([
+    ['fence lines ending in spaces', '--- \ntype: Concept\n---\t\n'],
+    ['an empty block', '---\n---\n'],
+  ])('the list goes after a frontmatter of %s', (_name, head) => {
+    const text = `${head}\n# Title\n\n## One\n\n${filler({ lines: 110 })}\n`;
+
+    expect(ContentsList.withContents({ text })).toStartWith(
+      `${head}\n# Title\n\n<!-- okf:generated:contents start -->\n`,
+    );
+  });
+
   test('a CRLF file keeps its frontmatter first and its CRLF endings', () => {
     const crlf = LONG.replace(/\n/g, '\r\n');
     const result = ContentsList.withContents({ text: crlf });
@@ -123,7 +145,7 @@ const listOf = (opts: { headings: string[] }): string[] => {
 
   return lines.slice(
     lines.indexOf('**Contents**') + 2,
-    lines.indexOf('<!-- okf:generated:contents end -->'),
+    lines.indexOf('<!-- okf:generated:contents end -->') - 1,
   );
 };
 
@@ -216,7 +238,7 @@ describe('code fences', () => {
     ].join('\n');
 
     expect(ContentsList.withContents({ text })).toContain(
-      '**Contents**\n\n- [Real](#real)\n- [Also real](#also-real)\n<!--',
+      '**Contents**\n\n- [Real](#real)\n- [Also real](#also-real)\n\n<!--',
     );
   });
 });

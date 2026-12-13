@@ -2,14 +2,11 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { DoctorChecks, DoctorRunner } from '../../doctor/index.ts';
-import { createProject, removeProjects } from '../project.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = `export default {
-  packages: [{ dir: 'core', name: '@a/core' }],
-  knowledge: { changelogs: 'docs/changelogs' },
-};
+const CONFIG = `export default { project: { packages: [{ dir: 'core', name: '@a/core' }] }, knowledge: { changelogs: 'docs/changelogs' } };
 `;
 
 const LOG = "---\ntitle: 0.4.9\nversion: 0.4.9\npackages: ['@a/core']\n---\nNo change.\n";

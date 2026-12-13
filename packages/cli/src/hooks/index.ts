@@ -1,9 +1,10 @@
 export * from './common/index.ts';
 export * from './decision.ts';
 export * from './git-queries.ts';
+export * from './flow-guard.ts';
+export * from './git-activity.ts';
 export * from './guard-git.ts';
 export * from './guard-runner.ts';
-export * from './hook-input.ts';
 export * from './guard-outside.ts';
 export * from './guard-writes.ts';
 export * from './session-digest.ts';
@@ -12,4 +13,5 @@ export * from './project-tmp.ts';
 export * from './project-guards.ts';
 export * from './codex-patch.ts';
 export * from './shell.ts';
+export * from './shell-programs.ts';
 export * from './command-view.ts';

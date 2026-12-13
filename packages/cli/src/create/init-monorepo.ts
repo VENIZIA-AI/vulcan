@@ -26,7 +26,8 @@ import { NextStep } from './next.ts';
 import { SubProcess } from './process.ts';
 import { ProfilePrompt } from '../commands/profile.command.ts';
 import { PresetScratch } from './scratch.ts';
-import { WorkspaceDocs, WorkspaceManifest, PresetRecord } from './workspace.ts';
+import { WorkspaceManifest, PresetRecord } from './workspace.ts';
+import { WorkspaceDocs } from './workspace-docs.ts';
 
 /** The VULCAN layer files; the knowledge index is rendered from the apps, not copied. */
 const LAYER_FILES = [
@@ -41,7 +42,7 @@ const DEV_TARGET = '\ndev:\n\t@bun run dev\n';
 const BASE_IGNORES = ['node_modules/', 'dist/', '*.tsbuildinfo'];
 
 const fail = (opts: { message: string }): number => {
-  process.stderr.write(`vulcan init: ${opts.message}\n`);
+  process.stderr.write(`vulcan project init: ${opts.message}\n`);
 
   return ExitCodes.FAILURE;
 };
@@ -166,11 +167,10 @@ const writeMonorepo = (opts: {
     sources: preset.atlas,
   };
 
-  ProjectFile.write({
-    root,
-    path: '.configs/vulcan.config.mts',
-    content: WorkspaceDocs.renderVulcanConfig({ project, key, block }),
-  });
+  for (const file of WorkspaceDocs.renderSplitConfig({ project, key, block })) {
+    ProjectFile.write({ root, path: file.path, content: file.content });
+  }
+
   ProjectFile.write({
     root,
     path: '.agents/knowledge/index.md',
@@ -361,6 +361,8 @@ const runCreate = async (opts: {
     process.stderr.write(`${warning}\n`);
   }
 
+  const packageRow: [string, string][] =
+    scope === undefined ? [] : [['package', `${scope}/${app}`]];
   const confirmed = await WritePlan.confirm({
     title: `Create ${project}`,
     lines: WritePlan.planLines({
@@ -368,7 +370,7 @@ const runCreate = async (opts: {
         ['project', project],
         ['preset', `${located.packageName} ${located.packageVersion}`],
         [`${side} app`, `${folder}/${app}`],
-        ...(scope === undefined ? [] : [['package', `${scope}/${app}`] as [string, string]]),
+        ...packageRow,
         ['shared', shared === '' ? '(none)' : shared],
       ],
     }),
@@ -395,12 +397,7 @@ const runCreate = async (opts: {
     () => SubProcess.runBun({ cwd: root, args: ['install'], label: 'bun install' }),
     () => SubProcess.runGitInit({ cwd: root }),
     // The installed CLI syncs, so the project is wired to the version it pins.
-    () =>
-      SubProcess.runBun({
-        cwd: root,
-        args: [join(root, 'node_modules', '.bin', 'vulcan'), 'sync'],
-        label: 'vulcan sync',
-      }),
+    () => SubProcess.runVulcan({ cwd: root, root, scope: 'project', action: 'sync' }),
     () =>
       AppChecks.run({
         root,
