@@ -20,7 +20,7 @@ export class ManifestConstants {
   /** Committed and generated: the part of the manifest that readers of a checkout need without running `vulcan project sync` (atlas, the wiki build). */
   static readonly DESCRIPTOR_FILE = '.agents/atlas.manifest.json';
   /**
-   * The one file of earlier releases, kept as a DATA-ONLY copy of the descriptor (the same text) until the stable 0.5.0
+   * The one file of earlier releases, kept as a DATA-ONLY copy of the descriptor (the same text) until a later
    * release: atlas of 0.5.0-6 and before reads a source's manifest only at this path, and resolves a source's ref through it
    * before it can pin a release tag. A newer atlas reads the descriptor first.
    */

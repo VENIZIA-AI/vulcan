@@ -87,7 +87,7 @@ describe('the descriptor and the local manifest', () => {
     expect(copy.name).toBe('acme');
   });
 
-  test('doctor names the temporary copy: missing or stale, commit it, kept until the stable release', () => {
+  test('doctor names the temporary copy: missing or stale, commit it', () => {
     const root = project();
     const found = RuleChecks.checkManifest({
       root,
