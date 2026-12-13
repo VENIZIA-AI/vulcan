@@ -13,14 +13,14 @@ Goal: rules, guards, skills and atlas in a repository you already have.
 - A `package.json` at the root. `bun init` writes one.
 
 > [!NOTE]
-> Commands use `@next`: npm `latest` is still the 0.4 line, and this wiki describes 0.5.0. The output shown comes from the source code and the reference pages, not from a fresh run.
+> The output shown comes from the source code and the reference pages, not from a fresh run.
 
 ## Commands
 
 ### 1. Install the packages
 
 ```bash
-bun add -d --exact @venizia/vulcan@next @venizia/dev-configs@next
+bun add -d --exact @venizia/vulcan @venizia/dev-configs
 ```
 
 You should see both packages listed under `devDependencies`.

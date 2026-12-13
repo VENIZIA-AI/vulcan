@@ -10,7 +10,7 @@ Goal: one monorepo with an API app (`services/core-api`) and a web app (`apps/we
 You need Bun 1.4 or newer (1.4.4 or newer if a preset's `typecheck` script is `bun check`).
 
 > [!NOTE]
-> This wiki describes VULCAN 0.5.0, which npm still serves under the `next` tag. A bare name installs the 0.4 line, so write `@next` as below until 0.5.0 is stable. The output shown comes from the source code, not from a fresh run. The commands of steps 1 and 2 follow ARDOR's preset smoke test ([CI run](https://github.com/VENIZIA-AI/ardor/actions/runs/49054244426)), which runs them with local preset files.
+> The output shown comes from the source code, not from a fresh run. The commands of steps 1 and 2 follow ARDOR's preset smoke test ([CI run](https://github.com/VENIZIA-AI/ardor/actions/runs/49054244426)), which runs them with local preset files.
 
 ## Commands
 
@@ -19,7 +19,7 @@ You need Bun 1.4 or newer (1.4.4 or newer if a preset's `typecheck` script is `b
 Run this where the project folder should go:
 
 ```bash
-bun x @venizia/vulcan@next project init --preset ignis@next --project my-product --key MYPROD --backend-dir services --app core-api --shared-dir libs
+bun x @venizia/vulcan project init --preset ignis --project my-product --key MYPROD --backend-dir services --app core-api --shared-dir libs
 ```
 
 `init` writes the files, runs `bun install`, `git init -b develop`, `vulcan project sync` and the preset's checks, and stops at the first step that fails. In a terminal it may also ask for a package scope, a confirmation and your coding agents. Leave out the name flags and it asks for those too.
@@ -37,7 +37,7 @@ Done. Next:
 
 ```bash
 cd my-product
-bun node_modules/.bin/vulcan package add --preset ardor@next --app web --frontend-dir apps --api core-api
+bun node_modules/.bin/vulcan package add --preset ardor --app web --frontend-dir apps --api core-api
 ```
 
 You should see, at the end:

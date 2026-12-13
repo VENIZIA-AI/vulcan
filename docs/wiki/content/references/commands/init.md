@@ -261,11 +261,8 @@ To pass the check, describe the project in `.agents/knowledge/index.md` and dele
 A preset is a framework's app template, shipped in the framework's npm package ([Presets](/references/presets)).
 Run it where the project folder should go. The project does not exist yet, so call the package by its full name:
 
-> [!NOTE]
-> Until 0.5.0 is stable, write `@next` as below: a bare name installs the 0.4 line. Some sample output may still show `@latest`.
-
 ```bash
-bun x @venizia/vulcan@next project init --preset ignis@next
+bun x @venizia/vulcan project init --preset ignis
 ```
 
 A name without a scope means the package `@venizia/<name>`, so `ignis` is `@venizia/ignis`.
