@@ -196,7 +196,7 @@ export class RuleChecks {
         const fix = isCommitted ? `${sync} and commit it` : sync;
         const temporary =
           file === ManifestConstants.LEGACY_FILE
-            ? ' (a temporary copy of the descriptor for atlas of 0.5.0-6 and before, kept until the stable 0.5.0 release)'
+            ? ' (a temporary copy of the descriptor for atlas of 0.5.0-6 and before, removed in a later release)'
             : '';
 
         if (action.status === SyncStatuses.REMOVED) {
