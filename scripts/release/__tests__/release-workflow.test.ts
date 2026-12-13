@@ -804,9 +804,9 @@ describe('package-release.yml: the job graph', () => {
 
 // npm lists a version minutes before its tarball is served. @venizia/vulcan pins its siblings, so it goes out only
 // once each of them can be installed: from the moment it is listed, an install of it gets everything.
-describe('package-release.yml: the publish waits for what a package pins', () => {
-  /** The publish step with an npm that has nothing yet and a bun that only writes down what it was asked to wait for. */
-  const publish = (opts: { isServed: boolean }) => {
+describe('package-release.yml: the publish, then one wait', () => {
+  /** The publish step with an npm that has nothing yet and a bun that only writes down what it was asked to run. */
+  const publish = () => {
     const root = mkdtempSync(join(tmpdir(), 'release-publish-'));
     const calls = join(root, 'calls');
 
@@ -826,7 +826,7 @@ describe('package-release.yml: the publish waits for what a package pins', () =>
     });
     writeFile({
       path: join(root, 'bin', 'bun'),
-      text: `#!/bin/sh\necho "wait $3 $4 $5 $6" >> "${calls}"\nexit ${opts.isServed ? 0 : 1}\n`,
+      text: `#!/bin/sh\necho "bun $*" >> "${calls}"\n`,
     });
     writeFile({ path: join(root, 'bin', 'sha256sum'), text: '#!/bin/sh\nexit 0\n' });
 
@@ -853,25 +853,16 @@ describe('package-release.yml: the publish waits for what a package pins', () =>
     return { ...result, lines: lines.map((line) => line.trim()) };
   };
 
-  test('okf, a wait for it, atlas and board, a wait for all three, then the cli', () => {
-    const result = publish({ isServed: true });
+  test('all four go out in the order of their pins, with no wait between them', () => {
+    const result = publish();
 
     expect(result.code, result.output).toBe(0);
     expect(result.lines).toEqual([
       'publish okf next',
-      'wait 1.0.0 @v/okf',
       'publish atlas next',
       'publish board next',
-      'wait 1.0.0 @v/okf @v/atlas @v/board',
       'publish cli next',
     ]);
-  });
-
-  test('a package that is never served stops the publish before anything that pins it', () => {
-    const result = publish({ isServed: false });
-
-    expect(result.code).not.toBe(0);
-    expect(result.lines).toEqual(['publish okf next', 'wait 1.0.0 @v/okf']);
   });
 
   test('the run says all four can be installed only after a last check of all four', () => {

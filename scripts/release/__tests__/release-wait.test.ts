@@ -33,9 +33,9 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
       targets: TARGETS,
       urlOf: (target) => `u/${target.name.split('/')[1]}`,
       statusOf: async (url) => {
-        const queue = answers.get(url) ?? [];
+        const queue = answers.get(url.split('?')[0]) ?? [];
 
-        return queue.length > 1 ? (queue.shift() ?? 0) : (queue[0] ?? 0);
+        return url.includes('?') && queue.length > 1 ? (queue.shift() ?? 0) : (queue[0] ?? 0);
       },
       now: time.now,
       sleep: time.sleep,
@@ -72,7 +72,7 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
     const result = await ReleaseWait.waitForTarballs({
       targets: TARGETS,
       urlOf: (target) => `u/${target.name}`,
-      statusOf: async (url) => (url.endsWith('atlas') ? 404 : 200),
+      statusOf: async (url) => (url.includes('atlas') ? 404 : 200),
       now: time.now,
       sleep: time.sleep,
       timeoutMs: 60_000,
@@ -91,6 +91,42 @@ describe('ReleaseWait.waitForTarballs waits until every tarball of the train is 
       targets: [TARGETS[0]],
       urlOf: () => 'u/okf',
       statusOf: async () => 302,
+      now: time.now,
+      sleep: time.sleep,
+      timeoutMs: 30_000,
+      intervalMs: 10_000,
+    });
+
+    expect(result.missing).toHaveLength(1);
+  });
+
+  test('each poll asks a URL of its own, and the installer URL is asked only once that one answers 200', async () => {
+    const time = clock();
+    const asked: string[] = [];
+    const result = await ReleaseWait.waitForTarballs({
+      targets: [TARGETS[0]],
+      urlOf: () => 'u/okf',
+      statusOf: async (url) => {
+        asked.push(url);
+
+        return asked.length === 1 ? 404 : 200;
+      },
+      now: time.now,
+      sleep: time.sleep,
+      timeoutMs: 600_000,
+      intervalMs: 10_000,
+    });
+
+    expect(result.missing).toEqual([]);
+    expect(asked).toEqual(['u/okf?t=0', 'u/okf?t=10000', 'u/okf']);
+  });
+
+  test('an installer URL that still answers 404 is not served, whatever the queried one says', async () => {
+    const time = clock();
+    const result = await ReleaseWait.waitForTarballs({
+      targets: [TARGETS[0]],
+      urlOf: () => 'u/okf',
+      statusOf: async (url) => (url.includes('?') ? 200 : 404),
       now: time.now,
       sleep: time.sleep,
       timeoutMs: 30_000,
