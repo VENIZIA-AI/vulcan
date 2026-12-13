@@ -121,12 +121,19 @@ jobs:
           RELEASE_LABEL: ${{ inputs.label }}
         run: bun scripts/release/plan.ts --bump "$BUMP" --ref "$GITHUB_REF" --issue "$RELEASE_ISSUE" --label "$RELEASE_LABEL" --train packages --merge-trial
 
-  # Build, lint, the unit tests and VULCAN's own contract, on the dispatched commit, in a job that holds no
-  # secret and cannot write: the publish job below needs it, so a failing gate publishes nothing.
+  # Every gate a pull request runs, on the dispatched commit, its legs side by side: ci.yml itself, so a release cannot
+  # check less than a pull request. It holds no secret and cannot write.
+  checks:
+    name: Checks
+    needs: plan
+    uses: ./.github/workflows/ci.yml
+
+  # What only a release checks. It needs `checks`, so a failed leg skips it, and the publish job needs it: a failing
+  # gate publishes nothing.
   test:
     name: Gates
     runs-on: ubuntu-26.04
-    needs: plan
+    needs: [plan, checks]
 
     steps:
       - name: Checkout the dispatched commit
@@ -143,11 +150,9 @@ jobs:
       - name: Install
         run: bun install
 
-      - name: Build
-        run: make build
-
-      - name: Lint
-        run: make lint-all
+      # The changelog check runs the cli from source, which imports atlas's built output.
+      - name: Build atlas
+        run: make atlas
 
       # A stable releases a version folder: no released folder changed since the previous stable, and no dated entry
       # was added or edited. The default check already ran in the lint above.
@@ -160,23 +165,6 @@ jobs:
       # The shared wiki theme is the same in the three wikis (C-21): a release goes out with them in step.
       - name: Shared wiki theme
         run: make wiki-shared-check
-
-      - name: Dependency catalog
-        run: make catalog-check
-
-      # Some tests read the manifest of this repository, which is local to a clone: write it first.
-      - name: Agent setup (VULCAN)
-        run: make vulcan-sync
-
-      - name: Test
-        run: make test
-
-      # The contract VULCAN ships, checked on VULCAN itself. CI has no adapters yet, so sync first.
-      - name: VULCAN contract
-        run: |
-          bun run vulcan project sync
-          bun run vulcan project doctor
-          bun run vulcan okf check --strict
 
   # The one human stop, for a stable only: the plan says so, and the job is skipped for a prerelease. It runs after
   # the gates, so the owner never approves a release that fails them, and its name carries the target version. The

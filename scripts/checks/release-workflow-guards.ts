@@ -6,7 +6,8 @@
  *   C1   the plan job refuses a ref and a version that do not belong together: it runs scripts/release/plan.ts on the
  *        bump and the ref, holds no environment and no write, and the test job and the publish job need it
  *   C2   read-only default permissions; write only on the publish job
- *   C3   the publish job needs the test job, which has no secret, no environment and no write
+ *   C3   the publish job needs the test job, which has no secret, no environment and no write, and which needs the
+ *        checks job: ci.yml itself, handed no secret and no write
  *   C5   bun and Node are exact versions, and the Node setup does not cache
  *   C6   no npm token in any form (the release publishes through trusted publishing); no secret the guard does not know
  *   C6.1 the atlas key only in the atlas step
@@ -37,6 +38,7 @@
 import { PublishCondition } from './publish-condition.ts';
 
 const PLAN_SCRIPT = 'scripts/release/plan.ts';
+const CI_WORKFLOW = './.github/workflows/ci.yml';
 const STABLE_ONLY = "${{ needs.plan.outputs.kind == 'stable' }}";
 /** What the step conditions of a stable-only step say, without the expression braces. */
 const STABLE_CONDITION = "needs.plan.outputs.kind == 'stable'";
@@ -151,6 +153,7 @@ export class ReleaseWorkflowGuards {
     const jobs = recordAt({ value: workflow, key: 'jobs' });
     const plan = recordAt({ value: jobs, key: 'plan' });
     const test = recordAt({ value: jobs, key: 'test' });
+    const checks = recordAt({ value: jobs, key: 'checks' });
     const approve = recordAt({ value: jobs, key: 'approve' });
     const publishJob = recordAt({ value: jobs, key: 'publish' });
     const all = [
@@ -213,7 +216,7 @@ export class ReleaseWorkflowGuards {
 
     if (
       'id-token' in defaults ||
-      [plan, test, approve].some(
+      [plan, checks, test, approve].some(
         (job) => 'id-token' in recordAt({ value: job, key: 'permissions' }),
       )
     ) {
@@ -222,6 +225,7 @@ export class ReleaseWorkflowGuards {
 
     for (const [name, job] of [
       ['plan', plan],
+      ['checks', checks],
       ['test', test],
       ['approve', approve],
     ] as const) {
@@ -244,6 +248,18 @@ export class ReleaseWorkflowGuards {
 
     if (test['environment'] !== undefined) {
       violations.push('C3: the test job must name no environment');
+    }
+
+    // A failed leg of ci.yml skips the test job through this need, and a skipped test job stops the publish.
+    if (
+      !needsOf({ job: test }).includes('checks') ||
+      checks['uses'] !== CI_WORKFLOW ||
+      checks['if'] !== undefined ||
+      checks['secrets'] !== undefined
+    ) {
+      violations.push(
+        `C3: the test job must need the checks job, which runs ${CI_WORKFLOW} with no condition and no secret`,
+      );
     }
 
     const approvePermissions = { value: approve['permissions'] };

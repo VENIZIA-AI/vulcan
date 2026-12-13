@@ -29,8 +29,14 @@ describe('ci.yml: every pull request runs the gates, and nothing else starts it'
   });
 
   test('there is no push trigger: a push to develop would run the gates a second time', () => {
-    expect(Object.keys(triggers).sort()).toEqual(['pull_request', 'workflow_dispatch']);
+    expect(Object.keys(triggers).sort()).toEqual([
+      'pull_request',
+      'workflow_call',
+      'workflow_dispatch',
+    ]);
     expect(triggers['workflow_dispatch'] ?? {}).toEqual({});
+    // The release calls it: it takes no input and no secret.
+    expect(triggers['workflow_call'] ?? {}).toEqual({});
   });
 
   /** The `with` of every checkout step of a job, in order. */

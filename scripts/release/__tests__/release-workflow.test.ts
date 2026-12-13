@@ -693,18 +693,21 @@ describe('package-release.yml: the job graph', () => {
     return isRecord(permissions) ? permissions.value : undefined;
   };
 
-  test('five jobs: plan, then the gates, then the approval of a stable, then the publish, then the docs run', () => {
+  test('six jobs: plan, the checks of ci.yml, the release gates, the approval of a stable, the publish, the docs run', () => {
     const workflow = { value: Bun.YAML.parse(readFileSync(WORKFLOW, 'utf8')) };
     const jobs = { value: isRecord(workflow) ? workflow.value.jobs : undefined };
 
     expect(isRecord(jobs) ? Object.keys(jobs.value) : []).toEqual([
       'plan',
+      'checks',
       'test',
       'approve',
       'publish',
       'docs',
     ]);
-    expect(needsOf({ name: 'test' })).toEqual(['plan']);
+    expect(needsOf({ name: 'checks' })).toEqual(['plan']);
+    expect(needsOf({ name: 'test' })).toEqual(['plan', 'checks']);
+    expect(readJob({ name: 'checks' }).uses).toBe('./.github/workflows/ci.yml');
     expect(needsOf({ name: 'approve' })).toEqual(['plan', 'test']);
     expect(needsOf({ name: 'publish' })).toEqual(['plan', 'test', 'approve']);
     expect(needsOf({ name: 'docs' })).toEqual(['plan', 'publish']);
