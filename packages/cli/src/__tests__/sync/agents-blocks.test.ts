@@ -56,14 +56,19 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     expect(text.indexOf('<!-- vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
   });
 
-  test('the file sync writes is already formatted: a second sync and bun fmt change nothing', () => {
+  test.each([
+    ['a new project', 0],
+    ['a file long enough for a contents list', 30],
+  ])('%s: what sync writes, bun fmt and a second sync leave as it is', (_name, parts) => {
     const template = readFileSync(
       join(import.meta.dir, '../../../base/templates/AGENTS.md'),
       'utf8',
     );
     const root = project();
 
-    writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme'));
+    const own = Array.from({ length: parts }, (_, index) => `\n## Part ${index}\n\nText.\n`);
+
+    writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme') + own.join(''));
     sync({ root });
 
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');

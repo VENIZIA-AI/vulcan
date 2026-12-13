@@ -341,12 +341,16 @@ okf places the contents list immediately after frontmatter and the `# ` document
 
 ```md
 <!-- okf:generated:contents start -->
+
 **Contents**
 
 - [First heading](#first-heading)
 - [Second heading](#second-heading)
+
 <!-- okf:generated:contents end -->
 ```
+
+A list that differs from this only by blank lines is not stale, so a Markdown formatter may space it.
 
 Under `vulcan okf check --strict`, missing or stale contents lists fail verification.
 
