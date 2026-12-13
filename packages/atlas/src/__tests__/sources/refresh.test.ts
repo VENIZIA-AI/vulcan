@@ -208,6 +208,8 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     expect(entry.state).toBe('ready');
     expect(entry.resolved?.sha).not.toBe(sources[0].sha);
 
+    // Both sets were asked for their symbols: the one served at the start and the one swapped in.
+    await fetches.claimUnfetched({ stderr, some: true });
     await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });
   });
 
