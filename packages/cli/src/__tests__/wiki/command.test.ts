@@ -138,6 +138,26 @@ describe('the shipped entry scripts', () => {
     expect(result.stderr.toString()).toContain('--repo <owner/name> is required');
   });
 
+  test('wiki-anchors takes --skip spelled from the root, as the default --content is', () => {
+    const root = repository({ link: 'packages/x/y.ts' });
+    const run = (args: string[]) =>
+      SpawnUtility.spawnSyncBounded({ cmd: ['bun', entry('wiki-anchors'), ...args], cwd: root });
+
+    mkdirSync(join(root, 'docs/wiki/content/umbras/_template'), { recursive: true });
+    mkdirSync(join(root, 'docs/wiki/site/.vitepress/dist'), { recursive: true });
+    writeFileSync(
+      join(root, 'docs/wiki/content/umbras/_template/api.md'),
+      '[Payload](#payload-schemas)\n',
+    );
+
+    const all = run([]);
+    const skipped = run(['--skip', 'docs/wiki/content/umbras/_template']);
+
+    expect(all.exitCode).toBe(1);
+    expect(skipped.exitCode).toBe(0);
+    expect(skipped.stdout.toString()).toContain('0 anchors checked, 0 broken');
+  });
+
   test('wiki-source-links exits 0 on a tracked path and 1 on a missing one', () => {
     const ok = SpawnUtility.spawnSyncBounded({
       cmd: ['bun', entry('wiki-source-links'), '--repo', 'VENIZIA-AI/acme'],
