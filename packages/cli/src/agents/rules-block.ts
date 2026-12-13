@@ -61,6 +61,7 @@ export class RulesBlock {
     const build = (count: number): string =>
       [
         RULES_BLOCK_START,
+        '',
         '## Rules that must not be skipped',
         '',
         'Full text, cited by ID: `node_modules/@venizia/vulcan/base/rules.md` (V-*) and `.agents/rules.md`.',
@@ -77,6 +78,7 @@ export class RulesBlock {
           .filter((line) => line !== undefined),
         `- V-B-08: Scratch and temporary files go in \`${opts.tmp}\`, never /tmp or the scratchpad folder a tool offers. Claude Code sets \`TMPDIR\` to it; elsewhere \`export TMPDIR="$PWD/${opts.tmp}"\` from the project root.`,
         ...dropped.slice(0, count),
+        '',
         RULES_BLOCK_END,
         '',
       ].join('\n');

@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
+import { BunFormatter } from '../../common/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -53,6 +54,27 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     expect(text).toContain('<!-- vulcan:atlas:start');
     expect(text).toContain('acme (this repository), ignis');
     expect(text.indexOf('<!-- vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
+  });
+
+  test.each([
+    ['a new project', 0],
+    ['a file long enough for a contents list', 30],
+  ])('%s: what sync writes, bun fmt and a second sync leave as it is', (_name, parts) => {
+    const template = readFileSync(
+      join(import.meta.dir, '../../../base/templates/AGENTS.md'),
+      'utf8',
+    );
+    const root = project();
+
+    const own = Array.from({ length: parts }, (_, index) => `\n## Part ${index}\n\nText.\n`);
+
+    writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme') + own.join(''));
+    sync({ root });
+
+    const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+
+    expect(sync({ root }).stderr).toContain('unchanged AGENTS.md');
+    expect(BunFormatter.format({ text, file: 'AGENTS.md' })).toBe(text);
   });
 
   test('the rules block sits before the Atlas block, built from the config, with no path of this machine', () => {
@@ -155,8 +177,8 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     );
 
     expect(block).toContain('| something is broken, throwing, failing, slow');
-    expect(block).toContain('| `vulz-fix` |');
-    expect(block).toContain('| asked to deploy a \\| b | `acme-deploy` |');
+    expect(block).toContain('| `vulz-fix` ');
+    expect(block).toMatch(/\| asked to deploy a \\\| b +\| `acme-deploy` +\|/);
     expect(text.indexOf('vulcan:skills:end')).toBeLessThan(text.indexOf('## Commands'));
   });
 
@@ -208,9 +230,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const row = readFileSync(join(root, 'AGENTS.md'), 'utf8')
       .split('\n')
-      .find((line) => line.endsWith('| `acme-long` |'));
+      .find((line) => line.includes('| `acme-long` '));
 
-    const cell = row?.slice(2, row.indexOf(' | `acme-long`')) ?? '';
+    const cell = row?.split('|')[1]?.trim() ?? '';
 
     expect(cell.length).toBeLessThanOrEqual(140);
     expect(cell.length).toBeGreaterThan(100);
@@ -229,7 +251,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
       expect(result.code).toBe(0);
       expect(result.stderr).not.toContain('    at ');
-      expect(readFileSync(join(opts.root, 'AGENTS.md'), 'utf8')).toContain('| `vulz-fix` |');
+      expect(readFileSync(join(opts.root, 'AGENTS.md'), 'utf8')).toContain('| `vulz-fix` ');
       const result2 = await DoctorRunner.runChecks({ root: opts.root });
       expect(Array.isArray(result2)).toBe(true);
       const result3 = await DoctorRunner.runNotes({ root: opts.root });
