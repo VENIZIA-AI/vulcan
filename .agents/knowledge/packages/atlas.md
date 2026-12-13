@@ -72,6 +72,7 @@ Run as `vulcan atlas mcp [--root <dir>] [--source <owner/repo>@<ref>]...`, `vulc
   on it (Bun's isolated linker, npm's nesting). A pinned transitive dependency found nowhere is left
   out. With no release it says why: no git (a tarball source), or no tag matching `tagPattern`.
   A project `typescript` without the compiler API (TypeScript 7) falls back to atlas's own.
+- **Several sources take turns** (`SourceChunks.search`, `sources/serving.ts`): each source has its own FTS5 index, and bm25 weighs a word by the index it is in, so raw scores do not compare across sources (a large one buried the project's own top hit). The merge orders by a hit's place in its source; ties go by source order, the project first. One source is ordered by score.
 - **Tool edge cases**: `symbol` on an unknown name returns `matches: []` and up to
   5 `closest` names; only an empty store is an error. `search` takes `source` to read one source -
   an unknown name is an error listing the known ones. `changes` with no dated entry names the

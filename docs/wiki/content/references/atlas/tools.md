@@ -90,7 +90,7 @@ When the entire body has been returned, `get` omits `next`.
 
 - `total`: Total matching hits across the corpus.
 - `returned`: Count of hits included in this response.
-- `hits`: Array of matching chunks, ranked by score (lower score is better).
+- `hits`: Array of matching chunks, the best first. With one source they are ranked by score (lower is better). With several, the sources take turns: the first hit of each, then the second of each, the project's own first. A score compares only the hits of one source, because each source has its own index.
 - `symbol`: Brief symbol record when the query is a single known exported identifier.
 - `nextOffset`: Offset to pass for the next page when more hits remain.
 
