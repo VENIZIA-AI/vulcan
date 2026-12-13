@@ -9,6 +9,7 @@ highlights:
   - "Claude Code, Antigravity, Codex, omp and pi run one guard process, and a call it cannot read is not allowed"
   - "The guards read more ways to write, delete or run what they protect, and refuse a swapped-in VULCAN"
   - "The event log is one database, and `vulcan event ship` can send it to a parent project or a server"
+released: 2026-12-13
 ---
 This release covers the agent's whole setup. Commands are grouped by scope and the config is in seven groups. The board is a package of its own, `@venizia/vulcan-board`, over an event log that is now one database. The guards of Claude Code, Antigravity, Codex, omp and pi run as one process and catch more of what an agent can do. Skills are named `vulz-*`, and `vulcan project sync` writes the agents' files in every clone.
 
