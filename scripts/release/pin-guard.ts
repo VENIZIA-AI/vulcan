@@ -1,9 +1,11 @@
 /**
  * Moves the released VULCAN this repository runs its hooks from: the one exact version `.agents/guard/package.json` depends on
  * (see `agent.hooksFolder`). Never silent: it prints the old and the new version, and refuses a version that is not an exact
- * release on npm or is newer than `packages/cli`. Nothing bumps it in CI: run it by hand after each release.
+ * release on npm or is newer than `packages/cli`. The release workflow runs it on develop with `--lock-only`.
  *
- *   bun scripts/release/pin-guard.ts --version <version>
+ *   bun scripts/release/pin-guard.ts --version <version> [--repo <checkout>] [--lock-only]
+ *
+ * `--lock-only` writes `package.json` and `bun.lock` and no more: nothing is installed and no hook is synced.
  */
 import { join } from 'node:path';
 
@@ -71,7 +73,9 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  const root = join(import.meta.dir, '..', '..');
+  const repo = Bun.argv.indexOf('--repo');
+  const root = repo === -1 ? join(import.meta.dir, '..', '..') : Bun.argv[repo + 1];
+  const isLockOnly = Bun.argv.includes('--lock-only');
   const path = join(root, '.agents', 'guard', 'package.json');
   const text = await Bun.file(path).text();
   const cli: { version: string } = await Bun.file(
@@ -105,7 +109,14 @@ if (import.meta.main) {
   await Bun.write(path, repinned);
 
   const install = run({
-    cmd: [process.execPath, 'install', '--cwd', '.agents/guard'],
+    cmd: [
+      process.execPath,
+      'install',
+      '--cwd',
+      '.agents/guard',
+      // --no-cache: a version published a minute ago is not in a manifest cached before it.
+      ...(isLockOnly ? ['--lockfile-only', '--no-cache'] : []),
+    ],
     cwd: root,
   });
 
@@ -118,6 +129,8 @@ if (import.meta.main) {
   }
 
   process.exit(
-    run({ cmd: [process.execPath, 'node_modules/.bin/vulcan', 'project', 'sync'], cwd: root }),
+    isLockOnly
+      ? 0
+      : run({ cmd: [process.execPath, 'node_modules/.bin/vulcan', 'project', 'sync'], cwd: root }),
   );
 }
