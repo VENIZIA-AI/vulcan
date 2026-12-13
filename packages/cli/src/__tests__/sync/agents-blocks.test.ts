@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { RulesBlock } from '../../agents/index.ts';
+import { BunFormatter } from '../../common/index.ts';
 import { DoctorRunner } from '../../doctor/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -53,6 +54,22 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     expect(text).toContain('<!-- vulcan:atlas:start');
     expect(text).toContain('acme (this repository), ignis');
     expect(text.indexOf('<!-- vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
+  });
+
+  test('the file sync writes is already formatted: a second sync and bun fmt change nothing', () => {
+    const template = readFileSync(
+      join(import.meta.dir, '../../../base/templates/AGENTS.md'),
+      'utf8',
+    );
+    const root = project();
+
+    writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme'));
+    sync({ root });
+
+    const text = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+
+    expect(sync({ root }).stderr).toContain('unchanged AGENTS.md');
+    expect(BunFormatter.format({ text, file: 'AGENTS.md' })).toBe(text);
   });
 
   test('the rules block sits before the Atlas block, built from the config, with no path of this machine', () => {
