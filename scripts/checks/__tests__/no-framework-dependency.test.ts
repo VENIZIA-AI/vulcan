@@ -49,8 +49,8 @@ test('the board ships the IGNIS it runs on as ranges, so a project on a newer on
     readFileSync(join(ROOT, 'packages/board/package.json'), 'utf8'),
   );
   const catalog = Object(Reflect.get(Object(Reflect.get(Object(root), 'workspaces')), 'catalog'));
-  const framework = Object.keys(Object(Reflect.get(Object(board), 'dependencies'))).filter((name) =>
-    name.startsWith('@venizia/ignis'),
+  const framework = Object.keys(Object(Reflect.get(Object(board), 'dependencies'))).filter(
+    (name) => name === 'hono' || name.startsWith('@venizia/ignis'),
   );
 
   expect(framework.length).toBeGreaterThan(0);
