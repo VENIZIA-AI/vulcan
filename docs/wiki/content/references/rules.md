@@ -302,7 +302,7 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
   - `assert*` throws and returns `void`.
   - `has*` is the ownership question (`hasBucket`, never `isBucketExists`).
   - That list is for UTILITY functions; service methods lean on a wider set.
-  - An exported function is a static member of a class named by `V-C-21`: `ForeignApplications.resolve({ application })`, not `isForeign(application)`.
+  - An exported function is a static member of a class named by `V-C-21`: `ForeignApplicationTypes.isValid(value)`, not `isForeignType(value)`.
   - State plus the operations on it live in the same kind of class, the `LoggerFactory` shape, never module-level `let` plus exported arrows.
   - The one exception is a function a framework already exports (IGNIS `getError`): use it, never write another.
   - A function that is not exported is an arrow: `func-style` refuses a `function` declaration, not `const f = function () {}`.
@@ -336,7 +336,7 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
 - `V-C-22` - A public interface is implemented through an abstract class, never directly.
   - Enforced by: SOFT
   - It applies when the interface has two or more implementations or is an extension point for others.
-  - `IForeignApplication` <- `AbstractForeignApplication` (the shared invariants and the public methods) <- concrete classes that fill `protected abstract` hooks (`attach`, `detach`), the shape of `AbstractArdorApplication` <- `BaseArdorApplication`.
+  - `IController` <- `AbstractRestController` (the shared invariants and the public methods) <- `BaseRestController`, the same shape as `AbstractArdorApplication` <- `BaseArdorApplication`.
   - One internal implementation needs no abstract layer.
 - `V-C-23` - Build an error with `getError({ ... })` or `ApplicationError.getError({ ... })`, and throw it with `throw getError(...)` or `ApplicationError.throw({ ... })`.
   - Enforced by: SOFT
@@ -348,7 +348,7 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
   - Type the commands and events in a map, so a wrong name or wrong arguments is a compile error and not a cast.
 - `V-C-25` - Type against the interface, never the concrete class.
   - Enforced by: SOFT
-  - A field, a map, a parameter and a return type say `IForeignTunnel`, not `ForeignTunnel`.
+  - A field, a map, a parameter and a return type say `IIPCChannel`, not `IPCChannel`.
   - The class name appears only at `new` and `extends`.
 - `V-C-26` - A new artifact type (a stereotype decorator) is made only with IGNIS `ArtifactTypes.define({ type, namespace, scope })`, never hand-rolled on `injectable`.
   - Enforced by: SOFT

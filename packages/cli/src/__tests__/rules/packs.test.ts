@@ -20,15 +20,17 @@ describe('RulePacks', () => {
     const rows = RulePacks.rowsOf({ name: 'venizia' });
 
     expect(rows['V-C-07']).toContain('An exported function is a static member of a class');
+    expect(rows['V-C-07']).toContain('ForeignApplicationTypes.isValid(value)');
     expect(rows['V-C-07']).toContain('getError');
     expect(rows['V-C-08']).toContain('UPPER_CASE');
     expect(rows['V-C-08']).not.toContain('that nothing validates against');
     expect(rows['V-C-21']).toContain('ONE general entry');
     expect(rows['V-C-21']).not.toContain('never `build({ type })`');
-    expect(rows['V-C-22']).toContain('protected abstract');
+    expect(rows['V-C-22']).toContain('`AbstractRestController`');
+    expect(rows['V-C-22']).toContain('`BaseRestController`');
     expect(rows['V-C-23']).toContain('ApplicationError.getError');
     expect(rows['V-C-24']).toContain('invoke({ command, args })');
-    expect(rows['V-C-25']).toContain('IForeignTunnel');
+    expect(rows['V-C-25']).toContain('`IIPCChannel`');
     expect(rows['V-C-26']).toContain('ArtifactTypes.define');
   });
 
