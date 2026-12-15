@@ -6,7 +6,7 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { BaseRules, RulePacks, RuleParser } from '../../rules/index.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
-const PACK_RULES = [...MOVED, 'V-C-21', 'V-P-14'];
+const PACK_RULES = [...MOVED, 'V-C-21', 'V-C-22', 'V-C-23', 'V-C-24', 'V-C-25', 'V-C-26', 'V-P-14'];
 
 describe('RulePacks', () => {
   test('the venizia pack is shipped and holds the five rules that left the base, with their IDs, and the rule that was written for it', () => {
@@ -14,6 +14,22 @@ describe('RulePacks', () => {
     expect(Object.keys(RulePacks.rowsOf({ name: 'venizia' }))).toEqual(PACK_RULES);
     expect(RulePacks.rowsOf({ name: 'venizia' })['V-C-21']).toContain('XxxHelper');
     expect(RulePacks.rowsOf({ name: 'venizia' })['V-C-08']).toContain('TConstValue');
+  });
+
+  test('the ecosystem code rules name the API they point at', () => {
+    const rows = RulePacks.rowsOf({ name: 'venizia' });
+
+    expect(rows['V-C-07']).toContain('An exported function is a static member of a class');
+    expect(rows['V-C-07']).toContain('getError');
+    expect(rows['V-C-08']).toContain('UPPER_CASE');
+    expect(rows['V-C-08']).not.toContain('that nothing validates against');
+    expect(rows['V-C-21']).toContain('ONE general entry');
+    expect(rows['V-C-21']).not.toContain('never `build({ type })`');
+    expect(rows['V-C-22']).toContain('protected abstract');
+    expect(rows['V-C-23']).toContain('ApplicationError.getError');
+    expect(rows['V-C-24']).toContain('invoke({ command, args })');
+    expect(rows['V-C-25']).toContain('IForeignTunnel');
+    expect(rows['V-C-26']).toContain('ArtifactTypes.define');
   });
 
   test('a name that is no shipped pack has no rows', () => {
