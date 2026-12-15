@@ -275,7 +275,7 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-The `venizia` pack holds the seven rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five of them were base rules and keep the IDs they had there; `V-C-21` and `V-P-14` were never base rules. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
+The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five of them were base rules and keep the IDs they had there; the others (`V-C-21` to `V-C-26` and `V-P-14`) were never base rules. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
 
 - `V-B-05` - One script set for every app, backend and frontend.
   - Enforced by: SOFT
@@ -302,15 +302,18 @@ The `venizia` pack holds the seven rules that bind the Venizia stack (Bun, `devz
   - `assert*` throws and returns `void`.
   - `has*` is the ownership question (`hasBucket`, never `isBucketExists`).
   - That list is for UTILITY functions; service methods lean on a wider set.
-  - State plus the operations on it live in a class with static members, the `LoggerFactory` shape, never module-level `let` plus exported arrows.
-  - Where a function is still written, prefer an arrow: `func-style` refuses a `function` declaration, not `const f = function () {}`.
+  - An exported function is a static member of a class named by `V-C-21`: `ForeignApplicationTypes.isValid(value)`, not `isForeignType(value)`.
+  - State plus the operations on it live in the same kind of class, the `LoggerFactory` shape, never module-level `let` plus exported arrows.
+  - The one exception is a function a framework already exports (IGNIS `getError`): use it, never write another.
+  - A function that is not exported is an arrow: `func-style` refuses a `function` declaration, not `const f = function () {}`.
 - `V-C-08` - Enumerable strings are a const class plus `TConstValue`, never a raw string-literal union.
   - Enforced by: SOFT - lint (`@venizia/const-class-values`, warn; shortened once it is an error) in a project that enables `houseConfigs` of `@venizia/dev-configs`
-  - When something validates against such a class, it `extends ConstClass`, the base that gives `values()` and `isValid(value)` (a type guard), so a runtime check exists wherever a value crosses a boundary.
+  - Such a class `extends ConstClass`, the base that gives `values()` and `isValid(value)` (a type guard), so a runtime check exists wherever a value crosses a boundary.
     - `values()` returns the string statics, once each, as a non-empty tuple that throws when empty.
   - It declares no set and no `isValid` of its own.
   - A project whose framework ships `ConstClass` imports it from the framework's `common` helpers entry, which is browser-safe, and never writes a copy.
-  - A class whose values are numbers, or that nothing validates against, does not extend it.
+  - A class whose values are numbers does not extend it.
+  - The values of a new class are UPPER_CASE like their keys (`static readonly ROLLED_BACK = 'ROLLED_BACK'`, IGNIS `TransactionStates`); a class that exists keeps its stored values.
   - The `T`/`I` prefix follows the declaration keyword: `type` gets `T`, `interface` gets `I`.
   - An interface turned into a type alias is renamed.
 - `V-C-20` - Declare the instance, then await on its own line (never `await new X().method()`).
@@ -319,14 +322,37 @@ The `venizia` pack holds the seven rules that bind the Venizia stack (Bun, `devz
   - Enforced by: SOFT
   - A Helper is an object you `new` or bind in the container, with state (config, connection, logger, lifecycle).
     - `XxxHelper`, extending `BaseHelper`, in `helpers/`.
-  - Anything else is a static class, one of the next four.
+  - Anything else is a static class, one of the next four, and it extends nothing: `BaseHelper` is for a Helper only.
   - An access point to one thing (a config source, the clipboard, browser storage, the env) is named after that thing with no suffix, such as `RuntimeConfig`, `BrowserClipboard`, `BrowserStorage`, `AppEnv`, and the call reads naturally: `RuntimeConfig.get(...)`.
   - A Utility is a bag of static pure functions about one data type or topic: `XxxUtility`, in `utilities/`, such as `RecordUtility`, `ParseUtility`.
   - A role class is named by its role: `Reader`, `Builder`, `Encoder`, `Factory` (the shape `V-C-07` describes), `Registry`, `Store`, `Guard`.
     - A factory that makes one type is `XFactory.build()`.
-    - One that makes several types has a method for each, `XFactory.<type>()`, never `build({ type })`.
+    - One that makes several types has ONE general entry that takes a discriminated `type`: `ForeignApplications.from({ type: ForeignApplicationTypes.ARDOR, options })`.
+    - Next to it, one named shorthand per type that only calls it and holds no logic: `fromArdor({ application })`, `fromBridge({ provider })`.
+    - The `type` values are a const class (`V-C-08`).
+    - Each type has its own named options interface, mapped in one `I<Name>OptionsMap` (type to options) that the union is derived from; a shorthand takes that options interface directly.
   - A constants class holds `static readonly` values only and is named for the group: `HTTP`, `RequestTypes`, `CoreBindings`.
     - The constants of one protocol live in one namespace (`HTTP.*`), and the classes that work with it share one prefix (`Http*`).
+- `V-C-22` - A public interface is implemented through an abstract class, never directly.
+  - Enforced by: SOFT
+  - It applies when the interface has two or more implementations or is an extension point for others.
+  - `IController` <- `AbstractRestController` (the shared invariants and the public methods) <- `BaseRestController`, the same shape as `AbstractArdorApplication` <- `BaseArdorApplication`.
+  - One internal implementation needs no abstract layer.
+- `V-C-23` - Build an error with `getError({ ... })` or `ApplicationError.getError({ ... })`, and throw it with `throw getError(...)` or `ApplicationError.throw({ ... })`.
+  - Enforced by: SOFT
+  - Never `new ApplicationError(...)`.
+  - The message is `[scope] what happened | what to do`.
+- `V-C-24` - Every public method takes one options object (`V-C-02`), dispatch-style calls too.
+  - Enforced by: SOFT
+  - `invoke({ command, args })` and `listen({ event, listener })`, never `invoke('cmd', args)`.
+  - Type the commands and events in a map, so a wrong name or wrong arguments is a compile error and not a cast.
+- `V-C-25` - Type against the interface, never the concrete class.
+  - Enforced by: SOFT
+  - A field, a map, a parameter and a return type say `IIPCChannel`, not `IPCChannel`.
+  - The class name appears only at `new` and `extends`.
+- `V-C-26` - A new artifact type (a stereotype decorator) is made only with IGNIS `ArtifactTypes.define({ type, namespace, scope })`, never hand-rolled on `injectable`.
+  - Enforced by: SOFT
+  - Reuse an existing stereotype first: `@controller` with a transport covers most new surfaces.
 - `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
