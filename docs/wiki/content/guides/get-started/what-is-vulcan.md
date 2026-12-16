@@ -42,19 +42,19 @@ bun node_modules/.bin/vulcan project doctor
 
 ## What you get today
 
-| Part | What it does | Where to read more |
-|---|---|---|
-| [Base rules](/guides/core-concepts/rules-and-slots) | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules.md` |
-| [Guards](/guides/core-concepts/hooks-and-guards) | Hooks that ask or refuse before certain risky actions | `vulcan project sync` and `guard` in the config |
-| [Skills](/references/skills) | 10 workflows an agent loads when the task matches, such as plan, build, fix, review and ship | `vulcan project sync` links them |
-| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile` |
-| [Work items](/guides/core-concepts/work-items) | A template for a unit of work a person can read and a fresh agent can do | `base/references/work-item.md` |
-| [Knowledge bundle](/guides/core-concepts/knowledge-bundle) | Markdown facts about your project, checked in Open Knowledge Format v0.2 | `vulcan okf` |
-| [atlas](/guides/core-concepts/atlas) | An MCP server with 7 tools that searches your docs, changelogs and symbols | `vulcan atlas mcp` |
-| [doctor](/references/commands/doctor) | Checks that the repository follows the contract | `vulcan project doctor` |
-| Presets for apps and libraries | `vulcan package add` creates an app or a shared library from a framework preset | [commands](/references/commands/) |
-| Housekeeping | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them | [commands](/references/commands/) |
-| Pages | `vulcan page new` makes a small HTML page from a JSON spec | [commands](/references/commands/) |
+| Part                                                                     | What it does                                                                                                 | Where to read more                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| [Base rules](/guides/core-concepts/rules-and-slots)                      | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most                         | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules.md` |
+| [Guards](/guides/core-concepts/hooks-and-guards)                         | Hooks that ask or refuse before certain risky actions                                                        | `vulcan project sync` and `guard` in the config                |
+| [Skills](/references/skills)                                             | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship                 | `vulcan project sync` links them                               |
+| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile`                  |
+| [Work items](/guides/core-concepts/work-items)                           | A template for a unit of work a person can read and a fresh agent can do                                     | `base/references/work-item.md`                                 |
+| [Knowledge bundle](/guides/core-concepts/knowledge-bundle)               | Markdown facts about your project, checked in Open Knowledge Format v0.2                                     | `vulcan okf`                                                   |
+| [atlas](/guides/core-concepts/atlas)                                     | An MCP server with 7 tools that searches your docs, changelogs and symbols                                   | `vulcan atlas mcp`                                             |
+| [doctor](/references/commands/doctor)                                    | Checks that the repository follows the contract                                                              | `vulcan project doctor`                                        |
+| Presets for apps and libraries                                           | `vulcan package add` creates an app or a shared library from a framework preset                              | [commands](/references/commands/)                              |
+| Housekeeping                                                             | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them                   | [commands](/references/commands/)                              |
+| Pages                                                                    | `vulcan page new` makes a small HTML page from a JSON spec                                                   | [commands](/references/commands/)                              |
 
 On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project.
 
@@ -79,12 +79,12 @@ VULCAN is on the 0.5.0 prerelease line: the config schema and the commands can s
 
 What has been run, and what has not:
 
-| Part | Checked | Not checked |
-|---|---|---|
-| Guards | Claude Code, omp (with a real model), Antigravity; pi through its SDK with a scripted provider, not a real model | **NOT VERIFIED**: Codex, Cursor and Copilot guards; the ask prompt in interactive use on omp, pi and Antigravity |
-| Rules, skills, doctor | Covered by the test suite and the release gates | The shipped skills have no measured effect on the quality of an agent's work |
-| atlas, okf | Tests, and a smoke that installs the packed tarball and talks to it | Windows |
-| Owner reply shape | Tests and daily use on Claude Code | Languages other than English with real transcripts |
+| Part                  | Checked                                                                                                          | Not checked                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Guards                | Claude Code, omp (with a real model), Antigravity; pi through its SDK with a scripted provider, not a real model | **NOT VERIFIED**: Codex, Cursor and Copilot guards; the ask prompt in interactive use on omp, pi and Antigravity |
+| Rules, skills, doctor | Covered by the test suite and the release gates                                                                  | The shipped skills have no measured effect on the quality of an agent's work                                     |
+| atlas, okf            | Tests, and a smoke that installs the packed tarball and talks to it                                              | Windows                                                                                                          |
+| Owner reply shape     | Tests and daily use on Claude Code                                                                               | Languages other than English with real transcripts                                                               |
 
 The Codex, Cursor and Copilot guards were built from their documentation and unit tests and were never run. The checks on omp, pi and Antigravity saw refusals; they did not cover the guard that asks before the commands VULCAN lists.
 
@@ -94,10 +94,10 @@ The [changelog](/changelogs/) lists what changed in each release; it does not sy
 
 Of these three, a project installs only `@venizia/vulcan`. The other two ship inside it as dependencies, and all three share one version.
 
-| Package | What it provides |
-|---|---|
-| `@venizia/vulcan` | The `vulcan` CLI, base rules, hooks, skills and configuration schemas |
-| `@venizia/vulcan-okf` | Open Knowledge Format v0.2 checks, generator and coverage tool |
+| Package                 | What it provides                                                               |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `@venizia/vulcan`       | The `vulcan` CLI, base rules, hooks, skills and configuration schemas          |
+| `@venizia/vulcan-okf`   | Open Knowledge Format v0.2 checks, generator and coverage tool                 |
 | `@venizia/vulcan-atlas` | The MCP server that indexes and searches documentation, changelogs and symbols |
 
 ## What a project looks like

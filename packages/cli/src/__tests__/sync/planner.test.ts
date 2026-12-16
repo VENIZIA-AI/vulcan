@@ -554,6 +554,7 @@ describe('SyncPlanner.plan with the resolved agents', () => {
       join(root, '.agents/skills/vulz-research'),
       join(root, '.agents/skills/vulz-retro'),
       join(root, '.agents/skills/vulz-review'),
+      join(root, '.agents/skills/vulz-rules'),
       join(root, '.agents/skills/vulz-ship'),
       join(root, '.agents/skills/vulz-visualize'),
       join(root, '.mcp.json'),
