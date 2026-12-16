@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { VulcanConfigSchema } from '../../config/index.ts';
 import { RuleStore, RulePacks } from '../../rules/index.ts';
+import { bodyOf } from '../helpers/rule-body.helper.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
 const PACK_RULES = [...MOVED, 'V-C-21', 'V-C-22', 'V-C-23', 'V-C-24', 'V-C-25', 'V-C-26', 'V-P-14'];
@@ -9,12 +10,12 @@ describe('RulePacks', () => {
   test('the venizia pack is shipped and holds the five rules that left the base, with their IDs, and the rule that was written for it', () => {
     expect(RulePacks.names()).toEqual(['venizia']);
     expect(Object.keys(RulePacks.rowsOf({ name: 'venizia' }))).toEqual(PACK_RULES);
-    expect(RulePacks.rowsOf({ name: 'venizia' })['V-C-21']).toContain('XxxHelper');
-    expect(RulePacks.rowsOf({ name: 'venizia' })['V-C-08']).toContain('TConstValue');
+    expect(bodyOf({ id: 'V-C-21' })).toContain('XxxHelper');
+    expect(bodyOf({ id: 'V-C-08' })).toContain('TConstValue');
   });
 
   test('the ecosystem code rules name the API they point at', () => {
-    const rows = RulePacks.rowsOf({ name: 'venizia' });
+    const rows = Object.fromEntries(PACK_RULES.map((id) => [id, bodyOf({ id })]));
 
     expect(rows['V-C-07']).toContain('An exported function is a static member of a class');
     expect(rows['V-C-07']).toContain('ForeignApplicationTypes.isValid(value)');

@@ -64,6 +64,7 @@ describe('RuleStore.files', () => {
   test('gives each rule a sentence, an enforcement and a description a search can show', () => {
     for (const rule of rules) {
       expect(rule.sentence.length, rule.id).toBeGreaterThan(20);
+      expect(rule.sentence, rule.id).not.toStartWith('#');
       expect(rule.enforcement.length, rule.id).toBeGreaterThan(0);
       expect(rule.description.length, rule.id).toBeLessThanOrEqual(160);
     }

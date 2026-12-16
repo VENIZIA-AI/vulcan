@@ -62,10 +62,13 @@ const parseFile = (opts: { file: string }): IRuleFile => {
 
   return {
     ...result.data,
-    sentence: body
-      .split(/^## /m)[0]
-      .trim()
-      .replace(/\s*\n\s*/g, ' '),
+    sentence: (
+      body
+        .replace(/^\s*# .*\n/, '')
+        .trim()
+        .split(/\n\s*\n/)[0] ?? ''
+    ).replace(/\s+/g, ' '),
+    body: body.replace(/\s+/g, ' ').trim(),
   };
 };
 
