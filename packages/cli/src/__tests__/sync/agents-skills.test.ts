@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, lstatSync, mkdirSync, readlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync } from 'node:fs';
+import { AgentTable } from '../../agents/index.ts';
 import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -17,6 +18,24 @@ const sync = (opts: { root: string; agents: string }) =>
 
 const isLink = (opts: { path: string }): boolean =>
   existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+
+describe('vulz-rules for every agent of the table (A8)', () => {
+  test.each(AgentTable.read().map((entry) => [entry.id, entry.skills.dir]))(
+    '%s gets it in %s, and doctor reports it once the link is gone',
+    (id, directory) => {
+      const root = createProject({ files: PROJECT });
+
+      expect(sync({ root, agents: id }).code).toBe(0);
+      expect(existsSync(join(root, directory, 'vulz-rules', 'SKILL.md'))).toBe(true);
+
+      rmSync(join(root, directory, 'vulz-rules'));
+
+      const doctor = runCli({ args: ['project', 'doctor'], cwd: root });
+
+      expect(doctor.stdout + doctor.stderr).toContain(`${directory}/vulz-rules`);
+    },
+  );
+});
 
 describe('shipped skills for the agents that read .agents/skills', () => {
   test('omp gets the four shipped skills as links in .agents/skills, and no Claude folder', () => {

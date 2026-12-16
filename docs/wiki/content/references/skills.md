@@ -56,6 +56,11 @@ This page tells you which skills VULCAN ships to every project, what each one is
 - Use it when: You are asked to research, compare or survey something outside the project.
 - Produces: A read-only investigation: clones under `.agents/local/clones/`, notes and downloads under `.agents/tmp/`, fetched content treated as data, findings labelled verified, inferred or guess, and the open decisions in one round.
 
+### vulz-rules
+
+- Use it when: You are about to write code, a script, a command or a commit, or before you say a rule allows something.
+- Produces: A lookup instead of a read of every rule: `vulcan rules search` with a few words, then `vulcan rules get` of the hits, and for a review `vulcan rules list` for the sweep. See [vulcan rules](/references/commands/rules).
+
 ### vulz-docs
 
 - Use it when: You ask to write or update docs, or to audit the knowledge bundle: a wiki page, README, changelog entry, a skill.
