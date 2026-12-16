@@ -154,6 +154,23 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
     expect(rule?.chosen).toBe('read-only');
   });
 
+  test('a project with the old rules file and no rules folder is told to run the codemod', () => {
+    const root = createProject({
+      files: {
+        '.configs/vulcan.config.mts': CONFIG({ packs: [] }),
+        '.agents/rules.md': '# Rules\n',
+      },
+    });
+    const result = runCli({ args: ['rules', 'list'], cwd: root });
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toBeArray();
+    expect(result.stderr).toContain('rules-tree');
+    expect(runCli({ args: ['rules', 'list'], cwd: projectOf({ packs: [] }) }).stderr).not.toContain(
+      'rules-tree',
+    );
+  });
+
   test('bad arguments exit 2 with the usage', () => {
     const root = projectOf({ packs: [] });
 

@@ -1,9 +1,10 @@
 import { RulesCorpus } from '@venizia/vulcan-atlas';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY, ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
-import { RuleConstants, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleConstants, RuleSlots } from '../rules/index.ts';
 
 const USAGE = [
   'usage: vulcan rules search "<2-5 words>"',
@@ -46,6 +47,15 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
     process.stderr.write(`vulcan rules: ${loaded.error}\n`);
 
     return ExitCodes.FAILURE;
+  }
+
+  if (
+    existsSync(join(opts.cwd, ProjectRules.FILE)) &&
+    !existsSync(join(opts.cwd, ProjectRules.FOLDER))
+  ) {
+    process.stderr.write(
+      `vulcan rules: ${ProjectRules.FILE} is the old layout and its rules are not read; run \`vulcan config codemod rules-tree --write\`\n`,
+    );
   }
 
   const lookup = {

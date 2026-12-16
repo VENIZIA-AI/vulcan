@@ -20,7 +20,6 @@ const CORPUS_BY_PREFIX: Record<string, TCorpus> = {
   wiki: Corpora.WIKI,
   changelog: Corpora.CHANGELOG,
   okf: Corpora.KNOWLEDGE,
-  rules: Corpora.RULES,
 };
 
 const CONTINUATION_PART_PATTERN = /-part\d+$/;
