@@ -1,0 +1,14 @@
+rules-tree:
+  symbols:
+    - RulesTreeCodemod
+  codemod: rules-tree
+  upgrade:
+    steps:
+      - 'Move the project rules into the tree: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod rules-tree . --write`. Each row of `.agents/rules.md` becomes `.agents/rules/<group>/general/<ID>.md` with its text and its enforcement cell as written, the title and the description are its first sentence, and the "Must read first" row of `AGENTS.md` points at `.agents/rules/`.'
+      - 'A file with prose outside its tables, a base ID, an ID whose letter has no group or a rule file that is there already is refused with the lines or the path named and nothing is written: move that part by hand (prose to the knowledge bundle), then run it again.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reports the base rules whose statement changed as changed once, which needs no action) and `bun node_modules/.bin/vulcan project doctor`, and commit.'
+      - 'Change a link or an instruction that names `base/rules.md` or `base/packs/venizia.md` to `base/rules/`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan`, run `bun node_modules/.bin/vulcan config codemod rules-tree . --write --reverse` to rebuild `.agents/rules.md` and the "Must read first" row, then run `bun node_modules/.bin/vulcan project sync`.'
+  data: 'None. The manifest keeps its keys; `rules.project` names `.agents/rules` after the move and `.agents/rules.md` before it. The reverse puts every rule in one table per group, with an empty enforcement cell where a group mixes rules with and without one.'
