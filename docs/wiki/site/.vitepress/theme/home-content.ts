@@ -182,7 +182,7 @@ export default {
       lines: [
         ['cmd', 'bun node_modules/.bin/vulcan project init'],
         ['ok', '  created  AGENTS.md'],
-        ['ok', '  created  .agents/rules.md'],
+        ['ok', '  created  .agents/rules/README.md'],
         ['ok', '  created  .configs/vulcan.config.mts'],
         ['c', '  ...'],
       ],

@@ -10,28 +10,28 @@ Base rules establish boundaries for file writes, security practices, development
 Every rule carries a unique identifier and an enforcement level.
 If this page and a rule file ever differ, the rule file decides: one file per rule under `node_modules/@venizia/vulcan/base/rules/`, the pack rules among them.
 
-| Namespace | Group letter | Category | Description | Defined in |
-|---|---|---|---|---|
-| `V-` | `W` | Write boundaries | Alterations to git history, databases, or deployment environments | Shipped base rules |
-| `V-` | `S` | Security | Protection of secrets, authentication, payload boundaries, and telemetry | Shipped base rules |
-| `V-` | `P` | Process | Planning workflows, human approval gates, and scope boundaries | Shipped base rules |
-| `V-` | `B` | Build and quality | Test-driven development, verification commands, and test suite health | Shipped base rules |
-| `V-` | `C` | Code and writing | TypeScript style, naming, options objects, and documentation standards | Shipped base rules |
-| Bare (no `V-`) | `W`, `S`, `P`, `B`, `C` | Project extensions | Rules that apply to a single repository | `.agents/rules.md` |
+| Namespace      | Group letter            | Category           | Description                                                              | Defined in         |
+| -------------- | ----------------------- | ------------------ | ------------------------------------------------------------------------ | ------------------ |
+| `V-`           | `W`                     | Write boundaries   | Alterations to git history, databases, or deployment environments        | Shipped base rules |
+| `V-`           | `S`                     | Security           | Protection of secrets, authentication, payload boundaries, and telemetry | Shipped base rules |
+| `V-`           | `P`                     | Process            | Planning workflows, human approval gates, and scope boundaries           | Shipped base rules |
+| `V-`           | `B`                     | Build and quality  | Test-driven development, verification commands, and test suite health    | Shipped base rules |
+| `V-`           | `C`                     | Code and writing   | TypeScript style, naming, options objects, and documentation standards   | Shipped base rules |
+| Bare (no `V-`) | `W`, `S`, `P`, `B`, `C` | Project extensions | Rules that apply to a single repository                                  | `.agents/rules/`   |
 
 Base rules use the `V-` namespace (`V-W-01`, `V-C-02`).
-Project rules in `.agents/rules.md` use bare identifiers (`W-01`, `C-19`) to prevent name collisions with base rules.
+Project rules in `.agents/rules/` use bare identifiers (`W-01`, `C-19`) to prevent name collisions with base rules.
 
 ## Enforcement vocabulary
 
 Every rule declares an enforcement mechanism in its `Enforced by` line:
 
-| Mechanism | Behavior | Typical enforcement |
-|---|---|---|
-| `HARD` | Intercepts commands and blocks execution or requires confirmation | Shipped hooks such as `guard-writes` |
-| `SOFT` | No automatic gate; the agent follows the rule | The rules block of `AGENTS.md`, a skill step |
-| `LINT` | A lint rule enforces part of the rule; the rest is SOFT | Linter rules such as braces or naming conventions |
-| `slot` | Requires the project configuration to choose an enforcement option | Setting in `.configs/vulcan.config.mts` |
+| Mechanism | Behavior                                                           | Typical enforcement                               |
+| --------- | ------------------------------------------------------------------ | ------------------------------------------------- |
+| `HARD`    | Intercepts commands and blocks execution or requires confirmation  | Shipped hooks such as `guard-writes`              |
+| `SOFT`    | No automatic gate; the agent follows the rule                      | The rules block of `AGENTS.md`, a skill step      |
+| `LINT`    | A lint rule enforces part of the rule; the rest is SOFT            | Linter rules such as braces or naming conventions |
+| `slot`    | Requires the project configuration to choose an enforcement option | Setting in `.configs/vulcan.config.mts`           |
 
 ## Write boundaries (W)
 
@@ -186,22 +186,22 @@ Build rules cover test-first work, evidence from real output, the project's lint
 
 `vulcan project sync` creates the scratch folder `.agents/tmp` (or the folder `common.local.tmp` names) and, under the gitignored `.agents/local/`, the folders `worktrees/`, `clones/`, `cache/`, `reports/` and `prototypes/`. Nothing an agent creates goes outside the project.
 
-| Directory | Holds | Removed when |
-|---|---|---|
-| `.agents/tmp/<task>/` | scratch files, temporary files, logs, subagent output | the task ends |
-| `.agents/local/worktrees/<branch>/` | git worktrees (a `/` in the branch name becomes `-`) | its branch is merged or abandoned (`git worktree remove`, then `git worktree prune`) |
-| `.agents/local/clones/` | clones of other repositories read for research | the research that needed them is reported |
-| `.agents/local/cache/` | what atlas fetches; it rebuilds | the user asks |
-| `.agents/local/profile.json` | the developer's own settings (address, language, tone, habits) | the user deletes it |
-| `.agents/local/reports/` | long reports a message points to (V-P-11) | the user deletes them |
-| `.agents/local/prototypes/` | static HTML pages a skill writes | the user deletes them |
-| `.agents/local/agents/<name>/` | one agent's own state | the user deletes it |
-| `.agents/local/vulz.db` | the event log | `vulcan project clean --events` removes rows past its limits; the user never deletes it by hand |
-| `.agents/local/origin` | the id a server knows this copy of the event log by; the guards deny an agent write | the user deletes it |
-| `.agents/local/events/` | the day files and flow claims of an earlier release | the user may delete the day files after `vulcan project sync`; `.flow-ids/` stays |
-| `.agents/local/release-candidates/` | release candidates | the release ships |
-| `.agents/local/secrets/` | credentials a transport reads by reference; the guards deny an agent write | the user deletes it |
-| `.agents/local/vulz.db` (and its `-wal`, `-shm` files) | the event store; the guards deny an agent write | the user deletes it |
+| Directory                                              | Holds                                                                               | Removed when                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `.agents/tmp/<task>/`                                  | scratch files, temporary files, logs, subagent output                               | the task ends                                                                                   |
+| `.agents/local/worktrees/<branch>/`                    | git worktrees (a `/` in the branch name becomes `-`)                                | its branch is merged or abandoned (`git worktree remove`, then `git worktree prune`)            |
+| `.agents/local/clones/`                                | clones of other repositories read for research                                      | the research that needed them is reported                                                       |
+| `.agents/local/cache/`                                 | what atlas fetches; it rebuilds                                                     | the user asks                                                                                   |
+| `.agents/local/profile.json`                           | the developer's own settings (address, language, tone, habits)                      | the user deletes it                                                                             |
+| `.agents/local/reports/`                               | long reports a message points to (V-P-11)                                           | the user deletes them                                                                           |
+| `.agents/local/prototypes/`                            | static HTML pages a skill writes                                                    | the user deletes them                                                                           |
+| `.agents/local/agents/<name>/`                         | one agent's own state                                                               | the user deletes it                                                                             |
+| `.agents/local/vulz.db`                                | the event log                                                                       | `vulcan project clean --events` removes rows past its limits; the user never deletes it by hand |
+| `.agents/local/origin`                                 | the id a server knows this copy of the event log by; the guards deny an agent write | the user deletes it                                                                             |
+| `.agents/local/events/`                                | the day files and flow claims of an earlier release                                 | the user may delete the day files after `vulcan project sync`; `.flow-ids/` stays               |
+| `.agents/local/release-candidates/`                    | release candidates                                                                  | the release ships                                                                               |
+| `.agents/local/secrets/`                               | credentials a transport reads by reference; the guards deny an agent write          | the user deletes it                                                                             |
+| `.agents/local/vulz.db` (and its `-wal`, `-shm` files) | the event store; the guards deny an agent write                                     | the user deletes it                                                                             |
 
 The folders `agents/<name>/`, `events/`, `release-candidates/` and `secrets/` are created only when something writes there.
 
@@ -371,10 +371,10 @@ VULCAN provides one slot today: `V-W-01`.
 `V-W-01` governs the git write policy for coding agents.
 The slot offers two options in `slots.json`:
 
-| Option | What it enforces | What it adds |
-|---|---|---|
-| `on-user-word` | Git writes happen only on the user's word, in this conversation | Nothing to settings; the chosen option's text reaches the agent in the AGENTS.md rules block on the slot line |
-| `read-only` | Git is read-only for the agent; it edits the working tree, then stops, and a human commits | A permissions deny list containing 40 git command patterns |
+| Option         | What it enforces                                                                           | What it adds                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `on-user-word` | Git writes happen only on the user's word, in this conversation                            | Nothing to settings; the chosen option's text reaches the agent in the AGENTS.md rules block on the slot line |
+| `read-only`    | Git is read-only for the agent; it edits the working tree, then stops, and a human commits | A permissions deny list containing 40 git command patterns                                                    |
 
 The `read-only` option adds 40 git command patterns to `permissions.deny` in agent settings.
 These patterns deny git commands that write index, history, refs, configuration, or working trees.
@@ -396,11 +396,26 @@ export default {
       settings: {
         permissions: {
           deny: [
-            'Bash(git add)', 'Bash(git add:*)', 'Bash(git rm:*)', 'Bash(git mv:*)',
-            'Bash(git commit)', 'Bash(git commit:*)', 'Bash(git push)', 'Bash(git push:*)',
-            'Bash(git merge)', 'Bash(git merge:*)', 'Bash(git rebase)', 'Bash(git rebase:*)',
-            'Bash(git reset)', 'Bash(git reset:*)', 'Bash(git revert:*)', 'Bash(git cherry-pick:*)',
-            'Bash(git checkout)', 'Bash(git checkout:*)', 'Bash(git tag:*)', 'Bash(git clean:*)',
+            'Bash(git add)',
+            'Bash(git add:*)',
+            'Bash(git rm:*)',
+            'Bash(git mv:*)',
+            'Bash(git commit)',
+            'Bash(git commit:*)',
+            'Bash(git push)',
+            'Bash(git push:*)',
+            'Bash(git merge)',
+            'Bash(git merge:*)',
+            'Bash(git rebase)',
+            'Bash(git rebase:*)',
+            'Bash(git reset)',
+            'Bash(git reset:*)',
+            'Bash(git revert:*)',
+            'Bash(git cherry-pick:*)',
+            'Bash(git checkout)',
+            'Bash(git checkout:*)',
+            'Bash(git tag:*)',
+            'Bash(git clean:*)',
           ],
         },
       },
@@ -437,8 +452,8 @@ vulcan project doctor: 1 violation(s)
 
 ## Your own rules
 
-Projects define project-specific rules in `.agents/rules.md`.
-`vulcan project init` generates a starter `.agents/rules.md` file:
+Projects define project-specific rules in `.agents/rules/`.
+`vulcan project init` generates `.agents/rules/README.md`, which says how to add a rule file:
 
 ```markdown
 # Rules - demo-app (extensions)
@@ -446,17 +461,16 @@ Projects define project-specific rules in `.agents/rules.md`.
 The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules/`). Add this project's
 own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W-01`),
 so the two never collide; never give a project rule a `V-` ID.
-
 ```
 
 Project rules can reference base rules to declare extensions, such as `Extends V-W-01`.
-Every `V-` reference in `.agents/rules.md` must point to an active base rule.
+Every `V-` reference in `.agents/rules/` must point to an active base rule.
 
-When `.agents/rules.md` references an unknown base rule identifier, `vulcan project doctor` reports a violation:
+When `.agents/rules/` references an unknown base rule identifier, `vulcan project doctor` reports a violation:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [rule-ids] .agents/rules.md: V-Z-99 is not a base rule - give the extension a bare ID
+  [rule-ids] .agents/rules: V-Z-99 is not a base rule - give the extension a bare ID
 vulcan project doctor: 1 violation(s)
 ```
 
@@ -466,7 +480,7 @@ Agents receive the rules through the block of `AGENTS.md`; the session digest ho
 
 ### The rules block of AGENTS.md
 
-`vulcan project sync` writes the block `vulcan:rules` into the committed `AGENTS.md`. It holds, one line each, the whole first sentence of the rule, and at most 6 KB: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go (`V-B-08`), and the rules of `agent.digest.oftenDropped` that fit, in order. A line is the first sentence of the rule, taken from the rule file, so it cannot drift from it; the full text stays in `node_modules/@venizia/vulcan/base/rules/` and `.agents/rules.md`. `vulcan project doctor` notes a block that is out of date.
+`vulcan project sync` writes the block `vulcan:rules` into the committed `AGENTS.md`. It holds, one line each, the whole first sentence of the rule, and at most 6 KB: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go (`V-B-08`), and the rules of `agent.digest.oftenDropped` that fit, in order. A line is the first sentence of the rule, taken from the rule file, so it cannot drift from it; the full text stays in `node_modules/@venizia/vulcan/base/rules/` and `.agents/rules/`. `vulcan project doctor` notes a block that is out of date.
 
 Claude Code reads `AGENTS.md` through `CLAUDE.md` (`@AGENTS.md`) and omp reads it itself; both quoted the block in a real run, recorded in the changelog of 2026-11-08. For pi, Codex, Antigravity, Cursor and Copilot the block is where the rules would arrive, as they read `AGENTS.md`; that was not run for them.
 
@@ -478,7 +492,7 @@ At the beginning of each session, the session-start hook of Claude Code prints a
 $ echo '{}' | bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
 # VULCAN session
 
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.
+The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules/`.
 
 Use the project tmp folder (`$TMPDIR`) for scratch files, not the tool's offered scratchpad in /tmp; guard-outside refuses that.
 

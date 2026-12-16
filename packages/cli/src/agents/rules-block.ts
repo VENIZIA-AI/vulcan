@@ -47,6 +47,8 @@ export class RulesBlock {
     slotLines: string[];
     /** The rule packs the project follows: each one's name, the path of its file and the IDs of its rules. */
     packs?: { name: string; path: string; ids: string[] }[];
+    /** What holds the project's own rules: `.agents/rules/` or, before the tree, `.agents/rules.md`. */
+    ownRules: string;
     /** The project's temp folder, relative to its root: the block is committed, so it holds no path of one machine. */
     tmp: string;
     oftenDropped: string[];
@@ -66,7 +68,7 @@ export class RulesBlock {
         '',
         'Before you write or change code, look the rules up: `bun node_modules/.bin/vulcan rules search "<2-5 words>"`, then `rules get <id>` (skill `vulz-rules`).',
         '',
-        'Full text, cited by ID: `node_modules/@venizia/vulcan/base/rules/` (V-*, one file per rule) and `.agents/rules.md`.',
+        `Full text, cited by ID: \`node_modules/@venizia/vulcan/base/rules/\` (V-*, one file per rule) and \`${opts.ownRules}\`.`,
         '',
         '**Before you work: run `bun node_modules/.bin/vulcan project sync` (`bun install` runs it when the `package.json` has the `prepare` script; add `--agents <list>` if you do not use Claude Code). Until it has run, no guard is active.**',
         '',

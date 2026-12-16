@@ -32,7 +32,7 @@ import { WorkspaceDocs } from './workspace-docs.ts';
 /** The VULCAN layer files; the knowledge index is rendered from the apps, not copied. */
 const LAYER_FILES = [
   { path: 'AGENTS.md', template: 'AGENTS.md' },
-  { path: '.agents/rules.md', template: 'rules.md' },
+  { path: '.agents/rules/README.md', template: 'rules.md' },
   { path: 'Makefile', template: 'Makefile' },
 ];
 

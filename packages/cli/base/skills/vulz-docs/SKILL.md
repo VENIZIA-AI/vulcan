@@ -1,6 +1,6 @@
 ---
 name: vulz-docs
-description: "Writes and updates the docs a change owes - the page that owns the topic, the changelog item, the docs gates - and audits the knowledge bundle. Use when asked to write or update docs, or to audit the knowledge bundle: a wiki page, README, changelog entry, a skill. Skip for reports to the owner (vulz-report), code comments and commit messages."
+description: 'Writes and updates the docs a change owes - the page that owns the topic, the changelog item, the docs gates - and audits the knowledge bundle. Use when asked to write or update docs, or to audit the knowledge bundle: a wiki page, README, changelog entry, a skill. Skip for reports to the owner (vulz-report), code comments and commit messages.'
 user-invocable: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 ---
@@ -55,7 +55,7 @@ changelog step.
 5. Every code sample compiles against the real source (read the source even for a pure prose edit) and
    imports what app code imports; prose names the canonical name and lists its aliases. File links point at
    a file, never a line. The house rules are the base rules (V-C-01 English, V-C-04 no abbreviations, V-C-13
-   no em-dash) and the project's `.agents/rules.md`.
+   no em-dash) and the project's own rules (`vulcan rules search`).
 
 Read the page once, top to bottom, as its reader. A sentence that needs a second read is rewritten.
 
@@ -69,8 +69,8 @@ repo's own agent files) gets none; say so.
    progress: the `<knowledge.changelogs>/<X.Y.Z>/` whose `log.md` frontmatter has no `released:` date.
 2. **A version folder**: add one item to `log.md`, in its section (Breaking, Deprecated, Added, Changed,
    Fixed, Security): `- **A plain sentence** \`item-id\` (\`@scope/package\`): what changed, who is
-   affected, what to do.` A Breaking or Deprecated item also gets a block in `migration.yaml`, keyed by the
-   item id, with its `symbols`, `upgrade.steps` and `downgrade`. A block a prerelease already shipped is never edited: add a new one.
+   affected, what to do.`A Breaking or Deprecated item also gets a block in`migration.yaml`, keyed by the
+   item id, with its `symbols`, `upgrade.steps`and`downgrade`. A block a prerelease already shipped is never edited: add a new one.
 3. **No version folders**: write `<knowledge.changelogs>/YYYY-MM-DD-<slug>.md` in the shape of the newest
    entry, with `packages:` listing the npm names from `packages[].name`. A Breaking Change entry also
    carries `migration:` in its frontmatter when `knowledge.migrationFrom` is a date.
@@ -82,7 +82,7 @@ repo's own agent files) gets none; say so.
 1. `bun node_modules/.bin/vulcan project doctor`
 2. `bun node_modules/.bin/vulcan okf check --strict`
 3. `bun node_modules/.bin/vulcan check changelog`, when the changelog changed: silent and exit 0 on a pass.
-4. The project's own docs build: the targets `.agents/rules.md` names, `make help`, or the `scripts` of
+4. The project's own docs build: the targets the project's rules name, `make help`, or the `scripts` of
    the `package.json` nearest `knowledge.wiki`. None found: say so.
 
 A gate that fails: fix what it names and run every gate again. Never weaken a gate. A fact an agent reads

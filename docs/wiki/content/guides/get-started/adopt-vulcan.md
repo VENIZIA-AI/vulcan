@@ -68,14 +68,14 @@ Without a terminal (CI, scripts), pass each answer as a flag:
 bun x @venizia/vulcan project init --preset ignis --project my-product --backend-dir services --app core-api --shared-dir libs
 ```
 
-| Question | Flag |
-|---|---|
-| Project name | `--project my-product` |
-| Backend folder (or `Frontend folder`, for a frontend preset) | `--backend-dir services` (or `--frontend-dir`) |
-| Name of this app | `--app core-api` |
-| Shared code folder | `--shared-dir libs` (leave it out to skip) |
-| Project key (flow ids) | `--key MYPROD` (made from the project name when left out) |
-| Package scope (optional) | `--scope @acme` (a plain terminal never asks; leave it out for none) |
+| Question                                                     | Flag                                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Project name                                                 | `--project my-product`                                               |
+| Backend folder (or `Frontend folder`, for a frontend preset) | `--backend-dir services` (or `--frontend-dir`)                       |
+| Name of this app                                             | `--app core-api`                                                     |
+| Shared code folder                                           | `--shared-dir libs` (leave it out to skip)                           |
+| Project key (flow ids)                                       | `--key MYPROD` (made from the project name when left out)            |
+| Package scope (optional)                                     | `--scope @acme` (a plain terminal never asks; leave it out for none) |
 
 When you leave `--key` out, the key is made from the project name, with a note. A project name with fewer than 2 letters or digits cannot make a key: the command then fails and asks for `--key`.
 
@@ -89,7 +89,7 @@ $ cd my-product && find . -type f -not -path './.git/*' -not -path '*/node_modul
 ./.agents/knowledge/packages/core-api.md
 ./.agents/local/profile.json
 ./.agents/local/vulcan.manifest.json
-./.agents/rules.md
+./.agents/rules/README.md
 ./.claude/settings.json
 ./.claude/vulcan-managed.json
 ./.configs/vulcan.config.mts
@@ -183,7 +183,7 @@ bun add -d --exact @venizia/vulcan @venizia/dev-configs
 bun node_modules/.bin/vulcan project init
 ```
 
-`init` writes `AGENTS.md`, `.agents/rules.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts` plus eight modules under `.configs/vulcan/`, `.dockerignore`, `bunfig.toml` and a `Makefile` (when yours lacks the VULCAN include line, it prints a hint instead).
+`init` writes `AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`, `.configs/vulcan.config.mts` plus eight modules under `.configs/vulcan/`, `.dockerignore`, `bunfig.toml` and a `Makefile` (when yours lacks the VULCAN include line, it prints a hint instead).
 
 It writes the lint configs under `.configs/lints/` unless `package.json` declares `workspaces`; then it skips them with a note. It also appends the agent entries (including `.agents/local/`) to `.gitignore`, installs the missing lint packages with `bun add -d --exact` (in a workspaces project only `@venizia/dev-configs`), and ends with a numbered list of what is left to do.
 
@@ -293,12 +293,12 @@ For individual check details and remediation, see the [doctor reference](/refere
 
 Existing repositories may trigger doctor checks during adoption. The table below lists common findings and how to resolve them:
 
-| You already have | What to do |
-|---|---|
-| An existing Makefile | Include the shipped make file and do not reuse its target names. [Make check](/references/commands/doctor#make). |
-| A project skill with a shipped name | Rename the directory under `.agents/skills/`. See the [skills check](/references/commands/doctor#skills). |
-| Lint configs not built on the shared style | Add `@venizia/dev-configs` and import from it. See the [style check](/references/commands/doctor#style). |
-| Git tags of another layout | Declare the package, add an alias, or ignore the tags. See the [tags check](/references/commands/doctor#tags). |
+| You already have                           | What to do                                                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| An existing Makefile                       | Include the shipped make file and do not reuse its target names. [Make check](/references/commands/doctor#make). |
+| A project skill with a shipped name        | Rename the directory under `.agents/skills/`. See the [skills check](/references/commands/doctor#skills).        |
+| Lint configs not built on the shared style | Add `@venizia/dev-configs` and import from it. See the [style check](/references/commands/doctor#style).         |
+| Git tags of another layout                 | Declare the package, add an alias, or ignore the tags. See the [tags check](/references/commands/doctor#tags).   |
 
 For Git tags of another layout, ignore them by adding them to `knowledge.atlas.ignoreTags`.
 

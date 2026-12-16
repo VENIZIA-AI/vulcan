@@ -4,6 +4,7 @@ import { ProjectLayout } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
 import { OwnerConfigSchema } from '../config/sections/owner/index.ts';
 import { ManifestConstants } from '../manifest/index.ts';
+import { RuleLayout } from '../rules/layout.ts';
 import { OwnerCard, OwnerProfile, OwnerView, ReplySwitch } from '../owner/index.ts';
 
 /**
@@ -54,7 +55,7 @@ export class SessionDigest {
     const lines = [
       '# VULCAN session',
       '',
-      'The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`. Before you write or change code, look the rules up: `bun node_modules/.bin/vulcan rules search "<2-5 words>"`, then `rules get <id>`.',
+      `The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule) and \`${RuleLayout.documentOf({ root: opts.projectRoot })}\`. Before you write or change code, look the rules up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>"\`, then \`rules get <id>\`.`,
       ...(configNote === undefined
         ? []
         : ['', '## Config problem', '', `This session: ${configNote}.`]),

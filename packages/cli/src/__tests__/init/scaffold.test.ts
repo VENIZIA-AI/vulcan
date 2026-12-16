@@ -18,7 +18,7 @@ const SCAFFOLD = [
   '.configs/vulcan.config.mts',
   '.configs/lints/oxlint.config.mts',
   '.configs/lints/eslint.config.mjs',
-  '.agents/rules.md',
+  '.agents/rules/README.md',
   '.agents/knowledge/index.md',
   'Makefile',
 ];
