@@ -364,7 +364,7 @@ describe('every shipped skill and the shared references', () => {
   // A reference that nothing names is never loaded, whatever its header says.
   test.each(references)('%s is named by at least one skill or by a base rule', (name) => {
     const texts = [
-      Object.values(RuleStore.read()).join('\n'),
+      ...RuleStore.files().map((rule) => rule.body),
       ...ALL.flatMap((skill) =>
         readdirSync(join(SKILLS_DIRECTORY, skill), { recursive: true, withFileTypes: true })
           .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))

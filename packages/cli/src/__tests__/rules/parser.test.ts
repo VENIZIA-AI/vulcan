@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { RuleStore, RuleParser, RuleSlots } from '../../rules/index.ts';
+import { bodyOf } from '../helpers/rule-body.helper.ts';
 
 describe('RuleParser.parseIds', () => {
   test('reads plain and bold ID cells in table order and skips the header', () => {
@@ -117,7 +118,6 @@ describe('RuleStore.read', () => {
   });
 
   test('the agent-work rules are present, each with its own key phrase', () => {
-    const rules = RuleStore.read();
     const phrases: Record<string, string> = {
       'V-W-06': 'Approval has a card',
       'V-P-08': 'does it need to exist at all?',
@@ -130,12 +130,11 @@ describe('RuleStore.read', () => {
     };
 
     for (const [id, phrase] of Object.entries(phrases)) {
-      expect(rules[id] ?? '').toContain(phrase);
+      expect(bodyOf({ id })).toContain(phrase);
     }
   });
 
   test('each merged rule carries the sentence of the rule it took in', () => {
-    const rules = RuleStore.read();
     const survivors: Record<string, string[]> = {
       'V-W-06': ['deleting files you did not create'],
       'V-S-01': ['logs, errors, telemetry'],
@@ -155,17 +154,17 @@ describe('RuleStore.read', () => {
 
     for (const [id, sentences] of Object.entries(survivors)) {
       for (const sentence of sentences) {
-        expect(rules[id] ?? '', id).toContain(sentence);
+        expect(bodyOf({ id }), id).toContain(sentence);
       }
     }
   });
 
   test('V-C-11 says small is not golfed', () => {
-    expect(RuleStore.read()['V-C-11'] ?? '').toContain('not golfed');
+    expect(bodyOf({ id: 'V-C-11' })).toContain('not golfed');
   });
 
   test('V-B-05 states the seven app scripts, the legacy names and where the logic lives', () => {
-    const row = RuleStore.read({ packs: ['venizia'] })['V-B-05'] ?? '';
+    const row = bodyOf({ id: 'V-B-05' });
 
     for (const name of [
       'server:dev',
@@ -193,7 +192,7 @@ describe('RuleStore.read', () => {
   });
 
   test('V-B-05 also says what an app root holds and where every other config lives', () => {
-    const row = RuleStore.read({ packs: ['venizia'] })['V-B-05'] ?? '';
+    const row = bodyOf({ id: 'V-B-05' });
 
     expect(row).toContain(
       'An app root holds only `.configs/`, `src/`, `package.json`, `tsconfig.json` and `.env.example`',

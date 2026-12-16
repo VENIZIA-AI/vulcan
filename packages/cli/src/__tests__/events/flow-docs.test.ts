@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlowStateRules } from '../../events/index.ts';
-import { RuleStore } from '../../rules/index.ts';
+import { bodyOf } from '../helpers/rule-body.helper.ts';
 import { hermeticEnv } from '../helpers/hermetic.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -13,7 +13,7 @@ setDefaultTimeout(60_000);
 const ROOT = join(import.meta.dir, '../../../../..');
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const PAGE = read('docs/wiki/content/references/commands/flow.md');
-const RULE = RuleStore.read()['V-P-13'];
+const RULE = bodyOf({ id: 'V-P-13' });
 const words = (line: string): string[] =>
   (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replace(/^"|"$/g, ''));
 

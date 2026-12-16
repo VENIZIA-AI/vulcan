@@ -20,6 +20,8 @@ export interface IRuleFile {
   enforcement: string;
   /** The packs that hold this rule; none for a base rule, which every project follows. */
   packs: string[];
-  /** The rule itself: the body up to its first heading, on one line. */
+  /** The rule itself: the first paragraph after the title, on one line. */
   sentence: string;
+  /** The whole body with runs of whitespace collapsed, so a phrase is found wherever the file wraps it. */
+  body: string;
 }
