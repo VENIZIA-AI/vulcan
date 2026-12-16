@@ -75,6 +75,7 @@ describe('RulesBlock.render', () => {
   const input = {
     rows,
     slotLines: ['- V-W-01: this project: `on-user-word` - Git writes happen on the word.'],
+    ownRules: '.agents/rules.md',
     tmp: '.agents/tmp',
     oftenDropped: ['V-P-07', 'V-B-03', 'V-X-99'],
   };
@@ -154,6 +155,7 @@ describe('RulesBlock.render', () => {
         choices: { 'V-W-01': 'on-user-word' },
         command: 'bun node_modules/.bin/vulcan',
       }),
+      ownRules: '.agents/rules.md',
       tmp: '.agents/tmp',
       oftenDropped: [...BASE_OFTEN_DROPPED],
     });
@@ -189,7 +191,13 @@ describe('RulesBlock.slotLinesOf', () => {
 
 describe('GeneratedBlock.merge', () => {
   const TEXT = '# AGENTS.md\n\n## Must read first\n\n| a | b |\n\n## Commands\n\n| c | d |\n';
-  const rules = RulesBlock.render({ rows: [], slotLines: [], tmp: 't', oftenDropped: [] });
+  const rules = RulesBlock.render({
+    rows: [],
+    slotLines: [],
+    ownRules: '.agents/rules.md',
+    tmp: 't',
+    oftenDropped: [],
+  });
   const atlas = AtlasBlock.render({ project: 'acme', sources: [] });
 
   test('a block lands before the section that follows "Must read first"', () => {
@@ -220,6 +228,7 @@ describe('GeneratedBlock.merge', () => {
     const next = RulesBlock.render({
       rows: [],
       slotLines: ['- V-W-01: changed'],
+      ownRules: '.agents/rules.md',
       tmp: 't',
       oftenDropped: [],
     });

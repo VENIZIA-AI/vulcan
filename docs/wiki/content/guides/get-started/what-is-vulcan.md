@@ -42,19 +42,19 @@ bun node_modules/.bin/vulcan project doctor
 
 ## What you get today
 
-| Part                                                                     | What it does                                                                                                 | Where to read more                                             |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| [Base rules](/guides/core-concepts/rules-and-slots)                      | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most                         | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules.md` |
-| [Guards](/guides/core-concepts/hooks-and-guards)                         | Hooks that ask or refuse before certain risky actions                                                        | `vulcan project sync` and `guard` in the config                |
-| [Skills](/references/skills)                                             | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship                 | `vulcan project sync` links them                               |
-| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile`                  |
-| [Work items](/guides/core-concepts/work-items)                           | A template for a unit of work a person can read and a fresh agent can do                                     | `base/references/work-item.md`                                 |
-| [Knowledge bundle](/guides/core-concepts/knowledge-bundle)               | Markdown facts about your project, checked in Open Knowledge Format v0.2                                     | `vulcan okf`                                                   |
-| [atlas](/guides/core-concepts/atlas)                                     | An MCP server with 7 tools that searches your docs, changelogs and symbols                                   | `vulcan atlas mcp`                                             |
-| [doctor](/references/commands/doctor)                                    | Checks that the repository follows the contract                                                              | `vulcan project doctor`                                        |
-| Presets for apps and libraries                                           | `vulcan package add` creates an app or a shared library from a framework preset                              | [commands](/references/commands/)                              |
-| Housekeeping                                                             | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them                   | [commands](/references/commands/)                              |
-| Pages                                                                    | `vulcan page new` makes a small HTML page from a JSON spec                                                   | [commands](/references/commands/)                              |
+| Part                                                                     | What it does                                                                                                 | Where to read more                                           |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [Base rules](/guides/core-concepts/rules-and-slots)                      | 36 rules in five groups; a block in `AGENTS.md` summarises the ones that matter most                         | `node_modules/@venizia/vulcan/base/rules/`, `.agents/rules/` |
+| [Guards](/guides/core-concepts/hooks-and-guards)                         | Hooks that ask or refuse before certain risky actions                                                        | `vulcan project sync` and `guard` in the config              |
+| [Skills](/references/skills)                                             | 11 workflows an agent loads when the task matches, such as plan, build, fix, review and ship                 | `vulcan project sync` links them                             |
+| [The owner and the reply shape](/guides/core-concepts/owner-and-replies) | The agent is told to answer its owner (the person it works for) in a fixed shape and in the owner's language | `agent.owner` in the config, `vulcan profile`                |
+| [Work items](/guides/core-concepts/work-items)                           | A template for a unit of work a person can read and a fresh agent can do                                     | `base/references/work-item.md`                               |
+| [Knowledge bundle](/guides/core-concepts/knowledge-bundle)               | Markdown facts about your project, checked in Open Knowledge Format v0.2                                     | `vulcan okf`                                                 |
+| [atlas](/guides/core-concepts/atlas)                                     | An MCP server with 7 tools that searches your docs, changelogs and symbols                                   | `vulcan atlas mcp`                                           |
+| [doctor](/references/commands/doctor)                                    | Checks that the repository follows the contract                                                              | `vulcan project doctor`                                      |
+| Presets for apps and libraries                                           | `vulcan package add` creates an app or a shared library from a framework preset                              | [commands](/references/commands/)                            |
+| Housekeeping                                                             | `vulcan project clean` lists leftover scratch items older than a day; `--yes` removes them                   | [commands](/references/commands/)                            |
+| Pages                                                                    | `vulcan page new` makes a small HTML page from a JSON spec                                                   | [commands](/references/commands/)                            |
 
 On the agents they run on, the guards ask or refuse before, for example, a database write or a deploy command that VULCAN lists, a force-push to `develop` or `main`, or some file writes outside the project.
 
@@ -106,7 +106,7 @@ These are the main files of a single-package repository after `vulcan project in
 
 ```text
 ./AGENTS.md                      # committed: points agents to the rules and facts
-./.agents/rules.md               # committed: your project's own rules
+./.agents/rules/                 # committed: your project's own rules
 ./.agents/knowledge/index.md     # committed: your project's facts
 ./.configs/vulcan.config.mts     # committed: configuration, with its modules in .configs/vulcan/
 ./CLAUDE.md                      # gitignored: written by sync for Claude Code

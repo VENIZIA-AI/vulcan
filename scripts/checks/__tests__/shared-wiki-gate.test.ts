@@ -49,9 +49,9 @@ describe('the shared wiki theme is checked by the release, and the rule that all
       /no custom components or theme CSS\) unless the project's own rules name an exception/,
     );
 
-    const own = read({ path: '.agents/rules.md' });
+    const own = read({ path: '.agents/rules/code/general/C-21.md' });
 
-    expect(own).toMatch(/\| \*\*C-21\*\* \|.*docs\/wiki\/site\/\.vitepress\/theme\/shared/);
+    expect(own).toMatch(/docs\/wiki\/site\/\.vitepress\/theme\/shared/);
     expect(own).toContain('make wiki-shared-check');
   });
 });

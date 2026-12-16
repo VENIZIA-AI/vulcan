@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RuleConstants } from './common/constants.ts';
 import { RuleFiles } from './file.ts';
+import { RuleLayout } from './layout.ts';
 import { RuleParser } from './parser.ts';
 
 const PROJECT_ID = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}$`);
@@ -9,11 +10,9 @@ const RULE_FILE = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}\\.md$`);
 
 /** Where a project keeps its own rules, and how every reader gets their rows from either layout. */
 export class ProjectRules {
-  /** The layout before the rules tree: one file of tables. */
-  static readonly FILE = '.agents/rules.md';
+  static readonly FILE = RuleLayout.FILE;
 
-  /** The rules tree: `.agents/rules/<group>/<topic>/<ID>.md`, one file per rule. */
-  static readonly FOLDER = '.agents/rules';
+  static readonly FOLDER = RuleLayout.FOLDER;
 
   /** The rule files of the tree, from the project root, sorted; none when the project has no tree. */
   static treeFiles(opts: { root: string }): string[] {

@@ -38,7 +38,7 @@ describe('vulcan project init --preset', () => {
       '.gitignore',
       'AGENTS.md',
       'Makefile',
-      '.agents/rules.md',
+      '.agents/rules/README.md',
       '.configs/vulcan.config.mts',
       '.configs/vulcan/project.mts',
       '.agents/knowledge/index.md',

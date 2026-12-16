@@ -10,7 +10,8 @@ import { SpawnUtility } from '@venizia/dev-configs/testing';
 afterAll(removeProjects);
 isolateOwnerReplySwitch();
 
-const SUBAGENT_CARD = SubagentCard.buildStartOutput().hookSpecificOutput.additionalContext;
+const SUBAGENT_CARD = SubagentCard.buildStartOutput({ root: '/nowhere' }).hookSpecificOutput
+  .additionalContext;
 const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
@@ -165,6 +166,22 @@ describe('the owner cards in the digest', () => {
     expect(result).toContain('## How to answer the owner');
   });
 
+  test('the digest and the subagent card name the rules layout the project has', async () => {
+    const tree = createProject({ files: { '.agents/rules/write/general/W-09.md': 'x' } });
+    const file = createProject({ files: { '.agents/rules.md': 'x' } });
+    const cardOf = (root: string): string =>
+      SubagentCard.buildStartOutput({ root }).hookSpecificOutput.additionalContext;
+
+    const treeDigest = await SessionDigest.build({ projectRoot: tree });
+    const fileDigest = await SessionDigest.build({ projectRoot: file });
+
+    expect(cardOf(tree)).toContain('this project: `.agents/rules/`');
+    expect(cardOf(file)).toContain('this project: `.agents/rules.md`');
+    expect(treeDigest).toContain('`.agents/rules/`');
+    expect(fileDigest).toContain('`.agents/rules.md`');
+    expect(cardOf(tree)).toContain('under `.agents/tmp`');
+  });
+
   test('a subagent gets the small card, with neither the owner shape nor the profile', () => {
     expect(SUBAGENT_CARD).not.toContain('How to answer the owner');
     expect(SUBAGENT_CARD).not.toContain('Working with this person');
@@ -181,6 +198,7 @@ describe('the owner cards in the digest', () => {
     const block = RulesBlock.render({
       rows: [],
       slotLines: [],
+      ownRules: '.agents/rules.md',
       tmp: '.agents/tmp',
       oftenDropped: [],
     });

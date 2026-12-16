@@ -21,7 +21,7 @@ To scaffold a project, run `vulcan project init` at the repository root:
 ```text
 $ bun node_modules/.bin/vulcan project init
   created  AGENTS.md
-  created  .agents/rules.md
+  created  .agents/rules/README.md
   created  .agents/knowledge/index.md
   created  .configs/lints/oxlint.config.mts
   created  .configs/lints/eslint.config.mjs
@@ -60,8 +60,8 @@ vulcan project init: no package.json in ~/work/demo - run 'bun init' first, or u
 
 Without `--preset`, `vulcan project init` uses one option, `--key`. The other `init` flags (`--project`, `--app`, `--backend-dir`, `--frontend-dir`, `--shared-dir`, `--api`, `--no-api`, `--scope`) are accepted and ignored. Any argument that no `init` mode takes is refused with `vulcan project init: unknown argument '<argument>' - run 'bun node_modules/.bin/vulcan help'`; nothing is written, and the exit code is 1.
 
-| Option | What it does |
-|---|---|
+| Option        | What it does                                               |
+| ------------- | ---------------------------------------------------------- |
 | `--key <KEY>` | The project's flow key: 2 to 8 uppercase letters or digits |
 
 The key is written to `.configs/vulcan/project.mts` as `export const project = { key: 'KEY' }`. A flow is named `VULZ-<key>-<number>`, such as `VULZ-ACME-15`. Without `--key`, a terminal asks (the key made from the project name is the default). With no terminal the key is made from the project name (its letters and digits in capitals, the first 8), `init` says which, and a name that makes fewer than 2 is an error that asks for `--key`. Without `--preset`, a key error (an invalid `--key`, or a name that makes no key) exits with code 2. An existing config is kept, and the key is not asked.
@@ -71,28 +71,28 @@ The config file is `.configs/vulcan.config.mts`, a TypeScript module that uses `
 ## Generated files
 
 `vulcan project init` writes up to 17 files, and appends to `.gitignore`:
-three agent layer files (`AGENTS.md`, `.agents/rules.md`, `.agents/knowledge/index.md`), the two lint configs, `.configs/vulcan.config.mts` with its eight modules, `.dockerignore`, `bunfig.toml` and the `Makefile`.
+three agent layer files (`AGENTS.md`, `.agents/rules/README.md`, `.agents/knowledge/index.md`), the two lint configs, `.configs/vulcan.config.mts` with its eight modules, `.dockerignore`, `bunfig.toml` and the `Makefile`.
 
 The project name in the generated files comes from `package.json` `name`, or from the directory name when there is none.
 
 ::: v-pre
 
-It fills the `{{name}}` token in `AGENTS.md`, `rules.md`, the knowledge index and the `Makefile`.
+It fills the `{{name}}` token in `AGENTS.md`, `rules/README.md`, the knowledge index and the `Makefile`.
 
 :::
 
-| File | Purpose | What you edit |
-|---|---|---|
-| `AGENTS.md` | Routing file that points coding agents to base rules, project rules and facts | Usually nothing; it holds routing only |
-| `.agents/rules.md` | Project rule extensions that build on the base rules | Add project rules with bare rule IDs |
-| `.agents/knowledge/index.md` | Entry point of the project knowledge bundle in okf v0.2 format | Describe the project |
-| `.configs/lints/oxlint.config.mts` | Lint configuration for oxlint extending `@venizia/dev-configs` | Add project linter rule overrides when needed |
-| `.configs/lints/eslint.config.mjs` | Lint configuration for ESLint naming conventions extending `@venizia/dev-configs` | Add project naming convention overrides when needed |
-| `.dockerignore` | Keeps dependencies, build output, `.git` and agent files out of a Docker build context | Edit it freely; `init` never overwrites it |
-| `.configs/vulcan.config.mts` | Main VULCAN configuration file | Nothing in this file; see the group modules in the next row |
-| `.configs/vulcan/*.mts` | `index.mts`, which the main file imports, and the seven modules it re-exports | See [After init](#after-init) |
-| `bunfig.toml` | Bun's telemetry off, and the `[fmt]` section `bun fmt` reads | Edit it freely; `init` never overwrites it, `sync` never touches it |
-| `Makefile` | Root Makefile that includes shared VULCAN make targets from `vulcan.mk` | Add project make targets |
+| File                               | Purpose                                                                                | What you edit                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `AGENTS.md`                        | Routing file that points coding agents to base rules, project rules and facts          | Usually nothing; it holds routing only                              |
+| `.agents/rules/README.md`          | The folder of the project's own rules, one file per rule                               | Add rule files under `.agents/rules/<group>/<topic>/` with bare IDs |
+| `.agents/knowledge/index.md`       | Entry point of the project knowledge bundle in okf v0.2 format                         | Describe the project                                                |
+| `.configs/lints/oxlint.config.mts` | Lint configuration for oxlint extending `@venizia/dev-configs`                         | Add project linter rule overrides when needed                       |
+| `.configs/lints/eslint.config.mjs` | Lint configuration for ESLint naming conventions extending `@venizia/dev-configs`      | Add project naming convention overrides when needed                 |
+| `.dockerignore`                    | Keeps dependencies, build output, `.git` and agent files out of a Docker build context | Edit it freely; `init` never overwrites it                          |
+| `.configs/vulcan.config.mts`       | Main VULCAN configuration file                                                         | Nothing in this file; see the group modules in the next row         |
+| `.configs/vulcan/*.mts`            | `index.mts`, which the main file imports, and the seven modules it re-exports          | See [After init](#after-init)                                       |
+| `bunfig.toml`                      | Bun's telemetry off, and the `[fmt]` section `bun fmt` reads                           | Edit it freely; `init` never overwrites it, `sync` never touches it |
+| `Makefile`                         | Root Makefile that includes shared VULCAN make targets from `vulcan.mk`                | Add project make targets                                            |
 
 VULCAN's settings live in seven group modules under `.configs/vulcan/`: `project`, `agent`, `guard`, `board`, `knowledge`, `check` and `common`. Edit agents and rules in `agent.mts`, and packages in `project.mts`.
 
@@ -105,13 +105,13 @@ More on the rows:
 
 For each file and hint, `vulcan project init` prints one line with an eight-column status field:
 
-| Status | Meaning |
-|---|---|
-| `created` | `vulcan project init` wrote the file from a shipped template |
-| `updated` | `vulcan project init` appended missing lines to `.gitignore`; the lines already there are kept |
-| `kept` | The file exists on disk and `vulcan project init` left it unchanged; an existing config is reported as `kept` |
-| `add` | A required line is missing from a file that `vulcan project init` does not edit, printed as a hint |
-| `skipped` | A step `vulcan project init` did not do (see below) |
+| Status    | Meaning                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `created` | `vulcan project init` wrote the file from a shipped template                                                  |
+| `updated` | `vulcan project init` appended missing lines to `.gitignore`; the lines already there are kept                |
+| `kept`    | The file exists on disk and `vulcan project init` left it unchanged; an existing config is reported as `kept` |
+| `add`     | A required line is missing from a file that `vulcan project init` does not edit, printed as a hint            |
+| `skipped` | A step `vulcan project init` did not do (see below)                                                           |
 
 The `skipped` status is printed for the two lint configs when `package.json` declares `workspaces`, and for the install when `VULCAN_NO_INSTALL=1` is set.
 
@@ -120,7 +120,7 @@ When you run `vulcan project init` again on an initialized project, existing fil
 ```text
 $ bun node_modules/.bin/vulcan project init
   kept     AGENTS.md
-  kept     .agents/rules.md
+  kept     .agents/rules/README.md
   kept     .agents/knowledge/index.md
   kept     .configs/lints/oxlint.config.mts
   kept     .configs/lints/eslint.config.mjs
@@ -191,10 +191,10 @@ Existing lines are kept in order, and the new lines follow them.
 
 `vulcan project init` runs `bun add -d --exact` for every package below that `dependencies` and `devDependencies` do not declare:
 
-| Project | Packages installed |
-|---|---|
-| Single package | `oxlint`, `oxlint-tsgolint`, `eslint`, `@venizia/dev-configs` |
-| `package.json` declares `workspaces` | `@venizia/dev-configs` |
+| Project                              | Packages installed                                            |
+| ------------------------------------ | ------------------------------------------------------------- |
+| Single package                       | `oxlint`, `oxlint-tsgolint`, `eslint`, `@venizia/dev-configs` |
+| `package.json` declares `workspaces` | `@venizia/dev-configs`                                        |
 
 The three lint tools are optional peers of `@venizia/dev-configs`, so `bun` never installs them on its own.
 A workspaces project keeps the lint configs, and so the lint tools, in each app.
@@ -301,7 +301,7 @@ Fetching preset @venizia/ignis@latest ...
   created  services/core-api/.configs/builders/compile.ts
   created  services/core-api/package.json
   created  AGENTS.md
-  created  .agents/rules.md
+  created  .agents/rules/README.md
   created  Makefile
   created  .configs/vulcan.config.mts
   created  .agents/knowledge/index.md
@@ -384,16 +384,16 @@ project key FRESH, made from the name: flows will be VULZ-FRESH-<number>; to use
 vulcan project init: missing --backend-dir (Backend folder (holds every backend app)) - names are never chosen for you
 ```
 
-| Flag | Meaning |
-|---|---|
-| `--preset <name\|file:path>` | The preset package. Required. Its presence selects this mode |
-| `--project <name>` | The project name and the folder to create in the current directory |
-| `--backend-dir <path>` | The folder that holds backend apps, a path of 1 to 4 segments (`frontends/apps`). Used when the preset is a backend |
-| `--frontend-dir <path>` | The folder that holds frontend apps, a path of 1 to 4 segments. Used when the preset is a frontend |
-| `--app <name>` | The name of the first app |
-| `--shared-dir <path>` | A folder, a path of 1 to 4 segments, for code shared between apps. Optional: leave it out, or answer empty, to skip it |
-| `--key <KEY>` | The project's flow key, as above. Written to the new config |
-| `--scope <@scope>` | The npm scope of the first app's package. Optional |
+| Flag                         | Meaning                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--preset <name\|file:path>` | The preset package. Required. Its presence selects this mode                                                           |
+| `--project <name>`           | The project name and the folder to create in the current directory                                                     |
+| `--backend-dir <path>`       | The folder that holds backend apps, a path of 1 to 4 segments (`frontends/apps`). Used when the preset is a backend    |
+| `--frontend-dir <path>`      | The folder that holds frontend apps, a path of 1 to 4 segments. Used when the preset is a frontend                     |
+| `--app <name>`               | The name of the first app                                                                                              |
+| `--shared-dir <path>`        | A folder, a path of 1 to 4 segments, for code shared between apps. Optional: leave it out, or answer empty, to skip it |
+| `--key <KEY>`                | The project's flow key, as above. Written to the new config                                                            |
+| `--scope <@scope>`           | The npm scope of the first app's package. Optional                                                                     |
 
 - `--key` is asked in a terminal right after the project name (the key made from the name is the default), else made from the name.
 - `--scope @acme` names the first app `@acme/<app>`. The folder and the dir registered in the config stay bare. A menu asks for it (empty for none); a plain terminal does not.
@@ -410,7 +410,7 @@ $ cd my-product && find . -type f -not -path '*/node_modules/*' -not -path './.g
 ./.agents/knowledge/packages/core-api.md
 ./.agents/local/profile.json
 ./.agents/local/vulcan.manifest.json
-./.agents/rules.md
+./.agents/rules/README.md
 ./.claude/settings.json
 ./.claude/vulcan-managed.json
 ./.configs/vulcan.config.mts
@@ -448,19 +448,19 @@ $ cd my-product && find . -type f -not -path '*/node_modules/*' -not -path './.g
 
 The tree includes the files `sync` wrote: `.agents/local/profile.json`, `.agents/local/vulcan.manifest.json`, `.mcp.json`, `CLAUDE.md` and the files in `.claude/`. The `.claude/skills/*` links are not listed, because `find -type f` skips links.
 
-| File | What it holds |
-|---|---|
-| `package.json` | A private root with `workspaces` (`services/*`, `libs/*`), a `catalog`, and a `dev` script |
-| `<folder>/<app>/` | The preset's files, plus a `package.json` whose dependencies are `catalog:` |
-| `.gitignore`, `README.md`, `Makefile` | The ignore list for agent files, a title, and the VULCAN targets plus `make dev` |
-| `.dockerignore` | The build context of a Dockerfile built from the root |
-| `bunfig.toml` | The same file the scaffold above writes: `telemetry = false` and the `[fmt]` section. Edit it freely |
-| `AGENTS.md`, `.agents/rules.md` | The same layer as [the scaffold above](#generated-files) |
-| `.agents/local/vulcan.manifest.json`, `.agents/local/profile.json`, `.mcp.json`, `CLAUDE.md`, `.claude/` | What the first `sync` writes (see below) |
-| `.configs/vulcan.config.mts` | Joins the seven groups and holds no settings of its own |
-| `.configs/vulcan/*.mts` | `index.mts`, which the main file imports, and the seven group modules it re-exports |
-| `.agents/knowledge/` | An index and one concept per app |
-| `<shared>/.gitkeep` | Keeps the shared folder in git |
+| File                                                                                                     | What it holds                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `package.json`                                                                                           | A private root with `workspaces` (`services/*`, `libs/*`), a `catalog`, and a `dev` script           |
+| `<folder>/<app>/`                                                                                        | The preset's files, plus a `package.json` whose dependencies are `catalog:`                          |
+| `.gitignore`, `README.md`, `Makefile`                                                                    | The ignore list for agent files, a title, and the VULCAN targets plus `make dev`                     |
+| `.dockerignore`                                                                                          | The build context of a Dockerfile built from the root                                                |
+| `bunfig.toml`                                                                                            | The same file the scaffold above writes: `telemetry = false` and the `[fmt]` section. Edit it freely |
+| `AGENTS.md`, `.agents/rules/README.md`                                                                   | The same layer as [the scaffold above](#generated-files)                                             |
+| `.agents/local/vulcan.manifest.json`, `.agents/local/profile.json`, `.mcp.json`, `CLAUDE.md`, `.claude/` | What the first `sync` writes (see below)                                                             |
+| `.configs/vulcan.config.mts`                                                                             | Joins the seven groups and holds no settings of its own                                              |
+| `.configs/vulcan/*.mts`                                                                                  | `index.mts`, which the main file imports, and the seven group modules it re-exports                  |
+| `.agents/knowledge/`                                                                                     | An index and one concept per app                                                                     |
+| `<shared>/.gitkeep`                                                                                      | Keeps the shared folder in git                                                                       |
 
 In a project made from a preset, `name` and `key` are in `.configs/vulcan/project.mts`. The generated `apps` block in the same file holds `layout`, one `packages` entry per app, `presets` and the preset's `atlas` sources; `.configs/vulcan/knowledge.mts` reads the sources from that block.
 
@@ -493,16 +493,16 @@ Add more apps later with [`vulcan package add`](/references/commands/add).
 
 `init --preset` exits 1 before writing anything when:
 
-| Message | Cause and fix |
-|---|---|
-| `vulcan project init: my-product exists and is not empty - init --preset only creates a new project` | The folder has content. Pick a new project name |
-| `vulcan project init: missing --backend-dir (Backend folder (holds every backend app)) - names are never chosen for you` | No terminal and a flag is missing. Pass it |
-| `vulcan project init: --backend-dir and --shared-dir both name 'code' - each kind of code needs its own folder` | Two of `--backend-dir`, `--frontend-dir` and `--shared-dir` name the same folder. Give each its own |
-| `vulcan project init: --project 'Fresh' is not a name: lowercase letters, digits and '-'` | A flag holds an invalid name |
-| `vulcan project init: @acme/api@1.0.0 has preset version 2; this VULCAN reads version 1 - upgrade @venizia/vulcan` | The preset is newer than this VULCAN. Upgrade VULCAN |
-| `vulcan project init: @acme/none@1.0.0 ships no VULCAN preset (...)` | The package is not a preset |
-| `vulcan project init: @acme/api@1.0.0: ./dist/presets/app/preset.json: ...` | `preset.json` breaks the format. The author fixes it |
-| `vulcan project init: no package at ~/work/nope - was it installed?` | The `file:` path has no `package.json` |
+| Message                                                                                                                  | Cause and fix                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `vulcan project init: my-product exists and is not empty - init --preset only creates a new project`                     | The folder has content. Pick a new project name                                                     |
+| `vulcan project init: missing --backend-dir (Backend folder (holds every backend app)) - names are never chosen for you` | No terminal and a flag is missing. Pass it                                                          |
+| `vulcan project init: --backend-dir and --shared-dir both name 'code' - each kind of code needs its own folder`          | Two of `--backend-dir`, `--frontend-dir` and `--shared-dir` name the same folder. Give each its own |
+| `vulcan project init: --project 'Fresh' is not a name: lowercase letters, digits and '-'`                                | A flag holds an invalid name                                                                        |
+| `vulcan project init: @acme/api@1.0.0 has preset version 2; this VULCAN reads version 1 - upgrade @venizia/vulcan`       | The preset is newer than this VULCAN. Upgrade VULCAN                                                |
+| `vulcan project init: @acme/none@1.0.0 ships no VULCAN preset (...)`                                                     | The package is not a preset                                                                         |
+| `vulcan project init: @acme/api@1.0.0: ./dist/presets/app/preset.json: ...`                                              | `preset.json` breaks the format. The author fixes it                                                |
+| `vulcan project init: no package at ~/work/nope - was it installed?`                                                     | The `file:` path has no `package.json`                                                              |
 
 The `preset.json` message continues with the detail, such as `side one of: backend, frontend; devPort Invalid input: expected number, received undefined`.
 

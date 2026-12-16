@@ -10,7 +10,11 @@ export {};
 try {
   const { SubagentCard } = await import('../../src/hooks/subagent-card.ts');
 
-  console.log(JSON.stringify(SubagentCard.buildStartOutput()));
+  console.log(
+    JSON.stringify(
+      SubagentCard.buildStartOutput({ root: process.env.CLAUDE_PROJECT_DIR ?? process.cwd() }),
+    ),
+  );
 } catch (error) {
   console.error(
     `vulcan: the subagent-start hook could not build the card (${error instanceof Error ? error.message : String(error)}) - the subagent starts without it`,

@@ -2,7 +2,14 @@ import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
-import { ProjectRules, RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import {
+  ProjectRules,
+  RuleLayout,
+  RuleStore,
+  RulePacks,
+  RuleParser,
+  RuleSlots,
+} from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
@@ -44,10 +51,13 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 /** The checks of what the VULCAN contract asks a project to hold: the required files, rules, skills, make targets, manifest and changelog folders. */
 export class RuleChecks {
   static checkLayout(opts: ICheckContext): IViolation[] {
-    const hasRules =
-      existsSync(join(opts.root, ProjectRules.FILE)) || ProjectRules.treeFiles(opts).length > 0;
-
-    return ['AGENTS.md', ...(hasRules ? [] : [ProjectRules.FILE]), opts.config.knowledge.bundle]
+    const isOldLayout = !RuleLayout.hasTree(opts) && existsSync(join(opts.root, ProjectRules.FILE));
+    const hasRules = RuleLayout.hasTree(opts) || isOldLayout;
+    const missing = [
+      'AGENTS.md',
+      ...(hasRules ? [] : [`${ProjectRules.FOLDER}/`]),
+      opts.config.knowledge.bundle,
+    ]
       .filter((path) => !existsSync(join(opts.root, path)))
       .map((path) =>
         Violations.createViolation({
@@ -56,6 +66,17 @@ export class RuleChecks {
           message: `missing - run '${ProjectLayout.VULCAN_COMMAND} project init'`,
         }),
       );
+
+    return isOldLayout
+      ? [
+          ...missing,
+          Violations.createViolation({
+            check: DoctorChecks.LAYOUT,
+            file: ProjectRules.FILE,
+            message: `the rules of the project are one file of tables, the layout before the rules tree, and the lookup does not read them - run '${ProjectLayout.VULCAN_COMMAND} config codemod rules-tree --write'`,
+          }),
+        ]
+      : missing;
   }
 
   /**

@@ -30,7 +30,7 @@ const CONFORMANT: Record<string, string> = {
   '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
   'package.json': '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
   'AGENTS.md': '# x\n',
-  '.agents/rules.md': '| ID | Rule | Enforced by |\n|---|---|---|\n| W-06 | stay | SOFT |\n',
+  '.agents/rules/README.md': '# Rules\n',
   '.agents/knowledge/index.md': '# k\n',
   Makefile: `${MAKE_INCLUDE}\nbuild:\n\t@echo build\n`,
   '.mcp.json':
@@ -47,8 +47,22 @@ const createSyncedProject = (opts: { files: Record<string, string> }): string =>
   return root;
 };
 
-const findChecks = async (opts: { root: string }): Promise<string[]> => {
+/** The project keeps its own rules in the old file of tables: the files of these tests, whose own finding is the old layout. */
+const { '.agents/rules/README.md': _readme, ...WITHOUT_TREE } = CONFORMANT;
+const OLD_LAYOUT = WITHOUT_TREE;
+
+/** The checks, apart from the old layout every project of OLD_LAYOUT has. */
+const runChecksOfRules = async (opts: { root: string }) => {
   const violations = await DoctorRunner.runChecks({ root: opts.root });
+
+  return violations.filter(
+    (violation) =>
+      !(violation.check === DoctorChecks.LAYOUT && violation.file === '.agents/rules.md'),
+  );
+};
+
+const findChecks = async (opts: { root: string }): Promise<string[]> => {
+  const violations = await runChecksOfRules({ root: opts.root });
 
   return violations.map((violation) => violation.check);
 };
@@ -101,9 +115,31 @@ describe('doctor', () => {
     expect(result).toContain(DoctorChecks.LAYOUT);
   });
 
+  test('the old file of rules fails with the codemod that moves it, and the tree passes', async () => {
+    const old = createSyncedProject({
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| ID | Rule |\n|---|---|\n' },
+    });
+    const tree = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.agents/rules/write/general/W-09.md':
+          '---\nid: W-09\ntitle: "x"\ndescription: "x"\ngroup: write\ntopic: general\n---\n\n# x\n\nStay.\n',
+      },
+    });
+    const oldFound = await DoctorRunner.runChecks({ root: old });
+    const treeChecks = await findChecks({ root: tree });
+    const treeFound = await DoctorRunner.runChecks({ root: tree });
+
+    expect(oldFound.map((item) => item.message).join('\n')).toContain(
+      'config codemod rules-tree --write',
+    );
+    expect(treeChecks).toEqual([]);
+    expect(treeFound).toEqual([]);
+  });
+
   test('a project rule in the base namespace V-', async () => {
     const root = createSyncedProject({
-      files: { ...CONFORMANT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
     });
 
     const result = await findChecks({ root });
@@ -113,7 +149,7 @@ describe('doctor', () => {
   test('Extends V-Z-99: the base carries no such rule', () => {
     const root = createSyncedProject({
       files: {
-        ...CONFORMANT,
+        ...OLD_LAYOUT,
         '.agents/rules.md': '| **W-06** | **Extends V-W-06 and V-Z-99.** stay | SOFT |\n',
       },
     });
@@ -128,7 +164,7 @@ describe('doctor', () => {
 
   test('a rule of a pack the project did not turn on says which pack holds it; with the pack on, it is known', async () => {
     const rules = '| **C-30** | **Extends V-C-08.** mine | SOFT |\n';
-    const off = createSyncedProject({ files: { ...CONFORMANT, '.agents/rules.md': rules } });
+    const off = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': rules } });
     const on = createSyncedProject({
       files: {
         ...CONFORMANT,
@@ -138,7 +174,7 @@ describe('doctor', () => {
       },
     });
 
-    const result = await DoctorRunner.runChecks({ root: off });
+    const result = await runChecksOfRules({ root: off });
     expect(result.map((item) => item.message)).toEqual([
       "V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config",
     ]);
@@ -149,12 +185,12 @@ describe('doctor', () => {
   test('a V- ID the base does not carry, extended or in a first cell', async () => {
     const root = createSyncedProject({
       files: {
-        ...CONFORMANT,
+        ...OLD_LAYOUT,
         '.agents/rules.md':
           '| **C-03** | **Extends V-C-03.** mine | SOFT |\n| V-W-05 | x | SOFT |\n',
       },
     });
-    const violations = await DoctorRunner.runChecks({ root });
+    const violations = await runChecksOfRules({ root });
 
     expect(violations.map((violation) => violation.message)).toEqual([
       'V-C-03 is not a base rule - give the extension a bare ID',
@@ -171,7 +207,7 @@ describe('doctor', () => {
       '| V-W-02, V-W-03 | the guard-writes hook asks |',
       '| **V-C-04** | quoted from the base |',
     ].join('\n');
-    const root = createSyncedProject({ files: { ...CONFORMANT, '.agents/rules.md': markdown } });
+    const root = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': markdown } });
 
     const result = await findChecks({ root });
     expect(result).toEqual([]);
@@ -182,7 +218,7 @@ describe('doctor', () => {
       (id) => `| ${id} | mine | SOFT |`,
     );
     const root = createSyncedProject({
-      files: { ...CONFORMANT, '.agents/rules.md': `${rows.join('\n')}\n` },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': `${rows.join('\n')}\n` },
     });
 
     const result = await findChecks({ root });
@@ -442,7 +478,7 @@ describe('doctor', () => {
 
   test('every violation goes to stderr with its check and file; nothing to stdout', () => {
     const root = createProject({
-      files: { ...CONFORMANT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
     });
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
 

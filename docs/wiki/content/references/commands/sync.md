@@ -468,7 +468,7 @@ The local manifest records resolved project metadata:
     "ignoreTags": []
   },
   "rules": {
-    "project": ".agents/rules.md",
+    "project": ".agents/rules",
     "base": {
       "V-W-01": "e5aa2a56",
       "V-W-02": "fc20aa8b",

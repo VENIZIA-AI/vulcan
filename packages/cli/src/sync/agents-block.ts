@@ -7,7 +7,7 @@ import { BunFormatter, ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
-import { ProjectRules, RuleStore, RulePacks, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleLayout, RuleStore, RulePacks, RuleSlots } from '../rules/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 
@@ -36,6 +36,7 @@ export class AgentsBlockPlan {
         choices: opts.config.rules,
         command: ProjectLayout.VULCAN_COMMAND,
       }),
+      ownRules: RuleLayout.documentOf({ root: opts.root }),
       tmp: ProjectTmp.configuredOf({ tmp: opts.config.local.tmp }),
       oftenDropped: opts.config.digest.oftenDropped,
     });

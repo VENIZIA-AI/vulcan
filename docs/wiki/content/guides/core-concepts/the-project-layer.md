@@ -7,22 +7,22 @@ description: Understand which files VULCAN owns, which files you own, and how sy
 
 You write configuration and rules. VULCAN generates agent adapters and the manifest. You commit the files you author, and in a repository that publishes, the generated descriptor too. The local manifest is not committed.
 
-| Path | Who writes it | Committed | Read by |
-|---|---|---|---|
-| `.configs/vulcan.config.mts`, `.configs/vulcan/` | You (scaffolded by `vulcan project init`) | Yes | `vulcan project sync`, `vulcan project doctor` |
-| `node_modules/@venizia/vulcan/base/` | Package manager (`@venizia/vulcan`) | No | `vulcan project sync`, `vulcan project doctor`, make, your coding agents |
-| `AGENTS.md` | You (`init` scaffolds it); `vulcan project sync` writes its three blocks and may refresh a contents list | Yes | Every coding agent (Claude Code through `CLAUDE.md`) |
-| `.agents/rules.md` | You (scaffolded by `vulcan project init`) | Yes | Your coding agents, `vulcan project doctor` |
-| `.agents/knowledge/` | You and okf tools (`init` scaffolds `index.md`) | Yes | Claude Code, okf, atlas |
-| `.agents/skills/` | You; `vulcan project sync` (adds shipped-skill symlinks for non-Claude agents) | Yours: yes. Shipped links: no | `vulcan project sync` (links into `.claude/skills/`), `vulcan project doctor` |
-| `CLAUDE.md` | `vulcan project sync` | No (gitignored) | Claude Code |
-| `.claude/settings.json` | `vulcan project sync` | No (gitignored) | Claude Code |
-| `.claude/vulcan-managed.json` | `vulcan project sync` | No (gitignored) | `vulcan project sync` |
-| `.claude/skills/*` | `vulcan project sync` | No (gitignored) | Claude Code |
-| `.agents/local/profile.json` | `vulcan project sync`, `vulcan agent`, `vulcan profile`, `vulcan project clean --profile` | No (gitignored) | `vulcan project sync`, `vulcan project doctor`, `vulcan profile`, the hooks |
-| `.agents/local/` | Agents and `vulcan project sync` (creates the folders) | No (gitignored) | Agents, `vulcan project clean` |
-| `.agents/atlas.manifest.json` | `vulcan project sync` | Only in a repository that publishes | atlas, the wiki build |
-| `.agents/local/vulcan.manifest.json` | `vulcan project sync` | No (each clone writes its own) | the hooks, the board, `vulcan project doctor`, atlas (when it finds no descriptor) |
+| Path                                             | Who writes it                                                                                            | Committed                           | Read by                                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| `.configs/vulcan.config.mts`, `.configs/vulcan/` | You (scaffolded by `vulcan project init`)                                                                | Yes                                 | `vulcan project sync`, `vulcan project doctor`                                     |
+| `node_modules/@venizia/vulcan/base/`             | Package manager (`@venizia/vulcan`)                                                                      | No                                  | `vulcan project sync`, `vulcan project doctor`, make, your coding agents           |
+| `AGENTS.md`                                      | You (`init` scaffolds it); `vulcan project sync` writes its three blocks and may refresh a contents list | Yes                                 | Every coding agent (Claude Code through `CLAUDE.md`)                               |
+| `.agents/rules/`                                 | You (scaffolded by `vulcan project init`)                                                                | Yes                                 | Your coding agents, `vulcan project doctor`                                        |
+| `.agents/knowledge/`                             | You and okf tools (`init` scaffolds `index.md`)                                                          | Yes                                 | Claude Code, okf, atlas                                                            |
+| `.agents/skills/`                                | You; `vulcan project sync` (adds shipped-skill symlinks for non-Claude agents)                           | Yours: yes. Shipped links: no       | `vulcan project sync` (links into `.claude/skills/`), `vulcan project doctor`      |
+| `CLAUDE.md`                                      | `vulcan project sync`                                                                                    | No (gitignored)                     | Claude Code                                                                        |
+| `.claude/settings.json`                          | `vulcan project sync`                                                                                    | No (gitignored)                     | Claude Code                                                                        |
+| `.claude/vulcan-managed.json`                    | `vulcan project sync`                                                                                    | No (gitignored)                     | `vulcan project sync`                                                              |
+| `.claude/skills/*`                               | `vulcan project sync`                                                                                    | No (gitignored)                     | Claude Code                                                                        |
+| `.agents/local/profile.json`                     | `vulcan project sync`, `vulcan agent`, `vulcan profile`, `vulcan project clean --profile`                | No (gitignored)                     | `vulcan project sync`, `vulcan project doctor`, `vulcan profile`, the hooks        |
+| `.agents/local/`                                 | Agents and `vulcan project sync` (creates the folders)                                                   | No (gitignored)                     | Agents, `vulcan project clean`                                                     |
+| `.agents/atlas.manifest.json`                    | `vulcan project sync`                                                                                    | Only in a repository that publishes | atlas, the wiki build                                                              |
+| `.agents/local/vulcan.manifest.json`             | `vulcan project sync`                                                                                    | No (each clone writes its own)      | the hooks, the board, `vulcan project doctor`, atlas (when it finds no descriptor) |
 
 `vulcan project init` appends `CLAUDE.md`, `CLAUDE.*.md`, `.claude/`, `.agents/plans`, `.agents/local/`, `.agents/tmp/`, `**/.env`, `**/.env.*` and `!**/.env.example` to `.gitignore`. Only lines that are missing get added. The secret patterns are skipped when the file already has `.env` rules.
 
@@ -42,16 +42,16 @@ Most of what an agent creates while it works goes here, inside the project and o
 
 Apart from the three blocks `sync` writes into it, the `AGENTS.md` file is meant to hold no rules and no facts. The `vulcan:rules` block holds short summaries of the rules, the Atlas block says when to look facts up, and the skills block says which skill to load for which request.
 
-The rest of the file points coding agents to where rules and facts live. Rules live in the base rules plus `.agents/rules.md`. Facts live in the knowledge index (`.agents/knowledge/index.md`).
+The rest of the file points coding agents to where rules and facts live. Rules live in the base rules plus `.agents/rules/`. Facts live in the knowledge index (`.agents/knowledge/index.md`).
 
 The `AGENTS.md` that `vulcan project init` writes has this table:
 
 ```md
-| Read before you touch anything | What lives there |
-|---|---|
-| `node_modules/@venizia/vulcan/base/rules/` | **THE base rules** (VULCAN), cited by ID |
-| `.agents/rules.md` | this project's own rules - extensions with new IDs |
-| `.agents/knowledge/index.md` | **THE facts** about this project |
+| Read before you touch anything             | What lives there                                   |
+| ------------------------------------------ | -------------------------------------------------- |
+| `node_modules/@venizia/vulcan/base/rules/` | **THE base rules** (VULCAN), cited by ID           |
+| `.agents/rules/`                           | this project's own rules - extensions with new IDs |
+| `.agents/knowledge/index.md`               | **THE facts** about this project                   |
 ```
 
 When an agent starts in Claude Code, it reads `CLAUDE.md`. `sync` leaves a hand-written `CLAUDE.md` as it is; the file it writes contains only `@AGENTS.md`. This line directs the agent to read `AGENTS.md` and follow the routing table.
@@ -60,7 +60,7 @@ When an agent starts in Claude Code, it reads `CLAUDE.md`. `sync` leaves a hand-
 
 Extensions must avoid naming collisions with shipped identifiers:
 
-- Base rules use `V-` prefixes, while project rules in `.agents/rules.md` use bare identifiers.
+- Base rules use `V-` prefixes, while project rules in `.agents/rules/` use bare identifiers.
 - Project skills in `.agents/skills/` cannot reuse shipped skill names.
 - Custom Makefile targets cannot collide with shared targets in `vulcan.mk`.
 
@@ -74,16 +74,16 @@ atlas itself does not evaluate `.configs/vulcan.config.*`, but the `vulcan atlas
 
 The descriptor carries the following fields:
 
-| Field | Meaning |
-|---|---|
-| `schemaVersion` | Manifest schema version (currently 1) |
-| `name` | Config `project.name`, else a name taken from `package.json` or the directory (see below) |
-| `packages` | Workspace package entries (see below) |
-| `layout` | The `backend`, `frontend`, `shared` and `other` folders, when the project has them |
-| `presets` | The presets the project's apps came from, for the atlas `presets` tool |
-| `knowledge` | Paths for the knowledge bundle, wiki and changelogs, plus the changelog, codemod and site settings below |
-| `release` | Release `tagPattern`, `ignoreTags`, and `legacyTagPatterns` (only when it lists something) |
-| `sources` | External knowledge sources from `knowledge.atlas.sources` when configured |
+| Field           | Meaning                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | Manifest schema version (currently 1)                                                                    |
+| `name`          | Config `project.name`, else a name taken from `package.json` or the directory (see below)                |
+| `packages`      | Workspace package entries (see below)                                                                    |
+| `layout`        | The `backend`, `frontend`, `shared` and `other` folders, when the project has them                       |
+| `presets`       | The presets the project's apps came from, for the atlas `presets` tool                                   |
+| `knowledge`     | Paths for the knowledge bundle, wiki and changelogs, plus the changelog, codemod and site settings below |
+| `release`       | Release `tagPattern`, `ignoreTags`, and `legacyTagPatterns` (only when it lists something)               |
+| `sources`       | External knowledge sources from `knowledge.atlas.sources` when configured                                |
 
 The descriptor also carries `$generated`, `theme` and, when the config sets it, `atlas`. The local manifest carries all of these plus `rules` (the project rules path and an 8-character hash of each base rule row). When the config calls for them, it also carries `guard`, `commit`, `board`, `provider`, `local`, `events` and `project`.
 

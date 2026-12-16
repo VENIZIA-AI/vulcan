@@ -329,7 +329,7 @@ export class WorkspaceDocs {
       '',
       `# ${opts.project} knowledge`,
       '',
-      `Facts about ${opts.project}, in the Open Knowledge Format. Rules live in \`../rules.md\`.`,
+      `Facts about ${opts.project}, in the Open Knowledge Format. Rules live in \`../rules/\`.`,
       '',
       '## Apps',
       '',

@@ -15,7 +15,7 @@ export const MCP_SERVER_HINT =
 /** The files every project gets, apart from the config. */
 const SCAFFOLD_FILES: IScaffoldFile[] = [
   { path: 'AGENTS.md', template: 'AGENTS.md' },
-  { path: '.agents/rules.md', template: 'rules.md' },
+  { path: '.agents/rules/README.md', template: 'rules.md' },
   { path: '.agents/knowledge/index.md', template: 'knowledge-index.md' },
 ];
 

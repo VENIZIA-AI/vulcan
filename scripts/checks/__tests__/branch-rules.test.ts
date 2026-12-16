@@ -6,10 +6,7 @@ const ROOT = join(import.meta.dir, '..', '..', '..');
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
 describe('the project rules name the base of a pull request', () => {
-  const rule = read('.agents/rules.md')
-    .split('\n')
-    .filter((line) => line.startsWith('| **W-01**'))
-    .join('\n');
+  const rule = read('.agents/rules/write/general/W-01.md');
 
   test('W-01 gives the commands a person copies: --base develop for a feature, --base main for the Sync', () => {
     expect(rule).toContain('gh pr create --base develop');
