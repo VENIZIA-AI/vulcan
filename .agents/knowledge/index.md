@@ -6,7 +6,7 @@ okf_version: "0.2"
 
 Curated facts about VULCAN, for agents and for humans. Start here rather than re-deriving the project
 from the source each session. Rules live in `.agents/rules.md`, and the base rules ship in
-`packages/cli/base/rules.md`.
+`packages/cli/base/rules/`.
 
 **The code is ground truth.** When a concept and the code disagree, the code wins and the concept is
 a bug - fix it.

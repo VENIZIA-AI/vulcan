@@ -41,12 +41,12 @@ Load the matching skill before you answer, even when the user does not name it.
 
 ## Rules that must not be skipped
 
-Full text, cited by ID: `node_modules/@venizia/vulcan/base/rules.md` (V-*) and `.agents/rules.md`.
+Full text, cited by ID: `node_modules/@venizia/vulcan/base/rules/` (V-*, one file per rule) and `.agents/rules.md`.
 
 **Before you work: run `bun node_modules/.bin/vulcan project sync` (`bun install` runs it when the `package.json` has the `prepare` script; add `--agents <list>` if you do not use Claude Code). Until it has run, no guard is active.**
 
 - V-W-01: this project: `on-user-word` - Git writes happen only on the user's word, in this conversation.
-- Pack `venizia` (`node_modules/@venizia/vulcan/base/packs/venizia.md`): this project follows it - V-B-05, V-B-09, V-C-07, V-C-08, V-C-20, V-C-21, V-C-22, V-C-23, V-C-24, V-C-25, V-C-26, V-P-14.
+- Pack `venizia` (`node_modules/@venizia/vulcan/base/rules`): this project follows it - V-B-05, V-B-09, V-C-07, V-C-08, V-C-20, V-C-21, V-C-22, V-C-23, V-C-24, V-C-25, V-C-26, V-P-14.
 - V-W-02: Never write to a database. Write the migration file, hand over.
 - V-W-03: Never deploy or hot-apply (kubectl apply, docker compose up, restarts).
 - V-W-06: Approval has a card. Shared writes follow four action classes.

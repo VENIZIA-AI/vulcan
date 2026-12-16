@@ -18,7 +18,7 @@ here and restate nothing - a rule changes in one place or not at all.
 Behavior only. Project *facts* live in the [knowledge bundle](knowledge/index.md).
 
 These are IGNIS's rules, adopted with IGNIS's IDs and adapted to VULCAN, on top of the base rules
-VULCAN ships (`packages/cli/base/rules.md`, IDs `V-*`). A bare ID means this repository's rule. IDs
+VULCAN ships (`packages/cli/base/rules/`, IDs `V-*`). A bare ID means this repository's rule. IDs
 are stable and grouped by domain, so new rules never renumber old ones. Cite them by ID in reviews,
 pull requests and reports ("breaks B-05").
 
@@ -122,7 +122,7 @@ Blocked: <what blocks, or "nothing">
 ## C - Code and writing
 
 The code and writing rules are the shared VULCAN base, `V-C-*`, in
-`packages/cli/base/rules.md` - IGNIS's own C rules, moved upstream and since trimmed. Cite them as `V-C-xx`. The bare `C-19` (ISO dates) and `C-20` (TSDoc on the exports of cli and okf) below are this repository's own rules.
+`packages/cli/base/rules/` - IGNIS's own C rules, moved upstream and since trimmed. Cite them as `V-C-xx`. The bare `C-19` (ISO dates) and `C-20` (TSDoc on the exports of cli and okf) below are this repository's own rules.
 
 | ID | Rule |
 |---|---|

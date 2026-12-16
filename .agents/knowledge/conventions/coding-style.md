@@ -7,7 +7,7 @@ tags: [conventions, style, code]
 
 # Coding style
 
-The rules are the `V-C-*` rules in `packages/cli/base/rules.md`; this is how they look here.
+The rules are the `V-C-*` rules in `packages/cli/base/rules/`; this is how they look here.
 
 - **Names.** VULCAN in prose, always caps. Files are kebab-case, named by role, never repeating the
   folder: `commands/sync.command.ts`, `sync/planner.ts`. Durable artifacts carry ISO

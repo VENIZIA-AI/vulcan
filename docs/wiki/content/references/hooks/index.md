@@ -32,7 +32,7 @@ It holds no rule text. The rules are the generated block of the committed `AGENT
 $ echo '{}' | bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
 # VULCAN session
 
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`.
+The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.
 
 ## How to answer the owner
 ...

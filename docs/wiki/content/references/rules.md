@@ -8,7 +8,7 @@ description: Reference for VULCAN base rules, rule identifiers, slot configurati
 VULCAN provides a shared base of rules for coding agents across all repositories.
 Base rules establish boundaries for file writes, security practices, development processes, build gates, and coding style.
 Every rule carries a unique identifier and an enforcement level.
-If this page and a rule file ever differ, the rule file decides: `node_modules/@venizia/vulcan/base/rules.md` and the packs under `base/packs/`.
+If this page and a rule file ever differ, the rule file decides: one file per rule under `node_modules/@venizia/vulcan/base/rules/`, the pack rules among them.
 
 | Namespace | Group letter | Category | Description | Defined in |
 |---|---|---|---|---|
@@ -265,7 +265,7 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
 
 ## Rule packs
 
-A rule pack is a file of rules for one stack, shipped in `@venizia/vulcan` under `base/packs/`. It is not part of the base rules every project gets: a project follows it by listing it in `.configs/vulcan.config.*`, and `vulcan project sync` then names it in the rules block of `AGENTS.md` and records its rule hashes in the manifest.
+A rule pack is the set of rules for one stack: the rule files tagged with its name in `packs`, shipped in `@venizia/vulcan` under `base/rules/`. It is not part of the base rules every project gets: a project follows it by listing it in `.configs/vulcan.config.*`, and `vulcan project sync` then names it in the rules block of `AGENTS.md` and records its rule hashes in the manifest.
 
 ```ts
 export default {
@@ -361,7 +361,7 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
 
 ## Identifiers are never reused
 
-An identifier the base drops is never given to another rule. The five rules that moved to the `venizia` pack keep theirs; the end of `base/rules.md` lists them.
+An identifier the base drops is never given to another rule. The five rules that moved to the `venizia` pack keep theirs; each is a file in the folder of its group, tagged with the pack.
 
 ## Slots
 
@@ -443,7 +443,7 @@ Projects define project-specific rules in `.agents/rules.md`.
 ```markdown
 # Rules - demo-app (extensions)
 
-The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules.md`). Add this project's
+The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules/`). Add this project's
 own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W-01`),
 so the two never collide; never give a project rule a `V-` ID.
 
@@ -466,7 +466,7 @@ Agents receive the rules through the block of `AGENTS.md`; the session digest ho
 
 ### The rules block of AGENTS.md
 
-`vulcan project sync` writes the block `vulcan:rules` into the committed `AGENTS.md`. It holds, one line each, the whole first sentence of the rule, and at most 6 KB: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go (`V-B-08`), and the rules of `agent.digest.oftenDropped` that fit, in order. A line is the first sentence of the rule, taken from the rule file, so it cannot drift from it; the full text stays in `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`. `vulcan project doctor` notes a block that is out of date.
+`vulcan project sync` writes the block `vulcan:rules` into the committed `AGENTS.md`. It holds, one line each, the whole first sentence of the rule, and at most 6 KB: the slot choices, the write boundaries `V-W-02`, `V-W-03` and `V-W-06`, where scratch files go (`V-B-08`), and the rules of `agent.digest.oftenDropped` that fit, in order. A line is the first sentence of the rule, taken from the rule file, so it cannot drift from it; the full text stays in `node_modules/@venizia/vulcan/base/rules/` and `.agents/rules.md`. `vulcan project doctor` notes a block that is out of date.
 
 Claude Code reads `AGENTS.md` through `CLAUDE.md` (`@AGENTS.md`) and omp reads it itself; both quoted the block in a real run, recorded in the changelog of 2026-11-08. For pi, Codex, Antigravity, Cursor and Copilot the block is where the rules would arrive, as they read `AGENTS.md`; that was not run for them.
 
@@ -478,7 +478,7 @@ At the beginning of each session, the session-start hook of Claude Code prints a
 $ echo '{}' | bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
 # VULCAN session
 
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`.
+The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.
 
 Use the project tmp folder (`$TMPDIR`) for scratch files, not the tool's offered scratchpad in /tmp; guard-outside refuses that.
 

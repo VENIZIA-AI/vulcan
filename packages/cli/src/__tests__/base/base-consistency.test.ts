@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 
 const RULE_ID = /\bV-[A-Z]-\d\d\b/g;
@@ -12,27 +13,15 @@ const filesUnder = (opts: { directory: string }): string[] =>
     .filter((entry) => entry.isFile() && TEXT_FILE.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 
-const rulesText = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
-const packsDirectory = join(BASE_DIRECTORY, 'packs');
-const packsText = readdirSync(packsDirectory).map((name) =>
-  readFileSync(join(packsDirectory, name), 'utf8'),
-);
-const definedRules = new Set(
-  [rulesText, ...packsText].flatMap((text) =>
-    [...text.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]),
-  ),
-);
+const rulesText = Object.values(RuleStore.read()).join('\n');
+const definedRules = new Set(RuleStore.files().map((rule) => rule.id));
 
 describe('the base text agrees with the base rules', () => {
-  test('the rules table defines each id once', () => {
-    const rows = [...rulesText.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]);
+  test('the rules define each id once, in the group of its letter', () => {
+    const ids = RuleStore.files().map((rule) => rule.id);
 
-    const inPacks = packsText.flatMap((text) =>
-      [...text.matchAll(/^\| (V-[A-Z]-\d\d) \|/gm)].map((match) => match[1]),
-    );
-
-    expect(rows.length).toBeGreaterThanOrEqual(35);
-    expect(new Set([...rows, ...inPacks]).size).toBe(rows.length + inPacks.length);
+    expect(ids.length).toBeGreaterThanOrEqual(47);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   // A skill, a reference or a hook that cites a rule that does not exist sends the agent to nothing.

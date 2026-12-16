@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
 import { SkillLint } from '../../doctor/index.ts';
 import { SkillCatalog } from '@venizia/vulcan-atlas';
+import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 import { VisualizeLimits } from '../../visualize/index.ts';
 
@@ -363,7 +364,7 @@ describe('every shipped skill and the shared references', () => {
   // A reference that nothing names is never loaded, whatever its header says.
   test.each(references)('%s is named by at least one skill or by a base rule', (name) => {
     const texts = [
-      readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8'),
+      Object.values(RuleStore.read()).join('\n'),
       ...ALL.flatMap((skill) =>
         readdirSync(join(SKILLS_DIRECTORY, skill), { recursive: true, withFileTypes: true })
           .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))

@@ -8,3 +8,18 @@ interface ISlotOption {
 export interface ISlot {
   options: Record<string, ISlotOption>;
 }
+
+/** One shipped rule, read from its file `base/rules/<group>/<topic>/<ID>.md`. */
+export interface IRuleFile {
+  id: string;
+  title: string;
+  description: string;
+  group: string;
+  topic: string;
+  /** The "Enforced by" text, verbatim. */
+  enforcement: string;
+  /** The packs that hold this rule; none for a base rule, which every project follows. */
+  packs: string[];
+  /** The rule itself: the body up to its first heading, on one line. */
+  sentence: string;
+}
