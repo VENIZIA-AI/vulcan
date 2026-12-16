@@ -139,7 +139,7 @@ describe('doctor', () => {
 
   test('a project rule in the base namespace V-', async () => {
     const root = createSyncedProject({
-      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-99 | mine | SOFT |\n' },
     });
 
     const result = await findChecks({ root });
@@ -478,7 +478,7 @@ describe('doctor', () => {
 
   test('every violation goes to stderr with its check and file; nothing to stdout', () => {
     const root = createProject({
-      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-09 | mine | SOFT |\n' },
+      files: { ...OLD_LAYOUT, '.agents/rules.md': '| V-W-99 | mine | SOFT |\n' },
     });
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
 
