@@ -394,6 +394,33 @@ export class CommandTable {
       exits:
         '0 on success; 1 when --stable and --nightly are both given, --nightly cannot read the dist-tags, latest would downgrade a prerelease without --stable, or no bin was installed; else the code of bun add or sync.',
     },
+    [VulcanCommands.RULES]: {
+      usage: [
+        {
+          command: 'rules search',
+          args: '"<2-5 words>"',
+          text: 'Find the rules that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules. Read the hits with rules get before you write or change code.',
+        },
+        {
+          command: 'rules get',
+          args: '<id>[,<id>...]',
+          text: 'Print the named rules in full as JSON: { id, title, group, topic, description, enforcement, text }, and for a rule with options in slots.json the options and the one the project chose. An ID the project does not follow is left out.',
+        },
+        {
+          command: 'rules list',
+          args: '[--group <group>[,<group>...]] [--topic <topic>]',
+          text: 'List every rule the project follows as JSON { id, group, topic, description }, for a full sweep: the groups are write, security, process, build and code.',
+        },
+      ],
+      values: {
+        '--group': 'Only the rules of these groups, comma-separated',
+        '--topic': 'Only the rules of this topic',
+      },
+      positionals: 2,
+      unknownExit: ExitCodes.USAGE,
+      exits:
+        '0 with the JSON on stdout (an empty list when nothing matches); 1 when the config cannot be read; 2 on bad arguments.',
+    },
     [VulcanCommands.RUNNERS]: {
       usage: [
         {
