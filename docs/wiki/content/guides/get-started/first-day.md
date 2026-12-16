@@ -28,7 +28,7 @@ You can run the hook yourself to see the digest. It does more than print. Like a
 $ bun node_modules/@venizia/vulcan/base/hooks/session-start.ts
 # VULCAN session
 
-The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`.
+The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.
 
 Use the project tmp folder (`$TMPDIR`) for scratch files, not the tool's offered scratchpad in /tmp; guard-outside refuses that.
 

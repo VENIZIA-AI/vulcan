@@ -21,6 +21,8 @@ release/
 # The release scripts are source, not build output: without this line a new file there is silently ignored.
 !/scripts/release/
 build/
+# The build group of the base rules is source, not build output.
+!packages/cli/base/rules/build/
 app_data/
 *.tsbuildinfo
 .lock-wscript

@@ -1,9 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RulesBlock } from '../../agents/index.ts';
 import { SessionDigest, SubagentCard } from '../../hooks/index.ts';
-import { BASE_DIRECTORY } from '../../common/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 import { isolateOwnerReplySwitch } from '../helpers/owner-reply-env.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
@@ -26,7 +25,7 @@ describe('SessionDigest.build', () => {
 
     expect(digest).toContain('# VULCAN session');
     expect(digest).toContain('"Rules that must not be skipped"');
-    expect(digest).toContain('node_modules/@venizia/vulcan/base/rules.md');
+    expect(digest).toContain('node_modules/@venizia/vulcan/base/rules/');
   });
 
   test('a project with no local manifest says so once, with the command; with the manifest there is no such section', async () => {
@@ -177,7 +176,7 @@ describe('the owner cards in the digest', () => {
   });
 
   test('the card, the rule and the rules block all say the scratchpad an agent tool offers is a temp folder to avoid', () => {
-    const rules = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
+    const rules = Object.values(RuleStore.read()).join('\n');
     const row = rules.split('\n').find((line) => line.startsWith('| V-B-08 |')) ?? '';
     const block = RulesBlock.render({
       rows: [],
@@ -193,7 +192,7 @@ describe('the owner cards in the digest', () => {
   });
 
   test('every rule the subagent card cites exists in the base rules, and the safety gates are all there', () => {
-    const rules = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
+    const rules = Object.values(RuleStore.read()).join('\n');
     const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]-\d\d\b/g)].map((match) => match[0]);
 
     for (const id of cited) {

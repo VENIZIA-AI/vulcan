@@ -1,7 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { BASE_DIRECTORY } from '../../common/index.ts';
 import { RuleStore, RuleParser, RuleSlots } from '../../rules/index.ts';
 
 describe('RuleParser.parseIds', () => {
@@ -19,7 +16,7 @@ describe('RuleParser.parseIds', () => {
 
   test('the shipped base: W4 S7 P10 B6 + the C group, 36 rules, every ID unique', () => {
     const ids = RuleParser.parseIds({
-      markdown: readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8'),
+      markdown: Object.values(RuleStore.read()).join('\n'),
     });
 
     expect(ids).toHaveLength(36);
@@ -31,7 +28,7 @@ describe('RuleParser.parseIds', () => {
 
   test('the IDs the base dropped are no rows of the tables', () => {
     const ids = RuleParser.parseIds({
-      markdown: readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8'),
+      markdown: Object.values(RuleStore.read()).join('\n'),
     });
 
     for (const retired of [
@@ -57,7 +54,7 @@ describe('RuleParser.parseIds', () => {
 
   test('V-C-02: one options object first, at most 5 parameters, enforced by the house lint', () => {
     const rows = RuleParser.extractRows({
-      markdown: readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8'),
+      markdown: Object.values(RuleStore.read()).join('\n'),
     });
     const row = rows.find((line) => line.includes('| V-C-02 |')) ?? '';
 
@@ -69,7 +66,7 @@ describe('RuleParser.parseIds', () => {
 
   test('V-C-18 binds no stack; V-P-02 is design the surface first', () => {
     const rows = RuleParser.extractRows({
-      markdown: readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8'),
+      markdown: Object.values(RuleStore.read()).join('\n'),
     });
     const rowOf = (opts: { id: string }): string =>
       rows.find((row) => row.includes(`| ${opts.id} |`)) ?? '';
@@ -218,7 +215,7 @@ describe('RuleSlots.read', () => {
 });
 
 test('every rule ID cited inside the base rules exists in the base, with its V- prefix', () => {
-  const markdown = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
+  const markdown = Object.values(RuleStore.read()).join('\n');
   const ids = new Set(RuleParser.parseIds({ markdown }));
   // Inline code holds examples of a project's bare IDs (`W-06`), never citations.
   const prose = markdown.replace(/`[^`]*`/g, '');

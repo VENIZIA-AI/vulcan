@@ -7,4 +7,16 @@ export class RuleConstants {
 
   /** `V-W-01`: an ID in the base namespace, defined in the base or pointing at it. */
   static readonly BASE_ID_SOURCE = `${this.BASE_NAMESPACE}[A-Z]-\\d{2}`;
+
+  /** The group folder of each rule letter, in the order the rules are listed: the folder follows from the ID. */
+  static readonly GROUP_BY_LETTER: Record<string, string> = {
+    W: 'write',
+    S: 'security',
+    P: 'process',
+    B: 'build',
+    C: 'code',
+  };
+
+  /** The shipped rules folder, under the CLI's `base/`. */
+  static readonly RULES_FOLDER = 'rules';
 }

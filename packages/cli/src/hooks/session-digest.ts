@@ -54,7 +54,7 @@ export class SessionDigest {
     const lines = [
       '# VULCAN session',
       '',
-      'The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules.md` and `.agents/rules.md`.',
+      'The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is `node_modules/@venizia/vulcan/base/rules/` (one file per rule) and `.agents/rules.md`.',
       ...(configNote === undefined
         ? []
         : ['', '## Config problem', '', `This session: ${configNote}.`]),

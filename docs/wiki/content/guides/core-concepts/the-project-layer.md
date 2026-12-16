@@ -49,7 +49,7 @@ The `AGENTS.md` that `vulcan project init` writes has this table:
 ```md
 | Read before you touch anything | What lives there |
 |---|---|
-| `node_modules/@venizia/vulcan/base/rules.md` | **THE base rules** (VULCAN), cited by ID |
+| `node_modules/@venizia/vulcan/base/rules/` | **THE base rules** (VULCAN), cited by ID |
 | `.agents/rules.md` | this project's own rules - extensions with new IDs |
 | `.agents/knowledge/index.md` | **THE facts** about this project |
 ```

@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { BASE_DIRECTORY } from '../../common/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { RuleStore, RulePacks, RuleParser } from '../../rules/index.ts';
+import { RuleStore, RulePacks } from '../../rules/index.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
 const PACK_RULES = [...MOVED, 'V-C-21', 'V-C-22', 'V-C-23', 'V-C-24', 'V-C-25', 'V-C-26', 'V-P-14'];
@@ -45,10 +42,8 @@ describe('RulePacks', () => {
     expect(RulePacks.holderOf({ id: 'V-Z-99' })).toBeUndefined();
   });
 
-  test('the pack file is named from the project root, under node_modules', () => {
-    expect(RulePacks.pathOf({ name: 'venizia' })).toBe(
-      'node_modules/@venizia/vulcan/base/packs/venizia.md',
-    );
+  test('the pack rules are named from the project root, under node_modules', () => {
+    expect(RulePacks.pathOf({ name: 'venizia' })).toBe('node_modules/@venizia/vulcan/base/rules');
   });
 });
 
@@ -71,17 +66,6 @@ describe('RuleStore.read with packs', () => {
     for (const id of Object.keys(RulePacks.rowsOf({ name: 'venizia' }))) {
       expect(base, id).not.toContain(id);
     }
-  });
-
-  test('the moved rules are listed, as bullets and not as rows, at the end of the base rules', () => {
-    const text = readFileSync(join(BASE_DIRECTORY, 'rules.md'), 'utf8');
-    const tail = text.slice(text.indexOf('## Moved to a rule pack'));
-
-    for (const id of MOVED) {
-      expect(tail, id).toContain(`- \`${id}\``);
-    }
-
-    expect(RuleParser.parseIds({ markdown: tail })).toEqual([]);
   });
 });
 

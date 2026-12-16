@@ -63,7 +63,7 @@ bun node_modules/.bin/vulcan okf check
 ## Code
 
 The code follows the base coding style, `V-C-*` in
-[`packages/cli/base/rules.md`](packages/cli/base/rules.md): options objects, full-word names, const
+[`packages/cli/base/rules/`](packages/cli/base/rules/): options objects, full-word names, const
 classes for enumerable strings, scope folders with barrels, no casts, comments only for a constraint
 the code cannot show. `make lint-all` checks what a linter can.
 

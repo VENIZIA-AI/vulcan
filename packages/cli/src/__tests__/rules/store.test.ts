@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { RuleStore } from '../../rules/index.ts';
+import { RuleConstants, RuleStore } from '../../rules/index.ts';
 
 const ROW = '| V-W-02 | **Never write to a database.** | HARD |';
 
@@ -46,5 +46,35 @@ describe('RuleStore.read', () => {
     expect(Object.keys(base)).toContain('V-W-02');
     expect(Object.keys(base)).not.toContain('V-C-21');
     expect(Object.keys(withPack)).toContain('V-C-21');
+  });
+});
+
+describe('RuleStore.files', () => {
+  const rules = RuleStore.files();
+
+  test('holds every shipped rule once, each in the group of its ID letter', () => {
+    expect(rules.length).toBeGreaterThanOrEqual(48);
+    expect(new Set(rules.map((rule) => rule.id)).size).toBe(rules.length);
+
+    for (const rule of rules) {
+      expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.split('-')[1]]);
+    }
+  });
+
+  test('gives each rule a sentence, an enforcement and a description a search can show', () => {
+    for (const rule of rules) {
+      expect(rule.sentence.length, rule.id).toBeGreaterThan(20);
+      expect(rule.enforcement.length, rule.id).toBeGreaterThan(0);
+      expect(rule.description.length, rule.id).toBeLessThanOrEqual(160);
+    }
+  });
+
+  test('lists the base rules first, by group and ID, then the pack rules by ID', () => {
+    const base = rules.filter((rule) => rule.packs.length === 0).map((rule) => rule.id);
+
+    expect(rules.slice(0, base.length).map((rule) => rule.id)).toEqual(base);
+    expect(base.slice(0, 4)).toEqual(['V-W-01', 'V-W-02', 'V-W-03', 'V-W-06']);
+    expect(base.at(-1)).toBe('V-C-18');
+    expect(RuleStore.packNames()).toEqual(['venizia']);
   });
 });
