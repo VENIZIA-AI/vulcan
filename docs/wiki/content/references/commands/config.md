@@ -190,7 +190,7 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 `vulcan config codemod rules-tree` moves the project's own rules from the one file of tables, `.agents/rules.md`, into one file per rule, `.agents/rules/<group>/general/<ID>.md` (the group is the folder of the ID letter: `W` is `write`, `S` `security`, `P` `process`, `B` `build`, `C` `code`).
 
 - Each file has the frontmatter `id`, `title`, `description`, `group`, `topic` and, when the row has a third cell, `enforcement`. The title and the description are the first sentence of the rule, cut at a word (60 and 160 characters). The rule text and the enforcement cell are kept as written.
-- The "Must read first" row of `AGENTS.md` that names `.agents/rules.md` names `.agents/rules/` instead. `okf.contents.files` needs no change: a listed file that is not there is skipped.
+- The "Must read first" row of `AGENTS.md` that names `.agents/rules.md` names `.agents/rules/` instead. `knowledge.okf.contents.files` needs no change: a listed file that is not there is skipped.
 - It writes nothing, and names the lines, for prose outside the rule tables (only headings, the table header and the generated contents block are dropped), a row with a base ID (`V-...`), an ID whose letter has no group, an ID twice, and a rule file that is there already.
 - `--reverse` rebuilds `.agents/rules.md` from the tree, one table per group, and deletes the rule files. A group that mixes rules with and without an enforcement cell gets an empty cell for the ones without.
 - A project that has both layouts reads the tree. Run it once; a second run changes nothing.
