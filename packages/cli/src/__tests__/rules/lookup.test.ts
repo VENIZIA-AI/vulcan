@@ -42,11 +42,17 @@ const projectOf = (opts: { packs: string[] }): string =>
   createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG(opts),
-      '.agents/rules/write/general/W-09.md': RULE({ id: 'W-09', text: 'Release notes are written by the owner.' }),
+      '.agents/rules/write/general/W-09.md': RULE({
+        id: 'W-09',
+        text: 'Release notes are written by the owner.',
+      }),
     },
   });
 
-const json = (opts: { root: string; args: string[] }): { code: number; data: unknown; raw: string } => {
+const json = (opts: {
+  root: string;
+  args: string[];
+}): { code: number; data: unknown; raw: string } => {
   const result = runCli({ args: ['rules', ...opts.args], cwd: opts.root });
 
   return {
@@ -61,9 +67,12 @@ describe.each([
   ['written blind', WRITTEN_BLIND],
 ])('rules search finds the right rule, queries %s (A4)', (_name, queries) => {
   test.each(queries)('"%s" finds %s in the top 3', (query, id) => {
-    const ids = RulesCorpus.search({ root: BASE_DIRECTORY, packs: ['venizia'], shipped: SHIPPED, query }).map(
-      (hit) => hit.id,
-    );
+    const ids = RulesCorpus.search({
+      root: BASE_DIRECTORY,
+      packs: ['venizia'],
+      shipped: SHIPPED,
+      query,
+    }).map((hit) => hit.id);
 
     expect(ids.slice(0, TOP), query).toContain(id);
   });
@@ -71,8 +80,14 @@ describe.each([
 
 describe('rules search, get and list follow what the project follows (A5, A6, A12)', () => {
   test('a project without the venizia pack gets no rule of the pack, and a project with it does', () => {
-    const without = json({ root: projectOf({ packs: [] }), args: ['search', 'abstract class interface'] });
-    const withPack = json({ root: projectOf({ packs: ['venizia'] }), args: ['search', 'abstract class interface'] });
+    const without = json({
+      root: projectOf({ packs: [] }),
+      args: ['search', 'abstract class interface'],
+    });
+    const withPack = json({
+      root: projectOf({ packs: ['venizia'] }),
+      args: ['search', 'abstract class interface'],
+    });
 
     expect((without.data as { id: string }[]).map((hit) => hit.id)).not.toContain('V-C-22');
     expect((withPack.data as { id: string }[]).map((hit) => hit.id)).toContain('V-C-22');
@@ -82,7 +97,9 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
   test('a rule of the project is found, listed and read in both', () => {
     for (const packs of [[], ['venizia']]) {
       const root = projectOf({ packs });
-      const found = json({ root, args: ['search', 'release notes owner'] }).data as { id: string }[];
+      const found = json({ root, args: ['search', 'release notes owner'] }).data as {
+        id: string;
+      }[];
       const listed = json({ root, args: ['list', '--group', 'write'] }).data as { id: string }[];
       const read = json({ root, args: ['get', 'W-09'] }).data as { id: string; text: string }[];
 
@@ -108,8 +125,14 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
 
   test('list narrows by group and topic, in the order of the IDs', () => {
     const root = projectOf({ packs: ['venizia'] });
-    const security = json({ root, args: ['list', '--group', 'security'] }).data as { id: string; group: string }[];
-    const naming = json({ root, args: ['list', '--topic', 'naming'] }).data as { id: string; topic: string }[];
+    const security = json({ root, args: ['list', '--group', 'security'] }).data as {
+      id: string;
+      group: string;
+    }[];
+    const naming = json({ root, args: ['list', '--topic', 'naming'] }).data as {
+      id: string;
+      topic: string;
+    }[];
 
     expect(security.length).toBeGreaterThan(3);
     expect(security.every((rule) => rule.group === 'security')).toBe(true);
@@ -131,7 +154,14 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
   test('bad arguments exit 2 with the usage', () => {
     const root = projectOf({ packs: [] });
 
-    for (const args of [[], ['search'], ['search', 'a', 'b'], ['get'], ['find', 'x'], ['list', 'extra']]) {
+    for (const args of [
+      [],
+      ['search'],
+      ['search', 'a', 'b'],
+      ['get'],
+      ['find', 'x'],
+      ['list', 'extra'],
+    ]) {
       const result = runCli({ args: ['rules', ...args], cwd: root });
 
       expect(result.code, args.join(' ')).toBe(2);

@@ -71,12 +71,19 @@ export class RulesCorpus {
 
     store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
 
-    const { hits } = store.search({ query: opts.query, corpus: Corpora.RULES, limit: MAX_HITS, offset: 0 });
+    const { hits } = store.search({
+      query: opts.query,
+      corpus: Corpora.RULES,
+      limit: MAX_HITS,
+      offset: 0,
+    });
 
     store.close();
 
     return hits.flatMap((hit) => {
-      const document = documents.find((entry) => `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id);
+      const document = documents.find(
+        (entry) => `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id,
+      );
 
       return document === undefined ? [] : [briefOf({ document })];
     });
@@ -101,7 +108,12 @@ export class RulesCorpus {
   }
 
   /** The named rules in full; an ID no followed rule has is left out. */
-  static get(opts: { root: string; packs: string[]; shipped?: string; ids: string[] }): IRuleText[] {
+  static get(opts: {
+    root: string;
+    packs: string[];
+    shipped?: string;
+    ids: string[];
+  }): IRuleText[] {
     const documents = RulesCorpus.load(opts);
 
     return opts.ids.flatMap((id) => {

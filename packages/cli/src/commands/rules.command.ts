@@ -24,7 +24,9 @@ const valueOf = (opts: { args: string[]; flag: string }): string | undefined => 
  */
 export const runRulesCommand = async (opts: ICommandContext): Promise<number> => {
   const [subcommand, ...rest] = opts.args;
-  const words = rest.filter((word, index) => !word.startsWith('-') && !rest[index - 1]?.startsWith('--'));
+  const words = rest.filter(
+    (word, index) => !word.startsWith('-') && !rest[index - 1]?.startsWith('--'),
+  );
 
   const isBad =
     (subcommand === 'search' && (words.length !== 1 || rest.length !== 1)) ||
@@ -57,19 +59,21 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
     subcommand === 'search'
       ? RulesCorpus.search({ ...lookup, query: first })
       : subcommand === 'get'
-        ? RulesCorpus.get({ ...lookup, ids: first.split(',').filter((id) => id !== '') }).map((rule) => {
-            const slot = slots[rule.id];
+        ? RulesCorpus.get({ ...lookup, ids: first.split(',').filter((id) => id !== '') }).map(
+            (rule) => {
+              const slot = slots[rule.id];
 
-            return slot === undefined
-              ? rule
-              : {
-                  ...rule,
-                  options: Object.fromEntries(
-                    Object.entries(slot.options).map(([name, option]) => [name, option.text]),
-                  ),
-                  chosen: loaded.config.rules[rule.id],
-                };
-          })
+              return slot === undefined
+                ? rule
+                : {
+                    ...rule,
+                    options: Object.fromEntries(
+                      Object.entries(slot.options).map(([name, option]) => [name, option.text]),
+                    ),
+                    chosen: loaded.config.rules[rule.id],
+                  };
+            },
+          )
         : RulesCorpus.list({
             ...lookup,
             groups: valueOf({ args: rest, flag: '--group' })?.split(','),
