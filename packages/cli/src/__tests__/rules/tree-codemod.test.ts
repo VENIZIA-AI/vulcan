@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ManifestConstants } from '../../manifest/index.ts';
-import { ProjectRules, RuleParser, RulesTreeCodemod } from '../../rules/index.ts';
+import { ProjectRules, RuleFiles, RuleParser, RulesTreeCodemod } from '../../rules/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
 
@@ -217,6 +217,67 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('nothing was written');
     expect(existsSync(join(root, '.agents/rules/write'))).toBe(false);
+  });
+
+  test('a project rule with broken frontmatter fails with the file and the fix, as a base rule does', () => {
+    const root = createProject({ files: files() });
+
+    mkdirSync(join(root, '.agents/rules/write/general'), { recursive: true });
+    writeFileSync(
+      join(root, '.agents/rules/write/general/W-09.md'),
+      '---\nid: W-09\ntitle: "T"\n---\n\n# T\n\nA rule.\n',
+    );
+
+    expect(() => ProjectRules.rowsOf({ root })).toThrow(
+      /W-09\.md \| Fix the frontmatter: description/,
+    );
+
+    writeFileSync(
+      join(root, '.agents/rules/write/general/W-09.md'),
+      '---\nid: W-09\ntitle: "T"\ndescription: "D"\ngroup: code\ntopic: general\n---\n\n# T\n\nA rule.\n',
+    );
+
+    expect(() => ProjectRules.rowsOf({ root })).toThrow(/Put it in write\/general\/W-09\.md/);
+  });
+
+  test('a base and a project rule with the same body give the same statement', () => {
+    const body = '\n# T\n\nOne statement\nover two lines.\n\n## Why\n\nBecause.\n';
+    const directory = join(createProject({ files: {} }), 'rules');
+
+    const write = (opts: { id: string; folder: string }): string => {
+      const file = join(directory, opts.folder, 'write', 'general', `${opts.id}.md`);
+
+      mkdirSync(join(directory, opts.folder, 'write', 'general'), { recursive: true });
+      writeFileSync(
+        file,
+        `---\nid: ${opts.id}\ntitle: "T"\ndescription: "D"\ngroup: write\ntopic: general\nenforcement: "SOFT"\n---\n${body}`,
+      );
+
+      return file;
+    };
+
+    const parse = (opts: { file: string; folder: string; idPattern: RegExp }) =>
+      RuleFiles.parse({
+        file: opts.file,
+        directory: join(directory, opts.folder),
+        idPattern: opts.idPattern,
+        isEnforcementRequired: true,
+      });
+
+    const base = parse({
+      file: write({ id: 'V-W-90', folder: 'base' }),
+      folder: 'base',
+      idPattern: /^V-W-\d{2}$/,
+    });
+    const project = parse({
+      file: write({ id: 'W-90', folder: 'project' }),
+      folder: 'project',
+      idPattern: /^W-\d{2}$/,
+    });
+
+    expect(base.sentence).toBe('One statement over two lines.');
+    expect(project.sentence).toBe(base.sentence);
+    expect(project.body).toBe(base.body);
   });
 
   test('the tree is read for the rules block and by the project readers', () => {

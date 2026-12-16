@@ -1,76 +1,24 @@
-import { OkfFrontmatter } from '@venizia/vulcan-okf';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
-import { z } from 'zod';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/index.ts';
 import { RuleConstants } from './common/constants.ts';
 import type { IRuleFile } from './common/index.ts';
+import { RuleFiles } from './file.ts';
 
 const RULES_DIRECTORY = join(BASE_DIRECTORY, RuleConstants.RULES_FOLDER);
 
 const BASE_ID = new RegExp(`^${RuleConstants.BASE_ID_SOURCE}$`);
 
-const RuleFrontmatterSchema = z.strictObject({
-  id: z.string().regex(BASE_ID),
-  title: z.string().min(1),
-  description: z.string().min(1).max(160),
-  group: z.string(),
-  topic: z.string().regex(/^[a-z][a-z-]*$/),
-  enforcement: z.string().min(1),
-  packs: z.array(z.string().min(1)).default([]),
-});
-
-/** The error for a rule file that is not one: the message names the file and what to do. */
-const failure = (opts: { message: string }): Error =>
-  // eslint-disable-next-line @venizia/no-new-error -- the shipped rules are read by every guard path, so no third-party error helper may be loaded here
-  new Error(opts.message);
-
 const rowOf = (opts: { rule: IRuleFile }): string =>
   `| ${opts.rule.id} | ${opts.rule.sentence} | ${opts.rule.enforcement} |`;
 
-const parseFile = (opts: { file: string }): IRuleFile => {
-  const { yaml, body } = OkfFrontmatter.split({ text: readFileSync(opts.file, 'utf8') });
-  const parsed = OkfFrontmatter.parseMapping({ yaml: yaml ?? '' });
-
-  if (!parsed.ok) {
-    throw failure({
-      message: `[RuleStore][parseFile] ${opts.file} | Fix the frontmatter: ${parsed.reason}`,
-    });
-  }
-
-  const result = RuleFrontmatterSchema.safeParse(parsed.data);
-
-  if (!result.success) {
-    throw failure({
-      message: `[RuleStore][parseFile] ${opts.file} | Fix the frontmatter: ${result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
-    });
-  }
-
-  const [group, topic, name] = relative(RULES_DIRECTORY, opts.file).split(sep);
-  const letter = result.data.id.split('-')[1] ?? '';
-  const expected = [
-    RuleConstants.GROUP_BY_LETTER[letter],
-    result.data.topic,
-    `${result.data.id}.md`,
-  ];
-
-  if ([group, topic, name].join('/') !== expected.join('/') || result.data.group !== group) {
-    throw failure({
-      message: `[RuleStore][parseFile] ${opts.file} | Put it in ${expected.join('/')}, with group ${expected[0]}`,
-    });
-  }
-
-  return {
-    ...result.data,
-    sentence: (
-      body
-        .replace(/^\s*# .*\n/, '')
-        .trim()
-        .split(/\n\s*\n/)[0] ?? ''
-    ).replace(/\s+/g, ' '),
-    body: body.replace(/\s+/g, ' ').trim(),
-  };
-};
+const parseFile = (opts: { file: string }): IRuleFile =>
+  RuleFiles.parse({
+    file: opts.file,
+    directory: RULES_DIRECTORY,
+    idPattern: BASE_ID,
+    isEnforcementRequired: true,
+  });
 
 const GROUP_ORDER = Object.values(RuleConstants.GROUP_BY_LETTER);
 
@@ -89,7 +37,7 @@ export class RuleStore {
       const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
 
       if (duplicate !== undefined) {
-        throw failure({
+        throw RuleFiles.failure({
           message: `[RuleStore][files] ${duplicate} is in two files | Keep one file per rule ID`,
         });
       }

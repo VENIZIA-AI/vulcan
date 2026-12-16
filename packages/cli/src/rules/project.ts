@@ -1,9 +1,10 @@
-import { OkfFrontmatter } from '@venizia/vulcan-okf';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RuleConstants } from './common/constants.ts';
+import { RuleFiles } from './file.ts';
 import { RuleParser } from './parser.ts';
 
+const PROJECT_ID = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}$`);
 const RULE_FILE = new RegExp(`^${RuleConstants.PROJECT_ID_SOURCE}\\.md$`);
 
 /** Where a project keeps its own rules, and how every reader gets their rows from either layout. */
@@ -46,21 +47,14 @@ export class ProjectRules {
     }
 
     return files.map((file) => {
-      const { yaml, body } = OkfFrontmatter.split({
-        text: readFileSync(join(opts.root, file), 'utf8'),
+      const rule = RuleFiles.parse({
+        file: join(opts.root, file),
+        directory: join(opts.root, ProjectRules.FOLDER),
+        idPattern: PROJECT_ID,
+        isEnforcementRequired: false,
       });
-      const parsed = OkfFrontmatter.parseMapping({ yaml: yaml ?? '' });
-      const data = parsed.ok ? parsed.data : {};
-      const id = String(data['id'] ?? '');
-      const enforcement = typeof data['enforcement'] === 'string' ? data['enforcement'] : '';
-      const sentence = (
-        body
-          .replace(/^\s*# .*\n/, '')
-          .trim()
-          .split(/\n\s*\n/)[0] ?? ''
-      ).replace(/\s+/g, ' ');
 
-      return `| ${id} | ${sentence} |${enforcement === '' ? '' : ` ${enforcement} |`}`;
+      return `| ${rule.id} | ${rule.sentence} |${rule.enforcement === '' ? '' : ` ${rule.enforcement} |`}`;
     });
   }
 
