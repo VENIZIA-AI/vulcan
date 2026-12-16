@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { ContentsList } from '@venizia/vulcan-okf';
 import { AtlasBlock, RulesBlock } from '../agents/index.ts';
 import { SkillsBlock } from './skills-block.ts';
-import { BunFormatter, ProjectFileReader, ProjectLayout } from '../common/index.ts';
+import { BunFormatter, ProjectLayout } from '../common/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
-import { RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleStore, RulePacks, RuleSlots } from '../rules/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 
@@ -24,9 +24,7 @@ export class AgentsBlockPlan {
     return RulesBlock.render({
       rows: [
         ...Object.values(RuleStore.read({ packs: opts.config.packs })),
-        ...RuleParser.extractRows({
-          markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
-        }),
+        ...ProjectRules.rowsOf({ root: opts.root }),
       ],
       packs: opts.config.packs.map((name) => ({
         path: RulePacks.pathOf({ name }),

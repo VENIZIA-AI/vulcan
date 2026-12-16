@@ -11,7 +11,7 @@ import { AgentFiles } from '../sync/agent-files.ts';
 import { TransportCursor } from '../config/sections/events/transports.ts';
 import { TransportHosts } from '../transports/hosts.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
-import { RuleStore } from '../rules/index.ts';
+import { ProjectRules, RuleStore } from '../rules/index.ts';
 import { ThemeTokens } from '../theme/index.ts';
 
 export class ManifestConstants {
@@ -41,7 +41,6 @@ export class ManifestConstants {
   ];
 
   static readonly SCHEMA_VERSION = 1;
-  static readonly PROJECT_RULES = '.agents/rules.md';
   static readonly ENV = EnvVariables.VULCAN_MANIFEST;
   /** The first key: a reader sees at once that the file is generated. Readers ignore it. */
   static readonly GENERATED_KEY = '$generated';
@@ -355,7 +354,7 @@ export class ProjectManifest {
         ignoreTags: config.atlas.ignoreTags ?? [],
       },
       rules: {
-        project: ManifestConstants.PROJECT_RULES,
+        project: ProjectRules.pathOf({ root: opts.root }),
         base: ProjectManifest.buildBaseRuleHashes({ packs: config.packs }),
       },
       // The sources this project reads knowledge from (atlas, git mode); a project without any carries none.

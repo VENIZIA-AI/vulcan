@@ -416,7 +416,7 @@ describe('vulcan config codemod', () => {
     const root = createProject({ files: {} });
 
     expect(run(root, ['--list']).stdout).toBe(
-      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\n',
+      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\nrules-tree\n',
     );
     expect(run(root, ['nope']).code).toBe(2);
     expect(run(root, ['type-names', '--split']).code).toBe(2);

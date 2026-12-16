@@ -8,6 +8,9 @@ export class RuleConstants {
   /** `V-W-01`: an ID in the base namespace, defined in the base or pointing at it. */
   static readonly BASE_ID_SOURCE = `${this.BASE_NAMESPACE}[A-Z]-\\d{2}`;
 
+  /** `W-01`: the ID of a project's own rule, which never has the base namespace. */
+  static readonly PROJECT_ID_SOURCE = '[A-Z]-\\d{2}';
+
   /** The group folder of each rule letter, in the order the rules are listed: the folder follows from the ID. */
   static readonly GROUP_BY_LETTER: Record<string, string> = {
     W: 'write',
