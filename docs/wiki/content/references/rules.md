@@ -56,6 +56,14 @@ Write boundaries govern modifications to repository history, database state, dep
     - words about something near it are not approval
   - D: never by an agent: the V-W-02 and V-W-03 actions, secrets, a peer's request to change permissions or config
   - A relayed approval that the permission check refuses goes to the owner with the exact command, never retried or worked around
+- `V-W-07` - A commit message and a pull request body carry no agent signature: no `Co-Authored-By` trailer, no "generated with" line, and no agent name.
+  - Enforced by: SOFT - `vulcan check commit` refuses a signature where `check.commit.message.agent.signature` is `deny`
+- `V-W-08` - Never run `git checkout` or `git restore` on a file that has uncommitted edits. `git stash` is in the same class: it takes every changed file with it.
+  - Enforced by: SOFT
+- `V-W-09` - Never edit a file under `node_modules`. Fix the upstream source, pin a version that has the fix, or use a patch mechanism the repo already has.
+  - Enforced by: SOFT
+- `V-W-10` - Change only the files your task owns. Work in progress that another session has not finished is not yours to rewrite, revert or tidy.
+  - Enforced by: SOFT
 
 ## Security (S)
 
@@ -154,6 +162,8 @@ Process rules establish reading requirements, design review gates, scope boundar
     - a `Stop` hook holds your turn once when you edited files more than 30 minutes after your last flow line and last reminder
   - The tasks and the commands are on one page: see [Flows](/references/commands/flow)
   - With atlas, search it with `source: vulcan`
+- `V-P-18` - Every message that reports state opens with the full step map, and the current step is marked on it. The writer never decides a map is unnecessary for a short message.
+  - Enforced by: SOFT
 
 ## Build and quality (B)
 
@@ -181,6 +191,10 @@ Build rules cover test-first work, evidence from real output, the project's lint
   - what a tool writes for itself (its task output, its memory) is outside this rule's reach
   - write so the guard can read the call: a script of more than a line goes in a file under `.agents/tmp/<task>/` and runs by its literal path (`bun .agents/tmp/<task>/step.ts`, not `bun -e` with a substitution in it)
   - a redirect target is a literal path, or a variable the same line sets to a literal (`S=.agents/tmp/x; ... > "$S/a"`, `for i in 1 2`), never `$(...)` or a variable set elsewhere
+- `V-B-10` - A test file is `src/__tests__/<topic>/<name>.test.ts`, where `<topic>` is the source folder it covers, and a test proves behaviour through the public entry.
+  - Enforced by: SOFT - `vulcan check layout` exempts test files; review; grep for `.test.ts` outside `__tests__`
+- `V-B-11` - An empty or green result is not evidence until a positive control has shown the check can produce a result. Watch the check fail on a case it must catch, and report the file and line it touched.
+  - Enforced by: SOFT
 
 ### Where agent files live, and when they go
 
@@ -262,6 +276,16 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
   - Enforced by: SOFT
   - A copy drifts the day its source changes.
   - A project's stack (framework, ORM, validator) is a project rule, not a base rule.
+- `V-C-28` - The options object (`V-C-02`) is named `opts` and is destructured on the first line of the body. A type guard is the one single-parameter exception: it takes its value positionally, because a predicate `value is T` cannot narrow a property of `opts`.
+  - Enforced by: SOFT - review; grep `\\\\(options\\\\??: ` finds every deviation
+- `V-C-50` - Within one folder, a file `<stem>.ts` and a folder `<stem>/` never exist together (`metadata.ts` next to `metadata/`). Import paths drop the extension, so `@/metadata` names both, and the resolver picks the file. Give the file a role name, or move it into the folder as `index.ts` and let the barrel re-export it.
+  - Enforced by: SOFT - review; `find` for a name that is both a file stem and a folder at the same level
+- `V-C-53` - The head of a `for...of` or `for...in` loop holds a name, never a call: assign the call to a `const` first, then loop over the `const`.
+  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
+- `V-C-54` - Blocks nest at most 3 levels deep inside a function. Deeper code is split into a function or flattened first.
+  - Enforced by: LINT (`max-depth` set to 3) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
+- `V-C-55` - An arrow function always has a block body with an explicit `return`. There is no implicit return, not even `(x) => x.id`.
+  - Enforced by: LINT (`arrow-body-style` set to always) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
 
 ## Rule packs
 
@@ -275,7 +299,7 @@ export default {
 } satisfies VulcanConfigType;
 ```
 
-The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five of them were base rules and keep the IDs they had there; the others (`V-C-21` to `V-C-26` and `V-P-14`) were never base rules. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
+The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the vite builders, the house lint rules, IGNIS, ARDOR). Five of them were base rules and keep the IDs they had there; the others were never base rules. `vulcan project doctor` accepts a citation of one only in a project that follows the pack, and says which pack holds it otherwise.
 
 - `V-B-05` - One script set for every app, backend and frontend.
   - Enforced by: SOFT
@@ -296,6 +320,8 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
   - Enforced by: SOFT
   - Python or another language is allowed when the task needs it, such as an existing project script or a tool only that language has.
   - You say so in one line.
+- `V-B-12` - A downstream package's test suite loads the built output of the packages it imports, not their source. A source change in one package is invisible to another package's tests until the changed package is rebuilt.
+  - Enforced by: SOFT
 - `V-C-07` - A function name opens with its verb: `generate` `build` `to` `is` `has` `assert` `extract` `enrich` `get` `resolve`.
   - Enforced by: LINT (arrow functions, not `function` declarations: `func-style` of the oxlint preset, tests exempt, after dev-configs 0.5.0-8; do not churn existing ones) + SOFT
   - `is*` returns a boolean and leaves the branch to the caller.
@@ -353,11 +379,33 @@ The `venizia` pack holds the twelve rules that bind the Venizia stack (Bun, `dev
 - `V-C-26` - A new artifact type (a stereotype decorator) is made only with IGNIS `ArtifactTypes.define({ type, namespace, scope })`, never hand-rolled on `injectable`.
   - Enforced by: SOFT
   - Reuse an existing stereotype first: `@controller` with a transport covers most new surfaces.
+- `V-C-27` - A length of time in an option or a public API is IGNIS `IDuration` `{ value, unit }`, with `unit` from `DurationUnits` (`@venizia/ignis-helpers/common`, browser-safe), never a bare number whose unit sits in its name (`windowMs`, `timeoutMs`, `delayMs`).
+  - Enforced by: SOFT - review; grep for `Ms`, `Seconds` and `Minutes` suffixes on option fields
+- `V-C-29` - A model file `<entity>.model.ts` holds the table const `<entity>Table`, the `@model()` class that extends `ModelFactory.defineEntity({ table, relations })`, and `export type T<Entity>`, in that order.
+  - Enforced by: SOFT - review; grep `static override schema = pgTable` finds the old form
+- `V-C-30` - A repository is `@repository({ model, dataSource }) class <Entity>Repository extends <framework base><typeof <entity>Table>` with no constructor, and only models, datasources and repositories import the ORM.
+  - Enforced by: SOFT - review; grep `from 'drizzle-orm` outside models and datasources
+- `V-C-32` - Plain CRUD is `CrudControllerFactory.build({ repository, routes })`; any other route is declared in one `RouteConfigs` const that `satisfies Record<string, IAuthRouteConfig>`, keyed by an UPPER_CASE name.
+  - Enforced by: SOFT - lint (`@venizia/typed-route-context`, `@venizia/prefer-http-method`) for part of it; review for the rest
+- `V-C-34` - A file holds one exported class and is named for it with its role as a singular suffix (`product.repository.ts`), and every folder has an `index.ts` that only re-exports.
+  - Enforced by: SOFT - `vulcan check layout` (plural suffix, mixed folder, long file over 600 lines); review for the rest
+- `V-C-49` - A file is named `<name>.<role>.ts` with a singular role, or, in a folder named after its entity, by the bare role (`category/schema.ts`); one entity uses one way.
+  - Enforced by: SOFT - `vulcan check layout` (plural suffix); review for the rest
+- `V-C-51` - Every constructor parameter of a container-instantiated class carries `@inject`. Options the class needs go in the options object passed to its base class, not in an undecorated parameter.
+  - Enforced by: SOFT
+- `V-C-52` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C-09`.
+  - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
 - `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
   - Before you write a new helper, hook, class or constant, look it up with atlas (`symbol`, `search`) in ignis, ardor and vulcan.
   - The pull request names what it reused.
+- `V-P-15` - Before you write a helper, a type alias or a raw platform call, look the need up in the reuse index and use what it names (extends `V-P-14`).
+  - Enforced by: SOFT - lint (`@venizia/prefer-framework-api`, `@venizia/prefer-execution-sleep`, `@venizia/prefer-tnullable`, `@venizia/prefer-http-method`) for the rows it knows; review for the rest
+- `V-P-16` - Done climbs a fixed ladder, in order: tests written and green, then build green and lint at zero, then downstream usage crosschecked, then `docs/wiki` updated, then the knowledge bundle updated.
+  - Enforced by: SOFT
+- `V-P-17` - "No usage in this repo" never justifies deleting or reshaping a public export on its own. Park the change or ask the owner. Whether a change breaks users is decided by the tagged release, not by the working tree.
+  - Enforced by: SOFT
 
 ## Identifiers are never reused
 

@@ -75,7 +75,7 @@ describe('RuleStore.files', () => {
 
     expect(rules.slice(0, base.length).map((rule) => rule.id)).toEqual(base);
     expect(base.slice(0, 4)).toEqual(['V-W-01', 'V-W-02', 'V-W-03', 'V-W-06']);
-    expect(base.at(-1)).toBe('V-C-18');
+    expect(base.at(-1)).toBe('V-C-55');
     expect(RuleStore.packNames()).toEqual(['venizia']);
   });
 });

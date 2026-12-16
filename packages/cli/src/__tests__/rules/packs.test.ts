@@ -4,7 +4,32 @@ import { RuleStore, RulePacks } from '../../rules/index.ts';
 import { bodyOf } from '../helpers/rule-body.helper.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
-const PACK_RULES = [...MOVED, 'V-C-21', 'V-C-22', 'V-C-23', 'V-C-24', 'V-C-25', 'V-C-26', 'V-P-14'];
+const PACK_RULES = [
+  'V-B-05',
+  'V-B-09',
+  'V-B-12',
+  'V-C-07',
+  'V-C-08',
+  'V-C-20',
+  'V-C-21',
+  'V-C-22',
+  'V-C-23',
+  'V-C-24',
+  'V-C-25',
+  'V-C-26',
+  'V-C-27',
+  'V-C-29',
+  'V-C-30',
+  'V-C-32',
+  'V-C-34',
+  'V-C-49',
+  'V-C-51',
+  'V-C-52',
+  'V-P-14',
+  'V-P-15',
+  'V-P-16',
+  'V-P-17',
+];
 
 describe('RulePacks', () => {
   test('the venizia pack is shipped and holds the five rules that left the base, with their IDs, and the rule that was written for it', () => {
@@ -30,6 +55,19 @@ describe('RulePacks', () => {
     expect(rows['V-C-24']).toContain('invoke({ command, args })');
     expect(rows['V-C-25']).toContain('`IIPCChannel`');
     expect(rows['V-C-26']).toContain('ArtifactTypes.define');
+    expect(rows['V-C-27']).toContain('`IDuration`');
+    expect(rows['V-C-27']).toContain('`windowMs`');
+    expect(rows['V-C-29']).toContain('ModelFactory.defineEntity');
+    expect(rows['V-C-30']).toContain('only models, datasources and repositories import the ORM');
+    expect(rows['V-C-32']).toContain('RouteConfigs');
+    expect(rows['V-C-34']).toContain('`index.ts`');
+    expect(rows['V-C-49']).toContain('`<name>.<role>.ts`');
+    expect(rows['V-C-51']).toContain('`@inject`');
+    expect(rows['V-C-52']).toContain('TSDoc');
+    expect(rows['V-P-15']).toContain('reuse index');
+    expect(rows['V-P-16']).toContain('`docs/wiki`');
+    expect(rows['V-P-17']).toContain('consumers');
+    expect(rows['V-B-12']).toContain('dist');
   });
 
   test('a name that is no shipped pack has no rows', () => {

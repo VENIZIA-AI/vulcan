@@ -15,15 +15,15 @@ describe('RuleParser.parseIds', () => {
     expect(RuleParser.parseIds({ markdown })).toEqual(['V-W-01', 'V-C-04', 'W-06']);
   });
 
-  test('the shipped base: W4 S7 P10 B6 + the C group, 36 rules, every ID unique', () => {
+  test('the shipped base: W8 S7 P11 B8 + the C group, 48 rules, every ID unique', () => {
     const ids = RuleParser.parseIds({
       markdown: Object.values(RuleStore.read()).join('\n'),
     });
 
-    expect(ids).toHaveLength(36);
+    expect(ids).toHaveLength(48);
     expect(ids.every((id) => id.startsWith('V-'))).toBe(true);
     expect(ids).toContain('V-W-01');
-    expect(ids.filter((id) => id.startsWith('V-C-'))).toHaveLength(10);
+    expect(ids.filter((id) => id.startsWith('V-C-'))).toHaveLength(15);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -113,7 +113,7 @@ describe('RuleStore.read', () => {
   test('every base rule ID maps to its row', () => {
     const rules = RuleStore.read();
 
-    expect(Object.keys(rules)).toHaveLength(36);
+    expect(Object.keys(rules)).toHaveLength(48);
     expect(rules['V-W-02']).toStartWith('| V-W-02 | Never write to a database.');
   });
 

@@ -136,7 +136,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const without = readFileSync(join(off, 'AGENTS.md'), 'utf8');
 
     expect(withPack).toContain('- Pack `venizia` (`node_modules/@venizia/vulcan/base/rules`)');
-    expect(withPack).toContain('V-B-05, V-B-09, V-C-07, V-C-08, V-C-20');
+    expect(withPack).toContain('V-B-05, V-B-09, V-B-12, V-C-07, V-C-08, V-C-20');
     expect(withPack).toContain('- V-B-09: Agent scripting uses bun by default.');
     expect(without).not.toContain('Pack `venizia`');
     expect(without).not.toContain('- V-B-09:');
