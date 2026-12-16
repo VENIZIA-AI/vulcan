@@ -2,17 +2,10 @@ import { StderrLogger } from '@venizia/vulcan-okf';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import { BaseRules } from '../rules/index.ts';
+import { RuleStore } from '../rules/index.ts';
 import { BaseRuleChanges } from './common/index.ts';
 import type { IBaseRuleChange } from './common/index.ts';
 import { TextValue } from '../common/text.ts';
-
-/** `| V-W-02 | Never write ... | HARD |` gives `Never write ... | HARD`. */
-const toRuleText = (opts: { row: string }): string =>
-  opts.row
-    .trim()
-    .replace(/^\|[^|]*\|\s*/, '')
-    .replace(/\s*\|$/, '');
 
 /**
  * The hashes the last sync recorded: those of the local manifest, else of the manifest of an earlier release (the first sync
@@ -50,7 +43,7 @@ export class BaseRulesDiff {
     }
 
     const installed = ProjectManifest.buildBaseRuleHashes({ packs: opts.packs });
-    const rows = BaseRules.read({ packs: opts.packs });
+    const rows = RuleStore.read({ packs: opts.packs });
     const changes: IBaseRuleChange[] = [];
 
     for (const [id, hash] of Object.entries(installed)) {
@@ -61,7 +54,7 @@ export class BaseRulesDiff {
       changes.push({
         id,
         change: synced[id] === undefined ? BaseRuleChanges.ADDED : BaseRuleChanges.CHANGED,
-        text: toRuleText({ row: rows[id] }),
+        text: RuleStore.textOf({ row: rows[id] }),
       });
     }
 

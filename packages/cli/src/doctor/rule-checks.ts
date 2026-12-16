@@ -2,7 +2,7 @@ import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
-import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import { RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
@@ -60,7 +60,7 @@ export class RuleChecks {
    * rules points at a base rule - one the base does not carry dangles.
    */
   static checkRuleIds(opts: ICheckContext): IViolation[] {
-    const base = BaseRules.read({ packs: opts.config.packs });
+    const base = RuleStore.read({ packs: opts.config.packs });
 
     return RuleParser.parseBaseReferences({
       markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),

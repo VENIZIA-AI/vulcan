@@ -11,7 +11,7 @@ import { AgentFiles } from '../sync/agent-files.ts';
 import { TransportCursor } from '../config/sections/events/transports.ts';
 import { TransportHosts } from '../transports/hosts.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
-import { BaseRules } from '../rules/index.ts';
+import { RuleStore } from '../rules/index.ts';
 import { ThemeTokens } from '../theme/index.ts';
 
 export class ManifestConstants {
@@ -257,14 +257,13 @@ export class ProjectManifest {
       .toLowerCase();
   }
 
-  /** Each base rule's ID with a hash of its row: a sync after an upgrade can say which rules changed. */
+  /** Each base rule's ID with a hash of its text (`RuleStore.hashOf`): a sync after an upgrade can say which rules changed. */
   static buildBaseRuleHashes(opts: { packs?: string[] } = {}): Record<string, string> {
     return Object.fromEntries(
-      Object.entries(BaseRules.read(opts)).map(([id, row]) => {
-        const hash = new Bun.CryptoHasher('sha256').update(row.trim()).digest('hex');
-
-        return [id, hash.slice(0, HASH_LENGTH)];
-      }),
+      Object.entries(RuleStore.read(opts)).map(([id, row]) => [
+        id,
+        RuleStore.hashOf({ row }).slice(0, HASH_LENGTH),
+      ]),
     );
   }
 

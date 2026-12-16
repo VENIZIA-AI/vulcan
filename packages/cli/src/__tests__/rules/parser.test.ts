@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
-import { BaseRules, RuleParser, RuleSlots } from '../../rules/index.ts';
+import { RuleStore, RuleParser, RuleSlots } from '../../rules/index.ts';
 
 describe('RuleParser.parseIds', () => {
   test('reads plain and bold ID cells in table order and skips the header', () => {
@@ -111,16 +111,16 @@ describe('RuleParser.parseBaseReferences', () => {
   });
 });
 
-describe('BaseRules.read', () => {
+describe('RuleStore.read', () => {
   test('every base rule ID maps to its row', () => {
-    const rules = BaseRules.read();
+    const rules = RuleStore.read();
 
     expect(Object.keys(rules)).toHaveLength(36);
     expect(rules['V-W-02']).toStartWith('| V-W-02 | Never write to a database.');
   });
 
   test('the agent-work rules are present, each with its own key phrase', () => {
-    const rules = BaseRules.read();
+    const rules = RuleStore.read();
     const phrases: Record<string, string> = {
       'V-W-06': 'Approval has a card',
       'V-P-08': 'does it need to exist at all?',
@@ -138,7 +138,7 @@ describe('BaseRules.read', () => {
   });
 
   test('each merged rule carries the sentence of the rule it took in', () => {
-    const rules = BaseRules.read();
+    const rules = RuleStore.read();
     const survivors: Record<string, string[]> = {
       'V-W-06': ['deleting files you did not create'],
       'V-S-01': ['logs, errors, telemetry'],
@@ -164,11 +164,11 @@ describe('BaseRules.read', () => {
   });
 
   test('V-C-11 says small is not golfed', () => {
-    expect(BaseRules.read()['V-C-11'] ?? '').toContain('not golfed');
+    expect(RuleStore.read()['V-C-11'] ?? '').toContain('not golfed');
   });
 
   test('V-B-05 states the seven app scripts, the legacy names and where the logic lives', () => {
-    const row = BaseRules.read({ packs: ['venizia'] })['V-B-05'] ?? '';
+    const row = RuleStore.read({ packs: ['venizia'] })['V-B-05'] ?? '';
 
     for (const name of [
       'server:dev',
@@ -196,7 +196,7 @@ describe('BaseRules.read', () => {
   });
 
   test('V-B-05 also says what an app root holds and where every other config lives', () => {
-    const row = BaseRules.read({ packs: ['venizia'] })['V-B-05'] ?? '';
+    const row = RuleStore.read({ packs: ['venizia'] })['V-B-05'] ?? '';
 
     expect(row).toContain(
       'An app root holds only `.configs/`, `src/`, `package.json`, `tsconfig.json` and `.env.example`',

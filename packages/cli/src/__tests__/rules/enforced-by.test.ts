@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
-import { BaseRules } from '../../rules/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
 const cellOf = (opts: { row: string }): string => opts.row.split('|').slice(-2, -1).join('').trim();
-const CELLS = Object.entries(BaseRules.read({ packs: ['venizia'] })).map(
+const CELLS = Object.entries(RuleStore.read({ packs: ['venizia'] })).map(
   ([id, row]) => [id, cellOf({ row })] as const,
 );
 const DOCS = readFileSync(join(ROOT, 'docs/wiki/content/references/rules.md'), 'utf8');
