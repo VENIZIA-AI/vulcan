@@ -46,7 +46,9 @@ export class GeneratedPages {
           });
         }
 
-        const owner = pages.find((page) => page.path === path);
+        const owner = pages.find((page) => {
+          return page.path === path;
+        });
 
         if (owner !== undefined) {
           throw VulcanError.of({

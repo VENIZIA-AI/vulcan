@@ -39,14 +39,16 @@ export class SourceScanner {
     }
 
     return readdirSync(dir)
-      .filter((name) => !PRUNE_DIRS.has(name) && statSync(join(dir, name)).isDirectory())
+      .filter((name) => {
+        return !PRUNE_DIRS.has(name) && statSync(join(dir, name)).isDirectory();
+      })
       .sort();
   }
 
   static sourceFiles(opts: { dir: string }): string[] {
-    return SourceScanner.walkFiles({ dir: opts.dir }).filter(
-      (file) => file.endsWith('.ts') && !file.endsWith('.d.ts'),
-    );
+    return SourceScanner.walkFiles({ dir: opts.dir }).filter((file) => {
+      return file.endsWith('.ts') && !file.endsWith('.d.ts');
+    });
   }
 
   static repoRelative(opts: { path: string }): string {
@@ -62,18 +64,28 @@ export class SourceScanner {
   static listPackages(): { dir: string; path: string }[] {
     const project = OkfProject.read();
     const configured = project.packages
-      .filter((entry) => !entry.retired && existsSync(entry.path))
-      .map((entry) => ({ dir: entry.dir, path: entry.path }));
+      .filter((entry) => {
+        return !entry.retired && existsSync(entry.path);
+      })
+      .map((entry) => {
+        return { dir: entry.dir, path: entry.path };
+      });
     const listed =
       project.packages.length > 0
         ? configured
-        : SourceScanner.listDirs({ dir: join(project.root, 'packages') }).map((dir) => ({
-            dir,
-            path: join(project.root, 'packages', dir),
-          }));
+        : SourceScanner.listDirs({ dir: join(project.root, 'packages') }).map((dir) => {
+            return {
+              dir,
+              path: join(project.root, 'packages', dir),
+            };
+          });
 
     return listed
-      .filter((entry) => !project.denylist.has(entry.dir))
-      .sort((left, right) => (left.dir < right.dir ? -1 : left.dir > right.dir ? 1 : 0));
+      .filter((entry) => {
+        return !project.denylist.has(entry.dir);
+      })
+      .sort((left, right) => {
+        return left.dir < right.dir ? -1 : left.dir > right.dir ? 1 : 0;
+      });
   }
 }

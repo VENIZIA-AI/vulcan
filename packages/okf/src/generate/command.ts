@@ -8,8 +8,9 @@ import { BUILT_IN_RENDERERS } from './renderers.ts';
 import { SourceScanner } from '../source/index.ts';
 
 /** The file as it is on disk, or undefined when it does not exist yet. */
-const currentOf = (opts: { path: string }): string | undefined =>
-  existsSync(opts.path) ? readFileSync(opts.path, 'utf8') : undefined;
+const currentOf = (opts: { path: string }): string | undefined => {
+  return existsSync(opts.path) ? readFileSync(opts.path, 'utf8') : undefined;
+};
 
 /**
  * Writes exactly the configured regions and renderers, then the contents lists. Everything renders in
@@ -40,7 +41,9 @@ export const gen = async (): Promise<void> => {
     return text === current ? [] : [{ region, text }];
   });
   const rendered = GeneratedPages.render({ renderers });
-  const pages = rendered.filter((page) => currentOf({ path: page.path }) !== page.content);
+  const pages = rendered.filter((page) => {
+    return currentOf({ path: page.path }) !== page.content;
+  });
 
   for (const { region, text } of regionWrites) {
     writeFileSync(region.file, text);
@@ -56,7 +59,13 @@ export const gen = async (): Promise<void> => {
   }
 
   // Every project's long agent-read files carry a contents list, whatever it renders.
-  const contents = ContentsFiles.write({ skip: new Set(rendered.map((page) => page.path)) });
+  const contents = ContentsFiles.write({
+    skip: new Set(
+      rendered.map((page) => {
+        return page.path;
+      }),
+    ),
+  });
 
   for (const file of contents) {
     console.log(`gen: wrote the contents list of ${file}`);

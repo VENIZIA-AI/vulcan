@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { CONTENTS_MIN_LINES, ContentsList } from '../../generate/contents.ts';
 
-const filler = (opts: { lines: number }): string =>
-  Array.from({ length: opts.lines }, (_unused, index) => `Line ${index + 1}.`).join('\n');
+const filler = (opts: { lines: number }): string => {
+  return Array.from({ length: opts.lines }, (_unused, index) => {
+    return `Line ${index + 1}.`;
+  }).join('\n');
+};
 
 const LONG = `---
 type: Concept
@@ -138,7 +141,11 @@ describe('ContentsList.withContents', () => {
 
 /** The contents list `withContents` writes for a long file with these `##` headings. */
 const listOf = (opts: { headings: string[] }): string[] => {
-  const body = opts.headings.map((heading) => `## ${heading}\n\nText.\n`).join('\n');
+  const body = opts.headings
+    .map((heading) => {
+      return `## ${heading}\n\nText.\n`;
+    })
+    .join('\n');
   const lines = ContentsList.withContents({
     text: `# Title\n\n${body}\n${filler({ lines: 110 })}\n`,
   }).split('\n');
@@ -200,8 +207,9 @@ describe('contents anchors are the ones GitHub writes', () => {
 });
 
 describe('the 100-line threshold', () => {
-  const ofLines = (opts: { lines: number }): string =>
-    `# Title\n\n## Part\n\n${filler({ lines: opts.lines - 4 })}\n`;
+  const ofLines = (opts: { lines: number }): string => {
+    return `# Title\n\n## Part\n\n${filler({ lines: opts.lines - 4 })}\n`;
+  };
 
   test('exactly 100 lines (wc -l) gets no list, 101 does', () => {
     expect(ofLines({ lines: 100 }).match(/\n/g)?.length).toBe(100);

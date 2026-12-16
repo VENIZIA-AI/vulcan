@@ -39,9 +39,13 @@ const seeAlsoOption = (opts: {
 
 const sourceMapRenderer = defineRenderer({
   id: 'source-map',
-  collect: () => SourceCollector.collectMap(),
+  collect: () => {
+    return SourceCollector.collectMap();
+  },
   render: ({ context, facts }) => {
-    const total = facts.reduce((sum, entry) => sum + entry.total, 0);
+    const total = facts.reduce((sum, entry) => {
+      return sum + entry.total;
+    }, 0);
 
     const body = facts
       .map((entry) => {
@@ -52,7 +56,9 @@ const sourceMapRenderer = defineRenderer({
           return [heading, '', '_Flat `src/` - no subsystem directories._'].join('\n');
         }
 
-        const rows = entry.subsystems.map((sub) => `| \`${sub.name}/\` | ${sub.files} |`);
+        const rows = entry.subsystems.map((sub) => {
+          return `| \`${sub.name}/\` | ${sub.files} |`;
+        });
 
         return [heading, '', '| Subsystem | Files |', '|---|---|', ...rows].join('\n');
       })
@@ -81,15 +87,21 @@ const sourceMapRenderer = defineRenderer({
         '\n',
     };
   },
-  coverage: ({ facts }) => ({
-    name: 'source files',
-    count: facts.reduce((sum, entry) => sum + entry.total, 0),
-  }),
+  coverage: ({ facts }) => {
+    return {
+      name: 'source files',
+      count: facts.reduce((sum, entry) => {
+        return sum + entry.total;
+      }, 0),
+    };
+  },
 });
 
 const makefileTargetsRenderer = defineRenderer({
   id: 'makefile-targets',
-  collect: () => SourceCollector.collectMakefileTargets(),
+  collect: () => {
+    return SourceCollector.collectMakefileTargets();
+  },
   render: ({ context, facts }) => {
     const rows = facts.map((target) => {
       return `| \`make ${target.name}\` | ${target.deps ? `\`${target.deps}\`` : '-'} | ${target.description || '-'} |`;
@@ -117,7 +129,9 @@ const makefileTargetsRenderer = defineRenderer({
         '\n',
     };
   },
-  coverage: ({ facts }) => ({ name: 'make targets', count: facts.length }),
+  coverage: ({ facts }) => {
+    return { name: 'make targets', count: facts.length };
+  },
 });
 
 /** `options.source` is required: the one file that declares the keys. */
@@ -135,16 +149,21 @@ const bindingKeysSource = (opts: { context: IRenderContext }): string => {
 
 const bindingKeysRenderer = defineRenderer({
   id: 'binding-keys',
-  collect: ({ context }) =>
-    SourceCollector.collectBindingKeys({
+  collect: ({ context }) => {
+    return SourceCollector.collectBindingKeys({
       file: join(context.root, bindingKeysSource({ context })),
-    }),
+    });
+  },
   render: ({ context, facts }) => {
-    const total = facts.reduce((sum, entry) => sum + entry.keys.length, 0);
+    const total = facts.reduce((sum, entry) => {
+      return sum + entry.keys.length;
+    }, 0);
 
     const body = facts
       .map((entry) => {
-        const rows = entry.keys.map((key) => `| \`${key.key}\` | \`${key.value}\` |`);
+        const rows = entry.keys.map((key) => {
+          return `| \`${key.key}\` | \`${key.value}\` |`;
+        });
 
         return [`## ${entry.name}`, '', '| Constant | Key |', '|---|---|', ...rows].join('\n');
       })
@@ -176,16 +195,22 @@ const bindingKeysRenderer = defineRenderer({
         '\n',
     };
   },
-  coverage: ({ facts }) => ({
-    name: 'binding keys',
-    count: facts.reduce((sum, entry) => sum + entry.keys.length, 0),
-  }),
+  coverage: ({ facts }) => {
+    return {
+      name: 'binding keys',
+      count: facts.reduce((sum, entry) => {
+        return sum + entry.keys.length;
+      }, 0),
+    };
+  },
 });
 
 /** Region only: one row per package directory, linked to its concept. */
 const packagesTableRenderer = defineRenderer({
   id: 'packages-table',
-  collect: () => SourceCollector.collectPackageManifests(),
+  collect: () => {
+    return SourceCollector.collectPackageManifests();
+  },
   region: ({ facts }) => {
     const rows = facts.map((entry) => {
       return `| [\`${entry.dir}\`](/packages/${entry.dir}.md) | \`${entry.name}\` | ${entry.description || '-'} |`;
