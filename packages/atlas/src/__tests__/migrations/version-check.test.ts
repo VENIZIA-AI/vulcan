@@ -276,6 +276,28 @@ describe('the version folder gate: the line in progress (C3)', () => {
     );
   });
 
+  test('C3: after a stable release the in-progress folder may be the next one above it', () => {
+    const next = problemsOf({
+      folders: {
+        '0.5.0': folder({ version: '0.5.0', released: '2026-12-13' }),
+        '0.5.1': folder({ version: '0.5.1' }),
+      },
+      version: '0.5.0',
+    });
+    const same = problemsOf({
+      folders: { '0.5.0': folder({ version: '0.5.0' }) },
+      version: '0.5.0',
+    });
+    const below = problemsOf({
+      folders: { '0.4.9': folder({ version: '0.4.9' }) },
+      version: '0.5.0',
+    });
+
+    expect(next).toEqual([]);
+    expect(same).toEqual([]);
+    expect(below.some((line) => line.includes('heading to 0.5.0'))).toBe(true);
+  });
+
   test('C3: a bad released date fails', () => {
     const found = problemsOf({
       folders: { '0.4.2': folder({ version: '0.4.2', released: 'yesterday' }) },

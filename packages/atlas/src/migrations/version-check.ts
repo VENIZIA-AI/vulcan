@@ -253,7 +253,13 @@ export class VersionCheck {
       return problems;
     }
 
-    if (open.length === 1 && open[0].name !== heading.stable) {
+    // After a stable release the next line is the folder above it, not the same stable again.
+    const isAhead =
+      open.length === 1 &&
+      !PRERELEASE_PART.test(heading.version) &&
+      Bun.semver.order(open[0].name, heading.stable) > 0;
+
+    if (open.length === 1 && open[0].name !== heading.stable && !isAhead) {
       problems.push({
         file: `${open[0].name}/log.md`,
         message: `the line in progress is ${open[0].name} but ${heading.name} is at ${heading.version}, heading to ${heading.stable}`,
