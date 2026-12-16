@@ -16,14 +16,14 @@ const COMMON = [
   'src',
   'tsconfig.json',
 ];
-/** cli ships `base/` (the rules, skills, hooks and templates every project inherits), board its page; okf and atlas have none. */
-const EXTRA: Record<string, string[]> = { cli: ['base'], board: ['base'] };
+/** cli ships `base/` (the rules, skills, hooks and templates every project inherits), board its page, one file at its root; okf and atlas have none. */
+const EXTRA: Record<string, string[]> = { cli: ['base'], board: ['board.html'] };
 /** What `files` ships besides README.md and LICENSE.md: atlas and board build a `dist`, okf and cli ship `src`. */
 const PAYLOAD: Record<string, string[]> = {
   okf: ['src'],
   atlas: ['dist'],
   cli: ['src', 'base'],
-  board: ['dist', 'base'],
+  board: ['dist', 'board.html'],
 };
 /** What a package keeps out of its payload: none today. */
 const LEFT_OUT: Record<string, string[]> = {

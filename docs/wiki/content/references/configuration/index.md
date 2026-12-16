@@ -9,12 +9,12 @@ VULCAN stores project settings in `.configs/vulcan.config.mts`, the file `vulcan
 
 The table below lists all loader errors:
 
-| Failure | Error message |
-|---|---|
-| No file found | `no .configs/vulcan.config.mts found in <root>` |
-| Import throws | `<file>: failed to load - <error>` |
+| Failure                | Error message                                                |
+| ---------------------- | ------------------------------------------------------------ |
+| No file found          | `no .configs/vulcan.config.mts found in <root>`              |
+| Import throws          | `<file>: failed to load - <error>`                           |
 | Missing default export | `<file>: no default export - write 'export default { ... }'` |
-| Invalid schema | `<file>: invalid config` |
+| Invalid schema         | `<file>: invalid config`                                     |
 
 The configuration file must provide a default export. Type the configuration using `satisfies VulcanConfigType` or the `defineConfig` helper:
 
@@ -136,42 +136,42 @@ The config has seven groups, each with its own type (`VulcanConfig.ProjectType`,
 
 The table lists every key by its path in a group:
 
-| Group | Keys |
-|---|---|
-| `project` | `name`, `key`, `layout`, `packages`, `presets` |
-| `agent` | `list`, `packs`, `rules`, `digest`, `owner`, `claude` |
-| `guard` | the one key `guard` holds: `toolOwnedPaths`, `outside`, `asks`, `writes`, `git`, `runners` |
-| `board` | `events`, `page`, `provider` |
+| Group       | Keys                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `project`   | `name`, `key`, `layout`, `packages`, `presets`                                                             |
+| `agent`     | `list`, `packs`, `rules`, `digest`, `owner`, `claude`                                                      |
+| `guard`     | the one key `guard` holds: `toolOwnedPaths`, `outside`, `asks`, `writes`, `git`, `runners`                 |
+| `board`     | `events`, `page`, `provider`                                                                               |
 | `knowledge` | `bundle`, `wiki`, `changelogs`, `migrationFrom`, `codemodCommand`, `datedUntil`, `siteUrl`, `okf`, `atlas` |
-| `check` | `doctor`, `commit`, `layout` |
-| `common` | `theme`, `local`, `remove` |
+| `check`     | `doctor`, `commit`, `layout`                                                                               |
+| `common`    | `theme`, `local`, `remove`                                                                                 |
 
-| Key | Type | Default | What it controls |
-|---|---|---|---|
-| `project.name` | `string` | root package name | Project identifier in the manifest and atlas results |
-| `project.key` | `string` | none | The key a flow is named by, such as `VULZ-ACME-15` (see below the table) |
-| `agent.list` | `string[]` | unset | Coding agents the project suggests; each developer's choice is stored locally |
-| `agent.hooksFolder` | `'.agents/guard'` | unset | Run the hooks from a released VULCAN installed in this folder ([agent.hooksFolder](#agent-hooksfolder)) |
-| `agent.rules` | `Record<string, string>` | `{}` | Base rule slot choices |
-| `agent.packs` | `string[]` | `[]` | The rule packs this project follows (`venizia`) |
-| `project.layout` | `object` | `undefined` | The folders `init` and `add` put apps in, and the folders left alone |
-| `project.presets` | `object[]` | `undefined` | The presets this project's apps came from, as `--preset` takes them back; `init` and `add` record them |
-| `project.packages` | `Array<object>` | `[]` | Monorepo packages in release order |
-| `knowledge` | `object` | `{ bundle: '.agents/knowledge' }` | Locations for knowledge documents and concepts |
-| `knowledge.okf` | `object` | `{ renderers: [], ... }` | Renderers, regions, and coverage checks for okf |
-| `knowledge.atlas` | `object` | `{ tagPattern: '...', sources: [] }` | Release tags and external knowledge sources |
-| `agent.claude` | `object` | `{ settings: {} }` | Shared team settings merged into agent configuration |
-| `agent.digest` | `object` | `{ oftenDropped: [...] }` | The rules the rules block of `AGENTS.md` names |
-| `guard` | `object` | See below | Tool-owned stores, and the commands and push targets the guards ask about ([guard](#guard)) |
-| `check.doctor` | `object` | `{ privateValues: { acknowledged: [] } }` | Files that may keep private values, each with a reason ([doctor](/references/commands/doctor#private-values)) |
-| `check.layout` | `object` | `{ maxLines: 600, minSubfolders: 3, ... }` | The settings of the layout check ([check.layout](#check-layout)) |
-| `agent.owner` | `object` | English, `advise` | The report contract for answers to the project's owners |
-| `common.theme` | `object` | `undefined` | The colour the project's `vulcan page new` pages use |
-| `board.page` | `object` | `{ agents: {} }` | What `vulcan board show` puts on its page: owner, title, host name, logo and the faces of agents ([board](#board-page)) |
-| `board.provider` | `object` | `{ type: 'github' }` | The code host `vulcan board show` reads pull requests from: GitHub or GitLab ([provider](#board-provider)) |
-| `check.commit` | `object` | every check off | The checks of `vulcan check commit` and the `commit-msg` hook ([commit](#check-commit)) |
-| `board.events` | `object` | `{ hooks: { use: false }, postCommit: { use: false } }` | The agent event log: on or off, its folder and its limits ([events](#board-events)) |
-| `common.local` | `object` | `{ autoClean: true }` | The automatic clean of `.agents/local/` and the project's own tmp folder, `common.local.tmp` ([local](#common-local)) |
+| Key                 | Type                     | Default                                                 | What it controls                                                                                                        |
+| ------------------- | ------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `project.name`      | `string`                 | root package name                                       | Project identifier in the manifest and atlas results                                                                    |
+| `project.key`       | `string`                 | none                                                    | The key a flow is named by, such as `VULZ-ACME-15` (see below the table)                                                |
+| `agent.list`        | `string[]`               | unset                                                   | Coding agents the project suggests; each developer's choice is stored locally                                           |
+| `agent.hooksFolder` | `'.agents/guard'`        | unset                                                   | Run the hooks from a released VULCAN installed in this folder ([agent.hooksFolder](#agent-hooksfolder))                 |
+| `agent.rules`       | `Record<string, string>` | `{}`                                                    | Base rule slot choices                                                                                                  |
+| `agent.packs`       | `string[]`               | `[]`                                                    | The rule packs this project follows (`venizia`)                                                                         |
+| `project.layout`    | `object`                 | `undefined`                                             | The folders `init` and `add` put apps in, and the folders left alone                                                    |
+| `project.presets`   | `object[]`               | `undefined`                                             | The presets this project's apps came from, as `--preset` takes them back; `init` and `add` record them                  |
+| `project.packages`  | `Array<object>`          | `[]`                                                    | Monorepo packages in release order                                                                                      |
+| `knowledge`         | `object`                 | `{ bundle: '.agents/knowledge' }`                       | Locations for knowledge documents and concepts                                                                          |
+| `knowledge.okf`     | `object`                 | `{ renderers: [], ... }`                                | Renderers, regions, and coverage checks for okf                                                                         |
+| `knowledge.atlas`   | `object`                 | `{ tagPattern: '...', sources: [] }`                    | Release tags and external knowledge sources                                                                             |
+| `agent.claude`      | `object`                 | `{ settings: {} }`                                      | Shared team settings merged into agent configuration                                                                    |
+| `agent.digest`      | `object`                 | `{ oftenDropped: [...] }`                               | The rules the rules block of `AGENTS.md` names                                                                          |
+| `guard`             | `object`                 | See below                                               | Tool-owned stores, and the commands and push targets the guards ask about ([guard](#guard))                             |
+| `check.doctor`      | `object`                 | `{ privateValues: { acknowledged: [] } }`               | Files that may keep private values, each with a reason ([doctor](/references/commands/doctor#private-values))           |
+| `check.layout`      | `object`                 | `{ maxLines: 600, minSubfolders: 3, ... }`              | The settings of the layout check ([check.layout](#check-layout))                                                        |
+| `agent.owner`       | `object`                 | English, `advise`                                       | The report contract for answers to the project's owners                                                                 |
+| `common.theme`      | `object`                 | `undefined`                                             | The colour the project's `vulcan page new` pages use                                                                    |
+| `board.page`        | `object`                 | `{ agents: {} }`                                        | What `vulcan board show` puts on its page: owner, title, host name, logo and the faces of agents ([board](#board-page)) |
+| `board.provider`    | `object`                 | `{ type: 'github' }`                                    | The code host `vulcan board show` reads pull requests from: GitHub or GitLab ([provider](#board-provider))              |
+| `check.commit`      | `object`                 | every check off                                         | The checks of `vulcan check commit` and the `commit-msg` hook ([commit](#check-commit))                                 |
+| `board.events`      | `object`                 | `{ hooks: { use: false }, postCommit: { use: false } }` | The agent event log: on or off, its folder and its limits ([events](#board-events))                                     |
+| `common.local`      | `object`                 | `{ autoClean: true }`                                   | The automatic clean of `.agents/local/` and the project's own tmp folder, `common.local.tmp` ([local](#common-local))   |
 
 Details of two keys:
 
@@ -190,11 +190,11 @@ The `project.key` is the key a flow is named by: `VULZ-<key>-<number>`, such as 
 
 A command reads one config, built from these layers. A later layer wins:
 
-| # | Layer | Where |
-|---|---|---|
-| 1 | The shipped defaults | `base/defaults.config.json` in the package |
-| 2 | The config of each pack in `agent.packs`, in that order | `base/packs/<name>.config.json` |
-| 3 | The project file | `.configs/vulcan.config.mts` and the modules it imports |
+| #   | Layer                                                   | Where                                                   |
+| --- | ------------------------------------------------------- | ------------------------------------------------------- |
+| 1   | The shipped defaults                                    | `base/defaults.config.json` in the package              |
+| 2   | The config of each pack in `agent.packs`, in that order | `base/packs/<name>.config.json`                         |
+| 3   | The project file                                        | `.configs/vulcan.config.mts` and the modules it imports |
 
 The layers are merged as plain data and then checked by one schema. A key no layer sets takes the default of the schema, given on this page for each key. `project.packages` is read from the workspaces when no layer writes it.
 
@@ -226,12 +226,12 @@ export default {
 
 The `layout` object records the folders that hold your apps. `vulcan project init` and `vulcan package add` write it from the names you gave; you can also write it by hand.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `backend` | `string` or `string[]` | none | Folder, or folders, for backend apps |
-| `frontend` | `string` or `string[]` | none | Folder, or folders, for frontend apps |
-| `shared` | `string` or `string[]` | none | Folder, or folders, for code shared between apps |
-| `other` | `string` or `string[]` | none | Folders the layout deliberately does not manage: documentation, third-party code, tests |
+| Option     | Type                   | Default | Meaning                                                                                 |
+| ---------- | ---------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `backend`  | `string` or `string[]` | none    | Folder, or folders, for backend apps                                                    |
+| `frontend` | `string` or `string[]` | none    | Folder, or folders, for frontend apps                                                   |
+| `shared`   | `string` or `string[]` | none    | Folder, or folders, for code shared between apps                                        |
+| `other`    | `string` or `string[]` | none    | Folders the layout deliberately does not manage: documentation, third-party code, tests |
 
 Each value is a folder path, or a list of them; a plain string stays valid. The object is strict, so any other key is an error. A folder path is checked by one rule, in the schema and in `add` alike:
 
@@ -280,13 +280,13 @@ Each entry is `{ spec, side, summary }`:
 
 A preset is recorded once however many apps it made.
 
-| Key | Type | Required | Meaning |
-|---|---|---|---|
-| `spec` | `string` | yes | What you gave `--preset` |
-| `side` | `backend` or `frontend` | yes | The side of the preset's app kind |
-| `summary` | `string` | yes | The app kind's one sentence |
-| `lib` | `string` | no | The summary of the preset's lib kind, present when the preset can make a library |
-| `shared` | `string` | no | The summary of the preset's shared kind, present when the preset can make a shared package |
+| Key       | Type                    | Required | Meaning                                                                                    |
+| --------- | ----------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `spec`    | `string`                | yes      | What you gave `--preset`                                                                   |
+| `side`    | `backend` or `frontend` | yes      | The side of the preset's app kind                                                          |
+| `summary` | `string`                | yes      | The app kind's one sentence                                                                |
+| `lib`     | `string`                | no       | The summary of the preset's lib kind, present when the preset can make a library           |
+| `shared`  | `string`                | no       | The summary of the preset's shared kind, present when the preset can make a shared package |
 
 The shared kind has no side of its own: `side` stays the app kind's.
 
@@ -344,14 +344,14 @@ Write the key, even as `[]`, and it is the list exactly. Use it when the release
 - If `package.json` declares workspaces while `packages` is empty and none could be derived, doctor reports a `[scaffold]` violation.
 - Doctor also runs the `[tags]` check to verify tags against package directories and aliases.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | The npm package name, with an optional `@scope/`, at most 214 characters |
-| `path` | `string` | `packages/<dir>` | Package location relative to the repository root |
-| `aliases` | `string[]` | `[]` | Extra names accepted as the `<dir>` of a release tag |
-| `retired` | `boolean` | `false` | Marks a package as retired to keep historical releases readable |
-| `type` | `app` or `lib` | unset | `lib` for a package `vulcan package add --lib` or `--shared` made; unset for an app or a plain package |
-| `presetType` | `lib` or `shared` | unset | Which preset kind made a package whose `type` is `lib` |
+| Option       | Type              | Default          | Meaning                                                                                                |
+| ------------ | ----------------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `name`       | `string`          | none             | The npm package name, with an optional `@scope/`, at most 214 characters                               |
+| `path`       | `string`          | `packages/<dir>` | Package location relative to the repository root                                                       |
+| `aliases`    | `string[]`        | `[]`             | Extra names accepted as the `<dir>` of a release tag                                                   |
+| `retired`    | `boolean`         | `false`          | Marks a package as retired to keep historical releases readable                                        |
+| `type`       | `app` or `lib`    | unset            | `lib` for a package `vulcan package add --lib` or `--shared` made; unset for an app or a plain package |
+| `presetType` | `lib` or `shared` | unset            | Which preset kind made a package whose `type` is `lib`                                                 |
 
 - `name` is lower case (a to z, digits, `. _ ~ -`); a name with a capital letter is refused.
 - `type: lib` means `doctor` does not ask the package to live in a backend or frontend folder.
@@ -389,9 +389,9 @@ An optional list of agents the project suggests. Each developer's own choice liv
 
 When `claude` is chosen, `vulcan project sync` writes `CLAUDE.md`, `.claude/settings.json`, and links skills in `.claude/skills/`. The `vulcan project doctor` command checks these generated files with the `[adapters]` label.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `agent.list` | `string[]` | unset | The agents the project suggests when a machine has not chosen |
+| Option       | Type       | Default | Meaning                                                       |
+| ------------ | ---------- | ------- | ------------------------------------------------------------- |
+| `agent.list` | `string[]` | unset   | The agents the project suggests when a machine has not chosen |
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -446,9 +446,9 @@ The SessionStart hook reads your choices and displays them during session startu
 - `on-user-word`: Git operations occur only when you request them in conversation.
 - `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules#read-only-takes-no-exceptions)).
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `agent.rules` | `Record<string, string>` | `{}` | Map of base rule slot IDs to selected choices |
+| Option        | Type                     | Default | Meaning                                       |
+| ------------- | ------------------------ | ------- | --------------------------------------------- |
+| `agent.rules` | `Record<string, string>` | `{}`    | Map of base rule slot IDs to selected choices |
 
 Every slot key must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
 
@@ -490,8 +490,8 @@ export default {
 
 The `digest` object configures which rule IDs `vulcan project sync` names, one line each, in the rules block of `AGENTS.md`, after the write boundaries. The block holds at most 6 KB, so the last IDs of a long list are the ones left out. If you omit `digest`, the default list below is used. Run `vulcan project sync` after you change it.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
+| Option         | Type       | Default                                 | Meaning                                                              |
+| -------------- | ---------- | --------------------------------------- | -------------------------------------------------------------------- |
 | `oftenDropped` | `string[]` | `[]`, added to the shipped list (below) | Rule IDs the rules block names, most important first (details below) |
 
 About `oftenDropped`:
@@ -523,9 +523,9 @@ The `claude` object provides team-shared assistant configuration. VULCAN ships a
 
 `vulcan project sync` records applied settings in `.claude/vulcan-managed.json`. When you remove a key from `agent.claude.settings`, the next run of `vulcan project sync` removes that key from `.claude/settings.json`.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `settings` | `Record<string, unknown>` | `{}` | Settings dictionary merged into `.claude/settings.json` |
+| Option     | Type                      | Default | Meaning                                                 |
+| ---------- | ------------------------- | ------- | ------------------------------------------------------- |
+| `settings` | `Record<string, unknown>` | `{}`    | Settings dictionary merged into `.claude/settings.json` |
 
 A project hook goes in `settings.hooks`, in Claude Code's own shape (an event, then entries with an optional `matcher` and a list of `hooks`). It is added next to the shipped hooks of that event. A hook of the shipped scripts is registered by `vulcan project sync`; do not add one.
 
@@ -549,16 +549,16 @@ export default {
 
 The `owner` object is the project's contract for how an agent answers its owners. Every default is neutral and English; a project changes only what it needs. `vulcan project sync` and the session digest print it as the shape card "How to answer the owner".
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `language` | `string` | `'en'` | The language the project's labels are written in, as a code such as `en` or `pt-BR` |
-| `report.shape` | `string[]` | `['headline', 'minimap', 'blocked', 'detail', 'decisions']` | The sections of a reply, in order; any non-empty subset of those five |
-| `report.minimapColumns` | `[string, string, string]` | `['#', 'Task', 'Status']` | The header of the status table |
-| `report.status` | `object` | `done`, `in progress`, `waiting`, `not started`, `blocked`, `dropped` | The words for the six statuses (keys `done`, `doing`, `waiting`, `todo`, `blocked`, `dropped`) |
-| `report.labels` | `object` | `Blocked:`, `Decisions needed`, `none`, `Nothing needed yet.`, `I recommend **{x}**.` | Keys `blocked`, `decisions`, `noBlocker`, `noDecision`, `recommend`; `recommend` must contain `{x}` |
-| `report.headlineMaxSentences` | `number` | `2` | Sentences allowed in the headline, 1 to 5 |
-| `report.absolutePaths` | `boolean` | `true` | Name a file the owner should open by its full path |
-| `report.enforce` | `'off' \| 'advise' \| 'block'` | `'advise'` | `off` leaves the shape card out of the session digest; `advise` and `block` print it |
+| Option                        | Type                           | Default                                                                               | Meaning                                                                                             |
+| ----------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `language`                    | `string`                       | `'en'`                                                                                | The language the project's labels are written in, as a code such as `en` or `pt-BR`                 |
+| `report.shape`                | `string[]`                     | `['headline', 'minimap', 'blocked', 'detail', 'decisions']`                           | The sections of a reply, in order; any non-empty subset of those five                               |
+| `report.minimapColumns`       | `[string, string, string]`     | `['#', 'Task', 'Status']`                                                             | The header of the status table                                                                      |
+| `report.status`               | `object`                       | `done`, `in progress`, `waiting`, `not started`, `blocked`, `dropped`                 | The words for the six statuses (keys `done`, `doing`, `waiting`, `todo`, `blocked`, `dropped`)      |
+| `report.labels`               | `object`                       | `Blocked:`, `Decisions needed`, `none`, `Nothing needed yet.`, `I recommend **{x}**.` | Keys `blocked`, `decisions`, `noBlocker`, `noDecision`, `recommend`; `recommend` must contain `{x}` |
+| `report.headlineMaxSentences` | `number`                       | `2`                                                                                   | Sentences allowed in the headline, 1 to 5                                                           |
+| `report.absolutePaths`        | `boolean`                      | `true`                                                                                | Name a file the owner should open by its full path                                                  |
+| `report.enforce`              | `'off' \| 'advise' \| 'block'` | `'advise'`                                                                            | `off` leaves the shape card out of the session digest; `advise` and `block` print it                |
 
 `advise` and `block` print the card the same way. Nothing checks a reply. A person's profile cannot turn the card off when the project shows it.
 
@@ -578,11 +578,11 @@ export default {
 
 No label is a fixed word. What the reply is held to depends on whether a label set exists for the reader's language:
 
-| The reader's language | Label set | What the card says |
-|---|---|---|
-| English (`en`, `en-GB`) | the project's `agent.owner.report` words, which default to the English ones | quotes the words |
-| Another language, with a set (see below) | that set | quotes the words |
-| Another language, with none (a project left at the default words, a person who skipped the label questions) | none | tells the agent to write the labels itself, in that language and form of address |
+| The reader's language                                                                                       | Label set                                                                   | What the card says                                                               |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| English (`en`, `en-GB`)                                                                                     | the project's `agent.owner.report` words, which default to the English ones | quotes the words                                                                 |
+| Another language, with a set (see below)                                                                    | that set                                                                    | quotes the words                                                                 |
+| Another language, with none (a project left at the default words, a person who skipped the label questions) | none                                                                        | tells the agent to write the labels itself, in that language and form of address |
 
 - For another language, the set is the `owner` block when `agent.owner.language` is that language, or the person's `labels` for it.
 
@@ -621,18 +621,18 @@ The profile holds:
 
 The profile changes style and defaults only. It never changes the project's shape or status set. It never loosens a base rule. `enforce` is the stricter of the project's and the person's: a profile cannot turn the shape card off when the project shows it.
 
-| Field | Meaning |
-|---|---|
-| `language` | Reply language; labels for it come from `labels` |
-| `address.you` | How to address the person: a name, a pronoun, an honorific or nothing |
-| `address.self` | How the agent refers to itself |
-| `address.formality` | `informal`, `neutral` or `formal` |
-| `tone` | `terse`, `neutral` or `friendly` |
-| `reportDetail` | `headline` or `tables` |
-| `habits.askBeforeReversible`, `habits.proposeCommits` | Ask before a reversible choice, or state a default and continue (V-P-10); whether to propose commits |
-| `about`, `codeTaste` | Free text, recorded as written; never scored or used to infer traits |
-| `enforce` | `off`, `advise` or `block`; counts only when stricter than the project's |
-| `labels` | A label set per language code, in the same shape as `report.minimapColumns`, `report.status` and `report.labels` |
+| Field                                                 | Meaning                                                                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `language`                                            | Reply language; labels for it come from `labels`                                                                 |
+| `address.you`                                         | How to address the person: a name, a pronoun, an honorific or nothing                                            |
+| `address.self`                                        | How the agent refers to itself                                                                                   |
+| `address.formality`                                   | `informal`, `neutral` or `formal`                                                                                |
+| `tone`                                                | `terse`, `neutral` or `friendly`                                                                                 |
+| `reportDetail`                                        | `headline` or `tables`                                                                                           |
+| `habits.askBeforeReversible`, `habits.proposeCommits` | Ask before a reversible choice, or state a default and continue (V-P-10); whether to propose commits             |
+| `about`, `codeTaste`                                  | Free text, recorded as written; never scored or used to infer traits                                             |
+| `enforce`                                             | `off`, `advise` or `block`; counts only when stricter than the project's                                         |
+| `labels`                                              | A label set per language code, in the same shape as `report.minimapColumns`, `report.status` and `report.labels` |
 
 A language that is not English with no label set gets labels the agent writes ([labels follow the reader](#labels-follow-the-reader)). `enforce` never leaves the card out for a project that shows it.
 
@@ -656,15 +656,15 @@ The file is created with mode 0600. It is never read by atlas, telemetry or any 
 
 The `guard` object configures the write guards.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `toolOwnedPaths` | `string[]` | `[]` | Stores a tool in this project manages itself |
-| `outside` | `'ask'` or `'deny'` | `'ask'`; `'deny'` with the `venizia` pack | What `guard-outside` does with a write outside the project (`V-B-08`) |
-| `asks` | `'ask'` or `'deny'` | `'ask'` | What every guard does with a call that would ask a person: ask, or refuse |
-| `writes.commands` | `Array<{ rule, what, pattern, ignoreCase? }>` | `[]` | Commands of this project that `guard-writes` asks about |
-| `git.askPush` | `string[]` | `[]` | Branches that a plain `git push` asks about in `guard-git` |
-| `runners.allow` | `string[]` | `[]` | Package names `vulcan check runners` and the runner guard accept besides scoped packages, such as `shadcn` |
-| `antigravity.runWorkflow` | `{ use: false }` or `{ use: true }` | `{ use: false }` | Whether Antigravity's `run_workflow` tool (a Python script the guards cannot read) is let through; off denies it |
+| Option                    | Type                                          | Default                                   | Meaning                                                                                                          |
+| ------------------------- | --------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `toolOwnedPaths`          | `string[]`                                    | `[]`                                      | Stores a tool in this project manages itself                                                                     |
+| `outside`                 | `'ask'` or `'deny'`                           | `'ask'`; `'deny'` with the `venizia` pack | What `guard-outside` does with a write outside the project (`V-B-08`)                                            |
+| `asks`                    | `'ask'` or `'deny'`                           | `'ask'`                                   | What every guard does with a call that would ask a person: ask, or refuse                                        |
+| `writes.commands`         | `Array<{ rule, what, pattern, ignoreCase? }>` | `[]`                                      | Commands of this project that `guard-writes` asks about                                                          |
+| `git.askPush`             | `string[]`                                    | `[]`                                      | Branches that a plain `git push` asks about in `guard-git`                                                       |
+| `runners.allow`           | `string[]`                                    | `[]`                                      | Package names `vulcan check runners` and the runner guard accept besides scoped packages, such as `shadcn`       |
+| `antigravity.runWorkflow` | `{ use: false }` or `{ use: true }`           | `{ use: false }`                          | Whether Antigravity's `run_workflow` tool (a Python script the guards cannot read) is let through; off denies it |
 
 `writes.trustedScripts` was removed. guard-writes no longer reads scripts, so it had nothing left to skip. A config that still sets it is refused, and the message says to delete the key.
 
@@ -705,6 +705,7 @@ A pattern with an unset variable allows nothing.
   - `S=dir; ... > $S/a`
   - `export X=dir`
   - `for i in 1 2`
+
 - Set `deny` where the agent runs in an auto mode, because an ask can be approved there without the owner seeing it.
 - `VULCAN_GUARD_OUTSIDE=deny` in the launch environment holds it too. The manifest cannot loosen it.
 - A path in `toolOwnedPaths` still passes in both modes. The exception is a file the guards read their policy from. Such a file is always denied.
@@ -728,6 +729,7 @@ It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.con
   - a hook that crashed or timed out
 
   Nothing runs.
+
 - Set `deny` where the agent runs in an auto mode, because an ask was approved there with no person answering.
 - `outside` stays the narrower key for `guard-outside` alone. `vulcan project sync` writes both to the manifest, which the hooks read. Run it after a change.
 - The owner's choice belongs in the launch environment:
@@ -736,6 +738,7 @@ It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.con
   - `VULCAN_GUARD_OUTSIDE=deny`
 
   Set them in the shell that starts the agent (`VULCAN_GUARD_ASKS=deny claude`, `codex`, `omp`, `pi`), never in the project's `.claude/settings*.json`.
+
 - The strictest of the environment and the manifest holds. The manifest can tighten and never loosen. Where the environment holds `deny`, the manifest's `toolOwnedPaths` and `runners.allow` are ignored as well, and every hook runs with `bun --no-env-file --config=/dev/null` so a `.env` or `bunfig.toml` in the project cannot switch a guard off.
 - A manifest that exists and cannot be read holds every ask. It holds them until it is repaired or until `vulcan project sync` writes it again.
 - It is a drift guard, not a boundary. `guard-outside` denies an agent's write to:
@@ -803,13 +806,13 @@ export default {
 
 The `board` object names what [`vulcan board show`](/references/commands/board) puts on its page. Nothing is required.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `owner` | `string` | `git config user.name`, else `Owner` | Who an ask waits on |
-| `title` | `string` | `<project name> Board` | The name in the header and the tab |
-| `logo` | `string` | none | A path inside the project to an `.svg` file |
-| `hostname` | `string` | `'vulz-board.venizia.ai.localhost'` | The name in the address of `vulcan board serve` |
-| `agents` | `Record<string, Face \| { shape?, lane?, role? }>` | `{}` | The agents of the board |
+| Option     | Type                                               | Default                              | Meaning                                         |
+| ---------- | -------------------------------------------------- | ------------------------------------ | ----------------------------------------------- |
+| `owner`    | `string`                                           | `git config user.name`, else `Owner` | Who an ask waits on                             |
+| `title`    | `string`                                           | `<project name> Board`               | The name in the header and the tab              |
+| `logo`     | `string`                                           | none                                 | A path inside the project to an `.svg` file     |
+| `hostname` | `string`                                           | `'vulz-board.venizia.ai.localhost'`  | The name in the address of `vulcan board serve` |
+| `agents`   | `Record<string, Face \| { shape?, lane?, role? }>` | `{}`                                 | The agents of the board                         |
 
 - `logo` has no leading `/` and no `..` segment; the board also refuses a file that, with links resolved, lies outside the project.
 - `hostname` is lowercase and ends in `.localhost` (a browser resolves it to your own machine by itself). See [vulcan board show](/references/commands/board).
@@ -829,10 +832,10 @@ export default {
 
 The `provider` object says which code host [`vulcan board show`](/references/commands/board) reads pull requests, checks and commits from. Nothing is required: GitHub, read through `gh`, is the default.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `type` | `'github' \| 'gitlab'` | `'github'` | `github` reads through `gh`; `gitlab` reads through `glab` |
-| `host` | `string` | `'gitlab.com'` | Only with `type: 'gitlab'`: the GitLab server, a bare host name with an optional port |
+| Option | Type                   | Default        | Meaning                                                                               |
+| ------ | ---------------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `type` | `'github' \| 'gitlab'` | `'github'`     | `github` reads through `gh`; `gitlab` reads through `glab`                            |
+| `host` | `string`               | `'gitlab.com'` | Only with `type: 'gitlab'`: the GitLab server, a bare host name with an optional port |
 
 With `gitlab`, the board reads merge requests, approvals, pipelines with their jobs, and commits of the default branch.
 
@@ -854,12 +857,12 @@ export default {
 
 The `events` object configures the agent event log ([vulcan event](/references/commands/event)). It is off until you turn it on.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `hooks.use` | `boolean` | `false` | `true` makes `vulcan project sync` install the Claude Code hooks that write the log |
-| `maxSize` | `string` | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema |
-| `maxAgeDays` | `number` | `30` | The oldest a row may be |
-| `postCommit.use` | `boolean` | `false` | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
+| Option           | Type      | Default  | Meaning                                                                                                                                                                                                                  |
+| ---------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hooks.use`      | `boolean` | `false`  | `true` makes `vulcan project sync` install the Claude Code hooks that write the log                                                                                                                                      |
+| `maxSize`        | `string`  | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema                                                                                                       |
+| `maxAgeDays`     | `number`  | `30`     | The oldest a row may be                                                                                                                                                                                                  |
+| `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
 
@@ -871,7 +874,6 @@ Past either of them, rows are removed, oldest first:
 - Then the oldest until what the database holds is within `maxSize`.
 
 The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
-
 
 `dir` is gone: the config and the profile refuse it, and name the database `.agents/local/vulz.db` as where the log lives.
 
@@ -891,22 +893,22 @@ export default {
 
 A list of places the event log is also sent to, at most 8 entries. An entry is `{ name, type, use }`. It sends from a machine only when that machine's `.agents/local/profile.json` has an entry with the same name and type and `use: true`; secrets and the path of a `parent` database live there, never in the config.
 
-| `type` | Sends to | Fields, when `use` is `true` |
-|---|---|---|
-| `parent` | another project's event database | none |
-| `http` | an `https://` address | `url`; optional `tls`, `batch`, `timeoutMs`, `allocate` |
-| `tcp` | a server | `host`, `port`; optional `tls`, `batch`, `timeoutMs` |
-| `udp` | a server | `host`, `port`, `family` (`ip4` or `ip6`); optional `rotate`, `window` |
+| `type`   | Sends to                         | Fields, when `use` is `true`                                           |
+| -------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `parent` | another project's event database | none                                                                   |
+| `http`   | an `https://` address            | `url`; optional `tls`, `batch`, `timeoutMs`, `allocate`                |
+| `tcp`    | a server                         | `host`, `port`; optional `tls`, `batch`, `timeoutMs`                   |
+| `udp`    | a server                         | `host`, `port`, `family` (`ip4` or `ip6`); optional `rotate`, `window` |
 
-| Field | Default | Meaning |
-|---|---|---|
-| `name` | required | `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter; unique; not `wake` or `all` |
-| `tls` | `{}` | `ca.file`, a CA file inside the project trusted instead of the system's; `pins`, up to 4 sha256 key pins |
-| `batch` | 200 events, 262144 bytes | The most in one request |
-| `timeoutMs` | `10000` | How long one request may take, 1000 to 120000 |
-| `allocate` | `{ use: false }` | `{ use: true }` makes this `http` entry hand out flow numbers; at most one |
-| `rotate` | 600000 ms, 100000 packets | When a `udp` session key is renewed |
-| `window` | `32` | `udp` batches on the way at once, 1 to 64 |
+| Field       | Default                   | Meaning                                                                                                  |
+| ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `name`      | required                  | `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter; unique; not `wake` or `all`           |
+| `tls`       | `{}`                      | `ca.file`, a CA file inside the project trusted instead of the system's; `pins`, up to 4 sha256 key pins |
+| `batch`     | 200 events, 262144 bytes  | The most in one request                                                                                  |
+| `timeoutMs` | `10000`                   | How long one request may take, 1000 to 120000                                                            |
+| `allocate`  | `{ use: false }`          | `{ use: true }` makes this `http` entry hand out flow numbers; at most one                               |
+| `rotate`    | 600000 ms, 100000 packets | When a `udp` session key is renewed                                                                      |
+| `window`    | `32`                      | `udp` batches on the way at once, 1 to 64                                                                |
 
 [`vulcan project doctor`](/references/commands/doctor#transports) checks the config against the profile.
 
@@ -916,15 +918,15 @@ The `knowledge` object configures paths for knowledge bundles and documentation.
 
 `vulcan project doctor` verifies that the `bundle` directory exists using the `[layout]` label. Atlas reads `bundle`, `wiki`, and `changelogs` from the manifest to index concepts and release notes.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `bundle` | `string` | `'.agents/knowledge'` | Location of the Open Knowledge Format bundle |
-| `wiki` | `string` | `undefined` | Location of the documentation wiki content |
-| `changelogs` | `string` | `undefined` | Location of changelog files |
-| `migrationFrom` | `string` (`YYYY-MM-DD`) or `string` (`X.Y.Z`) | `undefined` | The first day whose Breaking Change changelog entries must carry a `migration:` block |
-| `codemodCommand` | `string[]` | `['devz', 'codemod']` | The command that runs the codemods of this project's migrations |
-| `datedUntil` | `string` (`YYYY-MM-DD`) | `undefined` | The last date a dated changelog file may carry |
-| `siteUrl` | `string` | `undefined` | Set to the project wiki's https address; `vulcan migrate plan` links upgrade guides there |
+| Option           | Type                                          | Default               | Meaning                                                                                   |
+| ---------------- | --------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------- |
+| `bundle`         | `string`                                      | `'.agents/knowledge'` | Location of the Open Knowledge Format bundle                                              |
+| `wiki`           | `string`                                      | `undefined`           | Location of the documentation wiki content                                                |
+| `changelogs`     | `string`                                      | `undefined`           | Location of changelog files                                                               |
+| `migrationFrom`  | `string` (`YYYY-MM-DD`) or `string` (`X.Y.Z`) | `undefined`           | The first day whose Breaking Change changelog entries must carry a `migration:` block     |
+| `codemodCommand` | `string[]`                                    | `['devz', 'codemod']` | The command that runs the codemods of this project's migrations                           |
+| `datedUntil`     | `string` (`YYYY-MM-DD`)                       | `undefined`           | The last date a dated changelog file may carry                                            |
+| `siteUrl`        | `string`                                      | `undefined`           | Set to the project wiki's https address; `vulcan migrate plan` links upgrade guides there |
 
 `migrationFrom` with a version - version folders from that version on are the changelog, and dated files are history.
 
@@ -946,45 +948,45 @@ export default {
 
 The `okf` object configures renderers, region replacements, coverage tracking and the brand for `vulcan okf` commands.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `renderers` | `Array<string \| object>` | `[]` | Built-in renderer identifiers or custom generator modules |
-| `regions` | `Array<object>` | `[]` | Target files and renderers for generated documentation blocks |
-| `coverage` | `Array<object>` | `[]` | Directory axes checked for concept documentation coverage |
-| `denylist` | `string[]` | `[]` | Directory names omitted across every coverage axis |
-| `contents` | `object` | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines |
-| `brand` | `string` | root package name, unscoped, upper-cased | How the project's name is written in prose; the brand rule of `okf check --strict` flags its title-case spelling |
+| Option      | Type                      | Default                                        | Meaning                                                                                                          |
+| ----------- | ------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `renderers` | `Array<string \| object>` | `[]`                                           | Built-in renderer identifiers or custom generator modules                                                        |
+| `regions`   | `Array<object>`           | `[]`                                           | Target files and renderers for generated documentation blocks                                                    |
+| `coverage`  | `Array<object>`           | `[]`                                           | Directory axes checked for concept documentation coverage                                                        |
+| `denylist`  | `string[]`                | `[]`                                           | Directory names omitted across every coverage axis                                                               |
+| `contents`  | `object`                  | `{ files: ['AGENTS.md', '.agents/rules.md'] }` | Files that receive generated table of contents when exceeding 100 lines                                          |
+| `brand`     | `string`                  | root package name, unscoped, upper-cased       | How the project's name is written in prose; the brand rule of `okf check --strict` flags its title-case spelling |
 
 ### knowledge.okf.renderers
 
 Each entry is a string identifier or an object configuring a renderer:
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `id` | `string` | none | Built-in renderer name or custom renderer identifier |
-| `module` | `string` | `undefined` | Module path exporting the custom renderer function |
-| `options` | `Record<string, unknown>` | `{}` | Options passed to the renderer function |
+| Option    | Type                      | Default     | Meaning                                              |
+| --------- | ------------------------- | ----------- | ---------------------------------------------------- |
+| `id`      | `string`                  | none        | Built-in renderer name or custom renderer identifier |
+| `module`  | `string`                  | `undefined` | Module path exporting the custom renderer function   |
+| `options` | `Record<string, unknown>` | `{}`        | Options passed to the renderer function              |
 
 ### knowledge.okf.regions
 
 Each region binds a generated block in a markdown file to a renderer:
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `id` | `string` | none | Unique region identifier |
-| `file` | `string` | none | Target file path relative to the repository root |
-| `renderer` | `string` | none | Identifier of the renderer generating the block |
+| Option     | Type     | Default | Meaning                                          |
+| ---------- | -------- | ------- | ------------------------------------------------ |
+| `id`       | `string` | none    | Unique region identifier                         |
+| `file`     | `string` | none    | Target file path relative to the repository root |
+| `renderer` | `string` | none    | Identifier of the renderer generating the block  |
 
 ### knowledge.okf.coverage
 
 Each entry defines a directory axis checked for concept documentation coverage:
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | Unique name for the coverage axis |
-| `path` | `string` | none | Directory path or pattern to scan |
-| `exclude` | `string[]` | `[]` | Root-relative glob patterns omitted from this axis |
-| `denylist` | `string[]` | `[]` | Directory names omitted from this axis only |
+| Option     | Type       | Default | Meaning                                            |
+| ---------- | ---------- | ------- | -------------------------------------------------- |
+| `name`     | `string`   | none    | Unique name for the coverage axis                  |
+| `path`     | `string`   | none    | Directory path or pattern to scan                  |
+| `exclude`  | `string[]` | `[]`    | Root-relative glob patterns omitted from this axis |
+| `denylist` | `string[]` | `[]`    | Directory names omitted from this axis only        |
 
 The top-level `knowledge.okf.denylist` array omits directory names across every coverage axis.
 
@@ -992,9 +994,9 @@ The top-level `knowledge.okf.denylist` array omits directory names across every 
 
 The `contents` object configures files outside the bundle that receive generated contents tables when exceeding 100 lines:
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `files` | `string[]` | `['AGENTS.md', '.agents/rules.md']` | File paths or glob patterns receiving generated tables |
+| Option  | Type       | Default         | Meaning                                                |
+| ------- | ---------- | --------------- | ------------------------------------------------------ |
+| `files` | `string[]` | `['AGENTS.md']` | File paths or glob patterns receiving generated tables |
 
 ### knowledge.okf.brand
 
@@ -1006,16 +1008,11 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 export default {
   knowledge: {
     okf: {
-      renderers: [
-        'source-map',
-        { id: 'custom-docs', module: '.agents/okf/custom.ts' },
-      ],
+      renderers: ['source-map', { id: 'custom-docs', module: '.agents/okf/custom.ts' }],
       regions: [
         { id: 'packages-table', file: 'overview/monorepo-layout.md', renderer: 'packages-table' },
       ],
-      coverage: [
-        { name: 'packages', path: 'packages/*' },
-      ],
+      coverage: [{ name: 'packages', path: 'packages/*' }],
     },
   },
 } satisfies VulcanConfigType;
@@ -1027,15 +1024,15 @@ To configure custom generators and view built-in renderer options, see the [rend
 
 The `atlas` object configures release tags and external repository sources. `vulcan project sync` writes `release: { tagPattern, ignoreTags }` and `sources` to `.agents/local/vulcan.manifest.json`, and in a repository that publishes also to `.agents/atlas.manifest.json`. Atlas reads `sources` from the manifest to clone and query knowledge across external repositories.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `tagPattern` | `string` | `'<dir>-v<version>'` | Tag template containing `<version>` and optional `<dir>` |
-| `legacyTagPatterns` | `string[]` | `undefined` | Tag templates of an earlier layout, read after `tagPattern` ([details](#knowledge-atlas-legacytagpatterns)) |
-| `sources` | `Array<object>` | `[]` | External repositories to query through atlas |
-| `ignoreTags` | `string[]` | `undefined` | Glob patterns of git tags ignored by checks |
-| `index.keys` | `string[]` | `[]` | The public keys a prebuilt atlas index of this repository may be signed with |
-| `prebuilt` | `boolean` | `true` | `false`: atlas never downloads a prebuilt index for a source this project reads |
-| `limits.download` | `number` | `134217728` (128 MiB) | The most bytes atlas reads of one tarball it downloads |
+| Option              | Type            | Default               | Meaning                                                                                                     |
+| ------------------- | --------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `tagPattern`        | `string`        | `'<dir>-v<version>'`  | Tag template containing `<version>` and optional `<dir>`                                                    |
+| `legacyTagPatterns` | `string[]`      | `undefined`           | Tag templates of an earlier layout, read after `tagPattern` ([details](#knowledge-atlas-legacytagpatterns)) |
+| `sources`           | `Array<object>` | `[]`                  | External repositories to query through atlas                                                                |
+| `ignoreTags`        | `string[]`      | `undefined`           | Glob patterns of git tags ignored by checks                                                                 |
+| `index.keys`        | `string[]`      | `[]`                  | The public keys a prebuilt atlas index of this repository may be signed with                                |
+| `prebuilt`          | `boolean`       | `true`                | `false`: atlas never downloads a prebuilt index for a source this project reads                             |
+| `limits.download`   | `number`        | `134217728` (128 MiB) | The most bytes atlas reads of one tarball it downloads                                                      |
 
 - `tagPattern`: `<issue>` and `<date>` are the only other placeholders, and any other `<word>` is refused.
 - `index.keys`: each key is the base64 of 32 bytes, as `vulcan atlas index keygen` prints it.
@@ -1085,12 +1082,12 @@ The command exits with code 1.
 
 The `sources` array lists external repositories indexed by atlas:
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `name` | `string` | none | External source identifier in atlas results |
-| `repo` | `string` | none | GitHub repository identifier in `owner/repo` format, or a git URL; it must not start with `-` |
-| `ref` | `string` | `'develop'` | Git branch, tag, or commit reference to index; it must not start with `-` |
-| `pin` | `'installed'` or `'ref'` | `'installed'` | Which version of the docs atlas reads: `installed` or `ref` |
+| Option | Type                     | Default       | Meaning                                                                                       |
+| ------ | ------------------------ | ------------- | --------------------------------------------------------------------------------------------- |
+| `name` | `string`                 | none          | External source identifier in atlas results                                                   |
+| `repo` | `string`                 | none          | GitHub repository identifier in `owner/repo` format, or a git URL; it must not start with `-` |
+| `ref`  | `string`                 | `'develop'`   | Git branch, tag, or commit reference to index; it must not start with `-`                     |
+| `pin`  | `'installed'` or `'ref'` | `'installed'` | Which version of the docs atlas reads: `installed` or `ref`                                   |
 
 `installed`: the docs are read at the release tag of the newest installed package of the source. `ref`: always at `ref`. See [Which version of the docs](/references/atlas/sources#which-version-of-the-docs).
 
@@ -1101,9 +1098,7 @@ export default {
   knowledge: {
     atlas: {
       tagPattern: '<dir>-v<version>',
-      sources: [
-        { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' },
-      ],
+      sources: [{ name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' }],
       ignoreTags: ['legacy-*'],
     },
   },
@@ -1116,8 +1111,8 @@ To configure external repositories, see the [atlas sources reference](/reference
 
 The `doctor` object tells [`vulcan project doctor`](/references/commands/doctor#private-values) what the project has decided. Nothing is required.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
+| Option                       | Type                                         | Default                                             | Meaning                                                |
+| ---------------------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
 | `privateValues.acknowledged` | `Array<{ path, types?, reason, standing? }>` | the shipped `**/Dockerfile*` row for `machine-path` | Files that may keep private values, each with a reason |
 
 - `path` is a glob relative to the repo root (no absolute path, no `..`).
@@ -1130,23 +1125,23 @@ An acknowledged file is counted in one summary line, never dropped silently. A r
 
 The `layout` object of the `check` group sets what [`vulcan check layout`](/references/commands/layout) reads as a finding. Nothing is required. It is not [`project.layout`](#project-layout), which names the folders of a monorepo.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `maxLines` | `number` | `600` | A source file with more lines, a test file excepted, is a `long-file` finding |
-| `minSubfolders` | `number` | `3` | A folder with at least this many subfolders may keep no loose source file but its index (`mixed-folder`) |
-| `pluralAllow` | `string[]` | `[]` | Role words that end in s and are not plurals, added to the shipped list (`plural-suffix`) |
-| `generated` | `string[]` | `[]` | Globs relative to the repo root of generated files, which `long-file` skips |
+| Option          | Type       | Default | Meaning                                                                                                  |
+| --------------- | ---------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| `maxLines`      | `number`   | `600`   | A source file with more lines, a test file excepted, is a `long-file` finding                            |
+| `minSubfolders` | `number`   | `3`     | A folder with at least this many subfolders may keep no loose source file but its index (`mixed-folder`) |
+| `pluralAllow`   | `string[]` | `[]`    | Role words that end in s and are not plurals, added to the shipped list (`plural-suffix`)                |
+| `generated`     | `string[]` | `[]`    | Globs relative to the repo root of generated files, which `long-file` skips                              |
 
 ## check.commit
 
 The `commit` object configures `vulcan check commit` and the `commit-msg` hook that `vulcan project sync` installs in each clone. Every check is off until you turn it on, so a project that sets nothing gets no hook.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `message.agent.signature` | `'allow' \| 'deny'` | `'allow'`; `'deny'` with the `venizia` pack | `'deny'` rejects an agent's signature in a commit message |
-| `message.agent.names` | `string[]` | `[]` | Agent names added to the shipped list |
-| `message.agent.allow` | `string[]` | `[]` | Whole co-author names never flagged |
-| `message.subject` | `{ pattern, hint? }` | none | The project's one-line shape for the first line |
+| Option                    | Type                 | Default                                     | Meaning                                                   |
+| ------------------------- | -------------------- | ------------------------------------------- | --------------------------------------------------------- |
+| `message.agent.signature` | `'allow' \| 'deny'`  | `'allow'`; `'deny'` with the `venizia` pack | `'deny'` rejects an agent's signature in a commit message |
+| `message.agent.names`     | `string[]`           | `[]`                                        | Agent names added to the shipped list                     |
+| `message.agent.allow`     | `string[]`           | `[]`                                        | Whole co-author names never flagged                       |
+| `message.subject`         | `{ pattern, hint? }` | none                                        | The project's one-line shape for the first line           |
 
 `vulcan project sync` writes the block to the manifest only when a check is on, and the command reads it from there. See [vulcan check commit](/references/commands/commit-check) for what is checked and what the hook does.
 
@@ -1195,16 +1190,16 @@ A spec's own `accent` wins over the project's.
 
 A project with no `theme` gets the `venizia` preset.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `preset` | `'venizia' \| 'slate'` | `'venizia'` | The values every token starts from |
-| `accent` | `string` | the preset's | A six-digit hex colour, such as `#8a5a20`, for marks and fills; the accent tint and the text on it are derived |
-| `accentDark` | `string` | derived | Needs `accent`. The same colour on the dark ground |
-| `accentText` | `string` | `accent` | Needs `accent`. A darker colour for text, when `accent` is too light to read as text on the page |
-| `tokens` | `Record<string, string \| { light?, dark? }>` | `{}` | A colour for one token: a hex (six digits, or eight with an alpha channel) for both modes, or one per mode |
-| `font` | `string` | the preset's | The sans font stack. `vulcan board show` keeps its own font and ignores this |
-| `mono` | `string` | the preset's | The monospace font stack. `vulcan board show` keeps its own and ignores this |
-| `radius` | `string` | `'4px'` | The corner radius: `0`, or a number with `px`, `rem` or `em`, such as `4px` or `0.25rem`; anything else is refused |
+| Option       | Type                                          | Default      | Meaning                                                                                                            |
+| ------------ | --------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `preset`     | `'venizia' \| 'slate'`                        | `'venizia'`  | The values every token starts from                                                                                 |
+| `accent`     | `string`                                      | the preset's | A six-digit hex colour, such as `#8a5a20`, for marks and fills; the accent tint and the text on it are derived     |
+| `accentDark` | `string`                                      | derived      | Needs `accent`. The same colour on the dark ground                                                                 |
+| `accentText` | `string`                                      | `accent`     | Needs `accent`. A darker colour for text, when `accent` is too light to read as text on the page                   |
+| `tokens`     | `Record<string, string \| { light?, dark? }>` | `{}`         | A colour for one token: a hex (six digits, or eight with an alpha channel) for both modes, or one per mode         |
+| `font`       | `string`                                      | the preset's | The sans font stack. `vulcan board show` keeps its own font and ignores this                                       |
+| `mono`       | `string`                                      | the preset's | The monospace font stack. `vulcan board show` keeps its own and ignores this                                       |
+| `radius`     | `string`                                      | `'4px'`      | The corner radius: `0`, or a number with `px`, `rem` or `em`, such as `4px` or `0.25rem`; anything else is refused |
 
 The `venizia` preset is the bronze accent (`#8a5a20` light, `#dead6a` dark).
 
@@ -1255,10 +1250,10 @@ export default {
 
 The `local` object configures what VULCAN keeps tidy in `.agents/local/` by itself ([The .agents folder](/guides/core-concepts/the-agents-folder#the-automatic-clean)).
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `autoClean` | `boolean` | `true` | The session-start hook cleans the safe part of `.agents/local/` by itself, at most once a day |
-| `tmp` | `string` | `.agents/tmp` | A folder of the project, written from its root, for the temporary files of a session |
+| Option      | Type      | Default       | Meaning                                                                                       |
+| ----------- | --------- | ------------- | --------------------------------------------------------------------------------------------- |
+| `autoClean` | `boolean` | `true`        | The session-start hook cleans the safe part of `.agents/local/` by itself, at most once a day |
+| `tmp`       | `string`  | `.agents/tmp` | A folder of the project, written from its root, for the temporary files of a session          |
 
 ### common.local.autoClean
 
@@ -1328,22 +1323,15 @@ export default {
     wiki: 'docs/wiki/content',
     changelogs: 'docs/wiki/content/changelogs',
     okf: {
-      renderers: [
-        'source-map',
-        { id: 'makefile-targets' },
-      ],
+      renderers: ['source-map', { id: 'makefile-targets' }],
       regions: [
         { id: 'packages-table', file: 'overview/monorepo-layout.md', renderer: 'packages-table' },
       ],
-      coverage: [
-        { name: 'packages', path: 'packages/*' },
-      ],
+      coverage: [{ name: 'packages', path: 'packages/*' }],
     },
     atlas: {
       tagPattern: '<dir>-v<version>',
-      sources: [
-        { name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' },
-      ],
+      sources: [{ name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' }],
       ignoreTags: ['legacy-*'],
     },
   },

@@ -44,7 +44,7 @@ docs:
 	@cd docs/wiki && bun install --frozen-lockfile
 	@bun scripts/wiki-shared/build.ts
 
-# The shipped board page (packages/board/base/board.html), built from its components (packages/board/src/ui); board-ui OUT=<file> builds somewhere else.
+# The shipped board page (packages/board/board.html), built from its components (packages/board/src/ui); board-ui OUT=<file> builds somewhere else.
 board-ui:
 	@cd packages/board && bun src/page/build.ts $(if $(OUT),$(abspath $(OUT)))
 

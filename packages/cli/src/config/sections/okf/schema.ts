@@ -43,8 +43,8 @@ export const OKF_SECTION = {
       denylist: z.array(z.string()).default([]),
       /** Agent-read files outside the bundle that get a generated contents list when they pass 100 lines. */
       contents: z
-        .strictObject({ files: z.array(z.string()).default(['AGENTS.md', '.agents/rules.md']) })
-        .default({ files: ['AGENTS.md', '.agents/rules.md'] }),
+        .strictObject({ files: z.array(z.string()).default(['AGENTS.md']) })
+        .default({ files: ['AGENTS.md'] }),
       /** How the project's name is written in prose, for the brand rule of `okf check`; absent means the root package name without scope, upper-cased. */
       brand: z.string().optional(),
       /** Removed with `vulcan okf viz`: the key is refused with what to do. */
@@ -62,6 +62,6 @@ export const OKF_SECTION = {
       regions: [],
       coverage: [],
       denylist: [],
-      contents: { files: ['AGENTS.md', '.agents/rules.md'] },
+      contents: { files: ['AGENTS.md'] },
     }),
 };

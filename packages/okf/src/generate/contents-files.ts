@@ -12,7 +12,7 @@ const isGenerated = (opts: { text: string }): boolean =>
 /** The bundle's log is append-only: a list of every entry would grow with it and churn each commit. */
 const LOG_FILE = 'log.md';
 
-/** The files agents read: the bundle's own Markdown, then `okf.contents.files` (AGENTS.md, rules.md); `skip` holds the pages a renderer owns. */
+/** The files agents read: the bundle's own Markdown, then `okf.contents.files` (AGENTS.md); `skip` holds the pages a renderer owns. */
 const contentsTargets = (opts: { skip: Set<string> }): string[] => {
   const project = OkfProject.read();
   const bundle = SourceScanner.walkFiles({ dir: project.bundle }).filter(

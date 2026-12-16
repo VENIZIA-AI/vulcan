@@ -369,8 +369,8 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         .default([]),
       denylist: z.array(z.string()).default([]),
       contents: z
-        .strictObject({ files: z.array(z.string()).default(['AGENTS.md', '.agents/rules.md']) })
-        .default({ files: ['AGENTS.md', '.agents/rules.md'] }),
+        .strictObject({ files: z.array(z.string()).default(['AGENTS.md']) })
+        .default({ files: ['AGENTS.md'] }),
       brand: z.string().optional(),
       viz: REMOVED_OKF_KEY({
         fix: 'delete this key; `vulcan okf viz` and `make okf-viz` are gone with no replacement, and the brand it carried is now `knowledge.okf.brand`',
@@ -382,7 +382,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       regions: [],
       coverage: [],
       denylist: [],
-      contents: { files: ['AGENTS.md', '.agents/rules.md'] },
+      contents: { files: ['AGENTS.md'] },
     }),
   atlas: z
     .strictObject({

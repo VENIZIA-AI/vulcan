@@ -24,7 +24,7 @@
     "README.md",
     "LICENSE.md",
     "dist",
-    "base",
+    "board.html",
     "!**/__tests__",
     "!**/*.tsbuildinfo"
   ],

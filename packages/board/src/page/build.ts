@@ -134,7 +134,7 @@ export class BoardPageBuild {
 }
 
 if (import.meta.main) {
-  const out = process.argv[2] ?? join(PACKAGE, 'base', 'board.html');
+  const out = process.argv[2] ?? join(PACKAGE, 'board.html');
   const html = await BoardPageBuild.build();
 
   mkdirSync(dirname(out), { recursive: true });

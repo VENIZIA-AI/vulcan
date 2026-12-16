@@ -31,7 +31,7 @@ const TOKEN_PROPERTIES: Record<string, string> = {
 };
 
 /**
- * The package's `base/` folder, found from the nearest `package.json` above this module: the source runs from
+ * The package's folder, where the shipped `board.html` is, found from the nearest `package.json` above this module: the source runs from
  * `src/page/` and the bundle a project runs from `dist/`, at different depths.
  */
 const BASE_DIRECTORY = ((): string => {
@@ -41,10 +41,10 @@ const BASE_DIRECTORY = ((): string => {
     directory = dirname(directory);
   }
 
-  return join(directory, 'base');
+  return directory;
 })();
 
-/** The board as one HTML file: the page of `base/board.html` with the data inside it. */
+/** The board as one HTML file: the page of `board.html` with the data inside it. */
 export class BoardPage {
   /**
    * The page with `data` embedded as JSON in a `script` of type `application/json`. `<` and the two line separators

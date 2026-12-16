@@ -20,11 +20,11 @@ check: OK - OKF v0.2 - 2 files, 1 concepts
 
 ## Commands
 
-| Command | What it does | Exit codes |
-|---|---|---|
-| `vulcan okf check` | Validate the bundle against OKF v0.2 conformance rules | `0` (pass), `1` (conformance error) |
-| `vulcan okf check --strict` | Check OKF v0.2 conformance and project house rules | `0` (pass), `1` (rule violation) |
-| `vulcan okf gen` | Regenerate source-derived pages, regions, and contents lists | `0` (success), `1` (generation failure) |
+| Command                           | What it does                                                 | Exit codes                                                                            |
+| --------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `vulcan okf check`                | Validate the bundle against OKF v0.2 conformance rules       | `0` (pass), `1` (conformance error)                                                   |
+| `vulcan okf check --strict`       | Check OKF v0.2 conformance and project house rules           | `0` (pass), `1` (rule violation)                                                      |
+| `vulcan okf gen`                  | Regenerate source-derived pages, regions, and contents lists | `0` (success), `1` (generation failure)                                               |
 | `vulcan okf coverage [--min <n>]` | Report source coverage and evaluate coverage threshold gates | `0` (pass), `1` (gate failure, project error, bad frontmatter), `2` (invalid `--min`) |
 
 An invalid command, or no command at all, prints usage and exits with code `2`.
@@ -41,7 +41,7 @@ It may carry frontmatter containing only `okf_version` (a root index with no fro
 
 ```md
 ---
-okf_version: "0.2"
+okf_version: '0.2'
 ---
 
 # demo-app knowledge
@@ -76,21 +76,21 @@ Guidance warnings print to standard error.
 
 The check validates concepts, root and nested index files, log headings, and trust metadata:
 
-| Rule | Failure message |
-|---|---|
-| `§11.1` | `no YAML frontmatter block` |
-| `§11.1` | `unparseable frontmatter - <reason>` |
-| `§11.2` | `missing or empty top-level type` |
-| `§8` | `a nested index.md carries no frontmatter` |
-| `§8` | `unparseable frontmatter - <reason>` |
-| `§8` | `the root index may carry only okf_version - remove: <keys>` |
-| `§9` | `date heading is not YYYY-MM-DD: "## <heading>"` |
-| `§9` | `entries must be newest first: <date> follows <previous>` |
-| `§5` (warning) | `<field> must be an ISO 8601 datetime with an offset, e.g. 2026-06-30T14:00:00Z (got <value>)` |
-| `§5.1` (warning) | `sources[<index>] needs a resource` |
-| `§5.4` (warning) | `status must be draft, stable or deprecated (got <status>)` |
-| `§7` (warning) | `<field> must be <producer>/<version>, human:<id> or process:<id> (got <value>)` |
-| `§12` (warning) | `declares okf_version <version>; the latest is 0.2 (read best-effort)` |
+| Rule             | Failure message                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `§11.1`          | `no YAML frontmatter block`                                                                    |
+| `§11.1`          | `unparseable frontmatter - <reason>`                                                           |
+| `§11.2`          | `missing or empty top-level type`                                                              |
+| `§8`             | `a nested index.md carries no frontmatter`                                                     |
+| `§8`             | `unparseable frontmatter - <reason>`                                                           |
+| `§8`             | `the root index may carry only okf_version - remove: <keys>`                                   |
+| `§9`             | `date heading is not YYYY-MM-DD: "## <heading>"`                                               |
+| `§9`             | `entries must be newest first: <date> follows <previous>`                                      |
+| `§5` (warning)   | `<field> must be an ISO 8601 datetime with an offset, e.g. 2026-06-30T14:00:00Z (got <value>)` |
+| `§5.1` (warning) | `sources[<index>] needs a resource`                                                            |
+| `§5.4` (warning) | `status must be draft, stable or deprecated (got <status>)`                                    |
+| `§7` (warning)   | `<field> must be <producer>/<version>, human:<id> or process:<id> (got <value>)`               |
+| `§12` (warning)  | `declares okf_version <version>; the latest is 0.2 (read best-effort)`                         |
 
 When check finds problems or warnings, messages print to standard error:
 
@@ -250,7 +250,7 @@ When `knowledge.okf.renderers` and `knowledge.okf.regions` are empty and no cont
 gen: nothing configured - knowledge.okf.renderers and knowledge.okf.regions are empty; add a renderer to knowledge.okf.renderers in the vulcan config (built in: source-map, makefile-targets, binding-keys, packages-table)
 ```
 
-By default, `knowledge.okf.contents.files` is `AGENTS.md` and `.agents/rules.md`.
+By default, `knowledge.okf.contents.files` is `AGENTS.md`. The rule files under `.agents/rules/` are one statement each and carry no contents list.
 To configure built-in or custom renderers, see [okf renderers](/references/okf/renderers).
 
 ## coverage
@@ -312,12 +312,12 @@ See [okf renderers](/references/okf/renderers#coverage-axes) for how to define t
 
 The shared Makefile at `packages/cli/base/make/vulcan.mk` defines four `okf-*` targets:
 
-| Target | Description |
-|---|---|
-| `make okf-check` | Check the knowledge bundle against OKF v0.2 |
-| `make okf-check-strict` | okf-check plus the house rules: links, style, coverage, freshness |
-| `make okf-gen` | Regenerate the generated pages and regions of the knowledge bundle |
-| `make okf-coverage` | Report how much of the code the knowledge bundle covers |
+| Target                  | Description                                                        |
+| ----------------------- | ------------------------------------------------------------------ |
+| `make okf-check`        | Check the knowledge bundle against OKF v0.2                        |
+| `make okf-check-strict` | okf-check plus the house rules: links, style, coverage, freshness  |
+| `make okf-gen`          | Regenerate the generated pages and regions of the knowledge bundle |
+| `make okf-coverage`     | Report how much of the code the knowledge bundle covers            |
 
 ## When a command fails
 
