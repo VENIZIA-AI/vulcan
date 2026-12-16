@@ -11,15 +11,15 @@ Which agents get adapters is each developer's choice on their own machine ([Choo
 The Claude adapters (`CLAUDE.md`, settings, skill links) are planned only when `claude` is among the chosen agents.
 The manifest is always written.
 
-| Output | Where | Committed? | Built from |
-|---|---|---|---|
-| Agent instructions | `CLAUDE.md` | No (gitignored adapter) | `@AGENTS.md` import line |
-| Claude settings | `.claude/settings.json` | No (gitignored adapter) | Shipped settings, slot choices, `agent.claude.settings` (project hooks included), and personal settings |
-| Skill links | `.claude/skills/<name>` | No (gitignored adapter) | Symbolic links to shipped and project skills |
-| Atlas descriptor | `.agents/atlas.manifest.json` | Yes (committed, generated); only in a repository that publishes | For atlas and the wiki build: name, packages, layout, presets, knowledge, release, sources, atlas, theme |
-| Descriptor copy (temporary) | `.agents/vulcan.manifest.json` | Yes (committed, generated); only in a repository that publishes | The same text as the descriptor, kept until a later release for older atlas |
-| Local manifest | `.agents/local/vulcan.manifest.json` | No (gitignored; each clone writes its own) | Project configuration the hooks, board and doctor read, and base rule hashes |
-| Managed overlay | `.claude/vulcan-managed.json` | No (gitignored adapter) | Managed overlay record of settings written by VULCAN |
+| Output                      | Where                                | Committed?                                                      | Built from                                                                                               |
+| --------------------------- | ------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Agent instructions          | `CLAUDE.md`                          | No (gitignored adapter)                                         | `@AGENTS.md` import line                                                                                 |
+| Claude settings             | `.claude/settings.json`              | No (gitignored adapter)                                         | Shipped settings, slot choices, `agent.claude.settings` (project hooks included), and personal settings  |
+| Skill links                 | `.claude/skills/<name>`              | No (gitignored adapter)                                         | Symbolic links to shipped and project skills                                                             |
+| Atlas descriptor            | `.agents/atlas.manifest.json`        | Yes (committed, generated); only in a repository that publishes | For atlas and the wiki build: name, packages, layout, presets, knowledge, release, sources, atlas, theme |
+| Descriptor copy (temporary) | `.agents/vulcan.manifest.json`       | Yes (committed, generated); only in a repository that publishes | The same text as the descriptor, kept until a later release for older atlas                              |
+| Local manifest              | `.agents/local/vulcan.manifest.json` | No (gitignored; each clone writes its own)                      | Project configuration the hooks, board and doctor read, and base rule hashes                             |
+| Managed overlay             | `.claude/vulcan-managed.json`        | No (gitignored adapter)                                         | Managed overlay record of settings written by VULCAN                                                     |
 
 The two descriptor files:
 
@@ -46,11 +46,11 @@ From then on git tracking it keeps `sync` writing it, keys or not.
 
 ## Options
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `--quiet` | boolean | off | Print only what changed and the notes, not every file that stayed as it was (the `prepare` script uses it) |
-| `--agents <list>` | string | the stored choice | The agents to write adapters for, comma-separated, or `none`. Stored in `.agents/local/profile.json` |
-| `--dry-run` | boolean | false | Print planned changes without writing to disk |
+| Option            | Type    | Default           | Meaning                                                                                                    |
+| ----------------- | ------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--quiet`         | boolean | off               | Print only what changed and the notes, not every file that stayed as it was (the `prepare` script uses it) |
+| `--agents <list>` | string  | the stored choice | The agents to write adapters for, comma-separated, or `none`. Stored in `.agents/local/profile.json`       |
+| `--dry-run`       | boolean | false             | Print planned changes without writing to disk                                                              |
 
 `--agents list` prints the table of agents and writes nothing.
 In a terminal, `--agents` with no value asks again.
@@ -84,14 +84,14 @@ When nothing is known and there is no terminal, `sync` writes the Claude files. 
 
 What each chosen agent gets from `sync`:
 
-| Agent | Atlas MCP entry | Where |
-|---|---|---|
+| Agent                          | Atlas MCP entry                                                       | Where                                                                      |
+| ------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `claude`, `omp`, `copilot-cli` | `mcpServers.atlas`, the same relative entry for everyone (`--root .`) | the root `.mcp.json`, one file for the three ([below](#the-root-mcp-json)) |
-| `codex` | a block between `# vulcan:atlas:start` and `# vulcan:atlas:end` | `.codex/config.toml`; Codex loads it only for a trusted project |
-| `cursor` | `mcpServers.atlas` | `.cursor/mcp.json` |
-| `copilot-vscode` | `servers.atlas` (type `stdio`) | `.vscode/mcp.json` |
-| `antigravity` | `mcpServers.atlas` | `.agents/mcp_config.json` |
-| `pi` | `mcpServers.atlas` | `.pi/mcp.json`; Pi ignores it until you trust the project |
+| `codex`                        | a block between `# vulcan:atlas:start` and `# vulcan:atlas:end`       | `.codex/config.toml`; Codex loads it only for a trusted project            |
+| `cursor`                       | `mcpServers.atlas`                                                    | `.cursor/mcp.json`                                                         |
+| `copilot-vscode`               | `servers.atlas` (type `stdio`)                                        | `.vscode/mcp.json`                                                         |
+| `antigravity`                  | `mcpServers.atlas`                                                    | `.agents/mcp_config.json`                                                  |
+| `pi`                           | `mcpServers.atlas`                                                    | `.pi/mcp.json`; Pi ignores it until you trust the project                  |
 
 These files are for your machine. The entry carries the absolute project root and calls the project's own `vulcan` (`bun <root>/node_modules/.bin/vulcan atlas mcp --root <root>`), which works whatever directory the agent starts the server from.
 
@@ -105,7 +105,7 @@ These files are for your machine. The entry carries the absolute project root an
 
 After the actions, `sync` prints one `note` line for each thing only you can do, such as trusting the project in Codex or Pi.
 
-Every chosen agent except Claude reads skills from `.agents/skills/<name>/SKILL.md`, so `sync` links the 10 shipped skills there, as symbolic links to the same stable path the Claude links use. Agents that share the folder share the links. A skill of yours with the same name wins: its real folder is left and reported as `skipped`. Claude keeps `.claude/skills`, which also holds your project skills. The git ignore entries for these files are described in [Keeping the adapters out of git](#keeping-the-adapters-out-of-git).
+Every chosen agent except Claude reads skills from `.agents/skills/<name>/SKILL.md`, so `sync` links the 11 shipped skills there, as symbolic links to the same stable path the Claude links use. Agents that share the folder share the links. A skill of yours with the same name wins: its real folder is left and reported as `skipped`. Claude keeps `.claude/skills`, which also holds your project skills. The git ignore entries for these files are described in [Keeping the adapters out of git](#keeping-the-adapters-out-of-git).
 
 ## The root .mcp.json
 
@@ -320,13 +320,13 @@ $ bun node_modules/.bin/vulcan project sync
 
 `vulcan project sync` prints an action status for each planned target:
 
-| Status | Meaning |
-|---|---|
-| `created` | The target file or symbolic link did not exist and was written. |
-| `unchanged` | The target file or symbolic link already matches the planned content. |
-| `replaced` | The target existed with different content or pointed elsewhere, and was rewritten. |
-| `removed` | A dead skill link was removed: into a shipped skill this version lacks, or a skill of yours that is gone. |
-| `skipped` | The target was left untouched due to a conflict or invalid content. |
+| Status      | Meaning                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| `created`   | The target file or symbolic link did not exist and was written.                                           |
+| `unchanged` | The target file or symbolic link already matches the planned content.                                     |
+| `replaced`  | The target existed with different content or pointed elsewhere, and was rewritten.                        |
+| `removed`   | A dead skill link was removed: into a shipped skill this version lacks, or a skill of yours that is gone. |
+| `skipped`   | The target was left untouched due to a conflict or invalid content.                                       |
 
 `removed` also covers other things `sync` takes back:
 
