@@ -56,7 +56,11 @@ const recordsOf = (opts: {
     packages: [PackageEntries.readDirectory({ directory: root })],
   });
 
-  return new Map(records.map((record) => [record.name, record]));
+  return new Map(
+    records.map((record) => {
+      return [record.name, record];
+    }),
+  );
 };
 
 const HTTP: Record<string, string> = {
@@ -105,7 +109,10 @@ const HTTP: Record<string, string> = {
 
 describe('a re-exported namespace', () => {
   const records = recordsOf({ files: HTTP });
-  const declarationOf = (name: string): string => records.get(name)?.declaration ?? '';
+
+  const declarationOf = (name: string): string => {
+    return records.get(name)?.declaration ?? '';
+  };
 
   test('export * as lists each member with its type and TSDoc', () => {
     const text = declarationOf('HTTP');
@@ -179,10 +186,9 @@ describe('a re-exported namespace', () => {
 
 describe('a re-exported namespace that is large, deep or partly foreign', () => {
   test('a namespace too long for the entry page moves to a part, cut and marked past the cap', () => {
-    const members = Array.from(
-      { length: 900 },
-      (_, at) => `/** Header ${at}. */\nexport declare const H${at}: "x-header-${at}";`,
-    ).join('\n');
+    const members = Array.from({ length: 900 }, (_, at) => {
+      return `/** Header ${at}. */\nexport declare const H${at}: "x-header-${at}";`;
+    }).join('\n');
     const records = recordsOf({
       files: {
         'dist/index.d.ts':
@@ -197,9 +203,11 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
     expect(declaration.length).toBeLessThanOrEqual(DeclarationText.RECORD_MAX_CHARS);
     expect(declaration.endsWith(DeclarationText.CUT_MARK)).toBe(true);
 
-    const long = Array.from({ length: 2 }, () => records.get('Headers')).flatMap((record, at) =>
-      record === undefined ? [] : [{ ...record, name: `${record.name}${at}`, line: at + 1 }],
-    );
+    const long = Array.from({ length: 2 }, () => {
+      return records.get('Headers');
+    }).flatMap((record, at) => {
+      return record === undefined ? [] : [{ ...record, name: `${record.name}${at}`, line: at + 1 }];
+    });
 
     expect([...ApiReference.filesOf({ records: long }).keys()]).toContain('x-web--part-2.md');
     expect(files.get('x-web.md')).toContain('## `Headers`');
@@ -208,12 +216,14 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
   test('nesting stops at the depth limit and says so', () => {
     const levels = NamespaceText.MAX_DEPTH + 2;
     const files = Object.fromEntries(
-      Array.from({ length: levels }, (_, at) => [
-        `dist/level${at}.d.ts`,
-        at === levels - 1
-          ? 'export declare const bottom: 1;\n'
-          : `export * as Next from './level${at + 1}.js';\n`,
-      ]),
+      Array.from({ length: levels }, (_, at) => {
+        return [
+          `dist/level${at}.d.ts`,
+          at === levels - 1
+            ? 'export declare const bottom: 1;\n'
+            : `export * as Next from './level${at + 1}.js';\n`,
+        ];
+      }),
     );
     const records = recordsOf({
       files: { ...files, 'dist/index.d.ts': "export * as Top from './level0.js';\n" },

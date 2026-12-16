@@ -55,7 +55,14 @@ const releases = new ReleaseStore({
 });
 
 const transport = new Transport({
-  tools: [MigrateTool.build({ releases, published: async () => undefined })],
+  tools: [
+    MigrateTool.build({
+      releases,
+      published: async () => {
+        return undefined;
+      },
+    }),
+  ],
   serverName: 'test',
   serverVersion: '0',
 });
@@ -82,9 +89,15 @@ const run = async (opts: { args: string[] }) => {
   const err: string[] = [];
   const code = await MigrateCommand.run({
     args: opts.args,
-    send: (line) => transport.handleLine({ line }),
-    out: (text) => out.push(text),
-    err: (text) => err.push(text),
+    send: (line) => {
+      return transport.handleLine({ line });
+    },
+    out: (text) => {
+      return out.push(text);
+    },
+    err: (text) => {
+      return err.push(text);
+    },
   });
 
   return { code, out: out.join(''), err: err.join('') };
@@ -123,7 +136,12 @@ describe('MigrateCommand.run', () => {
         'json',
       ],
     });
-    const direct = await MigrateTool.build({ releases, published: async () => undefined }).call({
+    const direct = await MigrateTool.build({
+      releases,
+      published: async () => {
+        return undefined;
+      },
+    }).call({
       args: { to: '2.0.0', package: '@venizia/kernel', app },
     });
 

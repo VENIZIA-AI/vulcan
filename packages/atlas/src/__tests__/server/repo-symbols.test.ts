@@ -88,7 +88,9 @@ test("repo mode answers symbol from the project's built declarations - no symbol
 });
 
 test('one export whose .d.ts is missing is skipped with a warning; the built entries still answer', async () => {
-  const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
   const root = project({
     built: true,
     exports: {
@@ -99,11 +101,17 @@ test('one export whose .d.ts is missing is skipped with a warning; the built ent
 
   try {
     const reply = await callSymbol({ root, name: 'greet' });
-    const warnings = warnSpy.mock.calls.map((call) => String(call[0]));
+    const warnings = warnSpy.mock.calls.map((call) => {
+      return String(call[0]);
+    });
 
     expect(reply.error).toBeUndefined();
     expect(reply.result.content[0].text).toContain('greet(name: string): string');
-    expect(warnings.filter((line) => line.includes('./contracts'))).toEqual([
+    expect(
+      warnings.filter((line) => {
+        return line.includes('./contracts');
+      }),
+    ).toEqual([
       '[AtlasSymbols-recordsOf] skipped an export whose declaration file is missing | package: @shop/kit | subpath: ./contracts | path: backends/kit/dist/contracts/index.d.ts',
     ]);
   } finally {
@@ -112,7 +120,9 @@ test('one export whose .d.ts is missing is skipped with a warning; the built ent
 });
 
 test('one export whose .d.ts cannot be read as a module is skipped too; the others still answer', async () => {
-  const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
   const root = project({
     built: true,
     exports: {
@@ -126,12 +136,16 @@ test('one export whose .d.ts cannot be read as a module is skipped too; the othe
 
   try {
     const reply = await callSymbol({ root, name: 'greet' });
-    const warnings = warnSpy.mock.calls.map((call) => String(call[0]));
+    const warnings = warnSpy.mock.calls.map((call) => {
+      return String(call[0]);
+    });
 
     expect(reply.error).toBeUndefined();
     expect(reply.result.content[0].text).toContain('greet(name: string): string');
     expect(
-      warnings.some((line) => line.includes('./globals') && line.includes('could not be read')),
+      warnings.some((line) => {
+        return line.includes('./globals') && line.includes('could not be read');
+      }),
     ).toBe(true);
   } finally {
     warnSpy.mockRestore();
@@ -231,8 +245,8 @@ test('a rebuild that changes a signature is seen without a restart - the store f
 });
 
 /** A package that publishes its TypeScript source, as the VULCAN packages do: no `.d.ts`, `exports` points at `src`. */
-const sourceProject = (): string =>
-  project({
+const sourceProject = (): string => {
+  return project({
     built: false,
     exports: { '.': './src/index.ts' },
     files: {
@@ -241,6 +255,7 @@ const sourceProject = (): string =>
         '/** Says hello. */\nexport const greet = (name: string): string => `hi ${name}`;\n',
     },
   });
+};
 
 test('a package that publishes its TypeScript source answers symbol, with no build', async () => {
   const reply = await callSymbol({ root: sourceProject(), name: 'greet' });
@@ -301,7 +316,9 @@ test('a package with a .d.ts and a source entry of the same subpath is read from
 });
 
 test('a source entry whose file is missing does not stop symbol: the other entries still answer', async () => {
-  const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+    return undefined;
+  });
   const root = project({
     built: false,
     exports: { '.': './src/index.ts', './gone': './missing/index.ts' },
@@ -315,9 +332,13 @@ test('a source entry whose file is missing does not stop symbol: the other entri
 
     expect(reply.error).toBeUndefined();
     expect(reply.result.content[0].text).toContain('backends/kit/src/index.ts');
-    expect(warnSpy.mock.calls.map((call) => call.join(' ')).join('\n')).toContain(
-      '[AtlasSymbols-recordsOf] skipped an export whose declaration file',
-    );
+    expect(
+      warnSpy.mock.calls
+        .map((call) => {
+          return call.join(' ');
+        })
+        .join('\n'),
+    ).toContain('[AtlasSymbols-recordsOf] skipped an export whose declaration file');
   } finally {
     warnSpy.mockRestore();
   }

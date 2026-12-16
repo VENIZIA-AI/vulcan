@@ -92,7 +92,9 @@ describe('the package list', () => {
   afterEach(clearAtlasProject);
 
   test('no manifest, render stops with what to do', () => {
-    expect(() => PublicSurface.render({ repoRoot: makeRepoRoot() })).toThrow(
+    expect(() => {
+      return PublicSurface.render({ repoRoot: makeRepoRoot() });
+    }).toThrow(
       'atlas: no project manifest (.agents/atlas.manifest.json) - run `vulcan project sync`',
     );
   });
@@ -143,9 +145,9 @@ describe('the package list', () => {
       manifest: { packages: [{ dir: 'ui-kit', name: '@test/ui-kit', aliases: [], retired: true }] },
     });
 
-    expect(() => PublicSurface.render({})).toThrow(
-      'atlas: add packages to .configs/vulcan.config.*',
-    );
+    expect(() => {
+      return PublicSurface.render({});
+    }).toThrow('atlas: add packages to .configs/vulcan.config.*');
   });
 });
 

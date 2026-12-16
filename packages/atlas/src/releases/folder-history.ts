@@ -36,7 +36,9 @@ export class FolderHistory implements IFolderHistory {
       changelogs === undefined
         ? []
         : VersionFolders.read({ directory: changelogs, within: this.opts.project.root }).filter(
-            (folder) => folder.hasLog,
+            (folder) => {
+              return folder.hasLog;
+            },
           );
 
     return this.head;
@@ -68,7 +70,9 @@ export class FolderHistory implements IFolderHistory {
 
     const { project } = this.opts;
     const directory = project.knowledge.changelogs;
-    const dir = project.packages.find((entry) => entry.name === opts.package)?.dir;
+    const dir = project.packages.find((entry) => {
+      return entry.name === opts.package;
+    })?.dir;
     const tag = dir === undefined ? undefined : this.tagOf({ dir, version: opts.version });
 
     if (directory === undefined || tag === undefined) {

@@ -89,8 +89,12 @@ export class GitRepository {
     return createHash('sha256')
       .update(
         [...opts.refs]
-          .filter(([name]) => name.startsWith('refs/tags/'))
-          .map(([name, sha]) => `${sha} ${name}`)
+          .filter(([name]) => {
+            return name.startsWith('refs/tags/');
+          })
+          .map(([name, sha]) => {
+            return `${sha} ${name}`;
+          })
           .sort()
           .join('\n'),
       )
@@ -125,7 +129,9 @@ export class GitRepository {
     const refs = new Map(
       listed
         .split('\n')
-        .filter((line) => line.length > 0)
+        .filter((line) => {
+          return line.length > 0;
+        })
         .map((line) => {
           const [sha, name] = line.split('\t');
 

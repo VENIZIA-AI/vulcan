@@ -73,7 +73,13 @@ const serve = (opts: { bytes: number }) => {
     },
   });
 
-  return { url: `http://127.0.0.1:${server.port}`, paths, stop: () => server.stop(true) };
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    paths,
+    stop: () => {
+      return server.stop(true);
+    },
+  };
 };
 
 describe('BoundedBody.read', () => {
@@ -89,7 +95,11 @@ describe('BoundedBody.read', () => {
 
     expect(small?.byteLength).toBe(1000);
     expect(exact?.byteLength).toBe(200_000);
-    expect(exact?.every((byte) => byte === 7)).toBe(true);
+    expect(
+      exact?.every((byte) => {
+        return byte === 7;
+      }),
+    ).toBe(true);
   });
 
   test('a body one byte over the cap is refused, and the stream is cancelled', async () => {
@@ -152,11 +162,12 @@ describe('AtlasLimits', () => {
   });
 
   test('the manifest value is read when it is usable, and left out otherwise', () => {
-    const limitOf = (download: unknown) =>
-      ProjectConfig.toAtlasProject({
+    const limitOf = (download: unknown) => {
+      return ProjectConfig.toAtlasProject({
         root: '.',
         manifest: { schemaVersion: 1, atlas: { limits: { download } } },
       }).downloadLimit;
+    };
 
     expect(limitOf(5 * MIB)).toBe(5 * MIB);
     expect(limitOf(10)).toBeUndefined();
@@ -169,7 +180,10 @@ describe('AtlasLimits', () => {
 });
 
 describe('the tarball of a GitHub source', () => {
-  const work = (): string => makeTempDirectory({ prefix: 'atlas-download-' });
+  const work = (): string => {
+    return makeTempDirectory({ prefix: 'atlas-download-' });
+  };
+
   const sha = 'a'.repeat(40);
 
   test('a tarball over atlas.limits.download is refused, naming the limit, and nothing is kept', async () => {

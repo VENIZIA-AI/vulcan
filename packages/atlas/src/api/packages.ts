@@ -37,18 +37,37 @@ export class ApiPackages {
       return { unmatched: [] };
     }
 
-    const live = opts.project.packages.filter((entry) => !entry.retired);
-    const matches = (value: string) =>
-      live.filter(
-        (entry) =>
+    const live = opts.project.packages.filter((entry) => {
+      return !entry.retired;
+    });
+
+    const matches = (value: string) => {
+      return live.filter((entry) => {
+        return (
           entry.dir === value ||
           entry.name === value ||
-          entry.path === ApiPackages.pathOf({ value }),
-      );
+          entry.path === ApiPackages.pathOf({ value })
+        );
+      });
+    };
 
     return {
-      names: [...new Set(wanted.flatMap((value) => matches(value).map((entry) => entry.name)))],
-      unmatched: [...new Set(wanted.filter((value) => matches(value).length === 0))],
+      names: [
+        ...new Set(
+          wanted.flatMap((value) => {
+            return matches(value).map((entry) => {
+              return entry.name;
+            });
+          }),
+        ),
+      ],
+      unmatched: [
+        ...new Set(
+          wanted.filter((value) => {
+            return matches(value).length === 0;
+          }),
+        ),
+      ],
     };
   }
 }

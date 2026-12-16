@@ -83,10 +83,9 @@ export class GithubTarball {
     }
 
     const refs = new Map(
-      [...Buffer.from(body).toString('utf8').matchAll(ADVERTISED_REF)].map((match) => [
-        match[2],
-        match[1],
-      ]),
+      [...Buffer.from(body).toString('utf8').matchAll(ADVERTISED_REF)].map((match) => {
+        return [match[2], match[1]];
+      }),
     );
 
     return {
@@ -147,12 +146,14 @@ export class GithubTarball {
       throw VulcanError.of({ message: `atlas: could not read the tarball: ${listed.stderr}` });
     }
 
-    const members = listed.stdout
-      .split('\n')
-      .map((member) => member.slice(member.indexOf('/') + 1));
-    const present = opts.paths.filter((path) =>
-      members.some((member) => member.startsWith(`${path}/`)),
-    );
+    const members = listed.stdout.split('\n').map((member) => {
+      return member.slice(member.indexOf('/') + 1);
+    });
+    const present = opts.paths.filter((path) => {
+      return members.some((member) => {
+        return member.startsWith(`${path}/`);
+      });
+    });
 
     mkdirSync(opts.directory, { recursive: true });
 
@@ -169,7 +170,9 @@ export class GithubTarball {
         opts.directory,
         '--strip-components=1',
         '--wildcards',
-        ...present.map((path) => `*/${path}/*`),
+        ...present.map((path) => {
+          return `*/${path}/*`;
+        }),
       ],
       { encoding: 'utf8' },
     );

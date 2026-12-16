@@ -13,15 +13,17 @@ const releases = new ReleaseStore({
 });
 const PROJECTS = 'acme and ignis';
 
-const descriptionsOf = (opts: { projects?: string }): Record<string, string> => ({
-  symbol: SymbolTool.build({ store: chunks, symbols, projects: opts.projects }).definition
-    .description,
-  search: SearchTool.build({ store: chunks, symbols, projects: opts.projects }).definition
-    .description,
-  get: GetTool.build({ store: chunks }).definition.description,
-  version: VersionTool.build({ releases, projects: opts.projects }).definition.description,
-  changes: ChangesTool.build({ releases, projects: opts.projects }).definition.description,
-});
+const descriptionsOf = (opts: { projects?: string }): Record<string, string> => {
+  return {
+    symbol: SymbolTool.build({ store: chunks, symbols, projects: opts.projects }).definition
+      .description,
+    search: SearchTool.build({ store: chunks, symbols, projects: opts.projects }).definition
+      .description,
+    get: GetTool.build({ store: chunks }).definition.description,
+    version: VersionTool.build({ releases, projects: opts.projects }).definition.description,
+    changes: ChangesTool.build({ releases, projects: opts.projects }).definition.description,
+  };
+};
 
 describe('tool descriptions open with when to call the tool', () => {
   const descriptions = descriptionsOf({ projects: PROJECTS });

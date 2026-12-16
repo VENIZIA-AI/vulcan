@@ -25,11 +25,14 @@ const appWith = (opts: { files: Record<string, string> }): string => {
   return root;
 };
 
-const lines = (opts: { app: string; symbols: string[]; packages?: string[] }): string[] =>
-  AppScan.scan({
+const lines = (opts: { app: string; symbols: string[]; packages?: string[] }): string[] => {
+  return AppScan.scan({
     app: opts.app,
     targets: [{ id: 't', packages: opts.packages ?? ['@a/kernel'], symbols: opts.symbols }],
-  }).touches.t.map((touch) => `${touch.file}:${touch.line}:${touch.symbol}`);
+  }).touches.t.map((touch) => {
+    return `${touch.file}:${touch.line}:${touch.symbol}`;
+  });
+};
 
 describe('AppScan.scan', () => {
   test('C10.1: an import and every use of a named symbol are reported with file and line', () => {
@@ -177,11 +180,18 @@ describe('AppScan.scan', () => {
       ],
     });
 
-    expect(found.touches.name.map((touch) => `${touch.file}:${touch.reach}`).sort()).toEqual([
-      'a.ts:name',
-      'b.ts:re-export',
-    ]);
-    expect(found.touches.module.map((touch) => touch.reach)).toEqual(['module']);
+    expect(
+      found.touches.name
+        .map((touch) => {
+          return `${touch.file}:${touch.reach}`;
+        })
+        .sort(),
+    ).toEqual(['a.ts:name', 'b.ts:re-export']);
+    expect(
+      found.touches.module.map((touch) => {
+        return touch.reach;
+      }),
+    ).toEqual(['module']);
   });
 
   test('`export * as ns from` passes the whole module on: a re-export, like `export *`', () => {
@@ -224,11 +234,13 @@ describe('AppScan.scan', () => {
       targets: [{ id: 't', packages: ['@a/kernel'], symbols: ['Thing'] }],
     });
 
-    expect(found.touches.t.map((touch) => `${touch.line}:${touch.reach}`).sort()).toEqual([
-      '1:name',
-      '3:re-export',
-      '5:name',
-    ]);
+    expect(
+      found.touches.t
+        .map((touch) => {
+          return `${touch.line}:${touch.reach}`;
+        })
+        .sort(),
+    ).toEqual(['1:name', '3:re-export', '5:name']);
   });
 
   test('an unreadable file is skipped and reported, the rest is still scanned', () => {
@@ -248,7 +260,11 @@ describe('AppScan.scan', () => {
 
     chmodSync(join(app, 'locked.ts'), 0o644);
 
-    expect(found.touches.t.map((touch) => touch.file)).toEqual(['good.ts']);
+    expect(
+      found.touches.t.map((touch) => {
+        return touch.file;
+      }),
+    ).toEqual(['good.ts']);
     expect(found.unreadable).toEqual(['locked.ts']);
   });
 

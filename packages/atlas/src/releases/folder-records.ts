@@ -22,10 +22,17 @@ interface IBuildOptions {
   openOrder?: number;
 }
 
-const stableOf = (opts: { releases: Record<string, IReleaseRecord[]>; version: string }) =>
-  Object.entries(opts.releases).flatMap(([dir, records]) =>
-    records.filter((record) => record.version === opts.version).map((record) => ({ dir, record })),
-  );
+const stableOf = (opts: { releases: Record<string, IReleaseRecord[]>; version: string }) => {
+  return Object.entries(opts.releases).flatMap(([dir, records]) => {
+    return records
+      .filter((record) => {
+        return record.version === opts.version;
+      })
+      .map((record) => {
+        return { dir, record };
+      });
+  });
+};
 
 /**
  * The records of the version folders: one per item of every `log.md`, placed on the release line the way
@@ -38,18 +45,24 @@ export class FolderRecords {
   static linesOf(opts: Pick<IBuildOptions, 'folders' | 'releases' | 'openOrder'>): IFolderLine[] {
     const stables = Object.values(opts.releases)
       .flat()
-      .filter((record) => VersionFolders.isName({ name: record.version }));
+      .filter((record) => {
+        return VersionFolders.isName({ name: record.version });
+      });
     const lines: IFolderLine[] = [];
     let previous: number | undefined;
 
     for (const folder of opts.folders) {
       const before = stables
-        .filter((record) => Bun.semver.order(record.version, folder.name) < 0)
-        .map((record) => record.order);
+        .filter((record) => {
+          return Bun.semver.order(record.version, folder.name) < 0;
+        })
+        .map((record) => {
+          return record.order;
+        });
       const from = Math.max(previous ?? -1, ...before);
-      const own = stableOf({ releases: opts.releases, version: folder.name }).map(
-        (entry) => entry.record.order,
-      );
+      const own = stableOf({ releases: opts.releases, version: folder.name }).map((entry) => {
+        return entry.record.order;
+      });
       const to =
         folder.released === undefined
           ? (opts.openOrder ?? Number.POSITIVE_INFINITY)
@@ -76,7 +89,9 @@ export class FolderRecords {
 
     return order === undefined
       ? undefined
-      : opts.lines.find((line) => order > line.from && order <= line.to)?.name;
+      : opts.lines.find((line) => {
+          return order > line.from && order <= line.to;
+        })?.name;
   }
 
   static build(opts: IBuildOptions): IChangelogRecord[] {
@@ -128,12 +143,13 @@ export class FolderRecords {
     }
 
     const all = Object.values(opts.releases).flat();
-    const prereleases = all.filter((record) => record.version.startsWith(`${opts.folder.name}-`));
+    const prereleases = all.filter((record) => {
+      return record.version.startsWith(`${opts.folder.name}-`);
+    });
     const pool = prereleases.length > 0 ? prereleases : all;
-    const newest = pool.reduce<IReleaseRecord | undefined>(
-      (best, record) => (best === undefined || record.order > best.order ? record : best),
-      undefined,
-    );
+    const newest = pool.reduce<IReleaseRecord | undefined>((best, record) => {
+      return best === undefined || record.order > best.order ? record : best;
+    }, undefined);
 
     // No release, no tag of the line: it is in progress now.
     return newest?.date ?? new Date().toISOString().slice(0, 10);
@@ -155,12 +171,15 @@ export class FolderRecords {
     const dirs = opts.packages.length > 0 ? opts.packages : Object.keys(opts.releases);
     const priors = dirs.map((dir) => {
       const stables = (opts.releases[dir] ?? [])
-        .filter(
-          (record) =>
+        .filter((record) => {
+          return (
             VersionFolders.isName({ name: record.version }) &&
-            Bun.semver.order(record.version, opts.folder.name) < 0,
-        )
-        .map((record) => record.order);
+            Bun.semver.order(record.version, opts.folder.name) < 0
+          );
+        })
+        .map((record) => {
+          return record.order;
+        });
 
       return Math.max(-1, ...stables) + 1;
     });

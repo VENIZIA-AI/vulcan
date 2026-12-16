@@ -34,7 +34,9 @@ interface IVersionResponse {
 const snapshotOf = (opts: { releases: IReleaseIndex; live: string[] }): Record<string, string> => {
   const snapshot: Record<string, string> = {};
 
-  const names = opts.releases.packages().filter((candidate) => opts.live.includes(candidate));
+  const names = opts.releases.packages().filter((candidate) => {
+    return opts.live.includes(candidate);
+  });
 
   for (const name of names) {
     const newest = opts.releases.newestOf({ package: name });

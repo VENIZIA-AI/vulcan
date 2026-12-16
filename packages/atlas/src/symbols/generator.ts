@@ -47,7 +47,9 @@ interface IDeclarationMap {
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const BASE64_INDEX = new Map<string, number>(
-  BASE64_ALPHABET.split('').map((char, at) => [char, at]),
+  BASE64_ALPHABET.split('').map((char, at) => {
+    return [char, at];
+  }),
 );
 
 const CONTINUATION_BIT = 32;
@@ -120,14 +122,18 @@ const decodeMappings = (mappings: string): IMappingSegment[][] => {
 };
 
 /** Windows separators never reach a generated file - every recorded path is POSIX. */
-const toPosix = (path: string): string => path.split('\\').join('/');
+const toPosix = (path: string): string => {
+  return path.split('\\').join('/');
+};
 
-const repoRelative = (opts: { repoRoot: string; path: string }): string =>
-  toPosix(relative(opts.repoRoot, opts.path));
+const repoRelative = (opts: { repoRoot: string; path: string }): string => {
+  return toPosix(relative(opts.repoRoot, opts.path));
+};
 
 /** The declaration node whose name the record is filed under; a node with no name locates itself. */
-const namedNodeOf = (declaration: TypeScript.Declaration): TypeScript.Node =>
-  TypeScriptCompiler.get().getNameOfDeclaration(declaration) ?? declaration;
+const namedNodeOf = (declaration: TypeScript.Declaration): TypeScript.Node => {
+  return TypeScriptCompiler.get().getNameOfDeclaration(declaration) ?? declaration;
+};
 
 export class AtlasSymbols {
   private static readonly maps = new Map<string, IDeclarationMap | undefined>();
@@ -140,22 +146,27 @@ export class AtlasSymbols {
     const packages =
       opts.packages ??
       ProjectConfig.livePackageDirs({ project: project ?? ProjectConfig.readAtlasProject() });
-    const read = packages.map((dir) =>
-      PackageEntries.readDirectory({
+    const read = packages.map((dir) => {
+      return PackageEntries.readDirectory({
         directory: resolve(repoRoot, ProjectConfig.packagePathOf({ project, dir })),
         name: dir,
-      }),
-    );
+      });
+    });
     const table: ISymbolTable = {
       generatedFrom: 'dist',
       packages,
       symbols: AtlasSymbols.recordsOf({ repoRoot, packages: read }),
       // The names a tool may be asked by: each package's npm name, from its manifest, and its aliases.
-      packageMap: packages.map((dir, index) => ({
-        dir,
-        name: read[index].manifest.name,
-        aliases: project?.packages.find((entry) => entry.dir === dir)?.aliases ?? [],
-      })),
+      packageMap: packages.map((dir, index) => {
+        return {
+          dir,
+          name: read[index].manifest.name,
+          aliases:
+            project?.packages.find((entry) => {
+              return entry.dir === dir;
+            })?.aliases ?? [],
+        };
+      }),
     };
 
     return BunFormatter.format({
@@ -169,24 +180,30 @@ export class AtlasSymbols {
    * declaration files, wherever the packages live. Paths are relative to `repoRoot`.
    */
   static recordsOf(opts: { repoRoot: string; packages: IPackageEntries[] }): ISymbolRecord[] {
-    const packages = opts.packages.map((item) => ({
-      ...item,
-      entries: item.entries.filter((entry) =>
-        AtlasSymbols.isEntryBuilt({
-          repoRoot: opts.repoRoot,
-          packageName: item.manifest.name,
-          entry,
+    const packages = opts.packages.map((item) => {
+      return {
+        ...item,
+        entries: item.entries.filter((entry) => {
+          return AtlasSymbols.isEntryBuilt({
+            repoRoot: opts.repoRoot,
+            packageName: item.manifest.name,
+            entry,
+          });
         }),
-      ),
-    }));
+      };
+    });
     const program = DeclarationProgram.create({
-      files: packages.flatMap((item) => item.entries.map((entry) => entry.file)),
+      files: packages.flatMap((item) => {
+        return item.entries.map((entry) => {
+          return entry.file;
+        });
+      }),
       scope: 'atlas-symbols',
     });
 
     return packages
-      .flatMap((item) =>
-        item.entries.flatMap((entry) => {
+      .flatMap((item) => {
+        return item.entries.flatMap((entry) => {
           // One entry the compiler cannot read as a module (a script .d.ts, say) is skipped like a
           // missing one: it never takes the package's other entries, or the store, down with it.
           try {
@@ -204,8 +221,8 @@ export class AtlasSymbols {
 
             return [];
           }
-        }),
-      )
+        });
+      })
       .sort(AtlasSymbols.compare);
   }
 
@@ -268,8 +285,10 @@ export class AtlasSymbols {
 
   /** Package, then subpath, then name - code-point order, so the file is byte-identical on every machine. */
   private static compare(left: ISymbolRecord, right: ISymbolRecord): number {
-    const keyOf = (record: ISymbolRecord): string =>
-      `${record.package}\u0000${record.subpath}\u0000${record.name}`;
+    const keyOf = (record: ISymbolRecord): string => {
+      return `${record.package}\u0000${record.subpath}\u0000${record.name}`;
+    };
+
     const leftKey = keyOf(left);
     const rightKey = keyOf(right);
 
@@ -442,7 +461,9 @@ export class AtlasSymbols {
     }
 
     // The last segment starting at or before the name's column; a name inside a segment shares it.
-    const covering = segments.filter((segment) => segment.generatedColumn <= opts.character);
+    const covering = segments.filter((segment) => {
+      return segment.generatedColumn <= opts.character;
+    });
     const segment = covering[covering.length - 1] ?? segments[0];
     const sourceName = map.sources[segment.sourceIndex];
 
@@ -496,11 +517,16 @@ export class AtlasSymbols {
   private static signatureOf(opts: { declaration: TypeScript.Declaration }): string {
     const { declaration } = opts;
     const sourceFile = declaration.getSourceFile();
-    const textOf = (node?: TypeScript.Node): string => (node ? node.getText(sourceFile) : '');
+
+    const textOf = (node?: TypeScript.Node): string => {
+      return node ? node.getText(sourceFile) : '';
+    };
+
     const parametersOf = (
       parameters?: TypeScript.NodeArray<TypeScript.TypeParameterDeclaration>,
-    ): string =>
-      parameters && parameters.length > 0 ? `<${parameters.map(textOf).join(', ')}>` : '';
+    ): string => {
+      return parameters && parameters.length > 0 ? `<${parameters.map(textOf).join(', ')}>` : '';
+    };
 
     if (
       TypeScriptCompiler.get().isClassDeclaration(declaration) ||

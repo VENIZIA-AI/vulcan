@@ -42,8 +42,17 @@ const REF_LOOKUP_MS = 1_000;
 const REF_LOOKUP_BOUND_MS = 6_000;
 
 /** A host that accepts a connection and never answers - the hang no remote call may wait out. */
-const listenSilently = () =>
-  Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => undefined } });
+const listenSilently = () => {
+  return Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data: () => {
+        return undefined;
+      },
+    },
+  });
+};
 
 let fetches: SymbolFetches;
 

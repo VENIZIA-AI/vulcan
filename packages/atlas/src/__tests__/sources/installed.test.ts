@@ -53,8 +53,11 @@ describe('where a project installs its packages', () => {
     install({ root: app, name: '@x/kernel', version: '1.1.0' });
     install({ root: app, name: '@x/only-here', version: '2.0.0' });
 
-    const directories = (name: string) =>
-      InstalledPackages.copiesOf({ roots: [cwd, app], name }).map((copy) => copy.directory);
+    const directories = (name: string) => {
+      return InstalledPackages.copiesOf({ roots: [cwd, app], name }).map((copy) => {
+        return copy.directory;
+      });
+    };
 
     expect(directories('@x/kernel')).toEqual([
       join(cwd, 'node_modules/@x/kernel'),

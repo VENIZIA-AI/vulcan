@@ -72,7 +72,9 @@ export class CodemodRunner {
       return `${binary} does not resolve to a file`;
     }
 
-    for (const name of opts.packages.filter((entry) => NPM_NAME_PATTERN.test(entry))) {
+    for (const name of opts.packages.filter((entry) => {
+      return NPM_NAME_PATTERN.test(entry);
+    })) {
       let installed: string;
 
       try {
@@ -101,7 +103,9 @@ export class CodemodRunner {
   }): { file: string } | { reason: string } {
     const missing = `${CodemodRunner.binaryIn({ directory: opts.root, name: opts.name })} does not resolve to a file`;
 
-    for (const entry of opts.packages.filter((item) => !item.retired)) {
+    for (const entry of opts.packages.filter((item) => {
+      return !item.retired;
+    })) {
       const directory = resolve(opts.root, entry.path);
       const target = CodemodRunner.declaredBinOf({
         directory,

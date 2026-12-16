@@ -20,8 +20,8 @@ const installed = (opts: { version: string }): string => {
   return root;
 };
 
-const project = (opts: { root: string }) =>
-  ProjectConfig.toAtlasProject({
+const project = (opts: { root: string }) => {
+  return ProjectConfig.toAtlasProject({
     root: opts.root,
     manifest: {
       schemaVersion: 1,
@@ -29,6 +29,7 @@ const project = (opts: { root: string }) =>
       release: { tagPattern: 'vulcan-v<version>', legacyTagPatterns: ['v<version>'] },
     },
   });
+};
 
 /** 0.4.7 was read through the legacy template (it carries its tag); 0.4.8 through the current one. */
 const TABLE: IReleaseTable = {

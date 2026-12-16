@@ -18,11 +18,12 @@ export class SiteUrl {
   /** `value` for a message: every character outside printable ASCII shown as its escape, never itself. */
   private static shown(opts: { value: string }): string {
     const escaped = opts.value
-      .replace(/[\\"]/g, (char) => `\\${char}`)
-      .replace(
-        NOT_ASCII_PRINTABLE,
-        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
-      );
+      .replace(/[\\"]/g, (char) => {
+        return `\\${char}`;
+      })
+      .replace(NOT_ASCII_PRINTABLE, (char) => {
+        return `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`;
+      });
 
     return `"${escaped}"`;
   }
@@ -33,9 +34,11 @@ export class SiteUrl {
    * from another repository is data, and this is what makes it safe to print.
    */
   static parse(opts: { value: string }): { href: string } | { problem: string } {
-    const refuse = (reason: string): { problem: string } => ({
-      problem: `${SiteUrl.shown({ value: opts.value })} is not a usable address: ${reason}`,
-    });
+    const refuse = (reason: string): { problem: string } => {
+      return {
+        problem: `${SiteUrl.shown({ value: opts.value })} is not a usable address: ${reason}`,
+      };
+    };
 
     if (UNPRINTABLE.test(opts.value)) {
       return refuse('it holds a space, control or bidirectional character');

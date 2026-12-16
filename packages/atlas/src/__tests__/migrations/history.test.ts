@@ -51,12 +51,24 @@ const problemsOf = (opts: { before: string; after: string }): string[] => {
       },
     }),
     base: 'HEAD',
-  }).map((problem) => problem.message);
+  }).map((problem) => {
+    return problem.message;
+  });
 };
 
 describe.each([
-  ['a CRLF file', (text: string) => text.replace(/\n/g, '\r\n')],
-  ['fence lines ending in spaces', (text: string) => text.replace(/^---$/gm, '--- ')],
+  [
+    'a CRLF file',
+    (text: string) => {
+      return text.replace(/\n/g, '\r\n');
+    },
+  ],
+  [
+    'fence lines ending in spaces',
+    (text: string) => {
+      return text.replace(/^---$/gm, '--- ');
+    },
+  ],
 ])('ChangelogHistory.scan: %s', (_name, written) => {
   const withHighlights = RELEASED.replace(
     'released: 2026-11-01',

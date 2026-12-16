@@ -19,9 +19,12 @@ interface IInstalled {
 const NODE_MODULES = `${sep}node_modules${sep}`;
 
 /** A package linked in from outside any node_modules (a `file:` or workspace link) is code under work, not a release. */
-const isLinked = (opts: { directory: string }): boolean =>
-  lstatSync(opts.directory).isSymbolicLink() &&
-  !`${realpathSync(opts.directory)}${sep}`.includes(NODE_MODULES);
+const isLinked = (opts: { directory: string }): boolean => {
+  return (
+    lstatSync(opts.directory).isSymbolicLink() &&
+    !`${realpathSync(opts.directory)}${sep}`.includes(NODE_MODULES)
+  );
+};
 
 /** The tag a release of `dir` at `version` carries, from the project's `tagPattern`; undefined when the template cannot name one. */
 const tagOf = (opts: { template: string; dir: string; version: string }): string | undefined => {
@@ -50,7 +53,9 @@ export class PinPolicy {
     const found: IInstalled[] = [];
     const problems: string[] = [];
 
-    for (const entry of opts.project.packages.filter((item) => !item.retired)) {
+    for (const entry of opts.project.packages.filter((item) => {
+      return !item.retired;
+    })) {
       for (const { directory, version } of InstalledPackages.copiesOf({
         roots: opts.roots,
         name: entry.name,
@@ -60,9 +65,9 @@ export class PinPolicy {
           continue;
         }
 
-        const record = opts.table.releases[entry.dir]?.find(
-          (release) => release.version === version,
-        );
+        const record = opts.table.releases[entry.dir]?.find((release) => {
+          return release.version === version;
+        });
 
         if (version === undefined || record === undefined) {
           problems.push(`no release of ${entry.name} ${version ?? '(no version)'} is recorded`);
@@ -70,7 +75,11 @@ export class PinPolicy {
         }
 
         // The same version under two apps is one fact.
-        if (!found.some((item) => item.name === entry.name && item.version === version)) {
+        if (
+          !found.some((item) => {
+            return item.name === entry.name && item.version === version;
+          })
+        ) {
           found.push({ name: entry.name, dir: entry.dir, version, record });
         }
       }
@@ -85,12 +94,12 @@ export class PinPolicy {
     }
 
     // Release order in the first-parent history; two releases of one order are told apart by date.
-    const newest = found.reduce((best, item) =>
-      item.record.order > best.record.order ||
-      (item.record.order === best.record.order && item.record.date > best.record.date)
+    const newest = found.reduce((best, item) => {
+      return item.record.order > best.record.order ||
+        (item.record.order === best.record.order && item.record.date > best.record.date)
         ? item
-        : best,
-    );
+        : best;
+    });
     // A release read through a legacy template carries its tag; any other is named by the current template.
     const tag =
       newest.record.tag ??
@@ -107,7 +116,9 @@ export class PinPolicy {
       };
     }
 
-    const others = found.filter((item) => item !== newest);
+    const others = found.filter((item) => {
+      return item !== newest;
+    });
 
     return {
       pinned: true,
@@ -115,7 +126,11 @@ export class PinPolicy {
       basis: `installed ${newest.name} ${newest.version}${
         others.length === 0
           ? ''
-          : ` (the newest of ${found.map((item) => `${item.name} ${item.version}`).join(', ')})`
+          : ` (the newest of ${found
+              .map((item) => {
+                return `${item.name} ${item.version}`;
+              })
+              .join(', ')})`
       }`,
     };
   }

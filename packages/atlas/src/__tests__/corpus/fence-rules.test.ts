@@ -52,14 +52,18 @@ describe.each(ENDINGS)('fences with $ending line ends', ({ separator }) => {
     const body = [
       '## Before',
       PADDING,
-      ...lines.flatMap((line) => (line === 'PROBE' ? ['## Inside', PADDING] : [line])),
+      ...lines.flatMap((line) => {
+        return line === 'PROBE' ? ['## Inside', PADDING] : [line];
+      }),
       '## After',
       PADDING,
     ].join(separator);
     const chunks = Chunker.getInstance().chunk({
       document: { corpus: Corpora.WIKI, path: 'doc.md', title: 'Doc', frontmatter: {}, body },
     });
-    const titles = chunks.map((chunk) => chunk.title);
+    const titles = chunks.map((chunk) => {
+      return chunk.title;
+    });
 
     expect(titles.includes('Inside')).toBe(!isCode);
     expect(titles.includes('After')).toBe(isOpenAtEnd !== true);
@@ -74,12 +78,18 @@ describe.each(ENDINGS)('fences with $ending line ends', ({ separator }) => {
       '## Added',
       '',
       '- **Before** `before-item`: prose',
-      ...lines.map((line) => (line === 'PROBE' ? '- **Inside** `inside-item`: prose' : line)),
+      ...lines.map((line) => {
+        return line === 'PROBE' ? '- **Inside** `inside-item`: prose' : line;
+      }),
       '- **After** `after-item`: prose',
     ].join(separator);
     const folder = VersionFolders.parse({ name: '1.0.0', log });
 
-    expect(folder.items.map((item) => item.id)).toEqual([
+    expect(
+      folder.items.map((item) => {
+        return item.id;
+      }),
+    ).toEqual([
       'before-item',
       ...(isCode ? [] : ['inside-item']),
       ...(isOpenAtEnd === true ? [] : ['after-item']),

@@ -20,7 +20,12 @@ describe('CorpusFrontmatter.parse', () => {
 });
 
 describe.each([
-  ['CorpusFrontmatter.parse', (text: string) => CorpusFrontmatter.parse({ text, path: 'a.md' })],
+  [
+    'CorpusFrontmatter.parse',
+    (text: string) => {
+      return CorpusFrontmatter.parse({ text, path: 'a.md' });
+    },
+  ],
 ])('%s: the block', (_name, parse) => {
   test('spaces and tabs may follow both fence lines', () => {
     expect(parse('--- \ntitle: A\n---\t\nbody\n')).toEqual({

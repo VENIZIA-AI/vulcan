@@ -43,14 +43,17 @@ const JSON_ACCEPT = 'application/vnd.github+json';
 const BINARY_ACCEPT = 'application/octet-stream';
 
 /** The API host. A test points `VULCAN_GITHUB_API_URL` at a local fake; no source or manifest can. */
-const apiBaseOf = (): URL =>
-  new URL((process.env.VULCAN_GITHUB_API_URL ?? GITHUB_API).replace(/\/+$/, ''));
+const apiBaseOf = (): URL => {
+  return new URL((process.env.VULCAN_GITHUB_API_URL ?? GITHUB_API).replace(/\/+$/, ''));
+};
 
-const miss = (opts: { reason: string; detail?: string }): IPrebuiltMiss => ({
-  hit: false,
-  reason: opts.reason,
-  ...(opts.detail === undefined ? {} : { detail: opts.detail }),
-});
+const miss = (opts: { reason: string; detail?: string }): IPrebuiltMiss => {
+  return {
+    hit: false,
+    reason: opts.reason,
+    ...(opts.detail === undefined ? {} : { detail: opts.detail }),
+  };
+};
 
 type TReply =
   | { kind: 'ok'; body: Uint8Array }
@@ -119,7 +122,9 @@ const get = async (opts: {
   return { kind: 'status', status: 310 };
 };
 
-const textOf = (opts: { bytes: Uint8Array }): string => new TextDecoder().decode(opts.bytes);
+const textOf = (opts: { bytes: Uint8Array }): string => {
+  return new TextDecoder().decode(opts.bytes);
+};
 
 interface IAsset {
   name: string;

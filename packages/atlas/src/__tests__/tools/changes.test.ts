@@ -28,14 +28,16 @@ const entry = (opts: {
   packages: string[];
   badge?: string | null;
   title?: string;
-}) => ({
-  id: `changelog:${opts.date}-${opts.slug}`,
-  file: `${opts.date}-${opts.slug}.md`,
-  date: opts.date,
-  title: opts.title ?? opts.slug,
-  packages: opts.packages,
-  badge: opts.badge ?? null,
-});
+}) => {
+  return {
+    id: `changelog:${opts.date}-${opts.slug}`,
+    file: `${opts.date}-${opts.slug}.md`,
+    date: opts.date,
+    title: opts.title ?? opts.slug,
+    packages: opts.packages,
+    badge: opts.badge ?? null,
+  };
+};
 
 const TABLE: IReleaseTable = {
   livePackages: ['kernel', 'helpers'],
@@ -97,8 +99,9 @@ const callChanges = async (opts: {
   return JSON.parse(reply ?? 'null');
 };
 
-const payloadOf = (reply: { result?: { content: { text: string }[] } }): IChangesPayload =>
-  JSON.parse(reply.result?.content[0]?.text ?? '{}');
+const payloadOf = (reply: { result?: { content: { text: string }[] } }): IChangesPayload => {
+  return JSON.parse(reply.result?.content[0]?.text ?? '{}');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -116,10 +119,11 @@ describe('changes tool', () => {
     expect(payload.package).toBe('@venizia/ignis-kernel');
     expect(payload.from).toBe('0.2.0-13');
     expect(payload.to).toBe('0.2.0-16');
-    expect(payload.entries.map((item) => item.id)).toEqual([
-      'changelog:2026-09-05-list-response',
-      'changelog:2026-09-02-decorators',
-    ]);
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).toEqual(['changelog:2026-09-05-list-response', 'changelog:2026-09-02-decorators']);
   });
 
   test('an entry dated exactly on the opening release is excluded', async () => {
@@ -129,7 +133,11 @@ describe('changes tool', () => {
     });
     const payload = payloadOf(result);
 
-    expect(payload.entries.map((item) => item.id)).not.toContain('changelog:2026-08-31-lower-edge');
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).not.toContain('changelog:2026-08-31-lower-edge');
   });
 
   test('a package with no versions given spans the newest day of releases, never an empty same-day window', async () => {
@@ -139,9 +147,11 @@ describe('changes tool', () => {
     // 0.2.0-15 shares 2026-09-05 with 0.2.0-16, so the lower bound is the newest EARLIER day.
     expect(payload.to).toBe('0.2.0-16');
     expect(payload.from).toBe('0.2.0-14');
-    expect(payload.entries.map((record) => record.id)).toEqual([
-      'changelog:2026-09-05-list-response',
-    ]);
+    expect(
+      payload.entries.map((record) => {
+        return record.id;
+      }),
+    ).toEqual(['changelog:2026-09-05-list-response']);
   });
 
   test('the npm spelling of a package name is accepted', async () => {
@@ -158,7 +168,11 @@ describe('changes tool', () => {
     expect(payload.package).toBeNull();
     expect(payload.from).toBe('2026-09-01');
     expect(payload.to).toBe('2026-09-05');
-    expect(payload.entries.map((item) => item.id)).toEqual([
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).toEqual([
       'changelog:2026-09-05-list-response',
       'changelog:2026-09-04-helpers-seams',
       'changelog:2026-09-02-decorators',
@@ -171,7 +185,11 @@ describe('changes tool', () => {
 
     expect(payload.to).toBe('2026-09-05');
     expect(payload.from).toBe('2026-09-04');
-    expect(payload.entries.map((item) => item.id)).toEqual(['changelog:2026-09-05-list-response']);
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).toEqual(['changelog:2026-09-05-list-response']);
   });
 
   test('every entry carries its date, title, badge and packages', async () => {
@@ -202,7 +220,11 @@ describe('changes tool', () => {
     const payload = payloadOf(result);
 
     expect(payload.package).toBe('@venizia/ignis-boot');
-    expect(payload.entries.map((item) => item.id)).toEqual(['changelog:2026-09-02-decorators']);
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).toEqual(['changelog:2026-09-02-decorators']);
     expect((payload as { note?: string }).note).toContain(
       'no release of @venizia/ignis-boot is recorded on this ref',
     );
@@ -262,12 +284,14 @@ describe('changes tool', () => {
         livePackages: [],
         packageMap: [],
         releases: {
-          kernel: Array.from({ length: 25 }, (_unused, index) => ({
-            version: `0.2.0-${25 - index}`,
-            date: '2026-09-05',
-            sha: 'aaaaaaaa',
-            order: index,
-          })),
+          kernel: Array.from({ length: 25 }, (_unused, index) => {
+            return {
+              version: `0.2.0-${25 - index}`,
+              date: '2026-09-05',
+              sha: 'aaaaaaaa',
+              order: index,
+            };
+          }),
         },
         changelogs: [],
       },
@@ -327,14 +351,14 @@ describe('changes tool', () => {
         livePackages: [],
         packageMap: [],
         releases: TABLE.releases,
-        changelogs: Array.from({ length: 30 }, (_unused, index) =>
-          entry({
+        changelogs: Array.from({ length: 30 }, (_unused, index) => {
+          return entry({
             date: `2026-07-${String(index + 1).padStart(2, '0')}`,
             slug: `entry-number-${index}-with-a-long-enough-slug-to-cost-budget`,
             packages: ['kernel'],
             title: `A title long enough to make the reply outgrow its budget ${index}`,
-          }),
-        ),
+          });
+        }),
       },
     });
 
@@ -358,14 +382,14 @@ describe('changes tool', () => {
         livePackages: [],
         packageMap: [],
         releases: TABLE.releases,
-        changelogs: Array.from({ length: 30 }, (_unused, index) =>
-          entry({
+        changelogs: Array.from({ length: 30 }, (_unused, index) => {
+          return entry({
             date: `2026-07-${String(index + 1).padStart(2, '0')}`,
             slug: `entry-number-${index}-with-a-long-enough-slug-to-cost-budget`,
             packages: ['kernel'],
             title: `A title long enough to make the reply outgrow its budget ${index}`,
-          }),
-        ),
+          });
+        }),
       },
     });
     const seen: string[] = [];
@@ -383,17 +407,20 @@ describe('changes tool', () => {
         AtlasConstants.SEARCH_BUDGET_CHARS,
       );
       expect(payload.truncated === true).toBe(payload.nextOffset !== undefined);
-      seen.push(...payload.entries.map((item) => item.date));
+      seen.push(
+        ...payload.entries.map((item) => {
+          return item.date;
+        }),
+      );
       offset = payload.nextOffset;
       pages += 1;
     } while (offset !== undefined && pages < 40);
 
     expect(pages).toBeGreaterThan(1);
     expect(seen).toEqual(
-      Array.from(
-        { length: 30 },
-        (_unused, index) => `2026-07-${String(30 - index).padStart(2, '0')}`,
-      ),
+      Array.from({ length: 30 }, (_unused, index) => {
+        return `2026-07-${String(30 - index).padStart(2, '0')}`;
+      }),
     );
   });
 
@@ -425,9 +452,17 @@ describe('changes tool', () => {
     });
     const second = payloadOf(result2);
 
-    expect(first.entries.map((item) => item.date)).toEqual(['2026-07-02']);
+    expect(
+      first.entries.map((item) => {
+        return item.date;
+      }),
+    ).toEqual(['2026-07-02']);
     expect(first.nextOffset).toBe(1);
-    expect(second.entries.map((item) => item.date)).toEqual(['2026-07-01']);
+    expect(
+      second.entries.map((item) => {
+        return item.date;
+      }),
+    ).toEqual(['2026-07-01']);
     expect(second.nextOffset).toBeUndefined();
   });
 
@@ -497,9 +532,11 @@ describe('changes tool', () => {
     const byDate = await callChanges({ releases: dated, args: { to: '2026-09-05' } });
     const byPackage = await callChanges({ releases: dated, args: { package: 'kernel' } });
 
-    expect(payloadOf(byDate).entries.map((found) => found.id)).toEqual([
-      'changelog:2026-09-05-list-response',
-    ]);
+    expect(
+      payloadOf(byDate).entries.map((found) => {
+        return found.id;
+      }),
+    ).toEqual(['changelog:2026-09-05-list-response']);
     expect(byPackage.error?.message).toBe('no release history: ignis was fetched without git');
 
     stderr.claim({
@@ -535,7 +572,11 @@ describe.skipIf(!hasRepositoryRoots)('the P3 acceptance gate, over the real rele
   const chunker = Chunker.getInstance();
   const store = new ChunkStore();
 
-  store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return chunker.chunk({ document });
+    }),
+  });
 
   const getTransport = new Transport({
     tools: [GetTool.build({ store })],
@@ -554,10 +595,16 @@ describe.skipIf(!hasRepositoryRoots)('the P3 acceptance gate, over the real rele
     const toDate = realReleases.releaseDateOf({ package: 'kernel', version: '0.2.0-16' }) ?? '';
     const expected = realReleases
       .entriesBetween({ package: 'kernel', fromDate, toDate })
-      .map((item) => item.id);
+      .map((item) => {
+        return item.id;
+      });
 
     expect(payload.truncated).toBeUndefined();
-    expect(payload.entries.map((item) => item.id)).toEqual(expected);
+    expect(
+      payload.entries.map((item) => {
+        return item.id;
+      }),
+    ).toEqual(expected);
 
     for (const item of payload.entries) {
       expect(item.date > fromDate && item.date <= toDate).toBe(true);
@@ -624,12 +671,20 @@ describe('changes tool: version folder items carry their block', () => {
     });
     const entries: { id: string; migration?: unknown }[] = payloadOf(reply).entries;
 
-    expect(entries.find((item) => item.id === 'changelog:0.2.0#thing-factory')?.migration).toEqual([
-      block,
-    ]);
-    expect(entries.find((item) => item.id === 'changelog:2026-09-05-dated')).toBeDefined();
     expect(
-      entries.find((item) => item.id === 'changelog:2026-09-05-dated')?.migration,
+      entries.find((item) => {
+        return item.id === 'changelog:0.2.0#thing-factory';
+      })?.migration,
+    ).toEqual([block]);
+    expect(
+      entries.find((item) => {
+        return item.id === 'changelog:2026-09-05-dated';
+      }),
+    ).toBeDefined();
+    expect(
+      entries.find((item) => {
+        return item.id === 'changelog:2026-09-05-dated';
+      })?.migration,
     ).toBeUndefined();
   });
 });

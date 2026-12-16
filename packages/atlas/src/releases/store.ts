@@ -50,8 +50,9 @@ export class ReleaseStore extends BaseHelper {
     const tableReleasesEntries = Object.entries(opts.table.releases ?? {});
 
     // The table is keyed by directory; the store by npm name, the identity every answer carries.
-    const nameOf = (dir: string): string =>
-      PackageMap.packageOfDirectory({ dir, packageMap: this.packageMap });
+    const nameOf = (dir: string): string => {
+      return PackageMap.packageOfDirectory({ dir, packageMap: this.packageMap });
+    };
 
     for (const [dir, records] of tableReleasesEntries) {
       this.releases.set(nameOf(dir), records);
@@ -59,11 +60,15 @@ export class ReleaseStore extends BaseHelper {
 
     // Newest first, so every window answers in that order without re-sorting.
     this.changelogs = [...(opts.table.changelogs ?? [])]
-      .map((entry) => ({ ...entry, packages: entry.packages.map(nameOf) }))
-      .sort((left, right) => TextValue.compare({ left: right.date, right: left.date }));
-    this.live = [...opts.table.livePackages]
-      .map(nameOf)
-      .sort((left, right) => TextValue.compare({ left, right }));
+      .map((entry) => {
+        return { ...entry, packages: entry.packages.map(nameOf) };
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left: right.date, right: left.date });
+      });
+    this.live = [...opts.table.livePackages].map(nameOf).sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   /** Whether no table was loaded at all - distinct from a table that simply does not carry a package. */
@@ -73,19 +78,34 @@ export class ReleaseStore extends BaseHelper {
 
   /** Every package the release table knows, sorted. */
   packages(): string[] {
-    return [...this.releases.keys()].sort((left, right) => TextValue.compare({ left, right }));
+    return [...this.releases.keys()].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   /** Every package released or declared in the package list, sorted. */
   declaredPackages(): string[] {
     return [
-      ...new Set([...this.releases.keys(), ...this.packageMap.map((entry) => entry.name)]),
-    ].sort((left, right) => TextValue.compare({ left, right }));
+      ...new Set([
+        ...this.releases.keys(),
+        ...this.packageMap.map((entry) => {
+          return entry.name;
+        }),
+      ]),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   /** Every date a changelog entry carries, newest first, each date once. */
   entryDates(): string[] {
-    return [...new Set(this.changelogs.map((record) => record.date))];
+    return [
+      ...new Set(
+        this.changelogs.map((record) => {
+          return record.date;
+        }),
+      ),
+    ];
   }
 
   /** The table's package map - how a composite of sources routes a package to its owner. */
@@ -102,7 +122,12 @@ export class ReleaseStore extends BaseHelper {
   declares(opts: { package: string }): boolean {
     const name = this.packageOf(opts);
 
-    return this.releases.has(name) || this.packageMap.some((entry) => entry.name === name);
+    return (
+      this.releases.has(name) ||
+      this.packageMap.some((entry) => {
+        return entry.name === name;
+      })
+    );
   }
 
   /** The packages that exist today. */
@@ -112,12 +137,16 @@ export class ReleaseStore extends BaseHelper {
 
   /** Every known version of one package, newest first; an unknown package has none. */
   versionsOf(opts: { package: string }): string[] {
-    return this.recordsOf(opts).map((record) => record.version);
+    return this.recordsOf(opts).map((record) => {
+      return record.version;
+    });
   }
 
   /** The date one version shipped on, or `undefined` when the table never saw it. */
   releaseDateOf(opts: { package: string; version: string }): string | undefined {
-    return this.recordsOf(opts).find((record) => record.version === opts.version)?.date;
+    return this.recordsOf(opts).find((record) => {
+      return record.version === opts.version;
+    })?.date;
   }
 
   /** The newest release of one package, or `undefined` when the table never saw it. */
@@ -163,11 +192,12 @@ export class ReleaseStore extends BaseHelper {
     datedOnly?: boolean;
   }): IChangelogRecord[] {
     if (opts.datedOnly === true) {
-      return opts.hits.filter(
-        (entry) =>
+      return opts.hits.filter((entry) => {
+        return (
           entry.layout !== ChangelogLayouts.FOLDER &&
-          (opts.includeFolded === true || entry.foldedInto === undefined),
-      );
+          (opts.includeFolded === true || entry.foldedInto === undefined)
+        );
+      });
     }
 
     if (opts.includeFolded === true) {
@@ -176,13 +206,17 @@ export class ReleaseStore extends BaseHelper {
 
     const folders = new Set(
       opts.hits
-        .filter((entry) => entry.layout === ChangelogLayouts.FOLDER)
-        .map((entry) => entry.version),
+        .filter((entry) => {
+          return entry.layout === ChangelogLayouts.FOLDER;
+        })
+        .map((entry) => {
+          return entry.version;
+        }),
     );
 
-    return opts.hits.filter(
-      (entry) => entry.foldedInto === undefined || !folders.has(entry.foldedInto),
-    );
+    return opts.hits.filter((entry) => {
+      return entry.foldedInto === undefined || !folders.has(entry.foldedInto);
+    });
   }
 
   /**
@@ -242,7 +276,9 @@ export class ReleaseStore extends BaseHelper {
 
   /** The recorded commit position of one release, or `undefined` when the table carries none. */
   releaseOrderOf(opts: { package: string; version: string }): number | undefined {
-    return this.recordsOf(opts).find((record) => record.version === opts.version)?.order;
+    return this.recordsOf(opts).find((record) => {
+      return record.version === opts.version;
+    })?.order;
   }
 
   private recordsOf(opts: { package: string }): IReleaseRecord[] {

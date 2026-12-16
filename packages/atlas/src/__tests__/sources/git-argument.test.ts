@@ -43,9 +43,9 @@ describe('a repository that git would read as an option', () => {
     ).toEqual({
       reachable: false,
     });
-    expect(() =>
-      GitRepository.updateClone({ url: '--version', gitDir: '.agents/tmp/none' }),
-    ).toThrow("the repository must not start with '-'");
+    expect(() => {
+      return GitRepository.updateClone({ url: '--version', gitDir: '.agents/tmp/none' });
+    }).toThrow("the repository must not start with '-'");
 
     stderr.claim({
       parts: [
@@ -78,7 +78,11 @@ describe('sources of the manifest', () => {
       },
     });
 
-    expect(project.sources.map((source) => source.name)).toEqual(['good']);
+    expect(
+      project.sources.map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['good']);
   });
 });
 

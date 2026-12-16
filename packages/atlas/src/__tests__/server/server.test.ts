@@ -37,7 +37,9 @@ const parseReply = (
     serverInfo?: { version?: string };
   };
   error?: { message: string };
-} => JSON.parse(line ?? 'null');
+} => {
+  return JSON.parse(line ?? 'null');
+};
 
 const listToolNames = async (opts: {
   transport: ReturnType<typeof buildRepositoryServer>;
@@ -47,7 +49,9 @@ const listToolNames = async (opts: {
   });
   const reply = parseReply(result2);
 
-  return (reply.result?.tools ?? []).map((tool) => tool.name);
+  return (reply.result?.tools ?? []).map((tool) => {
+    return tool.name;
+  });
 };
 
 describe('SourcesServer.build for one repository source', () => {
@@ -76,7 +80,9 @@ describe('SourcesServer.build for one repository source', () => {
 
   test('a root with no manifest throws a plain, RpcError-free error before any stdout write', () => {
     const root = makeTempDirectory();
-    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const writeSpy = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
 
     try {
       let caught: unknown;

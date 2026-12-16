@@ -71,7 +71,9 @@ export class NamespaceText {
 
     return {
       declaration: DeclarationText.cut({ text, max: DeclarationText.RECORD_MAX_CHARS }),
-      uses: [...walk.uses].filter((used) => !walk.members.has(used)),
+      uses: [...walk.uses].filter((used) => {
+        return !walk.members.has(used);
+      }),
       isModuleNamespace: true,
       shape: SymbolShape.digestOf({ text: walk.shapes.join('\n') }),
     };
@@ -86,9 +88,9 @@ export class NamespaceText {
     outer: ReadonlySet<TypeScript.Node>;
   }): string[] {
     const compiler = TypeScriptCompiler.get();
-    const exported = opts.walk.checker
-      .getExportsOfModule(opts.module)
-      .sort((left, right) => (left.getName() < right.getName() ? -1 : 1));
+    const exported = opts.walk.checker.getExportsOfModule(opts.module).sort((left, right) => {
+      return left.getName() < right.getName() ? -1 : 1;
+    });
     const shown = new Set(opts.outer);
     const declarations: TypeScript.Declaration[] = [];
 
@@ -118,9 +120,9 @@ export class NamespaceText {
       }
     }
 
-    const lines = exported.flatMap((symbol) =>
-      NamespaceText.memberOf({ walk: opts.walk, path: opts.path, symbol, shown }),
-    );
+    const lines = exported.flatMap((symbol) => {
+      return NamespaceText.memberOf({ walk: opts.walk, path: opts.path, symbol, shown });
+    });
 
     return [...lines, ...locals];
   }
@@ -155,7 +157,10 @@ export class NamespaceText {
     const name = symbol.getName();
     const resolved = NamespaceText.resolvedOf(opts);
     const declarations = resolved.getDeclarations() ?? [];
-    const note = (text: string): string[] => [`${INDENT}// \`${name}\`: ${text}`];
+
+    const note = (text: string): string[] => {
+      return [`${INDENT}// \`${name}\`: ${text}`];
+    };
 
     if (declarations.length === 0) {
       walk.shapes.push(name);
@@ -263,7 +268,9 @@ export class NamespaceText {
   private static indented(opts: { text: string }): string {
     return opts.text
       .split('\n')
-      .map((line) => (line === '' ? line : `${INDENT}${line}`))
+      .map((line) => {
+        return line === '' ? line : `${INDENT}${line}`;
+      })
       .join('\n');
   }
 }

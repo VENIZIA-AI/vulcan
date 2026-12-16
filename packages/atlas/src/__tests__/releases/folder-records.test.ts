@@ -21,8 +21,8 @@ const PACKAGES = [
   { name: '@a/web', dir: 'web', aliases: [], retired: false },
 ];
 
-const projectOf = (opts: { root: string }) =>
-  ProjectConfig.toAtlasProject({
+const projectOf = (opts: { root: string }) => {
+  return ProjectConfig.toAtlasProject({
     root: opts.root,
     manifest: {
       schemaVersion: 1,
@@ -31,12 +31,15 @@ const projectOf = (opts: { root: string }) =>
       release: { tagPattern: '<dir>-v<version>', ignoreTags: [] },
     },
   });
+};
 
-const log = (opts: { version: string; released?: string; body: string }): string =>
-  `---\ntitle: ${opts.version}\nversion: ${opts.version}\npackages: ['@a/kernel', '@a/web']\n${opts.released === undefined ? '' : `released: ${opts.released}\n`}---\n${opts.body}`;
+const log = (opts: { version: string; released?: string; body: string }): string => {
+  return `---\ntitle: ${opts.version}\nversion: ${opts.version}\npackages: ['@a/kernel', '@a/web']\n${opts.released === undefined ? '' : `released: ${opts.released}\n`}---\n${opts.body}`;
+};
 
-const dated = (opts: { title: string }): string =>
-  `---\ntitle: ${opts.title}\npackages: ['@a/kernel']\n---\n\nA change.\n`;
+const dated = (opts: { title: string }): string => {
+  return `---\ntitle: ${opts.title}\npackages: ['@a/kernel']\n---\n\nA change.\n`;
+};
 
 /**
  * kernel 0.4.4 stable, a dated file `a` (the 0.4.5 cycle), kernel 0.4.5-1, web 0.4.5 and kernel 0.4.5 released
@@ -55,7 +58,9 @@ const repo = (opts: { openBody?: string; inProgress?: boolean } = {}) => {
     });
   };
 
-  const write = (path: string, text: string): void => writeFileSync(join(root, path), text);
+  const write = (path: string, text: string): void => {
+    return writeFileSync(join(root, path), text);
+  };
 
   const release = (opts2: { tag: string }): void => {
     git(['commit', '-q', '--allow-empty', '-m', `chore: release ${opts2.tag}`]);
@@ -120,7 +125,9 @@ const repo = (opts: { openBody?: string; inProgress?: boolean } = {}) => {
 describe('the release table reads version folders (A6)', () => {
   test('a released folder gives one record per item: the id, the section, the block, the date of released:', () => {
     const { table } = repo();
-    const factory = table.changelogs.find((entry) => entry.id === 'changelog:0.4.5#thing-factory');
+    const factory = table.changelogs.find((entry) => {
+      return entry.id === 'changelog:0.4.5#thing-factory';
+    });
 
     expect(factory).toMatchObject({
       layout: ChangelogLayouts.FOLDER,
@@ -141,11 +148,28 @@ describe('the release table reads version folders (A6)', () => {
 
   test('an item sits just after the prior stable of the packages it names; the open line after those too', () => {
     const { table } = repo();
-    const order = (id: string) => table.changelogs.find((entry) => entry.id === id)?.order;
-    const kernel = (version: string) =>
-      table.releases.kernel.find((record) => record.version === version)?.order ?? -9;
-    const web = (version: string) =>
-      table.releases.web.find((record) => record.version === version)?.order ?? -9;
+
+    const order = (id: string) => {
+      return table.changelogs.find((entry) => {
+        return entry.id === id;
+      })?.order;
+    };
+
+    const kernel = (version: string) => {
+      return (
+        table.releases.kernel.find((record) => {
+          return record.version === version;
+        })?.order ?? -9
+      );
+    };
+
+    const web = (version: string) => {
+      return (
+        table.releases.web.find((record) => {
+          return record.version === version;
+        })?.order ?? -9
+      );
+    };
 
     expect(order('changelog:0.4.5#thing-factory')).toBe(kernel('0.4.4') + 1);
     expect(order('changelog:0.4.5#a-flag')).toBe(0);
@@ -165,7 +189,9 @@ describe('the release table reads version folders (A6)', () => {
         fromDate: '',
         toDate: '',
       })
-      .map((entry) => entry.id);
+      .map((entry) => {
+        return entry.id;
+      });
 
     expect(ids).toEqual(['changelog:0.4.5#thing-factory']);
   });
@@ -176,15 +202,32 @@ describe('the release table reads version folders (A6)', () => {
     const early = store.entriesBetween({ fromDate: '2026-10-31', toDate: '2026-11-02' });
     const late = store.entriesBetween({ fromDate: '2026-10-31', toDate: '2026-11-03' });
 
-    expect(early.map((entry) => entry.id)).toContain('changelog:2026-11-01-a');
-    expect(late.map((entry) => entry.id)).not.toContain('changelog:2026-11-01-a');
-    expect(late.map((entry) => entry.id)).toContain('changelog:0.4.5#thing-factory');
+    expect(
+      early.map((entry) => {
+        return entry.id;
+      }),
+    ).toContain('changelog:2026-11-01-a');
+    expect(
+      late.map((entry) => {
+        return entry.id;
+      }),
+    ).not.toContain('changelog:2026-11-01-a');
+    expect(
+      late.map((entry) => {
+        return entry.id;
+      }),
+    ).toContain('changelog:0.4.5#thing-factory');
   });
 
   test('a dated file a folder covers is marked, and a stable-to-stable window lists each change once', () => {
     const { table } = repo();
     const store = new ReleaseStore({ table });
-    const folded = (file: string) => table.changelogs.find((entry) => entry.file === file);
+
+    const folded = (file: string) => {
+      return table.changelogs.find((entry) => {
+        return entry.file === file;
+      });
+    };
 
     expect(folded('2026-11-01-a.md')?.foldedInto).toBe('0.4.5');
     expect(folded('2026-11-02-b.md')?.foldedInto).toBe('0.4.6');
@@ -192,11 +235,15 @@ describe('the release table reads version folders (A6)', () => {
     const from = store.releaseOrderOf({ package: '@a/kernel', version: '0.4.4' }) ?? -1;
     const to = store.releaseOrderOf({ package: '@a/kernel', version: '0.4.5' }) ?? -1;
     const window = { package: '@a/kernel', fromOrder: from, toOrder: to, fromDate: '', toDate: '' };
-    const ids = store.entriesBetweenOrders(window).map((entry) => entry.id);
+    const ids = store.entriesBetweenOrders(window).map((entry) => {
+      return entry.id;
+    });
 
     expect(ids).toEqual(['changelog:0.4.5#thing-factory']);
     expect(
-      store.entriesBetweenOrders({ ...window, includeFolded: true }).map((e) => e.id),
+      store.entriesBetweenOrders({ ...window, includeFolded: true }).map((e) => {
+        return e.id;
+      }),
     ).toContain('changelog:2026-11-01-a');
   });
 
@@ -206,7 +253,11 @@ describe('the release table reads version folders (A6)', () => {
     });
 
     expect(table.versionFolders).toContain('0.4.6');
-    expect(table.changelogs.some((entry) => entry.version === '0.4.6')).toBe(false);
+    expect(
+      table.changelogs.some((entry) => {
+        return entry.version === '0.4.6';
+      }),
+    ).toBe(false);
   });
 
   test('a project with no folder keeps its dated records and marks none', () => {
@@ -229,7 +280,11 @@ describe('the release table reads version folders (A6)', () => {
     });
 
     expect(table.versionFolders).toEqual([]);
-    expect(table.changelogs.every((entry) => entry.foldedInto === undefined)).toBe(true);
+    expect(
+      table.changelogs.every((entry) => {
+        return entry.foldedInto === undefined;
+      }),
+    ).toBe(true);
   });
 });
 
@@ -280,12 +335,17 @@ describe('the release table: edges of the folders', () => {
   });
 
   test('a stable with no folder between two folders does not widen the later line backwards', () => {
-    const release = (version: string, order: number) => ({ version, date: 'd', sha: 's', order });
-    const folder = (version: string) =>
-      VersionFolders.parse({
+    const release = (version: string, order: number) => {
+      return { version, date: 'd', sha: 's', order };
+    };
+
+    const folder = (version: string) => {
+      return VersionFolders.parse({
         name: version,
         log: log({ version, released: '2026-11-01', body: '\n## Added\n- **A** `a-item`: a.\n' }),
       });
+    };
+
     const lines = FolderRecords.linesOf({
       folders: [folder('0.4.5'), folder('0.4.8')],
       releases: {

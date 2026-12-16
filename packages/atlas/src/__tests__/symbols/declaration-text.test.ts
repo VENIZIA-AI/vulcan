@@ -74,7 +74,11 @@ const recordsOfFixture = (): Map<string, ISymbolRecord> => {
     packages: [PackageEntries.readDirectory({ directory: root })],
   });
 
-  return new Map(records.map((record) => [record.name, record]));
+  return new Map(
+    records.map((record) => {
+      return [record.name, record];
+    }),
+  );
 };
 
 describe('the declaration a symbol record keeps', () => {
@@ -166,7 +170,9 @@ describe('DeclarationText.cut', () => {
   });
 
   test('the cut text and its mark fit in the limit', () => {
-    const text = Array.from({ length: 50 }, () => 'abcdefghij').join('\n');
+    const text = Array.from({ length: 50 }, () => {
+      return 'abcdefghij';
+    }).join('\n');
 
     expect(DeclarationText.cut({ text, max: 100 }).length).toBeLessThanOrEqual(100);
   });
@@ -227,13 +233,16 @@ describe('a package that publishes its TypeScript source', () => {
 
     const read = PackageEntries.readDirectory({ directory: root, withSource: true });
 
-    expect(read.entries.map((entry) => entry.subpath)).toEqual(['.', './extra']);
+    expect(
+      read.entries.map((entry) => {
+        return entry.subpath;
+      }),
+    ).toEqual(['.', './extra']);
 
     const records = new Map(
-      AtlasSymbols.recordsOf({ repoRoot: root, packages: [read] }).map((record) => [
-        `${record.specifier}:${record.name}`,
-        record,
-      ]),
+      AtlasSymbols.recordsOf({ repoRoot: root, packages: [read] }).map((record) => {
+        return [`${record.specifier}:${record.name}`, record];
+      }),
     );
 
     expect(records.get('@x/src:add')?.doc).toBe('Adds two.');
@@ -303,7 +312,11 @@ describe('a record of a source file never holds a value', () => {
 
   test('neither the signature nor the declaration of any export quotes a body, an initializer or a default', () => {
     const records = recordsOfSource();
-    const names = records.map((record) => record.name).sort();
+    const names = records
+      .map((record) => {
+        return record.name;
+      })
+      .sort();
 
     expect(names).toEqual(
       [
@@ -326,7 +339,11 @@ describe('a record of a source file never holds a value', () => {
   });
 
   test('what is said instead is the name and the types', () => {
-    const bySymbol = new Map(recordsOfSource().map((record) => [record.name, record.signature]));
+    const bySymbol = new Map(
+      recordsOfSource().map((record) => {
+        return [record.name, record.signature];
+      }),
+    );
 
     expect(bySymbol.get('body')).toBe('function body(): string');
     expect(bySymbol.get('arrow')).toBe('const arrow');
@@ -383,12 +400,16 @@ describe('an export another package declares', () => {
 
     const records = AtlasSymbols.recordsOf({
       repoRoot: root,
-      packages: ['kernel', 'umbrella'].map((dir) =>
-        PackageEntries.readDirectory({ directory: join(root, 'packages', dir) }),
-      ),
+      packages: ['kernel', 'umbrella'].map((dir) => {
+        return PackageEntries.readDirectory({ directory: join(root, 'packages', dir) });
+      }),
     });
-    const kernel = records.find((record) => record.package === '@x/kernel');
-    const umbrella = records.find((record) => record.package === '@x/umbrella');
+    const kernel = records.find((record) => {
+      return record.package === '@x/kernel';
+    });
+    const umbrella = records.find((record) => {
+      return record.package === '@x/umbrella';
+    });
 
     expect(umbrella?.doc).toBe('Waits.');
     expect(`${umbrella?.file}:${umbrella?.line}`).toBe(`${kernel?.file}:${kernel?.line}`);

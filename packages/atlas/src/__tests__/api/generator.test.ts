@@ -14,32 +14,42 @@ afterAll(() => {
   }
 });
 
-const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => ({
-  package: '@x/kit',
-  subpath: '.',
-  specifier: '@x/kit',
-  category: 'function',
-  file: 'packages/kit/src/index.ts',
-  line: 3,
-  signature: `${opts.name}(): void`,
-  doc: '',
-  declaration: `export declare function ${opts.name}(): void;`,
-  ...opts,
-});
+const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => {
+  return {
+    package: '@x/kit',
+    subpath: '.',
+    specifier: '@x/kit',
+    category: 'function',
+    file: 'packages/kit/src/index.ts',
+    line: 3,
+    signature: `${opts.name}(): void`,
+    doc: '',
+    declaration: `export declare function ${opts.name}(): void;`,
+    ...opts,
+  };
+};
 
 describe('ApiReference.filesOf with a long entry', () => {
-  const long = (name: string) =>
-    record({
+  const long = (name: string) => {
+    return record({
       name,
       doc: 'Long.',
       declaration: `export declare const ${name}: '${'x'.repeat(6000)}';`,
     });
+  };
+
   const names = [
-    ...Array.from({ length: 20 }, (_, at) => `value${String(at).padStart(2, '0')}`),
+    ...Array.from({ length: 20 }, (_, at) => {
+      return `value${String(at).padStart(2, '0')}`;
+    }),
     'with_mark',
   ];
   const files = ApiReference.filesOf({ records: names.map(long) });
-  const parts = [...files.keys()].filter((file) => file.startsWith('x-kit--part-')).sort();
+  const parts = [...files.keys()]
+    .filter((file) => {
+      return file.startsWith('x-kit--part-');
+    })
+    .sort();
   const main = files.get('x-kit.md') ?? '';
 
   test('the entry keeps its page and gets numbered parts, none over the limit', () => {
@@ -52,7 +62,9 @@ describe('ApiReference.filesOf with a long entry', () => {
 
   test('every export is declared once, in a part, and keeps a heading on the entry page that links there', () => {
     for (const name of names) {
-      const holders = parts.filter((file) => (files.get(file) ?? '').includes(`const ${name}:`));
+      const holders = parts.filter((file) => {
+        return (files.get(file) ?? '').includes(`const ${name}:`);
+      });
 
       expect(holders).toHaveLength(1);
       expect(main).toContain(`## \`${name}\``);
@@ -75,14 +87,20 @@ describe('ApiReference.filesOf with a long entry', () => {
     const split = ApiReference.filesOf({
       records: [
         ...['applicationEnvironment', 'ApplicationEnvironment', 'APPLICATIONENVIRONMENT'].map(long),
-        ...Array.from({ length: 8 }, (_, at) => long(`value0${at}`)),
+        ...Array.from({ length: 8 }, (_, at) => {
+          return long(`value0${at}`);
+        }),
       ],
     });
     const page = split.get('x-kit.md') ?? '';
     // The order of the sections of the part is the order the site numbers its anchors in.
     const order = [...(split.get('x-kit--part-1.md') ?? '').matchAll(/^## `(\w+)`/gm)]
-      .map((found) => found[1] ?? '')
-      .filter((name) => name.toLowerCase() === 'applicationenvironment');
+      .map((found) => {
+        return found[1] ?? '';
+      })
+      .filter((name) => {
+        return name.toLowerCase() === 'applicationenvironment';
+      });
 
     expect(order).toHaveLength(3);
     order.forEach((name, at) => {
@@ -109,15 +127,28 @@ describe('ApiReference.filesOf with a long entry', () => {
       'a$$b_',
       '_9lives',
     ];
-    const split = ApiReference.filesOf({ records: [...odd.map((name) => record({ name })), huge] });
+    const split = ApiReference.filesOf({
+      records: [
+        ...odd.map((name) => {
+          return record({ name });
+        }),
+        huge,
+      ],
+    });
     const page = split.get('x-kit.md') ?? '';
-    const anchorOf = (name: string): string | undefined =>
-      page
+
+    const anchorOf = (name: string): string | undefined => {
+      return page
         .split(`## \`${name}\`\n\n*function* - [Declaration](/references/api/x-kit--part-1`)[1]
         ?.split(')')[0];
+    };
 
     // Lower case, a run of marks is one dash, none at an end, `_` before a digit, and `-1` past an anchor taken.
-    expect(odd.map((name) => [name, anchorOf(name)])).toEqual([
+    expect(
+      odd.map((name) => {
+        return [name, anchorOf(name)];
+      }),
+    ).toEqual([
       ['_foo', '#foo'],
       ['foo', '#foo-1'],
       ['foo_1', '#foo-1-1'],
@@ -130,7 +161,9 @@ describe('ApiReference.filesOf with a long entry', () => {
   });
 
   test('the entry page of a very large entry grows past the limit, with a heading for each export and no code', () => {
-    const many = Array.from({ length: 600 }, (_, at) => `someLongerExportName${at}`);
+    const many = Array.from({ length: 600 }, (_, at) => {
+      return `someLongerExportName${at}`;
+    });
     const split = ApiReference.filesOf({ records: many.map(long) });
     const page = split.get('x-kit.md') ?? '';
 
@@ -147,7 +180,12 @@ describe('ApiReference.filesOf with a long entry', () => {
 
   test('a name outside ASCII is listed and linked to its part', () => {
     const split = ApiReference.filesOf({
-      records: [...Array.from({ length: 12 }, (_, at) => long(`value${at}`)), long('đếm')],
+      records: [
+        ...Array.from({ length: 12 }, (_, at) => {
+          return long(`value${at}`);
+        }),
+        long('đếm'),
+      ],
     });
     const page = split.get('x-kit.md') ?? '';
     const link =
@@ -247,7 +285,10 @@ describe('an export is listed once, on the entry that declares it', () => {
     package: string;
     file: string;
     line?: number;
-  }) => record({ subpath: '.', line: 7, ...opts });
+  }) => {
+    return record({ subpath: '.', line: 7, ...opts });
+  };
+
   const PACKAGES = [
     { name: '@x/core', path: 'packages/core' },
     { name: '@x/all', path: 'packages/all' },
@@ -272,7 +313,11 @@ describe('an export is listed once, on the entry that declares it', () => {
   test('the home is the most specific entry of the package that owns the file', () => {
     const homes = ApiReference.homesOf({ records, packages: PACKAGES });
 
-    expect([...homes.values()].filter((home) => home === '@x/core/doors')).toHaveLength(3);
+    expect(
+      [...homes.values()].filter((home) => {
+        return home === '@x/core/doors';
+      }),
+    ).toHaveLength(3);
   });
 
   test('the home entry has the section; the others name it in one line and repeat nothing', () => {

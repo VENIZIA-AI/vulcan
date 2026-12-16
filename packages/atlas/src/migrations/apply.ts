@@ -39,8 +39,9 @@ const directionOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): TSte
 };
 
 /** A step of a plan is told apart by its item and its direction: a changed item is undone as it was, then applied as it is. */
-const stepKeyOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): string =>
-  `${opts.step.entry}#${opts.step.id}#${directionOf(opts)}`;
+const stepKeyOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): string => {
+  return `${opts.step.entry}#${opts.step.id}#${directionOf(opts)}`;
+};
 
 interface ICodemodOutcome {
   codemod: string;
@@ -110,12 +111,15 @@ const isCleanTree = (opts: { app: string }): boolean => {
 };
 
 /** Stages what a codemod wrote, so the next codemod, which refuses unsaved files, reads it as saved. */
-const stageAll = (opts: { app: string }): boolean =>
-  spawnSync('git', ['add', '-A'], {
-    cwd: opts.app,
-    encoding: 'utf8',
-    env: AtlasGit.buildEnvironment(),
-  }).status === 0;
+const stageAll = (opts: { app: string }): boolean => {
+  return (
+    spawnSync('git', ['add', '-A'], {
+      cwd: opts.app,
+      encoding: 'utf8',
+      env: AtlasGit.buildEnvironment(),
+    }).status === 0
+  );
+};
 
 const trimmed = (opts: { text: string }): string => {
   const lines = opts.text.trim().split('\n');
@@ -140,9 +144,9 @@ const codemodsOf = (opts: {
     }
 
     const direction = directionOf({ step, plan: opts.plan });
-    const known = found.find(
-      (entry) => entry.codemod === step.codemod && entry.direction === direction,
-    );
+    const known = found.find((entry) => {
+      return entry.codemod === step.codemod && entry.direction === direction;
+    });
 
     if (known === undefined) {
       found.push({ codemod: step.codemod, direction, steps: [step] });
@@ -172,10 +176,18 @@ const reportOf = (opts: {
     const outcomes = opts.outcomes[plan.package] ?? [];
     const done = new Set(
       outcomes
-        .filter((outcome) => outcome.status === CodemodStatuses.RAN)
-        .flatMap((outcome) => outcome.steps.map((step) => stepKeyOf({ step, plan }))),
+        .filter((outcome) => {
+          return outcome.status === CodemodStatuses.RAN;
+        })
+        .flatMap((outcome) => {
+          return outcome.steps.map((step) => {
+            return stepKeyOf({ step, plan });
+          });
+        }),
     );
-    const manual = plan.steps.filter((step) => !done.has(stepKeyOf({ step, plan })));
+    const manual = plan.steps.filter((step) => {
+      return !done.has(stepKeyOf({ step, plan }));
+    });
 
     lines.push(`## ${plan.package}: ${plan.from} to ${plan.to} (${plan.direction})`, '');
 
@@ -185,7 +197,11 @@ const reportOf = (opts: {
 
     for (const outcome of outcomes) {
       lines.push(
-        `${outcome.status === CodemodStatuses.RAN ? 'Ran' : `Did not run (${outcome.status}):`} \`${outcome.codemod}\`${outcome.direction === MigrateDirections.DOWNGRADE ? ' in reverse' : ''} for ${outcome.steps.map((step) => step.id).join(', ')}.`,
+        `${outcome.status === CodemodStatuses.RAN ? 'Ran' : `Did not run (${outcome.status}):`} \`${outcome.codemod}\`${outcome.direction === MigrateDirections.DOWNGRADE ? ' in reverse' : ''} for ${outcome.steps
+          .map((step) => {
+            return step.id;
+          })
+          .join(', ')}.`,
       );
 
       if (outcome.command.length > 0) {
@@ -204,7 +220,9 @@ const reportOf = (opts: {
       lines.push('### After the codemod, check each place it listed', '');
     }
 
-    for (const step of plan.steps.filter((entry) => done.has(stepKeyOf({ step: entry, plan })))) {
+    for (const step of plan.steps.filter((entry) => {
+      return done.has(stepKeyOf({ step: entry, plan }));
+    })) {
       lines.push(`#### ${step.id}`, '', ...MigrateReport.changeLines({ change: step.change }));
 
       if (step.data !== undefined) {
@@ -232,7 +250,9 @@ const reportOf = (opts: {
       lines.push(
         '### Breaking changes without structured steps',
         '',
-        ...plan.unstructured.map((entry) => `- \`${entry.id}\` (${entry.date}): ${entry.title}`),
+        ...plan.unstructured.map((entry) => {
+          return `- \`${entry.id}\` (${entry.date}): ${entry.title}`;
+        }),
         '',
       );
     }
@@ -278,7 +298,9 @@ export class MigrateApply {
       return 1;
     }
 
-    const behind = result.plans.find((plan) => plan.behind !== undefined);
+    const behind = result.plans.find((plan) => {
+      return plan.behind !== undefined;
+    });
 
     if (behind?.behind !== undefined && !opts.force) {
       opts.err(
@@ -289,7 +311,9 @@ export class MigrateApply {
     }
 
     // A plan whose folder state could not be read exactly may name the wrong steps, and a codemod rewrites the app.
-    const degraded = result.plans.find((plan) => plan.degraded === true);
+    const degraded = result.plans.find((plan) => {
+      return plan.degraded === true;
+    });
 
     if (degraded !== undefined && !opts.force) {
       opts.err(
@@ -299,9 +323,15 @@ export class MigrateApply {
       return 1;
     }
 
-    const planned = result.plans.map((plan) => ({ plan, codemods: codemodsOf({ plan }) }));
+    const planned = result.plans.map((plan) => {
+      return { plan, codemods: codemodsOf({ plan }) };
+    });
 
-    if (planned.every((entry) => entry.codemods.length === 0)) {
+    if (
+      planned.every((entry) => {
+        return entry.codemods.length === 0;
+      })
+    ) {
       opts.out(reportOf({ result, outcomes }));
 
       return 0;
@@ -309,8 +339,12 @@ export class MigrateApply {
 
     // A codemod name reaches a command line: a table that is not schema-checked is checked here, before anything runs.
     const badName = planned
-      .flatMap((entry) => entry.codemods)
-      .find((entry) => !MIGRATION_NAME_PATTERN.test(entry.codemod));
+      .flatMap((entry) => {
+        return entry.codemods;
+      })
+      .find((entry) => {
+        return !MIGRATION_NAME_PATTERN.test(entry.codemod);
+      });
 
     if (badName !== undefined) {
       opts.err(

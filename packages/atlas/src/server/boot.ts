@@ -173,9 +173,9 @@ export class SourceBoot {
     const base = join(import.meta.dir, '..');
 
     return (
-      [join(base, 'cli', 'main.ts'), join(base, 'cli', 'main.js')].find((path) =>
-        existsSync(path),
-      ) ?? ''
+      [join(base, 'cli', 'main.ts'), join(base, 'cli', 'main.js')].find((path) => {
+        return existsSync(path);
+      }) ?? ''
     );
   }
 
@@ -212,7 +212,9 @@ export class SourceBoot {
     children.add(child);
     killChildrenOnExit();
     child.exited
-      .then(() => children.delete(child))
+      .then(() => {
+        return children.delete(child);
+      })
       .catch((error: unknown) => {
         StderrLogger.get('SourceBoot.indexInChild').error(
           'the child exit was not tracked | error: %s',
@@ -226,7 +228,11 @@ export class SourceBoot {
         const text = errors.decode(chunk, { stream: true });
 
         process.stderr.write(text);
-        tail.push(...text.split('\n').filter((line) => line.trim() !== ''));
+        tail.push(
+          ...text.split('\n').filter((line) => {
+            return line.trim() !== '';
+          }),
+        );
       }
     })();
     let line: string | undefined;
@@ -248,7 +254,9 @@ export class SourceBoot {
     if (line !== undefined) {
       // The child may still be filling its caches (npm symbols): it is not waited for, only kept from running on for ever.
       clearTimeout(timer);
-      setTimeout(() => child.kill(), EXIT_GRACE_MS).unref();
+      setTimeout(() => {
+        return child.kill();
+      }, EXIT_GRACE_MS).unref();
 
       const source: IResolvedSource | null = JSON.parse(line).source;
 
@@ -309,7 +317,11 @@ export class SourceBoot {
 
     this.started = true;
 
-    this.options.memory?.prune({ keep: this.options.sources.map((source) => source.name) });
+    this.options.memory?.prune({
+      keep: this.options.sources.map((source) => {
+        return source.name;
+      }),
+    });
 
     for (const source of this.options.sources) {
       this.expected.set(source.name, this.options.memory?.expectedMs({ source }));
@@ -317,7 +329,9 @@ export class SourceBoot {
 
     // A server stopped by a signal takes its children with it: the 'exit' handlers kill them.
     for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
-      process.once(signal, () => process.exit(code));
+      process.once(signal, () => {
+        return process.exit(code);
+      });
     }
 
     const workers = Math.min(
@@ -334,11 +348,12 @@ export class SourceBoot {
 
   /** The sources not served yet and not failed, in the order the config lists them. A source served from its last good index is not among them. */
   indexing(): IAtlasSource[] {
-    return this.options.sources.filter(
-      (source) =>
+    return this.options.sources.filter((source) => {
+      return (
         !this.stale.has(source.name) &&
-        (this.waiting.includes(source) || [...this.running.values()].includes(source)),
-    );
+        (this.waiting.includes(source) || [...this.running.values()].includes(source))
+      );
+    });
   }
 
   /** Where every declared source stands: waiting, building (since when, how long it usually takes) or ready. */
@@ -350,7 +365,9 @@ export class SourceBoot {
       const began = this.startedAt.get(source.name);
       const isBuilding = [...this.running.values()].includes(source);
       const expectedMs = this.expected.get(source.name);
-      const isFailed = this.failed.some((entry) => entry.source.name === source.name);
+      const isFailed = this.failed.some((entry) => {
+        return entry.source.name === source.name;
+      });
       const isReady = this.handedOver.has(source.name) && !isBuilding && !isFailed;
 
       return {

@@ -61,21 +61,24 @@ interface IWindow {
   note?: string;
 }
 
-const notADateError = (opts: { field: string; value: string }): RpcError =>
-  ToolErrors.invalidParams(
+const notADateError = (opts: { field: string; value: string }): RpcError => {
+  return ToolErrors.invalidParams(
     `${opts.field} must be a YYYY-MM-DD date when no package is given; got '${opts.value}'`,
   );
+};
 
-const entryOf = (record: IChangelogRecord): IChangesEntry => ({
-  id: record.id,
-  date: record.date,
-  title: record.title,
-  badge: record.badge,
-  packages: record.packages,
-  ...(record.layout === ChangelogLayouts.FOLDER && record.migration !== undefined
-    ? { migration: record.migration }
-    : {}),
-});
+const entryOf = (record: IChangelogRecord): IChangesEntry => {
+  return {
+    id: record.id,
+    date: record.date,
+    title: record.title,
+    badge: record.badge,
+    packages: record.packages,
+    ...(record.layout === ChangelogLayouts.FOLDER && record.migration !== undefined
+      ? { migration: record.migration }
+      : {}),
+  };
+};
 
 /**
  * A package's window: `from` and `to` are its own versions, translated to the dates they shipped
@@ -133,13 +136,12 @@ const packageWindowOf = (opts: {
   const toDate = opts.releases.releaseDateOf({ package: name, version: to });
   const from =
     opts.from ??
-    versions
-      .slice(versions.indexOf(to) + 1)
-      .find(
-        (candidate) =>
-          toDate === undefined ||
-          (opts.releases.releaseDateOf({ package: name, version: candidate }) ?? '') < toDate,
+    versions.slice(versions.indexOf(to) + 1).find((candidate) => {
+      return (
+        toDate === undefined ||
+        (opts.releases.releaseDateOf({ package: name, version: candidate }) ?? '') < toDate
       );
+    });
 
   if (from !== undefined && !versions.includes(from)) {
     throw ToolErrors.unknownVersion({ package: name, version: from, known: versions });
@@ -185,7 +187,11 @@ const dateWindowOf = (opts: { releases: IReleaseIndex; from?: string; to?: strin
   }
 
   const to = opts.to ?? dates[0];
-  const from = opts.from ?? dates.find((date) => date < to);
+  const from =
+    opts.from ??
+    dates.find((date) => {
+      return date < to;
+    });
 
   return {
     package: null,

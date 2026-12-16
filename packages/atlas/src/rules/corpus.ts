@@ -23,15 +23,18 @@ export interface IRuleText extends IRuleBrief {
   text: string;
 }
 
-const stringOf = (opts: { value: unknown }): string =>
-  typeof opts.value === 'string' ? opts.value : '';
+const stringOf = (opts: { value: unknown }): string => {
+  return typeof opts.value === 'string' ? opts.value : '';
+};
 
-const briefOf = (opts: { document: IDocument }): IRuleBrief => ({
-  id: stringOf({ value: opts.document.frontmatter.id }),
-  group: stringOf({ value: opts.document.frontmatter.group }),
-  topic: stringOf({ value: opts.document.frontmatter.topic }),
-  description: stringOf({ value: opts.document.frontmatter.description }),
-});
+const briefOf = (opts: { document: IDocument }): IRuleBrief => {
+  return {
+    id: stringOf({ value: opts.document.frontmatter.id }),
+    group: stringOf({ value: opts.document.frontmatter.group }),
+    topic: stringOf({ value: opts.document.frontmatter.topic }),
+    description: stringOf({ value: opts.document.frontmatter.description }),
+  };
+};
 
 /**
  * The rules a project follows, looked up live: the shipped rules of its packs and its own, one chunk per rule file.
@@ -55,7 +58,9 @@ export class RulesCorpus {
   static load(opts: { root: string; packs: string[]; shipped?: string }): IDocument[] {
     return CorpusLoader.getInstance()
       .load({ roots: RulesCorpus.roots(opts) })
-      .filter((document) => stringOf({ value: document.frontmatter.id }) !== '');
+      .filter((document) => {
+        return stringOf({ value: document.frontmatter.id }) !== '';
+      });
   }
 
   /** At most eight rules for a query of a few words, best first, each as its brief. */
@@ -69,7 +74,11 @@ export class RulesCorpus {
     const store = new ChunkStore();
     const chunker = Chunker.getInstance();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     const { hits } = store.search({
       query: opts.query,
@@ -81,9 +90,9 @@ export class RulesCorpus {
     store.close();
 
     return hits.flatMap((hit) => {
-      const document = documents.find(
-        (entry) => `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id,
-      );
+      const document = documents.find((entry) => {
+        return `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id;
+      });
 
       return document === undefined ? [] : [briefOf({ document })];
     });
@@ -98,13 +107,18 @@ export class RulesCorpus {
     topic?: string;
   }): IRuleBrief[] {
     return RulesCorpus.load(opts)
-      .map((document) => briefOf({ document }))
-      .filter(
-        (brief) =>
+      .map((document) => {
+        return briefOf({ document });
+      })
+      .filter((brief) => {
+        return (
           (opts.groups === undefined || opts.groups.includes(brief.group)) &&
-          (opts.topic === undefined || brief.topic === opts.topic),
-      )
-      .sort((left, right) => left.id.localeCompare(right.id));
+          (opts.topic === undefined || brief.topic === opts.topic)
+        );
+      })
+      .sort((left, right) => {
+        return left.id.localeCompare(right.id);
+      });
   }
 
   /** The named rules in full; an ID no followed rule has is left out. */
@@ -117,7 +131,9 @@ export class RulesCorpus {
     const documents = RulesCorpus.load(opts);
 
     return opts.ids.flatMap((id) => {
-      const document = documents.find((entry) => stringOf({ value: entry.frontmatter.id }) === id);
+      const document = documents.find((entry) => {
+        return stringOf({ value: entry.frontmatter.id }) === id;
+      });
 
       return document === undefined
         ? []

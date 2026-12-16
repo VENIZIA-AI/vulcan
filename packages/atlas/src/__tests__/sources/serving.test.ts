@@ -15,18 +15,20 @@ beforeEach(() => {
   stderr = CapturedStderr.start();
 });
 
-const chunk = (opts: { id: string; document: string; body: string }): IChunk => ({
-  id: opts.id,
-  corpus: 'wiki',
-  document: opts.document,
-  anchor: opts.id.split('#')[1] ?? '',
-  headingPath: opts.document,
-  title: opts.document,
-  body: opts.body,
-  symbols: '',
-  metadata: '',
-  authority: 1,
-});
+const chunk = (opts: { id: string; document: string; body: string }): IChunk => {
+  return {
+    id: opts.id,
+    corpus: 'wiki',
+    document: opts.document,
+    anchor: opts.id.split('#')[1] ?? '',
+    headingPath: opts.document,
+    title: opts.document,
+    body: opts.body,
+    symbols: '',
+    metadata: '',
+    authority: 1,
+  };
+};
 
 const indexOf = (opts: { chunks: IChunk[] }): ChunkStore => {
   const store = new ChunkStore();
@@ -68,35 +70,53 @@ describe('SourceChunks: sources of different size', () => {
     chunks: [
       chunk({ id: 'wiki:list.md#top', document: 'list.md', body: 'A list with filters.' }),
       chunk({ id: 'wiki:next.md#top', document: 'next.md', body: 'Another list, plain.' }),
-      ...Array.from({ length: 4 }, (_, at) =>
-        chunk({
+      ...Array.from({ length: 4 }, (_, at) => {
+        return chunk({
           id: `wiki:own-${at}.md#top`,
           document: `own-${at}.md`,
           body: 'Unrelated words here.',
-        }),
-      ),
+        });
+      }),
     ],
   });
   const large = indexOf({
     chunks: [
       chunk({ id: 'wiki:query.md#top', document: 'query.md', body: 'Filters of a list query.' }),
       chunk({ id: 'wiki:page.md#top', document: 'page.md', body: 'A list of pages.' }),
-      ...Array.from({ length: 200 }, (_, at) =>
-        chunk({ id: `wiki:${at}.md#top`, document: `${at}.md`, body: 'Unrelated words here.' }),
-      ),
+      ...Array.from({ length: 200 }, (_, at) => {
+        return chunk({
+          id: `wiki:${at}.md#top`,
+          document: `${at}.md`,
+          body: 'Unrelated words here.',
+        });
+      }),
     ],
   });
   const chunks = new SourceChunks({
     sources: [
-      { name: 'own', chunks: () => own },
-      { name: 'large', chunks: () => large },
+      {
+        name: 'own',
+        chunks: () => {
+          return own;
+        },
+      },
+      {
+        name: 'large',
+        chunks: () => {
+          return large;
+        },
+      },
     ],
   });
 
   test('the hits take turns by their place in their own source, the first source first', () => {
     const { hits } = chunks.search({ query: 'list filters', limit: 4, offset: 0 });
 
-    expect(hits.map((hit) => `${hit.source} ${hit.id}`)).toEqual([
+    expect(
+      hits.map((hit) => {
+        return `${hit.source} ${hit.id}`;
+      }),
+    ).toEqual([
       'own wiki:list.md#top',
       'large wiki:query.md#top',
       'own wiki:next.md#top',
@@ -110,15 +130,33 @@ describe('SourceChunks: sources of different size', () => {
     const all = chunks.search({ query: 'list filters', limit: 4, offset: 0 }).hits;
     const second = chunks.search({ query: 'list filters', limit: 2, offset: 2 }).hits;
 
-    expect(second.map((hit) => hit.id)).toEqual(all.slice(2).map((hit) => hit.id));
+    expect(
+      second.map((hit) => {
+        return hit.id;
+      }),
+    ).toEqual(
+      all.slice(2).map((hit) => {
+        return hit.id;
+      }),
+    );
   });
 });
 
 describe('SourceChunks', () => {
   const chunks = new SourceChunks({
     sources: [
-      { name: 'ignis', chunks: () => IGNIS },
-      { name: 'ardor', chunks: () => ARDOR },
+      {
+        name: 'ignis',
+        chunks: () => {
+          return IGNIS;
+        },
+      },
+      {
+        name: 'ardor',
+        chunks: () => {
+          return ARDOR;
+        },
+      },
     ],
   });
 
@@ -126,22 +164,26 @@ describe('SourceChunks', () => {
     const { total, hits } = chunks.search({ query: 'flywheel', limit: 10, offset: 0 });
 
     expect(total).toBe(3);
-    expect(hits.map((hit) => `${hit.source} ${hit.id}`).sort()).toEqual([
-      'ardor wiki:admin.md#panel',
-      'ignis wiki:guide.md#boot',
-      'ignis wiki:shared.md#x',
-    ]);
+    expect(
+      hits
+        .map((hit) => {
+          return `${hit.source} ${hit.id}`;
+        })
+        .sort(),
+    ).toEqual(['ardor wiki:admin.md#panel', 'ignis wiki:guide.md#boot', 'ignis wiki:shared.md#x']);
   });
 
   test('paging slices the merged hits, not each source on its own', () => {
     const first = chunks.search({ query: 'flywheel', limit: 2, offset: 0 }).hits;
     const rest = chunks.search({ query: 'flywheel', limit: 2, offset: 2 }).hits;
 
-    expect([...first, ...rest].map((hit) => hit.id).sort()).toEqual([
-      'wiki:admin.md#panel',
-      'wiki:guide.md#boot',
-      'wiki:shared.md#x',
-    ]);
+    expect(
+      [...first, ...rest]
+        .map((hit) => {
+          return hit.id;
+        })
+        .sort(),
+    ).toEqual(['wiki:admin.md#panel', 'wiki:guide.md#boot', 'wiki:shared.md#x']);
   });
 
   test('a search with a source answers from that source alone', () => {
@@ -153,7 +195,11 @@ describe('SourceChunks', () => {
     });
 
     expect(total).toBe(1);
-    expect(hits.map((hit) => `${hit.source} ${hit.id}`)).toEqual(['ardor wiki:admin.md#panel']);
+    expect(
+      hits.map((hit) => {
+        return `${hit.source} ${hit.id}`;
+      }),
+    ).toEqual(['ardor wiki:admin.md#panel']);
   });
 
   test('a search tool call with an unknown source is invalid params naming the known sources', async () => {
@@ -191,17 +237,17 @@ describe('SourceChunks', () => {
 
   test('an id one source holds needs no source; an id two hold asks for it', () => {
     expect(chunks.get({ id: 'wiki:admin.md#panel' })?.source).toBe('ardor');
-    expect(() => chunks.get({ id: 'wiki:shared.md#x' })).toThrow(
-      "id 'wiki:shared.md#x' is in more than one source (ignis, ardor) - pass source",
-    );
+    expect(() => {
+      return chunks.get({ id: 'wiki:shared.md#x' });
+    }).toThrow("id 'wiki:shared.md#x' is in more than one source (ignis, ardor) - pass source");
     expect(chunks.get({ id: 'wiki:shared.md#x', source: 'ardor' })?.body).toBe(
       'Other shared words.',
     );
   });
 });
 
-const releasesOf = (opts: { dir: string; name: string; version: string }): ReleaseStore =>
-  new ReleaseStore({
+const releasesOf = (opts: { dir: string; name: string; version: string }): ReleaseStore => {
+  return new ReleaseStore({
     table: {
       livePackages: [opts.dir],
       packageMap: [{ dir: opts.dir, name: opts.name, aliases: [] }],
@@ -221,6 +267,7 @@ const releasesOf = (opts: { dir: string; name: string; version: string }): Relea
       ],
     },
   });
+};
 
 describe('SourceReleases', () => {
   const releases = new SourceReleases({
@@ -242,7 +289,9 @@ describe('SourceReleases', () => {
   });
 
   test('a directory two sources share is ambiguous, and the error names the npm names', () => {
-    expect(() => releases.versionsOf({ package: 'kernel' })).toThrow(
+    expect(() => {
+      return releases.versionsOf({ package: 'kernel' });
+    }).toThrow(
       "'kernel' names a package in more than one source - ask by npm name: @venizia/ignis-kernel (ignis), @venizia/ardor-kernel (ardor)",
     );
   });
@@ -279,25 +328,31 @@ describe('SourceReleases', () => {
   test('a date window spans every source, each entry naming its source', () => {
     const entries = releases.entriesBetween({ fromDate: '2026-01-01', toDate: '2026-01-03' });
 
-    expect(entries.map((entry) => `${entry.source} ${entry.id}`).sort()).toEqual([
-      'ardor changelog:2026-01-02-kernel',
-      'ignis changelog:2026-01-02-kernel',
-    ]);
+    expect(
+      entries
+        .map((entry) => {
+          return `${entry.source} ${entry.id}`;
+        })
+        .sort(),
+    ).toEqual(['ardor changelog:2026-01-02-kernel', 'ignis changelog:2026-01-02-kernel']);
   });
 });
 
 describe('SourceSymbols', () => {
   test('records from every source, each naming its source', () => {
-    const record = (opts: { pkg: string }) => ({
-      name: 'boot',
-      package: opts.pkg,
-      subpath: '.',
-      specifier: opts.pkg,
-      category: 'function',
-      file: 'x.d.ts',
-      line: 1,
-      signature: 'boot(): void',
-    });
+    const record = (opts: { pkg: string }) => {
+      return {
+        name: 'boot',
+        package: opts.pkg,
+        subpath: '.',
+        specifier: opts.pkg,
+        category: 'function',
+        file: 'x.d.ts',
+        line: 1,
+        signature: 'boot(): void',
+      };
+    };
+
     const symbols = new SourceSymbols({
       sources: [
         {
@@ -312,7 +367,9 @@ describe('SourceSymbols', () => {
     });
 
     expect(
-      symbols.lookup({ name: 'boot' }).map((found) => `${found.source} ${found.package}`),
+      symbols.lookup({ name: 'boot' }).map((found) => {
+        return `${found.source} ${found.package}`;
+      }),
     ).toEqual(['ignis @venizia/ignis-kernel', 'ardor @venizia/ardor-kernel']);
   });
 });
@@ -373,9 +430,11 @@ describe('SourceReleases with a local project that has no release on this ref', 
 
       expect(payload.package).toBe('@nx/core');
       expect(payload.note).toContain('no release of @nx/core is recorded on this ref');
-      expect(payload.entries.map((found: { id: string }) => found.id)).toEqual([
-        'changelog:2026-10-05-core',
-      ]);
+      expect(
+        payload.entries.map((found: { id: string }) => {
+          return found.id;
+        }),
+      ).toEqual(['changelog:2026-10-05-core']);
     }
   });
 

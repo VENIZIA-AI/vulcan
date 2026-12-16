@@ -39,8 +39,12 @@ export class InstalledPackages {
    */
   static copiesOf(opts: { roots: string[]; name: string }): IInstalledCopy[] {
     return opts.roots
-      .map((root) => join(root, 'node_modules', opts.name))
-      .filter((directory) => existsSync(join(directory, 'package.json')))
+      .map((root) => {
+        return join(root, 'node_modules', opts.name);
+      })
+      .filter((directory) => {
+        return existsSync(join(directory, 'package.json'));
+      })
       .map((directory) => {
         try {
           const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));

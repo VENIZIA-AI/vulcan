@@ -69,7 +69,12 @@ export const runIndexCommand = async (opts: {
   const root = ModeArguments.readRoot({ argv: opts.argv }).value;
 
   if (opts.argv[1] === 'keygen') {
-    IndexKeygen.run({ root, print: (line) => console.log(line) });
+    IndexKeygen.run({
+      root,
+      print: (line) => {
+        return console.log(line);
+      },
+    });
 
     return 0;
   }

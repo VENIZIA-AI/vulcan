@@ -125,7 +125,11 @@ export class GoldenRunner {
       throw new Error(`${opts.tool} failed: ${reply.error.message}`);
     }
 
-    return (reply.result?.content ?? []).map((part) => part.text).join('\n');
+    return (reply.result?.content ?? [])
+      .map((part) => {
+        return part.text;
+      })
+      .join('\n');
   }
 
   /** What the agent reads: each of the top hits of a `search` read in full with `get`, or the one reply of any other tool. */
@@ -148,8 +152,12 @@ export class GoldenRunner {
     const top = firstPage === undefined ? GoldenRunner.TOP_HITS : 1;
     const ids = (found.hits ?? [])
       .slice(0, top)
-      .map((hit) => hit.id)
-      .filter((id) => firstPage === undefined || id.split('#')[0] === firstPage);
+      .map((hit) => {
+        return hit.id;
+      })
+      .filter((id) => {
+        return firstPage === undefined || id.split('#')[0] === firstPage;
+      });
 
     return Promise.all(
       ids.map(async (id) => {
@@ -167,7 +175,11 @@ export class GoldenRunner {
 
   /** Whether one served text holds every phrase: facts spread over several texts are not an answer. */
   static holdsOf(opts: { served: string[]; holds: string[] }): boolean {
-    return opts.served.some((text) => opts.holds.every((phrase) => text.includes(phrase)));
+    return opts.served.some((text) => {
+      return opts.holds.every((phrase) => {
+        return text.includes(phrase);
+      });
+    });
   }
 
   static async verdictOf(opts: { question: IGoldenQuestion }): Promise<TGoldenVerdict> {
