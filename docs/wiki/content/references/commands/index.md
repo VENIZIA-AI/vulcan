@@ -126,6 +126,20 @@ config: the config file
       --check writes nothing and exits 1 when a key would move. Exit 2 when the keys cannot be
       ordered (a spread, a computed key, two keys on one line, no object literal).
 
+rules: the rules this project follows
+
+  vulcan rules search "<2-5 words>"
+      Find the rules that match a few plain words, as JSON: at most eight { id, group, topic,
+      description } of the base rules the project follows (its packs) and its own in .agents/rules.
+      Read the hits with rules get before you write or change code.
+  vulcan rules get <id>[,<id>...]
+      Print the named rules in full as JSON: { id, title, group, topic, description, enforcement,
+      text }, and for a rule with options in slots.json the options and the one the project chose.
+      An ID the project does not follow is left out.
+  vulcan rules list [--group <group>[,<group>...]] [--topic <topic>]
+      List every rule the project follows as JSON { id, group, topic, description }, for a full
+      sweep: the groups are write, security, process, build and code.
+
 check: checks that fail a commit or CI
 
   vulcan check layout [--write-baseline | --prune-baseline]
@@ -410,6 +424,12 @@ The following list gives each command, its purpose, its exit codes, and its refe
   - `0` when a plan is printed or `apply` ran.
   - `1` when the plan cannot be made, `apply` is refused or a codemod fails, or the tool is missing.
   - `2` for a subcommand other than `plan` or `apply`, a missing `--to`, an unknown flag, a flag with no value, a flag of the other subcommand, or when there is nothing to serve.
+
+- `rules` ([vulcan rules](/references/commands/rules)): `rules search` finds the rules a project follows from a few words, `rules get` prints the named rules in full and `rules list` lists them, all as JSON.
+  Exit codes:
+  - `0` with the JSON on stdout.
+  - `1` when the config cannot be read.
+  - `2` on bad arguments.
 
 - `check runners` ([vulcan check runners](/references/commands/runners)): `check runners` lists every tracked file that runs an unscoped package fetched by name (rule `V-S-08`).
   Exit codes:

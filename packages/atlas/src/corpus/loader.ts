@@ -70,6 +70,7 @@ export class CorpusLoader extends BaseHelper {
     }
 
     const exclude = root.exclude ?? [];
+    const { packs } = root;
     const relativePaths = [...new Bun.Glob('**/*.md').scanSync({ cwd: root.directory })]
       .filter((relativePath) => !CorpusExclusion.isExcluded({ relativePath, exclude }))
       .filter(
@@ -82,12 +83,23 @@ export class CorpusLoader extends BaseHelper {
     for (const relativePath of relativePaths) {
       const document = this.loadDocument({ root, relativePath, within });
 
-      if (document) {
+      if (document && CorpusLoader.isFollowed({ document, packs })) {
         documents.push(document);
       }
     }
 
     return documents;
+  }
+
+  /** A document with no `packs` in its frontmatter is for every project; with some, only for a project that follows one of them. Without `packs` on the root, nothing is filtered. */
+  private static isFollowed(opts: { document: IDocument; packs?: string[] }): boolean {
+    const tagged = opts.document.frontmatter.packs;
+
+    if (opts.packs === undefined || !Array.isArray(tagged) || tagged.length === 0) {
+      return true;
+    }
+
+    return tagged.some((pack) => opts.packs?.includes(String(pack)));
   }
 
   /** A version folder's `log.md` carries the `migration.yaml` beside it: the chunker attaches each item's block. */

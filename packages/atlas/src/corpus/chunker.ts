@@ -272,6 +272,10 @@ const citationPrefixOf = (corpus: TCorpus): string => {
       return 'okf';
     }
 
+    case Corpora.RULES: {
+      return 'rules';
+    }
+
     default: {
       throw VulcanError.of({ message: `[citationPrefixOf] unknown corpus | corpus: ${corpus}` });
     }
@@ -364,6 +368,10 @@ export class Chunker extends BaseHelper {
       return Chunker.versionLogChunks({ document, version });
     }
 
+    if (document.corpus === Corpora.RULES) {
+      return [Chunker.ruleChunk({ document })];
+    }
+
     const sections = splitIntoSections({ document });
     const anchors = anchorsOf({ sections });
     const metadata = metadataOf({ frontmatter: document.frontmatter });
@@ -410,6 +418,25 @@ export class Chunker extends BaseHelper {
     });
 
     return chunks;
+  }
+
+  /** A rule is one chunk, the whole file: a hit is a rule, never a section of one. Its ID and description lead the matched text. */
+  private static ruleChunk(opts: { document: IDocument }): IChunk {
+    const { document } = opts;
+    const id = isNonEmptyString(document.frontmatter.id) ? document.frontmatter.id : document.path;
+
+    return {
+      id: `rules:${id}`,
+      corpus: document.corpus,
+      document: document.path,
+      anchor: '',
+      headingPath: document.title,
+      title: document.title,
+      body: document.body,
+      symbols: '',
+      metadata: `${id} ${metadataOf({ frontmatter: document.frontmatter })}`,
+      authority: authorityOf({ corpus: document.corpus, path: document.path }),
+    };
   }
 
   /**

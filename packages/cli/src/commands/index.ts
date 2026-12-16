@@ -8,6 +8,8 @@ export const COMMAND_LOADERS: Record<string, () => Promise<TCommandHandler>> = {
     import('./agents.command.ts').then((module) => module.runAgentsCommand),
   [VulcanCommands.BOARD]: () =>
     import('./board.command.ts').then((module) => module.runBoardCommand),
+  [VulcanCommands.RULES]: () =>
+    import('./rules.command.ts').then((module) => module.runRulesCommand),
   [VulcanCommands.RUNNERS]: () =>
     import('./runners.command.ts').then((module) => module.runRunnersCommand),
   [VulcanCommands.LAYOUT]: () =>

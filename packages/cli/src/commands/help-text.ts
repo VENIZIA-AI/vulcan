@@ -12,6 +12,7 @@ const HEADERS: Readonly<Record<string, string>> = {
   package: 'the apps and libraries of a monorepo',
   agent: 'the coding agents on this machine',
   config: 'the config file',
+  rules: 'the rules this project follows',
   check: 'checks that fail a commit or CI',
   migrate: 'moving packages between releases',
   flow: 'the pieces of work on the board',
