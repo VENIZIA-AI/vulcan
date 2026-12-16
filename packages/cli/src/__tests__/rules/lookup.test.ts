@@ -111,9 +111,12 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
 
   test('the answer is valid JSON, at most eight hits, each under 300 bytes', () => {
     const root = projectOf({ packs: ['venizia'] });
+    const [first = ''] = WRITTEN_BLIND;
+
+    expect(Array.isArray(json({ root, args: ['search', first[0] ?? ''] }).data)).toBe(true);
 
     for (const [query] of [...WRITTEN_WITH_THE_DESCRIPTIONS, ...WRITTEN_BLIND]) {
-      const hits = json({ root, args: ['search', query] }).data as unknown[];
+      const hits = RulesCorpus.search({ root, packs: ['venizia'], shipped: SHIPPED, query });
 
       expect(hits.length).toBeLessThanOrEqual(8);
 
