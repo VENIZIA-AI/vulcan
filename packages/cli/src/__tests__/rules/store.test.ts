@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'bun:test';
+import { RuleStore } from '../../rules/index.ts';
+
+const ROW = '| V-W-02 | **Never write to a database.** | HARD |';
+
+describe('RuleStore.textOf', () => {
+  test('is the rule without its ID: the sentence, a bar, the enforcement', () => {
+    expect(RuleStore.textOf({ row: ROW })).toBe('**Never write to a database.** | HARD');
+  });
+
+  test('collapses runs of whitespace, so the text does not depend on how the row is padded', () => {
+    expect(
+      RuleStore.textOf({ row: '|  V-W-02  |  **Never   write  to a database.**  |   HARD   |' }),
+    ).toBe(RuleStore.textOf({ row: ROW }));
+  });
+});
+
+describe('RuleStore.hashOf', () => {
+  test('is the same for the same rule however the row is padded, and for another ID cell', () => {
+    expect(RuleStore.hashOf({ row: '|V-W-02|  **Never write to a database.**|HARD|' })).toBe(
+      RuleStore.hashOf({ row: ROW }),
+    );
+  });
+
+  test('changes when the sentence or the enforcement changes', () => {
+    const hash = RuleStore.hashOf({ row: ROW });
+
+    expect(RuleStore.hashOf({ row: '| V-W-02 | **Never write to a cache.** | HARD |' })).not.toBe(
+      hash,
+    );
+    expect(
+      RuleStore.hashOf({ row: '| V-W-02 | **Never write to a database.** | SOFT |' }),
+    ).not.toBe(hash);
+  });
+
+  test('is a full SHA-256 in hex', () => {
+    expect(RuleStore.hashOf({ row: ROW })).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('RuleStore.read', () => {
+  test('holds the base rules, and a pack adds its own', () => {
+    const base = RuleStore.read();
+    const withPack = RuleStore.read({ packs: ['venizia'] });
+
+    expect(Object.keys(base)).toContain('V-W-02');
+    expect(Object.keys(base)).not.toContain('V-C-21');
+    expect(Object.keys(withPack)).toContain('V-C-21');
+  });
+});

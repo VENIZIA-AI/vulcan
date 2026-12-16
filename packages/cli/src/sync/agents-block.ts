@@ -7,7 +7,7 @@ import { BunFormatter, ProjectFileReader, ProjectLayout } from '../common/index.
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ProjectTmp } from '../hooks/project-tmp.ts';
 import { ProjectManifest } from '../manifest/index.ts';
-import { BaseRules, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import { RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
 import { SyncActions, SyncStatuses } from './common/index.ts';
 import type { ISyncAction } from './common/index.ts';
 
@@ -23,7 +23,7 @@ export class AgentsBlockPlan {
   private static rulesBlockOf(opts: { root: string; config: TVulcanConfigOutput }): string {
     return RulesBlock.render({
       rows: [
-        ...Object.values(BaseRules.read({ packs: opts.config.packs })),
+        ...Object.values(RuleStore.read({ packs: opts.config.packs })),
         ...RuleParser.extractRows({
           markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
         }),

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../../common/index.ts';
 import { VulcanConfigSchema } from '../../config/index.ts';
-import { BaseRules, RulePacks, RuleParser } from '../../rules/index.ts';
+import { RuleStore, RulePacks, RuleParser } from '../../rules/index.ts';
 
 const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
 const PACK_RULES = [...MOVED, 'V-C-21', 'V-C-22', 'V-C-23', 'V-C-24', 'V-C-25', 'V-C-26', 'V-P-14'];
@@ -52,10 +52,10 @@ describe('RulePacks', () => {
   });
 });
 
-describe('BaseRules.read with packs', () => {
+describe('RuleStore.read with packs', () => {
   test('the base alone has none of the moved rules; the venizia pack adds them back', () => {
-    const base = BaseRules.read();
-    const withPack = BaseRules.read({ packs: ['venizia'] });
+    const base = RuleStore.read();
+    const withPack = RuleStore.read({ packs: ['venizia'] });
 
     for (const id of MOVED) {
       expect(base[id], id).toBeUndefined();
@@ -66,7 +66,7 @@ describe('BaseRules.read with packs', () => {
   });
 
   test('a rule ID is in the base or in a pack, never in both', () => {
-    const base = Object.keys(BaseRules.read());
+    const base = Object.keys(RuleStore.read());
 
     for (const id of Object.keys(RulePacks.rowsOf({ name: 'venizia' }))) {
       expect(base, id).not.toContain(id);
