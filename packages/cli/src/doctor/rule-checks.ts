@@ -2,7 +2,7 @@ import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
-import { RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleStore, RulePacks, RuleParser, RuleSlots } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
@@ -44,7 +44,10 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 /** The checks of what the VULCAN contract asks a project to hold: the required files, rules, skills, make targets, manifest and changelog folders. */
 export class RuleChecks {
   static checkLayout(opts: ICheckContext): IViolation[] {
-    return ['AGENTS.md', '.agents/rules.md', opts.config.knowledge.bundle]
+    const hasRules =
+      existsSync(join(opts.root, ProjectRules.FILE)) || ProjectRules.treeFiles(opts).length > 0;
+
+    return ['AGENTS.md', ...(hasRules ? [] : [ProjectRules.FILE]), opts.config.knowledge.bundle]
       .filter((path) => !existsSync(join(opts.root, path)))
       .map((path) =>
         Violations.createViolation({
@@ -63,7 +66,7 @@ export class RuleChecks {
     const base = RuleStore.read({ packs: opts.config.packs });
 
     return RuleParser.parseBaseReferences({
-      markdown: ProjectFileReader.text({ file: join(opts.root, '.agents', 'rules.md') }),
+      markdown: ProjectRules.textOf({ root: opts.root }),
     })
       .filter((id) => base[id] === undefined)
       .map((id) => {
@@ -71,7 +74,7 @@ export class RuleChecks {
 
         return Violations.createViolation({
           check: DoctorChecks.RULE_IDS,
-          file: '.agents/rules.md',
+          file: ProjectRules.pathOf({ root: opts.root }),
           message:
             pack === undefined
               ? `${id} is not a base rule - give the extension a bare ID`

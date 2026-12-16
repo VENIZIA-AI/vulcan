@@ -9,7 +9,7 @@ description: Show the config as the commands read it, merged from the shipped de
 vulcan config effective
 vulcan config diff
 vulcan config format [--check]
-vulcan config codemod <config-groups|type-names|config-types|events-use|events-store> [<dir>] [--write] [--split] [--reverse]
+vulcan config codemod <config-groups|type-names|config-types|events-use|events-store|rules-tree> [<dir>] [--write] [--split] [--reverse]
 vulcan config codemod --list
 ```
 
@@ -42,27 +42,27 @@ Exit codes: `0` shown; `1` when the config cannot be loaded; `2` on bad input (n
 
 `vulcan config format` rewrites `.configs/vulcan.config.mts` so the top-level keys of its default-export object come in one order, the same in every project:
 
-| Group | Keys |
-|---|---|
-| 1. Identity | `name`, `project` |
-| 2. Rules | `agents`, `packs`, `rules`, `digest`, `owner` |
-| 3. Apps and packages | `layout`, `packages`, `presets` |
-| 4. Guards | `guard`, `commit` |
-| 5. Events | `events`, `board` |
-| 6. Knowledge | `knowledge`, `okf`, `atlas` |
-| 7. Tools | `claude`, `doctor`, `local`, `theme` |
-| 8. Opt-outs | `remove`, always last |
+| Group                | Keys                                          |
+| -------------------- | --------------------------------------------- |
+| 1. Identity          | `name`, `project`                             |
+| 2. Rules             | `agents`, `packs`, `rules`, `digest`, `owner` |
+| 3. Apps and packages | `layout`, `packages`, `presets`               |
+| 4. Guards            | `guard`, `commit`                             |
+| 5. Events            | `events`, `board`                             |
+| 6. Knowledge         | `knowledge`, `okf`, `atlas`                   |
+| 7. Tools             | `claude`, `doctor`, `local`, `theme`          |
+| 8. Opt-outs          | `remove`, always last                         |
 
 That is the order of the flat file of the earlier releases. A file written in the groups (`project`, `agent`, `guard`, `board`, `knowledge`, `check`, `common`) has the groups in that order, and inside each group its keys in this order (`guard` keeps its keys as written):
 
-| Group | Keys |
-|---|---|
-| `project` | `name`, `key`, `layout`, `packages`, `presets` |
-| `agent` | `list`, `packs`, `rules`, `digest`, `owner`, `claude` |
-| `board` | `events`, `page`, `provider` |
+| Group       | Keys                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `project`   | `name`, `key`, `layout`, `packages`, `presets`                                                             |
+| `agent`     | `list`, `packs`, `rules`, `digest`, `owner`, `claude`                                                      |
+| `board`     | `events`, `page`, `provider`                                                                               |
 | `knowledge` | `bundle`, `wiki`, `changelogs`, `migrationFrom`, `codemodCommand`, `datedUntil`, `siteUrl`, `okf`, `atlas` |
-| `check` | `doctor`, `commit`, `layout` |
-| `common` | `theme`, `local`, `remove` (last) |
+| `check`     | `doctor`, `commit`, `layout`                                                                               |
+| `common`    | `theme`, `local`, `remove` (last)                                                                          |
 
 A file with any top-level key that is not one of the seven groups is ordered as a flat file, and its inner keys are not ordered.
 
@@ -104,13 +104,13 @@ Exit codes: `0` formatted or already in order; `1` with `--check` when a key wou
 
 `vulcan config codemod config-groups` moves the keys of `.configs/vulcan.config.mts` into the seven groups (`project`, `agent`, `guard`, `board`, `knowledge`, `check`, `common`). It is the codemod `vulcan migrate apply` links for the move: `apply` runs `config codemod config-groups . --write` in the app. It reads the file as TypeScript text and never runs it. Review the diff before you commit.
 
-| Option | What it does |
-|---|---|
-| none | Lists what it would write (`would write  .configs/vulcan.config.mts`) and writes nothing |
-| `--write` | Writes the files, and deletes the modules it folds in |
+| Option    | What it does                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| none      | Lists what it would write (`would write  .configs/vulcan.config.mts`) and writes nothing              |
+| `--write` | Writes the files, and deletes the modules it folds in                                                 |
 | `--split` | Writes one module per group under `.configs/vulcan/`, and a config that composes them (details below) |
-| `--list` | Names the codemods |
-| `<dir>` | The project folder; default `.` |
+| `--list`  | Names the codemods                                                                                    |
+| `<dir>`   | The project folder; default `.`                                                                       |
 
 It says there is nothing to do and exits `0` when:
 
@@ -185,16 +185,26 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 `vulcan config codemod events-store` deletes `board.events.maxFiles`, which is gone: the event log is one database whose rows go by `maxSize` and `maxAgeDays`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, takes the key with its comma (and its line, when it stands alone), and keeps every other key and comment as written. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file. `--reverse` is refused: the value of a deleted key is not known. Run it once; a second run changes nothing.
 
+### rules-tree
+
+`vulcan config codemod rules-tree` moves the project's own rules from the one file of tables, `.agents/rules.md`, into one file per rule, `.agents/rules/<group>/general/<ID>.md` (the group is the folder of the ID letter: `W` is `write`, `S` `security`, `P` `process`, `B` `build`, `C` `code`).
+
+- Each file has the frontmatter `id`, `title`, `description`, `group`, `topic` and, when the row has a third cell, `enforcement`. The title and the description are the first sentence of the rule, cut at a word (60 and 160 characters). The rule text and the enforcement cell are kept as written.
+- The "Must read first" row of `AGENTS.md` that names `.agents/rules.md` names `.agents/rules/` instead. `knowledge.okf.contents.files` needs no change: a listed file that is not there is skipped.
+- It writes nothing, and names the lines, for prose outside the rule tables (only headings, the table header and the generated contents block are dropped), a row with a base ID (`V-...`), an ID whose letter has no group, an ID twice, and a rule file that is there already.
+- `--reverse` rebuilds `.agents/rules.md` from the tree, one table per group, and deletes the rule files. A group that mixes rules with and without an enforcement cell gets an empty cell for the ones without.
+- A project that has both layouts reads the tree. Run it once; a second run changes nothing.
+
 ### config-types
 
 `vulcan config codemod config-types` renames the types a config imports from `@venizia/vulcan`:
 
-| Earlier | Now |
-|---|---|
-| `VulcanConfig` as the type of the whole file | `VulcanConfigType` |
+| Earlier                                                                                            | Now                                                   |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `VulcanConfig` as the type of the whole file                                                       | `VulcanConfigType`                                    |
 | `VulcanConfig.Project`, `.Agent`, `.Guard`, `.Board`, `.Knowledge`, `.Check`, `.Common`, `.Groups` | `VulcanConfig.ProjectType` and the others with `Type` |
-| `TFlatConfig` | `TVulcanConfigInput` |
-| `TResolvedConfig` | `TVulcanConfigOutput` |
+| `TFlatConfig`                                                                                      | `TVulcanConfigInput`                                  |
+| `TResolvedConfig`                                                                                  | `TVulcanConfigOutput`                                 |
 
 - It reads `.configs/vulcan.config.mts`, the standard modules of `.configs/vulcan/` and every module under that folder they import. It reads no other file of the project: rename the names there by hand.
 - The import changes with the names: `VulcanConfig` stays imported where a group type is read, and `VulcanConfigType` is imported where the file uses the type of the whole file. An alias (`VulcanConfig as C`) keeps working.
@@ -219,13 +229,13 @@ Check each noted place by hand.
 
 The old flat shape is refused when the config is loaded.
 
-| Kind | Rule |
-|---|---|
-| Object | merged key by key |
-| Array listed below | adds the later layer's items after the earlier layers' (details below) |
-| Any other array (`packages`, `agent.claude.settings.hooks`...) | replaced by the later layer, as a scalar |
-| Scalar | the later layer wins; the project file is always last |
-| `remove` | `common.remove` of the project file takes items out of an array (details below) |
+| Kind                                                           | Rule                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Object                                                         | merged key by key                                                               |
+| Array listed below                                             | adds the later layer's items after the earlier layers' (details below)          |
+| Any other array (`packages`, `agent.claude.settings.hooks`...) | replaced by the later layer, as a scalar                                        |
+| Scalar                                                         | the later layer wins; the project file is always last                           |
+| `remove`                                                       | `common.remove` of the project file takes items out of an array (details below) |
 
 The "Array listed below" rule:
 
@@ -252,10 +262,10 @@ Both are written in the groups. A shipped layer may set only `project.presets`, 
 
 ## What the shipped layers hold
 
-| Layer | Holds |
-|---|---|
-| `base/defaults.config.json` | The read-only allow list for Claude Code and its denies, digest rule ids, one acknowledgement |
-| `base/packs/venizia.config.json` | The stack's presets, atlas sources, script allow lines and two deny settings |
+| Layer                            | Holds                                                                                         |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `base/defaults.config.json`      | The read-only allow list for Claude Code and its denies, digest rule ids, one acknowledgement |
+| `base/packs/venizia.config.json` | The stack's presets, atlas sources, script allow lines and two deny settings                  |
 
 `base/defaults.config.json` holds:
 

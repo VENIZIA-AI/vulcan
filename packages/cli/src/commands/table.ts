@@ -323,6 +323,11 @@ export class CommandTable {
           args: 'config-types [<dir>] [--write] [--reverse]',
           text: 'Rename the config types imported from @venizia/vulcan, in the config and the modules of .configs/vulcan/: VulcanConfig as the type of the file to VulcanConfigType, VulcanConfig.Project and the other groups to .ProjectType, TFlatConfig to TVulcanConfigInput, TResolvedConfig to TVulcanConfigOutput. --reverse puts the earlier names back. Without --write it lists what it would write.',
         },
+        {
+          command: 'config codemod',
+          args: 'rules-tree [<dir>] [--write] [--reverse]',
+          text: 'Move the project rules from the file of tables .agents/rules.md into one file per rule, .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the AGENTS.md row at the folder. Exit 2, with nothing written, for prose outside the tables (the lines are named), a base ID, a letter without a group or a rule file that is there already. Without --write it lists what it would write. --reverse rebuilds the file.',
+        },
         { command: 'config codemod', args: '--list', text: 'Name the codemods.' },
         {
           command: 'config format',

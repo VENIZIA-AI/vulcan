@@ -10,6 +10,7 @@ import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
+import { ProjectRules, RulesTreeCodemod } from '../rules/index.ts';
 
 const EFFECTIVE_FLAG = '--effective';
 const DIFF_FLAG = '--diff';
@@ -22,7 +23,15 @@ const CODEMOD_NAMES: readonly string[] = [
   ConfigTypesCodemod.NAME,
   ConfigEventsUse.NAME,
   ConfigEventsStore.NAME,
+  RulesTreeCodemod.NAME,
 ];
+
+/** What a codemod reads, writes and deletes, from the project root: a folder (with a slash) or a file; the config codemods keep to `.configs/`. */
+const RULES_TREE_ACCESS = {
+  read: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`, 'AGENTS.md'],
+  write: [`${ProjectRules.FOLDER}/`, 'AGENTS.md', ProjectRules.FILE],
+  remove: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`],
+};
 
 /**
  * `vulcan config format [--check]`: puts the top-level keys of the config file in the order of `ConfigKeyOrder`, each with
@@ -139,7 +148,10 @@ const runCodemod = (opts: ICommandContext): number => {
   // atlas, which then prints the step as manual.
   const isReverse = flags.includes('--reverse');
 
-  if (isReverse && ![ConfigTypesCodemod.NAME, ConfigEventsUse.NAME].includes(name)) {
+  if (
+    isReverse &&
+    ![ConfigTypesCodemod.NAME, ConfigEventsUse.NAME, RulesTreeCodemod.NAME].includes(name)
+  ) {
     process.stdout.write('not reversible: restore the config from git\n');
 
     return ExitCodes.USAGE;
@@ -155,8 +167,18 @@ const runCodemod = (opts: ICommandContext): number => {
 
   const root = resolve(opts.cwd, directory);
   // A file whose real path is outside the folder it is read from (a link out of `.configs/`) is not read.
+  const isRules = name === RulesTreeCodemod.NAME;
+  const isAllowed = (access: { path: string; allowed: string[] }): boolean =>
+    access.allowed.some((entry) =>
+      entry.endsWith('/')
+        ? isInside({ root, path: access.path, folder: entry.slice(0, -1) })
+        : access.path === entry,
+    );
   const read = (path: string): string | undefined =>
-    existsSync(join(root, path)) && isInside({ root, path, folder: ConfigConstants.DIRECTORY })
+    existsSync(join(root, path)) &&
+    (isRules
+      ? isAllowed({ path, allowed: RULES_TREE_ACCESS.read })
+      : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
       ? readFileSync(join(root, path), 'utf8')
       : undefined;
   const runners: Record<string, () => TCodemodResult> = {
@@ -165,6 +187,13 @@ const runCodemod = (opts: ICommandContext): number => {
     [ConfigTypesCodemod.NAME]: () => ConfigTypesCodemod.run({ root, read, isReverse }),
     [ConfigEventsUse.NAME]: () => ConfigEventsUse.run({ root, read, isReverse }),
     [ConfigEventsStore.NAME]: () => ConfigEventsStore.run({ root, read }),
+    [RulesTreeCodemod.NAME]: () =>
+      RulesTreeCodemod.run({
+        root,
+        read,
+        list: () => ProjectRules.treeFiles({ root }),
+        isReverse,
+      }),
   };
   const result = runners[name]();
 
@@ -175,21 +204,25 @@ const runCodemod = (opts: ICommandContext): number => {
   }
 
   const isWriting = flags.includes('--write');
-  const outside = result.changes.find(
-    (change) =>
-      !isInside({
-        root,
-        path: change.path,
-        folder:
-          change.text === undefined
-            ? `${ConfigConstants.DIRECTORY}/vulcan`
-            : ConfigConstants.DIRECTORY,
-      }),
+  const outside = result.changes.find((change) =>
+    isRules
+      ? !isAllowed({
+          path: change.path,
+          allowed: change.text === undefined ? RULES_TREE_ACCESS.remove : RULES_TREE_ACCESS.write,
+        })
+      : !isInside({
+          root,
+          path: change.path,
+          folder:
+            change.text === undefined
+              ? `${ConfigConstants.DIRECTORY}/vulcan`
+              : ConfigConstants.DIRECTORY,
+        }),
   );
 
   if (outside !== undefined) {
     process.stderr.write(
-      `vulcan config codemod: nothing was written: ${outside.path} is ${outside.text === undefined ? 'not under .configs/vulcan/, where it deletes' : 'not under .configs/, where it writes'}\n`,
+      `vulcan config codemod: nothing was written: ${outside.path} is ${isRules ? 'outside what this codemod may touch' : outside.text === undefined ? 'not under .configs/vulcan/, where it deletes' : 'not under .configs/, where it writes'}\n`,
     );
 
     return ExitCodes.USAGE;

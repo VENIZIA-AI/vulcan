@@ -112,6 +112,12 @@ config: the config file
       VulcanConfig.Project and the other groups to .ProjectType, TFlatConfig to TVulcanConfigInput,
       TResolvedConfig to TVulcanConfigOutput. --reverse puts the earlier names back. Without --write
       it lists what it would write.
+  vulcan config codemod rules-tree [<dir>] [--write] [--reverse]
+      Move the project rules from the file of tables .agents/rules.md into one file per rule,
+      .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the
+      AGENTS.md row at the folder. Exit 2, with nothing written, for prose outside the tables (the
+      lines are named), a base ID, a letter without a group or a rule file that is there already.
+      Without --write it lists what it would write. --reverse rebuilds the file.
   vulcan config codemod --list
       Name the codemods.
   vulcan config format [--check]
@@ -444,12 +450,12 @@ Upgrade before you use a new config key. The config schema is strict, so a key f
 
 With no flag the command targets `latest`; the table shows when that is refused. Choose the channel with a flag, or name a version. The channel is never stored in the config.
 
-| Syntax | Installs | Behavior |
-|---|---|---|
-| `bun node_modules/.bin/vulcan project upgrade` | `latest` | The stable release. Refused, exit `1`, when a prerelease is installed and `latest` is older or cannot be read |
-| `bun node_modules/.bin/vulcan project upgrade --stable` | `latest` | The stable release, even over a newer installed prerelease |
-| `bun node_modules/.bin/vulcan project upgrade --nightly` | The higher of `latest` and `next` | The newest published version, by semver. Never older than the stable release |
-| `bun node_modules/.bin/vulcan project upgrade <version\|tag>` | The version or tag you name | Wins over `--stable` and `--nightly` |
+| Syntax                                                        | Installs                          | Behavior                                                                                                      |
+| ------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `bun node_modules/.bin/vulcan project upgrade`                | `latest`                          | The stable release. Refused, exit `1`, when a prerelease is installed and `latest` is older or cannot be read |
+| `bun node_modules/.bin/vulcan project upgrade --stable`       | `latest`                          | The stable release, even over a newer installed prerelease                                                    |
+| `bun node_modules/.bin/vulcan project upgrade --nightly`      | The higher of `latest` and `next` | The newest published version, by semver. Never older than the stable release                                  |
+| `bun node_modules/.bin/vulcan project upgrade <version\|tag>` | The version or tag you name       | Wins over `--stable` and `--nightly`                                                                          |
 
 `--nightly` reads the dist-tags of `@venizia/vulcan` with `bun pm view`, so it uses the registry your project is configured for.
 If `latest` is `0.4.8` and `next` is `0.4.8`, `--nightly` installs `0.4.8`. If `next` is `0.4.9-2`, it installs `0.4.9-2`.
@@ -514,11 +520,11 @@ The old `x <tool>` form of both still runs in this release, with a notice that n
 
 When the project has a configuration file, `vulcan okf` and `vulcan atlas` set three environment variables:
 
-| Variable | Purpose |
-|---|---|
-| `VULCAN_PROJECT_ROOT` | Project root path, read by atlas and okf |
-| `VULCAN_CONFIG` | Resolved project configuration serialized as JSON, including resolved packages |
-| `VULCAN_MANIFEST` | Manifest rendered fresh on each run, so atlas never reads a stale committed file; only atlas reads it |
+| Variable              | Purpose                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `VULCAN_PROJECT_ROOT` | Project root path, read by atlas and okf                                                              |
+| `VULCAN_CONFIG`       | Resolved project configuration serialized as JSON, including resolved packages                        |
+| `VULCAN_MANIFEST`     | Manifest rendered fresh on each run, so atlas never reads a stale committed file; only atlas reads it |
 
 When the project has no configuration file, they set none of these variables.
 The child process still inherits the full process environment.
@@ -538,22 +544,22 @@ To use these targets, include the makefile in your project `Makefile`:
 
 The following table lists the targets provided by `vulcan.mk`:
 
-| Target | Description |
-|---|---|
-| `vulcan-sync` | Write the agent adapters, settings, skill links and manifest from the config |
-| `vulcan-doctor` | Check the project against the VULCAN contract |
-| `runners-check` | Fail when a tracked file runs an unscoped package by name |
-| `okf-check` | Check the knowledge bundle against OKF v0.2 |
-| `okf-check-strict` | okf-check plus the house rules: links, style, coverage, freshness |
-| `okf-gen` | Regenerate the generated pages and regions of the knowledge bundle |
-| `okf-coverage` | Report how much of the code the knowledge bundle covers |
-| `surface-gen` | Write the public API surface from the built .d.ts |
-| `surface-check` | Fail when the public API surface differs from the committed one |
-| `atlas-symbols` | Print the symbols atlas reads from the built or installed .d.ts |
-| `atlas-releases` | Print the release table atlas computes from the tags |
-| `wiki-links-check` | Fail when the wiki or the knowledge bundle names a source path git does not track |
-| `wiki-anchors-check` | Fail when a wiki `#fragment` link has no matching heading; needs a build |
-| `conflict-markers-check` | Fail when a tracked file holds a git conflict marker |
+| Target                   | Description                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `vulcan-sync`            | Write the agent adapters, settings, skill links and manifest from the config      |
+| `vulcan-doctor`          | Check the project against the VULCAN contract                                     |
+| `runners-check`          | Fail when a tracked file runs an unscoped package by name                         |
+| `okf-check`              | Check the knowledge bundle against OKF v0.2                                       |
+| `okf-check-strict`       | okf-check plus the house rules: links, style, coverage, freshness                 |
+| `okf-gen`                | Regenerate the generated pages and regions of the knowledge bundle                |
+| `okf-coverage`           | Report how much of the code the knowledge bundle covers                           |
+| `surface-gen`            | Write the public API surface from the built .d.ts                                 |
+| `surface-check`          | Fail when the public API surface differs from the committed one                   |
+| `atlas-symbols`          | Print the symbols atlas reads from the built or installed .d.ts                   |
+| `atlas-releases`         | Print the release table atlas computes from the tags                              |
+| `wiki-links-check`       | Fail when the wiki or the knowledge bundle names a source path git does not track |
+| `wiki-anchors-check`     | Fail when a wiki `#fragment` link has no matching heading; needs a build          |
+| `conflict-markers-check` | Fail when a tracked file holds a git conflict marker                              |
 
 ### The wiki gates
 
