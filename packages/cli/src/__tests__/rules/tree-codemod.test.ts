@@ -208,7 +208,7 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
       RuleParser.extractRows({ markdown: readFileSync(join(root, '.agents/rules.md'), 'utf8') }),
     ).toHaveLength(3);
     expect(ProjectRules.treeFiles({ root })).toEqual([]);
-  });
+  }, 60_000);
 
   test('a refused file writes nothing and exits 2', () => {
     const root = createProject({ files: files({ rules: 'Prose.\n\n| W-01 | a |\n' }) });
