@@ -41,7 +41,7 @@ Load the matching skill before you answer, even when the user does not name it.
 
 ## Rules that must not be skipped
 
-Before you write or change code, look the rules up: `bun node_modules/.bin/vulcan rules search "<2-5 words>"`, then `rules get <id>` (skill `vulz-rules`).
+Before you write or change code, look the rules up: `bun node_modules/.bin/vulcan rules search "<2-5 words>" --get 3` (one call finds and reads; `rules get <id>` reads a rule you know) (skill `vulz-rules`).
 
 Full text, cited by ID: `node_modules/@venizia/vulcan/base/rules/` (V-*, one file per rule) and `.agents/rules/`.
 

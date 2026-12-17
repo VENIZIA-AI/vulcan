@@ -11,15 +11,39 @@ const USAGE = [
   '       vulcan rules list [--group <group>[,<group>...]] [--topic <topic>]',
 ].join('\n');
 
+/** The count `--get` takes: digits only, no sign, exponent, prefix or space. */
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
+
+/** The named rules in full, each with the options and the chosen mode when it has slots. */
+const readRules = (opts: {
+  lookup: { root: string; packs: string[]; shipped: string };
+  slots: ReturnType<typeof RuleSlots.read>;
+  chosen: Record<string, string | undefined>;
+  ids: string[];
+}) => {
+  return RulesCorpus.get({ ...opts.lookup, ids: opts.ids }).map((rule) => {
+    const slot = opts.slots[rule.id];
+
+    return slot === undefined
+      ? rule
+      : {
+          ...rule,
+          options: Object.fromEntries(
+            Object.entries(slot.options).map(([name, option]) => {
+              return [name, option.text];
+            }),
+          ),
+          chosen: opts.chosen[rule.id],
+        };
+  });
+};
+
 /** The value after `flag`, or `undefined` when the flag is absent. */
 const valueOf = (opts: { args: string[]; flag: string }): string | undefined => {
   const at = opts.args.indexOf(opts.flag);
 
   return at === -1 ? undefined : opts.args[at + 1];
 };
-
-/** The most hits `search --get` reads in full. */
-const MAX_GET = 8;
 
 /**
  * `vulcan rules search | get | list`: one lookup of the rules the project follows, as JSON. The rules are the shipped ones of
@@ -31,15 +55,15 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
     return !word.startsWith('-') && !rest[index - 1]?.startsWith('--');
   });
 
-  const getCount = Number(valueOf({ args: rest, flag: '--get' }));
   const hasGet = rest.includes('--get');
+  const getCount = valueOf({ args: rest, flag: '--get' }) ?? '';
   const isBad =
     (subcommand === 'search' &&
       (words.length !== 1 ||
         rest.length !== (hasGet ? 3 : 1) ||
-        (hasGet && !(Number.isInteger(getCount) && getCount >= 1)))) ||
+        (hasGet && !POSITIVE_INTEGER.test(getCount)))) ||
     (subcommand === 'get' && (words.length !== 1 || rest.length !== 1)) ||
-    (subcommand === 'list' && words.length !== 0) ||
+    (subcommand === 'list' && (words.length !== 0 || hasGet)) ||
     !['search', 'get', 'list'].includes(subcommand ?? '');
 
   if (isBad) {
@@ -73,33 +97,26 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
     subcommand === 'search'
       ? hasGet
         ? {
-            hits: RulesCorpus.searchWithText({
-              ...lookup,
-              query: first,
-              count: Math.min(getCount, MAX_GET),
+            hits: readRules({
+              lookup,
+              slots,
+              chosen: loaded.config.rules,
+              ids: RulesCorpus.search({ ...lookup, query: first })
+                .slice(0, Number(getCount))
+                .map((hit) => {
+                  return hit.id;
+                }),
             }),
           }
         : RulesCorpus.search({ ...lookup, query: first })
       : subcommand === 'get'
-        ? RulesCorpus.get({
-            ...lookup,
+        ? readRules({
+            lookup,
+            slots,
+            chosen: loaded.config.rules,
             ids: first.split(',').filter((id) => {
               return id !== '';
             }),
-          }).map((rule) => {
-            const slot = slots[rule.id];
-
-            return slot === undefined
-              ? rule
-              : {
-                  ...rule,
-                  options: Object.fromEntries(
-                    Object.entries(slot.options).map(([name, option]) => {
-                      return [name, option.text];
-                    }),
-                  ),
-                  chosen: loaded.config.rules[rule.id],
-                };
           })
         : RulesCorpus.list({
             ...lookup,

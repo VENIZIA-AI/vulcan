@@ -59,7 +59,7 @@ export class SessionDigest {
     const lines = [
       '# VULCAN session',
       '',
-      `The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule) and \`${RuleLayout.documentOf({ root: opts.projectRoot })}\`. Before you write or change code, look the rules up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>"\`, then \`rules get <id>\`.`,
+      `The rules are in AGENTS.md ("Rules that must not be skipped"); the full text is \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule) and \`${RuleLayout.documentOf({ root: opts.projectRoot })}\`. Before you write or change code, look the rules up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>" --get 3\` (one call finds and reads; \`rules get <id>\` reads a rule you know).`,
       ...(configNote === undefined
         ? []
         : ['', '## Config problem', '', `This session: ${configNote}.`]),

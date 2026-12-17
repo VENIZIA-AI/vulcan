@@ -18,12 +18,6 @@ export interface IRuleBrief {
   description: string;
 }
 
-/** A hit of `search` with `--get`: the brief and the full text, so one call finds and reads. */
-export interface IRuleHit {
-  brief: IRuleBrief;
-  text: string;
-}
-
 /** A rule in full: the brief, how it is enforced and its text. */
 export interface IRuleText extends IRuleBrief {
   title: string;
@@ -75,7 +69,7 @@ export class RulesCorpus {
    * The guides the project follows, one document each with the ID `guide:<file name>`: a file of the shipped
    * `base/references` with a `description` in its frontmatter, and with `packs` only for a project that follows one.
    */
-  static guides(opts: { root: string; packs: string[]; shipped?: string }): IDocument[] {
+  private static guides(opts: { root: string; packs: string[]; shipped?: string }): IDocument[] {
     const directory =
       opts.shipped === undefined
         ? join(opts.root, GUIDES_DIRECTORY)
@@ -106,32 +100,6 @@ export class RulesCorpus {
     shipped?: string;
     query: string;
   }): IRuleBrief[] {
-    return RulesCorpus.hits(opts).map((document) => {
-      return briefOf({ document });
-    });
-  }
-
-  /** The best `count` hits of `search` (at most eight) with their full text: one call finds and reads. */
-  static searchWithText(opts: {
-    root: string;
-    packs: string[];
-    shipped?: string;
-    query: string;
-    count: number;
-  }): IRuleHit[] {
-    return RulesCorpus.hits(opts)
-      .slice(0, opts.count)
-      .map((document) => {
-        return { brief: briefOf({ document }), text: document.body.trim() };
-      });
-  }
-
-  private static hits(opts: {
-    root: string;
-    packs: string[];
-    shipped?: string;
-    query: string;
-  }): IDocument[] {
     const documents = [...RulesCorpus.load(opts), ...RulesCorpus.guides(opts)];
     const store = new ChunkStore();
     const chunker = Chunker.getInstance();
@@ -156,7 +124,7 @@ export class RulesCorpus {
         return `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id;
       });
 
-      return document === undefined ? [] : [document];
+      return document === undefined ? [] : [briefOf({ document })];
     });
   }
 

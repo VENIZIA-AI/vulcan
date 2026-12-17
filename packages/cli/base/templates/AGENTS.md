@@ -10,7 +10,7 @@ Tool files (`CLAUDE.md`, ...) are per-developer pointers to this one, written by
 
 | Read before you touch anything                            | What lives there                                                               |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `bun node_modules/.bin/vulcan rules search "<2-5 words>"` | **THE base rules** (VULCAN, one file per rule): look up, then `rules get <id>` |
+| `bun node_modules/.bin/vulcan rules search "<2-5 words>"` | **THE base rules** (VULCAN, one file per rule): look up with `--get 3`, or `rules get <id>` |
 | `.agents/rules/`                                          | this project's own rules, one file each - extensions with new IDs              |
 | `.agents/knowledge/index.md`                              | **THE facts** about this project                                               |
 
