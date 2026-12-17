@@ -399,7 +399,7 @@ export class CommandTable {
         {
           command: 'rules search',
           args: '"<2-5 words>" [--get <n>]',
-          text: 'Find the rules and guides that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [{ brief, text }] }, the best n (at most eight) read in full, so one call finds and reads. Read the hits before you write or change code.',
+          text: 'Find the rules and guides that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [...] }, the best n (at most eight), each hit as rules get prints it (with options and chosen for a rule with slots), so one call finds and reads. Read the hits before you write or change code.',
         },
         {
           command: 'rules get',

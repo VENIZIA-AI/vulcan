@@ -17,7 +17,7 @@ vulcan rules list [--group <group>[,<group>...]] [--topic <topic>]
 
 | Subcommand | Answer |
 |---|---|
-| `search` | At most eight `{ id, group, topic, description }`, best match first; with `--get <n>`, `{ hits: [{ brief, text }] }`, the best `n` (at most eight) read in full |
+| `search` | At most eight `{ id, group, topic, description }`, best match first; with `--get <n>`, `{ hits: [...] }`, the best `n` (at most eight), each hit as `get` prints it (with `options` and `chosen` for a rule with slots) |
 | `get` | The named rules in full: `{ id, title, group, topic, description, enforcement, text }` |
 | `list` | Every followed rule as `{ id, group, topic, description }`, in the order of the IDs |
 

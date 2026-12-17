@@ -24,6 +24,14 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['add a timeout to a call', 'V-C-59'],
   ['fire and forget a task', 'V-C-59'],
   ['two independent requests', 'V-C-56'],
+  // The three misses of the first blind round and the three queries of the reviewer: the descriptions of
+  // V-C-56, V-C-58 and V-C-59 were then written for their meaning, so these are fitted, not blind.
+  ['run several requests at once', 'V-C-56'],
+  ['method marked async but never waits', 'V-C-58'],
+  ['pause code for a few seconds', 'V-C-59'],
+  ['call apis in parallel', 'V-C-56'],
+  ['concurrent fetches in a service', 'V-C-56'],
+  ['wait before retrying a request', 'V-C-59'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
@@ -36,8 +44,8 @@ const WRITTEN_BLIND: [string, string][] = [
   ['quick helper to transform files', 'V-B-09'],
   ['shorter name for repository variable', 'V-C-04'],
   ['function with many positional arguments', 'V-C-02'],
-  // Written by a haiku subagent that had read only the titles and statements of V-C-56 to V-C-59, in two rounds
-  // (the 2nd after the descriptions were fixed for the misses of the 1st, which moved to the list above).
+  // Written by a haiku subagent that had read only the titles and statements of V-C-56 to V-C-59: the five
+  // queries of the first round that hit, then a fresh round of twelve after the descriptions were rewritten.
   ['when is async keyword really needed', 'V-C-56'],
   ['effect callback fetching data cleanup', 'V-C-57'],
   ['component request stop on unmount', 'V-C-57'],
@@ -55,10 +63,6 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
-  // Written by the Opus reviewer of the search upgrade, who had not read the descriptions.
-  ['call apis in parallel', 'V-C-56'],
-  ['concurrent fetches in a service', 'V-C-56'],
-  ['wait before retrying a request', 'V-C-59'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {

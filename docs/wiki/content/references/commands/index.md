@@ -133,9 +133,9 @@ rules: the rules this project follows
   vulcan rules search "<2-5 words>" [--get <n>]
       Find the rules and guides that match a few plain words, as JSON: at most eight { id, group,
       topic, description } of the base rules the project follows (its packs) and its own in
-      .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [{ brief,
-      text }] }, the best n (at most eight) read in full, so one call finds and reads. Read the hits
-      before you write or change code.
+      .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [...] },
+      the best n (at most eight), each hit as rules get prints it (with options and chosen for a
+      rule with slots), so one call finds and reads. Read the hits before you write or change code.
   vulcan rules get <id>[,<id>...]
       Print the named rules in full as JSON: { id, title, group, topic, description, enforcement,
       text }, and for a rule with options in slots.json the options and the one the project chose.

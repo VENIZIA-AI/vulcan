@@ -22,8 +22,9 @@ rule at the start of a session costs more than it helps; a lookup costs a few hu
    The answer is one line of JSON: at most eight `{ id, group, topic, description }`, best first. A hit
    with the ID `guide:<name>` is a guide that shows the code of its rules.
 
-   To find and read in one call, add `--get <n>`: the answer is `{ hits: [{ brief, text }] }`, the best
-   `n` (at most eight) in full. Use it first; two or three hits is usual.
+   To find and read in one call, add `--get <n>`: the answer is `{ hits: [...] }`, the best `n`
+   (at most eight), each hit as `rules get` prints it (with `options` and `chosen` for a rule with
+   slots). Use it first; two or three hits is usual.
 
    ```bash
    bun node_modules/.bin/vulcan rules search "fetch data in useEffect" --get 3
