@@ -51,7 +51,7 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 /** The checks of what the VULCAN contract asks a project to hold: the required files, rules, skills, make targets, manifest and changelog folders. */
 export class RuleChecks {
   static checkLayout(opts: ICheckContext): IViolation[] {
-    const isOldLayout = !RuleLayout.hasTree(opts) && existsSync(join(opts.root, ProjectRules.FILE));
+    const isOldLayout = RuleLayout.hasOldFile(opts);
     const hasRules = RuleLayout.hasTree(opts) || isOldLayout;
     const missing = [
       'AGENTS.md',
@@ -67,16 +67,30 @@ export class RuleChecks {
         }),
       );
 
+    const agentsFile = join(opts.root, 'AGENTS.md');
+    const staleRow =
+      existsSync(agentsFile) &&
+      ProjectFileReader.text({ file: agentsFile }).includes('base/rules.md')
+        ? [
+            Violations.createViolation({
+              check: DoctorChecks.LAYOUT,
+              file: 'AGENTS.md',
+              message: `it names base/rules.md, which VULCAN no longer ships: point it at node_modules/@venizia/vulcan/base/rules/ (the codemod rules-tree rewrites the table rows, project sync the generated block)`,
+            }),
+          ]
+        : [];
+
     return isOldLayout
       ? [
           ...missing,
+          ...staleRow,
           Violations.createViolation({
             check: DoctorChecks.LAYOUT,
             file: ProjectRules.FILE,
             message: `the rules of the project are one file of tables, the layout before the rules tree, and the lookup does not read them - run '${ProjectLayout.VULCAN_COMMAND} config codemod rules-tree --write'`,
           }),
         ]
-      : missing;
+      : [...missing, ...staleRow];
   }
 
   /**

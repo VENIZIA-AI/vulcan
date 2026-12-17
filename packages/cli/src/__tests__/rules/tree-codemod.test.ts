@@ -54,9 +54,15 @@ const runCodemod = (opts: { root: string; isReverse?: boolean }) =>
     cwd: opts.root,
   });
 
-const run = (opts: { read: Record<string, string>; isReverse?: boolean; tree?: string[] }) =>
+const run = (opts: {
+  read: Record<string, string>;
+  isReverse?: boolean;
+  tree?: string[];
+  readme?: string;
+}) =>
   RulesTreeCodemod.run({
     root: '/x',
+    readme: opts.readme,
     read: (path) => opts.read[path],
     list: () => opts.tree ?? [],
     isReverse: opts.isReverse,
@@ -114,13 +120,91 @@ describe('the rules-tree codemod, forward', () => {
     });
   });
 
-  test('prose outside the tables is refused with its line numbers and nothing is written', () => {
+  test('prose outside the tables moves, as written, into the README of the tree', () => {
     const result = run({
       read: files({ rules: `# Rules\n\nA paragraph the file would lose.\n\n${RULES}` }),
+      readme: '# Rules - x\n',
     });
+    const changes = result.ok ? result.changes : [];
+    const readme = changes.find((change) => change.path === '.agents/rules/README.md')?.text ?? '';
 
-    expect(result.ok).toBe(false);
-    expect(result.ok ? '' : result.reason).toContain('line 3: A paragraph the file would lose.');
+    expect(result.ok).toBe(true);
+    expect(readme).toContain('# Rules - x');
+    expect(readme).toContain('A paragraph the file would lose.');
+  });
+
+  test('the template intro and the group index table are dropped, as they are generated', () => {
+    const rules = `# Agent rules
+
+The base rules ship with VULCAN (\`node_modules/@venizia/vulcan/base/rules.md\`). Add this project's
+own rules below with bare IDs (\`W-01\`, \`C-19\`, ...). Base IDs carry the \`V-\` namespace (\`V-W-01\`),
+so the two never collide; never give a project rule a \`V-\` ID.
+
+| Group | Rules |
+|---|---|
+| W | W-01 |
+
+| ID | Rule |
+|---|---|
+| W-01 | One rule. |
+`;
+    const result = run({ read: files({ rules }), readme: '# Rules - x\n' });
+    const changes = result.ok ? result.changes : [];
+
+    expect(changes.find((change) => change.path === '.agents/rules/README.md')?.text).toBe(
+      '# Rules - x\n',
+    );
+  });
+
+  test('a table whose first header cell is not ID is prose: it moves to the README and its IDs are no rules', () => {
+    const rules = `${RULES}\n## What is enforced\n\n| Rule | Enforced by |\n|---|---|\n| C-01 | lint |\n| V-W-01 | a hook |\n`;
+    const result = run({ read: files({ rules }), readme: '# Rules - x\n' });
+    const changes = result.ok ? result.changes : [];
+    const readme = changes.find((change) => change.path === '.agents/rules/README.md')?.text ?? '';
+
+    expect(result.ok).toBe(true);
+    expect(changes.filter((change) => change.path.endsWith('/C-01.md'))).toHaveLength(1);
+    expect(readme).toContain('| V-W-01 | a hook |');
+  });
+
+  test('a file with no rule row is deleted and the README is the template', () => {
+    const result = run({
+      read: files({
+        rules: '# Rules\n\n| ID | Rule | Enforced by |\n|----|------|-------------|\n',
+      }),
+      readme: '# Rules - x\n',
+    });
+    const changes = result.ok ? result.changes : [];
+
+    expect(result.ok).toBe(true);
+    expect(changes.find((change) => change.path === '.agents/rules/README.md')?.text).toBe(
+      '# Rules - x\n',
+    );
+    expect(changes.find((change) => change.path === '.agents/rules.md')?.text).toBeUndefined();
+  });
+
+  test('the stale base/rules.md row of AGENTS.md points at the folder', () => {
+    const agents = '| `node_modules/@venizia/vulcan/base/rules.md` | the base rules |\n';
+    const result = run({ read: { ...files(), 'AGENTS.md': agents } });
+    const changes = result.ok ? result.changes : [];
+
+    expect(changes.find((change) => change.path === 'AGENTS.md')?.text).toContain('base/rules/');
+  });
+
+  test('a letter without a group says to map it or delete it', () => {
+    const result = run({ read: files({ rules: '| **D-05** | x |\n' }) });
+
+    expect(result.ok ? '' : result.reason).toContain('map it to');
+    expect(result.ok ? '' : result.reason).toContain('delete it');
+  });
+
+  test('a first sentence is not cut at an abbreviation and skips a leading Extends', () => {
+    const result = run({
+      read: files({ rules: '| C-09 | Extends V-C-02. Use e.g. a name that says it. More. |\n' }),
+    });
+    const text = result.ok ? (result.changes[0]?.text ?? '') : '';
+
+    expect(text).toContain('title: "Use e.g. a name that says it"');
   });
 
   test('a base ID, a letter without a group, a duplicate and a taken path are each refused', () => {
@@ -208,10 +292,11 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
       RuleParser.extractRows({ markdown: readFileSync(join(root, '.agents/rules.md'), 'utf8') }),
     ).toHaveLength(3);
     expect(ProjectRules.treeFiles({ root })).toEqual([]);
+    expect(existsSync(join(root, '.agents/rules/write'))).toBe(false);
   }, 60_000);
 
   test('a refused file writes nothing and exits 2', () => {
-    const root = createProject({ files: files({ rules: 'Prose.\n\n| W-01 | a |\n' }) });
+    const root = createProject({ files: files({ rules: '| D-05 | a |\n' }) });
     const result = runCodemod({ root });
 
     expect(result.code).toBe(2);

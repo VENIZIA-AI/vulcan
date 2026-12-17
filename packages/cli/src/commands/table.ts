@@ -326,7 +326,7 @@ export class CommandTable {
         {
           command: 'config codemod',
           args: 'rules-tree [<dir>] [--write] [--reverse]',
-          text: 'Move the project rules from the file of tables .agents/rules.md into one file per rule, .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the AGENTS.md row at the folder. Exit 2, with nothing written, for prose outside the tables (the lines are named), a base ID, a letter without a group or a rule file that is there already. Without --write it lists what it would write. --reverse rebuilds the file.',
+          text: 'Move the project rules from the file of tables .agents/rules.md into one file per rule, .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the AGENTS.md row at the folder. Prose outside the rule tables moves, as written, into .agents/rules/README.md; a file with no rule row is deleted and the README written from the template. Exit 2, with nothing written, for a base ID, a letter without a group (map it to W, S, P, B or C, or delete it) or a rule file that is there already. Without --write it lists what it would write. --reverse rebuilds the file.',
         },
         { command: 'config codemod', args: '--list', text: 'Name the codemods.' },
         {

@@ -281,11 +281,11 @@ Code and writing rules define TypeScript standards, parameter limits, naming pat
 - `V-C-50` - Within one folder, a file `<stem>.ts` and a folder `<stem>/` never exist together (`metadata.ts` next to `metadata/`). Import paths drop the extension, so `@/metadata` names both, and the resolver picks the file. Give the file a role name, or move it into the folder as `index.ts` and let the barrel re-export it.
   - Enforced by: SOFT - review; `find` for a name that is both a file stem and a folder at the same level
 - `V-C-53` - The head of a `for...of` or `for...in` loop holds a name, never a call: assign the call to a `const` first, then loop over the `const`.
-  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
+  - Enforced by: LINT (`@venizia/no-call-in-loop-head`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C-54` - Blocks nest at most 3 levels deep inside a function. Deeper code is split into a function or flattened first.
-  - Enforced by: LINT (`max-depth` set to 3) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
+  - Enforced by: LINT (`max-depth` set to 3) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
 - `V-C-55` - An arrow function always has a block body with an explicit `return`. There is no implicit return, not even `(x) => x.id`.
-  - Enforced by: LINT (`arrow-body-style` set to always) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs`, + SOFT
+  - Enforced by: LINT (`arrow-body-style` set to always) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1, + SOFT
 
 ## Rule packs
 
