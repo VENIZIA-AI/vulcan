@@ -395,6 +395,14 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - Enforced by: SOFT
 - `V-C-52` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C-09`.
   - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
+- `V-C-56` - A function that ends in one promise returns it, or chains `.then`; independent calls go through `Promise.all`. `async` and `await` are for three cases only: two or more dependent steps, a `try`/`catch`/`finally` around an await, and a loop that must run in order.
+  - Enforced by: LINT (`@venizia/prefer-promise-tail`, `@venizia/prefer-promise-all`) in a project that enables `houseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+- `V-C-57` - Nothing inside a hook callback is `async` or uses `await`: not the callback, not a function declared in it. Start the call, chain `.then` and `.catch`, and return a cleanup that aborts it.
+  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that enables `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
+- `V-C-58` - An `async` function contains an `await`. One exception: an override or an implementation of a member whose interface or base class returns a `Promise` may stay `async` with no `await`.
+  - Enforced by: LINT (`@venizia/no-useless-async`, report only, option `allowOverridingPromise` default true) in a project that enables `houseConfigs` of `@venizia/dev-configs` 0.5.1-1
+- `V-C-59` - Use the `Execution` helpers of `@venizia/ignis-helpers`, never a hand-rolled one.
+  - Enforced by: LINT (`@venizia/prefer-framework-api` row `promise-race-timeout`) in a project that enables `houseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.

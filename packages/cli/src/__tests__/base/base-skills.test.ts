@@ -346,12 +346,13 @@ describe('every shipped skill and the shared references', () => {
 
   const references = readdirSync(REFERENCES_DIRECTORY);
 
-  test('the shared references are the six the skills point at', () => {
+  test('the shared references are the six the skills point at and the guide of the venizia pack', () => {
     expect([...references].sort()).toEqual([
       'delegation-brief.md',
       'design-pass.md',
       'evidence.md',
       'phase-boundaries.md',
+      'promise-code.md',
       'testing.md',
       'work-item.md',
     ]);
@@ -363,8 +364,15 @@ describe('every shipped skill and the shared references', () => {
       const text = readFileSync(join(REFERENCES_DIRECTORY, name), 'utf8');
       const lines = text.split('\n');
 
-      expect(text).not.toMatch(PROJECT_NAMES);
-      expect(lines[0]).toMatch(/^# /);
+      // A guide of a pack opens with front matter that names its packs, and may name that pack's project.
+      const isPackGuide = /^packs: \[/m.test(text.split('\n---\n')[0] ?? '');
+      const body = isPackGuide ? text.slice(text.indexOf('\n---\n') + 5) : text;
+
+      if (!isPackGuide) {
+        expect(text).not.toMatch(PROJECT_NAMES);
+      }
+
+      expect(body.split('\n').find(Boolean)).toMatch(/^# /);
 
       if (lines.length > 100) {
         expect(

@@ -18,13 +18,13 @@ const SOURCE_GLOBS = [
 /**
  * The registry of published presets and the config and rules of the `venizia` rule pack are data that name the
  * frameworks by design (the pack is the Venizia-only pack, a stack's own); nothing else is exempt. A pack rule is a
- * rule file under `base/rules/` that lists `venizia` in its `packs`.
+ * rule file under `base/rules/`, and a pack guide a file under `base/references/`, that lists `venizia` in its `packs`.
  */
 const EXEMPT =
   /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$|\/packages\/cli\/base\/packs\/venizia\.config\.json$/;
-/** A rule file the `venizia` pack holds: its frontmatter tags it. */
+/** A rule or guide file the `venizia` pack holds: its frontmatter tags it. */
 const VENIZIA_RULE_FILE = /^packs:\s*\[[^\]]*\bvenizia\b/m;
-const RULE_FILES = /\/packages\/cli\/base\/rules\//;
+const PACK_FILES = /\/packages\/cli\/base\/(rules|references)\//;
 
 /**
  * `@venizia/vulcan-board` is built on the frameworks (the owner's decision of 2026-12-08), so its source may name their
@@ -50,7 +50,7 @@ for (const file of [...new Set(files)].sort()) {
 
   const text = readFileSync(join(root, file), 'utf8');
 
-  if (RULE_FILES.test(`/${file}`) && VENIZIA_RULE_FILE.test(text)) {
+  if (PACK_FILES.test(`/${file}`) && VENIZIA_RULE_FILE.test(text)) {
     continue;
   }
 
