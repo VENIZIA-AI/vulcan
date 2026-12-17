@@ -550,7 +550,7 @@ describe('the omp events extension: tool_call asks the rules hook', () => {
     const first = await handler?.({ toolName: 'write', input }, contextOf(root));
     const second = await handler?.({ toolName: 'write', input }, contextOf(root));
 
-    expect(first).toEqual({ additionalContext: expect.stringContaining('rules search') });
+    expect(first).toEqual({ block: true, reason: expect.stringContaining('rules search') });
     expect(second).toBeUndefined();
   });
 
@@ -567,6 +567,6 @@ describe('the omp events extension: tool_call asks the rules hook', () => {
     expect(read).toBeUndefined();
     expect(noPath).toBeUndefined();
     expect(numberPath).toBeUndefined();
-    expect(edit).toEqual({ additionalContext: expect.stringContaining('rules search') });
+    expect(edit).toEqual({ block: true, reason: expect.stringContaining('rules search') });
   });
 });

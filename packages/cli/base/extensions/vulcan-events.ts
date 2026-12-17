@@ -2,7 +2,7 @@
 //
 // VULCAN's agent event log for omp. It sends what omp says about a session (it started, a tool ran) to ONE hook process per event
 // (node_modules/@venizia/vulcan/base/hooks/event.ts omp), which logs names and short labels only: never a command, a path or a message body.
-// It never blocks and never throws: a missing install, a missing bun or a crash is a line not logged. The spawns run beside omp; when a
+// It blocks only the first `write` or `edit` of a kind of file in a session, once, to name the rules lookup (`tool_call` below), and never throws: a missing install, a missing bun or a crash is a line not logged. The spawns run beside omp; when a
 // turn ends (`agent_end`) and when the session shuts down, the extension waits for the ones it started, for at most five seconds, because
 // omp may end the process group before a spawn that nobody waits for has written its line.
 // Only node: modules are imported, so any host that loads TypeScript can load it.
@@ -285,7 +285,7 @@ export default function vulcanEvents(host: IHost): void {
       });
     },
   });
-  // Before a `write` or `edit` call: the rules hook may answer with one line of context, which omp adds to the call (`additionalContext` of a `tool_call` handler). Never a block.
+  // Before a `write` or `edit` call: the rules hook may answer with one line naming the lookup. omp adds a handler's `additionalContext` to the call's result, so it would arrive after the write: the first write of a kind is blocked once with that line as the reason (the hook marked the kind, so the retry passes).
   listen({
     name: 'tool_call',
     handler: async (event, context) => {
@@ -320,7 +320,9 @@ export default function vulcanEvents(host: IHost): void {
       });
       const additionalContext = contextOf({ printed });
 
-      return additionalContext === undefined ? undefined : { additionalContext };
+      return additionalContext === undefined
+        ? undefined
+        : { block: true, reason: additionalContext };
     },
   });
   listen({
