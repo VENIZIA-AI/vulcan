@@ -123,7 +123,9 @@ const withEnv = async (opts: {
   try {
     await opts.run();
   } finally {
-    for (const [name, value] of Object.entries(before)) {
+    const beforeEntries = Object.entries(before);
+
+    for (const [name, value] of beforeEntries) {
       if (value === undefined) {
         delete process.env[name];
       } else {
@@ -178,9 +180,11 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
   );
 
   test('every other tool, event and text logs nothing; the actor is never a named card', () => {
-    for (const toolName of fixture.tools.filter((name) => {
+    const toolNames = fixture.tools.filter((name) => {
       return !['bash', 'write', 'edit'].includes(name);
-    })) {
+    });
+
+    for (const toolName of toolNames) {
       expect(
         parse({ ...base, event: 'tool_result', toolName, input: {} })?.input,
         toolName,

@@ -379,7 +379,9 @@ export class ThemeTokens {
 
     const problems: string[] = [];
 
-    for (const [name, value] of Object.entries(theme.tokens ?? {})) {
+    const tokenEntries = Object.entries(theme.tokens ?? {});
+
+    for (const [name, value] of tokenEntries) {
       if (!Object.hasOwn(light, name)) {
         problems.push(
           `theme token '${name}' is unknown; use one of ${ThemeTokens.names().join(', ')}`,

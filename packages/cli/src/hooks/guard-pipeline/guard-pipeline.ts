@@ -47,9 +47,11 @@ export class GuardPipeline {
     for (const call of opts.input.calls) {
       const guards = GuardPipeline.guardsOf({ call, root: opts.root, policy, env: opts.env });
 
-      for (const guard of guards.filter((item) => {
+      const activeGuards = guards.filter((item) => {
         return !(isOff && item.isSilenced);
-      })) {
+      });
+
+      for (const guard of activeGuards) {
         try {
           // eslint-disable-next-line @venizia/no-inline-await -- one guard after the other, in the order of the old scripts
           const outcome = await guard.run();

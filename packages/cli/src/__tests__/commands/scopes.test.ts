@@ -83,7 +83,9 @@ describe('the scopes of the command line', () => {
       }),
     );
 
-    for (const name of Object.keys(CommandTable.COMMANDS)) {
+    const commandNames = Object.keys(CommandTable.COMMANDS);
+
+    for (const name of commandNames) {
       const isPublic = ['profile', 'migrate', 'help', 'version', 'x'].includes(name);
 
       expect(isPublic || reached.has(name), name).toBe(true);
@@ -205,7 +207,9 @@ describe('the help', () => {
   });
 
   test('the help of a scope lists its own actions, all of them, and no other', () => {
-    for (const scope of CommandScopes.scopes()) {
+    const scopeNames = CommandScopes.scopes();
+
+    for (const scope of scopeNames) {
       const lines = usageLines(CommandTable.scopeHelp({ scope }));
 
       expect([...new Set(lines)].sort(), scope).toEqual(
@@ -243,9 +247,11 @@ describe('help of a scope', () => {
 
   // Two processes for every scope: on a loaded machine they take longer than the default limit of a test.
   test("`--help` and `-h` after a scope print that scope's usage and exit 0; okf and atlas keep passing the flag to the tool", () => {
-    for (const scope of CommandScopes.scopes().filter((name) => {
+    const scopeNames = CommandScopes.scopes().filter((name) => {
       return !['okf', 'atlas'].includes(name);
-    })) {
+    });
+
+    for (const scope of scopeNames) {
       for (const flag of ['--help', '-h']) {
         const result = runCli({ args: [scope, flag], cwd: tmpdir() });
 

@@ -210,11 +210,13 @@ describe('EventHook.run: what is no longer logged', () => {
   test('a turn that ends and a tool that is used write no line, no stamp and no folder, with the log on', () => {
     const root = project({ events: { log: true } });
 
-    for (const input of [
+    const hookInputs = [
       wire({ hookEventName: 'Stop', sessionId: SESSION }),
       wire({ hookEventName: 'PostToolUse', toolName: 'Bash', sessionId: SESSION }),
       wire({ hookEventName: 'PostToolUse', toolName: 'Read', sessionId: SESSION }),
-    ]) {
+    ];
+
+    for (const input of hookInputs) {
       expect(
         EventHook.run({ root, input, env, now: Date.parse('2026-11-03T09:00:00Z') }),
       ).toBeUndefined();
@@ -246,11 +248,13 @@ describe('EventHook.run', () => {
   const env = { VULCAN_ACTOR: 'pnt-vulcan-1' };
 
   test('log off or manifest missing: nothing is written, nowhere', () => {
-    for (const root of [
+    const projectRoots = [
       project({}),
       project({ events: { log: false } }),
       createProject({ files: {} }),
-    ]) {
+    ];
+
+    for (const root of projectRoots) {
       expect(
         EventHook.run({
           root,

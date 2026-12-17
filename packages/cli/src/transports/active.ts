@@ -155,7 +155,9 @@ export class ActiveTransports {
         const list: ITrackedEntry[] = [];
         let isReadable = Array.isArray(found);
 
-        for (const item of Array.isArray(found) ? found : []) {
+        const trackedItems = Array.isArray(found) ? found : [];
+
+        for (const item of trackedItems) {
           const entry = ActiveTransports.entryOf({ item });
 
           if (entry === undefined || seen.has(entry.name)) {

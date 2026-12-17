@@ -56,7 +56,9 @@ export class StoreOrigin {
     const path = StoreOrigin.pathOf(opts);
     const draft = `${path}.${process.pid}`;
 
-    for (const name of readdirSync(dirname(path))) {
+    const siblingNames = readdirSync(dirname(path));
+
+    for (const name of siblingNames) {
       if (EventStoreConstants.ORIGIN_DRAFT.test(name)) {
         rmSync(join(dirname(path), name), { force: true });
       }

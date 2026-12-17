@@ -183,7 +183,9 @@ describe('the events wrapper fails open', () => {
   };
 
   test('with the package missing: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: false, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
         code: 0,
         out: '',
@@ -192,7 +194,9 @@ describe('the events wrapper fails open', () => {
   });
 
   test('with bun missing from the path: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: true, path: '/usr/bin:/bin' })).toEqual({
         code: 0,
         out: '',
@@ -201,7 +205,9 @@ describe('the events wrapper fails open', () => {
   });
 
   test('with a script that crashes: exit 0 and no output', () => {
-    for (const command of commands()) {
+    const hookCommands = commands();
+
+    for (const command of hookCommands) {
       expect(runIn({ command, withPackage: true, path: `${BUN_DIR}:/usr/bin:/bin` })).toEqual({
         code: 0,
         out: '',

@@ -533,12 +533,14 @@ describe('idempotence and output', () => {
     expect(dryRun).not.toMatch(/^ {2}(?:created|replaced|removed) /m);
 
     // The widest label is 'would replace': every path starts in the same column after it.
-    for (const line of dryRun
+    const dryRunLines = dryRun
       .trimEnd()
       .split('\n')
       .filter((entry) => {
         return entry.startsWith('  ');
-      })) {
+      });
+
+    for (const line of dryRunLines) {
       expect(line.slice(15, 17), line).toMatch(/^ \S$/);
     }
 

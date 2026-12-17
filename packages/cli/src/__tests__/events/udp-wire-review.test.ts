@@ -172,7 +172,9 @@ describe('what the packer may cut', () => {
     expect(dead).toEqual([]);
     expect(parts.length).toBeGreaterThan(1);
 
-    for (const [at, one] of parts.entries()) {
+    const indexedParts = parts.entries();
+
+    for (const [at, one] of indexedParts) {
       server.feed({ part: one, batch: at + 1 });
     }
 

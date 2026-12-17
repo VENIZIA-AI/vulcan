@@ -113,9 +113,9 @@ export class BoardSettings {
   } {
     const listed: Record<string, TBoardAgentSetting> = {};
 
-    for (const [name, value] of Object.entries(
-      RecordValue.isRecord(opts.value) ? opts.value : {},
-    )) {
+    const valueEntries = Object.entries(RecordValue.isRecord(opts.value) ? opts.value : {});
+
+    for (const [name, value] of valueEntries) {
       const entry = BoardAgentSettingSchema.safeParse(value);
 
       if (entry.success) {
@@ -140,7 +140,9 @@ export class BoardSettings {
     const roles: Record<string, string> = {};
     const roster: string[] = [];
 
-    for (const [name, setting] of Object.entries(parsed.data)) {
+    const dataEntries = Object.entries(parsed.data);
+
+    for (const [name, setting] of dataEntries) {
       const shape = BoardAgentSetting.shapeOf({ setting });
       const lane = BoardAgentSetting.laneOf({ setting });
       const role = BoardAgentSetting.roleOf({ setting });

@@ -235,12 +235,14 @@ export class ShipCommand {
       store.append({ project, events: [], transports: set });
     }
 
-    for (const name of ShipperSpawner.due({
+    const dueNames = ShipperSpawner.due({
       root: opts.root,
       db: store.database(),
       set,
       now: Date.now(),
-    })) {
+    });
+
+    for (const name of dueNames) {
       ShipperSpawner.start({ root: opts.root, args: [name] });
     }
 

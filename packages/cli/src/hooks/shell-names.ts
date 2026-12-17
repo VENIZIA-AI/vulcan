@@ -27,7 +27,9 @@ export class ShellNames {
         }
       }
 
-      for (const name of ShellNames.filledBy({ command })) {
+      const filledNames = ShellNames.filledBy({ command });
+
+      for (const name of filledNames) {
         if (NAME.test(name)) {
           names.add(name);
         }

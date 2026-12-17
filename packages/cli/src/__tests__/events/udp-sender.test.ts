@@ -36,7 +36,9 @@ const opened: { close: () => void }[] = [];
 afterAll(removeProjects);
 
 afterEach(() => {
-  for (const one of opened.splice(0)) {
+  const pendingOpened = opened.splice(0);
+
+  for (const one of pendingOpened) {
     one.close();
   }
 });

@@ -373,9 +373,11 @@ export class FlowSet {
       checks = isStep ? checks : [...checks, item];
     }
 
-    for (const { flag, value } of lists.filter((one) => {
+    const itemLists = lists.filter((one) => {
       return CHANGES_OF_ITEMS.has(one.flag);
-    })) {
+    });
+
+    for (const { flag, value } of itemLists) {
       const [, flow, digits] = ITEM_NUMBER.exec(value.trim()) ?? [];
       const isOurs = flow === undefined || FlowId.canon({ id: flow, key }) === flowId;
       const all = [...steps, ...checks];

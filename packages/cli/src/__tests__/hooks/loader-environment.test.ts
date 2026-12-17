@@ -303,7 +303,9 @@ describe('BUN_OPTIONS and the other loader names do not reach a guard', () => {
         },
       );
     } finally {
-      for (const [name, value] of Object.entries(before)) {
+      const beforeEntries = Object.entries(before);
+
+      for (const [name, value] of beforeEntries) {
         if (value === undefined) {
           delete process.env[name];
         } else {

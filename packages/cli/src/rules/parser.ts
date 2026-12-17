@@ -36,16 +36,20 @@ export class RuleParser {
   static parseBaseReferences(opts: { markdown: string }): string[] {
     const references = new Set<string>();
 
-    for (const line of opts.markdown.split('\n').filter((row) => {
+    const tableRows = opts.markdown.split('\n').filter((row) => {
       return row.startsWith('|');
-    })) {
+    });
+
+    for (const line of tableRows) {
       const firstCell = line.split('|')[1] ?? '';
       const lists = [...line.matchAll(EXTENDS_LIST)].map((match) => {
         return match[0];
       });
 
       for (const text of [...lists, firstCell]) {
-        for (const match of text.matchAll(BASE_ID)) {
+        const textMatches = text.matchAll(BASE_ID);
+
+        for (const match of textMatches) {
           references.add(match[0]);
         }
       }

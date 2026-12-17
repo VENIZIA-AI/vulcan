@@ -112,8 +112,12 @@ export class LayoutFolder {
     });
     const problems: string[] = [];
 
-    for (const [index, entry] of entries.entries()) {
-      for (const other of entries.slice(index + 1)) {
+    const indexedEntries = entries.entries();
+
+    for (const [index, entry] of indexedEntries) {
+      const laterEntries = entries.slice(index + 1);
+
+      for (const other of laterEntries) {
         if (entry.folder === other.folder) {
           problems.push(
             `layout.${other.key} names '${other.folder}' again (also layout.${entry.key}): a folder belongs to one kind of code`,

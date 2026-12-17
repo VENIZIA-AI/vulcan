@@ -101,7 +101,9 @@ export class CodemodOutputBuilder {
   }): TCodemodResult {
     const parts: string[] = [];
 
-    for (const { group, items } of CodemodOutputBuilder.grouped({ items: opts.items })) {
+    const groups = CodemodOutputBuilder.grouped({ items: opts.items });
+
+    for (const { group, items } of groups) {
       if (group === 'guard') {
         parts.push(
           CodemodOutputBuilder.render({ item: items[0], column: CodemodConstants.TOP_COLUMN }),
@@ -173,7 +175,9 @@ export class CodemodOutputBuilder {
         typescript.ScriptKind.TS,
       );
 
-      for (const target of CodemodOutputBuilder.importedModules({ typescript, source, path })) {
+      const importedModules = CodemodOutputBuilder.importedModules({ typescript, source, path });
+
+      for (const target of importedModules) {
         found.add(target);
       }
     }
@@ -305,7 +309,9 @@ export class CodemodOutputBuilder {
     const written: string[] = [];
     const exports: string[] = [];
 
-    for (const { group, items } of CodemodOutputBuilder.grouped({ items: opts.items })) {
+    const groups = CodemodOutputBuilder.grouped({ items: opts.items });
+
+    for (const { group, items } of groups) {
       const bodies = new Map<ICodemodItem, { body: string; comment: string }>();
 
       for (const item of items) {

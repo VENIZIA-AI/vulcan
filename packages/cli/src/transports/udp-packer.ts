@@ -34,9 +34,11 @@ export class UdpPacker {
       return UdpPacker.fits({ unit: { events }, origin: opts.origin });
     };
 
-    for (const { row, event } of opts.rows.map((one) => {
+    const readRows = opts.rows.map((one) => {
       return UdpPacker.read({ row: one });
-    })) {
+    });
+
+    for (const { row, event } of readRows) {
       // The same rules for a short event as for a long one, so the length does not decide whether it can go.
       if (event === undefined || !UdpPacker.isNamed({ event })) {
         dead.push({ row, reason: ShipDeadReasons.BAD_EVENT });

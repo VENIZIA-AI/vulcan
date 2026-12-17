@@ -168,7 +168,9 @@ export class TransportResolver {
       }),
     );
 
-    for (const name of Object.keys(map)) {
+    const mapKeys = Object.keys(map);
+
+    for (const name of mapKeys) {
       if (!names.has(name)) {
         problems.push({
           level: TransportLevels.WARNING,

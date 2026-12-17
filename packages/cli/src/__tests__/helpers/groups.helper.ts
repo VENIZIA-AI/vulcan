@@ -12,7 +12,9 @@ export const groupsOf = (opts: { flat: Record<string, unknown> }): Record<string
     out[group] = { ...out[group], ...(key === undefined ? (value as object) : { [key]: value }) };
   };
 
-  for (const [key, value] of Object.entries(opts.flat)) {
+  const flatEntries = Object.entries(opts.flat);
+
+  for (const [key, value] of flatEntries) {
     if (key === 'guard') {
       return { ...groupsOf({ flat: { ...opts.flat, guard: undefined } }), guard: value };
     }

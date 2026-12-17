@@ -222,11 +222,13 @@ describe('events.transports', () => {
     expect(parse([{ ...tcp, serverKey: KEY }]).success).toBe(false);
     expect(messages([{ ...tcp, serverKey: KEY }])).not.toContain('profile.json');
 
-    for (const other of [
+    const wrongKeyConfigs = [
       { ServerKey: KEY },
       { serverPublicKey: KEY },
       Object.fromEntries([['server_key', KEY]]),
-    ]) {
+    ];
+
+    for (const other of wrongKeyConfigs) {
       expect(parse([{ ...entry, ...other }]).success).toBe(false);
     }
   });

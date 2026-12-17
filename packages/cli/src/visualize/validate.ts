@@ -64,13 +64,17 @@ const checkFlow = (opts: { flow: NonNullable<TVisualizeSpec['flow']> }): string[
     const to = positions.get(edge.to);
 
     if (from !== undefined && to !== undefined && edge.from !== edge.to) {
-      for (const blocker of CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells })) {
+      const blockers = CompareChecks.blockersOf({ from: from.cell, to: to.cell, cells });
+
+      for (const blocker of blockers) {
         problems.push(`flow.edges: '${name}' would be drawn through box '${blocker}' - move a box`);
       }
     }
   }
 
-  for (const [index, step] of flow.steps.entries()) {
+  const indexedSteps = flow.steps.entries();
+
+  for (const [index, step] of indexedSteps) {
     for (const id of step.nodes) {
       if (!ids.has(id)) {
         problems.push(`flow.steps[${index}]: node '${id}' does not exist`);
@@ -110,7 +114,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
     }
   }
 
-  for (const [index, decision] of (decisions ?? []).entries()) {
+  const indexedDecisions = (decisions ?? []).entries();
+
+  for (const [index, decision] of indexedDecisions) {
     if (
       decision.options.filter((option) => {
         return option.recommended === true;
@@ -123,9 +129,11 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
   if (architecture !== undefined) {
     const ids = new Set<string>();
 
-    for (const box of architecture.layers.flatMap((layer) => {
+    const boxes = architecture.layers.flatMap((layer) => {
       return layer.boxes;
-    })) {
+    });
+
+    for (const box of boxes) {
       if (ids.has(box.id)) {
         problems.push(`architecture: id '${box.id}' is used twice`);
       }
@@ -148,7 +156,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
     }
   }
 
-  for (const [index, chart] of (findings?.charts ?? []).entries()) {
+  const indexedCharts = (findings?.charts ?? []).entries();
+
+  for (const [index, chart] of indexedCharts) {
     if (chart.type === 'bar' && chart.labels.length !== chart.values.length) {
       problems.push(
         `findings.charts[${index}]: ${chart.labels.length} labels for ${chart.values.length} values`,
@@ -207,7 +217,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
     }
 
     if (chart.type === 'table') {
-      for (const [at, row] of chart.rows.entries()) {
+      const indexedRows = chart.rows.entries();
+
+      for (const [at, row] of indexedRows) {
         if (row.length !== chart.columns.length) {
           problems.push(
             `findings.charts[${index}]: row ${at + 1} has ${row.length} cells for ${chart.columns.length} columns`,
@@ -217,7 +229,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
     }
   }
 
-  for (const [index, step] of (explainer?.steps ?? []).entries()) {
+  const indexedSteps = (explainer?.steps ?? []).entries();
+
+  for (const [index, step] of indexedSteps) {
     const { diagram } = step;
 
     if (

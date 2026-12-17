@@ -28,7 +28,9 @@ export const BoardAgentSettingSchema = z.union([
 export const BoardAgentsSchema = z
   .record(z.string().min(1), BoardAgentSettingSchema)
   .superRefine((settings, context) => {
-    for (const name of Object.keys(settings)) {
+    const settingsKeys = Object.keys(settings);
+
+    for (const name of settingsKeys) {
       const message = BoardAgentSetting.problemOf({ settings, name });
 
       if (message !== undefined) {

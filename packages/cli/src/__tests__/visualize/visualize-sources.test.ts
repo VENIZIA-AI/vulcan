@@ -121,14 +121,16 @@ describe('sources', () => {
   });
 
   test('a commit that is not exactly 40 lowercase hex characters is refused', () => {
-    for (const commit of [
+    const badCommits = [
       'a55559a',
       COMMIT.toUpperCase(),
       `${COMMIT}0`,
       COMMIT.slice(1),
       `g${COMMIT.slice(1)}`,
       'main',
-    ]) {
+    ];
+
+    for (const commit of badCommits) {
       expect(problems(withNodeSource(source({ commit }))), commit).toContain(
         'is not exactly 40 lowercase hex characters',
       );

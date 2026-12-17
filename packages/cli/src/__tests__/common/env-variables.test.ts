@@ -23,8 +23,12 @@ describe('EnvVariables names every VULCAN_ and CLAUDE_ variable the cli reads', 
     const unnamed: string[] = [];
     let reads = 0;
 
-    for (const file of sources()) {
-      for (const match of readFileSync(join(PACKAGE, file), 'utf8').matchAll(READ)) {
+    const sourceFiles = sources();
+
+    for (const file of sourceFiles) {
+      const variableReads = readFileSync(join(PACKAGE, file), 'utf8').matchAll(READ);
+
+      for (const match of variableReads) {
         const name = match[1] ?? match[2];
 
         reads += 1;
@@ -52,7 +56,9 @@ describe('EnvVariables names every VULCAN_ and CLAUDE_ variable the cli reads', 
       }),
     ).toEqual([]);
 
-    for (const [member, value] of Object.entries(EnvVariables)) {
+    const envVariablesEntries = Object.entries(EnvVariables);
+
+    for (const [member, value] of envVariablesEntries) {
       expect(value).toBe(member);
     }
   });

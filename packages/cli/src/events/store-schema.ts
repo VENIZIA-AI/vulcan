@@ -29,9 +29,11 @@ export class StoreSchema {
         return;
       }
 
-      for (const sql of EventStoreConstants.MIGRATIONS.slice(
+      const pendingMigrations = EventStoreConstants.MIGRATIONS.slice(
         from % EventStoreConstants.MAJOR_STEP,
-      )) {
+      );
+
+      for (const sql of pendingMigrations) {
         db.run(sql);
       }
 

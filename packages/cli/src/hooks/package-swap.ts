@@ -116,7 +116,9 @@ export class PackageSwap {
     });
     const hits: IGitHit[] = [];
 
-    for (const [index, command] of parsed.commands.entries()) {
+    const indexedCommands = parsed.commands.entries();
+
+    for (const [index, command] of indexedCommands) {
       const program = ShellPrograms.programOf({ command });
 
       if (MANAGERS.has(ShellPrograms.basenameOf({ word: program.name }))) {

@@ -52,12 +52,14 @@ const assertContained = (opts: { root: string; now: number }): void => {
     throw new Error(`the root is not a folder of this test: ${root}`);
   }
 
-  for (const path of [
+  const keptPaths = [
     ...folders,
     ...entries.map((entry) => {
       return entry.path;
     }),
-  ]) {
+  ];
+
+  for (const path of keptPaths) {
     if (!inside(path)) {
       throw new Error(`outside the folder of this test: ${String(path)}`);
     }

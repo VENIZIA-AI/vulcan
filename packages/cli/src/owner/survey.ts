@@ -79,11 +79,9 @@ const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null
 
   const columns: string[] = [];
 
-  for (const [index, name] of [
-    'the number column',
-    'the task column',
-    'the status column',
-  ].entries()) {
+  const indexedColumns = ['the number column', 'the task column', 'the status column'].entries();
+
+  for (const [index, name] of indexedColumns) {
     const answer = await ask(`Header of ${name}`, english.minimapColumns[index]);
 
     if (answer === null) {
@@ -95,7 +93,9 @@ const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null
 
   const status: Record<string, string> = {};
 
-  for (const [key, value] of Object.entries(english.status)) {
+  const statusEntries = Object.entries(english.status);
+
+  for (const [key, value] of statusEntries) {
     const answer = await ask(`Word for the status "${value}"`, value);
 
     if (answer === null) {
@@ -107,7 +107,9 @@ const askLabels = async (opts: { io: ISurveyIo }): Promise<TOwnerLabelSet | null
 
   const labels: Record<string, string> = {};
 
-  for (const [key, value] of Object.entries(english.labels)) {
+  const labelEntries = Object.entries(english.labels);
+
+  for (const [key, value] of labelEntries) {
     const extra =
       key === 'recommend'
         ? (text: string) => {

@@ -101,7 +101,9 @@ export class UsageMeter {
         // Only whole lines are read: what follows the last newline is a line still being written.
         carry = joined.subarray(end + 1);
 
-        for (const line of joined.subarray(0, end).toString('utf8').split('\n')) {
+        const completeLines = joined.subarray(0, end).toString('utf8').split('\n');
+
+        for (const line of completeLines) {
           if (
             !isStarted &&
             opts.own !== undefined &&
@@ -146,7 +148,9 @@ export class UsageMeter {
       const byModel = new Map<string, ITokens>();
       const byFlow = new Map<string | undefined, Map<string, ITokens>>();
 
-      for (const message of messages.values()) {
+      const messageValues = messages.values();
+
+      for (const message of messageValues) {
         const flowId = message.flowId ?? opts.fallback?.({ time: message.time });
         const ofFlow = byFlow.get(flowId) ?? new Map<string, ITokens>();
 
@@ -198,7 +202,9 @@ export class UsageMeter {
       const buffer = Buffer.alloc(HEAD);
       const read = readSync(descriptor, buffer, 0, HEAD, 0);
 
-      for (const line of buffer.subarray(0, read).toString('utf8').split('\n')) {
+      const bufferLines = buffer.subarray(0, read).toString('utf8').split('\n');
+
+      for (const line of bufferLines) {
         // A line cut by the end of the head is not JSON either: the next one is tried.
         const found = Fallback.of({
           read: () => {

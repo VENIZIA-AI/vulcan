@@ -27,7 +27,9 @@ export class ProfileKeys {
   }): void {
     let at = opts.into;
 
-    for (const key of opts.path.slice(0, -1)) {
+    const parentKeys = opts.path.slice(0, -1);
+
+    for (const key of parentKeys) {
       const next = at[key];
 
       if (RecordValue.isRecord(next)) {
@@ -70,7 +72,9 @@ export class ProfileKeys {
     const left: string[] = [];
     const incoming: { to: string; value: unknown; from: string }[] = [];
 
-    for (const [key, entry] of Object.entries(opts.value)) {
+    const valueEntries = Object.entries(opts.value);
+
+    for (const [key, entry] of valueEntries) {
       const move = ProfileKeys.MOVES.find((candidate) => {
         return candidate.from === key;
       });
@@ -80,7 +84,9 @@ export class ProfileKeys {
       } else if (key === 'board' && RecordValue.isRecord(entry)) {
         const rest: Record<string, unknown> = {};
 
-        for (const [inner, innerValue] of Object.entries(entry)) {
+        const innerEntries = Object.entries(entry);
+
+        for (const [inner, innerValue] of innerEntries) {
           if (inner === 'agents') {
             incoming.push({ to: 'board.page.agents', value: innerValue, from: 'board.agents' });
           } else {
@@ -152,7 +158,9 @@ export class ProfileKeys {
       const value: Record<string, unknown> = { ...opts.incoming };
       const kept: string[] = [];
 
-      for (const [key, own] of Object.entries(opts.own)) {
+      const ownEntries = Object.entries(opts.own);
+
+      for (const [key, own] of ownEntries) {
         if (Object.hasOwn(opts.incoming, key)) {
           const inner = ProfileKeys.merge({
             incoming: opts.incoming[key],

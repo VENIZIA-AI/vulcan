@@ -91,7 +91,9 @@ describe('the omp events extension is written by sync', () => {
     apply({ root, hasEvents: true });
     writeFileSync(join(root, 'keep.txt'), '');
 
-    for (const action of AgentRemoval.plan({ root, removed: ['omp'], remaining: [] })) {
+    const removalActions = AgentRemoval.plan({ root, removed: ['omp'], remaining: [] });
+
+    for (const action of removalActions) {
       action.apply();
     }
 

@@ -215,7 +215,9 @@ describe('a manifest entry that carries a key of the profile', () => {
     const list = RecordValue.isRecord(events) ? events['transports'] : undefined;
     const leaf = { type: 'udp', use: true, token: { env: 'T' }, sendTo: 'u.example.com' };
 
-    for (const one of Array.isArray(list) ? list : []) {
+    const transportEntries = Array.isArray(list) ? list : [];
+
+    for (const one of transportEntries) {
       Object.assign(one, added);
     }
 

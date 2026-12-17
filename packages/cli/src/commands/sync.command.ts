@@ -63,7 +63,9 @@ const readAgentsFlag = (opts: { args: string[] }): string | undefined => {
 
 export class SyncFlow {
   static printAgentTable(): void {
-    for (const entry of AgentTable.read()) {
+    const agentEntries = AgentTable.read();
+
+    for (const entry of agentEntries) {
       process.stdout.write(
         `${entry.id.padEnd(15)} ${entry.name.padEnd(20)} MCP ${entry.mcp.path.padEnd(26)} skills ${entry.skills.dir}\n`,
       );
@@ -241,7 +243,9 @@ export class SyncFlow {
       process.stderr.write(`  ${'warning'.padEnd(width)} guards: ${text}\n`);
     }
 
-    for (const { agent, note } of AgentFiles.agentNotes({ agents: resolved.agents })) {
+    const agentNotes = AgentFiles.agentNotes({ agents: resolved.agents });
+
+    for (const { agent, note } of agentNotes) {
       process.stderr.write(`  ${'note'.padEnd(width)} ${agent}: ${note}\n`);
     }
 

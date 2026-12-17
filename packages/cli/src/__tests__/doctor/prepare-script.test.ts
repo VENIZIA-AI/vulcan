@@ -114,7 +114,9 @@ describe('doctor and the prepare script', () => {
       },
     };
 
-    for (const [name, files] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, files] of caseEntries) {
       const root = createProject({
         files: { ...files, 'package.json': JSON.stringify({ scripts: { prepare: 'make setup' } }) },
       });
@@ -142,7 +144,9 @@ describe('doctor and the prepare script', () => {
       continuation: [`setup: \\\n  x\n\techo hi\nx:\n\t${sync}\n`, true],
     };
 
-    for (const [name, [makefile, isPass]] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, [makefile, isPass]] of caseEntries) {
       const root = createProject({
         files: {
           Makefile: makefile,
@@ -178,7 +182,9 @@ describe('doctor and the prepare script', () => {
       cycle: 'setup:\n\tmake a\na:\n\tmake b\nb:\n\tmake a\n',
     };
 
-    for (const [name, makefile] of Object.entries(cases)) {
+    const caseEntries = Object.entries(cases);
+
+    for (const [name, makefile] of caseEntries) {
       const root = createProject({
         files: {
           Makefile: makefile,

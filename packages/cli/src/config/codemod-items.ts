@@ -69,7 +69,9 @@ export class CodemodItemReader {
       return opts.keys.includes(key);
     };
 
-    for (const [index, property] of opts.object.properties.entries()) {
+    const indexedProperties = opts.object.properties.entries();
+
+    for (const [index, property] of indexedProperties) {
       const key = opts.keys[index];
       const segment = opts.segments[index];
       const column = CodemodConstants.TOP_COLUMN;
@@ -192,7 +194,9 @@ export class CodemodItemReader {
     const { typescript, source } = opts;
     const items: ICodemodItem[] = [];
 
-    for (const [index, property] of opts.object.properties.entries()) {
+    const indexedProperties = opts.object.properties.entries();
+
+    for (const [index, property] of indexedProperties) {
       const group = opts.keys[index];
       const segment = opts.segments[index];
 
@@ -434,9 +438,11 @@ export class CodemodItemReader {
     });
     let out = text;
 
-    for (const edit of edits.sort((left, right) => {
+    const sortedEdits = edits.sort((left, right) => {
       return right.start - left.start;
-    })) {
+    });
+
+    for (const edit of sortedEdits) {
       out = `${out.slice(0, edit.start)}'${ConfigGroups.groupedPathOf({ path: edit.path })}'${out.slice(edit.end)}`;
     }
 

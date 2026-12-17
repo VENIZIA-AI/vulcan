@@ -89,7 +89,9 @@ const filesOf = (opts: {
   const files: string[] = [];
   const broken: Array<{ path: string; code: string; reason: string }> = [];
 
-  for (const name of readdirSync(opts.directory)) {
+  const skillNames = readdirSync(opts.directory);
+
+  for (const name of skillNames) {
     const path = join(opts.directory, name);
     const entry = SkillEntry.stateOf({ path });
 
@@ -171,15 +173,19 @@ export class SkillLint {
       return relative(opts.directory, path);
     };
 
-    for (const entry of broken.sort((left, right) => {
+    const brokenByPath = broken.sort((left, right) => {
       return left.path.localeCompare(right.path);
-    })) {
+    });
+
+    for (const entry of brokenByPath) {
       problems.push(`${shown(entry.path)}: ${entry.reason}: ${ownRemedyOf({ code: entry.code })}`);
     }
 
-    for (const file of files.filter((path) => {
+    const markdownFiles = files.filter((path) => {
       return path.endsWith('.md');
-    })) {
+    });
+
+    for (const file of markdownFiles) {
       const content = readFileSync(file, 'utf8');
       const count = lineCountOf({ text: content });
       const opening = content.split('\n').slice(0, CONTENTS_WITHIN_LINES);
@@ -199,7 +205,9 @@ export class SkillLint {
         continue;
       }
 
-      for (const match of content.matchAll(MARKDOWN_LINK)) {
+      const contentMatches = content.matchAll(MARKDOWN_LINK);
+
+      for (const match of contentMatches) {
         const target = resolve(dirname(file), match[1]);
 
         if (target !== skillFile && target.startsWith(`${opts.directory}/`) && existsSync(target)) {

@@ -86,7 +86,9 @@ describe('the pinned key of a udp server', () => {
 
     const long = Buffer.alloc(33, 1).toString('base64');
 
-    for (const value of ['AAAA', good.slice(0, -1), `${good}\n`, dirty, long, 5, undefined]) {
+    const badKeys = ['AAAA', good.slice(0, -1), `${good}\n`, dirty, long, 5, undefined];
+
+    for (const value of badKeys) {
       expect(ServerKey.isValid({ value })).toBe(false);
     }
   });

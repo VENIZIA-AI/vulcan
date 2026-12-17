@@ -450,9 +450,11 @@ describe('FlowId.seed: the counter from what an older vulcan left', () => {
   };
 
   const removeDayFiles = (root: string): void => {
-    for (const name of readdirSync(events(root)).filter((entry) => {
+    const names = readdirSync(events(root)).filter((entry) => {
       return entry.endsWith('.jsonl');
-    })) {
+    });
+
+    for (const name of names) {
       rmSync(join(events(root), name));
     }
   };

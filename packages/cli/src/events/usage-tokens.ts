@@ -57,7 +57,9 @@ export class UsageTokens {
   }): Map<string, ITokens> {
     const merged = new Map<string, ITokens>();
 
-    for (const model of new Set([...opts.left.keys(), ...opts.right.keys()])) {
+    const models = new Set([...opts.left.keys(), ...opts.right.keys()]);
+
+    for (const model of models) {
       const a = opts.left.get(model);
       const b = opts.right.get(model);
 

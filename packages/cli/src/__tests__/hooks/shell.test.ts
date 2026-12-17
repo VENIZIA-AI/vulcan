@@ -635,7 +635,7 @@ describe('ShellParser reads a line the way bash does', () => {
   });
 
   test('a line it cannot follow to the end is flagged uncertain', () => {
-    for (const command of [
+    const commands = [
       'echo "open\ngit push -f origin main',
       "echo 'open\ngit push -f origin main",
       'echo $(git status',
@@ -644,7 +644,9 @@ describe('ShellParser reads a line the way bash does', () => {
       'cat <<',
       '((git status); ls)',
       `${'$('.repeat(200)}`,
-    ]) {
+    ];
+
+    for (const command of commands) {
       expect(ShellParser.parseChecked({ command }).isUncertain, command).toBe(true);
     }
 
@@ -654,7 +656,7 @@ describe('ShellParser reads a line the way bash does', () => {
   });
 
   test('the scanner is linear: long runs of what it tracks are read fast', () => {
-    for (const command of [
+    const commands = [
       '<'.repeat(90_000),
       '<<'.repeat(40_000),
       '$('.repeat(40_000),
@@ -663,7 +665,9 @@ describe('ShellParser reads a line the way bash does', () => {
       'a\n'.repeat(45_000),
       `cat <<EOF\n${'x\n'.repeat(45_000)}EOF`,
       `${'cat <<A '.repeat(9_000)}\n`,
-    ]) {
+    ];
+
+    for (const command of commands) {
       const started = performance.now();
 
       ShellParser.parseChecked({ command });

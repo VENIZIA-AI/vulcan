@@ -86,7 +86,9 @@ describe('agent.hooksFolder', () => {
       config: `export default { agent: { hooksFolder: '${FOLDER}' } };\n`,
     });
 
-    for (const command of commandsOf(settings)) {
+    const hookCommands = commandsOf(settings);
+
+    for (const command of hookCommands) {
       expect(command).not.toMatch(/(?<!\.agents\/guard\/)node_modules\/@venizia\/vulcan(?![\w@-])/);
     }
 

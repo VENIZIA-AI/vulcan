@@ -82,9 +82,9 @@ export class PageGate {
         problems.push(`the page has a <${name}> tag`);
       }
 
-      for (const [, attribute = '', value = ''] of attributes.matchAll(
-        /\s+([^\s=>/]+)(?:="([^"]*)")?/g,
-      )) {
+      const attributeMatches = attributes.matchAll(/\s+([^\s=>/]+)(?:="([^"]*)")?/g);
+
+      for (const [, attribute = '', value = ''] of attributeMatches) {
         const key = attribute.toLowerCase();
 
         if (PageGate.FORBIDDEN_ATTRIBUTES.has(key) || key.startsWith('on')) {
@@ -123,7 +123,9 @@ export class PageGate {
       problems.push(`the page has ${styles} style blocks; its policy names 1`);
     }
 
-    for (const block of html.matchAll(/<style>([\s\S]*?)<\/style>/g)) {
+    const styleMatches = html.matchAll(/<style>([\s\S]*?)<\/style>/g);
+
+    for (const block of styleMatches) {
       const css = block[1] ?? '';
 
       if (/@import|@font-face|url\((?!#)/i.test(css)) {

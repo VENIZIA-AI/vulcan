@@ -131,7 +131,9 @@ export class WorkspaceManifest {
     /** What the preset itself lists, so the catalog `init` wrote from it is not held to its own range. */
     presetVersions?: Pick<IPreset, 'dependencies' | 'devDependencies'>;
   }): string | undefined {
-    for (const [name, range] of Object.entries(opts.peers)) {
+    const peersEntries = Object.entries(opts.peers);
+
+    for (const [name, range] of peersEntries) {
       const pinned = opts.catalog[name];
 
       if (pinned === undefined) {

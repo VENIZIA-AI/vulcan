@@ -111,7 +111,9 @@ export class CodemodLossReader {
     const left = new Map<string, number>();
 
     for (const file of opts.after) {
-      for (const { text } of CodemodLossReader.commentsOf({ typescript: opts.typescript, file })) {
+      const fileComments = CodemodLossReader.commentsOf({ typescript: opts.typescript, file });
+
+      for (const { text } of fileComments) {
         left.set(text, (left.get(text) ?? 0) + 1);
       }
     }
@@ -158,10 +160,12 @@ export class CodemodLossReader {
         return;
       }
 
-      for (const range of [
+      const commentRanges = [
         ...(typescript.getLeadingCommentRanges(source.text, node.pos) ?? []),
         ...(typescript.getTrailingCommentRanges(source.text, node.end) ?? []),
-      ]) {
+      ];
+
+      for (const range of commentRanges) {
         ranges.set(range.pos, range.end);
       }
 

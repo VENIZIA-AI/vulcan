@@ -151,7 +151,9 @@ export class WorkspacePackages {
   private static walk(opts: { root: string; folder: string }): string[] {
     const found: string[] = [];
 
-    for (const entry of readdirSync(join(opts.root, opts.folder), { withFileTypes: true })) {
+    const folderEntries = readdirSync(join(opts.root, opts.folder), { withFileTypes: true });
+
+    for (const entry of folderEntries) {
       const path = opts.folder === '' ? entry.name : `${opts.folder}/${entry.name}`;
 
       if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.')) {

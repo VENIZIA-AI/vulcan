@@ -21,7 +21,9 @@ const proseOf = (opts: { value: unknown; found: string[] }): void => {
       proseOf({ value: item, found });
     }
   } else if (typeof value === 'object' && value !== null) {
-    for (const [key, item] of Object.entries(value)) {
+    const valueEntries = Object.entries(value);
+
+    for (const [key, item] of valueEntries) {
       if (!NOT_PROSE.has(key)) {
         proseOf({ value: item, found });
       }

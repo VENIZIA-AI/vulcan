@@ -81,7 +81,9 @@ const put = (opts: { root: string; path: string; text?: string; ago?: number }):
 
     utimesSync(target, then, then);
 
-    for (const parent of [join(target, '..')]) {
+    const parentPaths = [join(target, '..')];
+
+    for (const parent of parentPaths) {
       if (!parent.endsWith('.agents/local') && !parent.endsWith('.agents')) {
         utimesSync(parent, then, then);
       }
@@ -94,7 +96,9 @@ const ageTree = (opts: { path: string; ago: number }): void => {
   const then = new Date(NOW - opts.ago);
 
   if (lstatSync(opts.path).isDirectory()) {
-    for (const name of readdirSync(opts.path)) {
+    const entryNames = readdirSync(opts.path);
+
+    for (const name of entryNames) {
       ageTree({ path: join(opts.path, name), ago: opts.ago });
     }
   }

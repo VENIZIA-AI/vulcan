@@ -146,7 +146,9 @@ describe('RuleStore.read', () => {
       'V-B-08': 'Leave no trace',
     };
 
-    for (const [id, phrase] of Object.entries(phrases)) {
+    const phrasesEntries = Object.entries(phrases);
+
+    for (const [id, phrase] of phrasesEntries) {
       expect(bodyOf({ id })).toContain(phrase);
     }
   });
@@ -169,7 +171,9 @@ describe('RuleStore.read', () => {
       ],
     };
 
-    for (const [id, sentences] of Object.entries(survivors)) {
+    const survivorsEntries = Object.entries(survivors);
+
+    for (const [id, sentences] of survivorsEntries) {
       for (const sentence of sentences) {
         expect(bodyOf({ id }), id).toContain(sentence);
       }

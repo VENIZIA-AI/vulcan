@@ -49,7 +49,9 @@ describe('the descriptor and the local manifest', () => {
       }),
     );
 
-    for (const key of Object.keys(descriptor)) {
+    const descriptorKeys = Object.keys(descriptor);
+
+    for (const key of descriptorKeys) {
       expect(descriptor[key], key).toEqual(whole[key]);
     }
 

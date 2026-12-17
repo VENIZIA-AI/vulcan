@@ -362,11 +362,13 @@ describe('a fold refusal says which key of the config failed', () => {
 });
 
 describe('config format shares those refusals', () => {
-  for (const [name, text] of [
+  const refusalCases = [
     ['a spread', config(`  ...{ a: '${FAKE}' },`)],
     ['a computed key', config(`  ['${FAKE}']: 1,`)],
     ['two keys on one line', config(`  ${FAKE}B: 2, agents: 1,`)],
-  ]) {
+  ];
+
+  for (const [name, text] of refusalCases) {
     test(name, () => {
       const root = createProject({ files: {} });
       const result = ConfigFormat.format({ text, root });

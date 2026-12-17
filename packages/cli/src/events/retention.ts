@@ -198,7 +198,9 @@ export class EventRetention {
     let removed = 0;
     let bytes = 0;
 
-    for (const chunk of EventRetention.chunks({ seqs, sizes })) {
+    const chunks = EventRetention.chunks({ seqs, sizes });
+
+    for (const chunk of chunks) {
       // Only the transports that had not been sent a deleted row lose it.
       const behind = names.flatMap((name) => {
         const missed = chunk.filter((seq) => {
@@ -300,7 +302,9 @@ export class EventRetention {
       }),
     ];
 
-    for (const line of EventLog.lineOf({ project: opts.project, events })) {
+    const eventLines = EventLog.lineOf({ project: opts.project, events });
+
+    for (const line of eventLines) {
       opts.db
         .query('INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING')
         .run(line);

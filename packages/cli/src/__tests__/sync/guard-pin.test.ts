@@ -181,7 +181,9 @@ describe('the pin of the guards: the wiring depends on the pin alone', () => {
     expect(sync({ root }).code).toBe(0);
     expect(guardsOf({ root })).toHaveLength(3);
 
-    for (const entry of guardsOf({ root })) {
+    const guardEntries = guardsOf({ root });
+
+    for (const entry of guardEntries) {
       expect(entry.hooks[0]?.command).toContain(`${INSTALLED}/base/hooks/guard-`);
     }
 

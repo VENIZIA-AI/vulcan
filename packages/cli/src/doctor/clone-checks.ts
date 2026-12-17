@@ -314,7 +314,9 @@ export class CloneChecks {
         return true;
       }
 
-      for (const call of script.matchAll(PACKAGE_SCRIPT_CALL)) {
+      const scriptMatches = script.matchAll(PACKAGE_SCRIPT_CALL);
+
+      for (const call of scriptMatches) {
         const name = call[1] ?? call[2];
 
         if (name !== undefined && !seen.has(name)) {

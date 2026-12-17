@@ -155,10 +155,12 @@ const aloneRoot = (opts: { manifest?: string; files?: Record<string, string> } =
   writeFileSync(join(root, 'node_modules', '@venizia', 'vulcan', 'package.json'), '{}');
   copyFileSync(join(PACKAGE_ROOT, 'base', 'hooks', 'guard.ts'), join(hooks, 'guard.ts'));
 
-  for (const [file, text] of Object.entries({
+  const fileEntries = Object.entries({
     ...(opts.manifest === undefined ? {} : { '.agents/local/vulcan.manifest.json': opts.manifest }),
     ...opts.files,
-  })) {
+  });
+
+  for (const [file, text] of fileEntries) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), text);
   }
@@ -180,7 +182,9 @@ describe('shipped hooks fail closed', () => {
   test('with node_modules absent, every shipped hook exits 2 and says to run bun install', () => {
     const root = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({ command: hook.command, root, stdin: BASH_INPUT('ls') });
 
       expect(result.code, `${hook.event}: ${hook.command}`).toBe(2);
@@ -227,7 +231,9 @@ describe('shipped hooks fail closed', () => {
   test('with bun missing from PATH, every shipped hook exits 2', () => {
     const root = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({ command: hook.command, root, path: '/nonexistent' });
 
       expect(result.code, `${hook.event}: ${hook.command}`).toBe(2);
@@ -237,7 +243,9 @@ describe('shipped hooks fail closed', () => {
   test('with the package installed but bun missing from PATH, the message names PATH, not bun install', () => {
     const root = installedRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({
         command: hook.command,
         root,
@@ -288,7 +296,9 @@ describe('shipped hooks fail closed', () => {
     writeFileSync(join(fake, 'bun'), '#!/bin/sh\nexit 1\n');
     chmodSync(join(fake, 'bun'), 0o755);
 
-    for (const stdin of [BASH_INPUT('kubectl apply -f m.yaml'), WRITE_INPUT(join(root, 'a.txt'))]) {
+    const stdins = [BASH_INPUT('kubectl apply -f m.yaml'), WRITE_INPUT(join(root, 'a.txt'))];
+
+    for (const stdin of stdins) {
       const result = runHook({
         command: guardHook().command,
         root,
@@ -474,7 +484,9 @@ describe('bun does not read the .env or the bunfig.toml of the project into a ho
       '{"guard":{"asks":"deny"}}',
     );
 
-    for (const [file, text] of Object.entries(BUN_FILES)) {
+    const bunFileEntries = Object.entries(BUN_FILES);
+
+    for (const [file, text] of bunFileEntries) {
       writeFileSync(join(root, file), text);
     }
 
@@ -512,7 +524,9 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
   test('every wrapper is written with the working directory as the fallback', () => {
     expect(shippedHooks().length).toBe(3);
 
-    for (const hook of shippedHooks()) {
+    const shippedHookList = shippedHooks();
+
+    for (const hook of shippedHookList) {
       expect(hook.command, nameOf(hook)).toContain('${CLAUDE_PROJECT_DIR:-$PWD}/node_modules');
       expect(hook.command, nameOf(hook)).not.toContain('${CLAUDE_PROJECT_DIR}');
     }
@@ -541,8 +555,12 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
   test('with the install missing, an unset variable still exits 2 for every hook, whatever the call', () => {
     const root = makeRoot();
 
-    for (const hook of shippedHooks()) {
-      for (const stdin of [BASH_INPUT('ls'), BASH_INPUT('git status'), WRITE_INPUT('/x/y')]) {
+    const shippedHookList = shippedHooks();
+
+    for (const hook of shippedHookList) {
+      const stdins = [BASH_INPUT('ls'), BASH_INPUT('git status'), WRITE_INPUT('/x/y')];
+
+      for (const stdin of stdins) {
         expect(
           runHook({ command: hook.command, root, stdin, unsetProjectDir: true }).code,
           nameOf(hook),
@@ -555,7 +573,9 @@ describe('the wrapper does not depend on CLAUDE_PROJECT_DIR being set', () => {
     const root = installedRoot();
     const elsewhere = makeRoot();
 
-    for (const hook of closedHooks()) {
+    const closedHookList = closedHooks();
+
+    for (const hook of closedHookList) {
       const result = runHook({
         command: hook.command,
         root,

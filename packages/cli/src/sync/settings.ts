@@ -79,7 +79,9 @@ export class ProjectSettings {
   static merge(opts: { base: TSettings; overlay: TSettings }): TSettings {
     const merged: TSettings = { ...opts.base };
 
-    for (const [key, value] of Object.entries(opts.overlay)) {
+    const overlayEntries = Object.entries(opts.overlay);
+
+    for (const [key, value] of overlayEntries) {
       const current = { value: merged[key] };
       const incoming = { value };
 
@@ -103,7 +105,9 @@ export class ProjectSettings {
 
       const inner: TSettings = { ...current.value };
 
-      for (const [innerKey, innerValue] of Object.entries(incoming.value)) {
+      const valueEntries = Object.entries(incoming.value);
+
+      for (const [innerKey, innerValue] of valueEntries) {
         const existing = inner[innerKey];
 
         inner[innerKey] =
@@ -151,9 +155,11 @@ export class ProjectSettings {
   static keepKeyOrder(opts: { settings: TSettings; reference: TSettings }): TSettings {
     const ordered = orderKeysLike(opts);
 
-    for (const key of Object.keys(ordered).filter((entry) => {
+    const mergedKeys = Object.keys(ordered).filter((entry) => {
       return SyncConstants.MERGE_ONE_LEVEL.has(entry);
-    })) {
+    });
+
+    for (const key of mergedKeys) {
       const value = { value: ordered[key] };
       const previous = { value: opts.reference[key] };
 
@@ -169,7 +175,9 @@ export class ProjectSettings {
   static removeManaged(opts: { settings: TSettings; managed: TSettings }): TSettings {
     const remaining: TSettings = { ...opts.settings };
 
-    for (const [key, managedValue] of Object.entries(opts.managed)) {
+    const managedPairs = Object.entries(opts.managed);
+
+    for (const [key, managedValue] of managedPairs) {
       const current = { value: remaining[key] };
       const managed = { value: managedValue };
 
@@ -210,7 +218,9 @@ export class ProjectSettings {
 
       const inner: TSettings = { ...current.value };
 
-      for (const [innerKey, innerManaged] of Object.entries(managed.value)) {
+      const valueEntries = Object.entries(managed.value);
+
+      for (const [innerKey, innerManaged] of valueEntries) {
         const innerCurrent = inner[innerKey];
 
         if (Array.isArray(innerCurrent) && Array.isArray(innerManaged)) {

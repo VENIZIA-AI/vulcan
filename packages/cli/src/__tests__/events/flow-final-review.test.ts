@@ -57,7 +57,9 @@ const raw = (root: string, ...lines: Record<string, unknown>[]): void => {
 
   const db = new Database(EventStore.fileOf({ root }));
 
-  for (const [index, line] of lines.entries()) {
+  const indexedLines = lines.entries();
+
+  for (const [index, line] of indexedLines) {
     const ts = typeof line.ts === 'string' ? line.ts : new Date(NOW - 60_000 + index).toISOString();
 
     db.prepare('INSERT INTO event (line) VALUES (?)').run(
@@ -420,7 +422,9 @@ describe('reminders that cannot see the flow of the work', () => {
       said: stated('doing', NOW - opts.ago * DAY - 60_000),
     });
 
-    for (const text of texts(root)) {
+    const reminderTexts = texts(root);
+
+    for (const text of reminderTexts) {
       expect(text).toContain('flow set <its id> doing');
       expect(text).toContain('only if');
       expect(text.indexOf('flow set <its id>')).toBeLessThan(text.indexOf('flow add'));

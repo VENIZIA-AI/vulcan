@@ -66,9 +66,11 @@ export class HelpText {
     const groups: string[] = [];
     let open = 0;
 
-    for (const word of opts.args.split(' ').filter((entry) => {
+    const givenWords = opts.args.split(' ').filter((entry) => {
       return entry !== '';
-    })) {
+    });
+
+    for (const word of givenWords) {
       if (open > 0) {
         groups[groups.length - 1] += ` ${word}`;
       } else {

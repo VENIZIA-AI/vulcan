@@ -546,9 +546,11 @@ export class EventCommand {
     const { events, skipped } = EventStore.readAll({ root, since });
 
     // A read brings the alias lines from before its window along; they are not part of what was asked for.
-    for (const event of events.filter((one) => {
+    const recentEvents = events.filter((one) => {
       return Date.parse(one.ts) >= since;
-    })) {
+    });
+
+    for (const event of recentEvents) {
       process.stdout.write(
         opts.json
           ? `${JSON.stringify(event)}\n`

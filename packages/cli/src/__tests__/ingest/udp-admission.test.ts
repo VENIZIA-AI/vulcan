@@ -133,7 +133,9 @@ describe('what comes before a session', () => {
     dirty[127] = 1;
     other[1] = 2;
 
-    for (const datagram of [good.subarray(0, 127), dirty, other]) {
+    const badDatagrams = [good.subarray(0, 127), dirty, other];
+
+    for (const datagram of badDatagrams) {
       expect(door.receive({ datagram, source: SOURCE, now: 0 })).toBeUndefined();
     }
   });

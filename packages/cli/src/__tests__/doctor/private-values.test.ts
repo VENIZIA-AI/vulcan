@@ -148,7 +148,9 @@ describe('PrivateValues.scan: what counts', () => {
     };
     const root = repository({ ...files, 'redis-url.md': 'redis://:S3cretPass@cache:6379/0\n' });
 
-    for (const file of Object.keys(files)) {
+    const fileNames = Object.keys(files);
+
+    for (const file of fileNames) {
       expect(countsOf({ root, file }), file).toEqual({ token: 1 });
     }
 

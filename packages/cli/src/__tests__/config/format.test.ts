@@ -194,9 +194,11 @@ export default {
       }),
     ).toContain('.configs/vulcan/project.mts');
 
-    for (const file of files.filter((entry) => {
+    const configFiles = files.filter((entry) => {
       return entry.path === '.configs/vulcan.config.mts';
-    })) {
+    });
+
+    for (const file of configFiles) {
       expect(format({ text: file.content }), file.path).toMatchObject({ ok: true, moved: [] });
     }
   });

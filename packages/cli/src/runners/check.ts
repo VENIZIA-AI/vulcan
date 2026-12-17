@@ -91,7 +91,9 @@ export class RunnersCheck {
     const findings: IRunnerFinding[] = [];
     let examples = 0;
 
-    for (const file of RunnersCheck.trackedFiles({ root: opts.root })) {
+    const trackedFiles = RunnersCheck.trackedFiles({ root: opts.root });
+
+    for (const file of trackedFiles) {
       if (
         SKIPPED_PATH.test(file) ||
         BINARY_EXTENSION.test(file) ||
@@ -114,7 +116,9 @@ export class RunnersCheck {
         continue;
       }
 
-      for (const use of RunnerScan.find({ text, isMarkdown: MARKDOWN.test(file) })) {
+      const uses = RunnerScan.find({ text, isMarkdown: MARKDOWN.test(file) });
+
+      for (const use of uses) {
         const name = RunnerScan.refusedName({ use, allow: runnersAllow, isFile: true });
 
         if (name === undefined) {

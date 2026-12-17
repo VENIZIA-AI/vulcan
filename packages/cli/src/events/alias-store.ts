@@ -241,9 +241,11 @@ export class AliasStore {
           'INSERT OR IGNORE INTO flow (id, project, num, is_temp, created) SELECT ?1, ?2, ?3, 0, ?4 WHERE NOT EXISTS (SELECT 1 FROM flow_alias WHERE alias = ?1)',
         );
 
-        for (const number of opts.claimed.filter((one) => {
+        const positiveNumbers = opts.claimed.filter((one) => {
           return one > 0;
-        })) {
+        });
+
+        for (const number of positiveNumbers) {
           row.run(`${EventConstants.FLOW_PREFIX}-${project}-${number}`, project, number, now);
         }
 

@@ -51,7 +51,9 @@ describe('every rule file reads like an OKF concept', () => {
   });
 
   test('a title, a short statement, then Why, Right / wrong and How to check', () => {
-    for (const rule of RuleStore.files()) {
+    const rules = RuleStore.files();
+
+    for (const rule of rules) {
       const text = readFileSync(
         join(RULES_DIRECTORY, rule.group, rule.topic, `${rule.id}.md`),
         'utf8',

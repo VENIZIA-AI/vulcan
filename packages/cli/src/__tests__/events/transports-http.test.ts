@@ -1141,7 +1141,9 @@ describe('local TLS files that cannot be used', () => {
 
     mkdirSync(secrets, { recursive: true });
 
-    for (const [name, text] of Object.entries(opts.files)) {
+    const fileEntries = Object.entries(opts.files);
+
+    for (const [name, text] of fileEntries) {
       writeFileSync(join(secrets, name), text, { mode: 0o600 });
     }
 

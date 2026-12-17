@@ -72,10 +72,14 @@ export class Makefile {
   static parseMakeCalls(opts: { text: string }): string[] {
     const targets: string[] = [];
 
-    for (const line of opts.text.split('\n')) {
+    const makefileLines = opts.text.split('\n');
+
+    for (const line of makefileLines) {
       let isMoved = false;
 
-      for (const part of line.replace(COMMAND_PREFIX, '').split(/&&|\|\||;|\|/)) {
+      const commandParts = line.replace(COMMAND_PREFIX, '').split(/&&|\|\||;|\|/);
+
+      for (const part of commandParts) {
         const command = part.trim().replace(/^\(+/, '').replace(COMMAND_PREFIX, '');
 
         if (/^(?:cd|pushd)\b/.test(command)) {
@@ -102,7 +106,9 @@ export class Makefile {
           continue;
         }
 
-        for (const [index, word] of words.entries()) {
+        const indexedWords = words.entries();
+
+        for (const [index, word] of indexedWords) {
           const previous = words[index - 1];
 
           if (word.startsWith('-') || word.includes('=') || /^['"$<>]/.test(word)) {
@@ -165,7 +171,9 @@ export class Makefile {
       let current: IRule[] = [];
       let nesting = 0;
 
-      for (const line of makefile.split('\n')) {
+      const makefileLines = makefile.split('\n');
+
+      for (const line of makefileLines) {
         if (CONDITIONAL.test(line)) {
           nesting += 1;
         } else if (/^\s*endif\b/.test(line)) {
@@ -209,12 +217,16 @@ export class Makefile {
         });
       }
 
-      for (const include of Makefile.parseMakeIncludes({ makefile })) {
+      const includePatterns = Makefile.parseMakeIncludes({ makefile });
+
+      for (const include of includePatterns) {
         if (include.startsWith('/') || include.split('/').includes('..')) {
           continue;
         }
 
-        for (const file of new Glob(include).scanSync({ cwd: opts.root, onlyFiles: true })) {
+        const includedFiles = new Glob(include).scanSync({ cwd: opts.root, onlyFiles: true });
+
+        for (const file of includedFiles) {
           read({ file, depth: at.depth + 1 });
         }
       }

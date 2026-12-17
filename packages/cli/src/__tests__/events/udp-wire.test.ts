@@ -44,12 +44,14 @@ describe('the udp messages', () => {
 
     expect(UdpWire.cookieOf({ datagram: good, random })).toEqual(fill(32, 9));
 
-    for (const bad of [
+    const damagedFrames = [
       good.subarray(0, 49),
       Buffer.concat([good, fill(1, 0)]),
       Buffer.concat([Buffer.from([4, 1]), good.subarray(2)]),
       Buffer.concat([Buffer.from([2, 2]), good.subarray(2)]),
-    ]) {
+    ];
+
+    for (const bad of damagedFrames) {
       expect(UdpWire.cookieOf({ datagram: bad, random })).toBeUndefined();
     }
 

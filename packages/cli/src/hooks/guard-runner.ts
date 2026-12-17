@@ -186,7 +186,9 @@ export class RunnerGuard {
       env,
     });
 
-    for (const [index, command] of commands.entries()) {
+    const indexedCommands = commands.entries();
+
+    for (const [index, command] of indexedCommands) {
       const call = RunnerGuard.runnerOf({ command });
 
       if (call === undefined) {

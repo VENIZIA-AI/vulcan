@@ -89,7 +89,9 @@ describe('one list of states', () => {
   test('help names every state with its meaning', () => {
     const help = run({ root: project(), args: ['help', 'flow'] }).stdout.replace(/\s+/g, ' ');
 
-    for (const [state, rule] of Object.entries(FlowStateRules.OF)) {
+    const stateRuleEntries = Object.entries(FlowStateRules.OF);
+
+    for (const [state, rule] of stateRuleEntries) {
       expect(help).toContain(`${state} (${rule.meaning}`);
     }
   });

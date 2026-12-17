@@ -12,7 +12,9 @@ afterAll(removeProjects);
 const CONFIG = VulcanConfigSchema.parse({});
 
 const apply = (opts: { root: string }): void => {
-  for (const action of LocalPlan.planWorkspace(opts)) {
+  const plannedActions = LocalPlan.planWorkspace(opts);
+
+  for (const action of plannedActions) {
     action.apply();
   }
 };

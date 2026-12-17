@@ -296,7 +296,9 @@ describe('the command does not load atlas', () => {
 
       seen.add(file);
 
-      for (const found of transpiler.scanImports(readFileSync(file, 'utf8'))) {
+      const scannedImports = transpiler.scanImports(readFileSync(file, 'utf8'));
+
+      for (const found of scannedImports) {
         if (found.kind !== 'import-statement') {
           continue;
         }

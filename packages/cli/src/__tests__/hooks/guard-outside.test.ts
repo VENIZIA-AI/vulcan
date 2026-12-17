@@ -1574,7 +1574,9 @@ describe('OutsideGuard.inspect follows the links already on disk to the links of
       mkdirSync(join(root, folder), { recursive: true });
     }
 
-    for (const [name, target] of Object.entries(opts.links)) {
+    const linksEntries = Object.entries(opts.links);
+
+    for (const [name, target] of linksEntries) {
       symlinkSync(target, join(root, name));
     }
 
@@ -1654,7 +1656,9 @@ describe('OutsideGuard.inspect keeps the names of the links of the line as the s
       mkdirSync(join(root, folder), { recursive: true });
     }
 
-    for (const [name, target] of Object.entries(opts.links ?? {})) {
+    const linksEntries = Object.entries(opts.links ?? {});
+
+    for (const [name, target] of linksEntries) {
       symlinkSync(target, join(root, name));
     }
 

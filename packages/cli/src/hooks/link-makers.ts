@@ -191,7 +191,9 @@ const read = (opts: {
 
     const letters = [...word.slice(1)];
 
-    for (const [at, letter] of letters.entries()) {
+    const indexedLetters = letters.entries();
+
+    for (const [at, letter] of indexedLetters) {
       if (table.valued.includes(letter)) {
         const rest = letters.slice(at + 1).join('');
 
@@ -230,7 +232,9 @@ const tarDestination = (opts: { args: string[] }): string | undefined => {
     return undefined;
   }
 
-  for (const [index, word] of opts.args.entries()) {
+  const indexedArgs = opts.args.entries();
+
+  for (const [index, word] of indexedArgs) {
     if (word === '-C' || word === '--directory') {
       return opts.args[index + 1];
     }

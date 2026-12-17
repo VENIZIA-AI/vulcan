@@ -174,21 +174,27 @@ export class OutsideGuard {
       assigned = ShellFolders.assignedNames({ commands: parsed.commands });
 
       // A command's own redirects open in the folder it starts in, a `cd`'s included.
-      for (const [index, command] of parsed.commands.entries()) {
+      const indexedCommands = parsed.commands.entries();
+
+      for (const [index, command] of indexedCommands) {
         const folder = folders[index];
 
         if (folder === undefined) {
           continue;
         }
 
-        for (const target of ShellWrites.targetsOf({
+        const writeTargets = ShellWrites.targetsOf({
           command,
           base: folder.base,
           tmp,
           configModules: modules,
-        })) {
+        });
+
+        for (const target of writeTargets) {
           // A word that names a `for` variable stands for each of its values in turn.
-          for (const vars of loopCombinations({ word: target.word, loops: folder.loops })) {
+          const combinations = loopCombinations({ word: target.word, loops: folder.loops });
+
+          for (const vars of combinations) {
             const held = { ...folder.vars, ...vars };
 
             targets.push({

@@ -172,7 +172,9 @@ const writeMonorepo = (opts: {
     sources: preset.atlas,
   };
 
-  for (const file of WorkspaceDocs.renderSplitConfig({ project, key, block })) {
+  const splitFiles = WorkspaceDocs.renderSplitConfig({ project, key, block });
+
+  for (const file of splitFiles) {
     ProjectFile.write({ root, path: file.path, content: file.content });
   }
 

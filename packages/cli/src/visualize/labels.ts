@@ -43,7 +43,9 @@ export class Labels {
     const base = bundledOf({ language: opts.language });
     const merged: Record<string, unknown> = { ...base };
 
-    for (const [key, value] of Object.entries(given)) {
+    const givenEntries = Object.entries(given);
+
+    for (const [key, value] of givenEntries) {
       if (typeof value === 'string') {
         merged[key] = value;
       }

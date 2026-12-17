@@ -66,7 +66,9 @@ const resolveRoute = (opts: { file: string; target: string; content: string }): 
 const readAnchors = (opts: { dist: string }): Map<string, Set<string>> => {
   const anchorsByRoute = new Map<string, Set<string>>();
 
-  for (const file of walk({ directory: opts.dist, extension: '.html' })) {
+  const htmlFiles = walk({ directory: opts.dist, extension: '.html' });
+
+  for (const file of htmlFiles) {
     const ids = new Set(
       [...readFileSync(file, 'utf8').matchAll(/\sid="([^"]+)"/g)].flatMap((match) => {
         return match[1] === undefined ? [] : [match[1]];
@@ -106,8 +108,12 @@ export class AnchorCheck {
         return match.replace(/[^\n]/g, ' ');
       });
 
-      for (const [index, text] of body.split('\n').entries()) {
-        for (const match of text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g)) {
+      const indexedBodyLines = body.split('\n').entries();
+
+      for (const [index, text] of indexedBodyLines) {
+        const linkMatches = text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g);
+
+        for (const match of linkMatches) {
           const [, page = '', anchor = ''] = match;
 
           if (page.startsWith('http')) {

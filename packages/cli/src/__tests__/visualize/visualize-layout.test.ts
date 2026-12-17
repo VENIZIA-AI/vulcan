@@ -265,7 +265,9 @@ describe('the architecture figure', () => {
 
     for (const path of paths) {
       // Every vertex of every link is outside every box (the ends touch an edge, never the inside).
-      for (const [x = 0, y = 0] of points(path)) {
+      const pathPoints = points(path);
+
+      for (const [x = 0, y = 0] of pathPoints) {
         expect(
           boxes.some((box) => {
             return x > box.x + 1 && x < box.x + box.w - 1 && y > box.y + 1 && y < box.y + box.h - 1;

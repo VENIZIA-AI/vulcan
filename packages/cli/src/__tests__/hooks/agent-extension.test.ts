@@ -89,7 +89,9 @@ const projectWithBrokenGuard = (opts: {
   mkdirSync(hooks, { recursive: true });
   symlinkSync(join(PACKAGE_ROOT, 'src'), join(installed, 'src'));
 
-  for (const file of readdirSync(join(PACKAGE_ROOT, 'base', 'hooks'))) {
+  const hookFiles = readdirSync(join(PACKAGE_ROOT, 'base', 'hooks'));
+
+  for (const file of hookFiles) {
     if (file === `${opts.broken}.ts`) {
       writeFileSync(join(hooks, file), opts.body ?? 'process.exit(3);\n');
     } else {

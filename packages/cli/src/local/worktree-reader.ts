@@ -62,7 +62,9 @@ export class WorktreeReader {
   static parseWorktreeList(opts: { output: string }): Map<string, IRegistered> {
     const map = new Map<string, IRegistered>();
 
-    for (const record of opts.output.split('\0\0')) {
+    const records = opts.output.split('\0\0');
+
+    for (const record of records) {
       const fields = record.split('\0').filter((field) => {
         return field !== '';
       });
