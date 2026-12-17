@@ -20,7 +20,9 @@ afterAll(removeProjects);
 afterEach(cleanUp);
 
 describe('the key of a udp server', () => {
-  const file = () => join(createProject({ files: {} }), 'udp.key');
+  const file = () => {
+    return join(createProject({ files: {} }), 'udp.key');
+  };
 
   test('is made closed to others, and its public half is what a client pins', () => {
     const key = file();
@@ -37,7 +39,9 @@ describe('the key of a udp server', () => {
 
     writeFileSync(key, 'kept');
 
-    expect(() => IngestUdpKey.make({ file: key })).toThrow('is there already');
+    expect(() => {
+      return IngestUdpKey.make({ file: key });
+    }).toThrow('is there already');
   });
 
   // Root writes wherever it likes, so the folder cannot be closed to it.
@@ -46,14 +50,22 @@ describe('the key of a udp server', () => {
 
     chmodSync(folder, 0o500);
 
-    const make = () => IngestUdpKey.make({ file: join(folder, 'udp.key') });
+    const make = () => {
+      return IngestUdpKey.make({ file: join(folder, 'udp.key') });
+    };
 
     expect(make).toThrow('EACCES');
     chmodSync(folder, 0o700);
   });
 
   test.each([
-    ['its group can read', (key: string) => chmodSync(key, 0o640), 'chmod 600'],
+    [
+      'its group can read',
+      (key: string) => {
+        return chmodSync(key, 0o640);
+      },
+      'chmod 600',
+    ],
     [
       'of another kind',
       (key: string) => {
@@ -69,7 +81,9 @@ describe('the key of a udp server', () => {
     IngestUdpKey.make({ file: key });
     spoil(key);
 
-    expect(() => IngestUdpKey.load({ file: key })).toThrow(message);
+    expect(() => {
+      return IngestUdpKey.load({ file: key });
+    }).toThrow(message);
   });
 
   test('is not loaded through a link', () => {
@@ -78,7 +92,9 @@ describe('the key of a udp server', () => {
     IngestUdpKey.make({ file: key });
     symlinkSync(key, `${key}.link`);
 
-    expect(() => IngestUdpKey.load({ file: `${key}.link` })).toThrow('is a link');
+    expect(() => {
+      return IngestUdpKey.load({ file: `${key}.link` });
+    }).toThrow('is a link');
   });
 });
 
@@ -98,8 +114,12 @@ describe('a udp section of the config', () => {
 
   test('gets its key from key new, at the path it names', async () => {
     const { root, file } = configured(udp);
-    const out = spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const err = spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const out = spyOn(process.stdout, 'write').mockImplementation(() => {
+      return true;
+    });
+    const err = spyOn(process.stderr, 'write').mockImplementation(() => {
+      return true;
+    });
 
     const first = await IngestCommand.run({ args: ['key', 'new', '--config', file] });
     const printed = String(out.mock.calls[0]?.[0]).trim();
@@ -184,6 +204,8 @@ describe('a udp section of the config', () => {
   ])('is refused with %s', (_, section) => {
     const { file } = configured(section);
 
-    expect(() => IngestConfig.read({ file })).toThrow('udp');
+    expect(() => {
+      return IngestConfig.read({ file });
+    }).toThrow('udp');
   });
 });

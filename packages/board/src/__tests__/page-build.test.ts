@@ -68,8 +68,16 @@ describe('BoardPageBuild.build', () => {
 
   test('the fingerprint covers what the bundle takes from outside the components: the board constants, React and ARDOR', () => {
     expect(inputs).toContain('packages/cli/src/board/common/constants.ts');
-    expect(inputs.some((file) => /\/react-dom@[\d.]+[+/]/.test(file))).toBe(true);
-    expect(inputs.some((file) => /\/@venizia\+ardor[-@]/.test(file))).toBe(true);
+    expect(
+      inputs.some((file) => {
+        return /\/react-dom@[\d.]+[+/]/.test(file);
+      }),
+    ).toBe(true);
+    expect(
+      inputs.some((file) => {
+        return /\/@venizia\+ardor[-@]/.test(file);
+      }),
+    ).toBe(true);
     expect(inputs).toContain('packages/board/src/ui/app/board.tsx');
   });
 

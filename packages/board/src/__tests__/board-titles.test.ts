@@ -6,7 +6,9 @@ import { sampleData } from './sample-data.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const VIETNAMESE =
   'Tối ưu PGlite self-order (giữ PGlite, offline-first) và đánh số phiên bản x.y.z-a theo kế hoạch phát hành của quầy';
@@ -22,7 +24,11 @@ const TITLES = [
 /** The sample day with one flow being done per title, each long and with a next step to show after it. */
 const longTitled = (): IBoardData => {
   const data = sampleData({ base: Date.now() - 100 * 60_000 });
-  const flows = data.flows.filter((flow) => flow.id !== 'Unsorted').slice(0, TITLES.length);
+  const flows = data.flows
+    .filter((flow) => {
+      return flow.id !== 'Unsorted';
+    })
+    .slice(0, TITLES.length);
 
   return {
     ...data,

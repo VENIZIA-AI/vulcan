@@ -5,7 +5,9 @@ import { BoardAgentInfo } from '../../ui/state/agent-info.ts';
 import { sampleData } from '../sample-data.helper.ts';
 
 const sample = sampleData({ base: Date.UTC(2026, 11, 11, 8) });
-const flow = sample.flows.find((one) => one.id !== 'Unsorted');
+const flow = sample.flows.find((one) => {
+  return one.id !== 'Unsorted';
+});
 
 describe('BoardAgentInfo.of: the open pull requests of an agent', () => {
   test('one the code host lists under a login counts for the agent that holds its flow, until it is merged', () => {
@@ -26,8 +28,10 @@ describe('BoardAgentInfo.of: the open pull requests of an agent', () => {
       ref: { repo: 'a/b', pr: 7 },
     };
     const merged: IFlowEvent = { ...opened, id: 'gh:a/b#7:merge', action: 'merge', status: 'done' };
-    const countOf = (name: string, events: IFlowEvent[]) =>
-      BoardAgentInfo.of({ data, events, name }).open.length;
+
+    const countOf = (name: string, events: IFlowEvent[]) => {
+      return BoardAgentInfo.of({ data, events, name }).open.length;
+    };
 
     expect(countOf('ignis', [opened])).toBe(1);
     expect(countOf('ardor', [opened])).toBe(0);

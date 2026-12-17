@@ -24,7 +24,11 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
 
     link.href = BoardAttention.iconOf({
       worst,
-      colours: BoardAttention.coloursOf({ read: (token) => style.getPropertyValue(token).trim() }),
+      colours: BoardAttention.coloursOf({
+        read: (token) => {
+          return style.getPropertyValue(token).trim();
+        },
+      }),
     });
 
     if (existing === null) {
@@ -35,7 +39,11 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
   useEffect(() => {
     const known = seen.current;
 
-    seen.current = new Set(needs.map((need) => need.id));
+    seen.current = new Set(
+      needs.map((need) => {
+        return need.id;
+      }),
+    );
 
     if (known === null || !notify || !document.hidden || typeof Notification === 'undefined') {
       return;

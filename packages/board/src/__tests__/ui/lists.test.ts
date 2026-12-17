@@ -11,23 +11,33 @@ import { sampleData } from '../sample-data.helper.ts';
 const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
 const views = BoardView.flowsOf({ data });
-const idsOf = (opts: { tab: TBoardTab; agent?: string; search?: string }): string[] =>
-  BoardLists.rowsOf({
+
+const idsOf = (opts: { tab: TBoardTab; agent?: string; search?: string }): string[] => {
+  return BoardLists.rowsOf({
     views,
     query: { tab: opts.tab, agent: opts.agent ?? null, search: opts.search ?? '' },
     now: NOW,
-  }).map((row) => row.id);
+  }).map((row) => {
+    return row.id;
+  });
+};
 
 const HOUR = 60 * 60_000;
-const at = (hoursAgo: number): string => new Date(NOW - hoursAgo * HOUR).toISOString();
-const event = (opts: Partial<IFlowEvent> & { flowId: string; ts: string }): IFlowEvent => ({
-  id: `${opts.flowId}:${opts.ts}:${opts.action ?? 'commit'}`,
-  action: 'commit',
-  actor: 'api-lead',
-  summary: 'work',
-  source: 'cli',
-  ...opts,
-});
+
+const at = (hoursAgo: number): string => {
+  return new Date(NOW - hoursAgo * HOUR).toISOString();
+};
+
+const event = (opts: Partial<IFlowEvent> & { flowId: string; ts: string }): IFlowEvent => {
+  return {
+    id: `${opts.flowId}:${opts.ts}:${opts.action ?? 'commit'}`,
+    action: 'commit',
+    actor: 'api-lead',
+    summary: 'work',
+    source: 'cli',
+    ...opts,
+  };
+};
 
 const viewOf = (
   opts: Partial<IFoldedFlow> & { id: string; events: IFlowEvent[]; ask?: IFlowEvent },
@@ -58,7 +68,11 @@ const viewOf = (
 
 describe('BoardLists.rowsOf: the tabs of the work table', () => {
   test('each tab holds its states, asks first then the newest update; Unsorted and a done flow older than a week are not listed', () => {
-    expect(BoardTabs.values().map((tab) => idsOf({ tab }))).toEqual([
+    expect(
+      BoardTabs.values().map((tab) => {
+        return idsOf({ tab });
+      }),
+    ).toEqual([
       ['VULZ-ACME-2', 'VULZ-ACME-8', 'VULZ-ACME-1', 'VULZ-ACME-9', 'VULZ-ACME-7'],
       ['VULZ-ACME-5'],
       [],
@@ -68,8 +82,16 @@ describe('BoardLists.rowsOf: the tabs of the work table', () => {
     for (const tab of BoardTabs.values()) {
       const rows = BoardLists.rowsOf({ views, query: { tab, agent: null, search: '' }, now: NOW });
 
-      expect(rows.every((row) => TAB_STATES[tab].includes(row.state))).toBe(true);
-      expect(rows.map((row) => row.id)).not.toContain('Unsorted');
+      expect(
+        rows.every((row) => {
+          return TAB_STATES[tab].includes(row.state);
+        }),
+      ).toBe(true);
+      expect(
+        rows.map((row) => {
+          return row.id;
+        }),
+      ).not.toContain('Unsorted');
     }
 
     expect(TAB_STATES).toEqual({
@@ -87,10 +109,16 @@ describe('BoardLists.rowsOf: the tabs of the work table', () => {
       now: NOW,
     });
     const [first, ...rest] = rows;
-    const updated = rest.map((row) => row.updated);
+    const updated = rest.map((row) => {
+      return row.updated;
+    });
 
     expect(first?.state).toBe('ask');
-    expect(rest.some((row) => row.updated > (first?.updated ?? ''))).toBe(true);
+    expect(
+      rest.some((row) => {
+        return row.updated > (first?.updated ?? '');
+      }),
+    ).toBe(true);
     expect(updated).toEqual([...updated].sort().reverse());
   });
 
@@ -110,21 +138,26 @@ describe('BoardLists.rowsOf: the tabs of the work table', () => {
         events: [event({ flowId: 'F-3', ts: at(2) })],
       }),
     ];
-    const tabOf = (tab: TBoardTab): string[] =>
-      BoardLists.rowsOf({ views: own, query: { tab, agent: null, search: '' }, now: NOW }).map(
-        (row) => row.id,
-      );
+
+    const tabOf = (tab: TBoardTab): string[] => {
+      return BoardLists.rowsOf({
+        views: own,
+        query: { tab, agent: null, search: '' },
+        now: NOW,
+      }).map((row) => {
+        return row.id;
+      });
+    };
 
     expect(BoardTabs.values().map(tabOf)).toEqual([[], [], ['F-1'], ['F-3', 'F-2']]);
   });
 
   test('the agent keeps the flows it holds or has a line in', () => {
-    expect(BoardTabs.values().map((tab) => idsOf({ tab, agent: 'pnt-forge-1' }))).toEqual([
-      ['VULZ-ACME-9'],
-      ['VULZ-ACME-5'],
-      [],
-      ['VULZ-ACME-3'],
-    ]);
+    expect(
+      BoardTabs.values().map((tab) => {
+        return idsOf({ tab, agent: 'pnt-forge-1' });
+      }),
+    ).toEqual([['VULZ-ACME-9'], ['VULZ-ACME-5'], [], ['VULZ-ACME-3']]);
     // `acme-web` holds VULZ-ACME-7 and wrote lines in VULZ-ACME-2 and VULZ-ACME-8.
     expect(idsOf({ tab: BoardTabs.RUNNING, agent: 'acme-web' })).toEqual([
       'VULZ-ACME-2',
@@ -217,16 +250,22 @@ describe('BoardLists.needsOf: what waits on the owner', () => {
       events: [event({ flowId: 'F-10', ts: at(1) })],
     }),
   ];
-  const needs = (opts: { agent?: string; search?: string } = {}) =>
-    BoardLists.needsOf({
+
+  const needs = (opts: { agent?: string; search?: string } = {}) => {
+    return BoardLists.needsOf({
       views: own,
       agent: opts.agent ?? null,
       search: opts.search ?? '',
       now: NOW,
     });
+  };
 
   test('each flow that asks, oldest first, then each open pull request whose checks passed, then the risks', () => {
-    expect(needs().map((need) => need.id)).toEqual([
+    expect(
+      needs().map((need) => {
+        return need.id;
+      }),
+    ).toEqual([
       'ask:F-6',
       'ask:F-1',
       'merge:F-3:acme/api#9',
@@ -235,12 +274,20 @@ describe('BoardLists.needsOf: what waits on the owner', () => {
       'stale:F-9',
       'blocked:F-8',
     ]);
-    expect(needs().filter((need) => need.risk !== undefined)).toMatchObject([
+    expect(
+      needs().filter((need) => {
+        return need.risk !== undefined;
+      }),
+    ).toMatchObject([
       { risk: 'red', pr: { n: 11, repo: 'acme/api' } },
       { risk: 'stale', text: 'F-9' },
       { risk: 'blocked', text: 'F-8' },
     ]);
-    expect(needs().find((need) => need.id === 'red:F-4:acme/api#11')?.pr?.merge).toBeUndefined();
+    expect(
+      needs().find((need) => {
+        return need.id === 'red:F-4:acme/api#11';
+      })?.pr?.merge,
+    ).toBeUndefined();
     expect(needs()[0]).toMatchObject({
       flow: 'F-6',
       agent: 'api-lead',
@@ -251,14 +298,28 @@ describe('BoardLists.needsOf: what waits on the owner', () => {
   });
 
   test('the agent and the search narrow it', () => {
-    expect(needs({ agent: 'web-lead' }).map((need) => need.id)).toEqual(['ask:F-1']);
-    expect(needs({ search: 'API#9' }).map((need) => need.id)).toEqual(['merge:F-3:acme/api#9']);
-    expect(needs({ search: 'F-6' }).map((need) => need.id)).toEqual(['ask:F-6']);
+    expect(
+      needs({ agent: 'web-lead' }).map((need) => {
+        return need.id;
+      }),
+    ).toEqual(['ask:F-1']);
+    expect(
+      needs({ search: 'API#9' }).map((need) => {
+        return need.id;
+      }),
+    ).toEqual(['merge:F-3:acme/api#9']);
+    expect(
+      needs({ search: 'F-6' }).map((need) => {
+        return need.id;
+      }),
+    ).toEqual(['ask:F-6']);
   });
 
   test('the real day has its one question and no pull request ready to merge', () => {
     expect(
-      BoardLists.needsOf({ views, agent: null, search: '', now: NOW }).map((need) => need.id),
+      BoardLists.needsOf({ views, agent: null, search: '', now: NOW }).map((need) => {
+        return need.id;
+      }),
     ).toEqual(['ask:VULZ-ACME-2']);
   });
 });
@@ -271,7 +332,9 @@ describe('BoardLists.tickerOf: what just happened', () => {
     const events = BoardView.eventsOf({ data: sample });
     const newest =
       events
-        .map((one) => one.ts)
+        .map((one) => {
+          return one.ts;
+        })
         .sort()
         .at(-1) ?? '';
     const later = new Date(Date.parse(newest) + 60_000).toISOString();
@@ -289,45 +352,79 @@ describe('BoardLists.tickerOf: what just happened', () => {
       agent: null,
       search: '',
     });
-    const times = ticker.map((one) => one.ts);
+    const times = ticker.map((one) => {
+      return one.ts;
+    });
 
     expect(ticker.length).toBeGreaterThan(0);
-    expect(ticker.every((one) => KEPT.includes(one.action) && !one.plumbing)).toBe(true);
-    expect(ticker.map((one) => one.id)).not.toContain('note');
-    expect(ticker.map((one) => one.id)).not.toContain('plumbing');
+    expect(
+      ticker.every((one) => {
+        return KEPT.includes(one.action) && !one.plumbing;
+      }),
+    ).toBe(true);
+    expect(
+      ticker.map((one) => {
+        return one.id;
+      }),
+    ).not.toContain('note');
+    expect(
+      ticker.map((one) => {
+        return one.id;
+      }),
+    ).not.toContain('plumbing');
     expect(times).toEqual([...times].sort().reverse());
   });
 
   test('at most fourteen lines, the newest ones', () => {
     const events = BoardView.eventsOf({ data });
     const kept = events
-      .filter((one) => KEPT.includes(one.action) && !one.plumbing)
-      .map((one) => one.ts)
+      .filter((one) => {
+        return KEPT.includes(one.action) && !one.plumbing;
+      })
+      .map((one) => {
+        return one.ts;
+      })
       .sort()
       .reverse();
     const ticker = BoardLists.tickerOf({ data, events, agent: null, search: '' });
 
     expect(kept.length).toBeGreaterThan(14);
     expect(ticker).toHaveLength(14);
-    expect(ticker.map((one) => one.ts)).toEqual(kept.slice(0, 14));
+    expect(
+      ticker.map((one) => {
+        return one.ts;
+      }),
+    ).toEqual(kept.slice(0, 14));
   });
 
   test('the agent keeps its own lines and the lines of the flows it holds; the search narrows them', () => {
     const events = BoardView.eventsOf({ data });
-    const holders = new Map(data.flows.map((flow) => [flow.id, flow.holder]));
+    const holders = new Map(
+      data.flows.map((flow) => {
+        return [flow.id, flow.holder];
+      }),
+    );
     const mine = BoardLists.tickerOf({ data, events, agent: 'acme-api', search: '' });
 
     expect(mine.length).toBeGreaterThan(0);
     expect(
-      mine.every((one) => one.actor === 'acme-api' || holders.get(one.flowId) === 'acme-api'),
+      mine.every((one) => {
+        return one.actor === 'acme-api' || holders.get(one.flowId) === 'acme-api';
+      }),
     ).toBe(true);
-    expect(mine.some((one) => one.actor !== 'acme-api')).toBe(true);
+    expect(
+      mine.some((one) => {
+        return one.actor !== 'acme-api';
+      }),
+    ).toBe(true);
 
     const found = BoardLists.tickerOf({ data, events, agent: null, search: 'VULZ-ACME-6' });
 
     expect(found.length).toBeGreaterThan(0);
     expect(
-      found.every((one) => one.flowId === 'VULZ-ACME-6' || /VULZ-ACME-6/i.test(one.summary)),
+      found.every((one) => {
+        return one.flowId === 'VULZ-ACME-6' || /VULZ-ACME-6/i.test(one.summary);
+      }),
     ).toBe(true);
   });
 });

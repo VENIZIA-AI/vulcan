@@ -100,7 +100,12 @@ export class IngestHttp {
 
     const { text } = read;
 
-    const body: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
+    const body: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(text);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(body)) {
       return IngestHttp.said({ status: IngestStatuses.BAD_REQUEST });
@@ -215,14 +220,14 @@ export class IngestHttp {
       return undefined;
     }
 
-    const numbers = opts.numbers.flatMap((one: unknown) =>
-      typeof one === 'number' &&
-      Number.isInteger(one) &&
-      one >= 1 &&
-      one <= EventConstants.ITEM_NUMBER_MAX
+    const numbers = opts.numbers.flatMap((one: unknown) => {
+      return typeof one === 'number' &&
+        Number.isInteger(one) &&
+        one >= 1 &&
+        one <= EventConstants.ITEM_NUMBER_MAX
         ? [one]
-        : [],
-    );
+        : [];
+    });
 
     return new Set(numbers).size === opts.numbers.length ? numbers : undefined;
   }

@@ -26,18 +26,22 @@ afterAll(async () => {
   await BrowserPage.close();
   await removeProjects();
 });
-afterEach(() => BoardServer.stop());
+afterEach(() => {
+  return BoardServer.stop();
+});
 
 const SINCE = Date.parse('2026-11-01');
 /** The page reads times by the real clock: the lines of a test are laid out from now, never from a fixed date. */
 const SAMPLE_SPAN_MINUTES = 400; // above the minute of the new agent (300), so its line is in the past
 
 /** Resolves when `condition` holds in the page, or after `ms`; the answer is the page's own view of it. */
-const WAIT = (condition: string, ms: number): string => `(async () => {
+const WAIT = (condition: string, ms: number): string => {
+  return `(async () => {
   ${BoardTestPage.READY}
   const until = Date.now() + ${ms};
   while (Date.now() < until && !(${condition})) await new Promise((resolve) => setTimeout(resolve, 50));
 })()`;
+};
 
 describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
   test(
@@ -56,8 +60,9 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
         port: 0,
         dir,
         root: realpathSync(root),
-        collect: () =>
-          BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+        collect: () => {
+          return BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } });
+        },
       });
       const opened = await BrowserPage.measure<string>({
         url: server.url,
@@ -154,8 +159,9 @@ describe.skipIf(!hasBrowser)('the served board in a real browser', () => {
         port: 0,
         dir,
         root: realpathSync(root),
-        collect: () =>
-          BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } }),
+        collect: () => {
+          return BoardCommand.collect({ root, since: SINCE, args: { repos: [], noGithub: true } });
+        },
       });
 
       await BrowserPage.measure<string>({

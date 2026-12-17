@@ -31,7 +31,12 @@ export class BoardGate {
       return { status: 403 };
     }
 
-    if (origin !== null && !names.some((name) => origin === `http://${name}`)) {
+    if (
+      origin !== null &&
+      !names.some((name) => {
+        return origin === `http://${name}`;
+      })
+    ) {
       return { status: 403 };
     }
 

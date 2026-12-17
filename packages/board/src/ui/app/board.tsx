@@ -68,30 +68,38 @@ export const Board = () => {
   const visibility = useDocumentVisibility();
 
   useHtmlLang();
-  useEffect(() => BoardSnapshot.subscribe(refresh), [refresh]);
+  useEffect(() => {
+    return BoardSnapshot.subscribe(refresh);
+  }, [refresh]);
 
   // A tab nobody sees keeps its faces still: no animation runs all day behind another tab.
   useEffect(() => {
     document.documentElement.dataset['tab'] = visibility === 'hidden' ? 'hidden' : 'seen';
   }, [visibility]);
 
-  const views = useMemo(() => BoardView.flowsOf({ data }), [data]);
-  const events = useMemo(() => BoardView.eventsOf({ data }), [data]);
-  const rows = useMemo(
-    () => BoardView.rowsOf({ data, flows: views, events, translate: t, now }),
-    [data, views, events, t, now],
-  );
-  const cards = useMemo(
-    () =>
-      Object.fromEntries(
-        rows.map((row) => [row.n, BoardCards.agentOf({ data, events, row, now })]),
-      ),
-    [data, events, rows, now],
-  );
-  const items = useMemo(
-    () => Object.fromEntries(views.map((view) => [view.flow.id, BoardCards.itemOf({ view })])),
-    [views],
-  );
+  const views = useMemo(() => {
+    return BoardView.flowsOf({ data });
+  }, [data]);
+  const events = useMemo(() => {
+    return BoardView.eventsOf({ data });
+  }, [data]);
+  const rows = useMemo(() => {
+    return BoardView.rowsOf({ data, flows: views, events, translate: t, now });
+  }, [data, views, events, t, now]);
+  const cards = useMemo(() => {
+    return Object.fromEntries(
+      rows.map((row) => {
+        return [row.n, BoardCards.agentOf({ data, events, row, now })];
+      }),
+    );
+  }, [data, events, rows, now]);
+  const items = useMemo(() => {
+    return Object.fromEntries(
+      views.map((view) => {
+        return [view.flow.id, BoardCards.itemOf({ view })];
+      }),
+    );
+  }, [views]);
   const allNeeds = BoardLists.needsOf({ views, agent: null, search: '', now });
 
   useDocumentTitle({
@@ -113,26 +121,38 @@ export const Board = () => {
     }
 
     Notification.requestPermission()
-      .then((permission) => notify.setValue(permission === 'granted' ? 'on' : 'off'))
-      .catch(() => notify.setValue('off'));
+      .then((permission) => {
+        return notify.setValue(permission === 'granted' ? 'on' : 'off');
+      })
+      .catch(() => {
+        return notify.setValue('off');
+      });
   };
 
-  const countOf = (one: TBoardTab): number =>
-    BoardLists.viewsOf({ views, query: { tab: one, agent, search }, now }).length;
+  const countOf = (one: TBoardTab): number => {
+    return BoardLists.viewsOf({ views, query: { tab: one, agent, search }, now }).length;
+  };
+
   const counts: Record<TBoardTab, number> = {
     running: countOf(BoardTabs.RUNNING),
     paused: countOf(BoardTabs.PAUSED),
     todo: countOf(BoardTabs.TODO),
     done: countOf(BoardTabs.DONE),
   };
-  const shown = views.find((view) => view.flow.id === open);
+  const shown = views.find((view) => {
+    return view.flow.id === open;
+  });
 
   // A search whose matches are all in other tabs opens the first of them; a tab picked afterwards stays.
   const onSearch = (value: string): void => {
     setSearch(value);
 
-    const hasMatch = (one: TBoardTab): boolean =>
-      BoardLists.viewsOf({ views, query: { tab: one, agent, search: value }, now }).length > 0;
+    const hasMatch = (one: TBoardTab): boolean => {
+      return (
+        BoardLists.viewsOf({ views, query: { tab: one, agent, search: value }, now }).length > 0
+      );
+    };
+
     const other = BoardTabs.values().find(hasMatch);
 
     if (value.trim() !== '' && !hasMatch(tab.value) && other !== undefined) {
@@ -140,19 +160,28 @@ export const Board = () => {
     }
   };
 
-  const work = BoardTabs.values().reduce((sum, one) => sum + counts[one], 0);
+  const work = BoardTabs.values().reduce((sum, one) => {
+    return sum + counts[one];
+  }, 0);
   const running = BoardLists.viewsOf({
     views,
     query: { tab: BoardTabs.RUNNING, agent: null, search: '' },
     now,
   }).length;
   const summary = `${rows.length} ${t('sm.agents')} · ${running} ${t('sm.running')} · ${allNeeds.length} ${t('sm.needs')} · ${work} ${t('sm.items')}`;
-  const say = (text: string): void => setSaid(text);
+
+  const say = (text: string): void => {
+    return setSaid(text);
+  };
 
   const onCopy = (text: string): void => {
     copy({ value: text }).then(
-      (isCopied) => say(isCopied ? `${t('dt.copied')}: ${text}` : t('dt.notCopied')),
-      () => say(t('dt.notCopied')),
+      (isCopied) => {
+        return say(isCopied ? `${t('dt.copied')}: ${text}` : t('dt.notCopied'));
+      },
+      () => {
+        return say(t('dt.notCopied'));
+      },
     );
   };
 
@@ -182,9 +211,13 @@ export const Board = () => {
       return undefined;
     }
 
-    const timer = setTimeout(() => setSaid(''), 1600);
+    const timer = setTimeout(() => {
+      return setSaid('');
+    }, 1600);
 
-    return () => clearTimeout(timer);
+    return () => {
+      return clearTimeout(timer);
+    };
   }, [said]);
 
   useEffect(() => {
@@ -209,13 +242,18 @@ export const Board = () => {
       }
 
       const buttons = [...document.querySelectorAll<HTMLElement>('#list .rowbtn')];
+
       // Keys go on from the open row, else from the row that has focus; with neither, j starts at the first and k at the last.
-      const rowOf = (node: Element | null): string | undefined =>
-        node?.closest('tr')?.dataset['id'];
-      const at = buttons.findIndex((button) => rowOf(button) === open);
-      const focusedAt = buttons.findIndex(
-        (button) => rowOf(button) === rowOf(document.activeElement),
-      );
+      const rowOf = (node: Element | null): string | undefined => {
+        return node?.closest('tr')?.dataset['id'];
+      };
+
+      const at = buttons.findIndex((button) => {
+        return rowOf(button) === open;
+      });
+      const focusedAt = buttons.findIndex((button) => {
+        return rowOf(button) === rowOf(document.activeElement);
+      });
       const from = at === -1 ? focusedAt : at;
 
       switch (event.key) {
@@ -274,7 +312,9 @@ export const Board = () => {
 
     document.addEventListener('keydown', onKey);
 
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      return document.removeEventListener('keydown', onKey);
+    };
   });
 
   return (
@@ -283,7 +323,9 @@ export const Board = () => {
         <button
           type="button"
           className="sr skip"
-          onClick={() => document.getElementById('list')?.focus()}
+          onClick={() => {
+            return document.getElementById('list')?.focus();
+          }}
         >
           {t('ly.skip')}
         </button>
@@ -298,10 +340,12 @@ export const Board = () => {
           notify={notify.value === 'on'}
           onNotify={typeof Notification === 'undefined' ? undefined : onNotify}
           language={locale}
-          onLanguage={() =>
-            setLocale(locale === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN)
-          }
-          onKeys={() => setKeysOpen(!keysOpen)}
+          onLanguage={() => {
+            return setLocale(locale === BoardLanguages.EN ? BoardLanguages.VI : BoardLanguages.EN);
+          }}
+          onKeys={() => {
+            return setKeysOpen(!keysOpen);
+          }}
           keysOpen={keysOpen}
         />
         <AgentSide
@@ -311,7 +355,9 @@ export const Board = () => {
           shapes={data.shapes}
           picked={agent}
           rail={folded}
-          onRail={() => rail.setValue(folded ? 'off' : 'on')}
+          onRail={() => {
+            return rail.setValue(folded ? 'off' : 'on');
+          }}
           onPick={(name) => {
             setAgent(name);
             say(name === null ? t('ag.everyone') : `${t('ag.only')} ${name}`);
@@ -333,9 +379,21 @@ export const Board = () => {
               agent={agent}
               search={search}
               nows={Object.fromEntries(
-                views.map((view) => [view.flow.id, items[view.flow.id]?.now]),
+                views.map((view) => {
+                  return [view.flow.id, items[view.flow.id]?.now];
+                }),
               )}
-              noWork={new Set(views.filter((view) => view.noWork).map((view) => view.flow.id))}
+              noWork={
+                new Set(
+                  views
+                    .filter((view) => {
+                      return view.noWork;
+                    })
+                    .map((view) => {
+                      return view.flow.id;
+                    }),
+                )
+              }
               empty={t(
                 data.flows.length === 0
                   ? 'Chưa có luồng nào. Bật board.events.hooks.use, hoặc ghi một dòng bằng vulcan event add.'
@@ -349,7 +407,11 @@ export const Board = () => {
           <DetailPanel
             view={shown}
             data={data}
-            holderState={rows.find((row) => row.n === shown?.holder)?.st ?? 'working'}
+            holderState={
+              rows.find((row) => {
+                return row.n === shown?.holder;
+              })?.st ?? 'working'
+            }
             onClose={close}
             onCopy={onCopy}
           />

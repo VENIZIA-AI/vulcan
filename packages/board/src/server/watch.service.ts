@@ -47,9 +47,13 @@ export class BoardWatchService extends BaseService {
 
     const stopWatch = BoardWatchService.watch({
       dir: this.run.dir,
-      onChange: () => this.publish(),
+      onChange: () => {
+        return this.publish();
+      },
     });
-    const refresh = setInterval(() => this.publish(), BoardServe.REFRESH_MS);
+    const refresh = setInterval(() => {
+      return this.publish();
+    }, BoardServe.REFRESH_MS);
 
     this.stopping.addEventListener(
       'abort',
@@ -77,7 +81,9 @@ export class BoardWatchService extends BaseService {
   subscribe(listener: (data: string) => unknown): () => void {
     this.listeners.add(listener);
 
-    return () => this.listeners.delete(listener);
+    return () => {
+      return this.listeners.delete(listener);
+    };
   }
 
   get streams(): number {
@@ -113,9 +119,9 @@ export class BoardWatchService extends BaseService {
 
     try {
       return readdirSync(opts.dir)
-        .filter(
-          (name) => name === EventStoreConstants.FILE || name === `${EventStoreConstants.FILE}-wal`,
-        )
+        .filter((name) => {
+          return name === EventStoreConstants.FILE || name === `${EventStoreConstants.FILE}-wal`;
+        })
         .sort()
         .map((name) => {
           const { size, mtimeMs } = statSync(join(opts.dir, name));

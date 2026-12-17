@@ -14,7 +14,12 @@ import type { IIngestConfig, IIngestTcpConfig, IIngestUdpConfig } from './types.
 export class IngestConfig {
   static read(opts: { file: string }): IIngestConfig {
     const text = IngestConfig.textOf(opts);
-    const root: unknown = Fallback.of({ read: () => JSON.parse(text), orElse: undefined });
+    const root: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(text);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(root)) {
       throw getError({ message: `${opts.file} is not a JSON object` });
@@ -36,7 +41,9 @@ export class IngestConfig {
     if (
       typeof base !== 'string' ||
       !/^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/.test(base) ||
-      base.split('/').some((segment) => segment === '.' || segment === '..')
+      base.split('/').some((segment) => {
+        return segment === '.' || segment === '..';
+      })
     ) {
       throw getError({
         message: 'http.base is a path such as / or /ingest, with no empty, . or .. segment',
@@ -86,7 +93,9 @@ export class IngestConfig {
       return value;
     };
 
-    const file = (name: string): string => resolve(opts.folder, text(name));
+    const file = (name: string): string => {
+      return resolve(opts.folder, text(name));
+    };
 
     return {
       host: text('host'),
@@ -166,7 +175,9 @@ export class IngestConfig {
     }
 
     if (!given.use) {
-      const limit = Object.keys(given).find((key) => key !== 'use');
+      const limit = Object.keys(given).find((key) => {
+        return key !== 'use';
+      });
 
       if (limit !== undefined) {
         throw getError({ message: `retention.${limit} has no meaning with retention.use false` });
@@ -201,7 +212,9 @@ export class IngestConfig {
       throw getError({ message: `${name.slice(0, -1)} is an object with ${keys.join(', ')}` });
     }
 
-    const unknown = Object.keys(value).find((key) => !keys.includes(key));
+    const unknown = Object.keys(value).find((key) => {
+      return !keys.includes(key);
+    });
 
     if (unknown !== undefined) {
       throw getError({ message: `'${name}${unknown}' is not a key of an ingest config` });

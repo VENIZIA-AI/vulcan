@@ -9,23 +9,43 @@ const NOW = new Date(2026, 10, 3, 12).getTime();
 const data = realDayData({ now: NOW });
 const flows = BoardView.flowsOf({ data });
 const events = BoardView.eventsOf({ data });
-const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
-const stateOf = (id: string): string | undefined =>
-  data.flows.find((flow) => flow.id === id)?.state;
-const pendingOf = (name: string): number =>
-  BoardAgentInfo.of({ data, events, name }).pending.length;
+const rows = BoardView.rowsOf({
+  data,
+  flows,
+  events,
+  translate: (key) => {
+    return key;
+  },
+  now: NOW,
+});
+
+const stateOf = (id: string): string | undefined => {
+  return data.flows.find((flow) => {
+    return flow.id === id;
+  })?.state;
+};
+
+const pendingOf = (name: string): number => {
+  return BoardAgentInfo.of({ data, events, name }).pending.length;
+};
 
 describe('a busy multi-agent day: the agents', () => {
   test('every actor has a row; a roster and lanes add order and labels, they hide nobody', () => {
-    expect(rows.map((row) => row.n).sort()).toEqual([...REAL_DAY.ACTORS]);
+    expect(
+      rows
+        .map((row) => {
+          return row.n;
+        })
+        .sort(),
+    ).toEqual([...REAL_DAY.ACTORS]);
     expect(rows[0].n).toBe('acme-forge');
   });
 
   test('an assistant that wrote lines after its stop is working since its current stretch, not idle since the stop', () => {
     const doc = data.agents['pnt-web-1'];
-    const commits = events.filter(
-      (event) => event.actor === 'pnt-web-1' && event.action === 'commit',
-    );
+    const commits = events.filter((event) => {
+      return event.actor === 'pnt-web-1' && event.action === 'commit';
+    });
 
     expect(doc.state).toBe('working');
     // Its stop was eight hours ago; the stretch began at the first line after the last quiet spell.
@@ -39,11 +59,17 @@ describe('a busy multi-agent day: the agents', () => {
   });
 
   test('working needs a recent line: a session that started hours ago and said nothing is idle, since its last word', () => {
-    const late = rows.find((row) => row.n === 'acme-late');
+    const late = rows.find((row) => {
+      return row.n === 'acme-late';
+    });
 
     expect(data.agents['acme-late'].state).toBe('working');
     expect(late?.st).toBe('idle');
-    expect(rows.find((row) => row.n === 'pnt-web-1')?.st).not.toBe('idle');
+    expect(
+      rows.find((row) => {
+        return row.n === 'pnt-web-1';
+      })?.st,
+    ).not.toBe('idle');
   });
 
   test('unanswered counts the messages to an agent after its last sent one: a few, never the whole history', () => {
@@ -60,7 +86,9 @@ describe('a busy multi-agent day: the agents', () => {
 
   test('a lane shows as a label on the card of its assistant; the role stays on the lane', () => {
     const cardOf = (name: string) => {
-      const row = rows.find((one) => one.n === name);
+      const row = rows.find((one) => {
+        return one.n === name;
+      });
 
       if (row === undefined) {
         throw new Error(name);
@@ -88,7 +116,11 @@ describe('a busy multi-agent day: the flows', () => {
     expect(stateOf(REAL_DAY.DONE_STALE)).toBe('done');
     expect(stateOf(REAL_DAY.DEPLOYED)).toBe('done');
     expect(stateOf(REAL_DAY.PARKED)).toBe('waiting');
-    expect(flows.find((view) => view.flow.id === REAL_DAY.PARKED)?.flow.closed).toBe(true);
+    expect(
+      flows.find((view) => {
+        return view.flow.id === REAL_DAY.PARKED;
+      })?.flow.closed,
+    ).toBe(true);
     expect(stateOf(REAL_DAY.RUNNING)).toBe('doing');
     expect(stateOf(REAL_DAY.PLAIN)).toBe('doing');
     expect(stateOf(REAL_DAY.CART)).toBe('doing');
@@ -96,7 +128,9 @@ describe('a busy multi-agent day: the flows', () => {
   });
 
   test('a flow with no lists at all still classifies and has no counts', () => {
-    const plain = flows.find((view) => view.flow.id === REAL_DAY.PLAIN);
+    const plain = flows.find((view) => {
+      return view.flow.id === REAL_DAY.PLAIN;
+    });
 
     expect(plain).toBeDefined();
     expect(plain?.flow.steps).toBeUndefined();
@@ -104,11 +138,15 @@ describe('a busy multi-agent day: the flows', () => {
   });
 
   test('the lines with no flow are one bucket of Unsorted, and a flow of lines only keeps its first words as its title', () => {
-    const loose = flows.find((view) => view.flow.id === 'Unsorted');
+    const loose = flows.find((view) => {
+      return view.flow.id === 'Unsorted';
+    });
 
     expect(loose?.evs).toHaveLength(REAL_DAY.UNSORTED + REAL_DAY.TO_SOCKETS);
-    expect(flows.find((view) => view.flow.id === REAL_DAY.UNTITLED)?.flow.title).toBe(
-      'bump the lockfile',
-    );
+    expect(
+      flows.find((view) => {
+        return view.flow.id === REAL_DAY.UNTITLED;
+      })?.flow.title,
+    ).toBe('bump the lockfile');
   });
 });

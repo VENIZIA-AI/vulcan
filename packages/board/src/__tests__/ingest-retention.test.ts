@@ -44,11 +44,14 @@ const server = () => {
     return id;
   };
 
-  const ids = (): string[] =>
-    db
+  const ids = (): string[] => {
+    return db
       .query<{ id: string }, []>('SELECT id FROM event ORDER BY seq')
       .all()
-      .map((row) => row.id);
+      .map((row) => {
+        return row.id;
+      });
+  };
 
   return { store, put, ids };
 };
@@ -61,13 +64,18 @@ const flow = (flowId: string, state: string, ago = 200) => {
 };
 
 /** The bytes of the lines, which is what `maxBytes` bounds when none of them has to stay. */
-const payload = (store: ReturnType<typeof server>['store']) => (): number =>
-  store
-    .database()
-    .query<{ bytes: number }, []>(
-      'SELECT coalesce(sum(length(CAST(line AS BLOB))), 0) AS bytes FROM event',
-    )
-    .get()?.bytes ?? 0;
+const payload = (store: ReturnType<typeof server>['store']) => {
+  return (): number => {
+    return (
+      store
+        .database()
+        .query<{ bytes: number }, []>(
+          'SELECT coalesce(sum(length(CAST(line AS BLOB))), 0) AS bytes FROM event',
+        )
+        .get()?.bytes ?? 0
+    );
+  };
+};
 
 describe('what a server removes by age', () => {
   test('goes by when it was received, not by the time the line says', async () => {
@@ -277,7 +285,9 @@ describe('what a server removes over its size', () => {
   test('is no line for the sake of flow numbers, which no retention removes', async () => {
     const { store, put, ids } = server();
     const lines = [put({ project: 'BETA' }), put({ project: 'BETA' })];
-    const numbers = Array.from({ length: 50_000 }, (_, index) => index + 1);
+    const numbers = Array.from({ length: 50_000 }, (_, index) => {
+      return index + 1;
+    });
 
     IngestNumbers.register({
       db: store.database(),
@@ -307,8 +317,12 @@ describe('what a server removes over its size', () => {
 
   test('is the oldest of the project that holds the most, as that one changes', async () => {
     const { store, put, ids } = server();
-    const first = Array.from({ length: 10 }, () => put({ summary }));
-    const second = Array.from({ length: 8 }, () => put({ summary, project: 'BETA' }));
+    const first = Array.from({ length: 10 }, () => {
+      return put({ summary });
+    });
+    const second = Array.from({ length: 8 }, () => {
+      return put({ summary, project: 'BETA' });
+    });
     const held = payload(store)();
     const row = held / 18;
 
@@ -384,7 +398,13 @@ describe('what a server removes over its size', () => {
     put({ project: 'BETA' });
 
     const tables = ['ingest_number', 'ingest_moved', 'ingest_token', 'ingest_copy', 'flow_counter'];
-    const held = () => tables.map((table) => db.query(`SELECT * FROM ${table}`).all());
+
+    const held = () => {
+      return tables.map((table) => {
+        return db.query(`SELECT * FROM ${table}`).all();
+      });
+    };
+
     const before = held();
 
     await IngestRetention.run({ store, now: NOW, maxBytes: 0 });

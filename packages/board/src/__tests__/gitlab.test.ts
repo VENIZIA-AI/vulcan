@@ -59,21 +59,27 @@ const installGlab = (opts: { fixtures?: Record<string, unknown> } = {}) => {
 
   return {
     folder,
-    calls: (): string[][] =>
-      readFileSync(join(folder, 'calls.log'), 'utf8')
+    calls: (): string[][] => {
+      return readFileSync(join(folder, 'calls.log'), 'utf8')
         .split('\n')
-        .filter((line) => line !== '')
-        .map((line): string[] => JSON.parse(line)),
+        .filter((line) => {
+          return line !== '';
+        })
+        .map((line): string[] => {
+          return JSON.parse(line);
+        });
+    },
   };
 };
 
-const read = (opts: { repos?: string[]; cwd?: string; host?: string } = {}) =>
-  BoardGitlab.read({
+const read = (opts: { repos?: string[]; cwd?: string; host?: string } = {}) => {
+  return BoardGitlab.read({
     repos: opts.repos ?? [PROJECT],
     cwd: opts.cwd ?? createProject({ files: {} }),
     since: SINCE,
     host: opts.host ?? HOST,
   });
+};
 
 beforeEach(() => {
   process.env.PATH = originalPath;
@@ -87,15 +93,28 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
     installGlab();
 
     const { events, note } = read();
-    const byId = Object.fromEntries(events.map((event) => [event.id, event]));
-    const kinds = (kind: string) => events.filter((event) => event.action === kind).length;
+    const byId = Object.fromEntries(
+      events.map((event) => {
+        return [event.id, event];
+      }),
+    );
+
+    const kinds = (kind: string) => {
+      return events.filter((event) => {
+        return event.action === kind;
+      }).length;
+    };
 
     expect(kinds('pr')).toBe(3);
     expect(kinds('merge')).toBe(1);
     expect(kinds('review')).toBe(1);
     expect(kinds('ci')).toBe(4);
     expect(kinds('commit')).toBe(2);
-    expect(events.every((event) => event.source === 'gitlab')).toBe(true);
+    expect(
+      events.every((event) => {
+        return event.source === 'gitlab';
+      }),
+    ).toBe(true);
     expect(byId[`gl:${PROJECT}!7:mr`]).toMatchObject({
       flowId: 'VULZ-ACME-3',
       actor: 'ana',
@@ -121,7 +140,11 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
       flowId: 'Unsorted',
       ts: '2026-11-03T09:00:00Z',
     });
-    expect(events.some((event) => event.id.includes('!1:'))).toBe(false);
+    expect(
+      events.some((event) => {
+        return event.id.includes('!1:');
+      }),
+    ).toBe(false);
     expect(note).toContain(
       'gitlab: acme/platform/shop 2 merge request(s), 4 pipeline(s), 2 commit(s)',
     );
@@ -130,8 +153,14 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
   test('a failed and a passing job of a merge request pipeline; unfinished and manual jobs are left out', () => {
     installGlab();
 
-    const ci = read().events.filter((event) => event.action === 'ci');
-    const byId = Object.fromEntries(ci.map((event) => [event.id, event]));
+    const ci = read().events.filter((event) => {
+      return event.action === 'ci';
+    });
+    const byId = Object.fromEntries(
+      ci.map((event) => {
+        return [event.id, event];
+      }),
+    );
 
     expect(byId[`gl:${PROJECT}:ci-1`]).toMatchObject({
       check: 'lint',
@@ -143,13 +172,21 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
     });
     expect(byId[`gl:${PROJECT}:ci-2`]).toMatchObject({ check: 'test', status: 'pass' });
     expect(byId[`gl:${PROJECT}:ci-3`]).toBeUndefined();
-    expect(ci.some((event) => event.id.endsWith('ci-pipeline-103'))).toBe(false);
+    expect(
+      ci.some((event) => {
+        return event.id.endsWith('ci-pipeline-103');
+      }),
+    ).toBe(false);
   });
 
   test('a pipeline on the default branch belongs to no flow; one with no readable jobs is one line, on its merge request by ref', () => {
     installGlab();
 
-    const byId = Object.fromEntries(read().events.map((event) => [event.id, event]));
+    const byId = Object.fromEntries(
+      read().events.map((event) => {
+        return [event.id, event];
+      }),
+    );
 
     expect(byId[`gl:${PROJECT}:ci-4`]).toMatchObject({
       check: 'build',
@@ -169,9 +206,15 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
   test('two commits on the default branch: the Flow line decides the flow', () => {
     installGlab();
 
-    const commits = read().events.filter((event) => event.action === 'commit');
+    const commits = read().events.filter((event) => {
+      return event.action === 'commit';
+    });
 
-    expect(commits.map((event) => [event.id, event.flowId, event.actor, event.summary])).toEqual([
+    expect(
+      commits.map((event) => {
+        return [event.id, event.flowId, event.actor, event.summary];
+      }),
+    ).toEqual([
       [`gl:${PROJECT}:commit-a1b2c3d4`, 'VULZ-ACME-3', 'Ana', 'Fix totals'],
       [`gl:${PROJECT}:commit-b2c3d4e5`, 'Unsorted', 'Cy', 'Bump dependencies'],
     ]);
@@ -193,7 +236,9 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
       expect(call[3]).toStartWith(BASE);
     }
 
-    const endpoints = calls.map((call) => call[3] ?? '');
+    const endpoints = calls.map((call) => {
+      return call[3] ?? '';
+    });
 
     expect(endpoints).toContain(
       `${BASE}/merge_requests?state=all&order_by=updated_at&updated_after=2026-11-01T00%3A00%3A00.000Z&per_page=30`,
@@ -205,23 +250,35 @@ describe('BoardGitlab.read: a project in sub-groups', () => {
       `${BASE}/repository/commits?ref_name=main&since=2026-11-01T00%3A00%3A00.000Z&per_page=30`,
     );
     expect(endpoints).toContain(`${BASE}/pipelines/100/jobs?per_page=30`);
-    expect(endpoints.some((endpoint) => endpoint.includes('pipelines/103/jobs'))).toBe(false);
+    expect(
+      endpoints.some((endpoint) => {
+        return endpoint.includes('pipelines/103/jobs');
+      }),
+    ).toBe(false);
   });
 
   test('the jobs of at most 10 pipelines are read; the rest are one line each', () => {
     const listed = FIXTURES[`${BASE}/pipelines`] as { body: object[] };
-    const many = Array.from({ length: 12 }, (_, index) => ({
-      ...listed.body[1],
-      id: 200 + index,
-    }));
+    const many = Array.from({ length: 12 }, (_, index) => {
+      return {
+        ...listed.body[1],
+        id: 200 + index,
+      };
+    });
     const fake = installGlab({
       fixtures: { ...FIXTURES, [`${BASE}/pipelines`]: { body: many } },
     });
     const { events } = read();
-    const jobCalls = fake.calls().filter((call) => /pipelines\/\d+\/jobs/.test(call[3] ?? ''));
+    const jobCalls = fake.calls().filter((call) => {
+      return /pipelines\/\d+\/jobs/.test(call[3] ?? '');
+    });
 
     expect(jobCalls).toHaveLength(10);
-    expect(events.filter((event) => event.id.includes('ci-pipeline-'))).toHaveLength(12);
+    expect(
+      events.filter((event) => {
+        return event.id.includes('ci-pipeline-');
+      }),
+    ).toHaveLength(12);
   });
 });
 
@@ -266,8 +323,16 @@ describe('BoardGitlab.read: it never throws', () => {
 
     const { events, note } = read();
 
-    expect(events.filter((event) => event.action === 'review')).toEqual([]);
-    expect(events.filter((event) => event.action === 'pr')).toHaveLength(3);
+    expect(
+      events.filter((event) => {
+        return event.action === 'review';
+      }),
+    ).toEqual([]);
+    expect(
+      events.filter((event) => {
+        return event.action === 'pr';
+      }),
+    ).toHaveLength(3);
     expect(note).toContain('approvals of !7 skipped (403 Forbidden)');
   });
 });
@@ -343,14 +408,18 @@ describe('BoardGitlab.read: the project of origin', () => {
 });
 
 describe('provider in the config and the manifest', () => {
-  const parse = (provider: unknown) => VulcanConfigSchema.safeParse({ provider });
-  const manifestOf = (provider?: unknown) =>
-    JSON.parse(
+  const parse = (provider: unknown) => {
+    return VulcanConfigSchema.safeParse({ provider });
+  };
+
+  const manifestOf = (provider?: unknown) => {
+    return JSON.parse(
       ProjectManifest.render({
         root: createProject({ files: {} }),
         config: VulcanConfigSchema.parse(provider === undefined ? {} : { provider }),
       }),
     );
+  };
 
   test('GitHub is the default and writes nothing to the manifest', () => {
     expect(VulcanConfigSchema.parse({}).provider).toEqual({ type: 'github' });
@@ -399,8 +468,15 @@ describe('provider in the config and the manifest', () => {
   });
 
   test('the board reads the provider from the manifest, with the default host and github when it is missing or wrong', () => {
-    const provider = (manifest: unknown) =>
-      BoardSettings.resolve({ manifest, gitUser: undefined, readLogo: () => undefined }).provider;
+    const provider = (manifest: unknown) => {
+      return BoardSettings.resolve({
+        manifest,
+        gitUser: undefined,
+        readLogo: () => {
+          return undefined;
+        },
+      }).provider;
+    };
 
     expect(provider({})).toEqual({ type: 'github', host: 'gitlab.com' });
     expect(provider(manifestOf({ type: 'gitlab' }))).toEqual({
@@ -419,25 +495,30 @@ describe('provider in the config and the manifest', () => {
 });
 
 describe('vulcan board show with provider gitlab', () => {
-  const projectOn = (provider: unknown): string =>
-    createProject({
+  const projectOn = (provider: unknown): string => {
+    return createProject({
       files: {
         '.agents/local/vulcan.manifest.json': JSON.stringify({ provider }),
         '.git/HEAD': 'ref: refs/heads/x\n',
       },
     });
-  const board = (opts: { root: string; args: string[]; path: string }) =>
-    runBoard({
+  };
+
+  const board = (opts: { root: string; args: string[]; path: string }) => {
+    return runBoard({
       args: ['--since', '2026-11-01', ...opts.args],
       cwd: opts.root,
       env: { ...hermeticEnv(), PATH: opts.path },
     });
-  const dataOf = (file: string) =>
-    JSON.parse(
+  };
+
+  const dataOf = (file: string) => {
+    return JSON.parse(
       /<script type="application\/json" id="board-data">(.*?)<\/script>/s.exec(
         readFileSync(file, 'utf8'),
       )?.[1] ?? '{}',
     );
+  };
 
   test('--repo takes a path of any depth; the page carries the GitLab lines in their flows', () => {
     const fake = installGlab();
@@ -448,12 +529,22 @@ describe('vulcan board show with provider gitlab', () => {
     expect(result.stderr).toContain(`gitlab: ${PROJECT} 2 merge request(s)`);
 
     const data = dataOf(result.stdout.trim());
-    const flow = data.flows.find((item: { id: string }) => item.id === 'VULZ-ACME-3');
+    const flow = data.flows.find((item: { id: string }) => {
+      return item.id === 'VULZ-ACME-3';
+    });
 
     expect(flow.state).toBe('done');
-    expect(flow.events.map((event: { source: string }) => event.source)).toContain('gitlab');
+    expect(
+      flow.events.map((event: { source: string }) => {
+        return event.source;
+      }),
+    ).toContain('gitlab');
     expect(data.sources[1]).toStartWith('gitlab: ');
-    expect(fake.calls().every((call) => call[2] === HOST)).toBe(true);
+    expect(
+      fake.calls().every((call) => {
+        return call[2] === HOST;
+      }),
+    ).toBe(true);
   });
 
   test('--no-github leaves GitLab out and says so', () => {
@@ -482,14 +573,16 @@ describe('vulcan board show with provider gitlab', () => {
 });
 
 describe('the page', () => {
-  const pull = (opts: { source: string; link?: string }) => ({
-    repo: 'group/sub/shop',
-    source: opts.source,
-    n: 7,
-    flow: 'F-1',
-    ci: null,
-    link: opts.link ?? null,
-  });
+  const pull = (opts: { source: string; link?: string }) => {
+    return {
+      repo: 'group/sub/shop',
+      source: opts.source,
+      n: 7,
+      flow: 'F-1',
+      ci: null,
+      link: opts.link ?? null,
+    };
+  };
 
   test('a merge request is `!7`, a pull request `#7`', () => {
     expect(BoardAgentInfo.labelOf({ pr: pull({ source: 'gitlab' }) })).toBe('group/sub/shop!7');
@@ -520,8 +613,8 @@ describe('the page', () => {
   });
 
   test('a merge request link is a pull request link of the agent card', () => {
-    const event = (opts: Partial<IFlowEvent>): IFlowEvent =>
-      ({
+    const event = (opts: Partial<IFlowEvent>): IFlowEvent => {
+      return {
         id: 'x',
         flowId: 'F-1',
         ts: '2026-11-02T08:00:00Z',
@@ -532,7 +625,9 @@ describe('the page', () => {
         ref: { repo: PROJECT, pr: 7 },
         link: `${WEB}/-/merge_requests/7`,
         ...opts,
-      }) as IFlowEvent;
+      } as IFlowEvent;
+    };
+
     const [pr] = BoardAgentInfo.prsOf({ events: [event({})] });
 
     expect(pr?.link).toBe(`${WEB}/-/merge_requests/7`);

@@ -105,12 +105,20 @@ export class BoardController extends BaseRestController {
       };
 
       // A write never rejects: the helper takes a closed stream's error itself.
-      const unsubscribe = this.watch.subscribe((data) => send(() => stream.writeSSE({ data })));
+      const unsubscribe = this.watch.subscribe((data) => {
+        return send(() => {
+          return stream.writeSSE({ data });
+        });
+      });
 
-      stream.onAbort(() => gone.abort());
+      stream.onAbort(() => {
+        return gone.abort();
+      });
 
       try {
-        await send(() => stream.writeSSE({ data: this.watch.latest, retry: 3000 }));
+        await send(() => {
+          return stream.writeSSE({ data: this.watch.latest, retry: 3000 });
+        });
 
         while (!done.aborted) {
           // Rejects when `done` aborts, and removes its listener either way.
@@ -123,7 +131,9 @@ export class BoardController extends BaseRestController {
           }
 
           if (!done.aborted) {
-            await send(() => stream.write(': ping\n\n'));
+            await send(() => {
+              return stream.write(': ping\n\n');
+            });
           }
         }
       } finally {

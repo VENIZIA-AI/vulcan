@@ -59,11 +59,12 @@ export class BoardPage {
       .replaceAll(' ', '\\u2029');
 
     return template
-      .replace(BoardConstants.TOKENS_MARKER, () => BoardPage.tokensStyle({ tokens: opts.tokens }))
-      .replace(
-        BoardConstants.DATA_MARKER,
-        () => `<script type="application/json" id="board-data">${json}</script>`,
-      );
+      .replace(BoardConstants.TOKENS_MARKER, () => {
+        return BoardPage.tokensStyle({ tokens: opts.tokens });
+      })
+      .replace(BoardConstants.DATA_MARKER, () => {
+        return `<script type="application/json" id="board-data">${json}</script>`;
+      });
   }
 
   /**
@@ -73,8 +74,11 @@ export class BoardPage {
    */
   static tokensStyle(opts: { tokens?: IThemeTokens }): string {
     const tokens = opts.tokens ?? ThemeTokens.defaults();
-    const declare = (mode: TThemeMode): string =>
-      `${ThemeTokens.declarations({ mode: { ...tokens[mode], ...ThemeTokens.SURFACES[mode] }, names: TOKEN_PROPERTIES })};--focus:${tokens[mode].accent}`;
+
+    const declare = (mode: TThemeMode): string => {
+      return `${ThemeTokens.declarations({ mode: { ...tokens[mode], ...ThemeTokens.SURFACES[mode] }, names: TOKEN_PROPERTIES })};--focus:${tokens[mode].accent}`;
+    };
+
     const light = `${declare('light')};--r:${tokens.radius}`;
     const dark = declare('dark');
 

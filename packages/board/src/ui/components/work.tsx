@@ -33,11 +33,13 @@ const Steps = (props: { row: IWorkRow; noWork: boolean }) => {
     <>
       {steps.total > MAX_SEGMENTS ? null : (
         <span className="seg" aria-hidden="true">
-          {Array.from({ length: steps.total }, (_, index) => (
-            <i key={index} className={index < steps.done ? 'on' : undefined}>
-              {index < steps.done ? '━' : '─'}
-            </i>
-          ))}
+          {Array.from({ length: steps.total }, (_, index) => {
+            return (
+              <i key={index} className={index < steps.done ? 'on' : undefined}>
+                {index < steps.done ? '━' : '─'}
+              </i>
+            );
+          })}
         </span>
       )}
       <span className="f">{`${steps.done}/${steps.total}`}</span>
@@ -116,7 +118,9 @@ const Row = (props: {
           className="rowbtn"
           title={row.id}
           aria-label={`${t('wk.open')}: ${row.id} · ${row.title}${ask ? ` · ${t('st.ask')}` : ''}`}
-          onClick={() => props.onOpen(row.id)}
+          onClick={() => {
+            return props.onOpen(row.id);
+          }}
         >
           {row.id}
         </button>
@@ -171,25 +175,29 @@ const Rows = (props: {
             <th scope="col">
               <span className="sr">{t('st.ask')}</span>
             </th>
-            {COLUMNS.map((column) => (
-              <th key={column} scope="col">
-                {t(column)}
-              </th>
-            ))}
+            {COLUMNS.map((column) => {
+              return (
+                <th key={column} scope="col">
+                  {t(column)}
+                </th>
+              );
+            })}
             <th scope="col">{t('col.pr')}</th>
           </tr>
         </thead>
         <tbody>
-          {(data ?? []).map((row) => (
-            <Row
-              key={row.id}
-              row={row}
-              now={props.nows[row.id]}
-              noWork={props.noWork.has(row.id)}
-              selected={props.selected === row.id}
-              onOpen={props.onOpen}
-            />
-          ))}
+          {(data ?? []).map((row) => {
+            return (
+              <Row
+                key={row.id}
+                row={row}
+                now={props.nows[row.id]}
+                noWork={props.noWork.has(row.id)}
+                selected={props.selected === row.id}
+                onOpen={props.onOpen}
+              />
+            );
+          })}
         </tbody>
       </table>
       {data !== undefined && data.length === 0 ? <p className="empty">{props.empty}</p> : null}
@@ -238,23 +246,27 @@ export const WorkPane = (props: {
   return (
     <section className="work fr" id="work" data-pane="">
       <div className="tabs ft" role="tablist" aria-label={t('wk.tabs')} onKeyDown={onKeyDown}>
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={`tab-${tab}`}
-            data-tab={tab}
-            aria-selected={props.tab === tab}
-            aria-controls="list"
-            aria-label={`${t(TAB_LABELS[tab])} ${props.counts[tab]}`}
-            tabIndex={props.tab === tab ? 0 : -1}
-            onClick={() => props.onTab(tab)}
-          >
-            {t(TAB_LABELS[tab])}
-            <b>{props.counts[tab]}</b>
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={`tab-${tab}`}
+              data-tab={tab}
+              aria-selected={props.tab === tab}
+              aria-controls="list"
+              aria-label={`${t(TAB_LABELS[tab])} ${props.counts[tab]}`}
+              tabIndex={props.tab === tab ? 0 : -1}
+              onClick={() => {
+                return props.onTab(tab);
+              }}
+            >
+              {t(TAB_LABELS[tab])}
+              <b>{props.counts[tab]}</b>
+            </button>
+          );
+        })}
       </div>
       <div
         className="list"

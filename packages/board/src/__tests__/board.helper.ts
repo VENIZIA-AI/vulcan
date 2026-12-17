@@ -16,4 +16,6 @@ export const runBoard = (opts: {
   args: string[];
   cwd: string;
   env?: Record<string, string>;
-}): ICliResult => runCli({ ...opts, entry: BOARD_BIN });
+}): ICliResult => {
+  return runCli({ ...opts, entry: BOARD_BIN });
+};

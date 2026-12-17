@@ -63,16 +63,18 @@ const hostLine = (opts: {
   id: string;
   action: string;
   status?: string;
-}): IFlowEvent => ({
-  id: `gh:${opts.id}:${opts.ago}`,
-  flowId: opts.id,
-  ts: new Date(NOW - opts.ago).toISOString(),
-  action: opts.action,
-  actor: 'CI',
-  summary: 'host',
-  source: 'github',
-  ...(opts.status === undefined ? {} : { status: opts.status }),
-});
+}): IFlowEvent => {
+  return {
+    id: `gh:${opts.id}:${opts.ago}`,
+    flowId: opts.id,
+    ts: new Date(NOW - opts.ago).toISOString(),
+    action: opts.action,
+    actor: 'CI',
+    summary: 'host',
+    source: 'github',
+    ...(opts.status === undefined ? {} : { status: opts.status }),
+  };
+};
 
 const project = (events: IEvent[] = []): { root: string } => {
   const root = createProject({
@@ -100,23 +102,36 @@ const insertRaw = (opts: { root: string; text: string }): void => {
 };
 
 /** The real path of the page, over the database. */
-const page = (at: { root: string }, host: IFlowEvent[] = []): IFoldedFlow[] =>
-  BoardCommand.collect({
+const page = (at: { root: string }, host: IFlowEvent[] = []): IFoldedFlow[] => {
+  return BoardCommand.collect({
     root: at.root,
     since: SINCE,
     args: { repos: [], noGithub: false },
     github: { events: host, note: '' },
-    readGitUser: () => undefined,
+    readGitUser: () => {
+      return undefined;
+    },
   }).flows;
+};
 
-const flowOf = (flows: IFoldedFlow[], id: string): IFoldedFlow | undefined =>
-  flows.find((flow) => flow.id === id);
+const flowOf = (flows: IFoldedFlow[], id: string): IFoldedFlow | undefined => {
+  return flows.find((flow) => {
+    return flow.id === id;
+  });
+};
 
-const visible = (flows: IFoldedFlow[]) =>
-  flows
-    .filter((flow) => flow.place !== undefined)
-    .sort((left, right) => (left.place ?? 0) - (right.place ?? 0))
-    .map((flow) => [flow.id, flow.state, flow.order]);
+const visible = (flows: IFoldedFlow[]) => {
+  return flows
+    .filter((flow) => {
+      return flow.place !== undefined;
+    })
+    .sort((left, right) => {
+      return (left.place ?? 0) - (right.place ?? 0);
+    })
+    .map((flow) => {
+      return [flow.id, flow.state, flow.order];
+    });
+};
 
 /** A real move; returns the order it printed. */
 const move = (at: { root: string }, ...args: string[]): { code: number; order: string } => {
@@ -129,12 +144,19 @@ const move = (at: { root: string }, ...args: string[]): { code: number; order: s
   return { code: result.code, order: /order: (.*)/.exec(result.stderr)?.[1] ?? result.stderr };
 };
 
-const numbered = (flows: IFoldedFlow[]): string =>
-  flows
-    .flatMap((flow) => (flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }]))
-    .sort((left, right) => left.order - right.order)
-    .map(({ id, order }) => `${order} ${id}`)
+const numbered = (flows: IFoldedFlow[]): string => {
+  return flows
+    .flatMap((flow) => {
+      return flow.order === undefined ? [] : [{ id: flow.id, order: flow.order }];
+    })
+    .sort((left, right) => {
+      return left.order - right.order;
+    })
+    .map(({ id, order }) => {
+      return `${order} ${id}`;
+    })
     .join(', ');
+};
 
 describe('a stated flow does not age out', () => {
   test('its newest older line gives state, title and steps', () => {
@@ -197,7 +219,11 @@ describe('a stated flow does not age out', () => {
     const flow = flowOf(page(project([first, last])), A);
 
     expect(flow).toMatchObject({ state: 'ask', next: 'A or B?', askId: last.id });
-    expect(flow?.events.map((event) => event.id)).toEqual([last.id]);
+    expect(
+      flow?.events.map((event) => {
+        return event.id;
+      }),
+    ).toEqual([last.id]);
   });
 
   test.each(['done', 'dropped'] as const)(
@@ -219,7 +245,11 @@ describe('a stated flow does not age out', () => {
     const old = line({ id: A, ago: 9 * DAY });
     const recent = [line({ id: B, ago: DAY }), line({ type: 'commit', id: B, ago: 1000 })];
 
-    expect(page(project([old, ...recent])).map((flow) => flow.id)).toEqual([B]);
+    expect(
+      page(project([old, ...recent])).map((flow) => {
+        return flow.id;
+      }),
+    ).toEqual([B]);
 
     const [flow] = page(project([line({ id: B, ago: 9 * DAY, title: 'older' }), ...recent]));
 
@@ -229,7 +259,9 @@ describe('a stated flow does not age out', () => {
 });
 
 describe('reading older lines', () => {
-  const read = (root: string) => StatedLines.read({ root, since: SINCE, key: 'ACME' });
+  const read = (root: string) => {
+    return StatedLines.read({ root, since: SINCE, key: 'ACME' });
+  };
 
   test('of each stated flow at most two flow lines, and the newest order; nothing else', () => {
     const statement = line({ id: A, ago: 12 * DAY, state: 'todo' });
@@ -248,8 +280,14 @@ describe('reading older lines', () => {
     ]);
     const found = read(root);
 
-    expect(found.events.map((event) => event.id)).toEqual(
-      [statement, queue, newest, recent].map((event) => event.id),
+    expect(
+      found.events.map((event) => {
+        return event.id;
+      }),
+    ).toEqual(
+      [statement, queue, newest, recent].map((event) => {
+        return event.id;
+      }),
     );
     expect(found.count).toBe(1);
   });
@@ -261,22 +299,30 @@ describe('reading older lines', () => {
 
     insertRaw({ root, text: JSON.stringify({ ...bad, project: 'ACME', actor: 7 }) });
 
-    expect(read(root).events.map((event) => event.id)).toEqual([good.id]);
+    expect(
+      read(root).events.map((event) => {
+        return event.id;
+      }),
+    ).toEqual([good.id]);
   });
 
   test('odd ids and long values neither throw nor keep a good line out', () => {
     const good = line({ id: A, ago: 9 * DAY, state: 'waiting' });
     const { root } = project([good]);
-    const odd = ['__proto__', 'constructor', 'x'.repeat(60_000)].map((flowId, at) =>
-      JSON.stringify({ ...good, id: `odd-line-${at}`, project: 'ACME', flowId }),
-    );
+    const odd = ['__proto__', 'constructor', 'x'.repeat(60_000)].map((flowId, at) => {
+      return JSON.stringify({ ...good, id: `odd-line-${at}`, project: 'ACME', flowId });
+    });
     const protoLine = `{"id":"proto-line","project":"ACME","ts":"${good.ts}","type":"flow","actor":"a","__proto__":{"type":"flow"}}`;
 
     for (const text of [...odd, protoLine]) {
       insertRaw({ root, text });
     }
 
-    expect(read(root).events.some((event) => event.id === good.id)).toBe(true);
+    expect(
+      read(root).events.some((event) => {
+        return event.id === good.id;
+      }),
+    ).toBe(true);
   });
 
   test('what is no event line, or is over the size of one, is refused by the database and never read', () => {
@@ -284,7 +330,12 @@ describe('reading older lines', () => {
     const huge = JSON.stringify({ id: 'huge-line', project: 'ACME', flowId: 'x'.repeat(100_000) });
 
     for (const text of ['null', '[]', 'not json', huge]) {
-      expect(() => insertRaw({ root, text }), text.slice(0, 20)).toThrow();
+      expect(
+        () => {
+          return insertRaw({ root, text });
+        },
+        text.slice(0, 20),
+      ).toThrow();
     }
 
     expect(read(root).skipped).toBe(0);
@@ -313,13 +364,15 @@ describe('reading older lines', () => {
 });
 
 describe('one order for the page and the command line', () => {
-  const lines = (): IEvent[] => [
-    line({ id: A, ago: 20 * DAY, state: 'doing' }),
-    line({ id: B, ago: 3 * DAY, state: 'waiting' }),
-    line({ id: C, ago: 2 * DAY, state: 'todo' }),
-    line({ id: 'VULZ-ACME-4', ago: 9 * DAY }),
-    line({ id: 'VULZ-ACME-5', ago: DAY }),
-  ];
+  const lines = (): IEvent[] => {
+    return [
+      line({ id: A, ago: 20 * DAY, state: 'doing' }),
+      line({ id: B, ago: 3 * DAY, state: 'waiting' }),
+      line({ id: C, ago: 2 * DAY, state: 'todo' }),
+      line({ id: 'VULZ-ACME-4', ago: 9 * DAY }),
+      line({ id: 'VULZ-ACME-5', ago: DAY }),
+    ];
+  };
 
   test('the same day files give the same flows, order, numbers and states', () => {
     const at = project(lines());
@@ -413,10 +466,19 @@ describe('flows the order does not name go by the number in their id', () => {
     'VULZ-ACME-99999999999999999999',
     'VULZ-ACME-100000000000000000000',
   ];
-  const order = (events: IEvent[]) => FlowOrder.idsOf({ root: project(events).root, key: 'ACME' });
+
+  const order = (events: IEvent[]) => {
+    return FlowOrder.idsOf({ root: project(events).root, key: 'ACME' });
+  };
 
   test('by number of any length, then by the id', () => {
-    expect(order(ids.map((id, at) => line({ id, ago: DAY - at, state: 'todo' })))).toEqual(sorted);
+    expect(
+      order(
+        ids.map((id, at) => {
+          return line({ id, ago: DAY - at, state: 'todo' });
+        }),
+      ),
+    ).toEqual(sorted);
   });
 
   test('older order numbers come first, and equal ones go by the same rule', () => {
@@ -431,8 +493,8 @@ describe('flows the order does not name go by the number in their id', () => {
 });
 
 describe('the times a statement may carry', () => {
-  const text = (said: string): string =>
-    JSON.stringify({
+  const text = (said: string): string => {
+    return JSON.stringify({
       id: 'i',
       ts: new Date().toISOString(),
       actor: 'a',
@@ -441,13 +503,17 @@ describe('the times a statement may carry', () => {
       source: 'cli',
       said: { state: 'done', by: 'a', at: said },
     });
+  };
 
   test.each(['1970-01-01T00:00:00.000Z', '9998-12-31T23:59:59.999Z'])('%s is read', (at) => {
     expect(EventLog.parse({ line: text(at) })?.said?.at).toBe(at);
   });
 
-  const stated = (at: number) =>
-    project([line({ id: A, ago: DAY, state: 'waiting', saidAt: new Date(at).toISOString() })]);
+  const stated = (at: number) => {
+    return project([
+      line({ id: A, ago: DAY, state: 'waiting', saidAt: new Date(at).toISOString() }),
+    ]);
+  };
 
   test('after the last moment a change is refused and writes nothing', () => {
     const at = stated(Date.UTC(9999, 0, 1) - 1);
