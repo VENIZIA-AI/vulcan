@@ -311,8 +311,10 @@ export const runProfileCommand = async (opts: ICommandContext): Promise<number> 
 
   // Only `reply` needs the config and the digest, which load atlas: the other actions stay light.
   if (sub === 'reply') {
-    const { ConfigLoader } = await import('../config/loader.ts');
-    const { SessionDigest } = await import('../hooks/session-digest.ts');
+    const [{ ConfigLoader }, { SessionDigest }] = await Promise.all([
+      import('../config/loader.ts'),
+      import('../hooks/session-digest.ts'),
+    ]);
     const loaded = await ConfigLoader.load({ root: opts.cwd });
     const note = ConfigLoader.unreadableNote({ loaded });
     const owner = SessionDigest.ownerPart({ root: opts.cwd, loaded });

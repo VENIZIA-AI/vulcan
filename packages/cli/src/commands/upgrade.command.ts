@@ -64,12 +64,11 @@ const readDistTags = async (opts: { cwd: string }): Promise<IDistTags | undefine
       stderr: 'pipe',
     },
   );
-  const [text, errorText] = await Promise.all([
+  const [text, errorText, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
+    child.exited,
   ]);
-
-  const exitCode = await child.exited;
 
   if (exitCode !== ExitCodes.OK) {
     process.stderr.write(errorText.endsWith('\n') ? errorText : `${errorText}\n`);

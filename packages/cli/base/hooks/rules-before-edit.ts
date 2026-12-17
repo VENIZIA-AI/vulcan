@@ -14,9 +14,11 @@ if (process.env.VULCAN_GUARDS === 'off') {
 }
 
 try {
-  const { RulesBeforeEdit } = await import('../../src/hooks/rules-before-edit.ts');
-  const { EventSettings } = await import('../../src/events/settings.ts');
-  const stdin = await Bun.stdin.text();
+  const [{ RulesBeforeEdit }, { EventSettings }, stdin] = await Promise.all([
+    import('../../src/hooks/rules-before-edit.ts'),
+    import('../../src/events/settings.ts'),
+    Bun.stdin.text(),
+  ]);
   const input = JSON.parse(stdin);
   const root = EventSettings.hookRootOf({
     input,

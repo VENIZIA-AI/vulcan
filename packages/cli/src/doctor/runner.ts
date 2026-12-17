@@ -81,8 +81,10 @@ export class DoctorRunner {
     /** The environment of the shell running doctor; defaults to the process environment. */
     env?: Record<string, string | undefined>;
   }): Promise<{ violations: IViolation[]; warnings: IViolation[]; notes: IViolation[] }> {
-    const violations = await DoctorRunner.runChecks({ root: opts.root });
-    const context = await DoctorRunner.contextOf({ root: opts.root });
+    const [violations, context] = await Promise.all([
+      DoctorRunner.runChecks({ root: opts.root }),
+      DoctorRunner.contextOf({ root: opts.root }),
+    ]);
 
     if (context === undefined) {
       return { violations, warnings: [], notes: [] };

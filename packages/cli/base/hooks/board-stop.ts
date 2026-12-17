@@ -14,12 +14,15 @@ if (process.env.VULCAN_GUARDS === 'off') {
 }
 
 try {
-  const { BoardStop } = await import('../../src/events/stop.ts');
-  const { FlowState } = await import('../../src/events/flow-state.ts');
-  const { UsageMeter } = await import('../../src/events/usage.ts');
-  const stdin = await Bun.stdin.text();
+  const [{ BoardStop }, { FlowState }, { UsageMeter }, { EventSettings }, stdin] =
+    await Promise.all([
+      import('../../src/events/stop.ts'),
+      import('../../src/events/flow-state.ts'),
+      import('../../src/events/usage.ts'),
+      import('../../src/events/settings.ts'),
+      Bun.stdin.text(),
+    ]);
   const input = JSON.parse(stdin);
-  const { EventSettings } = await import('../../src/events/settings.ts');
   // The project of the payload `cwd` through `rootOf`, as the CLI finds it, else the one Claude Code named.
   const root = EventSettings.hookRootOf({
     input,

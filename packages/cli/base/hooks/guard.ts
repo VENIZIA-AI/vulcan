@@ -57,11 +57,14 @@ try {
   if (call?.name !== undefined && AntigravityTools.isSafe({ name: call.name, args: call.args })) {
     console.log(ALLOW);
   } else {
-    const { GuardInput } = await import('../../src/hooks/guard-pipeline/guard-input.ts');
-    const { GuardOutput } = await import('../../src/hooks/guard-pipeline/guard-output.ts');
-    const { GuardPipeline } = await import('../../src/hooks/guard-pipeline/guard-pipeline.ts');
-    const { GuardRoot } = await import('../../src/hooks/guard-pipeline/guard-root.ts');
-    const { dirname } = await import('node:path');
+    const [{ GuardInput }, { GuardOutput }, { GuardPipeline }, { GuardRoot }, { dirname }] =
+      await Promise.all([
+        import('../../src/hooks/guard-pipeline/guard-input.ts'),
+        import('../../src/hooks/guard-pipeline/guard-output.ts'),
+        import('../../src/hooks/guard-pipeline/guard-pipeline.ts'),
+        import('../../src/hooks/guard-pipeline/guard-root.ts'),
+        import('node:path'),
+      ]);
     const input = GuardInput.parse({ agent, text });
     const root = GuardRoot.of({
       env: process.env,
@@ -81,8 +84,10 @@ try {
   console.error(`vulcan: the guard failed (${message}); run bun install`);
 
   // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
-  const { existsSync, readFileSync, readdirSync, realpathSync } = await import('node:fs');
-  const { dirname } = await import('node:path');
+  const [{ existsSync, readFileSync, readdirSync, realpathSync }, { dirname }] = await Promise.all([
+    import('node:fs'),
+    import('node:path'),
+  ]);
 
   const isRecord = (value: unknown): value is Record<string, unknown> => {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
