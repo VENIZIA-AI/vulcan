@@ -338,7 +338,7 @@ describe('the flow rule and the policy', () => {
     );
 
     expect(source).not.toMatch(/^import .*flow-guard/m);
-    expect(source).toContain("await import('../flow-guard.ts')");
+    expect(source).toContain("import('../flow-guard.ts')");
   });
 
   test('the manifest is read once for a call', async () => {

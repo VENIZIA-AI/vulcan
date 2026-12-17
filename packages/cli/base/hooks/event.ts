@@ -20,8 +20,10 @@ if (process.env.VULCAN_GUARDS === 'off') {
 }
 
 try {
-  const { EventHook } = await import('../../src/events/hook.ts');
-  const { EventInput } = await import('../../src/events/event-input.ts');
+  const [{ EventHook }, { EventInput }] = await Promise.all([
+    import('../../src/events/hook.ts'),
+    import('../../src/events/event-input.ts'),
+  ]);
   const agent = process.argv[2] ?? EventInput.CLAUDE;
 
   if (!EventInput.AGENTS.includes(agent)) {

@@ -107,8 +107,10 @@ export class GitVerdict {
         return [];
       }
 
-      const state = await import('../../events/flow-state.ts');
-      const { FlowGuard } = await import('../flow-guard.ts');
+      const [state, { FlowGuard }] = await Promise.all([
+        import('../../events/flow-state.ts'),
+        import('../flow-guard.ts'),
+      ]);
 
       return FlowGuard.inspect({
         root: opts.root,
