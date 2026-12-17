@@ -10,7 +10,6 @@ afterAll(removeProjects);
 const FILES = [
   'rules/code/async/V-C-56.md',
   'rules/code/async/V-C-57.md',
-  'rules/code/async/V-C-58.md',
   'rules/code/async/V-C-59.md',
   'references/promise-code.md',
 ];
