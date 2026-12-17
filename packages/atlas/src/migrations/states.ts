@@ -44,24 +44,34 @@ export interface IStateMove {
 /** The same text for the same value, whatever order its keys were written in. */
 const canonical = (value: unknown): string => {
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonical(entry)).join(',')}]`;
+    return `[${value
+      .map((entry) => {
+        return canonical(entry);
+      })
+      .join(',')}]`;
   }
 
   if (typeof value === 'object' && value !== null) {
     return `{${Object.entries(value)
-      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-      .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
+      .sort(([left], [right]) => {
+        return left < right ? -1 : left > right ? 1 : 0;
+      })
+      .map(([key, entry]) => {
+        return `${JSON.stringify(key)}:${canonical(entry)}`;
+      })
       .join(',')}}`;
   }
 
   return JSON.stringify(value) ?? 'null';
 };
 
-const itemsOf = (opts: { folder: IVersionFolder; package: string }): IStateItem[] =>
-  opts.folder.items
-    .filter((item) =>
-      (item.packages.length === 0 ? opts.folder.packages : item.packages).includes(opts.package),
-    )
+const itemsOf = (opts: { folder: IVersionFolder; package: string }): IStateItem[] => {
+  return opts.folder.items
+    .filter((item) => {
+      return (item.packages.length === 0 ? opts.folder.packages : item.packages).includes(
+        opts.package,
+      );
+    })
     .map((item): IStateItem => {
       const block = opts.folder.blocks[item.id];
       // Only what the item itself says: the folder's own list decides who sees the item (above), and a package joining it
@@ -85,6 +95,7 @@ const itemsOf = (opts: { folder: IVersionFolder; package: string }): IStateItem[
 
       return state;
     });
+};
 
 /**
  * `state(package, version)`: the items a package is on at a version - the final folders of every earlier line, and the
@@ -110,9 +121,15 @@ export class FolderStates {
     const line = FolderStates.lineOf(opts);
     const heads = opts.history.folders();
     const earlier = heads
-      .filter((folder) => Bun.semver.order(folder.name, line) < 0)
-      .flatMap((folder) => itemsOf({ folder, package: opts.package }));
-    const own = heads.find((folder) => folder.name === line);
+      .filter((folder) => {
+        return Bun.semver.order(folder.name, line) < 0;
+      })
+      .flatMap((folder) => {
+        return itemsOf({ folder, package: opts.package });
+      });
+    const own = heads.find((folder) => {
+      return folder.name === line;
+    });
     const state: IPackageState = { items: earlier, notes: [] };
 
     if (own === undefined) {
@@ -127,13 +144,14 @@ export class FolderStates {
 
     const candidates = [
       opts.version,
-      ...opts.versions.filter(
-        (version) =>
+      ...opts.versions.filter((version) => {
+        return (
           version !== opts.version &&
           FolderStates.lineOf({ version }) === line &&
           version !== line &&
-          Bun.semver.order(version, opts.version) < 0,
-      ),
+          Bun.semver.order(version, opts.version) < 0
+        );
+      }),
     ];
     const failures: string[] = [];
 
@@ -182,24 +200,43 @@ export class FolderStates {
    * is applied (oldest line first, file order). An item in both with the same hash moves nothing.
    */
   static diff(opts: { from: IStateItem[]; to: IStateItem[] }): IStateMove[] {
-    const key = (item: IStateItem): string => `${item.line}#${item.id}`;
-    const fromByKey = new Map(opts.from.map((item) => [key(item), item]));
-    const toByKey = new Map(opts.to.map((item) => [key(item), item]));
+    const key = (item: IStateItem): string => {
+      return `${item.line}#${item.id}`;
+    };
+
+    const fromByKey = new Map(
+      opts.from.map((item) => {
+        return [key(item), item];
+      }),
+    );
+    const toByKey = new Map(
+      opts.to.map((item) => {
+        return [key(item), item];
+      }),
+    );
     const downgrades = [...opts.from]
       .reverse()
-      .filter((item) => toByKey.get(key(item))?.hash !== item.hash)
-      .map((item): IStateMove => ({
-        item,
-        direction: MigrateDirections.DOWNGRADE,
-        changed: toByKey.has(key(item)),
-      }));
+      .filter((item) => {
+        return toByKey.get(key(item))?.hash !== item.hash;
+      })
+      .map((item): IStateMove => {
+        return {
+          item,
+          direction: MigrateDirections.DOWNGRADE,
+          changed: toByKey.has(key(item)),
+        };
+      });
     const upgrades = opts.to
-      .filter((item) => fromByKey.get(key(item))?.hash !== item.hash)
-      .map((item): IStateMove => ({
-        item,
-        direction: MigrateDirections.UPGRADE,
-        changed: fromByKey.has(key(item)),
-      }));
+      .filter((item) => {
+        return fromByKey.get(key(item))?.hash !== item.hash;
+      })
+      .map((item): IStateMove => {
+        return {
+          item,
+          direction: MigrateDirections.UPGRADE,
+          changed: fromByKey.has(key(item)),
+        };
+      });
 
     return [...downgrades, ...upgrades];
   }

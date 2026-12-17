@@ -16,7 +16,11 @@ export class IndexBuild {
     });
     const chunker = Chunker.getInstance();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     const bytes = store.serialize();
 

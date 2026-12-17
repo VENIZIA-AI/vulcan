@@ -57,16 +57,26 @@ export class MarkdownText {
    */
   static stripCode(opts: { text: string }): string {
     return opts.text
-      .replace(/```[\s\S]*?```/g, (block) => block.replace(/[^\n]/g, ' '))
-      .replace(/~~~[\s\S]*?~~~/g, (block) => block.replace(/[^\n]/g, ' '))
-      .replace(/`[^`\n]*`/g, (span) => ' '.repeat(span.length));
+      .replace(/```[\s\S]*?```/g, (block) => {
+        return block.replace(/[^\n]/g, ' ');
+      })
+      .replace(/~~~[\s\S]*?~~~/g, (block) => {
+        return block.replace(/[^\n]/g, ' ');
+      })
+      .replace(/`[^`\n]*`/g, (span) => {
+        return ' '.repeat(span.length);
+      });
   }
 
   static extractLinks(opts: { text: string; id: string }): string[] {
     const prose = MarkdownText.stripCode({ text: opts.text });
     const targets = [...prose.matchAll(MARKDOWN_LINK)]
-      .map((match) => resolveLinkTarget({ target: match[1], fromId: opts.id }))
-      .filter((target): target is string => target !== undefined);
+      .map((match) => {
+        return resolveLinkTarget({ target: match[1], fromId: opts.id });
+      })
+      .filter((target): target is string => {
+        return target !== undefined;
+      });
 
     return [...new Set(targets)];
   }
@@ -76,13 +86,19 @@ const asTags = (opts: { value: unknown }): string[] => {
   const { value } = opts;
 
   if (Array.isArray(value)) {
-    return value.map((tag) => String(tag).trim()).filter(Boolean);
+    return value
+      .map((tag) => {
+        return String(tag).trim();
+      })
+      .filter(Boolean);
   }
 
   if (typeof value === 'string') {
     return value
       .split(',')
-      .map((tag) => tag.trim())
+      .map((tag) => {
+        return tag.trim();
+      })
       .filter(Boolean);
   }
 
@@ -116,7 +132,9 @@ export class ConceptLoader {
     const { bundle } = OkfProject.read();
 
     return SourceScanner.walkFiles({ dir: bundle })
-      .filter((file) => file.endsWith('.md'))
+      .filter((file) => {
+        return file.endsWith('.md');
+      })
       .map((file) => {
         const raw = readFileSync(file, 'utf8');
         const base = file.split('/').pop() ?? '';

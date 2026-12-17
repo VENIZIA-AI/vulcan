@@ -23,7 +23,11 @@ export const ATTENTION_TOKENS: Record<TAttention, string> = {
 export class BoardAttention {
   /** The worst state among the needs: a red pull request or a blocked flow, else any need, else calm. */
   static worstOf(opts: { needs: INeedRow[] }): TAttention {
-    if (opts.needs.some((need) => need.risk === NeedRisks.RED || need.risk === NeedRisks.BLOCKED)) {
+    if (
+      opts.needs.some((need) => {
+        return need.risk === NeedRisks.RED || need.risk === NeedRisks.BLOCKED;
+      })
+    ) {
       return AttentionStates.STUCK;
     }
 
@@ -53,6 +57,8 @@ export class BoardAttention {
 
   /** The needs whose id is not in `seen`: the ones that are new since the last look. */
   static freshOf(opts: { needs: INeedRow[]; seen: Set<string> }): INeedRow[] {
-    return opts.needs.filter((need) => !opts.seen.has(need.id));
+    return opts.needs.filter((need) => {
+      return !opts.seen.has(need.id);
+    });
   }
 }

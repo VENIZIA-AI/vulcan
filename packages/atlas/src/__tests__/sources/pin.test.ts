@@ -204,12 +204,14 @@ const eventually = async (opts: { read: () => Promise<unknown>; expected: unknow
   return last;
 };
 
-const SRC = (opts: { url: string; pin?: 'installed' | 'ref' }): IAtlasSource => ({
-  name: 'src',
-  repo: opts.url,
-  ref: 'develop',
-  ...(opts.pin === undefined ? {} : { pin: opts.pin }),
-});
+const SRC = (opts: { url: string; pin?: 'installed' | 'ref' }): IAtlasSource => {
+  return {
+    name: 'src',
+    repo: opts.url,
+    ref: 'develop',
+    ...(opts.pin === undefined ? {} : { pin: opts.pin }),
+  };
+};
 
 let fetches: SymbolFetches;
 
@@ -392,7 +394,12 @@ describe('a source is served at the version the project has installed', () => {
     );
     await Bun.sleep(40);
 
-    const result2 = await eventually({ read: () => forgeHits({ transport }), expected: 1 });
+    const result2 = await eventually({
+      read: () => {
+        return forgeHits({ transport });
+      },
+      expected: 1,
+    });
     expect(result2).toBe(1);
 
     await fetches.claimUnfetched({ stderr, release: '@x/kernel@1.1.0', some: true });

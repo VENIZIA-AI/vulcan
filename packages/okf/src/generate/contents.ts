@@ -75,8 +75,8 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 /** A heading's text as GitHub renders it, which is what its anchor is made from: entities decoded, emphasis gone. */
-const renderedOf = (opts: { text: string }): string =>
-  opts.text
+const renderedOf = (opts: { text: string }): string => {
+  return opts.text
     .replace(EMPHASIS, '$2')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body: string) => {
       if (body.startsWith('#')) {
@@ -88,6 +88,7 @@ const renderedOf = (opts: { text: string }): string =>
 
       return NAMED_ENTITIES[body.toLowerCase()] ?? entity;
     });
+};
 
 /**
  * A heading's anchor as GitHub writes it (github-slugger): lower case; punctuation and symbols gone,
@@ -200,12 +201,19 @@ export class ContentsList {
     }
 
     const { start, end } = ManagedRegion.markers({ id: CONTENTS_ID });
-    const list = headings.map((heading) => `- [${heading.text}](#${heading.anchor})`).join('\n');
+    const list = headings
+      .map((heading) => {
+        return `- [${heading.text}](#${heading.anchor})`;
+      })
+      .join('\n');
     const block = `${start}\n\n**Contents**\n\n${list}\n\n${end}\n\n`;
     const at = insertionPointOf({ text: bare });
     const written = bare.slice(0, at) + block + bare.slice(at);
+
     // Blank lines are a formatter's choice: a file that differs by them alone is not stale.
-    const squeezed = (text: string): string => text.replace(/\n{2,}/g, '\n');
+    const squeezed = (text: string): string => {
+      return text.replace(/\n{2,}/g, '\n');
+    };
 
     return squeezed(written) === squeezed(opts.text) ? opts.text : written;
   }

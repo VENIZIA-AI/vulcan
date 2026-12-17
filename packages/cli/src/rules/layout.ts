@@ -9,6 +9,11 @@ export class RuleLayout {
   /** The rules tree: `.agents/rules/<group>/<topic>/<ID>.md`, one file per rule. */
   static readonly FOLDER = '.agents/rules';
 
+  /** The project still has the old file, whatever the folder holds: a project that has the tree and the file is half moved. */
+  static hasOldFile(opts: { root: string }): boolean {
+    return existsSync(join(opts.root, RuleLayout.FILE));
+  }
+
   /** The project has the tree: its folder exists. */
   static hasTree(opts: { root: string }): boolean {
     return existsSync(join(opts.root, RuleLayout.FOLDER));

@@ -36,13 +36,19 @@ const declaredPathsOf = (opts: { project: IAtlasProject; checkout: string }): st
   const paths = [
     '.agents',
     ...[bundle, wiki, changelogs]
-      .filter((path): path is string => path !== undefined)
-      .map((path) => relative(opts.checkout, path)),
+      .filter((path): path is string => {
+        return path !== undefined;
+      })
+      .map((path) => {
+        return relative(opts.checkout, path);
+      }),
   ];
 
-  return [...new Set(paths)].filter(
-    (path) => !paths.some((other) => other !== path && path.startsWith(`${other}/`)),
-  );
+  return [...new Set(paths)].filter((path) => {
+    return !paths.some((other) => {
+      return other !== path && path.startsWith(`${other}/`);
+    });
+  });
 };
 
 /** A file written whole beside its place, then moved in: a reader sees the old one or the new one. */
@@ -134,7 +140,9 @@ export class SourcePull {
     releases: IReleaseTable;
     cacheBase: string;
   }): Promise<void> {
-    for (const entry of opts.project.packages.filter((item) => !item.retired)) {
+    for (const entry of opts.project.packages.filter((item) => {
+      return !item.retired;
+    })) {
       const version = opts.releases.releases[entry.dir]?.[0]?.version;
 
       if (version === undefined) {
@@ -254,10 +262,14 @@ export class SourcePull {
   }): Promise<void> {
     const artifacts = SourceCache.artifactsOf(opts);
     const tagsFile = join(artifacts, SourceSetFiles.TAGS);
-    const isCurrent = (): boolean =>
-      opts.tags === undefined ||
-      !existsSync(join(artifacts, SourceSetFiles.HISTORY)) ||
-      (existsSync(tagsFile) && readFileSync(tagsFile, 'utf8').trim() === opts.tags);
+
+    const isCurrent = (): boolean => {
+      return (
+        opts.tags === undefined ||
+        !existsSync(join(artifacts, SourceSetFiles.HISTORY)) ||
+        (existsSync(tagsFile) && readFileSync(tagsFile, 'utf8').trim() === opts.tags)
+      );
+    };
 
     if (isCurrent()) {
       return;

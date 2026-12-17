@@ -48,7 +48,9 @@ afterEach(() => {
   delete process.env.VULCAN_NPM_REGISTRY;
 });
 
-const consumer = (): string => makeTempDirectory({ prefix: 'atlas-consumer-' });
+const consumer = (): string => {
+  return makeTempDirectory({ prefix: 'atlas-consumer-' });
+};
 
 let fetches: SymbolFetches;
 
@@ -95,12 +97,16 @@ describe('SourceResolver.resolve', () => {
     });
     const releases = JSON.parse(readFileSync(resolved.releasesFile ?? '', 'utf8'));
 
-    expect(releases.releases.kernel.map((record: { version: string }) => record.version)).toEqual([
-      '1.0.0',
-    ]);
-    expect(releases.changelogs.map((entry: { id: string }) => entry.id)).toEqual([
-      'changelog:2026-01-01-first',
-    ]);
+    expect(
+      releases.releases.kernel.map((record: { version: string }) => {
+        return record.version;
+      }),
+    ).toEqual(['1.0.0']);
+    expect(
+      releases.changelogs.map((entry: { id: string }) => {
+        return entry.id;
+      }),
+    ).toEqual(['changelog:2026-01-01-first']);
 
     await fetches.claimUnfetched({ stderr });
   });
@@ -137,9 +143,11 @@ describe('SourceResolver.resolve', () => {
     const [again] = await SourceResolver.resolve({ cwd: consumer(), cacheDir, sources });
     const healed = JSON.parse(readFileSync(again.releasesFile ?? '', 'utf8'));
 
-    expect(healed.changelogs.map((entry: { id: string }) => entry.id)).toEqual([
-      'changelog:2026-01-01-first',
-    ]);
+    expect(
+      healed.changelogs.map((entry: { id: string }) => {
+        return entry.id;
+      }),
+    ).toEqual(['changelog:2026-01-01-first']);
 
     await fetches.claimUnfetched({ stderr, times: 2 });
   });
@@ -205,7 +213,11 @@ describe('SourceResolver.resolve', () => {
     expect(second.mode).toBe('cache');
     expect(second.sha).toBe(first.sha);
     expect(
-      releases.releases.kernel.map((record: { version: string }) => record.version).sort(),
+      releases.releases.kernel
+        .map((record: { version: string }) => {
+          return record.version;
+        })
+        .sort(),
     ).toEqual(['1.0.0', '1.1.0']);
     // The corpus was not pulled again: the index is the one the first start built.
     expect(statSync(second.indexFile ?? '').mtimeMs).toBe(indexed);
@@ -334,7 +346,11 @@ describe('SourceResolver.resolve', () => {
     renameSync(`${source.bare}.away`, source.bare);
     expect(String(failure)).toContain('is unreachable and has no cache');
     expect(servable.resolved).toEqual([]);
-    expect(servable.unavailable.map((entry) => entry.source.name)).toEqual(['src']);
+    expect(
+      servable.unavailable.map((entry) => {
+        return entry.source.name;
+      }),
+    ).toEqual(['src']);
     expect(servable.unavailable[0]?.reason).toContain('is unreachable and has no cache');
 
     await fetches.claimUnfetched({ stderr });
@@ -451,14 +467,20 @@ describe('SourceResolver.resolve', () => {
     const resolved = await SourceResolver.resolve({ cwd, cacheDir, sources: [] });
 
     expect(
-      resolved.map((entry) => ({ mode: entry.mode, root: entry.root, name: entry.name })),
+      resolved.map((entry) => {
+        return { mode: entry.mode, root: entry.root, name: entry.name };
+      }),
     ).toEqual([{ mode: 'repository', root: cwd, name: 'self' }]);
   });
 });
 
 describe('SourceCache.cacheRootOf', () => {
-  const keyOf = (repo: string): string =>
-    relative(join(cacheDir, 'atlas/v1'), SourceCache.cacheRootOf({ repo, cacheBase: cacheDir }));
+  const keyOf = (repo: string): string => {
+    return relative(
+      join(cacheDir, 'atlas/v1'),
+      SourceCache.cacheRootOf({ repo, cacheBase: cacheDir }),
+    );
+  };
 
   test('a GitHub source keeps its readable host/owner/repo', () => {
     expect(keyOf('VENIZIA-AI/ignis')).toBe('github.com/VENIZIA-AI/ignis');

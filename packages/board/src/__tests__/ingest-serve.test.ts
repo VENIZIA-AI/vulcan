@@ -18,7 +18,9 @@ const CLI = join(import.meta.dir, '../entry/cli.ts');
 const A = 'aaaaaaaaaaaaaaaa';
 
 afterAll(removeProjects);
-afterEach(() => IngestServer.stop());
+afterEach(() => {
+  return IngestServer.stop();
+});
 
 /** A folder with a config file; its `data` folder is made by the server. */
 const configured = (config: unknown = { data: 'data', http: { port: 0, base: '/ingest' } }) => {
@@ -78,12 +80,16 @@ const headOnly = async (opts: { url: string; path: string }): Promise<string> =>
   const { hostname, port, pathname } = new URL(opts.url);
   const path = `${pathname.replace(/\/$/, '')}${opts.path}`;
   const answered = Promise.withResolvers<string>();
-  const timer = setTimeout(() => answered.resolve('no answer'), 2000);
+  const timer = setTimeout(() => {
+    return answered.resolve('no answer');
+  }, 2000);
   const socket = await Bun.connect({
     hostname,
     port: Number(port),
     socket: {
-      data: (_socket, data) => answered.resolve(data.toString().split('\r\n')[0]),
+      data: (_socket, data) => {
+        return answered.resolve(data.toString().split('\r\n')[0]);
+      },
     },
   });
 
@@ -101,7 +107,13 @@ const headOnly = async (opts: { url: string; path: string }): Promise<string> =>
 
 /** A port no one listens on now. */
 const freePort = async (): Promise<number> => {
-  const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
+  const probe = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => {
+      return new Response();
+    },
+  });
   const { port = 0 } = probe;
 
   await probe.stop(true);
@@ -164,7 +176,9 @@ describe('the config of a server', () => {
   ])('refuses %s', (_name, config, said) => {
     const { file } = configured(config);
 
-    expect(() => IngestConfig.read({ file })).toThrow(said);
+    expect(() => {
+      return IngestConfig.read({ file });
+    }).toThrow(said);
   });
 });
 
@@ -174,11 +188,17 @@ describe('the config file', () => {
     const link = join(root, 'link.json');
 
     symlinkSync(file, link);
-    expect(() => IngestConfig.read({ file: link })).toThrow('plain file');
-    expect(() => IngestConfig.read({ file: root })).toThrow('plain file');
+    expect(() => {
+      return IngestConfig.read({ file: link });
+    }).toThrow('plain file');
+    expect(() => {
+      return IngestConfig.read({ file: root });
+    }).toThrow('plain file');
 
     chmodSync(file, 0o620);
-    expect(() => IngestConfig.read({ file })).toThrow(`written by others: chmod 600 ${file}`);
+    expect(() => {
+      return IngestConfig.read({ file });
+    }).toThrow(`written by others: chmod 600 ${file}`);
   });
 });
 
@@ -187,7 +207,9 @@ describe('the data folder of a server', () => {
     const root = createProject({ files: {} });
 
     Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
-    expect(() => IngestDatabase.open({ folder: join(root, 'data') })).toThrow('work tree');
+    expect(() => {
+      return IngestDatabase.open({ folder: join(root, 'data') });
+    }).toThrow('work tree');
 
     writeFileSync(join(root, '.gitignore'), 'data/\n');
     IngestDatabase.open({ folder: join(root, 'data') }).close();
@@ -199,7 +221,9 @@ describe('the first retention run', () => {
     const port = await freePort();
     const { file } = configured({ data: 'data', http: { port } });
     const held = Promise.withResolvers<{ rows: number; bytes: number }>();
-    const run = spyOn(IngestRetention, 'run').mockImplementation(() => held.promise);
+    const run = spyOn(IngestRetention, 'run').mockImplementation(() => {
+      return held.promise;
+    });
     const starting = IngestServer.start({ config: IngestConfig.read({ file }) });
 
     await Bun.sleep(200);
@@ -372,9 +396,9 @@ describe('a running server', () => {
   test('says only the version and the status when a route throws', async () => {
     const { file } = configured();
     const url = await listening({ config: IngestConfig.read({ file }) });
-    const answer = spyOn(IngestHttp.prototype, 'answer').mockImplementation(() =>
-      Promise.reject(new Error('a line of a project')),
-    );
+    const answer = spyOn(IngestHttp.prototype, 'answer').mockImplementation(() => {
+      return Promise.reject(new Error('a line of a project'));
+    });
     const response = await fetch(url, { method: 'POST' });
     const body: unknown = await response.json();
 

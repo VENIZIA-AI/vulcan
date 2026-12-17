@@ -26,18 +26,21 @@ export interface IIndexPayload {
   releases: IReleaseTable;
 }
 
-const isReleaseTable = (value: unknown): value is IReleaseTable =>
-  typeof value === 'object' &&
-  value !== null &&
-  'releases' in value &&
-  typeof value.releases === 'object' &&
-  value.releases !== null &&
-  'changelogs' in value &&
-  Array.isArray(value.changelogs) &&
-  'livePackages' in value &&
-  Array.isArray(value.livePackages) &&
-  'packageMap' in value &&
-  Array.isArray(value.packageMap);
+const isReleaseTable = (value: unknown): value is IReleaseTable => {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'releases' in value &&
+    typeof value.releases === 'object' &&
+    value.releases !== null &&
+    'changelogs' in value &&
+    Array.isArray(value.changelogs) &&
+    'livePackages' in value &&
+    Array.isArray(value.livePackages) &&
+    'packageMap' in value &&
+    Array.isArray(value.packageMap)
+  );
+};
 
 const PayloadSchema = z.strictObject({
   format: z.number().int().positive(),
@@ -57,7 +60,9 @@ const EnvelopeSchema = z.strictObject({ payload: z.string(), signature: z.string
 
 export type TPairCheck = { ok: true; payload: IIndexPayload } | { ok: false; reason: string };
 
-const miss = (opts: { reason: string }): TPairCheck => ({ ok: false, reason: opts.reason });
+const miss = (opts: { reason: string }): TPairCheck => {
+  return { ok: false, reason: opts.reason };
+};
 
 export class Envelope {
   /** The envelope's text: the payload as base64 of the bytes signed, and the ed25519 signature over them. */

@@ -51,13 +51,16 @@ interface IFence {
   language: string;
 }
 
-const cellsOf = (opts: { line: string }): string[] =>
-  opts.line
+const cellsOf = (opts: { line: string }): string[] => {
+  return opts.line
     .trim()
     .replace(/^\|/, '')
     .replace(/\|$/, '')
     .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim());
+    .map((cell) => {
+      return cell.trim();
+    });
+};
 
 /**
  * The code rules for what the wiki shows (V-C-10 and the style of the code this repository writes): a code
@@ -69,23 +72,24 @@ const cellsOf = (opts: { line: string }): string[] =>
 export class DocsCodeCheck {
   /** `docs-code: <file>:<line>: <what>` for every code example that breaks a rule. */
   static collectProblems(): string[] {
-    return DocsCodeCheck.pagesOf().flatMap((page) => DocsCodeCheck.codeProblemsOf({ page }));
+    return DocsCodeCheck.pagesOf().flatMap((page) => {
+      return DocsCodeCheck.codeProblemsOf({ page });
+    });
   }
 
   /** `docs-table: <file>:<line>: <what>` for every crowded table row, and `docs-code: <file>:<line>: <what>` for an off region that holds more than a signature. */
   static collectWarnings(): string[] {
-    return DocsCodeCheck.pagesOf().flatMap((page) => [
-      ...DocsCodeCheck.tableWarningsOf({ page }),
-      ...DocsCodeCheck.offWarningsOf({ page }),
-    ]);
+    return DocsCodeCheck.pagesOf().flatMap((page) => {
+      return [...DocsCodeCheck.tableWarningsOf({ page }), ...DocsCodeCheck.offWarningsOf({ page })];
+    });
   }
 
   /** Every page that holds a `docs-code: off` region, with the line of each: a reviewer sees every use. */
   static offRegions(): { file: string; lines: number[] }[] {
     return DocsCodeCheck.pagesOf().flatMap((page) => {
-      const lines = DocsCodeCheck.offRegionsIn({ lines: page.rawLines }).map(
-        (region) => region.start,
-      );
+      const lines = DocsCodeCheck.offRegionsIn({ lines: page.rawLines }).map((region) => {
+        return region.start;
+      });
 
       return lines.length === 0 ? [] : [{ file: page.file, lines }];
     });
@@ -99,15 +103,25 @@ export class DocsCodeCheck {
     }
 
     return SourceScanner.walkFiles({ dir: wiki })
-      .filter((file) => file.endsWith('.md'))
-      .filter((file) => changelogs === undefined || !file.startsWith(`${changelogs}/`))
-      .map((file) => ({ file, text: readFileSync(file, 'utf8') }))
-      .filter(({ text }) => !GENERATED_NOTE.test(text))
-      .map(({ file, text }) => ({
-        file: SourceScanner.repoRelative({ path: file }),
-        lines: DocsCodeCheck.withoutGeneratedRegions({ lines: text.split('\n') }),
-        rawLines: text.split('\n'),
-      }));
+      .filter((file) => {
+        return file.endsWith('.md');
+      })
+      .filter((file) => {
+        return changelogs === undefined || !file.startsWith(`${changelogs}/`);
+      })
+      .map((file) => {
+        return { file, text: readFileSync(file, 'utf8') };
+      })
+      .filter(({ text }) => {
+        return !GENERATED_NOTE.test(text);
+      })
+      .map(({ file, text }) => {
+        return {
+          file: SourceScanner.repoRelative({ path: file }),
+          lines: DocsCodeCheck.withoutGeneratedRegions({ lines: text.split('\n') }),
+          rawLines: text.split('\n'),
+        };
+      });
   }
 
   /** Each `docs-code: off` region: the line of its marker and the code lines inside it with their numbers. */
@@ -141,9 +155,13 @@ export class DocsCodeCheck {
 
   private static offWarningsOf(opts: { page: { file: string; rawLines: string[] } }): string[] {
     return DocsCodeCheck.offRegionsIn({ lines: opts.page.rawLines }).flatMap((region) => {
-      const masked = CodeMask.of({ text: region.body.map((line) => line.text).join('\n') }).split(
-        '\n',
-      );
+      const masked = CodeMask.of({
+        text: region.body
+          .map((line) => {
+            return line.text;
+          })
+          .join('\n'),
+      }).split('\n');
       const found: string[] = [];
 
       masked.forEach((line, at) => {
@@ -232,7 +250,9 @@ export class DocsCodeCheck {
 
   /** Every line masked (strings, template literals and comments out); a fence is read whole, so a comment or a template can span lines. */
   private static maskedFences(opts: { lines: { text: string; fence?: IFence }[] }): string[] {
-    const masked = opts.lines.map((line) => line.text);
+    const masked = opts.lines.map((line) => {
+      return line.text;
+    });
     let start = 0;
 
     while (start < opts.lines.length) {
@@ -246,7 +266,9 @@ export class DocsCodeCheck {
       if (fence !== undefined) {
         const text = opts.lines
           .slice(start, end)
-          .map((line) => line.text)
+          .map((line) => {
+            return line.text;
+          })
           .join('\n');
 
         CodeMask.of({ text })
@@ -339,14 +361,18 @@ export class DocsCodeCheck {
       rows += 1;
 
       const cells = cellsOf({ line: text });
-      const isSeparator = cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+      const isSeparator = cells.every((cell) => {
+        return /^:?-{3,}:?$/.test(cell);
+      });
       const where = `docs-table: ${opts.page.file}:${number}: `;
 
       if (isSeparator) {
         continue;
       }
 
-      const long = cells.find((cell) => cell.length > TABLE_CELL_MAX);
+      const long = cells.find((cell) => {
+        return cell.length > TABLE_CELL_MAX;
+      });
 
       if (long !== undefined) {
         warnings.push(
@@ -358,7 +384,9 @@ export class DocsCodeCheck {
         rows > 2 &&
         cells.length > 1 &&
         cells[0] === '' &&
-        cells.slice(1).some((cell) => cell !== '')
+        cells.slice(1).some((cell) => {
+          return cell !== '';
+        })
       ) {
         warnings.push(`${where}a continuation row with an empty first cell - one row for one item`);
       }

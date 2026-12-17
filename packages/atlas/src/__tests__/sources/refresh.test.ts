@@ -122,7 +122,12 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     git({ cwd: source.work, args: ['push', '-q', 'origin', 'develop', '--tags'] });
     await Bun.sleep(40);
 
-    const result2 = await eventually({ read: () => newestOf({ transport }), expected: '1.1.0' });
+    const result2 = await eventually({
+      read: () => {
+        return newestOf({ transport });
+      },
+      expected: '1.1.0',
+    });
     expect(result2).toBe('1.1.0');
 
     await fetches.claimUnfetched({ stderr, some: true });
@@ -178,19 +183,32 @@ describe('a remote source keeps up with its ref while the server runs', () => {
     const boot = new SourceBoot({
       sources: [],
       memory: {
-        lastGood: () => undefined,
-        expectedMs: () => undefined,
+        lastGood: () => {
+          return undefined;
+        },
+        expectedMs: () => {
+          return undefined;
+        },
         prune: () => {},
-        record: ({ entry }) => written.resolve(entry),
+        record: ({ entry }) => {
+          return written.resolve(entry);
+        },
       },
-      indexer: async () => sources[0],
+      indexer: async () => {
+        return sources[0];
+      },
     });
     let clock = 0;
     const transport = SourcesServer.build({
       sources,
       cwd: sources[0].root,
       version: '0.0.0',
-      refresh: { intervalMs: 1000, now: () => clock },
+      refresh: {
+        intervalMs: 1000,
+        now: () => {
+          return clock;
+        },
+      },
       boot,
     });
 
@@ -299,7 +317,12 @@ describe('the project itself keeps up with its own tags', () => {
     git({ cwd: source.work, args: ['tag', 'kernel-v1.2.0'] });
     await Bun.sleep(40);
 
-    const result2 = await eventually({ read: () => newestOf({ transport }), expected: '1.2.0' });
+    const result2 = await eventually({
+      read: () => {
+        return newestOf({ transport });
+      },
+      expected: '1.2.0',
+    });
     expect(result2).toBe('1.2.0');
   });
 });
@@ -324,7 +347,9 @@ describe('Refresher', () => {
         },
       ],
       intervalMs: 1000,
-      now: () => now,
+      now: () => {
+        return now;
+      },
     });
 
     refresher.poke();
@@ -364,7 +389,9 @@ describe('Refresher', () => {
         },
       ],
       intervalMs: 0,
-      now: () => 10,
+      now: () => {
+        return 10;
+      },
     });
 
     refresher.poke();

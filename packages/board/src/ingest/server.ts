@@ -113,7 +113,9 @@ export class IngestServer {
         ? {
             sweeper: new IngestSweeper({
               everyMs: IngestConstants.SWEEP_MS,
-              run: (signal) => IngestServer.sweep({ store, signal, limits: retention }),
+              run: (signal) => {
+                return IngestServer.sweep({ store, signal, limits: retention });
+              },
             }),
           }
         : {}),

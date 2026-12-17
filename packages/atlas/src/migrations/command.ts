@@ -53,7 +53,13 @@ const runNotes = (opts: { args: string[] }): number => {
   process.stdout.write(
     VersionNotes.notesOf({
       log: readFileSync(logFile, 'utf8'),
-      names: project.packages.filter((entry) => !entry.retired).map((entry) => entry.name),
+      names: project.packages
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return entry.name;
+        }),
       version,
     }),
   );

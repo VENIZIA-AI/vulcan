@@ -230,10 +230,13 @@ const resolveAtInstalled = async (opts: {
     force: opts.force,
     prebuilt: opts.prebuilt,
   });
-  const atRef = (reason: string): IResolvedSource => ({
-    ...base,
-    pin: { ref: opts.source.ref, pinned: false, reason },
-  });
+
+  const atRef = (reason: string): IResolvedSource => {
+    return {
+      ...base,
+      pin: { ref: opts.source.ref, pinned: false, reason },
+    };
+  };
 
   if (opts.source.pin === SourcePins.REF) {
     return atRef('pin is ref');
@@ -281,8 +284,8 @@ const resolveAtInstalled = async (opts: {
  * Every source atlas serves: the working directory when it has a manifest (repo mode, no git), then
  * each declared source, from the cache or a pull (Project Contract v1, spec section 3).
  */
-const resolveSelf = (opts: { cwd: string }): IResolvedSource[] =>
-  ProjectConfig.hasAtlasProject({ root: opts.cwd })
+const resolveSelf = (opts: { cwd: string }): IResolvedSource[] => {
+  return ProjectConfig.hasAtlasProject({ root: opts.cwd })
     ? [
         (() => {
           const project = ProjectConfig.readAtlasProject({ root: opts.cwd });
@@ -291,6 +294,7 @@ const resolveSelf = (opts: { cwd: string }): IResolvedSource[] =>
         })(),
       ]
     : [];
+};
 
 export class SourceResolver {
   /** Whether the cache holds a complete set of this atlas's format for `sha` of the source: what a start serves without asking the remote. */

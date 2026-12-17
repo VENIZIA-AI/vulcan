@@ -29,6 +29,8 @@ export class BoardSnapshot {
   static subscribe(listener: () => void): () => void {
     BoardSnapshot.listeners.add(listener);
 
-    return () => BoardSnapshot.listeners.delete(listener);
+    return () => {
+      return BoardSnapshot.listeners.delete(listener);
+    };
   }
 }

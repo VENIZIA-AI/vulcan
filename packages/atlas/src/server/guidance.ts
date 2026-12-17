@@ -10,25 +10,26 @@ interface ISkillLine {
 }
 
 /** One line per skill, after the how-to-build paragraph and before the status lines, which a client may cut first. */
-const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] =>
-  opts.skills.length === 0
+const skillsParagraph = (opts: { skills: ISkillLine[] }): string[] => {
+  return opts.skills.length === 0
     ? []
     : [
         [
           'Skills: a request matches one, load it before you answer. A workflow question counts.',
-          ...opts.skills.map(
-            (skill) =>
-              `- \`${skill.name}\`: ${SkillCatalog.shortened({ text: skill.trigger, max: TRIGGER_MAX })}`,
-          ),
+          ...opts.skills.map((skill) => {
+            return `- \`${skill.name}\`: ${SkillCatalog.shortened({ text: skill.trigger, max: TRIGGER_MAX })}`;
+          }),
         ].join('\n'),
         '',
       ];
+};
 
 /** "acme", "acme and forge", "acme, forge and anvil". */
-const joinNames = (opts: { names: string[] }): string =>
-  opts.names.length <= 1
+const joinNames = (opts: { names: string[] }): string => {
+  return opts.names.length <= 1
     ? opts.names.join('')
     : `${opts.names.slice(0, -1).join(', ')} and ${opts.names[opts.names.length - 1]}`;
+};
 
 /** `@venizia/*`, `@acme/*`: the npm scopes of the packages these projects publish; a bare name stands for itself. */
 const packageScopesOf = (opts: { sources: IResolvedSource[] }): string => {
@@ -78,10 +79,9 @@ const statusOf = (opts: {
       : `- ${source.name}: ${at}${pin}${note}`;
   });
 
-  const missing = opts.unavailable.map(
-    ({ source, reason }) =>
-      `- ${source.name}: UNAVAILABLE (${source.repo}@${source.ref}) - ${reason}; nothing from it is served`,
-  );
+  const missing = opts.unavailable.map(({ source, reason }) => {
+    return `- ${source.name}: UNAVAILABLE (${source.repo}@${source.ref}) - ${reason}; nothing from it is served`;
+  });
 
   // These lines are written before the pin is decided, and a client keeps them for its whole session.
   const waiting = (opts.indexing ?? []).map((source) => {
@@ -101,9 +101,9 @@ const SCOPES_MAX = 3;
 
 /** The corpora as the lead names them: at most four, the rest counted, so the lead keeps to 512 characters. */
 const corporaPhrase = (opts: { sources: IResolvedSource[] }): string => {
-  const names = opts.sources.map((source) =>
-    source.mode === 'repository' ? `${source.name} (this repository)` : source.name,
-  );
+  const names = opts.sources.map((source) => {
+    return source.mode === 'repository' ? `${source.name} (this repository)` : source.name;
+  });
 
   if (names.length <= CORPORA_MAX) {
     return joinNames({ names });
@@ -115,7 +115,9 @@ const corporaPhrase = (opts: { sources: IResolvedSource[] }): string => {
 const scopesPhrase = (opts: { sources: IResolvedSource[] }): string => {
   const scopes = packageScopesOf(opts)
     .split(', ')
-    .filter((scope) => scope !== '');
+    .filter((scope) => {
+      return scope !== '';
+    });
 
   if (scopes.length === 0) {
     return 'their packages';
@@ -128,7 +130,9 @@ export class ServerGuidance {
   /** The projects atlas holds, in the order the config lists them. */
   static projectsOf(opts: { sources: IResolvedSource[]; indexing?: IAtlasSource[] }): string {
     return joinNames({
-      names: [...opts.sources, ...(opts.indexing ?? [])].map((source) => source.name),
+      names: [...opts.sources, ...(opts.indexing ?? [])].map((source) => {
+        return source.name;
+      }),
     });
   }
 

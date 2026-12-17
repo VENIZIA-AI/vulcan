@@ -51,7 +51,9 @@ export class VersionSections {
 
   /** The section named `name`, or `undefined` when it is not one. */
   static of(opts: { name: string }): TVersionSection | undefined {
-    return VersionSections.ORDER.find((section) => section === opts.name);
+    return VersionSections.ORDER.find((section) => {
+      return section === opts.name;
+    });
   }
 }
 
@@ -121,13 +123,22 @@ const SECTION_LINE = /^## (.+?)\s*$/;
 const RELEASED_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const YAML_TOP_KEY = /^(?!\s|#|-)(?:"([^"]+)"|'([^']+)'|([^:\n]+?))\s*:/gm;
 
-const isStrings = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
+const isStrings = (value: unknown): value is string[] => {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => {
+      return typeof item === 'string';
+    })
+  );
+};
 
-const stringsOf = (opts: { value: unknown }): string[] =>
-  Array.isArray(opts.value)
-    ? opts.value.filter((item): item is string => typeof item === 'string')
+const stringsOf = (opts: { value: unknown }): string[] => {
+  return Array.isArray(opts.value)
+    ? opts.value.filter((item): item is string => {
+        return typeof item === 'string';
+      })
     : [];
+};
 
 /** Reads `changelogs/<X.Y.Z>/{log.md, migration.yaml}`: what the version folder says, and what is wrong with its shape. */
 export class VersionFolders {
@@ -145,15 +156,18 @@ export class VersionFolders {
     }
 
     return readdirSync(opts.directory)
-      .filter(
-        (name) =>
+      .filter((name) => {
+        return (
           STABLE_VERSION_PATTERN.test(name) &&
-          VersionFolders.isDirectory({ path: join(opts.directory, name), within: opts.within }),
-      )
-      .sort((left, right) => Bun.semver.order(left, right))
-      .map((name) =>
-        VersionFolders.readOne({ directory: opts.directory, name, within: opts.within }),
-      );
+          VersionFolders.isDirectory({ path: join(opts.directory, name), within: opts.within })
+        );
+      })
+      .sort((left, right) => {
+        return Bun.semver.order(left, right);
+      })
+      .map((name) => {
+        return VersionFolders.readOne({ directory: opts.directory, name, within: opts.within });
+      });
   }
 
   static readOne(opts: { directory: string; name: string; within?: string }): IVersionFolder {
@@ -290,7 +304,9 @@ export class VersionFolders {
 
     if (data.highlights !== undefined) {
       if (isStrings(data.highlights)) {
-        folder.highlights = data.highlights.map((line) => line.trim());
+        folder.highlights = data.highlights.map((line) => {
+          return line.trim();
+        });
       } else {
         folder.unreadable.push('highlights');
         fail({
@@ -415,8 +431,12 @@ export class VersionFolders {
         section,
         packages: (item[3] ?? '')
           .split(',')
-          .map((name) => name.replaceAll('`', '').trim())
-          .filter((name) => name.length > 0),
+          .map((name) => {
+            return name.replaceAll('`', '').trim();
+          })
+          .filter((name) => {
+            return name.length > 0;
+          }),
         line,
         body: '',
       };

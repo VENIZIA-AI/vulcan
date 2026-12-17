@@ -5,7 +5,9 @@ import { BoardSizesSample } from './board-sizes.helper.ts';
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const WIDTH = 1440;
 /** The browser keeps the storage of earlier pages: it is emptied before the page's scripts read it. */
@@ -84,7 +86,8 @@ const STATES: IState[] = [
  * Every visible text under 13px, on the whole page. The letters of a sleeping mascot are art, and must stay hidden
  * from a screen reader.
  */
-const expressionOf = (opts: { state: IState }): string => `(async () => {
+const expressionOf = (opts: { state: IState }): string => {
+  return `(async () => {
   localStorage.clear();
   ${BoardTestPage.READY}
   const missing = [];
@@ -126,6 +129,7 @@ const expressionOf = (opts: { state: IState }): string => `(async () => {
   const controls = scope === null ? 0 : [...scope.querySelectorAll('button, a[href], [role="button"], [role="tab"], select, input')].filter(shown).length;
   return JSON.stringify({ missing, small: Object.fromEntries(small), spoken: loud, controls, errors: window.__errs });
 })()`;
+};
 
 describe.skipIf(!hasBrowser)(`the board at ${WIDTH}px, in a real browser`, () => {
   for (const state of STATES) {

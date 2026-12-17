@@ -51,10 +51,9 @@ export class IngestTcpPeer {
       if (read === undefined) {
         // Up to 1 MiB is held for it, so it does not get the whole life of the connection.
         if (this.decoder.isMidFrame) {
-          this.arriving ??= setTimeout(
-            () => this.refuse({ status: IngestStatuses.BUSY }),
-            this.opts.frameMs,
-          );
+          this.arriving ??= setTimeout(() => {
+            return this.refuse({ status: IngestStatuses.BUSY });
+          }, this.opts.frameMs);
         }
 
         return;
@@ -119,7 +118,12 @@ export class IngestTcpPeer {
   }
 
   private judge(opts: { text: string }): void {
-    const body: unknown = Fallback.of({ read: () => JSON.parse(opts.text), orElse: undefined });
+    const body: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(opts.text);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(body)) {
       this.refuse({ status: IngestStatuses.BAD_REQUEST });

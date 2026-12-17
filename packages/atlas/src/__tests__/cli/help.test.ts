@@ -85,8 +85,12 @@ describe('tools', () => {
     const result = run({ args: ['tools', '--root', makeProject()], cwd: makeTempDirectory() });
     const names = result.stdout
       .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => line.split(/\s+/)[0]);
+      .filter((line) => {
+        return line.trim().length > 0;
+      })
+      .map((line) => {
+        return line.split(/\s+/)[0];
+      });
 
     expect(result.code).toBe(0);
     expect(names).toEqual(['search', 'get', 'symbol', 'version', 'changes', 'migrate', 'presets']);

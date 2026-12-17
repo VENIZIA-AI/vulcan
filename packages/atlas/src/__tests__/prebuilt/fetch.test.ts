@@ -50,17 +50,19 @@ const fetchFixture = (
     sha?: string;
     limits?: Parameters<typeof PrebuiltFetch.fetch>[0]['limits'];
   } = {},
-) =>
-  PrebuiltFetch.fetch({
+) => {
+  return PrebuiltFetch.fetch({
     github: GITHUB,
     sha: opts.sha ?? fixture.sha,
     keys: opts.keys ?? [fixture.keys.publicKey],
     token: TOKEN,
     limits: opts.limits,
   });
+};
 
-const missOf = (opts: { result: IPrebuiltHit | IPrebuiltMiss }): string =>
-  opts.result.hit ? 'hit' : opts.result.reason;
+const missOf = (opts: { result: IPrebuiltHit | IPrebuiltMiss }): string => {
+  return opts.result.hit ? 'hit' : opts.result.reason;
+};
 
 describe('PrebuiltFetch.fetch: a verified pair is used (C10)', () => {
   test('the index in the pair comes back, and it is the one that was built', async () => {
@@ -85,7 +87,9 @@ describe('PrebuiltFetch.fetch: a verified pair is used (C10)', () => {
     const result = await fetchFixture();
     expect(result.hit).toBe(true);
     expect(
-      fake.requests.filter((request) => request.path.includes('/assets?')).length,
+      fake.requests.filter((request) => {
+        return request.path.includes('/assets?');
+      }).length,
     ).toBeGreaterThan(1);
   });
 });
@@ -245,13 +249,25 @@ describe('the token goes to the API host and nowhere else (C16)', () => {
     serve(fixture);
     await fetchFixture();
 
-    const api = fake.requests.filter((request) => request.server === 'api');
-    const storage = fake.requests.filter((request) => request.server === 'storage');
+    const api = fake.requests.filter((request) => {
+      return request.server === 'api';
+    });
+    const storage = fake.requests.filter((request) => {
+      return request.server === 'storage';
+    });
 
     expect(api.length).toBeGreaterThan(2);
-    expect(api.every((request) => request.authorization === `Bearer ${TOKEN}`)).toBe(true);
+    expect(
+      api.every((request) => {
+        return request.authorization === `Bearer ${TOKEN}`;
+      }),
+    ).toBe(true);
     expect(storage.length).toBe(2);
-    expect(storage.every((request) => request.authorization === null)).toBe(true);
+    expect(
+      storage.every((request) => {
+        return request.authorization === null;
+      }),
+    ).toBe(true);
   });
 
   test('an asset URL on another host is a miss, and that host is never asked', async () => {
@@ -259,7 +275,11 @@ describe('the token goes to the API host and nowhere else (C16)', () => {
     fake.options.foreignAssetUrls = true;
     const result2 = await fetchFixture();
     expect(missOf({ result: result2 })).toBe('foreign-url');
-    expect(fake.requests.filter((request) => request.server === 'storage')).toEqual([]);
+    expect(
+      fake.requests.filter((request) => {
+        return request.server === 'storage';
+      }),
+    ).toEqual([]);
   });
 });
 

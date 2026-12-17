@@ -25,16 +25,18 @@ writeFileSync(EVENT, '{"repository":{"default_branch":"main"}}');
 
 const dispatch = (
   changes: Record<string, string | undefined> = {},
-): Record<string, string | undefined> => ({
-  GITHUB_EVENT_NAME: 'workflow_dispatch',
-  GITHUB_EVENT_PATH: EVENT,
-  GITHUB_REF: 'refs/heads/develop',
-  GITHUB_SHA: 'a'.repeat(40),
-  GITHUB_REPOSITORY: 'acme/src',
-  GITHUB_TOKEN: 'token',
-  ATLAS_INDEX_KEY: 'key',
-  ...changes,
-});
+): Record<string, string | undefined> => {
+  return {
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_EVENT_PATH: EVENT,
+    GITHUB_REF: 'refs/heads/develop',
+    GITHUB_SHA: 'a'.repeat(40),
+    GITHUB_REPOSITORY: 'acme/src',
+    GITHUB_TOKEN: 'token',
+    ATLAS_INDEX_KEY: 'key',
+    ...changes,
+  };
+};
 
 const SHA = 'b'.repeat(40);
 
@@ -84,8 +86,12 @@ describe('a manual run with a ref: only a tag or a branch whose commit is on dev
       env: dispatch(),
       keyEnv: 'ATLAS_INDEX_KEY',
       ref: 'main',
-      commitOf: () => SHA,
-      onBranch: ({ branch }) => branch === 'main',
+      commitOf: () => {
+        return SHA;
+      },
+      onBranch: ({ branch }) => {
+        return branch === 'main';
+      },
     });
 
     expect(result).toEqual({ publish: true });
@@ -240,17 +246,19 @@ describe('building the pair of a commit other than HEAD', () => {
     const { work } = repository();
     const out = join(work, '.agents/tmp/pair');
 
-    expect(() =>
-      IndexPair.build({
+    expect(() => {
+      return IndexPair.build({
         root: work,
         out,
         repo: 'acme/src',
         privateKey: keys.privateKey,
         atlasVersion: '1',
         commit: 'c'.repeat(40),
-      }),
-    ).toThrow('not a commit');
-    expect(() => readdirSync(out)).toThrow();
+      });
+    }).toThrow('not a commit');
+    expect(() => {
+      return readdirSync(out);
+    }).toThrow();
   });
 });
 
@@ -267,13 +275,14 @@ describe('publishing the pair of a tag by hand (a manual run with a ref)', () =>
     await fake.stop();
   });
 
-  const env = (changes: Record<string, string | undefined> = {}) =>
-    dispatch({
+  const env = (changes: Record<string, string | undefined> = {}) => {
+    return dispatch({
       GITHUB_API_URL: fake.apiUrl,
       GITHUB_TOKEN: 'test-token-value',
       ATLAS_INDEX_KEY: keys.privateKey,
       ...changes,
     });
+  };
 
   test('the pair is named by the tag commit, not by HEAD, and the release is made at that commit', async () => {
     const { work, first, head } = repository();

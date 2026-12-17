@@ -53,7 +53,11 @@ export const REAL_DAY = {
 const lines = (opts: { now: number }): IEvent[] => {
   const base = opts.now - 110 * 60_000;
   const old = opts.now - 3 * DAY_MINUTES * 60_000;
-  const make = (entry: TLine): IEvent => line({ base, ...entry });
+
+  const make = (entry: TLine): IEvent => {
+    return line({ base, ...entry });
+  };
+
   const out: IEvent[] = [];
 
   const add = (entry: TLine): void => {
@@ -66,8 +70,8 @@ const lines = (opts: { now: number }): IEvent[] => {
     actor: string;
     title: string;
     why?: string;
-  }): void =>
-    add({
+  }): void => {
+    return add({
       minute: entry.minute,
       kind: 'flow',
       actor: entry.actor,
@@ -75,6 +79,7 @@ const lines = (opts: { now: number }): IEvent[] => {
       summary: entry.title,
       why: entry.why,
     });
+  };
 
   // Sessions: the lane sessions are up; pnt-web-1 stopped hours ago and went on writing lines; worker-9 is plumbing only.
   for (const [index, actor] of [
@@ -377,8 +382,10 @@ export const realDayData = (opts: { now?: number } = {}): IBoardData => {
   const now = opts.now ?? Date.now();
   const log = FlowFold.fromLog({ events: lines({ now }) });
   const { flows, decisions } = FlowFold.fold({ events: log.events, owner: REAL_DAY.OWNER });
-  const idOf = (event: { flowId: string; ts: string; action: string }, n: number): string =>
-    `${event.flowId}:${event.ts}:${event.action}:${n}`;
+
+  const idOf = (event: { flowId: string; ts: string; action: string }, n: number): string => {
+    return `${event.flowId}:${event.ts}:${event.action}:${n}`;
+  };
 
   return {
     title: 'Acme Board',
@@ -391,8 +398,12 @@ export const realDayData = (opts: { now?: number } = {}): IBoardData => {
     generatedAt: new Date(now).toISOString(),
     since: new Date(now - 7 * DAY_MINUTES * 60_000).toISOString(),
     flows: flows.map((one) => {
-      const events = one.events.map((event, n) => ({ ...event, id: idOf(event, n) }));
-      const ask = one.events.findIndex((event) => event.needsOwner === true);
+      const events = one.events.map((event, n) => {
+        return { ...event, id: idOf(event, n) };
+      });
+      const ask = one.events.findIndex((event) => {
+        return event.needsOwner === true;
+      });
       const last = events.at(-1);
 
       return {

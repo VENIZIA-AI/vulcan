@@ -53,7 +53,9 @@ export const Header = (props: {
         autoComplete="off"
         spellCheck={false}
         value={props.search}
-        onChange={(event) => props.onSearch(event.target.value)}
+        onChange={(event) => {
+          return props.onSearch(event.target.value);
+        }}
       />
       {/* The word says the state, so the button carries no aria-pressed. */}
       {props.onNotify === undefined ? null : (

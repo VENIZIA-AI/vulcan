@@ -2,7 +2,9 @@ import { RpcError, RpcErrorCodes } from '@/protocol/common';
 
 const KNOWN_VALUES_MAX = 10;
 
-const listOf = (values: string[]): string => values.slice(0, KNOWN_VALUES_MAX).join(', ');
+const listOf = (values: string[]): string => {
+  return values.slice(0, KNOWN_VALUES_MAX).join(', ');
+};
 
 /** The invalid-params errors the tools share, so one mistake is worded the same by every tool. */
 export class ToolErrors {

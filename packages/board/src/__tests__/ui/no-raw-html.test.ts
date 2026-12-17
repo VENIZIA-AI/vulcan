@@ -12,14 +12,15 @@ const RAW_HTML =
  */
 const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardUrl\.safe\()/;
 
-const sources = (opts: { folder: string }): string[] =>
-  readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory()
+const sources = (opts: { folder: string }): string[] => {
+  return readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) => {
+    return entry.isDirectory()
       ? sources({ folder: join(opts.folder, entry.name) })
       : /\.(ts|tsx)$/.test(entry.name)
         ? [join(opts.folder, entry.name)]
-        : [],
-  );
+        : [];
+  });
+};
 
 describe('the board UI source', () => {
   test('no file puts text into the page as markup', () => {

@@ -24,29 +24,33 @@ afterAll(() => {
   }
 });
 
-const item = (opts: { id: string; codemod?: string; data?: string }): TMigrationItem => ({
-  id: opts.id,
-  symbols: ['Thing'],
-  upgrade: { steps: [`up ${opts.id}`] },
-  downgrade: { steps: [`down ${opts.id}`] },
-  codemod: opts.codemod,
-  data: opts.data,
-});
+const item = (opts: { id: string; codemod?: string; data?: string }): TMigrationItem => {
+  return {
+    id: opts.id,
+    symbols: ['Thing'],
+    upgrade: { steps: [`up ${opts.id}`] },
+    downgrade: { steps: [`down ${opts.id}`] },
+    codemod: opts.codemod,
+    data: opts.data,
+  };
+};
 
 const entry = (opts: {
   slug: string;
   order: number;
   items: TMigrationItem[];
-}): IChangelogRecord => ({
-  id: `changelog:2026-02-0${opts.order}-${opts.slug}`,
-  file: `2026-02-0${opts.order}-${opts.slug}.md`,
-  date: `2026-02-0${opts.order}`,
-  title: opts.slug,
-  packages: ['@venizia/kernel'],
-  badge: 'Breaking Change',
-  order: opts.order,
-  migration: opts.items,
-});
+}): IChangelogRecord => {
+  return {
+    id: `changelog:2026-02-0${opts.order}-${opts.slug}`,
+    file: `2026-02-0${opts.order}-${opts.slug}.md`,
+    date: `2026-02-0${opts.order}`,
+    title: opts.slug,
+    packages: ['@venizia/kernel'],
+    badge: 'Breaking Change',
+    order: opts.order,
+    migration: opts.items,
+  };
+};
 
 const TABLE: IReleaseTable = {
   livePackages: ['kernel'],
@@ -88,7 +92,8 @@ const PROJECT_PACKAGES = ['@venizia/dev-configs', '@venizia/ardor'];
 
 const releases = new ReleaseStore({ codemodPackages: PROJECT_PACKAGES, table: TABLE });
 
-const STUB = (opts: { log: string }): string => `#!/bin/sh
+const STUB = (opts: { log: string }): string => {
+  return `#!/bin/sh
 echo "$@" >> "${opts.log}"
 case "$2" in
   failing) echo "boom" >&2; exit 1 ;;
@@ -97,6 +102,7 @@ esac
 echo "rewrote $2"
 exit 0
 `;
+};
 
 /**
  * A codemod runner installed the way a package manager does: the binary inside the package `pkg`, a link to it in
@@ -175,15 +181,20 @@ const apply = (opts: { app: string; from: string; to: string; force?: boolean })
   const code = MigrateApply.run({
     result,
     force: opts.force === true,
-    out: (text) => out.push(text),
-    err: (text) => err.push(text),
+    out: (text) => {
+      return out.push(text);
+    },
+    err: (text) => {
+      return err.push(text);
+    },
   });
 
   return { code, out: out.join(''), err: err.join('') };
 };
 
 /** A runner like dev-configs: it refuses unstaged and untracked files, so `cm-b` refuses what `cm-a` wrote unless it is staged. */
-const SAVING_STUB = (opts: { log: string }): string => `#!/bin/sh
+const SAVING_STUB = (opts: { log: string }): string => {
+  return `#!/bin/sh
 echo "$@" >> "${opts.log}"
 case "$2" in
   cm-a) echo "// a" >> src/a.ts; echo "// new" > src/new.ts ;;
@@ -193,9 +204,11 @@ case "$2" in
 esac
 exit 0
 `;
+};
 
-const calls = (opts: { log: string }): string[] =>
-  readFileSync(opts.log, 'utf8').split('\n').filter(Boolean);
+const calls = (opts: { log: string }): string[] => {
+  return readFileSync(opts.log, 'utf8').split('\n').filter(Boolean);
+};
 
 describe('MigrateApply.run', () => {
   test('C16.1: each linked codemod runs once, in plan order, with --write, on the app', () => {
@@ -286,8 +299,12 @@ describe('MigrateApply.run', () => {
         to: '1.1.0',
       }),
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     expect(code).toBe(1);
@@ -316,8 +333,10 @@ describe('MigrateApply.run', () => {
   test('each codemod that ran is staged, so the next one reads it as saved; the result is left staged', () => {
     const { app, log } = appWith({ script: SAVING_STUB });
     const { code, out } = apply({ app, from: '1.0.0', to: '1.2.0' });
-    const git = (args: string[]): string =>
-      execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
+
+    const git = (args: string[]): string => {
+      return execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
+    };
 
     expect(code).toBe(0);
     expect(calls({ log })).toHaveLength(3);
@@ -407,7 +426,9 @@ describe('MigrateApply.run', () => {
         to: '1.1.0',
       }),
       force: false,
-      out: (text) => out.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
       err: () => {},
     });
 
@@ -442,8 +463,12 @@ describe('MigrateApply.run', () => {
     const code = MigrateApply.run({
       result: partial,
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     expect(code).toBe(1);
@@ -480,8 +505,12 @@ describe('MigrateApply.run', () => {
         to: '1.1.0',
       }),
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     expect(code).toBe(1);
@@ -566,12 +595,13 @@ describe('MigrateApply.run', () => {
 });
 
 describe("MigrateApply.run: the runner is the source project's own", () => {
-  const withRunner = (opts: { codemodCommand?: string[] }) =>
-    new ReleaseStore({
+  const withRunner = (opts: { codemodCommand?: string[] }) => {
+    return new ReleaseStore({
       codemodPackages: PROJECT_PACKAGES,
       table: TABLE,
       codemodCommand: opts.codemodCommand,
     });
+  };
 
   const runWith = (opts: {
     store: ReleaseStore;
@@ -595,8 +625,12 @@ describe("MigrateApply.run: the runner is the source project's own", () => {
     const code = MigrateApply.run({
       result,
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     return { code, out: out.join(''), err: err.join(''), result };
@@ -683,8 +717,12 @@ describe('MigrateApply.run: a runner is run only from a package of its source', 
     const code = MigrateApply.run({
       result,
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     return { code, out: out.join(''), err: err.join('') };
@@ -795,8 +833,12 @@ describe('MigrateApply.run: the allow-list is the validated project, never the t
       const code = MigrateApply.run({
         result,
         force: false,
-        out: (text) => out.push(text),
-        err: (text) => err.push(text),
+        out: (text) => {
+          return out.push(text);
+        },
+        err: (text) => {
+          return err.push(text);
+        },
       });
 
       expect(code).toBe(1);
@@ -851,8 +893,12 @@ describe('MigrateApply.run: a plan from a server that sends no step direction (C
     const code = MigrateApply.run({
       result: JSON.parse(text),
       force: false,
-      out: () => undefined,
-      err: () => undefined,
+      out: () => {
+        return undefined;
+      },
+      err: () => {
+        return undefined;
+      },
     });
 
     expect(code).toBe(0);
@@ -861,17 +907,19 @@ describe('MigrateApply.run: a plan from a server that sends no step direction (C
 });
 
 describe('MigrateApply.run: each step runs in its own direction (C7)', () => {
-  const step = (opts: { id: string; direction: 'upgrade' | 'downgrade'; codemod?: string }) => ({
-    id: opts.id,
-    entry: `changelog:0.4.5#${opts.id}`,
-    title: opts.id,
-    date: 'in progress',
-    symbols: ['Thing'],
-    direction: opts.direction,
-    change: { steps: [`${opts.direction} ${opts.id}`] },
-    codemod: opts.codemod,
-    touches: [],
-  });
+  const step = (opts: { id: string; direction: 'upgrade' | 'downgrade'; codemod?: string }) => {
+    return {
+      id: opts.id,
+      entry: `changelog:0.4.5#${opts.id}`,
+      title: opts.id,
+      date: 'in progress',
+      symbols: ['Thing'],
+      direction: opts.direction,
+      change: { steps: [`${opts.direction} ${opts.id}`] },
+      codemod: opts.codemod,
+      touches: [],
+    };
+  };
 
   test('--reverse only on a downgrade step; the same codemod on both sides runs once each way', () => {
     const { app, log } = appWith();
@@ -904,8 +952,12 @@ describe('MigrateApply.run: each step runs in its own direction (C7)', () => {
         unserved: [],
       },
       force: false,
-      out: (text) => out.push(text),
-      err: (text) => err.push(text),
+      out: (text) => {
+        return out.push(text);
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     expect(code).toBe(0);
@@ -948,8 +1000,12 @@ describe('MigrateApply.run: each step runs in its own direction (C7)', () => {
         unserved: [],
       },
       force: false,
-      out: (text) => out.push(text),
-      err: () => undefined,
+      out: (text) => {
+        return out.push(text);
+      },
+      err: () => {
+        return undefined;
+      },
     });
 
     expect(code).toBe(0);

@@ -8,48 +8,61 @@ import { BoardWork } from '../../ui/state/work.ts';
 
 const NOW = Date.parse('2026-11-23T12:00:00.000Z');
 const HOUR = 60 * 60_000;
-const at = (hoursAgo: number): string => new Date(NOW - hoursAgo * HOUR).toISOString();
-const event = (opts: Partial<IFlowEvent> & { ts: string }): IFlowEvent => ({
-  id: `${opts.ts}:${opts.action ?? 'commit'}`,
-  flowId: 'F-1',
-  action: 'commit',
-  actor: 'api-lead',
-  summary: 'work',
-  source: 'cli',
-  ...opts,
-});
-const flowOf = (
-  opts: Partial<IFoldedFlow> & { id: string; events: IFlowEvent[] },
-): IFoldedFlow => ({
-  title: opts.id,
-  named: true,
-  state: 'doing',
-  closed: false,
-  holder: 'api-lead',
-  lastId: opts.events.at(-1)?.id ?? '',
-  ciRuns: 0,
-  reviewRounds: 0,
-  steps: [
-    { text: 'one', done: true },
-    { text: 'two', done: false },
-  ],
-  ...opts,
-});
-const viewOf = (flow: IFoldedFlow): IFlowView => ({
-  flow,
-  holder: flow.holder,
-  evs: flow.events,
-  last: flow.events.at(-1) ?? event({ ts: at(0) }),
-  noWork: false,
-});
+
+const at = (hoursAgo: number): string => {
+  return new Date(NOW - hoursAgo * HOUR).toISOString();
+};
+
+const event = (opts: Partial<IFlowEvent> & { ts: string }): IFlowEvent => {
+  return {
+    id: `${opts.ts}:${opts.action ?? 'commit'}`,
+    flowId: 'F-1',
+    action: 'commit',
+    actor: 'api-lead',
+    summary: 'work',
+    source: 'cli',
+    ...opts,
+  };
+};
+
+const flowOf = (opts: Partial<IFoldedFlow> & { id: string; events: IFlowEvent[] }): IFoldedFlow => {
+  return {
+    title: opts.id,
+    named: true,
+    state: 'doing',
+    closed: false,
+    holder: 'api-lead',
+    lastId: opts.events.at(-1)?.id ?? '',
+    ciRuns: 0,
+    reviewRounds: 0,
+    steps: [
+      { text: 'one', done: true },
+      { text: 'two', done: false },
+    ],
+    ...opts,
+  };
+};
+
+const viewOf = (flow: IFoldedFlow): IFlowView => {
+  return {
+    flow,
+    holder: flow.holder,
+    evs: flow.events,
+    last: flow.events.at(-1) ?? event({ ts: at(0) }),
+    noWork: false,
+  };
+};
 
 /** The ids of a tab of the work table, in its order. */
-const tabOf = (opts: { views: IFlowView[]; tab: TBoardTab; agent?: string }): string[] =>
-  BoardLists.rowsOf({
+const tabOf = (opts: { views: IFlowView[]; tab: TBoardTab; agent?: string }): string[] => {
+  return BoardLists.rowsOf({
     views: opts.views,
     query: { tab: opts.tab, agent: opts.agent ?? null, search: '' },
     now: NOW,
-  }).map((row) => row.id);
+  }).map((row) => {
+    return row.id;
+  });
+};
 
 describe('BoardWork.isStale: a flow with an open step and no line for two hours', () => {
   test('the limit is a named constant of two hours', () => {
@@ -197,27 +210,24 @@ describe('the work tabs: one set for every tab, then the agent', () => {
   ];
 
   test('no Unsorted, and Done only for the last week', () => {
-    expect(BoardTabs.values().map((tab) => tabOf({ views, tab }))).toEqual([
-      ['F-1'],
-      ['F-2'],
-      [],
-      [],
-    ]);
+    expect(
+      BoardTabs.values().map((tab) => {
+        return tabOf({ views, tab });
+      }),
+    ).toEqual([['F-1'], ['F-2'], [], []]);
   });
 
   test('by agent: the flows it holds or has a line in', () => {
-    expect(BoardTabs.values().map((tab) => tabOf({ views, tab, agent: 'web-lead' }))).toEqual([
-      [],
-      ['F-2'],
-      [],
-      [],
-    ]);
-    expect(BoardTabs.values().map((tab) => tabOf({ views, tab, agent: 'api-lead' }))).toEqual([
-      ['F-1'],
-      [],
-      [],
-      [],
-    ]);
+    expect(
+      BoardTabs.values().map((tab) => {
+        return tabOf({ views, tab, agent: 'web-lead' });
+      }),
+    ).toEqual([[], ['F-2'], [], []]);
+    expect(
+      BoardTabs.values().map((tab) => {
+        return tabOf({ views, tab, agent: 'api-lead' });
+      }),
+    ).toEqual([['F-1'], [], [], []]);
   });
 });
 

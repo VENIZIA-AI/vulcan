@@ -48,7 +48,9 @@ test('the brand defaults to the root package name without scope and -workspace, 
 });
 
 test('outside vulcan atlas it stops with what to do', () => {
-  expect(() => OkfProject.read()).toThrow('okf: no project config - run through `vulcan okf`');
+  expect(() => {
+    return OkfProject.read();
+  }).toThrow('okf: no project config - run through `vulcan okf`');
 });
 
 test('one read per process: the same handoff gives back the same project', () => {
@@ -67,12 +69,16 @@ test('a VULCAN_CONFIG that is empty or not JSON stops with what to do', () => {
     process.env.VULCAN_CONFIG = text;
     process.env.VULCAN_PROJECT_ROOT = ROOT;
 
-    expect(() => OkfProject.read()).toThrow(
+    expect(() => {
+      return OkfProject.read();
+    }).toThrow(
       'okf: VULCAN_CONFIG is not valid JSON - run okf through `vulcan atlas` or `vulcan okf`',
     );
   }
 });
 
 test('without a config it never suggests a file okf does not read', () => {
-  expect(() => OkfProject.read()).not.toThrow('.configs/vulcan.config.ts');
+  expect(() => {
+    return OkfProject.read();
+  }).not.toThrow('.configs/vulcan.config.ts');
 });

@@ -84,7 +84,9 @@ describe('the folder history of a source pinned to an older tag', () => {
       table: ReleaseCompute.compute({ project }),
     });
 
-    return (store.folderHistoryOf()?.folders() ?? []).map((folder) => folder.name);
+    return (store.folderHistoryOf()?.folders() ?? []).map((folder) => {
+      return folder.name;
+    });
   };
 
   test('reads the folders of the ref project when the corpus is pinned', () => {

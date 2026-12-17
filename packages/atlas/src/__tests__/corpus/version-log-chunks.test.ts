@@ -59,7 +59,11 @@ const storeOf = (): ChunkStore => {
   });
   const store = new ChunkStore();
 
-  store.add({ chunks: documents.flatMap((document) => Chunker.getInstance().chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return Chunker.getInstance().chunk({ document });
+    }),
+  });
 
   return store;
 };

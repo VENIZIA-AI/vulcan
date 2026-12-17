@@ -35,11 +35,15 @@ export class PackageEntries {
   /** The `exports` subpaths typed by a declaration file; css, json and plain js targets have no surface. */
   static declarationEntriesOf(opts: Pick<IPackageManifest, 'exports'>): IDeclarationEntry[] {
     return Object.entries(opts.exports)
-      .map(([subpath, target]) => ({
-        subpath,
-        types: typeof target === 'string' ? target : (target.types ?? ''),
-      }))
-      .filter((entry) => DECLARATION_FILE.test(entry.types));
+      .map(([subpath, target]) => {
+        return {
+          subpath,
+          types: typeof target === 'string' ? target : (target.types ?? ''),
+        };
+      })
+      .filter((entry) => {
+        return DECLARATION_FILE.test(entry.types);
+      });
   }
 
   /** The `exports` subpaths of a package that publishes its TypeScript source: the entries a `.d.ts` does not type. */
@@ -66,14 +70,18 @@ export class PackageEntries {
     const typed = PackageEntries.declarationEntriesOf(exports);
     const sources =
       opts.withSource === true
-        ? PackageEntries.sourceEntriesOf(exports).filter(
-            (entry) => !typed.some((item) => item.subpath === entry.subpath),
-          )
+        ? PackageEntries.sourceEntriesOf(exports).filter((entry) => {
+            return !typed.some((item) => {
+              return item.subpath === entry.subpath;
+            });
+          })
         : [];
-    const entries = [...typed, ...sources].map((entry) => ({
-      subpath: entry.subpath,
-      file: resolve(opts.directory, entry.types),
-    }));
+    const entries = [...typed, ...sources].map((entry) => {
+      return {
+        subpath: entry.subpath,
+        file: resolve(opts.directory, entry.types),
+      };
+    });
 
     return { name: opts.name ?? manifest.name, manifest, entries };
   }

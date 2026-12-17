@@ -16,7 +16,11 @@ const messagesOf = (opts: { own: Record<string, string> }): Record<string, strin
     ...Object.values(BoardTables.KIND_TEXT),
   ]);
 
-  return Object.fromEntries([...keys].map((key) => [key, opts.own[key] ?? key]));
+  return Object.fromEntries(
+    [...keys].map((key) => {
+      return [key, opts.own[key] ?? key];
+    }),
+  );
 };
 
 /** The board's providers: no sign-in, a data provider that never calls the network, and the page's two languages. */

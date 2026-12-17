@@ -36,13 +36,20 @@ afterEach(() => {
   delete process.env.VULCAN_NPM_REGISTRY;
 });
 
-const consumer = (): string => makeTempDirectory({ prefix: 'atlas-consumer-' });
+const consumer = (): string => {
+  return makeTempDirectory({ prefix: 'atlas-consumer-' });
+};
 
-const failureOf = (promise: Promise<unknown>): Promise<string> =>
-  promise.then(
-    () => 'resolved',
-    (error: unknown) => String(error),
+const failureOf = (promise: Promise<unknown>): Promise<string> => {
+  return promise.then(
+    () => {
+      return 'resolved';
+    },
+    (error: unknown) => {
+      return String(error);
+    },
   );
+};
 
 /** One more commit on `develop`, pushed; its SHA. */
 const pushCommit = (opts: { work: string; name: string }): string => {

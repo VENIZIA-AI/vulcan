@@ -37,7 +37,9 @@ const tagsOf = (opts: { root: string }): string[] => {
   const result = spawnSync('git', ['tag', '--list'], { cwd: opts.root, encoding: 'utf8' });
 
   return result.status === 0
-    ? (result.stdout ?? '').split('\n').filter((tag) => tag.length > 0)
+    ? (result.stdout ?? '').split('\n').filter((tag) => {
+        return tag.length > 0;
+      })
     : [];
 };
 
@@ -55,7 +57,11 @@ export class ChangelogCheck {
       return [];
     }
 
-    const names = new Map(project.packages.map((entry) => [entry.name, entry.dir]));
+    const names = new Map(
+      project.packages.map((entry) => {
+        return [entry.name, entry.dir];
+      }),
+    );
     const problems: string[] = [];
     let tags: string[] | undefined;
 
@@ -120,11 +126,17 @@ export class ChangelogCheck {
 
       tags ??= tagsOf({ root: project.root });
 
-      const patterns = [project.tagPattern, ...project.legacyTagPatterns].map((template) =>
-        tagPatternOf({ template, dir, version: override[2] }),
-      );
+      const patterns = [project.tagPattern, ...project.legacyTagPatterns].map((template) => {
+        return tagPatternOf({ template, dir, version: override[2] });
+      });
 
-      if (!tags.some((tag) => patterns.some((pattern) => pattern.test(tag)))) {
+      if (
+        !tags.some((tag) => {
+          return patterns.some((pattern) => {
+            return pattern.test(tag);
+          });
+        })
+      ) {
         const expected = project.tagPattern
           .replace(/<dir>/g, dir)
           .replace(/<version>/g, override[2])

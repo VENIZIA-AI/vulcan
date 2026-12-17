@@ -28,14 +28,16 @@ export class VersionCheck {
     const folders = VersionFolders.read({ directory });
 
     return [
-      ...folders.flatMap((folder) =>
-        VersionCheck.folderProblems({
-          names: opts.project.packages.map((entry) => entry.name),
+      ...folders.flatMap((folder) => {
+        return VersionCheck.folderProblems({
+          names: opts.project.packages.map((entry) => {
+            return entry.name;
+          }),
           folder,
           codemods: opts.codemods,
           listLabel: CodemodRunner.listLabel({ command: opts.project.knowledge.codemodCommand }),
-        }),
-      ),
+        });
+      }),
       ...VersionCheck.progressProblems({ project: opts.project, folders }),
     ];
   }
@@ -54,7 +56,9 @@ export class VersionCheck {
     };
 
     for (const item of folder.items) {
-      for (const name of item.packages.filter((entry) => !opts.names.includes(entry))) {
+      for (const name of item.packages.filter((entry) => {
+        return !opts.names.includes(entry);
+      })) {
         fail({
           file: 'log.md',
           message: `'${item.id}' (line ${item.line}) names the package '${name}', which is not a package of this project: write its npm name`,
@@ -62,8 +66,14 @@ export class VersionCheck {
       }
     }
 
-    const owing = folder.items.filter((item) => VersionSections.OWING.includes(item.section));
-    const known = new Set(folder.items.map((item) => item.id));
+    const owing = folder.items.filter((item) => {
+      return VersionSections.OWING.includes(item.section);
+    });
+    const known = new Set(
+      folder.items.map((item) => {
+        return item.id;
+      }),
+    );
 
     for (const item of owing) {
       if (folder.blocks[item.id] === undefined) {
@@ -77,7 +87,11 @@ export class VersionCheck {
     for (const id of Object.keys(folder.blocks)) {
       if (!known.has(id)) {
         fail({ file: 'migration.yaml', message: `'${id}' has a block but no item in log.md` });
-      } else if (!owing.some((item) => item.id === id)) {
+      } else if (
+        !owing.some((item) => {
+          return item.id === id;
+        })
+      ) {
         fail({
           file: 'migration.yaml',
           message: `'${id}' is not a Breaking or Deprecated item: it carries no block`,
@@ -217,14 +231,20 @@ export class VersionCheck {
   }): IChangelogProblem[] {
     const problems: IChangelogProblem[] = [];
     // A folder whose `released:` is not a date is already reported: it is neither released nor in progress.
-    const open = opts.folders.filter(
-      (folder) => folder.released === undefined && !folder.hasInvalidRelease,
-    );
-    const released = opts.folders.filter((folder) => folder.released !== undefined);
+    const open = opts.folders.filter((folder) => {
+      return folder.released === undefined && !folder.hasInvalidRelease;
+    });
+    const released = opts.folders.filter((folder) => {
+      return folder.released !== undefined;
+    });
 
     if (open.length > 1) {
       problems.push({
-        file: open.map((folder) => folder.name).join(', '),
+        file: open
+          .map((folder) => {
+            return folder.name;
+          })
+          .join(', '),
         message:
           'more than one version folder has no `released:` date: only the line in progress may lack it',
       });
@@ -284,7 +304,11 @@ export class VersionCheck {
     found?: { name: string; version: string; stable: string };
     problem?: IChangelogProblem;
   } {
-    const installable = opts.project.packages.filter((entry) => !entry.retired).at(-1);
+    const installable = opts.project.packages
+      .filter((entry) => {
+        return !entry.retired;
+      })
+      .at(-1);
 
     if (installable === undefined) {
       return {};

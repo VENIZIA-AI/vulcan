@@ -8,7 +8,9 @@ const hasBrowser = await BrowserPage.available();
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 interface IDock {
   rows: { agent: string; text: string }[];
@@ -30,12 +32,16 @@ const MEASURE_DOCK = `(async () => {
 })()`;
 
 /** The page with `data`; the browser keeps what earlier pages stored (an agent order too), so it is cleared before the page starts. */
-const pageOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
+const pageOf = (opts: { data: IBoardData }): string => {
+  return BoardTestPage.fresh(opts);
+};
 
-const dataWith = (opts: Partial<IBoardData>): IBoardData => ({
-  ...sampleData({ base: Date.now() - 100 * 60_000 }),
-  ...opts,
-});
+const dataWith = (opts: Partial<IBoardData>): IBoardData => {
+  return {
+    ...sampleData({ base: Date.now() - 100 * 60_000 }),
+    ...opts,
+  };
+};
 
 const measure = async (data: IBoardData): Promise<IDock> => {
   const raw = await BrowserPage.measure<string>({
@@ -59,7 +65,11 @@ describe.skipIf(!hasBrowser)(
       async () => {
         const dock = await measure(dataWith({}));
 
-        expect(dock.rows.map((row) => row.agent)).toEqual(ALL);
+        expect(
+          dock.rows.map((row) => {
+            return row.agent;
+          }),
+        ).toEqual(ALL);
         expect(dock.count).toBe('4');
         expect(dock.summary).toStartWith('4 agents');
         expect(dock.errors).toEqual([]);
@@ -72,12 +82,11 @@ describe.skipIf(!hasBrowser)(
       async () => {
         const dock = await measure(dataWith({ roster: ['veni-forge', 'pnt-vulcan-1'] }));
 
-        expect(dock.rows.map((row) => row.agent)).toEqual([
-          'veni-forge',
-          'pnt-vulcan-1',
-          'pnt-ardor-1',
-          'pnt-ignis-1',
-        ]);
+        expect(
+          dock.rows.map((row) => {
+            return row.agent;
+          }),
+        ).toEqual(['veni-forge', 'pnt-vulcan-1', 'pnt-ardor-1', 'pnt-ignis-1']);
         expect(dock.count).toBe('4');
         expect(dock.errors).toEqual([]);
       },
@@ -93,7 +102,11 @@ describe.skipIf(!hasBrowser)(
             lanes: { 'pnt-ignis-1': 'pnt-vulcan-1', 'pnt-ardor-1': 'veni-forge' },
           }),
         );
-        const byAgent = Object.fromEntries(dock.rows.map((row) => [row.agent, row.text]));
+        const byAgent = Object.fromEntries(
+          dock.rows.map((row) => {
+            return [row.agent, row.text];
+          }),
+        );
 
         expect(Object.keys(byAgent).sort()).toEqual(ALL);
         expect(byAgent['pnt-ignis-1']).toContain('under pnt-vulcan-1');

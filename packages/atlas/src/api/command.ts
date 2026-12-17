@@ -34,7 +34,11 @@ export class ApiCommand {
       console.error(
         unmatched.includes('')
           ? 'vulcan atlas api: --package needs a value (a package dir, npm name or path)'
-          : `vulcan atlas api: --package ${unmatched.map((value) => `'${value}'`).join(', ')} matches no package of this project (use its dir, npm name or path)`,
+          : `vulcan atlas api: --package ${unmatched
+              .map((value) => {
+                return `'${value}'`;
+              })
+              .join(', ')} matches no package of this project (use its dir, npm name or path)`,
       );
 
       return 2;
@@ -46,7 +50,11 @@ export class ApiCommand {
       withSource: opts.command === 'undocumented',
     });
     const records =
-      only === undefined ? all : all.filter((record) => only.includes(record.package));
+      only === undefined
+        ? all
+        : all.filter((record) => {
+            return only.includes(record.package);
+          });
 
     if (records.length === 0) {
       console.error('vulcan atlas api: no exports found - build the packages first');
@@ -57,7 +65,9 @@ export class ApiCommand {
     if (opts.command === 'undocumented') {
       const gaps = ApiReference.undocumentedOf({
         records,
-        packages: project.packages.map((item) => ({ name: item.name, path: item.path })),
+        packages: project.packages.map((item) => {
+          return { name: item.name, path: item.path };
+        }),
       });
 
       if (gaps.length === 0) {
@@ -71,13 +81,17 @@ export class ApiCommand {
       }
 
       console.error(
-        `${gaps.reduce((sum, gap) => sum + gap.names.length, 0)} exports have no TSDoc`,
+        `${gaps.reduce((sum, gap) => {
+          return sum + gap.names.length;
+        }, 0)} exports have no TSDoc`,
       );
 
       return 1;
     }
 
-    const packages = project.packages.map((item) => ({ name: item.name, path: item.path }));
+    const packages = project.packages.map((item) => {
+      return { name: item.name, path: item.path };
+    });
     const expected = ApiReference.filesOf({ records, packages });
     const directory = join(wiki, ApiReference.DIRECTORY);
 

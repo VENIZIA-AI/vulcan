@@ -87,9 +87,9 @@ export class BoardGithub {
       }
 
       const prs = Array.isArray(parsed) ? parsed : [];
-      const fresh = prs.filter(
-        (pr) => RecordValue.isRecord(pr) && Date.parse(text({ value: pr.updatedAt })) >= opts.since,
-      );
+      const fresh = prs.filter((pr) => {
+        return RecordValue.isRecord(pr) && Date.parse(text({ value: pr.updatedAt })) >= opts.since;
+      });
 
       for (const pr of fresh) {
         events.push(...BoardGithub.eventsOf({ pr, repo }));
@@ -133,7 +133,11 @@ export class BoardGithub {
       ref: { repo, pr: number, ...(head === '' ? {} : { head }) },
       link: text({ value: pr.url }),
     };
-    const id = (part: string): string => `gh:${repo}#${number}:${part}`;
+
+    const id = (part: string): string => {
+      return `gh:${repo}#${number}:${part}`;
+    };
+
     const events: IFlowEvent[] = [
       {
         ...base,
@@ -200,7 +204,9 @@ export class BoardGithub {
       });
     }
 
-    return events.filter((event) => event.ts !== '');
+    return events.filter((event) => {
+      return event.ts !== '';
+    });
   }
 
   private static checkOf(opts: {

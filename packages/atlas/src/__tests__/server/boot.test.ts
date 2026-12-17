@@ -40,8 +40,11 @@ afterEach(() => {
   delete process.env.VULCAN_ATLAS_INDEX_TIMEOUT_SECONDS;
 });
 
-const declared = (names: string[]): IAtlasSource[] =>
-  names.map((name) => ({ name, repo: `file:///none/${name}.git`, ref: 'develop' }));
+const declared = (names: string[]): IAtlasSource[] => {
+  return names.map((name) => {
+    return { name, repo: `file:///none/${name}.git`, ref: 'develop' };
+  });
+};
 
 /** A promise settled from outside, to hold an indexer until the test lets it go. */
 const gate = <T>() => {
@@ -88,7 +91,11 @@ describe('SourceBoot', () => {
       },
     });
 
-    boot.listen({ onReady: ({ resolved }) => ready.push(resolved.name) });
+    boot.listen({
+      onReady: ({ resolved }) => {
+        return ready.push(resolved.name);
+      },
+    });
     boot.start();
     await boot.settled;
 
@@ -111,14 +118,20 @@ describe('SourceBoot', () => {
       },
     });
 
-    boot.listen({ onReady: ({ resolved }) => ready.push(resolved.name) });
+    boot.listen({
+      onReady: ({ resolved }) => {
+        return ready.push(resolved.name);
+      },
+    });
     boot.start();
     await boot.settled;
 
     expect(ready).toEqual(['good', 'late']);
-    expect(boot.unavailable().map((entry) => [entry.source.name, entry.reason])).toEqual([
-      ['bad', 'the ref does not exist'],
-    ]);
+    expect(
+      boot.unavailable().map((entry) => {
+        return [entry.source.name, entry.reason];
+      }),
+    ).toEqual([['bad', 'the ref does not exist']]);
 
     stderr.claim({
       parts: ['[SourceBoot] source not served | source: bad | reason: the ref does not exist'],
@@ -129,10 +142,16 @@ describe('SourceBoot', () => {
     const held = gate<IResolvedSource>();
     const boot = new SourceBoot({
       sources: declared(['slow']),
-      indexer: () => held.promise,
+      indexer: () => {
+        return held.promise;
+      },
     });
 
-    boot.listen({ onReady: () => undefined });
+    boot.listen({
+      onReady: () => {
+        return undefined;
+      },
+    });
     boot.start();
 
     const started = performance.now();
@@ -140,7 +159,11 @@ describe('SourceBoot', () => {
     await boot.waitFor({ ms: 40 });
 
     expect(performance.now() - started).toBeGreaterThanOrEqual(35);
-    expect(boot.indexing().map((source) => source.name)).toEqual(['slow']);
+    expect(
+      boot.indexing().map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['slow']);
 
     held.release({ name: 'slow' } as IResolvedSource);
 
@@ -158,10 +181,16 @@ describe('SourceBoot', () => {
     const boot = new SourceBoot({
       sources: declared(['fast', 'slow']),
       concurrency: 2,
-      indexer: ({ source }) => (source.name === 'fast' ? fast.promise : slow.promise),
+      indexer: ({ source }) => {
+        return source.name === 'fast' ? fast.promise : slow.promise;
+      },
     });
 
-    boot.listen({ onReady: () => undefined });
+    boot.listen({
+      onReady: () => {
+        return undefined;
+      },
+    });
     boot.start();
     fast.release({ name: 'fast' } as IResolvedSource);
 
@@ -170,7 +199,11 @@ describe('SourceBoot', () => {
     await boot.waitFor({ ms: 5_000, source: 'fast' });
 
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(boot.indexing().map((source) => source.name)).toEqual(['slow']);
+    expect(
+      boot.indexing().map((source) => {
+        return source.name;
+      }),
+    ).toEqual(['slow']);
 
     // A name that is not declared does not wait at all.
     const unknown = performance.now();
@@ -259,19 +292,32 @@ describe('a server whose sources are still being indexed', () => {
     const source: IAtlasSource = { name: 'src', repo: repository.url, ref: 'develop' };
     const { resolved } = await SourceResolver.resolveServable({ cwd, cacheDir, sources: [] });
     const held = gate<IResolvedSource>();
-    const boot = new SourceBoot({ sources: [source], indexer: () => held.promise });
+    const boot = new SourceBoot({
+      sources: [source],
+      indexer: () => {
+        return held.promise;
+      },
+    });
     const server = SourcesServer.build({ sources: resolved, cwd, version: '0.0.0', boot });
     const initialized = await rpc({ server, method: 'initialize' });
     const listed = await rpc({ server, method: 'tools/list' });
 
     expect(initialized.result.serverInfo.name).toBe('own-atlas');
     expect(initialized.result.instructions).toContain('- src: INDEXING');
-    expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toContain('search');
+    expect(
+      listed.result.tools.map((tool: { name: string }) => {
+        return tool.name;
+      }),
+    ).toContain('search');
 
     // Not searchable yet: the answer says so instead of looking complete.
     const early = await search({ server });
 
-    expect(early.hits.every((hit: { source: string }) => hit.source === 'own')).toBe(true);
+    expect(
+      early.hits.every((hit: { source: string }) => {
+        return hit.source === 'own';
+      }),
+    ).toBe(true);
     expect(early.notServed.indexing).toEqual(['src']);
     expect(early.notServed.message).toContain('src is being indexed');
     expect(early.notServed.answeredFrom).toEqual(['own']);
@@ -284,7 +330,11 @@ describe('a server whose sources are still being indexed', () => {
     const late = await search({ server });
 
     expect(late.notServed).toBeUndefined();
-    expect(late.hits.map((hit: { source: string }) => hit.source)).toContain('src');
+    expect(
+      late.hits.map((hit: { source: string }) => {
+        return hit.source;
+      }),
+    ).toContain('src');
     const again = await rpc({ server, method: 'initialize' });
 
     expect(again.result.instructions).not.toContain('INDEXING');
@@ -300,7 +350,12 @@ describe('a server whose sources are still being indexed', () => {
     const source: IAtlasSource = { name: 'src', repo: repository.url, ref: 'develop' };
     const { resolved } = await SourceResolver.resolveServable({ cwd, cacheDir, sources: [] });
     const held = gate<IResolvedSource>();
-    const boot = new SourceBoot({ sources: [source], indexer: () => held.promise });
+    const boot = new SourceBoot({
+      sources: [source],
+      indexer: () => {
+        return held.promise;
+      },
+    });
     const server = SourcesServer.build({ sources: resolved, cwd, version: '0.0.0', boot });
     const pending = search({ server });
 
@@ -312,7 +367,11 @@ describe('a server whose sources are still being indexed', () => {
     const answer = await pending;
 
     expect(answer.notServed).toBeUndefined();
-    expect(answer.hits.map((hit: { source: string }) => hit.source)).toContain('src');
+    expect(
+      answer.hits.map((hit: { source: string }) => {
+        return hit.source;
+      }),
+    ).toContain('src');
 
     await fetches.claimUnfetched({ stderr });
   });
@@ -393,7 +452,12 @@ describe('a server whose sources are still being indexed', () => {
 
 describe('SourceNotice', () => {
   test('is absent when every declared source is ready, and leaves a non-object answer as it is', async () => {
-    const boot = new SourceBoot({ sources: [], indexer: async () => ({}) as IResolvedSource });
+    const boot = new SourceBoot({
+      sources: [],
+      indexer: async () => {
+        return {} as IResolvedSource;
+      },
+    });
 
     expect(SourceNotice.of({ boot, answeredFrom: ['own'] })).toBeUndefined();
     expect(SourceNotice.attach({ result: [1, 2], notice: undefined })).toEqual([1, 2]);

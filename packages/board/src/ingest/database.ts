@@ -73,7 +73,9 @@ export class IngestDatabase {
         cwd: dirname(opts.folder),
         // The caller's `GIT_*` name another repository or hide this one, and the folder is committed from where it is.
         env: Object.fromEntries(
-          Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+          Object.entries(process.env).filter(([name]) => {
+            return !name.startsWith('GIT_');
+          }),
         ),
       }).exitCode !== 0
     );

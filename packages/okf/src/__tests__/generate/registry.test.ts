@@ -95,7 +95,11 @@ test('a region takes its renderer from the built-ins when okf.renderers does not
   });
   const { regions } = await GenerationRegistry.load();
 
-  expect(regions.map((region) => region.id)).toEqual(['packages-table']);
+  expect(
+    regions.map((region) => {
+      return region.id;
+    }),
+  ).toEqual(['packages-table']);
   expect(regions[0].file).toBe(join(FIXTURES, '.agents/knowledge/overview/layout.md'));
 });
 
@@ -115,9 +119,9 @@ test('binding-keys without options.source stops when it collects', async () => {
   const generation = await GenerationRegistry.load();
   const [loaded] = generation.renderers;
 
-  expect(() => loaded.renderer.collect({ context: loaded.context })).toThrow(
-    'okf: renderer binding-keys needs options.source (the file that declares the keys)',
-  );
+  expect(() => {
+    return loaded.renderer.collect({ context: loaded.context });
+  }).toThrow('okf: renderer binding-keys needs options.source (the file that declares the keys)');
 });
 
 test('binding-keys reads the configured file', async () => {

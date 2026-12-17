@@ -78,20 +78,29 @@ export class IngestTcp {
       },
       listenOptions: { host: config.host, port: config.port },
       authenticateOptions: { required: false },
-      onClientConnected: ({ id, socket }) => this.connected({ id, socket }),
-      onClientData: ({ id, data }) =>
-        this.peers.get(id)?.take(Buffer.isBuffer(data) ? data : Buffer.from(data)),
+      onClientConnected: ({ id, socket }) => {
+        return this.connected({ id, socket });
+      },
+      onClientData: ({ id, data }) => {
+        return this.peers.get(id)?.take(Buffer.isBuffer(data) ? data : Buffer.from(data));
+      },
       onClientClose: ({ id }) => {
         this.peers.get(id)?.release();
         this.peers.delete(id);
       },
-      onServerReady: () => ready.resolve(),
-      onServerError: ({ error }) => ready.reject(error),
+      onServerReady: () => {
+        return ready.resolve();
+      },
+      onServerError: ({ error }) => {
+        return ready.reject(error);
+      },
     });
     const inner = server.getServer();
 
     inner.maxConnections = limits.connections ?? IngestConstants.TCP_CONNECTIONS;
-    inner.on('connection', (socket: Socket) => this.admit({ socket }));
+    inner.on('connection', (socket: Socket) => {
+      return this.admit({ socket });
+    });
     this.server = server;
 
     await ready.promise;
@@ -148,18 +157,16 @@ export class IngestTcp {
       return;
     }
 
-    const life = setTimeout(
-      () => socket.destroy(),
-      this.opts.limits?.lifeMs ?? IngestConstants.TCP_LIFE_MS,
-    );
+    const life = setTimeout(() => {
+      return socket.destroy();
+    }, this.opts.limits?.lifeMs ?? IngestConstants.TCP_LIFE_MS);
 
     // Bun takes the `handshakeTimeout` of `node:tls` and does not keep it.
     this.shaking.set(
       socket,
-      setTimeout(
-        () => socket.destroy(),
-        this.opts.limits?.handshakeMs ?? IngestConstants.TCP_HANDSHAKE_MS,
-      ),
+      setTimeout(() => {
+        return socket.destroy();
+      }, this.opts.limits?.handshakeMs ?? IngestConstants.TCP_HANDSHAKE_MS),
     );
     this.sources.set(source, held + 1);
     this.sockets.add(socket);
@@ -196,14 +203,17 @@ export class IngestTcp {
           socket.destroy();
         }
       },
-      end: () => this.end({ socket }),
+      end: () => {
+        return this.end({ socket });
+      },
     });
-    const late = setTimeout(
-      () => peer.late(),
-      this.opts.limits?.authMs ?? IngestConstants.TCP_AUTH_MS,
-    );
+    const late = setTimeout(() => {
+      return peer.late();
+    }, this.opts.limits?.authMs ?? IngestConstants.TCP_AUTH_MS);
 
-    socket.once('close', () => clearTimeout(late));
+    socket.once('close', () => {
+      return clearTimeout(late);
+    });
     this.peers.set(id, peer);
   }
 
@@ -216,12 +226,13 @@ export class IngestTcp {
 
     socket.end();
 
-    const cut = setTimeout(
-      () => socket.destroy(),
-      this.opts.limits?.lingerMs ?? IngestConstants.TCP_LINGER_MS,
-    );
+    const cut = setTimeout(() => {
+      return socket.destroy();
+    }, this.opts.limits?.lingerMs ?? IngestConstants.TCP_LINGER_MS);
 
-    socket.once('close', () => clearTimeout(cut));
+    socket.once('close', () => {
+      return clearTimeout(cut);
+    });
   }
 
   private shaken(opts: { socket: Socket }): void {

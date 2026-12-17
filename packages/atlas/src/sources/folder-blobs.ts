@@ -35,8 +35,12 @@ export class FolderBlobs {
 
     return (listed ?? '')
       .split('\n')
-      .map((line) => line.trim())
-      .filter((path) => VersionFolders.isName({ name: basename(path) }));
+      .map((line) => {
+        return line.trim();
+      })
+      .filter((path) => {
+        return VersionFolders.isName({ name: basename(path) });
+      });
   }
 
   /** The same listing as `directoriesAt`, but a git failure is an error: a prefetch that cannot list what it fetches has done nothing. */
@@ -46,8 +50,12 @@ export class FolderBlobs {
       args: ['ls-tree', '-d', '--name-only', '--end-of-options', opts.sha, '--', `${opts.folder}/`],
     })
       .split('\n')
-      .map((line) => line.trim())
-      .filter((path) => VersionFolders.isName({ name: basename(path) }));
+      .map((line) => {
+        return line.trim();
+      })
+      .filter((path) => {
+        return VersionFolders.isName({ name: basename(path) });
+      });
   }
 
   /** The output of a local git read; a failure throws, naming git's own reason. */
@@ -132,9 +140,9 @@ export class FolderBlobs {
 
     const folder = relative(project.root, directory);
     const lines = new Set(
-      FolderBlobs.directoriesOf({ gitDir: opts.gitDir, sha: opts.sha, folder }).map((path) =>
-        basename(path),
-      ),
+      FolderBlobs.directoriesOf({ gitDir: opts.gitDir, sha: opts.sha, folder }).map((path) => {
+        return basename(path);
+      }),
     );
 
     if (lines.size === 0) {
@@ -143,7 +151,9 @@ export class FolderBlobs {
 
     // A tag is read for its own line only: a tag of 0.4.8-3 holds no reason to list the folder of 0.4.5.
     const reads = [
-      ...[...lines].map((line) => ({ ref: opts.sha, line })),
+      ...[...lines].map((line) => {
+        return { ref: opts.sha, line };
+      }),
       ...FolderBlobs.tagsOfLines({ project, gitDir: opts.gitDir, lines }),
     ];
     const oids = new Set<string>();
@@ -180,7 +190,9 @@ export class FolderBlobs {
     lines: Set<string>;
   }): { ref: string; line: string }[] {
     const patterns = [opts.project.tagPattern, ...(opts.project.legacyTagPatterns ?? [])].map(
-      (template) => ReleaseTemplate.compile({ template }),
+      (template) => {
+        return ReleaseTemplate.compile({ template });
+      },
     );
     const tags = FolderBlobs.must({
       cwd: opts.gitDir,
@@ -189,9 +201,15 @@ export class FolderBlobs {
 
     return tags
       .split('\n')
-      .filter((tag) => tag !== '')
+      .filter((tag) => {
+        return tag !== '';
+      })
       .flatMap((tag) => {
-        const version = patterns.map((pattern) => pattern.exec(tag)?.groups?.version).find(Boolean);
+        const version = patterns
+          .map((pattern) => {
+            return pattern.exec(tag)?.groups?.version;
+          })
+          .find(Boolean);
         const line = version?.replace(PRERELEASE_PART, '');
 
         return line !== undefined && opts.lines.has(line)
@@ -219,7 +237,11 @@ export class FolderBlobs {
 
     return checked.stdout
       .split('\n')
-      .filter((line) => line.endsWith(' missing'))
-      .map((line) => line.split(' ')[0]);
+      .filter((line) => {
+        return line.endsWith(' missing');
+      })
+      .map((line) => {
+        return line.split(' ')[0];
+      });
   }
 }

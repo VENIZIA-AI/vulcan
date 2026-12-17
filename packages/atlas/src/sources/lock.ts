@@ -91,7 +91,10 @@ const tryAcquire = (opts: { lock: string; token: string }): boolean => {
  */
 const reap = (opts: { lock: string; token: string }): boolean => {
   const guard = `${opts.lock}${REAP_SUFFIX}`;
-  const holdsGuard = (): boolean => ownerOf({ lock: guard })?.token === opts.token;
+
+  const holdsGuard = (): boolean => {
+    return ownerOf({ lock: guard })?.token === opts.token;
+  };
 
   if (!tryAcquire({ lock: guard, token: opts.token })) {
     if (isStale({ lock: guard })) {

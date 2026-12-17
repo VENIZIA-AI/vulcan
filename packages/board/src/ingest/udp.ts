@@ -73,7 +73,9 @@ export class IngestUdp {
     const { ready } = this;
 
     socket.once('error', ready.reject);
-    socket.bind(config.port, config.host, () => ready.resolve());
+    socket.bind(config.port, config.host, () => {
+      return ready.resolve();
+    });
     this.socket = socket;
 
     try {
@@ -88,7 +90,9 @@ export class IngestUdp {
     }
 
     socket.off('error', ready.reject);
-    socket.on('error', (error) => logger.error(`udp: ${error.message}`));
+    socket.on('error', (error) => {
+      return logger.error(`udp: ${error.message}`);
+    });
     // Nothing guards a datagram handler: a throw here would end the process.
     socket.on('message', (datagram, from) => {
       try {
@@ -148,13 +152,21 @@ export class IngestUdp {
     }
 
     const body: unknown = Fallback.of({
-      read: () => JSON.parse(opened.plaintext.subarray(1).toString('utf8')),
+      read: () => {
+        return JSON.parse(opened.plaintext.subarray(1).toString('utf8'));
+      },
       orElse: undefined,
     });
     const one: TOpened = {
       ...opened,
-      answer: (said) =>
-        this.answer({ said, session, from, cause: opened.isProven ? undefined : datagram.length }),
+      answer: (said) => {
+        return this.answer({
+          said,
+          session,
+          from,
+          cause: opened.isProven ? undefined : datagram.length,
+        });
+      },
     };
 
     if (opened.plaintext[0] === UdpPayloadTypes.AUTH) {

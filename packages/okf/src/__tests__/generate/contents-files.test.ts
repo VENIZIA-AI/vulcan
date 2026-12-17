@@ -15,8 +15,11 @@ afterAll(() => {
   }
 });
 
-const long = (opts: { head: string }): string =>
-  `${opts.head}\n## Part\n\n${Array.from({ length: 110 }, (_unused, index) => `Line ${index}.`).join('\n')}\n`;
+const long = (opts: { head: string }): string => {
+  return `${opts.head}\n## Part\n\n${Array.from({ length: 110 }, (_unused, index) => {
+    return `Line ${index}.`;
+  }).join('\n')}\n`;
+};
 
 const GENERATED = long({
   head: '---\ntype: Reference\ntitle: Gen\ngenerated:\n  by: process:okf-gen\n---\n',
@@ -122,9 +125,9 @@ test('okf.contents.files takes globs: every match gets a list, a literal still w
   });
 
   expect(
-    ContentsFiles.collectProblems({ skip: new Set() }).filter((problem) =>
-      problem.includes('SKILL.md'),
-    ),
+    ContentsFiles.collectProblems({ skip: new Set() }).filter((problem) => {
+      return problem.includes('SKILL.md');
+    }),
   ).toEqual([
     'contents: .agents/skills/alpha/SKILL.md has no fresh contents list - run `vulcan okf gen`',
     'contents: .agents/skills/beta/SKILL.md has no fresh contents list - run `vulcan okf gen`',
@@ -142,9 +145,9 @@ test('a file named by both a glob and a literal path is listed once', () => {
   });
 
   expect(
-    ContentsFiles.collectProblems({ skip: new Set() }).filter((problem) =>
-      problem.includes('AGENTS.md'),
-    ),
+    ContentsFiles.collectProblems({ skip: new Set() }).filter((problem) => {
+      return problem.includes('AGENTS.md');
+    }),
   ).toHaveLength(1);
 });
 

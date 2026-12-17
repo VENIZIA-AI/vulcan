@@ -20,10 +20,11 @@ const NAMES_MAX = 6;
 const DEFAULT_RETRY_SECONDS = 30;
 const MIN_RETRY_SECONDS = 5;
 
-const listOf = (opts: { names: string[] }): string =>
-  opts.names.length <= 1
+const listOf = (opts: { names: string[] }): string => {
+  return opts.names.length <= 1
     ? opts.names.join('')
     : `${opts.names.slice(0, -1).join(', ')} and ${opts.names[opts.names.length - 1]}`;
+};
 
 export class SourceNotice {
   /**
@@ -31,14 +32,16 @@ export class SourceNotice {
    * against how long they usually take), which failed and why, what the answer covers, and when to ask again.
    */
   static of(opts: { boot: SourceBoot; answeredFrom: string[] }): ISourceNotice | undefined {
-    const indexing = opts.boot.indexing().map((source) => source.name);
-    const failed = opts.boot
-      .unavailable()
-      .map((entry) => ({ source: entry.source.name, reason: entry.reason }));
+    const indexing = opts.boot.indexing().map((source) => {
+      return source.name;
+    });
+    const failed = opts.boot.unavailable().map((entry) => {
+      return { source: entry.source.name, reason: entry.reason };
+    });
 
     const progress = opts.boot.progress();
-    const stale = progress.flatMap((entry) =>
-      entry.staleAt === undefined
+    const stale = progress.flatMap((entry) => {
+      return entry.staleAt === undefined
         ? []
         : [
             {
@@ -46,25 +49,31 @@ export class SourceNotice {
               at: entry.staleAt,
               ...(entry.refreshError === undefined ? {} : { refreshError: entry.refreshError }),
             },
-          ],
-    );
+          ];
+    });
 
     if (indexing.length === 0 && failed.length === 0 && stale.length === 0) {
       return undefined;
     }
 
     const building = progress
-      .filter((entry) => indexing.includes(entry.source))
-      .map((entry) => ({
-        source: entry.source,
-        elapsedSeconds: Math.round(entry.elapsedMs / 1000),
-        ...(entry.expectedMs === undefined
-          ? {}
-          : { expectedSeconds: Math.round(entry.expectedMs / 1000) }),
-      }));
-    const left = building.flatMap((entry) =>
-      entry.expectedSeconds === undefined ? [] : [entry.expectedSeconds - entry.elapsedSeconds],
-    );
+      .filter((entry) => {
+        return indexing.includes(entry.source);
+      })
+      .map((entry) => {
+        return {
+          source: entry.source,
+          elapsedSeconds: Math.round(entry.elapsedMs / 1000),
+          ...(entry.expectedMs === undefined
+            ? {}
+            : { expectedSeconds: Math.round(entry.expectedMs / 1000) }),
+        };
+      });
+    const left = building.flatMap((entry) => {
+      return entry.expectedSeconds === undefined
+        ? []
+        : [entry.expectedSeconds - entry.elapsedSeconds];
+    });
     const retryInSeconds =
       building.length === 0
         ? undefined
@@ -73,18 +82,23 @@ export class SourceNotice {
             left.length === 0 ? DEFAULT_RETRY_SECONDS : Math.max(...left),
           );
     const total = opts.answeredFrom.length + indexing.length + failed.length;
-    const describe = (entry: (typeof building)[number]): string =>
-      `${entry.source} is being indexed (${entry.elapsedSeconds} s so far${entry.expectedSeconds === undefined ? '' : `, usually about ${entry.expectedSeconds} s`})`;
+
+    const describe = (entry: (typeof building)[number]): string => {
+      return `${entry.source} is being indexed (${entry.elapsedSeconds} s so far${entry.expectedSeconds === undefined ? '' : `, usually about ${entry.expectedSeconds} s`})`;
+    };
+
     const parts = [
-      ...building.slice(0, NAMES_MAX).map((entry) => describe(entry)),
-      ...failed.map(
-        (entry) => `${entry.source} could not be indexed (${entry.reason}) and is not searched`,
-      ),
-      ...stale.map((entry) =>
-        entry.refreshError === undefined
+      ...building.slice(0, NAMES_MAX).map((entry) => {
+        return describe(entry);
+      }),
+      ...failed.map((entry) => {
+        return `${entry.source} could not be indexed (${entry.reason}) and is not searched`;
+      }),
+      ...stale.map((entry) => {
+        return entry.refreshError === undefined
           ? `${entry.source} is answered from ${entry.at} while it refreshes`
-          : `${entry.source} could not be refreshed (${entry.refreshError}) and stays at ${entry.at}`,
-      ),
+          : `${entry.source} could not be refreshed (${entry.refreshError}) and stays at ${entry.at}`;
+      }),
     ];
 
     return {

@@ -6,8 +6,10 @@ import { sampleLines } from '../../../cli/src/__tests__/helpers/log-lines.helper
 export const sampleData = (opts: { base?: number } = {}): IBoardData => {
   const log = FlowFold.fromLog({ events: sampleLines(opts) });
   const { flows, decisions } = FlowFold.fold({ events: log.events, owner: 'Ana' });
-  const idOf = (event: { flowId: string; ts: string; action: string }): string =>
-    `${event.flowId}:${event.ts}:${event.action}`;
+
+  const idOf = (event: { flowId: string; ts: string; action: string }): string => {
+    return `${event.flowId}:${event.ts}:${event.action}`;
+  };
 
   return {
     title: 'Acme Board',
@@ -17,8 +19,12 @@ export const sampleData = (opts: { base?: number } = {}): IBoardData => {
     generatedAt: '2026-11-03T10:00:00.000Z',
     since: '2026-10-27T10:00:00.000Z',
     flows: flows.map((flow) => {
-      const events = flow.events.map((event) => ({ ...event, id: idOf(event) }));
-      const ask = flow.events.find((event) => event.needsOwner === true);
+      const events = flow.events.map((event) => {
+        return { ...event, id: idOf(event) };
+      });
+      const ask = flow.events.find((event) => {
+        return event.needsOwner === true;
+      });
       const last = events.at(-1);
 
       return {
@@ -30,15 +36,17 @@ export const sampleData = (opts: { base?: number } = {}): IBoardData => {
     }),
     decisions,
     agents: Object.fromEntries(
-      Object.entries(log.agents).map(([name, agent]) => [
-        name,
-        agent.latest === undefined
-          ? agent
-          : {
-              ...agent,
-              latest: { ...agent.latest, id: `${name}:${agent.latest.ts}:${agent.latest.type}` },
-            },
-      ]),
+      Object.entries(log.agents).map(([name, agent]) => {
+        return [
+          name,
+          agent.latest === undefined
+            ? agent
+            : {
+                ...agent,
+                latest: { ...agent.latest, id: `${name}:${agent.latest.ts}:${agent.latest.type}` },
+              },
+        ];
+      }),
     ),
     sources: ['event log: 18 line(s) in .agents/local/events', 'github: left out (--no-github)'],
   };

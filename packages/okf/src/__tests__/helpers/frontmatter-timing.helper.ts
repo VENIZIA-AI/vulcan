@@ -1,19 +1,35 @@
 import { OkfFrontmatter } from '../../spec/frontmatter.ts';
 
 const SIZE = 4_000_000;
-const filled = (unit: string): string => unit.repeat(Math.ceil(SIZE / unit.length));
+
+const filled = (unit: string): string => {
+  return unit.repeat(Math.ceil(SIZE / unit.length));
+};
 
 /** The large inputs a reader of a block must take in linear time; run as a script, it splits one and prints the answer. */
 export class FrontmatterShapes {
   static readonly NO_BLOCK: Record<string, () => string> = {
-    'spaces on an unfinished opening line': () => `---${' '.repeat(SIZE)}x`,
-    'spaces after the opening line': () => `---\n${' '.repeat(SIZE)}`,
-    'near-closing lines with long runs of spaces': () =>
-      `---\n${filled(`---${' '.repeat(1_000)}x\n`)}`,
-    'one near-closing line with a very long run': () => `---\n---x\n---${' '.repeat(SIZE)}x`,
-    'many near-closing lines': () => `---\n${filled('---x\n----\n--- x\n')}`,
-    'many CRLF blank lines': () => `---\r\n${filled('\r\n')}`,
-    'one very long line of dashes': () => `---\n${filled('-')}`,
+    'spaces on an unfinished opening line': () => {
+      return `---${' '.repeat(SIZE)}x`;
+    },
+    'spaces after the opening line': () => {
+      return `---\n${' '.repeat(SIZE)}`;
+    },
+    'near-closing lines with long runs of spaces': () => {
+      return `---\n${filled(`---${' '.repeat(1_000)}x\n`)}`;
+    },
+    'one near-closing line with a very long run': () => {
+      return `---\n---x\n---${' '.repeat(SIZE)}x`;
+    },
+    'many near-closing lines': () => {
+      return `---\n${filled('---x\n----\n--- x\n')}`;
+    },
+    'many CRLF blank lines': () => {
+      return `---\r\n${filled('\r\n')}`;
+    },
+    'one very long line of dashes': () => {
+      return `---\n${filled('-')}`;
+    },
   };
 
   static readonly LARGE_BLOCK = 'a very large block';

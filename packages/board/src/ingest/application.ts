@@ -124,7 +124,9 @@ export class IngestApplication extends BaseApplication {
   setupMiddlewares(): void {
     const server = this.getServer();
 
-    server.notFound(() => IngestHttp.said({ status: IngestStatuses.NOT_FOUND }));
+    server.notFound(() => {
+      return IngestHttp.said({ status: IngestStatuses.NOT_FOUND });
+    });
     server.onError((error) => {
       logger.error(`a request failed: ${error.message}`);
 

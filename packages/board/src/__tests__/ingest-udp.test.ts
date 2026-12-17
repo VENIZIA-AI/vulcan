@@ -34,7 +34,13 @@ describe('a batch over udp', () => {
     const sent = await sender(server).send({ rows: [row(1), row(2, { project: 'OTHER' })] });
 
     expect(sent).toMatchObject({ status: 'sent', ackedSeq: 2 });
-    expect('dead' in sent ? sent.dead.map((one) => one.row.seq) : []).toEqual([2]);
+    expect(
+      'dead' in sent
+        ? sent.dead.map((one) => {
+            return one.row.seq;
+          })
+        : [],
+    ).toEqual([2]);
     expect(server.stored()).toBe(1);
   });
 
@@ -118,7 +124,9 @@ describe('a batch over udp', () => {
     async (_, made) => {
       const server = await listen();
       const client = sender(server);
-      const said = spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const said = spyOn(process.stderr, 'write').mockImplementation(() => {
+        return true;
+      });
 
       server.db.run('ALTER TABLE event RENAME TO away');
 
@@ -143,7 +151,9 @@ describe('what a udp server says to anyone', () => {
 
     await sender({ ...server, port: through.port }).send({ rows: [row(1)] });
 
-    const data = through.sent.filter((datagram) => datagram[0] === 5);
+    const data = through.sent.filter((datagram) => {
+      return datagram[0] === 5;
+    });
     const unknown = Buffer.from(data[0] ?? []);
 
     unknown.writeUInt32BE(0, 1);
@@ -167,7 +177,9 @@ describe('what a udp server says to anyone', () => {
     const socket = await bound();
     const answered = Promise.withResolvers<Buffer>();
 
-    socket.on('message', (datagram) => answered.resolve(datagram));
+    socket.on('message', (datagram) => {
+      return answered.resolve(datagram);
+    });
     socket.send(first, server.port, '127.0.0.1');
 
     const cookie = await answered.promise;
@@ -192,7 +204,12 @@ describe('the socket of a udp server', () => {
 
     udp.close();
 
-    const port = await Promise.race([started, Bun.sleep(2000).then(() => 'pending')]);
+    const port = await Promise.race([
+      started,
+      Bun.sleep(2000).then(() => {
+        return 'pending';
+      }),
+    ]);
     expect(port).toBe(0);
   });
 
@@ -205,7 +222,9 @@ describe('the socket of a udp server', () => {
     const ready = Promise.withResolvers<void>();
 
     socket.once('error', ready.reject);
-    socket.bind(server.port, '127.0.0.1', () => ready.resolve());
+    socket.bind(server.port, '127.0.0.1', () => {
+      return ready.resolve();
+    });
 
     const [again] = await Promise.allSettled([ready.promise]);
     expect(again.status).toBe('fulfilled');

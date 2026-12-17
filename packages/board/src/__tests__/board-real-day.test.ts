@@ -9,10 +9,14 @@ const hasBrowser = await BrowserPage.available();
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 /** The page with `data`; the browser keeps what earlier pages stored, so it is cleared before the page starts. */
-const pageOf = (opts: { data: IBoardData }): string => BoardTestPage.fresh(opts);
+const pageOf = (opts: { data: IBoardData }): string => {
+  return BoardTestPage.fresh(opts);
+};
 
 /** In the page: the rows of every tab, by id, with the count each tab shows. */
 const TABS = `const tabsOf = async () => {
@@ -130,8 +134,12 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       // Only the agent that asks the owner says so, and its row names the flow it asks in.
       expect(
         Object.entries(rows)
-          .filter(([, row]) => row.state.includes('st-you'))
-          .map(([name]) => name),
+          .filter(([, row]) => {
+            return row.state.includes('st-you');
+          })
+          .map(([name]) => {
+            return name;
+          }),
       ).toEqual(['acme-web']);
       expect(rows['acme-web'].now).toContain(REAL_DAY.YOU);
 
@@ -293,7 +301,11 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
         }
       }
 
-      expect(seen.details.some((one) => one.dock !== null && !one.shown.hoe)).toBe(true);
+      expect(
+        seen.details.some((one) => {
+          return one.dock !== null && !one.shown.hoe;
+        }),
+      ).toBe(true);
     },
     BROWSER_MS,
   );

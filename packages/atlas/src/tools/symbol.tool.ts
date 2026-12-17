@@ -66,7 +66,9 @@ const responseOf = (opts: {
   records: ISymbolRecord[];
   docs: string[];
 }): ISymbolMatch | ISymbolMatchesResponse => {
-  const matches = opts.records.map((record) => matchOf({ record, docs: opts.docs }));
+  const matches = opts.records.map((record) => {
+    return matchOf({ record, docs: opts.docs });
+  });
 
   return matches.length === 1 ? matches[0] : { matches };
 };
@@ -82,8 +84,10 @@ const withinBudget = (opts: {
   const docs = [...opts.docs];
   let records = [...opts.records];
   let response = responseOf({ records, docs });
-  const isOverBudget = (): boolean =>
-    JSON.stringify(response).length > AtlasConstants.SEARCH_BUDGET_CHARS;
+
+  const isOverBudget = (): boolean => {
+    return JSON.stringify(response).length > AtlasConstants.SEARCH_BUDGET_CHARS;
+  };
 
   while (isOverBudget() && docs.length > 0) {
     docs.pop();
@@ -131,14 +135,13 @@ const withDeclarations = (opts: {
 };
 
 /** An answer, not an error: a store that holds symbols but not this name still knows what is close. */
-const unknownSymbolOf = (opts: {
-  name: string;
-  symbols: ISymbolIndex;
-}): IUnknownSymbolResponse => ({
-  name: opts.name,
-  matches: [],
-  closest: opts.symbols.suggest({ name: opts.name, limit: SUGGESTIONS_MAX }),
-});
+const unknownSymbolOf = (opts: { name: string; symbols: ISymbolIndex }): IUnknownSymbolResponse => {
+  return {
+    name: opts.name,
+    matches: [],
+    closest: opts.symbols.suggest({ name: opts.name, limit: SUGGESTIONS_MAX }),
+  };
+};
 
 export class SymbolTool {
   static build(opts: {
@@ -175,7 +178,12 @@ export class SymbolTool {
           offset: 0,
         });
 
-        const response = withinBudget({ records, docs: documented.hits.map((hit) => hit.id) });
+        const response = withinBudget({
+          records,
+          docs: documented.hits.map((hit) => {
+            return hit.id;
+          }),
+        });
 
         return withDeclarations({ response, records, symbols: opts.symbols });
       },

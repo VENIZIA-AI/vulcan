@@ -22,9 +22,9 @@ export class SymbolFetches {
     while (seen !== this.count()) {
       seen = this.count();
       await Promise.allSettled(
-        [...this.refreshed.mock.results, ...this.fetched.mock.results].map(
-          (result): unknown => result.value,
-        ),
+        [...this.refreshed.mock.results, ...this.fetched.mock.results].map((result): unknown => {
+          return result.value;
+        }),
       );
       // A fetch logs its failure, then asks for the next package, after the rejection is handled.
       await Bun.sleep(0);

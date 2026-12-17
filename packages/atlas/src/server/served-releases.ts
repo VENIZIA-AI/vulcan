@@ -24,7 +24,9 @@ export class ServedReleases {
       noEntriesReason: ServedReleases.noEntriesReasonOf({ source: opts.source }),
       codemodCommand: project.knowledge.codemodCommand,
       siteUrl: project.knowledge.siteUrl,
-      codemodPackages: project.packages.map((entry) => entry.name),
+      codemodPackages: project.packages.map((entry) => {
+        return entry.name;
+      }),
       folderHistory: new FolderHistory({ project: opts.source.refProject ?? project }),
     });
   }

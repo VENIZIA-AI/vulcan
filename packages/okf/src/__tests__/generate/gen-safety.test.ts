@@ -26,8 +26,8 @@ interface IModule {
  * A renderer module that writes `content` at `path` (throws when `content` is undefined), and with
  * `region` renders that body into a managed region; without `path`, a region-only renderer.
  */
-const moduleText = (opts: IModule): string =>
-  `import { defineRenderer } from '${OKF_INDEX}';
+const moduleText = (opts: IModule): string => {
+  return `import { defineRenderer } from '${OKF_INDEX}';
 
 export default defineRenderer({
   id: '${opts.id}',
@@ -42,8 +42,14 @@ ${
       },\n`
 }${opts.region === undefined ? '' : `  region: () => ${JSON.stringify(opts.region)},\n`}});
 `;
+};
 
-const LONG_PAGE = `---\ntype: Reference\ntitle: Long\ndescription: A long page.\n---\n\n# Long\n\n## Part\n\n${Array.from({ length: 110 }, (_unused, index) => `Row ${index}.`).join('\n')}\n`;
+const LONG_PAGE = `---\ntype: Reference\ntitle: Long\ndescription: A long page.\n---\n\n# Long\n\n## Part\n\n${Array.from(
+  { length: 110 },
+  (_unused, index) => {
+    return `Row ${index}.`;
+  },
+).join('\n')}\n`;
 
 const makeProject = (opts: {
   modules: IModule[];
@@ -70,10 +76,12 @@ const makeProject = (opts: {
 
   const config = {
     okf: {
-      renderers: opts.modules.map((module) => ({
-        id: module.id,
-        module: `.agents/okf/${module.id}.ts`,
-      })),
+      renderers: opts.modules.map((module) => {
+        return {
+          id: module.id,
+          module: `.agents/okf/${module.id}.ts`,
+        };
+      }),
       regions: opts.regions ?? [],
     },
   };
@@ -161,8 +169,8 @@ const START = '<!-- okf:generated:table start -->';
 const END = '<!-- okf:generated:table end -->';
 
 /** A project whose `table` region lives in `host`, beside a renderer page gen would write. */
-const regionProject = (opts: { host: string }) =>
-  makeProject({
+const regionProject = (opts: { host: string }) => {
+  return makeProject({
     modules: [
       { id: 'fine', path: 'reference/fine.md', content: '# Fine\n' },
       { id: 'table', region: '| a |' },
@@ -170,6 +178,7 @@ const regionProject = (opts: { host: string }) =>
     regions: [{ id: 'table', file: 'overview/host.md', renderer: 'table' }],
     files: { [HOST]: opts.host },
   });
+};
 
 test('a malformed region stops gen naming the file, without a stack, before anything is written', () => {
   const host = `# Host\n\n${END}\n${START}\n`;

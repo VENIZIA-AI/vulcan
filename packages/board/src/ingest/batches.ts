@@ -27,7 +27,9 @@ export class IngestBatches {
       return { status: IngestStatuses.FORBIDDEN };
     }
 
-    const bytes = entries.reduce((total, entry) => total + Buffer.byteLength(entry.line), 0);
+    const bytes = entries.reduce((total, entry) => {
+      return total + Buffer.byteLength(entry.line);
+    }, 0);
     const room = this.roomFor({ id: grant.id, bytes, now });
 
     if (room.isFull) {
@@ -64,6 +66,11 @@ export class IngestBatches {
       return { isFull: true, retryMs: Date.parse(day) + 24 * 60 * 60 * 1000 - now };
     }
 
-    return { isFull: false, count: () => this.used.set(id, { day, bytes }) };
+    return {
+      isFull: false,
+      count: () => {
+        return this.used.set(id, { day, bytes });
+      },
+    };
   }
 }

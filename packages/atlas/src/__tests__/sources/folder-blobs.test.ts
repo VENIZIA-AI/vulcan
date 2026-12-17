@@ -29,11 +29,17 @@ afterAll(() => {
   }
 });
 
-const block = (n: number): string =>
-  `  symbols: [Thing.make]\n  upgrade: { before: "Thing.make()", after: "Up${n}()" }\n  downgrade: { steps: ["Down${n}"] }\n`;
+const block = (n: number): string => {
+  return `  symbols: [Thing.make]\n  upgrade: { before: "Thing.make()", after: "Up${n}()" }\n  downgrade: { steps: ["Down${n}"] }\n`;
+};
 
-const log = (ids: string[]): string =>
-  `---\ntitle: 0.4.5\nversion: 0.4.5\npackages: ['@x/kernel']\n---\n\n## Breaking\n${ids.map((id) => `- **${id}** \`${id}\`: text.\n`).join('')}`;
+const log = (ids: string[]): string => {
+  return `---\ntitle: 0.4.5\nversion: 0.4.5\npackages: ['@x/kernel']\n---\n\n## Breaking\n${ids
+    .map((id) => {
+      return `- **${id}** \`${id}\`: text.\n`;
+    })
+    .join('')}`;
+};
 
 const MANIFEST = `${JSON.stringify({
   schemaVersion: 1,
@@ -62,7 +68,11 @@ const remote = () => {
     writeSourceFile({
       work,
       path: 'changes/0.4.5/migration.yaml',
-      text: opts.ids.map((id) => `${id}:\n${block(opts.blocks[id])}`).join(''),
+      text: opts.ids
+        .map((id) => {
+          return `${id}:\n${block(opts.blocks[id])}`;
+        })
+        .join(''),
     });
     commitAll({ work, message: opts.tag });
     git({ cwd: work, args: ['tag', '-a', opts.tag, '-m', opts.tag] });
@@ -102,8 +112,8 @@ const planOf = (opts: {
   project: ReturnType<typeof pulled>['project'];
   from: string;
   to: string;
-}) =>
-  MigratePlan.plans({
+}) => {
+  return MigratePlan.plans({
     releases: new ReleaseStore({
       table: ReleaseCompute.compute({ project: opts.project }),
       folderHistory: new FolderHistory({ project: opts.project }),
@@ -114,6 +124,7 @@ const planOf = (opts: {
     from: opts.from,
     to: opts.to,
   }).plans[0];
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -133,8 +144,12 @@ describe('a source cloned without blobs', () => {
     const code = MigrateApply.run({
       result: { app: checkout, plans: [plan], skipped: [], unserved: [] },
       force: false,
-      out: () => undefined,
-      err: (text) => err.push(text),
+      out: () => {
+        return undefined;
+      },
+      err: (text) => {
+        return err.push(text);
+      },
     });
 
     expect(code).toBe(1);
@@ -150,10 +165,11 @@ describe('a source cloned without blobs', () => {
     expect(outcome.error).toBeUndefined();
     expect(outcome.fetched).toBeGreaterThan(0);
     expect(plan.degraded).toBeUndefined();
-    expect(plan.steps.map((step) => `${step.direction}:${step.id}`)).toEqual([
-      'downgrade:bb',
-      'upgrade:bb',
-    ]);
+    expect(
+      plan.steps.map((step) => {
+        return `${step.direction}:${step.id}`;
+      }),
+    ).toEqual(['downgrade:bb', 'upgrade:bb']);
   });
 
   test('a prefetch that cannot reach the remote reports it and throws nothing', () => {

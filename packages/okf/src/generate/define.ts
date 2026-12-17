@@ -62,7 +62,9 @@ export interface IRenderer<TFacts = unknown> {
 }
 
 /** Identity at run time; gives a project module its types. */
-export const defineRenderer = <TFacts>(opts: IRenderer<TFacts>): IRenderer<TFacts> => opts;
+export const defineRenderer = <TFacts>(opts: IRenderer<TFacts>): IRenderer<TFacts> => {
+  return opts;
+};
 
 /** Every name `pattern` captures (group 1) in the `.ts` files under each dir that exists; plain sort. */
 const namesPerDir = (opts: {
@@ -74,7 +76,9 @@ const namesPerDir = (opts: {
   const pattern = new RegExp(opts.pattern.source, flags);
 
   return opts.dirs
-    .filter((dir) => existsSync(join(opts.root, dir)))
+    .filter((dir) => {
+      return existsSync(join(opts.root, dir));
+    })
     .map((dir) => {
       const names = new Set<string>();
 
@@ -92,8 +96,8 @@ const namesPerDir = (opts: {
 
 const page: IRenderPage = {
   // No `generated.at` - a timestamp would make every regeneration look like a change.
-  header: (opts) =>
-    [
+  header: (opts) => {
+    return [
       '---',
       'type: Reference',
       `title: ${opts.title}`,
@@ -105,9 +109,11 @@ const page: IRenderPage = {
       '---',
       '',
       '',
-    ].join('\n'),
-  note: (opts) =>
-    `> Generated from source - do not edit; run \`make okf-gen\`.${opts.seeAlso === '' ? '' : ` ${opts.seeAlso}`}\n\n`,
+    ].join('\n');
+  },
+  note: (opts) => {
+    return `> Generated from source - do not edit; run \`make okf-gen\`.${opts.seeAlso === '' ? '' : ` ${opts.seeAlso}`}\n\n`;
+  },
 };
 
 export class RenderContext {
@@ -119,15 +125,24 @@ export class RenderContext {
       bundle,
       options: opts.options,
       source: {
-        listDirs: ({ dir }) => SourceScanner.listDirs({ dir: join(root, dir) }),
-        sourceFiles: ({ dir }) => SourceScanner.sourceFiles({ dir: join(root, dir) }),
-        exportedClasses: ({ dirs, suffix }) =>
-          namesPerDir({
+        listDirs: ({ dir }) => {
+          return SourceScanner.listDirs({ dir: join(root, dir) });
+        },
+        sourceFiles: ({ dir }) => {
+          return SourceScanner.sourceFiles({ dir: join(root, dir) });
+        },
+        exportedClasses: ({ dirs, suffix }) => {
+          return namesPerDir({
             root,
             dirs,
             pattern: new RegExp(`export\\s+(?:abstract\\s+)?class\\s+(\\w+${suffix})\\b`),
-          }).map((entry) => ({ dir: entry.dir, classes: entry.names })),
-        exportedNames: ({ dirs, pattern }) => namesPerDir({ root, dirs, pattern }),
+          }).map((entry) => {
+            return { dir: entry.dir, classes: entry.names };
+          });
+        },
+        exportedNames: ({ dirs, pattern }) => {
+          return namesPerDir({ root, dirs, pattern });
+        },
       },
       page,
     };
