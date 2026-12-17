@@ -10,7 +10,6 @@ afterAll(removeProjects);
 const FILES = [
   'rules/code/async/V-C-56.md',
   'rules/code/async/V-C-57.md',
-  'rules/code/async/V-C-58.md',
   'rules/code/async/V-C-59.md',
   'references/promise-code.md',
 ];
@@ -140,7 +139,7 @@ const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
   ]);
 };
 
-describe('the code of the Promise rules and guide follows the house rules', () => {
+describe('the code of the async rules and guide follows the house rules', () => {
   const report = reportOf({ segments: SEGMENTS });
 
   test('there are snippets to check', () => {

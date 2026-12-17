@@ -1,58 +1,18 @@
 ---
-title: "Writing Promise code"
+title: "Writing async code"
 description: >-
-  Writing Promise code with before and after examples: tail then, Promise.all, a cap, a time limit,
-  a hook with AbortController
+  Writing async code with before and after examples: Promise.all, a cap, a time limit, a hook with an AbortController
 packs: [venizia]
-rules: [V-C-56, V-C-57, V-C-58, V-C-59]
+rules: [V-C-56, V-C-57, V-C-59]
 ---
 
-# Writing Promise code
+# Writing async code
 
-**Contents**: [Pass the promise through](#pass-the-promise-through) · [A tail then](#a-tail-then) · [Promise.all](#independent-work-promiseall) · [withLimit](#at-most-n-at-once-executionwithlimit) · [withTimeout](#a-time-limit-executionwithtimeout) · [sleep](#wait-executionsleep) · [fireAndForget](#background-work-executionfireandforget) · [A hook](#a-hook-then-catch-and-an-abortcontroller) · [When await is right](#when-await-is-right)
+**Contents**: [Independent work](#independent-work-promiseall) · [At most N at once](#at-most-n-at-once-executionwithlimit) · [A time limit](#a-time-limit-executionwithtimeout) · [Wait](#wait-executionsleep) · [Background work](#background-work-executionfireandforget) · [A hook](#a-hook-then-catch-and-an-abortcontroller)
 
-Read this with the rules V-C-56 to V-C-59. Every example follows the house rules: arrows return in a
-block, functions take an options object, blocks nest at most 3 deep, and no loop head holds a call.
-
-## Pass the promise through
-
-A function that ends in one promise returns it.
-
-```ts
-// before
-const findUser = async (opts: { id: string }): Promise<IUser | undefined> => {
-  return await repository.findById({ id: opts.id });
-};
-
-// after
-const findUser = (opts: { id: string }): Promise<IUser | undefined> => {
-  return repository.findById({ id: opts.id });
-};
-```
-
-## A tail `.then`
-
-One step after the call is a `.then`, not an await. `@venizia/prefer-promise-tail` only reports it.
-`devz codemod async-style --tail --write <path>` rewrites a site whose await is the first statement
-and a call; review each rewrite and fix the other reports by hand. A call that throws before it
-returns a promise rejects in the `await` form but throws in the `.then` form, so a caller's
-`.catch` misses it: the same reason an implementation of a Promise contract keeps `async` (V-C-58).
-
-```ts
-// before
-const nameOf = async (opts: { id: string }): Promise<string> => {
-  const user = await findUser(opts);
-
-  return user?.name ?? 'unknown';
-};
-
-// after
-const nameOf = (opts: { id: string }): Promise<string> => {
-  return findUser(opts).then((user) => {
-    return user?.name ?? 'unknown';
-  });
-};
-```
+Read this with the rules V-C-56, V-C-57 and V-C-59. Every example follows the house rules: arrows
+return in a block, functions take an options object, blocks nest at most 3 deep, and no loop head
+holds a call. Code is `async` and `await` by default.
 
 ## Independent work: `Promise.all`
 
@@ -66,12 +26,16 @@ const pageOf = async (opts: { id: string }): Promise<IPage> => {
 };
 
 // after
-const pageOf = (opts: { id: string }): Promise<IPage> => {
-  return Promise.all([findUser(opts), findOrders(opts)]).then(([user, orders]) => {
-    return { user, orders };
-  });
+const pageOf = async (opts: { id: string }): Promise<IPage> => {
+  const [user, orders] = await Promise.all([findUser(opts), findOrders(opts)]);
+
+  return { user, orders };
 };
 ```
+
+A loop that awaits independent calls is the same mistake: build the calls and `Promise.all` them, or
+use `Execution.withLimit` when they need a cap. A loop whose steps must run in order keeps its
+`await`.
 
 ## At most N at once: `Execution.withLimit`
 
@@ -82,7 +46,7 @@ task order. Import `Execution` from `@venizia/ignis-helpers/core`, safe in a bro
 import { Execution } from '@venizia/ignis-helpers/core';
 
 // right: at most 4 at once
-const pagesOf = (opts: { ids: string[] }): Promise<IPage[]> => {
+const pagesOf = async (opts: { ids: string[] }): Promise<IPage[]> => {
   const tasks = opts.ids.map((id) => {
     return () => {
       return fetchPage({ id });
@@ -127,8 +91,6 @@ const userOf = (opts: { id: string }): Promise<IUser> => {
 
 ## Wait: `Execution.sleep`
 
-`await` fits between two steps; a pause that ends a function is a `.then`.
-
 ```ts
 import { Execution } from '@venizia/ignis-helpers/core';
 
@@ -161,6 +123,8 @@ const record = (opts: { event: IEvent }): void => {
 ```
 
 ## A hook: `.then`, `.catch` and an AbortController
+
+A hook callback has no `async` and no `await`: it starts the call and chains `.then` and `.catch`.
 
 ```tsx
 // right
@@ -212,34 +176,4 @@ useEffect(() => {
     return controller.abort();
   };
 }, [id]);
-```
-
-## When await is right
-
-Three cases: dependent awaits, `try`/`catch`/`finally` (or `using` / `await using`, whose disposal is an
-implicit `finally`) around the await, and an ordered loop.
-
-```ts
-// right: dependent steps, each needs the one before, a .then chain would nest
-const user = await findUser({ id });
-const orders = await findOrders({ userId: user?.id });
-const newest = orders[0];
-
-return findInvoices({ orderId: newest?.id });
-
-// right: try / finally around the await
-try {
-  await save({ user });
-} finally {
-  lock.release();
-}
-
-// right: using, the resource is disposed when the function ends, so the await stays inside it
-using store = EventStore.open({ root });
-await store.flush();
-
-// right: a loop that must run in order
-for (const step of steps) {
-  await step.run();
-}
 ```
