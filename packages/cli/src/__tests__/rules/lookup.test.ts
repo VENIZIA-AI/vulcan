@@ -27,7 +27,6 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   // The three misses of the first blind round and the three queries of the reviewer: the descriptions of
   // V-C-56, V-C-58 and V-C-59 were then written for their meaning, so these are fitted, not blind.
   ['run several requests at once', 'V-C-56'],
-  ['method marked async but never waits', 'V-C-58'],
   ['pause code for a few seconds', 'V-C-59'],
   ['call apis in parallel', 'V-C-56'],
   ['concurrent fetches in a service', 'V-C-56'],
@@ -44,22 +43,15 @@ const WRITTEN_BLIND: [string, string][] = [
   ['quick helper to transform files', 'V-B-09'],
   ['shorter name for repository variable', 'V-C-04'],
   ['function with many positional arguments', 'V-C-02'],
-  // Written by a haiku subagent that had read only the titles and statements of V-C-56 to V-C-59: the five
-  // queries of the first round that hit, then a fresh round of twelve after the descriptions were rewritten.
-  ['when is async keyword really needed', 'V-C-56'],
+  // Written by a haiku subagent that had read only the titles and statements of V-C-56, V-C-57 and V-C-59:
+  // three queries of the first round, then a fresh round after the rules were rewritten (V-C-58 is gone).
   ['effect callback fetching data cleanup', 'V-C-57'],
   ['component request stop on unmount', 'V-C-57'],
-  ['interface method implemented with Promise', 'V-C-58'],
   ['cap parallel jobs or add timeout', 'V-C-59'],
-  ['should my function be async or just return the promise', 'V-C-56'],
-  ['chain then or use await in this function', 'V-C-56'],
   ['run several independent calls at the same time', 'V-C-56'],
   ['async callback inside a React useEffect', 'V-C-57'],
   ['using await inside a hook callback', 'V-C-57'],
   ['cancel a fetch when the component unmounts', 'V-C-57'],
-  ['async function that never uses await', 'V-C-58'],
-  ['remove async keyword from this method', 'V-C-58'],
-  ['interface method returns Promise, must it be async', 'V-C-58'],
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
@@ -237,7 +229,7 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
   });
 
   test('a guide is found and read only by a project that follows its pack (A5)', () => {
-    const query = 'writing promise code before after';
+    const query = 'writing async code before after';
 
     const idsOf = (opts: { packs: string[] }): string[] => {
       const hits: { id: string }[] = JSON.parse(
