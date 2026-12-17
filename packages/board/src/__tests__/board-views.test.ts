@@ -136,7 +136,9 @@ describe.skipIf(!hasBrowser)('the work pane: tabs, table, keys and the panes bes
       'PR · CI',
     ]);
 
-    for (const tab of Object.keys(TAB_STATES)) {
+    const tabNames = Object.keys(TAB_STATES);
+
+    for (const tab of tabNames) {
       expect(result.tabs[tab]?.ids, tab).toEqual(idsOf(tab));
       expect(result.tabs[tab]?.count, tab).toBe(String(idsOf(tab).length));
       expect(result.tabs[tab]?.selected, tab).toBe('true');

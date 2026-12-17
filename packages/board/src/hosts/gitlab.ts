@@ -215,7 +215,9 @@ export class BoardGitlab {
       'updated_at',
     );
 
-    for (const [index, pipeline] of pipelines.entries()) {
+    const indexedPipelines = pipelines.entries();
+
+    for (const [index, pipeline] of indexedPipelines) {
       if (typeof pipeline.id !== 'number') {
         continue;
       }
@@ -315,7 +317,9 @@ export class BoardGitlab {
     const approvedAt = merged || closed || text({ value: mr.updated_at });
     const approvers = RecordValue.isRecord(opts.approvals) ? opts.approvals.approved_by : undefined;
 
-    for (const [index, approval] of (Array.isArray(approvers) ? approvers : []).entries()) {
+    const indexedApprovals = (Array.isArray(approvers) ? approvers : []).entries();
+
+    for (const [index, approval] of indexedApprovals) {
       events.push({
         ...base,
         id: id(`review-${index}`),

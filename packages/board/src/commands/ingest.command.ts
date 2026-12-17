@@ -137,7 +137,9 @@ export class IngestCommand {
     }
 
     if (args.action === 'list') {
-      for (const token of IngestTokens.list({ db })) {
+      const tokens = IngestTokens.list({ db });
+
+      for (const token of tokens) {
         const bound = token.origin === undefined ? 'unbound' : `bound to ${token.origin}`;
         const revoked = token.revoked === undefined ? '' : `, revoked ${token.revoked}`;
 

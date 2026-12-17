@@ -28,16 +28,22 @@ const databases: { close: () => void }[] = [];
 const shippers: { kill: () => void; exited: Promise<number> }[] = [];
 
 afterAll(async () => {
-  for (const shipper of shippers.splice(0)) {
+  const openShippers = shippers.splice(0);
+
+  for (const shipper of openShippers) {
     shipper.kill();
     await shipper.exited;
   }
 
-  for (const database of databases.splice(0)) {
+  const openDatabases = databases.splice(0);
+
+  for (const database of openDatabases) {
     database.close();
   }
 
-  for (const front of fronts.splice(0)) {
+  const openFronts = fronts.splice(0);
+
+  for (const front of openFronts) {
     await front.stop(true);
   }
 

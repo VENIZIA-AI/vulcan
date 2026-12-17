@@ -34,7 +34,9 @@ describe('the board UI source', () => {
   });
 
   test('no link or source takes data that did not go through BoardUrl.safe', () => {
-    for (const file of sources({ folder: UI })) {
+    const uiFiles = sources({ folder: UI });
+
+    for (const file of uiFiles) {
       expect(UNSAFE_URL.test(readFileSync(file, 'utf8')), file).toBe(false);
     }
   });

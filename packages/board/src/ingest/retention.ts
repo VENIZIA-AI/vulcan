@@ -120,7 +120,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         keeps.see(row);
         plan.bytes.set(row.project, (plan.bytes.get(row.project) ?? 0) + row.bytes);
       }
@@ -130,7 +132,9 @@ export class IngestRetention {
 
     plan.removable = new Map(plan.bytes);
 
-    for (const { seq, project, bytes } of keeps.rows()) {
+    const keptRows = keeps.rows();
+
+    for (const { seq, project, bytes } of keptRows) {
       plan.kept.add(seq);
       plan.removable.set(project, (plan.removable.get(project) ?? 0) - bytes);
     }
@@ -158,7 +162,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         if (row.receivedMs !== null && row.receivedMs < cutoff && !plan.kept.has(row.seq)) {
           IngestRetention.take({ taken, plan, row });
         }
@@ -193,7 +199,9 @@ export class IngestRetention {
 
       const high = Math.min(low + IngestConstants.RETENTION_RANGE, plan.last);
 
-      for (const row of range.all(low, high)) {
+      const rangeRows = range.all(low, high);
+
+      for (const row of rangeRows) {
         const quota = quotas.get(row.project);
 
         if (quota === undefined || plan.kept.has(row.seq)) {
@@ -233,7 +241,9 @@ export class IngestRetention {
     let low = 0;
     let high = 0;
 
-    for (const held of plan.bytes.values()) {
+    const heldBytes = plan.bytes.values();
+
+    for (const held of heldBytes) {
       high = Math.max(high, held);
     }
 

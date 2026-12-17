@@ -53,7 +53,9 @@ export const useAttention = (opts: { needs: INeedRow[]; notify: boolean; label: 
       return;
     }
 
-    for (const need of BoardAttention.freshOf({ needs, seen: known })) {
+    const freshNeeds = BoardAttention.freshOf({ needs, seen: known });
+
+    for (const need of freshNeeds) {
       new Notification(`${label}: ${need.text}`, { body: `${need.agent} · ${need.flow}` });
     }
   }, [needs, notify, label]);
