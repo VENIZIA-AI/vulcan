@@ -365,7 +365,9 @@ describe('every shipped skill and the shared references', () => {
       const lines = text.split('\n');
 
       // A guide of a pack opens with front matter that names its packs, and may name that pack's project.
-      const isPackGuide = /^packs: \[/m.test(text.split('\n---\n')[0] ?? '');
+      const isPackGuide = /^packs:\s*\[[^\]]*\bvenizia\b/m.test(
+        text.startsWith('---\n') ? text.slice(0, text.indexOf('\n---\n', 4)) : '',
+      );
       const body = isPackGuide ? text.slice(text.indexOf('\n---\n') + 5) : text;
 
       if (!isPackGuide) {

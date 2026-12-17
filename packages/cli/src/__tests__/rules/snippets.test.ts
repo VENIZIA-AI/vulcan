@@ -23,12 +23,13 @@ const HOUSE = new Set([
 ]);
 
 /** The async rules arrive with @venizia/dev-configs 0.5.1-1: before it, a wrong snippet may report nothing. */
-const INSTALLED = (
-  JSON.parse(
-    readFileSync(join(PACKAGE_ROOT, 'node_modules/@venizia/dev-configs/package.json'), 'utf8'),
-  ) as { version: string }
-).version;
-const HAS_ASYNC_RULES = !['0.5.0', '0.5.1-0'].includes(INSTALLED);
+const installed: { version: string } = JSON.parse(
+  readFileSync(join(PACKAGE_ROOT, 'node_modules/@venizia/dev-configs/package.json'), 'utf8'),
+);
+const HAS_ASYNC_RULES = Bun.semver.order(installed.version, '0.5.1-1') >= 0;
+
+/** The race rule fires only in a package that depends on @venizia/ignis. */
+const PACKAGE_JSON = JSON.stringify({ name: 'snippets', dependencies: { '@venizia/ignis': '*' } });
 
 interface ISegment {
   file: string;
@@ -36,6 +37,7 @@ interface ISegment {
   text: string;
   isWrong: boolean;
   isReviewOnly: boolean;
+  isReact: boolean;
 }
 
 /**
@@ -43,23 +45,32 @@ interface ISegment {
  * `// wrong`, `// before`, `// after`); the lines before the first marker (an import) head each part.
  * `// wrong` and `// before` parts must report a house rule; one marked `(review)` is caught by review only.
  */
-const segmentsOf = (opts: { file: string }): ISegment[] => {
+const blocksOf = (opts: { file: string }): string[] => {
   const text = readFileSync(join(BASE_DIRECTORY, opts.file), 'utf8');
-  const blocks = [...text.matchAll(/```(?:ts|tsx)\n([\s\S]*?)```/g)];
 
-  return blocks.flatMap((block, blockIndex) => {
-    const parts = (block[1] ?? '').split(/^(?=\/\/ (?:right|wrong|before|after)\b)/m);
+  return [...text.matchAll(/```(?:ts|tsx)\n([\s\S]*?)```/g)].map((block) => {
+    return block[1] ?? '';
+  });
+};
+
+const MARKER = /^(?=\/\/ (?:right|wrong|before|after)\b)/m;
+
+const segmentsOf = (opts: { file: string }): ISegment[] => {
+  return blocksOf(opts).flatMap((block, blockIndex) => {
+    const parts = block.split(MARKER);
     const head = parts[0]?.startsWith('//') ? '' : (parts.shift() ?? '');
 
     return parts.map((part, partIndex) => {
       const marker = part.split('\n')[0] ?? '';
+      const text = head + part;
 
       return {
         file: opts.file,
         name: `${opts.file.split('/').pop()}-${blockIndex}-${partIndex}`,
-        text: head + part,
+        text,
         isWrong: /^\/\/ (wrong|before)\b/.test(marker),
         isReviewOnly: marker.includes('(review)'),
+        isReact: text.includes('useEffect'),
       };
     });
   });
@@ -69,14 +80,19 @@ const SEGMENTS = FILES.flatMap((file) => {
   return segmentsOf({ file });
 });
 
-const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
+const lintOf = (opts: {
+  segments: ISegment[];
+  config: 'houseConfigs' | 'reactHouseConfigs';
+  extension: 'ts' | 'tsx';
+}): Map<string, string[]> => {
   const dev = import.meta.resolve('@venizia/dev-configs/linters');
   const files: Record<string, string> = {
-    'eslint.config.mjs': `import { houseConfigs } from '${dev}';\n\nexport default houseConfigs;\n`,
+    'package.json': PACKAGE_JSON,
+    'eslint.config.mjs': `import { ${opts.config} } from '${dev}';\n\nexport default ${opts.config};\n`,
   };
 
   for (const segment of opts.segments) {
-    files[`${segment.name}.${segment.text.includes('useEffect') ? 'tsx' : 'ts'}`] = segment.text;
+    files[`${segment.name}.${opts.extension}`] = segment.text;
   }
 
   const root = createProject({ files });
@@ -85,10 +101,9 @@ const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
     [join(PACKAGE_ROOT, 'node_modules/.bin/eslint'), '--no-ignore', '-f', 'json', '.'],
     { cwd: root, encoding: 'utf8' },
   );
-  const results = JSON.parse(run.stdout) as {
-    filePath: string;
-    messages: { ruleId: string | null }[];
-  }[];
+  const results: { filePath: string; messages: { ruleId: string | null }[] }[] = JSON.parse(
+    run.stdout,
+  );
   const report = new Map<string, string[]>();
 
   for (const result of results) {
@@ -110,11 +125,45 @@ const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
   return report;
 };
 
+/** A React snippet runs under reactHouseConfigs, so the rules of V-C-57 run; the rest under houseConfigs. */
+const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
+  const react = opts.segments.filter((segment) => {
+    return segment.isReact;
+  });
+  const plain = opts.segments.filter((segment) => {
+    return !segment.isReact;
+  });
+
+  return new Map([
+    ...lintOf({ segments: plain, config: 'houseConfigs', extension: 'ts' }),
+    ...lintOf({ segments: react, config: 'reactHouseConfigs', extension: 'tsx' }),
+  ]);
+};
+
 describe('the code of the Promise rules and guide follows the house rules', () => {
   const report = reportOf({ segments: SEGMENTS });
 
   test('there are snippets to check', () => {
     expect(SEGMENTS.length).toBeGreaterThan(20);
+  });
+
+  test('every code block carries a right, wrong, before or after marker', () => {
+    const unmarked = FILES.flatMap((file) => {
+      return blocksOf({ file })
+        .filter((block) => {
+          return (
+            !MARKER.test(block) ||
+            !block.split(MARKER).some((part) => {
+              return part.startsWith('//');
+            })
+          );
+        })
+        .map((block) => {
+          return `${file}: ${block.split('\n')[0]}`;
+        });
+    });
+
+    expect(unmarked).toEqual([]);
   });
 
   test.each(

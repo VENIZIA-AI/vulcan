@@ -23,7 +23,14 @@ const SOURCE_GLOBS = [
 const EXEMPT =
   /\/(__tests__|fixtures)\/|\/packages\/atlas\/src\/tools\/common\/official-presets\.ts$|\/packages\/cli\/base\/packs\/venizia\.config\.json$/;
 /** A rule or guide file the `venizia` pack holds: its frontmatter tags it. */
-const VENIZIA_RULE_FILE = /^packs:\s*\[[^\]]*\bvenizia\b/m;
+const VENIZIA_PACK = /^packs:\s*\[[^\]]*\bvenizia\b/m;
+
+/** The front matter of a file: the text between its first two `---` lines, or nothing. */
+const frontMatterOf = (opts: { text: string }): string => {
+  const end = opts.text.indexOf('\n---\n', 4);
+
+  return opts.text.startsWith('---\n') && end !== -1 ? opts.text.slice(0, end) : '';
+};
 const PACK_FILES = /\/packages\/cli\/base\/(rules|references)\//;
 
 /**
@@ -50,7 +57,7 @@ for (const file of [...new Set(files)].sort()) {
 
   const text = readFileSync(join(root, file), 'utf8');
 
-  if (PACK_FILES.test(`/${file}`) && VENIZIA_RULE_FILE.test(text)) {
+  if (PACK_FILES.test(`/${file}`) && VENIZIA_PACK.test(frontMatterOf({ text }))) {
     continue;
   }
 
