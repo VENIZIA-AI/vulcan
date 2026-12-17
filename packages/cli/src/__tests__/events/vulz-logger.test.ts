@@ -34,8 +34,8 @@ const runChild = async (opts: { script: string; args: string[] }) => {
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  const out = await Bun.readableStreamToText(run.stdout);
-  const err = await Bun.readableStreamToText(run.stderr);
+  const out = await run.stdout.text();
+  const err = await run.stderr.text();
   const code = await run.exited;
 
   return { out, err, code };

@@ -25,7 +25,10 @@ export class ImportSpecifiers {
       if (typescript.isImportDeclaration(node)) {
         const specifier = literalOf(node.moduleSpecifier);
 
-        if (specifier !== undefined && node.importClause?.isTypeOnly !== true) {
+        if (
+          specifier !== undefined &&
+          node.importClause?.phaseModifier !== typescript.SyntaxKind.TypeKeyword
+        ) {
           found.push(specifier);
         }
 
