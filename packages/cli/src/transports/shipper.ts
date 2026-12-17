@@ -453,7 +453,7 @@ export class Shipper {
 
         db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, opts.text.slice(0, 200));
 
-        for (const line of EventLog.lineOf({
+        const needsOwnerLines = EventLog.lineOf({
           project,
           events: [
             EventLog.build({
@@ -463,7 +463,9 @@ export class Shipper {
               summary: opts.text,
             }),
           ],
-        })) {
+        });
+
+        for (const line of needsOwnerLines) {
           db.prepare(
             'INSERT INTO event (line) VALUES (?) ON CONFLICT (project, id) DO NOTHING',
           ).run(line);

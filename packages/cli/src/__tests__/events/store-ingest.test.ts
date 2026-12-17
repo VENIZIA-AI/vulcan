@@ -25,7 +25,9 @@ describe('the ingest step of the schema', () => {
     {
       using old = new Database(file);
 
-      for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 8)) {
+      const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 8);
+
+      for (const sql of migrationStatements) {
         old.run(sql);
       }
 

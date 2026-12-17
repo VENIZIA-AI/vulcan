@@ -62,9 +62,11 @@ const breakLines = (opts: {
   const lines: string[] = [];
   let line = '';
 
-  for (const word of opts.text.split(/\s+/).filter((item) => {
+  const words = opts.text.split(/\s+/).filter((item) => {
     return item !== '';
-  })) {
+  });
+
+  for (const word of words) {
     const next = line === '' ? word : `${line} ${word}`;
 
     if (widthOf({ ...opts, text: next }) <= opts.max) {
@@ -306,12 +308,16 @@ const geometryOf = (opts: { nodes: TNode[]; edges: TEdge[] }): IGeometry => {
   let x = MARGIN + SIDE_PADDING;
   let y = MARGIN + TOP_PADDING;
 
-  for (const [column, width] of columnWidths.entries()) {
+  const indexedColumnWidths = columnWidths.entries();
+
+  for (const [column, width] of indexedColumnWidths) {
     columnLefts.push(x);
     x += width + (columnGaps[column] ?? 0);
   }
 
-  for (const [row, height] of rowHeights.entries()) {
+  const indexedRowHeights = rowHeights.entries();
+
+  for (const [row, height] of indexedRowHeights) {
     rowTops.push(y);
     y += height + (rowGaps[row] ?? 0);
   }

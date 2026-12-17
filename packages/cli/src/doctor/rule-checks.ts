@@ -37,9 +37,11 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
 
     found.push(file);
 
-    for (const pattern of Makefile.parseMakeIncludes({
+    const includePatterns = Makefile.parseMakeIncludes({
       makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
-    })) {
+    });
+
+    for (const pattern of includePatterns) {
       const matches = [...new Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })].sort();
 
       pending.push(
@@ -141,7 +143,9 @@ export class RuleChecks {
     const slots = RuleSlots.read();
     const violations: IViolation[] = [];
 
-    for (const [id, slot] of Object.entries(slots)) {
+    const slotEntries = Object.entries(slots);
+
+    for (const [id, slot] of slotEntries) {
       const choice = opts.config.rules[id];
       const options = Object.keys(slot.options).join(' | ');
 
@@ -167,9 +171,11 @@ export class RuleChecks {
       }
     }
 
-    for (const id of Object.keys(opts.config.rules).filter((ruleId) => {
+    const unknownRuleIds = Object.keys(opts.config.rules).filter((ruleId) => {
       return slots[ruleId] === undefined;
-    })) {
+    });
+
+    for (const id of unknownRuleIds) {
       violations.push(
         Violations.createViolation({
           check: DoctorChecks.RULE_SLOTS,
@@ -222,14 +228,18 @@ export class RuleChecks {
       }),
     );
 
-    for (const file of findProjectMakefiles({ root: opts.root })) {
+    const makefiles = findProjectMakefiles({ root: opts.root });
+
+    for (const file of makefiles) {
       const targets = Makefile.parseMakeTargets({
         makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
       });
 
-      for (const target of targets.filter((name) => {
+      const shippedTargets = targets.filter((name) => {
         return shipped.has(name);
-      })) {
+      });
+
+      for (const target of shippedTargets) {
         violations.push(
           Violations.createViolation({
             check: DoctorChecks.MAKE,

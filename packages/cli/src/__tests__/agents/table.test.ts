@@ -71,9 +71,11 @@ describe('the shipped agent table', () => {
 
     expect(shared).toEqual(['claude', 'omp', 'copilot-cli']);
 
-    for (const entry of table.filter((item) => {
+    const sharedEntries = table.filter((item) => {
       return item.mcp.scope === 'shared';
-    })) {
+    });
+
+    for (const entry of sharedEntries) {
       expect(entry.mcp.path).toBe('.mcp.json');
     }
 

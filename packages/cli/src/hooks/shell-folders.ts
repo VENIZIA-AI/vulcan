@@ -200,7 +200,9 @@ export class ShellFolders {
         bump(words[1] ?? '');
       }
 
-      for (const word of isHeader ? words.slice(2) : command.words) {
+      const bodyWords = isHeader ? words.slice(2) : command.words;
+
+      for (const word of bodyWords) {
         if (/^[A-Za-z_]\w*$/.test(word)) {
           bump(word);
         } else {
@@ -392,7 +394,9 @@ export class ShellFolders {
 
       for (const name of [...(maker?.names ?? []), ...carried]) {
         // A name that holds a loop variable stands for each of its values.
-        for (const vars of loopCombinations({ word: name, loops: folder.loops })) {
+        const combinations = loopCombinations({ word: name, loops: folder.loops });
+
+        for (const vars of combinations) {
           const expanded = ShellPaths.expandPath({
             word: name,
             home: opts.home,
@@ -457,11 +461,13 @@ export class ShellFolders {
         !piped.has(command) &&
         command.input?.pipedFrom === undefined
       ) {
-        for (const assignment of isExport
+        const assignmentWords = isExport
           ? command.words.filter((word) => {
               return word.includes('=');
             })
-          : command.assignments) {
+          : command.assignments;
+
+        for (const assignment of assignmentWords) {
           const at = assignment.indexOf('=');
 
           // An appended value is not worked out: the name holds none here.

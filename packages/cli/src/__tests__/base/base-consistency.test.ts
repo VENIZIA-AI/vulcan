@@ -39,11 +39,15 @@ describe('the base text agrees with the base rules', () => {
   test('every rule id cited anywhere under base/ is defined', () => {
     const cited: string[] = [];
 
-    for (const file of filesUnder({ directory: BASE_DIRECTORY })) {
+    const baseFiles = filesUnder({ directory: BASE_DIRECTORY });
+
+    for (const file of baseFiles) {
       // The rules file also lists, on purpose, the ids it does not carry: a bullet that opens with one.
       const text = readFileSync(file, 'utf8').replace(/^- `V-[A-Z]-\d\d`.*$/gm, '');
 
-      for (const match of text.matchAll(RULE_ID)) {
+      const ruleIdMatches = text.matchAll(RULE_ID);
+
+      for (const match of ruleIdMatches) {
         if (!definedRules.has(match[0])) {
           cited.push(`${relative(BASE_DIRECTORY, file)}: ${match[0]}`);
         }
@@ -56,7 +60,9 @@ describe('the base text agrees with the base rules', () => {
   test('every skill has frontmatter that parses, a name equal to its folder and a description', () => {
     const skillsDirectory = join(BASE_DIRECTORY, 'skills');
 
-    for (const name of readdirSync(skillsDirectory)) {
+    const skillNames = readdirSync(skillsDirectory);
+
+    for (const name of skillNames) {
       const { data } = SkillFrontmatter.frontmatterOf({
         text: readFileSync(join(skillsDirectory, name, 'SKILL.md'), 'utf8'),
       });
@@ -72,7 +78,9 @@ describe('the base text agrees with the base rules', () => {
 
     const references = join(BASE_DIRECTORY, 'references');
 
-    for (const name of readdirSync(references)) {
+    const referenceNames = readdirSync(references);
+
+    for (const name of referenceNames) {
       expect(readFileSync(join(references, name), 'utf8').split('\n').length, name).toBeLessThan(
         250,
       );
@@ -80,7 +88,9 @@ describe('the base text agrees with the base rules', () => {
 
     const skills = join(BASE_DIRECTORY, 'skills');
 
-    for (const name of readdirSync(skills)) {
+    const skillFolderNames = readdirSync(skills);
+
+    for (const name of skillFolderNames) {
       const path = join(skills, name, 'SKILL.md');
 
       expect(statSync(path).size, name).toBeLessThan(24 * 1024);

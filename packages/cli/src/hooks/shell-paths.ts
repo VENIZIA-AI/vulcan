@@ -13,7 +13,9 @@ export class ShellPaths {
   private static homeOf(opts: { name: string }): string | undefined {
     return Fallback.of({
       read: () => {
-        for (const line of readFileSync('/etc/passwd', 'utf8').split('\n')) {
+        const passwdLines = readFileSync('/etc/passwd', 'utf8').split('\n');
+
+        for (const line of passwdLines) {
           const fields = line.split(':');
 
           if (fields[0] === opts.name) {

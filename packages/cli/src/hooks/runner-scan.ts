@@ -158,10 +158,14 @@ export class RunnerScan {
       opts.isMarkdown === true ? RunnerScan.exampleLines({ text: opts.text }) : undefined;
     const lines = RunnerScan.logicalLines({ text: opts.text });
 
-    for (const [at, { text, line }] of lines.entries()) {
+    const indexedLines = lines.entries();
+
+    for (const [at, { text, line }] of indexedLines) {
       const isExample = examples?.has(line) ?? false;
 
-      for (const match of text.matchAll(PROGRAM)) {
+      const programMatches = text.matchAll(PROGRAM);
+
+      for (const match of programMatches) {
         const index = match.index ?? 0;
 
         if (!RunnerScan.isCommandPosition({ before: text.slice(0, index) })) {
@@ -200,7 +204,9 @@ export class RunnerScan {
         }
       }
 
-      for (const array of text.matchAll(ARRAY_FORM)) {
+      const arrayMatches = text.matchAll(ARRAY_FORM);
+
+      for (const array of arrayMatches) {
         const [program, ...args] = [...(array[1] ?? '').matchAll(QUOTED)].map((word) => {
           return word[1] ?? '';
         });

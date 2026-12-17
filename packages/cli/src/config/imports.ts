@@ -67,7 +67,9 @@ const firstTargetOf = (opts: { value: unknown }): string | undefined => {
     return undefined;
   }
 
-  for (const nested of Object.values(opts.value)) {
+  const nestedValues = Object.values(opts.value);
+
+  for (const nested of nestedValues) {
     const found = firstTargetOf({ value: nested });
 
     if (found !== undefined) {
@@ -341,7 +343,9 @@ export class ConfigImports {
     }
 
     if (specifier.startsWith('#')) {
-      for (const [pattern, value] of Object.entries(aliases.imports)) {
+      const aliasEntries = Object.entries(aliases.imports);
+
+      for (const [pattern, value] of aliasEntries) {
         const target = firstTargetOf({ value });
         const mapped =
           target === undefined ? undefined : mapPattern({ pattern, target, specifier });

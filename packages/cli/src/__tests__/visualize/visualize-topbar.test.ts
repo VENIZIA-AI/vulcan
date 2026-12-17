@@ -88,7 +88,9 @@ afterAll(() => {
 });
 
 describe.skipIf(!hasBrowser)('the head and the contents line (measured in a browser)', () => {
-  for (const [name, title] of Object.entries(TITLES)) {
+  const titlesEntries = Object.entries(TITLES);
+
+  for (const [name, title] of titlesEntries) {
     for (const width of WIDTHS) {
       for (const dark of [false, true]) {
         test(`${width} px, ${name}, ${dark ? 'dark' : 'light'}: no sideways scroll, the switch on screen, a 28 px title`, async () => {

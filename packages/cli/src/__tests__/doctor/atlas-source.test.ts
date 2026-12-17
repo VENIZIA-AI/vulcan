@@ -57,11 +57,13 @@ describe('doctor and the atlas sources the last server run recorded', () => {
 
     expect(refresh[0]?.message).toContain('ignis: refresh-failed (offline)');
 
-    for (const root of [
+    const recordedSources = [
       recorded({ ignis: { state: 'ready', since: now, durationMs: 9000 } }),
       recorded({ ignis: { state: 'building', since: now - 30_000, pid: process.pid } }),
       createProject({ files: { '.agents/vulcan.manifest.json': MANIFEST } }),
-    ]) {
+    ];
+
+    for (const root of recordedSources) {
       expect(CloneChecks.checkAtlasSources(context(root))).toEqual([]);
     }
   });

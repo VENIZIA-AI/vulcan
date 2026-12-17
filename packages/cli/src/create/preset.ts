@@ -41,10 +41,12 @@ const PresetSchema = z
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
   .superRefine((value, context) => {
-    for (const issue of [
+    const schemaIssues = [
       ...PresetSchemaChecks.importIssues(value),
       ...PresetSchemaChecks.checkIssues(value),
-    ]) {
+    ];
+
+    for (const issue of schemaIssues) {
       context.addIssue({ code: 'custom', ...issue });
     }
   });
@@ -247,7 +249,9 @@ export class Preset {
     const rendered: IRenderedPresetFile[] = [];
     const files = opts.files ?? opts.located.preset.files;
 
-    for (const path of new Glob('**/*').scanSync({ cwd: files, dot: true })) {
+    const presetPaths = new Glob('**/*').scanSync({ cwd: files, dot: true });
+
+    for (const path of presetPaths) {
       const source = join(files, path);
 
       // A link could point at any file on the machine; only real files belong to the preset.
@@ -278,7 +282,9 @@ export class Preset {
   }): string[] {
     const written: string[] = [];
 
-    for (const file of Preset.renderFiles(opts)) {
+    const renderedFiles = Preset.renderFiles(opts);
+
+    for (const file of renderedFiles) {
       const destination = join(opts.target, file.path);
 
       mkdirSync(dirname(destination), { recursive: true });

@@ -388,7 +388,9 @@ const omp = async (opts: { root: string; command: string }) => {
 describe('the owner-only forms of vulcan event ship are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
-  for (const [host, run] of Object.entries(hosts)) {
+  const hostsEntries = Object.entries(hosts);
+
+  for (const [host, run] of hostsEntries) {
     test.each(OWNER_ONLY)(`${host}: %s is refused with the owner's line`, async (command) => {
       const answer = await run({ root: project(), command });
 
@@ -416,7 +418,9 @@ describe('the owner-only forms of vulcan event ship are refused to an agent on e
 describe('the token and key commands of an ingest server are refused to an agent on every host', () => {
   const hosts = { claude, agy, omp };
 
-  for (const [host, run] of Object.entries(hosts)) {
+  const hostsEntries = Object.entries(hosts);
+
+  for (const [host, run] of hostsEntries) {
     test.each([...INGEST_TOKEN, ...INGEST_KEY])(`${host}: %s is refused`, async (command) => {
       const answer = await run({ root: project(), command });
 

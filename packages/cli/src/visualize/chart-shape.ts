@@ -162,7 +162,9 @@ export class ChartShape {
     });
     let run = 0;
 
-    for (const [at, isTable] of opts.isTable.entries()) {
+    const indexedFlags = opts.isTable.entries();
+
+    for (const [at, isTable] of indexedFlags) {
       if (isTable) {
         run = 0;
       } else {

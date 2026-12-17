@@ -208,7 +208,9 @@ describe('the Antigravity fallback of guard.ts, when its modules cannot load, in
       });
     };
 
-    for (const stdin of [write([root]), write([])]) {
+    const stdins = [write([root]), write([])];
+
+    for (const stdin of stdins) {
       const result = Bun.spawnSync([process.execPath, join(hooks, 'antigravity-guards.ts')], {
         stdin: new TextEncoder().encode(stdin),
         cwd: hooks,
@@ -228,11 +230,13 @@ describe('the repair line of the supervisors', () => {
 
     expect(guard).toBeDefined();
 
-    for (const file of [
+    const guardFiles = [
       join(HOOKS, 'antigravity-guards.ts'),
       join(HOOKS, 'codex-guards.ts'),
       join(HOOKS, '..', 'extensions', 'vulcan-guards.ts'),
-    ]) {
+    ];
+
+    for (const file of guardFiles) {
       expect(readFileSync(file, 'utf8'), file).toContain(guard ?? 'never');
     }
   });

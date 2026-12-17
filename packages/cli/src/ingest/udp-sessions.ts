@@ -245,7 +245,9 @@ export class UdpSessionTable {
   sweep(opts: { now: number }): void {
     this.expire(opts);
 
-    for (const entry of this.active.values()) {
+    const activeSessions = this.active.values();
+
+    for (const entry of activeSessions) {
       entry.active.ledger.reassembly.expire(opts);
     }
   }

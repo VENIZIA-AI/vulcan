@@ -25,7 +25,9 @@ const repository = (opts: {
     spawnSync('git', args, { cwd: root });
   }
 
-  for (const [path, text] of Object.entries(opts.untracked ?? {})) {
+  const untrackedEntries = Object.entries(opts.untracked ?? {});
+
+  for (const [path, text] of untrackedEntries) {
     const file = createProject({ files: { [path]: text } });
 
     spawnSync('cp', ['-r', `${file}/.`, root]);

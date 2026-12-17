@@ -207,9 +207,11 @@ export class TransportChecks {
       problems.push({ level: TransportLevels.ERROR, name, message });
     };
 
-    for (const entry of opts.active.filter((one) => {
+    const parentTransports = opts.active.filter((one) => {
       return one.type === TransportTypes.PARENT;
-    })) {
+    });
+
+    for (const entry of parentTransports) {
       if (basename(entry.destination) !== TransportLimits.PARENT_DB) {
         error(
           entry.name,

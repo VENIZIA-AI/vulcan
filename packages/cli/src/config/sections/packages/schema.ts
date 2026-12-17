@@ -52,7 +52,9 @@ const checkPackagesUnique = (
 ): void => {
   const seen = { dir: new Set<string>(), name: new Set<string>(), path: new Set<string>() };
 
-  for (const [index, entry] of packages.entries()) {
+  const indexedPackages = packages.entries();
+
+  for (const [index, entry] of indexedPackages) {
     const path = pathKeyOf({ path: entry.path ?? `packages/${entry.dir}` });
     const repeated = [
       seen.dir.has(entry.dir)
@@ -91,7 +93,9 @@ export const PACKAGES_SECTION = {
       other: LayoutValueSchema.optional(),
     })
     .superRefine((layout, context) => {
-      for (const problem of LayoutFolder.layoutOverlapProblems({ layout })) {
+      const overlapProblems = LayoutFolder.layoutOverlapProblems({ layout });
+
+      for (const problem of overlapProblems) {
         context.addIssue({ code: 'custom', message: problem });
       }
     })

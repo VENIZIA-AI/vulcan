@@ -132,7 +132,9 @@ export class SourceRefs {
     const { flow, compare } = opts.spec;
     const found: ISourceUse[] = [];
 
-    for (const [index, node] of (flow?.nodes ?? []).entries()) {
+    const indexedFlowNodes = (flow?.nodes ?? []).entries();
+
+    for (const [index, node] of indexedFlowNodes) {
       if (node.source !== undefined) {
         found.push({
           place: `flow.nodes[${index}].source`,
@@ -143,7 +145,9 @@ export class SourceRefs {
       }
     }
 
-    for (const [index, step] of (flow?.steps ?? []).entries()) {
+    const indexedSteps = (flow?.steps ?? []).entries();
+
+    for (const [index, step] of indexedSteps) {
       if (step.source !== undefined) {
         found.push({
           place: `flow.steps[${index}].source`,
@@ -154,7 +158,9 @@ export class SourceRefs {
       }
     }
 
-    for (const [index, node] of (compare?.nodes ?? []).entries()) {
+    const indexedCompareNodes = (compare?.nodes ?? []).entries();
+
+    for (const [index, node] of indexedCompareNodes) {
       if (node.source !== undefined) {
         found.push({
           place: `compare.nodes[${index}].source`,
@@ -198,7 +204,9 @@ export class SourceRefs {
     };
     const byText = new Map<string, ISourceEntry>();
 
-    for (const use of SourceRefs.uses(opts)) {
+    const uses = SourceRefs.uses(opts);
+
+    for (const use of uses) {
       const key = SourceRefs.textOf({ source: use.source });
       const entry = byText.get(key) ?? { text: key, by: [] };
       const by = `${word[use.holder]}: ${use.label}`;

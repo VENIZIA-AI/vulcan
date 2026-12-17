@@ -50,7 +50,9 @@ export class BaseRulesDiff {
     const rows = RuleStore.read({ packs: opts.packs });
     const changes: IBaseRuleChange[] = [];
 
-    for (const [id, hash] of Object.entries(installed)) {
+    const installedEntries = Object.entries(installed);
+
+    for (const [id, hash] of installedEntries) {
       if (synced[id] === hash) {
         continue;
       }
@@ -62,9 +64,11 @@ export class BaseRulesDiff {
       });
     }
 
-    for (const id of Object.keys(synced).filter((syncedId) => {
+    const removedIds = Object.keys(synced).filter((syncedId) => {
       return installed[syncedId] === undefined;
-    })) {
+    });
+
+    for (const id of removedIds) {
       changes.push({
         id,
         change: BaseRuleChanges.REMOVED,

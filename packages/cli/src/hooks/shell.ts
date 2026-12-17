@@ -420,13 +420,15 @@ export class ShellParser {
         budget.isOver = true;
       }
 
-      for (const script of NestedScripts.nestedScripts({
+      const nestedScripts = NestedScripts.nestedScripts({
         command,
         program,
         isRebound,
         printed,
         parse,
-      })) {
+      });
+
+      for (const script of nestedScripts) {
         nestedTexts.push({ text: script, scope: command.scope ?? base, carrier: command });
       }
     }

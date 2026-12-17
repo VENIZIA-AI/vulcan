@@ -16,9 +16,11 @@ export class FigureSvg {
     const lines: string[] = [];
     let line = '';
 
-    for (const word of opts.text.split(/\s+/).filter((part) => {
+    const words = opts.text.split(/\s+/).filter((part) => {
       return part !== '';
-    })) {
+    });
+
+    for (const word of words) {
       let rest = [...word];
 
       while (rest.length > opts.chars) {

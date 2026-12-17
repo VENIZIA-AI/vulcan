@@ -378,7 +378,9 @@ export class GitHookWrites {
       targets.push(...operands.slice(isGiven ? 0 : 1));
     }
 
-    for (const [index, word] of args.entries()) {
+    const indexedArgs = args.entries();
+
+    for (const [index, word] of indexedArgs) {
       if (option?.test(word) === true) {
         targets.push(args[index + 1] ?? '');
       }

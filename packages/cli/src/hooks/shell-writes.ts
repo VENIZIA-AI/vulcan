@@ -336,9 +336,11 @@ export class ShellWrites {
     // A prefix assignment (`TMPDIR={a,b} cmd`) is not expanded for braces; the arguments of `export` and the like are.
     const assigned: IWriteTarget[] = [];
 
-    for (const assignment of assignments.filter((word) => {
+    const tmpAssignments = assignments.filter((word) => {
       return /^TMPDIR\+?=/.test(word);
-    })) {
+    });
+
+    for (const assignment of tmpAssignments) {
       assigned.push({
         word: assignment.slice(assignment.indexOf('=') + 1),
         base,
@@ -355,7 +357,9 @@ export class ShellWrites {
     };
 
     if (['mkdir', 'touch'].includes(name)) {
-      for (const word of ShellArguments.positional({ args })) {
+      const positionalWords = ShellArguments.positional({ args });
+
+      for (const word of positionalWords) {
         add(word, `${name} creates ${word}`);
       }
     } else if (['cp', 'mv', 'install', 'ln', 'rsync', 'link'].includes(name)) {
@@ -395,9 +399,10 @@ export class ShellWrites {
         targets[before] = { ...put, isPut: true };
       }
 
-      for (const word of values === undefined
-        ? []
-        : ShellArguments.wordsBeforeUnknownOptions({ args, values })) {
+      const wordsBeforeOptions =
+        values === undefined ? [] : ShellArguments.wordsBeforeUnknownOptions({ args, values });
+
+      for (const word of wordsBeforeOptions) {
         if (word !== last) {
           add(
             word,
@@ -429,7 +434,9 @@ export class ShellWrites {
         targets.push({ word, base, message: `${name} reads ${word}`, isLinkRead: true });
       }
     } else if (name === 'tee') {
-      for (const word of ShellArguments.positional({ args })) {
+      const positionalWords = ShellArguments.positional({ args });
+
+      for (const word of positionalWords) {
         add(word, `tee writes ${word}`);
       }
     } else if (name === 'tar') {
@@ -515,7 +522,9 @@ export class ShellWrites {
     }
 
     // A removal or an in-place edit makes nothing outside the project, but it is how an agent loosens a guard.
-    for (const { word, message, isEdit } of ShellWrites.protectedWordsOf({ name, args, values })) {
+    const protectedWords = ShellWrites.protectedWordsOf({ name, args, values });
+
+    for (const { word, message, isEdit } of protectedWords) {
       targets.push(
         isEdit === true
           ? { word, base, message, isEdit: true }
@@ -543,12 +552,14 @@ export class ShellWrites {
         : word;
     });
 
-    for (const write of VulcanOwnerCommands.writesOf({
+    const ownerWrites = VulcanOwnerCommands.writesOf({
       program: program.name,
       name,
       args: said,
       isFed,
-    })) {
+    });
+
+    for (const write of ownerWrites) {
       targets.push({ ...write, base, isOwnerOnly: true });
     }
 

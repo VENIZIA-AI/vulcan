@@ -64,7 +64,9 @@ describe('a number from the allocating entry', () => {
   test('an entry that does not allocate, or is off in the profile, is never asked', async () => {
     const fake = server();
 
-    for (const root of [project({ allocate: false }), project({ local: false })]) {
+    const projectRoots = [project({ allocate: false }), project({ local: false })];
+
+    for (const root of projectRoots) {
       const result2 = await next({ root, fake });
       expect(result2).toEqual({ id: 'VULZ-ACME-1' });
     }

@@ -39,18 +39,22 @@ export const CLAUDE_SECTION = {
             return;
           }
 
-          for (const name of Object.keys(env).filter((key) => {
+          const guardNames = Object.keys(env).filter((key) => {
             return /^VULCAN_GUARD/.test(key);
-          })) {
+          });
+
+          for (const name of guardNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} is the owner's choice and belongs in the environment that launches the agent, not in the project's Claude settings, which an agent can edit`,
             });
           }
 
-          for (const name of Object.keys(env).filter((key) => {
+          const strippedNames = Object.keys(env).filter((key) => {
             return LoaderEnvironment.isStripped(key);
-          })) {
+          });
+
+          for (const name of strippedNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} changes what bun loads before a guard runs, and every hook inherits the \`env\` of these settings: it is refused here, and the hooks remove it from their own environment`,

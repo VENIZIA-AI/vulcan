@@ -202,7 +202,9 @@ export class NestedScripts {
     const strings: string[] = [];
     const last = opts.program.index === -1 ? words.length : opts.program.index;
 
-    for (const [at, word] of words.entries()) {
+    const indexedWords = words.entries();
+
+    for (const [at, word] of indexedWords) {
       if (at > last || !COMMAND_STRING_PROGRAMS.has(ShellPrograms.basenameOf({ word }))) {
         continue;
       }

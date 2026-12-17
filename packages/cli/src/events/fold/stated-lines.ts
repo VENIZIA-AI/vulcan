@@ -91,7 +91,9 @@ export class StatedLines {
     const flows = new Map<string, IOlderFlow>();
     const queue: ILine[] = [];
 
-    for (const text of opts.store.olderLines({ before: opts.since })) {
+    const olderLines = opts.store.olderLines({ before: opts.since });
+
+    for (const text of olderLines) {
       const raw = JsonValue.parse({ text });
 
       if (!RecordValue.isRecord(raw)) {

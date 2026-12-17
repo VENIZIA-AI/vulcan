@@ -33,9 +33,11 @@ export class AgentExclude {
     let listedShared = false;
     const groups: IExcludeGroup[] = [];
 
-    for (const entry of AgentTable.read().filter((item) => {
+    const selectedAgents = AgentTable.read().filter((item) => {
       return opts.agents.includes(item.id);
-    })) {
+    });
+
+    for (const entry of selectedAgents) {
       const paths: string[] = [];
 
       if (entry.instructions.shim !== null) {

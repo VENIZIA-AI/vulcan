@@ -741,7 +741,9 @@ describe('EventLog', () => {
       });
     };
 
-    for (const event of [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')]) {
+    const shuffledEvents = [at(2000, 'pr'), at(0, 'commit'), at(1000, 'commit')];
+
+    for (const event of shuffledEvents) {
       VulzLogger.commit({ source: 'cli', root, events: [event] });
     }
 
@@ -890,7 +892,9 @@ describe('EventActor', () => {
 
     mkdirSync(join(config, 'sessions'));
 
-    for (const [name, text] of Object.entries(opts.files)) {
+    const fileEntries = Object.entries(opts.files);
+
+    for (const [name, text] of fileEntries) {
       writeFileSync(join(config, 'sessions', name), text);
     }
 

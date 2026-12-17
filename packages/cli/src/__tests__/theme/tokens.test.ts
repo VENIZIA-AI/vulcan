@@ -63,11 +63,15 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
     const light = declarations({ css, marker: ':root{' });
     const dark = declarations({ css, marker: '.dark{' });
 
-    for (const [name, value] of Object.entries(LIGHT)) {
+    const lightEntries = Object.entries(LIGHT);
+
+    for (const [name, value] of lightEntries) {
       expect(light[name], `light ${name}`).toBe(value);
     }
 
-    for (const [name, value] of Object.entries(DARK)) {
+    const darkEntries = Object.entries(DARK);
+
+    for (const [name, value] of darkEntries) {
       expect(dark[name], `dark ${name}`).toBe(value);
     }
 
@@ -83,7 +87,9 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
 
     expect(WikiTheme.css({ theme: fromManifest, accent2: '#c48a5a' })).toBe(css);
 
-    for (const name of Object.keys(LIGHT)) {
+    const lightNames = Object.keys(LIGHT);
+
+    for (const name of lightNames) {
       expect(declared[name], `tokens.css declares --${name}`).toBeUndefined();
     }
   });
@@ -135,7 +141,9 @@ describe('ThemeTokens.resolve', () => {
   });
 
   test('every preset passes its own check, and each text colour is read on the accent tint', () => {
-    for (const name of Object.keys(ThemeTokens.PRESETS)) {
+    const presetNames = Object.keys(ThemeTokens.PRESETS);
+
+    for (const name of presetNames) {
       const result = ThemeTokens.resolve({ theme: { preset: name } });
 
       expect(!result.ok && result.problems, name).toBe(false);

@@ -247,7 +247,7 @@ describe('what a client may send', () => {
     });
     expect(read(part(1))).toMatchObject({ unit: part(1) });
 
-    for (const changes of [
+    const changeLists = [
       { events: [one], batch: 1.5 },
       { events: [one], batch: 0 },
       { events: [{ ...one, seq: 0.5 }] },
@@ -263,7 +263,9 @@ describe('what a client may send', () => {
       { part: { ...part(1).part, id: 'short' } },
       { part: { ...part(1).part, project: 'lower' } },
       { part: { ...part(1).part, index: 1.5 } },
-    ]) {
+    ];
+
+    for (const changes of changeLists) {
       expect(read(changes)).toBeUndefined();
     }
   });

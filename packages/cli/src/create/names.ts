@@ -286,7 +286,9 @@ export class ProjectNames {
 
   /** Two folders given the same name would mix kinds of code; the error names both flags. */
   static findFolderClash(opts: { folders: { flag: string; value: string }[] }): string | undefined {
-    for (const [index, first] of opts.folders.entries()) {
+    const indexedFolders = opts.folders.entries();
+
+    for (const [index, first] of indexedFolders) {
       const second = opts.folders.slice(index + 1).find((other) => {
         return other.value === first.value;
       });

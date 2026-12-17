@@ -70,7 +70,9 @@ export class UdpBatches {
     );
     let acked = 0;
 
-    for (const [index, unit] of this.units.entries()) {
+    const indexedUnits = this.units.entries();
+
+    for (const [index, unit] of indexedUnits) {
       if (!this.counted.has(index)) {
         break;
       }

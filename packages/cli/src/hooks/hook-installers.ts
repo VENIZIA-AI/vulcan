@@ -50,7 +50,9 @@ export class HookInstallers {
   private static programsOf(opts: { args: string[] }): { name: string; rest: string[] }[] {
     const programs: { name: string; rest: string[] }[] = [];
 
-    for (const [index, word] of opts.args.entries()) {
+    const indexedArgs = opts.args.entries();
+
+    for (const [index, word] of indexedArgs) {
       if (word.startsWith('-') || BEFORE_PROGRAM.has(word)) {
         continue;
       }

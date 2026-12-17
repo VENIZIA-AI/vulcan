@@ -243,7 +243,9 @@ const checkPackagesUnique = (
 ): void => {
   const seen = { dir: new Set<string>(), name: new Set<string>(), path: new Set<string>() };
 
-  for (const [index, entry] of packages.entries()) {
+  const indexedPackages = packages.entries();
+
+  for (const [index, entry] of indexedPackages) {
     const path = pathKeyOf({ path: entry.path ?? `packages/${entry.dir}` });
     const repeated = [
       seen.dir.has(entry.dir)
@@ -350,7 +352,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       other: LAYOUT_VALUE.optional(),
     })
     .superRefine((layout, context) => {
-      for (const problem of LayoutFolder.layoutOverlapProblems({ layout })) {
+      const overlapProblems = LayoutFolder.layoutOverlapProblems({ layout });
+
+      for (const problem of overlapProblems) {
         context.addIssue({ code: 'custom', message: problem });
       }
     })
@@ -599,18 +603,22 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
             return;
           }
 
-          for (const name of Object.keys(env).filter((key) => {
+          const guardNames = Object.keys(env).filter((key) => {
             return /^VULCAN_GUARD/.test(key);
-          })) {
+          });
+
+          for (const name of guardNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} is the owner's choice and belongs in the environment that launches the agent, not in the project's Claude settings, which an agent can edit`,
             });
           }
 
-          for (const name of Object.keys(env).filter((key) => {
+          const strippedNames = Object.keys(env).filter((key) => {
             return LoaderEnvironment.isStripped(key);
-          })) {
+          });
+
+          for (const name of strippedNames) {
             context.addIssue({
               code: 'custom',
               message: `${name} changes what bun loads before a guard runs, and every hook inherits the \`env\` of these settings: it is refused here, and the hooks remove it from their own environment`,

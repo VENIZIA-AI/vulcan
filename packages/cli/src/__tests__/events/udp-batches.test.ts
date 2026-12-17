@@ -156,7 +156,9 @@ const send = (seed: number) => {
 
     const acked = batches.ackedSeq;
 
-    for (const row of rows.slice(checked, acked)) {
+    const unackedRows = rows.slice(checked, acked);
+
+    for (const row of unackedRows) {
       if (!server.stored.has(row.seq) && !batches.rejected.has(row.seq)) {
         passedUnstored += 1;
       }

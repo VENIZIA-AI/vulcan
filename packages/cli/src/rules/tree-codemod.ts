@@ -58,7 +58,9 @@ const clip = (opts: { text: string; max: number }): string => {
 const firstSentenceOf = (opts: { text: string }): string => {
   let plain = opts.text.replaceAll('**', '').replace(/\s+/g, ' ').trim();
 
-  for (const [index, abbreviation] of ABBREVIATIONS.entries()) {
+  const indexedAbbreviations = ABBREVIATIONS.entries();
+
+  for (const [index, abbreviation] of indexedAbbreviations) {
     plain = plain.replaceAll(abbreviation, `__abbr${index}__`);
   }
 
@@ -112,7 +114,9 @@ const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' |
   const kinds: ('rules' | 'group' | 'other' | 'none')[] = [];
   let kind: 'rules' | 'group' | 'other' | 'none' = 'none';
 
-  for (const [index, line] of opts.lines.entries()) {
+  const indexedLines = opts.lines.entries();
+
+  for (const [index, line] of indexedLines) {
     const trimmed = line.trim();
 
     if (!trimmed.startsWith('|')) {
@@ -228,7 +232,9 @@ export class RulesTreeCodemod {
     const rules: IProjectRule[] = [];
     const kinds = tableKindsOf({ lines });
 
-    for (const [index, line] of lines.entries()) {
+    const indexedLines = lines.entries();
+
+    for (const [index, line] of indexedLines) {
       if (kinds[index] !== 'rules') {
         continue;
       }

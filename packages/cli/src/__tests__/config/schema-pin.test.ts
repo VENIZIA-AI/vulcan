@@ -194,7 +194,9 @@ describe('the config schema is pinned to its frozen copy', () => {
     });
   }
 
-  for (const [name, value] of Object.entries(VALID)) {
+  const validEntries = Object.entries(VALID);
+
+  for (const [name, value] of validEntries) {
     test(`a valid config parses to the same output: ${name}`, () => {
       expect(VulcanConfigSchema.safeParse(value).success).toBe(true);
       expect(viewOf({ schema: VulcanConfigSchema, value })).toBe(
@@ -203,7 +205,9 @@ describe('the config schema is pinned to its frozen copy', () => {
     });
   }
 
-  for (const [name, value] of Object.entries(INVALID)) {
+  const invalidEntries = Object.entries(INVALID);
+
+  for (const [name, value] of invalidEntries) {
     test(`an invalid config fails with the same issues: ${name}`, () => {
       expect(VulcanConfigSchema.safeParse(value).success).toBe(false);
       expect(viewOf({ schema: VulcanConfigSchema, value })).toBe(

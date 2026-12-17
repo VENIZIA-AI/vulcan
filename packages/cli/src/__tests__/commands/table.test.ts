@@ -45,7 +45,9 @@ describe('CommandTable: help, the parser and the generated reference read one ta
 
   test('every flag has a description and every command says what its exit codes mean', () => {
     for (const [name, spec] of entries) {
-      for (const [flag, description] of Object.entries({ ...spec.flags, ...spec.values })) {
+      const optionEntries = Object.entries({ ...spec.flags, ...spec.values });
+
+      for (const [flag, description] of optionEntries) {
         expect(description.trim(), `${name} ${flag}`).not.toBe('');
       }
 
@@ -61,7 +63,9 @@ describe('CommandTable: help, the parser and the generated reference read one ta
     expect(result.stdout.startsWith('vulcan ')).toBe(true);
     expect(result.stdout).toContain('Usage: bun node_modules/.bin/vulcan <scope> <action>');
 
-    for (const { command, args, text: body } of CommandTable.usages()) {
+    const usages = CommandTable.usages();
+
+    for (const { command, args, text: body } of usages) {
       expect(flat, command).toContain(`vulcan ${command} ${args}`.trim());
       expect(flat, command).toContain(body);
     }

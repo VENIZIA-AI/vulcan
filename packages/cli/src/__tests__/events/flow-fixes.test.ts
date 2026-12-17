@@ -198,9 +198,11 @@ describe('small things', () => {
     run(root, 'flow', 'add', '--title', 'A');
     run(root, 'flow', 'add', '--title', 'B', '--step', 'one');
 
-    for (const flag of args.filter((arg) => {
+    const flags = args.filter((arg) => {
       return arg.startsWith('--');
-    })) {
+    });
+
+    for (const flag of flags) {
       expect(printed[form]).toContain(flag);
     }
 
@@ -208,8 +210,12 @@ describe('small things', () => {
   });
 
   test('every flow add a removed form suggests carries a title', () => {
-    for (const text of Object.values(RemovedFlowForms.OF)) {
-      for (const [command] of text.matchAll(/vulcan flow add[^,]*/g)) {
+    const removedForms = Object.values(RemovedFlowForms.OF);
+
+    for (const text of removedForms) {
+      const addMatches = text.matchAll(/vulcan flow add[^,]*/g);
+
+      for (const [command] of addMatches) {
         expect(command).toContain('--title');
       }
     }

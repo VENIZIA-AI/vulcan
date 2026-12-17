@@ -68,7 +68,9 @@ export class ShellFeeds {
     const { words } = opts.command;
     const replaced = new Set(['{}']);
 
-    for (const [at, word] of words.entries()) {
+    const indexedWords = words.entries();
+
+    for (const [at, word] of indexedWords) {
       if (/^-I./.test(word) || word.startsWith('--replace=')) {
         replaced.add(word.slice(word.startsWith('--') ? '--replace='.length : 2));
       } else if (word === '-I') {

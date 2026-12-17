@@ -82,7 +82,9 @@ export class RetentionKeeps {
     this.aliases.forEach(keep);
     this.queues.forEach(keep);
 
-    for (const { newest, stated } of this.flows.values()) {
+    const flowValues = this.flows.values();
+
+    for (const { newest, stated } of flowValues) {
       if (stated !== undefined) {
         keep(stated);
       }

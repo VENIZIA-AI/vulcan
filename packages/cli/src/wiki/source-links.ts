@@ -146,7 +146,9 @@ const extractResource = (opts: {
   const { roots } = opts;
   const block = OkfFrontmatter.split(opts).yaml?.split('\n') ?? [];
 
-  for (const [index, text] of block.entries()) {
+  const indexedBlockLines = block.entries();
+
+  for (const [index, text] of indexedBlockLines) {
     const match = RESOURCE_LINE_PATTERN.exec(text);
     const value = match?.[1]
       ?.trim()
@@ -201,7 +203,9 @@ export class SourceLinkCheck {
     let checked = 0;
 
     for (const directory of opts.directories) {
-      for (const file of walkMarkdown({ directory: resolve(root, directory) })) {
+      const markdownFiles = walkMarkdown({ directory: resolve(root, directory) });
+
+      for (const file of markdownFiles) {
         const path = relative(root, file);
 
         if (
@@ -232,8 +236,12 @@ export class SourceLinkCheck {
           }
         }
 
-        for (const [index, text] of lines.entries()) {
-          for (const found of extractPaths({ text, repo, skipProse, pattern })) {
+        const indexedLines = lines.entries();
+
+        for (const [index, text] of indexedLines) {
+          const paths = extractPaths({ text, repo, skipProse, pattern });
+
+          for (const found of paths) {
             checked += 1;
 
             if (!exists(found)) {

@@ -101,7 +101,9 @@ export class ShellArguments {
       if (commas.length > 0) {
         const bounds = [open, ...commas, close];
 
-        for (const [index, start] of bounds.slice(0, -1).entries()) {
+        const indexedBounds = bounds.slice(0, -1).entries();
+
+        for (const [index, start] of indexedBounds) {
           expand(`${head}${word.slice(start + 1, bounds[index + 1])}${tail}`, open);
         }
       } else if (sequence !== null) {
@@ -185,7 +187,9 @@ export class ShellArguments {
   }): string | undefined {
     const valued = opts.valued ?? (opts.short ?? []).join('');
 
-    for (const [index, word] of opts.args.entries()) {
+    const indexedArgs = opts.args.entries();
+
+    for (const [index, word] of indexedArgs) {
       for (const flag of opts.long ?? []) {
         const name = word.split('=')[0] ?? word;
 

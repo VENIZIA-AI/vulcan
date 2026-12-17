@@ -367,7 +367,9 @@ export class FetchedRun {
     // The last `-O` wins.
     let value: string | undefined;
 
-    for (const [index, word] of args.entries()) {
+    const indexedArgs = args.entries();
+
+    for (const [index, word] of indexedArgs) {
       if (word === '-O' || word === '--output-document') {
         value = args[index + 1];
         continue;

@@ -502,7 +502,9 @@ describe('EventRetention.run: chunks close on bytes too', () => {
 
     using reader = EventStore.openRead({ root });
 
-    for (const row of reader?.retentionRows() ?? []) {
+    const retentionRows = reader?.retentionRows() ?? [];
+
+    for (const row of retentionRows) {
       sizes.set(row.seq, row.bytes);
     }
 

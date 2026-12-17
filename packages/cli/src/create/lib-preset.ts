@@ -37,14 +37,18 @@ const LibSchema = z
     atlas: z.array(z.object({ name: z.string(), repo: z.string(), ref: z.string() })).default([]),
   })
   .superRefine((value, context) => {
-    for (const issue of [
+    const schemaIssues = [
       ...PresetSchemaChecks.checkIssues(value),
       ...PresetSchemaChecks.importIssues(value),
-    ]) {
+    ];
+
+    for (const issue of schemaIssues) {
       context.addIssue({ code: 'custom', ...issue });
     }
 
-    for (const key of Object.keys(value.packageFields)) {
+    const fieldKeys = Object.keys(value.packageFields);
+
+    for (const key of fieldKeys) {
       const generated = GENERATED_FIELDS[key];
 
       if (generated !== undefined) {

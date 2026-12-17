@@ -35,7 +35,9 @@ export class ConfigEventsUse {
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
-    for (const path of ConfigEventsUse.configPaths({ typescript, read: opts.read })) {
+    const configPaths = ConfigEventsUse.configPaths({ typescript, read: opts.read });
+
+    for (const path of configPaths) {
       const text = opts.read(path);
 
       if (text === undefined) {

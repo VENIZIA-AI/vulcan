@@ -124,7 +124,9 @@ export class PackageRunners {
 
   /** The string a `-c` or `--call` flag among `words` gives, or `undefined` when there is none. */
   static commandStringOf(opts: { words: string[] }): string | undefined {
-    for (const [index, word] of opts.words.entries()) {
+    const indexedWords = opts.words.entries();
+
+    for (const [index, word] of indexedWords) {
       if (word === '-c' || word === '--call') {
         return opts.words[index + 1];
       }

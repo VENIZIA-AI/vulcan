@@ -105,9 +105,11 @@ const inspectPush = (opts: {
     });
   const hits: IGitHit[] = [];
 
-  for (const name of targets.filter((target) => {
+  const protectedTargets = targets.filter((target) => {
     return isProtected({ name: target });
-  })) {
+  });
+
+  for (const name of protectedTargets) {
     if (deleting) {
       hits.push({
         decision: GuardDecisions.DENY,
@@ -301,9 +303,11 @@ const inspectBranch = (opts: {
       }),
     );
 
-    for (const name of names.filter((item) => {
+    const unprotectedNames = names.filter((item) => {
       return !isProtected({ name: item });
-    })) {
+    });
+
+    for (const name of unprotectedNames) {
       if (!mergedNames.has(name)) {
         hits.push({
           decision: GuardDecisions.ASK,
@@ -645,12 +649,14 @@ export class GitGuard {
 
     // The lines of a heredoc body that never ends are data to bash: what they would do is asked about, not denied.
     for (const command of parsed.unterminatedHeredocCommands) {
-      for (const hit of inspectOne({
+      const heredocHits = inspectOne({
         command,
         cwd: opts.cwd,
         run: limited,
         askPush: opts.askPush ?? [],
-      })) {
+      });
+
+      for (const hit of heredocHits) {
         hits.push({
           ...hit,
           decision: GuardDecisions.ASK,

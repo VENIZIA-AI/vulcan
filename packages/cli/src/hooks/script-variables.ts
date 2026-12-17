@@ -483,7 +483,9 @@ export class ScriptVariables {
     let combinations: string[][] = [command.words];
 
     // From the last slot, so that a value of several words does not move the positions still to fill.
-    for (const slot of slots.toReversed()) {
+    const reversedSlots = slots.toReversed();
+
+    for (const slot of reversedSlots) {
       combinations = combinations.flatMap((words) => {
         return slot.values.map((value) => {
           return words.toSpliced(

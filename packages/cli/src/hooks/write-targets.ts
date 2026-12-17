@@ -58,7 +58,9 @@ export class WriteTargets {
       const afterAdd = opts.rest.slice(opts.rest.indexOf('add') + 1);
       const skipped = new Set<number>();
 
-      for (const [index, word] of afterAdd.entries()) {
+      const indexedAfterAdd = afterAdd.entries();
+
+      for (const [index, word] of indexedAfterAdd) {
         if (word === '-b' || word === '-B') {
           skipped.add(index);
           skipped.add(index + 1);

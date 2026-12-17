@@ -35,7 +35,9 @@ const versionFour = (opts: { root: string }): void => {
 
   const old = new Database(file);
 
-  for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 4)) {
+  const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 4);
+
+  for (const sql of migrationStatements) {
     old.run(sql);
   }
 
@@ -207,7 +209,9 @@ describe('the reasons of a dead letter', () => {
 
     const old = new Database(file);
 
-    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 7)) {
+    const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 7);
+
+    for (const sql of migrationStatements) {
       old.run(sql);
     }
 
@@ -281,7 +285,9 @@ describe('the reasons of a dead letter', () => {
 
     const db = raw({ root });
 
-    for (const [seq, reason] of ShipDeadReasons.values().entries()) {
+    const indexedValues = ShipDeadReasons.values().entries();
+
+    for (const [seq, reason] of indexedValues) {
       db.prepare(insert).run('udp', seq, 'i', '{}', reason, 't');
     }
 
@@ -326,7 +332,9 @@ describe('a reader and a database of an older schema', () => {
     // A real vulz.db is always in WAL mode.
     old.run('PRAGMA journal_mode = WAL');
 
-    for (const sql of EventStoreConstants.MIGRATIONS.slice(0, 5)) {
+    const migrationStatements = EventStoreConstants.MIGRATIONS.slice(0, 5);
+
+    for (const sql of migrationStatements) {
       old.run(sql);
     }
 

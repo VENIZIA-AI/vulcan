@@ -23,7 +23,9 @@ describe('events does not import board', () => {
   test('no module under events/ imports board/', async () => {
     const offenders: string[] = [];
 
-    for (const path of filesOf({ directory: EVENTS })) {
+    const eventFiles = filesOf({ directory: EVENTS });
+
+    for (const path of eventFiles) {
       const source = await Bun.file(join(EVENTS, path)).text();
 
       if (
@@ -42,10 +44,14 @@ describe('events does not import board', () => {
     const folder = join(EVENTS, 'fold');
     const offenders: string[] = [];
 
-    for (const path of filesOf({ directory: folder })) {
+    const folderFiles = filesOf({ directory: folder });
+
+    for (const path of folderFiles) {
       const source = await Bun.file(join(folder, path)).text();
 
-      for (const specifier of specifiersOf(source)) {
+      const importSpecifiers = specifiersOf(source);
+
+      for (const specifier of importSpecifiers) {
         if (/node:http|node:https|node:net|\/github|\/gitlab|\/server/.test(specifier)) {
           offenders.push(`${path}: ${specifier}`);
         }

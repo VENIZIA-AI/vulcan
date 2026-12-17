@@ -340,7 +340,9 @@ export class ConfigGroups {
       flat[key] = { ...into, [inner]: value };
     };
 
-    for (const [group, value] of Object.entries(opts.value)) {
+    const valueEntries = Object.entries(opts.value);
+
+    for (const [group, value] of valueEntries) {
       if (group === 'guard') {
         flat['guard'] = value;
         continue;
@@ -376,7 +378,9 @@ export class ConfigGroups {
 
       const keys = ConfigGroups.GROUPS[group];
 
-      for (const [key, inner] of Object.entries(value)) {
+      const innerEntries = Object.entries(value);
+
+      for (const [key, inner] of innerEntries) {
         const target = keys?.[key];
 
         if (target === undefined) {

@@ -144,7 +144,9 @@ export class LocalScan {
       });
 
       for (const directory of directories) {
-        for (const name of readdirSync(directory)) {
+        const entryNames = readdirSync(directory);
+
+        for (const name of entryNames) {
           if (name === '.gitkeep') {
             continue;
           }

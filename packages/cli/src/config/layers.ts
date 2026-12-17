@@ -170,7 +170,9 @@ export class ConfigLayers {
 
     const unmatched: string[] = [];
 
-    for (const [path, items] of Object.entries(opts.remove ?? {})) {
+    const removeEntries = Object.entries(opts.remove ?? {});
+
+    for (const [path, items] of removeEntries) {
       const identity = ConfigConstants.LAYERED_ARRAYS[path];
       const holder = ConfigLayers.holderOf({ value, path });
       const current = holder?.object[holder.key];
@@ -257,7 +259,9 @@ export class ConfigLayers {
   }): Record<string, unknown> {
     const out: Record<string, unknown> = { ...opts.into };
 
-    for (const [key, incoming] of Object.entries(opts.add)) {
+    const addEntries = Object.entries(opts.add);
+
+    for (const [key, incoming] of addEntries) {
       const path = opts.path === '' ? key : `${opts.path}.${key}`;
       const current = Object.hasOwn(out, key) ? out[key] : undefined;
 

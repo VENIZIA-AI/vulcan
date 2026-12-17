@@ -573,7 +573,9 @@ describe('vulcan project clean', () => {
       utimesSync(path, then, then);
 
       if (statSync(path).isDirectory()) {
-        for (const name of readdirSync(path)) {
+        const entryNames = readdirSync(path);
+
+        for (const name of entryNames) {
           age(join(path, name));
         }
       }
@@ -1328,7 +1330,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     }
 
     // Every folder with a scope has a flag the clean page documents, and the router accepts it.
-    for (const scope of CleanScopes.values()) {
+    const cleanScopesValues = CleanScopes.values();
+
+    for (const scope of cleanScopesValues) {
       expect(clean, scope).toContain(`--${scope}`);
       expect(
         runCli({ args: ['project', 'clean', `--${scope}`], cwd: repository() }).stderr,
@@ -1757,7 +1761,9 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     git({ cwd: join(root, '.agents/tmp/clone'), args: ['init', '-q'] });
 
     for (const path of ['.agents/tmp/clone/.git', '.agents/tmp/clone']) {
-      for (const name of readdirSync(join(root, path), { recursive: true, encoding: 'utf8' })) {
+      const entryNames = readdirSync(join(root, path), { recursive: true, encoding: 'utf8' });
+
+      for (const name of entryNames) {
         utimesSync(join(root, path, name), stale, stale);
       }
 

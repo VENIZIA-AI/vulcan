@@ -421,9 +421,11 @@ export class AgentRemoval {
     });
     let sharedDone = false;
 
-    for (const entry of table.filter((item) => {
+    const removedEntries = table.filter((item) => {
       return opts.removed.includes(item.id);
-    })) {
+    });
+
+    for (const entry of removedEntries) {
       if (entry.id === AgentConstants.DEFAULT_AGENT) {
         actions.push(...planClaudeRemoval({ root: opts.root }));
       }

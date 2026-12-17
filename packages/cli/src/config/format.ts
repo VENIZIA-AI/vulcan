@@ -131,11 +131,13 @@ export class ConfigFormat {
     const moved = [...top.moved];
 
     // Inside a group of a grouped file, the keys of the groups written as object literals (a module the group names is not touched).
-    for (const group of isFlat
+    const groupNames = isFlat
       ? []
       : ConfigKeyOrder.GROUPS.filter((name) => {
           return name !== 'guard';
-        })) {
+        });
+
+    for (const group of groupNames) {
       source = parse(text);
 
       const object = ConfigFormat.findObject({ typescript, source });
@@ -440,7 +442,9 @@ export class ConfigFormat {
     const segments: IPropertySegment[] = [];
     let start = firstLineEnd + 1;
 
-    for (const [index, property] of properties.entries()) {
+    const indexedProperties = properties.entries();
+
+    for (const [index, property] of indexedProperties) {
       const bodyStart = property.getStart(source);
       let after = property.end;
 

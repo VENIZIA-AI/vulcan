@@ -137,7 +137,9 @@ describe.each(['/bin/sh', '/bin/bash'])('the Claude guard wrapper under %s', (sh
     (_name, guard) => {
       const root = project({ guard });
 
-      for (const stdin of [bash('ls'), write(join(root, 'a.txt')), bash('bun install; rm -rf x')]) {
+      const stdins = [bash('ls'), write(join(root, 'a.txt')), bash('bun install; rm -rf x')];
+
+      for (const stdin of stdins) {
         const result = run({ root, shell, stdin });
 
         expect(result.code, stdin).toBe(2);
@@ -197,7 +199,9 @@ describe.each(['/bin/sh', '/bin/bash'])('the Claude guard wrapper under %s', (sh
     ];
 
     for (const { root, withoutBun, text } of cases) {
-      for (const stdin of [bash('ls'), write(join(root, 'a.txt'))]) {
+      const stdins = [bash('ls'), write(join(root, 'a.txt'))];
+
+      for (const stdin of stdins) {
         const result = run({ root, shell, stdin, withoutBun });
 
         expect(result.code, text).toBe(2);

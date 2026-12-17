@@ -160,9 +160,11 @@ export class WrittenRuns {
         }
 
         for (const folder of folders) {
-          for (const file of known.filter((entry) => {
+          const folderFiles = known.filter((entry) => {
             return entry.startsWith(`${folder}/`);
-          })) {
+          });
+
+          for (const file of folderFiles) {
             const rest = file.slice(folder.length + 1);
 
             derived.add(posix.join(target, rest));
@@ -184,7 +186,9 @@ export class WrittenRuns {
       entry !== undefined;
       entry = entry.input?.pipedFrom
     ) {
-      for (const word of [...entry.words.slice(1), ...(entry.input?.files ?? [])]) {
+      const runWords = [...entry.words.slice(1), ...(entry.input?.files ?? [])];
+
+      for (const word of runWords) {
         read.push(opts.pathOf(word.replace(/^if=/, ''), entry));
       }
     }

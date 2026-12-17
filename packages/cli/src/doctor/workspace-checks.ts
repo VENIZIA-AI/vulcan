@@ -231,9 +231,11 @@ export class WorkspaceChecks {
         return folder;
       });
 
-    for (const entry of ProjectPackages.resolve({ config: opts.config }).filter((item) => {
+    const activePackages = ProjectPackages.resolve({ config: opts.config }).filter((item) => {
       return !item.retired;
-    })) {
+    });
+
+    for (const entry of activePackages) {
       if (entry.type === 'lib') {
         const parent = dirname(entry.path);
 
@@ -361,7 +363,9 @@ export class WorkspaceChecks {
       );
     }
 
-    for (const owner of formatOwners(opts)) {
+    const owners = formatOwners(opts);
+
+    for (const owner of owners) {
       const manifest = join(owner, 'package.json');
       const formatters = join(owner, '.configs', 'formatters');
 
@@ -407,9 +411,11 @@ export class WorkspaceChecks {
       }
 
       if (existsSync(join(opts.root, formatters))) {
-        for (const file of readdirSync(join(opts.root, formatters)).filter((name) => {
+        const formatterConfigs = readdirSync(join(opts.root, formatters)).filter((name) => {
           return DoctorConstants.OXFMT_CONFIG_FILE.test(name);
-        })) {
+        });
+
+        for (const file of formatterConfigs) {
           warnings.push(
             Violations.createViolation({
               check: DoctorChecks.FORMAT,

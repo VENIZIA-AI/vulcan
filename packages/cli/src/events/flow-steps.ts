@@ -157,7 +157,9 @@ export class FlowSteps {
   }): string | undefined {
     const seen = new Set<string>();
 
-    for (const event of [...opts.events].reverse()) {
+    const newestFirst = [...opts.events].reverse();
+
+    for (const event of newestFirst) {
       if (
         event.type !== EventTypes.FLOW ||
         !opts.isOwn(event) ||

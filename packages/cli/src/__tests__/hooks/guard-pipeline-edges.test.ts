@@ -306,7 +306,9 @@ describe('the flow rule and the policy', () => {
   const spies: { mockRestore: () => void }[] = [];
 
   afterEach(() => {
-    for (const spy of spies.splice(0)) {
+    const pendingSpies = spies.splice(0);
+
+    for (const spy of pendingSpies) {
       spy.mockRestore();
     }
   });

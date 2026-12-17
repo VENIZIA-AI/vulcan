@@ -183,7 +183,9 @@ describe('the shipped agent-work skills', () => {
       return read(name);
     }).join('\n');
 
-    for (const reference of [...everything.matchAll(/`(vulz-[a-z]+)` skill/g)]) {
+    const skillReferences = [...everything.matchAll(/`(vulz-[a-z]+)` skill/g)];
+
+    for (const reference of skillReferences) {
       expect(existsSync(join(SKILLS_DIRECTORY, reference[1], 'SKILL.md'))).toBe(true);
     }
   });
@@ -471,12 +473,14 @@ describe('every shipped skill and the shared references', () => {
   });
 
   test('the brief, the handoff, the pull request and the phase table point at the work item', () => {
-    for (const file of [
+    const referenceFiles = [
       join(BASE_DIRECTORY, 'references', 'delegation-brief.md'),
       join(BASE_DIRECTORY, 'references', 'phase-boundaries.md'),
       join(SKILLS_DIRECTORY, 'vulz-report', 'SKILL.md'),
       join(SKILLS_DIRECTORY, 'vulz-ship', 'SKILL.md'),
-    ]) {
+    ];
+
+    for (const file of referenceFiles) {
       expect(readFileSync(file, 'utf8'), file).toMatch(/work[ -]item/);
     }
   });

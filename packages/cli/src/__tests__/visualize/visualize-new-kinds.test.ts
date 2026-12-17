@@ -849,7 +849,9 @@ describe('a phone, escaping and no script', () => {
   test('no inline style, no script and no style inside an svg, no address to load', () => {
     const plain = specOf();
 
-    for (const spec of [plain, hostileSpec()]) {
+    const specs = [plain, hostileSpec()];
+
+    for (const spec of specs) {
       const html = sections({ spec });
 
       for (const kind of ['sequence', 'lifecycle', 'tree'] as const) {

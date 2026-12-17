@@ -106,7 +106,9 @@ describe('RuleStore.read with packs', () => {
   test('a rule ID is in the base or in a pack, never in both', () => {
     const base = Object.keys(RuleStore.read());
 
-    for (const id of Object.keys(RulePacks.rowsOf({ name: 'venizia' }))) {
+    const veniziaIds = Object.keys(RulePacks.rowsOf({ name: 'venizia' }));
+
+    for (const id of veniziaIds) {
       expect(base, id).not.toContain(id);
     }
   });

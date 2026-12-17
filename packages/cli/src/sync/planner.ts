@@ -89,7 +89,9 @@ const buildManagedOverlay = (opts: {
     });
   }
 
-  for (const [id, slot] of Object.entries(RuleSlots.read())) {
+  const slotEntries = Object.entries(RuleSlots.read());
+
+  for (const [id, slot] of slotEntries) {
     const choice = opts.config.rules[id];
     const settings = choice === undefined ? undefined : slot.options[choice]?.settings;
 

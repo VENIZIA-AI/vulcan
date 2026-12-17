@@ -47,7 +47,9 @@ export class GitQueries {
   static environment(): Record<string, string | undefined> {
     const env: Record<string, string | undefined> = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
 
-    for (const name of Object.keys(env)) {
+    const envKeys = Object.keys(env);
+
+    for (const name of envKeys) {
       if (GitQueries.REDIRECTING_VARIABLES.includes(name) || GitQueries.CONFIG_PAIR.test(name)) {
         delete env[name];
       }

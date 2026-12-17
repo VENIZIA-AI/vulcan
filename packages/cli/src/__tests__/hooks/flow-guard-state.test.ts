@@ -132,10 +132,12 @@ describe('V-P-13 with a stated state', () => {
   });
 
   test('log off, no project key and an unknown name still mean no rule', () => {
-    for (const manifest of [
+    const manifests = [
       JSON.stringify({ project: { key: 'ACME' }, events: { log: false } }),
       JSON.stringify({ events: { log: true } }),
-    ]) {
+    ];
+
+    for (const manifest of manifests) {
       const root = project();
 
       add({ root, state: 'done' });

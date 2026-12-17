@@ -213,7 +213,9 @@ describe('the handshake of the client', () => {
     };
     const inputs = { shared: key, clientRandom: random, serverRandom: random, transcript: key };
 
-    for (const name of Object.keys(parts)) {
+    const partNames = Object.keys(parts);
+
+    for (const name of partNames) {
       expect(() => {
         return UdpKeys.transcript({ ...parts, [name]: Buffer.alloc(8) });
       }).toThrow();
@@ -239,7 +241,9 @@ describe('the handshake of the client', () => {
     const other = generateKeyPairSync('ed25519').privateKey;
     const earlier = reply(cookied().hello).datagram;
 
-    for (const datagram of [reply(hello, { signing: other }).datagram, earlier]) {
+    const badDatagrams = [reply(hello, { signing: other }).datagram, earlier];
+
+    for (const datagram of badDatagrams) {
       expect(handshake.receive({ datagram })).toBeUndefined();
     }
 
@@ -348,7 +352,9 @@ describe('a session', () => {
     expect(session.open({ datagram: good })).toEqual({ counter: 5, plaintext });
 
     // The session id, the counter, the ciphertext and the tag.
-    for (const datagram of [flipped(1), flipped(16), flipped(17), flipped(good.length - 1)]) {
+    const badDatagrams = [flipped(1), flipped(16), flipped(17), flipped(good.length - 1)];
+
+    for (const datagram of badDatagrams) {
       expect(session.open({ datagram })).toBeUndefined();
     }
 

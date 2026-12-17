@@ -294,7 +294,9 @@ describe('the hook stays light', () => {
 
       files.add(file);
 
-      for (const found of transpiler.scanImports(readFileSync(file, 'utf8'))) {
+      const scannedImports = transpiler.scanImports(readFileSync(file, 'utf8'));
+
+      for (const found of scannedImports) {
         if (opts.isStaticOnly === true && found.kind === 'dynamic-import') {
           continue;
         }
@@ -361,11 +363,13 @@ describe('the hook stays light', () => {
   });
 
   test('the allocator of flow numbers is loaded by a dynamic import only', () => {
-    for (const entry of [
+    const sourcePaths = [
       join(SRC, 'commands', 'event.command.ts'),
       join(SRC, 'events', 'hook.ts'),
       join(SRC, 'events', 'flow-placement.ts'),
-    ]) {
+    ];
+
+    for (const entry of sourcePaths) {
       const { files } = reached({ entry, isStaticOnly: true });
       const loaded = [...files].map((file) => {
         return file.slice(SRC.length + 1);

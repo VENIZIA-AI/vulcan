@@ -156,7 +156,9 @@ export class GitActivity {
       return ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd';
     };
 
-    for (const [index, command] of parsed.commands.entries()) {
+    const indexedCommands = parsed.commands.entries();
+
+    for (const [index, command] of indexedCommands) {
       // A `cd` after the command does not change where it ran.
       const hasCd = parsed.commands.slice(0, index + 1).some((entry) => {
         return isCd(entry);

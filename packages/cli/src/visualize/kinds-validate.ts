@@ -20,7 +20,9 @@ const checkSequence = (opts: { sequence: TSequence }): string[] => {
     ids.add(participant.id);
   }
 
-  for (const [index, message] of opts.sequence.messages.entries()) {
+  const indexedMessages = opts.sequence.messages.entries();
+
+  for (const [index, message] of indexedMessages) {
     const name = `${message.from}>${message.to}`;
 
     for (const end of [message.from, message.to]) {

@@ -191,7 +191,9 @@ export class ProjectTheme {
     const notes: string[] = [];
     const warnings: string[] = [];
 
-    for (const [key, value] of Object.entries(given)) {
+    const givenEntries = Object.entries(given);
+
+    for (const [key, value] of givenEntries) {
       if (value !== undefined && !HEX.test(value)) {
         problems.push(`theme ${key} '${value}' is not a six-digit hex colour like #3f5266`);
       }
