@@ -55,6 +55,13 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 1 of the layer rules, written from the situation before the rule text was drafted.
+  ['hide a column from api responses', 'V-C-29'],
+  ['default and maximum page size of a model', 'V-C-29'],
+  ['created and updated timestamp columns', 'V-C-29'],
+  ['status values of an entity as a const class', 'V-C-29'],
+  ['validation schema made from the table', 'V-C-18'],
+  ['request and response schema file names', 'V-C-49'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
