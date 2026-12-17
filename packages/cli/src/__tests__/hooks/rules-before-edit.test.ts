@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RulesBeforeEdit } from '../../hooks/rules-before-edit.ts';
 import { wire } from '../events/wire.helper.ts';
@@ -6,19 +7,30 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const decide = (opts: { root: string; input: unknown }) => {
-  return RulesBeforeEdit.decide({
-    root: opts.root,
-    input: wire(opts.input),
-    env: { CLAUDE_CONFIG_DIR: join(opts.root, 'config') },
-  });
+const MANIFEST = '.agents/local/vulcan.manifest.json';
+const STORE = '.agents/local/vulz.db';
+
+/** A project whose manifest says what `vulcan project sync` writes for the events log. */
+const project = (opts: { log: boolean }) => {
+  return createProject({ files: { [MANIFEST]: JSON.stringify({ events: { log: opts.log } }) } });
 };
 
-const edit = (opts: { tool?: string; path?: string; session?: string }) => {
+const decide = (opts: { root: string; input: unknown }) => {
+  return RulesBeforeEdit.decide({ root: opts.root, input: wire(opts.input) });
+};
+
+const edit = (opts: {
+  root: string;
+  tool?: string;
+  path?: string;
+  session?: string;
+  agent?: string;
+}) => {
   return {
     toolName: opts.tool ?? 'Write',
-    toolInput: { filePath: opts.path ?? 'src/a.ts' },
+    toolInput: { filePath: opts.path ?? join(opts.root, 'src/a.ts') },
     sessionId: opts.session ?? 's1',
+    ...(opts.agent === undefined ? {} : { agentId: opts.agent }),
   };
 };
 
@@ -26,26 +38,32 @@ const serverLine = expect.stringMatching(/rules search "service class code" --ge
 const reactLine = expect.stringMatching(/rules search "react component hook" --get 3/);
 
 describe('RulesBeforeEdit.decide: the first edit of a kind in a session gets one line', () => {
-  const root = createProject({ files: {} });
+  const root = project({ log: true });
 
   test('the first Write of a server file names the rules lookup, as PreToolUse context', () => {
-    expect(decide({ root, input: edit({}) })).toEqual({
+    expect(decide({ root, input: edit({ root }) })).toEqual({
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
     });
   });
 
   test('the same kind again in the same session passes silent', () => {
-    expect(decide({ root, input: edit({}) })).toBeUndefined();
+    expect(decide({ root, input: edit({ root }) })).toBeUndefined();
   });
 
   test('another kind in the same session gets its own line', () => {
-    expect(decide({ root, input: edit({ path: 'src/App.tsx' }) })).toEqual({
+    expect(decide({ root, input: edit({ root, path: join(root, 'src/App.tsx') }) })).toEqual({
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: reactLine },
     });
   });
 
   test('the same kind in another session gets the line again', () => {
-    expect(decide({ root, input: edit({ session: 's2' }) })).toEqual({
+    expect(decide({ root, input: edit({ root, session: 's2' }) })).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+    });
+  });
+
+  test('a relative file_path is read from the root and gets the line for its kind', () => {
+    expect(decide({ root, input: edit({ root, session: 's3', path: 'src/rel.ts' }) })).toEqual({
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
     });
   });
@@ -53,7 +71,7 @@ describe('RulesBeforeEdit.decide: the first edit of a kind in a session gets one
   test('a NotebookEdit with a notebook_path gets the line for the kind of that path', () => {
     const notebook = {
       toolName: 'NotebookEdit',
-      toolInput: { notebookPath: 'src/cell.ts' },
+      toolInput: { notebookPath: join(root, 'src/cell.ts') },
       sessionId: 'nb',
     };
 
@@ -62,20 +80,52 @@ describe('RulesBeforeEdit.decide: the first edit of a kind in a session gets one
     });
     expect(decide({ root, input: notebook })).toBeUndefined();
   });
+
+  test('a path outside the root passes with no line', () => {
+    expect(
+      decide({ root, input: edit({ root, session: 'out', path: '/home/u/other/src/a.ts' }) }),
+    ).toBeUndefined();
+  });
+});
+
+describe('RulesBeforeEdit.decide: a subagent is told once of its own', () => {
+  const root = project({ log: true });
+
+  test('the parent session is told first', () => {
+    expect(decide({ root, input: edit({ root, session: 'sub' }) })).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+    });
+  });
+
+  test('a subagent of that session gets the line again', () => {
+    expect(decide({ root, input: edit({ root, session: 'sub', agent: 'a1' }) })).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+    });
+  });
+
+  test('the same subagent again passes silent', () => {
+    expect(decide({ root, input: edit({ root, session: 'sub', agent: 'a1' }) })).toBeUndefined();
+  });
+
+  test('another subagent gets the line too', () => {
+    expect(decide({ root, input: edit({ root, session: 'sub', agent: 'a2' }) })).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+    });
+  });
 });
 
 describe('RulesBeforeEdit.decide: the answer never decides a permission', () => {
   test('no answer carries a permissionDecision, whatever the tool or kind', () => {
-    const root = createProject({ files: {} });
+    const root = project({ log: true });
     const inputs = [
-      edit({}),
-      edit({ path: 'src/App.tsx' }),
-      edit({ path: 'src/a.test.ts' }),
-      edit({ path: 'db/migrations/001.ts' }),
-      edit({ path: 'vite.config.ts' }),
-      edit({ tool: 'Edit', session: 's3' }),
-      edit({ tool: 'MultiEdit', session: 's3' }),
-      edit({ session: 's4' }),
+      edit({ root }),
+      edit({ root, path: join(root, 'src/App.tsx') }),
+      edit({ root, path: join(root, 'src/a.test.ts') }),
+      edit({ root, path: join(root, 'db/migrations/001.ts') }),
+      edit({ root, path: join(root, 'vite.config.ts') }),
+      edit({ root, tool: 'Edit', session: 's3' }),
+      edit({ root, tool: 'MultiEdit', session: 's3' }),
+      edit({ root, session: 's4' }),
     ];
 
     for (const input of inputs) {
@@ -84,17 +134,63 @@ describe('RulesBeforeEdit.decide: the answer never decides a permission', () => 
   });
 });
 
+describe('RulesBeforeEdit.decide: the events log off passes and writes nothing', () => {
+  test('with no manifest the answer is undefined and no store is made', () => {
+    const root = createProject({ files: {} });
+
+    expect(decide({ root, input: edit({ root }) })).toBeUndefined();
+    expect(existsSync(join(root, STORE))).toBe(false);
+  });
+
+  test('with the log set off the answer is undefined and no store is made', () => {
+    const root = project({ log: false });
+
+    expect(decide({ root, input: edit({ root }) })).toBeUndefined();
+    expect(existsSync(join(root, STORE))).toBe(false);
+  });
+});
+
 describe('RulesBeforeEdit.decide: what passes with no line', () => {
-  const root = createProject({ files: {} });
+  const root = project({ log: true });
 
   test.each([
-    ['a docs file', edit({ path: 'README.md' })],
-    ['a Bash tool', edit({ tool: 'Bash' })],
-    ['a read-only tool', edit({ tool: 'Read' })],
-    ['a missing session_id', { toolName: 'Write', toolInput: { filePath: 'src/a.ts' } }],
-    ['a string input', 'Write'],
-    ['a null input', null],
+    [
+      'a docs file',
+      () => {
+        return edit({ root, path: join(root, 'README.md') });
+      },
+    ],
+    [
+      'a Bash tool',
+      () => {
+        return edit({ root, tool: 'Bash' });
+      },
+    ],
+    [
+      'a read-only tool',
+      () => {
+        return edit({ root, tool: 'Read' });
+      },
+    ],
+    [
+      'a missing session_id',
+      () => {
+        return { toolName: 'Write', toolInput: { filePath: 'src/a.ts' } };
+      },
+    ],
+    [
+      'a string input',
+      () => {
+        return 'Write';
+      },
+    ],
+    [
+      'a null input',
+      () => {
+        return null;
+      },
+    ],
   ])('%s passes', (_name, input) => {
-    expect(decide({ root, input })).toBeUndefined();
+    expect(decide({ root, input: input() })).toBeUndefined();
   });
 });

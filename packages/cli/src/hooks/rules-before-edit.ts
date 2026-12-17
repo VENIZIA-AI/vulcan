@@ -1,6 +1,6 @@
-import { ClaudeHookEvents, EventConstants } from '../events/common/index.ts';
-import { EventActor } from '../events/actor.ts';
+import { ClaudeHookEvents } from '../events/common/index.ts';
 import { RecordValue } from '../common/record.ts';
+import { EventSettings } from '../events/settings.ts';
 import { SessionMark } from '../events/session-mark.ts';
 import { RuleEditKind } from '../rules/edit-kind.ts';
 
@@ -14,7 +14,6 @@ export class RulesBeforeEdit {
   static decide(opts: {
     root: string;
     input: unknown;
-    env: Record<string, string | undefined>;
     now?: number;
   }): Record<string, unknown> | undefined {
     const { input } = opts;
@@ -32,18 +31,19 @@ export class RulesBeforeEdit {
 
     const { file_path: filePath, notebook_path: notebookPath } = input.tool_input;
     const path = typeof filePath === 'string' ? filePath : notebookPath;
-    const edit = typeof path === 'string' ? RuleEditKind.of({ path }) : undefined;
+    const edit = typeof path === 'string' ? RuleEditKind.of({ root: opts.root, path }) : undefined;
     const session = typeof input.session_id === 'string' ? input.session_id : '';
-    const actor = EventActor.resolve({ sessionId: session, env: opts.env });
 
-    if (edit === undefined || session === '' || actor === EventConstants.UNKNOWN_ACTOR) {
+    if (edit === undefined || session === '' || !EventSettings.read({ root: opts.root }).log) {
       return undefined;
     }
 
+    // A subagent shares its parent's session id and sends its own agent id, so it is told once too.
+    const agent = typeof input.agent_id === 'string' ? input.agent_id : '';
     const mark = {
       root: opts.root,
       folder: RulesBeforeEdit.FOLDER,
-      actor: `${session}:${edit.kind}`,
+      actor: `${session}:${agent}:${edit.kind}`,
     };
 
     if (SessionMark.read(mark) !== undefined) {

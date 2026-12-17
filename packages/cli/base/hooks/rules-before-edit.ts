@@ -22,7 +22,7 @@ try {
     input,
     fallback: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
   });
-  const answer = RulesBeforeEdit.decide({ root, input, env: process.env });
+  const answer = RulesBeforeEdit.decide({ root, input });
 
   if (answer !== undefined) {
     process.stdout.write(`${JSON.stringify(answer)}\n`);
