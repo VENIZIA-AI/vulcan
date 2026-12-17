@@ -75,19 +75,30 @@ export class GitActivity {
   } {
     const directories: string[] = [];
     let isUnclear =
-      opts.options.filter((word) => word === '-C').length > 1 ||
-      opts.options.some((word) => PLACE_OPTION.test(word)) ||
-      opts.before.some((command) =>
-        [...command.assignments, ...command.words].some((word) => PLACE_VARIABLE.test(word)),
-      );
-    const isVague = (target: string): boolean =>
-      /[$~`]/.test(target) || target === '-' || target === '';
+      opts.options.filter((word) => {
+        return word === '-C';
+      }).length > 1 ||
+      opts.options.some((word) => {
+        return PLACE_OPTION.test(word);
+      }) ||
+      opts.before.some((command) => {
+        return [...command.assignments, ...command.words].some((word) => {
+          return PLACE_VARIABLE.test(word);
+        });
+      });
+
+    const isVague = (target: string): boolean => {
+      return /[$~`]/.test(target) || target === '-' || target === '';
+    };
 
     for (const command of opts.before) {
       const program = ShellPrograms.programOf({ command });
 
       if (CHANGES_FOLDER.has(ShellPrograms.basenameOf({ word: program.name }))) {
-        const target = program.args.find((word) => !word.startsWith('-')) ?? '';
+        const target =
+          program.args.find((word) => {
+            return !word.startsWith('-');
+          }) ?? '';
 
         directories.push(target);
         isUnclear ||= isVague(target);
@@ -140,24 +151,35 @@ export class GitActivity {
    */
   static describe(opts: { command: string }): IGitActivityDetail | undefined {
     const parsed = ShellParser.parseChecked({ command: opts.command });
-    const isCd = (command: (typeof parsed.commands)[number]): boolean =>
-      ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd';
+
+    const isCd = (command: (typeof parsed.commands)[number]): boolean => {
+      return ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }) === 'cd';
+    };
 
     for (const [index, command] of parsed.commands.entries()) {
       // A `cd` after the command does not change where it ran.
-      const hasCd = parsed.commands.slice(0, index + 1).some((entry) => isCd(entry));
+      const hasCd = parsed.commands.slice(0, index + 1).some((entry) => {
+        return isCd(entry);
+      });
       const program = ShellPrograms.programOf({ command });
       const name = ShellPrograms.basenameOf({ word: program.name });
 
       if (name === 'git') {
         const call = gitCall({ args: program.args });
 
-        if (call.sub === 'commit' && !call.rest.some((word) => READS.has(word))) {
+        if (
+          call.sub === 'commit' &&
+          !call.rest.some((word) => {
+            return READS.has(word);
+          })
+        ) {
           return {
             activity: GitActivities.COMMIT,
             isElsewhere:
               hasCd ||
-              program.args.some((word) => ELSEWHERE.has(word) || word.startsWith('--git-dir=')),
+              program.args.some((word) => {
+                return ELSEWHERE.has(word) || word.startsWith('--git-dir=');
+              }),
             isAmend: call.rest.includes('--amend'),
             ...GitActivity.placeOf({
               before: parsed.commands.slice(0, index + 1),
@@ -180,9 +202,17 @@ export class GitActivity {
         const { group, action, rest } = ghCall({ args: program.args });
         const isRequest = name === 'gh' ? group === 'pr' : group === 'mr';
         const isElsewhere =
-          hasCd || program.args.some((word) => REPOSITORY.has(word) || word.startsWith('--repo='));
+          hasCd ||
+          program.args.some((word) => {
+            return REPOSITORY.has(word) || word.startsWith('--repo=');
+          });
 
-        if (isRequest && !rest.some((word) => READS.has(word))) {
+        if (
+          isRequest &&
+          !rest.some((word) => {
+            return READS.has(word);
+          })
+        ) {
           if (action === 'create' || action === 'new') {
             return {
               activity: GitActivities.PR_OPEN,
@@ -192,7 +222,12 @@ export class GitActivity {
             };
           }
 
-          if (action === 'merge' && !rest.some((word) => MERGE_LATER.has(word))) {
+          if (
+            action === 'merge' &&
+            !rest.some((word) => {
+              return MERGE_LATER.has(word);
+            })
+          ) {
             return {
               activity: GitActivities.PR_MERGE,
               isElsewhere,

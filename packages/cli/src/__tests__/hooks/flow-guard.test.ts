@@ -14,16 +14,23 @@ const FLOW = 'VULZ-ACME-1';
 const ACTOR = 'pnt-vulcan-1';
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (opts: { log?: boolean; manifest?: string } = {}): string =>
-  createProject({
+const project = (opts: { log?: boolean; manifest?: string } = {}): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json':
         opts.manifest ??
         JSON.stringify({ project: { key: 'ACME' }, events: { log: opts.log ?? true } }),
     },
   });
-const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string; at?: number }) =>
-  VulzLogger.commit({
+};
+
+const addLine = (opts: {
+  root: string;
+  kind: 'flow' | 'deploy';
+  session?: string;
+  at?: number;
+}) => {
+  return VulzLogger.commit({
     source: 'cli',
     root: opts.root,
     events: [
@@ -38,8 +45,10 @@ const addLine = (opts: { root: string; kind: 'flow' | 'deploy'; session?: string
       }),
     ],
   });
-const inspect = (opts: { root: string; command: string }) =>
-  FlowGuard.inspect({
+};
+
+const inspect = (opts: { root: string; command: string }) => {
+  return FlowGuard.inspect({
     root: opts.root,
     command: opts.command,
     cwd: opts.root,
@@ -47,6 +56,7 @@ const inspect = (opts: { root: string; command: string }) =>
     env: { VULCAN_ACTOR: ACTOR },
     isOver: FlowState.isOver,
   });
+};
 
 describe('FlowGuard: a commit or a pull request needs a flow, in a project that logs events', () => {
   test.each([
@@ -169,8 +179,9 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
 
   test('a session id with no VULCAN_ACTOR names the session, and its own flow resolves it', () => {
     const root = project();
-    const ask = () =>
-      FlowGuard.inspect({
+
+    const ask = () => {
+      return FlowGuard.inspect({
         root,
         command: 'git commit -m x',
         cwd: root,
@@ -178,6 +189,7 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
         env: {},
         isOver: FlowState.isOver,
       });
+    };
 
     expect(ask()).toHaveLength(1);
     addLine({ root, kind: 'flow' });
@@ -208,8 +220,9 @@ describe('FlowGuard: what is not asked about, and what fails open', () => {
 describe('FlowGuard: the refusal says where it looked', () => {
   test('a session id looks for this session, a hook without one for the actor name', () => {
     const root = project();
-    const messageOf = (sessionId?: string) =>
-      FlowGuard.inspect({
+
+    const messageOf = (sessionId?: string) => {
+      return FlowGuard.inspect({
         root,
         command: 'git commit -m x',
         cwd: root,
@@ -217,6 +230,7 @@ describe('FlowGuard: the refusal says where it looked', () => {
         env: { VULCAN_ACTOR: ACTOR },
         isOver: FlowState.isOver,
       })[0]?.message;
+    };
 
     expect(messageOf(SESSION)).toContain('this session has no open flow');
     expect(messageOf()).toContain(`the actor name '${ACTOR}' has no open flow`);
@@ -224,8 +238,8 @@ describe('FlowGuard: the refusal says where it looked', () => {
 });
 
 describe('the git guard script holds the rule', () => {
-  const run = (opts: { root: string; command: string; env?: Record<string, string> }) =>
-    SpawnUtility.spawnSyncBounded({
+  const run = (opts: { root: string; command: string; env?: Record<string, string> }) => {
+    return SpawnUtility.spawnSyncBounded({
       cmd: CLAUDE_GUARD_COMMAND,
       cwd: opts.root,
       env: {
@@ -248,6 +262,7 @@ describe('the git guard script holds the rule', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
+  };
 
   test('a commit with no flow is denied with the rule, the reason and the command', () => {
     const root = project();

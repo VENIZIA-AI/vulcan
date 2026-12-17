@@ -69,12 +69,14 @@ const guardBlockOf = (opts: {
     ...(commands.length === 0
       ? {}
       : {
-          commands: commands.map((command) => ({
-            rule: command.rule,
-            what: command.what,
-            pattern: command.pattern,
-            ...(command.ignoreCase === true ? { ignoreCase: true } : {}),
-          })),
+          commands: commands.map((command) => {
+            return {
+              rule: command.rule,
+              what: command.what,
+              pattern: command.pattern,
+              ...(command.ignoreCase === true ? { ignoreCase: true } : {}),
+            };
+          }),
         }),
   };
   const block = {
@@ -122,17 +124,19 @@ const eventsBlockOf = (opts: {
   const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
   const log = hooks.use;
   // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination, the host and a digest of the entry; no secret.
-  const listed = transports.map((entry) => ({
-    name: entry.name,
-    type: entry.type,
-    use: entry.use,
-    destination: TransportCursor.of({ entry }),
-    host: TransportHosts.of({ entry }),
-    // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
-    digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
-    // The CA file, so that replacing it ends a halt too.
-    ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
-  }));
+  const listed = transports.map((entry) => {
+    return {
+      name: entry.name,
+      type: entry.type,
+      use: entry.use,
+      destination: TransportCursor.of({ entry }),
+      host: TransportHosts.of({ entry }),
+      // Stands for the rest of the entry (limits, TLS), so that a halt ends when any of it changes.
+      digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex'),
+      // The CA file, so that replacing it ends a halt too.
+      ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
+    };
+  });
   const limits = {
     ...(maxSize === undefined ? {} : { maxSize }),
     ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
@@ -259,10 +263,9 @@ export class ProjectManifest {
   /** Each base rule's ID with a hash of its text (`RuleStore.hashOf`): a sync after an upgrade can say which rules changed. */
   static buildBaseRuleHashes(opts: { packs?: string[] } = {}): Record<string, string> {
     return Object.fromEntries(
-      Object.entries(RuleStore.read(opts)).map(([id, row]) => [
-        id,
-        RuleStore.hashOf({ row }).slice(0, HASH_LENGTH),
-      ]),
+      Object.entries(RuleStore.read(opts)).map(([id, row]) => {
+        return [id, RuleStore.hashOf({ row }).slice(0, HASH_LENGTH)];
+      }),
     );
   }
 
@@ -301,7 +304,9 @@ export class ProjectManifest {
     // The descriptor holds no guard block, so the modules of the config are not read.
     const whole = ProjectManifest.build({ ...opts, configModules: [] });
     const descriptor = Object.fromEntries(
-      Object.entries(whole).filter(([key]) => ManifestConstants.DESCRIPTOR_KEYS.includes(key)),
+      Object.entries(whole).filter(([key]) => {
+        return ManifestConstants.DESCRIPTOR_KEYS.includes(key);
+      }),
     );
 
     return BunFormatter.format({
@@ -324,15 +329,17 @@ export class ProjectManifest {
       [ManifestConstants.GENERATED_KEY]: ManifestConstants.GENERATED_NOTE,
       schemaVersion: ManifestConstants.SCHEMA_VERSION,
       name: ProjectManifest.projectNameOf(opts),
-      packages: ProjectPackages.resolve({ config }).map((entry) => ({
-        name: entry.name,
-        dir: entry.dir,
-        path: entry.path,
-        aliases: entry.aliases,
-        retired: entry.retired,
-        ...(entry.type === undefined ? {} : { type: entry.type }),
-        ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
-      })),
+      packages: ProjectPackages.resolve({ config }).map((entry) => {
+        return {
+          name: entry.name,
+          dir: entry.dir,
+          path: entry.path,
+          aliases: entry.aliases,
+          retired: entry.retired,
+          ...(entry.type === undefined ? {} : { type: entry.type }),
+          ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
+        };
+      }),
       // Where each kind of app goes and the presets that make one: what an agent asked for a new app needs.
       ...(config.layout === undefined ? {} : { layout: config.layout }),
       ...(config.presets === undefined ? {} : { presets: config.presets }),

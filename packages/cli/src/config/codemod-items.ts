@@ -64,7 +64,10 @@ export class CodemodItemReader {
   }): { items: ICodemodItem[] } | { reason: string } {
     const { typescript, source } = opts;
     const items: ICodemodItem[] = [];
-    const has = (key: string): boolean => opts.keys.includes(key);
+
+    const has = (key: string): boolean => {
+      return opts.keys.includes(key);
+    };
 
     for (const [index, property] of opts.object.properties.entries()) {
       const key = opts.keys[index];
@@ -127,9 +130,9 @@ export class CodemodItemReader {
       }
 
       if (key === 'doctor') {
-        const layout = literal?.properties.some(
-          (entry) => ConfigFormat.keyOf({ typescript, property: entry }) === 'layout',
-        );
+        const layout = literal?.properties.some((entry) => {
+          return ConfigFormat.keyOf({ typescript, property: entry }) === 'layout';
+        });
 
         if (layout === true) {
           return {
@@ -220,7 +223,11 @@ export class CodemodItemReader {
         return { reason: inner.reason };
       }
 
-      items.push(...inner.items.map((entry) => ({ group, ...entry })));
+      items.push(
+        ...inner.items.map((entry) => {
+          return { group, ...entry };
+        }),
+      );
     }
 
     return { items };
@@ -243,18 +250,20 @@ export class CodemodItemReader {
     }).replace(/[ \t]*$/, '');
     const after = opts.segment.trailing.replace(/^[ \t]*(?:\n)?$/, '').trim();
 
-    return opts.inner.map((entry, index) => ({
-      group: opts.group,
-      ...entry,
-      leading:
-        index === 0 && opts.segment.leading.trim() !== ''
-          ? `${above}${entry.leading}`
-          : entry.leading,
-      trailing:
-        index === opts.inner.length - 1 && after !== ''
-          ? `${entry.trailing.replace(/\n$/, '')} ${after}\n`
-          : entry.trailing,
-    }));
+    return opts.inner.map((entry, index) => {
+      return {
+        group: opts.group,
+        ...entry,
+        leading:
+          index === 0 && opts.segment.leading.trim() !== ''
+            ? `${above}${entry.leading}`
+            : entry.leading,
+        trailing:
+          index === opts.inner.length - 1 && after !== ''
+            ? `${entry.trailing.replace(/\n$/, '')} ${after}\n`
+            : entry.trailing,
+      };
+    });
   }
 
   /** The properties of an object literal as items without a group: each with its comments. */
@@ -286,17 +295,19 @@ export class CodemodItemReader {
       }
 
       return {
-        items: opts.literal.properties.map((property, index) => ({
-          key: keys[index],
-          leading: ' '.repeat(CodemodConstants.GROUP_COLUMN),
-          trailing: '\n',
-          column: CodemodConstants.GROUP_COLUMN,
-          ...CodemodItemReader.bodyOf({
-            typescript: opts.typescript,
-            source: opts.source,
-            property,
-          }),
-        })),
+        items: opts.literal.properties.map((property, index) => {
+          return {
+            key: keys[index],
+            leading: ' '.repeat(CodemodConstants.GROUP_COLUMN),
+            trailing: '\n',
+            column: CodemodConstants.GROUP_COLUMN,
+            ...CodemodItemReader.bodyOf({
+              typescript: opts.typescript,
+              source: opts.source,
+              property,
+            }),
+          };
+        }),
       };
     }
 
@@ -312,17 +323,19 @@ export class CodemodItemReader {
     }
 
     return {
-      items: cut.segments.map((segment, index) => ({
-        key: segment.key,
-        leading: segment.leading,
-        trailing: segment.trailing,
-        column: CodemodConstants.GROUP_COLUMN,
-        ...CodemodItemReader.bodyOf({
-          typescript: opts.typescript,
-          source: opts.source,
-          property: opts.literal.properties[index],
-        }),
-      })),
+      items: cut.segments.map((segment, index) => {
+        return {
+          key: segment.key,
+          leading: segment.leading,
+          trailing: segment.trailing,
+          column: CodemodConstants.GROUP_COLUMN,
+          ...CodemodItemReader.bodyOf({
+            typescript: opts.typescript,
+            source: opts.source,
+            property: opts.literal.properties[index],
+          }),
+        };
+      }),
     };
   }
 
@@ -421,7 +434,9 @@ export class CodemodItemReader {
     });
     let out = text;
 
-    for (const edit of edits.sort((left, right) => right.start - left.start)) {
+    for (const edit of edits.sort((left, right) => {
+      return right.start - left.start;
+    })) {
       out = `${out.slice(0, edit.start)}'${ConfigGroups.groupedPathOf({ path: edit.path })}'${out.slice(edit.end)}`;
     }
 

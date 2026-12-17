@@ -44,7 +44,9 @@ export class VulcanOwnerCommands {
     const isDirect = VulcanOwnerCommands.isVulcan({ word: opts.program });
     const named = isDirect
       ? -1
-      : args.slice(0, 3).findIndex((word) => VulcanOwnerCommands.isVulcan({ word }));
+      : args.slice(0, 3).findIndex((word) => {
+          return VulcanOwnerCommands.isVulcan({ word });
+        });
     // The script a runner is given may be vulcan when the shell makes its name.
     const at = named === -1 && !isDirect ? OwnerWords.madeScriptAt({ name, args }) : named;
     // Only a guess that it is vulcan: a made word after it is no reason to refuse, as one after `vulcan` itself is.
@@ -56,11 +58,23 @@ export class VulcanOwnerCommands {
 
     const [scope, action, ...rest] = args.slice(at + 1);
     const config = `${ConfigConstants.DIRECTORY}/${ConfigConstants.FILE}`;
-    const writes = (...words: string[]) =>
-      words.map((word) => ({ word, message: `vulcan writes ${word}` }));
+
+    const writes = (...words: string[]) => {
+      return words.map((word) => {
+        return { word, message: `vulcan writes ${word}` };
+      });
+    };
+
     const codemods = writes(config, `${ConfigConstants.DIRECTORY}/vulcan/index.mts`);
-    const isMade = (word: string | undefined): boolean => OwnerWords.isMade({ word });
-    const isOpen = (words: (string | undefined)[]): boolean => isFed || words.some(isMade);
+
+    const isMade = (word: string | undefined): boolean => {
+      return OwnerWords.isMade({ word });
+    };
+
+    const isOpen = (words: (string | undefined)[]): boolean => {
+      return isFed || words.some(isMade);
+    };
+
     const ship = [
       { word: VulcanOwnerCommands.SHIP_STATE_FILE, message: VulcanOwnerCommands.SHIP_MESSAGE },
     ];
@@ -77,7 +91,9 @@ export class VulcanOwnerCommands {
         return ship;
       }
 
-      const hasFlag = rest.some((word) => VulcanOwnerCommands.SHIP_OWNER_FLAGS.has(word));
+      const hasFlag = rest.some((word) => {
+        return VulcanOwnerCommands.SHIP_OWNER_FLAGS.has(word);
+      });
 
       return (action === 'ship' || (action === undefined && isFed)) && (hasFlag || isOpen(rest))
         ? ship

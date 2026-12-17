@@ -12,14 +12,15 @@ const CONFIG =
   "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
 const FILE = '.agents/local/profile.json';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       '.gitignore': '.agents/local/\n',
       'package.json': '{}',
     },
   });
+};
 
 describe.skipIf(!hasScript)('vulcan profile in a terminal', () => {
   test('menus and text inputs, then the file', async () => {

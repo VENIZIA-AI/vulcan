@@ -20,10 +20,15 @@ interface IAnswer {
   reason?: string;
   hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string };
 }
-const decisionOf = (answer: IAnswer): string | undefined =>
-  answer.decision ?? answer.hookSpecificOutput?.permissionDecision;
-const reasonOf = (answer: IAnswer): string | undefined =>
-  answer.reason ?? answer.hookSpecificOutput?.permissionDecisionReason;
+
+const decisionOf = (answer: IAnswer): string | undefined => {
+  return answer.decision ?? answer.hookSpecificOutput?.permissionDecision;
+};
+
+const reasonOf = (answer: IAnswer): string | undefined => {
+  return answer.reason ?? answer.hookSpecificOutput?.permissionDecisionReason;
+};
+
 const FILE_PATH = 'file_path';
 /** What `guard.ts` prints for an allow, on every agent. */
 const ALLOW = '{"decision":"allow"}';
@@ -34,8 +39,9 @@ const AGENTS_OF_THE_BIN = ['claude', 'antigravity', 'codex', 'omp'];
 const BOTH = new Set(['git: a program named by a variable']);
 
 /** A call that could not be read is answered by the failure rule now, in words of its own: its decision is what is held equal. */
-const isUnreadable = (opts: { name: string }): boolean =>
-  opts.name.endsWith('unreadable input asks');
+const isUnreadable = (opts: { name: string }): boolean => {
+  return opts.name.endsWith('unreadable input asks');
+};
 
 describe('the one guard process, base/hooks/guard.ts claude', () => {
   const projects = corpusProjects();
@@ -46,9 +52,11 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
   });
 
   test.each(
-    GUARD_CORPUS.filter((item) => !isUnreadable({ name: item.name }) && !BOTH.has(item.name)).map(
-      (item) => [item.name, item] as const,
-    ),
+    GUARD_CORPUS.filter((item) => {
+      return !isUnreadable({ name: item.name }) && !BOTH.has(item.name);
+    }).map((item) => {
+      return [item.name, item] as const;
+    }),
   )('prints what the old script printed: %s', async (_name, guard) => {
     const answer = await answerOf({
       guard,
@@ -60,9 +68,11 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
   });
 
   test.each(
-    GUARD_CORPUS.filter((item) => isUnreadable({ name: item.name })).map(
-      (item) => [item.name, item] as const,
-    ),
+    GUARD_CORPUS.filter((item) => {
+      return isUnreadable({ name: item.name });
+    }).map((item) => {
+      return [item.name, item] as const;
+    }),
   )('asks about an input it cannot read: %s', async (_name, guard) => {
     const answer = await answerOf({
       guard,
@@ -74,7 +84,9 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
   });
 
   test('a line two old scripts answered gets one answer that holds both reasons', async () => {
-    const [guard] = GUARD_CORPUS.filter((item) => BOTH.has(item.name));
+    const [guard] = GUARD_CORPUS.filter((item) => {
+      return BOTH.has(item.name);
+    });
 
     if (guard === undefined) {
       throw new Error('the corpus lost its two-script case');
@@ -125,8 +137,12 @@ describe('the one guard process for the other agents', () => {
     return { code: result.exitCode, stdout: result.stdout.toString().trim() };
   };
 
-  const antigravity = (opts: { name: string; args: Record<string, unknown>; root: string }) =>
-    JSON.stringify({ toolCall: { name: opts.name, args: opts.args }, workspacePaths: [opts.root] });
+  const antigravity = (opts: { name: string; args: Record<string, unknown>; root: string }) => {
+    return JSON.stringify({
+      toolCall: { name: opts.name, args: opts.args },
+      workspacePaths: [opts.root],
+    });
+  };
 
   test('Antigravity: a file tool outside the project asks, the manifest is denied, a file inside and a read are allowed', () => {
     const outside = spawn({
@@ -174,14 +190,16 @@ describe('the one guard process for the other agents', () => {
   });
 
   test('Codex: an ask is printed as a deny that says a human must confirm, an unreadable patch is denied, a plain line prints nothing', () => {
-    const wire = (command: string, tool = 'Bash') =>
-      JSON.stringify(
+    const wire = (command: string, tool = 'Bash') => {
+      return JSON.stringify(
         Object.fromEntries([
           ['tool_name', tool],
           ['tool_input', { command }],
           ['cwd', root],
         ]),
       );
+    };
+
     const patch = `*** Begin Patch\n*** Add File: ${away}\n+x\n*** End Patch`;
     const asked = spawn({ agent: 'codex', root, stdin: wire(patch, 'apply_patch') });
     const lost = spawn({
@@ -208,14 +226,16 @@ describe('the one guard process for the other agents', () => {
   });
 
   test('VULCAN_GUARDS=off: the git and outside guards are silent, a deploy line still asks, on every agent', () => {
-    const line = (command: string) =>
-      JSON.stringify(
+    const line = (command: string) => {
+      return JSON.stringify(
         Object.fromEntries([
           ['tool_name', 'Bash'],
           ['tool_input', { command }],
           ['cwd', root],
         ]),
       );
+    };
+
     const env = { VULCAN_GUARDS: 'off' };
 
     for (const agent of ['claude', 'omp', 'codex']) {
@@ -231,8 +251,9 @@ describe('the one guard process for the other agents', () => {
       ).toContain('V-W-03');
     }
 
-    const agy = (command: string) =>
-      antigravity({ root, name: 'run_command', args: { CommandLine: command } });
+    const agy = (command: string) => {
+      return antigravity({ root, name: 'run_command', args: { CommandLine: command } });
+    };
 
     expect(
       spawn({ agent: 'antigravity', root, env, stdin: agy('git push -f origin main') }).stdout,
@@ -273,14 +294,15 @@ describe('the guard process when its own modules cannot load', () => {
     return { code: result.exitCode, stdout: result.stdout.toString().trim() };
   };
 
-  const wire = (tool: string, input: Record<string, unknown>) =>
-    JSON.stringify(
+  const wire = (tool: string, input: Record<string, unknown>) => {
+    return JSON.stringify(
       Object.fromEntries([
         ['tool_name', tool],
         ['tool_input', input],
         ['cwd', root],
       ]),
     );
+  };
 
   test('a shell call is denied, a write asks (denies when held), a repair line and an uncovered tool pass, exit 0', () => {
     const shell = spawn({ agent: 'claude', root, stdin: wire('Bash', { command: 'ls' }) });

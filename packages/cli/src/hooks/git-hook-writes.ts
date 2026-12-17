@@ -118,7 +118,11 @@ export class GitHookWrites {
     return opts.commands.some((command) => {
       const { name, args } = ShellPrograms.programOf({ command });
 
-      if ([...command.assignments, ...command.words].some((word) => GIT_ENV.test(word))) {
+      if (
+        [...command.assignments, ...command.words].some((word) => {
+          return GIT_ENV.test(word);
+        })
+      ) {
         return true;
       }
 
@@ -131,7 +135,12 @@ export class GitHookWrites {
       const subcommand = GitHookWrites.subcommandOf({ args: words });
 
       // `rev-parse --git-dir` asks where the folder is.
-      if (subcommand !== 'rev-parse' && words.some((word) => /^--git-dir(?:=|$)/.test(word))) {
+      if (
+        subcommand !== 'rev-parse' &&
+        words.some((word) => {
+          return /^--git-dir(?:=|$)/.test(word);
+        })
+      ) {
         return true;
       }
 
@@ -140,7 +149,9 @@ export class GitHookWrites {
         return true;
       }
 
-      const at = words.findIndex((word) => HOOK_SETTINGS.test(word));
+      const at = words.findIndex((word) => {
+        return HOOK_SETTINGS.test(word);
+      });
 
       if (at === -1) {
         return false;
@@ -149,7 +160,9 @@ export class GitHookWrites {
       // `git config <key>` with no value reads it.
       const isRead =
         words.includes('config') &&
-        !words.some((word) => /^(?:--)?unset(?:-all)?$/.test(word)) &&
+        !words.some((word) => {
+          return /^(?:--)?unset(?:-all)?$/.test(word);
+        }) &&
         !(words[at] ?? '').includes('=') &&
         (words.includes('--get') || at === words.length - 1);
 
@@ -161,7 +174,11 @@ export class GitHookWrites {
   private static withoutMessages(opts: { args: string[] }): string[] {
     const { args } = opts;
 
-    if (!args.some((word) => word === 'commit' || word === 'tag' || word === 'notes')) {
+    if (
+      !args.some((word) => {
+        return word === 'commit' || word === 'tag' || word === 'notes';
+      })
+    ) {
       return args;
     }
 
@@ -193,7 +210,10 @@ export class GitHookWrites {
 
     return (
       /^-[a-zA-Z]*[ef]/.test(word) ||
-      (name.length > 2 && ['--expression', '--file'].some((option) => option.startsWith(name)))
+      (name.length > 2 &&
+        ['--expression', '--file'].some((option) => {
+          return option.startsWith(name);
+        }))
     );
   }
 
@@ -201,9 +221,9 @@ export class GitHookWrites {
     const { args } = opts;
 
     return (
-      args.find(
-        (word, index) => !word.startsWith('-') && !GIT_VALUE_OPTIONS.has(args[index - 1] ?? ''),
-      ) ?? ''
+      args.find((word, index) => {
+        return !word.startsWith('-') && !GIT_VALUE_OPTIONS.has(args[index - 1] ?? '');
+      }) ?? ''
     );
   }
 
@@ -211,9 +231,9 @@ export class GitHookWrites {
   private static namesNewFolder(word: string): boolean {
     const [name = ''] = word.split('=');
 
-    return NEW_FOLDER_OPTIONS.some(
-      ({ option, shortest }) => name.startsWith(shortest) && option.startsWith(name),
-    );
+    return NEW_FOLDER_OPTIONS.some(({ option, shortest }) => {
+      return name.startsWith(shortest) && option.startsWith(name);
+    });
   }
 
   /** A path with each part that is a pattern for `.git` read as `.git`: the shell makes `.gi?` into it. */
@@ -221,21 +241,33 @@ export class GitHookWrites {
     return posix
       .normalize(opts.path)
       .split('/')
-      .map((part) =>
-        part.startsWith('.') && /[*?[]/.test(part) && new Bun.Glob(part).match('.git')
+      .map((part) => {
+        return part.startsWith('.') && /[*?[]/.test(part) && new Bun.Glob(part).match('.git')
           ? '.git'
-          : part,
-      )
+          : part;
+      })
       .join('/');
   }
 
   private static runsBuiltWords(command: ISimpleCommand): boolean {
-    const names = command.words.map((word) => ShellPrograms.basenameOf({ word }));
-    const has = (pattern: RegExp): boolean => command.words.some((word) => pattern.test(word));
+    const names = command.words.map((word) => {
+      return ShellPrograms.basenameOf({ word });
+    });
+
+    const has = (pattern: RegExp): boolean => {
+      return command.words.some((word) => {
+        return pattern.test(word);
+      });
+    };
 
     return (
-      names.some((name) => ['eval', 'parallel', 'xargs'].includes(name)) ||
-      (names.some((name) => ['bash', 'sh', 'zsh'].includes(name)) && has(/^-[a-zA-Z]*c$/)) ||
+      names.some((name) => {
+        return ['eval', 'parallel', 'xargs'].includes(name);
+      }) ||
+      (names.some((name) => {
+        return ['bash', 'sh', 'zsh'].includes(name);
+      }) &&
+        has(/^-[a-zA-Z]*c$/)) ||
       (names.includes('env') && has(/^(?:-[a-zA-Z]*S|--split-string)/))
     );
   }
@@ -247,7 +279,9 @@ export class GitHookWrites {
 
       return (
         ['cd', 'pushd'].includes(name) &&
-        args.some((word) => IN_GIT.test(GitHookWrites.readPath({ path: word })))
+        args.some((word) => {
+          return IN_GIT.test(GitHookWrites.readPath({ path: word }));
+        })
       );
     });
 
@@ -256,7 +290,9 @@ export class GitHookWrites {
     return commands.some((command) => {
       const { name, args } = ShellPrograms.programOf({ command });
       const program = ShellPrograms.basenameOf({ word: name });
-      const redirected = command.redirects.filter((word) => !word.startsWith('/dev/'));
+      const redirected = command.redirects.filter((word) => {
+        return !word.startsWith('/dev/');
+      });
       const written = [...redirected, ...GitHookWrites.targetsOf({ program, args })];
 
       // After a `cd` into the folder, a file is named without it.
@@ -264,22 +300,37 @@ export class GitHookWrites {
         return true;
       }
 
-      const resolved = (word: string): string =>
-        GitHookWrites.readPath({
+      const resolved = (word: string): string => {
+        return GitHookWrites.readPath({
           path: GitHookWrites.resolve({ word, command, commands, text }),
         });
+      };
 
-      if (written.some((word) => IN_GIT.test(resolved(word)))) {
+      if (
+        written.some((word) => {
+          return IN_GIT.test(resolved(word));
+        })
+      ) {
         return true;
       }
 
       // A target built on what git says about the repository.
-      if (isAsked && written.some((word) => /[$`]/.test(word))) {
+      if (
+        isAsked &&
+        written.some((word) => {
+          return /[$`]/.test(word);
+        })
+      ) {
         return true;
       }
 
       // A link to the folder is another name for it.
-      if (program === 'ln' && args.some((word) => IN_GIT.test(resolved(word)))) {
+      if (
+        program === 'ln' &&
+        args.some((word) => {
+          return IN_GIT.test(resolved(word));
+        })
+      ) {
         return true;
       }
 
@@ -292,14 +343,18 @@ export class GitHookWrites {
         return false;
       }
 
-      return args.some((word) => IN_HOOKS.test(resolved(word)));
+      return args.some((word) => {
+        return IN_HOOKS.test(resolved(word));
+      });
     });
   }
 
   /** The words of a command that name what it writes. */
   private static targetsOf(opts: { program: string; args: string[] }): string[] {
     const { program, args } = opts;
-    const operands = args.filter((word) => !word.startsWith('-'));
+    const operands = args.filter((word) => {
+      return !word.startsWith('-');
+    });
     const targets: string[] = [];
     const option = OUTPUT_OPTIONS.get(program);
 
@@ -311,7 +366,12 @@ export class GitHookWrites {
       targets.push(...operands.slice(-1));
     }
 
-    if (program === 'sed' && args.some((word) => /^(?:-[a-zA-Z]*i|--in-place)/.test(word))) {
+    if (
+      program === 'sed' &&
+      args.some((word) => {
+        return /^(?:-[a-zA-Z]*i|--in-place)/.test(word);
+      })
+    ) {
       // With no `-e` or `-f`, the first operand is the script.
       const isGiven = args.some(GitHookWrites.givesSedScript);
 
@@ -342,7 +402,9 @@ export class GitHookWrites {
       }
     }
 
-    return targets.filter((word) => word !== '');
+    return targets.filter((word) => {
+      return word !== '';
+    });
   }
 
   /** A word with each variable the line sets once, to a plain literal, put in. */

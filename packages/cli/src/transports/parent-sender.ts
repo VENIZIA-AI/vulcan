@@ -112,7 +112,9 @@ export class ParentSender implements IShipSender {
     }
 
     const own = Fallback.of({
-      read: () => realpathSync(EventStore.fileOf({ root })),
+      read: () => {
+        return realpathSync(EventStore.fileOf({ root }));
+      },
       orElse: undefined,
     });
 

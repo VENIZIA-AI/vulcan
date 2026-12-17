@@ -37,8 +37,9 @@ migration:
 `;
 
 /** `migrate` asks npm whether it is ahead of the atlas: a test asks an address that refuses at once, never the real registry. */
-const run = (opts: { args: string[]; cwd: string }): ICliResult =>
-  runCli({ ...opts, env: { VULCAN_NPM_REGISTRY: 'http://127.0.0.1:9' } });
+const run = (opts: { args: string[]; cwd: string }): ICliResult => {
+  return runCli({ ...opts, env: { VULCAN_NPM_REGISTRY: 'http://127.0.0.1:9' } });
+};
 
 /** A framework repository with two tagged releases and one breaking entry between them, and an app on the first. */
 const world = (): { framework: string; app: string } => {

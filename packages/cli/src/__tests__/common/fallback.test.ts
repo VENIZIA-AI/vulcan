@@ -7,9 +7,30 @@ const throwing = (): never => {
 
 describe('Fallback', () => {
   test('of answers what read returns, a falsy value included', () => {
-    expect(Fallback.of({ read: () => 'value', orElse: undefined })).toBe('value');
-    expect(Fallback.of({ read: () => 0, orElse: 1 })).toBe(0);
-    expect(Fallback.of({ read: () => null, orElse: {} })).toBeNull();
+    expect(
+      Fallback.of({
+        read: () => {
+          return 'value';
+        },
+        orElse: undefined,
+      }),
+    ).toBe('value');
+    expect(
+      Fallback.of({
+        read: () => {
+          return 0;
+        },
+        orElse: 1,
+      }),
+    ).toBe(0);
+    expect(
+      Fallback.of({
+        read: () => {
+          return null;
+        },
+        orElse: {},
+      }),
+    ).toBeNull();
   });
 
   test('of answers orElse when read throws, and runs read once', () => {

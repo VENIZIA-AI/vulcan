@@ -40,14 +40,16 @@ export class TransportChecks {
 
   private static of(opts: { context: ICheckContext; level: TTransportLevel }): IViolation[] {
     return TransportChecks.problemsOf({ context: opts.context })
-      .filter((problem) => problem.level === opts.level)
-      .map((problem) =>
-        Violations.createViolation({
+      .filter((problem) => {
+        return problem.level === opts.level;
+      })
+      .map((problem) => {
+        return Violations.createViolation({
           check: DoctorChecks.TRANSPORTS,
           file: problem.name === '' ? OwnerConstants.PROFILE_FILE : `transports.${problem.name}`,
           message: problem.message,
-        }),
-      );
+        });
+      });
   }
 
   /** Every finding, whatever its level; empty while the tracked list is empty and the profile has no transports. */
@@ -68,14 +70,16 @@ export class TransportChecks {
 
     if (tracked.length > 0 || RecordValue.isRecord(local)) {
       const resolved = TransportResolver.resolve({ tracked, local });
-      const active = resolved.entries.filter((entry) => entry.isActive);
+      const active = resolved.entries.filter((entry) => {
+        return entry.isActive;
+      });
 
       problems.push(
         ...resolved.problems,
         ...TransportChecks.parentProblems({ root: opts.context.root, active }),
-        ...active.flatMap((entry) =>
-          TransportChecks.secretProblems({ root: opts.context.root, entry }),
-        ),
+        ...active.flatMap((entry) => {
+          return TransportChecks.secretProblems({ root: opts.context.root, entry });
+        }),
       );
     }
 
@@ -110,12 +114,16 @@ export class TransportChecks {
               'SELECT transport, pid, beat_ms AS beatMs FROM shipper_lock',
             )
             .all()
-            .filter((row) => ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now }))
-            .map((row) => ({
-              level: TransportLevels.WARNING,
-              name: row.transport,
-              message: `its shipper (process ${row.pid}) has not beaten for ${Math.round((now - row.beatMs) / 1000)} s but is still running: it is stalled on its destination; stop that process and the next event starts a new one`,
-            }));
+            .filter((row) => {
+              return ShipperLock.isStalled({ pid: row.pid, beatMs: row.beatMs, now });
+            })
+            .map((row) => {
+              return {
+                level: TransportLevels.WARNING,
+                name: row.transport,
+                message: `its shipper (process ${row.pid}) has not beaten for ${Math.round((now - row.beatMs) / 1000)} s but is still running: it is stalled on its destination; stop that process and the next event starts a new one`,
+              };
+            });
         } finally {
           db.close();
         }
@@ -185,7 +193,12 @@ export class TransportChecks {
     active: IResolvedTransport[];
   }): ITransportProblem[] {
     const ownFile = join(opts.root, '.agents', 'local', TransportLimits.PARENT_DB);
-    const own = Fallback.of({ read: () => statSync(ownFile), orElse: undefined });
+    const own = Fallback.of({
+      read: () => {
+        return statSync(ownFile);
+      },
+      orElse: undefined,
+    });
     const ownOrigin = own === undefined ? undefined : TransportChecks.originOf({ file: ownFile });
     const seen = new Map<string, string>();
     const problems: ITransportProblem[] = [];
@@ -194,7 +207,9 @@ export class TransportChecks {
       problems.push({ level: TransportLevels.ERROR, name, message });
     };
 
-    for (const entry of opts.active.filter((one) => one.type === TransportTypes.PARENT)) {
+    for (const entry of opts.active.filter((one) => {
+      return one.type === TransportTypes.PARENT;
+    })) {
       if (basename(entry.destination) !== TransportLimits.PARENT_DB) {
         error(
           entry.name,
@@ -212,7 +227,12 @@ export class TransportChecks {
         });
       }
 
-      const stat = Fallback.of({ read: () => statSync(entry.destination), orElse: undefined });
+      const stat = Fallback.of({
+        read: () => {
+          return statSync(entry.destination);
+        },
+        orElse: undefined,
+      });
 
       if (stat === undefined) {
         continue;

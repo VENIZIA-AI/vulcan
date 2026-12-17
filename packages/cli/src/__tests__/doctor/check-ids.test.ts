@@ -12,23 +12,35 @@ const PAGE = join(
 describe('every doctor check id is documented', () => {
   test('a comment sits directly above each id, which the generated reference reads', () => {
     const lines = readFileSync(SOURCE, 'utf8').split('\n');
-    const start = lines.findIndex((line) => line.startsWith('export class DoctorChecks'));
-    const end = lines.findIndex((line, index) => index > start && line === '}');
-    const ids = lines.flatMap((line, index) =>
-      index > start && index < end && line.startsWith('  static readonly ') ? [index] : [],
-    );
-    const missing = ids.filter((index) => !(lines[index - 1] ?? '').trim().endsWith('*/'));
+    const start = lines.findIndex((line) => {
+      return line.startsWith('export class DoctorChecks');
+    });
+    const end = lines.findIndex((line, index) => {
+      return index > start && line === '}';
+    });
+    const ids = lines.flatMap((line, index) => {
+      return index > start && index < end && line.startsWith('  static readonly ') ? [index] : [];
+    });
+    const missing = ids.filter((index) => {
+      return !(lines[index - 1] ?? '').trim().endsWith('*/');
+    });
 
     expect(ids).toHaveLength(Object.keys(DoctorChecks).length);
-    expect(missing.map((index) => lines[index].trim())).toEqual([]);
+    expect(
+      missing.map((index) => {
+        return lines[index].trim();
+      }),
+    ).toEqual([]);
   });
 
   test('the doctor page has a table row for every id', () => {
     const page = readFileSync(PAGE, 'utf8');
     const rows = page.split('\n');
-    const unnamed = Object.values(DoctorChecks).filter(
-      (id) => !rows.some((row) => row.startsWith(`| \`${id}\``)),
-    );
+    const unnamed = Object.values(DoctorChecks).filter((id) => {
+      return !rows.some((row) => {
+        return row.startsWith(`| \`${id}\``);
+      });
+    });
 
     expect(unnamed).toEqual([]);
   });

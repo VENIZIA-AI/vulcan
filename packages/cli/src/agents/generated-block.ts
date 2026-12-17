@@ -57,8 +57,12 @@ export class GeneratedBlock {
         heading === -1
           ? []
           : ['\n## ', '\n<!-- vulcan:']
-              .map((marker) => opts.text.indexOf(marker, heading + MUST_READ.length))
-              .filter((at) => at !== -1);
+              .map((marker) => {
+                return opts.text.indexOf(marker, heading + MUST_READ.length);
+              })
+              .filter((at) => {
+                return at !== -1;
+              });
       const next = nexts.length === 0 ? -1 : Math.min(...nexts);
 
       if (next === -1) {

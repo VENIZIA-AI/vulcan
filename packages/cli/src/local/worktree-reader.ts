@@ -24,11 +24,15 @@ class BranchHistory {
       cwd: opts.root,
       args: ['reflog', 'show', '--format=%gs', `refs/heads/${opts.branch}`, '--'],
     });
-    const entries = (log ?? '').split('\n').filter((line) => line.trim() !== '');
+    const entries = (log ?? '').split('\n').filter((line) => {
+      return line.trim() !== '';
+    });
 
     return entries.length === 0
       ? undefined
-      : entries.some((line) => !line.startsWith('branch: Created from'));
+      : entries.some((line) => {
+          return !line.startsWith('branch: Created from');
+        });
   }
 }
 
@@ -59,17 +63,29 @@ export class WorktreeReader {
     const map = new Map<string, IRegistered>();
 
     for (const record of opts.output.split('\0\0')) {
-      const fields = record.split('\0').filter((field) => field !== '');
-      const path = fields.find((field) => field.startsWith('worktree '))?.slice('worktree '.length);
+      const fields = record.split('\0').filter((field) => {
+        return field !== '';
+      });
+      const path = fields
+        .find((field) => {
+          return field.startsWith('worktree ');
+        })
+        ?.slice('worktree '.length);
       const branch = fields
-        .find((field) => field.startsWith('branch refs/heads/'))
+        .find((field) => {
+          return field.startsWith('branch refs/heads/');
+        })
         ?.slice('branch refs/heads/'.length);
       const head = fields
-        .find((field) => /^HEAD [0-9a-f]{7,64}$/.test(field))
+        .find((field) => {
+          return /^HEAD [0-9a-f]{7,64}$/.test(field);
+        })
         ?.slice('HEAD '.length);
 
       if (path !== undefined) {
-        const isLocked = fields.some((field) => field === 'locked' || field.startsWith('locked '));
+        const isLocked = fields.some((field) => {
+          return field === 'locked' || field.startsWith('locked ');
+        });
 
         map.set(existsSync(path) ? realpathSync(path) : path, {
           branch,
@@ -89,7 +105,11 @@ export class WorktreeReader {
       args: ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
     });
 
-    return listed === undefined ? undefined : listed.split('\n').filter((line) => line !== '');
+    return listed === undefined
+      ? undefined
+      : listed.split('\n').filter((line) => {
+          return line !== '';
+        });
   }
 
   /**
@@ -103,8 +123,12 @@ export class WorktreeReader {
       listed !== undefined &&
       listed
         .split('\0')
-        .filter((record) => record !== '')
-        .every((record) => record.startsWith('H ') && !record.startsWith('H 160000 '))
+        .filter((record) => {
+          return record !== '';
+        })
+        .every((record) => {
+          return record.startsWith('H ') && !record.startsWith('H 160000 ');
+        })
     );
   }
 
@@ -163,15 +187,17 @@ export class WorktreeReader {
     }
 
     // Merged into the branch checked out at the root, or into develop or the default branch of origin.
-    const target = MERGE_TARGETS.find((candidate) =>
-      GitReader.run({
+    const target = MERGE_TARGETS.find((candidate) => {
+      return GitReader.run({
         cwd: opts.root,
         args: ['branch', '--format=%(refname:short)', '--merged', ...candidate.args],
       })
         ?.split('\n')
-        .map((line) => line.trim())
-        .includes(branch),
-    );
+        .map((line) => {
+          return line.trim();
+        })
+        .includes(branch);
+    });
 
     if (
       target !== undefined &&
@@ -218,12 +244,15 @@ export class WorktreeReader {
     }
 
     const found = opts.registered?.get(opts.real);
-    const kept = (why: string): IVerdict => ({
-      state: LocalStates.DIRTY,
-      removable: false,
-      registered: true,
-      note: `${verdict.note}, but ${why}`,
-    });
+
+    const kept = (why: string): IVerdict => {
+      return {
+        state: LocalStates.DIRTY,
+        removable: false,
+        registered: true,
+        note: `${verdict.note}, but ${why}`,
+      };
+    };
 
     if (found?.isLocked === true) {
       return { ...kept('git holds it locked'), state: verdict.state };
@@ -232,13 +261,14 @@ export class WorktreeReader {
     const head = found?.head;
     const isUnchanged =
       head !== undefined &&
-      [[], ['--cached']].every(
-        (side) =>
+      [[], ['--cached']].every((side) => {
+        return (
           GitReader.run({
             cwd: opts.real,
             args: ['diff', '--no-ext-diff', ...side, '--quiet', head],
-          }) !== undefined,
-      );
+          }) !== undefined
+        );
+      });
     const untracked = GitReader.run({
       cwd: opts.real,
       args: ['ls-files', '--others', '--exclude-standard'],

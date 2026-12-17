@@ -83,10 +83,15 @@ try {
   // The imports may be what failed, so the answer is written by hand, from node: modules only, by the same rule as `GuardFailure`.
   const { existsSync, readFileSync, readdirSync, realpathSync } = await import('node:fs');
   const { dirname } = await import('node:path');
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
-  const field = (value: unknown, name: string): unknown =>
-    isRecord(value) ? value[name] : undefined;
+
+  const isRecord = (value: unknown): value is Record<string, unknown> => {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  };
+
+  const field = (value: unknown, name: string): unknown => {
+    return isRecord(value) ? value[name] : undefined;
+  };
+
   let payload: unknown;
 
   try {
@@ -110,19 +115,28 @@ try {
     agent === 'antigravity'
       ? name === 'run_command'
       : name === 'Bash' || name === 'Shell' || name === 'shell' || name === 'bash';
+
   // Antigravity: every tool the shared list does not know to be harmless is covered, `run_workflow` and an unknown name included. With the list itself
   // unloadable nothing is known to be harmless: every named tool is covered.
-  let isSafe = (): boolean => false;
+  let isSafe = (): boolean => {
+    return false;
+  };
+
   let workflow: string | undefined;
 
   try {
     const { AntigravityTools } = await import('../../src/hooks/guard-tools.ts');
 
-    isSafe = () => typeof name === 'string' && AntigravityTools.isSafe({ name, args });
+    isSafe = () => {
+      return typeof name === 'string' && AntigravityTools.isSafe({ name, args });
+    };
+
     workflow = AntigravityTools.WORKFLOW;
     // eslint-disable-next-line @venizia/no-silent-catch -- the list cannot load: no tool is known to be harmless, which is what the defaults say
   } catch {
-    isSafe = () => false;
+    isSafe = () => {
+      return false;
+    };
   }
 
   const isCovered =
@@ -192,7 +206,9 @@ try {
   if (!isHeld && !existsSync(manifest)) {
     // No local manifest in a project that has a config: a clone that did not sync is held like an unreadable manifest.
     try {
-      isHeld = readdirSync(`${root}/.configs`).some((file) => file.startsWith('vulcan.config.'));
+      isHeld = readdirSync(`${root}/.configs`).some((file) => {
+        return file.startsWith('vulcan.config.');
+      });
       // eslint-disable-next-line @venizia/no-silent-catch -- no .configs folder: no config, nothing to hold
     } catch {
       isHeld = false;

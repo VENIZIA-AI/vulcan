@@ -61,12 +61,19 @@ export class BoardDispatch {
    */
   static binOf(opts: { from: string[] }): { path: string } | string {
     const install = `run bun add -d --exact ${PACKAGE}@${VULCAN_VERSION}`;
-    const resolveFrom = (directory: string): string | undefined =>
-      Fallback.of({
-        read: () => Bun.resolveSync(`${PACKAGE}/package.json`, directory),
+
+    const resolveFrom = (directory: string): string | undefined => {
+      return Fallback.of({
+        read: () => {
+          return Bun.resolveSync(`${PACKAGE}/package.json`, directory);
+        },
         orElse: undefined,
       });
-    const manifestPath = opts.from.map(resolveFrom).find((path) => path !== undefined);
+    };
+
+    const manifestPath = opts.from.map(resolveFrom).find((path) => {
+      return path !== undefined;
+    });
 
     if (manifestPath === undefined) {
       return `${PACKAGE} is not installed: ${install}`;

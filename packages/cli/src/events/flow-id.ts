@@ -61,12 +61,13 @@ export class FlowId {
       id: FlowId.canon({ id: opts.id, key: opts.key }),
     });
 
-    return opts.events.some(
-      (event) =>
+    return opts.events.some((event) => {
+      return (
         event.type !== EventTypes.ALIAS &&
         event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
-    );
+        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted
+      );
+    });
   }
 
   /**
@@ -152,8 +153,12 @@ export class FlowId {
     return Math.max(
       0,
       ...readdirSync(opts.claims)
-        .filter((name) => name.startsWith(`${opts.key}-`))
-        .map((name) => FlowId.numberOf({ id: name })),
+        .filter((name) => {
+          return name.startsWith(`${opts.key}-`);
+        })
+        .map((name) => {
+          return FlowId.numberOf({ id: name });
+        }),
     );
   }
 
@@ -171,7 +176,9 @@ export class FlowId {
     );
     let highest = 0;
 
-    for (const name of readdirSync(dir).filter((one) => EventConstants.DAY_FILE.test(one))) {
+    for (const name of readdirSync(dir).filter((one) => {
+      return EventConstants.DAY_FILE.test(one);
+    })) {
       for (const found of readFileSync(join(dir, name), 'utf8').matchAll(pattern)) {
         const number = Number(found[1]);
 

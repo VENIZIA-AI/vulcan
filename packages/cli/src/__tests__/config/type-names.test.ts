@@ -2,8 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { ConfigTypeNames } from '../../config/type-names.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
-const run = (files: Record<string, string>) =>
-  ConfigTypeNames.run({ root: process.cwd(), read: (path) => files[path] });
+
+const run = (files: Record<string, string>) => {
+  return ConfigTypeNames.run({
+    root: process.cwd(),
+    read: (path) => {
+      return files[path];
+    },
+  });
+};
 
 describe('the type-names codemod', () => {
   test('kind and presetKind of a package entry are renamed, in a config with groups', () => {

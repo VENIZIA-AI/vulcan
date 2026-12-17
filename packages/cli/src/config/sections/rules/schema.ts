@@ -8,9 +8,16 @@ export const RULES_SECTION = {
   /** The shipped rule packs this project follows, by name (`venizia`): rules for one stack, outside the base rules every project gets. */
   packs: z
     .array(
-      z.string().refine((name) => RulePacks.names().includes(name), {
-        error: () => `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`,
-      }),
+      z.string().refine(
+        (name) => {
+          return RulePacks.names().includes(name);
+        },
+        {
+          error: () => {
+            return `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`;
+          },
+        },
+      ),
     )
     .default([]),
   /**
@@ -21,10 +28,16 @@ export const RULES_SECTION = {
    */
   remove: z
     .record(
-      z.string().refine((key) => Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key), {
-        error: () =>
-          `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`,
-      }),
+      z.string().refine(
+        (key) => {
+          return Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key);
+        },
+        {
+          error: () => {
+            return `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`;
+          },
+        },
+      ),
       z.array(z.string().min(1)),
     )
     .optional(),

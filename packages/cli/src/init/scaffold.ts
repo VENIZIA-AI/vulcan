@@ -40,11 +40,12 @@ interface IRootManifest {
   devDependencies?: Record<string, string>;
 }
 
-const readManifest = (opts: { root: string }): IRootManifest | undefined =>
-  ProjectFileReader.loggedJson<IRootManifest>({
+const readManifest = (opts: { root: string }): IRootManifest | undefined => {
+  return ProjectFileReader.loggedJson<IRootManifest>({
     file: join(opts.root, 'package.json'),
     note: 'is not valid JSON - using the directory name',
   });
+};
 
 /** The `package.json` name, or the directory name when there is none. */
 const resolveProjectName = (opts: { root: string }): string => {
@@ -132,13 +133,13 @@ export class ProjectScaffold {
     const isWorkspaces = ProjectScaffold.declaresWorkspaces({ root });
     const entries: IInitEntry[] = (
       isWorkspaces ? SCAFFOLD_FILES : [...SCAFFOLD_FILES, ...LINT_CONFIG_FILES]
-    ).map((file) =>
-      writeIfAbsent({
+    ).map((file) => {
+      return writeIfAbsent({
         root,
         path: file.path,
         content: ProjectScaffold.renderTemplate({ template: file.template, name }),
-      }),
-    );
+      });
+    });
 
     if (isWorkspaces) {
       entries.push({
@@ -188,13 +189,14 @@ export class ProjectScaffold {
     const existing = existsSync(gitignore) ? readFileSync(gitignore, 'utf8') : '';
     const lines = existing.split('\n');
     // The last matching line wins in git, so secret lines appended after the user's own `.env` rules would override their negations.
-    const hasEnvRule = lines.some(
-      (line) => /(^|[!/*])\.env/.test(line.trim()) && !line.startsWith('#'),
-    );
-    const missingIgnores = ProjectLayout.GITIGNORE_ENTRIES.filter(
-      (entry) =>
-        !lines.includes(entry) && !(hasEnvRule && ProjectLayout.SECRET_PATTERNS.includes(entry)),
-    );
+    const hasEnvRule = lines.some((line) => {
+      return /(^|[!/*])\.env/.test(line.trim()) && !line.startsWith('#');
+    });
+    const missingIgnores = ProjectLayout.GITIGNORE_ENTRIES.filter((entry) => {
+      return (
+        !lines.includes(entry) && !(hasEnvRule && ProjectLayout.SECRET_PATTERNS.includes(entry))
+      );
+    });
 
     if (missingIgnores.length > 0) {
       const separator = existing === '' || existing.endsWith('\n') ? '' : '\n';
@@ -211,7 +213,9 @@ export class ProjectScaffold {
     const needed = isWorkspaces
       ? [ProjectLayout.STYLE_PACKAGE]
       : [...ProjectLayout.LINT_TOOLS, ProjectLayout.STYLE_PACKAGE];
-    const install = needed.filter((packageName) => !(packageName in declared));
+    const install = needed.filter((packageName) => {
+      return !(packageName in declared);
+    });
     const todo = [
       `describe the project in ${ConfigConstants.DEFAULT_KNOWLEDGE_BUNDLE}/index.md, then delete the ${ProjectLayout.SCAFFOLD_MARKER} line`,
       ...(hasEnvRule
@@ -220,8 +224,12 @@ export class ProjectScaffold {
           ]
         : []),
       ...entries
-        .filter((entry) => entry.status === InitStatuses.ADD)
-        .map((entry) => `add ${entry.subject}`),
+        .filter((entry) => {
+          return entry.status === InitStatuses.ADD;
+        })
+        .map((entry) => {
+          return `add ${entry.subject}`;
+        }),
       `${ProjectLayout.VULCAN_COMMAND} project sync && ${ProjectLayout.VULCAN_COMMAND} project doctor`,
     ];
 

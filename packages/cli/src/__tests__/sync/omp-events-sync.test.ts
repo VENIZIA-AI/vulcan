@@ -22,13 +22,17 @@ const apply = (opts: { root: string; hasEvents: boolean; hooksFolder?: string })
     agents: ['omp'],
     hasEvents: opts.hasEvents,
     hooksFolder: opts.hooksFolder,
-  }).filter((action) => action.path.includes('/.omp/'));
+  }).filter((action) => {
+    return action.path.includes('/.omp/');
+  });
 
   for (const action of actions) {
     action.apply();
   }
 
-  return actions.map((action) => `${action.status} ${action.path.slice(opts.root.length + 1)}`);
+  return actions.map((action) => {
+    return `${action.status} ${action.path.slice(opts.root.length + 1)}`;
+  });
 };
 
 describe('the omp events extension is written by sync', () => {

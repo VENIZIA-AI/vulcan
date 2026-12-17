@@ -39,11 +39,13 @@ const wrapperOptions = (opts: {
   shortValues?: string;
   longValues?: string[];
   positionals?: number;
-}): IWrapperOptions => ({
-  shortValues: opts.shortValues ?? '',
-  longValues: opts.longValues ?? [],
-  positionals: opts.positionals ?? 0,
-});
+}): IWrapperOptions => {
+  return {
+    shortValues: opts.shortValues ?? '',
+    longValues: opts.longValues ?? [],
+    positionals: opts.positionals ?? 0,
+  };
+};
 
 const WRAPPER_OPTIONS: Record<string, IWrapperOptions> = {
   sudo: wrapperOptions({
@@ -149,11 +151,16 @@ const WRAPPER_OPTIONS: Record<string, IWrapperOptions> = {
 };
 
 /** The programs whose words after their own options are the command they run. */
-const WRAPPERS = new Set(Object.keys(WRAPPER_OPTIONS).filter((name) => name !== 'sshpass'));
+const WRAPPERS = new Set(
+  Object.keys(WRAPPER_OPTIONS).filter((name) => {
+    return name !== 'sshpass';
+  }),
+);
 
 /** The plain words a wrapper takes before its command (`timeout 5 cmd`). */
-const wrapperPositionals = (opts: { wrapper: string }): number =>
-  WRAPPER_OPTIONS[opts.wrapper]?.positionals ?? 0;
+const wrapperPositionals = (opts: { wrapper: string }): number => {
+  return WRAPPER_OPTIONS[opts.wrapper]?.positionals ?? 0;
+};
 
 /**
  * The command line `env -S` (`--split-string`) holds in one word, from its value on: `-S 'a b'`, `-S'a b'`,
@@ -238,7 +245,9 @@ export class ShellPrograms {
       return (
         name !== '' &&
         !name.includes('=') &&
-        options.longValues.some((long) => long.slice(2).startsWith(name))
+        options.longValues.some((long) => {
+          return long.slice(2).startsWith(name);
+        })
       );
     }
 
@@ -288,7 +297,9 @@ export class ShellPrograms {
           isCheck ||= letters.includes('n');
         }
 
-        index += [...letters].filter((letter) => letter === 'o' || letter === 'O').length;
+        index += [...letters].filter((letter) => {
+          return letter === 'o' || letter === 'O';
+        }).length;
         continue;
       }
 

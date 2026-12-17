@@ -7,11 +7,15 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const lines = (opts: { count: number }): string =>
-  Array.from({ length: opts.count }, (_unused, index) => `Line ${index + 1}.`).join('\n');
+const lines = (opts: { count: number }): string => {
+  return Array.from({ length: opts.count }, (_unused, index) => {
+    return `Line ${index + 1}.`;
+  }).join('\n');
+};
 
-const SKILL = (opts: { name?: string; description?: string; body?: string }): string =>
-  `---\nname: ${opts.name ?? 'checking-links'}\ndescription: ${opts.description ?? 'Checks every link in the docs. Use when the user asks to check links.'}\n---\n\n# Checking links\n\n${opts.body ?? 'Run the checker.'}\n`;
+const SKILL = (opts: { name?: string; description?: string; body?: string }): string => {
+  return `---\nname: ${opts.name ?? 'checking-links'}\ndescription: ${opts.description ?? 'Checks every link in the docs. Use when the user asks to check links.'}\n---\n\n# Checking links\n\n${opts.body ?? 'Run the checker.'}\n`;
+};
 
 const lintOf = (opts: { files: Record<string, string> }): string[] => {
   const root = createProject({ files: opts.files });
@@ -46,8 +50,18 @@ describe('SkillLint.lint', () => {
   });
 
   test.each([
-    ['CRLF line endings', (text: string) => text.replace(/\n/g, '\r\n')],
-    ['fence lines ending in spaces', (text: string) => text.replace(/^---$/gm, '--- ')],
+    [
+      'CRLF line endings',
+      (text: string) => {
+        return text.replace(/\n/g, '\r\n');
+      },
+    ],
+    [
+      'fence lines ending in spaces',
+      (text: string) => {
+        return text.replace(/^---$/gm, '--- ');
+      },
+    ],
   ])('the frontmatter of a skill with %s is read', (_name, written) => {
     expect(lintOf({ files: { 'skill/SKILL.md': written(SKILL({})) } })).toEqual([]);
   });
@@ -138,8 +152,12 @@ describe('doctor [skills]', () => {
     });
     const result = await DoctorRunner.runChecks({ root });
     const messages = result
-      .filter((violation) => violation.check === DoctorChecks.SKILLS)
-      .map((violation) => `${violation.file}: ${violation.message}`);
+      .filter((violation) => {
+        return violation.check === DoctorChecks.SKILLS;
+      })
+      .map((violation) => {
+        return `${violation.file}: ${violation.message}`;
+      });
 
     expect(messages).toEqual([
       ".agents/skills/checking-links: SKILL.md: name 'Bad Name' - at most 64 characters of a-z, 0-9 and hyphens, never 'claude' or 'anthropic'",
@@ -152,11 +170,13 @@ describe('doctor [skills]', () => {
 
     expect(shipped.length).toBeGreaterThan(1);
     expect(
-      shipped.flatMap((name) =>
-        SkillLint.lint({ directory: join(BASE_DIRECTORY, 'skills', name) }).map(
-          (problem) => `${name}: ${problem}`,
-        ),
-      ),
+      shipped.flatMap((name) => {
+        return SkillLint.lint({ directory: join(BASE_DIRECTORY, 'skills', name) }).map(
+          (problem) => {
+            return `${name}: ${problem}`;
+          },
+        );
+      }),
     ).toEqual([]);
   });
 });
@@ -171,8 +191,12 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
     });
     const result = await DoctorRunner.runChecks({ root });
     const messages = result
-      .filter((violation) => violation.check === DoctorChecks.SKILLS)
-      .map((violation) => violation.message);
+      .filter((violation) => {
+        return violation.check === DoctorChecks.SKILLS;
+      })
+      .map((violation) => {
+        return violation.message;
+      });
 
     expect(messages).toContain(
       "'vulz-research' is a shipped skill - rename the project skill, for example to 'shop-research'",
@@ -188,8 +212,12 @@ describe('doctor [skills] - a project skill named like a shipped one', () => {
     });
     const result = await DoctorRunner.runChecks({ root });
     const messages = result
-      .filter((violation) => violation.check === DoctorChecks.SKILLS)
-      .map((violation) => violation.message);
+      .filter((violation) => {
+        return violation.check === DoctorChecks.SKILLS;
+      })
+      .map((violation) => {
+        return violation.message;
+      });
 
     expect(messages).toContain(
       "'vulz-deploy' takes the 'vulz-' prefix of shipped skills - rename the project skill, for example to 'shop-deploy'",
@@ -203,8 +231,12 @@ const skillMessagesOf = async (opts: { root: string }): Promise<string[]> => {
   const violations = await DoctorRunner.runChecks({ root: opts.root });
 
   return violations
-    .filter((violation) => violation.check === DoctorChecks.SKILLS)
-    .map((violation) => `${violation.file}: ${violation.message}`);
+    .filter((violation) => {
+      return violation.check === DoctorChecks.SKILLS;
+    })
+    .map((violation) => {
+      return `${violation.file}: ${violation.message}`;
+    });
 };
 
 const projectWithGoodSkill = (): { root: string; skills: string } => {

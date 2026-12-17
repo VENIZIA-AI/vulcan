@@ -307,7 +307,9 @@ export class WriteCommandRows {
         String.raw`${WritePatterns.REST}\s(?:-m\s*|--module-name[=\s]+)['"]?(?:shell|command|raw|script|copy|file|service|systemd|template|lineinfile)\b`,
         String.raw`(?![^|;&\n]*\s(?:-m|--module-name))${WritePatterns.REST}\s(?:-a|--args)(?=[\s=]|$)`,
       ]
-        .map((alternative) => `(?:${alternative})`)
+        .map((alternative) => {
+          return `(?:${alternative})`;
+        })
         .join('|'),
       inert: `${INERT}|^(?:--check|-C)$`,
     },

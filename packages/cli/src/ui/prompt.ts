@@ -21,15 +21,17 @@ export class TerminalPrompt {
     defaultValue?: string;
     validate?: (value: string) => string | undefined;
   }): Promise<string | null> {
-    const value = await MenuInput.guardAgainstPipedLines(() =>
-      text({
+    const value = await MenuInput.guardAgainstPipedLines(() => {
+      return text({
         message: opts.message,
         ...(opts.defaultValue === undefined
           ? {}
           : { placeholder: opts.defaultValue, defaultValue: opts.defaultValue }),
-        validate: (input) => opts.validate?.(input ?? ''),
-      }),
-    );
+        validate: (input) => {
+          return opts.validate?.(input ?? '');
+        },
+      });
+    });
 
     return isCancel(value) ? null : value;
   }
@@ -40,17 +42,19 @@ export class TerminalPrompt {
     choices: IChoice[];
     initial?: string;
   }): Promise<string | null> {
-    const value = await MenuInput.guardAgainstPipedLines(() =>
-      select({
+    const value = await MenuInput.guardAgainstPipedLines(() => {
+      return select({
         message: opts.message,
-        options: opts.choices.map((choice) => ({
-          value: choice.value,
-          label: choice.label,
-          ...(choice.hint === undefined ? {} : { hint: choice.hint }),
-        })),
+        options: opts.choices.map((choice) => {
+          return {
+            value: choice.value,
+            label: choice.label,
+            ...(choice.hint === undefined ? {} : { hint: choice.hint }),
+          };
+        }),
         initialValue: opts.initial,
-      }),
-    );
+      });
+    });
 
     return isCancel(value) ? null : value;
   }
@@ -61,18 +65,20 @@ export class TerminalPrompt {
     choices: IChoice[];
     initial: string[];
   }): Promise<string[] | null> {
-    const value = await MenuInput.guardAgainstPipedLines(() =>
-      multiselect({
+    const value = await MenuInput.guardAgainstPipedLines(() => {
+      return multiselect({
         message: opts.message,
-        options: opts.choices.map((choice) => ({
-          value: choice.value,
-          label: choice.label,
-          ...(choice.hint === undefined ? {} : { hint: choice.hint }),
-        })),
+        options: opts.choices.map((choice) => {
+          return {
+            value: choice.value,
+            label: choice.label,
+            ...(choice.hint === undefined ? {} : { hint: choice.hint }),
+          };
+        }),
         initialValues: opts.initial,
         required: false,
-      }),
-    );
+      });
+    });
 
     return isCancel(value) ? null : value;
   }
@@ -81,9 +87,9 @@ export class TerminalPrompt {
     message: string;
     initial?: boolean;
   }): Promise<boolean | null> {
-    const value = await MenuInput.guardAgainstPipedLines(() =>
-      confirm({ message: opts.message, initialValue: opts.initial ?? true }),
-    );
+    const value = await MenuInput.guardAgainstPipedLines(() => {
+      return confirm({ message: opts.message, initialValue: opts.initial ?? true });
+    });
 
     return isCancel(value) ? null : value;
   }

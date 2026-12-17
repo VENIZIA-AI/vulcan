@@ -81,8 +81,12 @@ export class UdpLink {
     }
 
     // An unreachable port is told by an error event; the waits decide what it means.
-    socket.on('error', () => undefined);
-    socket.on('message', (datagram) => inbox.put(datagram));
+    socket.on('error', () => {
+      return undefined;
+    });
+    socket.on('message', (datagram) => {
+      return inbox.put(datagram);
+    });
     socket.unref();
 
     const handshake = await UdpLink.handshake({ socket, inbox, ...opts });
@@ -131,7 +135,9 @@ export class UdpLink {
       `udp: nothing was sealed: ${'refused' in result ? result.refused : ''}`,
     );
     this.sealed += 1;
-    this.socket.send(result.datagram, () => undefined);
+    this.socket.send(result.datagram, () => {
+      return undefined;
+    });
   }
 
   /** The next answer of the server within `ms`; what is forged, repeated or not an ACK is passed over. */
@@ -167,7 +173,9 @@ export class UdpLink {
     }
 
     const body: unknown = Fallback.of({
-      read: () => JSON.parse(opened.plaintext.subarray(1).toString('utf8')),
+      read: () => {
+        return JSON.parse(opened.plaintext.subarray(1).toString('utf8'));
+      },
       orElse: undefined,
     });
 
@@ -234,7 +242,9 @@ export class UdpLink {
     port: number;
   }): Promise<string | undefined> {
     return new Promise((resolve) => {
-      const failed = (error: Error): void => resolve(error.message);
+      const failed = (error: Error): void => {
+        return resolve(error.message);
+      };
 
       opts.socket.once('error', failed);
       // Bun gives a name that does not resolve to the callback, not to the error event.
@@ -253,7 +263,13 @@ export class UdpLink {
     timers: TUdpTimers;
   }): Promise<{ session: UdpSession | undefined; badReplies: number }> {
     const handshake = new UdpHandshake({ serverKey: opts.serverKey });
-    const send = (datagram: Buffer): void => opts.socket.send(datagram, () => undefined);
+
+    const send = (datagram: Buffer): void => {
+      return opts.socket.send(datagram, () => {
+        return undefined;
+      });
+    };
+
     const until = Date.now() + opts.timers.handshakeMs;
     let wait = opts.timers.helloMs;
     let again = Date.now() + wait;

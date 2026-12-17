@@ -18,8 +18,9 @@ export const checkFiles = (opts: {
 };
 
 /** Every package.json under `root`, sorted and laid out the way bun fmt wants. */
-export const checkManifests = (opts: { root: string }): { code: number; output: string } =>
-  checkFiles({ root: opts.root, glob: '**/package.json' });
+export const checkManifests = (opts: { root: string }): { code: number; output: string } => {
+  return checkFiles({ root: opts.root, glob: '**/package.json' });
+};
 
 /** The types the lint scope formats (make/fmt.mk): everything bun fmt supports except Markdown. */
 export const FORMATTED_GLOB = '**/*.{ts,mts,tsx,js,mjs,json,jsonc,yml,yaml,css,html,vue}';

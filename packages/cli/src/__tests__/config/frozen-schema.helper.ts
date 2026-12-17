@@ -36,7 +36,9 @@ import {
 import { Fallback } from '../../common/fallback.ts';
 
 const KIND = z.custom<TPrivateValueKind>(
-  (value) => typeof value === 'string' && PrivateValueKinds.isValid(value),
+  (value) => {
+    return typeof value === 'string' && PrivateValueKinds.isValid(value);
+  },
   { message: `one of ${PrivateValueKinds.values().join(', ')}` },
 );
 
@@ -44,9 +46,14 @@ const ACKNOWLEDGEMENT = z.strictObject({
   path: z
     .string()
     .min(1)
-    .refine((value) => !isAbsolute(value) && !value.split(/[\\/]/).includes('..'), {
-      message: 'a glob relative to the repo root, without ..',
-    }),
+    .refine(
+      (value) => {
+        return !isAbsolute(value) && !value.split(/[\\/]/).includes('..');
+      },
+      {
+        message: 'a glob relative to the repo root, without ..',
+      },
+    ),
   types: z.array(KIND).min(1).optional(),
   reason: z.string().trim().min(1),
   standing: z.boolean().optional(),
@@ -72,26 +79,39 @@ const TEXT = z.string().regex(OwnerConstants.LABEL_PATTERN, {
 const LANGUAGE = z.string().regex(OwnerConstants.LANGUAGE_PATTERN, {
   message: 'a language code such as en or pt-BR',
 });
-const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) =>
-  z.string().refine((value) => opts.isValid(value), {
-    message: `one of: ${[...opts.set].join(', ')}`,
-  });
+
+const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) => {
+  return z.string().refine(
+    (value) => {
+      return opts.isValid(value);
+    },
+    {
+      message: `one of: ${[...opts.set].join(', ')}`,
+    },
+  );
+};
 
 const SECTION = choice({
-  isValid: (value) => OwnerSections.isValid(value),
+  isValid: (value) => {
+    return OwnerSections.isValid(value);
+  },
   set: OwnerSections.values(),
 });
 const ENFORCE = choice({
-  isValid: (value) => OwnerEnforcement.isValid(value),
+  isValid: (value) => {
+    return OwnerEnforcement.isValid(value);
+  },
   set: OwnerEnforcement.values(),
 });
-const REMOVED_KEY = (opts: { fix: string }) =>
-  z
+
+const REMOVED_KEY = (opts: { fix: string }) => {
+  return z
     .unknown()
     .superRefine((_value, context) => {
       context.addIssue({ code: 'custom', message: `removed: ${opts.fix}` });
     })
     .optional();
+};
 
 const DEFAULTS = OwnerConstants.DEFAULT_LABELS;
 
@@ -121,9 +141,14 @@ const OWNER_SCHEMA = z
   })
   .prefault({});
 
-const CODING_AGENT = z.string().refine((value) => CodingAgents.isValid(value), {
-  message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
-});
+const CODING_AGENT = z.string().refine(
+  (value) => {
+    return CodingAgents.isValid(value);
+  },
+  {
+    message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
+  },
+);
 
 const INDEX_PUBLIC_KEY = z.string().refine(
   (value) => {
@@ -136,7 +161,9 @@ const INDEX_PUBLIC_KEY = z.string().refine(
 
 const compiles = (value: string): boolean => {
   return Fallback.of({
-    read: () => new RegExp(value) instanceof RegExp,
+    read: () => {
+      return new RegExp(value) instanceof RegExp;
+    },
     orElse: false,
   });
 };
@@ -156,13 +183,14 @@ const PUSH_TARGET = z
   .string()
   .regex(/^[A-Za-z0-9._/*-]+$/, { message: 'a branch name, with * for any run of characters' });
 
-const REMOVED_OKF_KEY = (opts: { fix: string }) =>
-  z
+const REMOVED_OKF_KEY = (opts: { fix: string }) => {
+  return z
     .unknown()
     .superRefine((_value, context) => {
       context.addIssue({ code: 'custom', message: `removed: ${opts.fix}` });
     })
     .optional();
+};
 
 const LAYOUT_FOLDER = z.string().superRefine((value, context) => {
   const problem = LayoutFolder.layoutFolderProblem({ folder: value });
@@ -205,8 +233,9 @@ const PROJECT_PACKAGE = z.strictObject({
   presetType: z.enum([LibraryTypes.LIB, LibraryTypes.SHARED]).optional(),
 });
 
-const pathKeyOf = (opts: { path: string }): string =>
-  opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+const pathKeyOf = (opts: { path: string }): string => {
+  return opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+};
 
 const checkPackagesUnique = (
   packages: z.infer<typeof PROJECT_PACKAGE>[],
@@ -241,9 +270,14 @@ const checkPackagesUnique = (
 
 const RELEASE_TEMPLATE = z
   .string()
-  .refine((value) => value.includes('<version>'), {
-    message: 'a template with <version> (and <dir> for per-package releases)',
-  })
+  .refine(
+    (value) => {
+      return value.includes('<version>');
+    },
+    {
+      message: 'a template with <version> (and <dir> for per-package releases)',
+    },
+  )
   .superRefine((value, context) => {
     const unknown = TemplatePlaceholders.unknownIn({ template: value });
 
@@ -256,7 +290,9 @@ const RELEASE_TEMPLATE = z
   });
 
 const OKF_RENDERER = z.union([
-  z.string().transform((id) => ({ id, options: {} })),
+  z.string().transform((id) => {
+    return { id, options: {} };
+  }),
   z.strictObject({
     id: z.string(),
     module: z.string().optional(),
@@ -279,17 +315,30 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
   rules: z.record(z.string().regex(ConfigConstants.RULE_ID_PATTERN), z.string()).default({}),
   packs: z
     .array(
-      z.string().refine((name) => RulePacks.names().includes(name), {
-        error: () => `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`,
-      }),
+      z.string().refine(
+        (name) => {
+          return RulePacks.names().includes(name);
+        },
+        {
+          error: () => {
+            return `a rule pack VULCAN ships: ${RulePacks.names().join(', ')}`;
+          },
+        },
+      ),
     )
     .default([]),
   remove: z
     .record(
-      z.string().refine((key) => Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key), {
-        error: () =>
-          `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`,
-      }),
+      z.string().refine(
+        (key) => {
+          return Object.hasOwn(ConfigConstants.LAYERED_ARRAYS, key);
+        },
+        {
+          error: () => {
+            return `an array that shipped defaults can add to: ${Object.keys(ConfigConstants.LAYERED_ARRAYS).join(', ')}`;
+          },
+        },
+      ),
       z.array(z.string().min(1)),
     )
     .optional(),
@@ -398,14 +447,24 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
                   /^[A-Za-z0-9][\w.-]*$/,
                   'a name of letters, digits, _ . and -, starting with a letter or a digit',
                 ),
-              repo: z.string().refine((value) => !value.trimStart().startsWith('-'), {
-                message: "a repository, not an option: it must not start with '-'",
-              }),
+              repo: z.string().refine(
+                (value) => {
+                  return !value.trimStart().startsWith('-');
+                },
+                {
+                  message: "a repository, not an option: it must not start with '-'",
+                },
+              ),
               ref: z
                 .string()
-                .refine((value) => !value.trimStart().startsWith('-'), {
-                  message: "a ref, not an option: it must not start with '-'",
-                })
+                .refine(
+                  (value) => {
+                    return !value.trimStart().startsWith('-');
+                  },
+                  {
+                    message: "a ref, not an option: it must not start with '-'",
+                  },
+                )
                 .default('develop'),
               pin: z.enum(['installed', 'ref']).optional(),
             })
@@ -439,9 +498,14 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
     .strictObject({
       preset: z
         .string()
-        .refine((name) => Object.hasOwn(ThemeTokens.PRESETS, name), {
-          message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
-        })
+        .refine(
+          (name) => {
+            return Object.hasOwn(ThemeTokens.PRESETS, name);
+          },
+          {
+            message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
+          },
+        )
         .optional(),
       accent: z.string().regex(ProjectTheme.HEX, 'a six-digit hex colour like #8a5a20').optional(),
       accentDark: z
@@ -489,9 +553,15 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       logo: z
         .string()
         .min(1)
-        .refine((value) => BoardLogo.isPath({ path: value }), {
-          message: 'a path inside the project to an .svg file, with no leading / and no .. segment',
-        })
+        .refine(
+          (value) => {
+            return BoardLogo.isPath({ path: value });
+          },
+          {
+            message:
+              'a path inside the project to an .svg file, with no leading / and no .. segment',
+          },
+        )
         .optional(),
       agents: BoardAgentsSchema.default({}),
     })
@@ -507,10 +577,15 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         )
         .optional(),
     })
-    .refine((provider) => provider.host === undefined || provider.type === ProviderTypes.GITLAB, {
-      message: 'host is only for type "gitlab"',
-      path: ['host'],
-    })
+    .refine(
+      (provider) => {
+        return provider.host === undefined || provider.type === ProviderTypes.GITLAB;
+      },
+      {
+        message: 'host is only for type "gitlab"',
+        path: ['host'],
+      },
+    )
     .default({ type: ProviderTypes.GITHUB }),
   doctor: DOCTOR_SCHEMA.prefault({}),
   claude: z
@@ -524,14 +599,18 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
             return;
           }
 
-          for (const name of Object.keys(env).filter((key) => /^VULCAN_GUARD/.test(key))) {
+          for (const name of Object.keys(env).filter((key) => {
+            return /^VULCAN_GUARD/.test(key);
+          })) {
             context.addIssue({
               code: 'custom',
               message: `${name} is the owner's choice and belongs in the environment that launches the agent, not in the project's Claude settings, which an agent can edit`,
             });
           }
 
-          for (const name of Object.keys(env).filter((key) => LoaderEnvironment.isStripped(key))) {
+          for (const name of Object.keys(env).filter((key) => {
+            return LoaderEnvironment.isStripped(key);
+          })) {
             context.addIssue({
               code: 'custom',
               message: `${name} changes what bun loads before a guard runs, and every hook inherits the \`env\` of these settings: it is refused here, and the hooks remove it from their own environment`,
@@ -596,7 +675,9 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
             .strictObject({
               signature: z
                 .custom<TAgentSignaturePolicy>(
-                  (value) => typeof value === 'string' && AgentSignaturePolicies.isValid(value),
+                  (value) => {
+                    return typeof value === 'string' && AgentSignaturePolicies.isValid(value);
+                  },
                   { message: `one of ${AgentSignaturePolicies.values().join(', ')}` },
                 )
                 .default(AgentSignaturePolicies.ALLOW),
@@ -643,9 +724,14 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       }),
       maxSize: z
         .string()
-        .refine((value) => EventRetention.parseSize({ text: value }) !== undefined, {
-          message: 'a size such as 50MB, 200MB or 1GB',
-        })
+        .refine(
+          (value) => {
+            return EventRetention.parseSize({ text: value }) !== undefined;
+          },
+          {
+            message: 'a size such as 50MB, 200MB or 1GB',
+          },
+        )
         .optional(),
       maxFiles: RemovedKeySchema.of({
         message:

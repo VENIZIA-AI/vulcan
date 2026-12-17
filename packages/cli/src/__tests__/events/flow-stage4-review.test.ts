@@ -16,8 +16,9 @@ const A = 'VULZ-ACME-1';
 const B = 'VULZ-ACME-2';
 const C = 'VULZ-ACME-3';
 
-const run = (root: string, ...args: string[]) =>
-  runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+const run = (root: string, ...args: string[]) => {
+  return runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+};
 
 const project = (): string => {
   const root = createProject({
@@ -36,9 +37,12 @@ const project = (): string => {
   return root;
 };
 
-const linesOf = (root: string): IEvent[] => EventStore.readAll({ root }).events;
-const move = (root: string, id: string, flag: string): TFlowOrder =>
-  FlowOrder.write({
+const linesOf = (root: string): IEvent[] => {
+  return EventStore.readAll({ root }).events;
+};
+
+const move = (root: string, id: string, flag: string): TFlowOrder => {
+  return FlowOrder.write({
     root,
     id,
     move: { flag },
@@ -47,6 +51,7 @@ const move = (root: string, id: string, flag: string): TFlowOrder =>
     actor: id,
     source: 'cli',
   });
+};
 
 describe('two real moves, the second made while the first is about to write', () => {
   /**
@@ -59,7 +64,9 @@ describe('two real moves, the second made while the first is about to write', ()
     const append = VulzLogger.commit.bind(VulzLogger);
     const spies = [
       spyOn(Date, 'now').mockImplementation(clock),
-      spyOn(EventLog, 'newId').mockImplementation(() => `id-${String(++ids).padStart(6, '0')}`),
+      spyOn(EventLog, 'newId').mockImplementation(() => {
+        return `id-${String(++ids).padStart(6, '0')}`;
+      }),
       spyOn(VulzLogger, 'commit').mockImplementation((opts) => {
         if (other === undefined) {
           other = { ok: false, message: 'running' };
@@ -79,8 +86,11 @@ describe('two real moves, the second made while the first is about to write', ()
     }
   };
 
-  const finalOrder = (root: string): string[] | undefined =>
-    linesOf(root).findLast((line) => line.type === 'queue')?.queue;
+  const finalOrder = (root: string): string[] | undefined => {
+    return linesOf(root).findLast((line) => {
+      return line.type === 'queue';
+    })?.queue;
+  };
 
   const expectBoth = (root: string, result: ReturnType<typeof both>): void => {
     expect(result.first.ok).toBe(true);
@@ -94,7 +104,9 @@ describe('two real moves, the second made while the first is about to write', ()
 
     expectBoth(
       root,
-      both(root, () => now),
+      both(root, () => {
+        return now;
+      }),
     );
   });
 
@@ -118,7 +130,9 @@ describe('two real moves, the second made while the first is about to write', ()
     });
     expectBoth(
       root,
-      both(root, () => now),
+      both(root, () => {
+        return now;
+      }),
     );
   });
 
@@ -128,7 +142,9 @@ describe('two real moves, the second made while the first is about to write', ()
 
     expectBoth(
       root,
-      both(root, () => ++now),
+      both(root, () => {
+        return ++now;
+      }),
     );
   });
 
@@ -171,7 +187,11 @@ describe('two real moves, the second made while the first is about to write', ()
 
     expect(move(root, C, '--top').ok).toBe(true);
     expect(move(root, B, '--end').ok).toBe(true);
-    expect(linesOf(root).filter((line) => line.type === 'queue')).toHaveLength(2);
+    expect(
+      linesOf(root).filter((line) => {
+        return line.type === 'queue';
+      }),
+    ).toHaveLength(2);
     expect(finalOrder(root)).toEqual([C, A, B]);
   });
 });
@@ -186,18 +206,18 @@ describe('a hand-written statement nested very deep', () => {
 
     const db = new Database(EventStore.fileOf({ root }));
 
-    expect(() =>
-      db
+    expect(() => {
+      return db
         .prepare('INSERT INTO event (line) VALUES (?)')
         .run(
           `{"id":"deep-line","ts":"${ts}","actor":"a","type":"flow","summary":"s","source":"cli","project":"ACME","flowId":"${A}","said":{"state":"doing","at":"${ts}","by":${deep}}}`,
-        ),
-    ).toThrow('malformed JSON');
+        );
+    }).toThrow('malformed JSON');
     db.close();
 
-    expect(() =>
-      StatedLines.read({ root, since: Date.now() - 86_400_000, key: 'ACME' }),
-    ).not.toThrow();
+    expect(() => {
+      return StatedLines.read({ root, since: Date.now() - 86_400_000, key: 'ACME' });
+    }).not.toThrow();
   });
 });
 
@@ -223,7 +243,9 @@ describe('what a refusal and an overlap say', () => {
     });
 
     const result = run(root, 'flow', 'set', A, '--title', 'New');
-    const suggested = result.stderr.split('\n').filter((line) => line.includes('bun node_modules'));
+    const suggested = result.stderr.split('\n').filter((line) => {
+      return line.includes('bun node_modules');
+    });
 
     expect(result.code).toBe(2);
     expect(suggested.join()).toContain(`flow set ${A} doing`);
@@ -241,7 +263,9 @@ describe('what a refusal and an overlap say', () => {
 
         return true;
       }),
-      spyOn(process.stdout, 'write').mockImplementation(() => true),
+      spyOn(process.stdout, 'write').mockImplementation(() => {
+        return true;
+      }),
       spyOn(VulzLogger, 'commit').mockImplementation((opts) => {
         if (isFirst) {
           isFirst = false;

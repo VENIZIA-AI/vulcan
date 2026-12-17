@@ -74,7 +74,9 @@ afterAll(() => {
 
 describe('AnchorCheck.check', () => {
   const { checked, broken } = AnchorCheck.check(fixture());
-  const targets = broken.map((entry) => entry.target);
+  const targets = broken.map((entry) => {
+    return entry.target;
+  });
 
   test('counts every resolvable link and skips external and fenced ones', () => {
     expect(checked).toBe(6);
@@ -85,16 +87,20 @@ describe('AnchorCheck.check', () => {
   });
 
   test('reports a dead fragment on an existing page, with its line', () => {
-    const dead = broken.find((entry) => entry.target === '#no-such-heading');
+    const dead = broken.find((entry) => {
+      return entry.target === '#no-such-heading';
+    });
 
     expect(dead?.reason).toBe(AnchorProblems.DEAD_ANCHOR);
     expect(dead?.line).toBe(4);
   });
 
   test('reports a link to a page that does not exist', () => {
-    expect(broken.find((entry) => entry.target === '/nope#api')?.reason).toBe(
-      AnchorProblems.MISSING_PAGE,
-    );
+    expect(
+      broken.find((entry) => {
+        return entry.target === '/nope#api';
+      })?.reason,
+    ).toBe(AnchorProblems.MISSING_PAGE);
   });
 
   test('resolves relative, parent-relative and absolute targets', () => {

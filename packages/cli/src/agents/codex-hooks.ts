@@ -17,8 +17,8 @@ const DENY_ON_CRASH = JSON.stringify({
   },
 });
 
-const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
-  JSON.stringify({
+const unavailableOf = (opts: { hooksFolder: string | undefined }): string => {
+  return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
@@ -28,14 +28,15 @@ const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
       }),
     },
   });
+};
 
 /**
  * The hook command. Codex runs it from the session's folder, which may be below the project, so the project
  * is the git top level. A missing package or bun denies every call but a repair line (the shell tool running `bun install` or
  * `vulcan project sync`); a script that started and crashed denies, because Codex cannot ask.
  */
-const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
-  [
+const guardCommand = (opts: { hooksFolder: string | undefined }): string => {
+  return [
     LoaderEnvironment.shellUnset(),
     'in=$(cat);',
     `ok() { ${GuardWrapper.repairTest({ toolKey: 'tool_name', tool: 'Bash', field: 'command', hooksFolder: opts.hooksFolder })}; };`,
@@ -47,29 +48,36 @@ const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
     `printf '%s\\n' '${DENY_ON_CRASH}'; exit 0; fi;`,
     `if ok; then exit 0; fi; printf '%s\\n' '${unavailableOf({ hooksFolder: opts.hooksFolder })}'`,
   ].join(' ');
+};
 
 /** What the entry holds: one hook on the shell and the patch tool. */
-const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => ({
-  matcher: 'Bash|apply_patch',
-  hooks: [
-    {
-      type: 'command',
-      command: HooksFolder.rewrite({ text: guardCommand(opts), hooksFolder: opts.hooksFolder }),
-      timeout: 60,
-      statusMessage: 'VULCAN guards',
-    },
-  ],
-});
+const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
+  return {
+    matcher: 'Bash|apply_patch',
+    hooks: [
+      {
+        type: 'command',
+        command: HooksFolder.rewrite({ text: guardCommand(opts), hooksFolder: opts.hooksFolder }),
+        timeout: 60,
+        statusMessage: 'VULCAN guards',
+      },
+    ],
+  };
+};
 
-const isGuardEntry = (entry: unknown): boolean =>
-  RecordValue.isRecord(entry) &&
-  Array.isArray(entry.hooks) &&
-  entry.hooks.some(
-    (hook) =>
-      RecordValue.isRecord(hook) &&
-      typeof hook.command === 'string' &&
-      hook.command.includes(GUARD_SCRIPT),
+const isGuardEntry = (entry: unknown): boolean => {
+  return (
+    RecordValue.isRecord(entry) &&
+    Array.isArray(entry.hooks) &&
+    entry.hooks.some((hook) => {
+      return (
+        RecordValue.isRecord(hook) &&
+        typeof hook.command === 'string' &&
+        hook.command.includes(GUARD_SCRIPT)
+      );
+    })
   );
+};
 
 interface IParsedFile {
   file: Record<string, unknown>;
@@ -120,12 +128,16 @@ export class CodexHooks {
     }
 
     const entry = guardEntry({ hooksFolder: opts.hooksFolder });
-    const index = parsed.entries.findIndex((item) => isGuardEntry(item));
+    const index = parsed.entries.findIndex((item) => {
+      return isGuardEntry(item);
+    });
     const changed = index === -1 || JSON.stringify(parsed.entries[index]) !== JSON.stringify(entry);
     const entries =
       index === -1
         ? [...parsed.entries, entry]
-        : parsed.entries.map((item, at) => (at === index ? entry : item));
+        : parsed.entries.map((item, at) => {
+            return at === index ? entry : item;
+          });
 
     return {
       ok: true,
@@ -143,11 +155,17 @@ export class CodexHooks {
       return { ok: false, reason: parsed.reason };
     }
 
-    if (!parsed.entries.some((item) => isGuardEntry(item))) {
+    if (
+      !parsed.entries.some((item) => {
+        return isGuardEntry(item);
+      })
+    ) {
       return { ok: true, outcome: RemoveOutcomes.ABSENT };
     }
 
-    const kept = parsed.entries.filter((item) => !isGuardEntry(item));
+    const kept = parsed.entries.filter((item) => {
+      return !isGuardEntry(item);
+    });
     const { PreToolUse: _removed, ...otherEvents } = parsed.hooks;
     const hooks = kept.length > 0 ? { ...otherEvents, PreToolUse: kept } : otherEvents;
     const { hooks: _hooks, ...otherKeys } = parsed.file;

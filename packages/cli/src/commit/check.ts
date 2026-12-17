@@ -53,9 +53,9 @@ export class CommitCheck {
     }
 
     const comment = CommitMessage.commentStyleOf({ cwd: opts.cwd });
-    const problems = input.messages.flatMap((checked) =>
-      CommitCheck.problemsOf({ checked, policy, comment }),
-    );
+    const problems = input.messages.flatMap((checked) => {
+      return CommitCheck.problemsOf({ checked, policy, comment });
+    });
 
     if (problems.length === 0) {
       return ExitCodes.OK;
@@ -93,8 +93,9 @@ export class CommitCheck {
     const signed =
       policy.agentSignature === AgentSignaturePolicies.DENY
         ? AgentSignature.find({ message: checked.message, agents: policy.agents, comment }).map(
-            (hit) =>
-              `  ${checked.label} line ${hit.line}: "${hit.text}" signs the commit as an agent; remove the line`,
+            (hit) => {
+              return `  ${checked.label} line ${hit.line}: "${hit.text}" signs the commit as an agent; remove the line`;
+            },
           )
         : [];
     const shape =
@@ -149,8 +150,12 @@ export class CommitCheck {
       ok: true,
       messages: result.stdout
         .split('\x00')
-        .map((chunk) => chunk.replace(/^\n/, ''))
-        .filter((chunk) => chunk.trim() !== '')
+        .map((chunk) => {
+          return chunk.replace(/^\n/, '');
+        })
+        .filter((chunk) => {
+          return chunk.trim() !== '';
+        })
         .map((chunk) => {
           const [id, ...body] = chunk.split('\x01');
 

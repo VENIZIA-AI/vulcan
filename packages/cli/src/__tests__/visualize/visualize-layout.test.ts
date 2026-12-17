@@ -14,19 +14,27 @@ const pageOf = (spec: Record<string, unknown>): string => {
   return result.page.html;
 };
 
-const nodeOf = (id: string, label = 'x') => ({ id, label, row: 0, col: Number(id.slice(1)) });
-const flowOf = (opts: { nodes: ReturnType<typeof nodeOf>[]; label?: string }) => ({
-  nodes: opts.nodes,
-  edges: opts.nodes.slice(1).map((node, index) => ({
-    from: opts.nodes[index]?.id ?? '',
-    to: node.id,
-    label: opts.label ?? 'go',
-  })),
-});
+const nodeOf = (id: string, label = 'x') => {
+  return { id, label, row: 0, col: Number(id.slice(1)) };
+};
+
+const flowOf = (opts: { nodes: ReturnType<typeof nodeOf>[]; label?: string }) => {
+  return {
+    nodes: opts.nodes,
+    edges: opts.nodes.slice(1).map((node, index) => {
+      return {
+        from: opts.nodes[index]?.id ?? '',
+        to: node.id,
+        label: opts.label ?? 'go',
+      };
+    }),
+  };
+};
 
 describe('the legend of a flow follows the page language', () => {
-  const legendOf = (html: string): string =>
-    /<ul class="legend">(.*?)<\/ul>/s.exec(html)?.[1] ?? '';
+  const legendOf = (html: string): string => {
+    return /<ul class="legend">(.*?)<\/ul>/s.exec(html)?.[1] ?? '';
+  };
 
   test('a Vietnamese page names the kinds and the arrows in Vietnamese', () => {
     const legend = legendOf(pageOf(figuresSpec()));
@@ -84,7 +92,9 @@ describe('the figure is sized from its text', () => {
     });
     const heights = [
       ...html.matchAll(/<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="([\d.]+)" rx="4"\/>/g),
-    ].map((match) => Number(match[1]));
+    ].map((match) => {
+      return Number(match[1]);
+    });
 
     expect(Math.max(...heights)).toBeGreaterThan(60);
     expect(html.match(/class="t">/g)?.length ?? 0).toBeGreaterThan(2);
@@ -108,10 +118,16 @@ describe('the figure is sized from its text', () => {
         steps: [],
       },
     });
-    const lines = [...html.matchAll(/class="s">([^<]*)</g)].map((match) => match[1] ?? '');
+    const lines = [...html.matchAll(/class="s">([^<]*)</g)].map((match) => {
+      return match[1] ?? '';
+    });
 
     expect(lines.length).toBeGreaterThanOrEqual(2);
-    expect(lines.every((line) => line.split(' ').length > 1)).toBe(true);
+    expect(
+      lines.every((line) => {
+        return line.split(' ').length > 1;
+      }),
+    ).toBe(true);
   });
 
   test('an arrow label as wide as a line may be widens the gap it sits in, and a short one does not', () => {
@@ -214,25 +230,36 @@ describe('the architecture figure', () => {
 
   test('a link between two boxes of one layer runs below the row, and a link over several layers down the right margin', () => {
     const html = pageOf(architectureSpec());
-    const paths = [...html.matchAll(/<path d="(M[^"]*)" class="dline"\/>/g)].map(
-      (match) => match[1] ?? '',
-    );
-    const points = (path: string): number[][] =>
-      path
+    const paths = [...html.matchAll(/<path d="(M[^"]*)" class="dline"\/>/g)].map((match) => {
+      return match[1] ?? '';
+    });
+
+    const points = (path: string): number[][] => {
+      return path
         .slice(1)
         .split('L')
-        .map((pair) => pair.split(' ').map(Number));
+        .map((pair) => {
+          return pair.split(' ').map(Number);
+        });
+    };
+
     const boxes = [
       ...html.matchAll(
         /<g class="dbox"[^>]*><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g,
       ),
-    ].map((match) => ({
-      x: Number(match[1]),
-      y: Number(match[2]),
-      w: Number(match[3]),
-      h: Number(match[4]),
-    }));
-    const widest = Math.max(...boxes.map((box) => box.x + box.w));
+    ].map((match) => {
+      return {
+        x: Number(match[1]),
+        y: Number(match[2]),
+        w: Number(match[3]),
+        h: Number(match[4]),
+      };
+    });
+    const widest = Math.max(
+      ...boxes.map((box) => {
+        return box.x + box.w;
+      }),
+    );
 
     expect(paths.length).toBe(8);
 
@@ -240,17 +267,20 @@ describe('the architecture figure', () => {
       // Every vertex of every link is outside every box (the ends touch an edge, never the inside).
       for (const [x = 0, y = 0] of points(path)) {
         expect(
-          boxes.some(
-            (box) =>
-              x > box.x + 1 && x < box.x + box.w - 1 && y > box.y + 1 && y < box.y + box.h - 1,
-          ),
+          boxes.some((box) => {
+            return x > box.x + 1 && x < box.x + box.w - 1 && y > box.y + 1 && y < box.y + box.h - 1;
+          }),
         ).toBe(false);
       }
     }
 
     // The three links over more than one layer go beyond the widest box.
     expect(
-      paths.filter((path) => points(path).some(([x = 0]) => x > widest)).length,
+      paths.filter((path) => {
+        return points(path).some(([x = 0]) => {
+          return x > widest;
+        });
+      }).length,
     ).toBeGreaterThanOrEqual(2);
   });
 });

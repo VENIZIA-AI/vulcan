@@ -34,8 +34,14 @@ export class LifecycleBuilder {
   /** From the start by the transitions, breadth first; the ends last, so the figure runs toward them. */
   private static orderStates(opts: { lifecycle: TLifecycle }): TState[] {
     const { lifecycle } = opts;
-    const byId = new Map(lifecycle.states.map((state) => [state.id, state]));
-    const start = lifecycle.states.find((state) => state.type === LifecycleKinds.START);
+    const byId = new Map(
+      lifecycle.states.map((state) => {
+        return [state.id, state];
+      }),
+    );
+    const start = lifecycle.states.find((state) => {
+      return state.type === LifecycleKinds.START;
+    });
     const seen = new Set<string>();
     const found: TState[] = [];
     const queue = start === undefined ? [] : [start.id];
@@ -67,8 +73,12 @@ export class LifecycleBuilder {
     }
 
     return [
-      ...found.filter((state) => state.type !== LifecycleKinds.END),
-      ...found.filter((state) => state.type === LifecycleKinds.END),
+      ...found.filter((state) => {
+        return state.type !== LifecycleKinds.END;
+      }),
+      ...found.filter((state) => {
+        return state.type === LifecycleKinds.END;
+      }),
     ];
   }
 
@@ -100,12 +110,15 @@ export class LifecycleBuilder {
         return [state.id, { state, row, col }] as const;
       }),
     );
-    const wordFor = (state: TState): string | undefined =>
-      state.type === LifecycleKinds.START
+
+    const wordFor = (state: TState): string | undefined => {
+      return state.type === LifecycleKinds.START
         ? FigureSvg.wordOf({ chrome, key: 'stateStart' })
         : state.type === LifecycleKinds.END
           ? FigureSvg.wordOf({ chrome, key: 'stateEnd' })
           : undefined;
+    };
+
     const contents = order.map((state) => {
       const labelLines = FigureSvg.wrapLines({
         text: state.label,
@@ -125,7 +138,12 @@ export class LifecycleBuilder {
 
       return { state, labelLines, subLines, word, first, last, height: bottom + 14 };
     });
-    const boxHeight = Math.max(72, ...contents.map((item) => item.height));
+    const boxHeight = Math.max(
+      72,
+      ...contents.map((item) => {
+        return item.height;
+      }),
+    );
 
     // Classify every transition, and give each line that runs around a row its own level, so no two share one.
     const used = { top: 0, gap: 0, bottom: 0 };
@@ -175,8 +193,15 @@ export class LifecycleBuilder {
     const topGutter = used.top === 0 ? 16 : 30 + used.top * LEVEL;
     const gapGutter = rows === 1 ? 0 : Math.max(80, 40 + used.gap * LEVEL);
     const bottomGutter = used.bottom === 0 ? 16 : 36 + used.bottom * LEVEL;
-    const rowTop = (row: number): number => topGutter + row * (boxHeight + gapGutter);
-    const colX = (col: number): number => LEFT + col * (BOX_WIDTH + GAP);
+
+    const rowTop = (row: number): number => {
+      return topGutter + row * (boxHeight + gapGutter);
+    };
+
+    const colX = (col: number): number => {
+      return LEFT + col * (BOX_WIDTH + GAP);
+    };
+
     const width = Math.max(
       FigureSvgConstants.MIN_WIDTH,
       LEFT + perRow * BOX_WIDTH + (perRow - 1) * GAP + FigureSvgConstants.MARGIN,
@@ -285,8 +310,16 @@ export class LifecycleBuilder {
         text: `<text class="${labelHalo}" x="${(x1 + x2) / 2}" y="${level - 10}" text-anchor="middle">${FigureLayout.escapeText({ value: route.label })}</text>`,
       };
     });
-    const lines = drawn.map((item) => item.line).join('');
-    const labels = drawn.map((item) => item.text).join('');
+    const lines = drawn
+      .map((item) => {
+        return item.line;
+      })
+      .join('');
+    const labels = drawn
+      .map((item) => {
+        return item.text;
+      })
+      .join('');
     const boxes = contents
       .map((item) => {
         const place = places.get(item.state.id);
@@ -312,9 +345,20 @@ export class LifecycleBuilder {
       firstPlace.col === 0
         ? `<g class="klink"><circle class="kdot" cx="14" cy="${rowTop(0) + boxHeight / 2}" r="7"/><path class="kline" d="M22 ${rowTop(0) + boxHeight / 2}H${LEFT - 2}"/>${FigureSvg.head({ x: LEFT - 2, y: rowTop(0) + boxHeight / 2, dx: 1, dy: 0 })}</g>`
         : '';
-    const nameOf = (id: string): string =>
-      lifecycle.states.find((state) => state.id === id)?.label ?? id;
-    const label = `${chrome.lifecycle}: ${order.map((state) => state.label).join(', ')}`;
+
+    const nameOf = (id: string): string => {
+      return (
+        lifecycle.states.find((state) => {
+          return state.id === id;
+        })?.label ?? id
+      );
+    };
+
+    const label = `${chrome.lifecycle}: ${order
+      .map((state) => {
+        return state.label;
+      })
+      .join(', ')}`;
 
     return {
       svg: FigureSvg.svgOf({
@@ -327,9 +371,19 @@ export class LifecycleBuilder {
       list: `<ul class="path kl klc">${order
         .map((state) => {
           const word = wordFor(state);
-          const out = lifecycle.transitions.filter((transition) => transition.from === state.id);
+          const out = lifecycle.transitions.filter((transition) => {
+            return transition.from === state.id;
+          });
 
-          return `<li class="kst kk-${state.type ?? LifecycleKinds.NORMAL}"><b>${FigureLayout.escapeText({ value: state.label })}</b>${state.sublabel === undefined ? '' : ` <span class="mut">${FigureLayout.escapeText({ value: state.sublabel })}</span>`}${word === undefined ? '' : ` <span class="kword">${FigureLayout.escapeText({ value: word })}</span>`}${out.length === 0 ? '' : `<ul class="kout">${out.map((transition) => `<li><span class="verb">${FigureLayout.escapeText({ value: transition.label })}</span><b>${FigureLayout.escapeText({ value: nameOf(transition.to) })}</b></li>`).join('')}</ul>`}</li>`;
+          return `<li class="kst kk-${state.type ?? LifecycleKinds.NORMAL}"><b>${FigureLayout.escapeText({ value: state.label })}</b>${state.sublabel === undefined ? '' : ` <span class="mut">${FigureLayout.escapeText({ value: state.sublabel })}</span>`}${word === undefined ? '' : ` <span class="kword">${FigureLayout.escapeText({ value: word })}</span>`}${
+            out.length === 0
+              ? ''
+              : `<ul class="kout">${out
+                  .map((transition) => {
+                    return `<li><span class="verb">${FigureLayout.escapeText({ value: transition.label })}</span><b>${FigureLayout.escapeText({ value: nameOf(transition.to) })}</b></li>`;
+                  })
+                  .join('')}</ul>`
+          }</li>`;
         })
         .join('')}</ul>`,
       caption:

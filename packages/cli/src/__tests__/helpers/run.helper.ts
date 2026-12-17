@@ -41,6 +41,11 @@ export const runCli = (opts: {
 export const killGroupAfterTest = (opts: { pid: number }): void => {
   onTestFinished(() => {
     // No group left is the normal case.
-    Fallback.of({ read: () => process.kill(-opts.pid, 'SIGKILL'), orElse: false });
+    Fallback.of({
+      read: () => {
+        return process.kill(-opts.pid, 'SIGKILL');
+      },
+      orElse: false,
+    });
   });
 };

@@ -37,8 +37,9 @@ const ProjectPackageSchema = z.strictObject({
 });
 
 /** A path as a key: no leading `./`, no trailing slash. */
-export const pathKeyOf = (opts: { path: string }): string =>
-  opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+export const pathKeyOf = (opts: { path: string }): string => {
+  return opts.path.replace(/^\.\//, '').replace(/\/+$/, '');
+};
 
 /**
  * `dir` is a unique KEY (it need not be the directory name - set `path` for that), so two packages

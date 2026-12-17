@@ -5,7 +5,9 @@ import { Fallback } from '../../../common/fallback.ts';
 
 const compiles = (value: string): boolean => {
   return Fallback.of({
-    read: () => new RegExp(value) instanceof RegExp,
+    read: () => {
+      return new RegExp(value) instanceof RegExp;
+    },
     orElse: false,
   });
 };

@@ -3,7 +3,9 @@ import { RemovedKeySchema } from '../../common/schema.ts';
 
 /** A renderer by id: a built-in, or a project module (`module`); a bare string is the id alone. */
 const OkfRendererSchema = z.union([
-  z.string().transform((id) => ({ id, options: {} })),
+  z.string().transform((id) => {
+    return { id, options: {} };
+  }),
   z.strictObject({
     /** Name of the renderer: a built-in, or the identifier a project module registers. */
     id: z.string(),

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { CodexHooks } from '../../agents/index.ts';
 
-const parse = (text: string): Record<string, unknown> => JSON.parse(text);
+const parse = (text: string): Record<string, unknown> => {
+  return JSON.parse(text);
+};
 
 const MINE = { matcher: 'Bash', hooks: [{ type: 'command', command: './my-check.sh' }] };
 

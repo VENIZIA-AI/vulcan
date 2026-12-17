@@ -13,11 +13,13 @@ const PROJECT = {
 };
 const HOOKS = '.agents/hooks.json';
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const hooksOf = (opts: { root: string }): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+const hooksOf = (opts: { root: string }): Record<string, unknown> => {
+  return JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+};
 
 describe('the guard hook of Antigravity', () => {
   test('sync creates .agents/hooks.json with the guard entry, hidden from git on this machine', () => {

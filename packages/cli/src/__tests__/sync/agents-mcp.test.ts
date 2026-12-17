@@ -12,11 +12,13 @@ const PROJECT = {
   'AGENTS.md': '# x\n',
 };
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const readJson = (opts: { root: string; path: string }) =>
-  JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+const readJson = (opts: { root: string; path: string }) => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
+};
 
 const PROJECT_FILES: [string, string, string][] = [
   ['cursor', '.cursor/mcp.json', 'mcpServers'],

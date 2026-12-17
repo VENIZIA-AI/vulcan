@@ -17,8 +17,9 @@ import { EventStore } from './store.ts';
 import { VulzLogger } from './vulz-logger.ts';
 import { EventText } from './text.ts';
 
-const text = (opts: { value: unknown }): string =>
-  typeof opts.value === 'string' ? opts.value : '';
+const text = (opts: { value: unknown }): string => {
+  return typeof opts.value === 'string' ? opts.value : '';
+};
 
 /** What Claude Code tells a hook, turned into log lines. It reads names and short labels, never bodies. */
 export class EventHook {
@@ -45,7 +46,11 @@ export class EventHook {
 
         return {
           type: EventTypes.SESSION_START,
-          summary: [text({ value: input.source }), model].filter((word) => word !== '').join(' '),
+          summary: [text({ value: input.source }), model]
+            .filter((word) => {
+              return word !== '';
+            })
+            .join(' '),
           ...(model === '' ? {} : { model }),
         };
       }
@@ -54,7 +59,9 @@ export class EventHook {
         return {
           type: EventTypes.SUBAGENT_START,
           summary: [text({ value: input.agent_type }), text({ value: input.agent_id })]
-            .filter((word) => word !== '')
+            .filter((word) => {
+              return word !== '';
+            })
             .join(' '),
         };
       }
@@ -63,7 +70,9 @@ export class EventHook {
         return {
           type: EventTypes.SUBAGENT_STOP,
           summary: [text({ value: input.agent_type }), text({ value: input.agent_id })]
-            .filter((word) => word !== '')
+            .filter((word) => {
+              return word !== '';
+            })
             .join(' '),
         };
       }
@@ -91,7 +100,9 @@ export class EventHook {
     const last =
       opts.to
         .split(/[\\/]/)
-        .filter((part) => part !== '')
+        .filter((part) => {
+          return part !== '';
+        })
         .pop() ?? '';
 
     return scheme === undefined ? last : `${scheme}:${last}`;
@@ -236,13 +247,18 @@ export class EventHook {
       since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
     }).events;
     const { isOver, refuses } = opts;
-    const find = (skips: TIsOver): string | undefined =>
-      FlowSteps.flowOf({
+
+    const find = (skips: TIsOver): string | undefined => {
+      return FlowSteps.flowOf({
         events: known,
         cwd: text({ value: opts.input.cwd }) || opts.root,
         session: text({ value: opts.input.session_id }),
-        isOver: (id) => skips({ events: known, flowId: id, key }),
+        isOver: (id) => {
+          return skips({ events: known, flowId: id, key });
+        },
       });
+    };
+
     // A flow a commit may go on comes first, as the git guard sees it; else the newest that is not over.
     const flowId = (refuses === undefined ? undefined : find(refuses)) ?? find(isOver);
 
@@ -256,7 +272,9 @@ export class EventHook {
         ? EventFlow.commitOf({ cwd: text({ value: opts.input.cwd }) || opts.root })
         : undefined;
     // A sha already logged is no new commit (a commit that did nothing and left `HEAD` where it was): no ref is claimed.
-    const commit = known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === head)
+    const commit = known.some((entry) => {
+      return entry.type === EventTypes.COMMIT && entry.ref === head;
+    })
       ? undefined
       : head;
     const subject =

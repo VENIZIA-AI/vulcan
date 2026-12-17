@@ -29,12 +29,15 @@ interface ICleanPlan {
   keep: ILocalEntry[];
 }
 
-const git = (opts: { cwd: string; args: string[] }): boolean =>
-  spawnSync('git', opts.args, {
-    cwd: opts.cwd,
-    timeout: LocalConstants.GIT_TIMEOUT_MS,
-    env: GitQueries.environment(),
-  }).status === 0;
+const git = (opts: { cwd: string; args: string[] }): boolean => {
+  return (
+    spawnSync('git', opts.args, {
+      cwd: opts.cwd,
+      timeout: LocalConstants.GIT_TIMEOUT_MS,
+      env: GitQueries.environment(),
+    }).status === 0
+  );
+};
 
 /** Removes one entry. Only a path inside `.agents/local/` is touched, and a symlink is unlinked, never followed. */
 const removeEntry = (opts: { root: string; entry: ILocalEntry }): string | undefined => {
@@ -163,21 +166,29 @@ export class LocalClean {
   }): ICleanPlan {
     const known = new Map<string, boolean>();
     const inScope = LocalScan.scan({ root: opts.root, now: opts.now })
-      .filter((entry) => opts.scopes.includes(entry.scope))
-      .map((entry) => LocalClean.keepRepository({ entry, known }))
-      .map((entry) =>
-        entry.removable && opts.includeFresh !== true && LocalClean.isFresh({ entry })
+      .filter((entry) => {
+        return opts.scopes.includes(entry.scope);
+      })
+      .map((entry) => {
+        return LocalClean.keepRepository({ entry, known });
+      })
+      .map((entry) => {
+        return entry.removable && opts.includeFresh !== true && LocalClean.isFresh({ entry })
           ? {
               ...entry,
               removable: false,
               note: `fresh (${LocalFormat.formatAge({ ageMs: entry.ageMs })}): may be in use; --include-fresh removes it`,
             }
-          : entry,
-      );
+          : entry;
+      });
 
     return {
-      remove: inScope.filter((entry) => entry.removable),
-      keep: inScope.filter((entry) => !entry.removable),
+      remove: inScope.filter((entry) => {
+        return entry.removable;
+      }),
+      keep: inScope.filter((entry) => {
+        return !entry.removable;
+      }),
     };
   }
 
@@ -211,9 +222,9 @@ export class LocalClean {
     const { entry } = opts;
 
     return (
-      ProjectLayout.LOCAL_LAYOUT.some(
-        (layout) => layout.name === entry.scope && 'staleAfterDays' in layout,
-      ) && entry.state !== LocalStates.STALE
+      ProjectLayout.LOCAL_LAYOUT.some((layout) => {
+        return layout.name === entry.scope && 'staleAfterDays' in layout;
+      }) && entry.state !== LocalStates.STALE
     );
   }
 

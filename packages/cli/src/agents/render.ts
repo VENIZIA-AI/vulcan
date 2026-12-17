@@ -28,7 +28,9 @@ export class McpConfig {
       return true;
     }
 
-    const keys = Object.keys(entry).filter((key) => key !== 'type');
+    const keys = Object.keys(entry).filter((key) => {
+      return key !== 'type';
+    });
     const [bin, ...rest] = entry.args;
     // `atlas mcp --root <root>` now, `x atlas mcp --root <root>` before the scopes: both are sync's own.
     const isPrevious = rest.slice(0, 4).join(' ') === 'x atlas mcp --root';
@@ -52,7 +54,11 @@ export class McpConfig {
       CODEX_BLOCK_START,
       CODEX_TABLE,
       `command = ${JSON.stringify(command)}`,
-      `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`,
+      `args = [${args
+        .map((arg) => {
+          return JSON.stringify(arg);
+        })
+        .join(', ')}]`,
       CODEX_BLOCK_END,
       '',
     ].join('\n');
@@ -204,18 +210,22 @@ export class McpConfig {
     }
 
     const otherServers = Object.fromEntries(
-      Object.entries(servers).filter(([name]) => name !== SERVER_NAME),
+      Object.entries(servers).filter(([name]) => {
+        return name !== SERVER_NAME;
+      }),
     );
     const otherKeys = Object.fromEntries(
-      Object.entries(document).filter(([key]) => key !== opts.key),
+      Object.entries(document).filter(([key]) => {
+        return key !== opts.key;
+      }),
     );
     const remaining =
       Object.keys(otherServers).length === 0
         ? otherKeys
         : { ...document, [opts.key]: otherServers };
-    const onlyEmptyInputs = Object.entries(remaining).every(
-      ([key, value]) => key === 'inputs' && Array.isArray(value) && value.length === 0,
-    );
+    const onlyEmptyInputs = Object.entries(remaining).every(([key, value]) => {
+      return key === 'inputs' && Array.isArray(value) && value.length === 0;
+    });
 
     return {
       ok: true,

@@ -31,20 +31,26 @@ export class Dockerignore {
    */
   static render(): string {
     const agentPaths = AgentExclude.excludePathsOf({
-      agents: AgentTable.read().map((entry) => entry.id),
+      agents: AgentTable.read().map((entry) => {
+        return entry.id;
+      }),
       skillNames: ExcludePlan.shippedSkillNames(),
     })
-      .flatMap((group) => group.paths)
-      .map((path) => path.replace(/^\//, '').replace(/\/$/, ''));
+      .flatMap((group) => {
+        return group.paths;
+      })
+      .map((path) => {
+        return path.replace(/^\//, '').replace(/\/$/, '');
+      });
     const patterns = [
       ...new Set([...BASE_PATTERNS, ...ProjectLayout.SECRET_PATTERNS, ...agentPaths]),
     ];
 
     return [
       '# Written by vulcan project init; edit it freely, vulcan never overwrites it. .git is excluded, so pass the commit: docker build --build-arg APP_BUILD_COMMIT="$(git rev-parse HEAD)" ...',
-      ...patterns.flatMap((pattern) =>
-        pattern === ProjectLayout.SECRET_PATTERNS[0] ? [SECRET_COMMENT, pattern] : [pattern],
-      ),
+      ...patterns.flatMap((pattern) => {
+        return pattern === ProjectLayout.SECRET_PATTERNS[0] ? [SECRET_COMMENT, pattern] : [pattern];
+      }),
       '',
     ].join('\n');
   }

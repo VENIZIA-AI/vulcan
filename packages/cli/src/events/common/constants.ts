@@ -43,7 +43,9 @@ export class EventTypes extends ConstClass {
 
   /** The types `event add` takes. */
   static addable(): string[] {
-    return EventTypes.values().filter((value) => !EventTypes.RESERVED.includes(value));
+    return EventTypes.values().filter((value) => {
+      return !EventTypes.RESERVED.includes(value);
+    });
   }
 }
 

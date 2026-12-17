@@ -8,8 +8,10 @@ import { ProjectNames, SIDE_FIELDS } from './names.ts';
 export class AddFlagGuard {
   /** The side the flags give away: a frontend flag, or only the backend folder; undefined when they do not say. */
   private static sideNamedBy(opts: { args: string[] }): TAppSide | undefined {
-    const frontend = [CreateFlags.FRONTEND_DIR, CreateFlags.API, CreateFlags.NO_API].some((flag) =>
-      opts.args.includes(flag),
+    const frontend = [CreateFlags.FRONTEND_DIR, CreateFlags.API, CreateFlags.NO_API].some(
+      (flag) => {
+        return opts.args.includes(flag);
+      },
     );
     const backend = opts.args.includes(CreateFlags.BACKEND_DIR);
 

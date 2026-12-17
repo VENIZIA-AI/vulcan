@@ -90,7 +90,11 @@ export class SubProcess {
         ...CommandScopes.argvOf({ scope: opts.scope, action: opts.action }),
         ...(opts.args ?? []),
       ],
-      label: `vulcan ${opts.scope} ${opts.action}${(opts.args ?? []).map((arg) => ` ${arg}`).join('')}`,
+      label: `vulcan ${opts.scope} ${opts.action}${(opts.args ?? [])
+        .map((arg) => {
+          return ` ${arg}`;
+        })
+        .join('')}`,
     });
   }
 

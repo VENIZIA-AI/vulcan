@@ -11,36 +11,53 @@ afterAll(removeProjects);
 setDefaultTimeout(60_000);
 
 const ROOT = join(import.meta.dir, '../../../../..');
-const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
+
+const read = (path: string): string => {
+  return readFileSync(join(ROOT, path), 'utf8');
+};
+
 const PAGE = read('docs/wiki/content/references/commands/flow.md');
 const RULE = bodyOf({ id: 'V-P-13' });
-const words = (line: string): string[] =>
-  (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replace(/^"|"$/g, ''));
+
+const words = (line: string): string[] => {
+  return (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => {
+    return word.replace(/^"|"$/g, '');
+  });
+};
 
 describe('the flow page and V-P-13 say what the code does', () => {
   test('the table of states is the list in the code', () => {
     const rows = [...PAGE.matchAll(/^\| `(\w+)` \| ([^|]+) \| (yes|no) \| (yes|no) \|$/gm)].map(
-      ([, state, meaning, commit, over]) => [state, meaning, commit === 'yes', over === 'yes'],
+      ([, state, meaning, commit, over]) => {
+        return [state, meaning, commit === 'yes', over === 'yes'];
+      },
     );
 
     expect(rows).toEqual(
-      Object.entries(FlowStateRules.OF).map(([state, rule]) => [
-        state,
-        rule.meaning,
-        rule.passesCommit,
-        rule.isClosed,
-      ]),
+      Object.entries(FlowStateRules.OF).map(([state, rule]) => {
+        return [state, rule.meaning, rule.passesCommit, rule.isClosed];
+      }),
     );
   });
 
   test('the rule names every state, and the ones that pass a commit', () => {
     const entries = Object.entries(FlowStateRules.OF);
 
-    expect(RULE).toContain(entries.map(([state]) => state).join('|'));
+    expect(RULE).toContain(
+      entries
+        .map(([state]) => {
+          return state;
+        })
+        .join('|'),
+    );
     expect(RULE).toContain(
       `is in ${entries
-        .filter(([, rule]) => rule.passesCommit)
-        .map(([state]) => `\`${state}\``)
+        .filter(([, rule]) => {
+          return rule.passesCommit;
+        })
+        .map(([state]) => {
+          return `\`${state}\``;
+        })
         .join(' or ')}`,
     );
   });
@@ -54,9 +71,9 @@ describe('the flow page and V-P-13 say what the code does', () => {
         }),
       },
     });
-    const examples = [...PAGE.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap(([, block]) =>
-      (block ?? '').trim().split('\n'),
-    );
+    const examples = [...PAGE.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap(([, block]) => {
+      return (block ?? '').trim().split('\n');
+    });
     const failed: string[] = [];
 
     for (const example of examples) {
@@ -86,12 +103,20 @@ describe('the options V-P-13 names', () => {
   const snippets = [
     ...(RULE ?? '').matchAll(/`(?:[a-z ]+ )?(--[a-z]+(?: (?:"<[^>]+>"|<[^>]+>))?)`/g),
   ]
-    .map(([, snippet]) => snippet ?? '')
-    .filter((snippet) => !snippet.startsWith('--flow'));
+    .map(([, snippet]) => {
+      return snippet ?? '';
+    })
+    .filter((snippet) => {
+      return !snippet.startsWith('--flow');
+    });
 
   test('are found in the rule', () => {
     for (const flag of ['--done', '--open', '--drop', '--step', '--top', '--after', '--end']) {
-      expect(snippets.some((snippet) => snippet.startsWith(flag))).toBe(true);
+      expect(
+        snippets.some((snippet) => {
+          return snippet.startsWith(flag);
+        }),
+      ).toBe(true);
     }
   });
 
@@ -115,13 +140,19 @@ describe('the options V-P-13 names', () => {
           }),
         },
       });
-      const run = (...args: string[]) =>
-        runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+
+      const run = (...args: string[]) => {
+        return runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+      };
 
       run('flow', 'add', '--title', 'A', '--step', 'one');
       run('flow', 'add', '--title', 'B');
 
-      const given = words(snippet.replace(/<[^>]+>/g, (name) => FILL[name] ?? name));
+      const given = words(
+        snippet.replace(/<[^>]+>/g, (name) => {
+          return FILL[name] ?? name;
+        }),
+      );
       const state = snippet.startsWith('--next') ? 'ask' : 'doing';
       const result = run('flow', 'set', 'VULZ-ACME-1', state, ...given);
 

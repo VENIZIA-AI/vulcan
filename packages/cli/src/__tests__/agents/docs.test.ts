@@ -13,8 +13,14 @@ const PAGE = join(
   'docs/wiki/content/references/agents.md',
 );
 const page = readFileSync(PAGE, 'utf8');
-const rowOf = (opts: { id: string }): string =>
-  page.split('\n').find((line) => line.startsWith(`| \`${opts.id}\` |`)) ?? '';
+
+const rowOf = (opts: { id: string }): string => {
+  return (
+    page.split('\n').find((line) => {
+      return line.startsWith(`| \`${opts.id}\` |`);
+    }) ?? ''
+  );
+};
 
 // The page is written by hand but checked against the table, so it cannot drift from what sync does.
 describe('references/agents.md follows base/agents.json', () => {
@@ -53,7 +59,9 @@ describe('references/agents.md follows base/agents.json', () => {
   });
 
   test('every note of the table is on the page', () => {
-    for (const note of AgentTable.read().flatMap((entry) => entry.notes)) {
+    for (const note of AgentTable.read().flatMap((entry) => {
+      return entry.notes;
+    })) {
       expect(page).toContain(note);
     }
   });
@@ -62,9 +70,17 @@ describe('references/agents.md follows base/agents.json', () => {
     const listed = page
       .slice(0, page.indexOf('## What you get'))
       .split('\n')
-      .filter((line) => /^\| `[a-z-]+` \|/.test(line))
-      .map((line) => /^\| `([a-z-]+)` \|/.exec(line)?.[1]);
+      .filter((line) => {
+        return /^\| `[a-z-]+` \|/.test(line);
+      })
+      .map((line) => {
+        return /^\| `([a-z-]+)` \|/.exec(line)?.[1];
+      });
 
-    expect(listed).toEqual(AgentTable.read().map((entry) => entry.id));
+    expect(listed).toEqual(
+      AgentTable.read().map((entry) => {
+        return entry.id;
+      }),
+    );
   });
 });

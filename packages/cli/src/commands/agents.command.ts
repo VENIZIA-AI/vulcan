@@ -14,12 +14,13 @@ const fail = (opts: { message: string }): number => {
   return ExitCodes.FAILURE;
 };
 
-const detected = (opts: { root: string }): string[] =>
-  AgentDetection.detect({
+const detected = (opts: { root: string }): string[] => {
+  return AgentDetection.detect({
     root: opts.root,
     home: process.env.HOME ?? homedir(),
     path: process.env.PATH ?? '',
   });
+};
 
 /** What this machine uses now: the stored choice or the config's suggestion; nothing when it never chose. */
 const currentAgents = async (opts: {
@@ -37,7 +38,9 @@ const currentAgents = async (opts: {
     configAgents: loaded.config.agents,
     interactive: false,
     detected: [],
-    ask: () => null,
+    ask: () => {
+      return null;
+    },
   });
 
   if (!resolved.ok) {
@@ -68,7 +71,9 @@ const runList = async (opts: { root: string }): Promise<number> => {
 };
 
 export const runAgentsCommand = async (opts: ICommandContext): Promise<number> => {
-  const words = opts.args.filter((arg) => !arg.startsWith('--'));
+  const words = opts.args.filter((arg) => {
+    return !arg.startsWith('--');
+  });
   const dryRun = opts.args.includes(DRY_RUN_FLAG) ? [DRY_RUN_FLAG] : [];
   const [subcommand = 'list', value] = words;
 
@@ -115,8 +120,12 @@ export const runAgentsCommand = async (opts: ICommandContext): Promise<number> =
   }
 
   const known = AgentTable.agentIds();
-  const already = parsed.agents.filter((id) => current.agents.includes(id));
-  const absent = parsed.agents.filter((id) => !current.agents.includes(id));
+  const already = parsed.agents.filter((id) => {
+    return current.agents.includes(id);
+  });
+  const absent = parsed.agents.filter((id) => {
+    return !current.agents.includes(id);
+  });
   const touched = subcommand === 'add' ? absent : already;
   const skipped = subcommand === 'add' ? already : absent;
 
@@ -130,11 +139,11 @@ export const runAgentsCommand = async (opts: ICommandContext): Promise<number> =
     return ExitCodes.OK;
   }
 
-  const next = known.filter((id) =>
-    subcommand === 'add'
+  const next = known.filter((id) => {
+    return subcommand === 'add'
       ? [...current.agents, ...touched].includes(id)
-      : current.agents.includes(id) && !touched.includes(id),
-  );
+      : current.agents.includes(id) && !touched.includes(id);
+  });
 
   return SyncFlow.run({
     cwd: opts.cwd,

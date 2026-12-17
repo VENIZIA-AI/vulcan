@@ -135,13 +135,17 @@ export class CommandView {
     const [program, ...args] = opts.command.words;
 
     if (program === 'make') {
-      return args.every((word) => word === '-k' || MAKE_TARGET.test(word));
+      return args.every((word) => {
+        return word === '-k' || MAKE_TARGET.test(word);
+      });
     }
 
     return (
       program === 'bun' &&
       args[0] === 'install' &&
-      args.slice(1).every((word) => INSTALL_FLAGS.has(word))
+      args.slice(1).every((word) => {
+        return INSTALL_FLAGS.has(word);
+      })
     );
   }
 
@@ -160,14 +164,18 @@ export class CommandView {
     }
 
     if (CommandView.isBuildStep(opts)) {
-      return redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+      return redirects.every((target) => {
+        return target === NULL_DEVICE || target.endsWith('.log');
+      });
     }
 
     // The words as written: a wrapper (`xargs`, `parallel`) would add arguments to `sed` that the line does not show.
     const [program = '', ...args] = opts.command.words;
 
     return (
-      redirects.every((target) => target === NULL_DEVICE) &&
+      redirects.every((target) => {
+        return target === NULL_DEVICE;
+      }) &&
       (CommandView.isTextTaker(opts) ||
         LineReader.isPlain(opts) ||
         CommandForms.isLinePrint({ program, args }))
@@ -201,9 +209,9 @@ export class CommandView {
     isRead: boolean;
   }): ReadonlySet<ISimpleCommand> {
     const { commands } = opts;
-    const isFedPlainly = commands.every(
-      (command) => command.input?.pipedFrom === undefined || LineReader.isPlain({ command }),
-    );
+    const isFedPlainly = commands.every((command) => {
+      return command.input?.pipedFrom === undefined || LineReader.isPlain({ command });
+    });
 
     if (!opts.isRead || !isFedPlainly) {
       return new Set();
@@ -213,29 +221,43 @@ export class CommandView {
       const isKept =
         !PROCESS_SUBSTITUTION.test(opts.line) &&
         !OTHER_DESCRIPTOR.test(opts.line) &&
-        commands.every((command) => CommandView.isHarmless({ command }));
+        commands.every((command) => {
+          return CommandView.isHarmless({ command });
+        });
 
       return new Set(
-        isKept ? commands.filter((command) => CommandView.isTextTaker({ command })) : [],
+        isKept
+          ? commands.filter((command) => {
+              return CommandView.isTextTaker({ command });
+            })
+          : [],
       );
     }
 
     // A file the line wrote (a commit message, `--output`) may be the one something runs, and the line does not show its text:
     // the skip holds only when every command is a reader or one of the few that run what the project holds.
-    if (!commands.every((command) => CommandView.isTrusted({ command }))) {
+    if (
+      !commands.every((command) => {
+        return CommandView.isTrusted({ command });
+      })
+    ) {
       return new Set();
     }
 
-    const isCarried = (command: ISimpleCommand): boolean =>
-      command.carrier === undefined ||
-      (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier));
+    const isCarried = (command: ISimpleCommand): boolean => {
+      return (
+        command.carrier === undefined ||
+        (CommandView.isLiteralScript({ command: command.carrier }) && isCarried(command.carrier))
+      );
+    };
 
     return new Set(
-      commands.filter(
-        (command) =>
+      commands.filter((command) => {
+        return (
           (LineReader.isPlain({ command }) || CommandView.isLiteralScript({ command })) &&
-          isCarried(command),
-      ),
+          isCarried(command)
+        );
+      }),
     );
   }
 
@@ -247,7 +269,11 @@ export class CommandView {
   static isTrusted(opts: { command: ISimpleCommand }): boolean {
     const { command } = opts;
     const [program = '', ...args] = command.words;
-    const isPath = (word: string): boolean => /^[\w./@-]+$/.test(word) && !word.startsWith('-');
+
+    const isPath = (word: string): boolean => {
+      return /^[\w./@-]+$/.test(word) && !word.startsWith('-');
+    };
+
     const isOwnBin = program === 'bun' && args[0] === VULCAN_BIN;
     const isTest = program === 'bun' && args[0] === 'test' && args.slice(1).every(isPath);
     const isRun =
@@ -259,15 +285,21 @@ export class CommandView {
     // `cd` runs nothing, and `bun check` is the project's own type check.
     const isMove =
       program === 'cd' &&
-      args.every((word) => /^[\w./@~-]+$/.test(word) && !/(?:^|\/)\.git(?:\/|$)/.test(word));
+      args.every((word) => {
+        return /^[\w./@~-]+$/.test(word) && !/(?:^|\/)\.git(?:\/|$)/.test(word);
+      });
     const isTypes =
       program === 'bun' &&
       args[0] === 'check' &&
-      args.slice(1).every((word) => /^[\w./@=-]+$/.test(word));
+      args.slice(1).every((word) => {
+        return /^[\w./@=-]+$/.test(word);
+      });
     // A build step inside a literal `sh -c` is the same build step.
     const isBuild =
       CommandView.isBuildStep(opts) &&
-      command.redirects.every((target) => target === NULL_DEVICE || target.endsWith('.log'));
+      command.redirects.every((target) => {
+        return target === NULL_DEVICE || target.endsWith('.log');
+      });
     const isListed =
       command.assignments.length === 0 &&
       (isBuild || isOwnBin || isTest || isRun || isCheck || isMove || isTypes);
@@ -284,12 +316,19 @@ export class CommandView {
   private static isConventional(opts: { name: string }): boolean {
     const [base = '', ...parts] = opts.name.split(':');
 
-    return CONVENTIONAL_SCRIPTS.has(base) && parts.every((part) => /^[\w-]+$/.test(part));
+    return (
+      CONVENTIONAL_SCRIPTS.has(base) &&
+      parts.every((part) => {
+        return /^[\w-]+$/.test(part);
+      })
+    );
   }
 
   /** The values of a command's own assignments. */
   private static assignedOf(opts: { command: ISimpleCommand }): string[] {
-    return opts.command.assignments.map((word) => word.slice(word.indexOf('=') + 1));
+    return opts.command.assignments.map((word) => {
+      return word.slice(word.indexOf('=') + 1);
+    });
   }
 
   /** The text of one simple command: the words, a bare name for data, a reader's heredoc body appended. */
@@ -356,22 +395,23 @@ export class CommandView {
       isRead: !parsed.isOverBudget && !parsed.isUncertain,
     };
     const line = LineReader.read(read);
-    const commands = parsed.commands.filter(
-      (command) => !CommandView.isDataOnly({ command, withMessages: opts.withMessages, line }),
-    );
+    const commands = parsed.commands.filter((command) => {
+      return !CommandView.isDataOnly({ command, withMessages: opts.withMessages, line });
+    });
     // Read from the commands, not the text, so a `| sh` in a comment or in quotes feeds nothing.
-    const isWholeLine = parsed.commands.some(
-      (command) =>
+    const isWholeLine = parsed.commands.some((command) => {
+      return (
         command.input?.pipedFrom !== undefined &&
         PIPE_RUNNERS.has(
           ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
-        ),
-    );
+        )
+      );
+    });
     const texts = isWholeLine
       ? [text]
-      : parsed.commands.map((command) =>
-          CommandView.textOf({ command, withMessages: opts.withMessages, line }),
-        );
+      : parsed.commands.map((command) => {
+          return CommandView.textOf({ command, withMessages: opts.withMessages, line });
+        });
     const sources = isWholeLine ? [undefined] : parsed.commands;
 
     return {

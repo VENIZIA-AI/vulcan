@@ -144,7 +144,9 @@ export class UpgradeTarget {
    * after saying why on stderr, when there is nothing to install.
    */
   static async resolve(opts: ICommandContext): Promise<string | undefined> {
-    const explicit = opts.args.find((arg) => !arg.startsWith('-'));
+    const explicit = opts.args.find((arg) => {
+      return !arg.startsWith('-');
+    });
 
     if (explicit !== undefined) {
       return explicit;

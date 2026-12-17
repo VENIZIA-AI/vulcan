@@ -39,9 +39,13 @@ const BLOCK: IAppsBlock = {
 };
 
 /** The module of a new monorepo that holds the apps block: `.configs/vulcan/project.mts`. */
-const projectModule = (opts: { project: string; key: string; block: IAppsBlock }): string =>
-  WorkspaceDocs.renderSplitConfig(opts).find((file) => file.path === '.configs/vulcan/project.mts')
-    ?.content ?? '';
+const projectModule = (opts: { project: string; key: string; block: IAppsBlock }): string => {
+  return (
+    WorkspaceDocs.renderSplitConfig(opts).find((file) => {
+      return file.path === '.configs/vulcan/project.mts';
+    })?.content ?? ''
+  );
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -407,7 +411,11 @@ describe('workspace planners', () => {
 
     expect(once.presets).toEqual([{ spec: 'ignis', side: 'backend', summary: 'old' }]);
     expect(again.presets).toEqual([{ spec: 'ignis', side: 'backend', summary: 'new' }]);
-    expect(other.presets?.map((item) => item.spec)).toEqual(['ignis', 'ardor']);
+    expect(
+      other.presets?.map((item) => {
+        return item.spec;
+      }),
+    ).toEqual(['ignis', 'ardor']);
   });
 
   test('PresetRecord.presetSpecOf records a package spec as typed and a file: spec relative to the project', () => {
@@ -604,10 +612,11 @@ describe('rendered manifests are sorted the way bun fmt wants', () => {
     },
   };
 
-  const accepted = (opts: { text: string }): { code: number; output: string } =>
-    checkManifests({
+  const accepted = (opts: { text: string }): { code: number; output: string } => {
+    return checkManifests({
       root: createProject({ files: { 'bunfig.toml': Bunfig.render(), 'package.json': opts.text } }),
     });
+  };
 
   test('the root manifest', () => {
     const text = WorkspaceManifest.renderRoot({

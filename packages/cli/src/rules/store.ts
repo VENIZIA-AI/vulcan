@@ -9,16 +9,18 @@ const RULES_DIRECTORY = join(BASE_DIRECTORY, RuleConstants.RULES_FOLDER);
 
 const BASE_ID = new RegExp(`^${RuleConstants.BASE_ID_SOURCE}$`);
 
-const rowOf = (opts: { rule: IRuleFile }): string =>
-  `| ${opts.rule.id} | ${opts.rule.sentence} | ${opts.rule.enforcement} |`;
+const rowOf = (opts: { rule: IRuleFile }): string => {
+  return `| ${opts.rule.id} | ${opts.rule.sentence} | ${opts.rule.enforcement} |`;
+};
 
-const parseFile = (opts: { file: string }): IRuleFile =>
-  RuleFiles.parse({
+const parseFile = (opts: { file: string }): IRuleFile => {
+  return RuleFiles.parse({
     file: opts.file,
     directory: RULES_DIRECTORY,
     idPattern: BASE_ID,
     isEnforcementRequired: true,
   });
+};
 
 const GROUP_ORDER = Object.values(RuleConstants.GROUP_BY_LETTER);
 
@@ -30,11 +32,19 @@ export class RuleStore {
   static files(): IRuleFile[] {
     if (cache === undefined) {
       const rules = readdirSync(RULES_DIRECTORY, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && BASE_ID.test(entry.name.replace(/\.md$/, '')))
-        .map((entry) => parseFile({ file: join(entry.parentPath, entry.name) }));
+        .filter((entry) => {
+          return entry.isFile() && BASE_ID.test(entry.name.replace(/\.md$/, ''));
+        })
+        .map((entry) => {
+          return parseFile({ file: join(entry.parentPath, entry.name) });
+        });
 
-      const ids = rules.map((rule) => rule.id);
-      const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
+      const ids = rules.map((rule) => {
+        return rule.id;
+      });
+      const duplicate = ids.find((id, index) => {
+        return ids.indexOf(id) !== index;
+      });
 
       if (duplicate !== undefined) {
         throw RuleFiles.failure({
@@ -42,13 +52,27 @@ export class RuleStore {
         });
       }
 
-      const byId = (left: IRuleFile, right: IRuleFile): number => left.id.localeCompare(right.id);
-      const byGroup = (left: IRuleFile, right: IRuleFile): number =>
-        GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group) || byId(left, right);
+      const byId = (left: IRuleFile, right: IRuleFile): number => {
+        return left.id.localeCompare(right.id);
+      };
+
+      const byGroup = (left: IRuleFile, right: IRuleFile): number => {
+        return (
+          GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group) || byId(left, right)
+        );
+      };
 
       cache = [
-        ...rules.filter((rule) => rule.packs.length === 0).sort(byGroup),
-        ...rules.filter((rule) => rule.packs.length > 0).sort(byId),
+        ...rules
+          .filter((rule) => {
+            return rule.packs.length === 0;
+          })
+          .sort(byGroup),
+        ...rules
+          .filter((rule) => {
+            return rule.packs.length > 0;
+          })
+          .sort(byId),
       ];
     }
 
@@ -57,7 +81,13 @@ export class RuleStore {
 
   /** The names of the rule packs the shipped rules are tagged with, sorted. */
   static packNames(): string[] {
-    return [...new Set(RuleStore.files().flatMap((rule) => rule.packs))].sort();
+    return [
+      ...new Set(
+        RuleStore.files().flatMap((rule) => {
+          return rule.packs;
+        }),
+      ),
+    ].sort();
   }
 
   /** Each base rule's ID with its table row, `| ID | sentence | enforcement |`, and the rows of each rule pack named in `packs`. */
@@ -66,11 +96,19 @@ export class RuleStore {
 
     return Object.fromEntries(
       RuleStore.files()
-        .filter((rule) => rule.packs.length === 0)
+        .filter((rule) => {
+          return rule.packs.length === 0;
+        })
         .concat(
-          packs.flatMap((name) => RuleStore.files().filter((rule) => rule.packs.includes(name))),
+          packs.flatMap((name) => {
+            return RuleStore.files().filter((rule) => {
+              return rule.packs.includes(name);
+            });
+          }),
         )
-        .map((rule) => [rule.id, rowOf({ rule })]),
+        .map((rule) => {
+          return [rule.id, rowOf({ rule })];
+        }),
     );
   }
 
@@ -78,8 +116,12 @@ export class RuleStore {
   static packRows(opts: { name: string }): Record<string, string> {
     return Object.fromEntries(
       RuleStore.files()
-        .filter((rule) => rule.packs.includes(opts.name))
-        .map((rule) => [rule.id, rowOf({ rule })]),
+        .filter((rule) => {
+          return rule.packs.includes(opts.name);
+        })
+        .map((rule) => {
+          return [rule.id, rowOf({ rule })];
+        }),
     );
   }
 
@@ -93,7 +135,9 @@ export class RuleStore {
       .trim()
       .split(/(?<!\\)\|/)
       .slice(2)
-      .map((cell) => cell.trim().replace(/\s+/g, ' '));
+      .map((cell) => {
+        return cell.trim().replace(/\s+/g, ' ');
+      });
 
     return (cells.at(-1) === '' ? cells.slice(0, -1) : cells).join(' | ');
   }

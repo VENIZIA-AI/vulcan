@@ -35,9 +35,14 @@ export const EVENTS_SECTION = {
        */
       maxSize: z
         .string()
-        .refine((value) => EventRetention.parseSize({ text: value }) !== undefined, {
-          message: 'a size such as 50MB, 200MB or 1GB',
-        })
+        .refine(
+          (value) => {
+            return EventRetention.parseSize({ text: value }) !== undefined;
+          },
+          {
+            message: 'a size such as 50MB, 200MB or 1GB',
+          },
+        )
         .optional(),
       /** Gone with the day files: the key is refused with what to do. */
       maxFiles: RemovedKeySchema.of({

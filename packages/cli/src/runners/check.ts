@@ -57,7 +57,9 @@ export class RunnersCheck {
     return listed.stdout
       .toString()
       .split('\0')
-      .filter((file) => file !== '');
+      .filter((file) => {
+        return file !== '';
+      });
   }
 
   /** Whether the history of the project owns `file`: a dated entry, or a file of a version folder already released. */
@@ -73,10 +75,11 @@ export class RunnersCheck {
     }
 
     return Fallback.of({
-      read: () =>
-        /^released:/m.test(
+      read: () => {
+        return /^released:/m.test(
           readFileSync(join(opts.root, `${version[1] ?? ''}${version[2]}`, 'log.md'), 'utf8'),
-        ),
+        );
+      },
       orElse: false,
     });
   }

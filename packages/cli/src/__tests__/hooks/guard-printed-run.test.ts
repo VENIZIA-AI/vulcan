@@ -1,9 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import { GitGuard, WriteGuard } from '../../hooks/index.ts';
 
-const git = (command: string) => GitGuard.inspect({ command, cwd: '/p', run: () => undefined });
-const asked = (command: string) =>
-  WriteGuard.inspectCommand({ command }).filter((hit) => hit.message.includes('runs a file'));
+const git = (command: string) => {
+  return GitGuard.inspect({
+    command,
+    cwd: '/p',
+    run: () => {
+      return undefined;
+    },
+  });
+};
+
+const asked = (command: string) => {
+  return WriteGuard.inspectCommand({ command }).filter((hit) => {
+    return hit.message.includes('runs a file');
+  });
+};
 
 describe('a file the line writes and then runs by another route (#1431)', () => {
   test.each([

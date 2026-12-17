@@ -16,31 +16,33 @@ const TITLES = {
 
 const WIDTHS = [390, 600, 860, 1280];
 
-const specOf = (opts: { title: string; language?: string }): Record<string, unknown> => ({
-  schemaVersion: 1,
-  title: opts.title.slice(0, 60),
-  language: opts.language,
-  status: { state: 'warn' },
-  asOf: '2026-11-07',
-  scope: 'the page of the test',
-  verdict: 'One sentence the reader can stop at.',
-  strip: { next: 'Choose one.' },
-  decisions: [
-    {
-      question: 'Which one?',
-      options: [
-        { label: 'First', effect: 'It is quick.', recommended: true },
-        { label: 'Second', effect: 'It is slow.' },
-      ],
-      why: 'Quick is enough.',
-    },
-  ],
-  minimap: [
-    { task: 'Read it', status: 'done' },
-    { task: 'Choose', status: 'waiting' },
-  ],
-  evidence: [{ claim: 'It holds', probe: 'a test', result: 'passes', label: 'verified' }],
-});
+const specOf = (opts: { title: string; language?: string }): Record<string, unknown> => {
+  return {
+    schemaVersion: 1,
+    title: opts.title.slice(0, 60),
+    language: opts.language,
+    status: { state: 'warn' },
+    asOf: '2026-11-07',
+    scope: 'the page of the test',
+    verdict: 'One sentence the reader can stop at.',
+    strip: { next: 'Choose one.' },
+    decisions: [
+      {
+        question: 'Which one?',
+        options: [
+          { label: 'First', effect: 'It is quick.', recommended: true },
+          { label: 'Second', effect: 'It is slow.' },
+        ],
+        why: 'Quick is enough.',
+      },
+    ],
+    minimap: [
+      { task: 'Read it', status: 'done' },
+      { task: 'Choose', status: 'waiting' },
+    ],
+    evidence: [{ claim: 'It holds', probe: 'a test', result: 'passes', label: 'verified' }],
+  };
+};
 
 const htmlOf = (opts: { title: string; language?: string }): string => {
   const result = renderSpec(specOf(opts));
@@ -81,7 +83,9 @@ interface IFound {
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 describe.skipIf(!hasBrowser)('the head and the contents line (measured in a browser)', () => {
   for (const [name, title] of Object.entries(TITLES)) {

@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { WriteGuard } from '../../hooks/index.ts';
 
-const hits = (command: string) =>
-  WriteGuard.inspectCommand({ command }).filter((hit) => hit.message.includes('git hook'));
+const hits = (command: string) => {
+  return WriteGuard.inspectCommand({ command }).filter((hit) => {
+    return hit.message.includes('git hook');
+  });
+};
 
 describe('a write of a git hook asks on its own (#1429)', () => {
   test.each([

@@ -9,70 +9,80 @@ import type { ITreeNode } from '../../visualize/kinds-schema.ts';
 import { KindsValidate } from '../../visualize/kinds-validate.ts';
 import type { INewKindsSpec } from '../../visualize/kinds-validate.ts';
 
-const sequenceFixture = () => ({
-  participants: [
-    { id: 'owner', label: 'Owner', sublabel: 'runs the command' },
-    { id: 'cli', label: 'Generator' },
-    { id: 'disk', label: 'Project folder', sublabel: 'ignored folder' },
-  ],
-  messages: [
-    { from: 'owner', to: 'cli', label: 'run with a spec' },
-    { from: 'cli', to: 'disk', label: 'read the spec', note: 'strict JSON' },
-    { from: 'disk', to: 'cli', label: 'the text', type: 'reply' },
-    { from: 'cli', to: 'disk', label: 'write the page', type: 'async' },
-    { from: 'cli', to: 'owner', label: 'the path', type: 'reply' },
-  ],
-  caption: 'One run, from the command to the written page.',
-});
-
-const lifecycleFixture = () => ({
-  states: [
-    { id: 'draft', label: 'Draft', sublabel: 'on a branch', type: 'start' },
-    { id: 'review', label: 'In review' },
-    { id: 'approved', label: 'Approved' },
-    { id: 'merged', label: 'Merged', type: 'end' },
-    { id: 'closed', label: 'Closed', type: 'end' },
-  ],
-  transitions: [
-    { from: 'draft', to: 'review', label: 'open the PR' },
-    { from: 'review', to: 'approved', label: 'approve' },
-    { from: 'review', to: 'draft', label: 'request changes' },
-    { from: 'approved', to: 'merged', label: 'owner merges' },
-    { from: 'review', to: 'closed', label: 'close' },
-  ],
-});
-
-const treeFixture = () => ({
-  root: {
-    id: 'repo',
-    label: 'The repository',
-    sublabel: 'one root',
-    children: [
-      {
-        id: 'packages',
-        label: 'packages',
-        state: 'done',
-        children: [
-          { id: 'cli', label: 'cli', sublabel: 'the command line', state: 'in progress' },
-          { id: 'okf', label: 'okf' },
-        ],
-      },
-      { id: 'docs', label: 'docs', state: 'not started' },
+const sequenceFixture = () => {
+  return {
+    participants: [
+      { id: 'owner', label: 'Owner', sublabel: 'runs the command' },
+      { id: 'cli', label: 'Generator' },
+      { id: 'disk', label: 'Project folder', sublabel: 'ignored folder' },
     ],
-  },
-});
+    messages: [
+      { from: 'owner', to: 'cli', label: 'run with a spec' },
+      { from: 'cli', to: 'disk', label: 'read the spec', note: 'strict JSON' },
+      { from: 'disk', to: 'cli', label: 'the text', type: 'reply' },
+      { from: 'cli', to: 'disk', label: 'write the page', type: 'async' },
+      { from: 'cli', to: 'owner', label: 'the path', type: 'reply' },
+    ],
+    caption: 'One run, from the command to the written page.',
+  };
+};
 
-const specOf = (): INewKindsSpec => ({
-  sequence: SequenceSchema.parse(sequenceFixture()),
-  lifecycle: LifecycleSchema.parse(lifecycleFixture()),
-  tree: TreeSchema.parse(treeFixture()),
-});
+const lifecycleFixture = () => {
+  return {
+    states: [
+      { id: 'draft', label: 'Draft', sublabel: 'on a branch', type: 'start' },
+      { id: 'review', label: 'In review' },
+      { id: 'approved', label: 'Approved' },
+      { id: 'merged', label: 'Merged', type: 'end' },
+      { id: 'closed', label: 'Closed', type: 'end' },
+    ],
+    transitions: [
+      { from: 'draft', to: 'review', label: 'open the PR' },
+      { from: 'review', to: 'approved', label: 'approve' },
+      { from: 'review', to: 'draft', label: 'request changes' },
+      { from: 'approved', to: 'merged', label: 'owner merges' },
+      { from: 'review', to: 'closed', label: 'close' },
+    ],
+  };
+};
 
-const contextOf = (opts: { spec?: INewKindsSpec; chrome?: INewKindsContext['chrome'] } = {}) => ({
-  spec: opts.spec ?? specOf(),
-  chrome: opts.chrome ?? DEFAULT_CHROME,
-  fits: new Set<string>(),
-});
+const treeFixture = () => {
+  return {
+    root: {
+      id: 'repo',
+      label: 'The repository',
+      sublabel: 'one root',
+      children: [
+        {
+          id: 'packages',
+          label: 'packages',
+          state: 'done',
+          children: [
+            { id: 'cli', label: 'cli', sublabel: 'the command line', state: 'in progress' },
+            { id: 'okf', label: 'okf' },
+          ],
+        },
+        { id: 'docs', label: 'docs', state: 'not started' },
+      ],
+    },
+  };
+};
+
+const specOf = (): INewKindsSpec => {
+  return {
+    sequence: SequenceSchema.parse(sequenceFixture()),
+    lifecycle: LifecycleSchema.parse(lifecycleFixture()),
+    tree: TreeSchema.parse(treeFixture()),
+  };
+};
+
+const contextOf = (opts: { spec?: INewKindsSpec; chrome?: INewKindsContext['chrome'] } = {}) => {
+  return {
+    spec: opts.spec ?? specOf(),
+    chrome: opts.chrome ?? DEFAULT_CHROME,
+    fits: new Set<string>(),
+  };
+};
 
 const sections = (opts: { spec?: INewKindsSpec; chrome?: INewKindsContext['chrome'] } = {}) => {
   const ctx = contextOf(opts);
@@ -86,18 +96,27 @@ const sections = (opts: { spec?: INewKindsSpec; chrome?: INewKindsContext['chrom
 };
 
 /** The text of some markup in reading order: tags dropped, a space where a tag was. */
-const textOf = (html: string): string =>
-  html
+const textOf = (html: string): string => {
+  return html
     .replace(/<title>[\s\S]*?<\/title>/g, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ');
-const figureOf = (html: string): string =>
-  /<div class="fig f\d+(?: at)?">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
-const listOf = (html: string): string =>
-  /(<(?:div|ul) class="path kl[\s\S]*?)<figcaption>/.exec(html)?.[1] ?? '';
+};
 
-const parses = (schema: { safeParse: (input: unknown) => { success: boolean } }, input: unknown) =>
-  schema.safeParse(input).success;
+const figureOf = (html: string): string => {
+  return /<div class="fig f\d+(?: at)?">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+};
+
+const listOf = (html: string): string => {
+  return /(<(?:div|ul) class="path kl[\s\S]*?)<figcaption>/.exec(html)?.[1] ?? '';
+};
+
+const parses = (
+  schema: { safeParse: (input: unknown) => { success: boolean } },
+  input: unknown,
+) => {
+  return schema.safeParse(input).success;
+};
 
 const tree = (opts: { depth: number; width?: number }): ITreeNode => {
   let node: ITreeNode = { id: 'leaf', label: 'leaf' };
@@ -152,10 +171,18 @@ describe('the schemas', () => {
 
   test('the sequence takes 2 to 6 participants and 1 to 20 messages', () => {
     const sequence = sequenceFixture();
-    const party = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({ id: `p${index}`, label: `P${index}` }));
-    const talk = (count: number) =>
-      Array.from({ length: count }, () => ({ from: 'p0', to: 'p1', label: 'ask' }));
+
+    const party = (count: number) => {
+      return Array.from({ length: count }, (_, index) => {
+        return { id: `p${index}`, label: `P${index}` };
+      });
+    };
+
+    const talk = (count: number) => {
+      return Array.from({ length: count }, () => {
+        return { from: 'p0', to: 'p1', label: 'ask' };
+      });
+    };
 
     expect(parses(SequenceSchema, { ...sequence, participants: party(1) })).toBe(false);
     expect(parses(SequenceSchema, { ...sequence, participants: party(2), messages: talk(1) })).toBe(
@@ -171,7 +198,10 @@ describe('the schemas', () => {
 
   test('an arrow label is at most 20 characters and a plain line', () => {
     const sequence = sequenceFixture();
-    const message = (label: string) => ({ from: 'owner', to: 'cli', label });
+
+    const message = (label: string) => {
+      return { from: 'owner', to: 'cli', label };
+    };
 
     expect(parses(SequenceSchema, { ...sequence, messages: [message('x'.repeat(20))] })).toBe(true);
     expect(parses(SequenceSchema, { ...sequence, messages: [message('x'.repeat(21))] })).toBe(
@@ -211,10 +241,17 @@ describe('the schemas', () => {
   });
 
   test('a lifecycle takes 2 to 10 states and up to 20 transitions', () => {
-    const states = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({ id: `s${index}`, label: `S${index}` }));
-    const moves = (count: number) =>
-      Array.from({ length: count }, () => ({ from: 's0', to: 's1', label: 'go' }));
+    const states = (count: number) => {
+      return Array.from({ length: count }, (_, index) => {
+        return { id: `s${index}`, label: `S${index}` };
+      });
+    };
+
+    const moves = (count: number) => {
+      return Array.from({ length: count }, () => {
+        return { from: 's0', to: 's1', label: 'go' };
+      });
+    };
 
     expect(parses(LifecycleSchema, { states: states(1) })).toBe(false);
     expect(parses(LifecycleSchema, { states: states(10), transitions: moves(20) })).toBe(true);
@@ -261,12 +298,26 @@ describe('the checks', () => {
     });
     const problems = KindsValidate.checkNew({ spec: { sequence } });
 
-    expect(problems.some((line) => line.includes("id 'a' is used twice"))).toBe(true);
     expect(
-      problems.some((line) => line.includes("names 'ghost', which is not a participant")),
+      problems.some((line) => {
+        return line.includes("id 'a' is used twice");
+      }),
     ).toBe(true);
-    expect(problems.some((line) => line.includes('to itself'))).toBe(true);
-    expect(problems.filter((line) => line.includes('ghost'))).toHaveLength(2);
+    expect(
+      problems.some((line) => {
+        return line.includes("names 'ghost', which is not a participant");
+      }),
+    ).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes('to itself');
+      }),
+    ).toBe(true);
+    expect(
+      problems.filter((line) => {
+        return line.includes('ghost');
+      }),
+    ).toHaveLength(2);
   });
 
   const lifecycleProblems = (change: (spec: ReturnType<typeof lifecycleFixture>) => unknown) => {
@@ -285,14 +336,19 @@ describe('the checks', () => {
     });
 
     expect(
-      two.some(
-        (line) =>
+      two.some((line) => {
+        return (
           line.includes('2 states are of type') &&
           line.includes("'draft'") &&
-          line.includes("'review'"),
-      ),
+          line.includes("'review'")
+        );
+      }),
     ).toBe(true);
-    expect(none.some((line) => line.includes("no state of type 'start'"))).toBe(true);
+    expect(
+      none.some((line) => {
+        return line.includes("no state of type 'start'");
+      }),
+    ).toBe(true);
   });
 
   test('a lifecycle needs an end, and an end has nothing after it', () => {
@@ -304,8 +360,16 @@ describe('the checks', () => {
       spec.transitions.push({ from: 'merged', to: 'draft', label: 'reopen' });
     });
 
-    expect(none.some((line) => line.includes("no state of type 'end'"))).toBe(true);
-    expect(leaving.some((line) => line.includes("leaves the end state 'merged'"))).toBe(true);
+    expect(
+      none.some((line) => {
+        return line.includes("no state of type 'end'");
+      }),
+    ).toBe(true);
+    expect(
+      leaving.some((line) => {
+        return line.includes("leaves the end state 'merged'");
+      }),
+    ).toBe(true);
   });
 
   test('a lifecycle names a state that cannot be reached from the start', () => {
@@ -324,7 +388,11 @@ describe('the checks', () => {
       spec.transitions.push({ from: 'before', to: 'draft', label: 'enter' });
     });
 
-    expect(problems.some((line) => line.includes("'before' cannot be reached"))).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes("'before' cannot be reached");
+      }),
+    ).toBe(true);
   });
 
   test('a lifecycle names an id used twice, a transition to nowhere, a loop and a repeat', () => {
@@ -335,12 +403,26 @@ describe('the checks', () => {
       spec.transitions.push({ from: 'draft', to: 'review', label: 'open it again' });
     });
 
-    expect(problems.some((line) => line.includes("id 'review' is used twice"))).toBe(true);
-    expect(problems.some((line) => line.includes("names 'nowhere', which is not a state"))).toBe(
-      true,
-    );
-    expect(problems.some((line) => line.includes("'review>review' loops to itself"))).toBe(true);
-    expect(problems.some((line) => line.includes("'draft>review' is listed twice"))).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes("id 'review' is used twice");
+      }),
+    ).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes("names 'nowhere', which is not a state");
+      }),
+    ).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes("'review>review' loops to itself");
+      }),
+    ).toBe(true);
+    expect(
+      problems.some((line) => {
+        return line.includes("'draft>review' is listed twice");
+      }),
+    ).toBe(true);
   });
 
   test('a tree names an id used twice, too many nodes and too many levels', () => {
@@ -362,14 +444,18 @@ describe('the checks', () => {
     const wide: ITreeNode = {
       id: 'root',
       label: 'root',
-      children: Array.from({ length: 5 }, (_, index) => ({
-        id: `m${index}`,
-        label: `m${index}`,
-        children: Array.from({ length: 4 }, (_leaf, leaf) => ({
-          id: `l${index}-${leaf}`,
-          label: 'l',
-        })),
-      })),
+      children: Array.from({ length: 5 }, (_, index) => {
+        return {
+          id: `m${index}`,
+          label: `m${index}`,
+          children: Array.from({ length: 4 }, (_leaf, leaf) => {
+            return {
+              id: `l${index}-${leaf}`,
+              label: 'l',
+            };
+          }),
+        };
+      }),
     };
     const many = KindsValidate.checkNew({ spec: { tree: { root: wide } } });
 
@@ -494,17 +580,21 @@ describe('the figures', () => {
   });
 
   test('ten states wrap into two rows and every transition is drawn', () => {
-    const states = Array.from({ length: 10 }, (_, index) => ({
-      id: `s${index}`,
-      label: `State ${index}`,
-      type: index === 0 ? 'start' : index === 9 ? 'end' : 'normal',
-    }));
+    const states = Array.from({ length: 10 }, (_, index) => {
+      return {
+        id: `s${index}`,
+        label: `State ${index}`,
+        type: index === 0 ? 'start' : index === 9 ? 'end' : 'normal',
+      };
+    });
     const transitions = [
-      ...Array.from({ length: 9 }, (_, index) => ({
-        from: `s${index}`,
-        to: `s${index + 1}`,
-        label: `go ${index}`,
-      })),
+      ...Array.from({ length: 9 }, (_, index) => {
+        return {
+          from: `s${index}`,
+          to: `s${index + 1}`,
+          label: `go ${index}`,
+        };
+      }),
       { from: 's2', to: 's7', label: 'skip across' },
       { from: 's8', to: 's1', label: 'back up' },
       { from: 's3', to: 's1', label: 'loop back' },
@@ -529,9 +619,9 @@ describe('the figures', () => {
   test('two arrows between the same neighbours run on two lines', () => {
     const lifecycle = LifecycleSchema.parse(lifecycleFixture());
     const svg = figureOf(sections({ spec: { lifecycle } }).lifecycle);
-    const horizontals = [...svg.matchAll(/class="kline" d="M(\d+) (\d+)H(\d+)"/g)].map(
-      (match) => match[2],
-    );
+    const horizontals = [...svg.matchAll(/class="kline" d="M(\d+) (\d+)H(\d+)"/g)].map((match) => {
+      return match[2];
+    });
 
     // draft>review and review>draft sit at two different heights.
     expect(new Set(horizontals.slice(0, 2)).size).toBe(2);
@@ -710,33 +800,36 @@ describe('a phone, escaping and no script', () => {
   });
 
   const hostile = '<script>alert(1)</script> & "quoted" \'single\'';
-  const hostileSpec = (): INewKindsSpec => ({
-    sequence: SequenceSchema.parse({
-      participants: [
-        { id: 'a', label: hostile, sublabel: hostile },
-        { id: 'b', label: 'B' },
-      ],
-      messages: [{ from: 'a', to: 'b', label: '<b>x</b>', note: hostile }],
-      caption: hostile,
-    }),
-    lifecycle: LifecycleSchema.parse({
-      states: [
-        { id: 'a', label: hostile, sublabel: hostile, type: 'start' },
-        { id: 'b', label: '<img src=x onerror=alert(1)>', type: 'end' },
-      ],
-      transitions: [{ from: 'a', to: 'b', label: '"><svg>' }],
-      caption: hostile,
-    }),
-    tree: TreeSchema.parse({
-      root: {
-        id: 'r',
-        label: hostile,
-        sublabel: hostile,
-        children: [{ id: 'c', label: '</svg><script>1</script>' }],
-      },
-      caption: hostile,
-    }),
-  });
+
+  const hostileSpec = (): INewKindsSpec => {
+    return {
+      sequence: SequenceSchema.parse({
+        participants: [
+          { id: 'a', label: hostile, sublabel: hostile },
+          { id: 'b', label: 'B' },
+        ],
+        messages: [{ from: 'a', to: 'b', label: '<b>x</b>', note: hostile }],
+        caption: hostile,
+      }),
+      lifecycle: LifecycleSchema.parse({
+        states: [
+          { id: 'a', label: hostile, sublabel: hostile, type: 'start' },
+          { id: 'b', label: '<img src=x onerror=alert(1)>', type: 'end' },
+        ],
+        transitions: [{ from: 'a', to: 'b', label: '"><svg>' }],
+        caption: hostile,
+      }),
+      tree: TreeSchema.parse({
+        root: {
+          id: 'r',
+          label: hostile,
+          sublabel: hostile,
+          children: [{ id: 'c', label: '</svg><script>1</script>' }],
+        },
+        caption: hostile,
+      }),
+    };
+  };
 
   test('every text of the spec is escaped, never markup', () => {
     const html = sections({ spec: hostileSpec() });
@@ -783,8 +876,10 @@ describe('a phone, escaping and no script', () => {
 
   test('with scripts removed the text is complete, in reading order', () => {
     const html = sections();
-    const withoutScripts = (value: string): string =>
-      value.replace(/<script[\s\S]*?<\/script>/g, '');
+
+    const withoutScripts = (value: string): string => {
+      return value.replace(/<script[\s\S]*?<\/script>/g, '');
+    };
 
     for (const kind of ['sequence', 'lifecycle', 'tree'] as const) {
       expect(withoutScripts(html[kind])).toBe(html[kind]);
@@ -837,7 +932,9 @@ describe('the stylesheet', () => {
   ]);
 
   test('it uses only the tokens of the brief', () => {
-    const used = [...NEW_KINDS_CSS.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1] ?? '');
+    const used = [...NEW_KINDS_CSS.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => {
+      return match[1] ?? '';
+    });
 
     expect(used.length).toBeGreaterThan(20);
 
@@ -863,10 +960,14 @@ describe('the stylesheet', () => {
     const all = sections();
     // Only the figure, its list and its caption: the section frame around them is the page's.
     const html = [all.sequence, all.lifecycle, all.tree]
-      .map((part) => part.slice(part.indexOf('<figure')))
+      .map((part) => {
+        return part.slice(part.indexOf('<figure'));
+      })
       .join('');
     const classes = new Set(
-      [...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => (match[1] ?? '').split(/\s+/)),
+      [...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => {
+        return (match[1] ?? '').split(/\s+/);
+      }),
     );
     // Classes the page stylesheet owns (the swap rule, the frame, the verb chip, the chip) or that only carry meaning.
     const owned = new Set([

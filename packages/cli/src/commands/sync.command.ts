@@ -42,7 +42,11 @@ const DRY_RUN_LABELS: Record<string, string> = {
   [SyncStatuses.REPLACED]: 'would replace',
   [SyncStatuses.REMOVED]: 'would remove',
 };
-const DRY_RUN_LABEL_WIDTH = Math.max(...Object.values(DRY_RUN_LABELS).map((label) => label.length));
+const DRY_RUN_LABEL_WIDTH = Math.max(
+  ...Object.values(DRY_RUN_LABELS).map((label) => {
+    return label.length;
+  }),
+);
 
 /** `--agents` is undefined when absent and '' when it has no value after it. */
 const readAgentsFlag = (opts: { args: string[] }): string | undefined => {
@@ -84,7 +88,9 @@ export class SyncFlow {
 
     // An unusable database is not this command's to report: `project doctor` names it.
     const isSeeded = Fallback.of({
-      read: () => FlowId.seed({ root: opts.root, key }),
+      read: () => {
+        return FlowId.seed({ root: opts.root, key });
+      },
       orElse: false,
     });
 
@@ -154,11 +160,13 @@ export class SyncFlow {
     });
     const dropped =
       resolved.source === 'flag' || resolved.source === 'asked'
-        ? (previous.ok ? (previous.agents ?? []) : []).filter((id) => !resolved.agents.includes(id))
+        ? (previous.ok ? (previous.agents ?? []) : []).filter((id) => {
+            return !resolved.agents.includes(id);
+          })
         : [];
-    const removed = [...new Set([...(opts.cleanup ?? []), ...dropped])].filter(
-      (id) => !resolved.agents.includes(id),
-    );
+    const removed = [...new Set([...(opts.cleanup ?? []), ...dropped])].filter((id) => {
+      return !resolved.agents.includes(id);
+    });
     // The stored choice is listed whether it was just written or only read; a machine that has not chosen stores nothing.
     const stored =
       resolved.writeLocal || resolved.source === 'local'
@@ -175,7 +183,9 @@ export class SyncFlow {
         configModules: configImports.modules,
       }),
       ...AgentsBlockPlan.plan({ root: opts.cwd, config: loaded.config }),
-      ...profileMoves.map((move) => (isDryRun ? move : { ...move, apply: () => {} })),
+      ...profileMoves.map((move) => {
+        return isDryRun ? move : { ...move, apply: () => {} };
+      }),
       ...stored,
       ...LocalPlan.planWorkspace({
         root: opts.cwd,
@@ -239,13 +249,16 @@ export class SyncFlow {
       process.stderr.write(`${resolved.hint}\n`);
     }
 
-    const settingsBroken = actions.some(
-      (action) =>
-        action.status === SyncStatuses.SKIPPED && action.path.endsWith(SyncConstants.SETTINGS_FILE),
-    );
+    const settingsBroken = actions.some((action) => {
+      return (
+        action.status === SyncStatuses.SKIPPED && action.path.endsWith(SyncConstants.SETTINGS_FILE)
+      );
+    });
 
     return settingsBroken ? ExitCodes.FAILURE : ExitCodes.OK;
   }
 }
 
-export const runSyncCommand = async (opts: ICommandContext): Promise<number> => SyncFlow.run(opts);
+export const runSyncCommand = async (opts: ICommandContext): Promise<number> => {
+  return SyncFlow.run(opts);
+};

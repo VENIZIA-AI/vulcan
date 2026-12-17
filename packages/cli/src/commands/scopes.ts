@@ -114,9 +114,9 @@ export class CommandScopes {
   static argvOf(opts: { scope: string; action: string }): string[] {
     const known =
       TOOL_SCOPES.has(opts.scope) ||
-      CommandScopes.COMMANDS.some(
-        (entry) => entry.scope === opts.scope && entry.action === opts.action,
-      );
+      CommandScopes.COMMANDS.some((entry) => {
+        return entry.scope === opts.scope && entry.action === opts.action;
+      });
 
     if (!known) {
       throw VulcanError.of({
@@ -130,7 +130,9 @@ export class CommandScopes {
   static scopes(): string[] {
     return [
       ...new Set([
-        ...CommandScopes.COMMANDS.map((entry) => entry.scope),
+        ...CommandScopes.COMMANDS.map((entry) => {
+          return entry.scope;
+        }),
         ...CommandScopes.NATIVE_SCOPES,
         ...TOOL_SCOPES,
       ]),
@@ -138,9 +140,11 @@ export class CommandScopes {
   }
 
   static actionsOf(opts: { scope: string }): string[] {
-    return CommandScopes.COMMANDS.filter((entry) => entry.scope === opts.scope).map(
-      (entry) => entry.action,
-    );
+    return CommandScopes.COMMANDS.filter((entry) => {
+      return entry.scope === opts.scope;
+    }).map((entry) => {
+      return entry.action;
+    });
   }
 
   /** Where an argv goes: to a handler (in its own words), to a refusal that names the form to type, or forwarded with a notice. */
@@ -167,9 +171,9 @@ export class CommandScopes {
     const actions = CommandScopes.actionsOf({ scope: first });
 
     if (actions.length > 0) {
-      const found = CommandScopes.COMMANDS.find(
-        (entry) => entry.scope === first && entry.action === second,
-      );
+      const found = CommandScopes.COMMANDS.find((entry) => {
+        return entry.scope === first && entry.action === second;
+      });
 
       // `migrate plan` and `migrate apply` are the handler's own words.
       if (found === undefined && CommandScopes.NATIVE_SCOPES.has(first)) {

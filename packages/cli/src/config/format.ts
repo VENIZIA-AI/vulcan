@@ -36,8 +36,12 @@ type TFound = { object: TObjectLiteral } | { reason: string };
 /** The indexes of `sequence` that make its longest strictly increasing run, in order. */
 const findIncreasingRun = (opts: { sequence: number[] }): Set<number> => {
   const { sequence } = opts;
-  const length = sequence.map(() => 1);
-  const previous = sequence.map(() => -1);
+  const length = sequence.map(() => {
+    return 1;
+  });
+  const previous = sequence.map(() => {
+    return -1;
+  });
 
   for (let index = 0; index < sequence.length; index++) {
     for (let before = 0; before < index; before++) {
@@ -64,14 +68,17 @@ export class ConfigFormat {
   /** The text of the config with the keys of its default-export object in the order of `ConfigKeyOrder`; the same text when they are in order already. */
   static format(opts: { text: string; root: string }): TConfigFormatResult {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
-    const parse = (text: string): TSourceFile =>
-      typescript.createSourceFile(
+
+    const parse = (text: string): TSourceFile => {
+      return typescript.createSourceFile(
         CodemodConstants.CONFIG_PATH,
         text,
         typescript.ScriptTarget.Latest,
         true,
         typescript.ScriptKind.TS,
       );
+    };
+
     let source = parse(opts.text);
     const found = ConfigFormat.findObject({ typescript, source });
 
@@ -110,8 +117,9 @@ export class ConfigFormat {
       source,
       object: found.object,
       keys: topKeys,
-      rank: (key) =>
-        isFlat ? ConfigKeyOrder.rankOf({ key }) : ConfigKeyOrder.groupRankOf({ key }),
+      rank: (key) => {
+        return isFlat ? ConfigKeyOrder.rankOf({ key }) : ConfigKeyOrder.groupRankOf({ key });
+      },
       label: '',
     });
 
@@ -123,7 +131,11 @@ export class ConfigFormat {
     const moved = [...top.moved];
 
     // Inside a group of a grouped file, the keys of the groups written as object literals (a module the group names is not touched).
-    for (const group of isFlat ? [] : ConfigKeyOrder.GROUPS.filter((name) => name !== 'guard')) {
+    for (const group of isFlat
+      ? []
+      : ConfigKeyOrder.GROUPS.filter((name) => {
+          return name !== 'guard';
+        })) {
       source = parse(text);
 
       const object = ConfigFormat.findObject({ typescript, source });
@@ -147,7 +159,9 @@ export class ConfigFormat {
         source,
         object: inner,
         keys,
-        rank: (key) => ConfigKeyOrder.innerRankOf({ group, key }),
+        rank: (key) => {
+          return ConfigKeyOrder.innerRankOf({ group, key });
+        },
         label: group,
       });
 
@@ -156,7 +170,11 @@ export class ConfigFormat {
       }
 
       text = ordered.text;
-      moved.push(...ordered.moved.map((key) => `${group}.${key}`));
+      moved.push(
+        ...ordered.moved.map((key) => {
+          return `${group}.${key}`;
+        }),
+      );
     }
 
     return { ok: true, text: moved.length === 0 ? opts.text : text, keys: top.keys, moved };
@@ -210,12 +228,13 @@ export class ConfigFormat {
     group: string;
   }): TObjectLiteral | undefined {
     const { typescript } = opts;
-    const property = opts.object.properties.find(
-      (entry) =>
+    const property = opts.object.properties.find((entry) => {
+      return (
         typescript.isPropertyAssignment(entry) &&
         (typescript.isIdentifier(entry.name) || typescript.isStringLiteral(entry.name)) &&
-        entry.name.text === opts.group,
-    );
+        entry.name.text === opts.group
+      );
+    });
 
     return property !== undefined &&
       typescript.isPropertyAssignment(property) &&
@@ -235,11 +254,29 @@ export class ConfigFormat {
   }): { ok: true; text: string; keys: string[]; moved: string[] } | { ok: false; reason: string } {
     const { typescript, source, keys } = opts;
     const order = keys
-      .map((key, index) => ({ key, index }))
-      .sort((left, right) => opts.rank(left.key) - opts.rank(right.key));
-    const target = new Map(order.map((entry, position) => [entry.index, position]));
-    const kept = findIncreasingRun({ sequence: keys.map((_, index) => target.get(index) ?? 0) });
-    const moved = order.filter((entry) => !kept.has(entry.index)).map((entry) => entry.key);
+      .map((key, index) => {
+        return { key, index };
+      })
+      .sort((left, right) => {
+        return opts.rank(left.key) - opts.rank(right.key);
+      });
+    const target = new Map(
+      order.map((entry, position) => {
+        return [entry.index, position];
+      }),
+    );
+    const kept = findIncreasingRun({
+      sequence: keys.map((_, index) => {
+        return target.get(index) ?? 0;
+      }),
+    });
+    const moved = order
+      .filter((entry) => {
+        return !kept.has(entry.index);
+      })
+      .map((entry) => {
+        return entry.key;
+      });
 
     if (moved.length === 0) {
       return { ok: true, text: source.text, keys, moved };
@@ -275,16 +312,22 @@ export class ConfigFormat {
       };
     }
 
-    return { ok: true, text: formatted, keys: order.map((entry) => entry.key), moved };
+    return {
+      ok: true,
+      text: formatted,
+      keys: order.map((entry) => {
+        return entry.key;
+      }),
+      moved,
+    };
   }
 
   /** The object of `export default { ... }`, through `satisfies`, `as`, parentheses and `defineConfig(...)`. */
   static findObject(opts: { typescript: TTypeScript; source: TSourceFile }): TFound {
     const { typescript } = opts;
-    const exported = opts.source.statements.find(
-      (statement): statement is TExportAssignment =>
-        typescript.isExportAssignment(statement) && statement.isExportEquals !== true,
-    );
+    const exported = opts.source.statements.find((statement): statement is TExportAssignment => {
+      return typescript.isExportAssignment(statement) && statement.isExportEquals !== true;
+    });
 
     if (exported === undefined) {
       return { reason: `${ConfigFormat.placeOf(opts)}: the file has no \`export default\`` };
@@ -352,12 +395,13 @@ export class ConfigFormat {
 
   /** The readable keys of the `board` object, shared by the codemod and the formatter's shape check. */
   static boardKeysOf(opts: { typescript: TTypeScript; object: TObjectLiteral }): string[] {
-    const property = opts.object.properties.find(
-      (entry) =>
+    const property = opts.object.properties.find((entry) => {
+      return (
         opts.typescript.isPropertyAssignment(entry) &&
         (opts.typescript.isIdentifier(entry.name) || opts.typescript.isStringLiteral(entry.name)) &&
-        entry.name.text === 'board',
-    );
+        entry.name.text === 'board'
+      );
+    });
 
     if (
       property === undefined ||

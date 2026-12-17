@@ -41,8 +41,9 @@ const runHook = async (opts: {
   return { code: result, stdout: quiet({ stdout }) };
 };
 
-const bash = (opts: { command: string; cwd: string }): string =>
-  `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(opts.cwd)}}`;
+const bash = (opts: { command: string; cwd: string }): string => {
+  return `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(opts.command)}},"cwd":${JSON.stringify(opts.cwd)}}`;
+};
 
 describe('the guard-git hook', () => {
   const root = createProject({ files: {} });
@@ -311,10 +312,14 @@ describe('the guard-outside hook', () => {
 });
 
 describe('the guard-outside hook with guard.outside set', () => {
-  const configOf = (opts: { outside: string }) =>
-    `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
-  const manifestOf = (opts: { outside: string }) =>
-    guardManifest({ guard: { outside: opts.outside, toolOwnedPaths: ['/srv/store/**'] } });
+  const configOf = (opts: { outside: string }) => {
+    return `export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: '${opts.outside}', toolOwnedPaths: ['/srv/store/**'] } };\n`;
+  };
+
+  const manifestOf = (opts: { outside: string }) => {
+    return guardManifest({ guard: { outside: opts.outside, toolOwnedPaths: ['/srv/store/**'] } });
+  };
+
   const denyRoot = createProject({
     files: {
       '.configs/vulcan.config.mts': configOf({ outside: 'deny' }),
@@ -378,14 +383,15 @@ describe('the guard-outside hook with guard.outside set', () => {
     expect(inside).toEqual({ code: 0, stdout: '' });
   });
 
-  const fileTool = (opts: { tool: string; path: string; cwd: string }): string =>
-    JSON.stringify(
+  const fileTool = (opts: { tool: string; path: string; cwd: string }): string => {
+    return JSON.stringify(
       Object.fromEntries([
         ['tool_name', opts.tool],
         ['tool_input', Object.fromEntries([['file_path', opts.path]])],
         ['cwd', opts.cwd],
       ]),
     );
+  };
 
   test.each(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])(
     'deny refuses a %s outside the project, and one inside passes',

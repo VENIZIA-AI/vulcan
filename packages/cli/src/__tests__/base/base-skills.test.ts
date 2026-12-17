@@ -28,11 +28,19 @@ describe('the shipped skill vulz-docs', () => {
 
   test('names no project in any file', () => {
     const files = readdirSync(directory, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name));
+      .filter((entry) => {
+        return entry.isFile();
+      })
+      .map((entry) => {
+        return join(entry.parentPath, entry.name);
+      });
 
     expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((file) => PROJECT_NAMES.test(readFileSync(file, 'utf8')))).toEqual([]);
+    expect(
+      files.filter((file) => {
+        return PROJECT_NAMES.test(readFileSync(file, 'utf8'));
+      }),
+    ).toEqual([]);
   });
 
   test('reads its paths from the manifest, never a fixed layout', () => {
@@ -107,9 +115,11 @@ test.each([
 ])('only one trigger says %s: %s', (word, owner) => {
   const pattern = new RegExp(`\\b${word}\\b`, 'i');
 
-  expect(readdirSync(SKILLS_DIRECTORY).filter((name) => pattern.test(triggerOf(name)))).toEqual([
-    owner,
-  ]);
+  expect(
+    readdirSync(SKILLS_DIRECTORY).filter((name) => {
+      return pattern.test(triggerOf(name));
+    }),
+  ).toEqual([owner]);
 });
 
 // The words that set a skill apart are in the row an agent sees, not past the cut.
@@ -124,10 +134,18 @@ test.each([
 
 test('no shipped file names the person a style guide was drawn from', () => {
   const files = readdirSync(BASE_DIRECTORY, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => join(entry.parentPath, entry.name));
+    .filter((entry) => {
+      return entry.isFile() && entry.name.endsWith('.md');
+    })
+    .map((entry) => {
+      return join(entry.parentPath, entry.name);
+    });
 
-  expect(files.filter((file) => /Pocock/.test(readFileSync(file, 'utf8')))).toEqual([]);
+  expect(
+    files.filter((file) => {
+      return /Pocock/.test(readFileSync(file, 'utf8'));
+    }),
+  ).toEqual([]);
 });
 
 describe('the shipped agent-work skills', () => {
@@ -140,8 +158,10 @@ describe('the shipped agent-work skills', () => {
     'vulz-retro',
     'vulz-research',
   ];
-  const read = (name: string, file = 'SKILL.md'): string =>
-    readFileSync(join(SKILLS_DIRECTORY, name, file), 'utf8');
+
+  const read = (name: string, file = 'SKILL.md'): string => {
+    return readFileSync(join(SKILLS_DIRECTORY, name, file), 'utf8');
+  };
 
   test.each(NAMES)('%s ships, passes the skill lint and is named like its folder', (name) => {
     expect(SkillLint.lint({ directory: join(SKILLS_DIRECTORY, name) })).toEqual([]);
@@ -159,7 +179,9 @@ describe('the shipped agent-work skills', () => {
   });
 
   test('the skills point at each other by their real names', () => {
-    const everything = NAMES.map((name) => read(name)).join('\n');
+    const everything = NAMES.map((name) => {
+      return read(name);
+    }).join('\n');
 
     for (const reference of [...everything.matchAll(/`(vulz-[a-z]+)` skill/g)]) {
       expect(existsSync(join(SKILLS_DIRECTORY, reference[1], 'SKILL.md'))).toBe(true);
@@ -220,7 +242,10 @@ describe('the vulz-plan card names who runs each outward action', () => {
 
 describe('the shipped skill vulz-visualize', () => {
   const directory = join(SKILLS_DIRECTORY, 'vulz-visualize');
-  const skill = (): string => readFileSync(join(directory, 'SKILL.md'), 'utf8');
+
+  const skill = (): string => {
+    return readFileSync(join(directory, 'SKILL.md'), 'utf8');
+  };
 
   test('ships with its spec reference, and lints clean', () => {
     expect(SkillLint.lint({ directory })).toEqual([]);
@@ -243,8 +268,9 @@ describe('the shipped skill vulz-visualize', () => {
 });
 
 describe('the shipped skills vulz-ship, vulz-retro and vulz-research', () => {
-  const read = (name: string): string =>
-    readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
+  const read = (name: string): string => {
+    return readFileSync(join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
+  };
 
   test('ship asks for the owner words before a shared action and a probe before a public claim', () => {
     const text = read('vulz-ship');
@@ -300,10 +326,18 @@ describe('every shipped skill and the shared references', () => {
     const OLD =
       /\b(build-a-feature|fix-a-bug|plan-a-change|review-a-change|report-back|visualize-work|docs-update|docs-writing)\b|`(research|retro|ship)` skill/;
     const files = readdirSync(BASE_DIRECTORY, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\.(md|json|ts)$/.test(entry.name))
-      .map((entry) => join(entry.parentPath, entry.name));
+      .filter((entry) => {
+        return entry.isFile() && /\.(md|json|ts)$/.test(entry.name);
+      })
+      .map((entry) => {
+        return join(entry.parentPath, entry.name);
+      });
 
-    expect(files.filter((file) => OLD.test(readFileSync(file, 'utf8')))).toEqual([]);
+    expect(
+      files.filter((file) => {
+        return OLD.test(readFileSync(file, 'utf8'));
+      }),
+    ).toEqual([]);
   });
 
   test.each(ALL)('%s lints clean', (name) => {
@@ -333,7 +367,11 @@ describe('every shipped skill and the shared references', () => {
       expect(lines[0]).toMatch(/^# /);
 
       if (lines.length > 100) {
-        expect(lines.slice(0, 30).some((line) => line.startsWith('**Contents**'))).toBe(true);
+        expect(
+          lines.slice(0, 30).some((line) => {
+            return line.startsWith('**Contents**');
+          }),
+        ).toBe(true);
       }
     },
   );
@@ -341,17 +379,23 @@ describe('every shipped skill and the shared references', () => {
   // Skills are linked one by one, so a relative link between them would not resolve: they name the shared
   // references by their path under node_modules, and every such path must exist.
   test('every shared reference a skill names exists', () => {
-    const texts = ALL.flatMap((name) =>
-      readdirSync(join(SKILLS_DIRECTORY, name), { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-        .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8')),
-    );
+    const texts = ALL.flatMap((name) => {
+      return readdirSync(join(SKILLS_DIRECTORY, name), { recursive: true, withFileTypes: true })
+        .filter((entry) => {
+          return entry.isFile() && entry.name.endsWith('.md');
+        })
+        .map((entry) => {
+          return readFileSync(join(entry.parentPath, entry.name), 'utf8');
+        });
+    });
     const named = new Set(
-      texts.flatMap((text) =>
-        [...text.matchAll(/node_modules\/@venizia\/vulcan\/base\/references\/([\w-]+\.md)/g)].map(
-          (match) => match[1],
-        ),
-      ),
+      texts.flatMap((text) => {
+        return [
+          ...text.matchAll(/node_modules\/@venizia\/vulcan\/base\/references\/([\w-]+\.md)/g),
+        ].map((match) => {
+          return match[1];
+        });
+      }),
     );
 
     expect([...named].length).toBeGreaterThanOrEqual(4);
@@ -364,15 +408,25 @@ describe('every shipped skill and the shared references', () => {
   // A reference that nothing names is never loaded, whatever its header says.
   test.each(references)('%s is named by at least one skill or by a base rule', (name) => {
     const texts = [
-      ...RuleStore.files().map((rule) => rule.body),
-      ...ALL.flatMap((skill) =>
-        readdirSync(join(SKILLS_DIRECTORY, skill), { recursive: true, withFileTypes: true })
-          .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-          .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8')),
-      ),
+      ...RuleStore.files().map((rule) => {
+        return rule.body;
+      }),
+      ...ALL.flatMap((skill) => {
+        return readdirSync(join(SKILLS_DIRECTORY, skill), { recursive: true, withFileTypes: true })
+          .filter((entry) => {
+            return entry.isFile() && entry.name.endsWith('.md');
+          })
+          .map((entry) => {
+            return readFileSync(join(entry.parentPath, entry.name), 'utf8');
+          });
+      }),
     ];
 
-    expect(texts.some((text) => text.includes(`base/references/${name}`))).toBe(true);
+    expect(
+      texts.some((text) => {
+        return text.includes(`base/references/${name}`);
+      }),
+    ).toBe(true);
   });
 
   test('vulz-plan writes lane L slices as work items and names no files', () => {
@@ -403,8 +457,12 @@ describe('every shipped skill and the shared references', () => {
       'Parent',
     ];
     const example = [...text.matchAll(/^## (.+)$/gm)]
-      .map((match) => match[1])
-      .filter((heading) => headings.includes(heading ?? ''));
+      .map((match) => {
+        return match[1];
+      })
+      .filter((heading) => {
+        return headings.includes(heading ?? '');
+      });
 
     expect(example).toEqual(headings);
     expect(text).toContain("the project's `agent.owner.language`");
@@ -474,9 +532,9 @@ describe('the shipped skill vulz-ship', () => {
   });
 
   test('never says a pull request closes its issue without naming the default branch', () => {
-    const unconditional = skill
-      .split(/\n\s*\n/)
-      .filter((paragraph) => /\bcloses\b/i.test(paragraph) && !/default branch/i.test(paragraph));
+    const unconditional = skill.split(/\n\s*\n/).filter((paragraph) => {
+      return /\bcloses\b/i.test(paragraph) && !/default branch/i.test(paragraph);
+    });
 
     expect(unconditional).toEqual([]);
   });

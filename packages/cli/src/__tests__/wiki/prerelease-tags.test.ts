@@ -6,12 +6,13 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const git = (root: string, ...args: string[]) =>
-  Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+const git = (root: string, ...args: string[]) => {
+  return Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
     cwd: root,
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 /** A repository with one commit and the tag of a prerelease, and the given manifest file in `.agents`. */
 const repository = (opts: { file?: string }): string => {

@@ -27,12 +27,13 @@ export class UdpCookies {
   isValid(opts: { cookie: Buffer; source: IUdpSource; random: Buffer; now: number }): boolean {
     this.rotate(opts);
 
-    return [this.current, this.previous].some(
-      (secret) =>
+    return [this.current, this.previous].some((secret) => {
+      return (
         secret !== undefined &&
         opts.cookie.length === UdpConstants.COOKIE_BYTES &&
-        timingSafeEqual(opts.cookie, UdpCookies.of({ ...opts, secret })),
-    );
+        timingSafeEqual(opts.cookie, UdpCookies.of({ ...opts, secret }))
+      );
+    });
   }
 
   private rotate(opts: { now: number }): void {

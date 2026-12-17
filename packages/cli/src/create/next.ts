@@ -15,7 +15,11 @@ const readRecordedUrls = (opts: { directory: string }): string[] => {
   const recorded = ProjectFileReader.loggedJson({ file })?.vulcan;
   const urls = RecordValue.isRecord(recorded) ? recorded.urls : undefined;
 
-  return Array.isArray(urls) ? urls.filter((url) => typeof url === 'string') : [];
+  return Array.isArray(urls)
+    ? urls.filter((url) => {
+        return typeof url === 'string';
+      })
+    : [];
 };
 
 export class NextStep {
@@ -34,11 +38,11 @@ export class NextStep {
 
   /** The closing message: what ran, then one `open` line per url, or per app root when it has none. */
   static render(opts: { done: string; command: string; apps: INextApp[] }): string {
-    const lines = opts.apps.flatMap((app) =>
-      (app.urls.length === 0 ? [''] : app.urls).map(
-        (path) => `  open http://localhost:${app.port}${path}`,
-      ),
-    );
+    const lines = opts.apps.flatMap((app) => {
+      return (app.urls.length === 0 ? [''] : app.urls).map((path) => {
+        return `  open http://localhost:${app.port}${path}`;
+      });
+    });
 
     return `${opts.done} Next:\n  ${opts.command}\n${lines.join('\n')}\n`;
   }

@@ -64,17 +64,22 @@ const start = async (
   return { peer, sender };
 };
 
-const row = (seq: number, length = 10): IShipRow => ({
-  seq,
-  line: JSON.stringify({
-    id: `event-${String(seq).padStart(4, '0')}`,
-    project: 'ABC',
-    summary: 'x'.repeat(length),
-  }),
-});
+const row = (seq: number, length = 10): IShipRow => {
+  return {
+    seq,
+    line: JSON.stringify({
+      id: `event-${String(seq).padStart(4, '0')}`,
+      project: 'ABC',
+      summary: 'x'.repeat(length),
+    }),
+  };
+};
 
-const rows = (from: number, count: number): IShipRow[] =>
-  Array.from({ length: count }, (_, at) => row(from + at));
+const rows = (from: number, count: number): IShipRow[] => {
+  return Array.from({ length: count }, (_, at) => {
+    return row(from + at);
+  });
+};
 
 const storedAll = (peer: UdpPeer, sent: IShipRow[]): void => {
   for (const one of sent) {
@@ -82,11 +87,13 @@ const storedAll = (peer: UdpPeer, sent: IShipRow[]): void => {
   }
 };
 
-const taken = (sent: IShipRow[]): TShipOutcome => ({
-  status: ShipStatuses.SENT,
-  ackedSeq: sent.at(-1)?.seq ?? 0,
-  dead: [],
-});
+const taken = (sent: IShipRow[]): TShipOutcome => {
+  return {
+    status: ShipStatuses.SENT,
+    ackedSeq: sent.at(-1)?.seq ?? 0,
+    dead: [],
+  };
+};
 
 describe('a udp send', () => {
   test('whole events and a long one are stored byte for byte, over one session', async () => {
@@ -119,7 +126,11 @@ describe('a udp send', () => {
   }, 30_000);
 
   test('a refused event and a line that is no object become dead letters', async () => {
-    const { sender } = await start({ refuses: (seq) => (seq === 2 ? 'scope' : undefined) });
+    const { sender } = await start({
+      refuses: (seq) => {
+        return seq === 2 ? 'scope' : undefined;
+      },
+    });
     const bad = { seq: 4, line: 'not json' };
     const sent = [...rows(1, 3), bad];
     const outcome = await sender.send({ rows: sent });
@@ -133,7 +144,9 @@ describe('a udp send', () => {
 
   test('a long event the server drops once goes again and arrives', async () => {
     const { peer, sender } = await start({
-      dropsAfter: (part) => part.round === 1 && part.index === 2,
+      dropsAfter: (part) => {
+        return part.round === 1 && part.index === 2;
+      },
     });
     const sent = [row(1, 4000), row(2)];
 
@@ -191,7 +204,9 @@ describe('what the reviews of #1388 found', () => {
     let drops = 0;
     let isMute = false;
     const { sender } = await start({
-      loses: () => isMute,
+      loses: () => {
+        return isMute;
+      },
       dropsAfter: (part) => {
         if (part.index !== 1) {
           return false;
@@ -220,8 +235,12 @@ describe('what the reviews of #1388 found', () => {
 
   test('a session left with a number never answered is not used again', async () => {
     const { peer, sender } = await start({
-      dropsAfter: (part) => part.index === 1,
-      ignores: (part) => part.round === 5 && part.index === 3,
+      dropsAfter: (part) => {
+        return part.index === 1;
+      },
+      ignores: (part) => {
+        return part.round === 5 && part.index === 3;
+      },
     });
 
     const result4 = await sender.send({ rows: [row(1, 1500)] });
@@ -344,12 +363,24 @@ describe('a udp send that does not go through', () => {
       outcomes.push(result2);
     }
 
-    expect(outcomes.map((one) => one.status)).toEqual(Array(5).fill(ShipStatuses.RETRY));
-    expect(outcomes.map((one) => 'notice' in one)).toEqual([false, false, false, false, true]);
+    expect(
+      outcomes.map((one) => {
+        return one.status;
+      }),
+    ).toEqual(Array(5).fill(ShipStatuses.RETRY));
+    expect(
+      outcomes.map((one) => {
+        return 'notice' in one;
+      }),
+    ).toEqual([false, false, false, false, true]);
   });
 
   test('a server that answers nothing is tried again later', async () => {
-    const { sender } = await start({ loses: () => true });
+    const { sender } = await start({
+      loses: () => {
+        return true;
+      },
+    });
 
     const result3 = await sender.send({ rows: rows(1, 1) });
     expect(result3).toMatchObject({ status: ShipStatuses.RETRY });
@@ -381,7 +412,9 @@ describe('a udp entry of a synced project', () => {
   test('is built from config and profile: events reach the server, a lost one is a dead letter', async () => {
     const peer = await UdpPeer.listen({
       token: 'T0KEN',
-      dropsAfter: (part) => part.index === 2,
+      dropsAfter: (part) => {
+        return part.index === 2;
+      },
     });
     const tracked = {
       name: 'central',

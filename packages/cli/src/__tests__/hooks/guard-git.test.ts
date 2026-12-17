@@ -9,9 +9,8 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 /** A fake `git`/`gh`: the current branch, the merged branches and the head branch of a pull request. */
-const runner =
-  (opts: { current?: string; merged?: string[]; head?: string }): TGitRunner =>
-  (call) => {
+const runner = (opts: { current?: string; merged?: string[]; head?: string }): TGitRunner => {
+  return (call) => {
     const text = [call.program, ...call.args].join(' ');
 
     if (text.includes('rev-parse')) {
@@ -28,13 +27,17 @@ const runner =
 
     return undefined;
   };
+};
 
-const decisions = (opts: { command: string; run?: TGitRunner }): string[] =>
-  GitGuard.inspect({
+const decisions = (opts: { command: string; run?: TGitRunner }): string[] => {
+  return GitGuard.inspect({
     command: opts.command,
     cwd: '/p',
     run: opts.run ?? runner({ current: 'topic' }),
-  }).map((hit) => hit.decision);
+  }).map((hit) => {
+    return hit.decision;
+  });
+};
 
 describe('GitGuard.inspect denies', () => {
   test.each([
@@ -96,7 +99,9 @@ describe('GitGuard.inspect denies', () => {
 
   test('a line the parser could not read in full is denied with the way out, never allowed', () => {
     const deep = `env${' -S env'.repeat(110)} git push -f origin main`;
-    const wide = Array.from({ length: 2100 }, () => 'ls').join('; ');
+    const wide = Array.from({ length: 2100 }, () => {
+      return 'ls';
+    }).join('; ');
     const started = performance.now();
 
     for (const command of [
@@ -107,9 +112,15 @@ describe('GitGuard.inspect denies', () => {
     ]) {
       expect(decisions({ command })).toContain('deny');
       expect(
-        GitGuard.inspect({ command, cwd: '/p', run: () => undefined }).find(
-          (hit) => hit.fix !== undefined,
-        )?.fix,
+        GitGuard.inspect({
+          command,
+          cwd: '/p',
+          run: () => {
+            return undefined;
+          },
+        }).find((hit) => {
+          return hit.fix !== undefined;
+        })?.fix,
       ).toContain('literal');
     }
 
@@ -225,7 +236,11 @@ describe('GitGuard.inspect passes', () => {
   test('every hit cites a rule', () => {
     const hits = GitGuard.inspect({ command: 'git reset --hard', cwd: '/p', run: runner({}) });
 
-    expect(hits.every((hit) => /^V-[WP]-\d{2}$/.test(hit.rule))).toBe(true);
+    expect(
+      hits.every((hit) => {
+        return /^V-[WP]-\d{2}$/.test(hit.rule);
+      }),
+    ).toBe(true);
   });
 });
 
@@ -256,8 +271,11 @@ describe('GitGuard.inspect against a real repository', () => {
     git({ cwd: root, args: ['checkout', '-q', 'develop'] });
     git({ cwd: root, args: ['branch', 'merged'] });
 
-    const askFor = (name: string): string[] =>
-      GitGuard.inspect({ command: `git branch -D ${name}`, cwd: root }).map((hit) => hit.decision);
+    const askFor = (name: string): string[] => {
+      return GitGuard.inspect({ command: `git branch -D ${name}`, cwd: root }).map((hit) => {
+        return hit.decision;
+      });
+    };
 
     expect(askFor('unmerged')).toEqual(['ask']);
     expect(askFor('merged')).toEqual([]);
@@ -277,8 +295,12 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
 
       if (call.args[0] === 'status') {
         return [
-          ...Array.from({ length: opts.tracked }, (_, index) => ` M src/file-${index}.ts`),
-          ...Array.from({ length: opts.untracked }, (_, index) => `?? new/file-${index}.ts`),
+          ...Array.from({ length: opts.tracked }, (_, index) => {
+            return ` M src/file-${index}.ts`;
+          }),
+          ...Array.from({ length: opts.untracked }, (_, index) => {
+            return `?? new/file-${index}.ts`;
+          }),
         ].join('\n');
       }
 
@@ -312,7 +334,11 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
     (command) => {
       const { hits } = answer({ command, tracked: 161 });
 
-      expect(hits.map((hit) => hit.decision)).toEqual(['deny']);
+      expect(
+        hits.map((hit) => {
+          return hit.decision;
+        }),
+      ).toEqual(['deny']);
       expect(hits[0].message).toContain('161');
       expect(hits[0].fix).toContain('name the files');
     },
@@ -322,7 +348,11 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
     '%s is quiet at 50 paths and denied at 51',
     (command) => {
       expect(answer({ command, tracked: 50 }).hits).toEqual([]);
-      expect(answer({ command, tracked: 51 }).hits.map((hit) => hit.decision)).toEqual(['deny']);
+      expect(
+        answer({ command, tracked: 51 }).hits.map((hit) => {
+          return hit.decision;
+        }),
+      ).toEqual(['deny']);
     },
   );
 
@@ -349,7 +379,9 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
   });
 
   test('a status that cannot be read lets the command pass', () => {
-    const run: TGitRunner = () => undefined;
+    const run: TGitRunner = () => {
+      return undefined;
+    };
 
     expect(GitGuard.inspect({ command: 'git add -A', cwd: '/p', run })).toEqual([]);
   });
@@ -357,14 +389,22 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
   test('inside a compound command: denied once for the add, not for the commit without -a', () => {
     const { hits } = answer({ command: 'cd /p && git add -A && git commit -m "x"', tracked: 161 });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['deny']);
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['deny']);
   });
 
   test('the denial names the rule of the shared write and carries the fix, which the hook says instead of handing it to the owner', () => {
     const { hits } = answer({ command: 'git add -A', tracked: 161 });
 
     expect(hits[0].rule).toBe('V-W-06');
-    expect(hits.every((hit) => hit.decision === 'deny' && hit.fix !== undefined)).toBe(true);
+    expect(
+      hits.every((hit) => {
+        return hit.decision === 'deny' && hit.fix !== undefined;
+      }),
+    ).toBe(true);
   });
 });
 
@@ -401,8 +441,11 @@ describe('a blanket stage is counted file by file on a real repository', () => {
     }
   };
 
-  const asks = (opts: { root: string; command: string }): string[] =>
-    GitGuard.inspect({ command: opts.command, cwd: opts.root }).map((hit) => hit.decision);
+  const asks = (opts: { root: string; command: string }): string[] => {
+    return GitGuard.inspect({ command: opts.command, cwd: opts.root }).map((hit) => {
+      return hit.decision;
+    });
+  };
 
   test('60 new files in ONE new folder: git add -A and git add . ask', () => {
     const root = repository();
@@ -513,9 +556,15 @@ describe('GitGuard.inspect and gh pr create', () => {
     'gh pr create --web',
   ])('is denied when it names no base, with the way out: %s', (command) => {
     expect(decisions({ command })).toEqual(['deny']);
-    expect(GitGuard.inspect({ command, cwd: '/p', run: () => undefined })[0]?.fix).toContain(
-      '--base',
-    );
+    expect(
+      GitGuard.inspect({
+        command,
+        cwd: '/p',
+        run: () => {
+          return undefined;
+        },
+      })[0]?.fix,
+    ).toContain('--base');
   });
 
   test.each([
@@ -585,7 +634,11 @@ describe('GitGuard.inspect and a repository configuration that names a program',
     const { root, ran } = repository();
     const hits = GitGuard.inspect({ command: 'git add -A', cwd: root });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['deny']);
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['deny']);
     expect(hits[0].message).toContain('stages 60 changed paths');
     expect(existsSync(ran)).toBe(false);
   });

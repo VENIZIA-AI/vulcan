@@ -3,10 +3,13 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { ProfileKeys } from '../../agents/profile-keys.ts';
 import { TransportResolver } from '../../transports/resolver.ts';
 
-const tracked = (list: unknown[]) =>
-  VulcanConfigSchema.parse({ events: { transports: list } }).events.transports;
-const resolve = (opts: { tracked: unknown[]; local: unknown }) =>
-  TransportResolver.resolve({ tracked: tracked(opts.tracked), local: opts.local });
+const tracked = (list: unknown[]) => {
+  return VulcanConfigSchema.parse({ events: { transports: list } }).events.transports;
+};
+
+const resolve = (opts: { tracked: unknown[]; local: unknown }) => {
+  return TransportResolver.resolve({ tracked: tracked(opts.tracked), local: opts.local });
+};
 
 const CENTRAL = {
   name: 'central',
@@ -36,7 +39,11 @@ describe('TransportResolver', () => {
       },
     });
 
-    expect(result.entries.map((one) => [one.name, one.isActive])).toEqual([
+    expect(
+      result.entries.map((one) => {
+        return [one.name, one.isActive];
+      }),
+    ).toEqual([
       ['central', true],
       ['off', false],
       ['pd', false],
@@ -78,7 +85,11 @@ describe('TransportResolver', () => {
       },
     });
 
-    expect(result.entries.map((one) => [one.name, one.isActive])).toEqual([
+    expect(
+      result.entries.map((one) => {
+        return [one.name, one.isActive];
+      }),
+    ).toEqual([
       ['central', false],
       ['pd', true],
     ]);
@@ -97,7 +108,11 @@ describe('TransportResolver', () => {
       },
     });
 
-    expect(result.entries.map((one) => one.isActive)).toEqual([true, false]);
+    expect(
+      result.entries.map((one) => {
+        return one.isActive;
+      }),
+    ).toEqual([true, false]);
     expect(result.entries[0]?.destination).toBe('/p/vulz.db');
   });
 
@@ -150,10 +165,16 @@ describe('the profile map', () => {
 
   test('more than eight profile entries is an error', () => {
     const local = Object.fromEntries(
-      Array.from({ length: 9 }, (_, index) => [`n${index}`, { type: 'parent', use: false }]),
+      Array.from({ length: 9 }, (_, index) => {
+        return [`n${index}`, { type: 'parent', use: false }];
+      }),
     );
     const result = resolve({ tracked: [], local });
 
-    expect(result.problems.some((one) => one.level === 'error')).toBe(true);
+    expect(
+      result.problems.some((one) => {
+        return one.level === 'error';
+      }),
+    ).toBe(true);
   });
 });

@@ -31,12 +31,13 @@ const isUntrackedAndVisible = (opts: { root: string; path: string }): boolean =>
   return listed.status === 0 && listed.stdout.startsWith('?? ');
 };
 
-const mcpWarning = (opts: { file: string; message: string }): IViolation =>
-  Violations.createViolation({
+const mcpWarning = (opts: { file: string; message: string }): IViolation => {
+  return Violations.createViolation({
     check: DoctorChecks.MCP,
     file: opts.file,
     message: opts.message,
   });
+};
 
 /** The check of how the atlas server is registered in `.mcp.json` and enabled in the Claude settings. */
 export class McpChecks {
@@ -54,9 +55,9 @@ export class McpChecks {
       root: opts.root,
       configAgents: opts.config.agents,
     });
-    const readsMcpFile = AgentTable.read().some(
-      (entry) => chosen.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED,
-    );
+    const readsMcpFile = AgentTable.read().some((entry) => {
+      return chosen.includes(entry.id) && entry.mcp.scope === AgentScopes.SHARED;
+    });
 
     // The root `.mcp.json` is a per-machine file of the agents that read it; a missing one is the
     // `adapters` check's (not synced yet), so only an existing file is looked at.
@@ -90,7 +91,9 @@ export class McpChecks {
           entry.value['command'] === 'bun' &&
           Array.isArray(args) &&
           args.length === CANONICAL_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === CANONICAL_ATLAS_ARGS[index]);
+          args.every((arg, index) => {
+            return arg === CANONICAL_ATLAS_ARGS[index];
+          });
 
         if (!RecordValue.isRecord(entry.value)) {
           warnings.push(
@@ -102,7 +105,9 @@ export class McpChecks {
         } else if (
           Array.isArray(args) &&
           args.length === PREVIOUS_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === PREVIOUS_ATLAS_ARGS[index])
+          args.every((arg, index) => {
+            return arg === PREVIOUS_ATLAS_ARGS[index];
+          })
         ) {
           warnings.push(
             mcpWarning({
@@ -113,7 +118,9 @@ export class McpChecks {
         } else if (
           Array.isArray(args) &&
           args.length === LEGACY_ATLAS_ARGS.length &&
-          args.every((arg, index) => arg === LEGACY_ATLAS_ARGS[index])
+          args.every((arg, index) => {
+            return arg === LEGACY_ATLAS_ARGS[index];
+          })
         ) {
           warnings.push(
             mcpWarning({

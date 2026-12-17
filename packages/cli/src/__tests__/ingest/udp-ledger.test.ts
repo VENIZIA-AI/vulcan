@@ -4,27 +4,34 @@ import type { IUdpEntry, TUdpStore } from '../../ingest/index.ts';
 import type { IUdpPart } from '../../transports/types.ts';
 import { Fallback } from '../../common/fallback.ts';
 
-const events = (...seqs: number[]) => ({
-  events: seqs.map((seq) => ({ seq, event: { id: `id-${seq}` } })),
-});
+const events = (...seqs: number[]) => {
+  return {
+    events: seqs.map((seq) => {
+      return { seq, event: { id: `id-${seq}` } };
+    }),
+  };
+};
 
-const longLine = (named: { project: string; id: string }): Buffer =>
-  Buffer.from(JSON.stringify({ ...named, text: 'x'.repeat(800) }));
+const longLine = (named: { project: string; id: string }): Buffer => {
+  return Buffer.from(JSON.stringify({ ...named, text: 'x'.repeat(800) }));
+};
 
 const ORIGIN = '0123456789abcdef';
 
 const NAMED = { project: 'VULCAN', id: 'abcdefgh' };
 
-const part = (index: number, round = 1, line = longLine(NAMED)): { part: IUdpPart } => ({
-  part: {
-    seq: 7,
-    ...NAMED,
-    index,
-    of: 2,
-    round,
-    data: line.subarray((index - 1) * 704, index * 704).toString('base64'),
-  },
-});
+const part = (index: number, round = 1, line = longLine(NAMED)): { part: IUdpPart } => {
+  return {
+    part: {
+      seq: 7,
+      ...NAMED,
+      index,
+      of: 2,
+      round,
+      data: line.subarray((index - 1) * 704, index * 704).toString('base64'),
+    },
+  };
+};
 
 /** A store that fails its first `failures` commits and keeps what it commits after. */
 const memory = (failures = 0): { store: TUdpStore; kept: IUdpEntry[] } => {
@@ -51,9 +58,9 @@ describe('a commit that fails', () => {
     const { store, kept } = memory(1);
     const ledger = new UdpBatchLedger({ store });
 
-    expect(() => ledger.receive({ origin: ORIGIN, batch: 1, unit: events(1, 2) })).toThrow(
-      'locked',
-    );
+    expect(() => {
+      return ledger.receive({ origin: ORIGIN, batch: 1, unit: events(1, 2) });
+    }).toThrow('locked');
     expect(ledger.receive({ origin: ORIGIN, batch: 2, unit: events(3) })).toMatchObject({
       base: 0,
       got: [2],
@@ -62,7 +69,11 @@ describe('a commit that fails', () => {
       base: 2,
       got: [],
     });
-    expect(kept.map((one) => one.seq)).toEqual([3, 1, 2]);
+    expect(
+      kept.map((one) => {
+        return one.seq;
+      }),
+    ).toEqual([3, 1, 2]);
   });
 
   test('never remembers a long event as stored: the re-send is lost, and the next round stores it', () => {
@@ -70,7 +81,9 @@ describe('a commit that fails', () => {
     const ledger = new UdpBatchLedger({ store });
 
     ledger.receive({ origin: ORIGIN, batch: 1, unit: part(1) });
-    expect(() => ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) })).toThrow('locked');
+    expect(() => {
+      return ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) });
+    }).toThrow('locked');
 
     expect(ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) })?.rejected).toEqual([
       { seq: 7, reason: 'fragment_lost' },
@@ -86,7 +99,9 @@ describe('a commit that fails', () => {
     const ledger = new UdpBatchLedger({ store });
 
     ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) });
-    expect(() => ledger.receive({ origin: ORIGIN, batch: 1, unit: part(1) })).toThrow('locked');
+    expect(() => {
+      return ledger.receive({ origin: ORIGIN, batch: 1, unit: part(1) });
+    }).toThrow('locked');
 
     expect(ledger.receive({ origin: ORIGIN, batch: 3, unit: events(9) })).toMatchObject({
       base: 0,
@@ -101,7 +116,12 @@ describe('a store that will not take a batch', () => {
     const asked: { origin: string; seqs: number[] }[] = [];
 
     const store: TUdpStore = ({ origin, entries }) => {
-      asked.push({ origin, seqs: entries.map((one) => one.seq) });
+      asked.push({
+        origin,
+        seqs: entries.map((one) => {
+          return one.seq;
+        }),
+      });
 
       return asked.length > refusals ? [] : { status, retryMs: 7 };
     };
@@ -140,8 +160,11 @@ describe('a store that will not take a batch', () => {
   ])('says the refusal of a long event to every later part of that round, when %s', (_, order) => {
     const { store, asked } = refusing(409);
     const ledger = new UdpBatchLedger({ store });
-    const send = (batch: number, index: number, round = 1, now = 0) =>
-      ledger.receive({ origin: ORIGIN, batch, unit: part(index, round), now });
+
+    const send = (batch: number, index: number, round = 1, now = 0) => {
+      return ledger.receive({ origin: ORIGIN, batch, unit: part(index, round), now });
+    };
+
     const [first = 1, completing = 2] = order;
     const refusal = { status: 409, base: 0, got: [], retryMs: 7 };
 
@@ -177,7 +200,9 @@ describe('a long event put together', () => {
   test('is the bytes of its parts in their places, whatever order they come in', () => {
     const line = Buffer.from(JSON.stringify({ ...NAMED, text: 'é€𝄞'.repeat(300) }));
     const of = Math.ceil(line.length / 704);
-    const order = Array.from({ length: of }, (_, at) => of - at);
+    const order = Array.from({ length: of }, (_, at) => {
+      return of - at;
+    });
     const reassembly = new UdpReassembly();
 
     for (const index of order) {
@@ -210,7 +235,10 @@ describe('what a client may send', () => {
   test('the EVENTS payload of a client, and nothing looser', () => {
     const body = { v: 1, origin: '0123456789abcdef', batch: 3 };
     const one = { seq: 1, event: {} };
-    const read = (changes: object) => UdpEventsPayload.read({ body: { ...body, ...changes } });
+
+    const read = (changes: object) => {
+      return UdpEventsPayload.read({ body: { ...body, ...changes } });
+    };
 
     expect(read({ events: [one] })).toEqual({
       origin: body.origin,
@@ -224,7 +252,11 @@ describe('what a client may send', () => {
       { events: [one], batch: 0 },
       { events: [{ ...one, seq: 0.5 }] },
       { events: [] },
-      { events: Array.from({ length: 7 }, () => one) },
+      {
+        events: Array.from({ length: 7 }, () => {
+          return one;
+        }),
+      },
       { events: [one], ...part(1) },
       {},
       { events: [one], origin: 'nope' },
@@ -238,7 +270,9 @@ describe('what a client may send', () => {
 
   // Before the shape: a client of another version must halt, not send the same bytes for ever.
   test('another version is answered 426, whatever its shape, under the number it named', () => {
-    const read = (body: unknown) => UdpEventsPayload.read({ body });
+    const read = (body: unknown) => {
+      return UdpEventsPayload.read({ body });
+    };
 
     expect(read({ v: 2, batch: 7, rows: [] })).toMatchObject({ status: 426, batch: 7 });
     expect(read({ batch: 1.5 })).toMatchObject({ status: 426, batch: 0 });
@@ -282,7 +316,9 @@ describe('what a client may send', () => {
 
       ledger.receive({ origin: ORIGIN, batch: 1, unit: part(1) });
       Fallback.of({
-        read: () => ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) }),
+        read: () => {
+          return ledger.receive({ origin: ORIGIN, batch: 2, unit: part(2) });
+        },
         orElse: undefined,
       });
 
@@ -310,8 +346,15 @@ describe('what the second review of #1390 found', () => {
     ['a number counted before the refusal', 1, part(1)],
   ])('the refusal said under %s is said again after the event is forgotten', (_, batch, late) => {
     const ledger = new UdpBatchLedger({
-      store: ({ entries }) =>
-        entries.filter(({ seq }) => seq === 7).map(({ seq }) => ({ seq, reason: 'scope' })),
+      store: ({ entries }) => {
+        return entries
+          .filter(({ seq }) => {
+            return seq === 7;
+          })
+          .map(({ seq }) => {
+            return { seq, reason: 'scope' };
+          });
+      },
     });
 
     const other = (index: number, at: number) => {
@@ -336,7 +379,10 @@ describe('what the second review of #1390 found', () => {
 
   test('an event with no event, or a number past what is exact, is no payload', () => {
     const body = { v: 1, origin: '0123456789abcdef', batch: 1 };
-    const read = (changes: object) => UdpEventsPayload.read({ body: { ...body, ...changes } });
+
+    const read = (changes: object) => {
+      return UdpEventsPayload.read({ body: { ...body, ...changes } });
+    };
 
     expect(read({ events: [{ seq: 1 }] })).toBeUndefined();
     expect(read({ events: [{ seq: 1e100, event: {} }] })).toBeUndefined();
@@ -389,10 +435,16 @@ describe('what an ack may say', () => {
   // Counted without its flag, a refused batch would pass for stored at the client.
   test('fits a datagram by saying less, never by leaving a flag out', () => {
     const ledger = new UdpBatchLedger({
-      store: ({ entries }) => entries.map(({ seq }) => ({ seq, reason: 'scope' })),
+      store: ({ entries }) => {
+        return entries.map(({ seq }) => {
+          return { seq, reason: 'scope' };
+        });
+      },
     });
-    const send = (batch: number) =>
-      ledger.receive({ origin: ORIGIN, batch, unit: events(1, 2, 3, 4, 5, 6) });
+
+    const send = (batch: number) => {
+      return ledger.receive({ origin: ORIGIN, batch, unit: events(1, 2, 3, 4, 5, 6) });
+    };
 
     for (let batch = 1; batch <= 10_000; batch++) {
       send(batch);
@@ -409,8 +461,17 @@ describe('what an ack may say', () => {
 
     const flagged = new Set(ack?.flagged);
     const base = ack?.base ?? 0;
-    const said = [...(ack?.got ?? []), ...Array.from({ length: 64 }, (_, at) => base - at)];
+    const said = [
+      ...(ack?.got ?? []),
+      ...Array.from({ length: 64 }, (_, at) => {
+        return base - at;
+      }),
+    ];
 
-    expect(said.filter((batch) => !flagged.has(batch))).toEqual([]);
+    expect(
+      said.filter((batch) => {
+        return !flagged.has(batch);
+      }),
+    ).toEqual([]);
   });
 });

@@ -48,25 +48,30 @@ const fail = (opts: { message: string }): number => {
 };
 
 /** A folder that holds anything, or is not a folder, is not a place to create a project. */
-const isOccupied = (opts: { path: string }): boolean =>
-  existsSync(opts.path) &&
-  (!statSync(opts.path).isDirectory() || readdirSync(opts.path).length > 0);
+const isOccupied = (opts: { path: string }): boolean => {
+  return (
+    existsSync(opts.path) &&
+    (!statSync(opts.path).isDirectory() || readdirSync(opts.path).length > 0)
+  );
+};
 
-const appFields = (opts: { side?: TAppSide }): INameField[] => [
-  ...(opts.side === undefined ? [] : [SIDE_FIELDS[opts.side]]),
-  {
-    key: 'app',
-    flag: CreateFlags.APP,
-    question: opts.side === undefined ? 'Name of the first app' : `Name of this ${opts.side} app`,
-  },
-  {
-    key: 'shared',
-    flag: CreateFlags.SHARED_DIR,
-    question: 'Shared code folder (empty to skip)',
-    optional: true,
-    isPath: true,
-  },
-];
+const appFields = (opts: { side?: TAppSide }): INameField[] => {
+  return [
+    ...(opts.side === undefined ? [] : [SIDE_FIELDS[opts.side]]),
+    {
+      key: 'app',
+      flag: CreateFlags.APP,
+      question: opts.side === undefined ? 'Name of the first app' : `Name of this ${opts.side} app`,
+    },
+    {
+      key: 'shared',
+      flag: CreateFlags.SHARED_DIR,
+      question: 'Shared code folder (empty to skip)',
+      optional: true,
+      isPath: true,
+    },
+  ];
+};
 
 const writeMonorepo = (opts: {
   root: string;
@@ -394,16 +399,23 @@ const runCreate = async (opts: {
   });
 
   for (const step of [
-    () => SubProcess.runBun({ cwd: root, args: ['install'], label: 'bun install' }),
-    () => SubProcess.runGitInit({ cwd: root }),
+    () => {
+      return SubProcess.runBun({ cwd: root, args: ['install'], label: 'bun install' });
+    },
+    () => {
+      return SubProcess.runGitInit({ cwd: root });
+    },
     // The installed CLI syncs, so the project is wired to the version it pins.
-    () => SubProcess.runVulcan({ cwd: root, root, scope: 'project', action: 'sync' }),
-    () =>
-      AppChecks.run({
+    () => {
+      return SubProcess.runVulcan({ cwd: root, root, scope: 'project', action: 'sync' });
+    },
+    () => {
+      return AppChecks.run({
         root,
         appDirectory: join(root, folder, app),
         checks: located.preset.checks,
-      }),
+      });
+    },
   ]) {
     const code = await step();
 
@@ -429,7 +441,9 @@ export class Monorepo {
   static async create(opts: { cwd: string; args: string[] }): Promise<number> {
     return PresetScratch.withScratch({
       root: opts.cwd,
-      run: (scratch) => runCreate({ ...opts, scratch }),
+      run: (scratch) => {
+        return runCreate({ ...opts, scratch });
+      },
     });
   }
 }

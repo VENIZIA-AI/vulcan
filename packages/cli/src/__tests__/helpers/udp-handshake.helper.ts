@@ -11,8 +11,8 @@ export const SERVER_PUBLIC = Buffer.from(
   'hex',
 );
 
-const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): KeyObject =>
-  createPrivateKey({
+const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): KeyObject => {
+  return createPrivateKey({
     key: {
       kty: 'OKP',
       crv: opts.crv,
@@ -21,9 +21,11 @@ const privateOf = (opts: { crv: 'X25519' | 'Ed25519'; d: Buffer; x: Buffer }): K
     },
     format: 'jwk',
   });
+};
 
-export const serverSigningKey = (): KeyObject =>
-  privateOf({ crv: 'Ed25519', d: Buffer.from(SERVER_SEED, 'hex'), x: SERVER_PUBLIC });
+export const serverSigningKey = (): KeyObject => {
+  return privateOf({ crv: 'Ed25519', d: Buffer.from(SERVER_SEED, 'hex'), x: SERVER_PUBLIC });
+};
 
 /** A fixed X25519 pair, from both of its raw halves. */
 export const ephemeralOf = (opts: { privateHex: string; publicHex: string }): IUdpEphemeral => {
@@ -49,8 +51,9 @@ export const cookieOf = (opts: {
     .digest();
 };
 
-export const cookieMessage = (opts: { random: Buffer; cookie: Buffer }): Buffer =>
-  Buffer.concat([Buffer.from([2, 1]), opts.random, opts.cookie]);
+export const cookieMessage = (opts: { random: Buffer; cookie: Buffer }): Buffer => {
+  return Buffer.concat([Buffer.from([2, 1]), opts.random, opts.cookie]);
+};
 
 export const replyTo = (opts: {
   hello: Buffer;

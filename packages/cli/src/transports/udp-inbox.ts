@@ -54,7 +54,9 @@ export class UdpInbox {
     }
 
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.waiting?.(undefined), opts.ms);
+      const timer = setTimeout(() => {
+        return this.waiting?.(undefined);
+      }, opts.ms);
 
       this.waiting = (datagram) => {
         clearTimeout(timer);

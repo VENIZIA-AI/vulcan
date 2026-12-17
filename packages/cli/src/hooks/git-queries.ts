@@ -37,7 +37,9 @@ export class GitQueries {
     return [
       '--no-optional-locks',
       '--no-pager',
-      ...GitQueries.INERT_CONFIG.flatMap((setting) => ['-c', setting]),
+      ...GitQueries.INERT_CONFIG.flatMap((setting) => {
+        return ['-c', setting];
+      }),
     ];
   }
 

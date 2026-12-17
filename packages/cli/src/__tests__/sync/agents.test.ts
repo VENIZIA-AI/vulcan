@@ -25,8 +25,9 @@ const barePath = (): string => {
   return `${bin}:/usr/bin:/bin`;
 };
 
-const localAgents = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+const localAgents = (opts: { root: string }): string[] => {
+  return JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+};
 
 describe('vulcan project sync --agents', () => {
   test('a list is stored in the local file and only those agents get adapters', () => {
@@ -169,7 +170,9 @@ describe.skipIf(!hasScript)('vulcan project sync in a terminal', () => {
     env?: Record<string, string>;
   }) => {
     const command = [process.execPath, CLI, ...opts.args]
-      .map((part) => `'${part.replaceAll("'", "'\\''")}'`)
+      .map((part) => {
+        return `'${part.replaceAll("'", "'\\''")}'`;
+      })
       .join(' ');
     const child = SpawnUtility.spawnSyncBounded({
       cmd: ['script', '-qec', command, '/dev/null'],

@@ -22,17 +22,22 @@ import { AppsBlock, WorkspaceDocs } from './workspace-docs.ts';
 const DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** A folder from the root, written with slashes, never climbing out or absolute. */
-const isProjectFolder = (opts: { folder: string }): boolean =>
-  opts.folder
+const isProjectFolder = (opts: { folder: string }): boolean => {
+  return opts.folder
     .replace(/\/+$/, '')
     .split('/')
-    .every((segment) => DIRECTORY_SEGMENT.test(segment) && segment !== '..');
+    .every((segment) => {
+      return DIRECTORY_SEGMENT.test(segment) && segment !== '..';
+    });
+};
 
-const scopeOf = (opts: { name: string }): string =>
-  opts.name.startsWith('@') ? opts.name.split('/')[0] : '';
+const scopeOf = (opts: { name: string }): string => {
+  return opts.name.startsWith('@') ? opts.name.split('/')[0] : '';
+};
 
-const rootScope = (opts: { manifest: Record<string, unknown> }): string =>
-  typeof opts.manifest.name === 'string' ? scopeOf({ name: opts.manifest.name }) : '';
+const rootScope = (opts: { manifest: Record<string, unknown> }): string => {
+  return typeof opts.manifest.name === 'string' ? scopeOf({ name: opts.manifest.name }) : '';
+};
 
 /** Where the new library goes: `--dir`, the layout's shared folder, or the one folder the existing libraries share. */
 const folderOf = async (opts: {
@@ -46,8 +51,12 @@ const folderOf = async (opts: {
   const libFolders = [
     ...new Set(
       opts.packages
-        .filter((entry) => entry.type === PackageTypes.LIB && !entry.retired)
-        .map((entry) => dirname(entry.path)),
+        .filter((entry) => {
+          return entry.type === PackageTypes.LIB && !entry.retired;
+        })
+        .map((entry) => {
+          return dirname(entry.path);
+        }),
     ),
   ];
   const shared = LayoutFolder.layoutFoldersOf({ value: opts.config.layout?.shared });
@@ -108,15 +117,25 @@ const nameOf = (opts: {
       : { ok: false, error: `${CreateFlags.SCOPE} '${given}' is not a scope like @acme` };
   }
 
-  const siblings = opts.packages.filter(
-    (entry) => !entry.retired && dirname(entry.path) === opts.folder,
-  );
-  const scopes = [...new Set(siblings.map((entry) => scopeOf({ name: entry.name })))].sort();
+  const siblings = opts.packages.filter((entry) => {
+    return !entry.retired && dirname(entry.path) === opts.folder;
+  });
+  const scopes = [
+    ...new Set(
+      siblings.map((entry) => {
+        return scopeOf({ name: entry.name });
+      }),
+    ),
+  ].sort();
 
   if (scopes.length > 1) {
     return {
       ok: false,
-      error: `the packages in ${opts.folder} use more than one scope (${scopes.map((scope) => scope || 'unscoped').join(', ')}) - pass ${CreateFlags.SCOPE} <@scope>`,
+      error: `the packages in ${opts.folder} use more than one scope (${scopes
+        .map((scope) => {
+          return scope || 'unscoped';
+        })
+        .join(', ')}) - pass ${CreateFlags.SCOPE} <@scope>`,
     };
   }
 
@@ -189,7 +208,9 @@ export class LibraryScaffold {
 
     if (
       existsSync(join(cwd, path)) ||
-      opts.packages.some((entry) => entry.dir === libName || entry.name === named.name)
+      opts.packages.some((entry) => {
+        return entry.dir === libName || entry.name === named.name;
+      })
     ) {
       return AddFailure.fail({ message: `${path} already exists` });
     }
@@ -336,9 +357,15 @@ export class LibraryScaffold {
     });
 
     for (const step of [
-      () => SubProcess.runBun({ cwd, args: ['install'], label: 'bun install' }),
-      () => SubProcess.runVulcan({ cwd, root: cwd, scope: 'project', action: 'sync' }),
-      () => AppChecks.run({ root: cwd, appDirectory: join(cwd, path), checks: lib.checks }),
+      () => {
+        return SubProcess.runBun({ cwd, args: ['install'], label: 'bun install' });
+      },
+      () => {
+        return SubProcess.runVulcan({ cwd, root: cwd, scope: 'project', action: 'sync' });
+      },
+      () => {
+        return AppChecks.run({ root: cwd, appDirectory: join(cwd, path), checks: lib.checks });
+      },
     ]) {
       const code = await step();
 

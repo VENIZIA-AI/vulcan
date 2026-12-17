@@ -19,8 +19,12 @@ export class Violations {
 
     try {
       return readdirSync(opts.directory, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name);
+        .filter((entry) => {
+          return entry.isDirectory();
+        })
+        .map((entry) => {
+          return entry.name;
+        });
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String(error.code) : '';
 

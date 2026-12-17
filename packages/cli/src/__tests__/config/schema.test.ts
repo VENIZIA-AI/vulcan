@@ -59,15 +59,15 @@ describe('VulcanConfigSchema', () => {
   });
 
   test('a renderer entry is strict: a misspelled key is an error', () => {
-    expect(() =>
-      VulcanConfigSchema.parse({ okf: { renderers: [{ id: 'x', modul: 'a.ts' }] } }),
-    ).toThrow();
+    expect(() => {
+      return VulcanConfigSchema.parse({ okf: { renderers: [{ id: 'x', modul: 'a.ts' }] } });
+    }).toThrow();
   });
 
   test("release templates need <version>, and default to IGNIS's forms", () => {
-    expect(() => VulcanConfigSchema.parse({ atlas: { tagPattern: 'release' } })).toThrow(
-      'a template with <version>',
-    );
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { tagPattern: 'release' } });
+    }).toThrow('a template with <version>');
     expect(VulcanConfigSchema.parse({ atlas: { tagPattern: 'v<version>' } }).atlas.tagPattern).toBe(
       'v<version>',
     );
@@ -85,26 +85,26 @@ describe('VulcanConfigSchema', () => {
         atlas: { tagPattern: 'vulcan-v<version>', legacyTagPatterns: ['v<version>'] },
       }).atlas.legacyTagPatterns,
     ).toEqual(['v<version>']);
-    expect(() => VulcanConfigSchema.parse({ atlas: { legacyTagPatterns: ['release'] } })).toThrow(
-      'a template with <version>',
-    );
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { legacyTagPatterns: ['release'] } });
+    }).toThrow('a template with <version>');
   });
 
   test('a template with a placeholder it does not know is refused, and <package> is told to be <dir>', () => {
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { tagPattern: '<package>-v<version>' } }),
-    ).toThrow('<package> is not a placeholder of a release template');
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { tagPattern: '<package>-v<version>' } }),
-    ).toThrow('<dir> replaces <package>');
-    expect(() =>
-      VulcanConfigSchema.parse({
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { tagPattern: '<package>-v<version>' } });
+    }).toThrow('<package> is not a placeholder of a release template');
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { tagPattern: '<package>-v<version>' } });
+    }).toThrow('<dir> replaces <package>');
+    expect(() => {
+      return VulcanConfigSchema.parse({
         atlas: { tagPattern: '<dir>-v<version>', legacyTagPatterns: ['<name>-<version>'] },
-      }),
-    ).toThrow('<name> is not a placeholder');
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { tagPattern: '<dir >-<a>-v<version>' } }),
-    ).toThrow('<dir >, <a> are not placeholders');
+      });
+    }).toThrow('<name> is not a placeholder');
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { tagPattern: '<dir >-<a>-v<version>' } });
+    }).toThrow('<dir >, <a> are not placeholders');
 
     for (const template of [
       '<dir>-v<version>',
@@ -119,23 +119,23 @@ describe('VulcanConfigSchema', () => {
   });
 
   test("a source's repo and ref are values for git, not options: one that starts with '-' is refused", () => {
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { sources: [{ name: 'a', repo: '--version' }] } }),
-    ).toThrow("it must not start with '-'");
-    expect(() =>
-      VulcanConfigSchema.parse({
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { sources: [{ name: 'a', repo: '--version' }] } });
+    }).toThrow("it must not start with '-'");
+    expect(() => {
+      return VulcanConfigSchema.parse({
         atlas: { sources: [{ name: 'a', repo: 'acme/a', ref: '-x' }] },
-      }),
-    ).toThrow("it must not start with '-'");
+      });
+    }).toThrow("it must not start with '-'");
   });
 
   test('a source name is a plain name: one that could be read as a flag is refused', () => {
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { sources: [{ name: '--only', repo: 'acme/a' }] } }),
-    ).toThrow('starting with a letter or a digit');
-    expect(() =>
-      VulcanConfigSchema.parse({ atlas: { sources: [{ name: 'a b', repo: 'acme/a' }] } }),
-    ).toThrow('starting with a letter or a digit');
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { sources: [{ name: '--only', repo: 'acme/a' }] } });
+    }).toThrow('starting with a letter or a digit');
+    expect(() => {
+      return VulcanConfigSchema.parse({ atlas: { sources: [{ name: 'a b', repo: 'acme/a' }] } });
+    }).toThrow('starting with a letter or a digit');
     expect(
       VulcanConfigSchema.parse({
         atlas: { sources: [{ name: 'ignis-2.core_x', repo: 'acme/a' }] },
@@ -156,10 +156,11 @@ describe('VulcanConfigSchema', () => {
 
 describe('a source pin', () => {
   test("`pin` is 'installed' or 'ref', and absent unless given", () => {
-    const parsed = (pin?: string) =>
-      VulcanConfigSchema.safeParse({
+    const parsed = (pin?: string) => {
+      return VulcanConfigSchema.safeParse({
         atlas: { sources: [{ name: 'ignis', repo: 'VENIZIA-AI/ignis', ...(pin ? { pin } : {}) }] },
       });
+    };
 
     expect(parsed('ref').success).toBe(true);
     expect(parsed('installed').success).toBe(true);
@@ -319,7 +320,11 @@ describe('ProjectPackages.resolve', () => {
     ['legacyTagPrefixes', ['old-']],
   ])('atlas.%s is no key any more: the strict schema names it as unrecognized', (key, value) => {
     const result = VulcanConfigSchema.safeParse({ atlas: { [key]: value } });
-    const messages = result.success ? [] : result.error.issues.map((issue) => issue.message);
+    const messages = result.success
+      ? []
+      : result.error.issues.map((issue) => {
+          return issue.message;
+        });
 
     expect(result.success).toBe(false);
     expect(messages.join('; ')).toContain(`Unrecognized key: "${key}"`);
@@ -334,7 +339,11 @@ describe('ProjectPackages.resolve', () => {
     '%s was removed: a config that still sets it is refused, with the key named',
     (key, config) => {
       const result = VulcanConfigSchema.safeParse(config);
-      const messages = result.success ? [] : result.error.issues.map((issue) => issue.message);
+      const messages = result.success
+        ? []
+        : result.error.issues.map((issue) => {
+            return issue.message;
+          });
 
       expect(result.success).toBe(false);
       expect(messages.join('; ')).toContain(`Unrecognized key: "${key}"`);
@@ -358,7 +367,11 @@ describe('packages are keyed uniquely', () => {
 
     return result.success
       ? undefined
-      : result.error.issues.map((issue) => issue.message).join('; ');
+      : result.error.issues
+          .map((issue) => {
+            return issue.message;
+          })
+          .join('; ');
   };
 
   test('two packages whose directories share a name work when their keys and paths differ', () => {
@@ -369,10 +382,11 @@ describe('packages are keyed uniquely', () => {
       ],
     });
 
-    expect(ProjectPackages.resolve({ config }).map((entry) => entry.path)).toEqual([
-      'backends/core',
-      'frontends/kits/core',
-    ]);
+    expect(
+      ProjectPackages.resolve({ config }).map((entry) => {
+        return entry.path;
+      }),
+    ).toEqual(['backends/core', 'frontends/kits/core']);
   });
 
   test('a repeated dir is an error that says dir is a key, not the directory name', () => {

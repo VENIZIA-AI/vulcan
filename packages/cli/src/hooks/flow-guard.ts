@@ -73,7 +73,10 @@ export class FlowGuard {
           since: (opts.now ?? Date.now()) - EventConstants.MIRROR_DAYS * EventConstants.DAY_MS,
         }).events;
 
-        const isOver = (flowId: string): boolean => opts.isOver({ events: known, flowId, key });
+        const isOver = (flowId: string): boolean => {
+          return opts.isOver({ events: known, flowId, key });
+        };
+
         const hasSession = opts.sessionId !== undefined && opts.sessionId !== '';
         const found =
           FlowSteps.flowOf({ events: known, cwd, session: opts.sessionId, isOver }) ??
@@ -110,7 +113,9 @@ export class FlowGuard {
     const found = FlowSteps.lastOpenedBy({
       events,
       session: opts.sessionId,
-      isOver: () => false,
+      isOver: () => {
+        return false;
+      },
     });
 
     // The id goes into a command the agent may run: only a well-formed flow id is ever named.

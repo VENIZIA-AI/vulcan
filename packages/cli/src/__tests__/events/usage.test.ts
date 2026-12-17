@@ -32,12 +32,15 @@ interface ICounts {
   write?: number;
 }
 
-const counts = (opts: ICounts) => ({
-  inputTokens: opts.in ?? 0,
-  outputTokens: opts.out ?? 0,
-  cacheReadInputTokens: opts.read ?? 0,
-  cacheCreationInputTokens: opts.write ?? 0,
-});
+const counts = (opts: ICounts) => {
+  return {
+    inputTokens: opts.in ?? 0,
+    outputTokens: opts.out ?? 0,
+    cacheReadInputTokens: opts.read ?? 0,
+    cacheCreationInputTokens: opts.write ?? 0,
+  };
+};
+
 /** An assistant line of a transcript: one content block of one API message. */
 const assistant = (opts: {
   id: string;
@@ -50,8 +53,8 @@ const assistant = (opts: {
   branch?: string;
   at?: number;
   thinking?: number;
-}): string =>
-  `${JSON.stringify({
+}): string => {
+  return `${JSON.stringify({
     type: 'assistant',
     uuid: `u-${opts.id}-${Math.random()}`,
     timestamp: new Date(opts.at ?? Date.now()).toISOString(),
@@ -70,28 +73,34 @@ const assistant = (opts: {
         ...(opts.iterations === undefined
           ? {}
           : {
-              iterations: opts.iterations.map((iteration) => ({
-                ...counts(iteration),
-                type: iteration.type ?? 'message',
-                ...(iteration.model === undefined ? {} : { model: iteration.model }),
-              })),
+              iterations: opts.iterations.map((iteration) => {
+                return {
+                  ...counts(iteration),
+                  type: iteration.type ?? 'message',
+                  ...(iteration.model === undefined ? {} : { model: iteration.model }),
+                };
+              }),
             }),
       }),
     },
   })}\n`;
+};
+
 /** A user line: the first one of a session starts it; one with `forkedFrom` was copied from another. */
-const user = (opts: { session: string; forked?: boolean }): string =>
-  `${JSON.stringify({
+const user = (opts: { session: string; forked?: boolean }): string => {
+  return `${JSON.stringify({
     type: 'user',
     sessionId: opts.session,
     timestamp: new Date().toISOString(),
     ...(opts.forked === true ? { forkedFrom: { sessionId: 'old' } } : {}),
     message: { role: 'user', content: 'a SECRET prompt' },
   })}\n`;
+};
+
 const userLine = `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'a SECRET prompt' } })}\n`;
 
-const project = (opts: { log?: boolean } = {}): string =>
-  createProject({
+const project = (opts: { log?: boolean } = {}): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -99,8 +108,13 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
-const usageOf = (root: string) =>
-  EventStore.readAll({ root }).events.filter((event) => event.type === 'usage');
+};
+
+const usageOf = (root: string) => {
+  return EventStore.readAll({ root }).events.filter((event) => {
+    return event.type === 'usage';
+  });
+};
 
 /** Where the database says the transcript `ref` was read to. */
 const cursorOf = (opts: { root: string; ref: string }) => {
@@ -139,8 +153,8 @@ const record = (opts: {
   now?: number;
   session?: string;
   side?: 'main' | 'sub';
-}) =>
-  UsageMeter.record({
+}) => {
+  return UsageMeter.record({
     root: opts.root,
     file: opts.file,
     ref: opts.ref ?? 'transcript:t1',
@@ -152,6 +166,7 @@ const record = (opts: {
     ...(opts.flowSession === undefined ? {} : { flowSession: opts.flowSession }),
     ...(opts.now === undefined ? {} : { now: opts.now }),
   });
+};
 
 describe('UsageMeter.tail: counting a transcript', () => {
   test('a message split over several lines is counted once', () => {
@@ -309,11 +324,18 @@ describe('UsageMeter.record: the lines and the mark', () => {
 
     const lines = record({ root, file });
 
-    expect(lines.map((line) => line.usage?.model).sort()).toEqual([
-      'claude-opus-5-5',
-      'claude-sonnet-5-5',
-    ]);
-    expect(lines.every((line) => line.summary === 'tokens' && line.flowId === FLOW)).toBe(true);
+    expect(
+      lines
+        .map((line) => {
+          return line.usage?.model;
+        })
+        .sort(),
+    ).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
+    expect(
+      lines.every((line) => {
+        return line.summary === 'tokens' && line.flowId === FLOW;
+      }),
+    ).toBe(true);
     expect(JSON.stringify(lines)).not.toMatch(/price|cost|usd|dollar|\$|rate/i);
     expect(record({ root, file })).toEqual([]);
 
@@ -347,7 +369,11 @@ describe('UsageMeter.record: the lines and the mark', () => {
     expect(cursorOf({ root, ref: 'transcript:t1' })?.offset).toBe(129 * 1024 * 1024);
 
     appendFileSync(file, `\n${assistant({ id: 'm2', top: { in: 3, out: 30 } })}`);
-    expect(record({ root, file }).map((line) => line.usage?.output)).toEqual([30]);
+    expect(
+      record({ root, file }).map((line) => {
+        return line.usage?.output;
+      }),
+    ).toEqual([30]);
   });
 
   test('a transcript of 16 MB is read whole now, within the 128 MB limit', () => {
@@ -358,7 +384,11 @@ describe('UsageMeter.record: the lines and the mark', () => {
       file,
       assistant({ id: 'm1', top: { in: 1, out: 10 }, text: 'x'.repeat(16 * 1024 * 1024) }),
     );
-    expect(record({ root, file }).map((line) => line.usage?.output)).toEqual([10]);
+    expect(
+      record({ root, file }).map((line) => {
+        return line.usage?.output;
+      }),
+    ).toEqual([10]);
   });
 
   test('a mark older than two days is found: an idle session resumed counts only what is new', () => {
@@ -369,7 +399,11 @@ describe('UsageMeter.record: the lines and the mark', () => {
     writeFileSync(file, assistant({ id: 'm1', top: { in: 1, out: 10 } }));
     record({ root, file, now: Date.now() - 10 * day });
     appendFileSync(file, assistant({ id: 'm2', top: { in: 2, out: 20 } }));
-    expect(record({ root, file }).map((line) => line.usage?.output)).toEqual([20]);
+    expect(
+      record({ root, file }).map((line) => {
+        return line.usage?.output;
+      }),
+    ).toEqual([20]);
   });
 
   test('a transcript whose first line is older than the window and has no mark is only marked at its end', () => {
@@ -402,7 +436,11 @@ describe('UsageMeter.record: the lines and the mark', () => {
       file,
       `${user({ session: 's1' })}${assistant({ id: 'm3', top: { in: 1, out: 7 } })}`,
     );
-    expect(record({ root, file, session: 's1' }).map((line) => line.usage?.output)).toEqual([7]);
+    expect(
+      record({ root, file, session: 's1' }).map((line) => {
+        return line.usage?.output;
+      }),
+    ).toEqual([7]);
   });
 
   test('no file, no tokens and a line with no flow write what they should', () => {
@@ -492,15 +530,18 @@ describe('what a read counts and what it does not', () => {
 });
 
 describe('the hooks that record', () => {
-  const stopInput = (root: string, file: string) => ({
-    hookEventName: 'Stop',
-    sessionId: SESSION,
-    cwd: root,
-    transcriptPath: file,
-    stopHookActive: false,
-  });
-  const run = (opts: { script: string; root: string; input: unknown }) =>
-    SpawnUtility.spawnSyncBounded({
+  const stopInput = (root: string, file: string) => {
+    return {
+      hookEventName: 'Stop',
+      sessionId: SESSION,
+      cwd: root,
+      transcriptPath: file,
+      stopHookActive: false,
+    };
+  };
+
+  const run = (opts: { script: string; root: string; input: unknown }) => {
+    return SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, join(HOOKS, opts.script)],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: ACTOR },
@@ -508,6 +549,7 @@ describe('the hooks that record', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
+  };
 
   test('the Stop script records the turn on the flow the session opened, and a second Stop counts nothing again', () => {
     const root = project();
@@ -596,20 +638,23 @@ describe('the hooks that record', () => {
       cacheWrite: 0,
     });
     expect(
-      EventStore.readAll({ root }).events.some((event) => event.type === 'subagent-stop'),
+      EventStore.readAll({ root }).events.some((event) => {
+        return event.type === 'subagent-stop';
+      }),
     ).toBe(true);
   });
 });
 
 /** What the lines hold, per flow: the output tokens, `-` for no flow. */
-const outputByFlow = (lines: IEvent[]): Record<string, number> =>
-  lines.reduce<Record<string, number>>((sums, line) => {
+const outputByFlow = (lines: IEvent[]): Record<string, number> => {
+  return lines.reduce<Record<string, number>>((sums, line) => {
     const id = line.flowId ?? '-';
 
     sums[id] = (sums[id] ?? 0) + (line.usage?.output ?? 0);
 
     return sums;
   }, {});
+};
 
 /** A hook payload from camelCase words, as Claude Code sends it. */
 const hookInput = (value: object): Record<string, unknown> => {
@@ -623,12 +668,13 @@ const hookInput = (value: object): Record<string, unknown> => {
 };
 
 describe('the flow of each line of a transcript', () => {
-  const stop = (root: string, file: string, session = SESSION): IEvent[] =>
-    UsageMeter.recordSession({
+  const stop = (root: string, file: string, session = SESSION): IEvent[] => {
+    return UsageMeter.recordSession({
       root,
       input: hookInput({ sessionId: session, cwd: root, transcriptPath: file }),
       env: { VULCAN_ACTOR: ACTOR },
     });
+  };
 
   test('branch switches inside one Stop window: each line goes to its branch, one usage line per flow and model, one cursor', () => {
     const root = project();
@@ -652,7 +698,11 @@ describe('the flow of each line of a transcript', () => {
 
     expect(outputByFlow(lines)).toEqual({ 'VULZ-ACME-1': 50, 'VULZ-ACME-2': 25 });
     expect(lines).toHaveLength(3);
-    expect(lines.every((line) => line.mark === undefined)).toBe(true);
+    expect(
+      lines.every((line) => {
+        return line.mark === undefined;
+      }),
+    ).toBe(true);
     expect(cursorOf({ root, ref: `transcript:${SESSION}` })?.offset).toBe(statSync(file).size);
     expect(stop(root, file)).toEqual([]);
   });
@@ -710,8 +760,16 @@ describe('the flow of each line of a transcript', () => {
     const file = join(root, `${SESSION}.jsonl`);
     const folder = join(root, SESSION, 'subagents');
     const agent = join(folder, 'agent-a77.jsonl');
-    const sub = (id: string, out: number): string =>
-      assistant({ id, top: { out }, sidechain: true, branch: BRANCH, model: 'claude-haiku-5-5' });
+
+    const sub = (id: string, out: number): string => {
+      return assistant({
+        id,
+        top: { out },
+        sidechain: true,
+        branch: BRANCH,
+        model: 'claude-haiku-5-5',
+      });
+    };
 
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'agent-a77.meta.json'), JSON.stringify({ agentType: 'Explore' }));
@@ -730,16 +788,26 @@ describe('the flow of each line of a transcript', () => {
     appendFileSync(agent, sub('a2', 8));
 
     // Just written: its own stop may be reading it at this moment.
-    expect(stop(root, file).map((line) => line.ref)).toEqual([`transcript:${SESSION}`]);
+    expect(
+      stop(root, file).map((line) => {
+        return line.ref;
+      }),
+    ).toEqual([`transcript:${SESSION}`]);
 
     age(agent);
 
     const lines = stop(root, file);
 
-    expect(lines.map((line) => [line.ref, line.usage?.agent, line.usage?.output])).toEqual([
-      ['transcript:a77', 'Explore', 8],
-    ]);
-    expect(lines.every((line) => line.flowId === FLOW)).toBe(true);
+    expect(
+      lines.map((line) => {
+        return [line.ref, line.usage?.agent, line.usage?.output];
+      }),
+    ).toEqual([['transcript:a77', 'Explore', 8]]);
+    expect(
+      lines.every((line) => {
+        return line.flowId === FLOW;
+      }),
+    ).toBe(true);
     expect(stop(root, file)).toEqual([]);
   });
 
@@ -775,7 +843,11 @@ describe('the flow of each line of a transcript', () => {
     writeFileSync(old, assistant({ id: 'o1', top: { out: 900 }, sidechain: true }));
     age(old);
 
-    expect(stop(root, file).map((line) => line.ref)).toEqual([`transcript:${SESSION}`]);
+    expect(
+      stop(root, file).map((line) => {
+        return line.ref;
+      }),
+    ).toEqual([`transcript:${SESSION}`]);
     expect(usageOf(root)).toHaveLength(1);
   });
 });
@@ -800,14 +872,20 @@ describe('the thinking tokens of a message', () => {
 
     const lines = record({ root, file });
     const byModel = Object.fromEntries(
-      lines.map((line) => [line.usage?.model, [line.usage?.output, line.usage?.thinking]]),
+      lines.map((line) => {
+        return [line.usage?.model, [line.usage?.output, line.usage?.thinking]];
+      }),
     );
 
     expect(byModel).toEqual({
       'claude-sonnet-5-5': [60, 15],
       'claude-opus-5-5': [7, undefined],
     });
-    expect(usageOf(root).map((line) => line.usage?.thinking)).toContain(15);
+    expect(
+      usageOf(root).map((line) => {
+        return line.usage?.thinking;
+      }),
+    ).toContain(15);
     expect(JSON.stringify(usageOf(root))).not.toContain('"thinking":null');
   });
 
@@ -830,8 +908,8 @@ describe('the board adds the tokens up', () => {
     agent?: string;
     in: number;
     out: number;
-  }) =>
-    EventLog.build({
+  }) => {
+    return EventLog.build({
       type: 'usage',
       summary: 'tokens',
       actor: opts.actor,
@@ -847,6 +925,7 @@ describe('the board adds the tokens up', () => {
       },
       mark: { offset: 1 },
     });
+  };
 
   test('per flow, by agent and by model, and a flow with none has none', () => {
     const tokens = FlowTokens.of({
@@ -861,8 +940,16 @@ describe('the board adds the tokens up', () => {
     const flow = tokens[FLOW];
 
     expect(flow).toMatchObject({ input: 6, output: 155, cacheRead: 30, cacheWrite: 3 });
-    expect(flow?.agents.map((row) => row.name)).toEqual(['a', 'b (Explore)']);
-    expect(flow?.models.map((row) => row.name)).toEqual(['m1', 'm2']);
+    expect(
+      flow?.agents.map((row) => {
+        return row.name;
+      }),
+    ).toEqual(['a', 'b (Explore)']);
+    expect(
+      flow?.models.map((row) => {
+        return row.name;
+      }),
+    ).toEqual(['m1', 'm2']);
     expect(tokens.Unsorted).toMatchObject({ input: 9, output: 9 });
     expect(tokens['VULZ-ACME-2']).toBeUndefined();
   });
@@ -875,7 +962,11 @@ describe('the board adds the tokens up', () => {
       ],
     });
 
-    expect(log.events.map((event) => event.flowId)).toEqual(['Unsorted']);
+    expect(
+      log.events.map((event) => {
+        return event.flowId;
+      }),
+    ).toEqual(['Unsorted']);
     expect(log.events[0]?.plumbing).toBe(true);
     expect(Object.keys(log.tokens).sort()).toEqual(['Unsorted', FLOW]);
   });

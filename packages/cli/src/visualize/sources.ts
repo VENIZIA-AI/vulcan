@@ -170,9 +170,9 @@ export class SourceRefs {
 
   /** What a schema cannot say about the sources and the terms. */
   static check(opts: { spec: TVisualizeSpec }): string[] {
-    const problems = SourceRefs.uses(opts).flatMap((use) =>
-      SourceRefs.problemsOf({ place: use.place, source: use.source }),
-    );
+    const problems = SourceRefs.uses(opts).flatMap((use) => {
+      return SourceRefs.problemsOf({ place: use.place, source: use.source });
+    });
     const seen = new Set<string>();
 
     for (const item of opts.spec.terms ?? []) {
@@ -216,10 +216,13 @@ export class SourceRefs {
   /** The body of the `sources` part: a list, each source once with what points at it. */
   static listHtml(opts: { entries: ISourceEntry[] }): string {
     return `<ol class="srcs">${opts.entries
-      .map(
-        (entry) =>
-          `<li><code class="src">${FigureLayout.escapeText({ value: entry.text })}</code><span class="by">${entry.by.map((value: string) => FigureLayout.escapeText({ value })).join(', ')}</span></li>`,
-      )
+      .map((entry) => {
+        return `<li><code class="src">${FigureLayout.escapeText({ value: entry.text })}</code><span class="by">${entry.by
+          .map((value: string) => {
+            return FigureLayout.escapeText({ value });
+          })
+          .join(', ')}</span></li>`;
+      })
       .join('')}</ol>`;
   }
 }
@@ -229,10 +232,9 @@ export class PageTerms {
   /** The body of the `terms` part: a definition list. */
   static listHtml(opts: { terms: TTerms }): string {
     return `<dl class="terms">${opts.terms
-      .map(
-        (item) =>
-          `<div><dt>${FigureLayout.escapeText({ value: item.term })}</dt><dd>${FigureLayout.escapeText({ value: item.meaning })}</dd></div>`,
-      )
+      .map((item) => {
+        return `<div><dt>${FigureLayout.escapeText({ value: item.term })}</dt><dd>${FigureLayout.escapeText({ value: item.meaning })}</dd></div>`;
+      })
       .join('')}</dl>`;
   }
 
@@ -261,7 +263,11 @@ export class PageTerms {
     const page = PageTerms.textOf({ html: opts.html });
 
     return opts.terms
-      .filter((item) => !page.includes(item.term.toLowerCase()))
-      .map((item) => `terms: '${item.term}' never appears in the page text`);
+      .filter((item) => {
+        return !page.includes(item.term.toLowerCase());
+      })
+      .map((item) => {
+        return `terms: '${item.term}' never appears in the page text`;
+      });
   }
 }

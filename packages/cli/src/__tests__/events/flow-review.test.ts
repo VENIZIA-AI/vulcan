@@ -17,8 +17,8 @@ const ACTOR = 'a';
 const ID = 'VULZ-ACME-1';
 const DAY = 24 * 60 * 60 * 1000;
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -26,15 +26,23 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const run = (root: string, ...args: string[]) =>
-  runCli({
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const run = (root: string, ...args: string[]) => {
+  return runCli({
     args,
     cwd: root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: ACTOR, CLAUDE_CODE_SESSION_ID: SESSION },
   });
-const open = (root: string, ...more: string[]): string =>
-  run(root, 'flow', 'add', '--title', 't', '--step', 'one', ...more).stdout.trim();
+};
+
+const open = (root: string, ...more: string[]): string => {
+  return run(root, 'flow', 'add', '--title', 't', '--step', 'one', ...more).stdout.trim();
+};
 
 const append = (root: string, opts: Partial<IEvent> & { ago?: number; type?: IEvent['type'] }) => {
   const now = Date.now() - (opts.ago ?? 0);
@@ -58,25 +66,30 @@ const append = (root: string, opts: Partial<IEvent> & { ago?: number; type?: IEv
   });
 };
 
-const stated = (state: TFlowState, at: number) => ({
-  state,
-  by: ACTOR,
-  at: new Date(at).toISOString(),
-});
+const stated = (state: TFlowState, at: number) => {
+  return {
+    state,
+    by: ACTOR,
+    at: new Date(at).toISOString(),
+  };
+};
 
 /** The commands a message suggests, each as printed, with the placeholders filled. */
-const suggested = (opts: { text: string; id: string }): string[][] =>
-  [...opts.text.matchAll(/bun node_modules\/\.bin\/vulcan ([^\n]+)/g)].map(([, rest]) =>
-    ((rest ?? '').replace(/ \(or [^)]*\)$/, '').match(/'[^']*'|<[^>]*>|\S+/g) ?? []).map((word) =>
-      word
-        .replace(/^'<[^>]*part[^>]*>'$/, 'one')
-        .replace(/^<the id flow add prints>$/, opts.id)
-        .replace(/^<flow id>$/, opts.id)
-        .replace(/^<number>$/, '1')
-        .replace(/^'<[^>]*>'$/, 'words')
-        .replace(/^'|'$/g, ''),
-    ),
-  );
+const suggested = (opts: { text: string; id: string }): string[][] => {
+  return [...opts.text.matchAll(/bun node_modules\/\.bin\/vulcan ([^\n]+)/g)].map(([, rest]) => {
+    return ((rest ?? '').replace(/ \(or [^)]*\)$/, '').match(/'[^']*'|<[^>]*>|\S+/g) ?? []).map(
+      (word) => {
+        return word
+          .replace(/^'<[^>]*part[^>]*>'$/, 'one')
+          .replace(/^<the id flow add prints>$/, opts.id)
+          .replace(/^<flow id>$/, opts.id)
+          .replace(/^<number>$/, '1')
+          .replace(/^'<[^>]*>'$/, 'words')
+          .replace(/^'|'$/g, '');
+      },
+    );
+  });
+};
 
 describe('every command a refusal suggests parses and works', () => {
   test.each([
@@ -188,8 +201,8 @@ describe('a statement holds', () => {
   });
 
   test('an older id and its new form are one flow, for the state and the guard', () => {
-    const of = (flowId: string, state: TFlowState, now: number) =>
-      EventLog.build({
+    const of = (flowId: string, state: TFlowState, now: number) => {
+      return EventLog.build({
         type: 'flow',
         summary: 't',
         actor: 'a',
@@ -198,6 +211,8 @@ describe('a statement holds', () => {
         said: stated(state, now),
         now,
       });
+    };
+
     // The newer statement is on the older form of the id: read apart, the flow would still be doing.
     const lines = [of(ID, 'doing', 1000), of('F-1', 'done', 2000)];
 
@@ -222,7 +237,12 @@ describe('the final state after a change obeys the rules of the state', () => {
 
   test('a thirteenth app is refused, and the same app with spaces is one', () => {
     const root = project();
-    const id = open(root, ...Array.from({ length: 12 }, (_, at) => ['--app', `app${at}`]).flat());
+    const id = open(
+      root,
+      ...Array.from({ length: 12 }, (_, at) => {
+        return ['--app', `app${at}`];
+      }).flat(),
+    );
     const count = linesOf(root).length;
 
     expect(run(root, 'flow', 'set', id, '--app', 'one-more').stderr).toContain('at most 12');
@@ -269,8 +289,8 @@ describe('a text the log would have to cut is refused', () => {
 });
 
 describe('V-P-13: what the guard script and the message do', () => {
-  const guard = (root: string): string =>
-    quiet({
+  const guard = (root: string): string => {
+    return quiet({
       stdout: SpawnUtility.spawnSyncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
@@ -290,6 +310,7 @@ describe('V-P-13: what the guard script and the message do', () => {
         stderr: 'pipe',
       }).stdout.toString(),
     });
+  };
 
   test.each(['todo', 'waiting'] as const)(
     'the script refuses a commit on a %s flow, which is not closed',
@@ -302,8 +323,8 @@ describe('V-P-13: what the guard script and the message do', () => {
     },
   );
 
-  const fixOf = (root: string, sessionId?: string) =>
-    FlowGuard.inspect({
+  const fixOf = (root: string, sessionId?: string) => {
+    return FlowGuard.inspect({
       root,
       command: 'git commit -m x',
       cwd: root,
@@ -311,6 +332,7 @@ describe('V-P-13: what the guard script and the message do', () => {
       env: { VULCAN_ACTOR: ACTOR },
       isOver: FlowState.isOver,
     })[0]?.fix;
+  };
 
   test('without a session id no flow is named, whoever has the name', () => {
     const root = project();

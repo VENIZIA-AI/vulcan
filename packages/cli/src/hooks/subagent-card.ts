@@ -5,8 +5,8 @@ import { HookConstants } from './common/index.ts';
  * What a subagent must keep, and nothing else: the project's own rules are one path away, and the owner
  * shape and the profile are for the agent that talks to the owner. Each line cites its base rule.
  */
-const subagentCardOf = (opts: { root: string }): string =>
-  [
+const subagentCardOf = (opts: { root: string }): string => {
+  return [
     '# VULCAN: rules for a subagent',
     '',
     `You work for a main agent, inside this project. Base rules: \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule); this project: \`${RuleLayout.documentOf({ root: opts.root })}\`. Look one up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>"\`, then \`rules get <id>\`.`,
@@ -21,6 +21,7 @@ const subagentCardOf = (opts: { root: string }): string =>
     '- Report back answer first: done, done with concerns, needs context or blocked; then the evidence as a table; then what you did not verify (V-P-11).',
     '',
   ].join('\n');
+};
 
 export class SubagentCard {
   /** The SubagentStart answer: the card as the subagent's added context. */

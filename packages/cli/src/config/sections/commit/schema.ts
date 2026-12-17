@@ -28,7 +28,9 @@ export const COMMIT_SECTION = {
               /** Policy for an agent trailer or "generated with" line in a commit message: `allow` or `deny`; default `allow`. */
               signature: z
                 .custom<TAgentSignaturePolicy>(
-                  (value) => typeof value === 'string' && AgentSignaturePolicies.isValid(value),
+                  (value) => {
+                    return typeof value === 'string' && AgentSignaturePolicies.isValid(value);
+                  },
                   { message: `one of ${AgentSignaturePolicies.values().join(', ')}` },
                 )
                 .default(AgentSignaturePolicies.ALLOW),

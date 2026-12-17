@@ -26,13 +26,18 @@ const findingsOf = (opts: {
   texts?: Record<string, ILayoutFileText>;
   settings?: Partial<TLayoutSettings>;
   roots?: string[];
-}): string[] =>
-  LayoutCheck.check({
+}): string[] => {
+  return LayoutCheck.check({
     files: opts.files,
     roots: opts.roots ?? ['src'],
     settings: { ...SETTINGS, ...opts.settings },
-    read: ({ file }) => opts.texts?.[file] ?? { lines: 10, head: '' },
-  }).map((finding) => `${finding.rule} ${finding.path}`);
+    read: ({ file }) => {
+      return opts.texts?.[file] ?? { lines: 10, head: '' };
+    },
+  }).map((finding) => {
+    return `${finding.rule} ${finding.path}`;
+  });
+};
 
 describe('LayoutCheck.check: plural-suffix', () => {
   test('a plural role names its singular; ies, an irregular plural and a role before .test count', () => {
@@ -45,10 +50,16 @@ describe('LayoutCheck.check: plural-suffix', () => {
       ],
       roots: ['src'],
       settings: SETTINGS,
-      read: () => ({ lines: 1, head: '' }),
+      read: () => {
+        return { lines: 1, head: '' };
+      },
     });
 
-    expect(findings.map((finding) => finding.message)).toEqual([
+    expect(
+      findings.map((finding) => {
+        return finding.message;
+      }),
+    ).toEqual([
       'the role "aliases" is plural: name the file a.alias.ts',
       'the role "repositories" is plural: name the file db.repository.tsx',
       'the role "services" is plural: name the file order.service.test.ts',
@@ -135,7 +146,9 @@ describe('LayoutCheck.check: long-file', () => {
   });
 
   test('a generated header comment or a generated glob skips the file; the word in code does not', () => {
-    const long = (head: string): ILayoutFileText => ({ lines: 900, head });
+    const long = (head: string): ILayoutFileText => {
+      return { lines: 900, head };
+    };
 
     expect(
       findingsOf({
@@ -158,7 +171,9 @@ describe('LayoutCheck.check: long-file', () => {
         files: ['src/a.ts'],
         roots: ['src'],
         settings: SETTINGS,
-        read: () => undefined,
+        read: () => {
+          return undefined;
+        },
       }),
     ).toEqual([]);
   });
@@ -178,10 +193,16 @@ describe('LayoutCheck.check: long-file', () => {
       'src/a.specific.ts',
       'src/test.ts',
     ];
-    const texts = Object.fromEntries(files.map((file) => [file, long]));
+    const texts = Object.fromEntries(
+      files.map((file) => {
+        return [file, long];
+      }),
+    );
 
     expect(
-      findingsOf({ files, texts }).filter((finding) => finding.startsWith('long-file')),
+      findingsOf({ files, texts }).filter((finding) => {
+        return finding.startsWith('long-file');
+      }),
     ).toEqual([
       'long-file src/a.specific.ts',
       'long-file src/a.testing.ts',
@@ -197,7 +218,9 @@ describe('LayoutCheck.check: long-file', () => {
 });
 
 describe('LayoutCheck.roots', () => {
-  const config = (opts: { input: Record<string, unknown> }) => VulcanConfigSchema.parse(opts.input);
+  const config = (opts: { input: Record<string, unknown> }) => {
+    return VulcanConfigSchema.parse(opts.input);
+  };
 
   test('the package paths and the managed layout folders, without retired packages and other', () => {
     expect(
@@ -234,7 +257,9 @@ describe('LayoutBaseline', () => {
       files: ['src/z.helpers.ts', 'src/a.models.ts'],
       roots: ['src'],
       settings: SETTINGS,
-      read: () => ({ lines: 700, head: '' }),
+      read: () => {
+        return { lines: 700, head: '' };
+      },
     });
 
     expect(LayoutBaseline.write({ root, findings: findings.slice(0, 2) })).toBe(2);
@@ -248,12 +273,22 @@ describe('LayoutBaseline', () => {
     const read = LayoutBaseline.read({ root });
     const entries = 'entries' in read ? read.entries : [];
     const split = LayoutBaseline.split({
-      findings: findings.filter((finding) => finding.rule !== 'long-file'),
+      findings: findings.filter((finding) => {
+        return finding.rule !== 'long-file';
+      }),
       entries,
     });
 
-    expect(split.open.map((finding) => finding.path)).toEqual(['src/z.helpers.ts']);
-    expect(split.accepted.map((finding) => finding.path)).toEqual(['src/a.models.ts']);
+    expect(
+      split.open.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/z.helpers.ts']);
+    expect(
+      split.accepted.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/a.models.ts']);
     expect(split.stale).toEqual([{ rule: 'long-file', path: 'src/a.models.ts' }]);
   });
 
@@ -501,10 +536,9 @@ describe('vulcan check layout', () => {
     const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: root, input: '' })
       .stdout.toString()
       .trim();
-    const entries = Array.from(
-      { length: 6000 },
-      (_, index) => `100644 ${blob}\tsrc/${stem}${index}.ts`,
-    );
+    const entries = Array.from({ length: 6000 }, (_, index) => {
+      return `100644 ${blob}\tsrc/${stem}${index}.ts`;
+    });
 
     spawnSync('git', ['update-index', '--index-info'], {
       cwd: root,
@@ -529,7 +563,13 @@ describe('vulcan check layout', () => {
     const warnings = await DoctorRunner.runWarnings({ root });
 
     expect(
-      warnings.filter((entry) => entry.check === 'file-layout').map((entry) => entry.message),
+      warnings
+        .filter((entry) => {
+          return entry.check === 'file-layout';
+        })
+        .map((entry) => {
+          return entry.message;
+        }),
     ).toEqual([expect.stringContaining('git ls-files gave no listing')]);
   });
 
@@ -537,15 +577,25 @@ describe('vulcan check layout', () => {
     const root = createProject({ files: PROJECT });
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    expect(warnings.filter((entry) => entry.check === 'file-layout')).toEqual([]);
+    expect(
+      warnings.filter((entry) => {
+        return entry.check === 'file-layout';
+      }),
+    ).toEqual([]);
   });
 
   test('the doctor warns once per rule for new findings and notes the accepted ones', async () => {
     const root = repository({ files: PROJECT });
-    const ofLayout = (list: { check: string; file: string; message: string }[]) =>
-      list
-        .filter((entry) => entry.check === 'file-layout')
-        .map((entry) => `${entry.file}: ${entry.message}`);
+
+    const ofLayout = (list: { check: string; file: string; message: string }[]) => {
+      return list
+        .filter((entry) => {
+          return entry.check === 'file-layout';
+        })
+        .map((entry) => {
+          return `${entry.file}: ${entry.message}`;
+        });
+    };
 
     const result = await DoctorRunner.runWarnings({ root });
     expect(ofLayout(result)).toEqual([

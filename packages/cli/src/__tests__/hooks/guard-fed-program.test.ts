@@ -49,7 +49,13 @@ describe('a git push that xargs or parallel give words asks (#1417)', () => {
     'echo --force | xargs git push',
     'echo +main | xargs git push origin',
   ])('%s asks', (command) => {
-    const hits = GitGuard.inspect({ command, cwd: '/p', run: () => undefined });
+    const hits = GitGuard.inspect({
+      command,
+      cwd: '/p',
+      run: () => {
+        return undefined;
+      },
+    });
 
     expect(hits.length).toBeGreaterThan(0);
   });

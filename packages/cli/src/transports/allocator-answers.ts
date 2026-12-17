@@ -45,7 +45,9 @@ export class AllocatorAnswers {
 
     const { taken } = read.data;
     const numbers = new Map(
-      opts.sent.map((number) => [`${EventConstants.FLOW_PREFIX}-${opts.key}-${number}`, number]),
+      opts.sent.map((number) => {
+        return [`${EventConstants.FLOW_PREFIX}-${opts.key}-${number}`, number];
+      }),
     );
     const aliased = read.data.aliased.flatMap(({ from, to }) => {
       const number = numbers.get(from);
@@ -61,7 +63,11 @@ export class AllocatorAnswers {
       return undefined;
     }
 
-    return taken.every((number) => opts.sent.includes(number)) ? { taken, aliased } : undefined;
+    return taken.every((number) => {
+      return opts.sent.includes(number);
+    })
+      ? { taken, aliased }
+      : undefined;
   }
 
   /** The numbered id of this project the answer gives. A 409 has the body of a 200, so its `status` may say either. */

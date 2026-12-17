@@ -48,7 +48,11 @@ export class IngestOwnerCommands {
     const { args, isFed } = opts;
     const isDirect = IngestOwnerCommands.isProgram({ word: opts.program });
     // A runner takes any number of its own flags before the program, so every argument is looked at.
-    const named = isDirect ? -1 : args.findIndex((word) => IngestOwnerCommands.isProgram({ word }));
+    const named = isDirect
+      ? -1
+      : args.findIndex((word) => {
+          return IngestOwnerCommands.isProgram({ word });
+        });
     // The script a runner is given may be the board's when the shell makes its name.
     const made =
       named === -1 && !isDirect ? OwnerWords.madeScriptAt({ name: opts.name, args }) : -1;
@@ -64,9 +68,9 @@ export class IngestOwnerCommands {
       IngestOwnerCommands.OURS.test(script) ||
       IngestOwnerCommands.isInOurPackage({ file: resolve(opts.base, script) });
     // The words that are no value of any flag, so they stand where a word of the command stands.
-    const bare = rest.filter(
-      (word, index) => !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? ''),
-    );
+    const bare = rest.filter((word, index) => {
+      return !word.startsWith('-') && !IngestOwnerCommands.isFlag(rest[index - 1] ?? '');
+    });
 
     if (IngestOwnerCommands.isHidden({ words: bare, isOurs })) {
       return true;
@@ -89,9 +93,9 @@ export class IngestOwnerCommands {
       return isFed && words.includes('ingest') && !group.includes('serve');
     }
 
-    const isToken = token?.some(
-      (word) => IngestOwnerCommands.ACTIONS.has(word) || OwnerWords.isMade({ word }),
-    );
+    const isToken = token?.some((word) => {
+      return IngestOwnerCommands.ACTIONS.has(word) || OwnerWords.isMade({ word });
+    });
 
     // Whatever follows `key` is the owner's.
     return (
@@ -127,7 +131,9 @@ export class IngestOwnerCommands {
 
     for (;;) {
       const manifest: unknown = Fallback.of({
-        read: () => JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')),
+        read: () => {
+          return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
+        },
         orElse: undefined,
       });
 
@@ -152,7 +158,12 @@ export class IngestOwnerCommands {
   private static after(opts: { words: string[]; word: string }): string[] | undefined {
     const { words, word } = opts;
     const named = words.indexOf(word);
-    const at = named === -1 ? words.findIndex((one) => OwnerWords.isMade({ word: one })) : named;
+    const at =
+      named === -1
+        ? words.findIndex((one) => {
+            return OwnerWords.isMade({ word: one });
+          })
+        : named;
 
     return at === -1 ? undefined : words.slice(at + 1);
   }
@@ -165,9 +176,8 @@ export class IngestOwnerCommands {
   }
 
   private static positionals(opts: { args: string[] }): string[] {
-    return opts.args.filter(
-      (word, index) =>
-        !word.startsWith('-') && !IngestOwnerCommands.VALUED.has(opts.args[index - 1] ?? ''),
-    );
+    return opts.args.filter((word, index) => {
+      return !word.startsWith('-') && !IngestOwnerCommands.VALUED.has(opts.args[index - 1] ?? '');
+    });
   }
 }

@@ -35,14 +35,16 @@ const AGENTS = `# x
 `;
 const CONFIG = "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n";
 
-const files = (opts: { rules?: string } = {}): Record<string, string> => ({
-  '.configs/vulcan.config.mts': CONFIG,
-  'AGENTS.md': AGENTS,
-  '.agents/rules.md': opts.rules ?? RULES,
-});
+const files = (opts: { rules?: string } = {}): Record<string, string> => {
+  return {
+    '.configs/vulcan.config.mts': CONFIG,
+    'AGENTS.md': AGENTS,
+    '.agents/rules.md': opts.rules ?? RULES,
+  };
+};
 
-const runCodemod = (opts: { root: string; isReverse?: boolean }) =>
-  runCli({
+const runCodemod = (opts: { root: string; isReverse?: boolean }) => {
+  return runCli({
     args: [
       'config',
       'codemod',
@@ -53,20 +55,26 @@ const runCodemod = (opts: { root: string; isReverse?: boolean }) =>
     ],
     cwd: opts.root,
   });
+};
 
 const run = (opts: {
   read: Record<string, string>;
   isReverse?: boolean;
   tree?: string[];
   readme?: string;
-}) =>
-  RulesTreeCodemod.run({
+}) => {
+  return RulesTreeCodemod.run({
     root: '/x',
     readme: opts.readme,
-    read: (path) => opts.read[path],
-    list: () => opts.tree ?? [],
+    read: (path) => {
+      return opts.read[path];
+    },
+    list: () => {
+      return opts.tree ?? [];
+    },
     isReverse: opts.isReverse,
   });
+};
 
 describe('the rules-tree codemod, forward', () => {
   test('every rule becomes one file in the group of its letter, with its text kept as written', () => {
@@ -75,7 +83,9 @@ describe('the rules-tree codemod, forward', () => {
     expect(result.ok).toBe(true);
 
     const changes = result.ok ? result.changes : [];
-    const paths = changes.map((change) => change.path);
+    const paths = changes.map((change) => {
+      return change.path;
+    });
 
     expect(paths).toEqual([
       '.agents/rules/write/general/W-00.md',
@@ -93,14 +103,22 @@ describe('the rules-tree codemod, forward', () => {
     expect(first).toContain('group: write');
     expect(first).toContain('No trailer; a pipe | in text stays.');
     expect(changes[2]?.text).toContain('enforcement: "lint"');
-    expect(changes.find((change) => change.path === '.agents/rules.md')?.text).toBeUndefined();
-    expect(changes.find((change) => change.path === 'AGENTS.md')?.text).toContain(
-      '[`.agents/rules/`](.agents/rules/)',
-    );
+    expect(
+      changes.find((change) => {
+        return change.path === '.agents/rules.md';
+      })?.text,
+    ).toBeUndefined();
+    expect(
+      changes.find((change) => {
+        return change.path === 'AGENTS.md';
+      })?.text,
+    ).toContain('[`.agents/rules/`](.agents/rules/)');
   });
 
   test('a long first sentence is cut at a word, 60 characters for the title and 160 for the description', () => {
-    const sentence = Array.from({ length: 60 }, (_, index) => `word${index}`).join(' ');
+    const sentence = Array.from({ length: 60 }, (_, index) => {
+      return `word${index}`;
+    }).join(' ');
     const result = run({ read: files({ rules: `| **W-00** | ${sentence}. Then more. |\n` }) });
     const text = result.ok ? (result.changes[0]?.text ?? '') : '';
     const title = /^title: "(.*)"$/m.exec(text)?.[1] ?? '';
@@ -126,7 +144,10 @@ describe('the rules-tree codemod, forward', () => {
       readme: '# Rules - x\n',
     });
     const changes = result.ok ? result.changes : [];
-    const readme = changes.find((change) => change.path === '.agents/rules/README.md')?.text ?? '';
+    const readme =
+      changes.find((change) => {
+        return change.path === '.agents/rules/README.md';
+      })?.text ?? '';
 
     expect(result.ok).toBe(true);
     expect(readme).toContain('# Rules - x');
@@ -151,19 +172,28 @@ so the two never collide; never give a project rule a \`V-\` ID.
     const result = run({ read: files({ rules }), readme: '# Rules - x\n' });
     const changes = result.ok ? result.changes : [];
 
-    expect(changes.find((change) => change.path === '.agents/rules/README.md')?.text).toBe(
-      '# Rules - x\n',
-    );
+    expect(
+      changes.find((change) => {
+        return change.path === '.agents/rules/README.md';
+      })?.text,
+    ).toBe('# Rules - x\n');
   });
 
   test('a table whose first header cell is not ID is prose: it moves to the README and its IDs are no rules', () => {
     const rules = `${RULES}\n## What is enforced\n\n| Rule | Enforced by |\n|---|---|\n| C-01 | lint |\n| V-W-01 | a hook |\n`;
     const result = run({ read: files({ rules }), readme: '# Rules - x\n' });
     const changes = result.ok ? result.changes : [];
-    const readme = changes.find((change) => change.path === '.agents/rules/README.md')?.text ?? '';
+    const readme =
+      changes.find((change) => {
+        return change.path === '.agents/rules/README.md';
+      })?.text ?? '';
 
     expect(result.ok).toBe(true);
-    expect(changes.filter((change) => change.path.endsWith('/C-01.md'))).toHaveLength(1);
+    expect(
+      changes.filter((change) => {
+        return change.path.endsWith('/C-01.md');
+      }),
+    ).toHaveLength(1);
     expect(readme).toContain('| V-W-01 | a hook |');
   });
 
@@ -177,10 +207,16 @@ so the two never collide; never give a project rule a \`V-\` ID.
     const changes = result.ok ? result.changes : [];
 
     expect(result.ok).toBe(true);
-    expect(changes.find((change) => change.path === '.agents/rules/README.md')?.text).toBe(
-      '# Rules - x\n',
-    );
-    expect(changes.find((change) => change.path === '.agents/rules.md')?.text).toBeUndefined();
+    expect(
+      changes.find((change) => {
+        return change.path === '.agents/rules/README.md';
+      })?.text,
+    ).toBe('# Rules - x\n');
+    expect(
+      changes.find((change) => {
+        return change.path === '.agents/rules.md';
+      })?.text,
+    ).toBeUndefined();
   });
 
   test('the stale base/rules.md row of AGENTS.md points at the folder', () => {
@@ -188,7 +224,11 @@ so the two never collide; never give a project rule a \`V-\` ID.
     const result = run({ read: { ...files(), 'AGENTS.md': agents } });
     const changes = result.ok ? result.changes : [];
 
-    expect(changes.find((change) => change.path === 'AGENTS.md')?.text).toContain('base/rules/');
+    expect(
+      changes.find((change) => {
+        return change.path === 'AGENTS.md';
+      })?.text,
+    ).toContain('base/rules/');
   });
 
   test('a letter without a group says to map it or delete it', () => {
@@ -229,12 +269,19 @@ describe('the rules-tree codemod, reverse', () => {
     const changes = forward.ok ? forward.changes : [];
     const tree = Object.fromEntries(
       changes
-        .filter((change) => change.text !== undefined && change.path.startsWith('.agents/rules/'))
-        .map((change) => [change.path, change.text ?? '']),
+        .filter((change) => {
+          return change.text !== undefined && change.path.startsWith('.agents/rules/');
+        })
+        .map((change) => {
+          return [change.path, change.text ?? ''];
+        }),
     );
     const back = run({
       read: {
-        'AGENTS.md': changes.find((change) => change.path === 'AGENTS.md')?.text ?? '',
+        'AGENTS.md':
+          changes.find((change) => {
+            return change.path === 'AGENTS.md';
+          })?.text ?? '',
         ...tree,
       },
       tree: Object.keys(tree),
@@ -244,18 +291,33 @@ describe('the rules-tree codemod, reverse', () => {
     expect(back.ok).toBe(true);
 
     const result = back.ok ? back.changes : [];
-    const table = result.find((change) => change.path === '.agents/rules.md')?.text ?? '';
+    const table =
+      result.find((change) => {
+        return change.path === '.agents/rules.md';
+      })?.text ?? '';
 
     expect(
-      RuleParser.extractRows({ markdown: table }).map((row) => row.replace(/\s+/g, ' ')),
+      RuleParser.extractRows({ markdown: table }).map((row) => {
+        return row.replace(/\s+/g, ' ');
+      }),
     ).toEqual([
       '| **W-00** | **Never sign a commit.** No trailer; a pipe \\| in text stays. | |',
       "| **W-01** | **Git writes happen on the user's word.** Approval for one task never carries over. | |",
       '| **C-01** | Extends V-C-02. A bare ID of the project. | lint |',
     ]);
-    expect(result.find((change) => change.path === 'AGENTS.md')?.text).toBe(AGENTS);
     expect(
-      result.filter((change) => change.text === undefined).map((change) => change.path),
+      result.find((change) => {
+        return change.path === 'AGENTS.md';
+      })?.text,
+    ).toBe(AGENTS);
+    expect(
+      result
+        .filter((change) => {
+          return change.text === undefined;
+        })
+        .map((change) => {
+          return change.path;
+        }),
     ).toEqual(Object.keys(tree));
   });
 });
@@ -313,16 +375,18 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
       '---\nid: W-09\ntitle: "T"\n---\n\n# T\n\nA rule.\n',
     );
 
-    expect(() => ProjectRules.rowsOf({ root })).toThrow(
-      /W-09\.md \| Fix the frontmatter: description/,
-    );
+    expect(() => {
+      return ProjectRules.rowsOf({ root });
+    }).toThrow(/W-09\.md \| Fix the frontmatter: description/);
 
     writeFileSync(
       join(root, '.agents/rules/write/general/W-09.md'),
       '---\nid: W-09\ntitle: "T"\ndescription: "D"\ngroup: code\ntopic: general\n---\n\n# T\n\nA rule.\n',
     );
 
-    expect(() => ProjectRules.rowsOf({ root })).toThrow(/Put it in write\/general\/W-09\.md/);
+    expect(() => {
+      return ProjectRules.rowsOf({ root });
+    }).toThrow(/Put it in write\/general\/W-09\.md/);
   });
 
   test('a base and a project rule with the same body give the same statement', () => {
@@ -341,13 +405,14 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
       return file;
     };
 
-    const parse = (opts: { file: string; folder: string; idPattern: RegExp }) =>
-      RuleFiles.parse({
+    const parse = (opts: { file: string; folder: string; idPattern: RegExp }) => {
+      return RuleFiles.parse({
         file: opts.file,
         directory: join(directory, opts.folder),
         idPattern: opts.idPattern,
         isEnforcementRequired: true,
       });
+    };
 
     const base = parse({
       file: write({ id: 'V-W-90', folder: 'base' }),

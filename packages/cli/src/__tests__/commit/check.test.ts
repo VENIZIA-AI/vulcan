@@ -11,8 +11,8 @@ const SIGNED = 'fix(sync): a thing\n\nCo-Authored-By: Claude <noreply@anthropic.
 const CLEAN = 'fix(sync): a thing\n\nCo-authored-by: Jane Doe <jane@example.dev>\n';
 
 /** A project whose manifest has the `commit.message` block `vulcan project sync` writes. */
-const projectWith = (opts: { message?: object }): string =>
-  createProject({
+const projectWith = (opts: { message?: object }): string => {
+  return createProject({
     files:
       opts.message === undefined
         ? {}
@@ -22,6 +22,7 @@ const projectWith = (opts: { message?: object }): string =>
             }),
           },
   });
+};
 
 const checkFile = (opts: { root: string; message: string }) => {
   const file = join(opts.root, 'MSG');

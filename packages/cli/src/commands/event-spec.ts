@@ -8,9 +8,9 @@ import {
 import type { ICommandSpec } from './table.ts';
 
 const FLOW_STATE_LIST = Object.entries(FlowStateRules.OF)
-  .map(
-    ([state, rule]) => `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`,
-  )
+  .map(([state, rule]) => {
+    return `${state} (${rule.meaning}${rule.passesCommit ? ', a commit passes' : ''})`;
+  })
   .join(', ');
 const EVENT_TYPE_LIST = EventTypes.addable().join(', ');
 
@@ -62,7 +62,9 @@ export class EventCommandSpec {
     // Removed flags the command still reads, to say what replaces them.
     ignored: {
       flags: [],
-      values: Object.keys(RemovedFlowForms.OF).filter((flag) => flag !== EventFlags.FLOW),
+      values: Object.keys(RemovedFlowForms.OF).filter((flag) => {
+        return flag !== EventFlags.FLOW;
+      }),
     },
     flags: {
       [EventFlags.JSON]: 'tail and show: print as JSON',

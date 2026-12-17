@@ -11,8 +11,8 @@ import { removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const bash = (opts: { command: string; root: string }) =>
-  GuardInput.parse({
+const bash = (opts: { command: string; root: string }) => {
+  return GuardInput.parse({
     agent: 'claude',
     text: JSON.stringify(
       Object.fromEntries([
@@ -22,9 +22,10 @@ const bash = (opts: { command: string; root: string }) =>
       ]),
     ),
   });
+};
 
-const file = (opts: { path: string; root: string }) =>
-  GuardInput.parse({
+const file = (opts: { path: string; root: string }) => {
+  return GuardInput.parse({
     agent: 'claude',
     text: JSON.stringify(
       Object.fromEntries([
@@ -34,12 +35,15 @@ const file = (opts: { path: string; root: string }) =>
       ]),
     ),
   });
+};
 
 const run = (opts: {
   input: ReturnType<typeof GuardInput.parse>;
   root: string;
   env?: Record<string, string>;
-}) => GuardPipeline.run({ input: opts.input, root: opts.root, env: { ...opts.env } });
+}) => {
+  return GuardPipeline.run({ input: opts.input, root: opts.root, env: { ...opts.env } });
+};
 
 describe('GuardPipeline.run', () => {
   const root = corpusProject({ kind: 'plain' });

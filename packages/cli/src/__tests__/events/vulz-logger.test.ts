@@ -12,8 +12,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const NOW = Date.parse('2026-12-01T10:00:00.000Z');
-const projectOf = (opts: { key?: string } = {}): string =>
-  createProject({
+
+const projectOf = (opts: { key?: string } = {}): string => {
+  return createProject({
     files:
       opts.key === undefined
         ? {}
@@ -24,6 +25,8 @@ const projectOf = (opts: { key?: string } = {}): string =>
             }),
           },
   });
+};
+
 const MODULE = join(import.meta.dir, '..', '..', 'events', 'index.ts');
 
 const runChild = async (opts: { script: string; args: string[] }) => {
@@ -89,19 +92,18 @@ describe('VulzLogger', () => {
 
     using logger = VulzLogger.open({ root, source: 'cli', console: { use: false } });
 
-    const ids = Array.from(
-      { length: 300 },
-      () => logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x' }).id,
-    );
+    const ids = Array.from({ length: 300 }, () => {
+      return logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x' }).id;
+    });
 
     expect(new Set(ids).size).toBe(300);
     expect([...ids].sort()).toEqual(ids);
   });
 
   test('a project with no key is refused, naming what to run', () => {
-    expect(() =>
-      VulzLogger.open({ root: projectOf(), source: 'cli', console: { use: false } }),
-    ).toThrow('project sync');
+    expect(() => {
+      return VulzLogger.open({ root: projectOf(), source: 'cli', console: { use: false } });
+    }).toThrow('project sync');
   });
 
   test('it throws when the commit cannot be made: the database is closed under it', () => {
@@ -110,9 +112,14 @@ describe('VulzLogger', () => {
 
     logger.close();
 
-    expect(() =>
-      logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x', flowId: 'VULZ-ACME-1' }),
-    ).toThrow();
+    expect(() => {
+      return logger.event({
+        type: EventTypes.FLOW,
+        actor: 'a',
+        summary: 'x',
+        flowId: 'VULZ-ACME-1',
+      });
+    }).toThrow();
   });
 
   test('a line the database refuses is thrown, as one error type', () => {
@@ -120,8 +127,8 @@ describe('VulzLogger', () => {
 
     using logger = VulzLogger.open({ root, source: 'cli', console: { use: false } });
 
-    expect(() =>
-      logger.commit({
+    expect(() => {
+      return logger.commit({
         events: [
           {
             id: 'short',
@@ -132,8 +139,8 @@ describe('VulzLogger', () => {
             source: 'cli',
           },
         ],
-      }),
-    ).toThrow(EventStoreError);
+      });
+    }).toThrow(EventStoreError);
   });
 
   test('a legacy F-n flow id is stored as VULZ-<key>-n, and a flow of another project is refused', () => {
@@ -145,9 +152,14 @@ describe('VulzLogger', () => {
 
     expect(legacy.flowId).toBe('VULZ-ACME-7');
     expect(EventStore.readAll({ root }).events[0]?.flowId).toBe('VULZ-ACME-7');
-    expect(() =>
-      logger.event({ type: EventTypes.FLOW, actor: 'a', summary: 'x', flowId: 'VULZ-OTHER-5' }),
-    ).toThrow('not a flow of project ACME');
+    expect(() => {
+      return logger.event({
+        type: EventTypes.FLOW,
+        actor: 'a',
+        summary: 'x',
+        flowId: 'VULZ-OTHER-5',
+      });
+    }).toThrow('not a flow of project ACME');
     expect(EventStore.readAll({ root }).events).toHaveLength(1);
   });
 
@@ -180,7 +192,9 @@ describe('VulzLogger', () => {
 
     const again = VulzLogger.open({ root, source: 'claude-hook', console: { use: false } });
 
-    expect(() => again.event({ type: EventTypes.FLOW, actor: 'a', summary: 'two' })).not.toThrow();
+    expect(() => {
+      return again.event({ type: EventTypes.FLOW, actor: 'a', summary: 'two' });
+    }).not.toThrow();
     expect(EventStore.readAll({ root }).events).toHaveLength(2);
   });
 
@@ -223,7 +237,9 @@ describe('VulzLogger', () => {
     const source = await Bun.file(
       join(import.meta.dir, '..', '..', 'events', 'vulz-logger.ts'),
     ).text();
-    const imports = source.split('\n').filter((line) => /^import .*winston/.test(line));
+    const imports = source.split('\n').filter((line) => {
+      return /^import .*winston/.test(line);
+    });
 
     expect(imports).toEqual(["import type * as Winston from 'winston';"]);
   });
@@ -239,8 +255,12 @@ describe('VulzLogger', () => {
       using hook = VulzLogger.open({ root, source: 'claude-hook', console: { use: false } });
       using cli = VulzLogger.open({ root, source: 'cli', console: { use: false } });
 
-      expect(() => hook.event(input)).toThrow(/database is locked; lost flow [0-9a-f-]+/);
-      expect(() => cli.event(input)).toThrow(/^database is locked$/);
+      expect(() => {
+        return hook.event(input);
+      }).toThrow(/database is locked; lost flow [0-9a-f-]+/);
+      expect(() => {
+        return cli.event(input);
+      }).toThrow(/^database is locked$/);
     } finally {
       spy.mockRestore();
     }

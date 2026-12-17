@@ -11,7 +11,9 @@ export class LoaderEnvironment {
   static isStripped(name: string): boolean {
     return (
       LoaderEnvironment.NAMES.includes(name) ||
-      LoaderEnvironment.PREFIXES.some((prefix) => name.startsWith(prefix))
+      LoaderEnvironment.PREFIXES.some((prefix) => {
+        return name.startsWith(prefix);
+      })
     );
   }
 
@@ -21,9 +23,9 @@ export class LoaderEnvironment {
    * found by reading the names `env` prints.
    */
   static shellUnset(): string {
-    const prefixes = LoaderEnvironment.PREFIXES.map((prefix) => `${prefix}[A-Za-z0-9_]*`).join(
-      '\\|',
-    );
+    const prefixes = LoaderEnvironment.PREFIXES.map((prefix) => {
+      return `${prefix}[A-Za-z0-9_]*`;
+    }).join('\\|');
 
     return `unset ${LoaderEnvironment.NAMES.join(' ')}; for n in $(env | sed -n 's/^\\(${prefixes}\\)=.*/\\1/p'); do unset "$n"; done;`;
   }

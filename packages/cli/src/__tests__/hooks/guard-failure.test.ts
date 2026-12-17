@@ -2,12 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { GuardFailure, GuardTools } from '../../hooks/guard-pipeline/index.ts';
 import { NOT_REPAIRS, REPAIRS } from '../helpers/repair-lines.helper.ts';
 
-const call = (opts: { tool: string; command?: string }) => ({
-  tool: opts.tool,
-  command: opts.command,
-  filePath: undefined,
-  cwd: '/p',
-});
+const call = (opts: { tool: string; command?: string }) => {
+  return {
+    tool: opts.tool,
+    command: opts.command,
+    filePath: undefined,
+    cwd: '/p',
+  };
+};
 
 describe('GuardFailure.decide, a guard that started and did not finish', () => {
   test('a shell call is denied, held or not', () => {

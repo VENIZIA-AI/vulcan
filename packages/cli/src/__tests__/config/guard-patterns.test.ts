@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { VulcanConfigSchema } from '../../config/index.ts';
 
-const parse = (guard: unknown) => VulcanConfigSchema.safeParse({ guard });
-const messageOf = (result: ReturnType<typeof parse>): string =>
-  result.success ? '' : result.error.message;
+const parse = (guard: unknown) => {
+  return VulcanConfigSchema.safeParse({ guard });
+};
+
+const messageOf = (result: ReturnType<typeof parse>): string => {
+  return result.success ? '' : result.error.message;
+};
 
 describe('guard.writes.commands and guard.git.askPush', () => {
   test("accept a project's list, and default to nothing", () => {
@@ -55,8 +59,9 @@ describe('guard.writes.commands and guard.git.askPush', () => {
 });
 
 describe('claude.settings.env', () => {
-  const parseEnv = (env: Record<string, unknown>) =>
-    VulcanConfigSchema.safeParse({ claude: { settings: { env } } });
+  const parseEnv = (env: Record<string, unknown>) => {
+    return VulcanConfigSchema.safeParse({ claude: { settings: { env } } });
+  };
 
   test.each([
     'VULCAN_GUARD_ASKS',

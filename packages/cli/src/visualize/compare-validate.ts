@@ -41,7 +41,9 @@ export class CompareChecks {
       crossed.push({ row, col: to.col });
     }
 
-    return crossed.flatMap((cell) => cells.get(`${cell.row},${cell.col}`) ?? []);
+    return crossed.flatMap((cell) => {
+      return cells.get(`${cell.row},${cell.col}`) ?? [];
+    });
   }
 
   static check(opts: { spec: ICompareSpec }): string[] {
@@ -114,7 +116,11 @@ export class CompareChecks {
       }
     }
 
-    if (!compare.edges.some((edge) => (edge.in ?? EdgeSides.BOTH) !== EdgeSides.BOTH)) {
+    if (
+      !compare.edges.some((edge) => {
+        return (edge.in ?? EdgeSides.BOTH) !== EdgeSides.BOTH;
+      })
+    ) {
       problems.push("compare: no edge differs between 'a' and 'b'");
     }
 

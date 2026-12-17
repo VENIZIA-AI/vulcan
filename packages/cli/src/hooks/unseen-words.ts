@@ -35,15 +35,16 @@ const FED_LIST = /^:{3,4}\+?$/;
  */
 export class UnseenWords {
   static hitsOf(opts: { commands: ISimpleCommand[] }): IWriteHit[] {
-    const command = opts.commands.find(
-      (entry) =>
+    const command = opts.commands.find((entry) => {
+      return (
         UnseenWords.isFedWrapper({ command: entry }) ||
         UnseenWords.isGivenAlias({ command: entry }) ||
         UnseenWords.isFedWhatRuns({ command: entry }) ||
-        UnseenWords.foundBy({ command: entry }).some((run) =>
-          UnseenWords.isFoundWhatRuns({ command: run }),
-        ),
-    );
+        UnseenWords.foundBy({ command: entry }).some((run) => {
+          return UnseenWords.isFoundWhatRuns({ command: run });
+        })
+      );
+    });
 
     if (command === undefined) {
       return [];
@@ -70,7 +71,9 @@ export class UnseenWords {
     }
 
     const { index } = ShellPrograms.programOf(opts);
-    const names = words.map((word) => ShellPrograms.basenameOf({ word }));
+    const names = words.map((word) => {
+      return ShellPrograms.basenameOf({ word });
+    });
     const wraps = names.slice(at + 1, index === -1 ? names.length : index + 1);
 
     if (wraps.includes('env')) {
@@ -78,7 +81,10 @@ export class UnseenWords {
     }
 
     return (
-      (index === -1 || WRAPPERS.has(names[index] ?? '')) && wraps.some((name) => WRAPPERS.has(name))
+      (index === -1 || WRAPPERS.has(names[index] ?? '')) &&
+      wraps.some((name) => {
+        return WRAPPERS.has(name);
+      })
     );
   }
 
@@ -88,11 +94,12 @@ export class UnseenWords {
 
     return (
       ShellPrograms.basenameOf({ word: name }) === 'git' &&
-      args.some(
-        (word, index) =>
+      args.some((word, index) => {
+        return (
           (args[index - 1] === '-c' && /^alias\./i.test(word)) ||
-          /^--config-env=alias\./i.test(word),
-      )
+          /^--config-env=alias\./i.test(word)
+        );
+      })
     );
   }
 
@@ -105,8 +112,12 @@ export class UnseenWords {
     }
 
     const placeholders = WriteCommands.placeholdersOf({ command });
-    const isPlaced = (word: string): boolean =>
-      placeholders.some((placeholder) => word.includes(placeholder));
+
+    const isPlaced = (word: string): boolean => {
+      return placeholders.some((placeholder) => {
+        return word.includes(placeholder);
+      });
+    };
 
     return UnseenWords.isUnseen({ name, args, isPlaced, isFed: true });
   }
@@ -125,7 +136,9 @@ export class UnseenWords {
       }
 
       const rest = args.slice(index + 1);
-      const end = rest.findIndex((entry) => FIND_ENDS.has(entry));
+      const end = rest.findIndex((entry) => {
+        return FIND_ENDS.has(entry);
+      });
 
       return [{ ...opts.command, words: end === -1 ? rest : rest.slice(0, end) }];
     });
@@ -133,7 +146,10 @@ export class UnseenWords {
 
   private static isFoundWhatRuns(opts: { command: ISimpleCommand }): boolean {
     const { name, index, args } = ShellPrograms.programOf(opts);
-    const isPlaced = (word: string): boolean => word.includes('{}');
+
+    const isPlaced = (word: string): boolean => {
+      return word.includes('{}');
+    };
 
     return (
       index !== -1 &&
@@ -164,7 +180,11 @@ export class UnseenWords {
     }
 
     // `-n` reads a script without running it, and code after `-e` is on the line.
-    if (args.some((word) => (isShell ? word === '-n' : word === '-e' || word === '--eval'))) {
+    if (
+      args.some((word) => {
+        return isShell ? word === '-n' : word === '-e' || word === '--eval';
+      })
+    ) {
       return false;
     }
 
@@ -172,9 +192,16 @@ export class UnseenWords {
     const plain = isShell ? PLAIN_SHELL_OPTIONS : PLAIN_OPTIONS.get(program);
     const options = args
       .slice(0, operand === undefined ? args.length : args.indexOf(operand))
-      .filter((word) => word.startsWith('-'));
+      .filter((word) => {
+        return word.startsWith('-');
+      });
 
-    if (options.some((word) => plain?.test(word) !== true) && (isFed || args.some(isPlaced))) {
+    if (
+      options.some((word) => {
+        return plain?.test(word) !== true;
+      }) &&
+      (isFed || args.some(isPlaced))
+    ) {
       return true;
     }
 
@@ -183,7 +210,11 @@ export class UnseenWords {
     }
 
     // A script after `-c` with words of its own is read as a command; one that is only the placeholder shows nothing.
-    const isCode = isShell && args.some((word) => /^-[a-z]*c$/.test(word));
+    const isCode =
+      isShell &&
+      args.some((word) => {
+        return /^-[a-z]*c$/.test(word);
+      });
 
     return isCode ? /^\{[^\s{}]{0,2}\}$/.test(operand) : isPlaced(operand);
   }

@@ -59,14 +59,15 @@ const IS_HELD = [
   `|| grep -Eq '"asks" *: *"deny"' "$m" 2>/dev/null;`,
 ].join(' ');
 
-const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
-  JSON.stringify({
+const unavailableOf = (opts: { hooksFolder: string | undefined }): string => {
+  return JSON.stringify({
     decision: 'deny',
     reason: GuardWrapper.unavailableText({
       entry: `the ${GUARD_HOOK_NAME} entry`,
       hooksFolder: opts.hooksFolder,
     }),
   });
+};
 
 /**
  * The hook command. Antigravity runs it from the folder of the hooks file (`.agents`), so the install is
@@ -74,8 +75,8 @@ const unavailableOf = (opts: { hooksFolder: string | undefined }): string =>
  * `vulcan project sync`), so a project without the guards is never an open one; a script that started and crashed asks, or denies
  * where every ask is held.
  */
-const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
-  [
+const guardCommand = (opts: { hooksFolder: string | undefined }): string => {
+  return [
     LoaderEnvironment.shellUnset(),
     'in=$(cat);',
     `ok() { ${GuardWrapper.repairTest({ toolKey: 'name', tool: 'run_command', field: 'CommandLine', hooksFolder: opts.hooksFolder })}; };`,
@@ -86,26 +87,32 @@ const guardCommand = (opts: { hooksFolder: string | undefined }): string =>
     `${IS_HELD} if [ $? -eq 0 ]; then printf '%s\\n' '${DENY_ON_CRASH}'; else printf '%s\\n' '${ASK_ON_CRASH}'; fi; exit 0; fi;`,
     `if ok; then printf '%s\\n' '{"decision":"allow"}'; else printf '%s\\n' '${unavailableOf({ hooksFolder: opts.hooksFolder })}'; fi`,
   ].join(' ');
+};
 
 /** What the entry holds: one PreToolUse hook on the tools the guards cover. */
-const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => ({
-  PreToolUse: [
-    {
-      matcher: GUARD_MATCHER,
-      hooks: [
-        {
-          type: 'command',
-          command: HooksFolder.rewrite({ text: guardCommand(opts), hooksFolder: opts.hooksFolder }),
-          timeout: 60,
-        },
-      ],
-    },
-  ],
-});
+const guardEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
+  return {
+    PreToolUse: [
+      {
+        matcher: GUARD_MATCHER,
+        hooks: [
+          {
+            type: 'command',
+            command: HooksFolder.rewrite({
+              text: guardCommand(opts),
+              hooksFolder: opts.hooksFolder,
+            }),
+            timeout: 60,
+          },
+        ],
+      },
+    ],
+  };
+};
 
 /** An events hook command: the script of the installed package with `antigravity` as its agent; a missing package or bun runs nothing and passes. */
-const eventCommand = (opts: { script: string; hooksFolder: string | undefined }): string =>
-  HooksFolder.rewrite({
+const eventCommand = (opts: { script: string; hooksFolder: string | undefined }): string => {
+  return HooksFolder.rewrite({
     text: [
       LoaderEnvironment.shellUnset(),
       `f="$PWD/../node_modules/@venizia/vulcan/base/hooks/${opts.script}";`,
@@ -113,6 +120,7 @@ const eventCommand = (opts: { script: string; hooksFolder: string | undefined })
     ].join(' '),
     hooksFolder: opts.hooksFolder,
   });
+};
 
 /**
  * What the events entry holds: `SessionStart` (a flat list of command hooks, as agy reads it) logs the start and adds the board line, and `PostToolUse`
@@ -120,11 +128,13 @@ const eventCommand = (opts: { script: string; hooksFolder: string | undefined })
  * probe runs, and `Stop` fires but not on every run, so none is wired and nothing depends on one. A live agy 1.5.25 run (2026-12-07) loaded this entry beside the guard entry and showed the model the board line.
  */
 const eventsEntry = (opts: { hooksFolder: string | undefined }): Record<string, unknown> => {
-  const hook = (script: string): Record<string, unknown> => ({
-    type: 'command',
-    command: eventCommand({ script, hooksFolder: opts.hooksFolder }),
-    timeout: EVENT_TIMEOUT,
-  });
+  const hook = (script: string): Record<string, unknown> => {
+    return {
+      type: 'command',
+      command: eventCommand({ script, hooksFolder: opts.hooksFolder }),
+      timeout: EVENT_TIMEOUT,
+    };
+  };
 
   return {
     SessionStart: [hook('event.ts'), hook('board-context.ts')],
@@ -154,21 +164,32 @@ const parseHooks = (opts: { text: string | undefined }): TParsedHooks => {
 };
 
 /** A flat handler: a record with a `command` that is not empty. */
-const isCommandHook = (opts: { item: unknown }): boolean =>
-  RecordValue.isRecord(opts.item) &&
-  typeof opts.item.command === 'string' &&
-  opts.item.command !== '';
+const isCommandHook = (opts: { item: unknown }): boolean => {
+  return (
+    RecordValue.isRecord(opts.item) &&
+    typeof opts.item.command === 'string' &&
+    opts.item.command !== ''
+  );
+};
 
 /** A matcher group: a `matcher` string and a `hooks` list of command hooks. */
-const isHookGroup = (opts: { item: unknown }): boolean =>
-  RecordValue.isRecord(opts.item) &&
-  typeof opts.item.matcher === 'string' &&
-  Array.isArray(opts.item.hooks) &&
-  opts.item.hooks.every((hook) => isCommandHook({ item: hook }));
+const isHookGroup = (opts: { item: unknown }): boolean => {
+  return (
+    RecordValue.isRecord(opts.item) &&
+    typeof opts.item.matcher === 'string' &&
+    Array.isArray(opts.item.hooks) &&
+    opts.item.hooks.every((hook) => {
+      return isCommandHook({ item: hook });
+    })
+  );
+};
 
 /** Why Antigravity would ignore the whole file, one line per bad entry; empty when every entry it reads is well formed. */
-const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly string[] }): string[] =>
-  Object.entries(opts.hooks).flatMap(([name, events]) => {
+const problemsOf = (opts: {
+  hooks: Record<string, unknown>;
+  skip?: readonly string[];
+}): string[] => {
+  return Object.entries(opts.hooks).flatMap(([name, events]) => {
     if (opts.skip?.includes(name) === true || !RecordValue.isRecord(events)) {
       return [];
     }
@@ -177,31 +198,32 @@ const problemsOf = (opts: { hooks: Record<string, unknown>; skip?: readonly stri
       const items = events[event];
 
       return Array.isArray(items)
-        ? items.flatMap((item, index) =>
-            isCommandHook({ item })
+        ? items.flatMap((item, index) => {
+            return isCommandHook({ item })
               ? []
               : [
                   `invalid hook "${name}": ${event}[${index}]: command hook must specify 'command' (${event} is a flat list of command hooks, not a matcher group)`,
-                ],
-          )
+                ];
+          })
         : [];
     });
     const grouped = [...GROUPED_EVENTS].flatMap((event) => {
       const items = events[event];
 
       return Array.isArray(items)
-        ? items.flatMap((item, index) =>
-            isHookGroup({ item })
+        ? items.flatMap((item, index) => {
+            return isHookGroup({ item })
               ? []
               : [
                   `invalid hook "${name}": ${event}[${index}]: a matcher group needs a 'matcher' and a 'hooks' list of command hooks (${event} is grouped)`,
-                ],
-          )
+                ];
+          })
         : [];
     });
 
     return [...flat, ...grouped];
   });
+};
 
 type THooksMerge =
   | { ok: true; changed: boolean; text: string; problems: string[] }
@@ -246,7 +268,10 @@ export class GuardHook {
   static problems(opts: { text: string }): string[] {
     const parsed = parseHooks({ text: opts.text });
 
-    return parsed.ok && OWN_KEYS.some((key) => Object.hasOwn(parsed.hooks, key))
+    return parsed.ok &&
+      OWN_KEYS.some((key) => {
+        return Object.hasOwn(parsed.hooks, key);
+      })
       ? problemsOf({ hooks: parsed.hooks })
       : [];
   }
@@ -259,12 +284,18 @@ export class GuardHook {
       return parsed;
     }
 
-    if (!OWN_KEYS.some((key) => Object.hasOwn(parsed.hooks, key))) {
+    if (
+      !OWN_KEYS.some((key) => {
+        return Object.hasOwn(parsed.hooks, key);
+      })
+    ) {
       return { ok: true, outcome: RemoveOutcomes.ABSENT };
     }
 
     const others = Object.fromEntries(
-      Object.entries(parsed.hooks).filter(([name]) => !OWN_KEYS.includes(name)),
+      Object.entries(parsed.hooks).filter(([name]) => {
+        return !OWN_KEYS.includes(name);
+      }),
     );
 
     return {

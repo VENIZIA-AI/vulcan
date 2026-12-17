@@ -8,8 +8,8 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -17,20 +17,27 @@ const project = (): string =>
       }),
     },
   });
-const cli = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const cli = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['event', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
+};
 
-const set = (opts: { root: string; args: string[] }) =>
-  runCli({
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const set = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['flow', 'set', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
+};
 
 const branch = (opts: { root: string; name: string }): void => {
   mkdirSync(join(opts.root, '.git'), { recursive: true });
@@ -75,9 +82,15 @@ describe('a flow line with no --flow is always a new flow', () => {
     expect(first).toBe('VULZ-ACME-1');
     expect(second).toBe('VULZ-ACME-2');
 
-    const flows = linesOf(root).filter((line) => line.type === 'flow');
+    const flows = linesOf(root).filter((line) => {
+      return line.type === 'flow';
+    });
 
-    expect(flows.map((line) => [line.flowId, line.summary])).toEqual([
+    expect(
+      flows.map((line) => {
+        return [line.flowId, line.summary];
+      }),
+    ).toEqual([
       [first, 'First flow'],
       [first, 'First flow'],
       [second, 'Second flow'],
@@ -114,12 +127,20 @@ describe('a flow line with no --flow is always a new flow', () => {
 
     const lines = linesOf(root);
 
-    expect(lines.filter((line) => line.type === 'flow').map((line) => line.summary)).toEqual([
-      'First flow',
-      'First flow',
-      'First flow, renamed',
-    ]);
-    expect(lines.find((line) => line.type === 'commit')?.flowId).toBe(first);
+    expect(
+      lines
+        .filter((line) => {
+          return line.type === 'flow';
+        })
+        .map((line) => {
+          return line.summary;
+        }),
+    ).toEqual(['First flow', 'First flow', 'First flow, renamed']);
+    expect(
+      lines.find((line) => {
+        return line.type === 'commit';
+      })?.flowId,
+    ).toBe(first);
   });
 
   test('flow set does not take the flow of the branch: the id is required', () => {

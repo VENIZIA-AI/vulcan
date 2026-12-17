@@ -29,23 +29,32 @@ export interface IConfigModuleProblem {
 
 const MOVE = 'move it under .configs/ so the guard protects it';
 
-const isFile = (opts: { path: string }): boolean =>
-  existsSync(opts.path) && statSync(opts.path).isFile();
+const isFile = (opts: { path: string }): boolean => {
+  return existsSync(opts.path) && statSync(opts.path).isFile();
+};
 
 /** The file a path names, as a runtime would find it: itself, the TypeScript source of a `.js` name, with an extension, or its index. */
 const resolveFile = (opts: { base: string }): string | undefined => {
   const { base } = opts;
-  const extension = EXTENSIONS.find((candidate) => base.endsWith(candidate));
-  const sources = (extension === undefined ? [] : (SOURCE_OF[extension] ?? [])).map(
-    (source) => `${base.slice(0, -(extension ?? '').length)}${source}`,
-  );
+  const extension = EXTENSIONS.find((candidate) => {
+    return base.endsWith(candidate);
+  });
+  const sources = (extension === undefined ? [] : (SOURCE_OF[extension] ?? [])).map((source) => {
+    return `${base.slice(0, -(extension ?? '').length)}${source}`;
+  });
 
   return [
     base,
     ...sources,
-    ...EXTENSIONS.map((candidate) => `${base}${candidate}`),
-    ...EXTENSIONS.map((candidate) => join(base, `index${candidate}`)),
-  ].find((path) => isFile({ path }));
+    ...EXTENSIONS.map((candidate) => {
+      return `${base}${candidate}`;
+    }),
+    ...EXTENSIONS.map((candidate) => {
+      return join(base, `index${candidate}`);
+    }),
+  ].find((path) => {
+    return isFile({ path });
+  });
 };
 
 /** The first string target of a `package.json` `imports` entry: a string, or the first string of its conditions. */
@@ -89,7 +98,9 @@ const LOCAL_PROTOCOL = /^(?:file|link|workspace|portal):/;
 
 const readJson = (opts: { path: string }): unknown => {
   return Fallback.of({
-    read: () => JSON.parse(readFileSync(opts.path, 'utf8')),
+    read: () => {
+      return JSON.parse(readFileSync(opts.path, 'utf8'));
+    },
     orElse: undefined,
   });
 };
@@ -147,9 +158,15 @@ export class ConfigImports {
     const typescript = TypeScriptCompiler.load({ from: root });
     const configs = join(root, ConfigConstants.DIRECTORY);
     const aliases = ConfigImports.aliasesOf({ root });
-    const shown = (path: string): string =>
-      path.startsWith(`${root}${sep}`) ? relative(root, path).split(sep).join('/') : path;
-    const isUnder = (path: string): boolean => path.startsWith(`${configs}${sep}`);
+
+    const shown = (path: string): string => {
+      return path.startsWith(`${root}${sep}`) ? relative(root, path).split(sep).join('/') : path;
+    };
+
+    const isUnder = (path: string): boolean => {
+      return path.startsWith(`${configs}${sep}`);
+    };
+
     const modules = new Set<string>();
     const problems: IConfigModuleProblem[] = [];
 
@@ -270,13 +287,17 @@ export class ConfigImports {
 
     return {
       paths: RecordValue.isRecord(paths)
-        ? Object.entries(paths).map(([pattern, targets]) => ({
-            pattern,
-            targets: Array.isArray(targets)
-              ? targets.filter((target): target is string => typeof target === 'string')
-              : [],
-            base: resolve(opts.root, baseUrl),
-          }))
+        ? Object.entries(paths).map(([pattern, targets]) => {
+            return {
+              pattern,
+              targets: Array.isArray(targets)
+                ? targets.filter((target): target is string => {
+                    return typeof target === 'string';
+                  })
+                : [],
+              base: resolve(opts.root, baseUrl),
+            };
+          })
         : [],
       imports: RecordValue.isRecord(imports) ? imports : {},
       declared: new Map(
@@ -285,10 +306,9 @@ export class ConfigImports {
             const block = RecordValue.isRecord(manifest) ? manifest[field] : undefined;
 
             return RecordValue.isRecord(block)
-              ? Object.entries(block).map(([name, version]): [string, string] => [
-                  name,
-                  typeof version === 'string' ? version : '',
-                ])
+              ? Object.entries(block).map(([name, version]): [string, string] => {
+                  return [name, typeof version === 'string' ? version : ''];
+                })
               : [];
           },
         ),

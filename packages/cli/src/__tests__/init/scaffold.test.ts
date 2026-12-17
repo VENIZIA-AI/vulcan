@@ -64,10 +64,20 @@ describe('vulcan project init', () => {
     expect(lines).toContain('.cursor/mcp.json');
     expect(lines).not.toContain('bun.lock');
 
-    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => lines.indexOf(line));
+    const secrets = ['**/.env', '**/.env.*', '!**/.env.example'].map((line) => {
+      return lines.indexOf(line);
+    });
 
-    expect(secrets.every((index) => index > 0)).toBe(true);
-    expect(secrets).toEqual([...secrets].sort((a, b) => a - b));
+    expect(
+      secrets.every((index) => {
+        return index > 0;
+      }),
+    ).toBe(true);
+    expect(secrets).toEqual(
+      [...secrets].sort((a, b) => {
+        return a - b;
+      }),
+    );
   });
 
   test('a root bunfig.toml with telemetry off and [fmt] is created when there is none, and reported', () => {
@@ -159,9 +169,12 @@ describe('vulcan project init', () => {
   });
 
   describe('a .gitignore that already has .env rules', () => {
-    const ignored = (opts: { root: string; name: string }): boolean =>
-      Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', opts.name], { cwd: opts.root })
-        .exitCode === 0;
+    const ignored = (opts: { root: string; name: string }): boolean => {
+      return (
+        Bun.spawnSync(['git', 'check-ignore', '-q', '--no-index', opts.name], { cwd: opts.root })
+          .exitCode === 0
+      );
+    };
 
     const initialised = (gitignore: string): { root: string; stderr: string } => {
       const root = createProject({
@@ -328,13 +341,16 @@ describe('vulcan project init', () => {
 
     // Under `make test` the parent's MAKEFLAGS would make the child print "Entering directory".
     const env = { ...process.env, MAKEFLAGS: '', MAKELEVEL: '', MFLAGS: '' };
-    const make = (target: string) =>
-      Bun.spawnSync(['make', '--no-print-directory', target], {
+
+    const make = (target: string) => {
+      return Bun.spawnSync(['make', '--no-print-directory', target], {
         cwd: root,
         env,
         stderr: 'pipe',
         stdout: 'pipe',
       });
+    };
+
     const shipped = make('okf-check-strict');
     const own = make('install');
 
@@ -390,7 +406,9 @@ describe('vulcan project init', () => {
       index,
       readFileSync(index, 'utf8')
         .split('\n')
-        .filter((line) => !line.includes('vulcan:scaffold'))
+        .filter((line) => {
+          return !line.includes('vulcan:scaffold');
+        })
         .join('\n'),
     );
     const filled = runCli({ args: ['project', 'doctor'], cwd: root });

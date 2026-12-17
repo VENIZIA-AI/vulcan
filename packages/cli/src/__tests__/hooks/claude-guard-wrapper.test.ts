@@ -39,9 +39,13 @@ const project = (opts: { guard?: string | undefined; withoutGuard?: boolean } = 
   return root;
 };
 
-const bash = (command: string): string =>
-  toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
-const write = (path: string): string => fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+const bash = (command: string): string => {
+  return toolEvent({ tool: 'Bash', input: { command }, cwd: '/tmp' });
+};
+
+const write = (path: string): string => {
+  return fileToolEvent({ tool: 'Write', path, cwd: '/tmp' });
+};
 
 const run = (opts: {
   root: string;
@@ -253,11 +257,14 @@ describe('the watchdog of the Claude guard wrapper', () => {
     return command.replace('sleep 30 &', 'sleep 1.37 &');
   };
 
-  const sleepers = (): string[] =>
-    Bun.spawnSync(['ps', '-eo', 'args='])
+  const sleepers = (): string[] => {
+    return Bun.spawnSync(['ps', '-eo', 'args='])
       .stdout.toString()
       .split('\n')
-      .filter((line) => line.trim() === 'sleep 1.37');
+      .filter((line) => {
+        return line.trim() === 'sleep 1.37';
+      });
+  };
 
   test('a guard process that outlives the deadline is killed and the call is denied, whatever it printed first', () => {
     const marker = join(createProject({ files: {} }), 'pid');
@@ -269,7 +276,9 @@ describe('the watchdog of the Claude guard wrapper', () => {
     expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('exit 137');
-    expect(() => process.kill(Number(readFileSync(marker, 'utf8')), 0)).toThrow();
+    expect(() => {
+      return process.kill(Number(readFileSync(marker, 'utf8')), 0);
+    }).toThrow();
     expect(run({ root, stdin: bash('bun install'), command: quick() }).code).toBe(0);
   });
 

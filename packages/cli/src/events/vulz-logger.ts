@@ -135,7 +135,11 @@ export class VulzLogger implements Disposable {
       }
 
       throw EventStoreError.of({
-        message: `${error instanceof Error ? error.message : String(error)}; lost ${events.map((event) => `${event.type} ${event.id}`).join(', ')}`,
+        message: `${error instanceof Error ? error.message : String(error)}; lost ${events
+          .map((event) => {
+            return `${event.type} ${event.id}`;
+          })
+          .join(', ')}`,
         cause: error,
       });
     }
@@ -172,7 +176,9 @@ export class VulzLogger implements Disposable {
       this.console = winston.createLogger({
         levels: CONSOLE_LEVELS,
         level: opts.level,
-        format: winston.format.printf((info) => `${info.level}: ${String(info.message)}`),
+        format: winston.format.printf((info) => {
+          return `${info.level}: ${String(info.message)}`;
+        }),
         transports: [new winston.transports.Console({ stderrLevels: Object.keys(CONSOLE_LEVELS) })],
       });
     }

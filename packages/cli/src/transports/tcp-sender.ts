@@ -77,10 +77,9 @@ export class TcpSender implements IShipSender {
 
       const answers = new FrameReader({ socket });
 
-      deadline = setTimeout(
-        () => answers.stop({ reason: 'no answer in time' }),
-        this.opts.timeoutMs,
-      );
+      deadline = setTimeout(() => {
+        return answers.stop({ reason: 'no answer in time' });
+      }, this.opts.timeoutMs);
 
       const outcome = await this.exchange({ socket, answers, greeting, frame, batch, sent });
 

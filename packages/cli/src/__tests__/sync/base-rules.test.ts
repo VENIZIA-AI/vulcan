@@ -14,11 +14,13 @@ const PROJECT = {
 };
 const DIFF_LINE = /^ {2}(?:added|changed|removed) +V-/m;
 
-const runSync = (opts: { root: string; args?: string[] }) =>
-  runCli({ args: ['project', 'sync', ...(opts.args ?? [])], cwd: opts.root });
+const runSync = (opts: { root: string; args?: string[] }) => {
+  return runCli({ args: ['project', 'sync', ...(opts.args ?? [])], cwd: opts.root });
+};
 
-const readBaseHashes = (opts: { root: string }): Record<string, string> =>
-  JSON.parse(readFileSync(join(opts.root, ManifestConstants.FILE), 'utf8')).rules.base;
+const readBaseHashes = (opts: { root: string }): Record<string, string> => {
+  return JSON.parse(readFileSync(join(opts.root, ManifestConstants.FILE), 'utf8')).rules.base;
+};
 
 /** A project synced against an older base: V-C-02 is new, V-W-02 reworded, V-W-99 no longer in the base. */
 const createUpgradedProject = (): string => {
@@ -28,7 +30,9 @@ const createUpgradedProject = (): string => {
 
   const file = join(root, ManifestConstants.FILE);
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
-  const base = Object.entries(manifest.rules.base).filter(([id]) => id !== 'V-C-02');
+  const base = Object.entries(manifest.rules.base).filter(([id]) => {
+    return id !== 'V-C-02';
+  });
 
   manifest.rules.base = {
     ...Object.fromEntries(base),
@@ -54,7 +58,9 @@ describe('the base diff after an upgrade, when only the manifest of the earlier 
     writeFileSync(join(root, ManifestConstants.LEGACY_FILE), JSON.stringify(manifest));
     rmSync(file);
 
-    const changes = BaseRulesDiff.diff({ root }).map((change) => change.id);
+    const changes = BaseRulesDiff.diff({ root }).map((change) => {
+      return change.id;
+    });
 
     expect(changes).toContain('V-W-02');
     expect(changes).toContain('V-W-99');
@@ -101,13 +107,15 @@ describe('the base diff', () => {
 });
 
 describe('rule packs in the manifest hashes and the sync report', () => {
-  const withPack = (opts: { packs: boolean }): string =>
-    createProject({
+  const withPack = (opts: { packs: boolean }): string => {
+    return createProject({
       files: {
         ...PROJECT,
         '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }${opts.packs ? ", packs: ['venizia']" : ''} } };\n`,
       },
     });
+  };
+
   const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
 
   test('the pack rules are hashed only when the project turns the pack on', () => {

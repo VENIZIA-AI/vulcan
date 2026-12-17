@@ -23,8 +23,12 @@ export class ProjectRules {
     }
 
     return readdirSync(folder, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && RULE_FILE.test(entry.name))
-      .map((entry) => join(entry.parentPath, entry.name).slice(opts.root.length + 1))
+      .filter((entry) => {
+        return entry.isFile() && RULE_FILE.test(entry.name);
+      })
+      .map((entry) => {
+        return join(entry.parentPath, entry.name).slice(opts.root.length + 1);
+      })
       .sort();
   }
 

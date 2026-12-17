@@ -371,7 +371,15 @@ const omp = async (opts: { root: string; command: string }) => {
 
   const result = await captured?.(
     { toolName: 'bash', input: { command: opts.command } },
-    { cwd: opts.root, hasUI: false, ui: { confirm: async () => false } },
+    {
+      cwd: opts.root,
+      hasUI: false,
+      ui: {
+        confirm: async () => {
+          return false;
+        },
+      },
+    },
   );
 
   return { decision: result?.block === true ? 'deny' : '', reason: result?.reason ?? '' };

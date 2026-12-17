@@ -32,8 +32,8 @@ const installedProject = (opts: { files?: Record<string, string> } = {}): string
 };
 
 /** Codex's PreToolUse event: snake_case, the shell is `Bash`, a patch is `apply_patch` with its text in `command`. */
-const eventOf = (opts: { root: string; tool: string; command: string }): string =>
-  JSON.stringify(
+const eventOf = (opts: { root: string; tool: string; command: string }): string => {
+  return JSON.stringify(
     Object.fromEntries([
       ['session_id', 's'],
       ['cwd', opts.root],
@@ -42,6 +42,7 @@ const eventOf = (opts: { root: string; tool: string; command: string }): string 
       ['tool_input', { command: opts.command }],
     ]),
   );
+};
 
 const run = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
   const result = SpawnUtility.spawnSyncBounded({
@@ -142,8 +143,11 @@ describe('the Codex hook command runs the real guards', () => {
 
   test('an apply_patch is read file by file: a path outside the project is refused', () => {
     const root = installedProject();
-    const patch = (lines: string[]): string =>
-      ['*** Begin Patch', ...lines, '*** End Patch'].join('\n');
+
+    const patch = (lines: string[]): string => {
+      return ['*** Begin Patch', ...lines, '*** End Patch'].join('\n');
+    };
+
     const outside = run({
       root,
       stdin: eventOf({
@@ -284,8 +288,9 @@ describe('the hook command wrapper in .codex/hooks.json', () => {
     return root;
   };
 
-  const lineOf = (opts: { root: string; line: string; tool?: string }): string =>
-    eventOf({ root: opts.root, tool: opts.tool ?? 'Bash', command: opts.line });
+  const lineOf = (opts: { root: string; line: string; tool?: string }): string => {
+    return eventOf({ root: opts.root, tool: opts.tool ?? 'Bash', command: opts.line });
+  };
 
   test('with no package it denies, naming what to do, and exits 0', () => {
     const root = createProject({ files: { 'package.json': '{}' } });

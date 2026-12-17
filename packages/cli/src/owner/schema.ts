@@ -18,31 +18,48 @@ export const TextSchema = z.string().trim().regex(OwnerConstants.LABEL_PATTERN, 
 export const LanguageSchema = z.string().regex(OwnerConstants.LANGUAGE_PATTERN, {
   message: 'a language code such as en or pt-BR',
 });
-const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) =>
-  z.string().refine((value) => opts.isValid(value), {
-    message: `one of: ${[...opts.set].join(', ')}`,
-  });
+
+const choice = (opts: { isValid: (value: string) => boolean; set: Iterable<string> }) => {
+  return z.string().refine(
+    (value) => {
+      return opts.isValid(value);
+    },
+    {
+      message: `one of: ${[...opts.set].join(', ')}`,
+    },
+  );
+};
 
 /** A section of a reply, one of `OwnerSections`. */
 export const SectionSchema = choice({
-  isValid: (value) => OwnerSections.isValid(value),
+  isValid: (value) => {
+    return OwnerSections.isValid(value);
+  },
   set: OwnerSections.values(),
 });
 /** An enforcement level, one of `OwnerEnforcement`. */
 export const EnforceSchema = choice({
-  isValid: (value) => OwnerEnforcement.isValid(value),
+  isValid: (value) => {
+    return OwnerEnforcement.isValid(value);
+  },
   set: OwnerEnforcement.values(),
 });
 const ToneSchema = choice({
-  isValid: (value) => OwnerTones.isValid(value),
+  isValid: (value) => {
+    return OwnerTones.isValid(value);
+  },
   set: OwnerTones.values(),
 });
 const FormalitySchema = choice({
-  isValid: (value) => OwnerFormalities.isValid(value),
+  isValid: (value) => {
+    return OwnerFormalities.isValid(value);
+  },
   set: OwnerFormalities.values(),
 });
 const DetailSchema = choice({
-  isValid: (value) => OwnerDetails.isValid(value),
+  isValid: (value) => {
+    return OwnerDetails.isValid(value);
+  },
   set: OwnerDetails.values(),
 });
 
@@ -76,7 +93,12 @@ export const OwnerLabelSetSchema = z.strictObject({
     /** Text shown in the decisions part when no decision is needed. */
     noDecision: TextSchema,
     /** `{x}` is where the recommended answer goes. */
-    recommend: TextSchema.refine((value) => value.includes('{x}'), { message: 'must contain {x}' }),
+    recommend: TextSchema.refine(
+      (value) => {
+        return value.includes('{x}');
+      },
+      { message: 'must contain {x}' },
+    ),
   }),
 });
 

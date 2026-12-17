@@ -27,7 +27,9 @@ describe('CapturedStderr', () => {
 
     process.stderr.write(new TextEncoder().encode('đ').slice(0, 1));
 
-    expect(() => stderr.restore()).toThrow(String.fromCodePoint(0xfffd));
+    expect(() => {
+      return stderr.restore();
+    }).toThrow(String.fromCodePoint(0xfffd));
   });
 
   test('a line left without its newline is still seen at the end', () => {
@@ -35,6 +37,8 @@ describe('CapturedStderr', () => {
 
     process.stderr.write('unfinished');
 
-    expect(() => stderr.restore()).toThrow('unfinished');
+    expect(() => {
+      return stderr.restore();
+    }).toThrow('unfinished');
   });
 });

@@ -30,9 +30,11 @@ export class ApiProxyResolver {
       }
 
       if (TerminalCapability.menusAvailable()) {
-        const backends = opts.packages.filter((entry) =>
-          opts.backendFolders.some((folder) => entry.path.startsWith(`${folder}/`)),
-        );
+        const backends = opts.packages.filter((entry) => {
+          return opts.backendFolders.some((folder) => {
+            return entry.path.startsWith(`${folder}/`);
+          });
+        });
 
         // Nothing to pick from: a frontend of a project without a backend has nothing to proxy to.
         if (backends.length === 0) {
@@ -42,7 +44,9 @@ export class ApiProxyResolver {
         const picked = await TerminalPrompt.promptSelect({
           message: 'Backend app to proxy /api to',
           choices: [
-            ...backends.map((entry) => ({ value: entry.dir, label: entry.dir, hint: entry.path })),
+            ...backends.map((entry) => {
+              return { value: entry.dir, label: entry.dir, hint: entry.path };
+            }),
             { value: NO_BACKEND, label: 'none', hint: 'no proxy' },
           ],
         });
@@ -64,11 +68,14 @@ export class ApiProxyResolver {
       }
     }
 
-    const backend = opts.packages.find(
-      (entry) =>
+    const backend = opts.packages.find((entry) => {
+      return (
         entry.dir === chosen &&
-        opts.backendFolders.some((folder) => entry.path.startsWith(`${folder}/`)),
-    );
+        opts.backendFolders.some((folder) => {
+          return entry.path.startsWith(`${folder}/`);
+        })
+      );
+    });
 
     if (backend === undefined) {
       return {

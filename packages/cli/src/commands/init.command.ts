@@ -76,7 +76,9 @@ export const runInitCommand = async (opts: ICommandContext): Promise<number> => 
   }
 
   process.stderr.write('left to do:\n');
-  result.todo.forEach((line, index) => process.stderr.write(`  ${index + 1}. ${line}\n`));
+  result.todo.forEach((line, index) => {
+    return process.stderr.write(`  ${index + 1}. ${line}\n`);
+  });
 
   await ProfilePrompt.offer({ root: opts.cwd });
 

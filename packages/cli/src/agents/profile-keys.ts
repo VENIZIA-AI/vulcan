@@ -48,7 +48,9 @@ export class ProfileKeys {
     const board = opts.value['board'];
 
     return (
-      ['agents', 'events', 'local'].some((key) => Object.hasOwn(opts.value, key)) ||
+      ['agents', 'events', 'local'].some((key) => {
+        return Object.hasOwn(opts.value, key);
+      }) ||
       (RecordValue.isRecord(board) && Object.hasOwn(board, 'agents'))
     );
   }
@@ -69,7 +71,9 @@ export class ProfileKeys {
     const incoming: { to: string; value: unknown; from: string }[] = [];
 
     for (const [key, entry] of Object.entries(opts.value)) {
-      const move = ProfileKeys.MOVES.find((candidate) => candidate.from === key);
+      const move = ProfileKeys.MOVES.find((candidate) => {
+        return candidate.from === key;
+      });
 
       if (move !== undefined) {
         incoming.push({ to: move.to, value: entry, from: key });

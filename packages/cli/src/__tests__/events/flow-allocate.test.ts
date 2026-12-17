@@ -36,7 +36,11 @@ describe('a number from the allocating entry', () => {
 
     const result = await next({ root, fake });
     expect(result).toMatchObject({ id: 'VULZ-ACME-40' });
-    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow/register', '/in/flow']);
+    expect(
+      fake.calls.map((call) => {
+        return call.path;
+      }),
+    ).toEqual(['/in/flow/register', '/in/flow']);
     expect(fake.calls[0]?.body).toEqual({
       v: 1,
       project: KEY,
@@ -48,7 +52,11 @@ describe('a number from the allocating entry', () => {
 
     await next({ root, fake });
 
-    expect(fake.calls.map((call) => call.path)).toHaveLength(3);
+    expect(
+      fake.calls.map((call) => {
+        return call.path;
+      }),
+    ).toHaveLength(3);
     // A local number after the server's goes past them.
     expect(FlowId.next({ root, key: KEY })).toBe('VULZ-ACME-42');
   });
@@ -205,9 +213,15 @@ describe('a number from the allocating entry', () => {
     fake.state.aliased = [{ from: 'VULZ-ACME-1', to: 'VULZ-ACME-30' }];
     await next({ root, fake });
 
-    const flows = EventStore.readAll({ root }).events.filter((event) => event.type === 'flow');
+    const flows = EventStore.readAll({ root }).events.filter((event) => {
+      return event.type === 'flow';
+    });
 
-    expect(flows.map((event) => event.flowId)).toEqual(['VULZ-ACME-30']);
+    expect(
+      flows.map((event) => {
+        return event.flowId;
+      }),
+    ).toEqual(['VULZ-ACME-30']);
     expect(read({ root, sql: 'SELECT alias FROM flow_alias' })).toEqual([{ alias: 'VULZ-ACME-1' }]);
     expect(notes(root)).toHaveLength(1);
   });
@@ -382,7 +396,9 @@ describe('a temporary id the server gives a number that is already a flow here',
             : { status: ShipStatuses.SENT, ackedSeq: rows.at(-1)?.seq ?? 0, dead: [] };
         },
       },
-      afterSent: () => resolve({ root, fake }),
+      afterSent: () => {
+        return resolve({ root, fake });
+      },
       clock: clock(),
     });
 
@@ -405,21 +421,23 @@ describe('a temporary id the server gives a number that is already a flow here',
     await resolve({ root, fake });
 
     expect(
-      read<{ alias: string }>({ root, sql: 'SELECT alias FROM flow_alias' }).map(
-        (one) => one.alias,
-      ),
+      read<{ alias: string }>({ root, sql: 'SELECT alias FROM flow_alias' }).map((one) => {
+        return one.alias;
+      }),
     ).toEqual([newer.id]);
   });
 });
 
 describe('which server is asked and when the numbers are sent again', () => {
-  const entry = (opts: { name: string; url: string; allocate: boolean }) => ({
-    name: opts.name,
-    type: 'http',
-    use: true,
-    url: opts.url,
-    allocate: { use: opts.allocate },
-  });
+  const entry = (opts: { name: string; url: string; allocate: boolean }) => {
+    return {
+      name: opts.name,
+      type: 'http',
+      use: true,
+      url: opts.url,
+      allocate: { use: opts.allocate },
+    };
+  };
 
   /**
    * A project with these http entries and the database of `from`. A new folder each time: a config module is loaded once per
@@ -441,14 +459,16 @@ describe('which server is asked and when the numbers are sent again', () => {
         project: { key: KEY },
         events: {
           log: true,
-          transports: entries.map((one) => ({
-            name: one.name,
-            type: 'http',
-            use: true,
-            destination: one.url,
-            host: 'localhost',
-            digest: digestOf(one),
-          })),
+          transports: entries.map((one) => {
+            return {
+              name: one.name,
+              type: 'http',
+              use: true,
+              destination: one.url,
+              host: 'localhost',
+              digest: digestOf(one),
+            };
+          }),
         },
       }),
     );
@@ -459,7 +479,9 @@ describe('which server is asked and when the numbers are sent again', () => {
         board: {
           events: {
             transports: Object.fromEntries(
-              entries.map(({ name }) => [name, { type: 'http', use: true }]),
+              entries.map(({ name }) => {
+                return [name, { type: 'http', use: true }];
+              }),
             ),
           },
         },
@@ -469,16 +491,23 @@ describe('which server is asked and when the numbers are sent again', () => {
     return root;
   };
 
-  const paths = (fake: ReturnType<typeof server>): string[] => fake.calls.map((call) => call.path);
+  const paths = (fake: ReturnType<typeof server>): string[] => {
+    return fake.calls.map((call) => {
+      return call.path;
+    });
+  };
 
   test('another url registers again, another name of the same url does not, and the other entries are not asked', async () => {
     const fake = server();
     const audit = entry({ name: 'audit', url: 'https://localhost/audit', allocate: false });
-    const at = (opts: { from: string; name: string; url: string }): string =>
-      rewrite({
+
+    const at = (opts: { from: string; name: string; url: string }): string => {
+      return rewrite({
         from: opts.from,
         entries: [audit, entry({ name: opts.name, url: opts.url, allocate: true })],
       });
+    };
+
     const first = at({ from: project(), name: 'central', url: 'https://localhost/in' });
 
     await next({ root: first, fake });
@@ -556,6 +585,10 @@ describe('the answer to a register', () => {
     const result = await next({ root, fake: { ...fake, fetcher: long } });
 
     expect(result).toMatchObject({ id: 'VULZ-ACME-40' });
-    expect(fake.calls.map((call) => call.path)).toEqual(['/in/flow/register', '/in/flow']);
+    expect(
+      fake.calls.map((call) => {
+        return call.path;
+      }),
+    ).toEqual(['/in/flow/register', '/in/flow']);
   });
 });

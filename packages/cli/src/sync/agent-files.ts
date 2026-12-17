@@ -114,7 +114,9 @@ export class AgentFiles {
       {
         path,
         status: text === undefined ? SyncStatuses.CREATED : SyncStatuses.REPLACED,
-        apply: () => writeFileSync(path, merged.text),
+        apply: () => {
+          return writeFileSync(path, merged.text);
+        },
       },
     ];
   }
@@ -283,7 +285,9 @@ export class AgentFiles {
               {
                 path,
                 status: SyncStatuses.REMOVED,
-                apply: () => rmSync(path, { force: true }),
+                apply: () => {
+                  return rmSync(path, { force: true });
+                },
               },
             ];
     }
@@ -365,7 +369,9 @@ export class AgentFiles {
     let sharedPlanned = false;
 
     return AgentTable.read()
-      .filter((entry) => opts.agents.includes(entry.id))
+      .filter((entry) => {
+        return opts.agents.includes(entry.id);
+      })
       .flatMap((entry) => {
         const wiring = {
           root: opts.root,
@@ -395,7 +401,13 @@ export class AgentFiles {
   /** One line per note of a chosen agent (a trust prompt only the user can answer). */
   static agentNotes(opts: { agents: string[] }): { agent: string; note: string }[] {
     return AgentTable.read()
-      .filter((entry) => opts.agents.includes(entry.id))
-      .flatMap((entry) => entry.notes.map((note) => ({ agent: entry.id, note })));
+      .filter((entry) => {
+        return opts.agents.includes(entry.id);
+      })
+      .flatMap((entry) => {
+        return entry.notes.map((note) => {
+          return { agent: entry.id, note };
+        });
+      });
   }
 }

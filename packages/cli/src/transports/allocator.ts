@@ -227,7 +227,9 @@ export class FlowAllocator {
 
     const entries = await TransportSenders.entries(opts);
 
-    return entries.find((one) => one.isAllocator && one.isActive);
+    return entries.find((one) => {
+      return one.isAllocator && one.isActive;
+    });
   }
 
   private static async open(opts: IAllocateOptions): Promise<IServer | undefined> {
@@ -371,7 +373,11 @@ export class FlowAllocator {
 
     AliasStore.registered({ db, project: key, server: server.href, numbers: [...held] });
 
-    if (numbers.some((number) => !held.has(number))) {
+    if (
+      numbers.some((number) => {
+        return !held.has(number);
+      })
+    ) {
       server.reason = 'it did not take every number given out here';
 
       return false;

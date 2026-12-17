@@ -105,7 +105,11 @@ export class LocalChoice {
         const before: unknown = JSON.parse(opts.text ?? '');
 
         return RecordValue.isRecord(before)
-          ? Object.fromEntries(Object.entries(before).filter(([key]) => !OWNED_KEYS.includes(key)))
+          ? Object.fromEntries(
+              Object.entries(before).filter(([key]) => {
+                return !OWNED_KEYS.includes(key);
+              }),
+            )
           : {};
       },
       orElse: {},
@@ -150,7 +154,9 @@ export class LocalChoice {
     const read = (file: string): unknown => {
       // undefined is the unreadable mark: migrate turns it into its failed result.
       return Fallback.of({
-        read: () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}),
+        read: () => {
+          return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+        },
         orElse: undefined,
       });
     };
@@ -168,11 +174,15 @@ export class LocalChoice {
 
     // The legacy file has the old paths; its machine keys are put at the new ones and merged under what the profile has.
     const machine = ['agents', 'board', 'events', 'local'];
-    const left = Object.keys(old).filter(
-      (key) => key !== '$generated' && key !== 'schemaVersion' && !machine.includes(key),
-    );
+    const left = Object.keys(old).filter((key) => {
+      return key !== '$generated' && key !== 'schemaVersion' && !machine.includes(key);
+    });
     const incoming = ProfileKeys.toNew({
-      value: Object.fromEntries(Object.entries(old).filter(([key]) => machine.includes(key))),
+      value: Object.fromEntries(
+        Object.entries(old).filter(([key]) => {
+          return machine.includes(key);
+        }),
+      ),
     });
     const merge = ProfileKeys.merge({
       incoming: incoming.value,
@@ -231,7 +241,9 @@ export class LocalChoice {
     }
 
     const known = new Set(AgentTable.agentIds());
-    const unknown = (checked.data.agent?.list ?? []).find((id) => !known.has(id));
+    const unknown = (checked.data.agent?.list ?? []).find((id) => {
+      return !known.has(id);
+    });
 
     if (unknown !== undefined) {
       return {

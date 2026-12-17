@@ -14,7 +14,9 @@ export class Directories {
   private static isRepository(opts: { names: string[] }): boolean {
     return (
       opts.names.includes('.git') ||
-      BARE_REPOSITORY_ENTRIES.every((entry) => opts.names.includes(entry))
+      BARE_REPOSITORY_ENTRIES.every((entry) => {
+        return opts.names.includes(entry);
+      })
     );
   }
 
@@ -27,7 +29,9 @@ export class Directories {
     const answer =
       opts.known.get(folder) ??
       Fallback.of({
-        read: () => Directories.isRepository({ names: readdirSync(folder) }),
+        read: () => {
+          return Directories.isRepository({ names: readdirSync(folder) });
+        },
         orElse: true,
       });
 

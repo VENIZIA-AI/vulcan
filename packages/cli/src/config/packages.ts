@@ -18,14 +18,16 @@ export interface IProjectPackage {
 export class ProjectPackages {
   /** The project's packages in release order. */
   static resolve(opts: { config: TVulcanConfigOutput }): IProjectPackage[] {
-    return opts.config.packages.map((entry) => ({
-      dir: entry.dir,
-      name: entry.name,
-      path: entry.path ?? `${DEFAULT_PACKAGES_DIRECTORY}/${entry.dir}`,
-      aliases: entry.aliases,
-      retired: entry.retired,
-      ...(entry.type === undefined ? {} : { type: entry.type }),
-      ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
-    }));
+    return opts.config.packages.map((entry) => {
+      return {
+        dir: entry.dir,
+        name: entry.name,
+        path: entry.path ?? `${DEFAULT_PACKAGES_DIRECTORY}/${entry.dir}`,
+        aliases: entry.aliases,
+        retired: entry.retired,
+        ...(entry.type === undefined ? {} : { type: entry.type }),
+        ...(entry.presetType === undefined ? {} : { presetType: entry.presetType }),
+      };
+    });
   }
 }

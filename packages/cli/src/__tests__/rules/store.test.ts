@@ -54,7 +54,13 @@ describe('RuleStore.files', () => {
 
   test('holds every shipped rule once, each in the group of its ID letter', () => {
     expect(rules.length).toBeGreaterThanOrEqual(48);
-    expect(new Set(rules.map((rule) => rule.id)).size).toBe(rules.length);
+    expect(
+      new Set(
+        rules.map((rule) => {
+          return rule.id;
+        }),
+      ).size,
+    ).toBe(rules.length);
 
     for (const rule of rules) {
       expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.split('-')[1]]);
@@ -71,9 +77,19 @@ describe('RuleStore.files', () => {
   });
 
   test('lists the base rules first, by group and ID, then the pack rules by ID', () => {
-    const base = rules.filter((rule) => rule.packs.length === 0).map((rule) => rule.id);
+    const base = rules
+      .filter((rule) => {
+        return rule.packs.length === 0;
+      })
+      .map((rule) => {
+        return rule.id;
+      });
 
-    expect(rules.slice(0, base.length).map((rule) => rule.id)).toEqual(base);
+    expect(
+      rules.slice(0, base.length).map((rule) => {
+        return rule.id;
+      }),
+    ).toEqual(base);
     expect(base.slice(0, 4)).toEqual(['V-W-01', 'V-W-02', 'V-W-03', 'V-W-06']);
     expect(base.at(-1)).toBe('V-C-55');
     expect(RuleStore.packNames()).toEqual(['venizia']);

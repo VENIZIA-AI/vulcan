@@ -29,11 +29,21 @@ export class HelpText {
   /** One scope: its header, then its usages in the order of its actions (those a handler keeps for itself first). */
   static scope(opts: { scope: string; usages: readonly IUsage[] }): string {
     const actions = CommandScopes.actionsOf({ scope: opts.scope });
-    const rankOf = (usage: IUsage): number => actions.indexOf(usage.command.split(' ')[1]);
+
+    const rankOf = (usage: IUsage): number => {
+      return actions.indexOf(usage.command.split(' ')[1]);
+    };
+
     const blocks = opts.usages
-      .filter((usage) => usage.command.split(' ')[0] === opts.scope)
-      .sort((left, right) => rankOf(left) - rankOf(right))
-      .map((usage) => HelpText.block({ usage }));
+      .filter((usage) => {
+        return usage.command.split(' ')[0] === opts.scope;
+      })
+      .sort((left, right) => {
+        return rankOf(left) - rankOf(right);
+      })
+      .map((usage) => {
+        return HelpText.block({ usage });
+      });
 
     return `${opts.scope}: ${HEADERS[opts.scope] ?? ''}\n\n${blocks.join('\n')}`;
   }
@@ -56,7 +66,9 @@ export class HelpText {
     const groups: string[] = [];
     let open = 0;
 
-    for (const word of opts.args.split(' ').filter((entry) => entry !== '')) {
+    for (const word of opts.args.split(' ').filter((entry) => {
+      return entry !== '';
+    })) {
       if (open > 0) {
         groups[groups.length - 1] += ` ${word}`;
       } else {
@@ -66,9 +78,9 @@ export class HelpText {
       open += (word.match(/[[(<]/g)?.length ?? 0) - (word.match(/[\])>]/g)?.length ?? 0);
     }
 
-    return groups.flatMap((group) =>
-      INDENT.length + group.length > WIDTH ? group.split(' ') : [group],
-    );
+    return groups.flatMap((group) => {
+      return INDENT.length + group.length > WIDTH ? group.split(' ') : [group];
+    });
   }
 
   private static wrap(opts: { words: string[]; first: string; rest: string }): string[] {

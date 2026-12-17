@@ -26,11 +26,13 @@ export class AgentsBlockPlan {
         ...Object.values(RuleStore.read({ packs: opts.config.packs })),
         ...ProjectRules.rowsOf({ root: opts.root }),
       ],
-      packs: opts.config.packs.map((name) => ({
-        path: RulePacks.pathOf({ name }),
-        name,
-        ids: Object.keys(RulePacks.rowsOf({ name })),
-      })),
+      packs: opts.config.packs.map((name) => {
+        return {
+          path: RulePacks.pathOf({ name }),
+          name,
+          ids: Object.keys(RulePacks.rowsOf({ name })),
+        };
+      }),
       slotLines: RulesBlock.slotLinesOf({
         slots: RuleSlots.read(),
         choices: opts.config.rules,
@@ -63,7 +65,9 @@ export class AgentsBlockPlan {
       block: AgentsBlockPlan.formatted(
         AtlasBlock.render({
           project: ProjectManifest.projectNameOf(opts),
-          sources: opts.config.atlas.sources.map((source) => source.name),
+          sources: opts.config.atlas.sources.map((source) => {
+            return source.name;
+          }),
         }),
       ),
     });
@@ -77,9 +81,9 @@ export class AgentsBlockPlan {
     });
 
     // The blocks can make the file long, and a long agent-read file carries a contents list that `okf check --strict` wants fresh.
-    const text = opts.config.okf.contents.files.some((pattern) =>
-      new Bun.Glob(pattern).match(AGENTS_FILE),
-    )
+    const text = opts.config.okf.contents.files.some((pattern) => {
+      return new Bun.Glob(pattern).match(AGENTS_FILE);
+    })
       ? ContentsList.withContents({ text: skills.text })
       : skills.text;
 
@@ -103,7 +107,9 @@ export class AgentsBlockPlan {
         path: merged.path,
         status: SyncStatuses.REPLACED,
         note: 'Atlas, rules and skills blocks',
-        apply: () => writeFileSync(merged.path, merged.text),
+        apply: () => {
+          return writeFileSync(merged.path, merged.text);
+        },
       },
     ];
   }

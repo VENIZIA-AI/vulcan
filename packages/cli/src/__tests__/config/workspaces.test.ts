@@ -8,8 +8,9 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const manifest = (name: string | undefined, extra: object = {}): string =>
-  JSON.stringify({ ...(name === undefined ? {} : { name }), ...extra });
+const manifest = (name: string | undefined, extra: object = {}): string => {
+  return JSON.stringify({ ...(name === undefined ? {} : { name }), ...extra });
+};
 
 const monorepo = (
   opts: {
@@ -31,7 +32,9 @@ const monorepo = (
         workspaces: opts.workspaces ?? ['packages/*', 'apps/*/*'],
       }),
       ...Object.fromEntries(
-        Object.entries(members).map(([folder, name]) => [`${folder}/package.json`, manifest(name)]),
+        Object.entries(members).map(([folder, name]) => {
+          return [`${folder}/package.json`, manifest(name)];
+        }),
       ),
       '.configs/vulcan.config.mts':
         opts.config ?? "export default { project: { name: 'acme' } };\n",
@@ -39,8 +42,9 @@ const monorepo = (
   });
 };
 
-const git = (opts: { cwd: string; args: string[] }) =>
-  Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd, stdout: 'pipe', stderr: 'pipe' });
+const git = (opts: { cwd: string; args: string[] }) => {
+  return Bun.spawnSync(['git', ...opts.args], { cwd: opts.cwd, stdout: 'pipe', stderr: 'pipe' });
+};
 
 const repository = (root: string): void => {
   git({ cwd: root, args: ['init', '-q', '-b', 'develop'] });
@@ -48,8 +52,11 @@ const repository = (root: string): void => {
   git({ cwd: root, args: ['config', 'user.name', 'a'] });
 };
 
-const names = (root: string): string[] =>
-  WorkspacePackages.derive({ root }).packages.map((entry) => entry.name);
+const names = (root: string): string[] => {
+  return WorkspacePackages.derive({ root }).packages.map((entry) => {
+    return entry.name;
+  });
+};
 
 describe('WorkspacePackages.derive', () => {
   test('reads the workspaces and each package.json: name, path, a dir key from the path, in the order of the paths', () => {
@@ -73,9 +80,11 @@ describe('WorkspacePackages.derive', () => {
   test('the object form of workspaces works, and a folder without a pattern is a member', () => {
     const root = monorepo({ workspaces: { packages: ['packages/okf'], catalog: { a: '1' } } });
 
-    expect(WorkspacePackages.derive({ root }).packages.map((entry) => entry.path)).toEqual([
-      'packages/okf',
-    ]);
+    expect(
+      WorkspacePackages.derive({ root }).packages.map((entry) => {
+        return entry.path;
+      }),
+    ).toEqual(['packages/okf']);
   });
 
   test('a ! pattern takes out what the patterns before it gave, and a later pattern can bring it back', () => {
@@ -102,14 +111,21 @@ describe('WorkspacePackages.derive', () => {
     });
     const derived = WorkspacePackages.derive({ root });
 
-    expect(derived.packages.map((entry) => entry.name)).toEqual(['@x/ok']);
-    expect(derived.skipped.map((entry) => entry.path)).toEqual([
-      'apps/WebApp',
-      'packages/bad',
-      'packages/my_lib',
-      'packages/noname',
-    ]);
-    expect(derived.skipped.every((entry) => entry.reason.length > 0)).toBe(true);
+    expect(
+      derived.packages.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['@x/ok']);
+    expect(
+      derived.skipped.map((entry) => {
+        return entry.path;
+      }),
+    ).toEqual(['apps/WebApp', 'packages/bad', 'packages/my_lib', 'packages/noname']);
+    expect(
+      derived.skipped.every((entry) => {
+        return entry.reason.length > 0;
+      }),
+    ).toBe(true);
     expect(derived.errors).toEqual([]);
   });
 
@@ -161,7 +177,11 @@ describe('WorkspacePackages.derive', () => {
       const derived = WorkspacePackages.derive({ root });
 
       expect(derived.errors).toEqual([]);
-      expect(derived.packages.map((entry) => entry.name)).toEqual(['@x/ok']);
+      expect(
+        derived.packages.map((entry) => {
+          return entry.name;
+        }),
+      ).toEqual(['@x/ok']);
     } finally {
       chmodSync(blocked, 0o755);
     }
@@ -211,11 +231,13 @@ describe('the loader: packages the config does not write are derived, a list it 
     const root = monorepo();
     const loaded = await ConfigLoader.load({ root });
 
-    expect(loaded.ok ? loaded.config.packages.map((entry) => entry.name) : []).toEqual([
-      '@x/site',
-      '@x/cli',
-      '@x/okf',
-    ]);
+    expect(
+      loaded.ok
+        ? loaded.config.packages.map((entry) => {
+            return entry.name;
+          })
+        : [],
+    ).toEqual(['@x/site', '@x/cli', '@x/okf']);
     expect(loaded.ok ? loaded.layers.merge.from.packages : undefined).toBe('workspaces');
 
     const out = JSON.parse(runCli({ args: ['config', 'effective'], cwd: root }).stdout);
@@ -237,7 +259,13 @@ describe('the loader: packages the config does not write are derived, a list it 
 
     expect(none.ok ? none.config.packages : undefined).toEqual([]);
     expect(none.ok ? none.layers.merge.from.packages : 'x').toBe('project');
-    expect(listed.ok ? listed.config.packages.map((entry) => entry.dir) : []).toEqual(['only']);
+    expect(
+      listed.ok
+        ? listed.config.packages.map((entry) => {
+            return entry.dir;
+          })
+        : [],
+    ).toEqual(['only']);
   });
 
   test('a collision or a pattern that leaves the root fails the load, naming the paths; a written list is not derived at all', async () => {

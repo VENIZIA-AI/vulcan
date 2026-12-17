@@ -38,8 +38,12 @@ export class SessionDigest {
     const profileCard = OwnerCard.renderProfile({ view });
 
     return [shape, profileCard]
-      .filter((part) => part.length > 0)
-      .map((part) => part.join('\n'))
+      .filter((part) => {
+        return part.length > 0;
+      })
+      .map((part) => {
+        return part.join('\n');
+      })
       .join('\n\n');
   }
 

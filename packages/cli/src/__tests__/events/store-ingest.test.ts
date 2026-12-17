@@ -8,7 +8,10 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const rootOf = (): string => createProject({ files: {} });
+const rootOf = (): string => {
+  return createProject({ files: {} });
+};
+
 const LINE =
   '{"id":"event-0001","ts":"2026-01-01T00:00:00.000Z","type":"flow","actor":"a","project":"ACME"}';
 
@@ -54,15 +57,21 @@ describe('the ingest step of the schema', () => {
       'INSERT INTO ingest_moved (project, origin, from_num, to_num) VALUES (?, ?, ?, ?)',
     );
 
-    expect(() => moved.run('ACME', 'b', 1, 2)).toThrow('FOREIGN KEY');
+    expect(() => {
+      return moved.run('ACME', 'b', 1, 2);
+    }).toThrow('FOREIGN KEY');
 
     own.run('ACME', 1, 'a');
     own.run('ACME', 2, 'b');
     own.run('ACME', 3, 'b');
     moved.run('ACME', 'b', 1, 2);
 
-    expect(() => own.run('ACME', 1, 'b')).toThrow('UNIQUE');
-    expect(() => moved.run('ACME', 'b', 1, 3)).toThrow('UNIQUE');
+    expect(() => {
+      return own.run('ACME', 1, 'b');
+    }).toThrow('UNIQUE');
+    expect(() => {
+      return moved.run('ACME', 'b', 1, 3);
+    }).toThrow('UNIQUE');
   });
 });
 

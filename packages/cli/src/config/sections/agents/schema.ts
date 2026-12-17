@@ -3,9 +3,14 @@ import { LoaderEnvironment } from '../../../hooks/loader-environment.ts';
 import { HOOKS_FOLDER } from '../../../agents/hooks-folder.ts';
 import { CodingAgents } from '../../common/index.ts';
 
-const CodingAgentSchema = z.string().refine((value) => CodingAgents.isValid(value), {
-  message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
-});
+const CodingAgentSchema = z.string().refine(
+  (value) => {
+    return CodingAgents.isValid(value);
+  },
+  {
+    message: `one of: ${[...CodingAgents.SCHEME_SET].join(', ')}`,
+  },
+);
 
 export const AGENTS_SECTION = {
   /** The project's suggested agents; each developer's own choice lives in `.agents/local/profile.json`. */
@@ -34,14 +39,18 @@ export const CLAUDE_SECTION = {
             return;
           }
 
-          for (const name of Object.keys(env).filter((key) => /^VULCAN_GUARD/.test(key))) {
+          for (const name of Object.keys(env).filter((key) => {
+            return /^VULCAN_GUARD/.test(key);
+          })) {
             context.addIssue({
               code: 'custom',
               message: `${name} is the owner's choice and belongs in the environment that launches the agent, not in the project's Claude settings, which an agent can edit`,
             });
           }
 
-          for (const name of Object.keys(env).filter((key) => LoaderEnvironment.isStripped(key))) {
+          for (const name of Object.keys(env).filter((key) => {
+            return LoaderEnvironment.isStripped(key);
+          })) {
             context.addIssue({
               code: 'custom',
               message: `${name} changes what bun loads before a guard runs, and every hook inherits the \`env\` of these settings: it is refused here, and the hooks remove it from their own environment`,

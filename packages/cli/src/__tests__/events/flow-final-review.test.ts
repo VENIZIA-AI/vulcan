@@ -28,8 +28,8 @@ const A = 'VULZ-ACME-1';
 const B = 'VULZ-ACME-2';
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -37,13 +37,19 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const run = (root: string, ...args: string[]) =>
-  runCli({
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const run = (root: string, ...args: string[]) => {
+  return runCli({
     args,
     cwd: root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'a', CLAUDE_CODE_SESSION_ID: SESSION },
   });
+};
 
 /** Lines as they are, hand-written ones included, in the log of the project. */
 const raw = (root: string, ...lines: Record<string, unknown>[]): void => {
@@ -70,20 +76,26 @@ const raw = (root: string, ...lines: Record<string, unknown>[]): void => {
   db.close();
 };
 
-const guard = (root: string): string[] =>
-  FlowGuard.inspect({
+const guard = (root: string): string[] => {
+  return FlowGuard.inspect({
     root,
     command: 'git commit -m x',
     cwd: '/',
     sessionId: SESSION,
     env: { VULCAN_ACTOR: 'a' },
     isOver: FlowState.isOver,
-  }).map((hit) => hit.decision);
-const stated = (state: TFlowState, at: number): Record<string, unknown> => ({
-  state,
-  by: 'a',
-  at: new Date(at).toISOString(),
-});
+  }).map((hit) => {
+    return hit.decision;
+  });
+};
+
+const stated = (state: TFlowState, at: number): Record<string, unknown> => {
+  return {
+    state,
+    by: 'a',
+    at: new Date(at).toISOString(),
+  };
+};
 
 describe('a line with no flow id states nothing', () => {
   test.each(['doing', 'ask'] as const)(
@@ -138,14 +150,19 @@ describe('old reminder marks', () => {
 });
 
 describe('StatedLines.shown holds the statement the log reader holds', () => {
-  const page = (root: string) => statedFlows({ root, since: NOW - 7 * DAY });
-  const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => ({
-    id: `older-${ago}`,
-    type: 'flow',
-    flowId: A,
-    ts: new Date(NOW - ago * DAY).toISOString(),
-    said: { state, by: 'a', at },
-  });
+  const page = (root: string) => {
+    return statedFlows({ root, since: NOW - 7 * DAY });
+  };
+
+  const older = (ago: number, state: TFlowState, at: string): Record<string, unknown> => {
+    return {
+      id: `older-${ago}`,
+      type: 'flow',
+      flowId: A,
+      ts: new Date(NOW - ago * DAY).toISOString(),
+      said: { state, by: 'a', at },
+    };
+  };
 
   test.each([
     ['a later done with a time out of range', '+010000-01-01T00:00:00.000Z', true],
@@ -165,8 +182,16 @@ describe('StatedLines.shown holds the statement the log reader holds', () => {
     const over = FlowState.isOver({ events: linesOf(root), flowId: A, key: 'ACME' });
 
     expect(over).toBe(!hasGood);
-    expect(page(root).some((flow) => flow.id === A)).toBe(hasGood);
-    expect(FlowOrder.shownOf({ root, key: 'ACME' }).some((flow) => flow.id === A)).toBe(hasGood);
+    expect(
+      page(root).some((flow) => {
+        return flow.id === A;
+      }),
+    ).toBe(hasGood);
+    expect(
+      FlowOrder.shownOf({ root, key: 'ACME' }).some((flow) => {
+        return flow.id === A;
+      }),
+    ).toBe(hasGood);
   });
 });
 
@@ -181,8 +206,8 @@ describe('two moves in one millisecond', () => {
     return root;
   };
 
-  const move = (root: string, id: string, onWritten?: () => void) =>
-    FlowOrder.write({
+  const move = (root: string, id: string, onWritten?: () => void) => {
+    return FlowOrder.write({
       root,
       id,
       move: { flag: '--top' },
@@ -192,7 +217,13 @@ describe('two moves in one millisecond', () => {
       source: 'cli',
       ...(onWritten === undefined ? {} : { onWritten }),
     });
-  const queues = (root: string): IEvent[] => linesOf(root).filter((line) => line.type === 'queue');
+  };
+
+  const queues = (root: string): IEvent[] => {
+    return linesOf(root).filter((line) => {
+      return line.type === 'queue';
+    });
+  };
 
   test('three moves all hold, each timed after the one before', () => {
     const root = three();
@@ -206,7 +237,13 @@ describe('two moves in one millisecond', () => {
       spy.mockRestore();
     }
 
-    expect(new Set(queues(root).map((line) => line.ts)).size).toBe(3);
+    expect(
+      new Set(
+        queues(root).map((line) => {
+          return line.ts;
+        }),
+      ).size,
+    ).toBe(3);
     expect(queues(root).at(-1)?.queue).toEqual([A, 'VULZ-ACME-3', B]);
   });
 
@@ -240,7 +277,9 @@ describe('two moves in one millisecond', () => {
       spy.mockRestore();
     }
 
-    const [first, ...rest] = queues(root).filter((line) => line.actor === 'a');
+    const [first, ...rest] = queues(root).filter((line) => {
+      return line.actor === 'a';
+    });
 
     expect(Date.parse(rest.at(-1)?.ts ?? '')).toBeGreaterThan(Date.parse(first?.ts ?? ''));
     expect(queues(root).at(-1)?.queue).toEqual([B, 'VULZ-ACME-3', A]);
@@ -273,13 +312,17 @@ describe('no suggestion changes a step nobody named', () => {
     return root;
   };
 
-  const reminder = (root: string): string =>
-    PromptContext.build({
-      root,
-      input: wire({ sessionId: SESSION, cwd: root, hookEventName: 'UserPromptSubmit' }),
-      env: { VULCAN_ACTOR: 'a' },
-      isOver: FlowState.isClosed,
-    })?.hookSpecificOutput.additionalContext ?? '';
+  const reminder = (root: string): string => {
+    return (
+      PromptContext.build({
+        root,
+        input: wire({ sessionId: SESSION, cwd: root, hookEventName: 'UserPromptSubmit' }),
+        env: { VULCAN_ACTOR: 'a' },
+        isOver: FlowState.isClosed,
+      })?.hookSpecificOutput.additionalContext ?? ''
+    );
+  };
+
   const NAMED = /--(done|drop|open) [0-9]/;
 
   test.each(['todo', 'waiting', 'doing'] as const)('the reminder of a %s flow', (state) => {
@@ -297,7 +340,9 @@ describe('no suggestion changes a step nobody named', () => {
     expect(
       result.stderr
         .split('\n')
-        .filter((line) => line.includes('bun node_modules'))
+        .filter((line) => {
+          return line.includes('bun node_modules');
+        })
         .join(),
     ).not.toMatch(NAMED);
   });
@@ -333,7 +378,9 @@ describe('no suggestion changes a step nobody named', () => {
 
 describe('reminders that cannot see the flow of the work', () => {
   const texts = (root: string): string[] => {
-    const input = (event: string) => wire({ sessionId: SESSION, cwd: root, hookEventName: event });
+    const input = (event: string) => {
+      return wire({ sessionId: SESSION, cwd: root, hookEventName: event });
+    };
 
     SessionMark.write({
       root,

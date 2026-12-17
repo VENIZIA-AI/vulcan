@@ -68,32 +68,46 @@ export class RunnerGuard {
    * `env --chdir=<dir>`, and `eval`, `source` or `.`, whose text is a line of its own. Then no folder is known.
    */
   private static movesFolder(opts: { command: ISimpleCommand }): boolean {
-    const names = opts.command.words.map((word) => ShellPrograms.basenameOf({ word }));
+    const names = opts.command.words.map((word) => {
+      return ShellPrograms.basenameOf({ word });
+    });
     const program = ShellPrograms.basenameOf({
       word: ShellPrograms.programOf({ command: opts.command }).name,
     });
 
     if (
       ['eval', 'source', '.'].includes(program) ||
-      names.some((name) => ['eval', 'source'].includes(name))
+      names.some((name) => {
+        return ['eval', 'source'].includes(name);
+      })
     ) {
       return true;
     }
 
     const at = names.indexOf('env');
-    const isChdir = (word: string): boolean => /^--chdir(?:=|$)/.test(word);
+
+    const isChdir = (word: string): boolean => {
+      return /^--chdir(?:=|$)/.test(word);
+    };
 
     return (
       (at !== -1 &&
-        opts.command.words
-          .slice(at + 1)
-          .some((word) => isChdir(word) || /^-[A-Za-z]*C/.test(word))) ||
+        opts.command.words.slice(at + 1).some((word) => {
+          return isChdir(word) || /^-[A-Za-z]*C/.test(word);
+        })) ||
       (names.includes('sudo') &&
-        opts.command.words.some((word) => isChdir(word) || /^-[A-Za-z]*D/.test(word))) ||
+        opts.command.words.some((word) => {
+          return isChdir(word) || /^-[A-Za-z]*D/.test(word);
+        })) ||
       names.includes('chroot') ||
-      (names.includes('nsenter') && opts.command.words.some((word) => /^(?:--wd|-w)/.test(word))) ||
+      (names.includes('nsenter') &&
+        opts.command.words.some((word) => {
+          return /^(?:--wd|-w)/.test(word);
+        })) ||
       (names.includes('find') &&
-        opts.command.words.some((word) => /^-(?:execdir|okdir)$/.test(word)))
+        opts.command.words.some((word) => {
+          return /^-(?:execdir|okdir)$/.test(word);
+        }))
     );
   }
 
@@ -159,7 +173,10 @@ export class RunnerGuard {
     const env = opts.env ?? process.env;
     const start = resolve(opts.cwd ?? process.cwd());
     const isFolderUnknown =
-      opts.isKnown === false || commands.some((command) => RunnerGuard.movesFolder({ command }));
+      opts.isKnown === false ||
+      commands.some((command) => {
+        return RunnerGuard.movesFolder({ command });
+      });
     const folders = ShellFolders.foldersOf({
       commands,
       cwd: start,
@@ -207,7 +224,9 @@ export class RunnerGuard {
       const isLinked =
         use.hasNoInstall &&
         use.packageName === undefined &&
-        use.flags.every((flag) => PackageRunners.HARMLESS.has(flag)) &&
+        use.flags.every((flag) => {
+          return PackageRunners.HARMLESS.has(flag);
+        }) &&
         !isFolderUnknown &&
         folder?.isKnown === true &&
         RunnerGuard.isLinked({ name, cwd: folder.base });

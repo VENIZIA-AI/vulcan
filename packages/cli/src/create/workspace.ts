@@ -8,21 +8,25 @@ import type { IAppsBlock, IPreset, IRecordedPreset } from './common/index.ts';
 
 const ENV_PORT = /^[A-Z0-9_]*PORT=(\d+)\s*$/m;
 
-const toStringRecord = (opts: { value: unknown }): Record<string, string> =>
-  RecordValue.isRecord(opts.value)
+const toStringRecord = (opts: { value: unknown }): Record<string, string> => {
+  return RecordValue.isRecord(opts.value)
     ? Object.fromEntries(
-        Object.entries(opts.value).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
+        Object.entries(opts.value).filter((entry): entry is [string, string] => {
+          return typeof entry[1] === 'string';
+        }),
       )
     : {};
+};
 
-const toCatalog = (opts: { dependencies: Record<string, string> }): Record<string, string> =>
-  Object.fromEntries(
+const toCatalog = (opts: { dependencies: Record<string, string> }): Record<string, string> => {
+  return Object.fromEntries(
     Object.keys(opts.dependencies)
       .sort()
-      .map((name) => [name, 'catalog:']),
+      .map((name) => {
+        return [name, 'catalog:'];
+      }),
   );
+};
 
 export class WorkspaceManifest {
   static renderRoot(opts: {
@@ -81,7 +85,9 @@ export class WorkspaceManifest {
       : [...opts.globs, `${folder}/*`];
     const existing = WorkspaceManifest.readCatalog({ manifest });
     const fresh = Object.fromEntries(
-      Object.entries(opts.additions).filter(([name]) => existing[name] === undefined),
+      Object.entries(opts.additions).filter(([name]) => {
+        return existing[name] === undefined;
+      }),
     );
     const isTopLevel = RecordValue.isRecord(manifest.catalog) || Array.isArray(workspaces);
 
@@ -199,8 +205,10 @@ export class WorkspaceManifest {
     };
   }): string {
     const { lib } = opts;
-    const section = (value: Record<string, unknown>, key: string): Record<string, unknown> =>
-      Object.keys(value).length === 0 ? {} : { [key]: value };
+
+    const section = (value: Record<string, unknown>, key: string): Record<string, unknown> => {
+      return Object.keys(value).length === 0 ? {} : { [key]: value };
+    };
 
     return ManifestJson.render({
       value: {
@@ -238,12 +246,18 @@ export class PresetRecord {
 
   /** The block with this preset recorded: once per spec, its side and summary refreshed. */
   static record(opts: { block: IAppsBlock; preset: IRecordedPreset }): IAppsBlock {
-    const others = opts.block.presets.filter((item) => item.spec !== opts.preset.spec);
-    const index = opts.block.presets.findIndex((item) => item.spec === opts.preset.spec);
+    const others = opts.block.presets.filter((item) => {
+      return item.spec !== opts.preset.spec;
+    });
+    const index = opts.block.presets.findIndex((item) => {
+      return item.spec === opts.preset.spec;
+    });
     const presets =
       index === -1
         ? [...others, opts.preset]
-        : opts.block.presets.map((item, at) => (at === index ? opts.preset : item));
+        : opts.block.presets.map((item, at) => {
+            return at === index ? opts.preset : item;
+          });
 
     return { ...opts.block, presets };
   }

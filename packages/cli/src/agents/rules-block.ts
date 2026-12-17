@@ -54,14 +54,23 @@ export class RulesBlock {
     oftenDropped: string[];
   }): string {
     const bullet = (id: string): string | undefined => {
-      const row = opts.rows.find((item) => RuleParser.parseIds({ markdown: item })[0] === id);
+      const row = opts.rows.find((item) => {
+        return RuleParser.parseIds({ markdown: item })[0] === id;
+      });
 
       return row === undefined ? undefined : `- ${id}: ${RulesBlock.summaryOf({ row })}`;
     };
 
-    const dropped = opts.oftenDropped.map((id) => bullet(id)).filter((line) => line !== undefined);
-    const build = (count: number): string =>
-      [
+    const dropped = opts.oftenDropped
+      .map((id) => {
+        return bullet(id);
+      })
+      .filter((line) => {
+        return line !== undefined;
+      });
+
+    const build = (count: number): string => {
+      return [
         RULES_BLOCK_START,
         '',
         '## Rules that must not be skipped',
@@ -73,19 +82,24 @@ export class RulesBlock {
         '**Before you work: run `bun node_modules/.bin/vulcan project sync` (`bun install` runs it when the `package.json` has the `prepare` script; add `--agents <list>` if you do not use Claude Code). Until it has run, no guard is active.**',
         '',
         ...opts.slotLines,
-        ...(opts.packs ?? []).map(
-          (pack) =>
-            `- Pack \`${pack.name}\` (\`${pack.path}\`): this project follows it - ${pack.ids.join(', ')}.`,
-        ),
+        ...(opts.packs ?? []).map((pack) => {
+          return `- Pack \`${pack.name}\` (\`${pack.path}\`): this project follows it - ${pack.ids.join(', ')}.`;
+        }),
         ...['V-W-02', 'V-W-03', 'V-W-06']
-          .map((id) => bullet(id))
-          .filter((line) => line !== undefined),
+          .map((id) => {
+            return bullet(id);
+          })
+          .filter((line) => {
+            return line !== undefined;
+          }),
         `- V-B-08: Scratch and temporary files go in \`${opts.tmp}\`, never /tmp or the scratchpad folder a tool offers. Claude Code sets \`TMPDIR\` to it; elsewhere \`export TMPDIR="$PWD/${opts.tmp}"\` from the project root.`,
         ...dropped.slice(0, count),
         '',
         RULES_BLOCK_END,
         '',
       ].join('\n');
+    };
+
     let count = dropped.length;
 
     while (count > 0 && Buffer.byteLength(build(count)) > RulesBlock.MAX_BYTES) {

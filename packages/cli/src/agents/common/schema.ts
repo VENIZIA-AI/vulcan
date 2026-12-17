@@ -16,21 +16,36 @@ export const AgentEntrySchema = z
       shim: z.strictObject({ path: z.string(), content: z.string() }).nullable(),
     }),
     mcp: z.strictObject({
-      scope: z.string().refine((value) => AgentScopes.isValid(value), {
-        message: `one of: ${AgentScopes.values().join(', ')}`,
-      }),
+      scope: z.string().refine(
+        (value) => {
+          return AgentScopes.isValid(value);
+        },
+        {
+          message: `one of: ${AgentScopes.values().join(', ')}`,
+        },
+      ),
       path: z.string().min(1),
-      renderer: z.string().refine((value) => AgentRenderers.isValid(value), {
-        message: `one of: ${AgentRenderers.values().join(', ')}`,
-      }),
+      renderer: z.string().refine(
+        (value) => {
+          return AgentRenderers.isValid(value);
+        },
+        {
+          message: `one of: ${AgentRenderers.values().join(', ')}`,
+        },
+      ),
     }),
     skills: z.strictObject({ dir: z.string().min(1) }),
     /** How the guards reach this agent; `null` where nothing is wired (Claude has its own hooks in settings.json). */
     guards: z
       .strictObject({
-        kind: z.string().refine((value) => AgentGuardKinds.isValid(value), {
-          message: `one of: ${AgentGuardKinds.values().join(', ')}`,
-        }),
+        kind: z.string().refine(
+          (value) => {
+            return AgentGuardKinds.isValid(value);
+          },
+          {
+            message: `one of: ${AgentGuardKinds.values().join(', ')}`,
+          },
+        ),
         path: z.string().min(1),
       })
       .nullable(),

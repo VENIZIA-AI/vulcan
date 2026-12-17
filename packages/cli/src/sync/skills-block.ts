@@ -22,26 +22,40 @@ export class SkillsBlock {
     const shipped = SyncLinks.skillDirectoriesIn({
       directory: join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY),
     });
-    const names = new Set(shipped.map((path) => basename(path)));
+    const names = new Set(
+      shipped.map((path) => {
+        return basename(path);
+      }),
+    );
     const own = SyncLinks.skillDirectoriesIn({
       directory: join(opts.root, '.agents', SyncConstants.SKILLS_DIRECTORY),
-    }).filter((path) => !names.has(basename(path)));
+    }).filter((path) => {
+      return !names.has(basename(path));
+    });
     const rows = [...shipped, ...own]
-      .map((path) => ({
-        name: basename(path),
-        trigger: SkillCatalog.shortened({
-          text: SkillCatalog.triggerOf({
-            description: SkillCatalog.descriptionOf({
-              directory: dirname(path),
-              name: basename(path),
-            }),
-          }).text,
-          max: TRIGGER_MAX,
-        }).replaceAll('|', '\\|'),
-      }))
-      .filter((skill) => skill.trigger !== '')
-      .sort((left, right) => (left.name < right.name ? -1 : 1))
-      .map((skill) => `| ${skill.trigger} | \`${skill.name}\` |`);
+      .map((path) => {
+        return {
+          name: basename(path),
+          trigger: SkillCatalog.shortened({
+            text: SkillCatalog.triggerOf({
+              description: SkillCatalog.descriptionOf({
+                directory: dirname(path),
+                name: basename(path),
+              }),
+            }).text,
+            max: TRIGGER_MAX,
+          }).replaceAll('|', '\\|'),
+        };
+      })
+      .filter((skill) => {
+        return skill.trigger !== '';
+      })
+      .sort((left, right) => {
+        return left.name < right.name ? -1 : 1;
+      })
+      .map((skill) => {
+        return `| ${skill.trigger} | \`${skill.name}\` |`;
+      });
 
     return [
       SKILLS_BLOCK_START,

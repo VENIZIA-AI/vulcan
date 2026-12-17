@@ -28,16 +28,28 @@ export class OutsideVerdict {
       return undefined;
     }
 
-    const read = hits.filter((hit) => !hit.isUnread);
-    const isScratchpad = read.some((hit) => hit.isAgentToolScratchpad);
-    const linesOf = (list: typeof hits) => list.map((hit) => `  - ${hit.message} (${hit.path})`);
+    const read = hits.filter((hit) => {
+      return !hit.isUnread;
+    });
+    const isScratchpad = read.some((hit) => {
+      return hit.isAgentToolScratchpad;
+    });
+
+    const linesOf = (list: typeof hits) => {
+      return list.map((hit) => {
+        return `  - ${hit.message} (${hit.path})`;
+      });
+    };
+
     const tmpFolder = relative(projectRoot, ProjectTmp.projectOf({ root: projectRoot }));
     const places = `Scratch files go under ${tmpFolder}/<task>/ (worktrees under .agents/local/worktrees/, clones under .agents/local/clones/), never in /tmp or the home folder.`;
     const owned =
       'A store a tool manages itself can be allowed with guard.toolOwnedPaths in .configs/vulcan.config.*.';
 
     // A line the check could not read is denied, whatever the project sets: the agent can write it again so that it is read.
-    const unreadHits = hits.filter((hit) => hit.isUnread);
+    const unreadHits = hits.filter((hit) => {
+      return hit.isUnread;
+    });
     const unread =
       unreadHits.length === 0
         ? []
@@ -47,9 +59,13 @@ export class OutsideVerdict {
             ...linesOf(unreadHits),
           ];
     // A link to a path outside the project is a way to write there with a name inside it: denied, as the agent can copy or link inside.
-    const linkHits = read.filter((hit) => hit.isLink === true);
+    const linkHits = read.filter((hit) => {
+      return hit.isLink === true;
+    });
     // A file the guards read their policy from: denied, so no agent loosens a guard by editing it.
-    const protectedHits = read.filter((hit) => hit.isProtected === true);
+    const protectedHits = read.filter((hit) => {
+      return hit.isProtected === true;
+    });
     const isDeny =
       isScratchpad ||
       protectedHits.length > 0 ||
@@ -89,7 +105,11 @@ export class OutsideVerdict {
           ? [
               '',
               'It would also create files outside the project:',
-              ...linesOf(read.filter((hit) => hit.isProtected !== true)),
+              ...linesOf(
+                read.filter((hit) => {
+                  return hit.isProtected !== true;
+                }),
+              ),
             ]
           : []),
         ...unread,
@@ -104,7 +124,11 @@ export class OutsideVerdict {
           ? [
               '',
               'It would also create files outside the project:',
-              ...linesOf(read.filter((hit) => hit.isLink !== true)),
+              ...linesOf(
+                read.filter((hit) => {
+                  return hit.isLink !== true;
+                }),
+              ),
             ]
           : []),
         '',

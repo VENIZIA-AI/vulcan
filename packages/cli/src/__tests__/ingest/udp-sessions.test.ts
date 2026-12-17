@@ -2,12 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { UdpSessionTable } from '../../ingest/index.ts';
 import { UdpSession } from '../../transports/udp-session.ts';
 
-const hello = (mark: number, ephemeral = 0) => ({
-  address: Buffer.alloc(16, mark),
-  port: 4000,
-  random: Buffer.alloc(16, mark),
-  ephemeral: Buffer.alloc(32, ephemeral),
-});
+const hello = (mark: number, ephemeral = 0) => {
+  return {
+    address: Buffer.alloc(16, mark),
+    port: 4000,
+    random: Buffer.alloc(16, mark),
+    ephemeral: Buffer.alloc(32, ephemeral),
+  };
+};
 
 const idOf = (mark: number): Buffer => {
   const id = Buffer.alloc(8);
@@ -17,18 +19,24 @@ const idOf = (mark: number): Buffer => {
   return id;
 };
 
-const table = () => new UdpSessionTable();
+const table = () => {
+  return new UdpSessionTable();
+};
 
 const HERE = { address: Buffer.alloc(16, 9), port: 4000 };
 const THERE = { address: Buffer.alloc(16, 8), port: 4000 };
 
-const keysOf = (mark: number) => ({
-  sessionId: idOf(mark),
-  clientToServer: Buffer.alloc(32, 1),
-  serverToClient: Buffer.alloc(32, 2),
-});
+const keysOf = (mark: number) => {
+  return {
+    sessionId: idOf(mark),
+    clientToServer: Buffer.alloc(32, 1),
+    serverToClient: Buffer.alloc(32, 2),
+  };
+};
 
-const sessionOf = (mark: number): UdpSession => UdpSession.ofServer({ keys: keysOf(mark) });
+const sessionOf = (mark: number): UdpSession => {
+  return UdpSession.ofServer({ keys: keysOf(mark) });
+};
 
 const clients = new Map<number, UdpSession>();
 
@@ -45,8 +53,16 @@ const from = (mark: number): Buffer => {
 
 const made = new Map<number, UdpSession>();
 
-const grant = (tokenId: string | undefined) =>
-  tokenId === undefined ? undefined : { tokenId, store: () => [] };
+const grant = (tokenId: string | undefined) => {
+  return tokenId === undefined
+    ? undefined
+    : {
+        tokenId,
+        store: () => {
+          return [];
+        },
+      };
+};
 
 const add = (into: UdpSessionTable, mark: number, now = 0): Buffer => {
   const sessionId = idOf(mark);
@@ -101,8 +117,13 @@ describe('pending handshakes', () => {
 });
 
 describe('the token', () => {
-  const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) =>
-    sessions.authenticate({ sessionId: add(sessions, mark, now), grant: grant(tokenId), now });
+  const admit = (sessions: UdpSessionTable, mark: number, tokenId: string | undefined, now = 0) => {
+    return sessions.authenticate({
+      sessionId: add(sessions, mark, now),
+      grant: grant(tokenId),
+      now,
+    });
+  };
 
   test('a good one makes the session active, which then outlives the handshake', () => {
     const sessions = table();
@@ -225,8 +246,9 @@ describe('where an answer may be longer than what asked for it', () => {
     return sessions;
   };
 
-  const proven = (sessions: UdpSessionTable, source: typeof HERE) =>
-    sessions.open({ datagram: from(1), source, now: 1 })?.isProven;
+  const proven = (sessions: UdpSessionTable, source: typeof HERE) => {
+    return sessions.open({ datagram: from(1), source, now: 1 })?.isProven;
+  };
 
   test('at the address its handshake proved, also before a token', () => {
     const pending = table();
@@ -249,15 +271,17 @@ describe('where an answer may be longer than what asked for it', () => {
 });
 
 describe('a sweep, for a server that hears nothing', () => {
-  const part = (index: number) => ({
-    seq: 1,
-    project: 'ACME',
-    id: 'event-long-0001',
-    index,
-    of: 3,
-    round: 1,
-    data: Buffer.alloc(704, 'x').toString('base64'),
-  });
+  const part = (index: number) => {
+    return {
+      seq: 1,
+      project: 'ACME',
+      id: 'event-long-0001',
+      index,
+      of: 3,
+      round: 1,
+      data: Buffer.alloc(704, 'x').toString('base64'),
+    };
+  };
 
   test('drops a long event with no part for 5 s, and the session stays', () => {
     const sessions = table();

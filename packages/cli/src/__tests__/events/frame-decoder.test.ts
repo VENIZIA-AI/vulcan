@@ -31,7 +31,12 @@ describe('the frames of a stream', () => {
 
   test.each([
     ['one chunk', [stream]],
-    ['a byte at a time', [...stream].map((byte) => Buffer.from([byte]))],
+    [
+      'a byte at a time',
+      [...stream].map((byte) => {
+        return Buffer.from([byte]);
+      }),
+    ],
     ['a split inside a length', [stream.subarray(0, 2), stream.subarray(2)]],
   ])('are read from %s', (_, chunks) => {
     expect(read(new FrameDecoder(), chunks)).toEqual(expected);

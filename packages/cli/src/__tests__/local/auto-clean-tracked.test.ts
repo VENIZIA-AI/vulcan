@@ -28,9 +28,14 @@ const project = (files: Record<string, string>): string => {
 /** Throws, before anything is removed, unless every folder the run reads and every path it could remove is inside `root`. */
 const assertContained = (opts: { root: string; now: number }): void => {
   const { root, now } = opts;
-  const inside = (path: string | undefined): boolean =>
-    path !== undefined &&
-    join(realpathSync(dirname(path)), basename(path)).startsWith(`${root}${sep}`);
+
+  const inside = (path: string | undefined): boolean => {
+    return (
+      path !== undefined &&
+      join(realpathSync(dirname(path)), basename(path)).startsWith(`${root}${sep}`)
+    );
+  };
+
   const folders = [
     ProjectTmp.projectOf({ root }),
     LocalScan.localRootOf({ root }),
@@ -47,7 +52,12 @@ const assertContained = (opts: { root: string; now: number }): void => {
     throw new Error(`the root is not a folder of this test: ${root}`);
   }
 
-  for (const path of [...folders, ...entries.map((entry) => entry.path)]) {
+  for (const path of [
+    ...folders,
+    ...entries.map((entry) => {
+      return entry.path;
+    }),
+  ]) {
     if (!inside(path)) {
       throw new Error(`outside the folder of this test: ${String(path)}`);
     }

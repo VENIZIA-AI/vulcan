@@ -66,6 +66,8 @@ export class AntigravityTools {
     const upper: unknown = Reflect.get(record, 'Workspace');
     const lower: unknown = Reflect.get(record, 'workspace');
 
-    return [upper, lower].every((value) => value === undefined || value === 'inherit');
+    return [upper, lower].every((value) => {
+      return value === undefined || value === 'inherit';
+    });
   }
 }

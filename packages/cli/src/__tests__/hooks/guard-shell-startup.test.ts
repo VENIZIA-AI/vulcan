@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { WriteGuard } from '../../hooks/index.ts';
 
-const hits = (command: string) => WriteGuard.inspectCommand({ command });
+const hits = (command: string) => {
+  return WriteGuard.inspectCommand({ command });
+};
 
 describe('a file or an alias that a shell loads on its own asks (#1438)', () => {
   test.each([

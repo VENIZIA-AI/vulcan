@@ -35,8 +35,12 @@ export class FrameReader {
       this.held = Buffer.concat([this.held, chunk]);
       this.wake();
     });
-    socket.on('error', (error) => this.stop({ reason: error.message }));
-    socket.on('close', () => this.stop({ reason: 'the server closed the connection' }));
+    socket.on('error', (error) => {
+      return this.stop({ reason: error.message });
+    });
+    socket.on('close', () => {
+      return this.stop({ reason: 'the server closed the connection' });
+    });
   }
 
   /** Whether nothing the server sent is waiting to be read. */

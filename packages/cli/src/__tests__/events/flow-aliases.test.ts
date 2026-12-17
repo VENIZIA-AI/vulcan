@@ -22,8 +22,8 @@ const TEMP = 'VULZ-ACME-TABCDEFGH';
 const REAL = 'VULZ-ACME-7';
 const DAY = 86_400_000;
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: KEY },
@@ -31,16 +31,18 @@ const project = (): string =>
       }),
     },
   });
+};
 
-const run = (opts: { root: string; args: string[] }) =>
-  runCli({
+const run = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: opts.args,
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'dev-a-1' },
   });
+};
 
-const flowLine = (opts: { flowId: string; title: string; at?: number }) =>
-  EventLog.build({
+const flowLine = (opts: { flowId: string; title: string; at?: number }) => {
+  return EventLog.build({
     type: EventTypes.FLOW,
     summary: opts.title,
     actor: 'dev-a-1',
@@ -48,6 +50,7 @@ const flowLine = (opts: { flowId: string; title: string; at?: number }) =>
     flowId: opts.flowId,
     ...(opts.at === undefined ? {} : { now: opts.at }),
   });
+};
 
 const write = (opts: { root: string; events: ReturnType<typeof flowLine>[] }): void => {
   using store = EventStore.open({ root: opts.root });
@@ -61,10 +64,15 @@ const alias = (opts: { root: string; from: string; to: string }) => {
   return store.flowAlias({ project: KEY, from: opts.from, to: opts.to });
 };
 
-const flowsOf = (root: string): (string | undefined)[] =>
-  EventStore.readAll({ root })
-    .events.filter((event) => event.type === EventTypes.FLOW)
-    .map((event) => event.flowId);
+const flowsOf = (root: string): (string | undefined)[] => {
+  return EventStore.readAll({ root })
+    .events.filter((event) => {
+      return event.type === EventTypes.FLOW;
+    })
+    .map((event) => {
+      return event.flowId;
+    });
+};
 
 describe('the temporary flow id', () => {
   test('is VULZ-<key>-T and eight of A-Z2-7; no other new shape is a flow id', () => {
@@ -119,7 +127,9 @@ describe('an alias', () => {
     expect(alias({ root, from: TEMP, to: REAL })).toBe('done');
     expect(flowsOf(root)).toEqual([REAL]);
     expect(
-      EventStore.readAll({ root }).events.find((event) => event.queue !== undefined)?.queue,
+      EventStore.readAll({ root }).events.find((event) => {
+        return event.queue !== undefined;
+      })?.queue,
     ).toEqual([REAL, 'VULZ-ACME-1']);
 
     const db = new Database(join(root, '.agents/local/vulz.db'), { readonly: true });
@@ -140,7 +150,9 @@ describe('an alias', () => {
     expect(alias({ root, from: TEMP, to: 'VULZ-ACME-9' })).toBe('taken');
     expect(alias({ root, from: 'VULZ-ACME-TBBBBBBBB', to: REAL })).toBe('taken');
     expect(FlowId.next({ root, key: KEY })).toBe('VULZ-ACME-8');
-    expect(() => alias({ root, from: TEMP, to: 'VULZ-OTHER-1' })).toThrow('not an alias');
+    expect(() => {
+      return alias({ root, from: TEMP, to: 'VULZ-OTHER-1' });
+    }).toThrow('not an alias');
   });
 
   test('onto a number only the lines know is refused', () => {
@@ -165,17 +177,19 @@ describe('an alias', () => {
   });
 
   test('a chain ends at its last id; a line cannot move the flow of another project or onto a temporary id', () => {
-    const line = (flowId: string, ref: string, owner = KEY) => ({
-      ...EventLog.build({
-        type: EventTypes.ALIAS,
-        summary: 'x',
-        actor: 'a',
-        source: 'cli',
-        flowId,
-        ref,
-      }),
-      project: owner,
-    });
+    const line = (flowId: string, ref: string, owner = KEY) => {
+      return {
+        ...EventLog.build({
+          type: EventTypes.ALIAS,
+          summary: 'x',
+          actor: 'a',
+          source: 'cli',
+          flowId,
+          ref,
+        }),
+        project: owner,
+      };
+    };
 
     expect([...FlowAliases.of({ events: [line(TEMP, REAL), line(REAL, 'VULZ-ACME-9')] })]).toEqual([
       [TEMP, 'VULZ-ACME-9'],
@@ -203,9 +217,11 @@ describe('an alias', () => {
     const since = now - DAY;
     const windowed = EventStore.readAll({ root, since }).events;
 
-    expect(windowed.filter((event) => event.type === EventTypes.FLOW)).toMatchObject([
-      { flowId: REAL },
-    ]);
+    expect(
+      windowed.filter((event) => {
+        return event.type === EventTypes.FLOW;
+      }),
+    ).toMatchObject([{ flowId: REAL }]);
 
     const board = StatedLines.read({ root, since, key: KEY });
     const { flows } = StatedLines.shown({
@@ -226,7 +242,11 @@ describe('an alias', () => {
       ],
     });
 
-    expect(flows.map((flow) => flow.id)).toEqual([REAL]);
+    expect(
+      flows.map((flow) => {
+        return flow.id;
+      }),
+    ).toEqual([REAL]);
   });
 
   test('a relayed alias line holds in the parent', async () => {
@@ -295,8 +315,9 @@ describe('the commands take the old id', () => {
 
     expect(added.code, added.stderr).toBe(0);
     expect(
-      EventStore.readAll({ root }).events.findLast((event) => event.type === EventTypes.DEPLOY)
-        ?.flowId,
+      EventStore.readAll({ root }).events.findLast((event) => {
+        return event.type === EventTypes.DEPLOY;
+      })?.flowId,
     ).toBe(REAL);
   });
 
@@ -433,7 +454,9 @@ describe('where the alias lines are read from', () => {
         "EXPLAIN QUERY PLAN SELECT line FROM event WHERE type = 'flow-alias' ORDER BY +ts, seq",
       )
       .all()
-      .map((row) => row.detail)
+      .map((row) => {
+        return row.detail;
+      })
       .join(' ');
 
     db.close();
@@ -448,16 +471,16 @@ describe('alias lines relayed from a child', () => {
     const child = project();
     const lines = EventLog.lineOf({
       project: KEY,
-      events: opts.pairs.map(([from, to]) =>
-        EventLog.build({
+      events: opts.pairs.map(([from, to]) => {
+        return EventLog.build({
           type: EventTypes.ALIAS,
           flowId: from,
           ref: to,
           actor: 'vulcan',
           source: 'shipper',
           summary: `${from} is ${to}`,
-        }),
-      ),
+        });
+      }),
     });
     const sender = new ParentSender({
       root: child,
@@ -465,7 +488,9 @@ describe('alias lines relayed from a child', () => {
       origin: 'o',
     });
     const sent = await sender.send({
-      rows: lines.map((line, index) => ({ seq: index + 1, id: `row${index}`, line })),
+      rows: lines.map((line, index) => {
+        return { seq: index + 1, id: `row${index}`, line };
+      }),
     });
 
     return sent;
@@ -519,8 +544,8 @@ describe('alias lines relayed from a child', () => {
   });
 
   test('stored lines that go round already move nothing', () => {
-    const pair = (from: string, to: string) =>
-      EventLog.build({
+    const pair = (from: string, to: string) => {
+      return EventLog.build({
         type: EventTypes.ALIAS,
         flowId: from,
         ref: to,
@@ -528,6 +553,8 @@ describe('alias lines relayed from a child', () => {
         source: 'shipper',
         summary: 'x',
       });
+    };
+
     const events = [pair('VULZ-ACME-3', 'VULZ-ACME-4'), pair('VULZ-ACME-4', 'VULZ-ACME-3')];
 
     expect([...FlowAliases.of({ events })]).toEqual([]);

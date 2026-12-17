@@ -4,5 +4,6 @@
  */
 export const GUARD_MANIFEST_FILE = '.agents/local/vulcan.manifest.json';
 
-export const guardManifest = (opts: { guard: Record<string, unknown> }): string =>
-  JSON.stringify({ schemaVersion: 1, guard: opts.guard });
+export const guardManifest = (opts: { guard: Record<string, unknown> }): string => {
+  return JSON.stringify({ schemaVersion: 1, guard: opts.guard });
+};

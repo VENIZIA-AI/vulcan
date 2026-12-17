@@ -7,7 +7,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AntigravityTools } from '../../hooks/guard-tools.ts';
 
-const entriesOf = (text: string): Record<string, Record<string, unknown>> => JSON.parse(text);
+const entriesOf = (text: string): Record<string, Record<string, unknown>> => {
+  return JSON.parse(text);
+};
 
 const merged = (opts: { text?: string; hasEvents?: boolean; hooksFolder?: string }) => {
   const result = GuardHook.merge({
@@ -34,7 +36,10 @@ describe('the events entry of the Antigravity hooks file', () => {
     const post = entry.PostToolUse;
 
     expect(
-      Array.isArray(start) && start.map((hook) => Object.keys(hook).includes('command')),
+      Array.isArray(start) &&
+        start.map((hook) => {
+          return Object.keys(hook).includes('command');
+        }),
     ).toEqual([true, true]);
     expect(JSON.stringify(start)).toContain('event.ts');
     expect(JSON.stringify(start)).toContain('board-context.ts');

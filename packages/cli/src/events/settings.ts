@@ -128,7 +128,12 @@ export class EventSettings {
   /** The path with its links followed, from the nearest folder that exists; what does not exist is kept as text. */
   private static realOf(opts: { path: string }): string {
     for (let directory = opts.path; ; directory = dirname(directory)) {
-      const real = Fallback.of({ read: () => realpathSync(directory), orElse: undefined });
+      const real = Fallback.of({
+        read: () => {
+          return realpathSync(directory);
+        },
+        orElse: undefined,
+      });
 
       if (real !== undefined) {
         return join(real, opts.path.slice(directory.length));

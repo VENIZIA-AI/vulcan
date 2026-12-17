@@ -10,31 +10,44 @@ const NUMERIC = /^[0-9.]+$/;
 const NameSchema = z
   .string()
   .regex(TransportLimits.NAME, 'a-z, 0-9 and "-", 1 to 24 characters, starting with a letter')
-  .refine((name) => !TransportLimits.RESERVED_NAMES.includes(name), {
-    message: `not one of: ${TransportLimits.RESERVED_NAMES.join(', ')} (words of \`vulcan event ship\`)`,
-  });
+  .refine(
+    (name) => {
+      return !TransportLimits.RESERVED_NAMES.includes(name);
+    },
+    {
+      message: `not one of: ${TransportLimits.RESERVED_NAMES.join(', ')} (words of \`vulcan event ship\`)`,
+    },
+  );
 
 /** A host name or an IP address, never a URL: no scheme, no port, no path, no brackets. */
 const HostSchema = z
   .string()
   .max(253)
-  .refine((host) => isIP(host) !== 0 || (HOSTNAME.test(host) && !NUMERIC.test(host)), {
-    message: 'a host name or an IP address, with no scheme, port, path or brackets',
-  });
+  .refine(
+    (host) => {
+      return isIP(host) !== 0 || (HOSTNAME.test(host) && !NUMERIC.test(host));
+    },
+    {
+      message: 'a host name or an IP address, with no scheme, port, path or brackets',
+    },
+  );
 
 const PortSchema = z.number().int().min(1).max(65_535);
 
 /** A file inside the project: relative, no `..` segment, no backslash. */
-const ProjectFileSchema = z
-  .string()
-  .refine(
-    (file) =>
+const ProjectFileSchema = z.string().refine(
+  (file) => {
+    return (
       file.length > 0 &&
       !file.startsWith('/') &&
       !file.includes('\\') &&
-      !file.split('/').some((part) => part === '..' || part === ''),
-    { message: 'a path inside the project: relative, with no .. segment' },
-  );
+      !file.split('/').some((part) => {
+        return part === '..' || part === '';
+      })
+    );
+  },
+  { message: 'a path inside the project: relative, with no .. segment' },
+);
 
 const TlsSchema = z
   .strictObject({
@@ -109,7 +122,9 @@ const misplaced = (opts: {
     return undefined;
   }
 
-  const others = keys.filter((key) => key !== 'serverKey');
+  const others = keys.filter((key) => {
+    return key !== 'serverKey';
+  });
   const rest = others.length > 0 ? `; also unknown: ${others.join(', ')}` : '';
 
   return `serverKey is not a setting of the tracked file: remove it here and put it in the udp entry of .agents/local/profile.json, next to sendTo${rest}`;
@@ -119,8 +134,8 @@ const misplaced = (opts: {
 const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
   type: TType;
   shape: TShape;
-}) =>
-  z.discriminatedUnion('use', [
+}) => {
+  return z.discriminatedUnion('use', [
     z.strictObject(
       {
         /** The name of the entry, unique in the list: `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter. */
@@ -130,7 +145,11 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
         /** `false` switches the entry off for everyone; an off entry has no other field. */
         use: z.literal(false),
       },
-      { error: (issue) => misplaced({ issue, type: opts.type }) },
+      {
+        error: (issue) => {
+          return misplaced({ issue, type: opts.type });
+        },
+      },
     ),
     z.strictObject(
       {
@@ -142,9 +161,14 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
         use: z.literal(true),
         ...opts.shape,
       },
-      { error: (issue) => misplaced({ issue, type: opts.type }) },
+      {
+        error: (issue) => {
+          return misplaced({ issue, type: opts.type });
+        },
+      },
     ),
   ]);
+};
 
 const ParentSchema = entry({ type: TransportTypes.PARENT, shape: {} });
 
@@ -208,7 +232,11 @@ const UdpSchema = entry({
             .max(TransportLimits.ROTATE_PACKETS_MAX)
             .default(TransportLimits.ROTATE_PACKETS),
         },
-        { error: (issue) => misplaced({ issue, type: TransportTypes.UDP }) },
+        {
+          error: (issue) => {
+            return misplaced({ issue, type: TransportTypes.UDP });
+          },
+        },
       )
       .default({ ms: TransportLimits.ROTATE_MS, packets: TransportLimits.ROTATE_PACKETS }),
     /** How many batches may be on the way at once, 1 to 64; default 32. */

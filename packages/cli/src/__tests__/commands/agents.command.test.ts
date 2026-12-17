@@ -18,13 +18,14 @@ const hasScript = Bun.which('script') !== null;
 
 const ENV = hermeticEnv();
 
-const git = (opts: { root: string; args: string[] }) =>
-  Bun.spawnSync(['git', ...opts.args], {
+const git = (opts: { root: string; args: string[] }) => {
+  return Bun.spawnSync(['git', ...opts.args], {
     cwd: opts.root,
     env: { ...process.env, TERM: 'dumb', ...ENV },
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 /** A git repository with `agents` already synced, so the stored choice and the exclude block exist. */
 const synced = (opts: { agents: string; files?: Record<string, string> }): string => {
@@ -36,17 +37,21 @@ const synced = (opts: { agents: string; files?: Record<string, string> }): strin
   return root;
 };
 
-const agents = (opts: { root: string; args: string[] }) =>
-  runCli({ args: ['agent', ...opts.args], cwd: opts.root, env: ENV });
+const agents = (opts: { root: string; args: string[] }) => {
+  return runCli({ args: ['agent', ...opts.args], cwd: opts.root, env: ENV });
+};
 
-const stored = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+const stored = (opts: { root: string }): string[] => {
+  return JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+};
 
-const exclude = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+const exclude = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+};
 
-const isLink = (opts: { path: string }): boolean =>
-  existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+const isLink = (opts: { path: string }): boolean => {
+  return existsSync(opts.path) && lstatSync(opts.path).isSymbolicLink();
+};
 
 describe('vulcan agent (list)', () => {
   test('prints the chosen agents, what was detected and the table, and writes nothing', () => {

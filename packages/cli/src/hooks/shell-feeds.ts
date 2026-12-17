@@ -54,9 +54,9 @@ export class ShellFeeds {
   static isFedByWrapper(opts: { command: ISimpleCommand }): boolean {
     const { index } = ShellPrograms.programOf({ command: opts.command });
 
-    return opts.command.words
-      .slice(0, index === -1 ? 0 : index)
-      .some((word) => FEEDING_WRAPPERS.has(ShellPrograms.basenameOf({ word })));
+    return opts.command.words.slice(0, index === -1 ? 0 : index).some((word) => {
+      return FEEDING_WRAPPERS.has(ShellPrograms.basenameOf({ word }));
+    });
   }
 
   /** Whether a `-c` script of a command under `xargs` or `parallel` is missing or is the string they replace with a line. */
@@ -96,12 +96,17 @@ export class ShellFeeds {
       return [ShellFeeds.UNREADABLE];
     }
 
-    const isLiveText = input.texts.some((word) =>
-      ShellFeeds.isLive({ word, command: opts.command, isGlob: false }),
-    );
+    const isLiveText = input.texts.some((word) => {
+      return ShellFeeds.isLive({ word, command: opts.command, isGlob: false });
+    });
 
     // The shell expands a here-string and an unquoted heredoc before the shell that reads them sees the text.
-    if (isLiveText || (opts.command.expandedBodies ?? []).some((body) => /[$`]/.test(body))) {
+    if (
+      isLiveText ||
+      (opts.command.expandedBodies ?? []).some((body) => {
+        return /[$`]/.test(body);
+      })
+    ) {
       return [ShellFeeds.UNREADABLE];
     }
 
@@ -180,9 +185,13 @@ export class ShellFeeds {
       return exact;
     }
 
-    const isTail = (long: string, short: string): boolean =>
-      long.startsWith('/') && !short.startsWith('/') && long.endsWith(`/${short}`);
-    const other = [...(opts.printed ?? [])].find(([key]) => isTail(key, path) || isTail(path, key));
+    const isTail = (long: string, short: string): boolean => {
+      return long.startsWith('/') && !short.startsWith('/') && long.endsWith(`/${short}`);
+    };
+
+    const other = [...(opts.printed ?? [])].find(([key]) => {
+      return isTail(key, path) || isTail(path, key);
+    });
 
     return other?.[1].map(ShellFeeds.seenOrMarked);
   }
@@ -191,7 +200,11 @@ export class ShellFeeds {
   static hitsOf(opts: { commands: ISimpleCommand[]; parse: TCommandsOf }): IWriteHit[] {
     const printed = ShellFeeds.writtenByPrinters(opts);
 
-    if (!opts.commands.some((command) => ShellFeeds.runsUnseen({ command, printed }))) {
+    if (
+      !opts.commands.some((command) => {
+        return ShellFeeds.runsUnseen({ command, printed });
+      })
+    ) {
       return [];
     }
 
@@ -221,9 +234,9 @@ export class ShellFeeds {
       return false;
     }
 
-    return [...args, ...(command.input?.files ?? [])].some(
-      (path) => ShellFeeds.textsAt({ printed, path })?.includes(UNSEEN) === true,
-    );
+    return [...args, ...(command.input?.files ?? [])].some((path) => {
+      return ShellFeeds.textsAt({ printed, path })?.includes(UNSEEN) === true;
+    });
   }
 
   /** The texts of a written file that can be read as a script. */
@@ -231,7 +244,9 @@ export class ShellFeeds {
     printed: ReadonlyMap<string, string[]> | undefined;
     path: string;
   }): string[] {
-    return (ShellFeeds.textsAt(opts) ?? []).filter((text) => text !== UNSEEN);
+    return (ShellFeeds.textsAt(opts) ?? []).filter((text) => {
+      return text !== UNSEEN;
+    });
   }
 
   /** The text, or the mark of one that cannot be read in full: it holds what the shell makes at run time. */
@@ -245,7 +260,9 @@ export class ShellFeeds {
     printed: ReadonlyMap<string, string[]> | undefined;
   }): string[] {
     return (ShellFeeds.textsAt({ printed: opts.printed, path: opts.name }) ?? [])
-      .filter((text) => !/^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/.test(text))
+      .filter((text) => {
+        return !/^#!(?![^\n]*\b(?:ba|da|k|z)?sh\b)/.test(text);
+      })
       .map(ShellFeeds.seenOrMarked);
   }
 
@@ -261,7 +278,9 @@ export class ShellFeeds {
       return [];
     }
 
-    return ShellFeeds.byPathAt(opts).filter((text) => text !== UNSEEN);
+    return ShellFeeds.byPathAt(opts).filter((text) => {
+      return text !== UNSEEN;
+    });
   }
 
   /**
@@ -275,7 +294,9 @@ export class ShellFeeds {
     parse: TCommandsOf;
   }): void {
     const { command, program, written } = opts;
-    const operands = command.words.slice(1).filter((word) => !word.startsWith('-'));
+    const operands = command.words.slice(1).filter((word) => {
+      return !word.startsWith('-');
+    });
     const from = command.input?.pipedFrom;
     let texts: string[] = [];
     let targets: string[] = [];
@@ -344,9 +365,9 @@ export class ShellFeeds {
       return [];
     }
 
-    return opts
-      .parse({ command: inner })
-      .flatMap((printer) => ShellFeeds.printedTextsOf({ printer, parse: opts.parse }));
+    return opts.parse({ command: inner }).flatMap((printer) => {
+      return ShellFeeds.printedTextsOf({ printer, parse: opts.parse });
+    });
   }
 
   /**
@@ -370,7 +391,9 @@ export class ShellFeeds {
     }
 
     if (program === 'echo' || program === 'printf') {
-      return args.some((word) => ShellFeeds.isLive({ word, command: printer, isGlob: true }))
+      return args.some((word) => {
+        return ShellFeeds.isLive({ word, command: printer, isGlob: true });
+      })
         ? [ShellFeeds.UNREADABLE]
         : [ShellFeeds.printedBy({ program, args })];
     }
@@ -382,14 +405,16 @@ export class ShellFeeds {
     const operands =
       program === 'tee'
         ? []
-        : args.filter(
-            (word, index) => word === '-' || !word.startsWith('-') || args[index - 1] === '--',
-          );
+        : args.filter((word, index) => {
+            return word === '-' || !word.startsWith('-') || args[index - 1] === '--';
+          });
     const isLive =
-      (printer.expandedBodies ?? []).some((body) => /[$`]/.test(body)) ||
-      (printer.input?.texts ?? []).some((word) =>
-        ShellFeeds.isLive({ word, command: printer, isGlob: false }),
-      );
+      (printer.expandedBodies ?? []).some((body) => {
+        return /[$`]/.test(body);
+      }) ||
+      (printer.input?.texts ?? []).some((word) => {
+        return ShellFeeds.isLive({ word, command: printer, isGlob: false });
+      });
 
     if (isLive) {
       return [ShellFeeds.UNREADABLE];
@@ -426,11 +451,17 @@ export class ShellFeeds {
     const words = opts.args[0] === '--' ? opts.args.slice(1) : opts.args;
     const [format = '', ...rest] = words;
     const conversion = /%%|%[-+ #0-9.*]*[a-zA-Z]/g;
-    const found = [...format.matchAll(conversion)].map((match) => match[0]);
+    const found = [...format.matchAll(conversion)].map((match) => {
+      return match[0];
+    });
     let printed = opts.args.join(' ');
 
     if (opts.program === 'printf') {
-      if (found.some((one) => one !== '%s' && one !== '%%')) {
+      if (
+        found.some((one) => {
+          return one !== '%s' && one !== '%%';
+        })
+      ) {
         return ShellFeeds.UNREADABLE;
       }
 
@@ -442,9 +473,9 @@ export class ShellFeeds {
         printed = '';
 
         do {
-          printed += format.replace(conversion, (one) =>
-            one === '%%' ? '%' : (rest[next++] ?? ''),
-          );
+          printed += format.replace(conversion, (one) => {
+            return one === '%%' ? '%' : (rest[next++] ?? '');
+          });
         } while (next < rest.length);
       }
     }

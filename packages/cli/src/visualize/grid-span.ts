@@ -25,8 +25,12 @@ export class GridSpans {
     }
 
     const rules = [...opts.spans]
-      .sort((a, b) => a - b)
-      .map((count) => `.sp${count}{grid-row-end:span ${count}}`)
+      .sort((a, b) => {
+        return a - b;
+      })
+      .map((count) => {
+        return `.sp${count}{grid-row-end:span ${count}}`;
+      })
       .join('');
 
     return `@media (min-width:621px){@supports (grid-template-rows:subgrid){${rules}}}`;

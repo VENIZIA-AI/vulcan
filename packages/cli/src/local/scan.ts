@@ -23,13 +23,14 @@ class ReleaseTags {
   static isTagged(opts: { root: string; version: string }): boolean {
     const bare = opts.version.replace(/^v/, '');
 
-    return [`v${bare}`, bare].some(
-      (tag) =>
+    return [`v${bare}`, bare].some((tag) => {
+      return (
         GitReader.run({
           cwd: opts.root,
           args: ['show-ref', '--verify', '--quiet', `refs/tags/${tag}`],
-        }) !== undefined,
-    );
+        }) !== undefined
+      );
+    });
   }
 }
 
@@ -46,11 +47,9 @@ export class LocalScan {
       return stat.mtimeMs;
     }
 
-    return readdirSync(opts.path).reduce(
-      (newest, name) =>
-        Math.max(newest, LocalScan.newestModifiedAt({ path: join(opts.path, name) })),
-      stat.mtimeMs,
-    );
+    return readdirSync(opts.path).reduce((newest, name) => {
+      return Math.max(newest, LocalScan.newestModifiedAt({ path: join(opts.path, name) }));
+    }, stat.mtimeMs);
   }
 
   /** The bytes under `path`, symlinks counted as themselves and never followed. */
@@ -65,10 +64,9 @@ export class LocalScan {
       return stat.size;
     }
 
-    return readdirSync(opts.path).reduce(
-      (total, name) => total + LocalScan.sizeOf({ path: join(opts.path, name) }),
-      0,
-    );
+    return readdirSync(opts.path).reduce((total, name) => {
+      return total + LocalScan.sizeOf({ path: join(opts.path, name) });
+    }, 0);
   }
 
   /**
@@ -107,7 +105,10 @@ export class LocalScan {
     }
 
     // `only` names the folders to look at: the automatic clean asks for two and never starts git for the worktrees.
-    const wants = (name: string): boolean => opts.only === undefined || opts.only.includes(name);
+    const wants = (name: string): boolean => {
+      return opts.only === undefined || opts.only.includes(name);
+    };
+
     const registered = wants(CleanScopes.WORKTREES)
       ? WorktreeReader.registeredWorktrees({ root: opts.root })
       : undefined;
@@ -138,7 +139,9 @@ export class LocalScan {
           homes[layout.name] ?? join(local, layout.name),
           ...(layout.name === CleanScopes.TMP ? [join(local, layout.name)] : []),
         ]),
-      ].filter((path) => Directories.isReal({ path }));
+      ].filter((path) => {
+        return Directories.isReal({ path });
+      });
 
       for (const directory of directories) {
         for (const name of readdirSync(directory)) {
@@ -270,7 +273,11 @@ export class LocalScan {
    */
   private static strays(opts: { local: string; now: number }): ILocalEntry[] {
     return readdirSync(opts.local)
-      .filter((name) => LocalConstants.STRAY_TEMP.some((pattern) => pattern.test(name)))
+      .filter((name) => {
+        return LocalConstants.STRAY_TEMP.some((pattern) => {
+          return pattern.test(name);
+        });
+      })
       .map((name) => {
         const path = join(opts.local, name);
         const stat = lstatSync(path);
@@ -310,17 +317,26 @@ export class LocalScan {
       return [];
     }
 
-    const known = new Set<string>(ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name));
+    const known = new Set<string>(
+      ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+        return entry.name;
+      }),
+    );
 
     return readdirSync(local)
-      .filter(
-        (name) =>
+      .filter((name) => {
+        return (
           !known.has(name) &&
           !LocalConstants.KNOWN_FILES.has(name) &&
-          !LocalConstants.STRAY_TEMP.some((pattern) => pattern.test(name)),
-      )
+          !LocalConstants.STRAY_TEMP.some((pattern) => {
+            return pattern.test(name);
+          })
+        );
+      })
       .sort()
-      .map((name) => ({ name, bytes: LocalScan.sizeOf({ path: join(local, name) }) }));
+      .map((name) => {
+        return { name, bytes: LocalScan.sizeOf({ path: join(local, name) }) };
+      });
   }
 
   /**
@@ -331,7 +347,9 @@ export class LocalScan {
     const bases = [
       LocalScan.localRootOf({ root: opts.root }),
       LocalScan.tmpRootOf({ root: opts.root }),
-    ].filter((base): base is string => base !== undefined);
+    ].filter((base): base is string => {
+      return base !== undefined;
+    });
     const parent = resolve(opts.path, '..');
 
     if (bases.length === 0 || !existsSync(parent)) {
@@ -340,7 +358,9 @@ export class LocalScan {
 
     const target = join(realpathSync(parent), resolve(opts.path).split(sep).at(-1) ?? '');
 
-    return bases.some((base) => target.startsWith(`${base}${sep}`));
+    return bases.some((base) => {
+      return target.startsWith(`${base}${sep}`);
+    });
   }
 
   /**

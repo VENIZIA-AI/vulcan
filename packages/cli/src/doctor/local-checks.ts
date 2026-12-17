@@ -26,14 +26,16 @@ export class LocalChecks {
       root: opts.root,
       tmp: ProjectTmp.configuredOf({ tmp: opts.config.local.tmp }),
     })
-      .filter((action) => action.status !== SyncStatuses.UNCHANGED)
-      .map((action) =>
-        Violations.createViolation({
+      .filter((action) => {
+        return action.status !== SyncStatuses.UNCHANGED;
+      })
+      .map((action) => {
+        return Violations.createViolation({
           check: DoctorChecks.LOCAL,
           file: relative(opts.root, action.path) || '.',
           message: `${action.note ?? 'out of date'} - run 'bun node_modules/.bin/vulcan project sync'`,
-        }),
-      );
+        });
+      });
   }
 
   /**
@@ -51,7 +53,9 @@ export class LocalChecks {
             file: ProjectLayout.LOCAL_DIRECTORY,
             message: `${unknown.length} ${unknown.length === 1 ? 'entry is' : 'entries are'} not ${unknown.length === 1 ? 'one' : 'ones'} VULCAN knows: ${unknown
               .slice(0, 10)
-              .map((entry) => `${entry.name} (${LocalFormat.formatBytes({ bytes: entry.bytes })})`)
+              .map((entry) => {
+                return `${entry.name} (${LocalFormat.formatBytes({ bytes: entry.bytes })})`;
+              })
               .join(
                 ', ',
               )}${unknown.length > 10 ? `, and ${unknown.length - 10} more` : ''}; put scratch in tmp/ and what you want to keep in reports/, what one agent keeps for itself in agents/<name>/; a script the team relies on belongs in the tracked tree (scripts/), where it gets review and history; nothing removes ${unknown.length === 1 ? 'it' : 'them'}`,
@@ -68,17 +72,26 @@ export class LocalChecks {
     const stale = LocalClean.plan({
       root: opts.root,
       scopes: [...CleanScopes.values()],
-    }).remove.filter((entry) =>
-      [LocalStates.STALE, LocalStates.MERGED, LocalStates.ORPHAN, LocalStates.SHIPPED].includes(
-        entry.state,
-      ),
-    );
+    }).remove.filter((entry) => {
+      return [
+        LocalStates.STALE,
+        LocalStates.MERGED,
+        LocalStates.ORPHAN,
+        LocalStates.SHIPPED,
+      ].includes(entry.state);
+    });
 
     if (stale.length === 0) {
       return [];
     }
 
-    const scopes = [...new Set(stale.map((entry) => entry.scope))];
+    const scopes = [
+      ...new Set(
+        stale.map((entry) => {
+          return entry.scope;
+        }),
+      ),
+    ];
     const counts = new Map<string, number>();
 
     for (const entry of stale) {
@@ -88,13 +101,23 @@ export class LocalChecks {
     }
 
     const groups = [...counts.entries()];
-    const bytes = stale.reduce((total, entry) => total + entry.bytes, 0);
+    const bytes = stale.reduce((total, entry) => {
+      return total + entry.bytes;
+    }, 0);
 
     return [
       Violations.createViolation({
         check: DoctorChecks.LOCAL,
         file: ProjectLayout.LOCAL_DIRECTORY,
-        message: `${stale.length} ${stale.length === 1 ? 'entry has' : 'entries have'} outlived ${stale.length === 1 ? 'its' : 'their'} use (${LocalFormat.formatBytes({ bytes })}): ${groups.map(([group, count]) => `${count} ${group}`).join(', ')}; run: vulcan project clean ${scopes.map((scope) => `--${scope}`).join(' ')} --yes (without --yes it lists each one)`,
+        message: `${stale.length} ${stale.length === 1 ? 'entry has' : 'entries have'} outlived ${stale.length === 1 ? 'its' : 'their'} use (${LocalFormat.formatBytes({ bytes })}): ${groups
+          .map(([group, count]) => {
+            return `${count} ${group}`;
+          })
+          .join(', ')}; run: vulcan project clean ${scopes
+          .map((scope) => {
+            return `--${scope}`;
+          })
+          .join(' ')} --yes (without --yes it lists each one)`,
       }),
     ];
   }
@@ -114,12 +137,12 @@ export class LocalChecks {
     }
 
     const folder = ProjectTmp.projectOf({ root: resolve(opts.root), tmp });
-    const layoutFolders = Object.values(opts.config.layout ?? {}).flatMap((value) =>
-      LayoutFolder.layoutFoldersOf({ value }),
-    );
-    const clash = layoutFolders.find(
-      (entry) => entry === tmp || entry.startsWith(`${tmp}/`) || tmp.startsWith(`${entry}/`),
-    );
+    const layoutFolders = Object.values(opts.config.layout ?? {}).flatMap((value) => {
+      return LayoutFolder.layoutFoldersOf({ value });
+    });
+    const clash = layoutFolders.find((entry) => {
+      return entry === tmp || entry.startsWith(`${tmp}/`) || tmp.startsWith(`${entry}/`);
+    });
     const tracked = spawnSync('git', ['ls-files', '--', tmp], {
       cwd: opts.root,
       encoding: 'utf8',
@@ -143,13 +166,13 @@ export class LocalChecks {
           ]),
     ];
 
-    return problems.map((problem) =>
-      Violations.createViolation({
+    return problems.map((problem) => {
+      return Violations.createViolation({
         check: DoctorChecks.LOCAL,
         file: own === undefined ? opts.configFile : AgentConstants.LOCAL_FILE,
         message: `common.local.tmp '${tmp}': ${problem}`,
-      }),
-    );
+      });
+    });
   }
 
   /**

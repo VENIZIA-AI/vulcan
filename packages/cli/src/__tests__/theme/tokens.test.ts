@@ -22,7 +22,9 @@ const declarations = (opts: {
   const block = body.slice(0, body.indexOf('}'));
 
   return Object.fromEntries(
-    [...block.matchAll(/--([a-z0-9-]+):\s*([^;]+?);/g)].map((match) => [match[1], match[2].trim()]),
+    [...block.matchAll(/--([a-z0-9-]+):\s*([^;]+?);/g)].map((match) => {
+      return [match[1], match[2].trim()];
+    }),
   );
 };
 
@@ -90,14 +92,16 @@ describe('the wiki takes the venizia palette from the manifest theme, value for 
     const path = join(tmpdir(), `wiki-theme-${process.pid}.json`);
 
     writeFileSync(path, '{}');
-    expect(() => WikiTheme.read({ manifest: path })).toThrow(
-      'sync of @venizia/vulcan 0.4.10-3 or later',
-    );
+    expect(() => {
+      return WikiTheme.read({ manifest: path });
+    }).toThrow('sync of @venizia/vulcan 0.4.10-3 or later');
     rmSync(path);
   });
 
   test('a theme that lacks a token is refused, naming it', () => {
-    expect(() => WikiTheme.css({ theme: { light: { bg: '#fff' }, dark: {} } })).toThrow('has no');
+    expect(() => {
+      return WikiTheme.css({ theme: { light: { bg: '#fff' }, dark: {} } });
+    }).toThrow('has no');
   });
 });
 
@@ -144,7 +148,9 @@ describe('ThemeTokens.resolve', () => {
 
     expect(
       !faint.ok &&
-        faint.problems.some((problem) => problem.includes('muted #6b6b6b as text on accent-soft')),
+        faint.problems.some((problem) => {
+          return problem.includes('muted #6b6b6b as text on accent-soft');
+        }),
     ).toBe(true);
   });
 
@@ -187,10 +193,16 @@ describe('ThemeTokens.resolve', () => {
     const alpha = ThemeTokens.resolve({ theme: { tokens: { muted: { dark: '#ffffff40' } } } });
 
     expect(
-      !mark.ok && mark.problems.some((problem) => problem.includes('fail #ffb4ab as a mark')),
+      !mark.ok &&
+        mark.problems.some((problem) => {
+          return problem.includes('fail #ffb4ab as a mark');
+        }),
     ).toBe(true);
     expect(
-      !alpha.ok && alpha.problems.some((problem) => problem.startsWith('dark: muted #ffffff40')),
+      !alpha.ok &&
+        alpha.problems.some((problem) => {
+          return problem.startsWith('dark: muted #ffffff40');
+        }),
     ).toBe(true);
   });
 
@@ -212,9 +224,9 @@ describe('ThemeTokens.resolve', () => {
     expect(result.ok).toBe(false);
     expect(
       !result.ok &&
-        result.problems.some((problem) =>
-          /accent-text #767676 as text on (ground|accent-soft)/.test(problem),
-        ),
+        result.problems.some((problem) => {
+          return /accent-text #767676 as text on (ground|accent-soft)/.test(problem);
+        }),
     ).toBe(true);
   });
 

@@ -1,17 +1,29 @@
 import { SyncConstants } from './common/index.ts';
 import type { TSettings } from './common/index.ts';
 
-export const isSettingsObject = (opts: { value: unknown }): opts is { value: TSettings } =>
-  typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
+export const isSettingsObject = (opts: { value: unknown }): opts is { value: TSettings } => {
+  return typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
+};
 
 /** Arrays concatenate without duplicates, so a second sync adds nothing. */
 const mergeArrays = (opts: { base: unknown[]; overlay: unknown[] }): unknown[] => {
-  const seen = new Set(opts.base.map((entry) => JSON.stringify(entry)));
+  const seen = new Set(
+    opts.base.map((entry) => {
+      return JSON.stringify(entry);
+    }),
+  );
 
-  return [...opts.base, ...opts.overlay.filter((entry) => !seen.has(JSON.stringify(entry)))];
+  return [
+    ...opts.base,
+    ...opts.overlay.filter((entry) => {
+      return !seen.has(JSON.stringify(entry));
+    }),
+  ];
 };
 
-const toKey = (opts: { value: unknown }): string => JSON.stringify(opts.value);
+const toKey = (opts: { value: unknown }): string => {
+  return JSON.stringify(opts.value);
+};
 
 /** The command of a hook; `undefined` when `hook` is not an object with a command string. */
 const toHookCommand = (opts: { hook: unknown }): string | undefined => {
@@ -34,21 +46,32 @@ const toHookEntry = (opts: {
 };
 
 /** Every hook command in one event's entries; anything that is not an entry or a command is skipped. */
-const extractEntryCommands = (opts: { entries: unknown }): string[] =>
-  Array.isArray(opts.entries)
-    ? opts.entries.flatMap((entry) =>
-        (toHookEntry({ entry })?.hooks ?? []).flatMap((hook) => toHookCommand({ hook }) ?? []),
-      )
+const extractEntryCommands = (opts: { entries: unknown }): string[] => {
+  return Array.isArray(opts.entries)
+    ? opts.entries.flatMap((entry) => {
+        return (toHookEntry({ entry })?.hooks ?? []).flatMap((hook) => {
+          return toHookCommand({ hook }) ?? [];
+        });
+      })
     : [];
+};
 
 /** `settings` with its keys in `reference`'s order: keys `reference` has keep their place, new keys follow. */
 const orderKeysLike = (opts: { settings: TSettings; reference: TSettings }): TSettings => {
   const keys = [
-    ...Object.keys(opts.reference).filter((key) => key in opts.settings),
-    ...Object.keys(opts.settings).filter((key) => !(key in opts.reference)),
+    ...Object.keys(opts.reference).filter((key) => {
+      return key in opts.settings;
+    }),
+    ...Object.keys(opts.settings).filter((key) => {
+      return !(key in opts.reference);
+    }),
   ];
 
-  return Object.fromEntries(keys.map((key) => [key, opts.settings[key]]));
+  return Object.fromEntries(
+    keys.map((key) => {
+      return [key, opts.settings[key]];
+    }),
+  );
 };
 
 export class ProjectSettings {
@@ -128,9 +151,9 @@ export class ProjectSettings {
   static keepKeyOrder(opts: { settings: TSettings; reference: TSettings }): TSettings {
     const ordered = orderKeysLike(opts);
 
-    for (const key of Object.keys(ordered).filter((entry) =>
-      SyncConstants.MERGE_ONE_LEVEL.has(entry),
-    )) {
+    for (const key of Object.keys(ordered).filter((entry) => {
+      return SyncConstants.MERGE_ONE_LEVEL.has(entry);
+    })) {
       const value = { value: ordered[key] };
       const previous = { value: opts.reference[key] };
 
@@ -155,8 +178,14 @@ export class ProjectSettings {
         Array.isArray(current.value) &&
         Array.isArray(managedValue)
       ) {
-        const managedEntries = new Set(managedValue.map((entry) => toKey({ value: entry })));
-        const kept = current.value.filter((entry) => !managedEntries.has(toKey({ value: entry })));
+        const managedEntries = new Set(
+          managedValue.map((entry) => {
+            return toKey({ value: entry });
+          }),
+        );
+        const kept = current.value.filter((entry) => {
+          return !managedEntries.has(toKey({ value: entry }));
+        });
 
         if (kept.length > 0) {
           remaining[key] = kept;
@@ -185,10 +214,14 @@ export class ProjectSettings {
         const innerCurrent = inner[innerKey];
 
         if (Array.isArray(innerCurrent) && Array.isArray(innerManaged)) {
-          const managedKeys = new Set(innerManaged.map((entry) => toKey({ value: entry })));
-          const unmatched = innerCurrent.filter(
-            (entry) => !managedKeys.has(toKey({ value: entry })),
+          const managedKeys = new Set(
+            innerManaged.map((entry) => {
+              return toKey({ value: entry });
+            }),
           );
+          const unmatched = innerCurrent.filter((entry) => {
+            return !managedKeys.has(toKey({ value: entry }));
+          });
           // A hand-edited entry no longer matches whole: its managed hooks still go, by command.
           const kept =
             key === SyncConstants.HOOKS_KEY

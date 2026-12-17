@@ -98,7 +98,14 @@ export class ActiveTransports {
       active.push({ name: entry.name, type: entry.type, destination });
     }
 
-    return { names: tracked.map((entry) => entry.name), active, loadedMs, isReadable };
+    return {
+      names: tracked.map((entry) => {
+        return entry.name;
+      }),
+      active,
+      loadedMs,
+      isReadable,
+    };
   }
 
   /** The entry of one name as the two files hold it, unchecked; `undefined` for a part that is not there. */
@@ -118,7 +125,9 @@ export class ActiveTransports {
 
     return {
       tracked: Array.isArray(list)
-        ? list.find((item) => RecordValue.isRecord(item) && item['name'] === opts.name)
+        ? list.find((item) => {
+            return RecordValue.isRecord(item) && item['name'] === opts.name;
+          })
         : undefined,
       local: Object.hasOwn(local, opts.name) ? local[opts.name] : undefined,
     };
@@ -175,9 +184,9 @@ export class ActiveTransports {
     const { name, type, use, destination, host } = item;
     // A key of the profile, or a secret, in a manifest entry was put there by hand: the entry is off. Any other key a newer
     // vulcan adds is ignored, since an entry that is off no longer holds back the deletion of what it has not sent.
-    const isEdited = ['serverKey', 'token', 'secret', 'key'].some((one) =>
-      Object.hasOwn(item, one),
-    );
+    const isEdited = ['serverKey', 'token', 'secret', 'key'].some((one) => {
+      return Object.hasOwn(item, one);
+    });
 
     if (
       typeof name !== 'string' ||
@@ -206,8 +215,12 @@ export class ActiveTransports {
 
     return (
       RecordValue.isRecord(value) &&
-      Object.keys(value).every((key) => opts.allowed.includes(key)) &&
-      (opts.required ?? []).every((key) => Object.hasOwn(value, key))
+      Object.keys(value).every((key) => {
+        return opts.allowed.includes(key);
+      }) &&
+      (opts.required ?? []).every((key) => {
+        return Object.hasOwn(value, key);
+      })
     );
   }
 
@@ -221,9 +234,9 @@ export class ActiveTransports {
     return (
       (ActiveTransports.hasKeys({ value, allowed: ['env'], required: ['env'] }) ||
         ActiveTransports.hasKeys({ value, allowed: ['file'], required: ['file'] })) &&
-      Object.values(RecordValue.isRecord(value) ? value : {}).every((one) =>
-        ActiveTransports.isString({ value: one }),
-      )
+      Object.values(RecordValue.isRecord(value) ? value : {}).every((one) => {
+        return ActiveTransports.isString({ value: one });
+      })
     );
   }
 

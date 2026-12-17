@@ -52,8 +52,8 @@ export class UdpPeer {
   private door: UdpAdmission | undefined;
   private hellos = 0;
 
-  private readonly store: TUdpStore = ({ entries }) =>
-    entries.flatMap(({ seq, line }) => {
+  private readonly store: TUdpStore = ({ entries }) => {
+    return entries.flatMap(({ seq, line }) => {
       const reason = this.behaviour.refuses?.(seq);
 
       if (reason !== undefined) {
@@ -64,6 +64,7 @@ export class UdpPeer {
 
       return [];
     });
+  };
 
   private constructor(public behaviour: IUdpPeerBehaviour) {
     this.socket.on('message', (datagram, from) => {
@@ -76,7 +77,11 @@ export class UdpPeer {
   static async listen(behaviour: IUdpPeerBehaviour = {}): Promise<UdpPeer> {
     const peer = new UdpPeer(behaviour);
 
-    await new Promise<void>((resolve) => peer.socket.bind(0, '127.0.0.1', () => resolve()));
+    await new Promise<void>((resolve) => {
+      return peer.socket.bind(0, '127.0.0.1', () => {
+        return resolve();
+      });
+    });
 
     return peer;
   }
@@ -164,7 +169,9 @@ export class UdpPeer {
     }
 
     const body: unknown = Fallback.of({
-      read: () => JSON.parse(plaintext.subarray(1).toString('utf8')),
+      read: () => {
+        return JSON.parse(plaintext.subarray(1).toString('utf8'));
+      },
       orElse: undefined,
     });
 

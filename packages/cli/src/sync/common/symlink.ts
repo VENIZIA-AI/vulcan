@@ -18,7 +18,9 @@ export class SyncLinks {
     return [
       join(BaseDirectory.stableOf(opts), SyncConstants.SKILLS_DIRECTORY),
       join(BASE_DIRECTORY, SyncConstants.SKILLS_DIRECTORY),
-    ].some((directory) => opts.destination.startsWith(`${directory}/`));
+    ].some((directory) => {
+      return opts.destination.startsWith(`${directory}/`);
+    });
   }
 
   /** The skill folders (a folder holding SKILL.md) of `directory`, sorted; none when the folder is missing, a file or not readable. */
@@ -30,12 +32,15 @@ export class SyncLinks {
     try {
       return (
         readdirSync(opts.directory, { withFileTypes: true })
-          .filter(
-            (entry) =>
+          .filter((entry) => {
+            return (
               entry.isDirectory() &&
-              existsSync(join(opts.directory, entry.name, SyncConstants.SKILL_FILE)),
-          )
-          .map((entry) => join(opts.directory, entry.name))
+              existsSync(join(opts.directory, entry.name, SyncConstants.SKILL_FILE))
+            );
+          })
+          .map((entry) => {
+            return join(opts.directory, entry.name);
+          })
           // readdir order is the filesystem's: the plan lists skills by name, the same on every machine.
           .sort()
       );

@@ -60,9 +60,9 @@ export class SpecPage {
     if (!parsed.success) {
       return {
         ok: false,
-        problems: parsed.error.issues.map(
-          (issue) => `${issue.path.join('.') || 'spec'}: ${issue.message}`,
-        ),
+        problems: parsed.error.issues.map((issue) => {
+          return `${issue.path.join('.') || 'spec'}: ${issue.message}`;
+        }),
       };
     }
 
@@ -86,7 +86,12 @@ export class SpecPage {
     });
 
     if (!themed.ok) {
-      return { ok: false, problems: themed.problems.map((problem) => `colour: ${problem}`) };
+      return {
+        ok: false,
+        problems: themed.problems.map((problem) => {
+          return `colour: ${problem}`;
+        }),
+      };
     }
 
     const language = opts.context?.language ?? 'en';
@@ -95,7 +100,12 @@ export class SpecPage {
     const gate = PageGate.problems({ html });
 
     if (gate.length > 0) {
-      return { ok: false, problems: gate.map((problem) => `output gate: ${problem}`) };
+      return {
+        ok: false,
+        problems: gate.map((problem) => {
+          return `output gate: ${problem}`;
+        }),
+      };
     }
 
     if (bytes > VisualizeLimits.FAIL_BYTES) {
@@ -170,7 +180,10 @@ export class SpecPage {
 
     const directory = join(local, VisualizeLimits.OUTPUT_DIRECTORY);
 
-    const refusal = (error: string) => ({ ok: false as const, error });
+    const refusal = (error: string) => {
+      return { ok: false as const, error };
+    };
+
     const place = `${ProjectLayout.LOCAL_DIRECTORY}/${VisualizeLimits.OUTPUT_DIRECTORY}`;
 
     try {

@@ -104,7 +104,11 @@ export const runVulcan = async (opts: { argv: string[]; cwd: string }): Promise<
   const accepted = CommandTable.accepted({ name });
 
   if (accepted !== undefined) {
-    if (args.some((arg) => HELP_ALIASES.has(arg))) {
+    if (
+      args.some((arg) => {
+        return HELP_ALIASES.has(arg);
+      })
+    ) {
       return runHelp({ cwd: opts.cwd });
     }
 

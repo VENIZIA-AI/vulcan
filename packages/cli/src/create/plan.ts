@@ -3,9 +3,15 @@ import { TerminalCapability, TerminalPrompt } from '../ui/index.ts';
 export class WritePlan {
   /** `label  value` lines with the values in one column. */
   static planLines(opts: { rows: [label: string, value: string][] }): string[] {
-    const width = Math.max(...opts.rows.map(([label]) => label.length));
+    const width = Math.max(
+      ...opts.rows.map(([label]) => {
+        return label.length;
+      }),
+    );
 
-    return opts.rows.map(([label, value]) => `${label.padEnd(width)}  ${value}`);
+    return opts.rows.map(([label, value]) => {
+      return `${label.padEnd(width)}  ${value}`;
+    });
   }
 
   /**

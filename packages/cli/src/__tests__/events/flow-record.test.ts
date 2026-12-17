@@ -15,8 +15,8 @@ const A = 'VULZ-ACME-1';
 const B = 'VULZ-ACME-2';
 const NAMED = 'VULZ-ACME-3';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -24,6 +24,7 @@ const project = (): string =>
       }),
     },
   });
+};
 
 const flow = (opts: { root: string; id: string; ago: number; state?: TFlowState }) => {
   const now = Date.now() - opts.ago;
@@ -70,9 +71,9 @@ const recorded = (opts: { root: string; command?: string; session?: string }): s
     stderr: 'pipe',
   });
 
-  const line = EventStore.readAll({ root: opts.root }).events.findLast(
-    (event) => event.type === 'commit' || event.type === 'pr',
-  );
+  const line = EventStore.readAll({ root: opts.root }).events.findLast((event) => {
+    return event.type === 'commit' || event.type === 'pr';
+  });
 
   return line === undefined ? 'no line' : (line.flowId ?? 'none');
 };

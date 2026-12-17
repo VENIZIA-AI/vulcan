@@ -10,5 +10,6 @@ export const CLAUDE_GUARD_COMMAND: string[] = [process.execPath, CLAUDE_GUARD, '
 export const ALLOW_ANSWER = '{"decision":"allow"}';
 
 /** The stdout of the guard process with an allow read as the empty answer it replaces. */
-export const quiet = (opts: { stdout: string }): string =>
-  opts.stdout.trim() === ALLOW_ANSWER ? '' : opts.stdout.trim();
+export const quiet = (opts: { stdout: string }): string => {
+  return opts.stdout.trim() === ALLOW_ANSWER ? '' : opts.stdout.trim();
+};

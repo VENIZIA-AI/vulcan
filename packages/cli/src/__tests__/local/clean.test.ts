@@ -67,10 +67,11 @@ const repository = (): string => {
 };
 
 /** The folder a path of the scan is relative to: the scratch folder `.agents/tmp` for `tmp/...`, else `.agents/local`. */
-const anchorOf = (opts: { root: string; path: string }): string =>
-  opts.path === 'tmp' || opts.path.startsWith('tmp/')
+const anchorOf = (opts: { root: string; path: string }): string => {
+  return opts.path === 'tmp' || opts.path.startsWith('tmp/')
     ? join(opts.root, '.agents')
     : join(opts.root, '.agents/local');
+};
 
 const file = (opts: { root: string; path: string; text?: string; ageDays?: number }): void => {
   const target = join(anchorOf(opts), opts.path);
@@ -122,8 +123,13 @@ const worktree = (opts: {
   }
 };
 
-const names = (opts: { entries: { scope: string; name: string }[] }): string[] =>
-  opts.entries.map((entry) => `${entry.scope}/${entry.name}`).sort();
+const names = (opts: { entries: { scope: string; name: string }[] }): string[] => {
+  return opts.entries
+    .map((entry) => {
+      return `${entry.scope}/${entry.name}`;
+    })
+    .sort();
+};
 
 describe('LocalScan.scan', () => {
   test('lists children with size and age, marks tmp older than a day stale, skips .gitkeep', () => {
@@ -146,11 +152,17 @@ describe('LocalScan.scan', () => {
 
     const entries = LocalScan.scan({ root });
     const state = Object.fromEntries(
-      entries.map((entry) => [`${entry.scope}/${entry.name}`, entry.state]),
+      entries.map((entry) => {
+        return [`${entry.scope}/${entry.name}`, entry.state];
+      }),
     );
 
     expect(state).toEqual({ 'tmp/fresh': 'ok', 'tmp/old': 'stale', 'clones/r': 'stale' });
-    expect(entries.find((entry) => entry.name === 'fresh')?.bytes).toBe(5);
+    expect(
+      entries.find((entry) => {
+        return entry.name === 'fresh';
+      })?.bytes,
+    ).toBe(5);
   });
 
   test('classifies worktrees: merged, unmerged, gone, orphan', () => {
@@ -164,8 +176,12 @@ describe('LocalScan.scan', () => {
 
     const state = Object.fromEntries(
       LocalScan.scan({ root })
-        .filter((entry) => entry.scope === 'worktrees')
-        .map((entry) => [entry.name, [entry.state, entry.removable]]),
+        .filter((entry) => {
+          return entry.scope === 'worktrees';
+        })
+        .map((entry) => {
+          return [entry.name, [entry.state, entry.removable]];
+        }),
     );
 
     expect(state).toEqual({
@@ -186,7 +202,9 @@ describe('LocalScan.scan', () => {
     writeFileSync(join(root, '.agents/local/worktrees/merged-untracked/new.txt'), 'new');
 
     const state = Object.fromEntries(
-      LocalScan.scan({ root }).map((entry) => [entry.name, [entry.state, entry.removable]]),
+      LocalScan.scan({ root }).map((entry) => {
+        return [entry.name, [entry.state, entry.removable]];
+      }),
     );
 
     expect(state).toEqual({
@@ -213,7 +231,9 @@ describe('LocalScan.scan', () => {
       new Date(Date.now() - 5 * DAY),
     );
 
-    const [entry] = LocalScan.scan({ root }).filter((item) => item.name === 'long-task');
+    const [entry] = LocalScan.scan({ root }).filter((item) => {
+      return item.name === 'long-task';
+    });
 
     expect(entry?.state).toBe('ok');
   });
@@ -276,13 +296,23 @@ describe('a link can never move clean out of the project', () => {
     rmSync(join(root, '.agents/local/clones'), { recursive: true });
     symlinkSync(outside, join(root, '.agents/local/clones'));
 
-    expect(() => LocalScan.scan({ root })).not.toThrow();
+    expect(() => {
+      return LocalScan.scan({ root });
+    }).not.toThrow();
     expect(
-      LocalScan.scan({ root }).filter((entry) => ['tmp', 'clones'].includes(entry.scope)),
+      LocalScan.scan({ root }).filter((entry) => {
+        return ['tmp', 'clones'].includes(entry.scope);
+      }),
     ).toEqual([]);
-    expect(() => DoctorRunner.runWarnings({ root })).not.toThrow();
+    expect(() => {
+      return DoctorRunner.runWarnings({ root });
+    }).not.toThrow();
     const result = await DoctorRunner.runNotes({ root });
-    expect(result.filter((entry) => entry.file === '.agents/local')).toEqual([]);
+    expect(
+      result.filter((entry) => {
+        return entry.file === '.agents/local';
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -442,7 +472,9 @@ describe('vulcan project clean', () => {
     );
     expect(existsSync(join(root, '.agents/tmp/still'))).toBe(false);
     expect(
-      readdirSync(join(root, '.agents/tmp')).some((name) => name.includes('.vulcan-removing')),
+      readdirSync(join(root, '.agents/tmp')).some((name) => {
+        return name.includes('.vulcan-removing');
+      }),
     ).toBe(false);
   });
 
@@ -508,7 +540,11 @@ describe('vulcan project clean', () => {
 
     expect(names({ entries: plan.remove })).toEqual(['clones/old', 'tmp/old']);
     expect(names({ entries: plan.keep })).toEqual(['clones/recent', 'tmp/live']);
-    expect(plan.keep.map((entry) => entry.note)).toEqual([
+    expect(
+      plan.keep.map((entry) => {
+        return entry.note;
+      }),
+    ).toEqual([
       'fresh (0m): may be in use; --include-fresh removes it',
       'fresh (3d): may be in use; --include-fresh removes it',
     ]);
@@ -555,9 +591,11 @@ describe('vulcan project clean', () => {
 
       expect(names({ entries: plan.remove })).not.toContain('clones/work');
       expect(names({ entries: plan.keep })).toContain('clones/work');
-      expect(plan.keep.find((entry) => entry.where === 'clones/work')?.note).toContain(
-        'check it, then remove it by hand',
-      );
+      expect(
+        plan.keep.find((entry) => {
+          return entry.where === 'clones/work';
+        })?.note,
+      ).toContain('check it, then remove it by hand');
     }
 
     for (const args of [
@@ -581,12 +619,16 @@ describe('vulcan project clean', () => {
     for (const includeFresh of [false, true]) {
       const plan = LocalClean.plan({ root, scopes: ['tmp', 'cache'], includeFresh });
 
-      expect(names({ entries: plan.keep }).filter((name) => name.includes('claude-'))).toEqual([
-        'tmp/claude-1000',
-      ]);
-      expect(names({ entries: plan.remove }).filter((name) => name.includes('claude-'))).toEqual(
-        [],
-      );
+      expect(
+        names({ entries: plan.keep }).filter((name) => {
+          return name.includes('claude-');
+        }),
+      ).toEqual(['tmp/claude-1000']);
+      expect(
+        names({ entries: plan.remove }).filter((name) => {
+          return name.includes('claude-');
+        }),
+      ).toEqual([]);
     }
 
     const result = runCli({
@@ -670,9 +712,15 @@ describe('doctor and what an agent left behind', () => {
 
     const result2 = await DoctorRunner.runWarnings({ root });
     const result = SocketWarning.without({ warnings: result2 });
-    const warnings = result.filter((entry) => entry.file.startsWith('.agents/local'));
+    const warnings = result.filter((entry) => {
+      return entry.file.startsWith('.agents/local');
+    });
 
-    expect(warnings.map((entry) => entry.file)).toEqual(['.agents/local']);
+    expect(
+      warnings.map((entry) => {
+        return entry.file;
+      }),
+    ).toEqual(['.agents/local']);
     expect(warnings[0].message).toContain('2 entries have outlived their use');
     expect(warnings[0].message).toContain('1 stale in tmp, 1 merged in worktrees');
     expect(warnings[0].message).toContain('run: vulcan project clean --tmp --worktrees --yes');
@@ -691,9 +739,9 @@ describe('doctor and what an agent left behind', () => {
     }
 
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = SocketWarning.without({ warnings: result }).filter((entry) =>
-      entry.file.startsWith('.agents/local'),
-    );
+    const warnings = SocketWarning.without({ warnings: result }).filter((entry) => {
+      return entry.file.startsWith('.agents/local');
+    });
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('40 entries have outlived their use');
@@ -709,7 +757,9 @@ describe('doctor and what an agent left behind', () => {
     }
 
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((entry) => entry.message.includes('VULCAN knows'));
+    const warnings = result.filter((entry) => {
+      return entry.message.includes('VULCAN knows');
+    });
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0].message).toContain('40 entries are not ones VULCAN knows');
@@ -726,7 +776,11 @@ describe('doctor and what an agent left behind', () => {
 
     const result2 = await DoctorRunner.runWarnings({ root });
     const result = SocketWarning.without({ warnings: result2 });
-    expect(result.filter((entry) => entry.file.startsWith('.agents/local'))).toEqual([]);
+    expect(
+      result.filter((entry) => {
+        return entry.file.startsWith('.agents/local');
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -751,13 +805,19 @@ describe("the layout: on-demand folders, release candidates, events and a browse
   };
 
   test('agents, events, release-candidates and secrets are layout folders that sync does not create', () => {
-    const layoutNames = ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name);
+    const layoutNames = ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+      return entry.name;
+    });
 
     expect(layoutNames).toEqual(
       expect.arrayContaining(['agents', 'events', 'release-candidates', 'secrets']),
     );
     expect(
-      ProjectLayout.LOCAL_LAYOUT.filter((entry) => 'onDemand' in entry).map((entry) => entry.name),
+      ProjectLayout.LOCAL_LAYOUT.filter((entry) => {
+        return 'onDemand' in entry;
+      }).map((entry) => {
+        return entry.name;
+      }),
     ).toEqual(['agents', 'events', 'release-candidates', 'secrets']);
   });
 
@@ -768,10 +828,14 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     file({ root, path: 'release-candidates/0.4.7/a.txt' });
     tagged({ root, version: '0.4.6' });
 
-    const entries = LocalScan.scan({ root }).filter(
-      (entry) => entry.scope === 'release-candidates',
+    const entries = LocalScan.scan({ root }).filter((entry) => {
+      return entry.scope === 'release-candidates';
+    });
+    const byName = Object.fromEntries(
+      entries.map((entry) => {
+        return [entry.name, entry];
+      }),
     );
-    const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
 
     expect(byName['0.4.6']).toMatchObject({ state: 'shipped', removable: true });
     expect(byName['0.4.7']).toMatchObject({ state: 'ok', removable: false });
@@ -800,13 +864,15 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     git({ cwd: root, args: ['tag', '1.0.0'] });
 
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((entry) => entry.file.includes('release-candidates'));
+    const warnings = result.filter((entry) => {
+      return entry.file.includes('release-candidates');
+    });
 
     expect(warnings).toHaveLength(0);
 
-    const folded = result.filter((entry) =>
-      entry.message.includes('shipped in release-candidates'),
-    );
+    const folded = result.filter((entry) => {
+      return entry.message.includes('shipped in release-candidates');
+    });
 
     expect(folded).toHaveLength(1);
     expect(folded[0].file).toBe('.agents/local');
@@ -834,15 +900,23 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     const byName = Object.fromEntries(
       LocalScan.scan({ root })
-        .filter((entry) => entry.scope === 'release-candidates')
-        .map((entry) => [entry.name, entry]),
+        .filter((entry) => {
+          return entry.scope === 'release-candidates';
+        })
+        .map((entry) => {
+          return [entry.name, entry];
+        }),
     );
 
     // v1.0.0 has no tag of its own, but 1.0.0 does: either spelling of the version names the same release.
     expect(
       Object.entries(byName)
-        .filter(([, entry]) => entry.removable)
-        .map(([name]) => name)
+        .filter(([, entry]) => {
+          return entry.removable;
+        })
+        .map(([name]) => {
+          return name;
+        })
         .sort(),
     ).toEqual(['1.0.0', 'v1.0.0', 'v2.0.0-rc.1']);
 
@@ -864,7 +938,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     worktree({ root, name: 'fresh' });
     writeFileSync(join(root, '.agents/local/worktrees/fresh/.env'), 'SECRET=1');
 
-    const entry = LocalScan.scan({ root }).find((candidate) => candidate.name === 'fresh');
+    const entry = LocalScan.scan({ root }).find((candidate) => {
+      return candidate.name === 'fresh';
+    });
 
     expect(entry).toMatchObject({ state: 'unmerged', removable: false });
     expect(entry?.note).toContain('has no commits of its own yet');
@@ -917,8 +993,12 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     const byName = Object.fromEntries(
       LocalScan.scan({ root })
-        .filter((entry) => entry.scope === 'worktrees')
-        .map((entry) => [entry.name, entry]),
+        .filter((entry) => {
+          return entry.scope === 'worktrees';
+        })
+        .map((entry) => {
+          return [entry.name, entry];
+        }),
     );
 
     expect(byName.buildfiles).toMatchObject({ state: 'dirty', removable: false });
@@ -964,7 +1044,10 @@ describe("the layout: on-demand folders, release candidates, events and a browse
       writeFileSync(target, 'x');
     }
 
-    const note = LocalScan.scan({ root }).find((entry) => entry.name === 'deep')?.note ?? '';
+    const note =
+      LocalScan.scan({ root }).find((entry) => {
+        return entry.name === 'deep';
+      })?.note ?? '';
     const listed = note.split('ignored files: ')[1]?.split(';')[0]?.split(', ') ?? [];
 
     expect(listed.sort()).toEqual([
@@ -982,7 +1065,11 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     git({ cwd: root, args: ['tag', 'v3.0.0'] });
     file({ root, path: 'release-candidates/3.0.0/a.txt' });
 
-    expect(LocalScan.scan({ root }).find((entry) => entry.name === '3.0.0')).toMatchObject({
+    expect(
+      LocalScan.scan({ root }).find((entry) => {
+        return entry.name === '3.0.0';
+      }),
+    ).toMatchObject({
       state: 'shipped',
       removable: true,
     });
@@ -996,7 +1083,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     EventRows.seed({ root, agos: [60, 5, 0], now });
     file({ root, path: archived, text: '{}\n' });
 
-    const exists = (path: string): boolean => existsSync(join(root, '.agents/local', path));
+    const exists = (path: string): boolean => {
+      return existsSync(join(root, '.agents/local', path));
+    };
 
     expect(
       LocalClean.plan({ root, scopes: ['tmp', 'worktrees', 'clones', 'cache'] }).remove,
@@ -1025,8 +1114,14 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     chrome({ root, name: 'com.google.Chrome.new333', hours: 0 });
     file({ root, path: 'not-a-browser/x.txt', text: 'x' });
 
-    const entries = LocalScan.scan({ root }).filter((entry) => entry.scope === 'tmp');
-    const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
+    const entries = LocalScan.scan({ root }).filter((entry) => {
+      return entry.scope === 'tmp';
+    });
+    const byName = Object.fromEntries(
+      entries.map((entry) => {
+        return [entry.name, entry];
+      }),
+    );
 
     expect(Object.keys(byName).sort()).toEqual([
       '.com.google.Chrome.hidden4',
@@ -1060,9 +1155,11 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     const root = repository();
 
     file({ root, path: 'vulcan.manifest.json', text: '{}' });
-    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).not.toContain(
-      'vulcan.manifest.json',
-    );
+    expect(
+      LocalScan.unknown({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).not.toContain('vulcan.manifest.json');
 
     for (const args of [
       ['clean', '--yes'],
@@ -1085,7 +1182,11 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     }
 
     file({ root, path: 'secrets/token', text: 'x' });
-    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).toEqual([]);
+    expect(
+      LocalScan.unknown({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual([]);
 
     for (const args of [
       ['clean', '--yes'],
@@ -1110,17 +1211,25 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     file({ root, path: 'profile.json', text: '{}' });
     chrome({ root, name: 'com.google.Chrome.xyz', hours: 5 });
 
-    expect(LocalScan.unknown({ root }).map((entry) => entry.name)).toEqual([
-      'audit',
-      'diag.ts',
-      'scope.txt',
-    ]);
+    expect(
+      LocalScan.unknown({ root }).map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['audit', 'diag.ts', 'scope.txt']);
 
     const result = await DoctorRunner.runWarnings({ root });
-    const warnings = result.filter((entry) => entry.file.startsWith('.agents/local'));
-    const unknown = warnings.filter((entry) => entry.message.includes('VULCAN knows'));
+    const warnings = result.filter((entry) => {
+      return entry.file.startsWith('.agents/local');
+    });
+    const unknown = warnings.filter((entry) => {
+      return entry.message.includes('VULCAN knows');
+    });
 
-    expect(unknown.map((entry) => entry.file)).toEqual(['.agents/local']);
+    expect(
+      unknown.map((entry) => {
+        return entry.file;
+      }),
+    ).toEqual(['.agents/local']);
     expect(unknown[0].message).toContain('3 entries are not ones VULCAN knows');
     expect(unknown[0].message).toContain('audit (');
     expect(unknown[0].message).toContain('diag.ts (2.0 KB)');
@@ -1134,7 +1243,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     );
 
     // The browser folder is expired tmp, not unknown, and the command that takes it is named.
-    const stale = warnings.find((entry) => entry.message.includes('outlived'));
+    const stale = warnings.find((entry) => {
+      return entry.message.includes('outlived');
+    });
 
     expect(stale?.message).toContain('1 stale in tmp');
     expect(stale?.message).toContain('vulcan project clean --tmp --yes');
@@ -1152,7 +1263,11 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     const warnings = await DoctorRunner.runWarnings({ root });
 
     expect(LocalScan.unknown({ root })).toEqual([]);
-    expect(warnings.filter((entry) => entry.file.includes('agents/scout'))).toEqual([]);
+    expect(
+      warnings.filter((entry) => {
+        return entry.file.includes('agents/scout');
+      }),
+    ).toEqual([]);
     expect(runCli({ args: ['project', 'clean', '--all', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(join(root, '.agents/local/agents/scout/notes.md'))).toBe(true);
   });
@@ -1180,7 +1295,9 @@ describe("the layout: on-demand folders, release candidates, events and a browse
     git({ cwd: root, args: ['push', '-q', 'origin', 'shipped:develop'] });
     git({ cwd: root, args: ['fetch', '-q', 'origin'] });
 
-    const entry = LocalScan.scan({ root }).find((candidate) => candidate.name === 'shipped');
+    const entry = LocalScan.scan({ root }).find((candidate) => {
+      return candidate.name === 'shipped';
+    });
 
     expect(entry).toMatchObject({ state: 'merged', removable: true });
     expect(entry?.note).toContain('merged into origin/develop');
@@ -1235,8 +1352,12 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 
     const byName = Object.fromEntries(
       LocalScan.scan({ root })
-        .filter((entry) => entry.scope === 'worktrees')
-        .map((entry) => [entry.name, entry]),
+        .filter((entry) => {
+          return entry.scope === 'worktrees';
+        })
+        .map((entry) => {
+          return [entry.name, entry];
+        }),
     );
 
     expect(byName.unmerged).toMatchObject({ state: 'unmerged', removable: false });
@@ -1245,10 +1366,11 @@ describe("the layout: on-demand folders, release candidates, events and a browse
 });
 
 describe('clean keeps gone, changed, locked and repository work', () => {
-  const entryOf = (opts: { root: string; scope: string; name: string }) =>
-    LocalScan.scan({ root: opts.root }).find(
-      (entry) => entry.scope === opts.scope && entry.name === opts.name,
-    );
+  const entryOf = (opts: { root: string; scope: string; name: string }) => {
+    return LocalScan.scan({ root: opts.root }).find((entry) => {
+      return entry.scope === opts.scope && entry.name === opts.name;
+    });
+  };
 
   test('a worktree whose branch is gone keeps staged work, and the note says how to remove it', () => {
     const root = repository();
@@ -1379,8 +1501,9 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     return join(opts.root, '.agents/local/worktrees', opts.name);
   };
 
-  const cleanWorktrees = (root: string, env: Record<string, string> = {}) =>
-    runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root, env });
+  const cleanWorktrees = (root: string, env: Record<string, string> = {}) => {
+    return runCli({ args: ['project', 'clean', '--worktrees', '--yes'], cwd: root, env });
+  };
 
   test('a merged worktree with a submodule is kept, with what only the submodule holds', () => {
     const root = repository();
@@ -1462,7 +1585,9 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     const other = merged({ root, name: 'still-there' });
     const result = LocalClean.run({ root, plan: { ...plan, remove: [...plan.remove] } });
 
-    expect(() => LocalClean.run({ root, plan })).not.toThrow();
+    expect(() => {
+      return LocalClean.run({ root, plan });
+    }).not.toThrow();
     expect(result.removed.length + result.failed.length).toBeGreaterThanOrEqual(1);
     expect(existsSync(other)).toBe(true);
   });
@@ -1527,7 +1652,11 @@ describe('clean keeps gone, changed, locked and repository work', () => {
 
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    expect(warnings.filter((entry) => entry.message.includes('outlived'))).toEqual([]);
+    expect(
+      warnings.filter((entry) => {
+        return entry.message.includes('outlived');
+      }),
+    ).toEqual([]);
   });
 
   test.each(['untracked', 'ignored'])(
@@ -1595,10 +1724,9 @@ describe('clean keeps gone, changed, locked and repository work', () => {
       .trim()
       .split('\n').length;
     // Index entries only: no file is written for them.
-    const entries = Array.from(
-      { length: 6000 },
-      (_, index) => `100644 ${blob}\t${'d'.repeat(180)}/${index}`,
-    );
+    const entries = Array.from({ length: 6000 }, (_, index) => {
+      return `100644 ${blob}\t${'d'.repeat(180)}/${index}`;
+    });
     const added = Bun.spawnSync(['git', 'update-index', '--index-info'], {
       cwd: root,
       env: GitQueries.environment(),
@@ -1610,9 +1738,11 @@ describe('clean keeps gone, changed, locked and repository work', () => {
     const listed = GitReader.run({ cwd: root, args: ['ls-files', '--stage', '-v', '-z'] }) ?? '';
 
     expect(listed.length).toBeGreaterThan(1024 * 1024);
-    expect(listed.split('\0').filter((record) => record !== '')).toHaveLength(
-      entries.length + tracked,
-    );
+    expect(
+      listed.split('\0').filter((record) => {
+        return record !== '';
+      }),
+    ).toHaveLength(entries.length + tracked);
   });
 
   test('doctor names no clean command for what clean would keep', async () => {
@@ -1640,8 +1770,12 @@ describe('clean keeps gone, changed, locked and repository work', () => {
       const warnings = await DoctorRunner.runWarnings({ root });
 
       return warnings
-        .filter((entry) => entry.message.includes('outlived'))
-        .map((entry) => entry.message);
+        .filter((entry) => {
+          return entry.message.includes('outlived');
+        })
+        .map((entry) => {
+          return entry.message;
+        });
     };
 
     const none = await stalesOf();
@@ -1691,7 +1825,9 @@ describe('clean keeps gone, changed, locked and repository work', () => {
 });
 
 describe('vulcan project clean --events and the configured log', () => {
-  const day = (ago: number): string => LocalAutoClean.dayOf({ time: Date.now() - ago * DAY });
+  const day = (ago: number): string => {
+    return LocalAutoClean.dayOf({ time: Date.now() - ago * DAY });
+  };
 
   const shared = (opts: {
     manifest?: object;
@@ -1752,7 +1888,9 @@ describe('vulcan project clean --events and the configured log', () => {
 
     expect(dry).toContain(LocalConstants.EVENTS_ARCHIVE_NOTE);
     expect(
-      LocalScan.scan({ root, only: ['events'] }).map((entry) => [entry.name, entry.removable]),
+      LocalScan.scan({ root, only: ['events'] }).map((entry) => {
+        return [entry.name, entry.removable];
+      }),
     ).toEqual([[`${day(60)}.jsonl`, false]]);
     expect(runCli({ args: ['project', 'clean', '--events', '--yes'], cwd: root }).code).toBe(0);
     expect(existsSync(old)).toBe(true);
@@ -1769,9 +1907,17 @@ describe('vulcan project clean --events and the configured log', () => {
     writeFileSync(old, '{}\n');
 
     const found = LocalScan.scan({ root, only: ['events'] });
-    const notes = Object.fromEntries(found.map((entry) => [entry.name, entry.note]));
+    const notes = Object.fromEntries(
+      found.map((entry) => {
+        return [entry.name, entry.note];
+      }),
+    );
 
-    expect(found.map((entry) => entry.removable)).toEqual([false, false]);
+    expect(
+      found.map((entry) => {
+        return entry.removable;
+      }),
+    ).toEqual([false, false]);
     expect(notes).toEqual({
       '.flow-ids': LocalConstants.EVENTS_CLAIMS_NOTE,
       [`${day(60)}.jsonl`]: LocalConstants.EVENTS_ARCHIVE_NOTE,
@@ -1787,8 +1933,18 @@ describe('vulcan project clean --events and the configured log', () => {
   });
 
   const unusable: { name: string; make: (root: string) => void }[] = [
-    { name: 'a text file', make: (root) => EventRows.damage({ root }) },
-    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+    {
+      name: 'a text file',
+      make: (root) => {
+        return EventRows.damage({ root });
+      },
+    },
+    {
+      name: 'a database of a newer schema',
+      make: (root) => {
+        return EventRows.makeNewer({ root });
+      },
+    },
   ];
 
   for (const { name, make } of unusable) {
@@ -1868,21 +2024,24 @@ describe('vulcan project clean --events and the configured log', () => {
     mkdirSync(join(dir, 'sub'));
     writeFileSync(join(dir, 'sub', `${day(60)}.jsonl`), 'keep');
 
-    const entry = (path: string) => ({
-      scope: 'events',
-      name: 'x',
-      where: path,
-      path,
-      bytes: 1,
-      ageMs: 0,
-      newestAt: 0,
-      state: 'ok',
-      removable: true,
-      isSymlink: false,
-      registered: false,
-      note: '',
-      outside: true,
-    });
+    const entry = (path: string) => {
+      return {
+        scope: 'events',
+        name: 'x',
+        where: path,
+        path,
+        bytes: 1,
+        ageMs: 0,
+        newestAt: 0,
+        state: 'ok',
+        removable: true,
+        isSymlink: false,
+        registered: false,
+        note: '',
+        outside: true,
+      };
+    };
+
     const result = LocalClean.run({
       root,
       plan: {
@@ -1915,9 +2074,9 @@ describe('what a live session uses is not stale to doctor either', () => {
     expect(names({ entries: plan.remove })).toEqual(['tmp/claude-notes']);
 
     const result = await DoctorRunner.runWarnings({ root });
-    const stale = SocketWarning.without({ warnings: result }).find((entry) =>
-      entry.message.includes('outlived'),
-    );
+    const stale = SocketWarning.without({ warnings: result }).find((entry) => {
+      return entry.message.includes('outlived');
+    });
 
     // Only the look-alike is counted: the live session's task folder is not stale.
     expect(stale?.message).toContain('1 entry has outlived its use');

@@ -1,10 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { GitGuard, WriteGuard } from '../../hooks/index.ts';
 
-const hits = (command: string) => [
-  ...WriteGuard.inspectCommand({ command }),
-  ...GitGuard.inspect({ command, cwd: '.', run: () => undefined }),
-];
+const hits = (command: string) => {
+  return [
+    ...WriteGuard.inspectCommand({ command }),
+    ...GitGuard.inspect({
+      command,
+      cwd: '.',
+      run: () => {
+        return undefined;
+      },
+    }),
+  ];
+};
 
 describe('running what the line wrote by a longer way asks (#1438)', () => {
   test.each([

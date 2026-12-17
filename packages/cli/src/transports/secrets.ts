@@ -34,8 +34,16 @@ export class TransportSecrets {
     const { root, isSecret } = opts;
     const base = resolve(root);
     const path = isAbsolute(opts.file) ? resolve(opts.file) : resolve(base, opts.file);
-    const real = (target: string): string | undefined =>
-      Fallback.of({ read: () => realpathSync(target), orElse: undefined });
+
+    const real = (target: string): string | undefined => {
+      return Fallback.of({
+        read: () => {
+          return realpathSync(target);
+        },
+        orElse: undefined,
+      });
+    };
+
     const home = real(base) ?? base;
     const found: string[] = [];
 
@@ -54,7 +62,12 @@ export class TransportSecrets {
       );
     }
 
-    const stat = Fallback.of({ read: () => lstatSync(path), orElse: undefined });
+    const stat = Fallback.of({
+      read: () => {
+        return lstatSync(path);
+      },
+      orElse: undefined,
+    });
     // The project itself may be reached through a link; below it, none is followed.
     const unlinked = path.startsWith(`${base}${sep}`) ? `${home}${path.slice(base.length)}` : path;
 

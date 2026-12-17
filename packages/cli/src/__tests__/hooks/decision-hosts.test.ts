@@ -87,14 +87,15 @@ describe('forHost', () => {
 });
 
 describe('the shell tool of another host is read as Bash', () => {
-  const eventOf = (tool: string): string =>
-    JSON.stringify(
+  const eventOf = (tool: string): string => {
+    return JSON.stringify(
       Object.fromEntries([
         ['tool_name', tool],
         ['tool_input', { command: 'echo x > notes.txt' }],
         ['cwd', '/p'],
       ]),
     );
+  };
 
   test.each(['Bash', 'Shell', 'shell', 'bash'])('%s: read as Bash, the command kept', (tool) => {
     const input = GuardInput.parse({ agent: 'claude', text: eventOf(tool) });

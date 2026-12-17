@@ -50,14 +50,21 @@ const monorepo = (): { root: string; preset: string; files: string } => {
   return { root: join(parent, 'p'), preset: copy, files: join(copy, 'vulcan-preset', 'files') };
 };
 
-const diff = (opts: { root: string; args?: string[] }) =>
-  runCli({ args: ['package', 'diff', 'core-api', ...(opts.args ?? [])], cwd: opts.root, env: ENV });
+const diff = (opts: { root: string; args?: string[] }) => {
+  return runCli({
+    args: ['package', 'diff', 'core-api', ...(opts.args ?? [])],
+    cwd: opts.root,
+    env: ENV,
+  });
+};
 
 /** Every file under a folder with its content: what "read-only" is checked against. */
-const snapshot = (opts: { root: string }): Record<string, string> =>
-  Object.fromEntries(
+const snapshot = (opts: { root: string }): Record<string, string> => {
+  return Object.fromEntries(
     readdirSync(opts.root, { recursive: true, encoding: 'utf8' })
-      .filter((path) => !path.startsWith('.agents/local') && !path.startsWith('.git/'))
+      .filter((path) => {
+        return !path.startsWith('.agents/local') && !path.startsWith('.git/');
+      })
       .map((path) => {
         try {
           return [path, readFileSync(join(opts.root, path), 'utf8')];
@@ -66,6 +73,7 @@ const snapshot = (opts: { root: string }): Record<string, string> =>
         }
       }),
   );
+};
 
 describe('vulcan package diff', () => {
   test('an app just made from its preset has every file the same, and exits 0 even with --check', () => {
@@ -379,12 +387,13 @@ interface ILibraryMonorepo {
   sharedFiles: string;
 }
 
-const addTo = (opts: { root: string; preset: string; args: string[] }) =>
-  runCli({
+const addTo = (opts: { root: string; preset: string; args: string[] }) => {
+  return runCli({
     args: ['package', 'add', '--preset', `file:${opts.preset}`, ...opts.args],
     cwd: opts.root,
     env: ENV,
   });
+};
 
 /** A monorepo with the app `core-api`, the library `billing` (add --lib) and the shared package `common` (add --shared). */
 const libraryMonorepo = (): ILibraryMonorepo => {
@@ -428,8 +437,13 @@ const libraryMonorepo = (): ILibraryMonorepo => {
   };
 };
 
-const diffPackage = (opts: { root: string; name: string; args?: string[] }) =>
-  runCli({ args: ['package', 'diff', opts.name, ...(opts.args ?? [])], cwd: opts.root, env: ENV });
+const diffPackage = (opts: { root: string; name: string; args?: string[] }) => {
+  return runCli({
+    args: ['package', 'diff', opts.name, ...(opts.args ?? [])],
+    cwd: opts.root,
+    env: ENV,
+  });
+};
 
 /** Replace the recorded presets in the config block: each record as the config holds it. */
 const recordPresets = (opts: { root: string; records: Record<string, unknown>[] }): void => {
@@ -442,11 +456,9 @@ const recordPresets = (opts: { root: string; records: Record<string, unknown>[] 
   );
 };
 
-const record = (opts: {
-  spec: string;
-  lib?: string;
-  shared?: string;
-}): Record<string, unknown> => ({ side: 'backend', summary: 's', ...opts });
+const record = (opts: { spec: string; lib?: string; shared?: string }): Record<string, unknown> => {
+  return { side: 'backend', summary: 's', ...opts };
+};
 
 describe('vulcan package diff on a library or a shared package', () => {
   test('a library made by add --lib is the same as the lib kind of its preset, even with --check, and the output says package', () => {
@@ -828,10 +840,12 @@ describe('vulcan package diff on a library or a shared package', () => {
 });
 
 describe('PresetDiff.detect', () => {
-  const recorded = (opts: { spec: string; side: TAppSide }): IRecordedPreset => ({
-    ...opts,
-    summary: 's',
-  });
+  const recorded = (opts: { spec: string; side: TAppSide }): IRecordedPreset => {
+    return {
+      ...opts,
+      summary: 's',
+    };
+  };
 
   test('two recorded presets of one side that the app both depends on need --preset', () => {
     const root = createProject({ files: {} });
@@ -889,7 +903,11 @@ describe('PresetDiff.compareFiles', () => {
       ],
     });
 
-    expect(reports.map((report) => [report.path, report.status])).toEqual([
+    expect(
+      reports.map((report) => {
+        return [report.path, report.status];
+      }),
+    ).toEqual([
       ['a.txt', 'same'],
       ['b.txt', 'missing'],
       ['c.txt', 'differs'],
@@ -898,7 +916,9 @@ describe('PresetDiff.compareFiles', () => {
 });
 
 describe('LineDiff.diff', () => {
-  const lines = (...text: string[]): string => `${text.join('\n')}\n`;
+  const lines = (...text: string[]): string => {
+    return `${text.join('\n')}\n`;
+  };
 
   test('identical text has no change; one added and one removed line are counted', () => {
     expect(LineDiff.diff({ current: lines('a', 'b'), preset: lines('a', 'b') })).toEqual({
@@ -923,9 +943,15 @@ describe('LineDiff.diff', () => {
   });
 
   test('changes far apart make two hunks, close ones merge into one', () => {
-    const base = Array.from({ length: 30 }, (_, index) => `line ${index}`);
-    const far = base.map((line, index) => (index === 2 || index === 25 ? `${line}!` : line));
-    const near = base.map((line, index) => (index === 10 || index === 13 ? `${line}!` : line));
+    const base = Array.from({ length: 30 }, (_, index) => {
+      return `line ${index}`;
+    });
+    const far = base.map((line, index) => {
+      return index === 2 || index === 25 ? `${line}!` : line;
+    });
+    const near = base.map((line, index) => {
+      return index === 10 || index === 13 ? `${line}!` : line;
+    });
 
     expect(LineDiff.diff({ current: lines(...base), preset: lines(...far) }).hunks).toHaveLength(2);
     expect(LineDiff.diff({ current: lines(...base), preset: lines(...near) }).hunks).toHaveLength(
@@ -956,8 +982,16 @@ describe('LineDiff.diff', () => {
   });
 
   test('a file too large for the table is not diffed', () => {
-    const big = lines(...Array.from({ length: 2100 }, (_, index) => `a${index}`));
-    const other = lines(...Array.from({ length: 2100 }, (_, index) => `b${index}`));
+    const big = lines(
+      ...Array.from({ length: 2100 }, (_, index) => {
+        return `a${index}`;
+      }),
+    );
+    const other = lines(
+      ...Array.from({ length: 2100 }, (_, index) => {
+        return `b${index}`;
+      }),
+    );
 
     expect(LineDiff.diff({ current: big, preset: other }).hunks).toBeUndefined();
   });

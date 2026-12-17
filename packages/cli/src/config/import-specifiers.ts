@@ -16,8 +16,10 @@ export class ImportSpecifiers {
       typescript.ScriptKind.TS,
     );
     const found: string[] = [];
-    const literalOf = (node: TNode | undefined): string | undefined =>
-      node !== undefined && typescript.isStringLiteralLike(node) ? node.text : undefined;
+
+    const literalOf = (node: TNode | undefined): string | undefined => {
+      return node !== undefined && typescript.isStringLiteralLike(node) ? node.text : undefined;
+    };
 
     const visit = (node: TNode): void => {
       if (typescript.isImportDeclaration(node)) {

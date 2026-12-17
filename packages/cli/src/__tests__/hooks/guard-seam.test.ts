@@ -116,7 +116,11 @@ const THROUGH_SET_HOME: Record<TVariableGuard, string[]> = {
 
 describe('every guard reads a program under a variable the line sets', () => {
   test.each(
-    VARIABLE_GUARDS.flatMap((guard) => THROUGH_SET_HOME[guard].map((command) => [guard, command])),
+    VARIABLE_GUARDS.flatMap((guard) => {
+      return THROUGH_SET_HOME[guard].map((command) => {
+        return [guard, command];
+      });
+    }),
   )('%s asks or denies %s', async (guard, command) => {
     const result = await runGuard({ guard: guard as TVariableGuard, command: command ?? '' });
 

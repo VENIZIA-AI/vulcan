@@ -16,13 +16,19 @@ const menuIo: ISurveyIo = {
   text: async (opts) => {
     const answer = await TerminalPrompt.promptText({
       ...opts,
-      validate: (value) => (value.trim() === '' ? undefined : opts.validate?.(value.trim())),
+      validate: (value) => {
+        return value.trim() === '' ? undefined : opts.validate?.(value.trim());
+      },
     });
 
     return answer === null ? null : answer.trim() || opts.defaultValue;
   },
-  select: (opts) => TerminalPrompt.promptSelect(opts),
-  confirm: (opts) => TerminalPrompt.promptConfirm(opts),
+  select: (opts) => {
+    return TerminalPrompt.promptSelect(opts);
+  },
+  confirm: (opts) => {
+    return TerminalPrompt.promptConfirm(opts);
+  },
 };
 
 /** The same questions as plain lines, for a pipe, a log or `TERM=dumb`: an empty line takes the default, the end of the input cancels. */
@@ -50,7 +56,11 @@ const lineIo: ISurveyIo = {
   },
   select: async (opts) => {
     const answer = ProjectNames.askWithPrompt({
-      question: `${opts.message} [${opts.choices.map((choice) => choice.value).join('/')}]`,
+      question: `${opts.message} [${opts.choices
+        .map((choice) => {
+          return choice.value;
+        })
+        .join('/')}]`,
       previous: opts.initial,
     });
 
@@ -60,11 +70,21 @@ const lineIo: ISurveyIo = {
 
     const value = answer.trim() === '' ? opts.initial : answer.trim();
 
-    if (opts.choices.some((choice) => choice.value === value)) {
+    if (
+      opts.choices.some((choice) => {
+        return choice.value === value;
+      })
+    ) {
       return value;
     }
 
-    process.stderr.write(`  one of: ${opts.choices.map((choice) => choice.value).join(', ')}\n`);
+    process.stderr.write(
+      `  one of: ${opts.choices
+        .map((choice) => {
+          return choice.value;
+        })
+        .join(', ')}\n`,
+    );
 
     return lineIo.select(opts);
   },
@@ -131,7 +151,12 @@ const setProfile = (opts: { root: string; pairs: string[] }): number => {
     return refuse(`${current.error} - delete it with 'vulcan profile reset --yes' and run again`);
   }
 
-  if (opts.pairs.length === 0 || opts.pairs.some((pair) => !pair.includes('='))) {
+  if (
+    opts.pairs.length === 0 ||
+    opts.pairs.some((pair) => {
+      return !pair.includes('=');
+    })
+  ) {
     return refuse(`give each value as key=value, such as: ${SET_EXAMPLE}`);
   }
 
@@ -264,7 +289,9 @@ export class ProfilePrompt {
  * `.agents/local/profile.json` in this project; nothing is written outside it.
  */
 export const runProfileCommand = async (opts: ICommandContext): Promise<number> => {
-  const [sub, ...rest] = opts.args.filter((arg) => arg !== YES_FLAG);
+  const [sub, ...rest] = opts.args.filter((arg) => {
+    return arg !== YES_FLAG;
+  });
 
   if (sub === undefined || sub === 'edit') {
     return fillInProfile({ root: opts.cwd });

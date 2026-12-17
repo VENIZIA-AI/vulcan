@@ -12,12 +12,15 @@ export class ExcludePlan {
 
     return existsSync(directory)
       ? readdirSync(directory, { withFileTypes: true })
-          .filter(
-            (entry) =>
+          .filter((entry) => {
+            return (
               entry.isDirectory() &&
-              existsSync(join(directory, entry.name, SyncConstants.SKILL_FILE)),
-          )
-          .map((entry) => entry.name)
+              existsSync(join(directory, entry.name, SyncConstants.SKILL_FILE))
+            );
+          })
+          .map((entry) => {
+            return entry.name;
+          })
           .sort()
       : [];
   }
@@ -57,27 +60,54 @@ export class ExcludePlan {
       ...(ownTmp === undefined
         ? []
         : [{ title: 'the tmp folder of this checkout, common.local.tmp', paths: [`/${ownTmp}/`] }]),
-    ].map((group) => ({
-      ...group,
-      paths: group.paths.map((item) => `/${prefix}${item.slice(1)}`),
-    }));
+    ].map((group) => {
+      return {
+        ...group,
+        paths: group.paths.map((item) => {
+          return `/${prefix}${item.slice(1)}`;
+        }),
+      };
+    });
     const candidates = anchored
-      .flatMap((group) => group.paths)
-      .filter((item) => !item.endsWith('/'));
+      .flatMap((group) => {
+        return group.paths;
+      })
+      .filter((item) => {
+        return !item.endsWith('/');
+      });
     const tracked = new Set(
       (
         GitAnswer.trimmed({
           root: opts.root,
-          args: ['ls-files', '--', ...candidates.map((item) => item.slice(`/${prefix}`.length))],
+          args: [
+            'ls-files',
+            '--',
+            ...candidates.map((item) => {
+              return item.slice(`/${prefix}`.length);
+            }),
+          ],
         }) ?? ''
       )
         .split('\n')
-        .filter((line) => line !== '')
-        .map((line) => `/${prefix}${line}`),
+        .filter((line) => {
+          return line !== '';
+        })
+        .map((line) => {
+          return `/${prefix}${line}`;
+        }),
     );
     const groups = anchored
-      .map((group) => ({ ...group, paths: group.paths.filter((item) => !tracked.has(item)) }))
-      .filter((group) => group.paths.length > 0);
+      .map((group) => {
+        return {
+          ...group,
+          paths: group.paths.filter((item) => {
+            return !tracked.has(item);
+          }),
+        };
+      })
+      .filter((group) => {
+        return group.paths.length > 0;
+      });
     const before = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
     const merged = AgentExclude.mergeBlock({
       text: before,

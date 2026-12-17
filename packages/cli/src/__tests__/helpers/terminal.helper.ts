@@ -26,10 +26,19 @@ export interface ITerminalStep {
 }
 
 /** Whether the output carries a foreground colour sequence. */
-export const hasColour = (opts: { output: string }): boolean => COLOUR.test(opts.output);
+export const hasColour = (opts: { output: string }): boolean => {
+  return COLOUR.test(opts.output);
+};
 
-const quote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const quote = (value: string): string => {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+};
+
+const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => {
+    return setTimeout(resolve, ms);
+  });
+};
 
 /**
  * Runs the CLI under a pseudo-terminal (`script`) and presses keys when the menu they answer is on
@@ -58,7 +67,11 @@ export const driveTerminal = async (opts: {
       output += decoder.decode(chunk);
     }
   })();
-  const plainOf = (): string => output.replace(ANSI, '');
+
+  const plainOf = (): string => {
+    return output.replace(ANSI, '');
+  };
+
   let cursor = 0;
 
   try {
