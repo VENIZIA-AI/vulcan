@@ -512,6 +512,17 @@ describe('EventInput maps omp tool_call records before a write or an edit', () =
     expect(parsed?.input).toBeUndefined();
   });
 
+  test('tool_call of bash is not read: the rules hook asks about a file, never a command', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_call',
+      toolName: 'bash',
+      input: { command: 'git status' },
+    });
+
+    expect(parsed?.input).toBeUndefined();
+  });
+
   test('tool_result of write is still a PostToolUse', () => {
     const parsed = call({
       ...base,
@@ -568,5 +579,27 @@ describe('the omp events extension: tool_call asks the rules hook', () => {
     expect(noPath).toBeUndefined();
     expect(numberPath).toBeUndefined();
     expect(edit).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+  });
+
+  test('a relative path is resolved against the session folder: a react package under it is no kind', async () => {
+    const root = rulesProject();
+    const web = join(root, 'packages', 'web');
+    const handler = handlersOf().get('tool_call');
+
+    mkdirSync(join(web, 'src'), { recursive: true });
+    writeFileSync(join(web, 'package.json'), JSON.stringify({ dependencies: { react: '1' } }));
+    writeFileSync(join(web, 'src', 'x.ts'), 'export const x = 1;\n');
+
+    const inWeb = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(web),
+    );
+    const atRoot = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(root),
+    );
+
+    expect(inWeb).toBeUndefined();
+    expect(atRoot).toEqual({ block: true, reason: expect.stringContaining('rules search') });
   });
 });

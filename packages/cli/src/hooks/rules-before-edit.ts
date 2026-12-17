@@ -55,9 +55,14 @@ export class RulesBeforeEdit {
     return {
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
-        additionalContext: `Before you edit a ${edit.kind} file, look the rules up (asked once per session for this kind): bun node_modules/.bin/vulcan rules search "${edit.query}" --get 3`,
+        additionalContext: `Before you edit a ${edit.kind} file, look the rules up (asked once per session for this kind): cd ${RulesBeforeEdit.quoted({ text: opts.root })} && bun node_modules/.bin/vulcan rules search "${edit.query}" --get 3`,
       },
     };
+  }
+
+  /** The text as one shell word: in single quotes, a single quote closed, escaped and opened again. */
+  private static quoted(opts: { text: string }): string {
+    return `'${opts.text.replaceAll("'", "'\\''")}'`;
   }
 
   /** The folder of the session marks that holds, per session and kind, that the lookup was asked for. */

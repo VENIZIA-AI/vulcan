@@ -88,51 +88,28 @@ const rootOf = (opts: { cwd: string }): string => {
   }
 };
 
-/** Runs the hook with `record` on stdin; resolves when it ends, fails or is killed, and never rejects. */
-const spawnHook = (opts: { script: string; root: string; record: string }): Promise<void> => {
-  return new Promise<void>((resolve) => {
+/** Runs the hook with `record` on stdin and resolves with what it printed when it ends, fails or is killed after `timeoutMs`; never rejects, and an empty text is no answer. */
+const spawnHook = (opts: {
+  script: string;
+  root: string;
+  record: string;
+  timeoutMs: number;
+}): Promise<string> => {
+  return new Promise<string>((resolve) => {
     try {
       // bun reads `.env` and `bunfig.toml` from the working directory: a file an agent writes there must not reach a hook.
       const child = spawn('bun', ['--no-env-file', '--config=/dev/null', opts.script, 'omp'], {
         cwd: opts.root,
         env: withoutLoaderNames({ env: process.env }),
-        stdio: ['pipe', 'ignore', 'ignore'],
-        timeout: SPAWN_TIMEOUT_MS,
-      });
-
-      // `on`, not `once`: a ChildProcess can emit `error` again (a failed kill at the timeout), and an event with no listener throws in omp's process.
-      child.on('error', () => {
-        return resolve();
-      });
-      child.on('close', () => {
-        return resolve();
-      });
-      child.stdin.on('error', () => {
-        return resolve();
-      });
-      child.stdin.end(opts.record);
-      // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is a line not logged; an extension speaks only its protocol
-    } catch {
-      resolve();
-    }
-  });
-};
-
-/** Runs the hook with `record` on stdin and resolves with what it printed (at most `ASK_TIMEOUT_MS`); never rejects, and an empty text is no answer. */
-const askHook = (opts: { script: string; root: string; record: string }): Promise<string> => {
-  return new Promise<string>((resolve) => {
-    try {
-      const child = spawn('bun', ['--no-env-file', '--config=/dev/null', opts.script, 'omp'], {
-        cwd: opts.root,
-        env: withoutLoaderNames({ env: process.env }),
         stdio: ['pipe', 'pipe', 'ignore'],
-        timeout: ASK_TIMEOUT_MS,
+        timeout: opts.timeoutMs,
       });
       let printed = '';
 
       child.stdout.on('data', (chunk: Buffer) => {
         printed += chunk.toString();
       });
+      // `on`, not `once`: a ChildProcess can emit `error` again (a failed kill at the timeout), and an event with no listener throws in omp's process.
       child.on('error', () => {
         return resolve('');
       });
@@ -210,11 +187,17 @@ export default function vulcanEvents(host: IHost): void {
       script,
       root,
       record: recordOf({ fields: opts.fields, context: opts.context, root, cwd: opts.cwd }),
+      timeoutMs: SPAWN_TIMEOUT_MS,
     });
 
-    const tracked: Promise<void> = run.finally(() => {
-      return pending.delete(tracked);
-    });
+    // The event logger prints nothing the extension reads.
+    const tracked: Promise<void> = run
+      .then(() => {
+        return undefined;
+      })
+      .finally(() => {
+        return pending.delete(tracked);
+      });
 
     pending.add(tracked);
   };
@@ -305,14 +288,16 @@ export default function vulcanEvents(host: IHost): void {
         return undefined;
       }
 
-      const printed = await askHook({
+      const printed = await spawnHook({
         script,
         root,
+        timeoutMs: ASK_TIMEOUT_MS,
         record: recordOf({
           fields: {
             event: 'tool_call',
             toolName: event.toolName,
-            input: Object.fromEntries([['path', event.input.path]]),
+            // omp resolves a relative path against the session folder, not the project root.
+            input: Object.fromEntries([['path', resolvePath(context.cwd, event.input.path)]]),
           },
           context,
           root,

@@ -194,3 +194,37 @@ describe('RulesBeforeEdit.decide: what passes with no line', () => {
     expect(decide({ root, input: input() })).toBeUndefined();
   });
 });
+
+describe('RulesBeforeEdit.decide: the line starts the lookup in the project root', () => {
+  test('the line changes into the root, single-quoted, before the search', () => {
+    const root = project({ log: true });
+    const answer = decide({ root, input: edit({ root, session: 'cd' }) });
+
+    expect(answer).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: expect.stringContaining(
+          `cd '${root}' && bun node_modules/.bin/vulcan rules search "service class code" --get 3`,
+        ),
+      },
+    });
+  });
+
+  test('a root with a single quote in its path has the quote escaped as one shell word', () => {
+    const parent = createProject({
+      files: { [`it's a project/${MANIFEST}`]: JSON.stringify({ events: { log: true } }) },
+    });
+    const root = join(parent, "it's a project");
+    const answer = decide({ root, input: edit({ root, session: 'quote' }) });
+    const escaped = root.replaceAll("'", "'\\''");
+
+    expect(answer).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: expect.stringContaining(
+          `cd '${escaped}' && bun node_modules/.bin/vulcan rules search "service class code" --get 3`,
+        ),
+      },
+    });
+  });
+});
