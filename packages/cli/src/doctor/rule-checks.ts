@@ -2,6 +2,7 @@ import { Glob } from 'bun';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ProjectFileReader, BASE_DIRECTORY, ProjectLayout } from '../common/index.ts';
+import { GitFiles } from '../common/git-files.ts';
 import {
   ProjectRules,
   RuleLayout,
@@ -73,6 +74,15 @@ export class RuleChecks {
         });
       });
 
+    const ignored = GitFiles.ignored({ root: opts.root, paths: ProjectRules.treeFiles(opts) }).map(
+      (path) => {
+        return Violations.createViolation({
+          check: DoctorChecks.LAYOUT,
+          file: path,
+          message: `git ignores this rule file, so it is never committed - add '!/${path.split('/').slice(0, 3).join('/')}/' to .gitignore (a 'build/' line catches the build group)`,
+        });
+      },
+    );
     const agentsFile = join(opts.root, 'AGENTS.md');
     const staleRow =
       existsSync(agentsFile) &&
@@ -89,6 +99,7 @@ export class RuleChecks {
     return isOldLayout
       ? [
           ...missing,
+          ...ignored,
           ...staleRow,
           Violations.createViolation({
             check: DoctorChecks.LAYOUT,
@@ -96,7 +107,7 @@ export class RuleChecks {
             message: `the rules of the project are one file of tables, the layout before the rules tree, and the lookup does not read them - run '${ProjectLayout.VULCAN_COMMAND} config codemod rules-tree --write'`,
           }),
         ]
-      : [...missing, ...staleRow];
+      : [...missing, ...ignored, ...staleRow];
   }
 
   /**

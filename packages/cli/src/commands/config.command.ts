@@ -19,6 +19,7 @@ import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
+import { GitFiles } from '../common/git-files.ts';
 import { ProjectScaffold } from '../init/scaffold.ts';
 import { ProjectRules, RulesTreeCodemod } from '../rules/index.ts';
 
@@ -41,6 +42,41 @@ const RULES_TREE_ACCESS = {
   read: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`, 'AGENTS.md'],
   write: [`${ProjectRules.FOLDER}/`, 'AGENTS.md', ProjectRules.FILE],
   remove: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`],
+};
+
+/**
+ * A rule file git ignores is never committed (a `build/` line in the .gitignore catches the build group): the group folder gets a
+ * negation, and the output says so.
+ */
+const unignoreRules = (opts: { root: string; written: string[] }): void => {
+  const ignored = GitFiles.ignored({ root: opts.root, paths: opts.written });
+  const folders = [
+    ...new Set(
+      ignored.map((path) => {
+        return path.split('/').slice(0, 3).join('/');
+      }),
+    ),
+  ];
+
+  if (folders.length === 0) {
+    return;
+  }
+
+  const file = join(opts.root, '.gitignore');
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const lines = folders
+    .map((folder) => {
+      return `!/${folder}/`;
+    })
+    .filter((line) => {
+      return !text.split('\n').includes(line);
+    });
+
+  writeFileSync(
+    file,
+    `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${lines.join('\n')}\n`,
+  );
+  process.stdout.write(`.gitignore: ${lines.join(', ')} added, git ignored these rule files\n`);
 };
 
 /** After a rule file is deleted: its folders go while they are empty, up to `.agents/rules/` (the reverse codemod leaves none behind). */
@@ -297,6 +333,17 @@ const runCodemod = (opts: ICommandContext): number => {
       mkdirSync(dirname(join(root, change.path)), { recursive: true });
       writeFileSync(join(root, change.path), change.text);
     }
+  }
+
+  if (isWriting && isRules && !isReverse) {
+    unignoreRules({
+      root,
+      written: result.changes.flatMap((change) => {
+        return change.text === undefined || !change.path.startsWith(`${ProjectRules.FOLDER}/`)
+          ? []
+          : [change.path];
+      }),
+    });
   }
 
   return ExitCodes.OK;
