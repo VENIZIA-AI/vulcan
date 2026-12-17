@@ -1,9 +1,8 @@
 ---
 title: "Writing Promise code"
 description: >-
-  How to write Promise code in a venizia project: pass the promise through, chain a tail, run
-  independent work together, cap concurrency, set a time limit, fire and forget, a hook with an
-  AbortController, and when await is right
+  Writing Promise code with before and after examples: tail then, Promise.all, a cap, a time limit,
+  a hook with AbortController
 packs: [venizia]
 rules: [V-C-56, V-C-57, V-C-58, V-C-59]
 ---

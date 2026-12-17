@@ -19,12 +19,21 @@ rule at the start of a session costs more than it helps; a lookup costs a few hu
    bun node_modules/.bin/vulcan rules search "name a class"
    ```
 
-   The answer is one line of JSON: at most eight `{ id, group, topic, description }`, best first.
+   The answer is one line of JSON: at most eight `{ id, group, topic, description }`, best first. A hit
+   with the ID `guide:<name>` is a guide that shows the code of its rules.
 
-2. Read the rules whose description fits, by ID, in one call:
+   To find and read in one call, add `--get <n>`: the answer is `{ hits: [...] }`, the best `n`
+   (at most eight), each hit as `rules get` prints it (with `options` and `chosen` for a rule with
+   slots). Use it first; two or three hits is usual.
 
    ```bash
-   bun node_modules/.bin/vulcan rules get V-C-04,V-C-21
+   bun node_modules/.bin/vulcan rules search "fetch data in useEffect" --get 3
+   ```
+
+2. Read a rule the search showed but did not read, or one you know by ID, in one call:
+
+   ```bash
+   bun node_modules/.bin/vulcan rules get V-C-04,V-C-21,guide:promise-code
    ```
 
    A rule with options (`V-W-01`) also gives the options and the one this project chose.

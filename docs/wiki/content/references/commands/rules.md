@@ -10,18 +10,20 @@ description: Find, read and list the rules a project follows, as JSON, without l
 ## Synopsis
 
 ```text
-vulcan rules search "<2-5 words>"
+vulcan rules search "<2-5 words>" [--get <n>]
 vulcan rules get <id>[,<id>...]
 vulcan rules list [--group <group>[,<group>...]] [--topic <topic>]
 ```
 
 | Subcommand | Answer |
 |---|---|
-| `search` | At most eight `{ id, group, topic, description }`, best match first |
+| `search` | At most eight `{ id, group, topic, description }`, best match first; with `--get <n>`, `{ hits: [...] }`, the best `n` (at most eight), each hit as `get` prints it (with `options` and `chosen` for a rule with slots) |
 | `get` | The named rules in full: `{ id, title, group, topic, description, enforcement, text }` |
 | `list` | Every followed rule as `{ id, group, topic, description }`, in the order of the IDs |
 
 `search` ranks the rule files with the same full-text engine atlas uses for its corpora. Name the situation, not the rule: `commit and push changes` finds `V-W-01`.
+
+A hit with the ID `guide:<name>` is a guide of `base/references` (a file with a `description`, and with `packs` only for a project that follows one), such as `guide:promise-code`; `get` reads it too. `--get` finds and reads in one call.
 
 `get` takes IDs separated by commas. An ID the project does not follow is left out, so a project without the `venizia` pack gets `[]` for `V-C-22`. A rule with options in `slots.json` (`V-W-01`) also carries `options`, the text of each option, and `chosen`, the one the project set under `rules` in its config.
 

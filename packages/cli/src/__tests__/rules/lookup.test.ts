@@ -19,6 +19,19 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['throw an error with message', 'V-C-23'],
   ['options object parameters', 'V-C-02'],
   ['name a class Helper or Utility', 'V-C-21'],
+  ['fetch data in useEffect', 'V-C-57'],
+  ['run tasks with limited concurrency', 'V-C-59'],
+  ['add a timeout to a call', 'V-C-59'],
+  ['fire and forget a task', 'V-C-59'],
+  ['two independent requests', 'V-C-56'],
+  // The three misses of the first blind round and the three queries of the reviewer: the descriptions of
+  // V-C-56, V-C-58 and V-C-59 were then written for their meaning, so these are fitted, not blind.
+  ['run several requests at once', 'V-C-56'],
+  ['method marked async but never waits', 'V-C-58'],
+  ['pause code for a few seconds', 'V-C-59'],
+  ['call apis in parallel', 'V-C-56'],
+  ['concurrent fetches in a service', 'V-C-56'],
+  ['wait before retrying a request', 'V-C-59'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
@@ -31,6 +44,25 @@ const WRITTEN_BLIND: [string, string][] = [
   ['quick helper to transform files', 'V-B-09'],
   ['shorter name for repository variable', 'V-C-04'],
   ['function with many positional arguments', 'V-C-02'],
+  // Written by a haiku subagent that had read only the titles and statements of V-C-56 to V-C-59: the five
+  // queries of the first round that hit, then a fresh round of twelve after the descriptions were rewritten.
+  ['when is async keyword really needed', 'V-C-56'],
+  ['effect callback fetching data cleanup', 'V-C-57'],
+  ['component request stop on unmount', 'V-C-57'],
+  ['interface method implemented with Promise', 'V-C-58'],
+  ['cap parallel jobs or add timeout', 'V-C-59'],
+  ['should my function be async or just return the promise', 'V-C-56'],
+  ['chain then or use await in this function', 'V-C-56'],
+  ['run several independent calls at the same time', 'V-C-56'],
+  ['async callback inside a React useEffect', 'V-C-57'],
+  ['using await inside a hook callback', 'V-C-57'],
+  ['cancel a fetch when the component unmounts', 'V-C-57'],
+  ['async function that never uses await', 'V-C-58'],
+  ['remove async keyword from this method', 'V-C-58'],
+  ['interface method returns Promise, must it be async', 'V-C-58'],
+  ['my own sleep or timeout helper', 'V-C-59'],
+  ['cap how many jobs run concurrently', 'V-C-59'],
+  ['hand-written retry with delay and timeout', 'V-C-59'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
@@ -106,6 +138,127 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       }),
     ).toContain('V-C-22');
     expect(json({ root: projectOf({ packs: [] }), args: ['get', 'V-C-22'] }).data).toEqual([]);
+  });
+
+  test('plain search keeps its answer: one line of JSON, each hit only its four fields', () => {
+    const result = runCli({
+      args: ['rules', 'search', 'release notes owner'],
+      cwd: projectOf({ packs: [] }),
+    });
+    const hits: Record<string, string>[] = JSON.parse(result.stdout);
+
+    expect(result.stdout.trimEnd().split('\n')).toHaveLength(1);
+    expect(hits[0]).toEqual({
+      id: 'W-09',
+      group: 'write',
+      topic: 'general',
+      description: 'Release notes are written by the owner',
+    });
+
+    for (const hit of hits) {
+      expect(Object.keys(hit)).toEqual(['id', 'group', 'topic', 'description']);
+    }
+  });
+
+  test('search --get is the plain search with each hit read the way get reads it (A6)', () => {
+    const root = projectOf({ packs: ['venizia'] });
+    const query = 'commit and push changes';
+    const found: { id: string }[] = JSON.parse(
+      runCli({ args: ['rules', 'search', query], cwd: root }).stdout,
+    );
+    const read: { hits: { id: string; title: string; enforcement: string; text: string }[] } =
+      JSON.parse(runCli({ args: ['rules', 'search', query, '--get', '2'], cwd: root }).stdout);
+    const getIds = found.slice(0, 2).map((hit) => {
+      return hit.id;
+    });
+    const got = JSON.parse(runCli({ args: ['rules', 'get', getIds.join(',')], cwd: root }).stdout);
+
+    expect(found.length).toBeGreaterThan(2);
+    expect(read.hits).toEqual(got);
+    expect(read.hits[0]?.text.length).toBeGreaterThan(100);
+  });
+
+  test('search --get of a slot rule carries its options and the chosen one', () => {
+    const read: { hits: { id: string; options?: object; chosen?: string }[] } = JSON.parse(
+      runCli({
+        args: ['rules', 'search', 'commit and push changes', '--get', '3'],
+        cwd: projectOf({ packs: [] }),
+      }).stdout,
+    );
+    const slot = read.hits.find((hit) => {
+      return hit.id === 'V-W-01';
+    });
+
+    expect(Object.keys(slot?.options ?? {}).sort()).toEqual(['on-user-word', 'read-only']);
+    expect(slot?.chosen).toBe('read-only');
+  });
+
+  test('--get asks for a whole positive number and only search takes it', () => {
+    const root = projectOf({ packs: ['venizia'] });
+    const badArgs = [
+      ['search', 'a', '--get'],
+      ['search', 'a', '--get', '0'],
+      ['search', 'a', '--get', 'x'],
+      ['search', 'a', '--get', '1e1'],
+      ['search', 'a', '--get', '0x2'],
+      ['search', 'a', '--get', ' 2'],
+      ['search', 'a', '--get', '-1'],
+      ['get', 'V-C-22', '--get', '2'],
+      ['list', '--get', '2'],
+    ];
+
+    for (const args of badArgs) {
+      expect(runCli({ args: ['rules', ...args], cwd: root }).code, args.join(' ')).toBe(2);
+    }
+
+    expect(runCli({ args: ['rules', 'search', 'a', '--get', '12'], cwd: root }).code).toBe(0);
+  });
+
+  test('--get never reads more hits than search finds, which is at most eight', () => {
+    const root = projectOf({ packs: ['venizia'] });
+    const query = 'rule';
+    const found: { id: string }[] = JSON.parse(
+      runCli({ args: ['rules', 'search', query], cwd: root }).stdout,
+    );
+    const read: { hits: { id: string }[] } = JSON.parse(
+      runCli({ args: ['rules', 'search', query, '--get', '50'], cwd: root }).stdout,
+    );
+
+    expect(found.length).toBe(8);
+    expect(
+      read.hits.map((hit) => {
+        return hit.id;
+      }),
+    ).toEqual(
+      found.map((hit) => {
+        return hit.id;
+      }),
+    );
+  });
+
+  test('a guide is found and read only by a project that follows its pack (A5)', () => {
+    const query = 'writing promise code before after';
+
+    const idsOf = (opts: { packs: string[] }): string[] => {
+      const hits: { id: string }[] = JSON.parse(
+        runCli({ args: ['rules', 'search', query], cwd: projectOf(opts) }).stdout,
+      );
+
+      return hits.map((hit) => {
+        return hit.id;
+      });
+    };
+
+    const guideOf = (opts: { packs: string[] }): { text: string }[] => {
+      return JSON.parse(
+        runCli({ args: ['rules', 'get', 'guide:promise-code'], cwd: projectOf(opts) }).stdout,
+      );
+    };
+
+    expect(idsOf({ packs: ['venizia'] })).toContain('guide:promise-code');
+    expect(idsOf({ packs: [] })).not.toContain('guide:promise-code');
+    expect(guideOf({ packs: ['venizia'] })[0]?.text).toContain('Execution.withLimit');
+    expect(guideOf({ packs: [] })).toEqual([]);
   });
 
   test('a rule of the project is found, listed and read in both', () => {

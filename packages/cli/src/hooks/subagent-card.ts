@@ -9,7 +9,7 @@ const subagentCardOf = (opts: { root: string }): string => {
   return [
     '# VULCAN: rules for a subagent',
     '',
-    `You work for a main agent, inside this project. Base rules: \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule); this project: \`${RuleLayout.documentOf({ root: opts.root })}\`. Look one up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>"\`, then \`rules get <id>\`.`,
+    `You work for a main agent, inside this project. Base rules: \`node_modules/@venizia/vulcan/base/rules/\` (one file per rule); this project: \`${RuleLayout.documentOf({ root: opts.root })}\`. Look one up: \`bun node_modules/.bin/vulcan rules search "<2-5 words>" --get 3\` (one call finds and reads; \`rules get <id>\` reads a rule you know).`,
     '',
     '- Read-only unless your brief says otherwise. No git writes (V-W-01, V-P-12).',
     '- Never write a database, deploy, or touch secrets; ask before anything irreversible (V-W-02, V-W-03, V-W-06).',

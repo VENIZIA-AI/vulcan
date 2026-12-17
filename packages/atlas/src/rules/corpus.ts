@@ -2,9 +2,11 @@ import { Corpora } from '@/common';
 import { Chunker, CorpusLoader } from '@/corpus';
 import type { ICorpusRoot, IDocument } from '@/corpus';
 import { ChunkStore } from '@/search/store';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'rules');
+const GUIDES_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'references');
+const GUIDE_GROUP = 'guide';
 const PROJECT_DIRECTORY = join('.agents', 'rules');
 const MAX_HITS = 8;
 
@@ -63,14 +65,42 @@ export class RulesCorpus {
       });
   }
 
-  /** At most eight rules for a query of a few words, best first, each as its brief. */
+  /**
+   * The guides the project follows, one document each with the ID `guide:<file name>`: a file of the shipped
+   * `base/references` with a `description` in its frontmatter, and with `packs` only for a project that follows one.
+   */
+  private static guides(opts: { root: string; packs: string[]; shipped?: string }): IDocument[] {
+    const directory =
+      opts.shipped === undefined
+        ? join(opts.root, GUIDES_DIRECTORY)
+        : join(dirname(opts.shipped), 'references');
+
+    return CorpusLoader.getInstance()
+      .load({ roots: [{ corpus: Corpora.RULES, directory, packs: opts.packs }] })
+      .filter((document) => {
+        return stringOf({ value: document.frontmatter.description }) !== '';
+      })
+      .map((document) => {
+        return {
+          ...document,
+          frontmatter: {
+            ...document.frontmatter,
+            id: `guide:${basename(document.path, '.md')}`,
+            group: GUIDE_GROUP,
+            topic: GUIDE_GROUP,
+          },
+        };
+      });
+  }
+
+  /** At most eight rules or guides for a query of a few words, best first, each as its brief. */
   static search(opts: {
     root: string;
     packs: string[];
     shipped?: string;
     query: string;
   }): IRuleBrief[] {
-    const documents = RulesCorpus.load(opts);
+    const documents = [...RulesCorpus.load(opts), ...RulesCorpus.guides(opts)];
     const store = new ChunkStore();
     const chunker = Chunker.getInstance();
 
@@ -121,14 +151,14 @@ export class RulesCorpus {
       });
   }
 
-  /** The named rules in full; an ID no followed rule has is left out. */
+  /** The named rules or guides (`guide:<name>`) in full; an ID no followed one has is left out. */
   static get(opts: {
     root: string;
     packs: string[];
     shipped?: string;
     ids: string[];
   }): IRuleText[] {
-    const documents = RulesCorpus.load(opts);
+    const documents = [...RulesCorpus.load(opts), ...RulesCorpus.guides(opts)];
 
     return opts.ids.flatMap((id) => {
       const document = documents.find((entry) => {
