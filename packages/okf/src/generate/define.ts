@@ -82,9 +82,9 @@ const namesPerDir = (opts: {
     .map((dir) => {
       const names = new Set<string>();
 
-      const files = SourceScanner.sourceFiles({ dir: join(opts.root, dir) });
+      const sourceFiles = SourceScanner.sourceFiles({ dir: join(opts.root, dir) });
 
-      for (const file of files) {
+      for (const file of sourceFiles) {
         const definitions = readFileSync(file, 'utf8').matchAll(pattern);
 
         for (const match of definitions) {

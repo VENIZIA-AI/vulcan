@@ -85,9 +85,9 @@ export class HouseCheck {
       }
     }
 
-    // Prose only: code is stripped, so the concept that defines a style rule can still quote what it forbids.
     const styleRules = HouseCheck.styleRules({ brand: OkfProject.read().brand });
 
+    // Prose only: code is stripped, so the concept that defines a style rule can still quote what it forbids.
     for (const file of opts.files) {
       const prose = MarkdownText.stripCode({ text: file.text });
 
