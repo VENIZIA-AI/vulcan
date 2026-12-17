@@ -282,23 +282,16 @@ export class EventHook {
       commit === undefined
         ? undefined
         : EventFlow.subjectOf({ cwd: text({ value: opts.input.cwd }) || opts.root, sha: commit });
-    const event = EventLog.build({
+
+    return EventHook.writeLine({
+      root: opts.root,
       type: label.type,
       summary: subject ?? label.summary,
       actor,
-      source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
       ...(commit === undefined ? {} : { ref: commit }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
-
-    const [written] = VulzLogger.commit({
-      root: opts.root,
-      source: EventSources.CLAUDE_HOOK,
-      events: [event],
-    });
-
-    return written;
   }
 
   /** A shell call that read the rules: one `rules-read` line, its summary how. A call that failed read nothing. */
@@ -309,22 +302,33 @@ export class EventHook {
     lookup: TRulesLookup;
     now?: number;
   }): IEvent | undefined {
-    if (EventHook.hasFailed({ input: opts.input })) {
+    const actor = EventActor.resolve({
+      sessionId: text({ value: opts.input.session_id }),
+      env: opts.env,
+    });
+
+    // A line no session can be told from is no count: it is left out, as for an edit.
+    if (actor === EventConstants.UNKNOWN_ACTOR || EventHook.hasFailed({ input: opts.input })) {
       return undefined;
     }
 
-    const event = EventLog.build({
+    return EventHook.writeLine({
+      root: opts.root,
       type: EventTypes.RULES_READ,
       summary: opts.lookup,
-      actor: EventActor.resolve({
-        sessionId: text({ value: opts.input.session_id }),
-        env: opts.env,
-      }),
-      source: EventSources.CLAUDE_HOOK,
+      actor,
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
+  }
+
+  /** One line of the event log, written by a hook of an agent: the line it wrote, or `undefined` when the logger wrote none. */
+  static writeLine(
+    opts: Omit<Parameters<typeof EventLog.build>[0], 'source'> & { root: string },
+  ): IEvent | undefined {
+    const { root, ...fields } = opts;
+    const event = EventLog.build({ ...fields, source: EventSources.CLAUDE_HOOK });
     const [written] = VulzLogger.commit({
-      root: opts.root,
+      root,
       source: EventSources.CLAUDE_HOOK,
       events: [event],
     });
@@ -373,31 +377,31 @@ export class EventHook {
       return undefined;
     }
 
-    if (
-      RecordValue.isRecord(opts.input) &&
-      opts.input.tool_name === ClaudeHookEvents.BASH_TOOL &&
-      opts.lookup !== undefined
-    ) {
-      return EventHook.logRulesRead({
-        root: opts.root,
-        input: opts.input,
-        env: opts.env,
-        lookup: opts.lookup,
-        ...(opts.now === undefined ? {} : { now: opts.now }),
-      });
-    }
-
     if (RecordValue.isRecord(opts.input) && opts.input.tool_name === ClaudeHookEvents.BASH_TOOL) {
-      return EventHook.logActivity({
-        root: opts.root,
-        input: opts.input,
-        env: opts.env,
-        ...(opts.now === undefined ? {} : { now: opts.now }),
-        ...(opts.activity === undefined ? {} : { activity: opts.activity }),
-        ...(opts.isHeadMoved === undefined ? {} : { isHeadMoved: opts.isHeadMoved }),
-        ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
-        ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
-      });
+      // A line can read the rules and commit: both are logged, and the call's line is the commit or the pull request.
+      const read =
+        opts.lookup === undefined
+          ? undefined
+          : EventHook.logRulesRead({
+              root: opts.root,
+              input: opts.input,
+              env: opts.env,
+              lookup: opts.lookup,
+              ...(opts.now === undefined ? {} : { now: opts.now }),
+            });
+
+      return (
+        EventHook.logActivity({
+          root: opts.root,
+          input: opts.input,
+          env: opts.env,
+          ...(opts.now === undefined ? {} : { now: opts.now }),
+          ...(opts.activity === undefined ? {} : { activity: opts.activity }),
+          ...(opts.isHeadMoved === undefined ? {} : { isHeadMoved: opts.isHeadMoved }),
+          ...(opts.isOver === undefined ? {} : { isOver: opts.isOver }),
+          ...(opts.refuses === undefined ? {} : { refuses: opts.refuses }),
+        }) ?? read
+      );
     }
 
     const mapped = EventHook.map({ input: opts.input, env: opts.env });
@@ -410,26 +414,19 @@ export class EventHook {
     const flowId =
       (mapped.flowText === undefined ? undefined : EventFlow.fromText({ text: mapped.flowText })) ??
       EventFlow.fromBranch({ cwd });
-    const event = EventLog.build({
+
+    return EventHook.writeLine({
+      root: opts.root,
       type: mapped.type,
       summary: mapped.summary,
       actor: EventActor.resolve({
         sessionId: text({ value: opts.input.session_id }),
         env: opts.env,
       }),
-      source: EventSources.CLAUDE_HOOK,
       ...(flowId === undefined ? {} : { flowId }),
       ...(mapped.ref === undefined ? {} : { ref: mapped.ref }),
       ...(mapped.model === undefined ? {} : { model: mapped.model }),
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
-
-    const [written] = VulzLogger.commit({
-      root: opts.root,
-      source: EventSources.CLAUDE_HOOK,
-      events: [event],
-    });
-
-    return written;
   }
 }

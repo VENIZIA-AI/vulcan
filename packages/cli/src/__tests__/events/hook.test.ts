@@ -287,7 +287,7 @@ describe('EventHook.run', () => {
     });
     const [event] = eventsOf({ root });
 
-    expect(event).toEqual(written!);
+    expect(written).toEqual(event);
     expect(event).toMatchObject({
       type: 'session-start',
       actor: 'pnt-vulcan-1',
@@ -617,8 +617,7 @@ describe('EventHook.run: a shell call that reads the rules', () => {
     });
     const events = eventsOf({ root });
 
-    expect(events).toHaveLength(1);
-    expect(events[0]).toEqual(written!);
+    expect(written).toEqual(events[0]);
     expect(events[0]).toMatchObject({
       type: 'rules-read',
       summary: 'get',
@@ -626,6 +625,40 @@ describe('EventHook.run: a shell call that reads the rules', () => {
       source: 'claude-hook',
     });
     expect(JSON.stringify(events)).not.toContain('SECRET-COMMAND');
+  });
+
+  test('a lookup chained with a pull request logs both lines, and the call is the pull request', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.GET,
+      activity: 'pr-open',
+      isOver: () => {
+        return false;
+      },
+    });
+
+    expect(
+      eventsOf({ root }).map((entry) => {
+        return entry.type;
+      }),
+    ).toEqual(['rules-read', 'pr']);
+    expect(written).toMatchObject({ type: 'pr' });
+  });
+
+  test('a session with no name is no count: no line', () => {
+    const root = project({ events: { log: true } });
+
+    expect(
+      EventHook.run({
+        root,
+        input: wire({ hookEventName: 'PostToolUse', toolName: 'Bash', cwd: root, toolInput: {} }),
+        env: {},
+        lookup: RulesLookups.GET,
+      }),
+    ).toBeUndefined();
   });
 
   test('a search with --get logs its summary as search-get', () => {

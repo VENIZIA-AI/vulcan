@@ -4,7 +4,8 @@
  * on; a Write, Edit, MultiEdit or NotebookEdit call writes no line, only the time of the session's last edit, for the
  * Stop hook. It stores names and short labels only - never a message body, the last reply, a command, a path or
  * anything of a tool's input or result, except the class of a `Bash` call (a commit, a pull request opened or merged:
- * the command is read here only to classify it and never logged), and, at a subagent's stop, the transcript of that
+ * the command is read here only to classify it and never logged; a shell call that reads the rules, `vulcan rules get` or
+ * `rules search --get`, writes a `rules-read` line), and, at a subagent's stop, the transcript of that
  * subagent, of which only the ids, the model and the token counts are read and stored.
  *
  * It fails OPEN and says nothing on stdout: input it cannot read, a missing module or a write that fails

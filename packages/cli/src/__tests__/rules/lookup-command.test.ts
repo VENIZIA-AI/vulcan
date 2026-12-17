@@ -44,4 +44,30 @@ describe('RulesLookupCommand.describe: a shell command that reads the rules', ()
   test('rules get with no vulcan before it is not a lookup', () => {
     expect(describeOf('rules get V-C-01')).toBeUndefined();
   });
+
+  test.each([
+    ['a commit message that names it', 'git commit -m "vulcan rules get"'],
+    ['a quoted --get', 'vulcan rules search "x --get 3"'],
+    ['--get on a new line', 'vulcan rules search "x"\n--get 3'],
+    ['echo of the words', 'echo vulcan rules get'],
+  ])('%s is not a lookup', (_name, command) => {
+    expect(describeOf(command)).toBeUndefined();
+  });
+
+  test.each([
+    ['a quoted word with a semicolon', 'vulcan rules search "a; b" --get 3'],
+    ['a redirect before --get', 'vulcan rules search x 2>&1 --get 3'],
+  ])('%s is a search-get', (_name, command) => {
+    expect(describeOf(command)).toBe(RulesLookups.SEARCH_GET);
+  });
+
+  test.each([
+    ['a quoted program name', '"vulcan" rules get V-C-01'],
+    [
+      'a script path run by bun',
+      'bun ./node_modules/@venizia/vulcan/bin/vulcan.ts rules get V-C-01',
+    ],
+  ])('%s is a get', (_name, command) => {
+    expect(describeOf(command)).toBe(RulesLookups.GET);
+  });
 });

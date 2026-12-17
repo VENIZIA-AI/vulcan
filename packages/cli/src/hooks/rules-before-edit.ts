@@ -1,8 +1,6 @@
-import { ClaudeHookEvents, EventSources, EventTypes } from '../events/common/index.ts';
+import { ClaudeHookEvents, EventConstants, EventTypes } from '../events/common/index.ts';
 import { EventActor } from '../events/actor.ts';
-import { EventLog } from '../events/log.ts';
-import { VulzLogger } from '../events/vulz-logger.ts';
-import { Fallback } from '../common/fallback.ts';
+import { EventHook } from '../events/hook.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventSettings } from '../events/settings.ts';
 import { SessionMark } from '../events/session-mark.ts';
@@ -74,7 +72,7 @@ export class RulesBeforeEdit {
     };
   }
 
-  /** One `rules-shown` line; a log that fails is a note on nothing, the line of context still goes. */
+  /** One `rules-shown` line, none for a session with no name; a log that fails is a note, and the line of context still goes. */
   private static log(opts: {
     root: string;
     kind: string;
@@ -82,24 +80,25 @@ export class RulesBeforeEdit {
     env: Record<string, string | undefined>;
     now: number | undefined;
   }): void {
-    Fallback.of({
-      read: () => {
-        const event = EventLog.build({
-          type: EventTypes.RULES_SHOWN,
-          summary: opts.kind,
-          actor: EventActor.resolve({ sessionId: opts.session, env: opts.env }),
-          source: EventSources.CLAUDE_HOOK,
-          ...(opts.now === undefined ? {} : { now: opts.now }),
-        });
+    const actor = EventActor.resolve({ sessionId: opts.session, env: opts.env });
 
-        return VulzLogger.commit({
-          root: opts.root,
-          source: EventSources.CLAUDE_HOOK,
-          events: [event],
-        });
-      },
-      orElse: undefined,
-    });
+    if (actor === EventConstants.UNKNOWN_ACTOR) {
+      return;
+    }
+
+    try {
+      EventHook.writeLine({
+        root: opts.root,
+        type: EventTypes.RULES_SHOWN,
+        summary: opts.kind,
+        actor,
+        ...(opts.now === undefined ? {} : { now: opts.now }),
+      });
+    } catch (error) {
+      process.stderr.write(
+        `vulcan: the rules-shown line was not logged (${error instanceof Error ? error.message : String(error)})\n`,
+      );
+    }
   }
 
   /** The text as one shell word: in single quotes, a single quote closed, escaped and opened again. */

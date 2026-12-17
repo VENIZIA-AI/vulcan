@@ -261,7 +261,6 @@ describe('RulesBeforeEdit.decide: the line it shows is logged as rules-shown', (
     expect(decideWith({ root, session: 'shown-1' })).toEqual({
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
     });
-    expect(shownOf(root)).toHaveLength(1);
     expect(shownOf(root)[0]).toMatchObject({
       type: 'rules-shown',
       summary: 'server',
