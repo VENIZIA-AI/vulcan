@@ -209,7 +209,9 @@ export class FlowLineReader {
       line.type === EventTypes.SUBAGENT_START ||
       line.type === EventTypes.SUBAGENT_STOP ||
       line.type === EventTypes.MSG_RECEIVED ||
-      line.type === EventTypes.USAGE
+      line.type === EventTypes.USAGE ||
+      line.type === EventTypes.RULES_SHOWN ||
+      line.type === EventTypes.RULES_READ
     ) {
       const state = 'working';
 

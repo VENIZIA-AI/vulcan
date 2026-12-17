@@ -16,6 +16,7 @@ import { EventSettings } from './settings.ts';
 import { EventStore } from './store.ts';
 import { VulzLogger } from './vulz-logger.ts';
 import { EventText } from './text.ts';
+import type { TRulesLookup } from '../rules/index.ts';
 
 const text = (opts: { value: unknown }): string => {
   return typeof opts.value === 'string' ? opts.value : '';
@@ -300,6 +301,37 @@ export class EventHook {
     return written;
   }
 
+  /** A shell call that read the rules: one `rules-read` line, its summary how. A call that failed read nothing. */
+  private static logRulesRead(opts: {
+    root: string;
+    input: Record<string, unknown>;
+    env: Record<string, string | undefined>;
+    lookup: TRulesLookup;
+    now?: number;
+  }): IEvent | undefined {
+    if (EventHook.hasFailed({ input: opts.input })) {
+      return undefined;
+    }
+
+    const event = EventLog.build({
+      type: EventTypes.RULES_READ,
+      summary: opts.lookup,
+      actor: EventActor.resolve({
+        sessionId: text({ value: opts.input.session_id }),
+        env: opts.env,
+      }),
+      source: EventSources.CLAUDE_HOOK,
+      ...(opts.now === undefined ? {} : { now: opts.now }),
+    });
+    const [written] = VulzLogger.commit({
+      root: opts.root,
+      source: EventSources.CLAUDE_HOOK,
+      events: [event],
+    });
+
+    return written;
+  }
+
   /**
    * Logs what a payload stands for, when the manifest says the log is on. Returns the line it wrote.
    * `root` is the project, where the manifest is; the flow comes from the message, else the branch at the
@@ -318,6 +350,8 @@ export class EventHook {
     activity?: TGitActivity;
     /** A later command of the commit's line moves `HEAD`, as `GitActivity.describe` says: the commit line then has no ref. */
     isHeadMoved?: boolean;
+    /** What a `Bash` call read of the rules, as `RulesLookupCommand.describe` says (the script reads the command and passes only the class). */
+    lookup?: TRulesLookup;
   }): IEvent | undefined {
     const settings = EventSettings.read({ root: opts.root });
 
@@ -337,6 +371,20 @@ export class EventHook {
       });
 
       return undefined;
+    }
+
+    if (
+      RecordValue.isRecord(opts.input) &&
+      opts.input.tool_name === ClaudeHookEvents.BASH_TOOL &&
+      opts.lookup !== undefined
+    ) {
+      return EventHook.logRulesRead({
+        root: opts.root,
+        input: opts.input,
+        env: opts.env,
+        lookup: opts.lookup,
+        ...(opts.now === undefined ? {} : { now: opts.now }),
+      });
     }
 
     if (RecordValue.isRecord(opts.input) && opts.input.tool_name === ClaudeHookEvents.BASH_TOOL) {

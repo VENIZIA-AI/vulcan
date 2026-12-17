@@ -2,6 +2,7 @@ export * from './common/index.ts';
 export * from './edit-kind.ts';
 export * from './file.ts';
 export * from './layout.ts';
+export * from './lookup-command.ts';
 export * from './store.ts';
 export * from './packs.ts';
 export * from './parser.ts';

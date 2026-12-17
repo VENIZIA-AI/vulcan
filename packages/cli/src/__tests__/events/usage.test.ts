@@ -980,3 +980,33 @@ describe('the board adds the tokens up', () => {
     expect(JSON.stringify(tokens)).not.toMatch(/price|cost|usd|dollar|\$|rate|money/i);
   });
 });
+
+describe('a rules line does not change what an agent is on', () => {
+  test('a rules-read and a rules-shown line after a work line keep current', () => {
+    const at = Date.parse('2026-11-03T09:00:00Z');
+    const work = EventLog.build({
+      type: 'commit',
+      summary: 'Fix the lock',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+      now: at,
+    });
+    const read = EventLog.build({
+      type: 'rules-read',
+      summary: 'get',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+      now: at + 1000,
+    });
+    const shown = EventLog.build({
+      type: 'rules-shown',
+      summary: 'server',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+      now: at + 2000,
+    });
+    const { agents } = FlowFold.fromLog({ events: [work, read, shown] });
+
+    expect(agents['pnt-vulcan-1']).toMatchObject({ current: 'Fix the lock', state: 'working' });
+  });
+});

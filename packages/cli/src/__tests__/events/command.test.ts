@@ -602,3 +602,15 @@ describe('vulcan flow add', () => {
     expect(JSON.parse(cli({ root, args: ['tail', '--json'] }).stdout.trim()).why).toBe('because');
   });
 });
+
+describe('vulcan event add: the lines vulcan itself writes are refused', () => {
+  test.each(['rules-shown', 'rules-read'])('--type %s is refused and not listed', (type) => {
+    const root = project();
+    const result = cli({ root, args: ['add', '--type', type, '--summary', 's'] });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('must be one of');
+    expect(result.stderr).not.toContain(type);
+    expect(EventStore.exists({ root })).toBe(false);
+  });
+});

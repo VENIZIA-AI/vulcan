@@ -55,6 +55,7 @@ try {
   let refuses;
   let activity;
   let isHeadMoved;
+  let lookup;
   // The project of the payload `cwd` through `rootOf`, as the CLI finds it, else the one the agent named.
   const { EventSettings } = await import('../../src/events/settings.ts');
   const root = EventSettings.hookRootOf({
@@ -98,6 +99,13 @@ try {
     }
   }
 
+  // A line that names the rules lookup is told by its class; the command itself is never logged.
+  if (input?.tool_name === 'Bash' && typeof command === 'string' && /\brules\b/.test(command)) {
+    const found = await import('../../src/rules/lookup-command.ts');
+
+    lookup = found.RulesLookupCommand.describe({ command });
+  }
+
   EventHook.run({
     root,
     input,
@@ -106,6 +114,7 @@ try {
     ...(refuses === undefined ? {} : { refuses }),
     ...(activity === undefined ? {} : { activity }),
     ...(isHeadMoved === undefined ? {} : { isHeadMoved }),
+    ...(lookup === undefined ? {} : { lookup }),
   });
 
   // A subagent that stopped: its tokens go to the log, on the flow of its branch, else its parent session's. A meter that fails is its own note

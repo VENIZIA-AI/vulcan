@@ -1,3 +1,11 @@
+import { ConstClass } from '../../common/index.ts';
+
+/** How a shell command read the rules, as the event `rules-read` says it. */
+export class RulesLookups extends ConstClass {
+  static readonly GET = 'get';
+  static readonly SEARCH_GET = 'search-get';
+}
+
 export class RuleConstants {
   /** VULCAN's base rules carry it; a project's own rules never do, so the two can never collide. */
   static readonly BASE_NAMESPACE = 'V-';

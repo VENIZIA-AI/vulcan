@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventStore } from '../../events/index.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
@@ -149,5 +150,54 @@ describe('base/hooks/rules-before-edit.ts omp as a child process', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toBe('');
     expect(result.stderr.toString()).toContain('the rules hook failed');
+  });
+});
+
+describe('base/hooks/rules-before-edit.ts logs the line it shows', () => {
+  const keyedProject = () => {
+    return createProject({
+      files: { [MANIFEST]: JSON.stringify({ project: { key: 'ACME' }, events: { log: true } }) },
+    });
+  };
+
+  test('a claude edit logs one rules-shown line with the actor from the env', () => {
+    const root = keyedProject();
+    const result = run({
+      root,
+      env: { VULCAN_ACTOR: 'pnt-vulcan-1' },
+      stdin: payload({ root, session: 'logged-1' }),
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(
+      EventStore.readAll({ root }).events.map((event) => {
+        return [event.type, event.summary, event.actor];
+      }),
+    ).toEqual([['rules-shown', 'server', 'pnt-vulcan-1']]);
+  });
+
+  test('an omp edit logs the line with the omp actor, whatever VULCAN_ACTOR the shell had', () => {
+    const root = keyedProject();
+    const omp = JSON.stringify({
+      event: 'tool_call',
+      toolName: 'write',
+      input: { path: join(root, 'src', 'a.ts') },
+      sessionId: 'omp-actor-1',
+      cwd: root,
+      root,
+    });
+    const result = run({
+      root,
+      args: ['omp'],
+      env: { VULCAN_ACTOR: 'pnt-vulcan-1' },
+      stdin: omp,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(
+      EventStore.readAll({ root }).events.map((event) => {
+        return [event.type, event.actor];
+      }),
+    ).toEqual([['rules-shown', 'omp:omp-acto']]);
   });
 });
