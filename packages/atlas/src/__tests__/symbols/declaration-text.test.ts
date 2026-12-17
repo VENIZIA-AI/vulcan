@@ -64,7 +64,9 @@ const recordsOfFixture = (): Map<string, ISymbolRecord> => {
     'dist/other.d.ts': '/** Documented elsewhere. */\nexport declare function inner(): void;\n',
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const projectFiles = Object.entries(files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -218,7 +220,9 @@ describe('a package that publishes its TypeScript source', () => {
       'src/extra.ts': 'export const extra = 2;\n',
     };
 
-    for (const [path, text] of Object.entries(files)) {
+    const projectFiles = Object.entries(files);
+
+    for (const [path, text] of projectFiles) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), text);
     }
@@ -299,7 +303,9 @@ describe('a record of a source file never holds a value', () => {
       'src/other.ts': OTHER,
     };
 
-    for (const [path, text] of Object.entries(files)) {
+    const projectFiles = Object.entries(files);
+
+    for (const [path, text] of projectFiles) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), text);
     }
@@ -393,7 +399,9 @@ describe('an export another package declares', () => {
       'packages/umbrella/dist/index.d.ts': 'export * from "../../kernel/dist/index.js";\n',
     };
 
-    for (const [path, text] of Object.entries(files)) {
+    const projectFiles = Object.entries(files);
+
+    for (const [path, text] of projectFiles) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), text);
     }

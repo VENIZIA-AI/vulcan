@@ -39,7 +39,9 @@ const projectWith = (opts: { files: Record<string, string>; migrationFrom?: stri
   roots.push(root);
   mkdirSync(join(root, 'changes'));
 
-  for (const [file, text] of Object.entries(opts.files)) {
+  const changeFiles = Object.entries(opts.files);
+
+  for (const [file, text] of changeFiles) {
     writeFileSync(join(root, 'changes', file), text);
   }
 
@@ -489,7 +491,9 @@ else process.exit(2);
 
     roots.push(root);
 
-    for (const [file, text] of Object.entries(files)) {
+    const projectFiles = Object.entries(files);
+
+    for (const [file, text] of projectFiles) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
     }
@@ -583,7 +587,9 @@ else process.exit(2);
     mkdirSync(join(linked.root, 'packages/ardor/dist'));
     symlinkSync('../../../shared.js', join(linked.root, 'packages/ardor/dist/bin.js'));
 
-    for (const result of [byPath, linked.run()]) {
+    const refusals = [byPath, linked.run()];
+
+    for (const result of refusals) {
       expect(result.code).toBe(1);
       expect(result.ran).toBe(false);
       expect(result.output).toContain('is not inside');

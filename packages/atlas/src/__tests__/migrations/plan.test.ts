@@ -128,7 +128,9 @@ const appWith = (opts: {
     JSON.stringify({ name: 'app', dependencies: opts.dependencies ?? {} }),
   );
 
-  for (const [path, text] of Object.entries(opts.files ?? {})) {
+  const projectFiles = Object.entries(opts.files ?? {});
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -144,7 +146,9 @@ const treeHash = (opts: { root: string }): string => {
   const hash = createHash('sha256');
 
   const walk = (directory: string): void => {
-    for (const name of readdirSync(directory).sort()) {
+    const names = readdirSync(directory).sort();
+
+    for (const name of names) {
       const path = join(directory, name);
 
       if (

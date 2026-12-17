@@ -88,9 +88,11 @@ export class MigratePlan {
 
     const result: IMigrationResult = { app: opts.app, plans: [], skipped: [], unserved: [] };
 
-    for (const { name } of present.filter((entry) => {
+    const unservedEntries = present.filter((entry) => {
       return !served.includes(entry);
-    })) {
+    });
+
+    for (const { name } of unservedEntries) {
       result.unserved.push(name);
     }
 

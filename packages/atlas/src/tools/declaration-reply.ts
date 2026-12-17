@@ -80,7 +80,9 @@ export class DeclarationReply {
         blocks.push(block);
         spent += block.length + 2;
 
-        for (const item of neighbour.declaration.split('\n\n')) {
+        const declarationParts = neighbour.declaration.split('\n\n');
+
+        for (const item of declarationParts) {
           shown.add(item);
         }
 

@@ -114,7 +114,9 @@ export class AppScan {
       return target.packages;
     });
 
-    for (const path of filesOf({ directory: opts.app, unreadable })) {
+    const appFiles = filesOf({ directory: opts.app, unreadable });
+
+    for (const path of appFiles) {
       let text: string;
 
       try {
@@ -143,11 +145,7 @@ export class AppScan {
       const file = relative(opts.app, path);
 
       for (const target of opts.targets) {
-        for (const symbol of target.symbols) {
-          for (const { line, reach } of AppScan.linesOf({ facts, target, symbol })) {
-            found[target.id].push({ file, line, symbol, reach });
-          }
-        }
+        found[target.id].push(...AppScan.touchesIn({ facts, target, file }));
       }
     }
 
@@ -157,6 +155,21 @@ export class AppScan {
         return path;
       }),
     };
+  }
+
+  /** Every place of one file that touches a symbol of the target. */
+  private static touchesIn(opts: {
+    facts: IFileFacts;
+    target: IScanTarget;
+    file: string;
+  }): IMigrationTouch[] {
+    return opts.target.symbols.flatMap((symbol) => {
+      const { facts, target } = opts;
+
+      return AppScan.linesOf({ facts, target, symbol }).map(({ line, reach }) => {
+        return { file: opts.file, line, symbol, reach };
+      });
+    });
   }
 
   private static factsOf(opts: {
@@ -229,15 +242,19 @@ export class AppScan {
             const imported = (element.propertyName ?? element.name).text;
 
             facts.named.push({ specifier, imported, line: lineOf(element) });
+          }
 
-            if (compiler.isImportSpecifier(element)) {
-              facts.bindings.push({
-                local: element.name.text,
-                imported,
-                specifier,
-                isNamespace: false,
-              });
-            }
+          const importSpecifiers = clause.elements.filter((element) => {
+            return compiler.isImportSpecifier(element);
+          });
+
+          for (const element of importSpecifiers) {
+            facts.bindings.push({
+              local: element.name.text,
+              imported: (element.propertyName ?? element.name).text,
+              specifier,
+              isNamespace: false,
+            });
           }
         }
 
@@ -293,9 +310,11 @@ export class AppScan {
     const lines = new Map<number, TTouchReach>();
 
     if (symbol.startsWith('@')) {
-      for (const module of facts.modules.filter((entry) => {
+      const matchingModules = facts.modules.filter((entry) => {
         return entry.specifier === symbol;
-      })) {
+      });
+
+      for (const module of matchingModules) {
         lines.set(module.line, TouchReaches.MODULE);
       }
 
@@ -310,15 +329,19 @@ export class AppScan {
 
     // The import (or re-export) of the bare name is itself a place the migration reaches.
     if (member === undefined) {
-      for (const star of facts.stars.filter((candidate) => {
+      const reexportStars = facts.stars.filter((candidate) => {
         return ours(candidate.specifier);
-      })) {
+      });
+
+      for (const star of reexportStars) {
         lines.set(star.line, TouchReaches.REEXPORT);
       }
 
-      for (const entry of facts.named.filter((candidate) => {
+      const namedImports = facts.named.filter((candidate) => {
         return candidate.imported === head && ours(candidate.specifier);
-      })) {
+      });
+
+      for (const entry of namedImports) {
         lines.set(entry.line, TouchReaches.NAME);
       }
     }

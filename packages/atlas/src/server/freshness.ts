@@ -20,9 +20,11 @@ const fingerprintOf = (opts: { roots: ICorpusRoot[] }): ICorpusFingerprint => {
 
   // A declared root that does not exist yet - no changelog written - counts as empty, so the walk
   // sees it the moment it appears.
-  for (const root of opts.roots.filter((entry) => {
+  const existingRoots = opts.roots.filter((entry) => {
     return existsSync(entry.directory);
-  })) {
+  });
+
+  for (const root of existingRoots) {
     const exclude = root.exclude ?? [];
     const relativePaths = new Bun.Glob('**/*.md').scanSync({ cwd: root.directory });
 

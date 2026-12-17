@@ -184,9 +184,11 @@ export class InstalledVersions {
     }
 
     // A monorepo declares its framework in its apps and installs it beside them, not at the root.
-    for (const root of InstalledPackages.installRootsOf({ cwd }).filter((candidate) => {
+    const appRoots = InstalledPackages.installRootsOf({ cwd }).filter((candidate) => {
       return candidate !== cwd;
-    })) {
+    });
+
+    for (const root of appRoots) {
       const appDeclared = declaredOf({
         manifest: readManifest({ file: join(root, 'package.json') }),
       });

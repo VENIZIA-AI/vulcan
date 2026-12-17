@@ -99,7 +99,9 @@ describe.skipIf(!hasGeneratedTable || !IGNIS_HAS_HISTORY)(
       // newer than the table is no fault. What the table holds must come back unchanged.
       expect(Object.keys(computed.releases)).toEqual(expect.arrayContaining(Object.keys(expected)));
 
-      for (const [dir, records] of Object.entries(expected)) {
+      const expectedReleases = Object.entries(expected);
+
+      for (const [dir, records] of expectedReleases) {
         expect(spelled(computed.releases[dir]), dir).toEqual(
           expect.arrayContaining(spelled(records)),
         );
@@ -141,11 +143,13 @@ describe.skipIf(!hasGeneratedTable || !IGNIS_HAS_HISTORY)(
       const misplaced: string[] = [];
 
       // An entry written after the table was retired has no old position to compare with.
-      for (const entry of (computed.changelogs as { id: string; order: number }[]).filter(
+      const orderedEntries = (computed.changelogs as { id: string; order: number }[]).filter(
         (item) => {
           return entryOrder.has(item.id);
         },
-      )) {
+      );
+
+      for (const entry of orderedEntries) {
         for (const [sha, order] of committedOrder) {
           const before = (entryOrder.get(entry.id) ?? 0) > order;
           const now = entry.order > (computedOrder.get(sha) ?? 0);

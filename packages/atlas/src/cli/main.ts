@@ -269,9 +269,11 @@ const pull = async (): Promise<number> => {
     return 0;
   }
 
-  for (const source of pulled.filter((entry) => {
+  const externalSources = pulled.filter((entry) => {
     return entry.mode !== 'repository';
-  })) {
+  });
+
+  for (const source of externalSources) {
     console.log(`pull: ${source.name} ${(source.sha ?? '').slice(0, 8)} (${source.mode})`);
   }
 
@@ -319,7 +321,9 @@ const listTools = async (): Promise<void> => {
     boot.unavailable().length === boot.declared.length &&
     !ProjectConfig.hasAtlasProject({ root: ModeArguments.readRoot({ argv }).value })
   ) {
-    for (const { source, reason } of boot.unavailable()) {
+    const unavailableSources = boot.unavailable();
+
+    for (const { source, reason } of unavailableSources) {
       console.error(
         `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
       );
@@ -328,7 +332,9 @@ const listTools = async (): Promise<void> => {
     usageError('nothing to serve - every source is unavailable (above)');
   }
 
-  for (const tool of server.listTools()) {
+  const tools = server.listTools();
+
+  for (const tool of tools) {
     console.log(`${tool.name.padEnd(8)} ${tool.description.split('. ')[0]}`);
   }
 
@@ -407,7 +413,9 @@ const main = async (): Promise<void> => {
     boot.settled
       .then(() => {
         if (boot.unavailable().length === boot.declared.length) {
-          for (const { source, reason } of boot.unavailable()) {
+          const unavailableSources = boot.unavailable();
+
+          for (const { source, reason } of unavailableSources) {
             console.error(
               `${AtlasConstants.SERVER_NAME}: source '${source.name}' is not served - ${reason}`,
             );

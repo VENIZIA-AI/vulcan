@@ -101,7 +101,9 @@ export class ApiReference {
 
     const homes = new Map<ISymbolRecord, string>();
 
-    for (const group of groups.values()) {
+    const recordGroups = groups.values();
+
+    for (const group of recordGroups) {
       const own = group.filter((record) => {
         return !record.external;
       });

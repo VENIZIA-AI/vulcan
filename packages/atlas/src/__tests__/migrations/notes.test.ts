@@ -114,7 +114,9 @@ describe('vulcan migrate notes', () => {
   });
 
   afterEach(() => {
-    for (const spy of spies.splice(0)) {
+    const pendingSpies = spies.splice(0);
+
+    for (const spy of pendingSpies) {
       spy.mockRestore();
     }
 

@@ -32,7 +32,9 @@ const projectIn = (opts: {
     writeFileSync(join(root, 'changes', file), '---\ntitle: x\n---\n');
   }
 
-  for (const [folder, log] of Object.entries(opts.folders ?? {})) {
+  const versionFolders = Object.entries(opts.folders ?? {});
+
+  for (const [folder, log] of versionFolders) {
     mkdirSync(join(root, 'changes', folder));
 
     if (log !== undefined) {

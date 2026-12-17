@@ -195,7 +195,9 @@ export class SymbolCompute {
         return;
       }
 
-      for (const relativePath of glob.scanSync({ cwd: folder })) {
+      const relativePaths = glob.scanSync({ cwd: folder });
+
+      for (const relativePath of relativePaths) {
         if (relativePath.split('/').includes('node_modules')) {
           continue;
         }
@@ -208,9 +210,11 @@ export class SymbolCompute {
       }
     };
 
-    for (const entry of opts.project.packages.filter((item) => {
+    const activePackages = opts.project.packages.filter((item) => {
       return !item.retired;
-    })) {
+    });
+
+    for (const entry of activePackages) {
       const directory = join(opts.project.root, entry.path);
 
       if (!existsSync(directory)) {
@@ -225,11 +229,13 @@ export class SymbolCompute {
           return !DECLARATION_FILE.test(item.file);
         });
 
-        for (const folder of new Set(
+        const sourceFolders = new Set(
           sources.map((item) => {
             return dirname(item.file);
           }),
-        )) {
+        );
+
+        for (const folder of sourceFolders) {
           scan(folder, TYPESCRIPT);
         }
       }

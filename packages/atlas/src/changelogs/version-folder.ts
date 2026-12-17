@@ -509,7 +509,9 @@ export class VersionFolders {
     // The parser keeps the last of a repeated key: count the keys at the top level in the text.
     const counts = new Map<string, number>();
 
-    for (const key of opts.text.matchAll(YAML_TOP_KEY)) {
+    const topKeys = opts.text.matchAll(YAML_TOP_KEY);
+
+    for (const key of topKeys) {
       const name = (key[1] ?? key[2] ?? key[3]).trim();
 
       counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -524,7 +526,9 @@ export class VersionFolders {
       }
     }
 
-    for (const [id, value] of Object.entries(RecordValue.orEmpty({ value: parsed }))) {
+    const migrationEntries = Object.entries(RecordValue.orEmpty({ value: parsed }));
+
+    for (const [id, value] of migrationEntries) {
       if (opts.rejected.has(id)) {
         continue;
       }

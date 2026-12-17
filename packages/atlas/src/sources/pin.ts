@@ -53,13 +53,17 @@ export class PinPolicy {
     const found: IInstalled[] = [];
     const problems: string[] = [];
 
-    for (const entry of opts.project.packages.filter((item) => {
+    const activePackages = opts.project.packages.filter((item) => {
       return !item.retired;
-    })) {
-      for (const { directory, version } of InstalledPackages.copiesOf({
+    });
+
+    for (const entry of activePackages) {
+      const copies = InstalledPackages.copiesOf({
         roots: opts.roots,
         name: entry.name,
-      })) {
+      });
+
+      for (const { directory, version } of copies) {
         if (isLinked({ directory })) {
           problems.push(`${entry.name} is linked (a file: or workspace package), not a release`);
           continue;

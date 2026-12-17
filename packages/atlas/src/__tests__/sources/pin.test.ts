@@ -82,7 +82,9 @@ const releasedSource = () => {
 const consumerWith = (opts: { installed?: Record<string, string>; linked?: string[] }): string => {
   const cwd = makeTempDirectory({ prefix: 'atlas-consumer-' });
 
-  for (const [name, version] of Object.entries(opts.installed ?? {})) {
+  const installedPackages = Object.entries(opts.installed ?? {});
+
+  for (const [name, version] of installedPackages) {
     const target = opts.linked?.includes(name)
       ? join(makeTempDirectory({ prefix: 'atlas-linked-' }), 'pkg')
       : join(cwd, 'node_modules', name);
@@ -120,7 +122,9 @@ const workspaceConsumerWith = (opts: { installed: Record<string, string> }): str
     text: '---\ntype: Concept\ntitle: Consumer\ndescription: The consumer.\n---\n\nThe consumer.\n',
   });
 
-  for (const [name, version] of Object.entries(opts.installed)) {
+  const installedPackages = Object.entries(opts.installed);
+
+  for (const [name, version] of installedPackages) {
     const target = join(cwd, 'apps/api/node_modules', name);
 
     mkdirSync(target, { recursive: true });

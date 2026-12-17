@@ -189,7 +189,9 @@ export class SourceStatus {
     const directory = dirname(opts.file);
 
     if (existsSync(directory)) {
-      for (const name of readdirSync(directory)) {
+      const fileNames = readdirSync(directory);
+
+      for (const name of fileNames) {
         if (name.startsWith(`${FILE_NAME}.`) && name.endsWith('.tmp')) {
           rmSync(join(directory, name), { force: true });
         }

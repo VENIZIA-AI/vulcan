@@ -328,7 +328,9 @@ export class SourceBoot {
     }
 
     // A server stopped by a signal takes its children with it: the 'exit' handlers kill them.
-    for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
+    const signalExits = Object.entries(SIGNAL_EXIT_CODES);
+
+    for (const [signal, code] of signalExits) {
       process.once(signal, () => {
         return process.exit(code);
       });

@@ -113,7 +113,9 @@ export class ApiCommand {
 
     mkdirSync(directory, { recursive: true });
 
-    for (const name of ApiReference.staleOf({ expected, directory })) {
+    const staleNames = ApiReference.staleOf({ expected, directory });
+
+    for (const name of staleNames) {
       if (!expected.has(name)) {
         rmSync(join(directory, name));
       }

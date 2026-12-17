@@ -82,7 +82,9 @@ const writePackage = (opts: { root: string; dir: string }): void => {
     })
     .join('');
 
-  for (const [file, text] of Object.entries(sources)) {
+  const sourceFiles = Object.entries(sources);
+
+  for (const [file, text] of sourceFiles) {
     write({ file: join(folder, 'src', file), text });
   }
 

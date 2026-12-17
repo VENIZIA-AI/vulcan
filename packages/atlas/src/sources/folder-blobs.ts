@@ -171,7 +171,9 @@ export class FolderBlobs {
         ],
       });
 
-      for (const entry of listed.split('\n')) {
+      const blobLines = listed.split('\n');
+
+      for (const entry of blobLines) {
         const oid = BLOB_LINE.exec(entry)?.[1];
 
         if (oid !== undefined) {

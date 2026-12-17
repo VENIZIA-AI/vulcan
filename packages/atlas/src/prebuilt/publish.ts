@@ -437,7 +437,9 @@ export class IndexPublish {
       return others.slice(places);
     };
 
-    for (const pair of beyond(heads, keepHeads)) {
+    const headsBeyondKept = beyond(heads, keepHeads);
+
+    for (const pair of headsBeyondKept) {
       remove.push(...pair.assets);
     }
 
@@ -447,7 +449,9 @@ export class IndexPublish {
       });
     });
 
-    for (const pair of beyond(tags, Math.max(maxPairs - keptHeads.length, 0))) {
+    const tagsBeyondKept = beyond(tags, Math.max(maxPairs - keptHeads.length, 0));
+
+    for (const pair of tagsBeyondKept) {
       remove.push(...pair.assets);
     }
 
@@ -541,9 +545,11 @@ export class IndexPublish {
       const listed = await listAssets({ call, base, releaseId: release.id });
       const deleted: string[] = [];
 
-      for (const asset of listed.filter((entry) => {
+      const ownAssets = listed.filter((entry) => {
         return entry.name === names.gz || entry.name === names.envelope;
-      })) {
+      });
+
+      for (const asset of ownAssets) {
         const result = await call({ method: 'DELETE', url: `${base}/releases/assets/${asset.id}` });
         expectOk({
           reply: result,
