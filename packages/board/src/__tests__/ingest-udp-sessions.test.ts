@@ -7,7 +7,9 @@ import { B, bound, byHand, cleanUp, listen, row } from './ingest-udp.helper.ts';
 afterAll(removeProjects);
 afterEach(cleanUp);
 
-const AUTH = (token: string, pad: number) => ({ v: 1, token, pad: '0'.repeat(pad) });
+const AUTH = (token: string, pad: number) => {
+  return { v: 1, token, pad: '0'.repeat(pad) };
+};
 
 describe('the address a udp server answers', () => {
   test('is answered in full where the handshake proved it, and nowhere else with more than was sent', async () => {
@@ -119,7 +121,9 @@ describe('what a quiet udp server holds', () => {
 
     try {
       const server = await listen();
-      const at = started.mock.calls.findIndex(([, every]) => every === 5000);
+      const at = started.mock.calls.findIndex(([, every]) => {
+        return every === 5000;
+      });
       const [run] = started.mock.calls[at] ?? [];
       const timer = started.mock.results[at]?.value;
 

@@ -36,7 +36,13 @@ describe('a tcp shipper against the listener', () => {
     const sent = await sender(server).send({ rows: [row(1), row(2, { project: 'OTHER' })] });
 
     expect(sent).toMatchObject({ status: 'sent', ackedSeq: 2 });
-    expect('dead' in sent ? sent.dead.map((one) => one.reason) : []).toEqual(['scope']);
+    expect(
+      'dead' in sent
+        ? sent.dead.map((one) => {
+            return one.reason;
+          })
+        : [],
+    ).toEqual(['scope']);
     expect(server.stored()).toBe(1);
   });
 
@@ -151,7 +157,9 @@ describe('what a connection may take of the listener', () => {
   /** A connection that never starts TLS: resolves once the server drops it, `false` when it still holds after two seconds. */
   const silent = async (port: number): Promise<{ dropped: Promise<boolean>; end: () => void }> => {
     const closed = Promise.withResolvers<boolean>();
-    const timer = setTimeout(() => closed.resolve(false), 2000);
+    const timer = setTimeout(() => {
+      return closed.resolve(false);
+    }, 2000);
     const socket = await Bun.connect({
       hostname: '127.0.0.1',
       port,
@@ -164,7 +172,12 @@ describe('what a connection may take of the listener', () => {
       },
     });
 
-    return { dropped: closed.promise, end: () => socket.end() };
+    return {
+      dropped: closed.promise,
+      end: () => {
+        return socket.end();
+      },
+    };
   };
 
   test('is dropped when its handshake is not done in time', async () => {
@@ -407,6 +420,8 @@ describe('a server with a tcp listener in its config', () => {
   ])('refuses %s', (_name, given, word) => {
     const { file } = configured(given);
 
-    expect(() => IngestConfig.read({ file })).toThrow(word);
+    expect(() => {
+      return IngestConfig.read({ file });
+    }).toThrow(word);
   });
 });

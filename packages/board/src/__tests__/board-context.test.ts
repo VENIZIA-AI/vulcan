@@ -9,7 +9,9 @@ const hasBrowser = await BrowserPage.available();
 /** A browser test loads the page, waits for it to start and for each click to land: more than the default five seconds. */
 const BROWSER_MS = 30_000;
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 const BASE = Date.now() - 120 * 60_000;
 const ME = 'agent-a-1';

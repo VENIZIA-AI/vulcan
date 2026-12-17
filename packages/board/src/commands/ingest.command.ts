@@ -86,7 +86,11 @@ export class IngestCommand {
     }
 
     process.stdout.write(
-      `${[started.url, started.tcp, started.udp].filter((url) => url !== undefined).join('\n')}\n`,
+      `${[started.url, started.tcp, started.udp]
+        .filter((url) => {
+          return url !== undefined;
+        })
+        .join('\n')}\n`,
     );
     await started.closed;
 

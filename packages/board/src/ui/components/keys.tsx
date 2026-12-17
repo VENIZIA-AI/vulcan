@@ -18,12 +18,14 @@ export const Keys = (props: { open: boolean }) => {
     <div className="keys" id="keys" hidden={!props.open} role="region" aria-label={t('Phím tắt')}>
       <h2>{t('Phím tắt')}</h2>
       <dl>
-        {KEYS.map(([key, text]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd>{t(text)}</dd>
-          </div>
-        ))}
+        {KEYS.map(([key, text]) => {
+          return (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{t(text)}</dd>
+            </div>
+          );
+        })}
       </dl>
     </div>
   );

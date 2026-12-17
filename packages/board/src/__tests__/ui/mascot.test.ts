@@ -4,9 +4,15 @@ import { BoardFace } from '../../ui/components/face.tsx';
 describe('BoardFace', () => {
   test('an agent has the same colour every time, and the palette has more than one', () => {
     const names = ['acme-forge', 'acme-api', 'acme-web', 'pnt-api-1', 'pnt-web-1', 'worker-9'];
-    const colors = names.map((name) => BoardFace.colorOf({ name }));
+    const colors = names.map((name) => {
+      return BoardFace.colorOf({ name });
+    });
 
-    expect(names.map((name) => BoardFace.colorOf({ name }))).toEqual(colors);
+    expect(
+      names.map((name) => {
+        return BoardFace.colorOf({ name });
+      }),
+    ).toEqual(colors);
     expect(new Set(colors).size).toBeGreaterThan(2);
 
     for (const color of colors) {

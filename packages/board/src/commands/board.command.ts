@@ -54,10 +54,12 @@ export class BoardCommand {
       return ExitCodes.USAGE;
     }
 
-    const sinceOf = (): number =>
-      args.since === undefined
+    const sinceOf = (): number => {
+      return args.since === undefined
         ? Date.now() - FlowFoldConstants.DEFAULT_DAYS * FlowFoldConstants.DAY_MS
         : Date.parse(args.since);
+    };
+
     const since = sinceOf();
 
     if (!Number.isFinite(since)) {
@@ -180,11 +182,12 @@ export class BoardCommand {
 
           return found === undefined ? flow : { ...flow, tokens: found };
         })
-        .sort(
-          (left, right) =>
+        .sort((left, right) => {
+          return (
             BoardStates.ORDER.indexOf(left.state) - BoardStates.ORDER.indexOf(right.state) ||
-            left.id.localeCompare(right.id),
-        ),
+            left.id.localeCompare(right.id)
+          );
+        }),
       decisions,
       agents: shown.agents,
       sources: [
@@ -217,7 +220,9 @@ export class BoardCommand {
     const gitUser = BoardSettings.gitUserOf({ root: opts.root });
     const { provider, hostname } = BoardSettings.read({
       root: opts.root,
-      readGitUser: () => gitUser,
+      readGitUser: () => {
+        return gitUser;
+      },
     });
     let github: { events: IFlowEvent[]; note: string } | undefined;
     let readAt = 0;
@@ -235,7 +240,9 @@ export class BoardCommand {
         since,
         args,
         ...(github === undefined ? {} : { github }),
-        readGitUser: () => gitUser,
+        readGitUser: () => {
+          return gitUser;
+        },
       });
     };
 
@@ -245,7 +252,10 @@ export class BoardCommand {
     // Kept until the stop is done: Ctrl+C reaches the board from the terminal and again through `vulcan board serve`. A
     // stop request closes the server without a signal: the process ends then too.
     const signal = Promise.withResolvers<void>();
-    const onSignal = (): void => signal.resolve();
+
+    const onSignal = (): void => {
+      return signal.resolve();
+    };
 
     const unlisten = (): void => {
       process.off('SIGINT', onSignal);
@@ -407,7 +417,9 @@ export class BoardCommand {
         stdio: 'ignore',
       });
 
-      child.on('error', () => process.stderr.write(hint));
+      child.on('error', () => {
+        return process.stderr.write(hint);
+      });
       child.unref();
     } catch {
       process.stderr.write(hint);

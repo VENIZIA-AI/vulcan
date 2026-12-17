@@ -32,25 +32,31 @@ const TOKEN_FIELDS = [
 ] as const;
 
 /** A framed block of the panel, its title set into the top edge. */
-export const Block = (props: { title: string; className?: string; children: ReactNode }) => (
-  <section className={`blk${props.className ? ` ${props.className}` : ''}`}>
-    <h3>{props.title}</h3>
-    {props.children}
-  </section>
-);
+export const Block = (props: { title: string; className?: string; children: ReactNode }) => {
+  return (
+    <section className={`blk${props.className ? ` ${props.className}` : ''}`}>
+      <h3>{props.title}</h3>
+      {props.children}
+    </section>
+  );
+};
 
 /** A key and its value, in two columns. */
-export const KeyValue = (props: { name: string; className?: string; children: ReactNode }) => (
-  <div className={`kv${props.className ? ` ${props.className}` : ''}`}>
-    <span className="k">{props.name}</span>
-    <span className="v">{props.children}</span>
-  </div>
-);
+export const KeyValue = (props: { name: string; className?: string; children: ReactNode }) => {
+  return (
+    <div className={`kv${props.className ? ` ${props.className}` : ''}`}>
+      <span className="k">{props.name}</span>
+      <span className="v">{props.children}</span>
+    </div>
+  );
+};
 
 /** A list of a flow line, the done ones ticked and the first open one marked as current. */
 export const Checklist = (props: { items: TFlowItem[]; numbered: boolean }) => {
   const { t } = useUi();
-  const current = props.items.findIndex((item) => !item.done);
+  const current = props.items.findIndex((item) => {
+    return !item.done;
+  });
 
   return (
     <ol className={props.numbered ? 'steps' : 'chk'}>
@@ -92,8 +98,10 @@ export const Tokens = (props: { tokens: IFlowTokens | undefined }) => {
     );
   }
 
-  const count = (value: number | undefined): string =>
-    value === undefined ? BoardWork.UNKNOWN : value.toLocaleString('en-US');
+  const count = (value: number | undefined): string => {
+    return value === undefined ? BoardWork.UNKNOWN : value.toLocaleString('en-US');
+  };
+
   const rows: IFlowTokenRow[] = [
     { ...tokens, name: t('tk.total') },
     ...(tokens.agents.length > 1 ? tokens.agents : []),
@@ -138,26 +146,32 @@ export const Tokens = (props: { tokens: IFlowTokens | undefined }) => {
         type="button"
         className="tgl d-fields"
         aria-expanded={fields}
-        onClick={() => setFields(!fields)}
+        onClick={() => {
+          return setFields(!fields);
+        }}
       >
         {t('tk.fields')}
       </button>
       {fields ? (
         <div className="fields">
           <p className="note">{t('tk.inputNote')}</p>
-          {rows.map((row) => (
-            <div key={row.name}>
-              {rows.length > 1 ? <p className="sub">{row.name}</p> : null}
-              <dl className="api">
-                {TOKEN_FIELDS.map((field) => (
-                  <div key={field.api} className="kv">
-                    <dt className="k">{field.api}</dt>
-                    <dd className="v">{count(row[field.key])}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
+          {rows.map((row) => {
+            return (
+              <div key={row.name}>
+                {rows.length > 1 ? <p className="sub">{row.name}</p> : null}
+                <dl className="api">
+                  {TOKEN_FIELDS.map((field) => {
+                    return (
+                      <div key={field.api} className="kv">
+                        <dt className="k">{field.api}</dt>
+                        <dd className="v">{count(row[field.key])}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </Block>
@@ -168,16 +182,20 @@ export const Tokens = (props: { tokens: IFlowTokens | undefined }) => {
 export const Milestones = (props: { view: IFlowView }) => {
   const { t } = useUi();
   const lines = props.view.evs
-    .filter((event, index) => index === 0 || event.action in MILESTONES)
-    .map((event, index) => ({
-      event,
-      tag: index === 0 ? 'ms.open' : MILESTONES[event.action],
-      text: event.summary,
-    }));
+    .filter((event, index) => {
+      return index === 0 || event.action in MILESTONES;
+    })
+    .map((event, index) => {
+      return {
+        event,
+        tag: index === 0 ? 'ms.open' : MILESTONES[event.action],
+        text: event.summary,
+      };
+    });
   // A state the flow moved to; its first one is what "Opened" already says.
   const moves = BoardFlowChanges.of({ events: props.view.flow.events }).flatMap(
-    ({ event, state }) =>
-      state?.from === undefined
+    ({ event, state }) => {
+      return state?.from === undefined
         ? []
         : [
             {
@@ -185,22 +203,34 @@ export const Milestones = (props: { view: IFlowView }) => {
               tag: BoardTables.STATE_TEXT[state.to] ?? state.to,
               text: event.next ?? event.summary,
             },
-          ],
+          ];
+    },
   );
-  const shown = new Set(lines.map(({ event }) => event.id));
-  const marks = [...lines, ...moves.filter(({ event }) => !shown.has(event.id))].sort(
-    (left, right) => right.event.ts.localeCompare(left.event.ts),
+  const shown = new Set(
+    lines.map(({ event }) => {
+      return event.id;
+    }),
   );
+  const marks = [
+    ...lines,
+    ...moves.filter(({ event }) => {
+      return !shown.has(event.id);
+    }),
+  ].sort((left, right) => {
+    return right.event.ts.localeCompare(left.event.ts);
+  });
 
   return (
     <Block title={`${t('dt.milestones')} · ${marks.length}`}>
       <div className="ev">
-        {marks.map(({ event, tag, text }) => (
-          <div key={event.id} className="el d-u">
-            <time dateTime={event.ts}>{BoardTime.clock({ iso: event.ts })}</time>
-            <span className="tg">{t(tag)}</span> <span className="tx">{text}</span>
-          </div>
-        ))}
+        {marks.map(({ event, tag, text }) => {
+          return (
+            <div key={event.id} className="el d-u">
+              <time dateTime={event.ts}>{BoardTime.clock({ iso: event.ts })}</time>
+              <span className="tg">{t(tag)}</span> <span className="tx">{text}</span>
+            </div>
+          );
+        })}
       </div>
     </Block>
   );

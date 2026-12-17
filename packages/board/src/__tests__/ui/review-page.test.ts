@@ -9,11 +9,13 @@ import { FlowFold } from '../../../../cli/src/events/fold/fold.ts';
 const ID = 'VULZ-ACME-1';
 const DAY = 24 * 60 * 60 * 1000;
 
-const stated = (state: TFlowState, at: number) => ({
-  state,
-  by: 'a',
-  at: new Date(at).toISOString(),
-});
+const stated = (state: TFlowState, at: number) => {
+  return {
+    state,
+    by: 'a',
+    at: new Date(at).toISOString(),
+  };
+};
 
 describe('the page', () => {
   test('a flow just stated done is in the done tab, however quiet it was', () => {
@@ -63,8 +65,8 @@ describe('the page words of a flow', () => {
     return flow;
   };
 
-  const line = (opts: { state: TFlowState; steps?: IEvent['steps'] }) =>
-    EventLog.build({
+  const line = (opts: { state: TFlowState; steps?: IEvent['steps'] }) => {
+    return EventLog.build({
       type: 'flow',
       summary: 't',
       actor: 'a',
@@ -73,6 +75,7 @@ describe('the page words of a flow', () => {
       said: stated(opts.state, NOW - 60_000),
       ...(opts.steps === undefined ? {} : { steps: opts.steps }),
     });
+  };
 
   test('the current step is the first open one; who stated the state and how long ago', () => {
     const flow = flowOf([
@@ -86,7 +89,15 @@ describe('the page words of a flow', () => {
     ]);
 
     expect(BoardWork.stepOf({ flow })).toEqual({ at: 2, text: '2/2: two' });
-    expect(BoardWork.saidNote({ flow, now: NOW, t: (key) => key })).toBe('a · 1 phút');
+    expect(
+      BoardWork.saidNote({
+        flow,
+        now: NOW,
+        t: (key) => {
+          return key;
+        },
+      }),
+    ).toBe('a · 1 phút');
   });
 
   test('a dropped flow is listed in the done tab only', () => {
@@ -94,8 +105,11 @@ describe('the page words of a flow', () => {
     const [last] = flow.events;
     const views =
       last === undefined ? [] : [{ flow, holder: 'a', evs: flow.events, last, noWork: false }];
-    const listed = (tab: TBoardTab) =>
-      BoardLists.viewsOf({ views, query: { tab, agent: null, search: '' }, now: NOW }).length;
+
+    const listed = (tab: TBoardTab) => {
+      return BoardLists.viewsOf({ views, query: { tab, agent: null, search: '' }, now: NOW })
+        .length;
+    };
 
     expect(BoardTabs.values().map(listed)).toEqual([0, 0, 0, 1]);
     expect(BoardTabs.values()).toEqual(['running', 'paused', 'todo', 'done']);

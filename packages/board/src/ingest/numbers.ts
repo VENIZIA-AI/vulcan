@@ -67,7 +67,9 @@ export class IngestNumbers {
       run: () => {
         const sent = new Set(numbers);
         let top = numbers.reduce(
-          (most, number) => Math.max(most, number),
+          (most, number) => {
+            return Math.max(most, number);
+          },
           IngestNumbers.nextOf({ db, project }) - 1,
         );
         const answer: IIngestRegistered = { taken: [], aliased: [] };

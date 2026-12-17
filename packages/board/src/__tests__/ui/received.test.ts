@@ -73,8 +73,18 @@ describe('a message an agent got is its newest activity', () => {
     const data = dataOf({ received: true });
     const flows = BoardView.flowsOf({ data });
     const events = BoardView.eventsOf({ data });
-    const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
-    const quiet = rows.find((row) => row.n === 'quiet');
+    const rows = BoardView.rowsOf({
+      data,
+      flows,
+      events,
+      translate: (key) => {
+        return key;
+      },
+      now: NOW,
+    });
+    const quiet = rows.find((row) => {
+      return row.n === 'quiet';
+    });
 
     expect(quiet?.st).toBe('working');
     expect(Date.parse(quiet?.lastAt ?? '')).toBe(NOW - 5 * 60_000);
@@ -84,8 +94,20 @@ describe('a message an agent got is its newest activity', () => {
     const data = dataOf({ received: false });
     const flows = BoardView.flowsOf({ data });
     const events = BoardView.eventsOf({ data });
-    const rows = BoardView.rowsOf({ data, flows, events, translate: (key) => key, now: NOW });
+    const rows = BoardView.rowsOf({
+      data,
+      flows,
+      events,
+      translate: (key) => {
+        return key;
+      },
+      now: NOW,
+    });
 
-    expect(rows.find((row) => row.n === 'quiet')?.st).toBe('idle');
+    expect(
+      rows.find((row) => {
+        return row.n === 'quiet';
+      })?.st,
+    ).toBe('idle');
   });
 });

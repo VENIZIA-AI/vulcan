@@ -74,7 +74,9 @@ export class IngestRetention {
 
     await IngestRetention.byAge({ taken, plan, cutoff, signal });
 
-    const loose = [...plan.removable.values()].reduce((sum, bytes) => sum + bytes, 0);
+    const loose = [...plan.removable.values()].reduce((sum, bytes) => {
+      return sum + bytes;
+    }, 0);
 
     if (loose > maxBytes) {
       await IngestRetention.bySize({ taken, plan, bytes: loose - maxBytes, signal });
@@ -215,13 +217,19 @@ export class IngestRetention {
   /** How much of each project goes for `bytes` to go in all: the largest are brought down to one level, as far as they can be. */
   private static quotasOf(opts: { plan: IPlan; bytes: number }): Map<string, number> {
     const { plan } = opts;
-    const above = (level: number): [string, number][] =>
-      [...plan.bytes].map(([project, held]) => [
-        project,
-        Math.max(0, Math.min(plan.removable.get(project) ?? 0, held - level)),
-      ]);
-    const sumAt = (level: number): number =>
-      above(level).reduce((sum, [, bytes]) => sum + bytes, 0);
+
+    const above = (level: number): [string, number][] => {
+      return [...plan.bytes].map(([project, held]) => {
+        return [project, Math.max(0, Math.min(plan.removable.get(project) ?? 0, held - level))];
+      });
+    };
+
+    const sumAt = (level: number): number => {
+      return above(level).reduce((sum, [, bytes]) => {
+        return sum + bytes;
+      }, 0);
+    };
+
     let low = 0;
     let high = 0;
 
@@ -240,7 +248,11 @@ export class IngestRetention {
       }
     }
 
-    return new Map(above(low).filter(([, bytes]) => bytes > 0));
+    return new Map(
+      above(low).filter(([, bytes]) => {
+        return bytes > 0;
+      }),
+    );
   }
 
   private static take(opts: { taken: ITaken; plan: IPlan; row: IRetained }): void {
