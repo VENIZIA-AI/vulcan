@@ -6,23 +6,27 @@ import type { IIndexPayload } from '@/prebuilt';
 
 const INDEX = new TextEncoder().encode('an index, as bytes');
 
-const payloadFor = (opts: { gz: Uint8Array }): IIndexPayload => ({
-  format: AtlasConstants.INDEX_FORMAT,
-  sha: 'a'.repeat(40),
-  repo: 'acme/src',
-  atlas: '0.4.6',
-  builtAt: '2026-10-27T00:00:00.000Z',
-  bytes: INDEX.length,
-  digest: new Bun.CryptoHasher('sha256').update(opts.gz).digest('hex'),
-  tags: '0123456789abcdef',
-  history: true,
-  releases: {
-    livePackages: ['kernel'],
-    packageMap: [],
-    releases: { kernel: [{ version: '1.0.0', date: '2026-01-01', sha: 'c'.repeat(40), order: 1 }] },
-    changelogs: [],
-  },
-});
+const payloadFor = (opts: { gz: Uint8Array }): IIndexPayload => {
+  return {
+    format: AtlasConstants.INDEX_FORMAT,
+    sha: 'a'.repeat(40),
+    repo: 'acme/src',
+    atlas: '0.4.6',
+    builtAt: '2026-10-27T00:00:00.000Z',
+    bytes: INDEX.length,
+    digest: new Bun.CryptoHasher('sha256').update(opts.gz).digest('hex'),
+    tags: '0123456789abcdef',
+    history: true,
+    releases: {
+      livePackages: ['kernel'],
+      packageMap: [],
+      releases: {
+        kernel: [{ version: '1.0.0', date: '2026-01-01', sha: 'c'.repeat(40), order: 1 }],
+      },
+      changelogs: [],
+    },
+  };
+};
 
 const GZ = gzipSync(INDEX);
 

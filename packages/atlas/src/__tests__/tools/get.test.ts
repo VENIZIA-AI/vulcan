@@ -39,7 +39,11 @@ const buildFixtureStore = (): ChunkStore => {
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
 
     BrokenPage.claim({ stderr: skipped });
 

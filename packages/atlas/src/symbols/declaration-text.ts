@@ -48,7 +48,9 @@ export class DeclarationText {
     const own = DeclarationText.partsOf(opts);
     const text = [
       DeclarationText.commented({ comment: own.comment, body: own.body }),
-      ...own.locals.map((local) => local.text),
+      ...own.locals.map((local) => {
+        return local.text;
+      }),
     ].join('\n\n');
 
     return {
@@ -94,13 +96,17 @@ export class DeclarationText {
 
     return {
       ...own,
-      locals: locals.map((local) => ({
-        statement: local,
-        text: DeclarationText.commented(
-          DeclarationText.textOf({ statement: local, declaration: local }),
-        ),
-      })),
-      uses: [...new Set(uses)].filter((name) => name !== ownName),
+      locals: locals.map((local) => {
+        return {
+          statement: local,
+          text: DeclarationText.commented(
+            DeclarationText.textOf({ statement: local, declaration: local }),
+          ),
+        };
+      }),
+      uses: [...new Set(uses)].filter((name) => {
+        return name !== ownName;
+      }),
     };
   }
 
@@ -306,7 +312,9 @@ export class DeclarationText {
       .replace(/^\/\*\*+/, '')
       .replace(/\*+\/$/, '')
       .split('\n')
-      .map((line) => line.replace(/^\s*\*\s?/, '').trimEnd())
+      .map((line) => {
+        return line.replace(/^\s*\*\s?/, '').trimEnd();
+      })
       .join('\n')
       .trim();
   }

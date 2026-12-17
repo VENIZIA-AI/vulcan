@@ -156,7 +156,11 @@ describe('a source without git on the machine', () => {
       const initialized = JSON.parse(result2 ?? 'null');
 
       expect(initialized.result.instructions).toContain('no git on this machine');
-      expect(github.seen.some((request) => request.path.includes('/api'))).toBe(false);
+      expect(
+        github.seen.some((request) => {
+          return request.path.includes('/api');
+        }),
+      ).toBe(false);
 
       // D1: no history without git - the tools say so, and the dated entries still answer by date.
       const server = SourcesServer.build({
@@ -180,7 +184,9 @@ describe('a source without git on the machine', () => {
       expect(version.error.message).toBe('no release history: src was fetched without git');
       expect(byPackage.error.message).toBe('no release history: src was fetched without git');
       expect(
-        JSON.parse(byDate.result.content[0].text).entries.map((found: { id: string }) => found.id),
+        JSON.parse(byDate.result.content[0].text).entries.map((found: { id: string }) => {
+          return found.id;
+        }),
       ).toEqual(['changelog:2026-01-01-first']);
     } finally {
       await github.server.stop(true);
@@ -216,15 +222,20 @@ describe('a source without git on the machine', () => {
       });
 
       // The ref advertisement takes it as HTTP Basic, codeload as a token header - both carry it.
-      const carries = (header: string | null): boolean =>
-        (header ?? '').startsWith('Basic ')
+      const carries = (header: string | null): boolean => {
+        return (header ?? '').startsWith('Basic ')
           ? Buffer.from((header ?? '').slice('Basic '.length), 'base64')
               .toString()
               .endsWith(':ghs_secret_value')
           : header === 'token ghs_secret_value';
+      };
 
       expect(github.seen.length).toBeGreaterThan(1);
-      expect(github.seen.every((request) => carries(request.authorization))).toBe(true);
+      expect(
+        github.seen.every((request) => {
+          return carries(request.authorization);
+        }),
+      ).toBe(true);
 
       let failure: string | undefined;
 
@@ -270,7 +281,11 @@ describe('a source without git on the machine', () => {
 
       expect(resolved.sha).toBe(sha);
       expect(existsSync(join(resolved.root, '.agents/knowledge/overview/kernel.md'))).toBe(true);
-      expect(github.seen.filter((request) => request.path.includes('/tar.gz/'))).toHaveLength(1);
+      expect(
+        github.seen.filter((request) => {
+          return request.path.includes('/tar.gz/');
+        }),
+      ).toHaveLength(1);
     } finally {
       await github.server.stop(true);
     }
@@ -282,7 +297,11 @@ describe('a source without git on the machine', () => {
       const silent = Bun.listen({
         hostname: '127.0.0.1',
         port: 0,
-        socket: { data: () => undefined },
+        socket: {
+          data: () => {
+            return undefined;
+          },
+        },
       });
 
       process.env.VULCAN_GITHUB_URL = `http://127.0.0.1:${silent.port}`;

@@ -33,8 +33,9 @@ interface ISymbolsCache {
 }
 
 /** `<cacheBase>/atlas/v1/symbols` - a published version never changes, so it never expires. */
-const symbolsDirectoryOf = (opts: { cacheBase: string }): string =>
-  join(opts.cacheBase, 'atlas', 'v1', 'symbols');
+const symbolsDirectoryOf = (opts: { cacheBase: string }): string => {
+  return join(opts.cacheBase, 'atlas', 'v1', 'symbols');
+};
 
 /**
  * `@scope+name@version.json`: `+` is in no npm name, so two names never share a file. A name or a
@@ -207,7 +208,9 @@ export class SymbolCompute {
       }
     };
 
-    for (const entry of opts.project.packages.filter((item) => !item.retired)) {
+    for (const entry of opts.project.packages.filter((item) => {
+      return !item.retired;
+    })) {
       const directory = join(opts.project.root, entry.path);
 
       if (!existsSync(directory)) {
@@ -218,9 +221,15 @@ export class SymbolCompute {
 
       if (existsSync(join(directory, 'package.json'))) {
         const { entries } = PackageEntries.readDirectory({ directory, withSource: true });
-        const sources = entries.filter((item) => !DECLARATION_FILE.test(item.file));
+        const sources = entries.filter((item) => {
+          return !DECLARATION_FILE.test(item.file);
+        });
 
-        for (const folder of new Set(sources.map((item) => dirname(item.file)))) {
+        for (const folder of new Set(
+          sources.map((item) => {
+            return dirname(item.file);
+          }),
+        )) {
           scan(folder, TYPESCRIPT);
         }
       }
@@ -236,17 +245,16 @@ export class SymbolCompute {
     withSource?: boolean;
   }): ISymbolRecord[] {
     const packages = opts.project.packages
-      .filter(
-        (entry) =>
-          !entry.retired && existsSync(join(opts.project.root, entry.path, 'package.json')),
-      )
-      .map((entry) =>
-        PackageEntries.readDirectory({
+      .filter((entry) => {
+        return !entry.retired && existsSync(join(opts.project.root, entry.path, 'package.json'));
+      })
+      .map((entry) => {
+        return PackageEntries.readDirectory({
           directory: join(opts.project.root, entry.path),
           name: entry.dir,
           withSource: opts.withSource,
-        }),
-      );
+        });
+      });
 
     return packages.length === 0
       ? []

@@ -15,10 +15,12 @@ const FALLBACK_MAX = 160;
 const namesIn = (opts: { directory: string }): string[] => {
   try {
     return readdirSync(opts.directory, { withFileTypes: true })
-      .filter(
-        (entry) => entry.isDirectory() && existsSync(join(opts.directory, entry.name, SKILL_FILE)),
-      )
-      .map((entry) => entry.name)
+      .filter((entry) => {
+        return entry.isDirectory() && existsSync(join(opts.directory, entry.name, SKILL_FILE));
+      })
+      .map((entry) => {
+        return entry.name;
+      })
       .sort();
   } catch (error) {
     StderrLogger.get('namesIn').debug('a skills folder that cannot be listed | error: %s', error);
@@ -94,19 +96,27 @@ export class SkillCatalog {
     const taken = new Set(shipped);
 
     return [
-      ...shipped.map((name): ISkillEntry => ({
-        name,
-        source: SkillSources.SHIPPED,
-        description: descriptionOf({ directory: shippedDirectory, name }),
-      })),
-      ...namesIn({ directory: projectDirectory })
-        .filter((name) => !taken.has(name))
-        .map((name): ISkillEntry => ({
+      ...shipped.map((name): ISkillEntry => {
+        return {
           name,
-          source: SkillSources.PROJECT,
-          description: descriptionOf({ directory: projectDirectory, name }),
-        })),
-    ].sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+          source: SkillSources.SHIPPED,
+          description: descriptionOf({ directory: shippedDirectory, name }),
+        };
+      }),
+      ...namesIn({ directory: projectDirectory })
+        .filter((name) => {
+          return !taken.has(name);
+        })
+        .map((name): ISkillEntry => {
+          return {
+            name,
+            source: SkillSources.PROJECT,
+            description: descriptionOf({ directory: projectDirectory, name }),
+          };
+        }),
+    ].sort((left, right) => {
+      return left.name < right.name ? -1 : left.name > right.name ? 1 : 0;
+    });
   }
 }
 

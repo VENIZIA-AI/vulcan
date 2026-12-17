@@ -48,7 +48,9 @@ export class RemoteSymbols {
     const roots = InstalledPackages.installRootsOf({ cwd: opts.cwd });
 
     return opts.project.packages
-      .filter((entry) => !entry.retired)
+      .filter((entry) => {
+        return !entry.retired;
+      })
       .flatMap((entry) => {
         const installed = RemoteSymbols.installedOf({ roots, name: entry.name });
 
@@ -61,7 +63,9 @@ export class RemoteSymbols {
           return SymbolCompute.symbolsOfInstalled({
             directory: installed.directory,
             cacheBase: opts.cacheBase,
-          }).map((record) => ({ ...record, origin }));
+          }).map((record) => {
+            return { ...record, origin };
+          });
         }
 
         const version = opts.releases.newestOf({ package: entry.name })?.version;
@@ -70,7 +74,9 @@ export class RemoteSymbols {
           ? []
           : (
               SymbolCompute.cached({ name: entry.name, version, cacheBase: opts.cacheBase }) ?? []
-            ).map((record) => ({ ...record, origin: { version } }));
+            ).map((record) => {
+              return { ...record, origin: { version } };
+            });
       });
   }
 
@@ -79,7 +85,9 @@ export class RemoteSymbols {
     const roots = InstalledPackages.installRootsOf({ cwd: opts.cwd });
 
     return opts.project.packages
-      .filter((entry) => !entry.retired)
+      .filter((entry) => {
+        return !entry.retired;
+      })
       .map((entry) => {
         const installed = RemoteSymbols.installedOf({ roots, name: entry.name });
 
@@ -92,8 +100,12 @@ export class RemoteSymbols {
 
   static storeOf(opts: IRemoteSymbolsOptions & { packageMap: IPackageMapEntry[] }): SymbolStore {
     return new SymbolStore({
-      load: () => ({ symbols: RemoteSymbols.symbolsOf(opts), packageMap: opts.packageMap }),
-      fingerprint: () => RemoteSymbols.fingerprintOf(opts),
+      load: () => {
+        return { symbols: RemoteSymbols.symbolsOf(opts), packageMap: opts.packageMap };
+      },
+      fingerprint: () => {
+        return RemoteSymbols.fingerprintOf(opts);
+      },
       emptyReason: 'none of its packages is installed here or on npm',
     });
   }

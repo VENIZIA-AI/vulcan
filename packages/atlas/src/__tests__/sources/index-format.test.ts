@@ -26,11 +26,9 @@ const LOCKED = {
   digest: 'fe4d84dceeb22aedd3be8a9dd5eff9069d6c460e5e800e0d410a7de06efb55e7',
 };
 
-const LONG_SECTION = Array.from(
-  { length: 60 },
-  (_, index) =>
-    `Paragraph ${index} of the long section explains how the kernel registers an artifact and why the boot order matters.`,
-).join('\n\n');
+const LONG_SECTION = Array.from({ length: 60 }, (_, index) => {
+  return `Paragraph ${index} of the long section explains how the kernel registers an artifact and why the boot order matters.`;
+}).join('\n\n');
 
 const WIKI_GUIDE = `---
 title: Artifact registration guide
@@ -128,7 +126,11 @@ const rowsOfFixtureIndex = (): unknown[] => {
   const store = new ChunkStore();
   const chunker = Chunker.getInstance();
 
-  store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return chunker.chunk({ document });
+    }),
+  });
 
   const database = Database.deserialize(store.serialize());
   const rows = database

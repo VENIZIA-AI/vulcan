@@ -89,9 +89,13 @@ const pull = async (opts: { root: string; cache: string; bare: string; flags?: s
 /** Whether the pulled set was installed from a downloaded pair. */
 const usedPair = (opts: { cache: string }): boolean => {
   const root = SourceCache.cacheRootOf({ repo: 'acme/src', cacheBase: opts.cache });
-  const sets = readdirSync(root).filter((name) => name.endsWith('.atlas'));
+  const sets = readdirSync(root).filter((name) => {
+    return name.endsWith('.atlas');
+  });
 
-  return sets.some((set) => existsSync(join(root, set, 'prebuilt')));
+  return sets.some((set) => {
+    return existsSync(join(root, set, 'prebuilt'));
+  });
 };
 
 describe('the project can turn the download off (C28)', () => {

@@ -54,7 +54,9 @@ export class ChangelogGuard {
     const onDisk = existsSync(directory)
       ? ChangelogGuard.datedIn({
           names: readdirSync(directory),
-          holdsLog: ({ folder }) => existsSync(join(directory, folder, 'log.md')),
+          holdsLog: ({ folder }) => {
+            return existsSync(join(directory, folder, 'log.md'));
+          },
         })
       : 0;
 

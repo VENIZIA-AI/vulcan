@@ -171,13 +171,17 @@ export class SourceStatus {
   /** Drops the records of sources the config no longer declares, and the temporary files a killed server left. */
   static prune(opts: { file: string; keep: string[] }): void {
     const sources = SourceStatus.read({ file: opts.file });
-    const stale = Object.keys(sources).filter((name) => !opts.keep.includes(name));
+    const stale = Object.keys(sources).filter((name) => {
+      return !opts.keep.includes(name);
+    });
 
     if (stale.length > 0) {
       SourceStatus.write({
         file: opts.file,
         sources: Object.fromEntries(
-          Object.entries(sources).filter(([name]) => opts.keep.includes(name)),
+          Object.entries(sources).filter(([name]) => {
+            return opts.keep.includes(name);
+          }),
         ),
       });
     }

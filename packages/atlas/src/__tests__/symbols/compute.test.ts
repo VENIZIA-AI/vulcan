@@ -62,17 +62,25 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
     });
 
     expect(
-      symbols.map((symbol) => `${symbol.package} ${symbol.name} ${symbol.category}`).sort(),
+      symbols
+        .map((symbol) => {
+          return `${symbol.package} ${symbol.name} ${symbol.category}`;
+        })
+        .sort(),
     ).toEqual(['@x/kit Kit class', '@x/kit greet function']);
-    expect(symbols.find((symbol) => symbol.name === 'greet')?.signature).toContain(
-      'greet(name: string): string',
-    );
+    expect(
+      symbols.find((symbol) => {
+        return symbol.name === 'greet';
+      })?.signature,
+    ).toContain('greet(name: string): string');
   });
 
   test('an export whose declaration file is missing is skipped with one warning; the others still answer', () => {
     const consumer = temp({ prefix: 'atlas-consumer-' });
     const directory = join(consumer, 'node_modules/@x/kit');
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     write({
       root: directory,
@@ -91,10 +99,22 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
 
     try {
       const symbols = SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory });
-      const warnings = warnSpy.mock.calls.map((call) => String(call[0]));
+      const warnings = warnSpy.mock.calls.map((call) => {
+        return String(call[0]);
+      });
 
-      expect(symbols.map((symbol) => symbol.name).sort()).toEqual(['Kit', 'greet']);
-      expect(warnings.filter((line) => line.includes('./contracts'))).toEqual([
+      expect(
+        symbols
+          .map((symbol) => {
+            return symbol.name;
+          })
+          .sort(),
+      ).toEqual(['Kit', 'greet']);
+      expect(
+        warnings.filter((line) => {
+          return line.includes('./contracts');
+        }),
+      ).toEqual([
         '[AtlasSymbols-recordsOf] skipped an export whose declaration file is missing | package: @x/kit | subpath: ./contracts | path: dist/contracts/index.d.ts',
       ]);
     } finally {
@@ -113,7 +133,9 @@ describe('SymbolCompute.symbolsOfInstalled (D2)', () => {
     expect(existsSync(join(cacheDir, 'atlas', 'v1', 'symbols', '@x+kit@1.2.0.json'))).toBe(true);
     expect(
       SymbolCompute.symbolsOfInstalled({ cacheBase: cacheDir, directory })
-        .map((symbol) => symbol.name)
+        .map((symbol) => {
+          return symbol.name;
+        })
         .sort(),
     ).toEqual(['Kit', 'greet']);
   });
@@ -148,12 +170,16 @@ describe('the symbols cache', () => {
   });
 
   test('a name or a version that could leave the cache directory is refused', async () => {
-    expect(() =>
-      SymbolCompute.cached({ cacheBase: cacheDir, name: '../../escape', version: '1.0.0' }),
-    ).toThrow("atlas: '../../escape' is not an npm package name");
-    expect(() =>
-      SymbolCompute.cached({ cacheBase: cacheDir, name: '@x/kit', version: '1.0.0/../../escape' }),
-    ).toThrow("atlas: '1.0.0/../../escape' is not a version");
+    expect(() => {
+      return SymbolCompute.cached({ cacheBase: cacheDir, name: '../../escape', version: '1.0.0' });
+    }).toThrow("atlas: '../../escape' is not an npm package name");
+    expect(() => {
+      return SymbolCompute.cached({
+        cacheBase: cacheDir,
+        name: '@x/kit',
+        version: '1.0.0/../../escape',
+      });
+    }).toThrow("atlas: '1.0.0/../../escape' is not a version");
     let result: unknown;
 
     try {
@@ -205,7 +231,13 @@ describe('SymbolCompute.symbolsOfPublished (D2)', () => {
         version: '1.2.0',
       });
 
-      expect(first.map((symbol) => symbol.name).sort()).toEqual(['Kit', 'greet']);
+      expect(
+        first
+          .map((symbol) => {
+            return symbol.name;
+          })
+          .sort(),
+      ).toEqual(['Kit', 'greet']);
       expect(second).toEqual(first);
       expect(served).toBe(1);
     } finally {
@@ -216,7 +248,9 @@ describe('SymbolCompute.symbolsOfPublished (D2)', () => {
   test('a version npm does not have answers no symbols, and says why', async () => {
     const registry = Bun.serve({
       port: 0,
-      fetch: () => new Response('not found', { status: 404 }),
+      fetch: () => {
+        return new Response('not found', { status: 404 });
+      },
     });
 
     process.env.VULCAN_NPM_REGISTRY = `http://localhost:${registry.port}`;

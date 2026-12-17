@@ -10,10 +10,12 @@ export class GoldenImprovements {
 const FLOW_PAGE = 'wiki:references/commands/flow.md';
 
 /** The one passage an agent gets when it asks VULCAN about the board. */
-const flowSearch = (query: string): IGoldenQuestion['ask'] => ({
-  tool: 'search',
-  args: { query, source: 'vulcan', limit: 1 },
-});
+const flowSearch = (query: string): IGoldenQuestion['ask'] => {
+  return {
+    tool: 'search',
+    args: { query, source: 'vulcan', limit: 1 },
+  };
+};
 
 /**
  * Questions agents of consuming apps ask about a framework. A question is open while `closedBy` names the

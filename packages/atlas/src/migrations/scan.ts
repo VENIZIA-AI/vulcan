@@ -52,8 +52,11 @@ interface IFileFacts {
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'coverage']);
 
-const belongsTo = (opts: { specifier: string; packages: string[] }): boolean =>
-  opts.packages.some((name) => opts.specifier === name || opts.specifier.startsWith(`${name}/`));
+const belongsTo = (opts: { specifier: string; packages: string[] }): boolean => {
+  return opts.packages.some((name) => {
+    return opts.specifier === name || opts.specifier.startsWith(`${name}/`);
+  });
+};
 
 /** Source files under `directory`; a folder that cannot be read is named in `unreadable` and left out. */
 const filesOf = (opts: { directory: string; unreadable: string[]; root?: string }): string[] => {
@@ -97,13 +100,19 @@ export class AppScan {
   static scan(opts: { app: string; targets: IScanTarget[] }): IScanResult {
     const compiler = TypeScriptCompiler.get();
     const found: Record<string, IMigrationTouch[]> = Object.fromEntries(
-      opts.targets.map((target) => [target.id, []]),
+      opts.targets.map((target) => {
+        return [target.id, []];
+      }),
     );
     const unreadable: string[] = [];
-    const needles = opts.targets.flatMap((target) =>
-      target.symbols.map((symbol) => (symbol.startsWith('@') ? symbol : symbol.split('.')[0])),
-    );
-    const packages = opts.targets.flatMap((target) => target.packages);
+    const needles = opts.targets.flatMap((target) => {
+      return target.symbols.map((symbol) => {
+        return symbol.startsWith('@') ? symbol : symbol.split('.')[0];
+      });
+    });
+    const packages = opts.targets.flatMap((target) => {
+      return target.packages;
+    });
 
     for (const path of filesOf({ directory: opts.app, unreadable })) {
       let text: string;
@@ -117,8 +126,14 @@ export class AppScan {
       }
 
       // Most files name none of the symbols: they are never parsed. `export *` names none, only the package.
-      const names = needles.some((needle) => text.includes(needle));
-      const stars = text.includes('export *') && packages.some((name) => text.includes(name));
+      const names = needles.some((needle) => {
+        return text.includes(needle);
+      });
+      const stars =
+        text.includes('export *') &&
+        packages.some((name) => {
+          return text.includes(name);
+        });
 
       if (!names && !stars) {
         continue;
@@ -136,7 +151,12 @@ export class AppScan {
       }
     }
 
-    return { touches: found, unreadable: unreadable.map((path) => path) };
+    return {
+      touches: found,
+      unreadable: unreadable.map((path) => {
+        return path;
+      }),
+    };
   }
 
   private static factsOf(opts: {
@@ -152,10 +172,14 @@ export class AppScan {
       true,
     );
     const facts: IFileFacts = { modules: [], stars: [], named: [], bindings: [], uses: [] };
-    const lineOf = (node: TypeScript.Node): number =>
-      source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    const specifierOf = (node: TypeScript.Node | undefined): string | undefined =>
-      node !== undefined && compiler.isStringLiteralLike(node) ? node.text : undefined;
+
+    const lineOf = (node: TypeScript.Node): number => {
+      return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    };
+
+    const specifierOf = (node: TypeScript.Node | undefined): string | undefined => {
+      return node !== undefined && compiler.isStringLiteralLike(node) ? node.text : undefined;
+    };
 
     const visit = (node: TypeScript.Node): void => {
       if (compiler.isImportDeclaration(node) || compiler.isExportDeclaration(node)) {
@@ -269,7 +293,9 @@ export class AppScan {
     const lines = new Map<number, TTouchReach>();
 
     if (symbol.startsWith('@')) {
-      for (const module of facts.modules.filter((entry) => entry.specifier === symbol)) {
+      for (const module of facts.modules.filter((entry) => {
+        return entry.specifier === symbol;
+      })) {
         lines.set(module.line, TouchReaches.MODULE);
       }
 
@@ -277,26 +303,30 @@ export class AppScan {
     }
 
     const [head, member] = symbol.split('.');
-    const ours = (specifier: string): boolean =>
-      belongsTo({ specifier, packages: target.packages });
+
+    const ours = (specifier: string): boolean => {
+      return belongsTo({ specifier, packages: target.packages });
+    };
 
     // The import (or re-export) of the bare name is itself a place the migration reaches.
     if (member === undefined) {
-      for (const star of facts.stars.filter((candidate) => ours(candidate.specifier))) {
+      for (const star of facts.stars.filter((candidate) => {
+        return ours(candidate.specifier);
+      })) {
         lines.set(star.line, TouchReaches.REEXPORT);
       }
 
-      for (const entry of facts.named.filter(
-        (candidate) => candidate.imported === head && ours(candidate.specifier),
-      )) {
+      for (const entry of facts.named.filter((candidate) => {
+        return candidate.imported === head && ours(candidate.specifier);
+      })) {
         lines.set(entry.line, TouchReaches.NAME);
       }
     }
 
     for (const use of facts.uses) {
-      const binding = facts.bindings.find(
-        (candidate) => candidate.local === use.local && ours(candidate.specifier),
-      );
+      const binding = facts.bindings.find((candidate) => {
+        return candidate.local === use.local && ours(candidate.specifier);
+      });
 
       if (binding === undefined) {
         continue;
@@ -318,7 +348,11 @@ export class AppScan {
     lines: Map<number, TTouchReach>;
   }): { line: number; reach: TTouchReach }[] {
     return [...opts.lines.entries()]
-      .map(([line, reach]) => ({ line, reach }))
-      .sort((left, right) => left.line - right.line);
+      .map(([line, reach]) => {
+        return { line, reach };
+      })
+      .sort((left, right) => {
+        return left.line - right.line;
+      });
   }
 }

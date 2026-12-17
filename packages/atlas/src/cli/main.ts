@@ -72,16 +72,21 @@ const GENERATOR_BY_COMMAND: Record<
 };
 
 const argv = process.argv.slice(2);
+
 /**
  * Whether this start may download a prebuilt index: not with `--no-prebuilt`, and not when the project's
  * manifest (`atlas.prebuilt: false`) turns it off. Every source is then built here.
  */
-const prebuiltAllowed = (opts: { root: string }): boolean =>
-  !argv.includes('--no-prebuilt') &&
-  !(
-    ProjectConfig.hasAtlasProject({ root: opts.root }) &&
-    ProjectConfig.readAtlasProject({ root: opts.root }).prebuilt === false
+const prebuiltAllowed = (opts: { root: string }): boolean => {
+  return (
+    !argv.includes('--no-prebuilt') &&
+    !(
+      ProjectConfig.hasAtlasProject({ root: opts.root }) &&
+      ProjectConfig.readAtlasProject({ root: opts.root }).prebuilt === false
+    )
   );
+};
+
 const subcommand = readSubcommand({ argv });
 
 if (!AtlasCommands.isValid(subcommand)) {
@@ -150,9 +155,13 @@ const buildServer = async (opts: {
     ...(cacheDir === undefined ? [] : [`--cache-dir=${cacheDir}`]),
     ...(prebuilt ? [] : ['--no-prebuilt']),
     // The `--source` arguments the parent read, in both spellings, so the child sees the same sources.
-    ...argv.flatMap((arg, index) =>
-      arg === '--source' ? [arg, argv[index + 1] ?? ''] : arg.startsWith('--source=') ? [arg] : [],
-    ),
+    ...argv.flatMap((arg, index) => {
+      return arg === '--source'
+        ? [arg, argv[index + 1] ?? '']
+        : arg.startsWith('--source=')
+          ? [arg]
+          : [];
+    }),
   ];
   const cacheBase = SourceCache.cacheBaseOf({ cwd: opts.root, cacheDir });
 
@@ -165,12 +174,13 @@ const buildServer = async (opts: {
       cacheBase,
       isStaleAllowed: opts.isFresh !== true,
     }),
-    indexer: ({ source }) =>
-      SourceBoot.indexInChild({
+    indexer: ({ source }) => {
+      return SourceBoot.indexInChild({
         source,
         args: forwarded,
         timeoutMs: SourceBoot.buildTimeoutMs(),
-      }),
+      });
+    },
   });
   const intervalMs = Refresher.configuredIntervalMs();
 
@@ -211,13 +221,23 @@ const pull = async (): Promise<number> => {
         ? argv
         : wanted === undefined
           ? argv
-          : argv.filter((_, index) => index !== flag && index !== flag + 1),
+          : argv.filter((_, index) => {
+              return index !== flag && index !== flag + 1;
+            }),
   });
-  const named = sources.filter((source) => wanted === undefined || source.name === wanted);
+  const named = sources.filter((source) => {
+    return wanted === undefined || source.name === wanted;
+  });
 
   if (wanted !== undefined && named.length === 0) {
     usageError(
-      `pull: no source named '${wanted}' - known sources: ${sources.map((source) => source.name).join(', ') || 'none'}`,
+      `pull: no source named '${wanted}' - known sources: ${
+        sources
+          .map((source) => {
+            return source.name;
+          })
+          .join(', ') || 'none'
+      }`,
     );
   }
 
@@ -230,14 +250,18 @@ const pull = async (): Promise<number> => {
   });
 
   if (argv.includes('--json')) {
-    const [remote] = pulled.filter((entry) => entry.mode !== 'repository');
+    const [remote] = pulled.filter((entry) => {
+      return entry.mode !== 'repository';
+    });
     // The promise of a symbol fetch still running is not data; the child keeps running to finish it.
     const { symbolsPending: _pending, ...plain } = remote ?? {};
 
     await new Promise<void>((done) => {
       process.stdout.write(
         `${JSON.stringify({ source: remote === undefined ? null : plain })}\n`,
-        () => done(),
+        () => {
+          return done();
+        },
       );
     });
     await remote?.symbolsPending;
@@ -245,15 +269,18 @@ const pull = async (): Promise<number> => {
     return 0;
   }
 
-  for (const source of pulled.filter((entry) => entry.mode !== 'repository')) {
+  for (const source of pulled.filter((entry) => {
+    return entry.mode !== 'repository';
+  })) {
     console.log(`pull: ${source.name} ${(source.sha ?? '').slice(0, 8)} (${source.mode})`);
   }
 
   return 0;
 };
 
-const NOTHING_TO_SERVE = (opts: { root: string }): string =>
-  `nothing to serve at ${opts.root} - run in a project (\`vulcan project sync\` writes .agents/atlas.manifest.json), or pass --source <owner/repo>@<ref>`;
+const NOTHING_TO_SERVE = (opts: { root: string }): string => {
+  return `nothing to serve at ${opts.root} - run in a project (\`vulcan project sync\` writes .agents/atlas.manifest.json), or pass --source <owner/repo>@<ref>`;
+};
 
 /** The server the arguments ask for; a usage error names what is missing. */
 const readServer = async (
@@ -338,7 +365,9 @@ const main = async (): Promise<void> => {
 
     process.stdout.write(AtlasStatus.report({ root: statusRoot, cacheDir: statusCache }));
     process.exitCode = AtlasStatus.problemsOf({ root: statusRoot, cacheDir: statusCache }).some(
-      (problem) => problem.type === 'failed' || problem.type === 'hung',
+      (problem) => {
+        return problem.type === 'failed' || problem.type === 'hung';
+      },
     )
       ? 1
       : 0;
@@ -354,9 +383,15 @@ const main = async (): Promise<void> => {
 
     const code = await MigrateCommand.run({
       args: argv.slice(1),
-      send: (line) => server.handleLine({ line }),
-      out: (text) => process.stdout.write(text),
-      err: (text) => process.stderr.write(text),
+      send: (line) => {
+        return server.handleLine({ line });
+      },
+      out: (text) => {
+        return process.stdout.write(text);
+      },
+      err: (text) => {
+        return process.stderr.write(text);
+      },
     });
 
     process.exit(code);
@@ -395,7 +430,9 @@ const main = async (): Promise<void> => {
   await server.run();
   // The client closed the input: let the last reply reach the pipe, then leave and take the indexing children along.
   await new Promise<void>((done) => {
-    process.stdout.write('', () => done());
+    process.stdout.write('', () => {
+      return done();
+    });
   });
   process.exit(0);
 };

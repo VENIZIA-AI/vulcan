@@ -58,15 +58,15 @@ describe('ModeArguments.readCacheDir', () => {
   });
 
   test('an empty value, a following flag or no value is a usage error', () => {
-    expect(() => ModeArguments.readCacheDir({ argv: ['--cache-dir='] })).toThrow(
-      '--cache-dir requires a value',
-    );
-    expect(() => ModeArguments.readCacheDir({ argv: ['--cache-dir', '--verbose'] })).toThrow(
-      '--cache-dir requires a value',
-    );
-    expect(() => ModeArguments.readCacheDir({ argv: ['mcp', '--cache-dir'] })).toThrow(
-      '--cache-dir requires a value',
-    );
+    expect(() => {
+      return ModeArguments.readCacheDir({ argv: ['--cache-dir='] });
+    }).toThrow('--cache-dir requires a value');
+    expect(() => {
+      return ModeArguments.readCacheDir({ argv: ['--cache-dir', '--verbose'] });
+    }).toThrow('--cache-dir requires a value');
+    expect(() => {
+      return ModeArguments.readCacheDir({ argv: ['mcp', '--cache-dir'] });
+    }).toThrow('--cache-dir requires a value');
   });
 });
 
@@ -78,16 +78,16 @@ describe('ModeArguments.readFlag', () => {
   });
 
   test('an empty --name= is refused unless allowEmpty is set', () => {
-    expect(() => ModeArguments.readFlag({ argv: ['--out='], name: '--out' })).toThrow(
-      '--out requires a value',
-    );
+    expect(() => {
+      return ModeArguments.readFlag({ argv: ['--out='], name: '--out' });
+    }).toThrow('--out requires a value');
     expect(ModeArguments.readFlag({ argv: ['--out='], name: '--out', allowEmpty: true })).toBe('');
   });
 
   test('a flag followed by another flag is refused even with allowEmpty', () => {
-    expect(() =>
-      ModeArguments.readFlag({ argv: ['--out', '--repo'], name: '--out', allowEmpty: true }),
-    ).toThrow(ModeUsageError);
+    expect(() => {
+      return ModeArguments.readFlag({ argv: ['--out', '--repo'], name: '--out', allowEmpty: true });
+    }).toThrow(ModeUsageError);
   });
 });
 
@@ -97,10 +97,12 @@ describe('ModeArguments.readRoot (M11)', () => {
       value: '/srv/ignis',
       explicit: true,
     });
-    expect(() => ModeArguments.readRoot({ argv: ['--root='] })).toThrow('--root requires a value');
-    expect(() => ModeArguments.readRoot({ argv: ['--root', '--verbose'] })).toThrow(
-      '--root requires a value',
-    );
+    expect(() => {
+      return ModeArguments.readRoot({ argv: ['--root='] });
+    }).toThrow('--root requires a value');
+    expect(() => {
+      return ModeArguments.readRoot({ argv: ['--root', '--verbose'] });
+    }).toThrow('--root requires a value');
   });
 
   test('no --root flag reads cwd and is not explicit', () => {
@@ -115,7 +117,9 @@ describe('ModeArguments.readRoot (M11)', () => {
   });
 
   test('--root with no value throws ModeUsageError instead of silently falling back to cwd', () => {
-    expect(() => ModeArguments.readRoot({ argv: ['--root'] })).toThrow(ModeUsageError);
+    expect(() => {
+      return ModeArguments.readRoot({ argv: ['--root'] });
+    }).toThrow(ModeUsageError);
   });
 });
 
@@ -145,7 +149,9 @@ describe('ModeArguments.findPackageDirectory', () => {
   test('throws when no ancestor package.json names this package', () => {
     const orphan = makeTempDirectory({ prefix: 'atlas-modes-orphan-' });
 
-    expect(() => ModeArguments.findPackageDirectory({ startDirectory: orphan })).toThrow();
+    expect(() => {
+      return ModeArguments.findPackageDirectory({ startDirectory: orphan });
+    }).toThrow();
   });
 });
 

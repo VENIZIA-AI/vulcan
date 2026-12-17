@@ -28,13 +28,15 @@ const buildDocument = (opts: {
   path?: string;
   title?: string;
   body: string;
-}): IDocument => ({
-  corpus: opts.corpus ?? Corpora.WIKI,
-  path: opts.path ?? 'doc.md',
-  title: opts.title ?? 'Doc',
-  frontmatter: {},
-  body: opts.body,
-});
+}): IDocument => {
+  return {
+    corpus: opts.corpus ?? Corpora.WIKI,
+    path: opts.path ?? 'doc.md',
+    title: opts.title ?? 'Doc',
+    frontmatter: {},
+    body: opts.body,
+  };
+};
 
 describe('Chunker - guide.md fixture (fence, tiny merge, heading path, anchors)', () => {
   const document = readFixtureDocument({
@@ -67,7 +69,11 @@ describe('Chunker - guide.md fixture (fence, tiny merge, heading path, anchors)'
     expect(registering.anchor).toBe('registering-artifacts');
     expect(registering.id).toBe('wiki:guide.md#registering-artifacts');
     expect(registering.body).toContain('## not a heading');
-    expect(chunks.some((chunk) => chunk.title === 'not a heading')).toBe(false);
+    expect(
+      chunks.some((chunk) => {
+        return chunk.title === 'not a heading';
+      }),
+    ).toBe(false);
   });
 
   test('an H3 under an H2 gets a heading path joining the title, the H2 and the H3, and its own anchor', () => {
@@ -82,7 +88,11 @@ describe('Chunker - guide.md fixture (fence, tiny merge, heading path, anchors)'
   });
 
   test('the trailing one-line H2 merges into the previous chunk instead of becoming its own', () => {
-    expect(chunks.some((chunk) => chunk.title === 'See also')).toBe(false);
+    expect(
+      chunks.some((chunk) => {
+        return chunk.title === 'See also';
+      }),
+    ).toBe(false);
     expect(chunks[3].body).toContain('See the index.');
   });
 
@@ -113,7 +123,9 @@ describe('Chunker - symbols from code spans', () => {
       file: 'guide.md',
     });
     const chunks = Chunker.getInstance().chunk({ document });
-    const symbolsSection = chunks.find((chunk) => chunk.title === 'Symbols and lookups');
+    const symbolsSection = chunks.find((chunk) => {
+      return chunk.title === 'Symbols and lookups';
+    });
 
     expect(symbolsSection?.symbols).toBe('bootChecks binding boot checks');
   });
@@ -193,7 +205,11 @@ describe('Chunker - tilde fences', () => {
     expect(chunks).toHaveLength(1);
     expect(chunks[0].title).toBe('Real heading');
     expect(chunks[0].body).toContain('## not a real heading');
-    expect(chunks.some((chunk) => chunk.title === 'not a real heading')).toBe(false);
+    expect(
+      chunks.some((chunk) => {
+        return chunk.title === 'not a real heading';
+      }),
+    ).toBe(false);
   });
 
   test('identifiers inside a tilde-fenced block are indexed the same as inside a backtick fence', () => {
@@ -268,14 +284,20 @@ describe('Chunker - duplicate anchors', () => {
     ].join('\n');
 
     const chunks = Chunker.getInstance().chunk({ document: buildDocument({ body }) });
-    const notes = chunks.filter((chunk) => chunk.title === 'Notes');
+    const notes = chunks.filter((chunk) => {
+      return chunk.title === 'Notes';
+    });
 
-    expect(notes.map((chunk) => chunk.anchor)).toEqual(['notes', 'notes-1', 'notes-2']);
-    expect(notes.map((chunk) => chunk.id)).toEqual([
-      'wiki:doc.md#notes',
-      'wiki:doc.md#notes-1',
-      'wiki:doc.md#notes-2',
-    ]);
+    expect(
+      notes.map((chunk) => {
+        return chunk.anchor;
+      }),
+    ).toEqual(['notes', 'notes-1', 'notes-2']);
+    expect(
+      notes.map((chunk) => {
+        return chunk.id;
+      }),
+    ).toEqual(['wiki:doc.md#notes', 'wiki:doc.md#notes-1', 'wiki:doc.md#notes-2']);
   });
 });
 
@@ -283,13 +305,17 @@ describe('Chunker - oversized sections split at paragraph boundaries', () => {
   test('a section over 6000 characters splits into -part2, -part3 chunks that repeat the heading path', () => {
     const sentence =
       'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.';
-    const paragraphs = Array.from({ length: 100 }, (_, index) => `${sentence} Marker ${index}.`);
+    const paragraphs = Array.from({ length: 100 }, (_, index) => {
+      return `${sentence} Marker ${index}.`;
+    });
     const body = `## Big section\n\n${paragraphs.join('\n\n')}`;
 
     const chunks = Chunker.getInstance().chunk({ document: buildDocument({ body }) });
 
     // The body starts at the H2 - no intro text - so every chunk belongs to "Big section".
-    const parts = chunks.filter((chunk) => chunk.title === 'Big section');
+    const parts = chunks.filter((chunk) => {
+      return chunk.title === 'Big section';
+    });
 
     expect(parts).toEqual(chunks);
     expect(parts.length).toBeGreaterThan(1);
@@ -304,7 +330,9 @@ describe('Chunker - oversized sections split at paragraph boundaries', () => {
 
     for (let index = 0; index < paragraphs.length; index += 1) {
       const marker = `Marker ${index}.`;
-      const occurrences = parts.filter((part) => part.body.includes(marker)).length;
+      const occurrences = parts.filter((part) => {
+        return part.body.includes(marker);
+      }).length;
 
       expect(occurrences).toBe(1);
     }
@@ -444,13 +472,19 @@ describe('Chunker - a tiny H2 immediately followed by H3s (C1)', () => {
   const chunks = Chunker.getInstance().chunk({ document: buildDocument({ body }) });
 
   test('the H3 heading path names its immediate H2 parent, even though the H2 is tiny and merges away', () => {
-    const child = chunks.find((chunk) => chunk.title === 'Child');
+    const child = chunks.find((chunk) => {
+      return chunk.title === 'Child';
+    });
 
     expect(child?.headingPath).toBe('Doc > Parent > Child');
   });
 
   test('the tiny H2 does not survive as a chunk of its own', () => {
-    expect(chunks.some((chunk) => chunk.title === 'Parent')).toBe(false);
+    expect(
+      chunks.some((chunk) => {
+        return chunk.title === 'Parent';
+      }),
+    ).toBe(false);
   });
 
   test('a one-line H2 with no children still has its heading text searchable once it merges away', () => {
@@ -470,11 +504,11 @@ describe('Chunker - a tiny H2 immediately followed by H3s (C1)', () => {
 
 describe('Chunker - splitOversized never breaks inside a fence (I2)', () => {
   test('a fenced block with blank lines inside stays in one chunk past the 6000-character limit', () => {
-    const codeLines = Array.from({ length: 220 }, (_, index) =>
-      index % 5 === 4
+    const codeLines = Array.from({ length: 220 }, (_, index) => {
+      return index % 5 === 4
         ? ''
-        : `const marker_${index} = ${index}; // padding so this fenced block clears six thousand characters total on its own.`,
-    );
+        : `const marker_${index} = ${index}; // padding so this fenced block clears six thousand characters total on its own.`;
+    });
     const body = ['## Big fenced section', '', '```text', ...codeLines, '```'].join('\n');
 
     const chunks = Chunker.getInstance().chunk({ document: buildDocument({ body }) });
@@ -491,7 +525,9 @@ describe('Chunker - splitOversized never breaks inside a fence (I2)', () => {
   });
 
   test('a document ending inside an open fence gets one warning naming the file', () => {
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
     const body = [
       '## Broken fence section',
       '',
@@ -517,14 +553,20 @@ describe('Chunker - splitOversized never breaks inside a fence (I2)', () => {
 describe('Chunker - the open-fence warning follows CommonMark fences', () => {
   /** Every open-fence warning one chunk() of `body` prints. */
   const fenceWarningsOf = (opts: { document: IDocument }): string[] => {
-    const warnSpy = spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = spyOn(console, 'error').mockImplementation(() => {
+      return undefined;
+    });
 
     try {
       Chunker.getInstance().chunk({ document: opts.document });
 
       return warnSpy.mock.calls
-        .map((call) => String(call[0]))
-        .filter((line) => line.includes('open fence'));
+        .map((call) => {
+          return String(call[0]);
+        })
+        .filter((line) => {
+          return line.includes('open fence');
+        });
     } finally {
       warnSpy.mockRestore();
     }

@@ -42,10 +42,13 @@ const fakeGit = (): { log: string; seen: () => string[] } => {
 
   return {
     log,
-    seen: () =>
-      readFileSync(log, 'utf8')
+    seen: () => {
+      return readFileSync(log, 'utf8')
         .split('\n')
-        .filter((line) => line !== ''),
+        .filter((line) => {
+          return line !== '';
+        });
+    },
   };
 };
 
@@ -91,8 +94,8 @@ describe('a local git call of atlas takes the environment too', () => {
 });
 
 /** Every `.ts` file under `directory`, tests and fixtures left out. */
-const sourcesUnder = (directory: string): string[] =>
-  readdirSync(directory).flatMap((name) => {
+const sourcesUnder = (directory: string): string[] => {
+  return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
 
     if (statSync(path).isDirectory()) {
@@ -101,6 +104,7 @@ const sourcesUnder = (directory: string): string[] =>
 
     return path.endsWith('.ts') ? [path] : [];
   });
+};
 
 /** The text of the call that starts at `start` (the opening parenthesis of `spawnSync(`), to its closing one. */
 const callAt = (text: string, start: number): string => {

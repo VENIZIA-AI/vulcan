@@ -43,8 +43,12 @@ export class ChangelogCheck {
     const problems: IChangelogProblem[] = [];
     const idOwners = new Map<string, string>();
     const files = readdirSync(directory)
-      .filter((file) => DATED_ENTRY.test(file))
-      .sort((left, right) => TextValue.compare({ left, right }));
+      .filter((file) => {
+        return DATED_ENTRY.test(file);
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      });
 
     for (const file of files) {
       const date = DATED_ENTRY.exec(file)?.[1] ?? '';
@@ -210,8 +214,12 @@ export class ChangelogCheck {
     return {
       codemods: result.stdout
         .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0),
+        .map((line) => {
+          return line.trim();
+        })
+        .filter((line) => {
+          return line.length > 0;
+        }),
     };
   }
 
@@ -224,7 +232,9 @@ export class ChangelogCheck {
     const listing = ChangelogCheck.listingOf({
       root: opts.project.root,
       command,
-      packages: opts.project.packages.map((entry) => entry.name),
+      packages: opts.project.packages.map((entry) => {
+        return entry.name;
+      }),
       workspace: opts.project.packages,
     });
     const codemods = 'codemods' in listing ? listing.codemods : undefined;

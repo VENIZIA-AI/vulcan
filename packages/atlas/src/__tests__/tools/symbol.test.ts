@@ -19,16 +19,18 @@ beforeEach(() => {
 
 const FIXTURES_ROOT = join(__dirname, '../fixtures/corpus');
 
-const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => ({
-  package: '@venizia/ignis-helpers',
-  subpath: '.',
-  specifier: '@venizia/ignis-helpers',
-  category: 'function',
-  file: 'packages/helpers/src/modules/error/error.ts',
-  line: 42,
-  signature: `${opts.name}(): void`,
-  ...opts,
-});
+const record = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => {
+  return {
+    package: '@venizia/ignis-helpers',
+    subpath: '.',
+    specifier: '@venizia/ignis-helpers',
+    category: 'function',
+    file: 'packages/helpers/src/modules/error/error.ts',
+    line: 42,
+    signature: `${opts.name}(): void`,
+    ...opts,
+  };
+};
 
 const SYMBOLS: ISymbolRecord[] = [
   record({ name: 'getError' }),
@@ -49,7 +51,11 @@ const buildChunkStore = (): ChunkStore => {
   const chunker = Chunker.getInstance();
   const store = new ChunkStore();
 
-  store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+  store.add({
+    chunks: documents.flatMap((document) => {
+      return chunker.chunk({ document });
+    }),
+  });
 
   return store;
 };
@@ -78,8 +84,9 @@ const callSymbol = async (opts: {
   return JSON.parse(reply ?? 'null');
 };
 
-const payloadOf = (reply: { result?: { content: { text: string }[] } }) =>
-  JSON.parse(reply.result?.content[0]?.text ?? '{}');
+const payloadOf = (reply: { result?: { content: { text: string }[] } }) => {
+  return JSON.parse(reply.result?.content[0]?.text ?? '{}');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -127,10 +134,13 @@ describe('symbol tool', () => {
     const payload = payloadOf(result);
 
     expect(payload.matches).toHaveLength(2);
-    expect(payload.matches.map((match: ISymbolRecord) => match.package).sort()).toEqual([
-      '@venizia/ignis',
-      '@venizia/ignis-kernel',
-    ]);
+    expect(
+      payload.matches
+        .map((match: ISymbolRecord) => {
+          return match.package;
+        })
+        .sort(),
+    ).toEqual(['@venizia/ignis', '@venizia/ignis-kernel']);
 
     BrokenPage.claim({ stderr });
   });
@@ -174,16 +184,16 @@ describe('symbol tool', () => {
 
   test('a name exported from nine specifiers still answers inside the budget', async () => {
     const crowded = new SymbolStore({
-      symbols: Array.from({ length: 9 }, (_unused, index) =>
-        record({
+      symbols: Array.from({ length: 9 }, (_unused, index) => {
+        return record({
           name: 'AbstractSearchController',
           subpath: `./search/controllers/level-${index}`,
           specifier: `@venizia/ignis-connectors/search/controllers/level-${index}`,
           category: 'class',
           file: 'packages/connectors/src/search/core/controllers/abstract.controller.ts',
           signature: `class AbstractSearchController${'X'.repeat(260)}`,
-        }),
-      ),
+        });
+      }),
     });
 
     const reply = await callSymbol({
@@ -221,14 +231,16 @@ describe('symbol tool', () => {
 });
 
 describe('symbol tool: the declaration', () => {
-  const withText = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord =>
-    record({ shape: `shape-${opts.name}`, declaration: `declare ${opts.name};`, ...opts });
+  const withText = (opts: Partial<ISymbolRecord> & { name: string }): ISymbolRecord => {
+    return record({ shape: `shape-${opts.name}`, declaration: `declare ${opts.name};`, ...opts });
+  };
 
-  const serve = (opts: { records: ISymbolRecord[]; name: string }) =>
-    callSymbol({
+  const serve = (opts: { records: ISymbolRecord[]; name: string }) => {
+    return callSymbol({
       symbols: new SymbolStore({ symbols: opts.records, packageMap: IGNIS_PACKAGE_MAP }),
       args: { name: opts.name },
     }).then(payloadOf);
+  };
 
   test('a record without a declaration answers as before', async () => {
     const payload = await serve({ records: [record({ name: 'plain' })], name: 'plain' });
@@ -272,9 +284,9 @@ describe('symbol tool: the declaration', () => {
   });
 
   test('a used declaration follows only three steps from the asked one', async () => {
-    const records = ['A', 'B', 'C', 'D', 'E'].map((name, at, all) =>
-      withText({ name, uses: all[at + 1] === undefined ? [] : [all[at + 1]] }),
-    );
+    const records = ['A', 'B', 'C', 'D', 'E'].map((name, at, all) => {
+      return withText({ name, uses: all[at + 1] === undefined ? [] : [all[at + 1]] });
+    });
     const { declaration } = await serve({ records, name: 'A' });
 
     expect(declaration).toContain('// D ');
@@ -300,7 +312,9 @@ describe('symbol tool: the declaration', () => {
   });
 
   test('a declaration a few characters over the budget is cut, inside the budget, and says so', async () => {
-    const lines = Array.from({ length: 1000 }, () => 'abcdefghij;').join('\n');
+    const lines = Array.from({ length: 1000 }, () => {
+      return 'abcdefghij;';
+    }).join('\n');
     const payload = await serve({
       records: [withText({ name: 'Edge', declaration: `${lines.slice(0, 10_005)}` })],
       name: 'Edge',
@@ -325,7 +339,9 @@ describe('symbol tool: the declaration', () => {
   });
 
   test('an own declaration over the budget is cut at a line and marked', async () => {
-    const lines = Array.from({ length: 2000 }, (_, at) => `member${at}: string;`).join('\n');
+    const lines = Array.from({ length: 2000 }, (_, at) => {
+      return `member${at}: string;`;
+    }).join('\n');
     const payload = await serve({
       records: [withText({ name: 'Wide', declaration: lines })],
       name: 'Wide',

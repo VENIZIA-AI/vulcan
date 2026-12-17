@@ -26,17 +26,21 @@ const IGNIS_LIST: Omit<IAtlasPackage, 'path'>[] = [
 ];
 
 /** Every IGNIS package lives at `packages/<dir>`. */
-export const IGNIS_PACKAGES: IAtlasPackage[] = IGNIS_LIST.map((entry) => ({
-  ...entry,
-  path: `packages/${entry.dir}`,
-}));
+export const IGNIS_PACKAGES: IAtlasPackage[] = IGNIS_LIST.map((entry) => {
+  return {
+    ...entry,
+    path: `packages/${entry.dir}`,
+  };
+});
 
 /** The same packages as a generated table's `packageMap` records them. */
-export const IGNIS_PACKAGE_MAP = IGNIS_PACKAGES.map((entry) => ({
-  dir: entry.dir,
-  name: entry.name,
-  aliases: entry.aliases,
-}));
+export const IGNIS_PACKAGE_MAP = IGNIS_PACKAGES.map((entry) => {
+  return {
+    dir: entry.dir,
+    name: entry.name,
+    aliases: entry.aliases,
+  };
+});
 
 /** IGNIS's manifest as `vulcan project sync` will write it - the layout atlas reads from IGNIS. */
 export const IGNIS_MANIFEST = {
@@ -52,5 +56,6 @@ export const IGNIS_MANIFEST = {
 };
 
 /** IGNIS as atlas sees it, rooted at a checkout. */
-export const ignisProjectAt = (opts: { root: string }): IAtlasProject =>
-  ProjectConfig.toAtlasProject({ root: opts.root, manifest: IGNIS_MANIFEST });
+export const ignisProjectAt = (opts: { root: string }): IAtlasProject => {
+  return ProjectConfig.toAtlasProject({ root: opts.root, manifest: IGNIS_MANIFEST });
+};

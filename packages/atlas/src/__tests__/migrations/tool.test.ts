@@ -26,37 +26,39 @@ afterAll(() => {
   }
 });
 
-const table = (opts: { dir: string; name: string; id: string }): IReleaseTable => ({
-  livePackages: [opts.dir],
-  packageMap: [{ dir: opts.dir, name: opts.name, aliases: [] }],
-  releases: {
-    [opts.dir]: [
-      { version: '2.0.0', date: '2026-03-01', sha: 'b', order: 2 },
-      { version: '1.0.0', date: '2026-01-01', sha: 'a', order: 0 },
-    ],
-  },
-  changelogs: [
-    {
-      id: `changelog:2026-02-01-${opts.id}`,
-      file: `2026-02-01-${opts.id}.md`,
-      date: '2026-02-01',
-      title: `Change ${opts.id}`,
-      packages: [opts.name],
-      badge: 'Breaking Change',
-      order: 1,
-      migration: [
-        {
-          id: opts.id,
-          symbols: ['Thing.make'],
-          upgrade: { before: 'Thing.make()', after: 'ThingFactory.build()' },
-          downgrade: { steps: ['Use Thing.make() again'] },
-          data: 'Stored values change.',
-          codemod: 'rename-thing',
-        },
+const table = (opts: { dir: string; name: string; id: string }): IReleaseTable => {
+  return {
+    livePackages: [opts.dir],
+    packageMap: [{ dir: opts.dir, name: opts.name, aliases: [] }],
+    releases: {
+      [opts.dir]: [
+        { version: '2.0.0', date: '2026-03-01', sha: 'b', order: 2 },
+        { version: '1.0.0', date: '2026-01-01', sha: 'a', order: 0 },
       ],
     },
-  ],
-});
+    changelogs: [
+      {
+        id: `changelog:2026-02-01-${opts.id}`,
+        file: `2026-02-01-${opts.id}.md`,
+        date: '2026-02-01',
+        title: `Change ${opts.id}`,
+        packages: [opts.name],
+        badge: 'Breaking Change',
+        order: 1,
+        migration: [
+          {
+            id: opts.id,
+            symbols: ['Thing.make'],
+            upgrade: { before: 'Thing.make()', after: 'ThingFactory.build()' },
+            downgrade: { steps: ['Use Thing.make() again'] },
+            data: 'Stored values change.',
+            codemod: 'rename-thing',
+          },
+        ],
+      },
+    ],
+  };
+};
 
 const appWith = (opts: { dependencies: Record<string, string> }): string => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-migrate-'));
@@ -77,16 +79,22 @@ const KERNEL = new ReleaseStore({
 });
 
 /** npm cannot be asked: no claim, and no network in a test. */
-const NOT_ASKED: TPublishedLookup = async () => undefined;
+const NOT_ASKED: TPublishedLookup = async () => {
+  return undefined;
+};
 
 const call = async (opts: {
   releases: ReleaseStore | SourceReleases;
   args: unknown;
   published?: TPublishedLookup;
-}) =>
-  MigrateTool.build({ releases: opts.releases, published: opts.published ?? NOT_ASKED }).call({
+}) => {
+  return MigrateTool.build({
+    releases: opts.releases,
+    published: opts.published ?? NOT_ASKED,
+  }).call({
     args: opts.args,
   });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -128,14 +136,22 @@ describe('the migrate tool', () => {
     const raw = await call({ releases: composite, args: { to: 'latest', app } });
     const answer: IMigrationResult = JSON.parse(JSON.stringify(raw));
 
-    expect(answer.plans.map((plan) => plan.package).sort()).toEqual([
-      '@venizia/extra',
-      '@venizia/kernel',
-    ]);
-    expect(answer.plans.flatMap((plan) => plan.steps.map((step) => step.id)).sort()).toEqual([
-      'extra-item',
-      'kernel-item',
-    ]);
+    expect(
+      answer.plans
+        .map((plan) => {
+          return plan.package;
+        })
+        .sort(),
+    ).toEqual(['@venizia/extra', '@venizia/kernel']);
+    expect(
+      answer.plans
+        .flatMap((plan) => {
+          return plan.steps.map((step) => {
+            return step.id;
+          });
+        })
+        .sort(),
+    ).toEqual(['extra-item', 'kernel-item']);
   });
 
   test('a call without `to` is -32602 naming the field', async () => {
@@ -166,48 +182,56 @@ describe('the migrate tool', () => {
   });
 });
 
-const stepWith = (opts: { id: string; symbols: string[]; touches: IMigrationTouch[] }) => ({
-  id: opts.id,
-  entry: 'changelog:2026-02-01-x',
-  title: 'X',
-  date: '2026-02-01',
-  symbols: opts.symbols,
-  direction: 'upgrade' as const,
-  change: { steps: ['Do it'] },
-  touches: opts.touches,
-});
+const stepWith = (opts: { id: string; symbols: string[]; touches: IMigrationTouch[] }) => {
+  return {
+    id: opts.id,
+    entry: 'changelog:2026-02-01-x',
+    title: 'X',
+    date: '2026-02-01',
+    symbols: opts.symbols,
+    direction: 'upgrade' as const,
+    change: { steps: ['Do it'] },
+    touches: opts.touches,
+  };
+};
 
-const planWith = (opts: { steps: ReturnType<typeof stepWith>[] }): IMigrationResult => ({
-  app: '/app',
-  skipped: [],
-  unserved: [],
-  plans: [
-    {
-      package: '@venizia/kernel',
-      from: '1.0.0',
-      to: '2.0.0',
-      direction: 'upgrade',
-      target: 'version',
-      entries: 1,
-      steps: opts.steps,
-      unstructured: [],
-      unreadable: [],
-    },
-  ],
-});
+const planWith = (opts: { steps: ReturnType<typeof stepWith>[] }): IMigrationResult => {
+  return {
+    app: '/app',
+    skipped: [],
+    unserved: [],
+    plans: [
+      {
+        package: '@venizia/kernel',
+        from: '1.0.0',
+        to: '2.0.0',
+        direction: 'upgrade',
+        target: 'version',
+        entries: 1,
+        steps: opts.steps,
+        unstructured: [],
+        unreadable: [],
+      },
+    ],
+  };
+};
 
 describe('the registry check', () => {
-  const args = (opts: { to: string }) => ({
-    package: '@venizia/kernel',
-    to: opts.to,
-    app: appWith({ dependencies: { '@venizia/kernel': '1.0.0' } }),
-  });
+  const args = (opts: { to: string }) => {
+    return {
+      package: '@venizia/kernel',
+      to: opts.to,
+      app: appWith({ dependencies: { '@venizia/kernel': '1.0.0' } }),
+    };
+  };
 
   test('next ahead of the atlas: the plan carries a warning that names both versions, and the report prints it', async () => {
     const raw = await call({
       releases: KERNEL,
       args: args({ to: 'next' }),
-      published: async () => ({ tags: { next: '2.1.0' }, versions: ['1.0.0', '2.0.0', '2.1.0'] }),
+      published: async () => {
+        return { tags: { next: '2.1.0' }, versions: ['1.0.0', '2.0.0', '2.1.0'] };
+      },
     });
     const answer: IMigrationResult = JSON.parse(JSON.stringify(raw));
 
@@ -220,13 +244,17 @@ describe('the registry check', () => {
     const known = await call({
       releases: KERNEL,
       args: args({ to: 'latest' }),
-      published: async () => ({ tags: { latest: '2.0.0' }, versions: ['2.0.0'] }),
+      published: async () => {
+        return { tags: { latest: '2.0.0' }, versions: ['2.0.0'] };
+      },
     });
     const silent = await call({ releases: KERNEL, args: args({ to: 'next' }) });
     const given = await call({
       releases: KERNEL,
       args: args({ to: '2.0.0' }),
-      published: async () => ({ tags: { next: '9.9.9' }, versions: ['9.9.9'] }),
+      published: async () => {
+        return { tags: { next: '9.9.9' }, versions: ['9.9.9'] };
+      },
     });
 
     for (const answer of [known, silent, given]) {
@@ -235,16 +263,20 @@ describe('the registry check', () => {
   });
 
   test('a version the atlas does not know but npm publishes says the ref is behind; one npm lacks keeps the unknown-version error', async () => {
-    const published: TPublishedLookup = async () => ({
-      tags: {},
-      versions: ['1.0.0', '2.0.0', '3.0.0'],
-    });
-    const transport = (opts: { published: TPublishedLookup }) =>
-      new Transport({
+    const published: TPublishedLookup = async () => {
+      return {
+        tags: {},
+        versions: ['1.0.0', '2.0.0', '3.0.0'],
+      };
+    };
+
+    const transport = (opts: { published: TPublishedLookup }) => {
+      return new Transport({
         tools: [MigrateTool.build({ releases: KERNEL, published: opts.published })],
         serverName: 'test',
         serverVersion: '0',
       });
+    };
 
     const ask = async (opts: { to: string; published: TPublishedLookup }) => {
       const line = await transport({ published: opts.published }).handleLine({
@@ -312,27 +344,41 @@ describe('the registry check', () => {
     const refused = MigrateApply.run({
       result,
       force: false,
-      out: () => undefined,
-      err: (text) => errors.push(text),
+      out: () => {
+        return undefined;
+      },
+      err: (text) => {
+        return errors.push(text);
+      },
     });
 
     expect(refused).toBe(1);
     expect(errors.join('')).toContain('behind npm next 2.1.0');
     expect(
-      MigrateApply.run({ result, force: true, out: () => undefined, err: () => undefined }),
+      MigrateApply.run({
+        result,
+        force: true,
+        out: () => {
+          return undefined;
+        },
+        err: () => {
+          return undefined;
+        },
+      }),
     ).toBe(0);
   });
 
   test('MigrateRegistry.published reads the dist-tags and versions of the registry, and nothing when it fails', async () => {
     const server = Bun.serve({
       port: 0,
-      fetch: (request) =>
-        new URL(request.url).pathname === '/@venizia%2fkernel'
+      fetch: (request) => {
+        return new URL(request.url).pathname === '/@venizia%2fkernel'
           ? Response.json({
               'dist-tags': { next: '2.1.0', latest: '2.0.0' },
               versions: { '2.0.0': {}, '2.1.0': {} },
             })
-          : new Response('no', { status: 404 }),
+          : new Response('no', { status: 404 });
+      },
     });
     const before = process.env.VULCAN_NPM_REGISTRY;
 
@@ -520,10 +566,14 @@ describe('MigrateReport.markdown', () => {
       table: {
         ...table({ dir: 'kernel', name: '@venizia/kernel', id: 'unused' }),
         changelogs: table({ dir: 'kernel', name: '@venizia/kernel', id: 'unused' }).changelogs.map(
-          (entry) => ({
-            ...entry,
-            migration: entry.migration?.map((item) => ({ ...item, symbols: ['Nowhere'] })),
-          }),
+          (entry) => {
+            return {
+              ...entry,
+              migration: entry.migration?.map((item) => {
+                return { ...item, symbols: ['Nowhere'] };
+              }),
+            };
+          },
         ),
       },
     });

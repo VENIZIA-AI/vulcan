@@ -42,7 +42,9 @@ describe('--source', () => {
   test('--source repeats, in both spellings', () => {
     expect(
       SourceArguments.read({ argv: ['mcp', '--source', 'a/one', '--source=b/two@main'] }).map(
-        (source) => source.name,
+        (source) => {
+          return source.name;
+        },
       ),
     ).toEqual(['one', 'two']);
   });
@@ -102,14 +104,24 @@ describe('vulcan-atlas over git sources', () => {
       args: ['mcp', '--source', `${source.url}@develop`],
       cwd: makeTempDirectory({ prefix: 'atlas-empty-' }),
       cache: makeTempDirectory({ prefix: 'atlas-cache-' }),
-      input: `${requests.map((request) => JSON.stringify(request)).join('\n')}\n`,
+      input: `${requests
+        .map((request) => {
+          return JSON.stringify(request);
+        })
+        .join('\n')}\n`,
     });
     const replies = result.stdout
       .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line))
+      .filter((line) => {
+        return line.trim().length > 0;
+      })
+      .map((line) => {
+        return JSON.parse(line);
+      })
       // Replies may come in any order: a call that waits for the source does not hold back the ones after it.
-      .sort((left, right) => left.id - right.id);
+      .sort((left, right) => {
+        return left.id - right.id;
+      });
 
     expect(result.stderr).not.toContain('Error');
     // The first answer comes before the source is indexed; a call waits for it (the status lines after it are covered in boot.test.ts).
@@ -131,12 +143,20 @@ describe('vulcan-atlas over git sources', () => {
       args: ['mcp', `--source=${source.url}@develop`],
       cwd: makeTempDirectory({ prefix: 'atlas-empty-' }),
       cache: makeTempDirectory({ prefix: 'atlas-cache-' }),
-      input: `${requests.map((request) => JSON.stringify(request)).join('\n')}\n`,
+      input: `${requests
+        .map((request) => {
+          return JSON.stringify(request);
+        })
+        .join('\n')}\n`,
     });
     const replies = result.stdout
       .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line));
+      .filter((line) => {
+        return line.trim().length > 0;
+      })
+      .map((line) => {
+        return JSON.parse(line);
+      });
 
     expect(JSON.parse(replies[0].result.content[0].text).hits[0].source).toBe('source');
   });

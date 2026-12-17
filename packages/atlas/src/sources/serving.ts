@@ -12,7 +12,11 @@ const onlyOne = <T>(opts: { id: string; found: { source: string; value: T }[] })
   if (opts.found.length > 1) {
     throw new RpcError({
       code: RpcErrorCodes.INVALID_PARAMS,
-      message: `id '${opts.id}' is in more than one source (${opts.found.map((entry) => entry.source).join(', ')}) - pass source`,
+      message: `id '${opts.id}' is in more than one source (${opts.found
+        .map((entry) => {
+          return entry.source;
+        })
+        .join(', ')}) - pass source`,
     });
   }
 
@@ -48,28 +52,44 @@ export class SourceChunks {
     if (wanted !== undefined && searched.length === 0) {
       throw new RpcError({
         code: RpcErrorCodes.INVALID_PARAMS,
-        message: `unknown source '${wanted}'; known sources: ${this.sources.map((entry) => entry.name).join(', ')}`,
+        message: `unknown source '${wanted}'; known sources: ${this.sources
+          .map((entry) => {
+            return entry.name;
+          })
+          .join(', ')}`,
       });
     }
 
     // Each source answers its first offset+limit, so the merged page is exact.
-    const results = searched.map((entry) => ({
-      source: entry.name,
-      result: entry.chunks().search({ ...query, limit: query.offset + query.limit, offset: 0 }),
-    }));
+    const results = searched.map((entry) => {
+      return {
+        source: entry.name,
+        result: entry.chunks().search({ ...query, limit: query.offset + query.limit, offset: 0 }),
+      };
+    });
     // Each source has its own index, so its bm25 scores compare with its own hits only: the sources take turns, by the place of
     // a hit in its source, and the first source (the project) goes first.
     const merged = results
-      .flatMap(({ source, result }) =>
-        result.hits
-          .toSorted((left, right) => left.score - right.score)
-          .map((hit, place) => ({ place, hit: { ...hit, source } })),
-      )
-      .sort((left, right) => left.place - right.place)
-      .map((entry) => entry.hit);
+      .flatMap(({ source, result }) => {
+        return result.hits
+          .toSorted((left, right) => {
+            return left.score - right.score;
+          })
+          .map((hit, place) => {
+            return { place, hit: { ...hit, source } };
+          });
+      })
+      .sort((left, right) => {
+        return left.place - right.place;
+      })
+      .map((entry) => {
+        return entry.hit;
+      });
 
     return {
-      total: results.reduce((sum, { result }) => sum + result.total, 0),
+      total: results.reduce((sum, { result }) => {
+        return sum + result.total;
+      }, 0),
       hits: merged.slice(opts.offset, opts.offset + opts.limit),
     };
   }
@@ -99,7 +119,9 @@ export class SourceChunks {
   private within(opts: { source?: string }): { name: string; chunks: () => ChunkStore }[] {
     return opts.source === undefined
       ? this.sources
-      : this.sources.filter((source) => source.name === opts.source);
+      : this.sources.filter((source) => {
+          return source.name === opts.source;
+        });
   }
 }
 
@@ -120,7 +142,11 @@ export class SourceReleases {
 
     return this.sources.length === 1
       ? only.releases.emptyReason
-      : this.sources.map((source) => `${source.name}: ${source.releases.emptyReason}`).join('; ');
+      : this.sources
+          .map((source) => {
+            return `${source.name}: ${source.releases.emptyReason}`;
+          })
+          .join('; ');
   }
 
   get noEntriesReason(): string {
@@ -129,35 +155,65 @@ export class SourceReleases {
     return this.sources.length === 1
       ? only.releases.noEntriesReason
       : this.sources
-          .map((source) => `${source.name}: ${source.releases.noEntriesReason}`)
+          .map((source) => {
+            return `${source.name}: ${source.releases.noEntriesReason}`;
+          })
           .join('; ');
   }
 
   isEmpty(): boolean {
-    return this.sources.every((source) => source.releases.isEmpty());
+    return this.sources.every((source) => {
+      return source.releases.isEmpty();
+    });
   }
 
   packages(): string[] {
-    return [...new Set(this.sources.flatMap((source) => source.releases.packages()))].sort(
-      (left, right) => TextValue.compare({ left, right }),
-    );
+    return [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return source.releases.packages();
+        }),
+      ),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   declaredPackages(): string[] {
-    return [...new Set(this.sources.flatMap((source) => source.releases.declaredPackages()))].sort(
-      (left, right) => TextValue.compare({ left, right }),
-    );
+    return [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return source.releases.declaredPackages();
+        }),
+      ),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   livePackages(): string[] {
-    return [...new Set(this.sources.flatMap((source) => source.releases.livePackages()))].sort(
-      (left, right) => TextValue.compare({ left, right }),
-    );
+    return [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return source.releases.livePackages();
+        }),
+      ),
+    ].sort((left, right) => {
+      return TextValue.compare({ left, right });
+    });
   }
 
   entryDates(): string[] {
-    return [...new Set(this.sources.flatMap((source) => source.releases.entryDates()))]
-      .sort((left, right) => TextValue.compare({ left, right }))
+    return [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return source.releases.entryDates();
+        }),
+      ),
+    ]
+      .sort((left, right) => {
+        return TextValue.compare({ left, right });
+      })
       .reverse();
   }
 
@@ -208,7 +264,12 @@ export class SourceReleases {
     includeFolded?: boolean;
     datedOnly?: boolean;
   }): IChangelogRecord[] {
-    return this.tagged({ package: opts.package, read: (store) => store.entriesBetween(opts) });
+    return this.tagged({
+      package: opts.package,
+      read: (store) => {
+        return store.entriesBetween(opts);
+      },
+    });
   }
 
   entriesBetweenOrders(opts: {
@@ -222,7 +283,9 @@ export class SourceReleases {
   }): IChangelogRecord[] {
     return this.tagged({
       package: opts.package,
-      read: (store) => store.entriesBetweenOrders(opts),
+      read: (store) => {
+        return store.entriesBetweenOrders(opts);
+      },
     });
   }
 
@@ -234,13 +297,17 @@ export class SourceReleases {
 
     const owner = PackageMap.packageAcrossSources({
       value: opts.package,
-      sources: this.sources.map((source) => ({
-        source: source.name,
-        packageMap: source.releases.packageMapEntries(),
-      })),
+      sources: this.sources.map((source) => {
+        return {
+          source: source.name,
+          packageMap: source.releases.packageMapEntries(),
+        };
+      }),
     });
 
-    return this.sources.find((source) => source.name === owner?.source);
+    return this.sources.find((source) => {
+      return source.name === owner?.source;
+    });
   }
 
   /** A package's entries from its source; without a package, every source's, newest first. */
@@ -252,14 +319,20 @@ export class SourceReleases {
       opts.package === undefined
         ? this.sources
         : [this.ownerOf({ package: opts.package })].filter(
-            (source): source is { name: string; releases: ReleaseStore } => source !== undefined,
+            (source): source is { name: string; releases: ReleaseStore } => {
+              return source !== undefined;
+            },
           );
 
     return sources
-      .flatMap((source) =>
-        opts.read(source.releases).map((entry) => ({ ...entry, source: source.name })),
-      )
-      .sort((left, right) => TextValue.compare({ left: right.date, right: left.date }));
+      .flatMap((source) => {
+        return opts.read(source.releases).map((entry) => {
+          return { ...entry, source: source.name };
+        });
+      })
+      .sort((left, right) => {
+        return TextValue.compare({ left: right.date, right: left.date });
+      });
   }
 }
 
@@ -272,21 +345,35 @@ export class SourceSymbols {
   }
 
   get emptyReason(): string {
-    return this.sources.map((source) => `${source.name}: ${source.symbols.emptyReason}`).join('; ');
+    return this.sources
+      .map((source) => {
+        return `${source.name}: ${source.symbols.emptyReason}`;
+      })
+      .join('; ');
   }
 
   isEmpty(): boolean {
-    return this.sources.every((source) => source.symbols.isEmpty());
+    return this.sources.every((source) => {
+      return source.symbols.isEmpty();
+    });
   }
 
   lookup(opts: { name: string; package?: string }): ISymbolRecord[] {
-    return this.sources.flatMap((source) =>
-      source.symbols.lookup(opts).map((record) => ({ ...record, source: source.name })),
-    );
+    return this.sources.flatMap((source) => {
+      return source.symbols.lookup(opts).map((record) => {
+        return { ...record, source: source.name };
+      });
+    });
   }
 
   suggest(opts: { name: string; limit?: number }): string[] {
-    const names = [...new Set(this.sources.flatMap((source) => source.symbols.suggest(opts)))];
+    const names = [
+      ...new Set(
+        this.sources.flatMap((source) => {
+          return source.symbols.suggest(opts);
+        }),
+      ),
+    ];
 
     return opts.limit === undefined ? names : names.slice(0, opts.limit);
   }

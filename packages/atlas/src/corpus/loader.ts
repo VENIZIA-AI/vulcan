@@ -41,7 +41,9 @@ export class CorpusLoader extends BaseHelper {
   load(opts: { roots: ICorpusRoot[]; within?: string }): IDocument[] {
     this.skipped = [];
 
-    return opts.roots.flatMap((root) => this.loadRoot({ root, within: opts.within }));
+    return opts.roots.flatMap((root) => {
+      return this.loadRoot({ root, within: opts.within });
+    });
   }
 
   private isOutside(opts: { path: string; within?: string }): boolean {
@@ -72,10 +74,12 @@ export class CorpusLoader extends BaseHelper {
     const exclude = root.exclude ?? [];
     const { packs } = root;
     const relativePaths = [...new Bun.Glob('**/*.md').scanSync({ cwd: root.directory })]
-      .filter((relativePath) => !CorpusExclusion.isExcluded({ relativePath, exclude }))
-      .filter(
-        (relativePath) => !this.isOutside({ path: join(root.directory, relativePath), within }),
-      )
+      .filter((relativePath) => {
+        return !CorpusExclusion.isExcluded({ relativePath, exclude });
+      })
+      .filter((relativePath) => {
+        return !this.isOutside({ path: join(root.directory, relativePath), within });
+      })
       .sort();
 
     const documents: IDocument[] = [];
@@ -99,7 +103,9 @@ export class CorpusLoader extends BaseHelper {
       return true;
     }
 
-    return tagged.some((pack) => opts.packs?.includes(String(pack)));
+    return tagged.some((pack) => {
+      return opts.packs?.includes(String(pack));
+    });
   }
 
   /** A version folder's `log.md` carries the `migration.yaml` beside it: the chunker attaches each item's block. */

@@ -43,8 +43,9 @@ const checkout = (): { work: string; out: string; bare: string; url: string } =>
   return { ...source, out: join(source.work, '.agents/tmp/pair') };
 };
 
-const files = (opts: { out: string }): string[] =>
-  existsSync(opts.out) ? readdirSync(opts.out) : [];
+const files = (opts: { out: string }): string[] => {
+  return existsSync(opts.out) ? readdirSync(opts.out) : [];
+};
 
 let fetches: SymbolFetches;
 
@@ -129,27 +130,33 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
     const empty = makeTempDirectory({ prefix: 'atlas-nocommit-' });
 
     git({ cwd: empty, args: ['init', '-q', '-b', 'develop'] });
-    expect(() =>
-      IndexPair.build({
+    expect(() => {
+      return IndexPair.build({
         root: empty,
         out: join(empty, 'pair'),
         repo: 'a/b',
         privateKey: pair.privateKey,
         atlasVersion: '1',
-      }),
-    ).toThrow('no commit');
-    expect(() =>
-      IndexPair.build({ root: work, out, repo: 'a/b', privateKey: undefined, atlasVersion: '1' }),
-    ).toThrow('ATLAS_INDEX_KEY');
-    expect(() =>
-      IndexPair.build({
+      });
+    }).toThrow('no commit');
+    expect(() => {
+      return IndexPair.build({
+        root: work,
+        out,
+        repo: 'a/b',
+        privateKey: undefined,
+        atlasVersion: '1',
+      });
+    }).toThrow('ATLAS_INDEX_KEY');
+    expect(() => {
+      return IndexPair.build({
         root: work,
         out: join(makeTempDirectory({ prefix: 'atlas-outside-' }), 'pair'),
         repo: 'a/b',
         privateKey: pair.privateKey,
         atlasVersion: '1',
-      }),
-    ).toThrow('inside the project');
+      });
+    }).toThrow('inside the project');
     expect(files({ out })).toEqual([]);
   });
 
@@ -168,8 +175,9 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
 
   test('the command runs from the command line, reading the key from the environment', () => {
     const { work, out } = checkout();
-    const run = (opts: { env: Record<string, string> }) =>
-      SpawnUtility.spawnSyncBounded({
+
+    const run = (opts: { env: Record<string, string> }) => {
+      return SpawnUtility.spawnSyncBounded({
         cmd: [
           process.execPath,
           join(PACKAGE_ROOT, 'src/cli/main.ts'),
@@ -185,6 +193,7 @@ describe('atlas index: build and sign the index of HEAD (C5)', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
+    };
 
     const refused = run({ env: {} });
 

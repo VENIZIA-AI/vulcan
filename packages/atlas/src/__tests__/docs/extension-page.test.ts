@@ -22,7 +22,9 @@ const ID_PATTERN = /`((?:wiki|changelog|okf):[^`<>]+)`/g;
 const idsQuotedOn = (opts: { page: string }): string[] => {
   const text = readFileSync(opts.page, 'utf8');
 
-  return [...text.matchAll(ID_PATTERN)].map((match) => match[1]);
+  return [...text.matchAll(ID_PATTERN)].map((match) => {
+    return match[1];
+  });
 };
 
 const hasRepositoryRoots =
@@ -30,8 +32,9 @@ const hasRepositoryRoots =
   existsSync(join(REPOSITORY_ROOT, 'docs/wiki/content')) &&
   existsSync(join(REPOSITORY_ROOT, '.agents/knowledge'));
 
-const parseReply = (line: string | null): { error?: { message: string } } =>
-  JSON.parse(line ?? 'null');
+const parseReply = (line: string | null): { error?: { message: string } } => {
+  return JSON.parse(line ?? 'null');
+};
 
 describe.skipIf(!hasRepositoryRoots)(
   'every id quoted on the atlas extension page resolves in the real index (I7)',
@@ -44,7 +47,11 @@ describe.skipIf(!hasRepositoryRoots)(
     const chunker = Chunker.getInstance();
     const store = new ChunkStore();
 
-    store.add({ chunks: documents.flatMap((document) => chunker.chunk({ document })) });
+    store.add({
+      chunks: documents.flatMap((document) => {
+        return chunker.chunk({ document });
+      }),
+    });
     const transport = new Transport({
       tools: [GetTool.build({ store })],
       serverName: 'atlas-test',
@@ -55,7 +62,9 @@ describe.skipIf(!hasRepositoryRoots)(
       expect(ids.length).toBeGreaterThan(0);
     });
 
-    const rows: Array<[string]> = ids.map((id) => [id]);
+    const rows: Array<[string]> = ids.map((id) => {
+      return [id];
+    });
 
     test.each(rows)('%s resolves through the get tool', async (id) => {
       const reply = await transport.handleLine({

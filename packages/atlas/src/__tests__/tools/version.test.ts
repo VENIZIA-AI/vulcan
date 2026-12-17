@@ -85,8 +85,9 @@ const callVersion = async (opts: {
   return JSON.parse(reply ?? 'null');
 };
 
-const payloadOf = (reply: { result?: { content: { text: string }[] } }): IVersionPayload =>
-  JSON.parse(reply.result?.content[0]?.text ?? '{}');
+const payloadOf = (reply: { result?: { content: { text: string }[] } }): IVersionPayload => {
+  return JSON.parse(reply.result?.content[0]?.text ?? '{}');
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {

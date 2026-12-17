@@ -53,13 +53,14 @@ const sourceProject = (opts: { source: string; retired?: boolean }): string => {
   return root;
 };
 
-const run = (opts: { root: string; args: string[] }) =>
-  SpawnUtility.spawnSyncBounded({
+const run = (opts: { root: string; args: string[] }) => {
+  return SpawnUtility.spawnSyncBounded({
     cmd: [process.execPath, CLI, 'api', ...opts.args],
     cwd: opts.root,
     stdout: 'pipe',
     stderr: 'pipe',
   });
+};
 
 describe('vulcan atlas api undocumented, on a package that publishes its source', () => {
   test('lists the exports without TSDoc and exits 1', () => {

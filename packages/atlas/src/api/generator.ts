@@ -67,8 +67,12 @@ export class ApiReference {
     packages?: IApiPackage[];
   }): { specifier: string; names: string[] }[] {
     return ApiReference.pagesOf(opts)
-      .filter((page) => page.undocumented.length > 0)
-      .map((page) => ({ specifier: page.specifier, names: page.undocumented }));
+      .filter((page) => {
+        return page.undocumented.length > 0;
+      })
+      .map((page) => {
+        return { specifier: page.specifier, names: page.undocumented };
+      });
   }
 
   /** An export whose TSDoc says `@internal` is not public API: it has no page section and is not counted. */
@@ -98,18 +102,23 @@ export class ApiReference {
     const homes = new Map<ISymbolRecord, string>();
 
     for (const group of groups.values()) {
-      const own = group.filter((record) => !record.external);
+      const own = group.filter((record) => {
+        return !record.external;
+      });
       const candidates = own.length > 0 ? own : group;
-      const owner = (opts.packages ?? []).find((item) =>
-        candidates[0].file.startsWith(`${item.path}/`),
-      );
-      const owned = candidates.filter((record) => record.package === owner?.name);
+      const owner = (opts.packages ?? []).find((item) => {
+        return candidates[0].file.startsWith(`${item.path}/`);
+      });
+      const owned = candidates.filter((record) => {
+        return record.package === owner?.name;
+      });
       const pool = owned.length > 0 ? owned : candidates;
-      const [home] = [...pool].sort(
-        (left, right) =>
+      const [home] = [...pool].sort((left, right) => {
+        return (
           right.specifier.length - left.specifier.length ||
-          (left.specifier < right.specifier ? -1 : 1),
-      );
+          (left.specifier < right.specifier ? -1 : 1)
+        );
+      });
 
       for (const record of group) {
         homes.set(record, home.specifier);
@@ -124,7 +133,9 @@ export class ApiReference {
    * its home entry; an entry that only re-exports it names the home.
    */
   static pagesOf(opts: { records: ISymbolRecord[]; packages?: IApiPackage[] }): IApiPage[] {
-    const records = opts.records.filter((item) => !ApiReference.isInternal({ record: item }));
+    const records = opts.records.filter((item) => {
+      return !ApiReference.isInternal({ record: item });
+    });
     const homes = ApiReference.homesOf({ records, packages: opts.packages });
     const own = new Map<string, ISymbolRecord[]>();
     const reexported = new Map<string, IReexport[]>();
@@ -145,14 +156,16 @@ export class ApiReference {
     }
 
     return [...own.entries()]
-      .sort(([left], [right]) => (left < right ? -1 : 1))
-      .map(([specifier, entryRecords]) =>
-        ApiReference.pageOf({
+      .sort(([left], [right]) => {
+        return left < right ? -1 : 1;
+      })
+      .map(([specifier, entryRecords]) => {
+        return ApiReference.pageOf({
           specifier,
           records: entryRecords,
           reexports: reexported.get(specifier) ?? [],
-        }),
-      );
+        });
+      });
   }
 
   /** The page file of an entry: `@scope/name/testing` is `scope-name-testing.md`. */
@@ -192,9 +205,11 @@ export class ApiReference {
     const pages = ApiReference.pagesOf(opts);
 
     return new Map<string, string>([
-      ...pages.flatMap((page): [string, string][] =>
-        [page, ...page.parts].map((file) => [file.file, file.text]),
-      ),
+      ...pages.flatMap((page): [string, string][] => {
+        return [page, ...page.parts].map((file) => {
+          return [file.file, file.text];
+        });
+      }),
       [ApiReference.INDEX_FILE, ApiReference.indexOf({ pages })],
     ]);
   }
@@ -202,7 +217,9 @@ export class ApiReference {
   /** The files of `directory` that differ from `expected`: missing, changed or no longer generated. Empty when fresh. */
   static staleOf(opts: { expected: Map<string, string>; directory: string }): string[] {
     const present = existsSync(opts.directory)
-      ? readdirSync(opts.directory).filter((name) => name.endsWith('.md'))
+      ? readdirSync(opts.directory).filter((name) => {
+          return name.endsWith('.md');
+        })
       : [];
     const stale = [...opts.expected.entries()]
       .filter(([file, text]) => {
@@ -210,14 +227,17 @@ export class ApiReference {
 
         return !existsSync(path) || readFileSync(path, 'utf8') !== text;
       })
-      .map(([file]) => file);
+      .map(([file]) => {
+        return file;
+      });
 
     // A file that is not in the generated set and was not generated is someone's own page: never stale, never removed.
-    const removed = present.filter(
-      (name) =>
+    const removed = present.filter((name) => {
+      return (
         !opts.expected.has(name) &&
-        ApiReference.isGenerated({ text: readFileSync(join(opts.directory, name), 'utf8') }),
-    );
+        ApiReference.isGenerated({ text: readFileSync(join(opts.directory, name), 'utf8') })
+      );
+    });
 
     return [...stale, ...removed].sort();
   }
@@ -242,9 +262,11 @@ export class ApiReference {
         // Odd parts of a split on backtick runs are code spans, left as they are.
         return ApiReference.labelOf({ line })
           .split(/(`+[^`]*`+)/)
-          .map((part, at) =>
-            at % 2 === 1 ? part : part.replaceAll('<', '&lt;').replaceAll('{{', '&#123;&#123;'),
-          )
+          .map((part, at) => {
+            return at % 2 === 1
+              ? part
+              : part.replaceAll('<', '&lt;').replaceAll('{{', '&#123;&#123;');
+          })
           .join('');
       })
       .join('\n');
@@ -267,7 +289,12 @@ export class ApiReference {
 
   /** A fence longer than any run of backticks inside the text, so an example in a comment cannot close it. */
   static fenceOf(opts: { text: string }): string {
-    const longest = Math.max(0, ...(opts.text.match(/`+/g) ?? []).map((run) => run.length));
+    const longest = Math.max(
+      0,
+      ...(opts.text.match(/`+/g) ?? []).map((run) => {
+        return run.length;
+      }),
+    );
 
     return '`'.repeat(Math.max(3, longest + 1));
   }
@@ -281,26 +308,35 @@ export class ApiReference {
     records: ISymbolRecord[];
     reexports: IReexport[];
   }): IApiPage {
-    const records = [...opts.records].sort((left, right) =>
-      left.name.localeCompare(right.name, 'en'),
-    );
+    const records = [...opts.records].sort((left, right) => {
+      return left.name.localeCompare(right.name, 'en');
+    });
     const undocumented = records
-      .filter(
-        (record) =>
+      .filter((record) => {
+        return (
           record.declaration !== undefined &&
           record.isModuleNamespace !== true &&
-          (record.doc ?? '') === '',
-      )
-      .map((record) => record.name);
-    const sections = records.map((record) => ({
-      record,
-      lines: ApiReference.sectionOf({ record }),
-    }));
+          (record.doc ?? '') === ''
+        );
+      })
+      .map((record) => {
+        return record.name;
+      });
+    const sections = records.map((record) => {
+      return {
+        record,
+        lines: ApiReference.sectionOf({ record }),
+      };
+    });
     const gap =
       undocumented.length === 0
         ? []
         : [
-            `Without TSDoc (${undocumented.length}): ${undocumented.map((name) => `\`${name}\``).join(', ')}.`,
+            `Without TSDoc (${undocumented.length}): ${undocumented
+              .map((name) => {
+                return `\`${name}\``;
+              })
+              .join(', ')}.`,
             '',
           ];
     const file = ApiReference.fileOf({ specifier: opts.specifier });
@@ -311,7 +347,13 @@ export class ApiReference {
       ...gap,
     ];
     const tail = ApiReference.reexportsOf({ reexports: opts.reexports });
-    const whole = [...head, ...sections.flatMap((section) => section.lines), ...tail].join('\n');
+    const whole = [
+      ...head,
+      ...sections.flatMap((section) => {
+        return section.lines;
+      }),
+      ...tail,
+    ].join('\n');
     const page = { file, specifier: opts.specifier, total: records.length, undocumented };
 
     if (whole.length <= ApiReference.MAX_PAGE_CHARS) {
@@ -329,20 +371,28 @@ export class ApiReference {
           ...ApiReference.headOf({ title, specifier: opts.specifier }),
           `Part ${at + 1} of ${groups.length} of [\`${opts.specifier}\`](/${ApiReference.DIRECTORY}/${stem}).`,
           '',
-          ...group.flatMap((section) => section.lines),
+          ...group.flatMap((section) => {
+            return section.lines;
+          }),
         ].join('\n'),
       };
     });
     const listed = groups.flatMap((group, at) => {
-      const anchors = ApiReference.anchorsOf({ names: group.map(({ record }) => record.name) });
+      const anchors = ApiReference.anchorsOf({
+        names: group.map(({ record }) => {
+          return record.name;
+        }),
+      });
       const part = `/${ApiReference.DIRECTORY}/${stem}${ApiReference.PART_SEPARATOR}${at + 1}`;
 
-      return group.flatMap(({ record }, index) => [
-        `## \`${record.name}\``,
-        '',
-        `*${record.category}* - [Declaration](${part}${anchors[index]})`,
-        '',
-      ]);
+      return group.flatMap(({ record }, index) => {
+        return [
+          `## \`${record.name}\``,
+          '',
+          `*${record.category}* - [Declaration](${part}${anchors[index]})`,
+          '',
+        ];
+      });
     });
 
     return {
@@ -439,7 +489,9 @@ export class ApiReference {
     }
 
     const lines = [...opts.reexports]
-      .sort((left, right) => left.name.localeCompare(right.name, 'en'))
+      .sort((left, right) => {
+        return left.name.localeCompare(right.name, 'en');
+      })
       .map((item) => {
         const page = ApiReference.fileOf({ specifier: item.home }).replace(/\.md$/, '');
 
