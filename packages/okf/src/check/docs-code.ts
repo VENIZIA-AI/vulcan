@@ -291,7 +291,9 @@ export class DocsCodeCheck {
     const lines = DocsCodeCheck.linesWithFence({ lines: opts.page.lines });
     const masked = DocsCodeCheck.maskedFences({ lines });
 
-    for (const [at, { number, fence }] of lines.entries()) {
+    const indexedLines = lines.entries();
+
+    for (const [at, { number, fence }] of indexedLines) {
       if (fence === undefined || !CODE_LANGUAGES.has(fence.language)) {
         continue;
       }
@@ -349,9 +351,9 @@ export class DocsCodeCheck {
     const warnings: string[] = [];
     let rows = 0;
 
-    for (const { text, number, fence } of DocsCodeCheck.linesWithFence({
-      lines: opts.page.lines,
-    })) {
+    const fencedLines = DocsCodeCheck.linesWithFence({ lines: opts.page.lines });
+
+    for (const { text, number, fence } of fencedLines) {
       if (fence !== undefined || !text.trimStart().startsWith('|')) {
         rows = 0;
 

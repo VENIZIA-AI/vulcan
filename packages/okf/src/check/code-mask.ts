@@ -92,23 +92,21 @@ export class CodeMask {
         continue;
       }
 
-      const open = templates[templates.length - 1];
+      const open = templates[templates.length - 1] ?? 0;
 
-      if (open !== undefined && open > 0) {
-        if (character === '{') {
-          templates[templates.length - 1] = open + 1;
-        }
+      if (open > 0 && character === '{') {
+        templates[templates.length - 1] = open + 1;
+      }
 
-        if (character === '}') {
-          templates[templates.length - 1] = open - 1;
+      if (open > 0 && character === '}') {
+        templates[templates.length - 1] = open - 1;
 
-          if (open - 1 === 0) {
-            index += 1;
-            out += ')';
-            readTemplate();
+        if (open === 1) {
+          index += 1;
+          out += ')';
+          readTemplate();
 
-            continue;
-          }
+          continue;
         }
       }
 

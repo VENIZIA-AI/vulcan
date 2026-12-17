@@ -21,7 +21,9 @@ const wikiWith = (opts: { pages: Record<string, string>; declared?: boolean }): 
 
   roots.push(root);
 
-  for (const [path, text] of Object.entries(opts.pages)) {
+  const pageFiles = Object.entries(opts.pages);
+
+  for (const [path, text] of pageFiles) {
     mkdirSync(dirname(join(root, 'wiki', path)), { recursive: true });
     writeFileSync(join(root, 'wiki', path), text);
   }

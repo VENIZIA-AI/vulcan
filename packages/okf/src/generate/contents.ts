@@ -27,7 +27,9 @@ const unfencedLines = (opts: { lines: string[] }): { index: number; line: string
   const unfenced: { index: number; line: string }[] = [];
   let open: string | undefined;
 
-  for (const [index, line] of opts.lines.entries()) {
+  const indexedLines = opts.lines.entries();
+
+  for (const [index, line] of indexedLines) {
     const fence = FENCE.exec(line);
 
     if (open !== undefined) {
@@ -118,7 +120,9 @@ const headingsOf = (opts: { text: string }): { text: string; anchor: string }[] 
   const taken = new Map<string, number>();
   const headings: { text: string; anchor: string }[] = [];
 
-  for (const { line } of unfencedLines({ lines: body.split('\n') })) {
+  const bodyLines = unfencedLines({ lines: body.split('\n') });
+
+  for (const { line } of bodyLines) {
     const heading = HEADING.exec(line);
 
     if (heading === null) {
@@ -147,7 +151,9 @@ const withoutContents = (opts: { text: string }): string => {
   let startLine = -1;
   let endLine = -1;
 
-  for (const { index, line } of unfencedLines({ lines })) {
+  const textLines = unfencedLines({ lines });
+
+  for (const { index, line } of textLines) {
     if (startLine === -1 && line === start) {
       startLine = index;
     } else if (startLine !== -1 && line === end) {

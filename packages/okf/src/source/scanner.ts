@@ -13,7 +13,9 @@ export class SourceScanner {
       return out;
     }
 
-    for (const name of readdirSync(dir).sort()) {
+    const names = readdirSync(dir).sort();
+
+    for (const name of names) {
       if (PRUNE_DIRS.has(name)) {
         continue;
       }

@@ -29,7 +29,9 @@ export class SourceCollector {
     const src = readFileSync(opts.file, 'utf8');
     const out: TBindingClass[] = [];
 
-    for (const cls of src.matchAll(/export\s+class\s+(\w+)[^{]*\{([\s\S]*?)\n\}/g)) {
+    const classes = src.matchAll(/export\s+class\s+(\w+)[^{]*\{([\s\S]*?)\n\}/g);
+
+    for (const cls of classes) {
       // Line-anchored and single-line on purpose: `^\s*static` skips a `private static` member, and a
       // value class that cannot span lines stops a non-string member from swallowing the next constant.
       const keys = [
@@ -104,10 +106,13 @@ export class SourceCollector {
     const helpFile = projectPath({ path: 'make/help.mk' });
     const helpText = existsSync(helpFile) ? readFileSync(helpFile, 'utf8') : '';
 
-    for (const row of helpText.matchAll(/HELP_ROW\) "((?:[^"\\]|\\.)+)" "((?:[^"\\]|\\.)*)"/g)) {
-      const description = row[2].replace(/\\"/g, '"');
+    const helpRows = helpText.matchAll(/HELP_ROW\) "((?:[^"\\]|\\.)+)" "((?:[^"\\]|\\.)*)"/g);
 
-      for (const name of row[1].split(' / ')) {
+    for (const row of helpRows) {
+      const description = row[2].replace(/\\"/g, '"');
+      const names = row[1].split(' / ');
+
+      for (const name of names) {
         const bare = name.replace(/ ARGS=.*$/, '').trim();
         const escaped = TextValue.escapeLiteral({ text: bare }).replace('<pkg>', pkgPattern);
 
@@ -131,7 +136,9 @@ export class SourceCollector {
       const makefileText = existsSync(file) ? readFileSync(file, 'utf8') : '';
 
       // A `;` starts an inline recipe: a `##` after it is the recipe's, never the description.
-      for (const row of makefileText.matchAll(/^([a-z][\w-]*):[^#=;\n]*##\s*(.+)$/gm)) {
+      const commentedRows = makefileText.matchAll(/^([a-z][\w-]*):[^#=;\n]*##\s*(.+)$/gm);
+
+      for (const row of commentedRows) {
         commented.set(row[1], row[2].trim());
       }
     }
@@ -168,7 +175,9 @@ export class SourceCollector {
   static collectMap(): TSourceMapEntry[] {
     const out: TSourceMapEntry[] = [];
 
-    for (const { dir: pkg, path } of SourceScanner.listPackages()) {
+    const packages = SourceScanner.listPackages();
+
+    for (const { dir: pkg, path } of packages) {
       const src = join(path, 'src');
 
       if (!existsSync(src)) {
@@ -237,7 +246,9 @@ export class SourceCollector {
   static collectPackageManifests(): { dir: string; name: string; description: string }[] {
     const out: { dir: string; name: string; description: string }[] = [];
 
-    for (const { dir, path } of SourceScanner.listPackages()) {
+    const packages = SourceScanner.listPackages();
+
+    for (const { dir, path } of packages) {
       const manifest = join(path, 'package.json');
 
       if (!existsSync(manifest)) {
