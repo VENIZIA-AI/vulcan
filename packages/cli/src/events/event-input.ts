@@ -217,14 +217,17 @@ export class OmpEvent {
     const mapped = OMP_TOOLS.get(text({ value: payload.toolName }));
     const input = RecordValue.isRecord(payload.input) ? payload.input : {};
 
-    if (payload.event !== 'tool_result' || mapped === undefined) {
+    // A call before it runs is read for the edit tools only: the rules hook asks about a file, never about a command.
+    const isCall = payload.event === 'tool_call' && mapped?.tool !== ClaudeHookEvents.BASH_TOOL;
+
+    if ((payload.event !== 'tool_result' && !isCall) || mapped === undefined) {
       return { ...base, input: undefined };
     }
 
     return {
       ...base,
       input: WireRecord.of({
-        hookEventName: ClaudeHookEvents.POST_TOOL_USE,
+        hookEventName: isCall ? ClaudeHookEvents.PRE_TOOL_USE : ClaudeHookEvents.POST_TOOL_USE,
         sessionId: session,
         ...cwdField,
         toolName: mapped.tool,

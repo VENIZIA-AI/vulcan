@@ -26,7 +26,12 @@ const payload = (opts: { root: string; session: string }) => {
 };
 
 /** The hook run as Claude Code runs it: a child process in the project, with the environment the hook sees. */
-const run = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
+const run = (opts: {
+  root: string;
+  stdin: string;
+  env?: Record<string, string>;
+  args?: string[];
+}) => {
   const env: Record<string, string> = {};
 
   const inherited = Object.entries(process.env);
@@ -37,7 +42,7 @@ const run = (opts: { root: string; stdin: string; env?: Record<string, string> }
     }
   }
 
-  return Bun.spawnSync([process.execPath, SCRIPT], {
+  return Bun.spawnSync([process.execPath, SCRIPT, ...(opts.args ?? [])], {
     cwd: opts.root,
     stdin: new TextEncoder().encode(opts.stdin),
     env: { ...env, ...opts.env },
@@ -96,6 +101,50 @@ describe('base/hooks/rules-before-edit.ts as a child process', () => {
       root: broken,
       stdin: payload({ root: broken, session: 'script-broken' }),
     });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+    expect(result.stderr.toString()).toContain('the rules hook failed');
+  });
+});
+
+describe('base/hooks/rules-before-edit.ts omp as a child process', () => {
+  const root = project();
+
+  const ompCall = (opts: { session: string }) => {
+    return JSON.stringify({
+      event: 'tool_call',
+      toolName: 'write',
+      input: { path: join(root, 'src', 'a.ts') },
+      sessionId: opts.session,
+      cwd: root,
+      root,
+    });
+  };
+
+  test('the first omp write of a src file prints one JSON line of context, no permission, exit 0', () => {
+    const result = run({ root, args: ['omp'], stdin: ompCall({ session: 'omp-1' }) });
+    const lines = result.stdout.toString().split('\n').filter(Boolean);
+
+    expect(result.exitCode).toBe(0);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: expect.stringContaining('rules search'),
+      },
+    });
+  });
+
+  test('the same omp call again prints nothing', () => {
+    const result = run({ root, args: ['omp'], stdin: ompCall({ session: 'omp-1' }) });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+  });
+
+  test('an unknown agent name passes: exit 0, no stdout, a note on stderr', () => {
+    const result = run({ root, args: ['nope'], stdin: ompCall({ session: 'omp-2' }) });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toBe('');

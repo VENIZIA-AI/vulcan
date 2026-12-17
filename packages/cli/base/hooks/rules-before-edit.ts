@@ -2,6 +2,8 @@
  * Rules hook (PreToolUse of Write, Edit, MultiEdit and NotebookEdit): the first edit of a kind of file in a session gets one line that names the
  * rules lookup to run (src/hooks/rules-before-edit.ts). It returns context only, never a permission decision.
  *
+ * `rules-before-edit.ts omp` reads omp's record (src/events/event-input.ts) and prints the same answer; the extension reads its `additionalContext`.
+ *
  * It fails OPEN: input it cannot read, a missing module or any error passes with a note on stderr.
  * `VULCAN_GUARDS=off` switches it off.
  */
@@ -14,15 +16,29 @@ if (process.env.VULCAN_GUARDS === 'off') {
 }
 
 try {
-  const [{ RulesBeforeEdit }, { EventSettings }, stdin] = await Promise.all([
+  const [{ RulesBeforeEdit }, { EventSettings }, { EventInput }, stdin] = await Promise.all([
     import('../../src/hooks/rules-before-edit.ts'),
     import('../../src/events/settings.ts'),
+    import('../../src/events/event-input.ts'),
     Bun.stdin.text(),
   ]);
-  const input = JSON.parse(stdin);
+  const agent = process.argv[2] ?? EventInput.CLAUDE;
+
+  if (!EventInput.AGENTS.includes(agent)) {
+    throw new TypeError(`unknown agent '${agent}'`);
+  }
+
+  // Claude Code's payload is the record itself; another agent's is mapped onto it.
+  const parsed = EventInput.parse({ agent, text: stdin, hookCwd: process.cwd() });
+
+  if (parsed === undefined) {
+    throw new SyntaxError('unreadable input');
+  }
+
+  const { input } = parsed;
   const root = EventSettings.hookRootOf({
     input,
-    fallback: process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+    fallback: parsed.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
   });
   const answer = RulesBeforeEdit.decide({ root, input });
 

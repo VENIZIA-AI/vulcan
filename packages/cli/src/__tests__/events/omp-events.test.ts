@@ -471,3 +471,135 @@ describe('sync writes the events extension for omp', () => {
     expect(text.startsWith('// Written by `vulcan project sync`')).toBe(true);
   });
 });
+
+describe('EventInput maps omp tool_call records before a write or an edit', () => {
+  const base = { sessionId: SESSION, cwd: '/work/project', root: '/work/project' };
+
+  const call = (payload: Record<string, unknown>) => {
+    return EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  };
+
+  test.each([
+    ['write', 'Write'],
+    ['edit', 'Edit'],
+  ])(
+    'tool_call of %s is a PreToolUse of %s with the path as file_path and the session',
+    (toolName, tool) => {
+      const parsed = call({ ...base, event: 'tool_call', toolName, input: { path: 'src/a.ts' } });
+
+      expect(parsed).toEqual({
+        actor: ACTOR,
+        root: '/work/project',
+        input: WireRecord.of({
+          hookEventName: 'PreToolUse',
+          sessionId: SESSION,
+          cwd: '/work/project',
+          toolName: tool,
+          toolInput: { filePath: 'src/a.ts' },
+        }),
+      });
+    },
+  );
+
+  test('tool_call of read gives no input', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_call',
+      toolName: 'read',
+      input: { path: 'src/a.ts' },
+    });
+
+    expect(parsed?.input).toBeUndefined();
+  });
+
+  test('tool_call of bash is not read: the rules hook asks about a file, never a command', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_call',
+      toolName: 'bash',
+      input: { command: 'git status' },
+    });
+
+    expect(parsed?.input).toBeUndefined();
+  });
+
+  test('tool_result of write is still a PostToolUse', () => {
+    const parsed = call({
+      ...base,
+      event: 'tool_result',
+      toolName: 'write',
+      input: { path: 'src/a.ts' },
+    });
+
+    expect(parsed).toMatchObject({
+      input: WireRecord.of({
+        hookEventName: 'PostToolUse',
+        sessionId: SESSION,
+        cwd: '/work/project',
+        toolName: 'Write',
+        toolInput: { filePath: 'src/a.ts' },
+      }),
+    });
+  });
+});
+
+describe('the omp events extension: tool_call asks the rules hook', () => {
+  const rulesProject = (): string => {
+    const root = installedProject();
+
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'x.ts'), 'export const x = 1;\n');
+
+    return root;
+  };
+
+  test('a write of a src file gets one line of context the first time and nothing the second time', async () => {
+    const root = rulesProject();
+    const handler = handlersOf().get('tool_call');
+    const input = { path: join(root, 'src', 'x.ts') };
+
+    const first = await handler?.({ toolName: 'write', input }, contextOf(root));
+    const second = await handler?.({ toolName: 'write', input }, contextOf(root));
+
+    expect(first).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+    expect(second).toBeUndefined();
+  });
+
+  test('an edit of a src file is asked too; a read and an input with no string path are not', async () => {
+    const root = rulesProject();
+    const handler = handlersOf().get('tool_call');
+    const path = join(root, 'src', 'x.ts');
+
+    const read = await handler?.({ toolName: 'read', input: { path } }, contextOf(root));
+    const noPath = await handler?.({ toolName: 'write', input: {} }, contextOf(root));
+    const numberPath = await handler?.({ toolName: 'write', input: { path: 7 } }, contextOf(root));
+    const edit = await handler?.({ toolName: 'edit', input: { path } }, contextOf(root));
+
+    expect(read).toBeUndefined();
+    expect(noPath).toBeUndefined();
+    expect(numberPath).toBeUndefined();
+    expect(edit).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+  });
+
+  test('a relative path is resolved against the session folder: a react package under it is no kind', async () => {
+    const root = rulesProject();
+    const web = join(root, 'packages', 'web');
+    const handler = handlersOf().get('tool_call');
+
+    mkdirSync(join(web, 'src'), { recursive: true });
+    writeFileSync(join(web, 'package.json'), JSON.stringify({ dependencies: { react: '1' } }));
+    writeFileSync(join(web, 'src', 'x.ts'), 'export const x = 1;\n');
+
+    const inWeb = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(web),
+    );
+    const atRoot = await handler?.(
+      { toolName: 'write', input: { path: 'src/x.ts' } },
+      contextOf(root),
+    );
+
+    expect(inWeb).toBeUndefined();
+    expect(atRoot).toEqual({ block: true, reason: expect.stringContaining('rules search') });
+  });
+});
