@@ -1,4 +1,6 @@
-export const useBeta = (): number => 1;
+export const useBeta = (): number => {
+  return 1;
+};
 
 export function useAlpha(): number {
   return 2;

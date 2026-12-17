@@ -19,12 +19,15 @@ import { TextValue } from '../common/text.ts';
 
 /** Compare generated content ignoring trailing whitespace, so an editor's final newline is not "stale". */
 const sameContent = (opts: { left: string; right: string }): boolean => {
-  const normalize = (value: string) =>
-    value
+  const normalize = (value: string) => {
+    return value
       .split('\n')
-      .map((line) => line.replace(/\s+$/, ''))
+      .map((line) => {
+        return line.replace(/\s+$/, '');
+      })
       .join('\n')
       .trim();
+  };
 
   return normalize(opts.left) === normalize(opts.right);
 };
@@ -66,7 +69,11 @@ export class HouseCheck {
       StderrLogger.note(`check: links skipped - ${TextValue.messageOf({ error })}`);
     }
 
-    const ids = new Set(concepts.map((concept) => concept.id));
+    const ids = new Set(
+      concepts.map((concept) => {
+        return concept.id;
+      }),
+    );
 
     for (const concept of concepts) {
       for (const target of concept.links) {
@@ -93,7 +100,11 @@ export class HouseCheck {
       }
     }
 
-    const filePaths = new Set(opts.files.map((file) => `/${file.path.replace(/\.md$/, '')}`));
+    const filePaths = new Set(
+      opts.files.map((file) => {
+        return `/${file.path.replace(/\.md$/, '')}`;
+      }),
+    );
     const resources = CoverageAxes.resourceKeysOf({ concepts });
 
     const { axes, problems: axisProblems } = CoverageAxes.collect();
@@ -157,7 +168,13 @@ export class HouseCheck {
 
     // A long agent-read file opens with its contents - an agent may read its first lines only.
     problems.push(
-      ...ContentsFiles.collectProblems({ skip: new Set(pages.map((page) => page.path)) }),
+      ...ContentsFiles.collectProblems({
+        skip: new Set(
+          pages.map((page) => {
+            return page.path;
+          }),
+        ),
+      }),
     );
 
     return problems;

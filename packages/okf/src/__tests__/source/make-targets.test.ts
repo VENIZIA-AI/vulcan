@@ -31,8 +31,11 @@ const makeProject = (opts: { files: Record<string, string> }): string => {
   return root;
 };
 
-const descriptionOf = (opts: { name: string }): string | undefined =>
-  SourceCollector.collectMakefileTargets().find((target) => target.name === opts.name)?.description;
+const descriptionOf = (opts: { name: string }): string | undefined => {
+  return SourceCollector.collectMakefileTargets().find((target) => {
+    return target.name === opts.name;
+  })?.description;
+};
 
 test("an included module's targets carry their ## descriptions", () => {
   makeProject({
@@ -65,7 +68,9 @@ test('a Makefile make cannot read stops the collector, never a truncated page', 
     files: { Makefile: 'build:\n\t@true\n\nifeq (\n', 'shipped/vulcan.mk': '' },
   });
 
-  expect(() => SourceCollector.collectMakefileTargets()).toThrow('okf: make failed');
+  expect(() => {
+    return SourceCollector.collectMakefileTargets();
+  }).toThrow('okf: make failed');
 });
 
 test('make missing from PATH is said plainly', () => {
@@ -76,7 +81,9 @@ test('make missing from PATH is said plainly', () => {
   process.env.PATH = '/nonexistent';
 
   try {
-    expect(() => SourceCollector.collectMakefileTargets()).toThrow('okf: make is not on PATH');
+    expect(() => {
+      return SourceCollector.collectMakefileTargets();
+    }).toThrow('okf: make is not on PATH');
   } finally {
     process.env.PATH = path;
   }
@@ -87,7 +94,11 @@ test("make's warnings are not failures", () => {
     files: { Makefile: 'build:\n\t@true\n\nbuild:\n\t@false\n' },
   });
 
-  expect(SourceCollector.collectMakefileTargets().map((target) => target.name)).toContain('build');
+  expect(
+    SourceCollector.collectMakefileTargets().map((target) => {
+      return target.name;
+    }),
+  ).toContain('build');
 });
 
 test('a ## inside an inline recipe is the recipe, never the description', () => {

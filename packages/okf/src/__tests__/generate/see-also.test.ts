@@ -14,8 +14,9 @@ afterAll(() => {
   }
 });
 
-const PAGE = (title: string): string =>
-  `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+const PAGE = (title: string): string => {
+  return `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+};
 
 /** A project with a Makefile and the given okf config; `concepts` are extra bundle files. */
 const makeProject = (opts: { okf: object; concepts?: Record<string, string> }) => {

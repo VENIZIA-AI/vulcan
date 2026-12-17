@@ -13,14 +13,19 @@ import type {
 
 type TRecord = Record<string, unknown>;
 
-const recordOf = (opts: { value: unknown }): TRecord =>
-  RecordValue.isRecord(opts) ? opts.value : {};
+const recordOf = (opts: { value: unknown }): TRecord => {
+  return RecordValue.isRecord(opts) ? opts.value : {};
+};
 
-const arrayOf = (opts: { value: unknown }): unknown[] =>
-  Array.isArray(opts.value) ? opts.value : [];
+const arrayOf = (opts: { value: unknown }): unknown[] => {
+  return Array.isArray(opts.value) ? opts.value : [];
+};
 
-const stringsOf = (opts: { value: unknown }): string[] =>
-  arrayOf(opts).filter((item): item is string => typeof item === 'string');
+const stringsOf = (opts: { value: unknown }): string[] => {
+  return arrayOf(opts).filter((item): item is string => {
+    return typeof item === 'string';
+  });
+};
 
 /** `@acme/shop-workspace` -> `SHOP`; the directory name when the project has no package.json name. */
 const brandOf = (opts: { root: string }): string => {
@@ -37,8 +42,8 @@ const brandOf = (opts: { root: string }): string => {
     .toUpperCase();
 };
 
-const packagesOf = (opts: { value: unknown; root: string }): IOkfPackage[] =>
-  arrayOf(opts).flatMap((item) => {
+const packagesOf = (opts: { value: unknown; root: string }): IOkfPackage[] => {
+  return arrayOf(opts).flatMap((item) => {
     const entry = recordOf({ value: item });
     const dir = entry.dir;
 
@@ -56,9 +61,10 @@ const packagesOf = (opts: { value: unknown; root: string }): IOkfPackage[] =>
         ]
       : [];
   });
+};
 
-const renderersOf = (opts: { value: unknown }): IOkfRendererEntry[] =>
-  arrayOf(opts).flatMap((item) => {
+const renderersOf = (opts: { value: unknown }): IOkfRendererEntry[] => {
+  return arrayOf(opts).flatMap((item) => {
     if (typeof item === 'string') {
       return [{ id: item, options: {} }];
     }
@@ -80,9 +86,10 @@ const renderersOf = (opts: { value: unknown }): IOkfRendererEntry[] =>
       },
     ];
   });
+};
 
-const regionsOf = (opts: { value: unknown; bundle: string }): IOkfRegionEntry[] =>
-  arrayOf(opts).flatMap((item) => {
+const regionsOf = (opts: { value: unknown; bundle: string }): IOkfRegionEntry[] => {
+  return arrayOf(opts).flatMap((item) => {
     const entry = recordOf({ value: item });
     const { id, file, renderer } = entry;
 
@@ -90,11 +97,12 @@ const regionsOf = (opts: { value: unknown; bundle: string }): IOkfRegionEntry[] 
       ? [{ id, file: resolve(opts.bundle, file), renderer }]
       : [];
   });
+};
 
 const coverageOf = (opts: {
   value: unknown;
-}): { name: string; path: string; exclude: string[]; denylist: string[] }[] =>
-  arrayOf(opts).flatMap((item) => {
+}): { name: string; path: string; exclude: string[]; denylist: string[] }[] => {
+  return arrayOf(opts).flatMap((item) => {
     const entry = recordOf({ value: item });
 
     return typeof entry.name === 'string' && typeof entry.path === 'string'
@@ -108,21 +116,26 @@ const coverageOf = (opts: {
         ]
       : [];
   });
+};
 
 const GLOB_CHARACTERS = /[*?[\]{}]/;
 
 /** `okf.contents.files`: literal paths and globs from the root, as absolute paths, each file once, in the order given. */
-const contentsFilesOf = (opts: { patterns: string[]; root: string }): string[] => [
-  ...new Set(
-    opts.patterns.flatMap((pattern) =>
-      GLOB_CHARACTERS.test(pattern)
-        ? [...new Bun.Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })]
-            .sort()
-            .map((file) => resolve(opts.root, file))
-        : [resolve(opts.root, pattern)],
+const contentsFilesOf = (opts: { patterns: string[]; root: string }): string[] => {
+  return [
+    ...new Set(
+      opts.patterns.flatMap((pattern) => {
+        return GLOB_CHARACTERS.test(pattern)
+          ? [...new Bun.Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })]
+              .sort()
+              .map((file) => {
+                return resolve(opts.root, file);
+              })
+          : [resolve(opts.root, pattern)];
+      }),
     ),
-  ),
-];
+  ];
+};
 
 /** The handoff, parsed: only `vulcan atlas` or `vulcan okf` writes it, so anything else is okf run by hand. */
 const parsedOf = (opts: { text: string }): unknown => {

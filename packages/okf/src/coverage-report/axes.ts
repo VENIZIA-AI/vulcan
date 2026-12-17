@@ -10,8 +10,9 @@ interface ICoverageAxis {
 }
 
 /** A `resource` as a key: no leading `./`, no trailing slash. */
-const resourceKeyOf = (opts: { value: string }): string =>
-  opts.value.replace(/^\.\//, '').replace(/\/+$/, '');
+const resourceKeyOf = (opts: { value: string }): string => {
+  return opts.value.replace(/^\.\//, '').replace(/\/+$/, '');
+};
 
 export class CoverageAxes {
   /** The `resource` of every concept, as keys for `CoverageAxes.isItemCovered`; reserved files (index, log) cover nothing. */
@@ -20,8 +21,12 @@ export class CoverageAxes {
   }): Set<string> {
     return new Set(
       opts.concepts
-        .filter((concept) => !concept.reserved && concept.resource !== '')
-        .map((concept) => resourceKeyOf({ value: concept.resource })),
+        .filter((concept) => {
+          return !concept.reserved && concept.resource !== '';
+        })
+        .map((concept) => {
+          return resourceKeyOf({ value: concept.resource });
+        }),
     );
   }
 
@@ -58,20 +63,27 @@ export class CoverageAxes {
     for (const axis of project.coverage) {
       const matched = [
         ...new Bun.Glob(axis.path).scanSync({ cwd: project.root, onlyFiles: false, dot: false }),
-      ].filter((path) => statSync(join(project.root, path)).isDirectory());
+      ].filter((path) => {
+        return statSync(join(project.root, path)).isDirectory();
+      });
 
       if (matched.length === 0) {
         problems.push(`coverage: axis '${axis.name}' (${axis.path}) matches no directory`);
         continue;
       }
 
-      const excluded = axis.exclude.map((pattern) => new Bun.Glob(pattern));
-      const kept = matched.filter(
-        (path) =>
+      const excluded = axis.exclude.map((pattern) => {
+        return new Bun.Glob(pattern);
+      });
+      const kept = matched.filter((path) => {
+        return (
           !project.denylist.has(basename(path)) &&
           !axis.denylist.includes(basename(path)) &&
-          !excluded.some((glob) => glob.match(path)),
-      );
+          !excluded.some((glob) => {
+            return glob.match(path);
+          })
+        );
+      });
 
       if (kept.length === 0) {
         problems.push(
@@ -80,12 +92,22 @@ export class CoverageAxes {
         continue;
       }
 
-      const items = [...new Set(kept.map((path) => basename(path)))].sort();
+      const items = [
+        ...new Set(
+          kept.map((path) => {
+            return basename(path);
+          }),
+        ),
+      ].sort();
 
       axes.push({
         name: axis.name,
         items,
-        paths: Object.fromEntries(kept.map((path) => [basename(path), path])),
+        paths: Object.fromEntries(
+          kept.map((path) => {
+            return [basename(path), path];
+          }),
+        ),
       });
     }
 

@@ -18,8 +18,9 @@ class OkfCommands extends ConstClass {
 }
 
 /** A project the user must fix (no config, a bad renderer module): its message, never a stack. */
-const isProjectError = (opts: { error: unknown }): opts is { error: Error } =>
-  opts.error instanceof Error && opts.error.message.startsWith('okf: ');
+const isProjectError = (opts: { error: unknown }): opts is { error: Error } => {
+  return opts.error instanceof Error && opts.error.message.startsWith('okf: ');
+};
 
 const [command] = process.argv.slice(2);
 

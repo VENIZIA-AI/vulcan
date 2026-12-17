@@ -61,8 +61,9 @@ const project = (opts: {
   });
 };
 
-const entry = (opts: { frontmatter: string }): string =>
-  `---\ntitle: A change\n${opts.frontmatter}\n---\n\nThe change.\n`;
+const entry = (opts: { frontmatter: string }): string => {
+  return `---\ntitle: A change\n${opts.frontmatter}\n---\n\nThe change.\n`;
+};
 
 test('every dated entry declaring known npm names, retired ones included, passes', () => {
   project({

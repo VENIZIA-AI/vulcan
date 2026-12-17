@@ -33,10 +33,12 @@ const makeProject = (opts: { modules: { id: string; render: string }[] }) => {
 
   const config = {
     okf: {
-      renderers: opts.modules.map((module) => ({
-        id: module.id,
-        module: `.agents/okf/${module.id}.ts`,
-      })),
+      renderers: opts.modules.map((module) => {
+        return {
+          id: module.id,
+          module: `.agents/okf/${module.id}.ts`,
+        };
+      }),
     },
   };
 
@@ -56,8 +58,9 @@ const makeProject = (opts: { modules: { id: string; render: string }[] }) => {
   return { root, run };
 };
 
-const PAGE = (title: string): string =>
-  `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+const PAGE = (title: string): string => {
+  return `---\ntype: Reference\ntitle: ${title}\ndescription: ${title}.\n---\n\n# ${title}\n`;
+};
 
 const TWO_PAGES = `() => [
   { path: 'reference/entities/orders.md', content: ${JSON.stringify(PAGE('Orders'))} },

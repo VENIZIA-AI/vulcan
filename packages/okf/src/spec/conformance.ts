@@ -18,14 +18,18 @@ const createIssue = (opts: {
   rule: string;
   severity: TIssueSeverity;
   message: string;
-}): IConformanceIssue => ({
-  file: opts.file,
-  rule: opts.rule,
-  severity: opts.severity,
-  message: opts.message,
-});
+}): IConformanceIssue => {
+  return {
+    file: opts.file,
+    rule: opts.rule,
+    severity: opts.severity,
+    message: opts.message,
+  };
+};
 
-const getBaseName = (opts: { path: string }): string => opts.path.split('/').pop() ?? opts.path;
+const getBaseName = (opts: { path: string }): string => {
+  return opts.path.split('/').pop() ?? opts.path;
+};
 
 /** A calendar date that exists: `2026-02-30` round-trips to another day and is rejected. */
 const isRealDate = (opts: { date: string }): boolean => {
@@ -35,10 +39,13 @@ const isRealDate = (opts: { date: string }): boolean => {
 };
 
 /** §5: every timestamp is an ISO 8601 datetime with an explicit UTC offset. */
-const isTimestamp = (opts: { value: unknown }): boolean =>
-  typeof opts.value === 'string' &&
-  ISO_DATETIME_WITH_OFFSET.test(opts.value) &&
-  !Number.isNaN(Date.parse(opts.value));
+const isTimestamp = (opts: { value: unknown }): boolean => {
+  return (
+    typeof opts.value === 'string' &&
+    ISO_DATETIME_WITH_OFFSET.test(opts.value) &&
+    !Number.isNaN(Date.parse(opts.value))
+  );
+};
 
 const toList = (opts: { value: unknown }): unknown[] => {
   if (Array.isArray(opts.value)) {
@@ -52,8 +59,8 @@ const checkTimestamp = (opts: {
   file: string;
   field: string;
   value: unknown;
-}): IConformanceIssue[] =>
-  opts.value === undefined || isTimestamp({ value: opts.value })
+}): IConformanceIssue[] => {
+  return opts.value === undefined || isTimestamp({ value: opts.value })
     ? []
     : [
         createIssue({
@@ -63,9 +70,10 @@ const checkTimestamp = (opts: {
           message: `${opts.field} must be an ISO 8601 datetime with an offset, e.g. 2026-06-30T14:00:00Z (got ${String(opts.value)})`,
         }),
       ];
+};
 
-const checkActor = (opts: { file: string; field: string; value: unknown }): IConformanceIssue[] =>
-  typeof opts.value === 'string' && ACTOR.test(opts.value)
+const checkActor = (opts: { file: string; field: string; value: unknown }): IConformanceIssue[] => {
+  return typeof opts.value === 'string' && ACTOR.test(opts.value)
     ? []
     : [
         createIssue({
@@ -75,6 +83,7 @@ const checkActor = (opts: { file: string; field: string; value: unknown }): ICon
           message: `${opts.field} must be <producer>/<version>, human:<id> or process:<id> (got ${String(opts.value)})`,
         }),
       ];
+};
 
 /** §5 and §7 are soft guidance: every finding here is a warning, never a conformance error. */
 const checkTrustFields = (opts: { file: string; data: TYamlMapping }): IConformanceIssue[] => {
@@ -225,7 +234,9 @@ const checkIndex = (opts: { file: IBundleFile }): IConformanceIssue[] => {
   }
 
   const issues: IConformanceIssue[] = [];
-  const extraKeys = Object.keys(parsed.data).filter((key) => key !== VERSION_KEY);
+  const extraKeys = Object.keys(parsed.data).filter((key) => {
+    return key !== VERSION_KEY;
+  });
 
   if (extraKeys.length > 0) {
     issues.push(

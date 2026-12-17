@@ -14,8 +14,8 @@ afterAll(() => {
   }
 });
 
-const concept = (opts: { title: string; resource?: string }): string =>
-  [
+const concept = (opts: { title: string; resource?: string }): string => {
+  return [
     '---',
     'type: Component',
     `title: ${opts.title}`,
@@ -26,6 +26,7 @@ const concept = (opts: { title: string; resource?: string }): string =>
     `# ${opts.title}`,
     '',
   ].join('\n');
+};
 
 /** A project with `apps/{shop,blog,docs}` directories and the given concepts, by path under the bundle. */
 const makeProject = (opts: { concepts: Record<string, string> }) => {
