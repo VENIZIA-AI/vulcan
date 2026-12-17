@@ -112,6 +112,38 @@ describe('LayoutCheck.check: utility-name', () => {
     ]);
   });
 
+  test('a file named for the word itself, in any case, is a finding', () => {
+    expect(findingsOf({ files: ['src/a/utility.ts', 'src/a/Utilities.ts'] })).toEqual([
+      'utility-name src/a/Utilities.ts',
+      'utility-name src/a/utility.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.Utility.ts', 'src/Utilities/parse.ts'] })).toEqual([
+      'utility-name src/a/record.Utility.ts',
+      'utility-name src/Utilities/parse.ts',
+    ]);
+  });
+
+  test('the message says what is wrong and names the folder on a folder hit', () => {
+    const messages = LayoutCheck.check({
+      files: ['src/a/record.utility.ts', 'src/utilities/parse.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 1, head: '' };
+      },
+    })
+      .filter((finding) => {
+        return finding.rule === 'utility-name';
+      })
+      .map((finding) => {
+        return finding.message;
+      });
+
+    expect(messages[0]).toContain('`Utility` says nothing about what the class holds');
+    expect(messages[0]).toContain('src/a/record.utility.ts');
+    expect(messages[1]).toContain('the folder src/utilities');
+  });
+
   test('a name that only contains the word, and a file that is not source, pass', () => {
     expect(
       findingsOf({

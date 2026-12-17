@@ -6,7 +6,7 @@ export class LayoutRules extends ConstClass {
   static readonly PLURAL_SUFFIX = 'plural-suffix';
   /** A folder with many subfolders and loose source files beside them. */
   static readonly MIXED_FOLDER = 'mixed-folder';
-  /** A source file named for the role `utility`, or inside a `utility` or `utilities` folder: the name says nothing about what is in it. */
+  /** A source file named `utility.ts` or `utilities.ts`, with the role part `.utility.` or `.utilities.`, or inside a `utility/` or `utilities/` folder, in any case: the name says nothing about what is in it. */
   static readonly UTILITY_NAME = 'utility-name';
   /** A source file longer than `check.layout.maxLines`, not generated and not a test. */
   static readonly LONG_FILE = 'long-file';

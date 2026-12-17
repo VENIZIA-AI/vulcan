@@ -118,12 +118,13 @@ export class LayoutCheck {
 
       findings.push(...LayoutCheck.checkName({ file, name, allowed }));
 
-      if (LayoutCheck.isUtility({ file, name, root })) {
+      const utility = LayoutCheck.utilityHit({ file, name, root });
+
+      if (utility !== undefined) {
         findings.push({
           rule: LayoutRules.UTILITY_NAME,
           path: file,
-          message:
-            'a Utility has no name that says what is in it: name the class for what it is (V-C-21)',
+          message: `\`Utility\` says nothing about what the class holds (${utility}): name the class for what it is (V-C-21)`,
         });
       }
 
@@ -161,14 +162,30 @@ export class LayoutCheck {
     });
   }
 
-  /** Whether a role part of the name, or a folder between the `root` and the file, is a Utility word. */
-  private static isUtility(opts: { file: string; name: string; root: string }): boolean {
-    const folders = parentOf({ path: opts.file }).slice(opts.root.length).split('/');
-    const words = [...opts.name.split('.').slice(1, -1), ...folders];
+  /** Where a Utility word is, in any case: the stem, a role part of the name, or a folder between the `root` and the file; `undefined` when nowhere. */
+  private static utilityHit(opts: {
+    file: string;
+    name: string;
+    root: string;
+  }): string | undefined {
+    const isWord = (word: string): boolean => {
+      return LayoutConstants.UTILITY_WORDS.includes(word.toLowerCase());
+    };
 
-    return words.some((word) => {
-      return LayoutConstants.UTILITY_WORDS.includes(word);
-    });
+    const parent = parentOf({ path: opts.file });
+    const folder = parent.slice(opts.root.length).split('/').findIndex(isWord);
+
+    if (folder >= 0) {
+      const parts = parent.slice(opts.root.length).split('/');
+
+      return `the folder ${parent.slice(0, opts.root.length)}${parts.slice(0, folder + 1).join('/')}`;
+    }
+
+    const parts = opts.name.split('.');
+
+    return isWord(parts[0] ?? '') || parts.slice(1, -1).some(isWord)
+      ? `the file name ${opts.file}`
+      : undefined;
   }
 
   /** A `plural-suffix` finding for each plural role part of a name `<stem>.<role>[.<role>].<extension>`. */
