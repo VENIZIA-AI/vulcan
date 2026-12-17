@@ -91,6 +91,63 @@ describe('LayoutCheck.check: plural-suffix', () => {
   });
 });
 
+describe('LayoutCheck.check: utility-name', () => {
+  test('a file named for the role utility, or utilities (which plural-suffix also reports), is a finding', () => {
+    expect(findingsOf({ files: ['src/a/record.utility.ts'] })).toEqual([
+      'utility-name src/a/record.utility.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.utilities.ts'] })).toEqual([
+      'plural-suffix src/a/record.utilities.ts',
+      'utility-name src/a/record.utilities.ts',
+    ]);
+  });
+
+  test('a source file in a folder named utilities or utility is a finding, once per file, at any depth', () => {
+    expect(findingsOf({ files: ['src/utilities/parse.ts', 'src/utility/x.ts'] })).toEqual([
+      'utility-name src/utilities/parse.ts',
+      'utility-name src/utility/x.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/utilities/b/parse.ts'] })).toEqual([
+      'utility-name src/a/utilities/b/parse.ts',
+    ]);
+  });
+
+  test('a name that only contains the word, and a file that is not source, pass', () => {
+    expect(
+      findingsOf({
+        files: ['src/parser/parser.ts', 'src/a/utility-types.ts', 'src/utilities/README.md'],
+      }),
+    ).toEqual([]);
+  });
+
+  test('a baseline entry of the rule accepts the finding like any other rule', () => {
+    const findings = LayoutCheck.check({
+      files: ['src/utilities/parse.ts', 'src/a/record.utility.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 1, head: '' };
+      },
+    });
+    const split = LayoutBaseline.split({
+      findings,
+      entries: [{ rule: 'utility-name', path: 'src/utilities/parse.ts' }],
+    });
+
+    expect(
+      split.open.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/a/record.utility.ts']);
+    expect(
+      split.accepted.map((finding) => {
+        return finding.path;
+      }),
+    ).toEqual(['src/utilities/parse.ts']);
+    expect(split.stale).toEqual([]);
+  });
+});
+
 describe('LayoutCheck.check: mixed-folder', () => {
   const folders = ['src/a/x.ts', 'src/b/x.ts', 'src/c/x.ts'];
 
@@ -307,7 +364,7 @@ describe('LayoutBaseline', () => {
     const result = LayoutBaseline.read({ root: broken });
 
     expect('error' in result && result.error).toContain(
-      'one of plural-suffix, mixed-folder, long-file',
+      'one of plural-suffix, mixed-folder, utility-name, long-file',
     );
   });
 });

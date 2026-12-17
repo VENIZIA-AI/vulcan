@@ -118,6 +118,15 @@ export class LayoutCheck {
 
       findings.push(...LayoutCheck.checkName({ file, name, allowed }));
 
+      if (LayoutCheck.isUtility({ file, name, root })) {
+        findings.push({
+          rule: LayoutRules.UTILITY_NAME,
+          path: file,
+          message:
+            'a Utility has no name that says what is in it: name the class for what it is (V-C-21)',
+        });
+      }
+
       const text = opts.read({ file });
 
       if (
@@ -149,6 +158,16 @@ export class LayoutCheck {
 
     return findings.sort((left, right) => {
       return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
+  }
+
+  /** Whether a role part of the name, or a folder between the `root` and the file, is a Utility word. */
+  private static isUtility(opts: { file: string; name: string; root: string }): boolean {
+    const folders = parentOf({ path: opts.file }).slice(opts.root.length).split('/');
+    const words = [...opts.name.split('.').slice(1, -1), ...folders];
+
+    return words.some((word) => {
+      return LayoutConstants.UTILITY_WORDS.includes(word);
     });
   }
 

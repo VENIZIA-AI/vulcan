@@ -27,4 +27,5 @@ The rules every VULCAN project follows are now one file each, in folders by grou
 
 ## Changed
 
+- **Class naming rules are tighter and the layout check finds a Utility** `naming-rules` (`@venizia/vulcan`): rule `V-C-21` now says a class of static functions takes a singular noun, a clash with a global is solved by qualifying the noun, a member does not repeat the class name and there is no new `*Utility` class or `utilities/` folder; `V-C-34` says a domain module folder is singular and a role folder plural; `vulcan check layout` has a new rule `utility-name`. What to do: run `vulcan project sync`; a project with a Utility adds it to its layout baseline or renames it.
 - **`okf.contents.files` lists `AGENTS.md` only by default** `okf-contents-default` (`@venizia/vulcan`, `@venizia/vulcan-okf`): it was `AGENTS.md` and `.agents/rules.md`, which the rules tree replaces. The rule files are one statement each and carry no contents list. What to do: nothing, unless your config names the file; then remove it.
