@@ -50,7 +50,8 @@ const serve = async (opts: { root: string; bunFlags: string[] }) => {
     child.kill('SIGTERM');
 
     const code = await child.exited;
-    const stderr = await Bun.readableStreamToText(child.stderr);
+    const errors = new Response(child.stderr);
+    const stderr = await errors.text();
 
     return { url, code, stderr };
   } finally {

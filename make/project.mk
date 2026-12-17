@@ -70,7 +70,7 @@ rebuild: typecheck clean
 	@$(MAKE) --no-print-directory build
 
 lint:
-	@$(BIN)/oxlint -c .configs/lints/oxlint.config.mts --deny-warnings $(LINT_IGNORE) .
+	@$(BIN)/oxlint -c .configs/lints/oxlint.config.mts --type-aware --deny-warnings $(LINT_IGNORE) .
 	@$(BIN)/eslint -c .configs/lints/eslint.config.mjs $(LINT_IGNORE) .
 	@bun fmt $(BUN_FMT_FLAGS) --check $(FMT_GLOB) $(FMT_IGNORE)
 

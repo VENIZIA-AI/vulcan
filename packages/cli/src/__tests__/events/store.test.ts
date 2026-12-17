@@ -649,7 +649,7 @@ store.append({ project: 'ACME', events: [EventLog.build({ type: 'flow', actor: '
       });
       const outputs = await Promise.all(
         runs.map(async (run) => {
-          const err = await Bun.readableStreamToText(run.stderr);
+          const err = await run.stderr.text();
           const code = await run.exited;
 
           return { err, code };
@@ -704,8 +704,8 @@ process.stdout.write(JSON.stringify({ reads, bad }));`;
     });
 
     const readOutput = async (run: (typeof runs)[number]) => {
-      const out = await Bun.readableStreamToText(run.stdout);
-      const err = await Bun.readableStreamToText(run.stderr);
+      const out = await run.stdout.text();
+      const err = await run.stderr.text();
       const code = await run.exited;
 
       return { code, out, err };

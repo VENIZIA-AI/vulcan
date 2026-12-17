@@ -85,7 +85,7 @@ export class ConfigTypeRewriter {
       statement.moduleSpecifier.text === PACKAGE &&
       clause !== undefined &&
       clause.name === undefined &&
-      clause.isTypeOnly &&
+      clause.phaseModifier === typescript.SyntaxKind.TypeKeyword &&
       named !== undefined &&
       typescript.isNamedImports(named) &&
       named.elements.every((element) => {

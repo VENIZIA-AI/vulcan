@@ -107,7 +107,7 @@ const LIST = (max = VisualizeLimits.MAX_LIST) => {
     .max(max);
 };
 
-const NumberSchema = z.number().finite().min(-1_000_000_000).max(1_000_000_000);
+const NumberSchema = z.number().min(-1_000_000_000).max(1_000_000_000);
 
 const ComparisonSchema = z.strictObject({
   criteria: z
