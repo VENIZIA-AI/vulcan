@@ -235,20 +235,24 @@ export class AppScan {
         }
 
         if (
-          clause !== undefined &&
-          (compiler.isNamedImports(clause) || compiler.isNamedExports(clause))
+          clause === undefined ||
+          !(compiler.isNamedImports(clause) || compiler.isNamedExports(clause))
         ) {
-          for (const element of clause.elements) {
-            const imported = (element.propertyName ?? element.name).text;
+          return;
+        }
 
-            facts.named.push({ specifier, imported, line: lineOf(element) });
+        for (const element of clause.elements) {
+          const imported = (element.propertyName ?? element.name).text;
 
-            // Only an import specifier binds a local name; an export specifier does not.
-            facts.bindings.push(
-              ...(compiler.isImportSpecifier(element)
-                ? [{ local: element.name.text, imported, specifier, isNamespace: false }]
-                : []),
-            );
+          facts.named.push({ specifier, imported, line: lineOf(element) });
+
+          if (compiler.isImportSpecifier(element)) {
+            facts.bindings.push({
+              local: element.name.text,
+              imported,
+              specifier,
+              isNamespace: false,
+            });
           }
         }
 
