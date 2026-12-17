@@ -33,7 +33,10 @@ const findUser = (opts: { id: string }): Promise<IUser | undefined> => {
 
 ## A tail `.then`
 
-One step after the call is a `.then`, not an await.
+One step after the call is a `.then`, not an await. `@venizia/prefer-promise-tail` only reports it;
+`devz codemod async-style --tail` rewrites it, and you review each rewrite. A call that throws before it
+returns a promise rejects in the `await` form but throws in the `.then` form, so a caller's `.catch`
+misses it: the same reason an implementation of a Promise contract keeps `async` (V-C-58).
 
 ```ts
 // before
@@ -146,7 +149,8 @@ useEffect(() => {
 
 ## When await is right
 
-Three cases: dependent steps, `try`/`catch`/`finally` around the await, and an ordered loop.
+Three cases: dependent steps, `try`/`catch`/`finally` (or `using`, whose disposal is an implicit
+`finally`) around the await, and an ordered loop.
 
 ```ts
 // dependent steps: each needs the one before, a .then chain would nest
@@ -162,6 +166,10 @@ try {
 } finally {
   lock.release();
 }
+
+// using: the resource is disposed when the function ends, so the await stays inside it
+using store = EventStore.open({ root });
+await store.flush();
 
 // a loop that must run in order
 for (const step of steps) {
