@@ -395,6 +395,14 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - Enforced by: SOFT
 - `V-C-52` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C-09`.
   - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
+- `V-C-56` - A function that ends in one promise returns it, or chains `.then`; independent calls go through `Promise.all`. `async` and `await` are for three cases only: two or more dependent awaits, a `try`/`catch`/`finally` (or `using` / `await using`) around an await, and a loop that must run in order. Inside a hook callback none of them applies: see V-C-57.
+  - Enforced by: LINT (`@venizia/prefer-promise-tail`, `@venizia/prefer-promise-all`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
+- `V-C-57` - Nothing inside a hook callback is `async` or uses `await`: not the callback, not a function declared in it. Start the call, chain `.then` and `.catch`, and return a cleanup that aborts it. Two or more dependent steps, or a `try`/`finally`, go in a plain `async` function declared outside the hook (V-C-56); the hook calls it with `.then` and `.catch` and passes the signal.
+  - Enforced by: LINT (`@venizia/no-async-hook-callback`) in a project that enables `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
+- `V-C-58` - An `async` function contains an `await`. One exception: a class member that overrides or implements a member whose interface or base class returns a `Promise` may stay `async` with no `await`.
+  - Enforced by: LINT (`@venizia/no-useless-async`, report only, option `allowOverridingPromise` default true) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1
+- `V-C-59` - Use the `Execution` helpers of `@venizia/ignis-helpers/core`, never a hand-rolled one.
+  - Enforced by: LINT (`@venizia/prefer-framework-api` row `promise-race-timeout`, only in a package that depends on `@venizia/ignis`) in a project that enables `houseConfigs` or `reactHouseConfigs` of `@venizia/dev-configs` 0.5.1-1, + SOFT
 - `V-P-14` - Use the Venizia frameworks fully (extends `V-P-08`).
   - Enforced by: SOFT - the rules block of AGENTS.md
   - A Venizia project uses IGNIS (server), ARDOR (UI) and VULCAN (tools) fully.
