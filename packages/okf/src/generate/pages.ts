@@ -37,7 +37,9 @@ export class GeneratedPages {
         });
       }
 
-      for (const file of Array.isArray(rendered) ? rendered : [rendered]) {
+      const renderedFiles = Array.isArray(rendered) ? rendered : [rendered];
+
+      for (const file of renderedFiles) {
         const path = resolve(context.bundle, file.path);
 
         if (!path.startsWith(`${resolve(context.bundle)}${sep}`)) {

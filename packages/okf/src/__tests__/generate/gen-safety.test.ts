@@ -62,7 +62,9 @@ const makeProject = (opts: {
   mkdirSync(join(root, '.agents', 'knowledge'), { recursive: true });
   writeFileSync(join(root, '.agents', 'knowledge', 'index.md'), '# Knowledge\n');
 
-  for (const [path, text] of Object.entries(opts.files ?? {})) {
+  const projectFiles = Object.entries(opts.files ?? {});
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }

@@ -32,7 +32,9 @@ const project = (opts: {
   roots.push(root);
   mkdirSync(join(root, 'changes'));
 
-  for (const [file, text] of Object.entries(opts.entries)) {
+  const entryFiles = Object.entries(opts.entries);
+
+  for (const [file, text] of entryFiles) {
     mkdirSync(dirname(join(root, 'changes', file)), { recursive: true });
     writeFileSync(join(root, 'changes', file), text);
   }

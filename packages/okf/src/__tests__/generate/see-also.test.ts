@@ -30,7 +30,9 @@ const makeProject = (opts: { okf: object; concepts?: Record<string, string> }) =
   );
   writeFileSync(join(root, 'Makefile'), 'build: ## Build it\n\t@echo build\n');
 
-  for (const [path, content] of Object.entries(opts.concepts ?? {})) {
+  const conceptFiles = Object.entries(opts.concepts ?? {});
+
+  for (const [path, content] of conceptFiles) {
     mkdirSync(join(root, '.agents', 'knowledge', path, '..'), { recursive: true });
     writeFileSync(join(root, '.agents', 'knowledge', path), content);
   }

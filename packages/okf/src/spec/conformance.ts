@@ -271,7 +271,9 @@ const checkLog = (opts: { file: IBundleFile }): IConformanceIssue[] => {
   const issues: IConformanceIssue[] = [];
   let previous: string | undefined;
 
-  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
+  const textLines = text.replace(/\r\n/g, '\n').split('\n');
+
+  for (const line of textLines) {
     const heading = LEVEL_TWO_HEADING.exec(line)?.[1];
 
     if (heading === undefined) {

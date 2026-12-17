@@ -21,7 +21,9 @@ const makeProject = (opts: { files: Record<string, string> }): string => {
 
   roots.push(root);
 
-  for (const [path, content] of Object.entries(opts.files)) {
+  const projectFiles = Object.entries(opts.files);
+
+  for (const [path, content] of projectFiles) {
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), content);
   }
