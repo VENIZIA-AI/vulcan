@@ -38,7 +38,7 @@ const directionOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): TSte
     : MigrateDirections.UPGRADE;
 };
 
-/** One codemod run in the app: the command line, how it ended, what it printed on success, and the exit code and text for a failure. */
+/** One codemod run in the app: the command line, how it ended, the exit code and everything it printed. */
 const codemodRunOf = (opts: {
   runner: { bin: string; name: string; words: string[] };
   codemod: string;
@@ -47,7 +47,6 @@ const codemodRunOf = (opts: {
 }): {
   command: string;
   status: ICodemodOutcome['status'];
-  output: string;
   exitCode: number | null;
   text: string;
 } => {
@@ -64,21 +63,16 @@ const codemodRunOf = (opts: {
     killSignal: 'SIGKILL',
   });
   const text = `${ran.stdout ?? ''}${ran.stderr ?? ''}`;
-  const isReversible = !(ran.status === NOT_REVERSIBLE_EXIT && text.includes(NOT_REVERSIBLE_TEXT));
-  const status =
-    ran.status === 0
-      ? CodemodStatuses.RAN
-      : isReversible
-        ? CodemodStatuses.FAILED
-        : CodemodStatuses.NOT_REVERSIBLE;
+  const isNotReversible = ran.status === NOT_REVERSIBLE_EXIT && text.includes(NOT_REVERSIBLE_TEXT);
+  const command = [opts.runner.name, ...args].join(' ');
 
-  return {
-    command: [opts.runner.name, ...args].join(' '),
-    status,
-    output: ran.status === 0 ? text.trim() : '',
-    exitCode: ran.status,
-    text,
-  };
+  if (ran.status === 0) {
+    return { command, status: CodemodStatuses.RAN, exitCode: ran.status, text };
+  }
+
+  const status = isNotReversible ? CodemodStatuses.NOT_REVERSIBLE : CodemodStatuses.FAILED;
+
+  return { command, status, exitCode: ran.status, text };
 };
 
 /** One step of the report: its heading, what to change, the data it carries, and a closing blank line. */
@@ -499,7 +493,7 @@ export class MigrateApply {
         const ran = codemodRunOf({ runner, codemod, direction, app: result.app });
 
         outcome.command = ran.command;
-        outcome.output = ran.output;
+        outcome.output = ran.status === CodemodStatuses.RAN ? ran.text.trim() : '';
         outcome.status = ran.status;
 
         // A tree that was clean is staged after each codemod; a failed `git add` stops the codemods after it.

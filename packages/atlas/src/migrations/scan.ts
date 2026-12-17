@@ -163,9 +163,9 @@ export class AppScan {
     target: IScanTarget;
     file: string;
   }): IMigrationTouch[] {
-    return opts.target.symbols.flatMap((symbol) => {
-      const { facts, target } = opts;
+    const { facts, target } = opts;
 
+    return target.symbols.flatMap((symbol) => {
       return AppScan.linesOf({ facts, target, symbol }).map(({ line, reach }) => {
         return { file: opts.file, line, symbol, reach };
       });
@@ -242,19 +242,13 @@ export class AppScan {
             const imported = (element.propertyName ?? element.name).text;
 
             facts.named.push({ specifier, imported, line: lineOf(element) });
-          }
 
-          const importSpecifiers = clause.elements.filter((element) => {
-            return compiler.isImportSpecifier(element);
-          });
-
-          for (const element of importSpecifiers) {
-            facts.bindings.push({
-              local: element.name.text,
-              imported: (element.propertyName ?? element.name).text,
-              specifier,
-              isNamespace: false,
-            });
+            // Only an import specifier binds a local name; an export specifier does not.
+            facts.bindings.push(
+              ...(compiler.isImportSpecifier(element)
+                ? [{ local: element.name.text, imported, specifier, isNamespace: false }]
+                : []),
+            );
           }
         }
 
