@@ -41,6 +41,8 @@ const LOGGED_FIELDS = new Map([
 ]);
 /** A hook process that has not ended by then is killed: a log line is never worth a hung agent. */
 const SPAWN_TIMEOUT_MS = 15_000;
+/** The rules hook answers before the call runs, so a call waits for it; it is killed after this and the call goes on without context. */
+const ASK_TIMEOUT_MS = 5000;
 
 /** The variables an event hook does not inherit: a copy of `src/hooks/loader-environment.ts` (this file imports only node: modules); a test holds them equal. */
 class LoaderNames {
@@ -114,6 +116,52 @@ const spawnHook = (opts: { script: string; root: string; record: string }): Prom
       resolve();
     }
   });
+};
+
+/** Runs the hook with `record` on stdin and resolves with what it printed (at most `ASK_TIMEOUT_MS`); never rejects, and an empty text is no answer. */
+const askHook = (opts: { script: string; root: string; record: string }): Promise<string> => {
+  return new Promise<string>((resolve) => {
+    try {
+      const child = spawn('bun', ['--no-env-file', '--config=/dev/null', opts.script, 'omp'], {
+        cwd: opts.root,
+        env: withoutLoaderNames({ env: process.env }),
+        stdio: ['pipe', 'pipe', 'ignore'],
+        timeout: ASK_TIMEOUT_MS,
+      });
+      let printed = '';
+
+      child.stdout.on('data', (chunk: Buffer) => {
+        printed += chunk.toString();
+      });
+      child.on('error', () => {
+        return resolve('');
+      });
+      child.on('close', () => {
+        return resolve(printed);
+      });
+      child.stdin.on('error', () => {
+        return resolve('');
+      });
+      child.stdin.end(opts.record);
+      // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is no answer; an extension speaks only its protocol
+    } catch {
+      resolve('');
+    }
+  });
+};
+
+/** The `additionalContext` of the answer of `rules-before-edit.ts`, or `undefined` when it printed none or something else. */
+const contextOf = (opts: { printed: string }): string | undefined => {
+  try {
+    const answer: unknown = JSON.parse(opts.printed);
+    const output = isRecord(answer) ? answer.hookSpecificOutput : undefined;
+    const context = isRecord(output) ? output.additionalContext : undefined;
+
+    return typeof context === 'string' && context !== '' ? context : undefined;
+    // eslint-disable-next-line @venizia/no-silent-catch -- nothing printed is no context; an extension speaks only its protocol
+  } catch {
+    return undefined;
+  }
 };
 
 /** What omp says, as the record the hook's `omp` adapter reads (`src/events/event-input.ts`). */
@@ -235,6 +283,44 @@ export default function vulcanEvents(host: IHost): void {
           ? { cwd: resolvePath(context.cwd, argument) }
           : {}),
       });
+    },
+  });
+  // Before a `write` or `edit` call: the rules hook may answer with one line of context, which omp adds to the call (`additionalContext` of a `tool_call` handler). Never a block.
+  listen({
+    name: 'tool_call',
+    handler: async (event, context) => {
+      if (
+        !isRecord(event) ||
+        (event.toolName !== 'write' && event.toolName !== 'edit') ||
+        !isRecord(event.input) ||
+        typeof event.input.path !== 'string'
+      ) {
+        return undefined;
+      }
+
+      const root = rootOf({ cwd: context.cwd });
+      const script = join(root, HOOKS_DIRECTORY, 'rules-before-edit.ts');
+
+      if (!existsSync(script)) {
+        return undefined;
+      }
+
+      const printed = await askHook({
+        script,
+        root,
+        record: recordOf({
+          fields: {
+            event: 'tool_call',
+            toolName: event.toolName,
+            input: Object.fromEntries([['path', event.input.path]]),
+          },
+          context,
+          root,
+        }),
+      });
+      const additionalContext = contextOf({ printed });
+
+      return additionalContext === undefined ? undefined : { additionalContext };
     },
   });
   listen({

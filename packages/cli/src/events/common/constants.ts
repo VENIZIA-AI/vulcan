@@ -346,6 +346,7 @@ export class ClaudeHookEvents {
   static readonly SESSION_START = 'SessionStart';
   static readonly SUBAGENT_START = 'SubagentStart';
   static readonly SUBAGENT_STOP = 'SubagentStop';
+  static readonly PRE_TOOL_USE = 'PreToolUse';
   static readonly POST_TOOL_USE = 'PostToolUse';
   /** The cross-session tool whose calls are logged as `msg-sent`. */
   static readonly SEND_MESSAGE_TOOL = 'SendMessage';
