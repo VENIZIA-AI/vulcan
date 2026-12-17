@@ -81,7 +81,7 @@ const PIECES = [
 ];
 
 describe('EventTypes', () => {
-  test('the sixteen types of line, and isValid', () => {
+  test('the eighteen types of line, and isValid', () => {
     expect(EventTypes.values()).toEqual([
       'session-start',
       'session-stop',
@@ -99,9 +99,18 @@ describe('EventTypes', () => {
       'usage',
       'queue',
       'flow-alias',
+      'rules-shown',
+      'rules-read',
     ]);
     expect(EventTypes.isValid('commit')).toBe(true);
     expect(EventTypes.isValid('rollout')).toBe(false);
+  });
+
+  test('the rules lines are reserved: event add does not take them', () => {
+    expect(EventTypes.RESERVED).toContain('rules-shown');
+    expect(EventTypes.RESERVED).toContain('rules-read');
+    expect(EventTypes.addable()).not.toContain('rules-shown');
+    expect(EventTypes.addable()).not.toContain('rules-read');
   });
 });
 

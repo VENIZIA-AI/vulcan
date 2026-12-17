@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventStore, VulzLogger } from '../../events/index.ts';
 import { RulesBeforeEdit } from '../../hooks/rules-before-edit.ts';
 import { wire } from '../events/wire.helper.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -226,5 +227,76 @@ describe('RulesBeforeEdit.decide: the line starts the lookup in the project root
         ),
       },
     });
+  });
+});
+
+describe('RulesBeforeEdit.decide: the line it shows is logged as rules-shown', () => {
+  const keyedProject = (opts: { log: boolean }) => {
+    return createProject({
+      files: {
+        [MANIFEST]: JSON.stringify({ project: { key: 'ACME' }, events: { log: opts.log } }),
+      },
+    });
+  };
+
+  const env = { VULCAN_ACTOR: 'pnt-vulcan-1' };
+
+  const decideWith = (opts: { root: string; session: string; path?: string }) => {
+    return RulesBeforeEdit.decide({
+      root: opts.root,
+      input: wire(edit({ root: opts.root, session: opts.session, path: opts.path })),
+      env,
+    });
+  };
+
+  const shownOf = (root: string) => {
+    return EventStore.readAll({ root }).events.filter((event) => {
+      return event.type === 'rules-shown';
+    });
+  };
+
+  test('the first edit of a kind logs one line: the kind as summary, the actor from the env', () => {
+    const root = keyedProject({ log: true });
+
+    expect(decideWith({ root, session: 'shown-1' })).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+    });
+    expect(shownOf(root)[0]).toMatchObject({
+      type: 'rules-shown',
+      summary: 'server',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+    });
+  });
+
+  test('the same kind again in that session logs no second line', () => {
+    const root = keyedProject({ log: true });
+
+    decideWith({ root, session: 'shown-2' });
+
+    expect(decideWith({ root, session: 'shown-2' })).toBeUndefined();
+    expect(shownOf(root)).toHaveLength(1);
+  });
+
+  test('a failing log never loses the answer', () => {
+    const root = keyedProject({ log: true });
+    const commit = spyOn(VulzLogger, 'commit').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+
+    try {
+      expect(decideWith({ root, session: 'shown-3' })).toEqual({
+        hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: serverLine },
+      });
+    } finally {
+      commit.mockRestore();
+    }
+  });
+
+  test('with the log off no line is logged and no store is made', () => {
+    const root = keyedProject({ log: false });
+
+    expect(decideWith({ root, session: 'shown-4' })).toBeUndefined();
+    expect(existsSync(join(root, STORE))).toBe(false);
   });
 });

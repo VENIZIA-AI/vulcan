@@ -38,8 +38,17 @@ export class EventTypes extends ConstClass {
   static readonly QUEUE = 'queue';
   /** A flow was given another id (`flowId` the old one, `ref` the new one). Only the store writes it. */
   static readonly ALIAS = 'flow-alias';
+  /** The rules-before-edit hook told a session to look the rules up, at its first edit of a kind of file: its summary is the kind. */
+  static readonly RULES_SHOWN = 'rules-shown';
+  /** A session read the rules: its summary is how, `get` or `search-get`. Read from the shell call; a read through the atlas server has no session and is not counted. */
+  static readonly RULES_READ = 'rules-read';
   /** Lines only vulcan itself writes: `event add` refuses them and the help does not list them. */
-  static readonly RESERVED: readonly string[] = [EventTypes.QUEUE, EventTypes.ALIAS];
+  static readonly RESERVED: readonly string[] = [
+    EventTypes.QUEUE,
+    EventTypes.ALIAS,
+    EventTypes.RULES_SHOWN,
+    EventTypes.RULES_READ,
+  ];
 
   /** The types `event add` takes. */
   static addable(): string[] {

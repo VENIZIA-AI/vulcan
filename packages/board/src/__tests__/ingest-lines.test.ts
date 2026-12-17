@@ -409,3 +409,14 @@ describe('the quota of a token', () => {
     expect(IngestConstants.QUOTA_BYTES).toBe(256 * 1024 * 1024);
   });
 });
+
+describe('the rules lines a hook ships', () => {
+  test('a rules-shown and a rules-read line are accepted and stored, not refused as bad_event', () => {
+    const { send, stored } = server();
+    const shown = line({ type: 'rules-shown', summary: 'server' });
+    const read = line({ type: 'rules-read', summary: 'search-get' });
+
+    expect(send(A, [shown, read])).toEqual(ok());
+    expect(stored()).toEqual([shown, read]);
+  });
+});

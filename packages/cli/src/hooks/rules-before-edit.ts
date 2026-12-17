@@ -1,4 +1,6 @@
-import { ClaudeHookEvents } from '../events/common/index.ts';
+import { ClaudeHookEvents, EventConstants, EventTypes } from '../events/common/index.ts';
+import { EventActor } from '../events/actor.ts';
+import { EventHook } from '../events/hook.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventSettings } from '../events/settings.ts';
 import { SessionMark } from '../events/session-mark.ts';
@@ -8,12 +10,15 @@ import { RuleEditKind } from '../rules/edit-kind.ts';
  * PreToolUse of a file edit: the first edit of a kind of file in a session (a test, a migration, a config, a React file, server
  * code) gets one line of context that names the rules lookup to run, then the kind is marked for the session and the next edit
  * of it passes silent. It returns context only and never a permission decision: nothing is allowed, denied or asked here.
+ * Each line it shows is also logged as `rules-shown`, whose summary is the kind, so the board can count the sessions that were told.
  */
 export class RulesBeforeEdit {
   /** The Claude Code answer for this payload, or `undefined` to pass. Throws only on a store failure; the script fails open. */
   static decide(opts: {
     root: string;
     input: unknown;
+    /** Who is writing, as `EventActor.resolve` reads it; the process environment when not given. */
+    env?: Record<string, string | undefined>;
     now?: number;
   }): Record<string, unknown> | undefined {
     const { input } = opts;
@@ -51,6 +56,13 @@ export class RulesBeforeEdit {
     }
 
     SessionMark.write({ ...mark, now: opts.now ?? Date.now() });
+    RulesBeforeEdit.log({
+      root: opts.root,
+      kind: edit.kind,
+      session,
+      env: opts.env ?? process.env,
+      now: opts.now,
+    });
 
     return {
       hookSpecificOutput: {
@@ -58,6 +70,35 @@ export class RulesBeforeEdit {
         additionalContext: `Before you edit a ${edit.kind} file, look the rules up (asked once per session for this kind): cd ${RulesBeforeEdit.quoted({ text: opts.root })} && bun node_modules/.bin/vulcan rules search "${edit.query}" --get 3`,
       },
     };
+  }
+
+  /** One `rules-shown` line, none for a session with no name; a log that fails is a note, and the line of context still goes. */
+  private static log(opts: {
+    root: string;
+    kind: string;
+    session: string;
+    env: Record<string, string | undefined>;
+    now: number | undefined;
+  }): void {
+    const actor = EventActor.resolve({ sessionId: opts.session, env: opts.env });
+
+    if (actor === EventConstants.UNKNOWN_ACTOR) {
+      return;
+    }
+
+    try {
+      EventHook.writeLine({
+        root: opts.root,
+        type: EventTypes.RULES_SHOWN,
+        summary: opts.kind,
+        actor,
+        ...(opts.now === undefined ? {} : { now: opts.now }),
+      });
+    } catch (error) {
+      process.stderr.write(
+        `vulcan: the rules-shown line was not logged (${error instanceof Error ? error.message : String(error)})\n`,
+      );
+    }
   }
 
   /** The text as one shell word: in single quotes, a single quote closed, escaped and opened again. */

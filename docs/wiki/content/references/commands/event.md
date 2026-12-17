@@ -43,7 +43,7 @@ One row per event, each row one JSON object, in the SQLite database `.agents/loc
 - `flowId`: `VULZ-<key>-<number>` (or the older `F-<number>`), when the line belongs to a flow; absent otherwise.
 - `actor`: the session that wrote it, as other sessions address it.
 - `session`: only on a `flow`: the id of the session that wrote it.
-- `type`: one of `session-start`, `session-stop`, `msg-sent`, `msg-received`, `needs-owner`, `subagent-start`, `subagent-stop`, `commit`, `pr`, `decision`, `flow`, `queue`, `deploy`, `tool-tick`, `usage`. Only `flow set` writes `queue`. The hooks do not write `session-stop` and `tool-tick`; they stay valid so a log that holds them is read.
+- `type`: one of `session-start`, `session-stop`, `msg-sent`, `msg-received`, `needs-owner`, `subagent-start`, `subagent-stop`, `commit`, `pr`, `decision`, `flow`, `queue`, `deploy`, `tool-tick`, `usage`, `rules-shown`, `rules-read`. Only `flow set` writes `queue`. The hooks write `rules-shown` and `rules-read` (see the hooks page); `event add` refuses them. The hooks do not write `session-stop` and `tool-tick`; they stay valid so a log that holds them is read.
 - `status`: only on a `decision`: `approve`, `park` or `reject`.
 - `summary`: one line, at most 200 characters. On a `flow` line it is the flow's title.
 - `notification`: only on a `needs-owner` the Claude Code hook wrote: the notification type that raised it (`permission_prompt`, `idle_prompt` or `elicitation_dialog`). A board uses it to tell the harness waiting from a question someone wrote, whatever the `summary` says; anything else is not written and is dropped on read.

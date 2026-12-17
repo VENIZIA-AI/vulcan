@@ -40,7 +40,14 @@ try {
     input,
     fallback: parsed.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
   });
-  const answer = RulesBeforeEdit.decide({ root, input });
+  // Who wrote the line is the adapter's session, as the event hook does: another agent's own, not one inherited from the shell that started it.
+  const env: Record<string, string | undefined> = { ...process.env };
+
+  if (parsed.actor !== undefined) {
+    env.VULCAN_ACTOR = parsed.actor;
+  }
+
+  const answer = RulesBeforeEdit.decide({ root, input, env });
 
   if (answer !== undefined) {
     process.stdout.write(`${JSON.stringify(answer)}\n`);

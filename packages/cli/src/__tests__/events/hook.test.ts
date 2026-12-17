@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { EventHook, EventLog, EventStore, VulzLogger } from '../../events/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
+import { RulesLookups } from '../../rules/common/index.ts';
 import { wire } from './wire.helper.ts';
 
 afterAll(removeProjects);
@@ -286,7 +287,7 @@ describe('EventHook.run', () => {
     });
     const [event] = eventsOf({ root });
 
-    expect(event).toEqual(written!);
+    expect(written).toEqual(event);
     expect(event).toMatchObject({
       type: 'session-start',
       actor: 'pnt-vulcan-1',
@@ -436,6 +437,62 @@ describe('the hook script', () => {
     expect(eventsOf({ root })).toHaveLength(0);
   });
 
+  test('a rules lookup in a Bash call logs one rules-read line; the command is nowhere in the log', () => {
+    const root = project({ events: { log: true } });
+    const child = run({
+      root,
+      input: JSON.stringify(
+        wire({
+          hookEventName: 'PostToolUse',
+          toolName: 'Bash',
+          sessionId: SESSION,
+          cwd: root,
+          toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C-01 # SECRET-COMMAND' },
+        }),
+      ),
+    });
+    const events = eventsOf({ root });
+
+    expect(child.exitCode).toBe(0);
+    expect(child.stdout.toString()).toBe('');
+    expect(
+      events.map((event) => {
+        return [event.type, event.summary];
+      }),
+    ).toEqual([['rules-read', 'get']]);
+    expect(JSON.stringify(events)).not.toContain('SECRET-COMMAND');
+  });
+
+  test('a search with --get logs search-get; a search without it and git status log nothing', () => {
+    const root = project({ events: { log: true } });
+
+    const bash = (command: string) => {
+      return JSON.stringify(
+        wire({
+          hookEventName: 'PostToolUse',
+          toolName: 'Bash',
+          sessionId: SESSION,
+          cwd: root,
+          toolInput: { command },
+        }),
+      );
+    };
+
+    run({ root, input: bash('bun node_modules/.bin/vulcan rules search "x" --get 3') });
+
+    const before = eventsOf({ root }).length;
+
+    run({ root, input: bash('bun node_modules/.bin/vulcan rules search "x"') });
+    run({ root, input: bash('git status') });
+
+    expect(
+      eventsOf({ root }).map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['search-get']);
+    expect(eventsOf({ root })).toHaveLength(before);
+  });
+
   test('is fast: the median of 20 runs stays far under a second even on a slow runner', () => {
     const root = project({ events: { log: true } });
     const input = JSON.stringify(
@@ -532,5 +589,108 @@ describe('EventHook.run: the notification type is kept, so a title does not hide
         ?.notification,
     ).toBe('idle_prompt');
     expect(EventLog.parse({ line: JSON.stringify({ ...built, notification: 7 }) })).toBeUndefined();
+  });
+});
+
+describe('EventHook.run: a shell call that reads the rules', () => {
+  const env = { VULCAN_ACTOR: 'pnt-vulcan-1' };
+
+  const bash = (opts: { root: string; result?: Record<string, unknown> }) => {
+    return wire({
+      hookEventName: 'PostToolUse',
+      toolName: 'Bash',
+      sessionId: SESSION,
+      cwd: opts.root,
+      toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C-01 # SECRET-COMMAND' },
+      ...(opts.result === undefined ? {} : { toolResponse: opts.result }),
+    });
+  };
+
+  test('a get logs one rules-read line whose summary is get, the command nowhere in the log', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.GET,
+      now: Date.parse('2026-11-03T09:00:00Z'),
+    });
+    const events = eventsOf({ root });
+
+    expect(written).toEqual(events[0]);
+    expect(events[0]).toMatchObject({
+      type: 'rules-read',
+      summary: 'get',
+      actor: 'pnt-vulcan-1',
+      source: 'claude-hook',
+    });
+    expect(JSON.stringify(events)).not.toContain('SECRET-COMMAND');
+  });
+
+  test('a lookup chained with a pull request logs both lines, and the call is the pull request', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.GET,
+      activity: 'pr-open',
+      isOver: () => {
+        return false;
+      },
+    });
+
+    expect(
+      eventsOf({ root }).map((entry) => {
+        return entry.type;
+      }),
+    ).toEqual(['rules-read', 'pr']);
+    expect(written).toMatchObject({ type: 'pr' });
+  });
+
+  test('a session with no name is no count: no line', () => {
+    const root = project({ events: { log: true } });
+
+    expect(
+      EventHook.run({
+        root,
+        input: wire({ hookEventName: 'PostToolUse', toolName: 'Bash', cwd: root, toolInput: {} }),
+        env: {},
+        lookup: RulesLookups.GET,
+      }),
+    ).toBeUndefined();
+  });
+
+  test('a search with --get logs its summary as search-get', () => {
+    const root = project({ events: { log: true } });
+    const written = EventHook.run({
+      root,
+      input: bash({ root }),
+      env,
+      lookup: RulesLookups.SEARCH_GET,
+    });
+
+    expect(written).toMatchObject({ type: 'rules-read', summary: 'search-get' });
+  });
+
+  test('a failed or interrupted call read nothing: no line', () => {
+    const root = project({ events: { log: true } });
+
+    for (const result of [{ exitCode: 1 }, { interrupted: true }]) {
+      expect(
+        EventHook.run({ root, input: bash({ root, result }), env, lookup: RulesLookups.GET }),
+      ).toBeUndefined();
+    }
+
+    expect(EventStore.exists({ root })).toBe(false);
+  });
+
+  test('log off: no line and no store', () => {
+    const root = project({});
+
+    expect(
+      EventHook.run({ root, input: bash({ root }), env, lookup: RulesLookups.GET }),
+    ).toBeUndefined();
+    expect(EventStore.exists({ root })).toBe(false);
   });
 });

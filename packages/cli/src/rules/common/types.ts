@@ -1,3 +1,6 @@
+import type { TConstValue } from '../../common/index.ts';
+import type { RulesLookups } from './constants.ts';
+
 /** One choice of a slot rule; `settings` merge into `.claude/settings.json` when it is chosen. */
 interface ISlotOption {
   text: string;
@@ -25,3 +28,5 @@ export interface IRuleFile {
   /** The whole body with runs of whitespace collapsed, so a phrase is found wherever the file wraps it. */
   body: string;
 }
+
+export type TRulesLookup = TConstValue<typeof RulesLookups>;
