@@ -45,6 +45,32 @@ export class ProfileKeys {
     at[opts.path[opts.path.length - 1] ?? ''] = opts.value;
   }
 
+  /** The `board` record without its old `agents` key, which goes to `incoming`; a key of no known group is named in `left`. */
+  private static splitBoard(opts: {
+    board: Record<string, unknown>;
+    incoming: { to: string; value: unknown; from: string }[];
+    left: string[];
+  }): Record<string, unknown> {
+    const rest: Record<string, unknown> = {};
+    const innerEntries = Object.entries(opts.board);
+
+    for (const [inner, innerValue] of innerEntries) {
+      if (inner === 'agents') {
+        opts.incoming.push({ to: 'board.page.agents', value: innerValue, from: 'board.agents' });
+
+        continue;
+      }
+
+      rest[inner] = innerValue;
+
+      if (!ProfileKeys.BOARD_KEYS.includes(inner)) {
+        opts.left.push(`board.${inner}`);
+      }
+    }
+
+    return rest;
+  }
+
   /** Whether the record has a key of the old shape. */
   static isOld(opts: { value: Record<string, unknown> }): boolean {
     const board = opts.value['board'];
@@ -82,23 +108,7 @@ export class ProfileKeys {
       if (move !== undefined) {
         incoming.push({ to: move.to, value: entry, from: key });
       } else if (key === 'board' && RecordValue.isRecord(entry)) {
-        const rest: Record<string, unknown> = {};
-
-        const innerEntries = Object.entries(entry);
-
-        for (const [inner, innerValue] of innerEntries) {
-          if (inner === 'agents') {
-            incoming.push({ to: 'board.page.agents', value: innerValue, from: 'board.agents' });
-          } else {
-            rest[inner] = innerValue;
-
-            if (!ProfileKeys.BOARD_KEYS.includes(inner)) {
-              left.push(`board.${inner}`);
-            }
-          }
-        }
-
-        value[key] = rest;
+        value[key] = ProfileKeys.splitBoard({ board: entry, incoming, left });
       } else {
         value[key] = entry;
       }

@@ -108,13 +108,13 @@ export class CodemodItemReader {
       }
 
       if (key === 'knowledge') {
-        if (literal === undefined) {
-          if (has('okf') || has('atlas')) {
-            return {
-              reason: `${ConfigFormat.placeOf({ source, node: property })}: \`knowledge\` is not an object literal and \`okf\` or \`atlas\` has to join it: write \`knowledge\` as a literal first`,
-            };
-          }
+        if (literal === undefined && (has('okf') || has('atlas'))) {
+          return {
+            reason: `${ConfigFormat.placeOf({ source, node: property })}: \`knowledge\` is not an object literal and \`okf\` or \`atlas\` has to join it: write \`knowledge\` as a literal first`,
+          };
+        }
 
+        if (literal === undefined) {
           items.push({ group: 'knowledge', key, ...base, body: segment.body });
           continue;
         }

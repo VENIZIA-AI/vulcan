@@ -205,12 +205,13 @@ export class ShellFolders {
       for (const word of bodyWords) {
         if (/^[A-Za-z_]\w*$/.test(word)) {
           bump(word);
-        } else {
-          const assigned = /^([A-Za-z_]\w*)\+?=/.exec(word)?.[1];
+          continue;
+        }
 
-          if (assigned !== undefined) {
-            bump(assigned);
-          }
+        const assigned = /^([A-Za-z_]\w*)\+?=/.exec(word)?.[1];
+
+        if (assigned !== undefined) {
+          bump(assigned);
         }
       }
     }

@@ -95,6 +95,89 @@ export class LocalScan {
     });
   }
 
+  private static entryOf(opts: {
+    root: string;
+    layout: (typeof ProjectLayout.LOCAL_LAYOUT)[number];
+    directory: string;
+    name: string;
+    now: number;
+    registered: ReturnType<typeof WorktreeReader.registeredWorktrees>;
+  }): ILocalEntry {
+    const { layout, directory, name, now, registered } = opts;
+    const path = join(directory, name);
+    const stat = lstatSync(path);
+    const newestAt = LocalScan.newestModifiedAt({ path });
+    const ageMs = now - newestAt;
+    const staleAfter =
+      'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
+    let state: string = LocalStates.OK;
+    let removable = true;
+    let isRegistered = false;
+    let note = '';
+
+    if (layout.name === CleanScopes.WORKTREES) {
+      const verdict = WorktreeReader.classify({
+        root: opts.root,
+        real: stat.isSymbolicLink() ? resolve(path) : realpathSync(path),
+        registered,
+      });
+
+      ({ state, removable, registered: isRegistered, note } = verdict);
+    } else if (layout.name === CleanScopes.EVENTS) {
+      ({ removable, note } = {
+        removable: false,
+        note:
+          name === EventConstants.FLOW_CLAIM_DIR
+            ? LocalConstants.EVENTS_CLAIMS_NOTE
+            : LocalConstants.EVENTS_ARCHIVE_NOTE,
+      });
+    } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
+      // A candidate is named by its version: once that version is tagged the release has shipped.
+      const isShipped =
+        ReleaseTags.isVersion({ name }) && ReleaseTags.isTagged({ root: opts.root, version: name });
+
+      ({ state, removable, note } = isShipped
+        ? {
+            state: LocalStates.SHIPPED,
+            removable: true,
+            note: `version ${name} is tagged: the release shipped`,
+          }
+        : {
+            state: LocalStates.OK,
+            removable: false,
+            note: ReleaseTags.isVersion({ name })
+              ? `version ${name} is not tagged yet`
+              : `${name} is not a version (1.2.3, v1.2.3 or 1.2.3-rc.1): kept`,
+          });
+    } else if (staleAfter !== undefined && ageMs > staleAfter) {
+      state = LocalStates.STALE;
+    }
+
+    const inUse = name.endsWith('.vulcan-removing')
+      ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
+      : LocalProtected.noteOf({ scope: layout.name, name });
+
+    if (inUse !== undefined) {
+      // Not stale either: it is in use, and doctor must not tell anyone to clean what clean never takes.
+      ({ state, removable, note } = { state: LocalStates.OK, removable: false, note: inUse });
+    }
+
+    return {
+      scope: layout.name,
+      name,
+      where: `${layout.name}/${name}`,
+      path,
+      bytes: LocalScan.sizeOf({ path }),
+      ageMs,
+      newestAt,
+      state,
+      removable,
+      isSymlink: stat.isSymbolicLink(),
+      registered: isRegistered,
+      note,
+    };
+  }
+
   /** Every entry of `.agents/local/`, with size, age and what may be removed. Nothing is followed outside it. */
   static scan(opts: { root: string; now?: number; only?: string[] }): ILocalEntry[] {
     const local = LocalScan.localRootOf({ root: opts.root });
@@ -144,86 +227,14 @@ export class LocalScan {
       });
 
       for (const directory of directories) {
-        const entryNames = readdirSync(directory);
+        const names = readdirSync(directory).filter((name) => {
+          return name !== '.gitkeep';
+        });
 
-        for (const name of entryNames) {
-          if (name === '.gitkeep') {
-            continue;
-          }
-
-          const path = join(directory, name);
-          const stat = lstatSync(path);
-          const newestAt = LocalScan.newestModifiedAt({ path });
-          const ageMs = now - newestAt;
-          const staleAfter =
-            'staleAfterDays' in layout ? layout.staleAfterDays * LocalConstants.DAY_MS : undefined;
-          let state: string = LocalStates.OK;
-          let removable = true;
-          let isRegistered = false;
-          let note = '';
-
-          if (layout.name === CleanScopes.WORKTREES) {
-            const verdict = WorktreeReader.classify({
-              root: opts.root,
-              real: stat.isSymbolicLink() ? resolve(path) : realpathSync(path),
-              registered,
-            });
-
-            ({ state, removable, registered: isRegistered, note } = verdict);
-          } else if (layout.name === CleanScopes.EVENTS) {
-            ({ removable, note } = {
-              removable: false,
-              note:
-                name === EventConstants.FLOW_CLAIM_DIR
-                  ? LocalConstants.EVENTS_CLAIMS_NOTE
-                  : LocalConstants.EVENTS_ARCHIVE_NOTE,
-            });
-          } else if (layout.name === CleanScopes.RELEASE_CANDIDATES) {
-            // A candidate is named by its version: once that version is tagged the release has shipped.
-            const isShipped =
-              ReleaseTags.isVersion({ name }) &&
-              ReleaseTags.isTagged({ root: opts.root, version: name });
-
-            ({ state, removable, note } = isShipped
-              ? {
-                  state: LocalStates.SHIPPED,
-                  removable: true,
-                  note: `version ${name} is tagged: the release shipped`,
-                }
-              : {
-                  state: LocalStates.OK,
-                  removable: false,
-                  note: ReleaseTags.isVersion({ name })
-                    ? `version ${name} is not tagged yet`
-                    : `${name} is not a version (1.2.3, v1.2.3 or 1.2.3-rc.1): kept`,
-                });
-          } else if (staleAfter !== undefined && ageMs > staleAfter) {
-            state = LocalStates.STALE;
-          }
-
-          const inUse = name.endsWith('.vulcan-removing')
-            ? 'a leftover from a clean that did not finish: check it, then remove it by hand'
-            : LocalProtected.noteOf({ scope: layout.name, name });
-
-          if (inUse !== undefined) {
-            // Not stale either: it is in use, and doctor must not tell anyone to clean what clean never takes.
-            ({ state, removable, note } = { state: LocalStates.OK, removable: false, note: inUse });
-          }
-
-          entries.push({
-            scope: layout.name,
-            name,
-            where: `${layout.name}/${name}`,
-            path,
-            bytes: LocalScan.sizeOf({ path }),
-            ageMs,
-            newestAt,
-            state,
-            removable,
-            isSymlink: stat.isSymbolicLink(),
-            registered: isRegistered,
-            note,
-          });
+        for (const name of names) {
+          entries.push(
+            LocalScan.entryOf({ root: opts.root, layout, directory, name, now, registered }),
+          );
         }
       }
     }

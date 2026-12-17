@@ -143,11 +143,13 @@ export class Shipper {
       if (rows.length === 0) {
         idleSince ??= now;
 
-        if (now - idleSince >= ShipperConstants.IDLE_MS) {
-          if (ShipperLock.release({ db, name: opts.name, owner })) {
-            return ExitCodes.OK;
-          }
+        const isIdle = now - idleSince >= ShipperConstants.IDLE_MS;
 
+        if (isIdle && ShipperLock.release({ db, name: opts.name, owner })) {
+          return ExitCodes.OK;
+        }
+
+        if (isIdle) {
           idleSince = now;
         }
 
@@ -229,29 +231,22 @@ export class Shipper {
 
         if (only === undefined) {
           events = Math.ceil(rows.length / 2);
-        } else {
-          const result = ShipOutbox.advance({
-            ...base,
-            seq: only.seq,
-            dead: [{ row: only, reason: outcome.reason }],
-          });
 
-          if (result !== ShipWriteResults.DONE) {
-            return Shipper.left({ db, name: opts.name, owner, result });
-          }
+          continue;
+        }
 
-          const refused = ShipOutbox.countRefused({ db, name: opts.name, owner });
+        const code = Shipper.deadLetter({
+          ...base,
+          root: opts.root,
+          store,
+          fingerprint: opts.fingerprint,
+          only,
+          reason: outcome.reason,
+          error: outcome.error,
+        });
 
-          // A server or a proxy that refuses everything must not drain the log into the dead letters.
-          if (refused >= TransportLimits.MAX_REFUSED_IN_A_ROW) {
-            return Shipper.halted({
-              ...base,
-              root: opts.root,
-              store,
-              fingerprint: opts.fingerprint,
-              error: `the server refused ${refused} events one after another (${outcome.error}); they are kept as dead letters, and --backfill sends them again`,
-            });
-          }
+        if (code !== undefined) {
+          return code;
         }
       } else if (outcome.status === ShipStatuses.RETRY) {
         if (outcome.notice !== undefined) {
@@ -336,6 +331,55 @@ export class Shipper {
     } finally {
       clearInterval(pulse);
     }
+  }
+
+  /** A batch of one that the server refused goes to the dead letters; `undefined` while the shipper goes on. */
+  private static deadLetter(opts: {
+    root: string;
+    store: EventStore;
+    db: Database;
+    name: string;
+    owner: string;
+    destination: string;
+    now: number;
+    fingerprint: string | undefined;
+    only: IShipRow;
+    reason: Extract<TShipOutcome, { status: typeof ShipStatuses.SPLIT }>['reason'];
+    error: string;
+  }): number | undefined {
+    const { db, name, owner } = opts;
+    const result = ShipOutbox.advance({
+      db,
+      name,
+      owner,
+      destination: opts.destination,
+      now: opts.now,
+      seq: opts.only.seq,
+      dead: [{ row: opts.only, reason: opts.reason }],
+    });
+
+    if (result !== ShipWriteResults.DONE) {
+      return Shipper.left({ db, name, owner, result });
+    }
+
+    const refused = ShipOutbox.countRefused({ db, name, owner });
+
+    // A server or a proxy that refuses everything must not drain the log into the dead letters.
+    if (refused < TransportLimits.MAX_REFUSED_IN_A_ROW) {
+      return undefined;
+    }
+
+    return Shipper.halted({
+      root: opts.root,
+      store: opts.store,
+      db,
+      name,
+      owner,
+      destination: opts.destination,
+      now: opts.now,
+      fingerprint: opts.fingerprint,
+      error: `the server refused ${refused} events one after another (${opts.error}); they are kept as dead letters, and --backfill sends them again`,
+    });
   }
 
   /** Tells the owner, once for each cause, and halts the name. */

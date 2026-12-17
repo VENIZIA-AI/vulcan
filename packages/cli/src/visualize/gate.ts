@@ -91,13 +91,16 @@ export class PageGate {
           problems.push(`a <${name}> tag has the attribute ${key}`);
         }
 
-        if (key === 'href' && name === 'a') {
-          if (!value.startsWith('#') && !value.startsWith('https://')) {
-            problems.push(
-              `a link goes to '${value.slice(0, 40)}', not an https address or a place on the page`,
-            );
-          }
+        const isLink = key === 'href' && name === 'a';
 
+        if (isLink && (value.startsWith('#') || value.startsWith('https://'))) {
+          continue;
+        }
+
+        if (isLink) {
+          problems.push(
+            `a link goes to '${value.slice(0, 40)}', not an https address or a place on the page`,
+          );
           continue;
         }
 

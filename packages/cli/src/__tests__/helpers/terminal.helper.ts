@@ -72,23 +72,29 @@ export const driveTerminal = async (opts: {
     return output.replace(ANSI, '');
   };
 
+  const appearAt = async (find: { text: string; from: number }): Promise<number> => {
+    const started = Date.now();
+    let at = plainOf().indexOf(find.text, find.from);
+
+    while (at === -1) {
+      if (Date.now() - started > STEP_TIMEOUT_MS) {
+        throw new Error(
+          `[driveTerminal] '${find.text}' never appeared | output so far: ${plainOf().slice(find.from).slice(-600)}`,
+        );
+      }
+
+      await sleep(POLL_MS);
+      at = plainOf().indexOf(find.text, find.from);
+    }
+
+    return at;
+  };
+
   let cursor = 0;
 
   try {
     for (const step of opts.steps) {
-      const started = Date.now();
-      let at = plainOf().indexOf(step.waitFor, cursor);
-
-      while (at === -1) {
-        if (Date.now() - started > STEP_TIMEOUT_MS) {
-          throw new Error(
-            `[driveTerminal] '${step.waitFor}' never appeared | output so far: ${plainOf().slice(cursor).slice(-600)}`,
-          );
-        }
-
-        await sleep(POLL_MS);
-        at = plainOf().indexOf(step.waitFor, cursor);
-      }
+      const at = await appearAt({ text: step.waitFor, from: cursor });
 
       cursor = at + step.waitFor.length;
       await sleep(SETTLE_MS);

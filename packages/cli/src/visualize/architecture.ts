@@ -520,13 +520,15 @@ export class SpecArchitecture {
         );
       });
 
-      for (const leg of longestFirst) {
+      const spotsOf = (leg: IRect): TCandidate[] => {
+        const spots: TCandidate[] = [];
+
         if (leg.bottom - leg.top === 0 && leg.right - leg.left >= textWidth + 8) {
           for (const share of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
             const x = leg.left + (leg.right - leg.left) * share;
 
             if (x - textWidth / 2 >= leg.left + 2 && x + textWidth / 2 <= leg.right - 2) {
-              candidates.push(
+              spots.push(
                 { x, y: leg.top - 5, anchor: 'middle' },
                 { x, y: leg.top + 17, anchor: 'middle' },
               );
@@ -536,12 +538,18 @@ export class SpecArchitecture {
           for (const share of [0.5, 0.3, 0.7, 0.15, 0.85]) {
             const at = leg.top + (leg.bottom - leg.top) * share + 4;
 
-            candidates.push(
+            spots.push(
               { x: leg.left + 8, y: at, anchor: 'start' },
               { x: leg.left - 8, y: at, anchor: 'end' },
             );
           }
         }
+
+        return spots;
+      };
+
+      for (const leg of longestFirst) {
+        candidates.push(...spotsOf(leg));
       }
 
       const rectOf = (candidate: TCandidate): IRect => {

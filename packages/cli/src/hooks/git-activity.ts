@@ -209,34 +209,34 @@ export class GitActivity {
             return REPOSITORY.has(word) || word.startsWith('--repo=');
           });
 
-        if (
+        const isWrite =
           isRequest &&
           !rest.some((word) => {
             return READS.has(word);
+          });
+
+        if (isWrite && (action === 'create' || action === 'new')) {
+          return {
+            activity: GitActivities.PR_OPEN,
+            isElsewhere,
+            isAmend: false,
+            isHeadMoved: false,
+          };
+        }
+
+        if (
+          isWrite &&
+          action === 'merge' &&
+          !rest.some((word) => {
+            return MERGE_LATER.has(word);
           })
         ) {
-          if (action === 'create' || action === 'new') {
-            return {
-              activity: GitActivities.PR_OPEN,
-              isElsewhere,
-              isAmend: false,
-              isHeadMoved: false,
-            };
-          }
-
-          if (
-            action === 'merge' &&
-            !rest.some((word) => {
-              return MERGE_LATER.has(word);
-            })
-          ) {
-            return {
-              activity: GitActivities.PR_MERGE,
-              isElsewhere,
-              isAmend: false,
-              isHeadMoved: false,
-            };
-          }
+          return {
+            activity: GitActivities.PR_MERGE,
+            isElsewhere,
+            isAmend: false,
+            isHeadMoved: false,
+          };
         }
       }
     }

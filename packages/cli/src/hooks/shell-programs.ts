@@ -371,14 +371,14 @@ export class ShellPrograms {
           break;
         }
 
-        if (next === '_') {
-          if (quote === '"') {
-            current += ' ';
-            hasWord = true;
-          } else {
-            flush();
-          }
+        if (next === '_' && quote === '"') {
+          current += ' ';
+          hasWord = true;
+          continue;
+        }
 
+        if (next === '_') {
+          flush();
           continue;
         }
 

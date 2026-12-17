@@ -120,10 +120,8 @@ export class WriteTargets {
 
         if (word === '-e' || word === '--exclude') {
           index += 1;
-        } else if (!word.startsWith('-') || word === '--') {
-          if (word !== '--') {
-            pathspecs.push(word);
-          }
+        } else if (!word.startsWith('-')) {
+          pathspecs.push(word);
         }
       }
 

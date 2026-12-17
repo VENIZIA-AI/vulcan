@@ -175,27 +175,25 @@ try {
   const isNamed = fromEnv !== undefined && fromEnv !== '';
   let root = isNamed ? fromEnv : seed;
 
-  if (!isNamed) {
-    // The links of the seed followed, from its nearest existing folder (a path that is gone is kept as text), as `GuardRoot` does.
-    let real = seed;
-
-    for (let directory = seed; ; directory = dirname(directory)) {
+  // The links of a path followed, from its nearest existing folder (a path that is gone is kept as text), as `GuardRoot` does.
+  const realOf = (path: string): string => {
+    for (let directory = path; ; directory = dirname(directory)) {
       if (existsSync(directory)) {
-        real = realpathSync(directory) + seed.slice(directory.length);
-        break;
+        return realpathSync(directory) + path.slice(directory.length);
       }
 
       if (dirname(directory) === directory) {
-        break;
+        return path;
       }
     }
+  };
 
-    // The manifest over the literal path first, then the real one: the project the session sits in governs, and a link never loosens it.
-    search: for (const start of [seed, real]) {
+  // The manifest over the literal path first, then the real one: the project the session sits in governs, and a link never loosens it.
+  const manifestRootOf = (starts: string[]): string | undefined => {
+    for (const start of starts) {
       for (let directory = start; ; directory = dirname(directory)) {
         if (existsSync(`${directory}/.agents/local/vulcan.manifest.json`)) {
-          root = directory;
-          break search;
+          return directory;
         }
 
         if (dirname(directory) === directory) {
@@ -203,6 +201,12 @@ try {
         }
       }
     }
+
+    return undefined;
+  };
+
+  if (!isNamed) {
+    root = manifestRootOf([seed, realOf(seed)]) ?? root;
   }
 
   const manifest = `${root}/.agents/local/vulcan.manifest.json`;

@@ -52,29 +52,41 @@ export class GuardPipeline {
       });
 
       for (const guard of activeGuards) {
-        try {
-          // eslint-disable-next-line @venizia/no-inline-await -- one guard after the other, in the order of the old scripts
-          const outcome = await guard.run();
+        // eslint-disable-next-line @venizia/no-inline-await -- one guard after the other, in the order of the old scripts
+        const outcome = await GuardPipeline.runGuard({
+          guard,
+          call,
+          isHeld,
+          note: policy.asksNote,
+        });
 
-          if (outcome !== undefined) {
-            outcomes.push(outcome);
-          }
-        } catch (error) {
-          const failure = GuardFailure.decide({
-            call,
-            isHeld,
-            note: policy.asksNote,
-            why: `${guard.name}: ${error instanceof Error ? error.message : String(error)}`,
-          });
-
-          if (failure !== undefined) {
-            outcomes.push(failure);
-          }
+        if (outcome !== undefined) {
+          outcomes.push(outcome);
         }
       }
     }
 
     return GuardPipeline.combine({ outcomes });
+  }
+
+  private static async runGuard(opts: {
+    guard: INamedGuard;
+    call: TGuardCall;
+    isHeld: boolean;
+    note: IGuardPolicy['asksNote'];
+  }): Promise<IGuardOutcome | undefined> {
+    try {
+      const outcome = await opts.guard.run();
+
+      return outcome;
+    } catch (error) {
+      return GuardFailure.decide({
+        call: opts.call,
+        isHeld: opts.isHeld,
+        note: opts.note,
+        why: `${opts.guard.name}: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
   }
 
   private static guardsOf(opts: {

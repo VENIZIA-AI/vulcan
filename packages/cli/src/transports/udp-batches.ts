@@ -215,14 +215,18 @@ export class UdpBatches {
         const isFragment = one.reason === ShipRejectReasons.FRAGMENT_LOST;
         const unit = this.units[index];
 
-        if (isFragment && unit !== undefined && 'part' in unit) {
-          isLost = true;
+        const isPart = isFragment && unit !== undefined && 'part' in unit;
 
-          // Not news from an earlier round, nor once the event is whole.
-          if (this.isCurrent({ index }) && !this.whole.has(one.seq)) {
-            lost.add(one.seq);
-          }
-        } else {
+        if (isPart) {
+          isLost = true;
+        }
+
+        // Not news from an earlier round, nor once the event is whole.
+        if (isPart && this.isCurrent({ index }) && !this.whole.has(one.seq)) {
+          lost.add(one.seq);
+        }
+
+        if (!isPart) {
           // A whole event cannot be dropped in pieces, so that reason there is one this client does not know.
           this.refused.set(
             one.seq,

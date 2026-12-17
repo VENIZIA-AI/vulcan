@@ -108,11 +108,14 @@ export class NestedScripts {
       if (call.mode === ShellModes.COMMAND) {
         if (call.word !== undefined) {
           scripts.push(call.word);
+        }
 
-          // The shell makes part of the script before the shell that runs it sees it: `bash -c "ls $DIR"`.
-          if (ShellFeeds.isLive({ word: call.word, command, isGlob: false })) {
-            scripts.push(ShellFeeds.UNREADABLE);
-          }
+        // The shell makes part of the script before the shell that runs it sees it: `bash -c "ls $DIR"`.
+        if (
+          call.word !== undefined &&
+          ShellFeeds.isLive({ word: call.word, command, isGlob: false })
+        ) {
+          scripts.push(ShellFeeds.UNREADABLE);
         }
 
         // `xargs bash -c` with no script, or one that is the replace string, runs the lines it is fed.
@@ -213,12 +216,7 @@ export class NestedScripts {
         const option = words[index] ?? '';
 
         if (option === '--command' || /^-[A-Za-z]*c$/.test(option)) {
-          const script = words[index + 1];
-
-          if (script !== undefined) {
-            strings.push(script);
-          }
-
+          strings.push(...words.slice(index + 1, index + 2));
           index += 1;
         } else if (option.startsWith('--command=')) {
           strings.push(option.slice('--command='.length));

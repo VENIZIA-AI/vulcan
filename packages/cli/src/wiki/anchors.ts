@@ -103,33 +103,50 @@ export class AnchorCheck {
     });
 
     for (const file of files) {
-      // Fenced code carries example links that are not ours to resolve.
-      const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) => {
-        return match.replace(/[^\n]/g, ' ');
-      });
+      const result = AnchorCheck.checkFile({ file, content, anchorsByRoute });
 
-      const indexedBodyLines = body.split('\n').entries();
+      checked += result.checked;
+      broken.push(...result.broken);
+    }
 
-      for (const [index, text] of indexedBodyLines) {
-        const linkMatches = text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g);
+    return { checked, broken };
+  }
 
-        for (const match of linkMatches) {
-          const [, page = '', anchor = ''] = match;
+  private static checkFile(opts: {
+    file: string;
+    content: string;
+    anchorsByRoute: Map<string, Set<string>>;
+  }): { checked: number; broken: IBrokenAnchor[] } {
+    const { file, content, anchorsByRoute } = opts;
+    const broken: IBrokenAnchor[] = [];
+    let checked = 0;
 
-          if (page.startsWith('http')) {
-            continue;
-          }
+    // Fenced code carries example links that are not ours to resolve.
+    const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) => {
+      return match.replace(/[^\n]/g, ' ');
+    });
 
-          checked += 1;
+    const indexedBodyLines = body.split('\n').entries();
 
-          const ids = anchorsByRoute.get(resolveRoute({ file, target: page, content }));
-          const target = `${page}#${anchor}`;
+    for (const [index, text] of indexedBodyLines) {
+      const linkMatches = text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g);
 
-          if (ids === undefined) {
-            broken.push({ file, line: index + 1, target, reason: AnchorProblems.MISSING_PAGE });
-          } else if (!ids.has(anchor)) {
-            broken.push({ file, line: index + 1, target, reason: AnchorProblems.DEAD_ANCHOR });
-          }
+      for (const match of linkMatches) {
+        const [, page = '', anchor = ''] = match;
+
+        if (page.startsWith('http')) {
+          continue;
+        }
+
+        checked += 1;
+
+        const ids = anchorsByRoute.get(resolveRoute({ file, target: page, content }));
+        const target = `${page}#${anchor}`;
+
+        if (ids === undefined) {
+          broken.push({ file, line: index + 1, target, reason: AnchorProblems.MISSING_PAGE });
+        } else if (!ids.has(anchor)) {
+          broken.push({ file, line: index + 1, target, reason: AnchorProblems.DEAD_ANCHOR });
         }
       }
     }
