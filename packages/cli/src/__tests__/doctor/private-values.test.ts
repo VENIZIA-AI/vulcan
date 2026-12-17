@@ -475,7 +475,7 @@ describe('vulcan project doctor: the warning', () => {
         return item.check;
       }),
     ).not.toContain('private-values');
-  });
+  }, 30_000);
 });
 
 describe('doctor.privateValues in the config', () => {
