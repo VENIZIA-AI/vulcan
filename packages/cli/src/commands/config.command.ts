@@ -1,5 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { ExitCodes, ProjectLayout } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import type { TCodemodResult } from '../config/common/index.ts';
@@ -10,6 +19,7 @@ import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
+import { ProjectScaffold } from '../init/scaffold.ts';
 import { ProjectRules, RulesTreeCodemod } from '../rules/index.ts';
 
 const EFFECTIVE_FLAG = '--effective';
@@ -31,6 +41,19 @@ const RULES_TREE_ACCESS = {
   read: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`, 'AGENTS.md'],
   write: [`${ProjectRules.FOLDER}/`, 'AGENTS.md', ProjectRules.FILE],
   remove: [ProjectRules.FILE, `${ProjectRules.FOLDER}/`],
+};
+
+/** After a rule file is deleted: its folders go while they are empty, up to `.agents/rules/` (the reverse codemod leaves none behind). */
+const removeEmptyFolders = (opts: { root: string; from: string }): void => {
+  let folder = opts.from;
+
+  while (
+    folder.startsWith(`${ProjectRules.FOLDER}/`) &&
+    readdirSync(join(opts.root, folder)).length === 0
+  ) {
+    rmdirSync(join(opts.root, folder));
+    folder = dirname(folder);
+  }
 };
 
 /**
@@ -192,6 +215,7 @@ const runCodemod = (opts: ICommandContext): number => {
         root,
         read,
         list: () => ProjectRules.treeFiles({ root }),
+        readme: ProjectScaffold.renderTemplate({ template: 'rules.md', name: basename(root) }),
         isReverse,
       }),
   };
@@ -243,6 +267,10 @@ const runCodemod = (opts: ICommandContext): number => {
 
     if (change.text === undefined) {
       rmSync(join(root, change.path), { force: true });
+
+      if (isRules) {
+        removeEmptyFolders({ root, from: dirname(change.path) });
+      }
     } else {
       mkdirSync(dirname(join(root, change.path)), { recursive: true });
       writeFileSync(join(root, change.path), change.text);

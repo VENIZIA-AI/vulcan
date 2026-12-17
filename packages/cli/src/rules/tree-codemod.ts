@@ -7,6 +7,15 @@ const AGENTS_FILE = 'AGENTS.md';
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 160;
 const DEFAULT_TOPIC = 'general';
+const README_FILE = `${ProjectRules.FOLDER}/README.md`;
+const STALE_BASE_FILE = 'base/rules.md';
+/** The three lines `project init` wrote under the title of `.agents/rules.md` before the tree: VULCAN's own text, not the owner's. */
+const TEMPLATE_INTRO = new Set([
+  "The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules.md`). Add this project's",
+  'own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W-01`),',
+  'so the two never collide; never give a project rule a `V-` ID.',
+]);
+const ABBREVIATIONS = ['e.g.', 'i.e.', 'etc.', 'vs.'];
 const CONTENTS_START = '<!-- okf:generated:contents start -->';
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
@@ -42,11 +51,25 @@ const clip = (opts: { text: string; max: number }): string => {
   return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut).replace(/[\s,;:-]+$/, '');
 };
 
-/** The words a rule is named by: its first sentence without the bold marks. */
+/** The words a rule is named by: its first sentence without the bold marks, past a leading "Extends V-X-NN." and an abbreviation. */
 const firstSentenceOf = (opts: { text: string }): string => {
-  const plain = opts.text.replaceAll('**', '').replace(/\s+/g, ' ').trim();
+  let plain = opts.text.replaceAll('**', '').replace(/\s+/g, ' ').trim();
 
-  return (/^.*?[.!?](?=\s|$)/.exec(plain)?.[0] ?? plain).replace(/\.$/, '');
+  for (const [index, abbreviation] of ABBREVIATIONS.entries()) {
+    plain = plain.replaceAll(abbreviation, `__abbr${index}__`);
+  }
+
+  const sentences = plain.match(/.*?[.!?](?=\s|$)|.+$/g) ?? [plain];
+  const [first = plain, second] = sentences.map((sentence) => {
+    return sentence.trim();
+  });
+  const chosen = /^Extends\b/.test(first) && second !== undefined ? second : first;
+
+  return chosen
+    .replace(/__abbr(\d+)__/g, (_match, index: string) => {
+      return ABBREVIATIONS[Number(index)] ?? '';
+    })
+    .replace(/\.$/, '');
 };
 
 const treePathOf = (opts: { id: string }): string => {
@@ -78,12 +101,40 @@ const fileOf = (opts: { rule: IProjectRule }): string => {
   return lines.join('\n');
 };
 
-/** The lines of the old file that are no rule row and not what the codemod drops: the prose it refuses to lose. */
+/**
+ * What each line is of: a row of a rule table (the first header cell is `ID`), of the group index (`Group`, generated), of another table
+ * (`Rule | Enforced by | ...` and the like: prose, kept), or no table.
+ */
+const tableKindsOf = (opts: { lines: string[] }): ('rules' | 'group' | 'other' | 'none')[] => {
+  const kinds: ('rules' | 'group' | 'other' | 'none')[] = [];
+  let kind: 'rules' | 'group' | 'other' | 'none' = 'none';
+
+  for (const [index, line] of opts.lines.entries()) {
+    const trimmed = line.trim();
+
+    if (!trimmed.startsWith('|')) {
+      kind = 'none';
+    } else if (kind === 'none') {
+      const first = (cellsOf({ line })[0] ?? '').replaceAll('**', '').toLowerCase();
+      const isHeader = /^\|[\s:|-]+\|?$/.test((opts.lines[index + 1] ?? '').trim());
+
+      kind = !isHeader ? 'rules' : first === 'id' ? 'rules' : first === 'group' ? 'group' : 'other';
+    }
+
+    kinds.push(kind);
+  }
+
+  return kinds;
+};
+
+/** The lines of the old file that are no rule row and not what the codemod drops: the prose it moves into README.md. */
 const proseOf = (opts: { lines: string[] }): { line: number; text: string }[] => {
   let inContents = false;
+  const kinds = tableKindsOf({ lines: opts.lines });
 
   return opts.lines.flatMap((text, index) => {
     const trimmed = text.trim();
+    const kind = kinds[index];
 
     if (trimmed === CONTENTS_START) {
       inContents = true;
@@ -99,13 +150,16 @@ const proseOf = (opts: { lines: string[] }): { line: number; text: string }[] =>
 
     const isDropped =
       inContents ||
+      kind === 'group' ||
+      TEMPLATE_INTRO.has(trimmed) ||
       trimmed === '' ||
       trimmed.startsWith('#') ||
-      /^\|[\s:|-]+\|?$/.test(trimmed) ||
-      /^\|\s*(?:ID|Rule)\s*\|/i.test(trimmed) ||
-      ANY_ROW.test(trimmed);
+      (kind === 'rules' &&
+        (/^\|[\s:|-]+\|?$/.test(trimmed) ||
+          /^\|\s*(?:ID|Rule)\s*\|/i.test(trimmed) ||
+          ANY_ROW.test(trimmed)));
 
-    return isDropped ? [] : [{ line: index + 1, text: trimmed }];
+    return isDropped ? [] : [{ line: index + 1, text }];
   });
 };
 
@@ -117,15 +171,26 @@ const agentsRowsMoved = (opts: { text: string; isReverse: boolean }): string => 
 
   return opts.text
     .split('\n')
-    .map((line) => (line.startsWith('|') && line.includes(from) ? line.replaceAll(from, to) : line))
+    .map((line) => {
+      if (!line.startsWith('|')) {
+        return line;
+      }
+
+      const moved = line.includes(from) ? line.replaceAll(from, to) : line;
+
+      return opts.isReverse
+        ? moved
+        : moved.replaceAll(STALE_BASE_FILE, `${STALE_BASE_FILE.slice(0, -3)}/`);
+    })
     .join('\n');
 };
 
 /**
  * The project's own rules, from the one file of tables (`.agents/rules.md`) into the tree (`.agents/rules/<group>/<topic>/<ID>.md`),
  * and back with `isReverse`. The rule text and the enforcement cell are kept as written; the title and the description are the
- * first sentence of the rule, cut. A file with prose outside its tables, an ID the codemod cannot place or a rule file that is
- * already there is refused with the reason and nothing is written.
+ * first sentence of the rule, cut. Prose outside the tables moves, as written, into `.agents/rules/README.md`; the template intro and the
+ * group index table are dropped, as they are generated. A file with no rule row is deleted and the README written from the template.
+ * An ID the codemod cannot place, a base ID or a rule file that is already there is refused with the reason and nothing is written.
  */
 export class RulesTreeCodemod {
   static readonly NAME = 'rules-tree';
@@ -136,6 +201,8 @@ export class RulesTreeCodemod {
     read: (path: string) => string | undefined;
     /** The rule files of the tree, from `root`. */
     list: () => string[];
+    /** The README of the tree as `project init` writes it: the whole text when the old file holds no rule. */
+    readme?: string;
     isReverse?: boolean;
   }): TCodemodResult {
     return opts.isReverse === true ? RulesTreeCodemod.back(opts) : RulesTreeCodemod.forward(opts);
@@ -144,6 +211,7 @@ export class RulesTreeCodemod {
   private static forward(opts: {
     read: (path: string) => string | undefined;
     list: () => string[];
+    readme?: string;
   }): TCodemodResult {
     const text = opts.read(ProjectRules.FILE);
 
@@ -154,27 +222,21 @@ export class RulesTreeCodemod {
     const lines = text.split('\n');
     const prose = proseOf({ lines });
 
-    if (prose.length > 0) {
-      const shown = prose
-        .slice(0, 5)
-        .map((entry) => `line ${entry.line}: ${clip({ text: entry.text, max: 80 })}`);
-
-      return {
-        ok: false,
-        reason: `${ProjectRules.FILE} has ${prose.length} line(s) of prose outside its rule tables, which would be lost: move them to the knowledge bundle or a rule first (${shown.join('; ')})`,
-      };
-    }
-
     const rules: IProjectRule[] = [];
+    const kinds = tableKindsOf({ lines });
 
     for (const [index, line] of lines.entries()) {
+      if (kinds[index] !== 'rules') {
+        continue;
+      }
+
       const match = ROW.exec(line.trim());
 
       if (match === null) {
         if (ANY_ROW.test(line.trim())) {
           return {
             ok: false,
-            reason: `line ${index + 1} of ${ProjectRules.FILE}: ${line.trim().slice(0, 40)} is not an ID of the project: a base rule has no place here`,
+            reason: `line ${index + 1} of ${ProjectRules.FILE}: ${line.trim().slice(0, 40)} is not an ID of the project: a base rule has no place here, delete the row`,
           };
         }
 
@@ -187,7 +249,7 @@ export class RulesTreeCodemod {
       if (RuleConstants.GROUP_BY_LETTER[id.slice(0, 1)] === undefined) {
         return {
           ok: false,
-          reason: `line ${index + 1} of ${ProjectRules.FILE}: ${id} has no group: the letters are ${Object.keys(RuleConstants.GROUP_BY_LETTER).join(', ')}`,
+          reason: `line ${index + 1} of ${ProjectRules.FILE}: ${id} has no group: map it to ${Object.keys(RuleConstants.GROUP_BY_LETTER).join(', ')} (renumber it, and the places that cite it) or delete it`,
         };
       }
 
@@ -198,11 +260,14 @@ export class RulesTreeCodemod {
         };
       }
 
-      rules.push({ id, text: cells[1] ?? '', enforcement: cells.slice(2).join(' | ') });
-    }
+      if ((cells[1] ?? '') === '') {
+        return {
+          ok: false,
+          reason: `line ${index + 1} of ${ProjectRules.FILE}: ${id} has no rule text: write it or delete the row`,
+        };
+      }
 
-    if (rules.length === 0) {
-      return { ok: false, reason: `${ProjectRules.FILE} has no rule row: nothing to move` };
+      rules.push({ id, text: cells[1] ?? '', enforcement: cells.slice(2).join(' | ') });
     }
 
     const taken = rules.find((rule) => opts.read(treePathOf({ id: rule.id })) !== undefined);
@@ -217,8 +282,16 @@ export class RulesTreeCodemod {
     const agents = opts.read(AGENTS_FILE);
     const moved =
       agents === undefined ? undefined : agentsRowsMoved({ text: agents, isReverse: false });
+    const readme = RulesTreeCodemod.readmeOf({
+      existing: opts.read(README_FILE),
+      template: opts.readme,
+      prose: prose.map((entry) => {
+        return entry.text;
+      }),
+    });
     const changes: IFileChange[] = [
       ...rules.map((rule) => ({ path: treePathOf({ id: rule.id }), text: fileOf({ rule }) })),
+      ...(readme === undefined ? [] : [{ path: README_FILE, text: readme }]),
       { path: ProjectRules.FILE },
       ...(agents !== undefined && moved !== agents ? [{ path: AGENTS_FILE, text: moved }] : []),
     ];
@@ -226,8 +299,37 @@ export class RulesTreeCodemod {
     return {
       ok: true,
       changes,
-      notes: [`${rules.length} rule(s) from ${ProjectRules.FILE} into ${ProjectRules.FOLDER}/`],
+      notes: [
+        rules.length === 0
+          ? `no rule in ${ProjectRules.FILE}: it is deleted`
+          : `${rules.length} rule(s) from ${ProjectRules.FILE} into ${ProjectRules.FOLDER}/`,
+        ...(prose.length === 0
+          ? []
+          : [`${prose.length} line(s) of prose from ${ProjectRules.FILE} into ${README_FILE}`]),
+      ],
     };
+  }
+
+  /** The README of the tree: the template when there is none, and the prose of the old file after what is there. */
+  private static readmeOf(opts: {
+    existing: string | undefined;
+    template: string | undefined;
+    prose: string[];
+  }): string | undefined {
+    const base = opts.existing ?? opts.template;
+
+    if (opts.prose.length === 0) {
+      return opts.existing === undefined ? opts.template : undefined;
+    }
+
+    return [
+      (base ?? '# Project rules\n').trimEnd(),
+      '',
+      `## Carried over from ${ProjectRules.FILE}`,
+      '',
+      ...opts.prose,
+      '',
+    ].join('\n');
   }
 
   private static back(opts: {
@@ -259,6 +361,14 @@ export class RulesTreeCodemod {
       }
 
       const id = String(parsed.data['id'] ?? '');
+
+      if (id === '' || !file.endsWith(`/${id}.md`)) {
+        return {
+          ok: false,
+          reason: `${file}: its id (${id === '' ? 'none' : id}) is not the name of the file: fix it first, a rule that is not placed would be deleted`,
+        };
+      }
+
       const enforcement = parsed.data['enforcement'];
       const text = body.replace(/^\s*# .*\n/, '').trim();
 
