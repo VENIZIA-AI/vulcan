@@ -215,7 +215,7 @@ export class StatedLines {
     /** The lines of the code host, read since `since`. */
     host?: IFlowEvent[];
   }): ReturnType<typeof FlowFold.fold> &
-    Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens'> {
+    Pick<ReturnType<typeof FlowFold.fromLog>, 'agents' | 'tokens' | 'rules'> {
     // A line of the code host names the flow by the id its branch was made with.
     const aliases = FlowAliases.of({ events: opts.events });
 
@@ -281,6 +281,7 @@ export class StatedLines {
       decisions,
       agents: recent.agents,
       tokens: recent.tokens,
+      rules: recent.rules,
     };
   }
 }

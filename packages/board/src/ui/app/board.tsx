@@ -352,6 +352,7 @@ export const Board = () => {
           rows={rows}
           cards={cards}
           flows={data.flows}
+          rules={data.rules ?? []}
           shapes={data.shapes}
           picked={agent}
           rail={folded}

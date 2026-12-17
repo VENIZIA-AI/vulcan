@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { FlowFoldConstants } from '@venizia/vulcan/board/shared';
-import type { IFoldedFlow } from '@venizia/vulcan/board/shared';
+import type { IFoldedFlow, IRulesShare } from '@venizia/vulcan/board/shared';
 import { BoardStateWords } from '../common/constants.ts';
 import type { IAgentRow } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
 import type { IAgentCard } from '../state/cards.ts';
+import { BoardRules } from '../state/rules.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
 import { BoardFace, Mascot } from './face.tsx';
@@ -149,6 +150,7 @@ export const AgentSide = (props: {
   rows: IAgentRow[];
   cards: Record<string, IAgentCard>;
   flows: IFoldedFlow[];
+  rules: IRulesShare[];
   shapes: Record<string, string>;
   picked: string | null;
   onPick: (name: string | null) => void;
@@ -205,6 +207,11 @@ export const AgentSide = (props: {
           );
         })}
       </div>
+      {props.rail || props.rules.length === 0 ? null : (
+        <p className="rules" title={t('ag.rulesTitle')}>
+          {`${t('ag.rules')} ${BoardRules.line({ shares: props.rules })}`}
+        </p>
+      )}
     </aside>
   );
 };
