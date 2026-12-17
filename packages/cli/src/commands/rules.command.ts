@@ -6,7 +6,7 @@ import { ConfigLoader } from '../config/index.ts';
 import { ProjectRules, RuleConstants, RuleLayout, RuleSlots } from '../rules/index.ts';
 
 const USAGE = [
-  'usage: vulcan rules search "<2-5 words>"',
+  'usage: vulcan rules search "<2-5 words>" [--get <n>]',
   '       vulcan rules get <id>[,<id>...]',
   '       vulcan rules list [--group <group>[,<group>...]] [--topic <topic>]',
 ].join('\n');
@@ -18,6 +18,9 @@ const valueOf = (opts: { args: string[]; flag: string }): string | undefined => 
   return at === -1 ? undefined : opts.args[at + 1];
 };
 
+/** The most hits `search --get` reads in full. */
+const MAX_GET = 8;
+
 /**
  * `vulcan rules search | get | list`: one lookup of the rules the project follows, as JSON. The rules are the shipped ones of
  * the packs in the config and the project's own in `.agents/rules`, read live by the atlas corpus `rules`.
@@ -28,8 +31,13 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
     return !word.startsWith('-') && !rest[index - 1]?.startsWith('--');
   });
 
+  const getCount = Number(valueOf({ args: rest, flag: '--get' }));
+  const hasGet = rest.includes('--get');
   const isBad =
-    (subcommand === 'search' && (words.length !== 1 || rest.length !== 1)) ||
+    (subcommand === 'search' &&
+      (words.length !== 1 ||
+        rest.length !== (hasGet ? 3 : 1) ||
+        (hasGet && !(Number.isInteger(getCount) && getCount >= 1)))) ||
     (subcommand === 'get' && (words.length !== 1 || rest.length !== 1)) ||
     (subcommand === 'list' && words.length !== 0) ||
     !['search', 'get', 'list'].includes(subcommand ?? '');
@@ -63,7 +71,15 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
   const slots = RuleSlots.read();
   const result =
     subcommand === 'search'
-      ? RulesCorpus.search({ ...lookup, query: first })
+      ? hasGet
+        ? {
+            hits: RulesCorpus.searchWithText({
+              ...lookup,
+              query: first,
+              count: Math.min(getCount, MAX_GET),
+            }),
+          }
+        : RulesCorpus.search({ ...lookup, query: first })
       : subcommand === 'get'
         ? RulesCorpus.get({
             ...lookup,

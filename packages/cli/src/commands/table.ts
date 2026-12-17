@@ -398,8 +398,8 @@ export class CommandTable {
       usage: [
         {
           command: 'rules search',
-          args: '"<2-5 words>"',
-          text: 'Find the rules that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules. Read the hits with rules get before you write or change code.',
+          args: '"<2-5 words>" [--get <n>]',
+          text: 'Find the rules and guides that match a few plain words, as JSON: at most eight { id, group, topic, description } of the base rules the project follows (its packs) and its own in .agents/rules; a guide has the ID guide:<name>. With --get <n> the answer is { hits: [{ brief, text }] }, the best n (at most eight) read in full, so one call finds and reads. Read the hits before you write or change code.',
         },
         {
           command: 'rules get',
@@ -415,6 +415,7 @@ export class CommandTable {
       values: {
         '--group': 'Only the rules of these groups, comma-separated',
         '--topic': 'Only the rules of this topic',
+        '--get': 'With rules search: read the best n hits (at most eight) in full',
       },
       positionals: 2,
       unknownExit: ExitCodes.USAGE,

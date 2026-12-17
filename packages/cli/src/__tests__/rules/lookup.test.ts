@@ -19,6 +19,11 @@ const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
   ['throw an error with message', 'V-C-23'],
   ['options object parameters', 'V-C-02'],
   ['name a class Helper or Utility', 'V-C-21'],
+  ['fetch data in useEffect', 'V-C-57'],
+  ['run tasks with limited concurrency', 'V-C-59'],
+  ['add a timeout to a call', 'V-C-59'],
+  ['fire and forget a task', 'V-C-59'],
+  ['two independent requests', 'V-C-56'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
@@ -31,6 +36,15 @@ const WRITTEN_BLIND: [string, string][] = [
   ['quick helper to transform files', 'V-B-09'],
   ['shorter name for repository variable', 'V-C-04'],
   ['function with many positional arguments', 'V-C-02'],
+  // Written by a haiku subagent that had read only the titles and statements of V-C-56 to V-C-59.
+  ['when is async keyword really needed', 'V-C-56'],
+  ['run several requests at once', 'V-C-56'],
+  ['effect callback fetching data cleanup', 'V-C-57'],
+  ['component request stop on unmount', 'V-C-57'],
+  ['method marked async but never waits', 'V-C-58'],
+  ['interface method implemented with Promise', 'V-C-58'],
+  ['pause code for a few seconds', 'V-C-59'],
+  ['cap parallel jobs or add timeout', 'V-C-59'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
@@ -106,6 +120,61 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       }),
     ).toContain('V-C-22');
     expect(json({ root: projectOf({ packs: [] }), args: ['get', 'V-C-22'] }).data).toEqual([]);
+  });
+
+  test('search --get reads the best hits in full, capped at eight, and plain search is unchanged', () => {
+    const root = projectOf({ packs: ['venizia'] });
+    const plain = json({ root, args: ['search', 'fetch data in useEffect'] }).data as {
+      id: string;
+    }[];
+    const read = json({ root, args: ['search', 'fetch data in useEffect', '--get', '2'] }).data as {
+      hits: { brief: { id: string }; text: string }[];
+    };
+    const capped = json({ root, args: ['search', 'rule', '--get', '50'] }).data as {
+      hits: unknown[];
+    };
+
+    expect(Array.isArray(plain)).toBe(true);
+    expect(read.hits).toHaveLength(2);
+    expect(read.hits[0]?.brief.id).toBe(plain[0]?.id);
+    expect(read.hits[0]?.text).toContain('AbortController');
+    expect(capped.hits.length).toBeLessThanOrEqual(8);
+
+    for (const args of [
+      ['search', 'a', '--get'],
+      ['search', 'a', '--get', '0'],
+      ['search', 'a', '--get', 'x'],
+    ]) {
+      expect(runCli({ args: ['rules', ...args], cwd: root }).code, args.join(' ')).toBe(2);
+    }
+  });
+
+  test('a guide is found and read only by a project that follows its pack (A5)', () => {
+    const query = 'writing promise code before after';
+
+    const ids = (opts: { packs: string[] }): string[] => {
+      const hits = json({ root: projectOf(opts), args: ['search', query] }).data as {
+        id: string;
+      }[];
+
+      return hits.map((hit) => {
+        return hit.id;
+      });
+    };
+
+    expect(ids({ packs: ['venizia'] })).toContain('guide:promise-code');
+    expect(ids({ packs: [] })).not.toContain('guide:promise-code');
+    expect(
+      (
+        json({ root: projectOf({ packs: ['venizia'] }), args: ['get', 'guide:promise-code'] })
+          .data as {
+          text: string;
+        }[]
+      )[0]?.text,
+    ).toContain('Execution.withLimit');
+    expect(
+      json({ root: projectOf({ packs: [] }), args: ['get', 'guide:promise-code'] }).data,
+    ).toEqual([]);
   });
 
   test('a rule of the project is found, listed and read in both', () => {

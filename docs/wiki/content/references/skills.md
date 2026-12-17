@@ -59,7 +59,7 @@ This page tells you which skills VULCAN ships to every project, what each one is
 ### vulz-rules
 
 - Use it when: You are about to write code, a script, a command or a commit, or before you say a rule allows something.
-- Produces: A lookup instead of a read of every rule: `vulcan rules search` with a few words, then `vulcan rules get` of the hits, and for a review `vulcan rules list` for the sweep. See [vulcan rules](/references/commands/rules).
+- Produces: A lookup instead of a read of every rule: `vulcan rules search` with a few words and `--get <n>` to read the best hits in the same call (`vulcan rules get` reads others), and for a review `vulcan rules list` for the sweep. See [vulcan rules](/references/commands/rules).
 
 ### vulz-docs
 
