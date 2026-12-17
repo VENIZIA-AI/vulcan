@@ -337,7 +337,11 @@ describe('the version folder gate: the line in progress (C3)', () => {
 
     expect(next).toEqual([]);
     expect(same).toEqual([]);
-    expect(below.some((line) => line.includes('heading to 0.5.0'))).toBe(true);
+    expect(
+      below.some((line) => {
+        return line.includes('heading to 0.5.0');
+      }),
+    ).toBe(true);
   });
 
   test('C3: a bad released date fails', () => {
