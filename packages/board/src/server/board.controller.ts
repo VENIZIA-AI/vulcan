@@ -57,7 +57,7 @@ export class BoardController extends BaseRestController {
     const data = this.watch.snapshot();
 
     if (data === undefined) {
-      return context.body(null, 503);
+      return context.body(null, HTTP.ResultCodes.RS_5.ServiceUnavailable);
     }
 
     const live = {
@@ -86,7 +86,7 @@ export class BoardController extends BaseRestController {
   })
   stream(context: Context): Response {
     if (this.watch.streams >= BoardServe.MAX_STREAMS) {
-      return context.body(null, 503);
+      return context.body(null, HTTP.ResultCodes.RS_5.ServiceUnavailable);
     }
 
     const response = streamSSE(context, async (stream) => {
@@ -157,7 +157,7 @@ export class BoardController extends BaseRestController {
       });
     }, 0);
 
-    return context.body(null, 200);
+    return context.body(null, HTTP.ResultCodes.RS_2.Ok);
   }
 
   /** Waits one heartbeat, or until `done` aborts: the delay rejects then, and removes its listener either way. */

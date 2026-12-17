@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { HTTP } from '@venizia/ignis-helpers/common';
+import { HTTP } from '@venizia/ignis-helpers';
 import { getError } from '@venizia/ignis-helpers/core';
 import type { Database } from 'bun:sqlite';
 import { EventStore } from '@venizia/vulcan/ingest';

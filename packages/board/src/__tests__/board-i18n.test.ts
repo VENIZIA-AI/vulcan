@@ -73,11 +73,12 @@ const keysUsed = (): string[] => {
   const found = new Set<string>();
 
   const keyMatches = code.matchAll(/'([a-z]+\.[A-Za-z][\w.]*)'/g);
-  const familyMatches = code.matchAll(/\bt\(`([a-z]+)\.\$\{/g);
 
   for (const match of keyMatches) {
     found.add(match[1]);
   }
+
+  const familyMatches = code.matchAll(/\bt\(`([a-z]+)\.\$\{/g);
 
   for (const match of familyMatches) {
     const family = Object.keys(DICTIONARY.en).filter((one) => {

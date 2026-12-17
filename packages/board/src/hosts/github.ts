@@ -150,9 +150,11 @@ export class BoardGithub {
       },
     ];
 
-    const checks = (Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup : []).entries();
+    const indexedChecks = (
+      Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup : []
+    ).entries();
 
-    for (const [index, check] of checks) {
+    for (const [index, check] of indexedChecks) {
       const line = BoardGithub.checkOf({ check, index, base, id });
 
       if (line !== undefined) {
@@ -160,9 +162,9 @@ export class BoardGithub {
       }
     }
 
-    const reviews = (Array.isArray(pr.reviews) ? pr.reviews : []).entries();
+    const indexedReviews = (Array.isArray(pr.reviews) ? pr.reviews : []).entries();
 
-    for (const [index, review] of reviews) {
+    for (const [index, review] of indexedReviews) {
       if (RecordValue.isRecord(review) && text({ value: review.submittedAt }) !== '') {
         const state = text({ value: review.state });
 

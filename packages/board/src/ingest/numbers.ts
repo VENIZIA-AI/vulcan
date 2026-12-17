@@ -1,6 +1,7 @@
 import type { Database } from 'bun:sqlite';
+import { IngestStatuses } from './constants.ts';
 import { IngestDatabase } from './database.ts';
-import { HTTP } from '@venizia/ignis-helpers/common';
+import { HTTP } from '@venizia/ignis-helpers';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
 import type { IIngestRegistered } from './types.ts';
@@ -26,7 +27,7 @@ export class IngestNumbers {
           .get(key);
 
         if (given !== null) {
-          return { status: HTTP.ResultCodes.RS_4.Conflict, id: given.id };
+          return { status: IngestStatuses.CONFLICT, id: given.id };
         }
 
         const number = IngestNumbers.nextOf({ db, project });
@@ -44,7 +45,7 @@ export class IngestNumbers {
           now,
         );
 
-        return { status: HTTP.ResultCodes.RS_2.Ok, id };
+        return { status: IngestStatuses.OK, id };
       },
     });
   }
@@ -84,13 +85,11 @@ export class IngestNumbers {
           if (to === undefined) {
             const owner = IngestNumbers.ownerOf({ db, project, number });
 
-            const isKept = owner === undefined || owner === origin;
-
-            if (isKept && owner === undefined) {
+            if (owner === undefined) {
               IngestNumbers.own({ db, project, origin, number });
             }
 
-            if (isKept) {
+            if (owner === undefined || owner === origin) {
               answer.taken.push(number);
 
               continue;

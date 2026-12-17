@@ -317,9 +317,9 @@ export class BoardGitlab {
     const approvedAt = merged || closed || text({ value: mr.updated_at });
     const approvers = RecordValue.isRecord(opts.approvals) ? opts.approvals.approved_by : undefined;
 
-    const approvals = (Array.isArray(approvers) ? approvers : []).entries();
+    const indexedApprovals = (Array.isArray(approvers) ? approvers : []).entries();
 
-    for (const [index, approval] of approvals) {
+    for (const [index, approval] of indexedApprovals) {
       events.push({
         ...base,
         id: id(`review-${index}`),

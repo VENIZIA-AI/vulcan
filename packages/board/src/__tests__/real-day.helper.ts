@@ -82,7 +82,7 @@ const lines = (opts: { now: number }): IEvent[] => {
   };
 
   // Sessions: the lane sessions are up; pnt-web-1 stopped hours ago and went on writing lines; worker-9 is plumbing only.
-  const actors = [
+  const indexedActors = [
     'acme-forge',
     'acme-api',
     'acme-web',
@@ -91,7 +91,7 @@ const lines = (opts: { now: number }): IEvent[] => {
     'pnt-forge-1',
   ].entries();
 
-  for (const [index, actor] of actors) {
+  for (const [index, actor] of indexedActors) {
     add({ minute: index, kind: 'session-start', actor, summary: 'startup claude-opus-5-5' });
   }
 
