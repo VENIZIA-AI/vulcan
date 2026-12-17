@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { GitFiles } from '../../common/git-files.ts';
 import { ManifestConstants } from '../../manifest/index.ts';
 import { ProjectRules, RuleFiles, RuleParser, RulesTreeCodemod } from '../../rules/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -293,6 +294,32 @@ describe('the rules-tree codemod through the command (A10, A13)', () => {
     ).toHaveLength(3);
     expect(ProjectRules.treeFiles({ root })).toEqual([]);
     expect(existsSync(join(root, '.agents/rules/write'))).toBe(false);
+  }, 60_000);
+
+  test('a rule file that a build/ line in .gitignore hides gets a negation, and doctor flags it without one', () => {
+    const root = createProject({
+      files: {
+        ...files({ rules: '| **B-01** | Bun only. |\n| **W-01** | Ask first. |\n' }),
+        '.gitignore': 'build/\n',
+      },
+    });
+
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: root });
+
+    const moved = runCodemod({ root });
+
+    expect(moved.code).toBe(0);
+    expect(moved.stdout).toContain('.gitignore: !/.agents/rules/build/ added');
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('build/\n!/.agents/rules/build/\n');
+    expect(GitFiles.ignored({ root, paths: ['.agents/rules/build/general/B-01.md'] })).toEqual([]);
+
+    writeFileSync(join(root, '.gitignore'), 'build/\n');
+
+    const doctor = runCli({ args: ['project', 'doctor'], cwd: root });
+
+    expect(doctor.stdout + doctor.stderr).toContain(
+      "git ignores this rule file, so it is never committed - add '!/.agents/rules/build/'",
+    );
   }, 60_000);
 
   test('a refused file writes nothing and exits 2', () => {

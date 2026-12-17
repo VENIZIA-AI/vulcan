@@ -8,4 +8,19 @@ export class GitFiles {
       ? { files: result.stdout.toString().split('\0').filter(Boolean) }
       : { error: result.stderr.toString().trim() };
   }
+
+  /** Which of `paths` git ignores in `root`; none when git cannot say (not a repository, git missing). */
+  static ignored(opts: { root: string; paths: string[] }): string[] {
+    if (opts.paths.length === 0) {
+      return [];
+    }
+
+    const result = Bun.spawnSync(['git', 'check-ignore', '-z', '--stdin'], {
+      cwd: opts.root,
+      stdin: Buffer.from(`${opts.paths.join('\0')}\0`),
+      timeout: 30_000,
+    });
+
+    return result.exitCode === 0 ? result.stdout.toString().split('\0').filter(Boolean) : [];
+  }
 }
