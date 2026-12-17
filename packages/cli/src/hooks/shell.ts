@@ -396,25 +396,8 @@ export class ShellParser {
       const program = ShellPrograms.programOf({ command });
 
       if (depth + level < ShellConstants.MAX_DEPTH) {
-        for (const words of program.splitCommands) {
-          const split: ISimpleCommand = { words, redirects: [], assignments: [] };
-
-          if (command.scope !== undefined) {
-            split.scope = command.scope;
-          }
-
-          budget.commands += 1;
-          budget.words += words.length;
-
-          if (budget.commands > ShellBudget.MAX_COMMANDS || budget.words > ShellBudget.MAX_WORDS) {
-            budget.isOver = true;
-
-            return [...commands, ...synthesized];
-          }
-
-          budget.hasUnknownProgram ||= ShellParser.isUnknownProgram({ command: split });
-          synthesized.push(split);
-          queue.push({ command: split, level: level + 1 });
+        if (ShellParser.enqueueSplits({ command, program, level, budget, synthesized, queue })) {
+          return [...commands, ...synthesized];
         }
       } else if (program.splitCommands.length > 0) {
         budget.isOver = true;
@@ -448,6 +431,41 @@ export class ShellParser {
         });
       }),
     ];
+  }
+
+  /** Joins the commands `program` splits into to `synthesized` and `queue`, one level deeper; true when the budget ran out. */
+  private static enqueueSplits(opts: {
+    command: ISimpleCommand;
+    program: ReturnType<typeof ShellPrograms.programOf>;
+    level: number;
+    budget: IBudget;
+    synthesized: ISimpleCommand[];
+    queue: { command: ISimpleCommand; level: number }[];
+  }): boolean {
+    const { command, program, level, budget, synthesized, queue } = opts;
+
+    for (const words of program.splitCommands) {
+      const split: ISimpleCommand = { words, redirects: [], assignments: [] };
+
+      if (command.scope !== undefined) {
+        split.scope = command.scope;
+      }
+
+      budget.commands += 1;
+      budget.words += words.length;
+
+      if (budget.commands > ShellBudget.MAX_COMMANDS || budget.words > ShellBudget.MAX_WORDS) {
+        budget.isOver = true;
+
+        return true;
+      }
+
+      budget.hasUnknownProgram ||= ShellParser.isUnknownProgram({ command: split });
+      synthesized.push(split);
+      queue.push({ command: split, level: level + 1 });
+    }
+
+    return false;
   }
 
   /** A parse that throws (a stack or memory limit) reads nothing and says so: the line is not allowed by silence. */

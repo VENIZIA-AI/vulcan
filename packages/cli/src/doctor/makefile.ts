@@ -106,25 +106,24 @@ export class Makefile {
           continue;
         }
 
-        const indexedWords = words.entries();
-
-        for (const [index, word] of indexedWords) {
-          const previous = words[index - 1];
-
-          if (word.startsWith('-') || word.includes('=') || /^['"$<>]/.test(word)) {
-            continue;
-          }
-
-          if (previous !== undefined && TAKES_ARGUMENT.has(previous)) {
-            continue;
-          }
-
-          targets.push(word);
-        }
+        targets.push(...Makefile.targetWords({ words }));
       }
     }
 
     return targets;
+  }
+
+  /** The words of a `make` call that name a target: not an option, an assignment, a quoted or expanded word, or the value of an option. */
+  private static targetWords(opts: { words: string[] }): string[] {
+    return opts.words.filter((word, index) => {
+      const previous = opts.words[index - 1];
+
+      if (word.startsWith('-') || word.includes('=') || /^['"$<>]/.test(word)) {
+        return false;
+      }
+
+      return previous === undefined || !TAKES_ARGUMENT.has(previous);
+    });
   }
 
   /** The Makefile make would read: `GNUmakefile`, else `makefile`, else `Makefile`. */

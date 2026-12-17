@@ -191,27 +191,29 @@ const read = (opts: {
 
     const letters = [...word.slice(1)];
 
-    const indexedLetters = letters.entries();
+    const valuedAt = letters.findIndex((letter) => {
+      return table.valued.includes(letter);
+    });
 
-    for (const [at, letter] of indexedLetters) {
-      if (table.valued.includes(letter)) {
-        const rest = letters.slice(at + 1).join('');
+    const plain = valuedAt === -1 ? letters : letters.slice(0, valuedAt);
 
-        if (letter === 't') {
-          directory = rest === '' ? args[index + 1] : rest;
-        }
-
-        if (rest === '') {
-          index += 1;
-        }
-
-        break;
-      }
-
+    for (const letter of plain) {
       const key = table.shorts[letter];
 
       if (key !== undefined) {
         flags.add(key);
+      }
+    }
+
+    if (valuedAt !== -1) {
+      const rest = letters.slice(valuedAt + 1).join('');
+
+      if (letters[valuedAt] === 't') {
+        directory = rest === '' ? args[index + 1] : rest;
+      }
+
+      if (rest === '') {
+        index += 1;
       }
     }
   }

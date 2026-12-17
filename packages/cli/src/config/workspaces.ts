@@ -120,12 +120,14 @@ export class WorkspacePackages {
       for (const file of files) {
         const folder = file.slice(0, -`/${PACKAGE_FILE}`.length);
 
-        if (glob.match(folder)) {
-          if (negated) {
-            folders.delete(folder);
-          } else {
-            folders.add(folder);
-          }
+        if (!glob.match(folder)) {
+          continue;
+        }
+
+        if (negated) {
+          folders.delete(folder);
+        } else {
+          folders.add(folder);
         }
       }
     }

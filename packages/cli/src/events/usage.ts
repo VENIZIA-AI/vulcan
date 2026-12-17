@@ -75,6 +75,43 @@ export class UsageMeter {
     let skipping = opts.offset > size ? undefined : opts.skipMessage;
     let last = opts.offset > size ? undefined : opts.skipMessage;
     let position = start;
+
+    const countLine = (line: string): void => {
+      if (!isStarted && opts.own !== undefined && UsageMeter.isOwnStart({ line, own: opts.own })) {
+        isStarted = true;
+        held.clear();
+
+        return;
+      }
+
+      const message = UsageTokens.messageOf({ line, side });
+
+      if (message === undefined) {
+        return;
+      }
+
+      last = message.id;
+
+      if (skipping === message.id) {
+        return;
+      }
+
+      skipping = undefined;
+
+      const into = isStarted ? counted : held;
+      const known = into.get(message.id);
+
+      into.set(
+        message.id,
+        known === undefined
+          ? message
+          : {
+              ...known,
+              byModel: UsageTokens.largest({ left: known.byModel, right: message.byModel }),
+            },
+      );
+    };
+
     const descriptor = openSync(opts.file, 'r');
 
     try {
@@ -104,42 +141,7 @@ export class UsageMeter {
         const completeLines = joined.subarray(0, end).toString('utf8').split('\n');
 
         for (const line of completeLines) {
-          if (
-            !isStarted &&
-            opts.own !== undefined &&
-            UsageMeter.isOwnStart({ line, own: opts.own })
-          ) {
-            isStarted = true;
-            held.clear();
-            continue;
-          }
-
-          const message = UsageTokens.messageOf({ line, side });
-
-          if (message === undefined) {
-            continue;
-          }
-
-          last = message.id;
-
-          if (skipping === message.id) {
-            continue;
-          }
-
-          skipping = undefined;
-
-          const into = isStarted ? counted : held;
-          const known = into.get(message.id);
-
-          into.set(
-            message.id,
-            known === undefined
-              ? message
-              : {
-                  ...known,
-                  byModel: UsageTokens.largest({ left: known.byModel, right: message.byModel }),
-                },
-          );
+          countLine(line);
         }
       }
 

@@ -228,27 +228,25 @@ export class SourceLinkCheck {
           ? extractResource({ text: content, roots })
           : undefined;
 
-        if (resource !== undefined) {
-          checked += 1;
+        const references = [
+          ...(resource === undefined ? [] : [resource]),
+          ...lines.flatMap((text, index) => {
+            return extractPaths({ text, repo, skipProse, pattern }).map((found) => {
+              return { line: index + 1, path: found };
+            });
+          }),
+        ];
 
-          if (!exists(resource.path)) {
-            missing.push({ file: path, line: resource.line, path: resource.path });
-          }
-        }
-
-        const indexedLines = lines.entries();
-
-        for (const [index, text] of indexedLines) {
-          const paths = extractPaths({ text, repo, skipProse, pattern });
-
-          for (const found of paths) {
-            checked += 1;
-
-            if (!exists(found)) {
-              missing.push({ file: path, line: index + 1, path: found });
-            }
-          }
-        }
+        checked += references.length;
+        missing.push(
+          ...references
+            .filter((reference) => {
+              return !exists(reference.path);
+            })
+            .map((reference) => {
+              return { file: path, line: reference.line, path: reference.path };
+            }),
+        );
       }
     }
 

@@ -425,15 +425,17 @@ export class ShellScanner {
           continue;
         }
 
+        if (char === ')' && next === ')') {
+          layout.ariths.set(context.at, out.length + 1);
+          copy(2);
+          pop();
+          continue;
+        }
+
         if (char === ')') {
           // `((` that does not end in `))` is not arithmetic: bash reads it again as subshells.
-          if (next === ')') {
-            layout.ariths.set(context.at, out.length + 1);
-          } else {
-            layout.isUncertain = true;
-          }
-
-          copy(next === ')' ? 2 : 1);
+          layout.isUncertain = true;
+          copy(1);
           pop();
           continue;
         }

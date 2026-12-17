@@ -190,33 +190,35 @@ export class OutsideGuard {
           configModules: modules,
         });
 
-        for (const target of writeTargets) {
-          // A word that names a `for` variable stands for each of its values in turn.
-          const combinations = loopCombinations({ word: target.word, loops: folder.loops });
+        // A word that names a `for` variable stands for each of its values in turn.
+        const combinations = writeTargets.flatMap((target) => {
+          return loopCombinations({ word: target.word, loops: folder.loops }).map((vars) => {
+            return { target, vars };
+          });
+        });
 
-          for (const vars of combinations) {
-            const held = { ...folder.vars, ...vars };
+        for (const { target, vars } of combinations) {
+          const held = { ...folder.vars, ...vars };
 
-            targets.push({
-              ...target,
-              pwd: folder.pwd,
-              vars: held,
-              isUnfollowed: ShellNames.isUnfollowed({
-                word: target.word,
-                setNames: folder.setNames,
-                held,
+          targets.push({
+            ...target,
+            pwd: folder.pwd,
+            vars: held,
+            isUnfollowed: ShellNames.isUnfollowed({
+              word: target.word,
+              setNames: folder.setNames,
+              held,
+            }),
+            isKnown: folder.isKnown,
+            links: folder.links,
+            hasUnknownLink: folder.hasUnknownLink,
+            // The text of a word reads `'$S'` as a live `$S`; the shell takes the `$` as a character.
+            hasLiteralDollar:
+              target.word.includes('$') &&
+              (command.literalDollars ?? []).some((literal) => {
+                return literal.includes(target.word) || target.word.includes(literal);
               }),
-              isKnown: folder.isKnown,
-              links: folder.links,
-              hasUnknownLink: folder.hasUnknownLink,
-              // The text of a word reads `'$S'` as a live `$S`; the shell takes the `$` as a character.
-              hasLiteralDollar:
-                target.word.includes('$') &&
-                (command.literalDollars ?? []).some((literal) => {
-                  return literal.includes(target.word) || target.word.includes(literal);
-                }),
-            });
-          }
+          });
         }
       }
     }

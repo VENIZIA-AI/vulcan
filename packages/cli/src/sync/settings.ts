@@ -21,6 +21,14 @@ const mergeArrays = (opts: { base: unknown[]; overlay: unknown[] }): unknown[] =
   ];
 };
 
+const setOrDrop = (opts: { target: TSettings; key: string; kept: unknown[] }): void => {
+  if (opts.kept.length > 0) {
+    opts.target[opts.key] = opts.kept;
+  } else {
+    delete opts.target[opts.key];
+  }
+};
+
 const toKey = (opts: { value: unknown }): string => {
   return JSON.stringify(opts.value);
 };
@@ -241,12 +249,7 @@ export class ProjectSettings {
                 })
               : unmatched;
 
-          if (kept.length > 0) {
-            inner[innerKey] = kept;
-          } else {
-            delete inner[innerKey];
-          }
-
+          setOrDrop({ target: inner, key: innerKey, kept });
           continue;
         }
 

@@ -259,26 +259,32 @@ export class ConfigTypeRewriter {
           } else {
             declare(named.name.text, named.name);
           }
-        } else if (named !== undefined && typescript.isNamedImports(named)) {
-          for (const element of named.elements) {
-            if (!isOurs) {
-              declare(element.name.text, element.name);
-              continue;
-            }
 
-            const imported = element.propertyName ?? element.name;
+          return;
+        }
 
-            found.bindings.push({
-              imported: imported.text,
-              local: element.name.text,
-              isAliased: element.propertyName !== undefined,
-              isTypeModifier: element.isTypeOnly,
-              name: imported,
-              specifier: element,
-              siblings: named.elements,
-              statement: node,
-            });
+        if (named === undefined || !typescript.isNamedImports(named)) {
+          return;
+        }
+
+        for (const element of named.elements) {
+          if (!isOurs) {
+            declare(element.name.text, element.name);
+            continue;
           }
+
+          const imported = element.propertyName ?? element.name;
+
+          found.bindings.push({
+            imported: imported.text,
+            local: element.name.text,
+            isAliased: element.propertyName !== undefined,
+            isTypeModifier: element.isTypeOnly,
+            name: imported,
+            specifier: element,
+            siblings: named.elements,
+            statement: node,
+          });
         }
 
         return;
@@ -287,17 +293,19 @@ export class ConfigTypeRewriter {
       if (typescript.isExportDeclaration(node)) {
         const clause = node.exportClause;
 
-        if (clause !== undefined && typescript.isNamedExports(clause)) {
-          for (const element of clause.elements) {
-            const name = (element.propertyName ?? element.name).text;
+        if (clause === undefined || !typescript.isNamedExports(clause)) {
+          return;
+        }
 
-            if (node.moduleSpecifier === undefined) {
-              found.exported.add(name);
-            } else if (isPackage(node.moduleSpecifier) && old.has(name)) {
-              found.notes.push(
-                `${place(node)}: a re-export of ${name}: rename it by hand, with the files that read it`,
-              );
-            }
+        for (const element of clause.elements) {
+          const name = (element.propertyName ?? element.name).text;
+
+          if (node.moduleSpecifier === undefined) {
+            found.exported.add(name);
+          } else if (isPackage(node.moduleSpecifier) && old.has(name)) {
+            found.notes.push(
+              `${place(node)}: a re-export of ${name}: rename it by hand, with the files that read it`,
+            );
           }
         }
 

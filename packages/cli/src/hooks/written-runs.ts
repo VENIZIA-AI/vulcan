@@ -138,6 +138,16 @@ export class WrittenRuns {
             })
         : [];
 
+      const folderRests = folders.flatMap((folder) => {
+        return known
+          .filter((entry) => {
+            return entry.startsWith(`${folder}/`);
+          })
+          .map((file) => {
+            return { folder, rest: file.slice(folder.length + 1) };
+          });
+      });
+
       for (const word of [...operands, ...command.redirects]) {
         const target = pathOf(word, command);
 
@@ -159,17 +169,9 @@ export class WrittenRuns {
           derived.add(posix.join(target, posix.basename(source)));
         }
 
-        for (const folder of folders) {
-          const folderFiles = known.filter((entry) => {
-            return entry.startsWith(`${folder}/`);
-          });
-
-          for (const file of folderFiles) {
-            const rest = file.slice(folder.length + 1);
-
-            derived.add(posix.join(target, rest));
-            derived.add(posix.join(target, posix.basename(folder), rest));
-          }
+        for (const { folder, rest } of folderRests) {
+          derived.add(posix.join(target, rest));
+          derived.add(posix.join(target, posix.basename(folder), rest));
         }
       }
     }

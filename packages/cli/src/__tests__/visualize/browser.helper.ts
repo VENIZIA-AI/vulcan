@@ -172,23 +172,10 @@ export class BrowserPage {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       if (existsSync(portFile)) {
         const port = readFileSync(portFile, 'utf8').split('\n')[0];
+        const attached = await BrowserPage.attach({ port });
 
-        try {
-          const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-          const body: unknown = await response.json();
-          const list = body as { type: string; webSocketDebuggerUrl: string }[];
-          const page = list.find((entry) => {
-            return entry.type === 'page';
-          });
-
-          if (page !== undefined) {
-            const connected = await BrowserPage.connect({ url: page.webSocketDebuggerUrl });
-
-            return connected;
-          }
-          // eslint-disable-next-line @venizia/no-silent-catch -- Still starting
-        } catch {
-          // Still starting.
+        if (attached !== undefined) {
+          return attached;
         }
       }
 
@@ -199,6 +186,30 @@ export class BrowserPage {
     rmSync(join(folder, 'profile'), { recursive: true, force: true });
 
     return false;
+  }
+
+  /** Connects to the first page Chrome lists; undefined while Chrome is still starting. */
+  private static async attach(opts: { port: string | undefined }): Promise<boolean | undefined> {
+    try {
+      const response = await fetch(`http://127.0.0.1:${opts.port}/json/list`);
+      const body: unknown = await response.json();
+      const list = body as { type: string; webSocketDebuggerUrl: string }[];
+      const page = list.find((entry) => {
+        return entry.type === 'page';
+      });
+
+      if (page === undefined) {
+        return undefined;
+      }
+
+      const connected = await BrowserPage.connect({ url: page.webSocketDebuggerUrl });
+
+      return connected;
+      // eslint-disable-next-line @venizia/no-silent-catch -- Still starting
+    } catch {
+      // Still starting.
+      return undefined;
+    }
   }
 
   private static async connect(opts: { url: string }): Promise<boolean> {
