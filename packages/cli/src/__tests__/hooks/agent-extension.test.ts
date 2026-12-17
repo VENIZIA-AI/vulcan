@@ -40,13 +40,21 @@ const handlerOf = (): THandler => {
   return captured;
 };
 
-const contextOf = (opts: { cwd: string; hasUI?: boolean; answer?: boolean }): TContext => ({
-  cwd: opts.cwd,
-  hasUI: opts.hasUI ?? false,
-  ui: { confirm: async () => opts.answer ?? false },
-});
+const contextOf = (opts: { cwd: string; hasUI?: boolean; answer?: boolean }): TContext => {
+  return {
+    cwd: opts.cwd,
+    hasUI: opts.hasUI ?? false,
+    ui: {
+      confirm: async () => {
+        return opts.answer ?? false;
+      },
+    },
+  };
+};
 
-const bash = (command: string): TEvent => ({ toolName: 'bash', input: { command } });
+const bash = (command: string): TEvent => {
+  return { toolName: 'bash', input: { command } };
+};
 
 const DENY_OUTSIDE_CONFIG =
   "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";

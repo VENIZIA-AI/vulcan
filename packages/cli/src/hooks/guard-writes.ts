@@ -34,12 +34,18 @@ export class WriteGuard {
     // of an `rg` and a commit message are data.
     const view = CommandView.viewOf({ command: opts.command, withMessages: true });
     const hits: IWriteHit[] = [
-      ...WriteGuard.commandChecksOf({ view, extra: opts.extra }).map((check) => ({
-        rule: check.rule,
-        message: check.what,
-      })),
-      ...view.commands.flatMap((command) => WriteCommands.inspectClient({ command })),
-      ...view.parsed.flatMap((command) => WriteCommands.inspectFed({ command })),
+      ...WriteGuard.commandChecksOf({ view, extra: opts.extra }).map((check) => {
+        return {
+          rule: check.rule,
+          message: check.what,
+        };
+      }),
+      ...view.commands.flatMap((command) => {
+        return WriteCommands.inspectClient({ command });
+      }),
+      ...view.parsed.flatMap((command) => {
+        return WriteCommands.inspectFed({ command });
+      }),
       ...ScriptVariables.hitsOf({ commands: view.parsed, text: opts.command }),
       ...FetchedRun.hitsOf({ commands: view.parsed }),
       ...ShellFeeds.hitsOf({ commands: view.parsed, parse: ShellParser.commandsOf }),
@@ -74,8 +80,8 @@ export class WriteGuard {
     extra: IProjectCommandCheck[] | undefined;
   }): IWriteCheck[] {
     const { texts, sources } = opts.view;
-    const fixed = WriteCommands.CHECKS.filter((check) =>
-      texts.some((text, index) => {
+    const fixed = WriteCommands.CHECKS.filter((check) => {
+      return texts.some((text, index) => {
         const command = sources[index];
 
         if (command === undefined) {
@@ -96,15 +102,21 @@ export class WriteGuard {
           WriteCommands.isLive({ check, program: named, args }) &&
           check.pattern.test(text)
         );
-      }),
-    );
+      });
+    });
     const project = (opts.extra ?? [])
-      .map((check) => ({
-        rule: check.rule,
-        what: `${check.what} (this project's pattern)`,
-        pattern: check.pattern,
-      }))
-      .filter((check) => texts.some((text) => check.pattern.test(text)));
+      .map((check) => {
+        return {
+          rule: check.rule,
+          what: `${check.what} (this project's pattern)`,
+          pattern: check.pattern,
+        };
+      })
+      .filter((check) => {
+        return texts.some((text) => {
+          return check.pattern.test(text);
+        });
+      });
 
     return [...fixed, ...project];
   }
@@ -132,7 +144,9 @@ export class WriteGuard {
           permissionDecision: HookConstants.GUARD_DECISION,
           permissionDecisionReason: [
             `This command looks like ${opts.hits.length === 1 ? 'an action' : 'actions'} the base rules reserve for a human:`,
-            ...listed.map((hit) => `  - ${hit.rule}: ${hit.message}`),
+            ...listed.map((hit) => {
+              return `  - ${hit.rule}: ${hit.message}`;
+            }),
             ...(unlisted > 0 ? [`  - and ${unlisted} more`] : []),
             '',
             'The rules reject "it is only dev", "it is only a test row" and "it is reversible".',

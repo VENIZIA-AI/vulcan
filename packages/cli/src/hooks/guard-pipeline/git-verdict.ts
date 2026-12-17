@@ -44,27 +44,31 @@ export class GitVerdict {
       return undefined;
     }
 
-    const denied = hits.some((hit) => hit.decision === GuardDecisions.DENY);
+    const denied = hits.some((hit) => {
+      return hit.decision === GuardDecisions.DENY;
+    });
     // A project that sets guard.asks to deny refuses what would ask a human, with the owner to hand it to.
     const isHeld = !denied && policy.asks === GuardDecisions.DENY;
     // A denial the agent can repair says how; one that is the owner's to decide is handed to the owner.
     const fixes = [
       ...new Set(
-        hits.flatMap((hit) =>
-          hit.decision === GuardDecisions.DENY && hit.fix !== undefined ? [hit.fix] : [],
-        ),
+        hits.flatMap((hit) => {
+          return hit.decision === GuardDecisions.DENY && hit.fix !== undefined ? [hit.fix] : [];
+        }),
       ),
     ];
-    const isOwners = hits.some(
-      (hit) => hit.decision === GuardDecisions.DENY && hit.fix === undefined,
-    );
+    const isOwners = hits.some((hit) => {
+      return hit.decision === GuardDecisions.DENY && hit.fix === undefined;
+    });
     const reason = [
       denied
         ? 'This command is refused by the base rules:'
         : isHeld
           ? 'This command needs a human to confirm, and every ask is denied here:'
           : 'This command needs a human to confirm:',
-      ...hits.map((hit) => `  - ${hit.rule}: ${hit.message}`),
+      ...hits.map((hit) => {
+        return `  - ${hit.rule}: ${hit.message}`;
+      }),
       '',
       ...(denied
         ? [

@@ -16,7 +16,9 @@ export class FigureSvg {
     const lines: string[] = [];
     let line = '';
 
-    for (const word of opts.text.split(/\s+/).filter((part) => part !== '')) {
+    for (const word of opts.text.split(/\s+/).filter((part) => {
+      return part !== '';
+    })) {
       let rest = [...word];
 
       while (rest.length > opts.chars) {
@@ -57,10 +59,9 @@ export class FigureSvg {
     anchor?: string;
   }): string {
     return `<text class="${opts.cls}" x="${opts.x}" y="${opts.y}"${opts.anchor === undefined ? '' : ` text-anchor="${opts.anchor}"`}>${opts.lines
-      .map(
-        (line, index) =>
-          `<tspan x="${opts.x}" dy="${index === 0 ? 0 : opts.step}">${FigureLayout.escapeText({ value: line })}${index < opts.lines.length - 1 ? ' ' : ''}</tspan>`,
-      )
+      .map((line, index) => {
+        return `<tspan x="${opts.x}" dy="${index === 0 ? 0 : opts.step}">${FigureLayout.escapeText({ value: line })}${index < opts.lines.length - 1 ? ' ' : ''}</tspan>`;
+      })
       .join('')}</text>`;
   }
 

@@ -25,24 +25,28 @@ const CONFIG = [
 ].join('\n');
 const AGENTS_MD = '# AGENTS.md\n\n## Must read first\n\n| a | b |\n\n## Commands\n\n| c | d |\n';
 
-const project = (opts: { mcp?: boolean; agents?: string } = {}) =>
-  createProject({
+const project = (opts: { mcp?: boolean; agents?: string } = {}) => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG,
       'AGENTS.md': AGENTS_MD,
       ...(opts.mcp === false ? {} : { '.mcp.json': MCP }),
     },
   });
+};
 
 /** Short enough to need no contents list until the two blocks make it long. */
 const LONG_AGENTS_MD = [
   '# AGENTS.md',
   '',
-  ...Array.from({ length: 20 }, (_, index) => `## Part ${index}\n\nText of part ${index}.\n`),
+  ...Array.from({ length: 20 }, (_, index) => {
+    return `## Part ${index}\n\nText of part ${index}.\n`;
+  }),
 ].join('\n');
 
-const sync = (opts: { root: string; agents?: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents ?? 'omp'], cwd: opts.root });
+const sync = (opts: { root: string; agents?: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents ?? 'omp'], cwd: opts.root });
+};
 
 describe('the Atlas and rules blocks in AGENTS.md', () => {
   test('sync inserts it for every agent, built from the config', () => {
@@ -66,7 +70,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     );
     const root = project();
 
-    const own = Array.from({ length: parts }, (_, index) => `\n## Part ${index}\n\nText.\n`);
+    const own = Array.from({ length: parts }, (_, index) => {
+      return `\n## Part ${index}\n\nText.\n`;
+    });
 
     writeFileSync(join(root, 'AGENTS.md'), template.replaceAll('{{name}}', 'acme') + own.join(''));
     sync({ root });
@@ -153,7 +159,11 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const result = await DoctorRunner.runNotes({ root });
 
-    expect(result.map((note) => note.file)).toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
   });
 
   test('the skills block lists every skill sync links with its "Use when" text, a project skill included', () => {
@@ -228,7 +238,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     const row = readFileSync(join(root, 'AGENTS.md'), 'utf8')
       .split('\n')
-      .find((line) => line.includes('| `acme-long` '));
+      .find((line) => {
+        return line.includes('| `acme-long` ');
+      });
 
     const cell = row?.split('|')[1]?.trim() ?? '';
 
@@ -239,10 +251,12 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
   describe('a broken project skill never stops sync or doctor', () => {
     const isRoot = process.getuid?.() === 0;
-    const broken = (opts: { files: Record<string, string> }) =>
-      createProject({
+
+    const broken = (opts: { files: Record<string, string> }) => {
+      return createProject({
         files: { '.configs/vulcan.config.mts': CONFIG, 'AGENTS.md': AGENTS_MD, ...opts.files },
       });
+    };
 
     const expectRuns = async (opts: { root: string }) => {
       const result = sync({ root: opts.root, agents: 'claude' });
@@ -385,15 +399,27 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const root = project();
     const before = await DoctorRunner.runNotes({ root });
 
-    expect(before.map((note) => note.file)).toContain('AGENTS.md');
-    expect(before.find((note) => note.file === 'AGENTS.md')?.message).toBe(
+    expect(
+      before.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
+    expect(
+      before.find((note) => {
+        return note.file === 'AGENTS.md';
+      })?.message,
+    ).toBe(
       "the Atlas, rules or skills block of AGENTS.md is missing or out of date - run 'bun node_modules/.bin/vulcan project sync'",
     );
 
     sync({ root });
 
     const result = await DoctorRunner.runNotes({ root });
-    expect(result.map((note) => note.file)).not.toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).not.toContain('AGENTS.md');
     expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).not.toContain('rules block');
   });
 
@@ -401,7 +427,11 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const root = project({ mcp: false });
 
     const result = await DoctorRunner.runNotes({ root });
-    expect(result.map((note) => note.file)).toContain('AGENTS.md');
+    expect(
+      result.map((note) => {
+        return note.file;
+      }),
+    ).toContain('AGENTS.md');
   });
 
   test('the blocks that make AGENTS.md long come with its contents list, so okf check --strict finds it fresh', () => {

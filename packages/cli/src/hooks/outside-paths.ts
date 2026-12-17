@@ -6,11 +6,14 @@ import type { TProtectedMode } from './common/index.ts';
 import { ProtectedNames } from './protected-names.ts';
 
 /** The components of a path, without the empty and `.` ones, last first, so `pop` takes the next. */
-const partsOf = (opts: { path: string }): string[] =>
-  opts.path
+const partsOf = (opts: { path: string }): string[] => {
+  return opts.path
     .split('/')
-    .filter((part) => part !== '' && part !== '.')
+    .filter((part) => {
+      return part !== '' && part !== '.';
+    })
     .reverse();
+};
 
 /** The links one path may pass through before it is taken for a loop, as the OS counts them. */
 const MAX_LINKS = 40;
@@ -50,7 +53,9 @@ export class OutsidePaths {
 
       const next = join(current, part);
       const target = Fallback.of({
-        read: () => (lstatSync(next).isSymbolicLink() ? readlinkSync(next) : undefined),
+        read: () => {
+          return lstatSync(next).isSymbolicLink() ? readlinkSync(next) : undefined;
+        },
         orElse: undefined,
       });
 
@@ -95,11 +100,15 @@ export class OutsidePaths {
       .slice(opts.root.length + 1)
       .toLowerCase()
       .split('/');
-    const parents = parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'));
+    const parents = parts.slice(0, -1).map((_, index) => {
+      return parts.slice(0, index + 1).join('/');
+    });
 
     return {
       tree: parts.join('/'),
-      parents: parents.filter((parent) => parent !== 'node_modules'),
+      parents: parents.filter((parent) => {
+        return parent !== 'node_modules';
+      }),
     };
   }
 
@@ -121,11 +130,15 @@ export class OutsidePaths {
 
     // Without regard to case: on a case-insensitive file system `.claude/Settings.local.json` is the real file.
     const relative = opts.path.slice(opts.root.length + 1).toLowerCase();
-    const globs = [...HookConstants.PROTECTED_FILES, ...opts.extra].map((pattern) =>
-      pattern.toLowerCase(),
-    );
+    const globs = [...HookConstants.PROTECTED_FILES, ...opts.extra].map((pattern) => {
+      return pattern.toLowerCase();
+    });
 
-    if (globs.some((pattern) => new Bun.Glob(pattern).match(relative))) {
+    if (
+      globs.some((pattern) => {
+        return new Bun.Glob(pattern).match(relative);
+      })
+    ) {
       return true;
     }
 
@@ -160,7 +173,9 @@ export class OutsidePaths {
 
     if (
       opts.mode === 'folder' &&
-      globs.some((pattern) => new Bun.Glob(pattern).match(`${relative}/x`))
+      globs.some((pattern) => {
+        return new Bun.Glob(pattern).match(`${relative}/x`);
+      })
     ) {
       return true;
     }
@@ -168,7 +183,9 @@ export class OutsidePaths {
     return (
       (opts.mode === 'folder' ||
         (opts.mode === 'removal' && !relative.startsWith('node_modules'))) &&
-      globs.some((pattern) => pattern.startsWith(`${relative}/`))
+      globs.some((pattern) => {
+        return pattern.startsWith(`${relative}/`);
+      })
     );
   }
 
@@ -184,7 +201,9 @@ export class OutsidePaths {
     }
 
     const relative = opts.glob.slice(opts.root.length + 1).toLowerCase();
-    const segments = relative.split('/').filter((segment) => segment !== '');
+    const segments = relative.split('/').filter((segment) => {
+      return segment !== '';
+    });
 
     return [...ProtectedNames.REACH, ...ProtectedNames.reachOf({ files: opts.modules })].some(
       (name) => {

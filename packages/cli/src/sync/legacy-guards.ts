@@ -53,9 +53,11 @@ const hooksOf = (opts: { entry: unknown }): unknown[] => {
 export class LegacyGuards {
   /** The PreToolUse entries of `settings` that run one of the three old guard scripts, as they are written. */
   static entriesOf(opts: { settings: TSettings }): unknown[] {
-    return preToolUseOf(opts).filter((entry) =>
-      hooksOf({ entry }).some((hook) => isLegacyHook({ hook })),
-    );
+    return preToolUseOf(opts).filter((entry) => {
+      return hooksOf({ entry }).some((hook) => {
+        return isLegacyHook({ hook });
+      });
+    });
   }
 
   /** `settings` with the old guard hooks taken out; an entry left with no hook goes, a hook of the user in the same entry stays. */
@@ -69,7 +71,9 @@ export class LegacyGuards {
 
     const kept = entries.flatMap((entry) => {
       const item = { value: entry };
-      const remaining = hooksOf({ entry }).filter((hook) => !isLegacyHook({ hook }));
+      const remaining = hooksOf({ entry }).filter((hook) => {
+        return !isLegacyHook({ hook });
+      });
 
       if (!isSettingsObject(item) || remaining.length === hooksOf({ entry }).length) {
         return [entry];
@@ -89,18 +93,22 @@ export class LegacyGuards {
       return opts.overlay;
     }
 
-    const kept = preToolUseOf({ settings: opts.overlay }).filter(
-      (entry) => !hooksOf({ entry }).some((hook) => isGuardHook({ hook })),
-    );
+    const kept = preToolUseOf({ settings: opts.overlay }).filter((entry) => {
+      return !hooksOf({ entry }).some((hook) => {
+        return isGuardHook({ hook });
+      });
+    });
 
     return { ...opts.overlay, hooks: { ...hooks.value, PreToolUse: kept } };
   }
 
   /** Whether the PreToolUse entries of `settings` hold the entry that runs `guard.ts`. */
   static hasGuardEntry(opts: { settings: TSettings }): boolean {
-    return preToolUseOf(opts).some((entry) =>
-      hooksOf({ entry }).some((hook) => isGuardHook({ hook })),
-    );
+    return preToolUseOf(opts).some((entry) => {
+      return hooksOf({ entry }).some((hook) => {
+        return isGuardHook({ hook });
+      });
+    });
   }
 
   /** The three old entries as `overlay` settings, with the folder the hooks run from switched to `hooksFolder`. */

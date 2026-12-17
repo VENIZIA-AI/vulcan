@@ -5,7 +5,9 @@ import { GitGuard, ShellParser, WriteGuard } from '../../hooks/index.ts';
 // `kubectl < /dev/null apply` as `kubectl apply`.
 
 describe('the file of an input redirect is no word of the command', () => {
-  const wordsOf = (command: string) => ShellParser.parseChecked({ command }).commands[0]?.words;
+  const wordsOf = (command: string) => {
+    return ShellParser.parseChecked({ command }).commands[0]?.words;
+  };
 
   test.each([
     ['vulcan config < /dev/null format', ['vulcan', 'config', 'format']],
@@ -30,7 +32,9 @@ describe('the file of an input redirect is no word of the command', () => {
     const hits = GitGuard.inspect({
       command: 'git < /dev/null push --force',
       cwd: '/p',
-      run: () => undefined,
+      run: () => {
+        return undefined;
+      },
     });
 
     expect(hits.length).toBeGreaterThan(0);
@@ -39,7 +43,9 @@ describe('the file of an input redirect is no word of the command', () => {
 
 // Every redirect operator and its operand are skipped as bash reads them, or a later word is read as the action.
 describe('no part of a redirect is a word of the command', () => {
-  const wordsOf = (command: string) => ShellParser.parseChecked({ command }).commands[0]?.words;
+  const wordsOf = (command: string) => {
+    return ShellParser.parseChecked({ command }).commands[0]?.words;
+  };
 
   test.each([
     'git <&00 push --force',
@@ -75,7 +81,11 @@ describe('no part of a redirect is a word of the command', () => {
     (command) => {
       const commands = ShellParser.parseChecked({ command }).commands;
 
-      expect(commands.map((one) => one.words)).toContainEqual(['git', 'push', '--force']);
+      expect(
+        commands.map((one) => {
+          return one.words;
+        }),
+      ).toContainEqual(['git', 'push', '--force']);
     },
   );
 });
@@ -119,7 +129,9 @@ describe('a redirect does not hide the shell a heredoc is fed to', () => {
     const hits = GitGuard.inspect({
       command: `${program} <<EOF\ngit push --force\nEOF`,
       cwd: '/p',
-      run: () => undefined,
+      run: () => {
+        return undefined;
+      },
     });
 
     expect(hits.length).toBeGreaterThan(0);
@@ -131,7 +143,9 @@ describe('a redirect does not hide the shell a heredoc is fed to', () => {
       const hits = GitGuard.inspect({
         command: `${program} <<EOF\ngit push --force\nEOF`,
         cwd: '/p',
-        run: () => undefined,
+        run: () => {
+          return undefined;
+        },
       });
 
       expect(hits).toEqual([]);
@@ -166,10 +180,19 @@ describe('ordinary redirects and process substitutions stay quiet', () => {
 // Bash removes a backslash-newline before it reads an operator, so one may split any of them.
 describe('a backslash-newline inside a redirect changes nothing', () => {
   const join = '\\\n';
-  const hitsOf = (command: string) => [
-    ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
-    ...WriteGuard.inspectCommand({ command }),
-  ];
+
+  const hitsOf = (command: string) => {
+    return [
+      ...GitGuard.inspect({
+        command,
+        cwd: '/p',
+        run: () => {
+          return undefined;
+        },
+      }),
+      ...WriteGuard.inspectCommand({ command }),
+    ];
+  };
 
   test.each([
     `git &${join}>/dev/null push --force`,
@@ -212,7 +235,13 @@ describe('a backslash-newline inside `<<<` keeps the text a shell is fed', () =>
     `sh <<${join}< 'kubectl apply -f x'`,
   ])('%j is seen', (command) => {
     const hits = [
-      ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
+      ...GitGuard.inspect({
+        command,
+        cwd: '/p',
+        run: () => {
+          return undefined;
+        },
+      }),
       ...WriteGuard.inspectCommand({ command }),
     ];
 
@@ -224,10 +253,19 @@ describe('a backslash-newline inside `<<<` keeps the text a shell is fed', () =>
 // Bash joins a split `$(` before it reads it, inside double quotes and in a heredoc body too.
 describe('a substitution split by a backslash-newline is read', () => {
   const join = '\\\n';
-  const hitsOf = (command: string) => [
-    ...GitGuard.inspect({ command, cwd: '/p', run: () => undefined }),
-    ...WriteGuard.inspectCommand({ command }),
-  ];
+
+  const hitsOf = (command: string) => {
+    return [
+      ...GitGuard.inspect({
+        command,
+        cwd: '/p',
+        run: () => {
+          return undefined;
+        },
+      }),
+      ...WriteGuard.inspectCommand({ command }),
+    ];
+  };
 
   test.each([
     `echo "$${join}(git push --force)"`,

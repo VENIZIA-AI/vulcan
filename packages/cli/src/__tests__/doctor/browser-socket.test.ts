@@ -37,7 +37,9 @@ describe('BrowserSocket', () => {
   });
 
   test('a folder fits at 107 characters and not at 108', () => {
-    const at = (length: number): string => join(rootFor({ length }), TMP);
+    const at = (length: number): string => {
+      return join(rootFor({ length }), TMP);
+    };
 
     expect(BrowserSocket.lengthOf({ folder: at(107) })).toBe(107);
     expect(BrowserSocket.fits({ folder: at(107) })).toBe(true);
@@ -65,7 +67,9 @@ describe('vulcan project doctor: the project tmp folder and a browser socket', (
     const warnings = await DoctorRunner.runWarnings({ root });
 
     expect(
-      warnings.filter((warning) => warning.message.includes('Socket path too long')),
+      warnings.filter((warning) => {
+        return warning.message.includes('Socket path too long');
+      }),
     ).toHaveLength(1);
   });
 

@@ -34,12 +34,15 @@ interface IProjectRule {
   enforcement: string;
 }
 
-const cellsOf = (opts: { line: string }): string[] =>
-  opts.line
+const cellsOf = (opts: { line: string }): string[] => {
+  return opts.line
     .trim()
     .split(/(?<!\\)\|/)
     .slice(1, -1)
-    .map((cell) => cell.trim());
+    .map((cell) => {
+      return cell.trim();
+    });
+};
 
 const clip = (opts: { text: string; max: number }): string => {
   if (opts.text.length <= opts.max) {
@@ -253,7 +256,11 @@ export class RulesTreeCodemod {
         };
       }
 
-      if (rules.some((rule) => rule.id === id)) {
+      if (
+        rules.some((rule) => {
+          return rule.id === id;
+        })
+      ) {
         return {
           ok: false,
           reason: `line ${index + 1} of ${ProjectRules.FILE}: ${id} is in the file twice`,
@@ -270,7 +277,9 @@ export class RulesTreeCodemod {
       rules.push({ id, text: cells[1] ?? '', enforcement: cells.slice(2).join(' | ') });
     }
 
-    const taken = rules.find((rule) => opts.read(treePathOf({ id: rule.id })) !== undefined);
+    const taken = rules.find((rule) => {
+      return opts.read(treePathOf({ id: rule.id })) !== undefined;
+    });
 
     if (taken !== undefined) {
       return {
@@ -290,7 +299,9 @@ export class RulesTreeCodemod {
       }),
     });
     const changes: IFileChange[] = [
-      ...rules.map((rule) => ({ path: treePathOf({ id: rule.id }), text: fileOf({ rule }) })),
+      ...rules.map((rule) => {
+        return { path: treePathOf({ id: rule.id }), text: fileOf({ rule }) };
+      }),
       ...(readme === undefined ? [] : [{ path: README_FILE, text: readme }]),
       { path: ProjectRules.FILE },
       ...(agents !== undefined && moved !== agents ? [{ path: AGENTS_FILE, text: moved }] : []),
@@ -386,9 +397,13 @@ export class RulesTreeCodemod {
       });
     }
 
-    const hasEnforcement = rules.some((rule) => rule.enforcement !== '');
+    const hasEnforcement = rules.some((rule) => {
+      return rule.enforcement !== '';
+    });
     const sections = Object.keys(GROUP_TITLES).flatMap((letter) => {
-      const group = rules.filter((rule) => rule.id.startsWith(`${letter}-`));
+      const group = rules.filter((rule) => {
+        return rule.id.startsWith(`${letter}-`);
+      });
 
       return group.length === 0
         ? []
@@ -397,11 +412,11 @@ export class RulesTreeCodemod {
             '',
             hasEnforcement ? '| ID | Rule | Enforced by |' : '| ID | Rule |',
             hasEnforcement ? '|---|---|---|' : '|---|---|',
-            ...group.map((rule) =>
-              hasEnforcement
+            ...group.map((rule) => {
+              return hasEnforcement
                 ? `| **${rule.id}** | ${rule.text} | ${rule.enforcement} |`
-                : `| **${rule.id}** | ${rule.text} |`,
-            ),
+                : `| **${rule.id}** | ${rule.text} |`;
+            }),
             '',
           ];
     });
@@ -410,7 +425,9 @@ export class RulesTreeCodemod {
       agents === undefined ? undefined : agentsRowsMoved({ text: agents, isReverse: true });
     const changes: IFileChange[] = [
       { path: ProjectRules.FILE, text: ['# Agent rules', '', ...sections].join('\n') },
-      ...files.map((file) => ({ path: file })),
+      ...files.map((file) => {
+        return { path: file };
+      }),
       ...(agents !== undefined && moved !== agents ? [{ path: AGENTS_FILE, text: moved }] : []),
     ];
 

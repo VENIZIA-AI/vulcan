@@ -3,7 +3,9 @@ import { SpecPage, VisualizeLimits } from '../../visualize/index.ts';
 import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
 
-const render = (spec: Record<string, unknown>) => renderSpec(spec);
+const render = (spec: Record<string, unknown>) => {
+  return renderSpec(spec);
+};
 
 const rendered = (spec: Record<string, unknown>): string => {
   const result = render(spec);
@@ -23,13 +25,16 @@ const problems = (spec: Record<string, unknown>): string => {
 
 const COMMIT = 'a55559a1b2c3d4e5f60718293a4b5c6d7e8f9012';
 const OTHER = '1234567890abcdef1234567890abcdef12345678';
-const source = (change: Record<string, unknown> = {}) => ({
-  repo: 'VENIZIA-AI/vulcan',
-  commit: COMMIT,
-  path: 'packages/cli/src/visualize/render.ts',
-  lines: '12-30',
-  ...change,
-});
+
+const source = (change: Record<string, unknown> = {}) => {
+  return {
+    repo: 'VENIZIA-AI/vulcan',
+    commit: COMMIT,
+    path: 'packages/cli/src/visualize/render.ts',
+    lines: '12-30',
+    ...change,
+  };
+};
 
 /** The full spec with a source on a box and a step of the flow and on a compare box. */
 const withSources = (): Record<string, unknown> => {
@@ -66,7 +71,9 @@ const withNodeSource = (given: Record<string, unknown>): Record<string, unknown>
   return spec;
 };
 
-const withTerms = (terms: unknown): Record<string, unknown> => ({ ...fullSpec(), terms });
+const withTerms = (terms: unknown): Record<string, unknown> => {
+  return { ...fullSpec(), terms };
+};
 
 describe('sources', () => {
   test('a source is shown as repo@commit:path:lines, the commit in full, in the detail, the step and the list', () => {
@@ -280,8 +287,11 @@ describe('terms', () => {
   });
 
   test('at most 12 terms, 40 characters of term, 200 of meaning, and no term twice', () => {
-    const many = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({ term: `term${index}`, meaning: 'm' }));
+    const many = (count: number) => {
+      return Array.from({ length: count }, (_, index) => {
+        return { term: `term${index}`, meaning: 'm' };
+      });
+    };
 
     expect(problems(withTerms(many(12)))).not.toContain('terms');
     expect(problems(withTerms(many(13)))).toContain('terms');
@@ -319,7 +329,10 @@ describe('terms', () => {
 describe('the page with sources and terms', () => {
   test('the parts come in order: after the log, the words before the sources, the links last', () => {
     const html = rendered({ ...withSources(), terms: [{ term: 'digest', meaning: 'A summary.' }] });
-    const at = (id: string): number => html.indexOf(`<section class="part" id="${id}"`);
+
+    const at = (id: string): number => {
+      return html.indexOf(`<section class="part" id="${id}"`);
+    };
 
     expect(at('log')).toBeLessThan(at('terms'));
     expect(at('terms')).toBeLessThan(at('sources'));
@@ -337,10 +350,20 @@ describe('the page with sources and terms', () => {
       '#terms',
       '#sources',
       '#links',
-    ].map((id) => nav.indexOf(`href="${id}"`));
+    ].map((id) => {
+      return nav.indexOf(`href="${id}"`);
+    });
 
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(
+      order.every((index) => {
+        return index >= 0;
+      }),
+    ).toBe(true);
+    expect(
+      [...order].sort((a, b) => {
+        return a - b;
+      }),
+    ).toEqual(order);
   });
 
   test('a Vietnamese page says the Vietnamese words, and the spec may replace them', () => {

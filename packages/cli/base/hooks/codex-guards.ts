@@ -22,8 +22,9 @@ const DEADLINE_MS = /^[1-9][0-9]*$/.test(asked) ? Math.min(Number(asked), CAP_MS
 const REPAIR =
   /^\s*(bun (install|i)( (--frozen-lockfile|--production|-p|--no-save|--ignore-scripts|--force|--verbose|--silent))*|bun node_modules\/\.bin\/vulcan project sync( --?[a-z][a-z-]*( [\w./@-]+)?)*)\s*$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 const parseJson = (opts: { text: string }): unknown => {
   try {
@@ -52,7 +53,9 @@ try {
       killSignal: 'SIGKILL',
       // The project is the event's: a CLAUDE_PROJECT_DIR left by another agent's session is not this agent's.
       env: Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => name !== 'CLAUDE_PROJECT_DIR'),
+        Object.entries(process.env).filter(([name]) => {
+          return name !== 'CLAUDE_PROJECT_DIR';
+        }),
       ),
     },
   );

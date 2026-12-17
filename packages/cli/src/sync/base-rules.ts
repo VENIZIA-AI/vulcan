@@ -13,8 +13,12 @@ import { TextValue } from '../common/text.ts';
  */
 const readSyncedHashes = (opts: { root: string }): Record<string, unknown> => {
   const file = [ManifestConstants.FILE, ManifestConstants.LEGACY_FILE]
-    .map((name) => join(opts.root, name))
-    .find((path) => existsSync(path));
+    .map((name) => {
+      return join(opts.root, name);
+    })
+    .find((path) => {
+      return existsSync(path);
+    });
 
   if (file === undefined) {
     return {};
@@ -58,7 +62,9 @@ export class BaseRulesDiff {
       });
     }
 
-    for (const id of Object.keys(synced).filter((syncedId) => installed[syncedId] === undefined)) {
+    for (const id of Object.keys(synced).filter((syncedId) => {
+      return installed[syncedId] === undefined;
+    })) {
       changes.push({
         id,
         change: BaseRuleChanges.REMOVED,

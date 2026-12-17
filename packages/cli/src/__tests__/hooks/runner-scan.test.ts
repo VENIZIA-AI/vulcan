@@ -2,10 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { RunnerScan } from '../../hooks/runner-scan.ts';
 
 /** The names the scan would refuse in `text`, `allow` being the names a project permits. */
-const refused = (opts: { text: string; allow?: string[] }): string[] =>
-  RunnerScan.find({ text: opts.text })
-    .map((use) => RunnerScan.refusedName({ use, allow: opts.allow ?? [], isFile: true }))
-    .filter((name): name is string => name !== undefined);
+const refused = (opts: { text: string; allow?: string[] }): string[] => {
+  return RunnerScan.find({ text: opts.text })
+    .map((use) => {
+      return RunnerScan.refusedName({ use, allow: opts.allow ?? [], isFile: true });
+    })
+    .filter((name): name is string => {
+      return name !== undefined;
+    });
+};
 
 describe('RunnerScan: a command that runs an unscoped package', () => {
   test.each([
@@ -175,8 +180,9 @@ describe('RunnerScan: prose is not a command', () => {
 
 describe('RunnerScan: --no-install', () => {
   test('is seen only when it is the exact flag before the name', () => {
-    const noInstall = (text: string): boolean | undefined =>
-      RunnerScan.find({ text })[0]?.hasNoInstall;
+    const noInstall = (text: string): boolean | undefined => {
+      return RunnerScan.find({ text })[0]?.hasNoInstall;
+    };
 
     expect(noInstall('bun x --no-install vulcan project sync')).toBe(true);
     expect(noInstall('bun x --bun --no-install vulcan project sync')).toBe(true);
@@ -199,7 +205,11 @@ describe('RunnerScan: an example marked in Markdown', () => {
   test('the marker sets apart the fenced block after it, and only that', () => {
     const uses = RunnerScan.find({ text: marked, isMarkdown: true });
 
-    expect(uses.map((use) => [use.name, use.isExample])).toEqual([
+    expect(
+      uses.map((use) => {
+        return [use.name, use.isExample];
+      }),
+    ).toEqual([
       ['ardor', true],
       ['devz', false],
     ]);
@@ -211,7 +221,11 @@ describe('RunnerScan: an example marked in Markdown', () => {
       isMarkdown: true,
     });
 
-    expect(uses.map((use) => use.isExample)).toEqual([true, false]);
+    expect(
+      uses.map((use) => {
+        return use.isExample;
+      }),
+    ).toEqual([true, false]);
   });
 
   test('a marker before a fence that never closes sets nothing apart', () => {
@@ -220,10 +234,18 @@ describe('RunnerScan: an example marked in Markdown', () => {
       isMarkdown: true,
     });
 
-    expect(uses.map((use) => use.isExample)).toEqual([false, false]);
+    expect(
+      uses.map((use) => {
+        return use.isExample;
+      }),
+    ).toEqual([false, false]);
   });
 
   test('a file that is not Markdown has no marker', () => {
-    expect(RunnerScan.find({ text: marked }).map((use) => use.isExample)).toEqual([false, false]);
+    expect(
+      RunnerScan.find({ text: marked }).map((use) => {
+        return use.isExample;
+      }),
+    ).toEqual([false, false]);
   });
 });

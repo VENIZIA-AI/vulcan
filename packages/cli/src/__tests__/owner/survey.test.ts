@@ -135,7 +135,11 @@ describe('OwnerSurvey.run', () => {
     ]);
     const profile = await OwnerSurvey.run({ io, systemLanguage: 'en' });
 
-    expect(asked.some((message) => message.includes('no set ships'))).toBe(true);
+    expect(
+      asked.some((message) => {
+        return message.includes('no set ships');
+      }),
+    ).toBe(true);
     expect(profile?.language).toBe('fr');
     expect(profile?.labels.fr?.status.done).toBe('fait');
     expect(profile?.labels.fr?.labels.recommend).toBe('Je recommande **{x}**.');
@@ -144,7 +148,12 @@ describe('OwnerSurvey.run', () => {
 
   test('letting the agent write the words stores no label set; a set already stored is not asked for again', async () => {
     const keep = await OwnerSurvey.run({
-      io: ioWith(['fr', ...Array.from({ length: 9 }, () => undefined)]).io,
+      io: ioWith([
+        'fr',
+        ...Array.from({ length: 9 }, () => {
+          return undefined;
+        }),
+      ]).io,
       systemLanguage: 'en',
     });
 
@@ -171,7 +180,11 @@ describe('OwnerSurvey.run', () => {
     const again = await OwnerSurvey.run({ io, existing, systemLanguage: 'en' });
 
     expect(again?.labels.fr?.labels.blocked).toBe('x');
-    expect(asked.some((message) => message.includes('no set ships'))).toBe(false);
+    expect(
+      asked.some((message) => {
+        return message.includes('no set ships');
+      }),
+    ).toBe(false);
   });
 
   test('run again, the earlier answers are the defaults and the stricter enforce is kept', async () => {
@@ -194,7 +207,9 @@ describe('OwnerSurvey.run', () => {
   });
 
   test.each([0, 1, 3, 6, 9])('a cancel at question %d gives nothing', async (position) => {
-    const answers: TNullable<string>[] = Array.from({ length: 10 }, () => undefined);
+    const answers: TNullable<string>[] = Array.from({ length: 10 }, () => {
+      return undefined;
+    });
 
     answers[position] = null;
 

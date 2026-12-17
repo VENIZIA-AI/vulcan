@@ -119,7 +119,11 @@ export class FlowShow {
   }): TFlowShowResult {
     const { events: known } = EventStore.readAll({ root: opts.root });
     const key = EventSettings.keyOf({ root: opts.root });
-    const isOver = (flowId: string): boolean => FlowState.isClosed({ events: known, flowId, key });
+
+    const isOver = (flowId: string): boolean => {
+      return FlowState.isClosed({ events: known, flowId, key });
+    };
+
     const doing = FlowState.doingOf({ events: known, key });
     const recent = FlowId.recent({ events: known, key, count: NEAREST });
     const id =
@@ -158,13 +162,17 @@ export class FlowShow {
 
     const read = FlowFold.fromLog({ events: known });
     const flow = FlowFold.fold({
-      events: read.events.map((event) => ({
-        ...event,
-        flowId: FlowId.canon({ id: event.flowId, key }),
-      })),
+      events: read.events.map((event) => {
+        return {
+          ...event,
+          flowId: FlowId.canon({ id: event.flowId, key }),
+        };
+      }),
       owner: '',
       ...(read.queue === undefined ? {} : { queue: read.queue }),
-    }).flows.find((one) => one.id === wanted);
+    }).flows.find((one) => {
+      return one.id === wanted;
+    });
 
     return flow === undefined
       ? { isFound: false, isUnknownId: true, why: `no flow ${wanted} in the log`, nearest: recent }
@@ -186,12 +194,12 @@ export class FlowShow {
       ...(view.context === undefined ? [] : [`context: ${view.context}`]),
       ...(view.next === undefined ? [] : [`next: ${view.next}`]),
     ];
-    const steps = view.steps.map(
-      (step) => `  [${step.isDone ? 'x' : ' '}] ${step.n ?? '-'} ${step.text}`,
-    );
-    const lines = view.events.map(
-      (event) => `  ${event.at} ${event.type.padEnd(8)} ${event.actor} ${event.summary}`,
-    );
+    const steps = view.steps.map((step) => {
+      return `  [${step.isDone ? 'x' : ' '}] ${step.n ?? '-'} ${step.text}`;
+    });
+    const lines = view.events.map((event) => {
+      return `  ${event.at} ${event.type.padEnd(8)} ${event.actor} ${event.summary}`;
+    });
 
     return `${[
       `${view.id}  ${view.title}`,
@@ -223,19 +231,23 @@ export class FlowShow {
       ...(flow.why === undefined ? {} : { why: flow.why }),
       ...(flow.context === undefined ? {} : { context: flow.context }),
       ...(flow.next === undefined ? {} : { next: flow.next }),
-      steps: (flow.steps ?? []).map((step) => ({
-        text: step.text,
-        isDone: step.done,
-        ...(step.n === undefined ? {} : { n: step.n }),
-      })),
+      steps: (flow.steps ?? []).map((step) => {
+        return {
+          text: step.text,
+          isDone: step.done,
+          ...(step.n === undefined ? {} : { n: step.n }),
+        };
+      }),
       ...(flow.place === undefined ? {} : { position: flow.place + 1 }),
       links: [...links],
-      events: flow.events.slice(Math.max(0, flow.events.length - opts.count)).map((event) => ({
-        at: event.ts,
-        type: event.action,
-        actor: event.actor,
-        summary: event.summary,
-      })),
+      events: flow.events.slice(Math.max(0, flow.events.length - opts.count)).map((event) => {
+        return {
+          at: event.ts,
+          type: event.action,
+          actor: event.actor,
+          summary: event.summary,
+        };
+      }),
     };
   }
 

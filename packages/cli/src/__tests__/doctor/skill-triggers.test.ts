@@ -9,15 +9,19 @@ afterAll(removeProjects);
 
 const CONFIG =
   "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'read-only' } } };\n";
-const skill = (opts: { name: string; description: string }): string =>
-  `---\nname: ${opts.name}\ndescription: ${opts.description}\n---\n\n# ${opts.name}\n`;
+
+const skill = (opts: { name: string; description: string }): string => {
+  return `---\nname: ${opts.name}\ndescription: ${opts.description}\n---\n\n# ${opts.name}\n`;
+};
 
 const project = (opts: { description: string }) => {
   const root = createProject({
     files: {
       'bunfig.toml': Bunfig.render(),
       ...Object.fromEntries(
-        ProjectLayout.LOCAL_LAYOUT.map((entry) => [`.agents/local/${entry.name}/.gitkeep`, '']),
+        ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+          return [`.agents/local/${entry.name}/.gitkeep`, ''];
+        }),
       ),
       '.agents/tmp/.gitkeep': '',
       '.configs/vulcan.config.mts': CONFIG,

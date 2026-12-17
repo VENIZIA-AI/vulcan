@@ -4,15 +4,17 @@ import { SpecPage } from '../../visualize/index.ts';
 import { renderSpec } from './render.helper.ts';
 import { fullSpec } from './spec.fixture.ts';
 
-const decision = (extra: Record<string, unknown> = {}) => ({
-  question: 'Ask again after an upgrade?',
-  options: [
-    { label: 'No', effect: 'Nothing is asked.', recommended: true },
-    { label: 'Yes', effect: 'The form opens.' },
-  ],
-  why: 'Answers rarely change.',
-  ...extra,
-});
+const decision = (extra: Record<string, unknown> = {}) => {
+  return {
+    question: 'Ask again after an upgrade?',
+    options: [
+      { label: 'No', effect: 'Nothing is asked.', recommended: true },
+      { label: 'Yes', effect: 'The form opens.' },
+    ],
+    why: 'Answers rarely change.',
+    ...extra,
+  };
+};
 
 const problemsOf = (spec: Record<string, unknown>): string => {
   const result = renderSpec(spec);
@@ -189,7 +191,9 @@ describe('a page for the owner is not presented', () => {
 
 describe('write it plainly: a sentence of more than 30 words is a warning', () => {
   test('it names the sentence, and code lines and the owner chrome are not prose', () => {
-    const long = Array.from({ length: 31 }, () => 'word').join(' ');
+    const long = Array.from({ length: 31 }, () => {
+      return 'word';
+    }).join(' ');
     const result = renderSpec({ ...fullSpec(), verdict: `${long}.` });
 
     expect(result.ok ? result.page.warnings.join('\n') : 'refused').toContain('more than 30 words');

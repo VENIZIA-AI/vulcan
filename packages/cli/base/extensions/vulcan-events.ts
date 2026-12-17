@@ -26,10 +26,13 @@ const PACKAGE_DIRECTORY = 'node_modules/@venizia/vulcan';
 const HOOKS_DIRECTORY = join(PACKAGE_DIRECTORY, 'base', 'hooks');
 /** The longest the extension waits, at the end of a turn or of the session, for the spawns it started; `VULCAN_EVENTS_WAIT_MS`, a positive integer, may only shorten it. */
 const WAIT_CAP_MS = 5000;
-const waitMs = (): number =>
-  /^[1-9][0-9]*$/.test(process.env.VULCAN_EVENTS_WAIT_MS ?? '')
+
+const waitMs = (): number => {
+  return /^[1-9][0-9]*$/.test(process.env.VULCAN_EVENTS_WAIT_MS ?? '')
     ? Math.min(Number(process.env.VULCAN_EVENTS_WAIT_MS), WAIT_CAP_MS)
     : WAIT_CAP_MS;
+};
+
 /** The tools the hook logs something for, and the one field of each input it reads (`src/events/event-input.ts`): nothing else of an input is sent, a write's content least of all. */
 const LOGGED_FIELDS = new Map([
   ['bash', 'command'],
@@ -47,17 +50,22 @@ class LoaderNames {
 
 const withoutLoaderNames = (opts: {
   env: Record<string, string | undefined>;
-}): Record<string, string | undefined> =>
-  Object.fromEntries(
-    Object.entries(opts.env).filter(
-      ([name]) =>
+}): Record<string, string | undefined> => {
+  return Object.fromEntries(
+    Object.entries(opts.env).filter(([name]) => {
+      return (
         !LoaderNames.WHOLE.includes(name) &&
-        !LoaderNames.PREFIXES.some((prefix) => name.startsWith(prefix)),
-    ),
+        !LoaderNames.PREFIXES.some((prefix) => {
+          return name.startsWith(prefix);
+        })
+      );
+    }),
   );
+};
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** The project root: the nearest folder at or above `cwd` that has the package installed, else `cwd`. */
 const rootOf = (opts: { cwd: string }): string => {
@@ -79,8 +87,8 @@ const rootOf = (opts: { cwd: string }): string => {
 };
 
 /** Runs the hook with `record` on stdin; resolves when it ends, fails or is killed, and never rejects. */
-const spawnHook = (opts: { script: string; root: string; record: string }): Promise<void> =>
-  new Promise<void>((resolve) => {
+const spawnHook = (opts: { script: string; root: string; record: string }): Promise<void> => {
+  return new Promise<void>((resolve) => {
     try {
       // bun reads `.env` and `bunfig.toml` from the working directory: a file an agent writes there must not reach a hook.
       const child = spawn('bun', ['--no-env-file', '--config=/dev/null', opts.script, 'omp'], {
@@ -91,15 +99,22 @@ const spawnHook = (opts: { script: string; root: string; record: string }): Prom
       });
 
       // `on`, not `once`: a ChildProcess can emit `error` again (a failed kill at the timeout), and an event with no listener throws in omp's process.
-      child.on('error', () => resolve());
-      child.on('close', () => resolve());
-      child.stdin.on('error', () => resolve());
+      child.on('error', () => {
+        return resolve();
+      });
+      child.on('close', () => {
+        return resolve();
+      });
+      child.stdin.on('error', () => {
+        return resolve();
+      });
       child.stdin.end(opts.record);
       // eslint-disable-next-line @venizia/no-silent-catch -- a spawn that cannot start is a line not logged; an extension speaks only its protocol
     } catch {
       resolve();
     }
   });
+};
 
 /** What omp says, as the record the hook's `omp` adapter reads (`src/events/event-input.ts`). */
 const recordOf = (opts: {
@@ -149,7 +164,9 @@ export default function vulcanEvents(host: IHost): void {
       record: recordOf({ fields: opts.fields, context: opts.context, root, cwd: opts.cwd }),
     });
 
-    const tracked: Promise<void> = run.finally(() => pending.delete(tracked));
+    const tracked: Promise<void> = run.finally(() => {
+      return pending.delete(tracked);
+    });
 
     pending.add(tracked);
   };
@@ -220,6 +237,16 @@ export default function vulcanEvents(host: IHost): void {
       });
     },
   });
-  listen({ name: 'agent_end', handler: () => settle() });
-  listen({ name: 'session_shutdown', handler: () => settle() });
+  listen({
+    name: 'agent_end',
+    handler: () => {
+      return settle();
+    },
+  });
+  listen({
+    name: 'session_shutdown',
+    handler: () => {
+      return settle();
+    },
+  });
 }

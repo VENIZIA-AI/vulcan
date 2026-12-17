@@ -73,14 +73,15 @@ describe('SourceLinkCheck.check', () => {
     root = trackedRepository();
   });
 
-  const run = (opts: { repo: string; skipFiles?: string[] }) =>
-    SourceLinkCheck.check({
+  const run = (opts: { repo: string; skipFiles?: string[] }) => {
+    return SourceLinkCheck.check({
       root,
       repo: opts.repo,
       directories: ['docs', '.agents/knowledge'],
       skipProseUnder: ['docs/changelogs'],
       skipFiles: opts.skipFiles ?? ['docs/generated.md'],
     });
+  };
 
   test('flags the untracked GitHub link and the stale resource, and nothing else', () => {
     const missing: IMissingSourceLink[] = [
@@ -98,12 +99,18 @@ describe('SourceLinkCheck.check', () => {
   test('the repository slug scopes the GitHub links: another slug sees none of them', () => {
     const result = run({ repo: 'VENIZIA-AI/other' });
 
-    expect(result.missing.map((miss) => miss.path)).toEqual(['packages/x/removed.ts']);
+    expect(
+      result.missing.map((miss) => {
+        return miss.path;
+      }),
+    ).toEqual(['packages/x/removed.ts']);
     expect(result.checked).toBe(3);
   });
 
   test('a skipped file is never held to the gate, and a changelog may name history', () => {
-    const files = run({ repo: 'VENIZIA-AI/acme', skipFiles: [] }).missing.map((miss) => miss.file);
+    const files = run({ repo: 'VENIZIA-AI/acme', skipFiles: [] }).missing.map((miss) => {
+      return miss.file;
+    });
 
     expect(files).toContain('docs/generated.md');
     expect(files).not.toContain('docs/changelogs/old.md');
@@ -113,7 +120,9 @@ describe('SourceLinkCheck.check', () => {
     write({ root, path: 'docs/b.md', lines: ['Built: `packages/x/built.ts`'] });
     write({ root, path: 'packages/x/built.ts', lines: ['export {};'] });
 
-    const files = run({ repo: 'VENIZIA-AI/acme' }).missing.map((miss) => miss.path);
+    const files = run({ repo: 'VENIZIA-AI/acme' }).missing.map((miss) => {
+      return miss.path;
+    });
 
     expect(files).toContain('packages/x/built.ts');
   });
@@ -178,8 +187,8 @@ describe('SourceLinkCheck.check with the roots of a layout', () => {
     git({ cwd: root, args: ['add', '-A'] });
   });
 
-  const run = (opts: { roots?: string[] }) =>
-    SourceLinkCheck.check({
+  const run = (opts: { roots?: string[] }) => {
+    return SourceLinkCheck.check({
       root,
       repo: 'VENIZIA-AI/acme',
       directories: ['docs', '.agents/knowledge'],
@@ -187,14 +196,16 @@ describe('SourceLinkCheck.check with the roots of a layout', () => {
       skipFiles: [],
       roots: opts.roots,
     });
+  };
 
   test('a path under a layout folder that git does not track is missing, in prose and in a resource line', () => {
     const result = run({ roots: SourceRoots.of({ layout: { backend: 'apps/api' } }) });
 
-    expect(result.missing.map((miss) => miss.path)).toEqual([
-      'apps/api/src/removed.ts',
-      'apps/api/src/gone.ts',
-    ]);
+    expect(
+      result.missing.map((miss) => {
+        return miss.path;
+      }),
+    ).toEqual(['apps/api/src/removed.ts', 'apps/api/src/gone.ts']);
     expect(result.checked).toBe(3);
   });
 
@@ -208,14 +219,15 @@ describe('SourceLinkCheck.check with the roots of a layout', () => {
 });
 
 describe('SourceLinkCheck.check: the frontmatter of a concept', () => {
-  const concept = (opts: { opening?: string; closing?: string; ending?: string }): string =>
-    [
+  const concept = (opts: { opening?: string; closing?: string; ending?: string }): string => {
+    return [
       opts.opening ?? '---',
       'title: Concept',
       'resource: packages/x/removed.ts',
       opts.closing ?? '---',
       '',
     ].join(opts.ending ?? '\n');
+  };
 
   test.each([
     ['LF', concept({})],

@@ -21,8 +21,12 @@ const lineOf = (opts: { entry: ILocalEntry }): string => {
  */
 export const runCleanCommand = async (opts: ICommandContext): Promise<number> => {
   const named = opts.args
-    .filter((arg) => arg.startsWith('--') && CleanScopes.isValid(arg.slice(2)))
-    .map((arg) => arg.slice(2));
+    .filter((arg) => {
+      return arg.startsWith('--') && CleanScopes.isValid(arg.slice(2));
+    })
+    .map((arg) => {
+      return arg.slice(2);
+    });
   const scopes = opts.args.includes(ALL_FLAG)
     ? [...new Set([...CleanScopes.ALL, ...named])]
     : named.length > 0
@@ -41,7 +45,9 @@ export const runCleanCommand = async (opts: ICommandContext): Promise<number> =>
     scopes,
     includeFresh: opts.args.includes(INCLUDE_FRESH_FLAG),
   });
-  const total = plan.remove.reduce((sum, entry) => sum + entry.bytes, 0);
+  const total = plan.remove.reduce((sum, entry) => {
+    return sum + entry.bytes;
+  }, 0);
 
   if (plan.remove.length === 0 && plan.keep.length === 0) {
     process.stderr.write(`vulcan project clean: nothing to remove in ${scopes.join(', ')}\n`);
@@ -78,7 +84,11 @@ export const runCleanCommand = async (opts: ICommandContext): Promise<number> =>
   }
 
   process.stderr.write(
-    `removed ${result.removed.length} item(s), ${LocalFormat.formatBytes({ bytes: result.removed.reduce((sum, entry) => sum + entry.bytes, 0) })}\n`,
+    `removed ${result.removed.length} item(s), ${LocalFormat.formatBytes({
+      bytes: result.removed.reduce((sum, entry) => {
+        return sum + entry.bytes;
+      }, 0),
+    })}\n`,
   );
 
   return result.failed.length === 0 ? ExitCodes.OK : ExitCodes.FAILURE;

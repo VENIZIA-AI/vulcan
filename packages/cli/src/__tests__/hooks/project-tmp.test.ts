@@ -13,7 +13,11 @@ const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-s
 describe('ProjectTmp.projectOf', () => {
   test('is the tmp folder of the local layout every other command reads', () => {
     expect(HookConstants.PROJECT_TMP).toBe(ProjectLayout.TMP_DIRECTORY);
-    expect(ProjectLayout.LOCAL_LAYOUT.map((entry) => entry.name)).toContain('tmp');
+    expect(
+      ProjectLayout.LOCAL_LAYOUT.map((entry) => {
+        return entry.name;
+      }),
+    ).toContain('tmp');
   });
 
   test('is .agents/tmp of the project, absolute', () => {
@@ -22,7 +26,9 @@ describe('ProjectTmp.projectOf', () => {
 });
 
 describe('ProjectTmp.exportProjectTmp', () => {
-  const envFileOf = (): string => join(createProject({ files: {} }), 'env-file.sh');
+  const envFileOf = (): string => {
+    return join(createProject({ files: {} }), 'env-file.sh');
+  };
 
   test('appends one export of TMPDIR to the file the harness sources, and makes the folder', () => {
     const root = createProject({ files: {} });

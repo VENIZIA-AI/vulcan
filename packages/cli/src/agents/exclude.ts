@@ -33,7 +33,9 @@ export class AgentExclude {
     let listedShared = false;
     const groups: IExcludeGroup[] = [];
 
-    for (const entry of AgentTable.read().filter((item) => opts.agents.includes(item.id))) {
+    for (const entry of AgentTable.read().filter((item) => {
+      return opts.agents.includes(item.id);
+    })) {
       const paths: string[] = [];
 
       if (entry.instructions.shim !== null) {
@@ -64,7 +66,11 @@ export class AgentExclude {
 
       if (entry.skills.dir !== CLAUDE_SKILLS_DIRECTORY && !listedSkills.has(entry.skills.dir)) {
         listedSkills.add(entry.skills.dir);
-        paths.push(...opts.skillNames.map((name) => `/${entry.skills.dir}/${name}`));
+        paths.push(
+          ...opts.skillNames.map((name) => {
+            return `/${entry.skills.dir}/${name}`;
+          }),
+        );
       }
 
       if (paths.length > 0) {
@@ -85,7 +91,9 @@ export class AgentExclude {
       opts.prefix === undefined || opts.prefix === ''
         ? EXCLUDE_BLOCK_START
         : EXCLUDE_BLOCK_START.replace(START_PREFIX, `${START_PREFIX} (${opts.prefix})`),
-      ...opts.groups.flatMap((group) => [`# ${group.title}`, ...group.paths]),
+      ...opts.groups.flatMap((group) => {
+        return [`# ${group.title}`, ...group.paths];
+      }),
       EXCLUDE_BLOCK_END,
       '',
     ].join('\n');
@@ -104,11 +112,14 @@ export class AgentExclude {
     }
 
     const lines = opts.text.split('\n');
-    const start = lines.findIndex((line) => blockKeyOf(line) === (opts.prefix ?? ''));
-    const stop = lines.findIndex(
-      (line, index) =>
-        index > start && (line.trimEnd() === EXCLUDE_BLOCK_END || blockKeyOf(line) !== undefined),
-    );
+    const start = lines.findIndex((line) => {
+      return blockKeyOf(line) === (opts.prefix ?? '');
+    });
+    const stop = lines.findIndex((line, index) => {
+      return (
+        index > start && (line.trimEnd() === EXCLUDE_BLOCK_END || blockKeyOf(line) !== undefined)
+      );
+    });
 
     // A block with no end marker before the next block starts is left alone: replacing it would
     // swallow the next project's block.

@@ -90,9 +90,9 @@ describe('BrowserPage.candidatesOf: the folders tried for the temp folder of Chr
     const override = `${join(root, 'tmp')}/`;
 
     expect(
-      BrowserPage.candidatesOf({ root, folder, override }).filter(
-        (entry) => entry === join(root, 'tmp'),
-      ),
+      BrowserPage.candidatesOf({ root, folder, override }).filter((entry) => {
+        return entry === join(root, 'tmp');
+      }),
     ).toHaveLength(1);
     expect(BrowserPage.candidatesOf({ root, folder, override })[0]).toBe(join(root, 'tmp'));
   });
@@ -115,9 +115,9 @@ describe('BrowserPage.candidatesOf: the folders tried for the temp folder of Chr
       folder,
     ]);
     expect(
-      BrowserPage.candidatesOf({ root, folder: override, override }).filter(
-        (entry) => entry === override,
-      ),
+      BrowserPage.candidatesOf({ root, folder: override, override }).filter((entry) => {
+        return entry === override;
+      }),
     ).toHaveLength(1);
   });
 });

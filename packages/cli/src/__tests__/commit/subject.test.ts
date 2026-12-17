@@ -3,8 +3,9 @@ import { SubjectShape } from '../../commit/index.ts';
 
 const SHAPE = { pattern: '^(\\[#\\d+\\])+ (feat|fix|docs|chore)(\\([a-z-]+\\))?: .+$' };
 
-const problem = (opts: { message: string; hint?: string }) =>
-  SubjectShape.problemOf({ message: opts.message, subject: { ...SHAPE, hint: opts.hint } });
+const problem = (opts: { message: string; hint?: string }) => {
+  return SubjectShape.problemOf({ message: opts.message, subject: { ...SHAPE, hint: opts.hint } });
+};
 
 describe('the first line of a message must match the pattern the project gave', () => {
   test('a matching subject has no problem', () => {

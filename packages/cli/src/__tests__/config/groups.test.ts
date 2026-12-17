@@ -60,8 +60,11 @@ const GROUPED: VulcanConfig.GroupsType = {
   common: { theme: FLAT.theme, local: FLAT.local, remove: FLAT.remove },
 };
 
-const write = (opts: { body: string }): string =>
-  createProject({ files: { '.configs/vulcan.config.mts': `export default ${opts.body};\n` } });
+const write = (opts: { body: string }): string => {
+  return createProject({
+    files: { '.configs/vulcan.config.mts': `export default ${opts.body};\n` },
+  });
+};
 
 describe('ConfigGroups.isFlat', () => {
   test('a key that only the flat shape has makes the file flat; board settings of the old page too', () => {
@@ -297,8 +300,12 @@ describe('the flat shape is refused', () => {
     )
       .stdout.toString()
       .split('\n')
-      .filter((file) => file !== '' && !file.includes('__tests__'))
-      .map((file) => file.slice(file.indexOf('/src/') + 1))
+      .filter((file) => {
+        return file !== '' && !file.includes('__tests__');
+      })
+      .map((file) => {
+        return file.slice(file.indexOf('/src/') + 1);
+      })
       .toSorted();
 
     // `vulcan migrate` asks, and `x.command.ts` hands it from `runXCommand` through `ToolRunner.buildEnvironment` to the loader: add a caller here on purpose.

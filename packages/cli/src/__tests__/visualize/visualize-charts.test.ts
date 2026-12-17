@@ -45,21 +45,25 @@ describe('the form of a chart is chosen from its data', () => {
       { label: 'b', value: 3 },
     ];
 
-    expect(ChartShape.ranked({ rows, isOrdered: false }).map((row) => row.label)).toEqual([
-      'b',
-      'a',
-    ]);
-    expect(ChartShape.ranked({ rows, isOrdered: true }).map((row) => row.label)).toEqual([
-      'a',
-      'b',
-    ]);
+    expect(
+      ChartShape.ranked({ rows, isOrdered: false }).map((row) => {
+        return row.label;
+      }),
+    ).toEqual(['b', 'a']);
+    expect(
+      ChartShape.ranked({ rows, isOrdered: true }).map((row) => {
+        return row.label;
+      }),
+    ).toEqual(['a', 'b']);
   });
 
   test('parts up to five are one segmented bar, more are ranked, and the tail folds into Other', () => {
     expect(ChartShape.partsForm({ count: 5 })).toBe('segmented');
     expect(ChartShape.partsForm({ count: 6 })).toBe('ranked');
 
-    const rows = Array.from({ length: 10 }, (_, n) => ({ label: `p${n}`, value: 10 - n }));
+    const rows = Array.from({ length: 10 }, (_, n) => {
+      return { label: `p${n}`, value: 10 - n };
+    });
     const folded = ChartShape.foldRows({ rows, other: 'Other' });
 
     expect(folded).toHaveLength(8);
@@ -67,7 +71,9 @@ describe('the form of a chart is chosen from its data', () => {
   });
 
   test('series past the fifth are added up into Other', () => {
-    const series = Array.from({ length: 7 }, (_, n) => ({ name: `s${n}`, values: [1, 2] }));
+    const series = Array.from({ length: 7 }, (_, n) => {
+      return { name: `s${n}`, values: [1, 2] };
+    });
     const folded = ChartShape.foldSeries({ series, other: 'Other' });
 
     expect(folded).toHaveLength(6);
@@ -75,11 +81,27 @@ describe('the form of a chart is chosen from its data', () => {
   });
 
   test('a list of more than 8 short items is columned', () => {
-    expect(ChartShape.isColumned({ items: Array.from({ length: 9 }, () => 'short') })).toBe(true);
-    expect(ChartShape.isColumned({ items: Array.from({ length: 8 }, () => 'short') })).toBe(false);
-    expect(ChartShape.isColumned({ items: Array.from({ length: 9 }, () => 'x'.repeat(41)) })).toBe(
-      false,
-    );
+    expect(
+      ChartShape.isColumned({
+        items: Array.from({ length: 9 }, () => {
+          return 'short';
+        }),
+      }),
+    ).toBe(true);
+    expect(
+      ChartShape.isColumned({
+        items: Array.from({ length: 8 }, () => {
+          return 'short';
+        }),
+      }),
+    ).toBe(false);
+    expect(
+      ChartShape.isColumned({
+        items: Array.from({ length: 9 }, () => {
+          return 'x'.repeat(41);
+        }),
+      }),
+    ).toBe(false);
   });
 });
 
@@ -158,8 +180,12 @@ describe('what each chart is drawn as', () => {
   });
 
   test('a donut is a segmented bar up to five parts, ranked bars beyond, with a table view', () => {
-    const parts = (count: number) =>
-      Array.from({ length: count }, (_, n) => ({ label: `p${n}`, value: n + 1 }));
+    const parts = (count: number) => {
+      return Array.from({ length: count }, (_, n) => {
+        return { label: `p${n}`, value: n + 1 };
+      });
+    };
+
     const few = htmlOf([{ type: 'donut', title: 'Split', parts: parts(4) }]);
 
     expect(few).toContain('class="seg-svg"');
@@ -203,8 +229,12 @@ describe('what each chart is drawn as', () => {
   });
 
   test('six parts are ranked bars, each part keeps a distinct colour in a segmented bar of five', () => {
-    const parts = (count: number) =>
-      Array.from({ length: count }, (_, n) => ({ label: `p${n}`, value: n + 1 }));
+    const parts = (count: number) => {
+      return Array.from({ length: count }, (_, n) => {
+        return { label: `p${n}`, value: n + 1 };
+      });
+    };
+
     const five = htmlOf([{ type: 'donut', title: 'Split', parts: parts(5) }]);
     const six = htmlOf([{ type: 'donut', title: 'Split', parts: parts(6) }]);
 
@@ -213,8 +243,12 @@ describe('what each chart is drawn as', () => {
   });
 
   test('ranked bars fold a tail beyond seven into Other, and a real part named Other takes it', () => {
-    const labels = Array.from({ length: 10 }, (_, n) => `name ${n}`);
-    const values = labels.map((_, n) => 10 - n);
+    const labels = Array.from({ length: 10 }, (_, n) => {
+      return `name ${n}`;
+    });
+    const values = labels.map((_, n) => {
+      return 10 - n;
+    });
     const folded = htmlOf([{ type: 'bar', title: 'Many', labels, values }]);
 
     expect(folded.match(/<g><title>/g)?.filter(Boolean).length).toBeGreaterThan(0);
@@ -222,13 +256,21 @@ describe('what each chart is drawn as', () => {
     expect(
       ChartShape.foldRows({
         rows: [
-          ...labels.slice(0, 9).map((label, n) => ({ label, value: 20 - n })),
+          ...labels.slice(0, 9).map((label, n) => {
+            return { label, value: 20 - n };
+          }),
           { label: 'Other', value: 1 },
-        ].sort((a, b) => b.value - a.value),
+        ].sort((a, b) => {
+          return b.value - a.value;
+        }),
         other: 'Other',
       })
-        .map((row) => row.label)
-        .filter((label) => label === 'Other'),
+        .map((row) => {
+          return row.label;
+        })
+        .filter((label) => {
+          return label === 'Other';
+        }),
     ).toHaveLength(1);
   });
 
@@ -242,11 +284,12 @@ describe('what each chart is drawn as', () => {
   });
 
   test('a trend has a text alternative: rising, falling or flat', () => {
-    const trend = (values: number[]) =>
-      htmlOf(
+    const trend = (values: number[]) => {
+      return htmlOf(
         [{ type: 'bar', title: 'B', labels: ['a', 'b', 'c', 'd'], values: [1, 2, 3, 4] }],
         [{ value: '1', label: 'x', trend: values }],
       );
+    };
 
     expect(trend([1, 2, 3])).toContain('aria-label="rising"');
     expect(trend([3, 2, 1])).toContain('aria-label="falling"');
@@ -254,15 +297,28 @@ describe('what each chart is drawn as', () => {
   });
 
   test('too many points say that a table is the answer', () => {
-    const labels = Array.from({ length: 13 }, (_, n) => `l${n}`);
+    const labels = Array.from({ length: 13 }, (_, n) => {
+      return `l${n}`;
+    });
 
     expect(
-      problemsOf([{ type: 'bar', title: 'B', labels, values: labels.map(() => 1) }]),
+      problemsOf([
+        {
+          type: 'bar',
+          title: 'B',
+          labels,
+          values: labels.map(() => {
+            return 1;
+          }),
+        },
+      ]),
     ).toContain('is a table');
   });
 
   test('a stack draws one bar per group, folds the series past five, and names them in a legend', () => {
-    const series = Array.from({ length: 7 }, (_, n) => ({ name: `s${n}`, values: [1, 2, 3] }));
+    const series = Array.from({ length: 7 }, (_, n) => {
+      return { name: `s${n}`, values: [1, 2, 3] };
+    });
     const html = htmlOf([{ type: 'stack', title: 'Mix', groups: ['x', 'y', 'z'], series }]);
 
     expect(html).toContain('<figure class="chart stack');
@@ -298,16 +354,26 @@ describe('what each chart is drawn as', () => {
       },
     ]);
     const ys = [...html.matchAll(/<text x="[\d.]+" y="([\d.]+)" class="cv">(?:one|two|three)</g)]
-      .map((match) => Number(match[1]))
-      .sort((a, b) => a - b);
+      .map((match) => {
+        return Number(match[1]);
+      })
+      .sort((a, b) => {
+        return a - b;
+      });
 
     expect(ys).toHaveLength(3);
-    expect(Math.min(...ys.slice(1).map((y, at) => y - (ys[at] ?? 0)))).toBeGreaterThanOrEqual(17.9);
+    expect(
+      Math.min(
+        ...ys.slice(1).map((y, at) => {
+          return y - (ys[at] ?? 0);
+        }),
+      ),
+    ).toBeGreaterThanOrEqual(17.9);
   });
 
   test('stack totals are printed only when they differ', () => {
-    const stack = (values: number[][]) =>
-      htmlOf([
+    const stack = (values: number[][]) => {
+      return htmlOf([
         {
           type: 'stack',
           title: 'Mix',
@@ -318,6 +384,7 @@ describe('what each chart is drawn as', () => {
           ],
         },
       ]);
+    };
 
     expect(
       stack([
@@ -402,7 +469,9 @@ describe('what each chart is drawn as', () => {
 
 describe('a list of more than eight short items is in two columns', () => {
   test('a ul block gets the cols class, a short one does not', () => {
-    const many = Array.from({ length: 9 }, (_, n) => `item ${n}`);
+    const many = Array.from({ length: 9 }, (_, n) => {
+      return `item ${n}`;
+    });
     const result = renderSpec({
       ...fullSpec(),
       sections: [

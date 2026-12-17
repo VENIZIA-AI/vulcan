@@ -11,6 +11,10 @@ describe('the golden answers of the three guard scripts the one guard process re
   });
 
   test('the corpus and the golden file name the same cases', () => {
-    expect(Object.keys(ANSWERS).sort()).toEqual(GUARD_CORPUS.map((item) => item.name).sort());
+    expect(Object.keys(ANSWERS).sort()).toEqual(
+      GUARD_CORPUS.map((item) => {
+        return item.name;
+      }).sort(),
+    );
   });
 });

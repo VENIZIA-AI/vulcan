@@ -42,10 +42,17 @@ export class ConflictMarkers {
       return ExitCodes.USAGE;
     }
 
-    const files = listing.stdout
-      .split('\0')
-      .filter((file) => file !== '' && !skipped.some((prefix) => file.startsWith(prefix)));
-    const found = files.flatMap((file) => ConflictMarkers.markersOf({ root: opts.root, file }));
+    const files = listing.stdout.split('\0').filter((file) => {
+      return (
+        file !== '' &&
+        !skipped.some((prefix) => {
+          return file.startsWith(prefix);
+        })
+      );
+    });
+    const found = files.flatMap((file) => {
+      return ConflictMarkers.markersOf({ root: opts.root, file });
+    });
 
     for (const line of found) {
       opts.write(`${line}\n`);
@@ -68,12 +75,10 @@ export class ConflictMarkers {
       return [];
     }
 
-    return text
-      .split('\n')
-      .flatMap((line, index) =>
-        MARKER.test(line)
-          ? [`${opts.file}:${index + 1}: git conflict marker \`${line.slice(0, 7)}\``]
-          : [],
-      );
+    return text.split('\n').flatMap((line, index) => {
+      return MARKER.test(line)
+        ? [`${opts.file}:${index + 1}: git conflict marker \`${line.slice(0, 7)}\``]
+        : [];
+    });
   }
 }

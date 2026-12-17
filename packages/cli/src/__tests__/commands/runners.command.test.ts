@@ -34,10 +34,11 @@ const repository = (opts: {
   return root;
 };
 
-const findings = (opts: { root: string }): string[] =>
-  RunnersCheck.scan({ root: opts.root }).findings.map(
-    (finding) => `${finding.file}:${finding.line}: ${finding.name}`,
-  );
+const findings = (opts: { root: string }): string[] => {
+  return RunnersCheck.scan({ root: opts.root }).findings.map((finding) => {
+    return `${finding.file}:${finding.line}: ${finding.name}`;
+  });
+};
 
 describe('RunnersCheck.scan', () => {
   test('names the file, the line and the package of every command that runs an unscoped name', () => {
@@ -106,7 +107,9 @@ describe('RunnersCheck.scan', () => {
   });
 
   test('a folder git cannot list is an error, not a clean pass', () => {
-    expect(() => RunnersCheck.scan({ root: join(repository({ files: {} }), 'missing') })).toThrow();
+    expect(() => {
+      return RunnersCheck.scan({ root: join(repository({ files: {} }), 'missing') });
+    }).toThrow();
   });
 });
 
@@ -132,8 +135,9 @@ describe('vulcan check runners', () => {
 
 describe('the allow-list of the project, under the launch environment that holds every ask', () => {
   const HELD = { VULCAN_GUARD_ASKS: 'deny', VULCAN_GUARD_OUTSIDE: 'deny' };
-  const project = (): string =>
-    repository({
+
+  const project = (): string => {
+    return repository({
       files: {
         '.agents/local/vulcan.manifest.json': JSON.stringify({
           schemaVersion: 1,
@@ -142,6 +146,7 @@ describe('the allow-list of the project, under the launch environment that holds
         'README.md': 'bunx shadcn@latest add button\n',
       },
     });
+  };
 
   test('vulcan check runners reads the list whatever the environment holds', () => {
     const root = project();

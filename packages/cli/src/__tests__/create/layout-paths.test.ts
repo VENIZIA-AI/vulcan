@@ -491,12 +491,13 @@ describe('vulcan package add --lib says why a folder it used was not recorded', 
     return join(parent, 'p');
   };
 
-  const addLib = (opts: { root: string; name: string; dir: string }) =>
-    runCli({
+  const addLib = (opts: { root: string; name: string; dir: string }) => {
+    return runCli({
       args: ['package', 'add', '--preset', lib, '--lib', opts.name, '--dir', opts.dir],
       cwd: opts.root,
       env: ENV,
     });
+  };
 
   test.each([
     ['libs/UI', 'lowercase letters'],
@@ -546,10 +547,9 @@ const groupedProject = (opts: { other?: string[]; extraPackage?: string } = {}):
     ...(opts.extraPackage === undefined ? [] : [['stray', opts.extraPackage]]),
   ];
   const entries = packages
-    .map(
-      ([dir, path]) =>
-        `{ dir: '${dir}', name: '${dir}', path: '${path}'${path.includes('/kits/') ? ", type: 'lib'" : ''} }`,
-    )
+    .map(([dir, path]) => {
+      return `{ dir: '${dir}', name: '${dir}', path: '${path}'${path.includes('/kits/') ? ", type: 'lib'" : ''} }`;
+    })
     .join(', ');
   const other = JSON.stringify(opts.other ?? ['frontends/tools', 'docs', 'qc', 'third-parties']);
   const files: Record<string, string> = {
@@ -574,8 +574,12 @@ const appsViolations = async (opts: { root: string }): Promise<string[]> => {
   const checks = await DoctorRunner.runChecks({ root: opts.root });
 
   return checks
-    .filter((violation) => violation.check === DoctorChecks.APPS)
-    .map((violation) => violation.message);
+    .filter((violation) => {
+      return violation.check === DoctorChecks.APPS;
+    })
+    .map((violation) => {
+      return violation.message;
+    });
 };
 
 describe('doctor on a grouped monorepo', () => {
@@ -588,7 +592,9 @@ describe('doctor on a grouped monorepo', () => {
     const violations = await appsViolations({ root: groupedProject({ other: ['docs'] }) });
 
     expect(
-      violations.filter((message) => message.includes('outside every layout folder')),
+      violations.filter((message) => {
+        return message.includes('outside every layout folder');
+      }),
     ).toHaveLength(3);
   });
 
@@ -618,12 +624,20 @@ describe('doctor on a grouped monorepo', () => {
     const violations = await appsViolations({ root });
 
     expect(
-      violations.filter((message) => message.startsWith("layout.frontend 'frontends/guests'")),
+      violations.filter((message) => {
+        return message.startsWith("layout.frontend 'frontends/guests'");
+      }),
     ).toHaveLength(1);
     expect(
-      violations.filter((message) => message.startsWith("layout.frontend 'frontends/public'")),
+      violations.filter((message) => {
+        return message.startsWith("layout.frontend 'frontends/public'");
+      }),
     ).toHaveLength(1);
-    expect(violations.some((message) => message.includes('project.layout.other'))).toBe(false);
+    expect(
+      violations.some((message) => {
+        return message.includes('project.layout.other');
+      }),
+    ).toBe(false);
   });
 });
 
@@ -642,7 +656,11 @@ describe('doctor and workspace globs', () => {
 
     const violations = await appsViolations({ root });
 
-    expect(violations.filter((message) => message.startsWith("layout.frontend '"))).toHaveLength(3);
+    expect(
+      violations.filter((message) => {
+        return message.startsWith("layout.frontend '");
+      }),
+    ).toHaveLength(3);
   });
 
   test('a package that is an other folder itself (a docs site at docs) is allowed', async () => {

@@ -30,22 +30,28 @@ afterAll(removeProjects);
 describe('the shipper', () => {
   test('ships every row past the cursor, moves the cursor, leaves when idle and gives its lock back', async () => {
     const root = child({});
-    const fake = sender(({ rows }) => sent(rows));
+    const fake = sender(({ rows }) => {
+      return sent(rows);
+    });
 
     write({ root, count: 3 });
 
     const exit = await Shipper.run({ root, name: 'up', sender: fake, clock: clock() });
     expect(exit).toBe(0);
-    expect(fake.calls.flat().map((row) => row.seq)).toEqual([1, 2, 3]);
+    expect(
+      fake.calls.flat().map((row) => {
+        return row.seq;
+      }),
+    ).toEqual([1, 2, 3]);
     expect(cursor(root)?.ackedSeq).toBe(3);
     expect(locks(root)).toBe(0);
   });
 
   test('a try that fails waits and keeps the error; the next one sends the same rows and clears it', async () => {
     const root = child({});
-    const fake = sender(({ rows, call }) =>
-      call === 1 ? { status: ShipStatuses.RETRY, error: 'down' } : sent(rows),
-    );
+    const fake = sender(({ rows, call }) => {
+      return call === 1 ? { status: ShipStatuses.RETRY, error: 'down' } : sent(rows);
+    });
 
     write({ root, count: 2 });
 
@@ -58,13 +64,13 @@ describe('the shipper', () => {
 
   test('a refused batch is halved down to one event, and that event goes to ship_dead', async () => {
     const root = child({});
-    const fake = sender(({ rows }) =>
-      rows.length > 1
+    const fake = sender(({ rows }) => {
+      return rows.length > 1
         ? { status: ShipStatuses.SPLIT, error: 'too big', reason: 'too_big' }
         : rows[0]?.seq === 2
           ? { status: ShipStatuses.SPLIT, error: 'bad', reason: 'bad_event' }
-          : sent(rows),
-    );
+          : sent(rows);
+    });
 
     write({ root, count: 3 });
 
@@ -85,7 +91,9 @@ describe('the shipper', () => {
     write({ root, count: 1 });
 
     const db = new Database(dbOf(root));
-    const fake = sender(({ rows }) => sent(rows));
+    const fake = sender(({ rows }) => {
+      return sent(rows);
+    });
 
     db.run(
       "INSERT INTO shipper_lock (transport, owner, pid, beat_ms) VALUES ('up', 'other', 2000000000, " +
@@ -108,13 +116,19 @@ describe('the shipper', () => {
 
     write({ root, count: 1 });
 
-    const halting = sender(() => ({ status: ShipStatuses.HALT, error: 'refused' }));
+    const halting = sender(() => {
+      return { status: ShipStatuses.HALT, error: 'refused' };
+    });
 
     const haltedExit = await Shipper.run({ root, name: 'up', sender: halting, clock: clock() });
     expect(haltedExit).toBe(1);
     expect(cursor(root)?.halted).not.toBeNull();
     expect(locks(root)).toBe(0);
-    expect(notes(root).filter((text) => text.includes('--resume'))).toHaveLength(1);
+    expect(
+      notes(root).filter((text) => {
+        return text.includes('--resume');
+      }),
+    ).toHaveLength(1);
 
     using store = EventStore.open({ root });
 
@@ -171,7 +185,10 @@ describe('the spawner', () => {
 
     const db = store.database();
     const set = ActiveTransports.read({ root });
-    const due = () => ShipperSpawner.due({ root, db, set, now: Date.now() });
+
+    const due = () => {
+      return ShipperSpawner.due({ root, db, set, now: Date.now() });
+    };
 
     expect(due()).toEqual(['a', 'b', 'c']);
 
@@ -206,13 +223,15 @@ describe('a parent', () => {
     write({ root, count: 3 });
 
     const origin = originOf(root);
-    const run = () =>
-      Shipper.run({
+
+    const run = () => {
+      return Shipper.run({
         root,
         name: 'up',
         sender: new ParentSender({ root, path: dbOf(parent), origin }),
         clock: clock(),
       });
+    };
 
     const firstExit = await run();
     expect(firstExit).toBe(0);
@@ -220,12 +239,18 @@ describe('a parent', () => {
       all<{ project: string }>({
         root: parent,
         sql: "SELECT project FROM event WHERE json_extract(line, '$.type') != 'needs-owner' ORDER BY seq",
-      }).map((row) => row.project),
+      }).map((row) => {
+        return row.project;
+      }),
     ).toEqual(['PARENT', KEY, KEY, KEY]);
     expect(
       all<{ key: string; value: string }>({ root: parent, sql: 'SELECT key, value FROM meta' })
-        .filter((row) => row.key === 'relay_floor' || row.key === `child:${origin}`)
-        .map((row) => row.key),
+        .filter((row) => {
+          return row.key === 'relay_floor' || row.key === `child:${origin}`;
+        })
+        .map((row) => {
+          return row.key;
+        }),
     ).toEqual(expect.arrayContaining(['relay_floor', `child:${origin}`]));
     expect(
       all<{ value: string }>({
@@ -316,7 +341,11 @@ describe('a parent', () => {
       },
       clock: times,
     });
-    expect(notes(root).filter((text) => text.includes('not there'))).toHaveLength(1);
+    expect(
+      notes(root).filter((text) => {
+        return text.includes('not there');
+      }),
+    ).toHaveLength(1);
     expect(cursor(root)?.halted).toBeNull();
   });
 });

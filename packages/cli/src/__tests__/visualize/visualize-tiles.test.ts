@@ -61,7 +61,9 @@ const MEASURE_TILES = `(() => {
 
 const hasBrowser = await BrowserPage.available();
 
-afterAll(() => BrowserPage.close());
+afterAll(() => {
+  return BrowserPage.close();
+});
 
 describe.skipIf(!hasBrowser)(
   'a tile value stays off its state icon (measured in a browser)',

@@ -5,10 +5,14 @@ import { BASE_DIRECTORY } from '../../common/index.ts';
 import { RuleStore } from '../../rules/index.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
-const cellOf = (opts: { row: string }): string => opts.row.split('|').slice(-2, -1).join('').trim();
-const CELLS = Object.entries(RuleStore.read({ packs: ['venizia'] })).map(
-  ([id, row]) => [id, cellOf({ row })] as const,
-);
+
+const cellOf = (opts: { row: string }): string => {
+  return opts.row.split('|').slice(-2, -1).join('').trim();
+};
+
+const CELLS = Object.entries(RuleStore.read({ packs: ['venizia'] })).map(([id, row]) => {
+  return [id, cellOf({ row })] as const;
+});
 const DOCS = readFileSync(join(ROOT, 'docs/wiki/content/references/rules.md'), 'utf8');
 
 describe('the Enforced by column says what really enforces a rule', () => {
@@ -16,20 +20,21 @@ describe('the Enforced by column says what really enforces a rule', () => {
     expect(cell).toMatch(/^(HARD|SOFT|LINT|slot)\b/);
   });
 
-  test.each(CELLS.filter(([, cell]) => cell.startsWith('HARD')))(
-    '%s names only guards that ship (their modules are the one guard process)',
-    (_id, cell) => {
-      const hooks = [...cell.matchAll(/\bguard-[a-z]+\b/g)].map((match) => match[0]);
+  test.each(
+    CELLS.filter(([, cell]) => {
+      return cell.startsWith('HARD');
+    }),
+  )('%s names only guards that ship (their modules are the one guard process)', (_id, cell) => {
+    const hooks = [...cell.matchAll(/\bguard-[a-z]+\b/g)].map((match) => {
+      return match[0];
+    });
 
-      expect(hooks.length).toBeGreaterThan(0);
+    expect(hooks.length).toBeGreaterThan(0);
 
-      for (const hook of hooks) {
-        expect(existsSync(join(BASE_DIRECTORY, '..', 'src', 'hooks', `${hook}.ts`)), hook).toBe(
-          true,
-        );
-      }
-    },
-  );
+    for (const hook of hooks) {
+      expect(existsSync(join(BASE_DIRECTORY, '..', 'src', 'hooks', `${hook}.ts`)), hook).toBe(true);
+    }
+  });
 
   test('no cell leans on the session-start digest, which holds no rule text', () => {
     for (const [id, cell] of CELLS) {
@@ -55,7 +60,9 @@ describe('the Enforced by column says what really enforces a rule', () => {
   test('the rules page of the wiki gives each rule the same mechanism as the file it is copied from', () => {
     for (const [id, cell] of CELLS) {
       const lines = DOCS.split('\n');
-      const start = lines.findIndex((line) => line.startsWith(`- \`${id}\` - `));
+      const start = lines.findIndex((line) => {
+        return line.startsWith(`- \`${id}\` - `);
+      });
       const line = start < 0 ? undefined : lines[start + 1];
       const shown = line?.match(/^ {2}- Enforced by: (.*)$/)?.[1];
 

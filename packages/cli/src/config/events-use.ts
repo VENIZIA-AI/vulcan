@@ -67,11 +67,12 @@ export class ConfigEventsUse {
       }
 
       const next = [...found.edits]
-        .sort((left, right) => right.start - left.start)
-        .reduce(
-          (result, edit) => `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`,
-          text,
-        );
+        .sort((left, right) => {
+          return right.start - left.start;
+        })
+        .reduce((result, edit) => {
+          return `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`;
+        }, text);
 
       changes.push({ path, text: next });
       notes.push(
@@ -204,8 +205,12 @@ export class ConfigEventsUse {
         }
 
         return named.elements
-          .filter((element) => element.propertyName === undefined)
-          .map((element) => element.name.text);
+          .filter((element) => {
+            return element.propertyName === undefined;
+          })
+          .map((element) => {
+            return element.name.text;
+          });
       }),
     );
   }
@@ -225,20 +230,25 @@ export class ConfigEventsUse {
     | { reason: string } {
     const { typescript, source } = opts;
     const objects: TNode[] = [];
-    const refuse = (node: TNode, why: string): { reason: string } => ({
-      reason: `${opts.path}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${why}, so nothing of the file is changed`,
-    });
+
+    const refuse = (node: TNode, why: string): { reason: string } => {
+      return {
+        reason: `${opts.path}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${why}, so nothing of the file is changed`,
+      };
+    };
+
     const boards: TNode[] = [];
 
     if (opts.isConfig) {
       const top = ConfigFormat.findObject({ typescript, source });
 
       if (!('reason' in top)) {
-        const hasEvents = top.object.properties.find(
-          (property) =>
+        const hasEvents = top.object.properties.find((property) => {
+          return (
             property.name !== undefined &&
-            ConfigEventsUse.nameOf({ typescript, name: property.name }) === 'events',
-        );
+            ConfigEventsUse.nameOf({ typescript, name: property.name }) === 'events'
+          );
+        });
 
         if (hasEvents !== undefined) {
           return refuse(
@@ -374,24 +384,31 @@ export class ConfigEventsUse {
       return { edits: [] };
     }
 
-    if (events.properties.some((property) => typescript.isSpreadAssignment(property))) {
+    if (
+      events.properties.some((property) => {
+        return typescript.isSpreadAssignment(property);
+      })
+    ) {
       return refuse(events, 'events holds a spread, which can hold log or hooks');
     }
 
-    const computed = events.properties.find(
-      (property) => property.name !== undefined && typescript.isComputedPropertyName(property.name),
-    );
+    const computed = events.properties.find((property) => {
+      return property.name !== undefined && typescript.isComputedPropertyName(property.name);
+    });
 
     if (computed !== undefined) {
       return refuse(computed, 'events holds a computed key, which can be log or hooks');
     }
 
-    const keyed = (name: string) =>
-      events.properties.filter(
-        (property) =>
+    const keyed = (name: string) => {
+      return events.properties.filter((property) => {
+        return (
           property.name !== undefined &&
-          ConfigEventsUse.nameOf({ typescript, name: property.name }) === name,
-      );
+          ConfigEventsUse.nameOf({ typescript, name: property.name }) === name
+        );
+      });
+    };
+
     const [from, to] = opts.isReverse ? ['hooks', 'log'] : ['log', 'hooks'];
     const present = keyed(from);
 
@@ -412,9 +429,14 @@ export class ConfigEventsUse {
     const quote = typescript.isStringLiteral(property.name)
       ? property.name.getText(source).slice(0, 1)
       : '';
-    const isBoolean = (node: TNode): boolean =>
-      node.kind === typescript.SyntaxKind.TrueKeyword ||
-      node.kind === typescript.SyntaxKind.FalseKeyword;
+
+    const isBoolean = (node: TNode): boolean => {
+      return (
+        node.kind === typescript.SyntaxKind.TrueKeyword ||
+        node.kind === typescript.SyntaxKind.FalseKeyword
+      );
+    };
+
     let literal: TNode = property.initializer;
 
     if (opts.isReverse) {

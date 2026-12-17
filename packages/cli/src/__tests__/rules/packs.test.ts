@@ -40,7 +40,11 @@ describe('RulePacks', () => {
   });
 
   test('the ecosystem code rules name the API they point at', () => {
-    const rows = Object.fromEntries(PACK_RULES.map((id) => [id, bodyOf({ id })]));
+    const rows = Object.fromEntries(
+      PACK_RULES.map((id) => {
+        return [id, bodyOf({ id })];
+      }),
+    );
 
     expect(rows['V-C-07']).toContain('An exported function is a static member of a class');
     expect(rows['V-C-07']).toContain('ForeignApplicationTypes.isValid(value)');

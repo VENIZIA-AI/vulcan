@@ -40,10 +40,11 @@ const DEPLOY: IProjectCommandCheck = {
 };
 const PROJECT = [MIGRATE, DEPLOY];
 
-const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] =>
-  WriteGuard.inspectCommand({ command: opts.command, extra: opts.extra }).map(
-    (hit) => `${hit.rule}: ${hit.message}`,
-  );
+const hitsOf = (opts: { command: string; extra?: IProjectCommandCheck[] }): string[] => {
+  return WriteGuard.inspectCommand({ command: opts.command, extra: opts.extra }).map((hit) => {
+    return `${hit.rule}: ${hit.message}`;
+  });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {
@@ -111,18 +112,20 @@ describe("guard-writes asks on the project's own commands", () => {
   });
 });
 
-const runner =
-  (opts: { current?: string }): TGitRunner =>
-  (call) =>
-    [call.program, ...call.args].join(' ').includes('rev-parse') ? opts.current : undefined;
+const runner = (opts: { current?: string }): TGitRunner => {
+  return (call) => {
+    return [call.program, ...call.args].join(' ').includes('rev-parse') ? opts.current : undefined;
+  };
+};
 
-const gitHits = (opts: { command: string; askPush?: string[]; current?: string }) =>
-  GitGuard.inspect({
+const gitHits = (opts: { command: string; askPush?: string[]; current?: string }) => {
+  return GitGuard.inspect({
     command: opts.command,
     cwd: '/p',
     run: runner({ current: opts.current ?? 'topic' }),
     askPush: opts.askPush,
   });
+};
 
 // A project can list the commands that write a GitHub setting or secret. The arguments of `gh pr` and `gh issue` are messages
 // (data, so a body that quotes a command is quiet); the arguments of `gh api`, `gh secret` and `gh variable` are the request,
@@ -205,7 +208,11 @@ describe('guard-git asks for the push targets the project lists', () => {
 
     const hits = gitHits({ command: 'git push origin develop', askPush: ['develop'] });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['ask']);
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['ask']);
     expect(hits[0].rule).toBe('V-W-06');
     expect(hits[0].message).toContain("'develop'");
     expect(hits[0].message).toContain('guard.git.askPush');
@@ -243,14 +250,20 @@ describe('guard-git asks for the push targets the project lists', () => {
   test('a force-push to a protected branch is still denied once, not also asked about', () => {
     const hits = gitHits({ command: 'git push --force origin develop', askPush: ['develop'] });
 
-    expect(hits.map((hit) => hit.decision)).toEqual(['deny']);
+    expect(
+      hits.map((hit) => {
+        return hit.decision;
+      }),
+    ).toEqual(['deny']);
   });
 
   test('a push to a listed branch that is also deleting asks only through the base rules', () => {
     const decisions = gitHits({
       command: 'git push origin --delete develop',
       askPush: ['develop'],
-    }).map((hit) => hit.decision);
+    }).map((hit) => {
+      return hit.decision;
+    });
 
     expect(decisions).toEqual(['deny']);
   });
@@ -271,12 +284,13 @@ describe('ProjectGuards.matchesBranch', () => {
   });
 });
 
-const manifestWith = (opts: { guard: unknown }): string =>
-  createProject({
+const manifestWith = (opts: { guard: unknown }): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({ schemaVersion: 1, guard: opts.guard }),
     },
   });
+};
 
 describe('ProjectGuards.readPolicy', () => {
   test('reads what guard-outside needs: outside and tool-owned paths', () => {
@@ -481,7 +495,11 @@ describe('ProjectGuards.readPolicy', () => {
     });
     const policy = ProjectGuards.readPolicy({ root });
 
-    expect(policy.commands.map((check) => check.what)).toEqual(['good']);
+    expect(
+      policy.commands.map((check) => {
+        return check.what;
+      }),
+    ).toEqual(['good']);
     expect(policy.askPush).toEqual(['develop']);
 
     stderr.claim({
@@ -592,8 +610,10 @@ describe('the hooks read the manifest', () => {
 
 describe('a project with a config and no local manifest is a clone that did not sync', () => {
   const CONFIG = '.configs/vulcan.config.mts';
-  const policyOf = (files: Record<string, string>) =>
-    ProjectGuards.readPolicy({ root: createProject({ files }), env: {} });
+
+  const policyOf = (files: Record<string, string>) => {
+    return ProjectGuards.readPolicy({ root: createProject({ files }), env: {} });
+  };
 
   test('every ask and every outside write is a deny, with the note that names the repair', () => {
     const policy = policyOf({ [CONFIG]: 'export default {};\n' });

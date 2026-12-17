@@ -6,18 +6,26 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ project: { key: 'ACME' } }) },
   });
-const cli = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const cli = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['event', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
-const flow = (opts: { root: string; extra: string[] }) =>
-  cli({ root: opts.root, args: ['add', '--type', 'flow', '--title', 'Sign in', ...opts.extra] });
+};
+
+const flow = (opts: { root: string; extra: string[] }) => {
+  return cli({
+    root: opts.root,
+    args: ['add', '--type', 'flow', '--title', 'Sign in', ...opts.extra],
+  });
+};
 
 describe('the lists of a flow line', () => {
   test('steps, checks and apps are written in the order the flags came, with their state, and the due date and the ref', () => {
@@ -90,8 +98,18 @@ describe('the lists of a flow line', () => {
     ['a step over 200 characters', ['--step', 'x'.repeat(201)]],
     ['a check over 200 characters', ['--check', 'x'.repeat(201)]],
     ['an app over 40 characters', ['--app', 'x'.repeat(41)]],
-    ['31 steps', Array.from({ length: 31 }, (_, index) => ['--step', `s${index}`]).flat()],
-    ['13 apps', Array.from({ length: 13 }, (_, index) => ['--app', `a${index}`]).flat()],
+    [
+      '31 steps',
+      Array.from({ length: 31 }, (_, index) => {
+        return ['--step', `s${index}`];
+      }).flat(),
+    ],
+    [
+      '13 apps',
+      Array.from({ length: 13 }, (_, index) => {
+        return ['--app', `a${index}`];
+      }).flat(),
+    ],
     ['a due date that is not a day', ['--due', '08/11/2026']],
     ['a due date that does not exist', ['--due', '2026-02-30']],
     ['a flag with no value', ['--step']],
@@ -109,8 +127,12 @@ describe('the lists of a flow line', () => {
   test('30 steps and 12 apps are the most there is, and are accepted', () => {
     const root = project();
     const extra = [
-      ...Array.from({ length: 30 }, (_, index) => ['--step', `s${index}`]).flat(),
-      ...Array.from({ length: 12 }, (_, index) => ['--app', `a${index}`]).flat(),
+      ...Array.from({ length: 30 }, (_, index) => {
+        return ['--step', `s${index}`];
+      }).flat(),
+      ...Array.from({ length: 12 }, (_, index) => {
+        return ['--app', `a${index}`];
+      }).flat(),
     ];
 
     expect(flow({ root, extra }).code).toBe(0);
@@ -154,8 +176,8 @@ describe('the usage of the command', () => {
 });
 
 describe('reading a line the way it is on disk', () => {
-  const parse = (value: object) =>
-    EventLog.parse({
+  const parse = (value: object) => {
+    return EventLog.parse({
       line: JSON.stringify({
         id: 'x',
         ts: '2026-11-04T09:00:00Z',
@@ -166,6 +188,7 @@ describe('reading a line the way it is on disk', () => {
         ...value,
       }),
     });
+  };
 
   test('what is not a list of items is dropped, the rest is cleaned and cut, and a bad due day drops only the day', () => {
     const event = parse({
@@ -197,9 +220,10 @@ describe('the deploy type and the model of a session', () => {
     });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(EventStore.readAll({ root }).events.map((event) => event.type)).toEqual([
-      'flow',
-      'deploy',
-    ]);
+    expect(
+      EventStore.readAll({ root }).events.map((event) => {
+        return event.type;
+      }),
+    ).toEqual(['flow', 'deploy']);
   });
 });

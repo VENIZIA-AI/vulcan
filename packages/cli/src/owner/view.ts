@@ -22,8 +22,9 @@ export interface IOwnerView {
   codeTaste: string | undefined;
 }
 
-const sameLabelSet = (opts: { first: TOwnerLabelSet; second: TOwnerLabelSet }): boolean =>
-  JSON.stringify(opts.first) === JSON.stringify(opts.second);
+const sameLabelSet = (opts: { first: TOwnerLabelSet; second: TOwnerLabelSet }): boolean => {
+  return JSON.stringify(opts.first) === JSON.stringify(opts.second);
+};
 
 export class OwnerView {
   /** Whether a language code is English, whatever its region (`en`, `en-GB`). */

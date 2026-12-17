@@ -17,8 +17,9 @@ const project = (
 
   return {
     root,
-    read: (path) =>
-      existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined,
+    read: (path) => {
+      return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+    },
   };
 };
 
@@ -181,7 +182,11 @@ describe('config-groups still moves a config that loses nothing', () => {
 
     expect(result.ok).toBe(true);
     expect(
-      result.ok ? result.changes.find((change) => change.path.endsWith('agent.mts'))?.text : '',
+      result.ok
+        ? result.changes.find((change) => {
+            return change.path.endsWith('agent.mts');
+          })?.text
+        : '',
     ).toContain("import { list } from '../lists.mts';");
   });
 

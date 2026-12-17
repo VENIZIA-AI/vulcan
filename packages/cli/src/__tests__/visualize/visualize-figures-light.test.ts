@@ -130,7 +130,10 @@ describe('the architecture boxes are ordered to cross the fewest lines', () => {
         ],
       },
     });
-    const at = (name: string): number => drawing.svg.indexOf(`>${name}<`);
+
+    const at = (name: string): number => {
+      return drawing.svg.indexOf(`>${name}<`);
+    };
 
     // Layer two follows the first (t is linked to p, s to r), and layer three follows layer two.
     expect(at('Ta')).toBeLessThan(at('Sa'));

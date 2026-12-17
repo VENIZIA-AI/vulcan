@@ -29,7 +29,9 @@ export class CapturedStderr {
         this.keep(parts);
 
         // A writer that waits for its callback goes on, after this call returns as with the real stream.
-        const done = rest.find((value): value is () => void => typeof value === 'function');
+        const done = rest.find((value): value is () => void => {
+          return typeof value === 'function';
+        });
 
         if (done !== undefined) {
           queueMicrotask(done);
@@ -62,8 +64,14 @@ export class CapturedStderr {
     const ms = opts.ms ?? 4000;
 
     const deadline = Date.now() + ms;
-    const isThere = (): boolean =>
-      this.lines.some((line) => opts.parts.every((part) => line.includes(part)));
+
+    const isThere = (): boolean => {
+      return this.lines.some((line) => {
+        return opts.parts.every((part) => {
+          return line.includes(part);
+        });
+      });
+    };
 
     // By the clock: a loaded machine sleeps longer than asked.
     while (!isThere() && Date.now() < deadline) {
@@ -91,14 +99,22 @@ export class CapturedStderr {
   }
 
   private keep(lines: string[]): void {
-    this.lines.push(...lines.filter((line) => line.trim() !== ''));
+    this.lines.push(
+      ...lines.filter((line) => {
+        return line.trim() !== '';
+      }),
+    );
   }
 
   private take(opts: { parts: string[] }): string[] {
     const taken: string[] = [];
 
     for (let index = this.lines.length - 1; index >= 0; index -= 1) {
-      if (opts.parts.every((part) => this.lines[index].includes(part))) {
+      if (
+        opts.parts.every((part) => {
+          return this.lines[index].includes(part);
+        })
+      ) {
         taken.push(...this.lines.splice(index, 1));
       }
     }

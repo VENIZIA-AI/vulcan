@@ -101,51 +101,70 @@ export class OwnerChecks {
       acknowledged: opts.config.doctor.privateValues.acknowledged,
     });
     const where = 'check.doctor.privateValues.acknowledged';
-    const kindsOf = (counts: Record<string, number | undefined>): string =>
-      Object.entries(counts)
-        .map(([kind, count]) => `${count} ${kind}`)
+
+    const kindsOf = (counts: Record<string, number | undefined>): string => {
+      return Object.entries(counts)
+        .map(([kind, count]) => {
+          return `${count} ${kind}`;
+        })
         .join(', ');
-    const isMild = (finding: { counts: Record<string, number | undefined> }): boolean =>
-      Object.keys(finding.counts).every((kind) =>
-        [PrivateValueKinds.IPV4, PrivateValueKinds.MACHINE_PATH].includes(kind),
-      );
-    const mild = findings.filter((finding) => isMild(finding));
+    };
+
+    const isMild = (finding: { counts: Record<string, number | undefined> }): boolean => {
+      return Object.keys(finding.counts).every((kind) => {
+        return [PrivateValueKinds.IPV4, PrivateValueKinds.MACHINE_PATH].includes(kind);
+      });
+    };
+
+    const mild = findings.filter((finding) => {
+      return isMild(finding);
+    });
 
     return [
       ...findings
-        .filter((finding) => !isMild(finding))
-        .map((finding) =>
-          Violations.createViolation({
+        .filter((finding) => {
+          return !isMild(finding);
+        })
+        .map((finding) => {
+          return Violations.createViolation({
             check: DoctorChecks.PRIVATE_VALUES,
             file: finding.file,
             message: `holds private values: ${kindsOf(finding.counts)} (not shown); remove them, or record the decision in ${where}`,
-          }),
-        ),
+          });
+        }),
       ...(mild.length === 0
         ? []
         : [
             Violations.createViolation({
               check: DoctorChecks.PRIVATE_VALUES,
               file: mild.length === 1 ? mild[0].file : `${mild.length} files`,
-              message: `${mild.length === 1 ? 'holds' : `${mild.length} files hold`} only addresses or machine paths: ${mild.map((finding) => `${finding.file} (${kindsOf(finding.counts)})`).join(', ')} (not shown); remove them, or record the decision in ${where}`,
+              message: `${mild.length === 1 ? 'holds' : `${mild.length} files hold`} only addresses or machine paths: ${mild
+                .map((finding) => {
+                  return `${finding.file} (${kindsOf(finding.counts)})`;
+                })
+                .join(', ')} (not shown); remove them, or record the decision in ${where}`,
             }),
           ]),
       ...unmatched
-        .filter((entry) => entry.standing !== true)
-        .map((entry) =>
-          Violations.createViolation({
+        .filter((entry) => {
+          return entry.standing !== true;
+        })
+        .map((entry) => {
+          return Violations.createViolation({
             check: DoctorChecks.PRIVATE_VALUES,
             file: opts.configFile,
             message: `${where}: "${entry.path}"${entry.types === undefined ? '' : ` (${entry.types.join(', ')})`} matches no file that holds such a value: remove the entry, or it covers files added later`,
-          }),
-        ),
+          });
+        }),
     ];
   }
 
   /** What the project acknowledged, in one note: how many files hold values it decided to keep. It scans only when something is acknowledged. */
   static checkAcknowledgedValues(opts: ICheckContext): IViolation[] {
     const acknowledged = opts.config.doctor.privateValues.acknowledged;
-    const { acknowledgedFiles } = acknowledged.every((entry) => entry.standing === true)
+    const { acknowledgedFiles } = acknowledged.every((entry) => {
+      return entry.standing === true;
+    })
       ? { acknowledgedFiles: 0 }
       : PrivateValues.scan({ root: opts.root, acknowledged });
 

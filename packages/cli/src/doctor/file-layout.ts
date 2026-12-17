@@ -10,17 +10,23 @@ const SHOWN_PATHS = 3;
 const COMMAND = `${ProjectLayout.VULCAN_COMMAND} check layout`;
 
 /** One warning per rule with open findings: the path and what to do for one, the count and the first paths for more. */
-const warningsOf = (opts: { open: ILayoutFinding[] }): IViolation[] =>
-  LayoutRules.values().flatMap((rule) => {
-    const found = opts.open.filter((finding) => finding.rule === rule);
-    const paths = found.map((finding) => finding.path);
+const warningsOf = (opts: { open: ILayoutFinding[] }): IViolation[] => {
+  return LayoutRules.values().flatMap((rule) => {
+    const found = opts.open.filter((finding) => {
+      return finding.rule === rule;
+    });
+    const paths = found.map((finding) => {
+      return finding.path;
+    });
 
     if (found.length <= 1) {
-      return found.map((finding) => ({
-        check: DoctorChecks.FILE_LAYOUT,
-        file: finding.path,
-        message: `${rule}: ${finding.message}`,
-      }));
+      return found.map((finding) => {
+        return {
+          check: DoctorChecks.FILE_LAYOUT,
+          file: finding.path,
+          message: `${rule}: ${finding.message}`,
+        };
+      });
     }
 
     return [
@@ -31,6 +37,7 @@ const warningsOf = (opts: { open: ILayoutFinding[] }): IViolation[] =>
       },
     ];
   });
+};
 
 /** The layout check in the doctor, run once: warnings for the findings the baseline does not hold, notes for the ones it does. */
 export class FileLayoutCheck {

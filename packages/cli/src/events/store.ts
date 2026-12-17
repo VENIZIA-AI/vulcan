@@ -271,7 +271,9 @@ export class EventStore implements Disposable {
                 now: Date.now(),
               }),
             });
-      const count = lines.reduce((total, line) => total + insert.run(line).changes, 0);
+      const count = lines.reduce((total, line) => {
+        return total + insert.run(line).changes;
+      }, 0);
 
       for (const line of notes) {
         insert.run(line);
@@ -313,7 +315,9 @@ export class EventStore implements Disposable {
               'SELECT line FROM event WHERE ts >= ? AND project = ? ORDER BY ts, seq',
             )
             .all(from, opts.project);
-    const events = rows.flatMap(({ line }) => EventLog.parse({ line }) ?? []);
+    const events = rows.flatMap(({ line }) => {
+      return EventLog.parse({ line }) ?? [];
+    });
 
     return {
       events: AliasStore.inWindow({ db: this.db, events, from, project: opts.project }),
@@ -387,8 +391,10 @@ export class EventStore implements Disposable {
     transports?: ITransportSet;
   }): TAliasOutcome {
     const { transports, ...pair } = opts;
-    const append = (event: IEvent): number =>
-      this.append({ project: pair.project, events: [event], transports });
+
+    const append = (event: IEvent): number => {
+      return this.append({ project: pair.project, events: [event], transports });
+    };
 
     return AliasStore.alias({ db: this.db, ...pair, append });
   }
@@ -400,7 +406,9 @@ export class EventStore implements Disposable {
         "SELECT line FROM event WHERE ts < ? AND type IN ('flow', 'queue') ORDER BY ts, seq",
       )
       .all(new Date(opts.before).toISOString())
-      .map((row) => row.line);
+      .map((row) => {
+        return row.line;
+      });
 
     return AliasStore.rewritten({ db: this.db, lines });
   }
@@ -432,7 +440,9 @@ export class EventStore implements Disposable {
     try {
       return this.db
         .transaction(() => {
-          const count = opts.seqs.reduce((total, seq) => total + remove.run(seq).changes, 0);
+          const count = opts.seqs.reduce((total, seq) => {
+            return total + remove.run(seq).changes;
+          }, 0);
 
           opts.within?.();
 

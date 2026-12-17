@@ -37,20 +37,34 @@ const literal = (opts: {
   folders: string | string[];
   app: IAppsBlock['packages'][number];
   sources: IAppsBlock['sources'];
-}): string[] => [
-  `  layout: { ${opts.side}: ${typeof opts.folders === 'string' ? `'${opts.folders}'` : `[${opts.folders.map((folder) => `'${folder}'`).join(', ')}]`} },`,
-  `  packages: { dir: '${opts.app.dir}', name: '${opts.app.name}', path: '${opts.app.path}' },`,
-  ...opts.sources.map(
-    (source) =>
-      `  sources: { name: '${source.name}', repo: '${source.repo}', ref: '${source.ref}' },`,
-  ),
-];
+}): string[] => {
+  return [
+    `  layout: { ${opts.side}: ${
+      typeof opts.folders === 'string'
+        ? `'${opts.folders}'`
+        : `[${opts.folders
+            .map((folder) => {
+              return `'${folder}'`;
+            })
+            .join(', ')}]`
+    } },`,
+    `  packages: { dir: '${opts.app.dir}', name: '${opts.app.name}', path: '${opts.app.path}' },`,
+    ...opts.sources.map((source) => {
+      return `  sources: { name: '${source.name}', repo: '${source.repo}', ref: '${source.ref}' },`;
+    }),
+  ];
+};
 
-const usedPorts = (opts: { root: string; packages: IProjectPackage[] }): number[] =>
-  NextStep.readExistingApps({
+const usedPorts = (opts: { root: string; packages: IProjectPackage[] }): number[] => {
+  return NextStep.readExistingApps({
     root: opts.root,
-    paths: opts.packages.map((entry) => entry.path),
-  }).map((app) => app.port);
+    paths: opts.packages.map((entry) => {
+      return entry.path;
+    }),
+  }).map((app) => {
+    return app.port;
+  });
+};
 
 /** A terminal picks one of the presets the project recorded or an official one, or types another; null when cancelled. */
 const askPreset = async (opts: { cwd: string }): Promise<string | null> => {
@@ -106,9 +120,9 @@ export class AppScaffold {
     }
 
     const interactive = process.stdin.isTTY === true;
-    const flaggedKinds = AddKinds.ORDER.filter((candidate) =>
-      opts.args.includes(AddKinds.TABLE[candidate].flag),
-    );
+    const flaggedKinds = AddKinds.ORDER.filter((candidate) => {
+      return opts.args.includes(AddKinds.TABLE[candidate].flag);
+    });
 
     if (flaggedKinds.length > 1) {
       return AddFailure.fail({
@@ -194,8 +208,11 @@ export class AppScaffold {
         flaggedName === undefined
           ? askInTerminal({
               question: 'Name of this library',
-              validate: (value) =>
-                value.trim() === '' ? undefined : ProjectNames.nameProblem({ name: value.trim() }),
+              validate: (value) => {
+                return value.trim() === ''
+                  ? undefined
+                  : ProjectNames.nameProblem({ name: value.trim() });
+              },
             })
           : undefined;
       const typedName = await askingName;
@@ -219,11 +236,12 @@ export class AppScaffold {
         packages: ProjectPackages.resolve({ config }),
         libName: name,
         kind,
-        recorded: ({ block }) =>
-          PresetRecord.record({
+        recorded: ({ block }) => {
+          return PresetRecord.record({
             block,
             preset: LibPreset.recordedOf({ spec: recordedSpec, located: located.located }),
-          }),
+          });
+        },
       });
     }
 
@@ -263,9 +281,9 @@ export class AppScaffold {
 
     const { folder, app } = names.names;
 
-    const otherSide = Object.entries(config.layout).find(
-      ([key, value]) => key !== side && LayoutFolder.layoutFoldersOf({ value }).includes(folder),
-    );
+    const otherSide = Object.entries(config.layout).find(([key, value]) => {
+      return key !== side && LayoutFolder.layoutFoldersOf({ value }).includes(folder);
+    });
 
     // One folder holds one kind of code: a folder another key already owns would mix them.
     if (otherSide !== undefined) {
@@ -306,7 +324,9 @@ export class AppScaffold {
 
     if (
       existsSync(join(cwd, folder, app)) ||
-      packages.some((entry) => entry.dir === app || entry.name === packageOfApp)
+      packages.some((entry) => {
+        return entry.dir === app || entry.name === packageOfApp;
+      })
     ) {
       return AddFailure.fail({ message: `${folder}/${app} already exists` });
     }
@@ -339,8 +359,14 @@ export class AppScaffold {
     const blockPath = found !== undefined && 'path' in found ? found.path : configPath;
     const source = found !== undefined && 'source' in found ? found.source : '';
     const entry = { dir: app, name: packageOfApp, path: `${folder}/${app}` };
-    const knownSources = new Set(config.atlas.sources.map((known) => known.name));
-    const newSources = preset.atlas.filter((candidate) => !knownSources.has(candidate.name));
+    const knownSources = new Set(
+      config.atlas.sources.map((known) => {
+        return known.name;
+      }),
+    );
+    const newSources = preset.atlas.filter((candidate) => {
+      return !knownSources.has(candidate.name);
+    });
     const parsed = AppsBlock.parse({ source });
 
     // The user's config is theirs: with the block gone or no longer JSON it is never rewritten, only described.
@@ -367,9 +393,11 @@ export class AppScaffold {
       presets: parsed.block.presets,
       sources: [
         ...parsed.block.sources,
-        ...newSources.filter(
-          (candidate) => !parsed.block.sources.some((existing) => existing.name === candidate.name),
-        ),
+        ...newSources.filter((candidate) => {
+          return !parsed.block.sources.some((existing) => {
+            return existing.name === candidate.name;
+          });
+        }),
       ],
     };
     const block = PresetRecord.record({
@@ -466,11 +494,20 @@ export class AppScaffold {
     });
 
     for (const step of [
-      () => SubProcess.runBun({ cwd, args: ['install'], label: 'bun install' }),
+      () => {
+        return SubProcess.runBun({ cwd, args: ['install'], label: 'bun install' });
+      },
       // The installed CLI syncs, so the project is wired to the version it pins.
-      () => SubProcess.runVulcan({ cwd, root: cwd, scope: 'project', action: 'sync' }),
-      () =>
-        AppChecks.run({ root: cwd, appDirectory: join(cwd, folder, app), checks: preset.checks }),
+      () => {
+        return SubProcess.runVulcan({ cwd, root: cwd, scope: 'project', action: 'sync' });
+      },
+      () => {
+        return AppChecks.run({
+          root: cwd,
+          appDirectory: join(cwd, folder, app),
+          checks: preset.checks,
+        });
+      },
     ]) {
       const code = await step();
 
@@ -487,7 +524,9 @@ export class AppScaffold {
         apps: [
           ...NextStep.readExistingApps({
             root: cwd,
-            paths: packages.map((existing) => existing.path),
+            paths: packages.map((existing) => {
+              return existing.path;
+            }),
           }),
           { port: devPort, urls: preset.urls },
         ],
@@ -525,7 +564,9 @@ export class AppScaffold {
   }): Promise<number> {
     return PresetScratch.withScratch({
       root: opts.cwd,
-      run: (scratch) => AppScaffold.runAdd({ ...opts, scratch }),
+      run: (scratch) => {
+        return AppScaffold.runAdd({ ...opts, scratch });
+      },
     });
   }
 }

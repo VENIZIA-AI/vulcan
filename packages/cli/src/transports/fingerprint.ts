@@ -22,10 +22,12 @@ export class HaltFingerprint {
     const { tracked, local } = ActiveTransports.rawOf({ root: opts.root, name: opts.name });
     const { secrets, certificates } = HaltFingerprint.refsOf({ tracked, local });
     const stamps = [
-      ...secrets.map((ref) => HaltFingerprint.stampOf({ root: opts.root, ref, isPublic: false })),
-      ...certificates.map((ref) =>
-        HaltFingerprint.stampOf({ root: opts.root, ref, isPublic: true }),
-      ),
+      ...secrets.map((ref) => {
+        return HaltFingerprint.stampOf({ root: opts.root, ref, isPublic: false });
+      }),
+      ...certificates.map((ref) => {
+        return HaltFingerprint.stampOf({ root: opts.root, ref, isPublic: true });
+      }),
     ];
 
     return createHmac('sha256', key)
@@ -42,8 +44,12 @@ export class HaltFingerprint {
     const ca = RecordValue.isRecord(tracked) ? tracked['ca'] : undefined;
     const token = RecordValue.isRecord(local) ? local['token'] : undefined;
     const mtls = RecordValue.isRecord(local) ? local['mtls'] : undefined;
-    const found = (refs: unknown[]): Record<string, unknown>[] =>
-      refs.filter((ref) => RecordValue.isRecord(ref));
+
+    const found = (refs: unknown[]): Record<string, unknown>[] => {
+      return refs.filter((ref) => {
+        return RecordValue.isRecord(ref);
+      });
+    };
 
     return {
       secrets: found([

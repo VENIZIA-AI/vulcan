@@ -71,30 +71,39 @@ export class ConfigGroups {
    */
   private static prefixes(): { flat: string; grouped: string }[] {
     return [
-      ...Object.entries(ConfigGroups.GROUPS).flatMap(([group, keys]) =>
-        Object.entries(keys).map(([key, target]) => ({
-          flat: target.inner === undefined ? target.to : `${target.to}.${target.inner}`,
-          grouped: `${group}.${key}`,
-        })),
-      ),
+      ...Object.entries(ConfigGroups.GROUPS).flatMap(([group, keys]) => {
+        return Object.entries(keys).map(([key, target]) => {
+          return {
+            flat: target.inner === undefined ? target.to : `${target.to}.${target.inner}`,
+            grouped: `${group}.${key}`,
+          };
+        });
+      }),
       { flat: 'knowledge', grouped: 'knowledge' },
       { flat: 'okf', grouped: 'knowledge.okf' },
       { flat: 'atlas', grouped: 'knowledge.atlas' },
       { flat: 'guard', grouped: 'guard' },
-    ].sort((left, right) => right.flat.length - left.flat.length);
+    ].sort((left, right) => {
+      return right.flat.length - left.flat.length;
+    });
   }
 
   private static retarget(opts: { path: string; from: TConfigForm }): string {
     const to = opts.from === 'flat' ? 'grouped' : 'flat';
     const own = ConfigGroups.prefixes()
-      .map((entry) => ({ from: entry[opts.from], to: entry[to] }))
-      .sort((left, right) => right.from.length - left.from.length)
-      .find(
-        (entry) =>
+      .map((entry) => {
+        return { from: entry[opts.from], to: entry[to] };
+      })
+      .sort((left, right) => {
+        return right.from.length - left.from.length;
+      })
+      .find((entry) => {
+        return (
           opts.path === entry.from ||
           opts.path.startsWith(`${entry.from}.`) ||
-          opts.path.startsWith(`${entry.from}[`),
-      );
+          opts.path.startsWith(`${entry.from}[`)
+        );
+      });
 
     return own === undefined ? opts.path : `${own.to}${opts.path.slice(own.from.length)}`;
   }
@@ -133,8 +142,10 @@ export class ConfigGroups {
       }
 
       const keys = Object.hasOwn(ConfigGroups.GROUPS, group) ? ConfigGroups.GROUPS[group] : {};
-      const isShipped = (key: string): boolean =>
-        Object.hasOwn(ConfigGroups.SHIPPED, keys[key]?.to ?? '');
+
+      const isShipped = (key: string): boolean => {
+        return Object.hasOwn(ConfigGroups.SHIPPED, keys[key]?.to ?? '');
+      };
 
       if (!Object.keys(keys).some(isShipped)) {
         return [group];
@@ -142,8 +153,12 @@ export class ConfigGroups {
 
       // A key the group does not have is left to `toFlat`, which names it.
       return Object.keys(RecordValue.isRecord(inner) ? inner : {})
-        .filter((key) => Object.hasOwn(keys, key) && !isShipped(key))
-        .map((key) => `${group}.${key}`);
+        .filter((key) => {
+          return Object.hasOwn(keys, key) && !isShipped(key);
+        })
+        .map((key) => {
+          return `${group}.${key}`;
+        });
     });
   }
 
@@ -156,39 +171,56 @@ export class ConfigGroups {
     unknown: string[];
   } {
     const known = new Set([
-      ...Object.values(ConfigGroups.GROUPS).flatMap((keys) =>
-        Object.values(keys).map((target) => target.to),
-      ),
+      ...Object.values(ConfigGroups.GROUPS).flatMap((keys) => {
+        return Object.values(keys).map((target) => {
+          return target.to;
+        });
+      }),
       ...ConfigGroups.KNOWLEDGE_TOOLS,
       'knowledge',
       'guard',
     ]);
     const grouped = new Set(ConfigGroups.names());
-    const keys = Object.keys(opts.value).filter((key) => !grouped.has(key));
-    const to = (key: string): string =>
-      key === 'project' ? 'project.key' : ConfigGroups.groupedPathOf({ path: key });
+    const keys = Object.keys(opts.value).filter((key) => {
+      return !grouped.has(key);
+    });
+
+    const to = (key: string): string => {
+      return key === 'project' ? 'project.key' : ConfigGroups.groupedPathOf({ path: key });
+    };
+
     const board = opts.value['board'];
 
     // `board` is a group too: with a key of the old page settings (`title`, `hostname`...) it is the flat one, and it is `board.page` now.
     if (
       RecordValue.isRecord(board) &&
-      Object.keys(board).some((key) => !ConfigGroups.GROUPS['board'][key])
+      Object.keys(board).some((key) => {
+        return !ConfigGroups.GROUPS['board'][key];
+      })
     ) {
       keys.push('board');
     }
 
     return {
       moved: keys
-        .filter((key) => known.has(key) && to(key) !== key)
-        .map((key) => ({ key, to: to(key) })),
-      unknown: keys.filter((key) => !known.has(key)),
+        .filter((key) => {
+          return known.has(key) && to(key) !== key;
+        })
+        .map((key) => {
+          return { key, to: to(key) };
+        }),
+      unknown: keys.filter((key) => {
+        return !known.has(key);
+      }),
     };
   }
 
   /** A flat config back in its seven groups: the shape a project writes, for what a command shows. */
   static toGrouped(opts: { flat: Record<string, unknown> }): Record<string, unknown> {
     const { flat } = opts;
-    const targets = Object.values(ConfigGroups.GROUPS).flatMap((keys) => Object.values(keys));
+    const targets = Object.values(ConfigGroups.GROUPS).flatMap((keys) => {
+      return Object.values(keys);
+    });
 
     const read = ({ to, inner }: IGroupKey): unknown => {
       const value = flat[to];
@@ -202,15 +234,24 @@ export class ConfigGroups {
       }
 
       // A key that has a grouped place of its own (`doctor.layout` is `check.layout`) is not shown twice.
-      const taken = targets.flatMap((target) => (target.to === to ? [target.inner] : []));
+      const taken = targets.flatMap((target) => {
+        return target.to === to ? [target.inner] : [];
+      });
 
-      return Object.fromEntries(Object.entries(value).filter(([key]) => !taken.includes(key)));
+      return Object.fromEntries(
+        Object.entries(value).filter(([key]) => {
+          return !taken.includes(key);
+        }),
+      );
     };
 
-    const group = (name: string): Record<string, unknown> =>
-      Object.fromEntries(
-        Object.entries(ConfigGroups.GROUPS[name] ?? {}).map(([key, target]) => [key, read(target)]),
+    const group = (name: string): Record<string, unknown> => {
+      return Object.fromEntries(
+        Object.entries(ConfigGroups.GROUPS[name] ?? {}).map(([key, target]) => {
+          return [key, read(target)];
+        }),
       );
+    };
 
     const remove = flat['remove'];
     const knowledge = flat['knowledge'];
@@ -230,10 +271,9 @@ export class ConfigGroups {
         ...group('common'),
         remove: RecordValue.isRecord(remove)
           ? Object.fromEntries(
-              Object.entries(remove).map(([path, items]) => [
-                ConfigGroups.groupedPathOf({ path }),
-                items,
-              ]),
+              Object.entries(remove).map(([path, items]) => {
+                return [ConfigGroups.groupedPathOf({ path }), items];
+              }),
             )
           : remove,
       },
@@ -262,8 +302,12 @@ export class ConfigGroups {
     const grouped = ConfigGroups.names();
 
     return (
-      opts.keys.some((key) => !grouped.includes(key)) ||
-      opts.boardKeys.some((key) => !(key in ConfigGroups.GROUPS['board']))
+      opts.keys.some((key) => {
+        return !grouped.includes(key);
+      }) ||
+      opts.boardKeys.some((key) => {
+        return !(key in ConfigGroups.GROUPS['board']);
+      })
     );
   }
 
@@ -357,10 +401,9 @@ export class ConfigGroups {
           target.inner,
           group === 'common' && key === 'remove' && RecordValue.isRecord(inner)
             ? Object.fromEntries(
-                Object.entries(inner).map(([path, items]) => [
-                  ConfigGroups.flatPathOf({ path }),
-                  items,
-                ]),
+                Object.entries(inner).map(([path, items]) => {
+                  return [ConfigGroups.flatPathOf({ path }), items];
+                }),
               )
             : inner,
         );

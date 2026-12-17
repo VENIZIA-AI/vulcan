@@ -41,7 +41,11 @@ const findProjectMakefiles = (opts: { root: string }): string[] => {
     })) {
       const matches = [...new Glob(pattern).scanSync({ cwd: opts.root, onlyFiles: true })].sort();
 
-      pending.push(...matches.filter((match) => !match.split('/').includes('node_modules')));
+      pending.push(
+        ...matches.filter((match) => {
+          return !match.split('/').includes('node_modules');
+        }),
+      );
     }
   }
 
@@ -58,14 +62,16 @@ export class RuleChecks {
       ...(hasRules ? [] : [`${ProjectRules.FOLDER}/`]),
       opts.config.knowledge.bundle,
     ]
-      .filter((path) => !existsSync(join(opts.root, path)))
-      .map((path) =>
-        Violations.createViolation({
+      .filter((path) => {
+        return !existsSync(join(opts.root, path));
+      })
+      .map((path) => {
+        return Violations.createViolation({
           check: DoctorChecks.LAYOUT,
           file: path,
           message: `missing - run '${ProjectLayout.VULCAN_COMMAND} project init'`,
-        }),
-      );
+        });
+      });
 
     const agentsFile = join(opts.root, 'AGENTS.md');
     const staleRow =
@@ -103,7 +109,9 @@ export class RuleChecks {
     return RuleParser.parseBaseReferences({
       markdown: ProjectRules.textOf({ root: opts.root }),
     })
-      .filter((id) => base[id] === undefined)
+      .filter((id) => {
+        return base[id] === undefined;
+      })
       .map((id) => {
         const pack = RulePacks.holderOf({ id });
 
@@ -148,9 +156,9 @@ export class RuleChecks {
       }
     }
 
-    for (const id of Object.keys(opts.config.rules).filter(
-      (ruleId) => slots[ruleId] === undefined,
-    )) {
+    for (const id of Object.keys(opts.config.rules).filter((ruleId) => {
+      return slots[ruleId] === undefined;
+    })) {
       violations.push(
         Violations.createViolation({
           check: DoctorChecks.RULE_SLOTS,
@@ -171,14 +179,16 @@ export class RuleChecks {
     const prefix = SyncConstants.SHIPPED_SKILL_PREFIX;
 
     return Violations.listDirectories({ directory: join(opts.root, '.agents', 'skills') })
-      .filter((name) => name.startsWith(prefix))
-      .map((name) =>
-        Violations.createViolation({
+      .filter((name) => {
+        return name.startsWith(prefix);
+      })
+      .map((name) => {
+        return Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: `.agents/skills/${name}`,
           message: `'${name}' ${shipped.has(name) ? 'is a shipped skill' : `takes the '${prefix}' prefix of shipped skills`} - rename the project skill, for example to '${ProjectManifest.projectNameOf({ root: opts.root, config: opts.config })}-${name.slice(prefix.length) || 'skill'}'`,
-        }),
-      );
+        });
+      });
   }
 
   static checkMake(opts: ICheckContext): IViolation[] {
@@ -206,7 +216,9 @@ export class RuleChecks {
         makefile: ProjectFileReader.text({ file: join(opts.root, file) }),
       });
 
-      for (const target of targets.filter((name) => shipped.has(name))) {
+      for (const target of targets.filter((name) => {
+        return shipped.has(name);
+      })) {
         violations.push(
           Violations.createViolation({
             check: DoctorChecks.MAKE,
@@ -226,7 +238,9 @@ export class RuleChecks {
    */
   static checkManifest(opts: ICheckContext): IViolation[] {
     return SyncPlanner.planManifest({ root: opts.root, config: opts.config })
-      .filter((action) => action.status !== SyncStatuses.UNCHANGED)
+      .filter((action) => {
+        return action.status !== SyncStatuses.UNCHANGED;
+      })
       .map((action) => {
         const file = relative(opts.root, action.path);
         const sync = `run '${ProjectLayout.VULCAN_COMMAND} project sync'`;
@@ -272,9 +286,9 @@ export class RuleChecks {
     const directory = resolve(opts.root, changelogs);
     const hasFolder =
       existsSync(directory) &&
-      readdirSync(directory).some(
-        (name) => VersionFolders.isName({ name }) && existsSync(join(directory, name, 'log.md')),
-      );
+      readdirSync(directory).some((name) => {
+        return VersionFolders.isName({ name }) && existsSync(join(directory, name, 'log.md'));
+      });
     const installedAt = join(opts.root, 'node_modules', '@venizia', 'vulcan');
     const installed = ProjectFileReader.jsonObject({
       file: join(installedAt, 'package.json'),
@@ -318,13 +332,15 @@ export class RuleChecks {
   /** A skill with no "Use when" part gives the atlas server's instructions nothing to say when to load it: a warning, never a failure. */
   static checkSkillTriggers(opts: ICheckContext): IViolation[] {
     return SkillCatalog.catalogOf({ root: opts.root })
-      .filter((entry) => !SkillCatalog.triggerOf({ description: entry.description }).hasUseWhen)
-      .map((entry) =>
-        Violations.createViolation({
+      .filter((entry) => {
+        return !SkillCatalog.triggerOf({ description: entry.description }).hasUseWhen;
+      })
+      .map((entry) => {
+        return Violations.createViolation({
           check: DoctorChecks.SKILLS,
           file: entry.source === 'project' ? `.agents/skills/${entry.name}/SKILL.md` : entry.name,
           message: `'${entry.name}' has no "Use when" part in its description - atlas cannot say when to load it`,
-        }),
-      );
+        });
+      });
   }
 }

@@ -8,7 +8,10 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const keyOf = (key: unknown) => VulcanConfigSchema.safeParse({ project: { key } });
+const keyOf = (key: unknown) => {
+  return VulcanConfigSchema.safeParse({ project: { key } });
+};
+
 const CONFIG =
   "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, board: { events: { hooks: { use: true } } }";
 
@@ -40,13 +43,14 @@ describe('project.key: the key a flow is named by', () => {
 });
 
 describe('the manifest and the hook reader', () => {
-  const manifestOf = (project: unknown) =>
-    JSON.parse(
+  const manifestOf = (project: unknown) => {
+    return JSON.parse(
       ProjectManifest.render({
         root: createProject({ files: {} }),
         config: VulcanConfigSchema.parse(project === undefined ? {} : { project }),
       }),
     );
+  };
 
   test('the manifest carries the key only when it is set', () => {
     expect(manifestOf({ key: 'ACME' }).project).toEqual({ key: 'ACME' });
@@ -54,8 +58,9 @@ describe('the manifest and the hook reader', () => {
   });
 
   test('the reader returns a valid key, and nothing for a missing, damaged or wrong one', () => {
-    const rootWith = (manifest: string) =>
-      createProject({ files: { '.agents/local/vulcan.manifest.json': manifest } });
+    const rootWith = (manifest: string) => {
+      return createProject({ files: { '.agents/local/vulcan.manifest.json': manifest } });
+    };
 
     expect(EventSettings.keyOf({ root: rootWith('{"project":{"key":"ACME"}}') })).toBe('ACME');
     expect(EventSettings.keyOf({ root: rootWith('{"project":{"key":"acme"}}') })).toBeUndefined();
@@ -71,7 +76,13 @@ describe('vulcan project doctor: the project key', () => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': config } });
     const warnings = await DoctorRunner.runWarnings({ root });
 
-    return warnings.filter((warning) => warning.check === 'project-key').map((one) => one.message);
+    return warnings
+      .filter((warning) => {
+        return warning.check === 'project-key';
+      })
+      .map((one) => {
+        return one.message;
+      });
   };
 
   test('the log is on and there is no key: one warning that says what to add', async () => {

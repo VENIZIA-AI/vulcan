@@ -37,9 +37,17 @@ const EXAMPLE = [
   { name: 'edge-udp-2', type: 'udp', use: false },
 ];
 
-const parse = (transports: unknown) => VulcanConfigSchema.safeParse({ events: { transports } });
-const messages = (transports: unknown): string =>
-  (parse(transports).error?.issues.map((issue) => issue.message) ?? []).join(' | ');
+const parse = (transports: unknown) => {
+  return VulcanConfigSchema.safeParse({ events: { transports } });
+};
+
+const messages = (transports: unknown): string => {
+  return (
+    parse(transports).error?.issues.map((issue) => {
+      return issue.message;
+    }) ?? []
+  ).join(' | ');
+};
 
 describe('events.transports', () => {
   test('the example parses, with the defaults filled in', () => {
@@ -50,12 +58,20 @@ describe('events.transports', () => {
     const list = result.data?.events.transports ?? [];
 
     expect(list).toHaveLength(7);
-    expect(list.find((one) => one.name === 'audit')).toMatchObject({
+    expect(
+      list.find((one) => {
+        return one.name === 'audit';
+      }),
+    ).toMatchObject({
       allocate: { use: false },
       batch: { events: 200, bytes: 262144 },
       timeoutMs: 10000,
     });
-    expect(list.find((one) => one.name === 'edge-udp-1')).toMatchObject({
+    expect(
+      list.find((one) => {
+        return one.name === 'edge-udp-1';
+      }),
+    ).toMatchObject({
       rotate: { ms: 600000, packets: 100000 },
       window: 32,
     });
@@ -66,7 +82,9 @@ describe('events.transports', () => {
   });
 
   test('a name is a-z, digits and dash, up to 24, unique, and not wake or all', () => {
-    const one = (name: string) => [{ name, type: 'parent', use: true }];
+    const one = (name: string) => {
+      return [{ name, type: 'parent', use: true }];
+    };
 
     expect(parse(one('Team')).success).toBe(false);
     expect(parse(one('1team')).success).toBe(false);
@@ -85,13 +103,15 @@ describe('events.transports', () => {
   });
 
   test('at most one http entry allocates, and no other type has the field', () => {
-    const http = (name: string, url: string) => ({
-      name,
-      type: 'http',
-      use: true,
-      url,
-      allocate: { use: true },
-    });
+    const http = (name: string, url: string) => {
+      return {
+        name,
+        type: 'http',
+        use: true,
+        url,
+        allocate: { use: true },
+      };
+    };
 
     expect(
       messages([http('a', 'https://a.example.com/x'), http('b', 'https://b.example.com/x')]),
@@ -112,7 +132,9 @@ describe('events.transports', () => {
   });
 
   test('a duplicate destination within a type is an error; the same host in two types is not', () => {
-    const http = (name: string, url: string) => ({ name, type: 'http', use: true, url });
+    const http = (name: string, url: string) => {
+      return { name, type: 'http', use: true, url };
+    };
 
     expect(
       messages([http('a', 'https://a.example.com/x'), http('b', 'https://A.example.com/x/')]),
@@ -121,13 +143,15 @@ describe('events.transports', () => {
       parse([http('a', 'https://a.example.com/x'), http('b', 'https://a.example.com/y')]).success,
     ).toBe(true);
 
-    const tcp = (name: string) => ({
-      name,
-      type: 'tcp',
-      use: true,
-      host: 'h.example.com',
-      port: 9,
-    });
+    const tcp = (name: string) => {
+      return {
+        name,
+        type: 'tcp',
+        use: true,
+        host: 'h.example.com',
+        port: 9,
+      };
+    };
 
     expect(parse([tcp('a'), tcp('b')]).success).toBe(false);
     expect(
@@ -146,18 +170,22 @@ describe('events.transports', () => {
   });
 
   test('a ninth entry is refused', () => {
-    const nine = Array.from({ length: 9 }, (_, index) => ({
-      name: `p${index}`,
-      type: 'parent',
-      use: false,
-    }));
+    const nine = Array.from({ length: 9 }, (_, index) => {
+      return {
+        name: `p${index}`,
+        type: 'parent',
+        use: false,
+      };
+    });
 
     expect(parse(nine).success).toBe(false);
     expect(parse(nine.slice(0, 8)).success).toBe(true);
   });
 
   test('a url is https with no credentials; a pin is 64 lowercase hex', () => {
-    const http = (url: string, tls?: unknown) => [{ name: 'a', type: 'http', use: true, url, tls }];
+    const http = (url: string, tls?: unknown) => {
+      return [{ name: 'a', type: 'http', use: true, url, tls }];
+    };
 
     expect(parse(http('http://a.example.com/x')).success).toBe(false);
     expect(parse(http('https://u:p@a.example.com/x')).success).toBe(false);
@@ -204,7 +232,9 @@ describe('events.transports', () => {
   });
 
   test('a host is a name or an address, never a URL', () => {
-    const tcp = (host: string) => [{ name: 'a', type: 'tcp', use: true, host, port: 9 }];
+    const tcp = (host: string) => {
+      return [{ name: 'a', type: 'tcp', use: true, host, port: 9 }];
+    };
 
     expect(parse(tcp('tcp://h.example.com')).success).toBe(false);
     expect(parse(tcp('h.example.com:9')).success).toBe(false);
@@ -213,7 +243,9 @@ describe('events.transports', () => {
   });
 
   test('a host name has labels of letters, digits and single dots, and is not all numbers', () => {
-    const tcp = (host: string) => [{ name: 'a', type: 'tcp', use: true, host, port: 9 }];
+    const tcp = (host: string) => {
+      return [{ name: 'a', type: 'tcp', use: true, host, port: 9 }];
+    };
 
     expect(parse(tcp('999.1.1.1')).success).toBe(false);
     expect(parse(tcp('a..b')).success).toBe(false);
@@ -222,9 +254,9 @@ describe('events.transports', () => {
   });
 
   test('an IP literal of udp must be of the family the entry names', () => {
-    const udp = (host: string, family: string) => [
-      { name: 'u', type: 'udp', use: true, host, port: 9, family },
-    ];
+    const udp = (host: string, family: string) => {
+      return [{ name: 'u', type: 'udp', use: true, host, port: 9, family }];
+    };
 
     expect(parse(udp('::1', 'ip4')).success).toBe(false);
     expect(parse(udp('10.0.0.1', 'ip6')).success).toBe(false);
@@ -240,8 +272,10 @@ describe('events.transports', () => {
   });
 
   test('the cursor destination keeps the query and brackets only an IPv6 literal; the duplicate key drops the query', () => {
-    const entries = (list: unknown[]) =>
-      VulcanConfigSchema.parse({ events: { transports: list } }).events.transports;
+    const entries = (list: unknown[]) => {
+      return VulcanConfigSchema.parse({ events: { transports: list } }).events.transports;
+    };
+
     const [http, tcp, six] = entries([
       { name: 'h', type: 'http', use: true, url: 'https://a.example.com/x/?tenant=a' },
       { name: 't', type: 'tcp', use: true, host: 'Ingest.Example.com', port: 9 },

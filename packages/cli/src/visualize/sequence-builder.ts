@@ -24,8 +24,16 @@ export class SequenceBuilder {
     const lane = Math.max(190, Math.floor(600 / count));
     const width = FigureSvgConstants.MARGIN * 2 + count * lane;
     const boxWidth = lane - 24;
-    const centre = (index: number): number => FigureSvgConstants.MARGIN + lane * index + lane / 2;
-    const positions = new Map(sequence.participants.map((part, index) => [part.id, index]));
+
+    const centre = (index: number): number => {
+      return FigureSvgConstants.MARGIN + lane * index + lane / 2;
+    };
+
+    const positions = new Map(
+      sequence.participants.map((part, index) => {
+        return [part.id, index];
+      }),
+    );
     const heads = sequence.participants.map((part) => {
       const labelLines = FigureSvg.wrapLines({
         text: part.label,
@@ -43,21 +51,30 @@ export class SequenceBuilder {
 
       return { part, labelLines, subLines, last, height: bottom + 14 };
     });
-    const headHeight = Math.max(...heads.map((item) => item.height));
-    const hasNote = sequence.messages.some((message) => message.note !== undefined);
+    const headHeight = Math.max(
+      ...heads.map((item) => {
+        return item.height;
+      }),
+    );
+    const hasNote = sequence.messages.some((message) => {
+      return message.note !== undefined;
+    });
     const rowHeight = hasNote ? 66 : 52;
     const firstY = 8 + headHeight + (hasNote ? 48 : 40);
     const lastY = firstY + (sequence.messages.length - 1) * rowHeight;
     const kinds = [
-      ...new Set(sequence.messages.map((message) => message.type ?? MessageKinds.CALL)),
+      ...new Set(
+        sequence.messages.map((message) => {
+          return message.type ?? MessageKinds.CALL;
+        }),
+      ),
     ];
     const legendHeight = kinds.length > 1 ? 34 : 0;
     const height = lastY + (hasNote ? 40 : 28) + legendHeight;
     const lifelines = heads
-      .map(
-        (_, index) =>
-          `<path class="klife" d="M${centre(index)} ${8 + headHeight}V${height - legendHeight - 8}"/>`,
-      )
+      .map((_, index) => {
+        return `<path class="klife" d="M${centre(index)} ${8 + headHeight}V${height - legendHeight - 8}"/>`;
+      })
       .join('');
     const boxes = heads
       .map((item, index) => {
@@ -95,9 +112,19 @@ export class SequenceBuilder {
             })
             .join('')
         : '';
-    const names = sequence.participants.map((part) => part.label).join(', ');
-    const nameOf = (id: string): string =>
-      sequence.participants.find((part) => part.id === id)?.label ?? id;
+    const names = sequence.participants
+      .map((part) => {
+        return part.label;
+      })
+      .join(', ');
+
+    const nameOf = (id: string): string => {
+      return (
+        sequence.participants.find((part) => {
+          return part.id === id;
+        })?.label ?? id
+      );
+    };
 
     return {
       svg: FigureSvg.svgOf({
@@ -107,7 +134,11 @@ export class SequenceBuilder {
         body: `${lifelines}${boxes}${messages}${legend}`,
       }),
       width,
-      list: `<div class="path kl ksq"><ul class="kparts">${sequence.participants.map((part) => `<li><b>${FigureLayout.escapeText({ value: part.label })}</b>${part.sublabel === undefined ? '' : ` <span class="mut">${FigureLayout.escapeText({ value: part.sublabel })}</span>`}</li>`).join('')}</ul><ol class="kmsgs">${sequence.messages
+      list: `<div class="path kl ksq"><ul class="kparts">${sequence.participants
+        .map((part) => {
+          return `<li><b>${FigureLayout.escapeText({ value: part.label })}</b>${part.sublabel === undefined ? '' : ` <span class="mut">${FigureLayout.escapeText({ value: part.sublabel })}</span>`}</li>`;
+        })
+        .join('')}</ul><ol class="kmsgs">${sequence.messages
         .map((message) => {
           const kind = message.type ?? MessageKinds.CALL;
 

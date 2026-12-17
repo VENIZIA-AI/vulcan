@@ -17,8 +17,9 @@ describe('McpConfig.atlasServerEntry', () => {
 });
 
 describe('McpConfig.mergeServers (mcpServers)', () => {
-  const merge = (opts: { text: string | undefined }) =>
-    McpConfig.mergeServers({ text: opts.text, key: 'mcpServers', entry: ENTRY });
+  const merge = (opts: { text: string | undefined }) => {
+    return McpConfig.mergeServers({ text: opts.text, key: 'mcpServers', entry: ENTRY });
+  };
 
   test('no file yet: a new one holding only the atlas entry', () => {
     const result = merge({ text: undefined });
@@ -186,8 +187,8 @@ describe('McpConfig.mergeServers (servers, for VS Code)', () => {
 });
 
 describe('McpConfig.mergeCodexToml', () => {
-  const block = (): string =>
-    [
+  const block = (): string => {
+    return [
       CODEX_BLOCK_START,
       '[mcp_servers.atlas]',
       'command = "bun"',
@@ -195,6 +196,7 @@ describe('McpConfig.mergeCodexToml', () => {
       CODEX_BLOCK_END,
       '',
     ].join('\n');
+  };
 
   test('no file yet: only the block', () => {
     expect(McpConfig.mergeCodexToml({ text: undefined, root: ROOT })).toEqual({
@@ -242,8 +244,12 @@ describe('McpConfig.mergeCodexToml', () => {
 });
 
 describe('McpConfig.removeEntry', () => {
-  const remove = (opts: { document: unknown; key?: string }) =>
-    McpConfig.removeEntry({ text: JSON.stringify(opts.document), key: opts.key ?? 'mcpServers' });
+  const remove = (opts: { document: unknown; key?: string }) => {
+    return McpConfig.removeEntry({
+      text: JSON.stringify(opts.document),
+      key: opts.key ?? 'mcpServers',
+    });
+  };
 
   test('a file that held only the atlas entry is deleted', () => {
     expect(remove({ document: { mcpServers: { atlas: ENTRY } } })).toEqual({

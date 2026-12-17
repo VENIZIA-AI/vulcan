@@ -98,11 +98,11 @@ export class BoardAutoStart {
         call.destroy();
         done({ state: BoardPortStates.OTHER });
       });
-      call.on('error', (error: NodeJS.ErrnoException) =>
-        done({
+      call.on('error', (error: NodeJS.ErrnoException) => {
+        return done({
           state: error.code === 'ECONNREFUSED' ? BoardPortStates.FREE : BoardPortStates.OTHER,
-        }),
-      );
+        });
+      });
       call.end();
     });
   }
@@ -128,7 +128,9 @@ export class BoardAutoStart {
         call.destroy();
         done(BoardStopReplies.REFUSED);
       });
-      call.on('error', () => done(BoardStopReplies.REFUSED));
+      call.on('error', () => {
+        return done(BoardStopReplies.REFUSED);
+      });
       call.end();
     });
   }
@@ -163,8 +165,10 @@ export class BoardAutoStart {
     const probe = await BoardAutoStart.probe(target);
     const prefix = `vulcan: [session-start] port ${port}`;
     const foreign = `${prefix} is held by something that is not a VULCAN board, so no board was started`;
-    const occupied = (occupant: { probe: IProbe }): string =>
-      `${prefix} holds a VULCAN board of version ${occupant.probe.version} of another project (${occupant.probe.root}), so no board was started`;
+
+    const occupied = (occupant: { probe: IProbe }): string => {
+      return `${prefix} holds a VULCAN board of version ${occupant.probe.version} of another project (${occupant.probe.root}), so no board was started`;
+    };
 
     if (probe.state === BoardPortStates.BOARD) {
       return AutoStartOutcomes.RUNNING;
@@ -244,9 +248,9 @@ export class BoardAutoStart {
 
         const log = openSync(join(folder, BoardServe.AUTO_LOG), 'a', 0o600);
         const env = Object.fromEntries(
-          Object.entries(process.env).filter(
-            ([name]) => KEPT_ENV.has(name) || name.startsWith('LC_'),
-          ),
+          Object.entries(process.env).filter(([name]) => {
+            return KEPT_ENV.has(name) || name.startsWith('LC_');
+          }),
         );
         const child = spawn(
           process.execPath,
@@ -262,7 +266,9 @@ export class BoardAutoStart {
           { cwd: opts.root, detached: true, stdio: ['ignore', log, log], env },
         );
 
-        child.on('error', () => undefined);
+        child.on('error', () => {
+          return undefined;
+        });
         child.unref();
         closeSync(log);
 

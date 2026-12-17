@@ -28,12 +28,16 @@ const BodySchema = z
     events: EventsSchema.optional(),
     part: PartSchema.optional(),
   })
-  .refine((body) => (body.events === undefined) !== (body.part === undefined))
-  .transform(({ origin, batch, events, part }) => ({
-    origin,
-    batch,
-    unit: part === undefined ? { events: events ?? [] } : { part },
-  }));
+  .refine((body) => {
+    return (body.events === undefined) !== (body.part === undefined);
+  })
+  .transform(({ origin, batch, events, part }) => {
+    return {
+      origin,
+      batch,
+      unit: part === undefined ? { events: events ?? [] } : { part },
+    };
+  });
 
 /** The one reading of an EVENTS payload, for every listener. */
 export class UdpEventsPayload {

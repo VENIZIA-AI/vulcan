@@ -21,8 +21,8 @@ export class ConfigTypesCodemod {
   }): TCodemodResult {
     const typescript = TypeScriptCompiler.load({ from: opts.root });
     const standard = [CodemodConstants.CONFIG_PATH, ...CodemodConstants.STANDARD_MODULE_PATHS];
-    const reached = standard.flatMap((path) =>
-      CodemodOutputBuilder.moduleFiles({
+    const reached = standard.flatMap((path) => {
+      return CodemodOutputBuilder.moduleFiles({
         typescript,
         source: typescript.createSourceFile(
           path,
@@ -32,8 +32,8 @@ export class ConfigTypesCodemod {
           typescript.ScriptKind.TS,
         ),
         read: opts.read,
-      }),
-    );
+      });
+    });
     const changes: IFileChange[] = [];
     const notes: string[] = [];
 
@@ -53,7 +53,11 @@ export class ConfigTypesCodemod {
 
       const suffix = result.text === text ? '' : CodemodConstants.LINE_BEFORE_RUN;
 
-      notes.push(...result.notes.map((note) => `${note}${suffix}`));
+      notes.push(
+        ...result.notes.map((note) => {
+          return `${note}${suffix}`;
+        }),
+      );
 
       if (result.text !== text) {
         changes.push({ path, text: result.text });

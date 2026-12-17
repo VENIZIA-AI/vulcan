@@ -36,14 +36,18 @@ export class ShellAliases {
       const { name, args } = ShellPrograms.programOf({ command });
 
       if (name === 'alias') {
-        return args.some((word) => !ShellAliases.isReading({ definition: word }));
+        return args.some((word) => {
+          return !ShellAliases.isReading({ definition: word });
+        });
       }
 
       return (
         name === 'shopt' &&
         opts.text.trim().includes('\n') &&
         args.includes('expand_aliases') &&
-        args.some((word) => /^-[a-z]*s/.test(word))
+        args.some((word) => {
+          return /^-[a-z]*s/.test(word);
+        })
       );
     });
 
@@ -77,12 +81,13 @@ export class ShellAliases {
 
     return (
       !isUncertain &&
-      commands.every(
-        (command) =>
+      commands.every((command) => {
+        return (
           command.redirects.length === 0 &&
           command.assignments.length === 0 &&
-          READERS.has((command.words[0] ?? '').replace(/^\\/, '')),
-      )
+          READERS.has((command.words[0] ?? '').replace(/^\\/, ''))
+        );
+      })
     );
   }
 }

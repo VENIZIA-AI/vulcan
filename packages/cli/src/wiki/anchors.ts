@@ -17,8 +17,8 @@ interface IBrokenAnchor {
   reason: TAnchorProblem;
 }
 
-const walk = (opts: { directory: string; extension: string }): string[] =>
-  readdirSync(opts.directory).flatMap((name) => {
+const walk = (opts: { directory: string; extension: string }): string[] => {
+  return readdirSync(opts.directory).flatMap((name) => {
     const full = join(opts.directory, name);
 
     if (statSync(full).isDirectory()) {
@@ -27,6 +27,7 @@ const walk = (opts: { directory: string; extension: string }): string[] =>
 
     return full.endsWith(opts.extension) ? [full] : [];
   });
+};
 
 /** `a/b.html` and `a/index.html` answer to `/a/b` and `/a`. */
 const routeOf = (opts: { file: string; root: string; extension: string }): string => {
@@ -35,8 +36,9 @@ const routeOf = (opts: { file: string; root: string; extension: string }): strin
   return `/${bare.replace(/\/?index$/, '')}`.replace(/\/$/, '') || '/';
 };
 
-const normalizeRoute = (opts: { route: string }): string =>
-  opts.route.replace(/\/?index$/, '').replace(/\/$/, '') || '/';
+const normalizeRoute = (opts: { route: string }): string => {
+  return opts.route.replace(/\/?index$/, '').replace(/\/$/, '') || '/';
+};
 
 /** Resolves a link target - empty (same page), absolute or relative - to a dist route. */
 const resolveRoute = (opts: { file: string; target: string; content: string }): string => {
@@ -66,9 +68,9 @@ const readAnchors = (opts: { dist: string }): Map<string, Set<string>> => {
 
   for (const file of walk({ directory: opts.dist, extension: '.html' })) {
     const ids = new Set(
-      [...readFileSync(file, 'utf8').matchAll(/\sid="([^"]+)"/g)].flatMap((match) =>
-        match[1] === undefined ? [] : [match[1]],
-      ),
+      [...readFileSync(file, 'utf8').matchAll(/\sid="([^"]+)"/g)].flatMap((match) => {
+        return match[1] === undefined ? [] : [match[1]];
+      }),
     );
 
     anchorsByRoute.set(routeOf({ file, root: opts.dist, extension: '.html' }), ids);
@@ -92,15 +94,17 @@ export class AnchorCheck {
     const broken: IBrokenAnchor[] = [];
     let checked = 0;
 
-    const files = walk({ directory: content, extension: '.md' }).filter(
-      (path) => !skip.some((directory) => SourceLinkCheck.isUnder({ path, directory })),
-    );
+    const files = walk({ directory: content, extension: '.md' }).filter((path) => {
+      return !skip.some((directory) => {
+        return SourceLinkCheck.isUnder({ path, directory });
+      });
+    });
 
     for (const file of files) {
       // Fenced code carries example links that are not ours to resolve.
-      const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) =>
-        match.replace(/[^\n]/g, ' '),
-      );
+      const body = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (match) => {
+        return match.replace(/[^\n]/g, ' ');
+      });
 
       for (const [index, text] of body.split('\n').entries()) {
         for (const match of text.matchAll(/\]\(([^)\s]*?)#([\w.-]+)\)/g)) {

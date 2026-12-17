@@ -74,20 +74,28 @@ export class TemplatePlaceholders {
 
   /** The `<word>` placeholders of the template that are not allowed, each once, in the order they appear. */
   static unknownIn(opts: { template: string }): string[] {
-    const found = [...opts.template.matchAll(TemplatePlaceholders.PATTERN)].map(
-      (match) => match[1] ?? '',
-    );
+    const found = [...opts.template.matchAll(TemplatePlaceholders.PATTERN)].map((match) => {
+      return match[1] ?? '';
+    });
 
-    return [...new Set(found)].filter((word) => !TemplatePlaceholders.ALLOWED.includes(word));
+    return [...new Set(found)].filter((word) => {
+      return !TemplatePlaceholders.ALLOWED.includes(word);
+    });
   }
 
   /** What the config error says: the placeholders it does not know, the ones it does, and what replaces `<package>`. */
   static problemOf(opts: { unknown: string[] }): string {
-    const named = opts.unknown.map((word) => `<${word}>`).join(', ');
+    const named = opts.unknown
+      .map((word) => {
+        return `<${word}>`;
+      })
+      .join(', ');
     const hint = opts.unknown.includes('package')
       ? ' <dir> replaces <package>: it is the package directory.'
       : '';
-    const allowed = TemplatePlaceholders.ALLOWED.map((word) => `<${word}>`).join(', ');
+    const allowed = TemplatePlaceholders.ALLOWED.map((word) => {
+      return `<${word}>`;
+    }).join(', ');
 
     const verb = opts.unknown.length === 1 ? 'is not a placeholder' : 'are not placeholders';
 
@@ -137,11 +145,12 @@ export class ConfigKeyOrder {
 
   /** Whether `keys` are in the order already. */
   static isOrdered(opts: { keys: string[] }): boolean {
-    return opts.keys.every(
-      (key, index) =>
+    return opts.keys.every((key, index) => {
+      return (
         index === 0 ||
-        ConfigKeyOrder.rankOf({ key: opts.keys[index - 1] }) <= ConfigKeyOrder.rankOf({ key }),
-    );
+        ConfigKeyOrder.rankOf({ key: opts.keys[index - 1] }) <= ConfigKeyOrder.rankOf({ key })
+      );
+    });
   }
 
   /** The seven groups of a grouped file, in order. */
@@ -222,7 +231,9 @@ export class CodemodConstants {
     'common',
     'packages',
     'index',
-  ].map((name) => `${this.MODULES_DIRECTORY}/${name}.mts`);
+  ].map((name) => {
+    return `${this.MODULES_DIRECTORY}/${name}.mts`;
+  });
 
   /** Where the properties sit in a group (inside `group: {`) and in a group module (inside `export const group = {`). */
   static readonly GROUP_COLUMN = 4;

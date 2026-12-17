@@ -21,12 +21,22 @@ describe('CommandTable: help, the parser and the generated reference read one ta
     for (const [name, spec] of entries) {
       const accepted = new Set(
         Object.entries({ ...spec.flags, ...spec.values })
-          .filter(([, description]) => !description.startsWith('Gone:'))
-          .map(([flag]) => flag),
+          .filter(([, description]) => {
+            return !description.startsWith('Gone:');
+          })
+          .map(([flag]) => {
+            return flag;
+          }),
       );
-      const help = spec.usage.map((usage) => `${usage.args} ${usage.text}`).join(' ');
+      const help = spec.usage
+        .map((usage) => {
+          return `${usage.args} ${usage.text}`;
+        })
+        .join(' ');
       const named = new Set(
-        (help.match(FLAG_IN_TEXT) ?? []).filter((flag) => !NOT_A_FLAG.has(flag)),
+        (help.match(FLAG_IN_TEXT) ?? []).filter((flag) => {
+          return !NOT_A_FLAG.has(flag);
+        }),
       );
 
       expect([...named].sort(), `${name}: flags in the help block`).toEqual([...accepted].sort());

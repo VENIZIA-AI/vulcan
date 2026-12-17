@@ -20,11 +20,13 @@ import { Violations } from './violations.ts';
 export class SettingsChecks {
   /** The modules of the config the guards cannot protect, one warning each. A warning. */
   static checkConfigModules(opts: ICheckContext): IViolation[] {
-    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => ({
-      check: DoctorChecks.CONFIG_MODULES,
-      file: problem.file,
-      message: problem.message,
-    }));
+    return ConfigImports.scan({ root: opts.root }).problems.map((problem) => {
+      return {
+        check: DoctorChecks.CONFIG_MODULES,
+        file: problem.file,
+        message: problem.message,
+      };
+    });
   }
 
   /**
@@ -47,13 +49,13 @@ export class SettingsChecks {
       ...(typeof bin === 'string'
         ? [`board.serve.autoStart is on in .agents/local/profile.json, but ${bin}`]
         : []),
-    ].map((message) =>
-      Violations.createViolation({
+    ].map((message) => {
+      return Violations.createViolation({
         check: DoctorChecks.BOARD_AUTOSTART,
         file: opts.configFile,
         message,
-      }),
-    );
+      });
+    });
   }
 
   /** Lines of the config that repeat what the shipped layers give: how many, and the command that lists them. A note. */
@@ -77,13 +79,13 @@ export class SettingsChecks {
 
   /** A `remove` entry that takes out nothing (the item is not in the merged array, or the array is not one a layer fills): a stale opt-out. A warning. */
   static checkStaleRemove(opts: ICheckContext): IViolation[] {
-    return (opts.layers?.merge.unmatched ?? []).map((entry) =>
-      Violations.createViolation({
+    return (opts.layers?.merge.unmatched ?? []).map((entry) => {
+      return Violations.createViolation({
         check: DoctorChecks.CONFIG_REMOVE,
         file: opts.configFile,
         message: `remove: ${ConfigGroups.groupedEntryOf({ entry })} matches nothing, so it does nothing: delete it`,
-      }),
-    );
+      });
+    });
   }
 
   /**

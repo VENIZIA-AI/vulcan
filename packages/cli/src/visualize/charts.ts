@@ -8,8 +8,9 @@ import type { TVisualizeSpec } from './schema.ts';
 
 type TChart = NonNullable<NonNullable<TVisualizeSpec['findings']>['charts']>[number];
 
-const shorten = (opts: { value: string; max: number }): string =>
-  opts.value.length <= opts.max ? opts.value : `${opts.value.slice(0, opts.max - 1)}…`;
+const shorten = (opts: { value: string; max: number }): string => {
+  return opts.value.length <= opts.max ? opts.value : `${opts.value.slice(0, opts.max - 1)}…`;
+};
 
 /** A bar anchored to its baseline: square at the base, 4 px round at the data end. */
 const barPath = (opts: { x: number; y: number; width: number; height: number }): string => {
@@ -47,16 +48,18 @@ const TONE_COLOURS: Record<string, string> = {
   mut: 'var(--muted)',
 };
 
-const partColour = (opts: { index: number; state?: string }): string =>
-  opts.state === undefined
+const partColour = (opts: { index: number; state?: string }): string => {
+  return opts.state === undefined
     ? (SLOTS[opts.index] ?? 'var(--s5)')
     : (TONE_COLOURS[NodeStates.toneOf(opts.state)] ?? 'var(--muted)');
+};
 
 /** The swatch attribute of a series or part: its slot, or its state tone. */
-const swatch = (opts: { index: number; state?: string }): string =>
-  opts.state === undefined
+const swatch = (opts: { index: number; state?: string }): string => {
+  return opts.state === undefined
     ? `data-s="${opts.index + 1}"`
     : `data-t="${NodeStates.toneOf(opts.state)}"`;
+};
 
 export class SpecCharts {
   /**
@@ -66,8 +69,15 @@ export class SpecCharts {
   private static bars(opts: { title: string; unit?: string; rows: IRow[] }): string {
     const { rows } = opts;
     const unit = FigureLayout.escapeText({ value: opts.unit ?? '' });
-    const isDiverging = rows.some((row) => row.value < 0);
-    const largest = Math.max(...rows.map((row) => Math.abs(row.value)), 1);
+    const isDiverging = rows.some((row) => {
+      return row.value < 0;
+    });
+    const largest = Math.max(
+      ...rows.map((row) => {
+        return Math.abs(row.value);
+      }),
+      1,
+    );
     const rowHeight = 30;
     const left = 120;
     const plot = 150;
@@ -97,10 +107,9 @@ export class SpecCharts {
   /** A few numbers (three or fewer) as large figures with their labels: nothing to compare, so no chart. */
   private static statLine(opts: { rows: IRow[]; unit?: string }): string {
     return `<ul class="stats">${opts.rows
-      .map(
-        (row) =>
-          `<li><b>${SpecCharts.formatNumber({ value: row.value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</b><span>${FigureLayout.escapeText({ value: row.label })}</span></li>`,
-      )
+      .map((row) => {
+        return `<li><b>${SpecCharts.formatNumber({ value: row.value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</b><span>${FigureLayout.escapeText({ value: row.label })}</span></li>`;
+      })
       .join('')}</ul>`;
   }
 
@@ -112,22 +121,33 @@ export class SpecCharts {
     emphasis?: string;
   }): string {
     const { labels, series } = opts;
-    const colourOf = (name: string, index: number): string =>
-      opts.emphasis === undefined
+
+    const colourOf = (name: string, index: number): string => {
+      return opts.emphasis === undefined
         ? `var(--s${index + 1})`
         : name === opts.emphasis
           ? 'var(--accent)'
           : 'var(--muted)';
-    const all = series.flatMap((s) => s.values.slice(0, labels.length));
+    };
+
+    const all = series.flatMap((s) => {
+      return s.values.slice(0, labels.length);
+    });
     const scale = niceScale({ min: Math.min(...all), max: Math.max(...all), ticks: 4 });
     const left = 44;
     const right = 64;
     const top = 12;
     const height = 150;
     const plot = VIEW_WIDTH - left - right;
-    const x = (index: number): number => left + (index / (labels.length - 1)) * plot;
-    const y = (value: number): number =>
-      top + height - ((value - scale.low) / (scale.high - scale.low || 1)) * height;
+
+    const x = (index: number): number => {
+      return left + (index / (labels.length - 1)) * plot;
+    };
+
+    const y = (value: number): number => {
+      return top + height - ((value - scale.low) / (scale.high - scale.low || 1)) * height;
+    };
+
     const ticks: number[] = [];
 
     for (let value = scale.low; value <= scale.high + scale.step / 2; value += scale.step) {
@@ -137,8 +157,12 @@ export class SpecCharts {
     const every = labels.length > 6 ? Math.ceil(labels.length / 6) : 1;
     // The direct labels sit at the last point of each line; where two would touch, they are pushed apart by 18 px.
     const ends = series
-      .map((s, index) => ({ index, y: y(s.values.slice(0, labels.length).at(-1) ?? 0) }))
-      .sort((a, b) => a.y - b.y);
+      .map((s, index) => {
+        return { index, y: y(s.values.slice(0, labels.length).at(-1) ?? 0) };
+      })
+      .sort((a, b) => {
+        return a.y - b.y;
+      });
 
     for (let at = 1; at < ends.length; at += 1) {
       const previous = ends[at - 1];
@@ -149,33 +173,39 @@ export class SpecCharts {
       }
     }
 
-    const labelY = new Map(ends.map((end) => [end.index, end.y]));
+    const labelY = new Map(
+      ends.map((end) => {
+        return [end.index, end.y];
+      }),
+    );
     // Four lines or fewer are named at their end; more are named by the legend alone.
     const isNamed = series.length <= 4;
 
     return `<svg viewBox="0 0 ${VIEW_WIDTH} ${top + height + 34}" role="img" aria-label="${FigureLayout.escapeText({ value: opts.title })}">${ticks
-      .map(
-        (tick) =>
-          `<line x1="${left}" x2="${VIEW_WIDTH - right}" y1="${y(tick)}" y2="${y(tick)}" class="cgrid"/><text x="${left - 6}" y="${y(tick) + 4}" text-anchor="end" class="ct">${SpecCharts.formatNumber({ value: tick })}</text>`,
-      )
+      .map((tick) => {
+        return `<line x1="${left}" x2="${VIEW_WIDTH - right}" y1="${y(tick)}" y2="${y(tick)}" class="cgrid"/><text x="${left - 6}" y="${y(tick) + 4}" text-anchor="end" class="ct">${SpecCharts.formatNumber({ value: tick })}</text>`;
+      })
       .join('')}${labels
-      .map((label, index) =>
-        index % every === 0
+      .map((label, index) => {
+        return index % every === 0
           ? `<text x="${x(index)}" y="${top + height + 20}" text-anchor="middle" class="ct">${FigureLayout.escapeText({ value: shorten({ value: label, max: 8 }) })}</text>`
-          : '',
-      )
+          : '';
+      })
       .join('')}${series
       .map((s, index) => {
         const points = s.values.slice(0, labels.length);
-        const path = points.map((value, i) => `${i === 0 ? 'M' : 'L'}${x(i)} ${y(value)}`).join('');
+        const path = points
+          .map((value, i) => {
+            return `${i === 0 ? 'M' : 'L'}${x(i)} ${y(value)}`;
+          })
+          .join('');
         const last = points.at(-1) ?? 0;
         const colour = colourOf(s.name, index);
 
         return `<g><path d="${path}" fill="none" stroke="${colour}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${points
-          .map(
-            (value, i) =>
-              `<circle cx="${x(i)}" cy="${y(value)}" r="4.5" fill="${colour}" class="cring"><title>${FigureLayout.escapeText({ value: s.name })}, ${FigureLayout.escapeText({ value: labels[i] ?? '' })}: ${SpecCharts.formatNumber({ value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</title></circle>`,
-          )
+          .map((value, i) => {
+            return `<circle cx="${x(i)}" cy="${y(value)}" r="4.5" fill="${colour}" class="cring"><title>${FigureLayout.escapeText({ value: s.name })}, ${FigureLayout.escapeText({ value: labels[i] ?? '' })}: ${SpecCharts.formatNumber({ value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</title></circle>`;
+          })
           .join(
             '',
           )}${isNamed ? `<text x="${VIEW_WIDTH - right + 8}" y="${(labelY.get(index) ?? y(last)) + 4}" class="cv">${FigureLayout.escapeText({ value: shorten({ value: s.name, max: 8 }) })}</text>` : ''}</g>`;
@@ -189,7 +219,10 @@ export class SpecCharts {
     unit?: string;
     parts: { label: string; value: number; state?: string }[];
   }): string {
-    const total = opts.parts.reduce((sum, part) => sum + part.value, 0) || 1;
+    const total =
+      opts.parts.reduce((sum, part) => {
+        return sum + part.value;
+      }, 0) || 1;
     const width = VIEW_WIDTH - 2 * (opts.parts.length - 1);
     let at = 0;
 
@@ -215,9 +248,11 @@ export class SpecCharts {
     const rowHeight = 30;
     const left = 100;
     const plot = 190;
-    const totals = opts.groups.map((_, at) =>
-      opts.series.reduce((sum, s) => sum + (s.values[at] ?? 0), 0),
-    );
+    const totals = opts.groups.map((_, at) => {
+      return opts.series.reduce((sum, s) => {
+        return sum + (s.values[at] ?? 0);
+      }, 0);
+    });
     const largest = Math.max(...totals, 1);
     // Totals that are all the same say nothing, so they are not printed.
     const hasTotals = new Set(totals).size > 1;
@@ -263,21 +298,44 @@ export class SpecCharts {
 
   /** A table of exact values: a column whose cells are all numbers is right-aligned. */
   private static dataTable(opts: { columns: string[]; rows: string[][] }): string {
-    const isNumeric = opts.columns.map((_, at) =>
-      opts.rows.every((row) => /^[-+]?[\d.,]+\s?[%a-zA-Z]{0,3}$/.test((row[at] ?? '').trim())),
-    );
+    const isNumeric = opts.columns.map((_, at) => {
+      return opts.rows.every((row) => {
+        return /^[-+]?[\d.,]+\s?[%a-zA-Z]{0,3}$/.test((row[at] ?? '').trim());
+      });
+    });
 
-    return `<div class="tw"><table class="data"><thead><tr>${opts.columns.map((name, at) => `<th${isNumeric[at] === true ? ' class="r"' : ''}>${FigureLayout.escapeText({ value: name })}</th>`).join('')}</tr></thead><tbody>${opts.rows.map((row) => `<tr>${row.map((cell, at) => `<td${isNumeric[at] === true ? ' class="r"' : ''}>${FigureLayout.escapeText({ value: cell })}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tw"><table class="data"><thead><tr>${opts.columns
+      .map((name, at) => {
+        return `<th${isNumeric[at] === true ? ' class="r"' : ''}>${FigureLayout.escapeText({ value: name })}</th>`;
+      })
+      .join('')}</tr></thead><tbody>${opts.rows
+      .map((row) => {
+        return `<tr>${row
+          .map((cell, at) => {
+            return `<td${isNumeric[at] === true ? ' class="r"' : ''}>${FigureLayout.escapeText({ value: cell })}</td>`;
+          })
+          .join('')}</tr>`;
+      })
+      .join('')}</tbody></table></div>`;
   }
 
   /** The figures of a number and, when it has a trend, a small line beside it: no axis, the last point marked. */
   static sparkline(opts: { points: number[]; chrome: TChrome }): string {
     const low = Math.min(...opts.points);
     const high = Math.max(...opts.points);
-    const x = (at: number): number => 2 + (at / (opts.points.length - 1)) * 56;
-    const y = (value: number): number => 16 - ((value - low) / (high - low || 1)) * 14;
+
+    const x = (at: number): number => {
+      return 2 + (at / (opts.points.length - 1)) * 56;
+    };
+
+    const y = (value: number): number => {
+      return 16 - ((value - low) / (high - low || 1)) * 14;
+    };
+
     const path = opts.points
-      .map((value, at) => `${at === 0 ? 'M' : 'L'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`)
+      .map((value, at) => {
+        return `${at === 0 ? 'M' : 'L'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`;
+      })
       .join('');
     const last = opts.points.length - 1;
     const first = opts.points[0] ?? 0;
@@ -299,13 +357,15 @@ export class SpecCharts {
     emphasis?: string;
   }): string {
     if (opts.parts !== undefined) {
-      const total = opts.parts.reduce((sum, part) => sum + part.value, 0) || 1;
+      const total =
+        opts.parts.reduce((sum, part) => {
+          return sum + part.value;
+        }, 0) || 1;
 
       return `<ul class="clegend">${opts.parts
-        .map(
-          (part, index) =>
-            `<li><i class="sw" ${swatch({ index, state: part.state })}></i><span>${FigureLayout.escapeText({ value: part.label })}</span><b>${SpecCharts.formatNumber({ value: part.value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</b><em>${Math.round((part.value / total) * 100)}%</em></li>`,
-        )
+        .map((part, index) => {
+          return `<li><i class="sw" ${swatch({ index, state: part.state })}></i><span>${FigureLayout.escapeText({ value: part.label })}</span><b>${SpecCharts.formatNumber({ value: part.value })}${FigureLayout.escapeText({ value: opts.unit ?? '' })}</b><em>${Math.round((part.value / total) * 100)}%</em></li>`;
+        })
         .join('')}</ul>`;
     }
 
@@ -330,34 +390,74 @@ export class SpecCharts {
   /** The data of a chart as a table, as it was given (before the page folded or sorted it). */
   private static tableView(opts: { chart: TChart; chrome: TChrome }): string {
     const { chart, chrome } = opts;
-    const num = (value: number): string => SpecCharts.formatNumber({ value });
+
+    const num = (value: number): string => {
+      return SpecCharts.formatNumber({ value });
+    };
+
     let head: string[] = ['', chrome.value];
     let rows: string[][] = [];
 
     if (chart.type === 'bar') {
-      rows = chart.labels.map((label, index) => [label, num(chart.values[index] ?? 0)]);
+      rows = chart.labels.map((label, index) => {
+        return [label, num(chart.values[index] ?? 0)];
+      });
     } else if (chart.type === 'line') {
-      head = ['', ...chart.series.map((s) => s.name)];
-      rows = chart.labels.map((label, index) => [
-        label,
-        ...chart.series.map((s) => num(s.values[index] ?? 0)),
-      ]);
+      head = [
+        '',
+        ...chart.series.map((s) => {
+          return s.name;
+        }),
+      ];
+      rows = chart.labels.map((label, index) => {
+        return [
+          label,
+          ...chart.series.map((s) => {
+            return num(s.values[index] ?? 0);
+          }),
+        ];
+      });
     } else if (chart.type === 'stack') {
-      head = ['', ...chart.series.map((s) => s.name)];
-      rows = chart.groups.map((group, index) => [
-        group,
-        ...chart.series.map((s) => num(s.values[index] ?? 0)),
-      ]);
+      head = [
+        '',
+        ...chart.series.map((s) => {
+          return s.name;
+        }),
+      ];
+      rows = chart.groups.map((group, index) => {
+        return [
+          group,
+          ...chart.series.map((s) => {
+            return num(s.values[index] ?? 0);
+          }),
+        ];
+      });
     } else if (chart.type === 'meter') {
       head = ['', chrome.value, chrome.limit];
-      rows = chart.rows.map((row) => [row.label, num(row.value), num(row.of)]);
+      rows = chart.rows.map((row) => {
+        return [row.label, num(row.value), num(row.of)];
+      });
     } else if (chart.type === 'donut') {
-      rows = chart.parts.map((part) => [part.label, num(part.value)]);
+      rows = chart.parts.map((part) => {
+        return [part.label, num(part.value)];
+      });
     } else {
       return '';
     }
 
-    return `<details class="tv"><summary>${FigureLayout.escapeText({ value: chrome.tableView })}</summary><div class="tw"><table><thead><tr>${head.map((cell) => `<th>${FigureLayout.escapeText({ value: cell })}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${FigureLayout.escapeText({ value: cell })}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    return `<details class="tv"><summary>${FigureLayout.escapeText({ value: chrome.tableView })}</summary><div class="tw"><table><thead><tr>${head
+      .map((cell) => {
+        return `<th>${FigureLayout.escapeText({ value: cell })}</th>`;
+      })
+      .join('')}</tr></thead><tbody>${rows
+      .map((row) => {
+        return `<tr>${row
+          .map((cell) => {
+            return `<td>${FigureLayout.escapeText({ value: cell })}</td>`;
+          })
+          .join('')}</tr>`;
+      })
+      .join('')}</tbody></table></div></details>`;
   }
 
   /** The drawing of a chart and its legend: the form is chosen here from the data, never by the spec. */
@@ -369,7 +469,9 @@ export class SpecCharts {
 
     if (chart.type === 'bar') {
       const form = ChartShape.barForm({ labels: chart.labels });
-      const rows = chart.labels.map((label, at) => ({ label, value: chart.values[at] ?? 0 }));
+      const rows = chart.labels.map((label, at) => {
+        return { label, value: chart.values[at] ?? 0 };
+      });
 
       if (form === 'stats') {
         return { body: SpecCharts.statLine({ rows, unit: chart.unit }), legend: '' };
@@ -417,7 +519,9 @@ export class SpecCharts {
 
       const ranked = ChartShape.foldRows({
         rows: ChartShape.ranked({
-          rows: chart.parts.map((part) => ({ label: part.label, value: part.value })),
+          rows: chart.parts.map((part) => {
+            return { label: part.label, value: part.value };
+          }),
           isOrdered: false,
         }),
         other: chrome.other,
@@ -472,7 +576,11 @@ export class SpecCharts {
     const rowHeight = 34;
     const plot = 150;
 
-    return `<svg viewBox="0 0 ${VIEW_WIDTH} ${opts.names.length * rowHeight + 6}" role="img" aria-label="${FigureLayout.escapeText({ value: opts.chrome.total })}: ${opts.names.map((n, i) => `${FigureLayout.escapeText({ value: n })} ${opts.totals[i]}`).join(', ')}">${opts.names
+    return `<svg viewBox="0 0 ${VIEW_WIDTH} ${opts.names.length * rowHeight + 6}" role="img" aria-label="${FigureLayout.escapeText({ value: opts.chrome.total })}: ${opts.names
+      .map((n, i) => {
+        return `${FigureLayout.escapeText({ value: n })} ${opts.totals[i]}`;
+      })
+      .join(', ')}">${opts.names
       .map((name, index) => {
         const y = index * rowHeight + 4;
         const total = opts.totals[index] ?? 0;

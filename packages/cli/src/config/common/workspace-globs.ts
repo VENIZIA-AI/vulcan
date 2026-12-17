@@ -16,7 +16,9 @@ export class WorkspaceGlobs {
           : JsonValue.readProperty({ value: workspaces, key: 'packages' });
 
         return Array.isArray(list)
-          ? list.filter((glob: unknown): glob is string => typeof glob === 'string')
+          ? list.filter((glob: unknown): glob is string => {
+              return typeof glob === 'string';
+            })
           : [];
       },
       orElse: [],

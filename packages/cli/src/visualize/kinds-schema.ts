@@ -97,8 +97,8 @@ export interface ITreeNode {
   children?: ITreeNode[] | undefined;
 }
 
-const treeNode = (opts: { level: number }): z.ZodType<ITreeNode> =>
-  z.strictObject({
+const treeNode = (opts: { level: number }): z.ZodType<ITreeNode> => {
+  return z.strictObject({
     id: IdSchema,
     label: text({ max: VisualizeLimits.MAX_LABEL }),
     sublabel: text({ max: VisualizeLimits.MAX_LABEL }).optional(),
@@ -115,6 +115,7 @@ const treeNode = (opts: { level: number }): z.ZodType<ITreeNode> =>
             .max(NewKindLimits.MAX_TREE_NODES - 1)
             .optional(),
   });
+};
 
 /** A hierarchy: a root, children nested up to four levels, at most 25 nodes in all. */
 export const TreeSchema = z.strictObject({
@@ -162,7 +163,11 @@ export const MetricsSchema = z
         )
         .min(2)
         .max(6)
-        .refine((parts) => parts.some((part) => part.value > 0), 'at least one part is above zero'),
+        .refine((parts) => {
+          return parts.some((part) => {
+            return part.value > 0;
+          });
+        }, 'at least one part is above zero'),
     }),
   )
   .min(1)

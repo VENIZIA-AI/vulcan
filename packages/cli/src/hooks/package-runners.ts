@@ -24,9 +24,14 @@ export interface IRunnerTarget {
   isCommandString: boolean;
 }
 
-const bare = (opts: { word: string }): string => opts.word.replace(/^["'`]+|["'`,;:.)\]}]+$/g, '');
+const bare = (opts: { word: string }): string => {
+  return opts.word.replace(/^["'`]+|["'`,;:.)\]}]+$/g, '');
+};
+
 /** A word without its quotes only: a subcommand is the whole word, so `x`.` or `x,` in a sentence is not one. */
-const unquoted = (opts: { word: string }): string => opts.word.replace(/^["']+|["']+$/g, '');
+const unquoted = (opts: { word: string }): string => {
+  return opts.word.replace(/^["']+|["']+$/g, '');
+};
 
 /**
  * The one table of the programs that fetch a package by name and run it, read by the runner guard, by `vulcan check
@@ -144,7 +149,9 @@ export class PackageRunners {
     const name = opts.program.split('/').pop() ?? opts.program;
 
     if (PackageRunners.WRAPPERS.has(name)) {
-      const at = opts.args.findIndex((word) => PackageRunners.isProgram({ name: word }));
+      const at = opts.args.findIndex((word) => {
+        return PackageRunners.isProgram({ name: word });
+      });
 
       return at === -1
         ? undefined
@@ -207,7 +214,9 @@ export class PackageRunners {
 
     if (
       opts.call.runner === 'bun add' &&
-      ![...opts.call.leading, ...opts.args].some((word) => word === '-g' || word === '--global')
+      ![...opts.call.leading, ...opts.args].some((word) => {
+        return word === '-g' || word === '--global';
+      })
     ) {
       return false;
     }
@@ -247,9 +256,9 @@ export class PackageRunners {
           hasNoInstall,
           flags,
           rest: opts.words.slice(index + 1),
-          isCommandString: flags.some((flag) =>
-            PackageRunners.COMMAND_FLAGS.has(flag.split('=')[0] ?? flag),
-          ),
+          isCommandString: flags.some((flag) => {
+            return PackageRunners.COMMAND_FLAGS.has(flag.split('=')[0] ?? flag);
+          }),
         };
       }
 
@@ -295,9 +304,9 @@ export class PackageRunners {
       hasNoInstall,
       flags,
       rest: [],
-      isCommandString: flags.some((flag) =>
-        PackageRunners.COMMAND_FLAGS.has(flag.split('=')[0] ?? flag),
-      ),
+      isCommandString: flags.some((flag) => {
+        return PackageRunners.COMMAND_FLAGS.has(flag.split('=')[0] ?? flag);
+      }),
     };
   }
 }

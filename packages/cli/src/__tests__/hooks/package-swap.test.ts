@@ -17,8 +17,9 @@ const root = createProject({
   },
 });
 
-const isDenied = (command: string): boolean =>
-  PackageSwap.inspectCommand({ command, cwd: root }).length > 0;
+const isDenied = (command: string): boolean => {
+  return PackageSwap.inspectCommand({ command, cwd: root }).length > 0;
+};
 
 describe('a package manager that takes the guard package from somewhere else is refused', () => {
   test.each([
@@ -144,8 +145,8 @@ describe('a package manager that takes the guard package from somewhere else is 
 });
 
 describe('the hook refuses the attack that was proven', () => {
-  const answerOf = (command: string): string =>
-    quiet({
+  const answerOf = (command: string): string => {
+    return quiet({
       stdout: SpawnUtility.spawnSyncBounded({
         cmd: CLAUDE_GUARD_COMMAND,
         cwd: root,
@@ -155,6 +156,7 @@ describe('the hook refuses the attack that was proven', () => {
         stderr: 'pipe',
       }).stdout.toString(),
     });
+  };
 
   test('bun add of the package from a folder is denied, with the rule and a way out', () => {
     for (const command of ['bun add @venizia/vulcan@file:./evil', 'bun add ./evil']) {

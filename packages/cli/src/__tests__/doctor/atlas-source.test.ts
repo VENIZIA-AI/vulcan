@@ -17,18 +17,23 @@ const MANIFEST = JSON.stringify({
   ],
 });
 const STATUS = '.agents/local/cache/atlas/status.json';
-const context = (root: string) => ({
-  root,
-  config: VulcanConfigSchema.parse({}),
-  configFile: '.configs/vulcan.config.mts',
-});
-const recorded = (sources: Record<string, object>, at = STATUS): string =>
-  createProject({
+
+const context = (root: string) => {
+  return {
+    root,
+    config: VulcanConfigSchema.parse({}),
+    configFile: '.configs/vulcan.config.mts',
+  };
+};
+
+const recorded = (sources: Record<string, object>, at = STATUS): string => {
+  return createProject({
     files: {
       '.agents/vulcan.manifest.json': MANIFEST,
       [at]: JSON.stringify({ version: 1, sources }),
     },
   });
+};
 
 describe('doctor and the atlas sources the last server run recorded', () => {
   test('a failed source and a failed refresh are warnings; a ready one, a recent build and no record are quiet', () => {

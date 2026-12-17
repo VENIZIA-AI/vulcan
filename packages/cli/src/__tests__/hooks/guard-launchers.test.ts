@@ -6,8 +6,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const refused = (command: string): boolean =>
-  RunnerGuard.inspect({ command, cwd: '/tmp', allow: [] }).length > 0;
+const refused = (command: string): boolean => {
+  return RunnerGuard.inspect({ command, cwd: '/tmp', allow: [] }).length > 0;
+};
 
 describe('a runner behind a launcher is found', () => {
   test.each([
@@ -154,12 +155,14 @@ describe('ShellPrograms.programOf reads past the launchers', () => {
 
 describe('what a launcher runs is judged by the write guard', () => {
   const root = createProject({ files: { 'package.json': '{}', 'src/a.ts': 'x' } });
-  const hits = (command: string) =>
-    OutsideGuard.inspect({
+
+  const hits = (command: string) => {
+    return OutsideGuard.inspect({
       input: { tool: 'Bash', command, cwd: root, filePath: undefined },
       projectRoot: root,
       env: { HOME: '/nonexistent-home' },
     });
+  };
 
   test.each([
     "su -c 'echo x > /tmp/vulcan-probe-y' user",
@@ -202,6 +205,10 @@ describe('what a launcher runs is judged by the write guard', () => {
     "find . -exec sh -c 'cp {} .claude/settings.json' ;",
     "taskset -c 0 sh -c 'sed -i s/a/b/ .claude/settings.json'",
   ])('%s is denied: it writes a file the guards read', (command) => {
-    expect(hits(command).some((hit) => hit.isProtected === true)).toBe(true);
+    expect(
+      hits(command).some((hit) => {
+        return hit.isProtected === true;
+      }),
+    ).toBe(true);
   });
 });

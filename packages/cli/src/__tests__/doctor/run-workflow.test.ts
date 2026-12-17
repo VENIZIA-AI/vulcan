@@ -22,7 +22,9 @@ const found = async (opts: { use: boolean; agents: string[]; manifestUse?: boole
   });
   const result = await DoctorRunner.runWarnings({ root });
 
-  return result.filter((violation) => violation.check === DoctorChecks.RUN_WORKFLOW);
+  return result.filter((violation) => {
+    return violation.check === DoctorChecks.RUN_WORKFLOW;
+  });
 };
 
 describe('doctor: run-workflow', () => {

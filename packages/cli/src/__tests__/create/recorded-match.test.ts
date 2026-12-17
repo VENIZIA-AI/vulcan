@@ -2,13 +2,21 @@ import { describe, expect, test } from 'bun:test';
 import { RecordedMatch } from '../../create/recorded-match.ts';
 
 const HINT = 'say which with --preset <name|file:path>';
-const refusal = (opts: { specs: string[]; matching: string[] }) =>
-  RecordedMatch.only({
-    matching: new Map(opts.matching.map((spec) => [spec, spec])),
-    recorded: opts.specs.map((spec) => ({ spec, side: 'backend', summary: 's' })),
+
+const refusal = (opts: { specs: string[]; matching: string[] }) => {
+  return RecordedMatch.only({
+    matching: new Map(
+      opts.matching.map((spec) => {
+        return [spec, spec];
+      }),
+    ),
+    recorded: opts.specs.map((spec) => {
+      return { spec, side: 'backend', summary: 's' };
+    }),
     none: 'none fits',
     many: 'more than one fits',
   });
+};
 
 describe('RecordedMatch.only', () => {
   test('the one match is the spec', () => {

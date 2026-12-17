@@ -68,10 +68,13 @@ export class EventActor {
     const directory = EventActor.registryOf({ env: opts.env });
 
     const files = Fallback.of({
-      read: () =>
-        readdirSync(directory)
-          .filter((name) => SESSION_FILE.test(name))
-          .slice(0, MAX_SESSION_FILES),
+      read: () => {
+        return readdirSync(directory)
+          .filter((name) => {
+            return SESSION_FILE.test(name);
+          })
+          .slice(0, MAX_SESSION_FILES);
+      },
       orElse: undefined,
     });
 
@@ -88,10 +91,12 @@ export class EventActor {
       return found === undefined ? [] : [found];
     });
     // Several files can hold one session id (a resumed session leaves its old file): a live process wins, then the newest.
-    const live = matches.filter((match) => match.alive);
-    const best = [...(live.length > 0 ? live : matches)].sort(
-      (left, right) => right.updatedAt - left.updatedAt,
-    )[0];
+    const live = matches.filter((match) => {
+      return match.alive;
+    });
+    const best = [...(live.length > 0 ? live : matches)].sort((left, right) => {
+      return right.updatedAt - left.updatedAt;
+    })[0];
 
     return best?.name;
   }

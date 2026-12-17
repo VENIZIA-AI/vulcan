@@ -136,11 +136,15 @@ const isInside = (opts: { root: string; path: string; folder: string }): boolean
 
 const runCodemod = (opts: ICommandContext): number => {
   const rest = opts.args.slice(1);
-  const flags = rest.filter((word) => word.startsWith('-'));
-  const words = rest.filter((word) => !word.startsWith('-'));
-  const unknown = flags.filter(
-    (flag) => !['--list', '--write', '--split', '--reverse'].includes(flag),
-  );
+  const flags = rest.filter((word) => {
+    return word.startsWith('-');
+  });
+  const words = rest.filter((word) => {
+    return !word.startsWith('-');
+  });
+  const unknown = flags.filter((flag) => {
+    return !['--list', '--write', '--split', '--reverse'].includes(flag);
+  });
 
   if (unknown.length > 0 || words.length > 2) {
     process.stderr.write(
@@ -191,33 +195,51 @@ const runCodemod = (opts: ICommandContext): number => {
   const root = resolve(opts.cwd, directory);
   // A file whose real path is outside the folder it is read from (a link out of `.configs/`) is not read.
   const isRules = name === RulesTreeCodemod.NAME;
-  const isAllowed = (access: { path: string; allowed: string[] }): boolean =>
-    access.allowed.some((entry) =>
-      entry.endsWith('/')
+
+  const isAllowed = (access: { path: string; allowed: string[] }): boolean => {
+    return access.allowed.some((entry) => {
+      return entry.endsWith('/')
         ? isInside({ root, path: access.path, folder: entry.slice(0, -1) })
-        : access.path === entry,
-    );
-  const read = (path: string): string | undefined =>
-    existsSync(join(root, path)) &&
-    (isRules
-      ? isAllowed({ path, allowed: RULES_TREE_ACCESS.read })
-      : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
+        : access.path === entry;
+    });
+  };
+
+  const read = (path: string): string | undefined => {
+    return existsSync(join(root, path)) &&
+      (isRules
+        ? isAllowed({ path, allowed: RULES_TREE_ACCESS.read })
+        : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
       ? readFileSync(join(root, path), 'utf8')
       : undefined;
+  };
+
   const runners: Record<string, () => TCodemodResult> = {
-    [ConfigCodemod.NAME]: () => ConfigCodemod.run({ root, read, split: flags.includes('--split') }),
-    [ConfigTypeNames.NAME]: () => ConfigTypeNames.run({ root, read }),
-    [ConfigTypesCodemod.NAME]: () => ConfigTypesCodemod.run({ root, read, isReverse }),
-    [ConfigEventsUse.NAME]: () => ConfigEventsUse.run({ root, read, isReverse }),
-    [ConfigEventsStore.NAME]: () => ConfigEventsStore.run({ root, read }),
-    [RulesTreeCodemod.NAME]: () =>
-      RulesTreeCodemod.run({
+    [ConfigCodemod.NAME]: () => {
+      return ConfigCodemod.run({ root, read, split: flags.includes('--split') });
+    },
+    [ConfigTypeNames.NAME]: () => {
+      return ConfigTypeNames.run({ root, read });
+    },
+    [ConfigTypesCodemod.NAME]: () => {
+      return ConfigTypesCodemod.run({ root, read, isReverse });
+    },
+    [ConfigEventsUse.NAME]: () => {
+      return ConfigEventsUse.run({ root, read, isReverse });
+    },
+    [ConfigEventsStore.NAME]: () => {
+      return ConfigEventsStore.run({ root, read });
+    },
+    [RulesTreeCodemod.NAME]: () => {
+      return RulesTreeCodemod.run({
         root,
         read,
-        list: () => ProjectRules.treeFiles({ root }),
+        list: () => {
+          return ProjectRules.treeFiles({ root });
+        },
         readme: ProjectScaffold.renderTemplate({ template: 'rules.md', name: basename(root) }),
         isReverse,
-      }),
+      });
+    },
   };
   const result = runners[name]();
 
@@ -228,8 +250,8 @@ const runCodemod = (opts: ICommandContext): number => {
   }
 
   const isWriting = flags.includes('--write');
-  const outside = result.changes.find((change) =>
-    isRules
+  const outside = result.changes.find((change) => {
+    return isRules
       ? !isAllowed({
           path: change.path,
           allowed: change.text === undefined ? RULES_TREE_ACCESS.remove : RULES_TREE_ACCESS.write,
@@ -241,8 +263,8 @@ const runCodemod = (opts: ICommandContext): number => {
             change.text === undefined
               ? `${ConfigConstants.DIRECTORY}/vulcan`
               : ConfigConstants.DIRECTORY,
-        }),
-  );
+        });
+  });
 
   if (outside !== undefined) {
     process.stderr.write(
@@ -294,7 +316,9 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
     return runCodemod(opts);
   }
 
-  const wanted = opts.args.filter((arg) => arg === EFFECTIVE_FLAG || arg === DIFF_FLAG);
+  const wanted = opts.args.filter((arg) => {
+    return arg === EFFECTIVE_FLAG || arg === DIFF_FLAG;
+  });
 
   if (wanted.length !== 1 || opts.args.length !== 1) {
     process.stderr.write(
@@ -318,14 +342,13 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
         {
           config: ConfigGroups.toGrouped({ flat: loaded.config }),
           from: Object.fromEntries(
-            Object.entries(loaded.layers.merge.from).map(([path, layer]) => [
-              ConfigGroups.groupedPathOf({ path }),
-              layer,
-            ]),
+            Object.entries(loaded.layers.merge.from).map(([path, layer]) => {
+              return [ConfigGroups.groupedPathOf({ path }), layer];
+            }),
           ),
-          unmatchedRemove: loaded.layers.merge.unmatched.map((entry) =>
-            ConfigGroups.groupedEntryOf({ entry }),
-          ),
+          unmatchedRemove: loaded.layers.merge.unmatched.map((entry) => {
+            return ConfigGroups.groupedEntryOf({ entry });
+          }),
         },
         null,
         2,
@@ -343,7 +366,11 @@ export const runConfigCommand = async (opts: ICommandContext): Promise<number> =
   process.stdout.write(
     same.length === 0
       ? 'nothing in the project config equals the shipped defaults\n'
-      : `${same.length} value(s) of the project config equal the shipped defaults; delete them:\n${same.map((path) => `  ${ConfigGroups.groupedPathOf({ path })}`).join('\n')}\n`,
+      : `${same.length} value(s) of the project config equal the shipped defaults; delete them:\n${same
+          .map((path) => {
+            return `  ${ConfigGroups.groupedPathOf({ path })}`;
+          })
+          .join('\n')}\n`,
   );
 
   return ExitCodes.OK;

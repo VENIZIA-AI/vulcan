@@ -8,8 +8,18 @@ export class StoreSchema {
     const { db, timeout } = opts;
 
     // Both are settings of the file, and the first only takes while the file is empty.
-    StoreSchema.whenFree({ run: () => db.run('PRAGMA auto_vacuum = INCREMENTAL'), timeout });
-    StoreSchema.whenFree({ run: () => db.run('PRAGMA journal_mode = WAL'), timeout });
+    StoreSchema.whenFree({
+      run: () => {
+        return db.run('PRAGMA auto_vacuum = INCREMENTAL');
+      },
+      timeout,
+    });
+    StoreSchema.whenFree({
+      run: () => {
+        return db.run('PRAGMA journal_mode = WAL');
+      },
+      timeout,
+    });
 
     // The version is read again under the write lock: another process may have migrated meanwhile.
     db.transaction(() => {

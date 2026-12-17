@@ -12,8 +12,9 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const BASE = Date.parse('2026-11-01T09:00:00Z');
-const eventOf = (id: string, order = 0): IEvent =>
-  EventLog.build({
+
+const eventOf = (id: string, order = 0): IEvent => {
+  return EventLog.build({
     type: 'commit',
     summary: 'seed',
     actor: 'a',
@@ -21,7 +22,11 @@ const eventOf = (id: string, order = 0): IEvent =>
     flowId: id,
     now: BASE + order * 1000,
   });
-const line = (id: string, order = 0): string => `${JSON.stringify(eventOf(id, order))}\n`;
+};
+
+const line = (id: string, order = 0): string => {
+  return `${JSON.stringify(eventOf(id, order))}\n`;
+};
 
 /** Puts events into the log of the project as an older release would have left them: the day file, which seeds the counter, and the database, which the commands read. */
 const insert = (opts: { root: string; events: IEvent[] }): void => {
@@ -48,7 +53,9 @@ const project = (opts: { key?: string; seeds?: string[]; branch?: string } = {})
         ? {}
         : {
             '.agents/local/events/2026-11-01.jsonl': opts.seeds
-              .map((id, order) => line(id, order))
+              .map((id, order) => {
+                return line(id, order);
+              })
               .join(''),
           }),
       ...(opts.branch === undefined ? {} : { '.git/HEAD': `ref: refs/heads/${opts.branch}\n` }),
@@ -56,23 +63,34 @@ const project = (opts: { key?: string; seeds?: string[]; branch?: string } = {})
   });
 
   if (opts.seeds !== undefined) {
-    insert({ root, events: opts.seeds.map((id, order) => eventOf(id, order)) });
+    insert({
+      root,
+      events: opts.seeds.map((id, order) => {
+        return eventOf(id, order);
+      }),
+    });
   }
 
   return root;
 };
 
-const events = (root: string) => join(root, '.agents/local/events');
-const cli = (opts: { root: string; args: string[] }) =>
-  runCli({
+const events = (root: string) => {
+  return join(root, '.agents/local/events');
+};
+
+const cli = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['event', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1' },
   });
-const flowIds = (root: string): string[] =>
-  EventStore.readAll({ root }).events.flatMap((event) =>
-    event.type === 'flow' && event.flowId !== undefined ? [event.flowId] : [],
-  );
+};
+
+const flowIds = (root: string): string[] => {
+  return EventStore.readAll({ root }).events.flatMap((event) => {
+    return event.type === 'flow' && event.flowId !== undefined ? [event.flowId] : [];
+  });
+};
 
 describe('a flow made by the command', () => {
   test('a flow line with no id makes the next one for the key, and prints it', () => {
@@ -168,10 +186,16 @@ describe('a number is claimed, never given twice', () => {
     const script = `import { FlowId } from '${join(import.meta.dir, '..', '..', 'events', 'flow-id.ts')}'; console.log(FlowId.next({ root: ${JSON.stringify(root)}, key: 'ACME' }));`;
 
     return Promise.all(
-      Array.from({ length: count }, () =>
-        Bun.spawn(['bun', '-e', script], { stdout: 'pipe', stderr: 'pipe' }),
-      ).map((proc) => new Response(proc.stdout).text()),
-    ).then((printed) => printed.map((text) => text.trim()));
+      Array.from({ length: count }, () => {
+        return Bun.spawn(['bun', '-e', script], { stdout: 'pipe', stderr: 'pipe' });
+      }).map((proc) => {
+        return new Response(proc.stdout).text();
+      }),
+    ).then((printed) => {
+      return printed.map((text) => {
+        return text.trim();
+      });
+    });
   };
 
   test('a number is claimed by a file, and the next search starts above every claim, also when the log has none', () => {
@@ -234,8 +258,18 @@ describe('a number is claimed, never given twice', () => {
       const ids = await nextIn(own, 12);
 
       expect(new Set(ids).size, `round ${round}: ${ids.join(' ')}`).toBe(12);
-      expect(ids.every((id) => /^VULZ-ACME-\d+$/.test(id))).toBe(true);
-      expect(Math.min(...ids.map((id) => FlowId.numberOf({ id })))).toBeGreaterThan(1);
+      expect(
+        ids.every((id) => {
+          return /^VULZ-ACME-\d+$/.test(id);
+        }),
+      ).toBe(true);
+      expect(
+        Math.min(
+          ...ids.map((id) => {
+            return FlowId.numberOf({ id });
+          }),
+        ),
+      ).toBeGreaterThan(1);
     }
   }, 60_000);
 });
@@ -266,7 +300,9 @@ describe('StatedLines shows an older id in the new form', () => {
     const root = project({ key: opts.key, seeds: ['F-12', 'VULZ-ACME-12', 'F-3'] });
 
     return statedFlows({ root, since: 0 })
-      .map((flow) => flow.id)
+      .map((flow) => {
+        return flow.id;
+      })
       .sort();
   };
 
@@ -311,9 +347,9 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
       ref?: string;
       status?: 'approve' | 'park' | 'reject';
     }[],
-  ): IEvent[] =>
-    lines.map((one, order) =>
-      EventLog.build({
+  ): IEvent[] => {
+    return lines.map((one, order) => {
+      return EventLog.build({
         type: one.type,
         summary: 'x',
         actor: 'a',
@@ -322,13 +358,17 @@ describe('a flow line on the branch of a flow, open or over, makes a new flow', 
         now: Date.parse('2026-11-01T09:00:00Z') + order * 1000,
         ...(one.ref === undefined ? {} : { ref: one.ref }),
         ...(one.status === undefined ? {} : { status: one.status }),
-      }),
-    );
+      });
+    });
+  };
 
-  const log = (lines: Parameters<typeof eventsOf>[0]): string =>
-    eventsOf(lines)
-      .map((one) => JSON.stringify(one))
+  const log = (lines: Parameters<typeof eventsOf>[0]): string => {
+    return eventsOf(lines)
+      .map((one) => {
+        return JSON.stringify(one);
+      })
       .join('\n');
+  };
 
   const seeded = (
     lines: Parameters<typeof eventsOf>[0],
@@ -401,12 +441,18 @@ describe('FlowId.seed: the counter from what an older vulcan left', () => {
     mkdirSync(events(opts.root), { recursive: true });
     writeFileSync(
       join(events(opts.root), '2026-11-01.jsonl'),
-      opts.ids.map((id, order) => line(id, order)).join(''),
+      opts.ids
+        .map((id, order) => {
+          return line(id, order);
+        })
+        .join(''),
     );
   };
 
   const removeDayFiles = (root: string): void => {
-    for (const name of readdirSync(events(root)).filter((entry) => entry.endsWith('.jsonl'))) {
+    for (const name of readdirSync(events(root)).filter((entry) => {
+      return entry.endsWith('.jsonl');
+    })) {
       rmSync(join(events(root), name));
     }
   };

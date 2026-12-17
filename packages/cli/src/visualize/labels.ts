@@ -11,12 +11,13 @@ export const BUNDLED_LANGUAGES: Readonly<Record<string, TChrome>> = {
 
 const definedOnly = (opts: {
   value: Record<string, string | undefined> | undefined;
-}): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(opts.value ?? {}).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
+}): Record<string, string> => {
+  return Object.fromEntries(
+    Object.entries(opts.value ?? {}).filter((entry): entry is [string, string] => {
+      return entry[1] !== undefined;
+    }),
   );
+};
 
 /** The bundled words of a language: `vi`, `vi-VN` and `VI` are Vietnamese; no bundled set is English. */
 const bundledOf = (opts: { language?: string }): TChrome => {
@@ -51,7 +52,9 @@ export class Labels {
     return {
       ...base,
       ...Object.fromEntries(
-        Object.entries(merged).filter(([, value]) => typeof value === 'string'),
+        Object.entries(merged).filter(([, value]) => {
+          return typeof value === 'string';
+        }),
       ),
       statusStates: { ...base.statusStates, ...definedOnly({ value: given.statusStates }) },
       minimapStates: { ...base.minimapStates, ...definedOnly({ value: given.minimapStates }) },

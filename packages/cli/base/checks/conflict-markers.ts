@@ -9,6 +9,8 @@ process.exit(
   ConflictMarkers.run({
     root: process.cwd(),
     args: process.argv.slice(2),
-    write: (text) => process.stderr.write(text),
+    write: (text) => {
+      return process.stderr.write(text);
+    },
   }),
 );

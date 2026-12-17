@@ -24,8 +24,8 @@ const A = 'VULZ-ACME-1';
 const B = 'VULZ-ACME-2';
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -33,18 +33,35 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const run = (root: string, ...args: string[]) =>
-  runCli({
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const run = (root: string, ...args: string[]) => {
+  return runCli({
     args,
     cwd: root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'a', CLAUDE_CODE_SESSION_ID: SESSION },
   });
-const set = (root: string, ...args: string[]) => run(root, 'flow', 'set', A, ...args);
-const lastOf = (root: string): IEvent | undefined =>
-  linesOf(root).findLast((line) => line.type === 'flow');
-const shortOf = (items: IEventItem[] | undefined) =>
-  (items ?? []).map(({ n, text, done }) => `${n} ${text}${done ? ' done' : ''}`);
+};
+
+const set = (root: string, ...args: string[]) => {
+  return run(root, 'flow', 'set', A, ...args);
+};
+
+const lastOf = (root: string): IEvent | undefined => {
+  return linesOf(root).findLast((line) => {
+    return line.type === 'flow';
+  });
+};
+
+const shortOf = (items: IEventItem[] | undefined) => {
+  return (items ?? []).map(({ n, text, done }) => {
+    return `${n} ${text}${done ? ' done' : ''}`;
+  });
+};
 
 const made = (): string => {
   const root = project();
@@ -270,10 +287,13 @@ describe('lines of an earlier release', () => {
 });
 
 describe('two changes of one flow at once', () => {
-  const line = (id: string, ms: number, flowId = A): IEvent => ({
-    ...EventLog.build({ type: 'flow', summary: 's', actor: 'a', source: 'cli', flowId, now: ms }),
-    id,
-  });
+  const line = (id: string, ms: number, flowId = A): IEvent => {
+    return {
+      ...EventLog.build({ type: 'flow', summary: 's', actor: 'a', source: 'cli', flowId, now: ms }),
+      id,
+    };
+  };
+
   const NOW = Date.now();
   const mine = line('mine', NOW);
 

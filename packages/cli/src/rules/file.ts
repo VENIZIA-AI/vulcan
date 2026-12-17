@@ -7,8 +7,8 @@ import type { IRuleFile } from './common/index.ts';
 
 const ID_LETTER = /([A-Z])-\d{2}$/;
 
-const frontmatterSchemaOf = (opts: { idPattern: RegExp; isEnforcementRequired: boolean }) =>
-  z.strictObject({
+const frontmatterSchemaOf = (opts: { idPattern: RegExp; isEnforcementRequired: boolean }) => {
+  return z.strictObject({
     id: z.string().regex(opts.idPattern),
     title: z.string().min(1),
     description: z.string().min(1).max(160),
@@ -17,6 +17,7 @@ const frontmatterSchemaOf = (opts: { idPattern: RegExp; isEnforcementRequired: b
     enforcement: opts.isEnforcementRequired ? z.string().min(1) : z.string().default(''),
     packs: z.array(z.string().min(1)).default([]),
   });
+};
 
 /** Reads one rule file, shipped or a project's: the same frontmatter schema, the same place check and the same statement. */
 export class RuleFiles {
@@ -50,7 +51,11 @@ export class RuleFiles {
 
     if (!result.success) {
       throw RuleFiles.failure({
-        message: `[RuleFiles][parse] ${opts.file} | Fix the frontmatter: ${result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+        message: `[RuleFiles][parse] ${opts.file} | Fix the frontmatter: ${result.error.issues
+          .map((issue) => {
+            return `${issue.path.join('.')}: ${issue.message}`;
+          })
+          .join('; ')}`,
       });
     }
 

@@ -201,9 +201,9 @@ export class RunnerScan {
       }
 
       for (const array of text.matchAll(ARRAY_FORM)) {
-        const [program, ...args] = [...(array[1] ?? '').matchAll(QUOTED)].map(
-          (word) => word[1] ?? '',
-        );
+        const [program, ...args] = [...(array[1] ?? '').matchAll(QUOTED)].map((word) => {
+          return word[1] ?? '';
+        });
         const call = PackageRunners.find({ program: program ?? '', args });
         const use = call === undefined ? undefined : RunnerScan.useOf({ call, line, isExample });
 

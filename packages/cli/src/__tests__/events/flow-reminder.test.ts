@@ -22,8 +22,8 @@ const ID = 'VULZ-ACME-1';
 const MINUTE = 60_000;
 const NOW = Date.now();
 
-const project = (log = true): string =>
-  createProject({
+const project = (log = true): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -31,7 +31,11 @@ const project = (log = true): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
 
 const flowLine = (opts: {
   root: string;
@@ -81,22 +85,25 @@ const edit = (root: string, ago: number): void => {
   });
 };
 
-const stop = (root: string, more: Record<string, unknown> = {}, now = NOW) =>
-  BoardStop.decide({
+const stop = (root: string, more: Record<string, unknown> = {}, now = NOW) => {
+  return BoardStop.decide({
     root,
     input: wire({ sessionId: SESSION, cwd: root, ...more }),
     env: ENV,
     isOver: FlowState.isClosed,
     now,
   });
-const prompt = (root: string, event = 'UserPromptSubmit') =>
-  PromptContext.build({
+};
+
+const prompt = (root: string, event = 'UserPromptSubmit') => {
+  return PromptContext.build({
     root,
     input: wire({ sessionId: SESSION, cwd: root, hookEventName: event }),
     env: ENV,
     isOver: FlowState.isClosed,
     now: NOW,
   })?.hookSpecificOutput;
+};
 
 describe('the one reminder', () => {
   test('a session with no flow that edited files is held once', () => {
@@ -245,11 +252,19 @@ describe('the lines that are gone', () => {
       JSON.parse(hooks);
     const start = parsed.hooks.SessionStart ?? [];
 
-    expect(start.every((group) => group.matcher === undefined)).toBe(true);
+    expect(
+      start.every((group) => {
+        return group.matcher === undefined;
+      }),
+    ).toBe(true);
     expect(
       start
-        .flatMap((group) => group.hooks)
-        .some((hook) => hook.command.includes('board-context.ts')),
+        .flatMap((group) => {
+          return group.hooks;
+        })
+        .some((hook) => {
+          return hook.command.includes('board-context.ts');
+        }),
     ).toBe(true);
     expect(parsed.hooks.Notification).toBeUndefined();
     expect(hooks).not.toContain('TodoWrite');

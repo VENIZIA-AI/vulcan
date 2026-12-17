@@ -12,20 +12,26 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2026-11-03T12:00:00Z');
 const MB = 1024 * 1024;
 const LIMITS = { maxBytes: 50 * MB, maxAgeDays: 30 };
-const ago = (days: number): number => NOW - days * DAY;
 
-const planned = (opts: { root: string; limits?: Partial<typeof LIMITS> }): string[] =>
-  EventRows.idsOfSeqs({
+const ago = (days: number): number => {
+  return NOW - days * DAY;
+};
+
+const planned = (opts: { root: string; limits?: Partial<typeof LIMITS> }): string[] => {
+  return EventRows.idsOfSeqs({
     root: opts.root,
     seqs: EventRetention.plan({ root: opts.root, limits: { ...LIMITS, ...opts.limits }, now: NOW })
       .seqs,
   });
+};
 
 /** The bytes of every line. */
 const payloadBytes = (opts: { root: string }): number => {
   using store = EventStore.open({ root: opts.root });
 
-  return store.retentionRows().reduce((sum, row) => sum + row.bytes, 0);
+  return store.retentionRows().reduce((sum, row) => {
+    return sum + row.bytes;
+  }, 0);
 };
 
 const capMarker = (opts: { root: string }): string | undefined => {
@@ -79,7 +85,9 @@ describe('EventRetention.plan: each limit on its own', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
-      rows: [0, 29, 30, 31, 90, -5].map((days) => ({ ts: ago(days) })),
+      rows: [0, 29, 30, 31, 90, -5].map((days) => {
+        return { ts: ago(days) };
+      }),
     });
 
     expect(planned({ root })).toEqual([ids[3], ids[4]]);
@@ -90,7 +98,9 @@ describe('EventRetention.plan: each limit on its own', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
-      rows: Array.from({ length: 20 }, () => ({ ts: ago(1), pad: 3000 })),
+      rows: Array.from({ length: 20 }, () => {
+        return { ts: ago(1), pad: 3000 };
+      }),
     });
     const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
     const limits = { maxBytes: liveBytes - 10_000 };
@@ -113,7 +123,9 @@ describe('EventRetention.plan: each limit on its own', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
-      rows: Array.from({ length: 20 }, () => ({ ts: ago(1), pad: 3000 })),
+      rows: Array.from({ length: 20 }, () => {
+        return { ts: ago(1), pad: 3000 };
+      }),
     });
     const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
     // Three rows and a half over the limit, a row being a twentieth of the file: the cut stops at the fourth.
@@ -157,7 +169,9 @@ describe('EventRetention.plan: each limit on its own', () => {
       root,
       rows: [
         { ts: ago(50), pad: 100 },
-        ...Array.from({ length: 10 }, () => ({ ts: ago(1), pad: 3000 })),
+        ...Array.from({ length: 10 }, () => {
+          return { ts: ago(1), pad: 3000 };
+        }),
       ],
     });
     const { liveBytes } = EventRetention.plan({ root, limits: LIMITS, now: NOW });
@@ -270,11 +284,15 @@ describe('EventRetention.plan: nothing there, and read-only', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 30 }, () => ({ ts: ago(60), type: 'flow-alias', pad: 3000 })),
+      rows: Array.from({ length: 30 }, () => {
+        return { ts: ago(60), type: 'flow-alias', pad: 3000 };
+      }),
     });
     EventRows.insert({
       root,
-      rows: Array.from({ length: 30 }, () => ({ ts: ago(60), pad: 3000 })),
+      rows: Array.from({ length: 30 }, () => {
+        return { ts: ago(60), pad: 3000 };
+      }),
     });
 
     const before = EventRows.ids({ root });
@@ -332,7 +350,9 @@ describe('EventRetention.run', () => {
     const count = EventStoreConstants.RETENTION_CHUNK_ROWS + 100;
     const ids = EventRows.insert({
       root,
-      rows: Array.from({ length: count }, () => ({ ts: ago(60), pad: 50 })),
+      rows: Array.from({ length: count }, () => {
+        return { ts: ago(60), pad: 50 };
+      }),
     });
     const keep = EventRows.insert({ root, rows: [{ ts: ago(0) }] });
     const plan = EventRetention.plan({ root, limits: LIMITS, now: NOW });
@@ -342,10 +362,11 @@ describe('EventRetention.run', () => {
       const result = EventRetention.run({ root, limits: LIMITS, now: NOW });
 
       expect(result).toEqual({ rows: count, bytes: plan.bytes });
-      expect(spy.mock.calls.map(([call]) => call.seqs.length)).toEqual([
-        EventStoreConstants.RETENTION_CHUNK_ROWS,
-        100,
-      ]);
+      expect(
+        spy.mock.calls.map(([call]) => {
+          return call.seqs.length;
+        }),
+      ).toEqual([EventStoreConstants.RETENTION_CHUNK_ROWS, 100]);
     } finally {
       spy.mockRestore();
     }
@@ -377,7 +398,9 @@ describe('EventRetention.run: the cap marker', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), pad: 3000 })),
+      rows: Array.from({ length: 40 }, () => {
+        return { ts: ago(1), pad: 3000 };
+      }),
     });
 
     return { root, live: EventRetention.plan({ root, limits: LIMITS, now: NOW }).liveBytes };
@@ -421,13 +444,15 @@ describe('EventRetention.run: the cap marker', () => {
     EventRows.insert({
       root,
       rows: [
-        ...Array.from({ length: 200 }, (_, index) => ({
-          ts: ago(100),
-          type: 'flow',
-          flowId: `F-${index}`,
-          state: 'done',
-          pad: 3000,
-        })),
+        ...Array.from({ length: 200 }, (_, index) => {
+          return {
+            ts: ago(100),
+            type: 'flow',
+            flowId: `F-${index}`,
+            state: 'done',
+            pad: 3000,
+          };
+        }),
         { ts: ago(1) },
         { ts: ago(1) },
       ],
@@ -469,7 +494,9 @@ describe('EventRetention.run: chunks close on bytes too', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
-      rows: Array.from({ length: 40 }, () => ({ ts: ago(1), pad: PAYLOAD })),
+      rows: Array.from({ length: 40 }, () => {
+        return { ts: ago(1), pad: PAYLOAD };
+      }),
     });
     const sizes = new Map<number, number>();
 
@@ -487,13 +514,17 @@ describe('EventRetention.run: chunks close on bytes too', () => {
         limits: { maxBytes: 1, maxAgeDays: 30 },
         now: NOW,
       });
-      const chunks = spy.mock.calls.map(([call]) => call.seqs);
+      const chunks = spy.mock.calls.map(([call]) => {
+        return call.seqs;
+      });
 
       expect(result.rows).toBe(ids.length);
       expect(chunks.length).toBeGreaterThan(1);
 
       for (const chunk of chunks) {
-        const payload = chunk.reduce((total, seq) => total + (sizes.get(seq) ?? 0), 0);
+        const payload = chunk.reduce((total, seq) => {
+          return total + (sizes.get(seq) ?? 0);
+        }, 0);
 
         expect(payload).toBeLessThanOrEqual(
           EventStoreConstants.RETENTION_CHUNK_BYTES + EventStoreConstants.MAX_LINE_BYTES,
@@ -512,7 +543,9 @@ describe('EventRetention.run: chunks close on bytes too', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 40 }, () => ({ ts: ago(60), pad: PAYLOAD })),
+      rows: Array.from({ length: 40 }, () => {
+        return { ts: ago(60), pad: PAYLOAD };
+      }),
     });
 
     const before = EventRetention.liveBytes({ root });
@@ -528,10 +561,18 @@ describe('EventRetention: the ship bound', () => {
     const root = createProject({ files: {} });
     const ids = EventRows.insert({
       root,
-      rows: Array.from({ length: 6 }, () => ({ ts: ago(60) })),
+      rows: Array.from({ length: 6 }, () => {
+        return { ts: ago(60) };
+      }),
     });
 
-    return { root, ids, seqs: EventRows.stored({ root }).map((row) => row.seq) };
+    return {
+      root,
+      ids,
+      seqs: EventRows.stored({ root }).map((row) => {
+        return row.seq;
+      }),
+    };
   };
 
   test('with no cursor every old row goes, as before', () => {
@@ -616,8 +657,18 @@ describe('EventRetention.run: the cap marker is only touched when it is there', 
 describe('EventRetention: a database that cannot be used gives the empty result', () => {
   const EMPTY = { seqs: [], bytes: 0, reason: '', liveBytes: 0, isCapped: false, lost: [] };
   const kinds: { name: string; make: (root: string) => void }[] = [
-    { name: 'a text file', make: (root) => EventRows.damage({ root }) },
-    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+    {
+      name: 'a text file',
+      make: (root) => {
+        return EventRows.damage({ root });
+      },
+    },
+    {
+      name: 'a database of a newer schema',
+      make: (root) => {
+        return EventRows.makeNewer({ root });
+      },
+    },
   ];
 
   for (const kind of kinds) {

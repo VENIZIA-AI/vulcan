@@ -6,10 +6,11 @@ import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 afterAll(removeProjects);
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: { 'object.json': '{ "a": 1 }', 'list.json': '[1]', 'broken.json': '{' },
   });
+};
 
 let stderr: CapturedStderr;
 
@@ -31,7 +32,10 @@ describe('ProjectFileReader', () => {
 
   test('jsonObject gives an object only, silently', () => {
     const root = project();
-    const read = (name: string) => ProjectFileReader.jsonObject({ file: join(root, name) });
+
+    const read = (name: string) => {
+      return ProjectFileReader.jsonObject({ file: join(root, name) });
+    };
 
     expect(read('object.json')).toEqual({ a: 1 });
     expect(read('list.json')).toBeUndefined();
@@ -41,8 +45,10 @@ describe('ProjectFileReader', () => {
 
   test('loggedJson gives what the file holds and says nothing about a missing one', () => {
     const root = project();
-    const read = (name: string) =>
-      ProjectFileReader.loggedJson<unknown>({ file: join(root, name) });
+
+    const read = (name: string) => {
+      return ProjectFileReader.loggedJson<unknown>({ file: join(root, name) });
+    };
 
     expect(read('object.json')).toEqual({ a: 1 });
     expect(read('list.json')).toEqual([1]);

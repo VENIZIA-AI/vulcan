@@ -14,8 +14,8 @@ const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 // Each test starts a few `vulcan` processes: on a loaded runner five seconds is not enough, and the CLI path is what is under test.
 setDefaultTimeout(30_000);
 
-const project = (opts: { log?: boolean } = {}): string =>
-  createProject({
+const project = (opts: { log?: boolean } = {}): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -23,19 +23,27 @@ const project = (opts: { log?: boolean } = {}): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const cli = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const cli = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['event', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1', CLAUDE_CODE_SESSION_ID: SESSION },
   });
-const flow = (opts: { root: string; args: string[] }) =>
-  runCli({
+};
+
+const flow = (opts: { root: string; args: string[] }) => {
+  return runCli({
     args: ['flow', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1', CLAUDE_CODE_SESSION_ID: SESSION },
   });
+};
 
 const open = (root: string): string => {
   const id = cli({
@@ -73,7 +81,9 @@ const open = (root: string): string => {
 };
 
 describe('vulcan flow set: what it does not name stays', () => {
-  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
+  const set = (root: string, ...args: string[]) => {
+    return flow({ root, args: ['set', ...args] });
+  };
 
   test('changes one step and keeps every other field of the flow line', () => {
     const root = project();
@@ -124,7 +134,9 @@ describe('vulcan flow set: what it does not name stays', () => {
   test('a 31st step is refused, not cut', () => {
     const root = project();
     const id = open(root);
-    const more = Array.from({ length: 28 }, (_, at) => ['--step', `s${at}`]).flat();
+    const more = Array.from({ length: 28 }, (_, at) => {
+      return ['--step', `s${at}`];
+    }).flat();
     const full = set(root, id, ...more);
     const many = set(root, id, '--step', 'one too many');
 
@@ -186,8 +198,8 @@ describe('the removed flow step', () => {
 });
 
 describe('the flow a hook writes a commit on', () => {
-  const call = (opts: { root: string; extra?: Record<string, unknown>; now?: number }) =>
-    EventHook.run({
+  const call = (opts: { root: string; extra?: Record<string, unknown>; now?: number }) => {
+    return EventHook.run({
       root: opts.root,
       input: wire({
         hookEventName: 'PostToolUse',
@@ -202,6 +214,7 @@ describe('the flow a hook writes a commit on', () => {
       isOver: FlowState.isClosed,
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
+  };
 
   test('the flow of the branch is used by any session, and a flow that is over is not written', () => {
     const root = project();
@@ -250,8 +263,10 @@ describe('the flow a hook writes a commit on', () => {
     const none = project();
     const off = project({ log: false });
     const unknown = project();
-    const todos = (root: string, list: unknown[]) =>
-      call({ root, extra: { toolName: 'TodoWrite', toolInput: { todos: list } } });
+
+    const todos = (root: string, list: unknown[]) => {
+      return call({ root, extra: { toolName: 'TodoWrite', toolInput: { todos: list } } });
+    };
 
     open(off);
     open(unknown);
@@ -324,7 +339,9 @@ describe('the hook script with a task list', () => {
 });
 
 describe('vulcan flow set with several steps', () => {
-  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
+  const set = (root: string, ...args: string[]) => {
+    return flow({ root, args: ['set', ...args] });
+  };
 
   test('several changes are one line; a new text is added', () => {
     const root = project();
@@ -350,7 +367,9 @@ describe('vulcan flow set with several steps', () => {
     expect(
       linesOf(root)
         .at(-1)
-        ?.steps?.map((step) => step.done),
+        ?.steps?.map((step) => {
+          return step.done;
+        }),
     ).toEqual([true, false, false, false]);
   });
 
@@ -373,7 +392,9 @@ describe('vulcan flow set with several steps', () => {
     expect(
       linesOf(root)
         .at(-1)
-        ?.steps?.map((step) => step.text),
+        ?.steps?.map((step) => {
+          return step.text;
+        }),
     ).toEqual(['Token', 'Refresh', 'Docs']);
   });
 
@@ -397,13 +418,25 @@ describe('vulcan flow set with several steps', () => {
 });
 
 describe('a flow keeps the steps it does not name', () => {
-  const set = (root: string, ...args: string[]) => flow({ root, args: ['set', ...args] });
+  const set = (root: string, ...args: string[]) => {
+    return flow({ root, args: ['set', ...args] });
+  };
+
   const FIVE = ['One', 'Two', 'Three', 'Four', 'Five'];
 
   const openFive = (root: string): string => {
     const id = cli({
       root,
-      args: ['add', '--type', 'flow', '--title', 'Sign in', ...FIVE.flatMap((s) => ['--step', s])],
+      args: [
+        'add',
+        '--type',
+        'flow',
+        '--title',
+        'Sign in',
+        ...FIVE.flatMap((s) => {
+          return ['--step', s];
+        }),
+      ],
     }).stdout.trim();
 
     set(root, id, '--done', '1', '--done', '2');
@@ -427,17 +460,26 @@ describe('a flow keeps the steps it does not name', () => {
           flowId: opts.id,
           ...(opts.steps === undefined
             ? {}
-            : { steps: opts.steps.map((text) => ({ text, done: false })) }),
+            : {
+                steps: opts.steps.map((text) => {
+                  return { text, done: false };
+                }),
+              }),
         }),
       ],
     });
   };
 
-  const stepsOf = (root: string): string[] | undefined =>
-    linesOf(root)
-      .filter((line) => line.type === 'flow')
+  const stepsOf = (root: string): string[] | undefined => {
+    return linesOf(root)
+      .filter((line) => {
+        return line.type === 'flow';
+      })
       .at(-1)
-      ?.steps?.map((step) => step.text);
+      ?.steps?.map((step) => {
+        return step.text;
+      });
+  };
 
   test('--step with a new text appends it after five steps and keeps the rest in order', () => {
     const root = project();
@@ -456,7 +498,9 @@ describe('a flow keeps the steps it does not name', () => {
     set(root, id, '--open', '1');
 
     const last = linesOf(root)
-      .filter((line) => line.type === 'flow')
+      .filter((line) => {
+        return line.type === 'flow';
+      })
       .at(-1);
 
     expect(last?.steps).toEqual([
@@ -478,12 +522,22 @@ describe('a flow keeps the steps it does not name', () => {
     set(root, id, '--step', 'Six');
 
     const last = linesOf(root)
-      .filter((line) => line.type === 'flow')
+      .filter((line) => {
+        return line.type === 'flow';
+      })
       .at(-1);
 
     expect(last?.summary).toBe('Sign in once more');
-    expect(last?.steps?.map((step) => step.text)).toEqual([...FIVE, 'Six']);
-    expect(last?.steps?.slice(0, 2).map((step) => step.done)).toEqual([true, true]);
+    expect(
+      last?.steps?.map((step) => {
+        return step.text;
+      }),
+    ).toEqual([...FIVE, 'Six']);
+    expect(
+      last?.steps?.slice(0, 2).map((step) => {
+        return step.done;
+      }),
+    ).toEqual([true, true]);
   });
 
   test('a flow line that carries steps replaces the list, and a title-only line after it keeps that list', () => {

@@ -55,16 +55,17 @@ const OLD_LAYOUT = WITHOUT_TREE;
 const runChecksOfRules = async (opts: { root: string }) => {
   const violations = await DoctorRunner.runChecks({ root: opts.root });
 
-  return violations.filter(
-    (violation) =>
-      !(violation.check === DoctorChecks.LAYOUT && violation.file === '.agents/rules.md'),
-  );
+  return violations.filter((violation) => {
+    return !(violation.check === DoctorChecks.LAYOUT && violation.file === '.agents/rules.md');
+  });
 };
 
 const findChecks = async (opts: { root: string }): Promise<string[]> => {
   const violations = await runChecksOfRules({ root: opts.root });
 
-  return violations.map((violation) => violation.check);
+  return violations.map((violation) => {
+    return violation.check;
+  });
 };
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
@@ -108,7 +109,9 @@ describe('doctor', () => {
 
   test('a missing AGENTS.md, rules file or knowledge bundle', async () => {
     const withoutAgents = Object.fromEntries(
-      Object.entries(CONFORMANT).filter(([path]) => path !== 'AGENTS.md'),
+      Object.entries(CONFORMANT).filter(([path]) => {
+        return path !== 'AGENTS.md';
+      }),
     );
 
     const result = await findChecks({ root: createSyncedProject({ files: withoutAgents }) });
@@ -130,9 +133,13 @@ describe('doctor', () => {
     const treeChecks = await findChecks({ root: tree });
     const treeFound = await DoctorRunner.runChecks({ root: tree });
 
-    expect(oldFound.map((item) => item.message).join('\n')).toContain(
-      'config codemod rules-tree --write',
-    );
+    expect(
+      oldFound
+        .map((item) => {
+          return item.message;
+        })
+        .join('\n'),
+    ).toContain('config codemod rules-tree --write');
     expect(treeChecks).toEqual([]);
     expect(treeFound).toEqual([]);
   });
@@ -175,9 +182,11 @@ describe('doctor', () => {
     });
 
     const result = await runChecksOfRules({ root: off });
-    expect(result.map((item) => item.message)).toEqual([
-      "V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config",
-    ]);
+    expect(
+      result.map((item) => {
+        return item.message;
+      }),
+    ).toEqual(["V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config"]);
     const result2 = await findChecks({ root: on });
     expect(result2).toEqual([]);
   });
@@ -192,7 +201,11 @@ describe('doctor', () => {
     });
     const violations = await runChecksOfRules({ root });
 
-    expect(violations.map((violation) => violation.message)).toEqual([
+    expect(
+      violations.map((violation) => {
+        return violation.message;
+      }),
+    ).toEqual([
       'V-C-03 is not a base rule - give the extension a bare ID',
       'V-W-05 is not a base rule - give the extension a bare ID',
     ]);
@@ -214,9 +227,9 @@ describe('doctor', () => {
   });
 
   test("bare W/S/P/B/C IDs are the project's own: they never collide with the base", async () => {
-    const rows = ['W-01', 'W-02', 'S-05', 'P-03', 'B-02', 'C-18'].map(
-      (id) => `| ${id} | mine | SOFT |`,
-    );
+    const rows = ['W-01', 'W-02', 'S-05', 'P-03', 'B-02', 'C-18'].map((id) => {
+      return `| ${id} | mine | SOFT |`;
+    });
     const root = createSyncedProject({
       files: { ...OLD_LAYOUT, '.agents/rules.md': `${rows.join('\n')}\n` },
     });
@@ -394,7 +407,9 @@ describe('doctor', () => {
     const violations = await DoctorRunner.runChecks({ root });
 
     expect(
-      violations.filter((violation) => violation.file === '.configs/oxlint.config.mts'),
+      violations.filter((violation) => {
+        return violation.file === '.configs/oxlint.config.mts';
+      }),
     ).toEqual([]);
   });
 
@@ -424,10 +439,14 @@ describe('doctor', () => {
 
   // D9: the style package comes from the package whose .configs/ holds the lint config (a downstream project's shape).
   const PACKAGE_LINT_CONFIGS = Object.fromEntries(
-    Object.entries(LINT_CONFIGS).map(([file, text]) => [join('packages', 'app', file), text]),
+    Object.entries(LINT_CONFIGS).map(([file, text]) => {
+      return [join('packages', 'app', file), text];
+    }),
   );
   const WITHOUT_ROOT_STYLE = Object.fromEntries(
-    Object.entries(CONFORMANT).filter(([file]) => !(file in LINT_CONFIGS)),
+    Object.entries(CONFORMANT).filter(([file]) => {
+      return !(file in LINT_CONFIGS);
+    }),
   );
 
   test('the style package declared by the package that holds the lint configs is enough', async () => {
@@ -471,9 +490,11 @@ describe('doctor', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => [violation.check, violation.file])).toEqual([
-      [DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts'],
-    ]);
+    expect(
+      violations.map((violation) => {
+        return [violation.check, violation.file];
+      }),
+    ).toEqual([[DoctorChecks.STYLE, 'backends/kit/.configs/lints/oxlint.config.mts']]);
   });
 
   test('every violation goes to stderr with its check and file; nothing to stdout', () => {
@@ -493,7 +514,9 @@ describe('doctor on a clean checkout', () => {
   test('adapters that were never written are one line with the fix, not one stale line per file', async () => {
     const root = createProject({ files: CONFORMANT });
     const result = await DoctorRunner.runChecks({ root });
-    const adapters = result.filter((violation) => violation.check === DoctorChecks.ADAPTERS);
+    const adapters = result.filter((violation) => {
+      return violation.check === DoctorChecks.ADAPTERS;
+    });
 
     expect(adapters).toHaveLength(1);
     expect(adapters[0]?.message).toBe(
@@ -507,10 +530,20 @@ describe('doctor on a clean checkout', () => {
 
     writeFileSync(join(root, '.claude/settings.json'), '{ "permissions": { "allow": ["x"] } }\n');
     const result = await DoctorRunner.runChecks({ root });
-    const adapters = result.filter((violation) => violation.check === DoctorChecks.ADAPTERS);
+    const adapters = result.filter((violation) => {
+      return violation.check === DoctorChecks.ADAPTERS;
+    });
 
-    expect(adapters.map((violation) => violation.file)).toContain('.claude/settings.json');
-    expect(adapters.every((violation) => !violation.message.includes('not synced yet'))).toBe(true);
+    expect(
+      adapters.map((violation) => {
+        return violation.file;
+      }),
+    ).toContain('.claude/settings.json');
+    expect(
+      adapters.every((violation) => {
+        return !violation.message.includes('not synced yet');
+      }),
+    ).toBe(true);
   });
 });
 
@@ -524,7 +557,11 @@ describe('doctor: the scaffold is filled in', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.SCAFFOLD]);
+    expect(
+      violations.map((violation) => {
+        return violation.check;
+      }),
+    ).toEqual([DoctorChecks.SCAFFOLD]);
     expect(violations[0]?.message).toContain('packages');
   });
 
@@ -559,7 +596,11 @@ describe('doctor: the scaffold is filled in', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
 
-    expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.SCAFFOLD]);
+    expect(
+      violations.map((violation) => {
+        return violation.check;
+      }),
+    ).toEqual([DoctorChecks.SCAFFOLD]);
     expect(violations[0]?.file).toBe('.agents/knowledge/index.md');
   });
 });
@@ -577,8 +618,12 @@ describe('doctor: apps', () => {
     });
     const violations = await DoctorRunner.runChecks({ root });
     const apps = violations
-      .filter((violation) => violation.check === DoctorChecks.APPS)
-      .map((violation) => violation.message);
+      .filter((violation) => {
+        return violation.check === DoctorChecks.APPS;
+      })
+      .map((violation) => {
+        return violation.message;
+      });
 
     expect(apps).toContain("layout.frontend 'web' is not in package.json workspaces - add 'web/*'");
     expect(apps).toContain(
@@ -587,12 +632,15 @@ describe('doctor: apps', () => {
   });
 
   test('a lib package may live outside every layout folder, if a workspace glob covers it', async () => {
-    const files = (opts: { workspaces: string }) => ({
-      ...CONFORMANT,
-      'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
-      '.configs/vulcan.config.mts':
-        "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
-    });
+    const files = (opts: { workspaces: string }) => {
+      return {
+        ...CONFORMANT,
+        'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
+        '.configs/vulcan.config.mts':
+          "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+      };
+    };
+
     const covered = createSyncedProject({
       files: files({ workspaces: '["services/*", "frontends/features/*"]' }),
     });
@@ -603,8 +651,12 @@ describe('doctor: apps', () => {
     const result2 = await DoctorRunner.runChecks({ root: uncovered });
     expect(
       result2
-        .filter((violation) => violation.check === DoctorChecks.APPS)
-        .map((violation) => violation.message),
+        .filter((violation) => {
+          return violation.check === DoctorChecks.APPS;
+        })
+        .map((violation) => {
+          return violation.message;
+        }),
     ).toContain(
       "package merchant lives at frontends/features/merchant, which no workspace glob covers - add 'frontends/features/*' to workspaces",
     );
@@ -637,11 +689,15 @@ describe('doctor: apps', () => {
       },
     });
     const result = await DoctorRunner.runChecks({ root });
-    const apps = result.filter((violation) => violation.check === DoctorChecks.APPS);
+    const apps = result.filter((violation) => {
+      return violation.check === DoctorChecks.APPS;
+    });
 
-    expect(apps.map((violation) => violation.message)).toContain(
-      "layout.backend 'services' is not in package.json workspaces - add 'services/*'",
-    );
+    expect(
+      apps.map((violation) => {
+        return violation.message;
+      }),
+    ).toContain("layout.backend 'services' is not in package.json workspaces - add 'services/*'");
   });
 
   test('a project without a layout is not checked', async () => {
@@ -654,18 +710,22 @@ describe('doctor: agent-hooks', () => {
   const hooks = (opts: {
     value: Record<string, unknown>;
     agents?: string[];
-  }): Record<string, string> => ({
-    ...CONFORMANT,
-    '.agents/local/profile.json': LocalChoice.render({
-      agents: opts.agents ?? ['claude', 'antigravity'],
-    }),
-    '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
-  });
+  }): Record<string, string> => {
+    return {
+      ...CONFORMANT,
+      '.agents/local/profile.json': LocalChoice.render({
+        agents: opts.agents ?? ['claude', 'antigravity'],
+      }),
+      '.agents/hooks.json': JSON.stringify({ ...opts.value, 'vulcan-guards': {} }),
+    };
+  };
 
   const found = async (files: Record<string, string>) => {
     const result = await DoctorRunner.runChecks({ root: createSyncedProject({ files }) });
 
-    return result.filter((violation) => violation.check === DoctorChecks.AGENT_HOOKS);
+    return result.filter((violation) => {
+      return violation.check === DoctorChecks.AGENT_HOOKS;
+    });
   };
 
   const COMMAND = { type: 'command', command: 'true' };
@@ -706,7 +766,9 @@ describe('doctor: agents', () => {
       files: { ...CONFORMANT, '.agents/local/profile.json': '{ nope' },
     });
     const result = await DoctorRunner.runChecks({ root });
-    const agents = result.filter((violation) => violation.check === DoctorChecks.AGENTS);
+    const agents = result.filter((violation) => {
+      return violation.check === DoctorChecks.AGENTS;
+    });
 
     expect(agents).toEqual([
       {
@@ -729,7 +791,11 @@ describe('doctor: agents', () => {
     runCli({ args: ['project', 'sync'], cwd: root });
 
     const result = await DoctorRunner.runChecks({ root });
-    expect(result.map((violation) => violation.check)).not.toContain(DoctorChecks.ADAPTERS);
+    expect(
+      result.map((violation) => {
+        return violation.check;
+      }),
+    ).not.toContain(DoctorChecks.ADAPTERS);
   });
 });
 
@@ -746,12 +812,15 @@ describe('doctor: bun fmt (warnings)', () => {
   const formatWarnings = async (opts: { root: string }) => {
     const warnings = await DoctorRunner.runWarnings(opts);
 
-    return warnings.filter((item) => item.check === DoctorChecks.FORMAT);
+    return warnings.filter((item) => {
+      return item.check === DoctorChecks.FORMAT;
+    });
   };
 
   const PACKAGES = "[{ dir: 'api', name: 'api', path: 'services/api' }]";
-  const project = (opts: { files: Record<string, string | null> }): string =>
-    createSyncedProject({
+
+  const project = (opts: { files: Record<string, string | null> }): string => {
+    return createSyncedProject({
       files: Object.fromEntries(
         Object.entries({
           ...CONFORMANT,
@@ -760,9 +829,13 @@ describe('doctor: bun fmt (warnings)', () => {
           '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W-01': 'read-only' } } };\n`,
           'services/api/package.json': JSON.stringify({ name: 'api', scripts: { lint: 'x' } }),
           ...opts.files,
-        }).filter((entry): entry is [string, string] => entry[1] !== null),
+        }).filter((entry): entry is [string, string] => {
+          return entry[1] !== null;
+        }),
       ),
     });
+  };
+
   const ADD_SECTION =
     'add a [fmt] section (printWidth = 100, singleQuote = true, arrowParens = "always", flavor = "oxfmt"): without it bun fmt formats with Bun\'s defaults, not the shared style';
   const FLAVOR_ADVICE =
@@ -935,8 +1008,9 @@ describe('doctor: bun fmt (warnings)', () => {
 describe('doctor: the atlas server is registered the canonical way (warnings)', () => {
   const ENTRY =
     '"atlas": { "command": "bun", "args": ["node_modules/.bin/vulcan", "atlas", "mcp", "--root", "."] }';
-  const MCP = (opts: { name?: string; root?: string }): string =>
-    JSON.stringify({
+
+  const MCP = (opts: { name?: string; root?: string }): string => {
+    return JSON.stringify({
       mcpServers: {
         [opts.name ?? 'atlas']: {
           command: 'bun',
@@ -944,11 +1018,14 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
         },
       },
     });
+  };
 
   const mcpWarnings = async (opts: { root: string }) => {
     const warnings = await DoctorRunner.runWarnings(opts);
 
-    return warnings.filter((item) => item.check === DoctorChecks.MCP);
+    return warnings.filter((item) => {
+      return item.check === DoctorChecks.MCP;
+    });
   };
 
   // sync writes the canonical file; a test then replaces it, as a hand edit or a tracked file would.
@@ -982,7 +1059,11 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     const result = await mcpWarnings({ root });
     expect(result).toEqual([]);
     const result2 = await DoctorRunner.runChecks({ root });
-    expect(result2.some((violation) => violation.check === DoctorChecks.ADAPTERS)).toBe(true);
+    expect(
+      result2.some((violation) => {
+        return violation.check === DoctorChecks.ADAPTERS;
+      }),
+    ).toBe(true);
   });
 
   test('a file that is not JSON', async () => {
@@ -1034,7 +1115,11 @@ describe('doctor: the atlas server is registered the canonical way (warnings)', 
     const root = project({ agents: ['cursor'], mcp: MCP({ root: '../ignis' }) });
 
     const result = await mcpWarnings({ root });
-    expect(result.map((item) => item.file)).not.toContain('.mcp.json');
+    expect(
+      result.map((item) => {
+        return item.file;
+      }),
+    ).not.toContain('.mcp.json');
   });
 
   test('the managed Claude settings that do not enable atlas', async () => {
@@ -1085,7 +1170,13 @@ describe('the owner reply switch', () => {
     const notesOf = async (env: Record<string, string>): Promise<string[]> => {
       const notes = await DoctorRunner.runNotes({ root, env });
 
-      return notes.filter((note) => note.file === 'VULCAN_OWNER_REPLY').map((note) => note.message);
+      return notes
+        .filter((note) => {
+          return note.file === 'VULCAN_OWNER_REPLY';
+        })
+        .map((note) => {
+          return note.message;
+        });
     };
 
     const set = await notesOf({ VULCAN_OWNER_REPLY: 'off' });
@@ -1117,8 +1208,12 @@ describe('the owner reply switch', () => {
       const warnings = await DoctorRunner.runWarnings({ root });
 
       return warnings
-        .filter((warning) => warning.message.includes('VULCAN_OWNER_REPLY'))
-        .map((warning) => warning.file);
+        .filter((warning) => {
+          return warning.message.includes('VULCAN_OWNER_REPLY');
+        })
+        .map((warning) => {
+          return warning.file;
+        });
     };
 
     const result = await warningsOf(flagged);

@@ -111,12 +111,13 @@ test('upgrade --nightly pins the resolved version (offline run)', () => {
 const NIGHTLY_FAILURE = 'could not read the dist-tags of @venizia/vulcan';
 
 describe('--nightly with an unusable registry answer', () => {
-  const runNightly = (opts: { tags: string }) =>
-    runCli({
+  const runNightly = (opts: { tags: string }) => {
+    return runCli({
       args: ['project', 'upgrade', '--nightly'],
       cwd: createProject({ files: {} }),
       env: { VULCAN_NO_INSTALL: '1', [UpgradeFlags.DIST_TAGS_ENV]: opts.tags },
     });
+  };
 
   for (const [name, tags] of [
     ['a non-semver latest', '{"latest":"banana","next":"0.3.0-1"}'],
@@ -161,8 +162,9 @@ test('when bun pm view fails its own stderr is printed', () => {
 
 describe('an installed prerelease on the stable channel', () => {
   const NOTE = '--nightly keeps the prerelease line';
-  const withInstalled = (opts: { version: string }): string =>
-    createProject({
+
+  const withInstalled = (opts: { version: string }): string => {
+    return createProject({
       files: {
         'node_modules/@venizia/vulcan/package.json': JSON.stringify({
           name: '@venizia/vulcan',
@@ -170,12 +172,15 @@ describe('an installed prerelease on the stable channel', () => {
         }),
       },
     });
-  const upgrade = (opts: { root: string; args: string[] }) =>
-    runCli({
+  };
+
+  const upgrade = (opts: { root: string; args: string[] }) => {
+    return runCli({
       args: ['project', 'upgrade', ...opts.args],
       cwd: opts.root,
       env: { VULCAN_NO_INSTALL: '1' },
     });
+  };
 
   test('prints one note naming the installed version', () => {
     withDistTags({ latest: '0.3.0' });

@@ -112,13 +112,19 @@ describe('vulcan project init writes the config split', () => {
 });
 
 describe('ConfigImports.scan: what the guards cannot protect', () => {
-  const config = (body: string) => `${body}\nexport default { project: { name: 'demo' } };\n`;
+  const config = (body: string) => {
+    return `${body}\nexport default { project: { name: 'demo' } };\n`;
+  };
 
   test('a module outside .configs/, at any depth, is named with the way to fix it', () => {
     const root = createProject({ files: SPLIT });
     const { problems } = ConfigImports.scan({ root });
 
-    expect(problems.map((problem) => problem.file)).toEqual(['src/shared.ts']);
+    expect(
+      problems.map((problem) => {
+        return problem.file;
+      }),
+    ).toEqual(['src/shared.ts']);
     expect(problems[0]?.message).toContain('move it under .configs/ so the guard protects it');
     expect(problems[0]?.message).toContain('reached from .configs/vulcan.config.mts');
   });
@@ -144,7 +150,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     const scan = ConfigImports.scan({ root });
 
     expect(scan.modules).toEqual(['.configs/policy.mts', '.configs/vulcan/claude.mts']);
-    expect(scan.problems.map((problem) => problem.message)).toEqual([
+    expect(
+      scan.problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([
       expect.stringContaining(
         "imports .configs/vulcan/claude.mts through the alias '@cfg/claude': import it by a relative path",
       ),
@@ -171,7 +181,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
       },
     });
 
-    expect(ConfigImports.scan({ root }).problems.map((problem) => problem.message)).toEqual([
+    expect(
+      ConfigImports.scan({ root }).problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([
       expect.stringContaining("imports '@nowhere/policy'"),
       expect.stringContaining("imports '#missing'"),
     ]);
@@ -199,9 +213,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
       '.configs/vulcan/inside.mts',
       '.configs/vulcan/outside.mts',
     ]);
-    expect(scan.problems.map((problem) => problem.message)).toEqual([
-      expect.stringContaining('(a link to shared/outside.mts) outside .configs/'),
-    ]);
+    expect(
+      scan.problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([expect.stringContaining('(a link to shared/outside.mts) outside .configs/')]);
   });
 
   test('a package of this repository (a workspace member, a link) is a local module; one declared with a local protocol but not installed is named', () => {
@@ -222,7 +238,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     mkdirSync(join(root, 'node_modules/@acme'), { recursive: true });
     symlinkSync(join(root, 'packages/policy'), join(root, 'node_modules/@acme/policy'));
 
-    expect(ConfigImports.scan({ root }).problems.map((problem) => problem.message)).toEqual([
+    expect(
+      ConfigImports.scan({ root }).problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([
       expect.stringContaining(
         "imports '@acme/policy', a package of this repository (packages/policy)",
       ),
@@ -246,9 +266,9 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     symlinkSync(join(monorepo, 'packages/policy'), join(monorepo, 'node_modules/@acme/policy'));
 
     expect(
-      ConfigImports.scan({ root: join(monorepo, 'apps/web') }).problems.map(
-        (problem) => problem.message,
-      ),
+      ConfigImports.scan({ root: join(monorepo, 'apps/web') }).problems.map((problem) => {
+        return problem.message;
+      }),
     ).toEqual([
       expect.stringContaining(
         "imports '@acme/policy', a package of this repository (../../packages/policy)",
@@ -262,7 +282,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     mkdirSync(join(root, '.configs'), { recursive: true });
     symlinkSync(join(root, 'shared/vulcan.config.mts'), join(root, '.configs/vulcan.config.mts'));
 
-    expect(ConfigImports.scan({ root }).problems.map((problem) => problem.message)).toEqual([
+    expect(
+      ConfigImports.scan({ root }).problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([
       expect.stringContaining('is a link to shared/vulcan.config.mts, outside .configs/'),
     ]);
   });
@@ -282,9 +306,11 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     chmodSync(join(root, '.configs/vulcan/locked.mts'), 0o644);
 
     expect(scan.modules).toEqual(['.configs/vulcan/locked.mts']);
-    expect(scan.problems.map((problem) => problem.message)).toEqual([
-      expect.stringContaining('cannot be read'),
-    ]);
+    expect(
+      scan.problems.map((problem) => {
+        return problem.message;
+      }),
+    ).toEqual([expect.stringContaining('cannot be read')]);
   });
 
   test('sync and doctor warn about such a module', async () => {
@@ -295,8 +321,12 @@ describe('ConfigImports.scan: what the guards cannot protect', () => {
     expect(run.stderr).toContain('warning   src/shared.ts: a module of the config');
     expect(
       warnings
-        .filter((warning) => warning.check === 'config-modules')
-        .map((warning) => warning.file),
+        .filter((warning) => {
+          return warning.check === 'config-modules';
+        })
+        .map((warning) => {
+          return warning.file;
+        }),
     ).toEqual(['src/shared.ts']);
   });
 });

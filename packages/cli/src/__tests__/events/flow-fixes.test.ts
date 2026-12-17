@@ -20,8 +20,8 @@ const A = 'VULZ-ACME-1';
 const B = 'VULZ-ACME-2';
 const DAY = 24 * 60 * 60 * 1000;
 
-const project = (): string =>
-  createProject({
+const project = (): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -29,9 +29,15 @@ const project = (): string =>
       }),
     },
   });
-const linesOf = (root: string) => EventStore.readAll({ root }).events;
-const run = (root: string, ...args: string[]) =>
-  runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+};
+
+const linesOf = (root: string) => {
+  return EventStore.readAll({ root }).events;
+};
+
+const run = (root: string, ...args: string[]) => {
+  return runCli({ args, cwd: root, env: { ...hermeticEnv(), VULCAN_ACTOR: 'a' } });
+};
 
 const two = (): string => {
   const root = project();
@@ -42,8 +48,8 @@ const two = (): string => {
   return root;
 };
 
-const append = (root: string, opts: { type: IEvent['type']; ahead: number; queue?: string[] }) =>
-  VulzLogger.commit({
+const append = (root: string, opts: { type: IEvent['type']; ahead: number; queue?: string[] }) => {
+  return VulzLogger.commit({
     source: 'cli',
     root,
     events: [
@@ -58,6 +64,7 @@ const append = (root: string, opts: { type: IEvent['type']; ahead: number; queue
       }),
     ],
   });
+};
 
 describe('a line this release writes is later than the ones before it', () => {
   test('a move holds after an order line stamped by a clock that is ahead', () => {
@@ -93,7 +100,9 @@ describe('a line this release writes is later than the ones before it', () => {
         // The next try then writes at a later millisecond, so no two order lines share a time.
         Bun.sleepSync(2);
 
-        const ours = linesOf(root).findLast((event) => event.type === 'queue');
+        const ours = linesOf(root).findLast((event) => {
+          return event.type === 'queue';
+        });
 
         VulzLogger.commit({
           source: 'cli',
@@ -119,7 +128,9 @@ describe('a line this release writes is later than the ones before it', () => {
 
 describe('the order is stored whole, and moves name flows as set does', () => {
   test('more than 200 flows are all stored', () => {
-    const queue = Array.from({ length: 250 }, (_, at) => `VULZ-ACME-${at + 1}`);
+    const queue = Array.from({ length: 250 }, (_, at) => {
+      return `VULZ-ACME-${at + 1}`;
+    });
     const line = EventLog.build({ type: 'queue', summary: 's', actor: 'a', source: 'cli', queue });
 
     expect(EventLog.parse({ line: JSON.stringify(line) })?.queue).toHaveLength(250);
@@ -187,7 +198,9 @@ describe('small things', () => {
     run(root, 'flow', 'add', '--title', 'A');
     run(root, 'flow', 'add', '--title', 'B', '--step', 'one');
 
-    for (const flag of args.filter((arg) => arg.startsWith('--'))) {
+    for (const flag of args.filter((arg) => {
+      return arg.startsWith('--');
+    })) {
       expect(printed[form]).toContain(flag);
     }
 

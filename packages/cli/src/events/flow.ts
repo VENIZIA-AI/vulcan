@@ -17,7 +17,10 @@ export class EventFlow {
 
   /** `Flow: <id>` in the first line of `text`. */
   static fromText(opts: { text: string }): string | undefined {
-    const first = opts.text.split(/\r\n|\r|\n/).find((line) => line.trim() !== '') ?? '';
+    const first =
+      opts.text.split(/\r\n|\r|\n/).find((line) => {
+        return line.trim() !== '';
+      }) ?? '';
 
     return EventConstants.FLOW_LINE.exec(first)?.[1];
   }
@@ -144,7 +147,9 @@ export class EventFlow {
           if (existsSync(packed)) {
             const line = readFileSync(packed, 'utf8')
               .split(/\r?\n/)
-              .find((entry) => entry.endsWith(` ${name}`));
+              .find((entry) => {
+                return entry.endsWith(` ${name}`);
+              });
             const sha = line?.split(' ')[0];
 
             if (sha !== undefined && EventConstants.COMMIT_SHA.test(sha)) {
@@ -211,7 +216,9 @@ export class EventFlow {
 
   private static headOf(opts: { gitdir: string }): string | undefined {
     return Fallback.of({
-      read: () => HEAD_REF.exec(readFileSync(join(opts.gitdir, 'HEAD'), 'utf8'))?.[1],
+      read: () => {
+        return HEAD_REF.exec(readFileSync(join(opts.gitdir, 'HEAD'), 'utf8'))?.[1];
+      },
       orElse: undefined,
     });
   }

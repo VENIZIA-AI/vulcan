@@ -15,8 +15,11 @@ export interface IEventInput {
   root?: string;
 }
 
-const snake = (name: string): string =>
-  name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const snake = (name: string): string => {
+  return name.replace(/[A-Z]/g, (letter) => {
+    return `_${letter.toLowerCase()}`;
+  });
+};
 
 /** The record Claude Code sends a hook is snake_case at every depth; the adapter writes camelCase and turns it into that form here. */
 export class WireRecord {
@@ -28,12 +31,16 @@ export class WireRecord {
 
   private static wire(value: unknown): unknown {
     if (Array.isArray(value)) {
-      return value.map((item) => WireRecord.wire(item));
+      return value.map((item) => {
+        return WireRecord.wire(item);
+      });
     }
 
     if (typeof value === 'object' && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [snake(key), WireRecord.wire(item)]),
+        Object.entries(value).map(([key, item]) => {
+          return [snake(key), WireRecord.wire(item)];
+        }),
       );
     }
 
@@ -44,8 +51,9 @@ export class WireRecord {
 const ACTOR_SHORT = 8;
 const SUBAGENT_ID = /"conversationId":\s*"([0-9a-f-]{36})"/;
 
-const text = (opts: { value: unknown }): string =>
-  typeof opts.value === 'string' ? opts.value : '';
+const text = (opts: { value: unknown }): string => {
+  return typeof opts.value === 'string' ? opts.value : '';
+};
 
 /** The Claude field each of an agy tool's arguments becomes, per Claude tool. */
 const FIELDS = new Map<string, Record<string, string>>([
@@ -150,8 +158,8 @@ export class AntigravityEvent {
         ...cwdField,
         toolName: tool,
         toolInput: Object.fromEntries(
-          Object.entries(fields).flatMap(([from, to]) =>
-            text({ value: args[from] }) === ''
+          Object.entries(fields).flatMap(([from, to]) => {
+            return text({ value: args[from] }) === ''
               ? []
               : [
                   [
@@ -160,8 +168,8 @@ export class AntigravityEvent {
                       ? AntigravityEvent.actorOf({ id: text({ value: args[from] }) })
                       : args[from],
                   ],
-                ],
-          ),
+                ];
+          }),
         ),
       }),
     };
@@ -243,7 +251,12 @@ export class EventInput {
    */
   static parse(opts: { agent: string; text: string; hookCwd: string }): IEventInput | undefined {
     // Text that is not JSON is unreadable input: the hook says so and passes.
-    const payload: unknown = Fallback.of({ read: () => JSON.parse(opts.text), orElse: undefined });
+    const payload: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(opts.text);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(payload)) {
       return undefined;

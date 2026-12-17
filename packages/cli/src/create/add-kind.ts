@@ -11,10 +11,9 @@ import { ProjectNames } from './names.ts';
 export class AddKindRegistry {
   /** The commands a project can run for this preset: what `add` prints when it is not told what to create. */
   static kindCommands(opts: { presetValue: string }): string[] {
-    return AddKinds.ORDER.map(
-      (kind) =>
-        `bun node_modules/.bin/vulcan package add --preset ${opts.presetValue} ${AddKinds.TABLE[kind].flag} <name>`,
-    );
+    return AddKinds.ORDER.map((kind) => {
+      return `bun node_modules/.bin/vulcan package add --preset ${opts.presetValue} ${AddKinds.TABLE[kind].flag} <name>`;
+    });
   }
 
   /** The kinds a located preset makes: always an app, a library kind only when its file is there. */
@@ -25,7 +24,9 @@ export class AddKindRegistry {
       [LibraryTypes.SHARED]: opts.located.sharedFile !== undefined,
     };
 
-    return AddKinds.ORDER.filter((kind) => hasFile[kind]);
+    return AddKinds.ORDER.filter((kind) => {
+      return hasFile[kind];
+    });
   }
 
   /**
@@ -39,20 +40,29 @@ export class AddKindRegistry {
     official?: IOfficialPreset[];
   }): string {
     const { official = OFFICIAL_PRESETS } = opts;
-    const recorded = (opts.recorded ?? []).filter((preset) => preset.shared !== undefined);
+    const recorded = (opts.recorded ?? []).filter((preset) => {
+      return preset.shared !== undefined;
+    });
     const known = [
-      ...recorded.map((preset) => preset.spec),
+      ...recorded.map((preset) => {
+        return preset.spec;
+      }),
       ...official
-        .filter((preset) => preset.shared !== undefined)
-        .map((preset) => preset.id)
-        .filter(
-          (id) => !recorded.some((preset) => OfficialPresets.idOf({ spec: preset.spec }) === id),
-        ),
+        .filter((preset) => {
+          return preset.shared !== undefined;
+        })
+        .map((preset) => {
+          return preset.id;
+        })
+        .filter((id) => {
+          return !recorded.some((preset) => {
+            return OfficialPresets.idOf({ spec: preset.spec }) === id;
+          });
+        }),
     ];
-    const commands = known.map(
-      (spec) =>
-        `bun node_modules/.bin/vulcan package add --preset ${spec} ${AddKinds.TABLE[LibraryTypes.SHARED].flag} ${opts.name}`,
-    );
+    const commands = known.map((spec) => {
+      return `bun node_modules/.bin/vulcan package add --preset ${spec} ${AddKinds.TABLE[LibraryTypes.SHARED].flag} ${opts.name}`;
+    });
 
     return `preset ${opts.located.packageName} has no shared kind (it makes: ${AddKindRegistry.kindsOffered({ located: opts.located }).join(' and ')}); ${
       commands.length === 0
@@ -66,14 +76,18 @@ export class AddKindRegistry {
     if (TerminalCapability.menusAvailable()) {
       const picked = await TerminalPrompt.promptSelect({
         message: 'What do you want to create?',
-        choices: opts.offered.map((kind) => ({
-          value: kind,
-          label: kind,
-          hint: AddKinds.TABLE[kind].hint,
-        })),
+        choices: opts.offered.map((kind) => {
+          return {
+            value: kind,
+            label: kind,
+            hint: AddKinds.TABLE[kind].hint,
+          };
+        }),
       });
 
-      return opts.offered.find((kind) => kind === picked);
+      return opts.offered.find((kind) => {
+        return kind === picked;
+      });
     }
 
     for (;;) {
@@ -85,7 +99,9 @@ export class AddKindRegistry {
         return undefined;
       }
 
-      const chosen = opts.offered.find((kind) => kind === answer.trim());
+      const chosen = opts.offered.find((kind) => {
+        return kind === answer.trim();
+      });
 
       if (chosen !== undefined) {
         return chosen;

@@ -48,13 +48,15 @@ export class OwnerWords {
       return -1;
     }
 
-    const at = opts.args.findIndex(
-      (word, index) =>
-        OwnerWords.isMade({ word }) && OwnerWords.SCOPES.has(opts.args[index + 1] ?? ''),
-    );
+    const at = opts.args.findIndex((word, index) => {
+      return OwnerWords.isMade({ word }) && OwnerWords.SCOPES.has(opts.args[index + 1] ?? '');
+    });
 
     // Only an option before the script is code to run; one after it is an argument of the script.
-    return at !== -1 && !opts.args.slice(0, at).some((word) => OwnerWords.isCodeOption({ word }))
+    return at !== -1 &&
+      !opts.args.slice(0, at).some((word) => {
+        return OwnerWords.isCodeOption({ word });
+      })
       ? at
       : -1;
   }

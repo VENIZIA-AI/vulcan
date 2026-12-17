@@ -22,12 +22,17 @@ const projectWithBins = (opts: { bins: string[]; files?: Record<string, string> 
 };
 
 /** The folder, apart from the project's, in which `zzbin` is not linked. */
-const bareFolder = (): string => projectWithBins({ bins: [] });
+const bareFolder = (): string => {
+  return projectWithBins({ bins: [] });
+};
 
-const refusedBy = (opts: { command: string; cwd: string; allow?: string[] }): string[] =>
-  RunnerGuard.inspect({ command: opts.command, cwd: opts.cwd, allow: opts.allow ?? [] }).map(
-    (hit) => `${hit.rule}:${hit.decision}`,
+const refusedBy = (opts: { command: string; cwd: string; allow?: string[] }): string[] => {
+  return RunnerGuard.inspect({ command: opts.command, cwd: opts.cwd, allow: opts.allow ?? [] }).map(
+    (hit) => {
+      return `${hit.rule}:${hit.decision}`;
+    },
   );
+};
 
 describe('RunnerGuard: an agent that runs a package by name', () => {
   const root = projectWithBins({ bins: ['vulcan'] });

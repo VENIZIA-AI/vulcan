@@ -39,24 +39,33 @@ interface IWritten {
 export class WrittenRuns {
   static hitsOf(opts: { commands: ISimpleCommand[]; text: string }): IWriteHit[] {
     const { commands, text } = opts;
-    // A leading `$PWD/` and a variable the line sets once to a literal are put in.
-    const pathOf: TPathOf = (word, command) =>
-      posix
-        .normalize(
-          word
-            .replace(/^\$(?:PWD|\{PWD\})\//, '')
-            .replace(/\$(?:(\w+)|\{(\w+)\})/g, (whole, bare, braced) => {
-              const name = String(bare ?? braced);
 
-              return ScriptVariables.plainValueOf({ commands, name, use: command, text }) ?? whole;
-            }),
-        )
-        // A folder is the same one with a `/` after it.
-        .replace(/(?<=.)\/$/, '');
+    // A leading `$PWD/` and a variable the line sets once to a literal are put in.
+    const pathOf: TPathOf = (word, command) => {
+      return (
+        posix
+          .normalize(
+            word
+              .replace(/^\$(?:PWD|\{PWD\})\//, '')
+              .replace(/\$(?:(\w+)|\{(\w+)\})/g, (whole, bare, braced) => {
+                const name = String(bare ?? braced);
+
+                return (
+                  ScriptVariables.plainValueOf({ commands, name, use: command, text }) ?? whole
+                );
+              }),
+          )
+          // A folder is the same one with a `/` after it.
+          .replace(/(?<=.)\/$/, '')
+      );
+    };
+
     const printed = new Map(
       [...ShellFeeds.writtenByPrinters({ commands, parse: ShellParser.commandsOf })].map(
         ([path, texts]) => {
-          const writer = commands.find((command) => command.redirects.includes(path));
+          const writer = commands.find((command) => {
+            return command.redirects.includes(path);
+          });
 
           return [writer === undefined ? path : pathOf(path, writer), texts];
         },
@@ -65,12 +74,14 @@ export class WrittenRuns {
     const written: IWritten = {
       printed,
       derived: WrittenRuns.derivedOf({ commands, printed, pathOf }),
-      hasMoved: commands.some((command) =>
-        ['cd', 'pushd'].includes(ShellPrograms.programOf({ command }).name),
-      ),
+      hasMoved: commands.some((command) => {
+        return ['cd', 'pushd'].includes(ShellPrograms.programOf({ command }).name);
+      }),
       pathOf,
     };
-    const run = commands.find((command) => WrittenRuns.isUnreadRun({ command, written }));
+    const run = commands.find((command) => {
+      return WrittenRuns.isUnreadRun({ command, written });
+    });
 
     if (run === undefined) {
       return [];
@@ -98,10 +109,16 @@ export class WrittenRuns {
       const program = ShellPrograms.basenameOf({ word: name });
       const read = WrittenRuns.readBy({ command, pathOf });
       const known = [...printed.keys(), ...derived];
-      const sources = read.filter((path) => known.includes(path));
+      const sources = read.filter((path) => {
+        return known.includes(path);
+      });
       // A copy or a move of a folder takes the written files under it.
       const folders = COPIERS.has(program)
-        ? read.filter((path) => known.some((file) => file.startsWith(`${path}/`)))
+        ? read.filter((path) => {
+            return known.some((file) => {
+              return file.startsWith(`${path}/`);
+            });
+          })
         : [];
       // `dd of=` takes what is piped to it, whatever printed it.
       const isFilled = program === 'dd' && command.input?.pipedFrom !== undefined;
@@ -113,8 +130,12 @@ export class WrittenRuns {
       const operands = COPIERS.has(program)
         ? command.words
             .slice(1)
-            .filter((word) => !word.startsWith('-') && !word.startsWith('if='))
-            .map((word) => word.replace(/^of=/, ''))
+            .filter((word) => {
+              return !word.startsWith('-') && !word.startsWith('if=');
+            })
+            .map((word) => {
+              return word.replace(/^of=/, '');
+            })
         : [];
 
       for (const word of [...operands, ...command.redirects]) {
@@ -139,7 +160,9 @@ export class WrittenRuns {
         }
 
         for (const folder of folders) {
-          for (const file of known.filter((entry) => entry.startsWith(`${folder}/`))) {
+          for (const file of known.filter((entry) => {
+            return entry.startsWith(`${folder}/`);
+          })) {
             const rest = file.slice(folder.length + 1);
 
             derived.add(posix.join(target, rest));
@@ -180,12 +203,13 @@ export class WrittenRuns {
     const [first = '', ...rest] = line.trim().split(/\s+/);
     const interpreter =
       posix.basename(first) === 'env'
-        ? (rest.find(
-            (word, index) =>
+        ? (rest.find((word, index) => {
+            return (
               !word.startsWith('-') &&
               !word.includes('=') &&
-              !ENV_VALUE_OPTIONS.test(rest[index - 1] ?? ''),
-          ) ?? '')
+              !ENV_VALUE_OPTIONS.test(rest[index - 1] ?? '')
+            );
+          }) ?? '')
         : first;
 
     return !SHEBANG_SHELL.test(posix.basename(interpreter));
@@ -195,7 +219,9 @@ export class WrittenRuns {
     const { command, written } = opts;
     const { name, args } = ShellPrograms.programOf({ command });
     const program = ShellPrograms.basenameOf({ word: name });
-    const operands = args.filter((word) => !word.startsWith('-'));
+    const operands = args.filter((word) => {
+      return !word.startsWith('-');
+    });
     const isShell = ShellPrograms.SHELL_SET.has(program) || program === 'source' || name === '.';
 
     // zsh reads `=(list)` as a file that holds what the list prints.
@@ -207,31 +233,43 @@ export class WrittenRuns {
       return (
         args.includes('-c') ||
         command.input !== undefined ||
-        operands.some((word) =>
-          WrittenRuns.isKnown({ path: written.pathOf(word, command), written }),
-        )
+        operands.some((word) => {
+          return WrittenRuns.isKnown({ path: written.pathOf(word, command), written });
+        })
       );
     }
 
     // `<( )` and zsh's `=( )` give code the line does not show, wherever they stand: an option may take a value.
-    if (INTERPRETERS.test(program) && args.some((word) => word === '=' || word.startsWith('<('))) {
+    if (
+      INTERPRETERS.test(program) &&
+      args.some((word) => {
+        return word === '=' || word.startsWith('<(');
+      })
+    ) {
       return true;
     }
 
     // `bun` runs a `.sh` file, and one with no extension, itself.
     if (program === 'bun') {
-      const path = written.pathOf(operands.find((operand) => operand !== 'run') ?? '', command);
+      const path = written.pathOf(
+        operands.find((operand) => {
+          return operand !== 'run';
+        }) ?? '',
+        command,
+      );
       const isScript = path.endsWith('.sh') || posix.extname(path) === '';
 
       return isScript && WrittenRuns.isKnown({ path, written });
     }
 
     // The word after `-c` is code, which is read as commands of its own, not a file.
-    const isCode = args.some((word) => /^-[a-z]*c$/.test(word));
+    const isCode = args.some((word) => {
+      return /^-[a-z]*c$/.test(word);
+    });
     // A shell runs its first operand; the others are the script's own.
-    const script = args.find(
-      (word, index) => !/^[-+]/.test(word) && !SHELL_VALUE_OPTIONS.test(args[index - 1] ?? ''),
-    );
+    const script = args.find((word, index) => {
+      return !/^[-+]/.test(word) && !SHELL_VALUE_OPTIONS.test(args[index - 1] ?? '');
+    });
     const run = isShell ? (isCode ? undefined : script) : name.includes('/') ? name : undefined;
 
     if (run === undefined) {
@@ -263,10 +301,11 @@ export class WrittenRuns {
       return false;
     }
 
-    return [...written.printed.keys(), ...written.derived].some(
-      (other) =>
+    return [...written.printed.keys(), ...written.derived].some((other) => {
+      return (
         other.endsWith(`/${path}`) ||
-        (/^(?:\.\.\/|~|\/)/.test(path) && posix.basename(other) === posix.basename(path)),
-    );
+        (/^(?:\.\.\/|~|\/)/.test(path) && posix.basename(other) === posix.basename(path))
+      );
+    });
   }
 }

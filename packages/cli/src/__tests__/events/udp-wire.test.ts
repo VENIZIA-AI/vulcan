@@ -5,16 +5,26 @@ import { UdpPacker } from '../../transports/udp-packer.ts';
 import { UdpWire } from '../../transports/udp-wire.ts';
 import { UdpReassembly } from '../helpers/udp-server.helper.ts';
 
-const fill = (length: number, byte: number): Buffer => Buffer.alloc(length, byte);
+const fill = (length: number, byte: number): Buffer => {
+  return Buffer.alloc(length, byte);
+};
+
 const ORIGIN = 'a'.repeat(16);
-const rowOf = (seq: number, summary: string, id = `event-${seq}`.padEnd(8, '0')): IShipRow => ({
-  seq,
-  line: JSON.stringify({ id, ts: '2026-12-07T00:00:00.000Z', project: 'ACMEBETA', summary }),
-});
-const lengthOf = (body: unknown): number =>
-  UdpConstants.HEADER_BYTES +
-  UdpWire.plaintext({ type: UdpPayloadTypes.EVENTS, body }).length +
-  UdpConstants.TAG_BYTES;
+
+const rowOf = (seq: number, summary: string, id = `event-${seq}`.padEnd(8, '0')): IShipRow => {
+  return {
+    seq,
+    line: JSON.stringify({ id, ts: '2026-12-07T00:00:00.000Z', project: 'ACMEBETA', summary }),
+  };
+};
+
+const lengthOf = (body: unknown): number => {
+  return (
+    UdpConstants.HEADER_BYTES +
+    UdpWire.plaintext({ type: UdpPayloadTypes.EVENTS, body }).length +
+    UdpConstants.TAG_BYTES
+  );
+};
 
 describe('the udp messages', () => {
   test('HELLO0 and HELLO are 128 bytes, type and version first, zeros after', () => {
@@ -98,17 +108,23 @@ describe('the udp messages', () => {
 describe('what each datagram carries', () => {
   test('up to six whole events, and fewer when they do not fit', () => {
     const small = UdpPacker.pack({
-      rows: Array.from({ length: 14 }, (_, at) => rowOf(at + 1, 'x')),
+      rows: Array.from({ length: 14 }, (_, at) => {
+        return rowOf(at + 1, 'x');
+      }),
       origin: ORIGIN,
     });
     const large = UdpPacker.pack({
-      rows: [1, 2, 3].map((seq) => rowOf(seq, 'x'.repeat(600))),
+      rows: [1, 2, 3].map((seq) => {
+        return rowOf(seq, 'x'.repeat(600));
+      }),
       origin: ORIGIN,
     });
 
-    expect(small.units.map((unit) => ('events' in unit ? unit.events.length : 0))).toEqual([
-      6, 6, 2,
-    ]);
+    expect(
+      small.units.map((unit) => {
+        return 'events' in unit ? unit.events.length : 0;
+      }),
+    ).toEqual([6, 6, 2]);
     expect(large.units).toHaveLength(3);
 
     for (const unit of [...small.units, ...large.units]) {
@@ -121,7 +137,9 @@ describe('what each datagram carries', () => {
   test('a long line goes in parts that fit with the longest envelope, and comes back byte for byte', () => {
     const row = rowOf(Number.MAX_SAFE_INTEGER - 1, 'đ€'.repeat(13_000), 'i'.repeat(64));
     const { units, dead } = UdpPacker.pack({ rows: [row], origin: ORIGIN });
-    const parts = units.flatMap((unit): IUdpPart[] => ('part' in unit ? [unit.part] : []));
+    const parts = units.flatMap((unit): IUdpPart[] => {
+      return 'part' in unit ? [unit.part] : [];
+    });
     const server = new UdpReassembly();
 
     expect(dead).toEqual([]);
@@ -140,7 +158,9 @@ describe('what each datagram carries', () => {
 
     // The last part first: it is held until the others are there.
     const order = [...parts.slice(-1), ...parts.slice(0, -1)];
-    const answers = order.map((part, at) => server.feed({ part, batch: at + 1 }));
+    const answers = order.map((part, at) => {
+      return server.feed({ part, batch: at + 1 });
+    });
 
     expect(answers[0]).toBe('held');
     expect(answers.at(-1)).toBe('complete');
@@ -160,7 +180,11 @@ describe('what each datagram carries', () => {
 
     expect(longest.units).toHaveLength(94);
     expect(refused.units).toEqual([]);
-    expect(refused.dead.map((one) => [one.row.seq, one.reason])).toEqual([
+    expect(
+      refused.dead.map((one) => {
+        return [one.row.seq, one.reason];
+      }),
+    ).toEqual([
       [2, 'too_big'],
       [3, 'bad_event'],
       [4, 'bad_event'],
@@ -169,16 +193,18 @@ describe('what each datagram carries', () => {
 });
 
 describe('the reassembly a server must do', () => {
-  const part = (index: number, changes: Partial<IUdpPart> = {}): IUdpPart => ({
-    seq: 1,
-    project: 'ACME',
-    id: 'event-01',
-    index,
-    of: 3,
-    round: 1,
-    data: fill(index === 3 ? 10 : 704, index).toString('base64'),
-    ...changes,
-  });
+  const part = (index: number, changes: Partial<IUdpPart> = {}): IUdpPart => {
+    return {
+      seq: 1,
+      project: 'ACME',
+      id: 'event-01',
+      index,
+      of: 3,
+      round: 1,
+      data: fill(index === 3 ? 10 : 704, index).toString('base64'),
+      ...changes,
+    };
+  };
 
   test.each([
     ['of 1', part(1, { of: 1 })],

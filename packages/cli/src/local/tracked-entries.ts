@@ -28,7 +28,9 @@ export class TrackedEntries {
 
     if (names === undefined) {
       names = Fallback.of({
-        read: () => TrackedEntries.namesIn({ folder, lookUp: opts.lookUp ?? lstatSync }),
+        read: () => {
+          return TrackedEntries.namesIn({ folder, lookUp: opts.lookUp ?? lstatSync });
+        },
         orElse: null,
       });
       opts.known.set(folder, names);
@@ -78,9 +80,15 @@ export class TrackedEntries {
     return new Set(
       listed
         .split('\0')
-        .map((path) => TrackedEntries.comparable({ path }))
-        .filter((path) => path !== '' && path.startsWith(prefix))
-        .map((path) => path.slice(prefix.length).split('/')[0]),
+        .map((path) => {
+          return TrackedEntries.comparable({ path });
+        })
+        .filter((path) => {
+          return path !== '' && path.startsWith(prefix);
+        })
+        .map((path) => {
+          return path.slice(prefix.length).split('/')[0];
+        }),
     );
   }
 

@@ -35,11 +35,15 @@ export class HookInstallers {
       ? HookInstallers.programsOf({ args })
       : [{ name: program, rest: args }];
 
-    return starts.some(
-      (start) =>
+    return starts.some((start) => {
+      return (
         start.name === ALWAYS ||
-        (INSTALLERS.has(start.name) && start.rest.some((word) => INSTALLS.has(word))),
-    );
+        (INSTALLERS.has(start.name) &&
+          start.rest.some((word) => {
+            return INSTALLS.has(word);
+          }))
+      );
+    });
   }
 
   /** The words that may be the program a runner runs: the first one, and one after what may be the value of an option. */

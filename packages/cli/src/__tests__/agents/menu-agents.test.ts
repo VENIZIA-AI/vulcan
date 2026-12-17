@@ -23,15 +23,18 @@ const barePath = (): string => {
   return `${bin}:/usr/bin:/bin`;
 };
 
-const storedAgents = (opts: { root: string }): string[] =>
-  JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+const storedAgents = (opts: { root: string }): string[] => {
+  return JSON.parse(readFileSync(join(opts.root, LOCAL), 'utf8')).agent?.list;
+};
 
 describe.skipIf(!hasScript)('vulcan project sync asks the agents as a checkbox menu', () => {
-  const env = (opts: { home: string }): Record<string, string> => ({
-    HOME: opts.home,
-    PATH: barePath(),
-    TERM: 'xterm-256color',
-  });
+  const env = (opts: { home: string }): Record<string, string> => {
+    return {
+      HOME: opts.home,
+      PATH: barePath(),
+      TERM: 'xterm-256color',
+    };
+  };
 
   test('space ticks the line under the cursor, enter stores what is ticked', async () => {
     const root = createProject({ files: PROJECT });

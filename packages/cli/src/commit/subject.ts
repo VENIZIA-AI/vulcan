@@ -11,10 +11,9 @@ export class SubjectShape {
     comment?: ICommentStyle;
   }): ISubjectProblem | undefined {
     const lines = CommitMessage.linesOf({ message: opts.message, comment: opts.comment });
-    const index = lines.findIndex(
-      (text) =>
-        text.trim() !== '' && !CommitMessage.isComment({ line: text, comment: opts.comment }),
-    );
+    const index = lines.findIndex((text) => {
+      return text.trim() !== '' && !CommitMessage.isComment({ line: text, comment: opts.comment });
+    });
 
     if (index === -1) {
       return undefined;

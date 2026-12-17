@@ -20,8 +20,12 @@ export class AllocatorGate {
     name: string;
   }): Promise<((asked: { store: EventStore }) => boolean) | undefined> {
     const entries = await TransportSenders.entries(opts);
-    const type = entries.find((one) => one.name === opts.name)?.type;
-    const allocator = entries.find((one) => one.isAllocator && one.isActive);
+    const type = entries.find((one) => {
+      return one.name === opts.name;
+    })?.type;
+    const allocator = entries.find((one) => {
+      return one.isAllocator && one.isActive;
+    });
 
     if (
       opts.key === undefined ||
@@ -34,8 +38,11 @@ export class AllocatorGate {
 
     const registered = `${new URL(allocator.tracked.url).href} ${opts.key}`;
 
-    return ({ store }) =>
-      store.metaRead({ key: EventStoreConstants.REGISTERED_KEY }) !== registered &&
-      (ShipOutbox.cursor({ db: store.database(), name: allocator.name })?.halted ?? null) === null;
+    return ({ store }) => {
+      return (
+        store.metaRead({ key: EventStoreConstants.REGISTERED_KEY }) !== registered &&
+        (ShipOutbox.cursor({ db: store.database(), name: allocator.name })?.halted ?? null) === null
+      );
+    };
   }
 }

@@ -19,7 +19,9 @@ export const UdpAckSchema = z
     rejected: z.array(z.object({ seq: CountSchema, reason: z.string() })).default([]),
     retryMs: CountSchema.default(0),
   })
-  .refine((ack) => ack.v === UdpConstants.VERSION || ack.status === 426);
+  .refine((ack) => {
+    return ack.v === UdpConstants.VERSION || ack.status === 426;
+  });
 
 /** An ACK payload as `UdpAckSchema` reads it. */
 export type TUdpAck = z.output<typeof UdpAckSchema>;
@@ -62,9 +64,9 @@ export class UdpBatches {
    */
   get ackedSeq(): number {
     const open = new Set(
-      this.units.flatMap((unit, index) =>
-        'part' in unit && !this.counted.has(index) ? [unit.part.seq] : [],
-      ),
+      this.units.flatMap((unit, index) => {
+        return 'part' in unit && !this.counted.has(index) ? [unit.part.seq] : [];
+      }),
     );
     let acked = 0;
 
@@ -74,7 +76,12 @@ export class UdpBatches {
       }
 
       if (!('part' in unit)) {
-        acked = Math.max(acked, ...unit.events.map((one) => one.seq));
+        acked = Math.max(
+          acked,
+          ...unit.events.map((one) => {
+            return one.seq;
+          }),
+        );
         continue;
       }
 
@@ -100,9 +107,9 @@ export class UdpBatches {
 
   /** Gives a long event up: no part of it goes out for the first time again. */
   abandon(opts: { seq: number }): void {
-    const later = this.units
-      .slice(this.issued)
-      .filter((unit) => !('part' in unit && unit.part.seq === opts.seq));
+    const later = this.units.slice(this.issued).filter((unit) => {
+      return !('part' in unit && unit.part.seq === opts.seq);
+    });
 
     this.refused.set(opts.seq, ShipRejectReasons.FRAGMENT_LOST);
     this.units.splice(this.issued, this.units.length - this.issued, ...later);
@@ -124,9 +131,15 @@ export class UdpBatches {
 
   /** The numbers handed out and not yet counted: what a timer sends again. */
   pending(): number[] {
-    return Array.from({ length: this.issued }, (_, index) => index)
-      .filter((index) => !this.counted.has(index))
-      .map((index) => this.first + index);
+    return Array.from({ length: this.issued }, (_, index) => {
+      return index;
+    })
+      .filter((index) => {
+        return !this.counted.has(index);
+      })
+      .map((index) => {
+        return this.first + index;
+      });
   }
 
   /**
@@ -185,7 +198,9 @@ export class UdpBatches {
         continue;
       }
 
-      const said = ack.rejected.filter((one) => this.carries({ index, seq: one.seq }));
+      const said = ack.rejected.filter((one) => {
+        return this.carries({ index, seq: one.seq });
+      });
       let isLost = false;
 
       // Counted only with the list: without it the refusal would be lost.
@@ -245,12 +260,16 @@ export class UdpBatches {
     }
 
     const fresh = [...parts.values()]
-      .toSorted((a, b) => a.index - b.index)
-      .map((part) => ({ part }));
+      .toSorted((a, b) => {
+        return a.index - b.index;
+      })
+      .map((part) => {
+        return { part };
+      });
     // Parts of the old round that never had a number are dropped.
-    const later = this.units
-      .slice(this.issued)
-      .filter((unit) => !('part' in unit && unit.part.seq === opts.seq));
+    const later = this.units.slice(this.issued).filter((unit) => {
+      return !('part' in unit && unit.part.seq === opts.seq);
+    });
 
     this.rounds.set(opts.seq, round);
     this.units.splice(this.issued, this.units.length - this.issued, ...fresh, ...later);
@@ -293,11 +312,9 @@ export class UdpBatches {
   }
 
   private isAnotherEventOpen(opts: { seq: number }): boolean {
-    return this.units
-      .slice(0, this.issued)
-      .some(
-        (unit, index) => 'part' in unit && unit.part.seq !== opts.seq && !this.counted.has(index),
-      );
+    return this.units.slice(0, this.issued).some((unit, index) => {
+      return 'part' in unit && unit.part.seq !== opts.seq && !this.counted.has(index);
+    });
   }
 
   private carries(opts: { index: number; seq: number }): boolean {
@@ -309,6 +326,8 @@ export class UdpBatches {
 
     return 'part' in unit
       ? unit.part.seq === opts.seq
-      : unit.events.some((one) => one.seq === opts.seq);
+      : unit.events.some((one) => {
+          return one.seq === opts.seq;
+        });
   }
 }

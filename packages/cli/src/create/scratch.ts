@@ -8,7 +8,12 @@ import { SubProcess } from './process.ts';
 
 /** Removes `directory` when nothing is in it; one that holds anything stays. */
 const removeIfEmpty = (opts: { directory: string }): void => {
-  Fallback.of({ read: () => rmdirSync(opts.directory), orElse: undefined });
+  Fallback.of({
+    read: () => {
+      return rmdirSync(opts.directory);
+    },
+    orElse: undefined,
+  });
 };
 
 export class PresetScratch {

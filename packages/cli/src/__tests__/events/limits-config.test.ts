@@ -10,14 +10,18 @@ import { EventRetention } from '../../events/retention.ts';
 import { EventRows } from '../helpers/event-rows.helper.ts';
 import { createProject } from '../helpers/project.helper.ts';
 
-const parse = (events: unknown) => VulcanConfigSchema.safeParse({ events });
-const manifestOf = (config: object) =>
-  JSON.parse(
+const parse = (events: unknown) => {
+  return VulcanConfigSchema.safeParse({ events });
+};
+
+const manifestOf = (config: object) => {
+  return JSON.parse(
     ProjectManifest.render({
       root: createProject({ files: {} }),
       config: VulcanConfigSchema.parse(config),
     }),
   );
+};
 
 describe('the limits of the event log in the config', () => {
   test('sizes such as 50MB, 200MB and 1GB, and whole numbers of days, are accepted', () => {
@@ -75,12 +79,13 @@ describe('the limits of the event log in the config', () => {
   });
 
   test('the settings reader takes valid limits from the manifest and drops invalid ones', () => {
-    const read = (events: object) =>
-      EventSettings.read({
+    const read = (events: object) => {
+      return EventSettings.read({
         root: createProject({
           files: { '.agents/local/vulcan.manifest.json': JSON.stringify({ events }) },
         }),
       });
+    };
 
     expect(read({ log: true, maxSize: '1GB', maxAgeDays: 4 })).toEqual({
       log: true,
@@ -112,30 +117,37 @@ describe('local.autoClean in the config', () => {
 });
 
 describe('vulcan project doctor and the size of the event database', () => {
-  const project = (events: string): string =>
-    createProject({
+  const project = (events: string): string => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts': `export default { board: { events: ${events} } };\n`,
         'AGENTS.md': '# x\n',
       },
     });
+  };
 
   const warnings = async (root: string) => {
     const all = await DoctorRunner.runWarnings({ root });
 
-    return all.filter((entry) => entry.check === DoctorChecks.EVENTS_SIZE);
+    return all.filter((entry) => {
+      return entry.check === DoctorChecks.EVENTS_SIZE;
+    });
   };
 
   const failures = async (root: string) => {
     const all = await DoctorRunner.runChecks({ root });
 
-    return all.filter((entry) => entry.check === DoctorChecks.EVENTS_STORE);
+    return all.filter((entry) => {
+      return entry.check === DoctorChecks.EVENTS_STORE;
+    });
   };
 
   const fill = (root: string): void => {
     EventRows.insert({
       root,
-      rows: Array.from({ length: 3 }, () => ({ ts: Date.now(), pad: 3000 })),
+      rows: Array.from({ length: 3 }, () => {
+        return { ts: Date.now(), pad: 3000 };
+      }),
     });
   };
 
@@ -144,7 +156,9 @@ describe('vulcan project doctor and the size of the event database', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 200 }, () => ({ ts: Date.now(), pad: 3000 })),
+      rows: Array.from({ length: 200 }, () => {
+        return { ts: Date.now(), pad: 3000 };
+      }),
     });
 
     const found = await warnings(root);
@@ -237,13 +251,15 @@ describe('vulcan project doctor and the size of the event database', () => {
 
     EventRows.insert({
       root,
-      rows: Array.from({ length: 100 }, (_, index) => ({
-        ts: Date.now(),
-        type: 'flow',
-        flowId: `F-${index}`,
-        state: 'done',
-        pad: 3000,
-      })),
+      rows: Array.from({ length: 100 }, (_, index) => {
+        return {
+          ts: Date.now(),
+          type: 'flow',
+          flowId: `F-${index}`,
+          state: 'done',
+          pad: 3000,
+        };
+      }),
     });
 
     const found = await warnings(root);
@@ -254,8 +270,18 @@ describe('vulcan project doctor and the size of the event database', () => {
   });
 
   const unusable: { name: string; make: (root: string) => void }[] = [
-    { name: 'a file that is not SQLite', make: (root) => EventRows.damage({ root }) },
-    { name: 'a database of a newer schema', make: (root) => EventRows.makeNewer({ root }) },
+    {
+      name: 'a file that is not SQLite',
+      make: (root) => {
+        return EventRows.damage({ root });
+      },
+    },
+    {
+      name: 'a database of a newer schema',
+      make: (root) => {
+        return EventRows.makeNewer({ root });
+      },
+    },
   ];
 
   for (const { name, make } of unusable) {
@@ -267,11 +293,15 @@ describe('vulcan project doctor and the size of the event database', () => {
       const report = await DoctorRunner.runReport({ root });
 
       expect(
-        report.violations.filter((entry) => entry.check === DoctorChecks.EVENTS_STORE),
+        report.violations.filter((entry) => {
+          return entry.check === DoctorChecks.EVENTS_STORE;
+        }),
       ).toHaveLength(1);
-      expect(report.warnings.filter((entry) => entry.check === DoctorChecks.EVENTS_SIZE)).toEqual(
-        [],
-      );
+      expect(
+        report.warnings.filter((entry) => {
+          return entry.check === DoctorChecks.EVENTS_SIZE;
+        }),
+      ).toEqual([]);
       const quiet = await warnings(root);
 
       expect(quiet).toEqual([]);

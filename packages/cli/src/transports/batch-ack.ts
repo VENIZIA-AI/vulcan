@@ -103,11 +103,11 @@ export class BatchAck {
       };
     }
 
-    const refused = (Array.isArray(body['rejected']) ? body['rejected'] : []).flatMap((one) =>
-      RecordValue.isRecord(one) && typeof one['seq'] === 'number'
+    const refused = (Array.isArray(body['rejected']) ? body['rejected'] : []).flatMap((one) => {
+      return RecordValue.isRecord(one) && typeof one['seq'] === 'number'
         ? [{ seq: one['seq'], reason: BatchAck.reasonOf({ value: one['reason'] }) }]
-        : [],
-    );
+        : [];
+    });
 
     return BatchAck.sent({ batch, refused });
   }
@@ -118,7 +118,11 @@ export class BatchAck {
     refused: { seq: number; reason: TShipDeadReason }[];
   }): TShipOutcome {
     const { batch } = opts;
-    const bySeq = new Map(batch.rows.map((row) => [row.seq, row]));
+    const bySeq = new Map(
+      batch.rows.map((row) => {
+        return [row.seq, row];
+      }),
+    );
     const dead = [...batch.dead];
     let scope: string | undefined;
 

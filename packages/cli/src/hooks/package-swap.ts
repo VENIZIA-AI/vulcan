@@ -37,8 +37,9 @@ const REGISTRY_SPEC = /^(?:[~^<>=v*xX0-9. |-]+(?:-[\w.]+)?|[A-Za-z][\w.-]*)$/;
 /** A word that names a folder, whatever else a package manager takes it for. */
 const FOLDER_WORD = /^(?:\.{0,2}\/|~|file:|link:|workspace:)|^\.{1,2}$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** What a package manager does to the guard package that the owner's CLI runs from `node_modules`: swap it for another. */
 export class PackageSwap {
@@ -144,7 +145,9 @@ export class PackageSwap {
   }): IGitHit[] {
     const hits: IGitHit[] = [];
     // A flag that moves the folder moves where a relative path is read from, wherever it stands on the line.
-    const moved = opts.args.findIndex((word) => FOLDER_FLAGS.test(word));
+    const moved = opts.args.findIndex((word) => {
+      return FOLDER_FLAGS.test(word);
+    });
     const movedTo =
       moved === -1 ? undefined : (opts.args[moved]?.split('=')[1] ?? opts.args[moved + 1]);
     // The words without the values of the flags that take one (`--filter x`), so a value is never read as the verb or a package.
@@ -166,11 +169,12 @@ export class PackageSwap {
     }
 
     // The first word that is a verb: a flag before it, known or not, cannot hide it; a `run` or `exec` before it makes it an argument.
-    const stop = args.findIndex((word) => NOT_A_VERB.has(word));
-    const verbAt = args.findIndex(
-      (word, index) =>
-        (stop === -1 || index < stop) && (INSTALL_VERBS.has(word) || PATCH_VERBS.has(word)),
-    );
+    const stop = args.findIndex((word) => {
+      return NOT_A_VERB.has(word);
+    });
+    const verbAt = args.findIndex((word, index) => {
+      return (stop === -1 || index < stop) && (INSTALL_VERBS.has(word) || PATCH_VERBS.has(word));
+    });
 
     if (verbAt === -1) {
       return hits;
@@ -180,8 +184,12 @@ export class PackageSwap {
     const base = movedTo === undefined ? opts.base : resolve(opts.base, movedTo);
 
     if (
-      args.some((word) => SOURCE_FLAGS.test(word)) ||
-      opts.assignments.some((word) => SOURCE_VARIABLES.test(word))
+      args.some((word) => {
+        return SOURCE_FLAGS.test(word);
+      }) ||
+      opts.assignments.some((word) => {
+        return SOURCE_VARIABLES.test(word);
+      })
     ) {
       hits.push(
         PackageSwap.hit({

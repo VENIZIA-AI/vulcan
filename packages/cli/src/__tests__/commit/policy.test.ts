@@ -13,13 +13,17 @@ beforeEach(() => {
 
 afterAll(removeProjects);
 
-const manifestOf = (opts: { root: string; config: object }): Record<string, unknown> =>
-  JSON.parse(
+const manifestOf = (opts: { root: string; config: object }): Record<string, unknown> => {
+  return JSON.parse(
     ProjectManifest.render({ root: opts.root, config: VulcanConfigSchema.parse(opts.config) }),
   );
+};
 
-const projectWithManifest = (opts: { manifest: object }): string =>
-  createProject({ files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest) } });
+const projectWithManifest = (opts: { manifest: object }): string => {
+  return createProject({
+    files: { '.agents/local/vulcan.manifest.json': JSON.stringify(opts.manifest) },
+  });
+};
 
 /** Registered last: it fails on an unclaimed line, and a failing hook skips the hooks after it. */
 afterEach(() => {

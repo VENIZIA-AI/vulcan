@@ -3,7 +3,9 @@ import { AtlasBlock, GeneratedBlock, RulesBlock } from '../../agents/index.ts';
 import { ConfigLayers } from '../../config/index.ts';
 import { RulePacks, RuleParser, RuleSlots, RuleStore } from '../../rules/index.ts';
 
-const row = (id: string, text: string): string => `| ${id} | ${text} | SOFT |`;
+const row = (id: string, text: string): string => {
+  return `| ${id} | ${text} | SOFT |`;
+};
 
 /** The ids the digest repeats by default: the base defaults file's list. */
 const BASE_OFTEN_DROPPED: string[] = (() => {
@@ -109,16 +111,22 @@ describe('RulesBlock.render', () => {
 
   test('over its budget, the often-dropped rules go from the last; the fixed part stays', () => {
     const long = 'x'.repeat(100);
-    const many = Array.from(
-      { length: 90 },
-      (_unused, index) => `V-Z-${String(index).padStart(2, '0')}`,
-    );
+    const many = Array.from({ length: 90 }, (_unused, index) => {
+      return `V-Z-${String(index).padStart(2, '0')}`;
+    });
     const block = RulesBlock.render({
       ...input,
-      rows: [...rows, ...many.map((id) => row(id, `${long}.`))],
+      rows: [
+        ...rows,
+        ...many.map((id) => {
+          return row(id, `${long}.`);
+        }),
+      ],
       oftenDropped: ['V-P-07', ...many],
     });
-    const kept = many.filter((id) => block.includes(`- ${id}: `));
+    const kept = many.filter((id) => {
+      return block.includes(`- ${id}: `);
+    });
 
     expect(Buffer.byteLength(block)).toBeLessThanOrEqual(RulesBlock.MAX_BYTES);
     expect(kept.length).toBeGreaterThan(0);

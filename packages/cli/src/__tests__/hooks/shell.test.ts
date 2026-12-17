@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { ShellBudget, ShellParser, ShellPrograms } from '../../hooks/index.ts';
 
-const wordsOf = (command: string): string[][] =>
-  ShellParser.parse({ command }).map((simple) => simple.words);
+const wordsOf = (command: string): string[][] => {
+  return ShellParser.parse({ command }).map((simple) => {
+    return simple.words;
+  });
+};
 
 describe('ShellParser.parse', () => {
   test('splits on ;, &&, ||, | and newlines', () => {
@@ -36,9 +39,21 @@ describe('ShellParser.parse', () => {
   });
 
   test('$(...), backticks and sh -c are parsed as commands too', () => {
-    expect(wordsOf('echo $(git branch -D x)').some((words) => words[0] === 'git')).toBe(true);
-    expect(wordsOf('echo `mkdir /x`').some((words) => words[0] === 'mkdir')).toBe(true);
-    expect(wordsOf(`bash -c 'git reset --hard'`).some((words) => words[0] === 'git')).toBe(true);
+    expect(
+      wordsOf('echo $(git branch -D x)').some((words) => {
+        return words[0] === 'git';
+      }),
+    ).toBe(true);
+    expect(
+      wordsOf('echo `mkdir /x`').some((words) => {
+        return words[0] === 'mkdir';
+      }),
+    ).toBe(true);
+    expect(
+      wordsOf(`bash -c 'git reset --hard'`).some((words) => {
+        return words[0] === 'git';
+      }),
+    ).toBe(true);
   });
 
   test('a single-quoted $( is text, not a substitution', () => {
@@ -168,11 +183,11 @@ describe('ShellParser.parse', () => {
     'env -S "bash -c \'git push -f origin main\'"',
   ])('the command line in %s is read as commands', (command) => {
     expect(
-      ShellParser.parse({ command }).some(
-        (simple) =>
-          ShellPrograms.programOf({ command: simple }).name === 'git' &&
-          simple.words.includes('-f'),
-      ),
+      ShellParser.parse({ command }).some((simple) => {
+        return (
+          ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f')
+        );
+      }),
     ).toBe(true);
   });
 
@@ -186,19 +201,21 @@ describe('ShellParser.parse', () => {
     'sudo -S git status',
   ])('%s does not make a git push', (command) => {
     expect(
-      ShellParser.parse({ command }).some(
-        (simple) =>
-          ShellPrograms.programOf({ command: simple }).name === 'git' &&
-          simple.words.includes('-f'),
-      ),
+      ShellParser.parse({ command }).some((simple) => {
+        return (
+          ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f')
+        );
+      }),
     ).toBe(false);
   });
 
-  const isForcePush = (command: string): boolean =>
-    ShellParser.parse({ command }).some(
-      (simple) =>
-        ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f'),
-    );
+  const isForcePush = (command: string): boolean => {
+    return ShellParser.parse({ command }).some((simple) => {
+      return (
+        ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f')
+      );
+    });
+  };
 
   // GNU getopt accepts any unique prefix of a long option; only --split-string starts with an s.
   test.each([
@@ -279,8 +296,9 @@ describe('ShellParser.parse', () => {
   });
 
   test("the escapes of $'...' are decoded", () => {
-    const firstWords = (command: string): string[] =>
-      ShellParser.parse({ command })[0]?.words ?? [];
+    const firstWords = (command: string): string[] => {
+      return ShellParser.parse({ command })[0]?.words ?? [];
+    };
 
     expect(firstWords("echo $'a\\nb\\tc'")).toEqual(['echo', 'a\nb\tc']);
     expect(firstWords("echo $'\\x41\\101\\u0041\\U00000041'")).toEqual(['echo', 'AAAA']);
@@ -331,11 +349,12 @@ describe('ShellParser.parse', () => {
       expect(performance.now() - started).toBeLessThan(1000);
       expect(
         parsed.isOverBudget ||
-          parsed.commands.some(
-            (simple) =>
+          parsed.commands.some((simple) => {
+            return (
               ShellPrograms.programOf({ command: simple }).name === 'git' &&
-              simple.words.includes('-f'),
-          ),
+              simple.words.includes('-f')
+            );
+          }),
       ).toBe(true);
     },
   );
@@ -344,7 +363,9 @@ describe('ShellParser.parse', () => {
     expect(ShellParser.parseChecked({ command: 'git status && ls' }).isOverBudget).toBe(false);
     expect(
       ShellParser.parseChecked({
-        command: Array.from({ length: ShellBudget.MAX_COMMANDS + 1 }, () => 'ls').join('; '),
+        command: Array.from({ length: ShellBudget.MAX_COMMANDS + 1 }, () => {
+          return 'ls';
+        }).join('; '),
       }).isOverBudget,
     ).toBe(true);
     expect(
@@ -353,12 +374,15 @@ describe('ShellParser.parse', () => {
     ).toBe(true);
 
     // Substitutions and evals nest without quoting trouble; four levels are read, a fifth is flagged.
-    const substitutions = (levels: number): string =>
-      Array.from({ length: levels }).reduce<string>(
-        (text) => `echo $(${text})`,
-        'git push -f origin main',
-      );
-    const evals = (levels: number): string => `${'eval '.repeat(levels)}git push -f origin main`;
+    const substitutions = (levels: number): string => {
+      return Array.from({ length: levels }).reduce<string>((text) => {
+        return `echo $(${text})`;
+      }, 'git push -f origin main');
+    };
+
+    const evals = (levels: number): string => {
+      return `${'eval '.repeat(levels)}git push -f origin main`;
+    };
 
     // The limit is exact: four levels are read, the fifth is the first flagged.
     expect(ShellParser.parseChecked({ command: substitutions(3) }).isOverBudget).toBe(false);
@@ -379,18 +403,21 @@ describe('ShellParser.parse', () => {
       }).splitCommands,
     ).toEqual([['env', 'FOO=1', 'git', 'status']]);
 
-    const deep = Array.from({ length: 12 }).reduce<string>(
-      (text) => `env -S "${text.replaceAll('"', '\\"')}"`,
-      'git push -f origin main',
-    );
+    const deep = Array.from({ length: 12 }).reduce<string>((text) => {
+      return `env -S "${text.replaceAll('"', '\\"')}"`;
+    }, 'git push -f origin main');
 
-    expect(() => ShellParser.parse({ command: deep })).not.toThrow();
+    expect(() => {
+      return ShellParser.parse({ command: deep });
+    }).not.toThrow();
   });
 
   test('a heredoc body is data, the commands around it are read', () => {
     expect(wordsOf('cat <<EOF\ngit push -f origin main\nEOF\nls')).toEqual([['cat'], ['ls']]);
     expect(
-      wordsOf(`git commit -m "$(cat <<'EOF'\nnever rm -rf\nEOF\n)"`).some((w) => w[0] === 'rm'),
+      wordsOf(`git commit -m "$(cat <<'EOF'\nnever rm -rf\nEOF\n)"`).some((w) => {
+        return w[0] === 'rm';
+      }),
     ).toBe(false);
   });
 
@@ -400,26 +427,33 @@ describe('ShellParser.parse', () => {
         .name,
     ).toBe('git');
     expect(
-      ShellParser.parse({ command: 'if true; then git status; fi' }).map(
-        (c) => ShellPrograms.programOf({ command: c }).name,
-      ),
+      ShellParser.parse({ command: 'if true; then git status; fi' }).map((c) => {
+        return ShellPrograms.programOf({ command: c }).name;
+      }),
     ).toContain('git');
   });
 
   test('an empty line and unbalanced quotes do not throw', () => {
     expect(ShellParser.parse({ command: '' })).toEqual([]);
-    expect(() => ShellParser.parse({ command: `echo "unterminated` })).not.toThrow();
+    expect(() => {
+      return ShellParser.parse({ command: `echo "unterminated` });
+    }).not.toThrow();
   });
 });
 
-const programsOf = (command: string): string[] =>
-  ShellParser.parse({ command }).map((simple) => ShellPrograms.programOf({ command: simple }).name);
+const programsOf = (command: string): string[] => {
+  return ShellParser.parse({ command }).map((simple) => {
+    return ShellPrograms.programOf({ command: simple }).name;
+  });
+};
 
-const pushOf = (command: string): boolean =>
-  ShellParser.parse({ command }).some(
-    (simple) =>
-      ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f'),
-  );
+const pushOf = (command: string): boolean => {
+  return ShellParser.parse({ command }).some((simple) => {
+    return (
+      ShellPrograms.programOf({ command: simple }).name === 'git' && simple.words.includes('-f')
+    );
+  });
+};
 
 /** Ordinary lines and the commands they are read as: the same before and after the scanner learnt comments and quotes. */
 const ORDINARY: { command: string; words: string[][] }[] = [
@@ -462,7 +496,11 @@ describe('ShellParser reads a line the way bash does', () => {
   test.each(ORDINARY)('an ordinary line is read as before: $command', ({ command, words }) => {
     const parsed = ShellParser.parseChecked({ command });
 
-    expect(parsed.commands.map((simple) => simple.words)).toEqual(words);
+    expect(
+      parsed.commands.map((simple) => {
+        return simple.words;
+      }),
+    ).toEqual(words);
     expect(parsed.isUncertain).toBe(false);
   });
 
@@ -553,7 +591,9 @@ describe('ShellParser reads a line the way bash does', () => {
 
   test('a heredoc inside a substitution stays with the command that reads it', () => {
     const psql = ShellParser.parse({ command: 'x=$(psql <<SQL\nselect 1;\nSQL\n)\nls' }).find(
-      (simple) => simple.words[0] === 'psql',
+      (simple) => {
+        return simple.words[0] === 'psql';
+      },
     );
 
     expect(psql?.heredoc).toBe('select 1;');
@@ -578,11 +618,17 @@ describe('ShellParser reads a line the way bash does', () => {
   test('a body that does not end is data, and is also read as commands on the side', () => {
     const parsed = ShellParser.parseChecked({ command: 'cat > f <<EOF\ngit push -f origin main' });
 
-    expect(parsed.commands.map((simple) => simple.words)).toEqual([['cat']]);
+    expect(
+      parsed.commands.map((simple) => {
+        return simple.words;
+      }),
+    ).toEqual([['cat']]);
     expect(parsed.isUncertain).toBe(true);
-    expect(parsed.unterminatedHeredocCommands.map((simple) => simple.words)).toEqual([
-      ['git', 'push', '-f', 'origin', 'main'],
-    ]);
+    expect(
+      parsed.unterminatedHeredocCommands.map((simple) => {
+        return simple.words;
+      }),
+    ).toEqual([['git', 'push', '-f', 'origin', 'main']]);
     expect(ShellParser.parseChecked({ command: 'cat <<EOF' }).unterminatedHeredocCommands).toEqual(
       [],
     );
@@ -763,10 +809,9 @@ describe('ShellParser.parse, on comments and scopes', () => {
   });
 
   test('a subshell, and a command line a word carries, each get their own scope', () => {
-    const scopes = ShellParser.parse({ command: "(cd a; x); y; bash -c 'z'" }).map((command) => [
-      command.words[0],
-      command.scope ?? '',
-    ]);
+    const scopes = ShellParser.parse({ command: "(cd a; x); y; bash -c 'z'" }).map((command) => {
+      return [command.words[0], command.scope ?? ''];
+    });
 
     expect(scopes).toEqual([
       ['cd', '/1'],
@@ -822,7 +867,9 @@ describe('a redirect after a keyword that ends a compound command', () => {
     ['if true; then :; fi < "$S"', 'fi'],
     ['case x in x) :;; esac < "$S"', 'esac'],
   ])('%s: the target is an input file of the keyword, not a word', (command, keyword) => {
-    const closing = ShellParser.parse({ command }).find((entry) => entry.words[0] === keyword);
+    const closing = ShellParser.parse({ command }).find((entry) => {
+      return entry.words[0] === keyword;
+    });
 
     expect(closing?.words).toEqual([keyword]);
     expect(closing?.input?.files).toEqual(['$S']);

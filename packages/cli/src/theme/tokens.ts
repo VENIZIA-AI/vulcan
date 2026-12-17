@@ -111,9 +111,11 @@ const MARK_PAIRS: [string, string][] = [
 /** The text tokens a surface of the board carries; each is checked on each surface of the mode. */
 const SURFACE_TEXT = ['ink', 'body', 'muted', 'accent-text'];
 const SURFACE_NAMES = ['head', 'soft', 'sunk'];
-const SURFACE_PAIRS: [string, string][] = SURFACE_TEXT.flatMap((text) =>
-  SURFACE_NAMES.map((surface): [string, string] => [text, surface]),
-);
+const SURFACE_PAIRS: [string, string][] = SURFACE_TEXT.flatMap((text) => {
+  return SURFACE_NAMES.map((surface): [string, string] => {
+    return [text, surface];
+  });
+});
 
 /** The design tokens: fixed semantic names, values from a preset and the project, checked against WCAG AA. */
 export class ThemeTokens {
@@ -165,7 +167,9 @@ export class ThemeTokens {
   /** The `--property:value` pairs of one mode; `names` maps a token to the custom property a consumer calls it. */
   static declarations(opts: { mode: TTokenMode; names: Record<string, string> }): string {
     return Object.entries(opts.names)
-      .map(([token, property]) => `--${property}:${opts.mode[token]}`)
+      .map(([token, property]) => {
+        return `--${property}:${opts.mode[token]}`;
+      })
       .join(';');
   }
 
@@ -222,7 +226,9 @@ export class ThemeTokens {
     });
     const [light, dark] = modes;
     const [font, mono, radius, preset]: unknown[] = ['font', 'mono', 'radius', 'preset'].map(
-      (key) => Reflect.get(opts.block, key),
+      (key) => {
+        return Reflect.get(opts.block, key);
+      },
     );
 
     return light !== undefined &&
@@ -248,13 +254,19 @@ export class ThemeTokens {
     }
 
     const alpha = Number.parseInt(opts.color.slice(7), 16) / 255;
-    const channel = (from: number): number =>
-      Math.round(
+
+    const channel = (from: number): number => {
+      return Math.round(
         Number.parseInt(opts.color.slice(from, from + 2), 16) * alpha +
           Number.parseInt(opts.ground.slice(from, from + 2), 16) * (1 - alpha),
       );
+    };
 
-    return `#${[1, 3, 5].map((from) => channel(from).toString(16).padStart(2, '0')).join('')}`;
+    return `#${[1, 3, 5]
+      .map((from) => {
+        return channel(from).toString(16).padStart(2, '0');
+      })
+      .join('')}`;
   }
 
   private static ratio(opts: { mode: TTokenMode; text: string; on: string }): number {

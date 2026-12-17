@@ -22,10 +22,11 @@ export interface IMessage {
 
 const ASSISTANT = '"type":"assistant"';
 
-const countOf = (opts: { value: unknown }): number =>
-  typeof opts.value === 'number' && Number.isFinite(opts.value) && opts.value > 0
+const countOf = (opts: { value: unknown }): number => {
+  return typeof opts.value === 'number' && Number.isFinite(opts.value) && opts.value > 0
     ? Math.floor(opts.value)
     : 0;
+};
 
 /** The tokens of one transcript line, and their sums by model. */
 export class UsageTokens {
@@ -60,7 +61,9 @@ export class UsageTokens {
       const a = opts.left.get(model);
       const b = opts.right.get(model);
 
-      const thinking = [a?.thinking, b?.thinking].filter((count) => count !== undefined);
+      const thinking = [a?.thinking, b?.thinking].filter((count) => {
+        return count !== undefined;
+      });
 
       merged.set(model, {
         ...(thinking.length === 0 ? {} : { thinking: Math.max(...thinking) }),
@@ -109,13 +112,15 @@ export class UsageTokens {
     const parts: { model: string; source: unknown }[] =
       iterations.length === 0
         ? [{ model, source: usage }]
-        : iterations.map((iteration: unknown) => ({
-            model:
-              RecordValue.isRecord(iteration) && typeof iteration.model === 'string'
-                ? iteration.model
-                : model,
-            source: iteration,
-          }));
+        : iterations.map((iteration: unknown) => {
+            return {
+              model:
+                RecordValue.isRecord(iteration) && typeof iteration.model === 'string'
+                  ? iteration.model
+                  : model,
+              source: iteration,
+            };
+          });
     const byModel = new Map<string, ITokens>();
 
     for (const part of parts) {

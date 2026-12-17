@@ -49,13 +49,21 @@ describe('upgrading a project from the layout before .agents/local/', () => {
     const root = createProject({ files: PRE_UPGRADE });
     const before = await DoctorRunner.runWarnings({ root });
 
-    expect(before.some((entry) => entry.check === 'local')).toBe(true);
+    expect(
+      before.some((entry) => {
+        return entry.check === 'local';
+      }),
+    ).toBe(true);
 
     runCli({ args: ['project', 'sync', '--agents', 'claude'], cwd: root });
 
     const result = await DoctorRunner.runWarnings({ root });
     const after = SocketWarning.without({ warnings: result });
 
-    expect(after.filter((entry) => entry.check === 'local')).toEqual([]);
+    expect(
+      after.filter((entry) => {
+        return entry.check === 'local';
+      }),
+    ).toEqual([]);
   });
 });

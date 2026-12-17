@@ -6,23 +6,27 @@ import { VisualizeSpecSchema } from '../../visualize/schema.ts';
 import type { TVisualizeSpec } from '../../visualize/schema.ts';
 import { fullSpec } from './spec.fixture.ts';
 
-const specWith = (chrome?: Record<string, unknown>): TVisualizeSpec =>
-  VisualizeSpecSchema.parse({ ...fullSpec(), ...(chrome === undefined ? {} : { chrome }) });
+const specWith = (chrome?: Record<string, unknown>): TVisualizeSpec => {
+  return VisualizeSpecSchema.parse({ ...fullSpec(), ...(chrome === undefined ? {} : { chrome }) });
+};
 
-const tupleOf = (opts: { path: string; value: unknown }): [string, unknown] => [
-  opts.path,
-  opts.value,
-];
+const tupleOf = (opts: { path: string; value: unknown }): [string, unknown] => {
+  return [opts.path, opts.value];
+};
 
 /** Every string of a word set with its dotted path, nested sets included. */
-const flatten = (opts: { value: Record<string, unknown>; prefix?: string }): [string, unknown][] =>
-  Object.entries(opts.value).flatMap(([key, value]) => {
+const flatten = (opts: {
+  value: Record<string, unknown>;
+  prefix?: string;
+}): [string, unknown][] => {
+  return Object.entries(opts.value).flatMap(([key, value]) => {
     const path = `${opts.prefix ?? ''}${key}`;
 
     return typeof value === 'object' && value !== null
       ? flatten({ value: Object.fromEntries(Object.entries(value)), prefix: `${path}.` })
       : [tupleOf({ path, value })];
   });
+};
 
 const english = flatten({ value: DEFAULT_CHROME });
 const vietnamese = new Map(flatten({ value: VI_CHROME }));
@@ -90,7 +94,13 @@ describe('the spec overrides sit on top of the bundled words', () => {
 
 describe('the Vietnamese words: complete and clean (S5)', () => {
   test('every key of the English set, nested ones included, is in Vietnamese', () => {
-    const missing = english.map(([path]) => path).filter((path) => !vietnamese.has(path));
+    const missing = english
+      .map(([path]) => {
+        return path;
+      })
+      .filter((path) => {
+        return !vietnamese.has(path);
+      });
 
     expect(missing).toEqual([]);
     expect(vietnamese.size).toBe(english.length);
@@ -111,10 +121,18 @@ describe('the Vietnamese words: complete and clean (S5)', () => {
 
   test('a Vietnamese word differs from the English one, except the justified few', () => {
     const same = english
-      .filter(([path, value]) => vietnamese.get(path) === value)
-      .map(([path]) => path);
+      .filter(([path, value]) => {
+        return vietnamese.get(path) === value;
+      })
+      .map(([path]) => {
+        return path;
+      });
 
-    expect(same.filter((path) => !SAME_IN_BOTH.has(path))).toEqual([]);
+    expect(
+      same.filter((path) => {
+        return !SAME_IN_BOTH.has(path);
+      }),
+    ).toEqual([]);
   });
 
   test('no value has an em dash, an en dash or markup characters', () => {
@@ -131,14 +149,23 @@ describe('the Vietnamese words: complete and clean (S5)', () => {
 
   test('a button word stays about as short as the English one', () => {
     for (const [path, value] of vietnamese) {
-      const limit = Math.max(24, String(english.find(([key]) => key === path)?.[1]).length * 2);
+      const limit = Math.max(
+        24,
+        String(
+          english.find(([key]) => {
+            return key === path;
+          })?.[1],
+        ).length * 2,
+      );
 
       expect(String(value).length, path).toBeLessThanOrEqual(limit);
     }
   });
 
   test('the Vietnamese words have diacritics where Vietnamese has them', () => {
-    const marked = [...vietnamese.values()].filter((value) => /[À-ỹ]/.test(String(value)));
+    const marked = [...vietnamese.values()].filter((value) => {
+      return /[À-ỹ]/.test(String(value));
+    });
 
     expect(marked.length).toBeGreaterThan(english.length / 2);
   });

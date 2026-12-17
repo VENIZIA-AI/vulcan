@@ -6,16 +6,24 @@ import { WorkspaceDocs } from '../../create/workspace-docs.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
 const BOARD = '.configs/vulcan/board.mts';
-const run = (opts: { files: Record<string, string>; isReverse?: boolean }) =>
-  ConfigEventsUse.run({
+
+const run = (opts: { files: Record<string, string>; isReverse?: boolean }) => {
+  return ConfigEventsUse.run({
     root: process.cwd(),
-    read: (path) => opts.files[path],
+    read: (path) => {
+      return opts.files[path];
+    },
     isReverse: opts.isReverse,
   });
-const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined =>
-  opts.result.ok
-    ? opts.result.changes.find((change) => change.path === opts.path)?.text
+};
+
+const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined => {
+  return opts.result.ok
+    ? opts.result.changes.find((change) => {
+        return change.path === opts.path;
+      })?.text
     : undefined;
+};
 
 describe('the events-use codemod', () => {
   test('log of board.events becomes hooks: { use }, with the rest of the file as written', () => {
@@ -135,12 +143,22 @@ export const board = {
 } satisfies VulcanConfig.Board;
 `,
   };
-  const read = (all: Record<string, string>) => (path: string) => all[path];
+
+  const read = (all: Record<string, string>) => {
+    return (path: string) => {
+      return all[path];
+    };
+  };
 
   test('events-use changes the board module and leaves the others', () => {
     const result = run({ files });
 
-    expect(result.ok && result.changes.map((change) => change.path)).toEqual([BOARD]);
+    expect(
+      result.ok &&
+        result.changes.map((change) => {
+          return change.path;
+        }),
+    ).toEqual([BOARD]);
     expect(textOf({ result, path: BOARD })).toContain('hooks: { use: true }');
   });
 
@@ -159,16 +177,25 @@ export const board = {
   test('events-store reads the same layout', () => {
     const result = ConfigEventsStore.run({ root: process.cwd(), read: read(files) });
 
-    expect(result.ok && result.changes.map((change) => change.path)).toEqual([BOARD]);
+    expect(
+      result.ok &&
+        result.changes.map((change) => {
+          return change.path;
+        }),
+    ).toEqual([BOARD]);
   });
 
   test('config-types renames the type names in the same layout', () => {
     const result = ConfigTypesCodemod.run({ root: process.cwd(), read: read(files) });
 
-    expect(result.ok && result.changes.map((change) => change.path).sort()).toEqual([
-      CONFIG,
-      BOARD,
-    ]);
+    expect(
+      result.ok &&
+        result.changes
+          .map((change) => {
+            return change.path;
+          })
+          .sort(),
+    ).toEqual([CONFIG, BOARD]);
   });
 
   test('the config of a new project is read, with nothing to change', () => {
@@ -177,7 +204,9 @@ export const board = {
         project: 'x',
         key: 'X',
         block: { layout: {}, packages: [], presets: [], sources: [] },
-      }).map((entry) => [entry.path, entry.content]),
+      }).map((entry) => {
+        return [entry.path, entry.content];
+      }),
     );
 
     expect(run({ files: rendered })).toMatchObject({ ok: true, changes: [] });

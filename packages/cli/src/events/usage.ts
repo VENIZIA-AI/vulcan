@@ -298,8 +298,13 @@ export class UsageMeter {
       ...(flowSession === undefined
         ? {}
         : {
-            fallback: ({ time }: { time?: number }) =>
-              FlowSteps.lastNamedBy({ events: opts.known, session: flowSession, before: time }),
+            fallback: ({ time }: { time?: number }) => {
+              return FlowSteps.lastNamedBy({
+                events: opts.known,
+                session: flowSession,
+                before: time,
+              });
+            },
           }),
     });
     const written: IEvent[] = [];
@@ -386,8 +391,9 @@ export class UsageMeter {
 
     // Only a transcript the log has a mark for is read here: the first read of one is its own stop's. Without a mark the
     // whole file would be counted, however long ago its tokens were used.
-    const isMarked = (ref: string): boolean =>
-      EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
+    const isMarked = (ref: string): boolean => {
+      return EventStore.hooked({ root: opts.root }).usageOffset({ ref }) !== undefined;
+    };
 
     return [
       ...own,

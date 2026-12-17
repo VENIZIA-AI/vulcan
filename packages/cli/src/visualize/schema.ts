@@ -28,8 +28,13 @@ const { text, choice, ID: IdSchema, GRID: GridSchema } = SpecPrimitives;
  * A question or an option label is read, not parsed: no backtick, arrow function, snake_case name, dotted call, flag, brace or angle bracket. What needs code goes in the detail of the decision or in a code block.
  */
 const CODE_LIKE = /`|=>|\w_\w|\.\w+\(|(?:^|\s)--\w|[<>{}]/;
-const plain = (opts: { max: number }) =>
-  text(opts).refine((value) => !CODE_LIKE.test(value), 'no code here: put it in the detail');
+
+const plain = (opts: { max: number }) => {
+  return text(opts).refine((value) => {
+    return !CODE_LIKE.test(value);
+  }, 'no code here: put it in the detail');
+};
+
 /** One line of a code block: it may be indented or empty, and holds no control character. */
 const CodeLineSchema = z
   .string()
@@ -43,8 +48,10 @@ const HttpsSchema = z
 const HexColourSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'a six-digit hex colour like #3f5266');
-const rows = <T extends z.ZodType>(item: T) =>
-  z.array(item).min(1).max(VisualizeLimits.MAX_ROWS_PER_TABLE);
+
+const rows = <T extends z.ZodType>(item: T) => {
+  return z.array(item).min(1).max(VisualizeLimits.MAX_ROWS_PER_TABLE);
+};
 
 const StateSchema = choice({ set: NodeStates.SCHEME_SET });
 
@@ -81,8 +88,8 @@ const StepSchema = z.strictObject({
   source: SourceSchema.optional(),
 });
 
-const SIDE = (changed: TChangeKind) =>
-  z.strictObject({
+const SIDE = (changed: TChangeKind) => {
+  return z.strictObject({
     title: text({ max: VisualizeLimits.MAX_LABEL }),
     items: rows(
       z.strictObject({
@@ -91,12 +98,15 @@ const SIDE = (changed: TChangeKind) =>
       }),
     ),
   });
+};
 
-const LIST = (max = VisualizeLimits.MAX_LIST) =>
-  z
+const LIST = (max = VisualizeLimits.MAX_LIST) => {
+  return z
     .array(text({ max: VisualizeLimits.MAX_SENTENCE }))
     .min(1)
     .max(max);
+};
+
 const NumberSchema = z.number().finite().min(-1_000_000_000).max(1_000_000_000);
 
 const ComparisonSchema = z.strictObject({
@@ -393,8 +403,12 @@ const ChromeSchema = z
   .strictObject({
     ...Object.fromEntries(
       Object.entries(DEFAULT_CHROME)
-        .filter(([, value]) => typeof value === 'string')
-        .map(([key]) => [key, text({ max: VisualizeLimits.MAX_LABEL }).optional()]),
+        .filter(([, value]) => {
+          return typeof value === 'string';
+        })
+        .map(([key]) => {
+          return [key, text({ max: VisualizeLimits.MAX_LABEL }).optional()];
+        }),
     ),
     statusStates: z
       .strictObject({

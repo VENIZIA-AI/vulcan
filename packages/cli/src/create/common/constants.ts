@@ -99,9 +99,9 @@ export class AddKinds {
 
   static readonly ORDER: TAddKind[] = [PackageTypes.APP, LibraryTypes.LIB, LibraryTypes.SHARED];
 
-  private static readonly DESCRIBED = this.ORDER.map(
-    (kind) => `\`${this.TABLE[kind].flag} <name>\` (${this.TABLE[kind].hint})`,
-  );
+  private static readonly DESCRIBED = this.ORDER.map((kind) => {
+    return `\`${this.TABLE[kind].flag} <name>\` (${this.TABLE[kind].hint})`;
+  });
 
   static readonly SAY_WHAT = `say what to create - ${this.DESCRIBED.slice(0, -1).join(', ')} or ${this.DESCRIBED.at(-1)}`;
 }

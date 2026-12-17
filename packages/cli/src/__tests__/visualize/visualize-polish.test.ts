@@ -29,8 +29,10 @@ const html = KindsRender.lifecycleSection({
 });
 
 /** The lines that go down, across and down again, as their five numbers. */
-const bent = [...html.matchAll(/d="M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)V([\d.]+)"/g)].map((found) =>
-  found.slice(1).map(Number),
+const bent = [...html.matchAll(/d="M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)V([\d.]+)"/g)].map(
+  (found) => {
+    return found.slice(1).map(Number);
+  },
 );
 
 describe('the page styles use four text sizes', () => {
@@ -38,12 +40,18 @@ describe('the page styles use four text sizes', () => {
     '%s has no size off the 28/20/16/13 scale',
     async (name) => {
       const text = await Bun.file(join(import.meta.dir, '../../visualize', name)).text();
-      const sizes = [...text.matchAll(/(?:font-size:|font:(?:\d{3} )?)([\d.]+)px/g)].map((found) =>
-        Number(found[1]),
+      const sizes = [...text.matchAll(/(?:font-size:|font:(?:\d{3} )?)([\d.]+)px/g)].map(
+        (found) => {
+          return Number(found[1]);
+        },
       );
 
       expect(sizes.length).toBeGreaterThan(0);
-      expect(sizes.filter((size) => !SCALE.includes(size))).toEqual([]);
+      expect(
+        sizes.filter((size) => {
+          return !SCALE.includes(size);
+        }),
+      ).toEqual([]);
     },
   );
 });
@@ -60,15 +68,17 @@ describe('the cards of the idea map', () => {
 
 describe('the lines of a lifecycle', () => {
   test('two lines never run on top of each other', () => {
-    const vertical = bent.flatMap(([x1 = 0, y1 = 0, level = 0, x2 = 0, y2 = 0]) => [
-      { x: x1, from: Math.min(y1, level), to: Math.max(y1, level) },
-      { x: x2, from: Math.min(y2, level), to: Math.max(y2, level) },
-    ]);
-    const shared = vertical.filter((one, index) =>
-      vertical
-        .slice(index + 1)
-        .some((other) => other.x === one.x && other.from < one.to && one.from < other.to),
-    );
+    const vertical = bent.flatMap(([x1 = 0, y1 = 0, level = 0, x2 = 0, y2 = 0]) => {
+      return [
+        { x: x1, from: Math.min(y1, level), to: Math.max(y1, level) },
+        { x: x2, from: Math.min(y2, level), to: Math.max(y2, level) },
+      ];
+    });
+    const shared = vertical.filter((one, index) => {
+      return vertical.slice(index + 1).some((other) => {
+        return other.x === one.x && other.from < one.to && one.from < other.to;
+      });
+    });
 
     expect(bent.length).toBe(2);
     expect(shared).toEqual([]);
@@ -79,20 +89,23 @@ describe('the lines of a lifecycle', () => {
       ...html.matchAll(
         /<text class="ke kh" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)</g,
       ),
-    ].map((found) => ({
-      x: Number(found[1]),
-      y: Number(found[2]),
-      half: (found[3] ?? '').length * 3,
-    }));
-    const touching = labels.filter((label) =>
-      bent.some(
-        ([x1 = 0, , level = 0, x2 = 0]) =>
+    ].map((found) => {
+      return {
+        x: Number(found[1]),
+        y: Number(found[2]),
+        half: (found[3] ?? '').length * 3,
+      };
+    });
+    const touching = labels.filter((label) => {
+      return bent.some(([x1 = 0, , level = 0, x2 = 0]) => {
+        return (
           level > label.y - 13 &&
           level < label.y + 8 &&
           Math.min(x1, x2) < label.x + label.half &&
-          label.x - label.half < Math.max(x1, x2),
-      ),
-    );
+          label.x - label.half < Math.max(x1, x2)
+        );
+      });
+    });
 
     expect(labels.length).toBeGreaterThan(0);
     expect(touching).toEqual([]);

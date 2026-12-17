@@ -55,19 +55,23 @@ export const loopCombinations = (opts: {
 }): Record<string, string>[] => {
   const named = [
     ...new Set(
-      [...opts.word.matchAll(/\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})/g)].map(
-        (match) => match[1] ?? match[2] ?? '',
-      ),
+      [...opts.word.matchAll(/\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})/g)].map((match) => {
+        return match[1] ?? match[2] ?? '';
+      }),
     ),
-  ].filter((name) => Object.hasOwn(opts.loops, name));
+  ].filter((name) => {
+    return Object.hasOwn(opts.loops, name);
+  });
   let combinations: Record<string, string>[] = [{}];
 
   for (const name of named) {
     const values = opts.loops[name] ?? [];
 
-    combinations = combinations.flatMap((combination) =>
-      values.map((value) => ({ ...combination, [name]: value })),
-    );
+    combinations = combinations.flatMap((combination) => {
+      return values.map((value) => {
+        return { ...combination, [name]: value };
+      });
+    });
 
     if (combinations.length > MAX_COMBINATIONS) {
       return [{}];
@@ -126,7 +130,9 @@ interface IOpenLoop {
 
 /** `words` without the keywords in front of the command. */
 const commandWordsOf = (opts: { words: string[] }): string[] => {
-  const at = opts.words.findIndex((word) => !LEADING_KEYWORDS.has(word));
+  const at = opts.words.findIndex((word) => {
+    return !LEADING_KEYWORDS.has(word);
+  });
 
   return at === -1 ? [] : opts.words.slice(at);
 };
@@ -223,24 +229,38 @@ export class ShellFolders {
     const counts = ShellFolders.assignmentCounts({ commands: opts.commands });
 
     // `export NAME` marks the variable for the children of the shell and changes nothing of its value.
-    const texts = opts.commands.flatMap((command) => [
-      ...(command.words[0] === 'export'
-        ? command.words
-            .filter((word) => word.includes('='))
-            .map((word) => word.slice(word.indexOf('=') + 1))
-        : command.words),
-      ...command.assignments.map((assignment) => assignment.slice(assignment.indexOf('=') + 1)),
-    ]);
+    const texts = opts.commands.flatMap((command) => {
+      return [
+        ...(command.words[0] === 'export'
+          ? command.words
+              .filter((word) => {
+                return word.includes('=');
+              })
+              .map((word) => {
+                return word.slice(word.indexOf('=') + 1);
+              })
+          : command.words),
+        ...command.assignments.map((assignment) => {
+          return assignment.slice(assignment.indexOf('=') + 1);
+        }),
+      ];
+    });
 
     // Every word the texts hold outside a plain `$name` or `${name}`, read once for all the names.
     const mentioned = new Set(
-      texts.flatMap((text) => text.replace(/\$\{\w+\}|\$\w+/g, ' ').match(/\w+/g) ?? []),
+      texts.flatMap((text) => {
+        return text.replace(/\$\{\w+\}|\$\w+/g, ' ').match(/\w+/g) ?? [];
+      }),
     );
 
     return new Set(
       [...counts.entries()]
-        .filter(([name, count]) => count > 1 || mentioned.has(name))
-        .map(([name]) => name),
+        .filter(([name, count]) => {
+          return count > 1 || mentioned.has(name);
+        })
+        .map(([name]) => {
+          return name;
+        }),
     );
   }
 
@@ -261,34 +281,41 @@ export class ShellFolders {
     env: TEnvironment;
   }): IShellFolder[] {
     const states = new Map<string, IFolderState>();
-    const piped = new Set(opts.commands.flatMap((command) => command.input?.pipedFrom ?? []));
+    const piped = new Set(
+      opts.commands.flatMap((command) => {
+        return command.input?.pipedFrom ?? [];
+      }),
+    );
     const rebound = ShellFolders.reboundOf({ commands: opts.commands });
     const assigned = ShellFolders.assignedNames({ commands: opts.commands });
-    const isLoopFollowed = !opts.commands.some((command) =>
-      REBINDING_PROGRAMS.has(
+    const isLoopFollowed = !opts.commands.some((command) => {
+      return REBINDING_PROGRAMS.has(
         ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
-      ),
-    );
+      );
+    });
     const loops: IOpenLoop[] = [];
     const links: string[] = [];
     // A command line a word carries (`sh -c`, `$(...)`) is listed after the commands of the line, so its links are not seen in order.
-    let hasUnknownLink = opts.commands.some(
-      (command) =>
+    let hasUnknownLink = opts.commands.some((command) => {
+      return (
         (command.scope ?? '').includes('>') &&
         (LinkMakers.of({
           name: ShellPrograms.basenameOf({ word: ShellPrograms.programOf({ command }).name }),
           args: ShellPrograms.programOf({ command }).args,
-        })?.names.length ?? 0) > 0,
-    );
+        })?.names.length ?? 0) > 0
+      );
+    });
     const loopNames = ShellFolders.loopNamesOf({ commands: opts.commands });
     const setNames = ShellNames.setBy({ commands: opts.commands });
     // `cd x` looks for `x` in each folder of CDPATH first: set in the environment of the hook or named anywhere on the line
     // (a prefix assignment, `export`, `declare`), it may put a plain relative name in another folder.
     const hasCdpath =
       (opts.env.CDPATH ?? '') !== '' ||
-      opts.commands.some((command) =>
-        [...command.words, ...command.assignments].some((word) => word.includes('CDPATH')),
-      );
+      opts.commands.some((command) => {
+        return [...command.words, ...command.assignments].some((word) => {
+          return word.includes('CDPATH');
+        });
+      });
     // The folder each command started in, for the command lines its words carry.
     const started = new Map<ISimpleCommand, IShellFolder>();
 
@@ -341,9 +368,9 @@ export class ShellFolders {
         loops: isNested
           ? {}
           : Object.fromEntries(
-              loops.flatMap((loop) =>
-                loop.bound === undefined ? [] : [[loop.bound.name, loop.bound.values]],
-              ),
+              loops.flatMap((loop) => {
+                return loop.bound === undefined ? [] : [[loop.bound.name, loop.bound.values]];
+              }),
             ),
         links: [...links],
         hasUnknownLink,
@@ -386,8 +413,12 @@ export class ShellFolders {
 
       // A program that runs another one with the words it is given may run `ln` or `cp` where this check does not read it.
       if (
-        command.words.some((word) => RUNNERS_OF_COMMANDS.has(ShellPrograms.basenameOf({ word }))) &&
-        command.words.some((word) => ['ln', 'cp'].includes(ShellPrograms.basenameOf({ word })))
+        command.words.some((word) => {
+          return RUNNERS_OF_COMMANDS.has(ShellPrograms.basenameOf({ word }));
+        }) &&
+        command.words.some((word) => {
+          return ['ln', 'cp'].includes(ShellPrograms.basenameOf({ word }));
+        })
       ) {
         hasUnknownLink = true;
       }
@@ -406,8 +437,12 @@ export class ShellFolders {
             words[2] === 'in' &&
             values.length > 0 &&
             values.length <= MAX_LOOP_VALUES &&
-            values.every((value) => PLAIN_VALUE.test(value)) &&
-            !values.some((value) => command.literalDollars?.includes(value));
+            values.every((value) => {
+              return PLAIN_VALUE.test(value);
+            }) &&
+            !values.some((value) => {
+              return command.literalDollars?.includes(value);
+            });
 
           loops.push(isBound ? { bound: { name, values } } : {});
         }
@@ -423,7 +458,9 @@ export class ShellFolders {
         command.input?.pipedFrom === undefined
       ) {
         for (const assignment of isExport
-          ? command.words.filter((word) => word.includes('='))
+          ? command.words.filter((word) => {
+              return word.includes('=');
+            })
           : command.assignments) {
           const at = assignment.indexOf('=');
 
@@ -494,7 +531,9 @@ export class ShellFolders {
     env: TEnvironment;
   }): void {
     const { state } = opts;
-    const words = opts.args.filter((word) => !/^-[LPe@]+$/.test(word) && word !== '--');
+    const words = opts.args.filter((word) => {
+      return !/^-[LPe@]+$/.test(word) && word !== '--';
+    });
 
     if (opts.name === 'popd') {
       const saved = words.length === 0 ? state.stack.pop() : undefined;

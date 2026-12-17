@@ -561,12 +561,16 @@ export class CommandTable {
   /** What `vulcan help` prints. */
   static helpText(): string {
     const usages = CommandTable.usages();
-    const scopes = CommandScopes.scopes().map((scope) => HelpText.scope({ scope, usages }));
+    const scopes = CommandScopes.scopes().map((scope) => {
+      return HelpText.scope({ scope, usages });
+    });
 
     return `vulcan ${VULCAN_VERSION} - one setup, one workflow for every project\n\nUsage: bun node_modules/.bin/vulcan <scope> <action>\n\n${scopes.join('\n\n')}\n\nAlso: vulcan help [<scope>], vulcan version\n`;
   }
 
   static usages(): IUsage[] {
-    return Object.values(CommandTable.COMMANDS).flatMap((spec) => spec.usage);
+    return Object.values(CommandTable.COMMANDS).flatMap((spec) => {
+      return spec.usage;
+    });
   }
 }

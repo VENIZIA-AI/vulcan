@@ -19,8 +19,11 @@ const countOf = (opts: {
   text: string;
   pattern: RegExp;
   keep?: (match: string) => boolean;
-}): number =>
-  [...opts.text.matchAll(opts.pattern)].filter((match) => opts.keep?.(match[0]) ?? true).length;
+}): number => {
+  return [...opts.text.matchAll(opts.pattern)].filter((match) => {
+    return opts.keep?.(match[0]) ?? true;
+  }).length;
+};
 
 /** Looks for private values (keys, tokens, credentials, addresses, machine paths) in the files git tracks. */
 export class PrivateValues {
@@ -39,13 +42,19 @@ export class PrivateValues {
       const text = PrivateValues.read({ root: opts.root, file });
       const counts = text === undefined ? [] : Object.entries(PrivateValues.countsOf({ text }));
       const open = counts.filter(([kind]) => {
-        const covering = opts.acknowledged.filter(
-          (entry) =>
+        const covering = opts.acknowledged.filter((entry) => {
+          return (
             new Glob(entry.path).match(file) &&
-            (entry.types?.some((allowed) => allowed === kind) ?? true),
-        );
+            (entry.types?.some((allowed) => {
+              return allowed === kind;
+            }) ??
+              true)
+          );
+        });
 
-        covering.forEach((entry) => used.add(entry));
+        covering.forEach((entry) => {
+          return used.add(entry);
+        });
 
         return covering.length === 0;
       });
@@ -62,7 +71,9 @@ export class PrivateValues {
     return {
       findings,
       acknowledgedFiles,
-      unmatched: opts.acknowledged.filter((entry) => !used.has(entry)),
+      unmatched: opts.acknowledged.filter((entry) => {
+        return !used.has(entry);
+      }),
     };
   }
 
@@ -72,7 +83,9 @@ export class PrivateValues {
     const stat = lstatSync(path, { throwIfNoEntry: false });
 
     if (
-      PrivateValueScan.SKIPPED_PATHS.some((pattern) => pattern.test(opts.file)) ||
+      PrivateValueScan.SKIPPED_PATHS.some((pattern) => {
+        return pattern.test(opts.file);
+      }) ||
       stat === undefined ||
       !stat.isFile() ||
       stat.size === 0 ||
@@ -90,22 +103,28 @@ export class PrivateValues {
     const { text } = opts;
     const counts: Record<TPrivateValueKind, number> = {
       [PrivateValueKinds.PRIVATE_KEY]: countOf({ text, pattern: EventSecrets.PRIVATE_KEY }),
-      [PrivateValueKinds.TOKEN]: EventSecrets.TOKENS.reduce(
-        (sum, pattern) => sum + countOf({ text, pattern }),
-        0,
-      ),
-      [PrivateValueKinds.URL_CREDENTIALS]: EventSecrets.URL_CREDENTIALS.reduce(
-        (sum, pattern) => sum + countOf({ text, pattern }),
-        0,
-      ),
+      [PrivateValueKinds.TOKEN]: EventSecrets.TOKENS.reduce((sum, pattern) => {
+        return sum + countOf({ text, pattern });
+      }, 0),
+      [PrivateValueKinds.URL_CREDENTIALS]: EventSecrets.URL_CREDENTIALS.reduce((sum, pattern) => {
+        return sum + countOf({ text, pattern });
+      }, 0),
       [PrivateValueKinds.IPV4]: countOf({
         text,
         pattern: PrivateValueScan.IPV4,
-        keep: (match) => !PrivateValueScan.ALLOWED_IPV4.some((pattern) => pattern.test(match)),
+        keep: (match) => {
+          return !PrivateValueScan.ALLOWED_IPV4.some((pattern) => {
+            return pattern.test(match);
+          });
+        },
       }),
       [PrivateValueKinds.MACHINE_PATH]: countOf({ text, pattern: PrivateValueScan.MACHINE_PATH }),
     };
 
-    return Object.fromEntries(Object.entries(counts).filter(([, count]) => count > 0));
+    return Object.fromEntries(
+      Object.entries(counts).filter(([, count]) => {
+        return count > 0;
+      }),
+    );
   }
 }

@@ -87,7 +87,9 @@ export class NestedScripts {
 
     if (
       ShellPrograms.basenameOf({ word: first }) === 'parallel' &&
-      others.every((word) => word.startsWith('-'))
+      others.every((word) => {
+        return word.startsWith('-');
+      })
     ) {
       scripts.push(...ShellFeeds.feedOf({ command, isRebound, printed, parse }));
     }
@@ -162,7 +164,9 @@ export class NestedScripts {
     }
 
     // `bun exec` hands its string to a shell.
-    const [subcommand, script] = program.args.filter((word) => !word.startsWith('-'));
+    const [subcommand, script] = program.args.filter((word) => {
+      return !word.startsWith('-');
+    });
 
     if (name === 'bun' && subcommand === 'exec' && script !== undefined) {
       scripts.push(script);
@@ -176,9 +180,9 @@ export class NestedScripts {
 
     if (
       /\s/.test(program.name) &&
-      command.words
-        .slice(0, program.index)
-        .some((word) => ['watch', 'parallel'].includes(ShellPrograms.basenameOf({ word })))
+      command.words.slice(0, program.index).some((word) => {
+        return ['watch', 'parallel'].includes(ShellPrograms.basenameOf({ word }));
+      })
     ) {
       scripts.push([program.name, ...program.args].join(' '));
     }

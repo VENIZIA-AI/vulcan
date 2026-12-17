@@ -36,7 +36,9 @@ export const packFolder = (opts: { folder: string }): string => {
     throw new Error(`bun pm pack failed in ${opts.folder}: ${result.stderr.toString()}`);
   }
 
-  const [tarball] = readdirSync(destination).filter((name) => name.endsWith('.tgz'));
+  const [tarball] = readdirSync(destination).filter((name) => {
+    return name.endsWith('.tgz');
+  });
 
   return join(destination, tarball);
 };
@@ -47,6 +49,8 @@ export const packFolder = (opts: { folder: string }): string => {
  */
 export const removeProjects = async (): Promise<void> => {
   await Promise.all(
-    createdRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    createdRoots.splice(0).map((root) => {
+      return rm(root, { recursive: true, force: true });
+    }),
   );
 };

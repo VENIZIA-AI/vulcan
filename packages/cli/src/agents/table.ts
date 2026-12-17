@@ -42,6 +42,8 @@ export class AgentTable {
   }
 
   static agentIds(): string[] {
-    return AgentTable.read().map((entry) => entry.id);
+    return AgentTable.read().map((entry) => {
+      return entry.id;
+    });
   }
 }

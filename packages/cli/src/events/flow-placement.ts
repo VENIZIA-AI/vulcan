@@ -68,7 +68,11 @@ export class FlowPlacement {
   private static async numbered(opts: { root: string; key: string }): Promise<string> {
     const { active } = ActiveTransports.read({ root: opts.root });
 
-    if (!active.some((one) => one.type === TransportTypes.HTTP)) {
+    if (
+      !active.some((one) => {
+        return one.type === TransportTypes.HTTP;
+      })
+    ) {
       return FlowId.next(opts);
     }
 

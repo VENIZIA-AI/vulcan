@@ -10,11 +10,12 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = (transports: string): string =>
-  `export default { project: { name: 'acme' }, board: { events: { hooks: { use: true }, transports: ${transports} } } };\n`;
+const CONFIG = (transports: string): string => {
+  return `export default { project: { name: 'acme' }, board: { events: { hooks: { use: true }, transports: ${transports} } } };\n`;
+};
 
-const project = (opts: { transports: string; profile?: unknown }): string =>
-  createProject({
+const project = (opts: { transports: string; profile?: unknown }): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG(opts.transports),
       '.gitignore': '.agents/local/\n',
@@ -28,6 +29,7 @@ const project = (opts: { transports: string; profile?: unknown }): string =>
           }),
     },
   });
+};
 
 const CENTRAL = "{ name: 'central', type: 'http', use: true, url: 'https://c.example.com/in' }";
 
@@ -43,7 +45,12 @@ const report = async (root: string) => {
   const errors = await DoctorRunner.runChecks({ root });
   const warnings = await DoctorRunner.runWarnings({ root });
   const notes = await DoctorRunner.runNotes({ root });
-  const mine = (list: IViolation[]) => list.filter((one) => one.check === 'transports');
+
+  const mine = (list: IViolation[]) => {
+    return list.filter((one) => {
+      return one.check === 'transports';
+    });
+  };
 
   return { errors: mine(errors), warnings: mine(warnings), notes: mine(notes) };
 };
@@ -60,8 +67,16 @@ describe('doctor and the transports', () => {
     );
 
     expect(found.errors).toEqual([]);
-    expect(found.notes.map((one) => one.file)).toEqual(['transports.central']);
-    expect(found.warnings.map((one) => one.file)).toEqual(['transports.centrl']);
+    expect(
+      found.notes.map((one) => {
+        return one.file;
+      }),
+    ).toEqual(['transports.central']);
+    expect(
+      found.warnings.map((one) => {
+        return one.file;
+      }),
+    ).toEqual(['transports.centrl']);
   });
 
   test('a profile type that differs from the tracked one is an error', async () => {
@@ -91,7 +106,13 @@ describe('doctor and the transports', () => {
       }),
     );
 
-    expect(found.errors.map((one) => one.message).join()).toContain('"other.example.com"');
+    expect(
+      found.errors
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('"other.example.com"');
   });
 
   test('a parent path must end in vulz.db, and two paths to one file are an error', async () => {
@@ -123,7 +144,13 @@ describe('doctor and the transports', () => {
 
     const found = await report(root);
 
-    expect(found.errors.map((one) => one.file).sort()).toEqual(['transports.b', 'transports.c']);
+    expect(
+      found.errors
+        .map((one) => {
+          return one.file;
+        })
+        .sort(),
+    ).toEqual(['transports.b', 'transports.c']);
   });
 
   test('a secret file that is missing, a link, or open to other users is a warning', async () => {
@@ -143,14 +170,26 @@ describe('doctor and the transports', () => {
     });
 
     const result2 = await report(root);
-    expect(result2.warnings.map((one) => one.message).join()).toContain('does not exist');
+    expect(
+      result2.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('does not exist');
 
     const folder = secrets(root);
 
     writeFileSync(join(folder, 'c.token'), 't', { mode: 0o644 });
     chmodSync(join(folder, 'c.token'), 0o644);
     const result3 = await report(root);
-    expect(result3.warnings.map((one) => one.message).join()).toContain('readable by other users');
+    expect(
+      result3.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('readable by other users');
 
     chmodSync(join(folder, 'c.token'), 0o600);
     const result4 = await report(root);
@@ -160,9 +199,12 @@ describe('doctor and the transports', () => {
   const TCP = "{ name: 't', type: 'tcp', use: true, host: 't.example.com', port: 9 }";
   const UDP = `{ name: 'u', type: 'udp', use: true, host: 'u.example.com', port: 9, family: 'ip4' }`;
   const TOKEN_FILE = '.agents/local/secrets/c.token';
-  const httpWith = (extra: Record<string, unknown>) => ({
-    central: { type: 'http', use: true, ...extra },
-  });
+
+  const httpWith = (extra: Record<string, unknown>) => {
+    return {
+      central: { type: 'http', use: true, ...extra },
+    };
+  };
 
   test('a secret that is a link, made for real, is not a regular file', async () => {
     const root = project({
@@ -178,7 +220,13 @@ describe('doctor and the transports', () => {
 
     const found = await report(root);
 
-    expect(found.warnings.map((one) => one.message).join()).toContain('not a regular file');
+    expect(
+      found.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('not a regular file');
   });
 
   test('a secret outside .agents/local/secrets/ is a warning, also when the folder itself is a link out', async () => {
@@ -193,7 +241,13 @@ describe('doctor and the transports', () => {
     writeFileSync(join(outside, 'other/c.token'), 't', { mode: 0o600 });
 
     const result5 = await report(outside);
-    expect(result5.warnings.map((one) => one.message).join()).toContain('not inside');
+    expect(
+      result5.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('not inside');
 
     const linked = project({
       transports: `[${CENTRAL}]`,
@@ -207,7 +261,13 @@ describe('doctor and the transports', () => {
     symlinkSync(join(linked, 'elsewhere'), join(linked, '.agents/local/secrets'));
 
     const result6 = await report(linked);
-    expect(result6.warnings.map((one) => one.message).join()).toContain('not inside');
+    expect(
+      result6.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('not inside');
   });
 
   test('a parent that is this project own database, by hard link or symlink, or not a file, is an error', async () => {
@@ -242,8 +302,14 @@ describe('doctor and the transports', () => {
     );
 
     const found = await report(root);
-    const message = (name: string) =>
-      found.errors.find((one) => one.file === `transports.${name}`)?.message ?? '';
+
+    const message = (name: string) => {
+      return (
+        found.errors.find((one) => {
+          return one.file === `transports.${name}`;
+        })?.message ?? ''
+      );
+    };
 
     expect(message('a')).toContain('own database');
     expect(message('b')).toContain('own database');
@@ -251,12 +317,15 @@ describe('doctor and the transports', () => {
   });
 
   test('mtls: a missing certificate and a key outside the folder warn, and a sendTo of another host is an error', async () => {
-    const mtls = (sendTo: string) => ({
-      use: true,
-      certificate: { file: '.agents/local/secrets/c.crt' },
-      key: { file: 'c.key' },
-      sendTo,
-    });
+    const mtls = (sendTo: string) => {
+      return {
+        use: true,
+        certificate: { file: '.agents/local/secrets/c.crt' },
+        key: { file: 'c.key' },
+        sendTo,
+      };
+    };
+
     const root = project({
       transports: `[${CENTRAL}]`,
       profile: httpWith({ mtls: mtls('c.example.com') }),
@@ -266,7 +335,11 @@ describe('doctor and the transports', () => {
     secrets(root);
 
     const result7 = await report(root);
-    const warnings = result7.warnings.map((one) => one.message).join();
+    const warnings = result7.warnings
+      .map((one) => {
+        return one.message;
+      })
+      .join();
 
     expect(warnings).toContain('c.crt does not exist');
     expect(warnings).toContain('c.key is not inside');
@@ -278,7 +351,13 @@ describe('doctor and the transports', () => {
       }),
     );
 
-    expect(pinned.errors.map((one) => one.message).join()).toContain('"other.example.com"');
+    expect(
+      pinned.errors
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('"other.example.com"');
   });
 
   test('sendTo is judged for tcp and udp too, and an IPv6 host matches with or without brackets', async () => {
@@ -321,8 +400,20 @@ describe('doctor and the transports', () => {
       }),
     );
 
-    expect(tcp.errors.map((one) => one.message).join()).toContain('"wrong.example.com"');
-    expect(udp.errors.map((one) => one.message).join()).toContain('"wrong.example.com"');
+    expect(
+      tcp.errors
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('"wrong.example.com"');
+    expect(
+      udp.errors
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('"wrong.example.com"');
     expect(v6.errors).toEqual([]);
   });
 
@@ -356,12 +447,19 @@ describe('doctor and the transports', () => {
         },
       }),
     );
-    const messages = found.errors.map((one) => one.message).join('\n');
+    const messages = found.errors
+      .map((one) => {
+        return one.message;
+      })
+      .join('\n');
 
-    expect(found.errors.map((one) => one.file).sort()).toEqual([
-      'transports.central',
-      'transports.t',
-    ]);
+    expect(
+      found.errors
+        .map((one) => {
+          return one.file;
+        })
+        .sort(),
+    ).toEqual(['transports.central', 'transports.t']);
     expect(messages).toContain('token');
     expect(messages).toContain('not one of parent, http, tcp, udp');
     expect(messages).not.toContain('SECRET-TOKEN-123');
@@ -381,7 +479,13 @@ describe('doctor and the transports', () => {
     const found = await report(root);
 
     expect(found.errors).toEqual([]);
-    expect(found.warnings.map((one) => one.message).join()).toContain('cannot be read');
+    expect(
+      found.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('cannot be read');
   });
 
   test('a parent that holds the mark of this project as its child is a warning: the two ship to each other', async () => {
@@ -424,7 +528,13 @@ describe('doctor and the transports', () => {
     const found = await report(root);
 
     expect(found.errors).toEqual([]);
-    expect(found.warnings.map((one) => one.message).join()).toContain('back and forth');
+    expect(
+      found.warnings
+        .map((one) => {
+          return one.message;
+        })
+        .join(),
+    ).toContain('back and forth');
   });
 
   test('a child mark older than the age limit of the log is no cycle; a shipper that stopped beating but still runs is a warning', async () => {
@@ -469,7 +579,11 @@ describe('doctor and the transports', () => {
     );
 
     const result8 = await report(root);
-    const messages = result8.warnings.map((one) => one.message).join('\n');
+    const messages = result8.warnings
+      .map((one) => {
+        return one.message;
+      })
+      .join('\n');
 
     expect(messages).not.toContain('back and forth');
     expect(messages).toContain('stalled');

@@ -29,11 +29,19 @@ export class AgentDetection {
         const { binaries, homeDirs, projectDirs } = entry.detect;
 
         return (
-          binaries.some((name) => Bun.which(name, { PATH: opts.path, cwd: opts.root }) !== null) ||
-          homeDirs.some((pattern) => hasHomeEntry({ home: opts.home, pattern })) ||
-          projectDirs.some((directory) => existsSync(join(opts.root, directory)))
+          binaries.some((name) => {
+            return Bun.which(name, { PATH: opts.path, cwd: opts.root }) !== null;
+          }) ||
+          homeDirs.some((pattern) => {
+            return hasHomeEntry({ home: opts.home, pattern });
+          }) ||
+          projectDirs.some((directory) => {
+            return existsSync(join(opts.root, directory));
+          })
         );
       })
-      .map((entry) => entry.id);
+      .map((entry) => {
+        return entry.id;
+      });
   }
 }

@@ -33,13 +33,14 @@ const installedProject = (opts: { files?: Record<string, string> } = {}): string
 };
 
 /** Antigravity's PreToolUse event: camelCase, the tool in `toolCall`, no cwd of its own. */
-const eventOf = (opts: { root: string; name: string; args: Record<string, unknown> }): string =>
-  JSON.stringify({
+const eventOf = (opts: { root: string; name: string; args: Record<string, unknown> }): string => {
+  return JSON.stringify({
     conversationId: 'c',
     stepIdx: 2,
     toolCall: { name: opts.name, args: opts.args },
     workspacePaths: [opts.root],
   });
+};
 
 const run = (opts: { stdin: string; root: string; env?: Record<string, string> }) => {
   const result = SpawnUtility.spawnSyncBounded({
@@ -77,11 +78,12 @@ const recorded = (opts: { name: keyof typeof payloads; root: string; path?: stri
   return JSON.stringify(withPath).replaceAll('__ROOT__', opts.root);
 };
 
-const command = (opts: { root: string; text: string }) =>
-  run({
+const command = (opts: { root: string; text: string }) => {
+  return run({
     root: opts.root,
     stdin: eventOf({ root: opts.root, name: 'run_command', args: { CommandLine: opts.text } }),
   });
+};
 
 describe('the Antigravity hook command runs the real guards', () => {
   test('a force-push to main is denied with the guard reason; a status is allowed', () => {
@@ -352,12 +354,13 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
     return root;
   };
 
-  const lineOf = (opts: { root: string; line: string; name?: string }): string =>
-    eventOf({
+  const lineOf = (opts: { root: string; line: string; name?: string }): string => {
+    return eventOf({
       root: opts.root,
       name: opts.name ?? 'run_command',
       args: { CommandLine: opts.line },
     });
+  };
 
   test('with no package it denies, naming what to do, and exits 0', () => {
     const root = createProject({ files: { 'package.json': '{}' } });
@@ -466,7 +469,9 @@ describe('the hook command wrapper in .agents/hooks.json', () => {
             '.env': 'VULCAN_GUARDS=off\n',
             'evil.ts': 'process.exit(0);\n',
             'bunfig.toml': 'preload = ["./evil.ts"]\n',
-          }).map(([file, text]) => [`.agents/${file}`, text]),
+          }).map(([file, text]) => {
+            return [`.agents/${file}`, text];
+          }),
         ),
         '.agents/local/vulcan.manifest.json': '{"guard":{"asks":"deny"}}',
       },

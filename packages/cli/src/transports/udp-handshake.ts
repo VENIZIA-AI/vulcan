@@ -69,7 +69,11 @@ export class UdpHandshake {
       random: this.random,
     });
 
-    if (this.hellos.some((sent) => sent.equals(hello))) {
+    if (
+      this.hellos.some((sent) => {
+        return sent.equals(hello);
+      })
+    ) {
       return undefined;
     }
 

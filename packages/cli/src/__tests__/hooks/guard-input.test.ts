@@ -4,16 +4,19 @@ import { GuardInput, GuardTools } from '../../hooks/guard-pipeline/index.ts';
 const FILE_PATH = 'file_path';
 const NOTEBOOK_PATH = 'notebook_path';
 
-const wire = (opts: { tool: string; input: Record<string, unknown>; cwd?: string }): string =>
-  JSON.stringify(
+const wire = (opts: { tool: string; input: Record<string, unknown>; cwd?: string }): string => {
+  return JSON.stringify(
     Object.fromEntries([
       ['tool_name', opts.tool],
       ['tool_input', opts.input],
       ['cwd', opts.cwd ?? '/p'],
     ]),
   );
+};
 
-const calls = (input: ReturnType<typeof GuardInput.parse>) => (input.isReadable ? input.calls : []);
+const calls = (input: ReturnType<typeof GuardInput.parse>) => {
+  return input.isReadable ? input.calls : [];
+};
 
 describe('GuardInput.parse for Claude and omp', () => {
   test('reads the shell call, the file tools and the notebook path', () => {
@@ -78,8 +81,9 @@ describe('GuardInput.parse for Claude and omp', () => {
 });
 
 describe('GuardInput.parse for Antigravity', () => {
-  const event = (opts: { name: string; args: Record<string, unknown> }): string =>
-    JSON.stringify({ toolCall: opts, workspacePaths: ['/p'] });
+  const event = (opts: { name: string; args: Record<string, unknown> }): string => {
+    return JSON.stringify({ toolCall: opts, workspacePaths: ['/p'] });
+  };
 
   test('maps the 1.5 and the 1.4 tools and reads Path, TargetFile, CommandLine and the workspace', () => {
     const run = GuardInput.parse({
@@ -135,7 +139,11 @@ describe('GuardInput.parse for Codex', () => {
       text: wire({ tool: 'apply_patch', input: { command: patch }, cwd: '/p' }),
     });
 
-    expect(calls(input).map((call) => [call.tool, call.filePath])).toEqual([
+    expect(
+      calls(input).map((call) => {
+        return [call.tool, call.filePath];
+      }),
+    ).toEqual([
       [GuardTools.WRITE, '/p/a.txt'],
       [GuardTools.EDIT, '/p/b.txt'],
       [GuardTools.EDIT, '/p/c.txt'],

@@ -45,7 +45,9 @@ const matchesNothing = (opts: { word: string; base: string }): boolean => {
       // both sides in lower case: bash `nocaseglob` matches without regard to case, so this can only ask more often
       const glob = new Bun.Glob(opts.word.slice(at + 1).toLowerCase());
 
-      return !readdirSync(folder).some((entry) => glob.match(entry.toLowerCase()));
+      return !readdirSync(folder).some((entry) => {
+        return glob.match(entry.toLowerCase());
+      });
     },
     orElse: false,
   });
@@ -58,8 +60,8 @@ const GLOB_CHARACTER = /[*?[]/;
  * A tool-owned pattern as an absolute glob: `~` and variables expanded, a bare directory taking everything
  * below it. A pattern with an unset variable is dropped - it would otherwise match from the root.
  */
-const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironment }): string[] =>
-  opts.patterns.flatMap((pattern) => {
+const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironment }): string[] => {
+  return opts.patterns.flatMap((pattern) => {
     if ((pattern === '~' || pattern.startsWith('~/')) && opts.home === '') {
       return [];
     }
@@ -83,9 +85,13 @@ const allowPatterns = (opts: { patterns: string[]; home: string; env: TEnvironme
 
     return [concrete, /[*?[]/.test(concrete) ? concrete : `${concrete}/**`];
   });
+};
 
-const matchesAny = (opts: { path: string; patterns: string[] }): boolean =>
-  opts.patterns.some((pattern) => new Bun.Glob(pattern).match(opts.path));
+const matchesAny = (opts: { path: string; patterns: string[] }): boolean => {
+  return opts.patterns.some((pattern) => {
+    return new Bun.Glob(pattern).match(opts.path);
+  });
+};
 
 /**
  * The folder a bare `mktemp` uses in the command: the `TMPDIR` this hook runs with (Claude Code started
@@ -126,9 +132,11 @@ export class OutsideGuard {
     const store = OutsidePaths.packageStoreOf({ root });
     // A name is matched as a glob: a bracket or a star in a module's name stands for itself.
     const modules = opts.configModules ?? [];
-    const extra = modules.map((file) =>
-      file.replace(/[*?[\]{}]/g, (character) => `\\${character}`),
-    );
+    const extra = modules.map((file) => {
+      return file.replace(/[*?[\]{}]/g, (character) => {
+        return `\\${character}`;
+      });
+    });
     const patterns = allowPatterns({
       patterns: [...HookConstants.TOOL_OWNED_PATHS, ...(opts.toolOwnedPaths ?? [])],
       home,
@@ -198,9 +206,9 @@ export class OutsideGuard {
               // The text of a word reads `'$S'` as a live `$S`; the shell takes the `$` as a character.
               hasLiteralDollar:
                 target.word.includes('$') &&
-                (command.literalDollars ?? []).some(
-                  (literal) => literal.includes(target.word) || target.word.includes(literal),
-                ),
+                (command.literalDollars ?? []).some((literal) => {
+                  return literal.includes(target.word) || target.word.includes(literal);
+                }),
             });
           }
         }
@@ -504,10 +512,12 @@ export class OutsideGuard {
     }
 
     // A loop makes one target of a word for each value it takes: a finding is told once.
-    return hits.filter(
-      (hit, index) =>
-        hits.findIndex((other) => other.message === hit.message && other.path === hit.path) ===
-        index,
-    );
+    return hits.filter((hit, index) => {
+      return (
+        hits.findIndex((other) => {
+          return other.message === hit.message && other.path === hit.path;
+        }) === index
+      );
+    });
   }
 }

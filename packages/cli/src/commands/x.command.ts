@@ -14,7 +14,9 @@ interface IToolManifest {
   bin?: string | Record<string, string>;
 }
 
-const listTools = (): string => VulcanTools.values().join(', ');
+const listTools = (): string => {
+  return VulcanTools.values().join(', ');
+};
 
 export class ToolRunner {
   /** The tool's bin inside its installed package, resolved from @venizia/vulcan; `undefined` when not installed. */
@@ -126,8 +128,12 @@ export const runXCommand = async (
     stdio: ['inherit', 'inherit', 'inherit'],
   });
 
-  process.on('SIGINT', () => child.kill('SIGINT'));
-  process.on('SIGTERM', () => child.kill('SIGTERM'));
+  process.on('SIGINT', () => {
+    return child.kill('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    return child.kill('SIGTERM');
+  });
 
   return child.exited;
 };

@@ -21,9 +21,14 @@ const IndexPublicKeySchema = z.string().refine(
  */
 const ReleaseTemplateSchema = z
   .string()
-  .refine((value) => value.includes('<version>'), {
-    message: 'a template with <version> (and <dir> for per-package releases)',
-  })
+  .refine(
+    (value) => {
+      return value.includes('<version>');
+    },
+    {
+      message: 'a template with <version> (and <dir> for per-package releases)',
+    },
+  )
   .superRefine((value, context) => {
     const unknown = TemplatePlaceholders.unknownIn({ template: value });
 
@@ -60,15 +65,25 @@ export const ATLAS_SECTION = {
                   'a name of letters, digits, _ . and -, starting with a letter or a digit',
                 ),
               /** GitHub repository of the source, as `owner/repo`. */
-              repo: z.string().refine((value) => !value.trimStart().startsWith('-'), {
-                message: "a repository, not an option: it must not start with '-'",
-              }),
+              repo: z.string().refine(
+                (value) => {
+                  return !value.trimStart().startsWith('-');
+                },
+                {
+                  message: "a repository, not an option: it must not start with '-'",
+                },
+              ),
               /** Branch, tag or commit the source is indexed at; default `develop`. */
               ref: z
                 .string()
-                .refine((value) => !value.trimStart().startsWith('-'), {
-                  message: "a ref, not an option: it must not start with '-'",
-                })
+                .refine(
+                  (value) => {
+                    return !value.trimStart().startsWith('-');
+                  },
+                  {
+                    message: "a ref, not an option: it must not start with '-'",
+                  },
+                )
                 .default('develop'),
               /** `installed` (default): the docs are read at the tag of the newest installed package; `ref`: at `ref`. */
               pin: z.enum(['installed', 'ref']).optional(),

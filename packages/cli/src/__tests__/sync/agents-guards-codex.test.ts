@@ -13,15 +13,17 @@ const PROJECT = {
 const HOOKS = '.codex/hooks.json';
 const MINE = { matcher: 'Bash', hooks: [{ type: 'command', command: './my-check.sh' }] };
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
 interface IFile {
   hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
 }
 
-const fileOf = (opts: { root: string }): IFile =>
-  JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+const fileOf = (opts: { root: string }): IFile => {
+  return JSON.parse(readFileSync(join(opts.root, HOOKS), 'utf8'));
+};
 
 describe('the guard hook of Codex', () => {
   test('sync creates .codex/hooks.json with the guard entry, hidden from git, and prints the trust note', () => {

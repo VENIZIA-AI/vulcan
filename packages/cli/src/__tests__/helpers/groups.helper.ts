@@ -1,7 +1,8 @@
 import { ConfigGroups } from '../../config/index.ts';
 
-const RecordLike = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const RecordLike = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
 /** A flat config object (what the schema parses) as the grouped file a project writes: for a test that needs both. */
 export const groupsOf = (opts: { flat: Record<string, unknown> }): Record<string, unknown> => {
@@ -21,15 +22,17 @@ export const groupsOf = (opts: { flat: Record<string, unknown> }): Record<string
     } else if (ConfigGroups.KNOWLEDGE_TOOLS.includes(key)) {
       put('knowledge', key, value);
     } else {
-      const found = Object.entries(ConfigGroups.GROUPS).find(([, keys]) =>
-        Object.values(keys).some((target) => target.to === key),
-      );
+      const found = Object.entries(ConfigGroups.GROUPS).find(([, keys]) => {
+        return Object.values(keys).some((target) => {
+          return target.to === key;
+        });
+      });
       const inner =
         found === undefined
           ? undefined
-          : Object.entries(found[1]).find(
-              ([, target]) => target.to === key && target.inner === undefined,
-            );
+          : Object.entries(found[1]).find(([, target]) => {
+              return target.to === key && target.inner === undefined;
+            });
 
       if (key === 'project' && RecordLike(value)) {
         put('project', undefined, value);

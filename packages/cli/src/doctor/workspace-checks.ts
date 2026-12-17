@@ -52,17 +52,23 @@ const OXFMT_LOADED_ADVICE =
   'bun fmt loads it and it overrides the [fmt] section of bunfig.toml - delete it, or move its settings to [fmt]';
 
 /** The folders that can hold a package.json and an oxfmt config: the root, `packages/*` and every configured package. */
-const formatOwners = (opts: ICheckContext): string[] => [
-  ...new Set([
-    '.',
-    ...Violations.listDirectories({ directory: join(opts.root, 'packages') }).map((name) =>
-      join('packages', name),
-    ),
-    ...ProjectPackages.resolve({ config: opts.config })
-      .filter((entry) => !entry.retired)
-      .map((entry) => relative(opts.root, join(opts.root, entry.path)) || '.'),
-  ]),
-];
+const formatOwners = (opts: ICheckContext): string[] => {
+  return [
+    ...new Set([
+      '.',
+      ...Violations.listDirectories({ directory: join(opts.root, 'packages') }).map((name) => {
+        return join('packages', name);
+      }),
+      ...ProjectPackages.resolve({ config: opts.config })
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return relative(opts.root, join(opts.root, entry.path)) || '.';
+        }),
+    ]),
+  ];
+};
 
 /** The checks of the packages of a project: the shared style, the scaffold, the layout folders, the workspace members and the format setup. */
 export class WorkspaceChecks {
@@ -76,12 +82,12 @@ export class WorkspaceChecks {
     const owners = [
       ...new Set([
         '.',
-        ...Violations.listDirectories({ directory: join(opts.root, 'packages') }).map((name) =>
-          join('packages', name),
-        ),
-        ...ProjectPackages.resolve({ config: opts.config }).map(
-          (entry) => relative(opts.root, join(opts.root, entry.path)) || '.',
-        ),
+        ...Violations.listDirectories({ directory: join(opts.root, 'packages') }).map((name) => {
+          return join('packages', name);
+        }),
+        ...ProjectPackages.resolve({ config: opts.config }).map((entry) => {
+          return relative(opts.root, join(opts.root, entry.path)) || '.';
+        }),
       ]),
     ];
     const isRootDeclared = hasStylePackage({ directory: opts.root });
@@ -92,8 +98,12 @@ export class WorkspaceChecks {
       const directory = join(configs, DoctorConstants.LINT_CONFIG_FOLDER);
       const found = existsSync(join(opts.root, directory))
         ? readdirSync(join(opts.root, directory))
-            .filter((file) => DoctorConstants.LINT_CONFIG_FILE.test(file))
-            .map((file) => join(directory, file))
+            .filter((file) => {
+              return DoctorConstants.LINT_CONFIG_FILE.test(file);
+            })
+            .map((file) => {
+              return join(directory, file);
+            })
         : [];
 
       lintConfigs += found.length;
@@ -192,31 +202,38 @@ export class WorkspaceChecks {
     }
 
     const globs = ProjectScaffold.readWorkspaceGlobs({ root: opts.root });
-    const folders = LayoutKeys.ALL.flatMap((key) =>
-      LayoutFolder.layoutFoldersOf({ value: layout[key] }).map((folder) => ({ side: key, folder })),
-    );
+    const folders = LayoutKeys.ALL.flatMap((key) => {
+      return LayoutFolder.layoutFoldersOf({ value: layout[key] }).map((folder) => {
+        return { side: key, folder };
+      });
+    });
     // A folder under `other` is deliberately not managed: it need not be a workspace, only a package in it is allowed.
     const violations = folders
-      .filter(
-        ({ side, folder }) =>
-          side !== LayoutKeys.OTHER && !ProjectScaffold.coversFolder({ globs, folder }),
-      )
-      .map(({ side, folder }) =>
-        Violations.createViolation({
+      .filter(({ side, folder }) => {
+        return side !== LayoutKeys.OTHER && !ProjectScaffold.coversFolder({ globs, folder });
+      })
+      .map(({ side, folder }) => {
+        return Violations.createViolation({
           check: DoctorChecks.APPS,
           file: 'package.json',
           message: `layout.${side} '${folder}' is not in package.json workspaces - add '${folder}/*'`,
-        }),
-      );
-    const names = folders.map(({ folder }) => folder);
+        });
+      });
+    const names = folders.map(({ folder }) => {
+      return folder;
+    });
     // A package may be an `other` folder itself (a docs site at `docs`); a side folder only holds packages.
     const otherNames = folders
-      .filter(({ side }) => side === LayoutKeys.OTHER)
-      .map(({ folder }) => folder);
+      .filter(({ side }) => {
+        return side === LayoutKeys.OTHER;
+      })
+      .map(({ folder }) => {
+        return folder;
+      });
 
-    for (const entry of ProjectPackages.resolve({ config: opts.config }).filter(
-      (item) => !item.retired,
-    )) {
+    for (const entry of ProjectPackages.resolve({ config: opts.config }).filter((item) => {
+      return !item.retired;
+    })) {
       if (entry.type === 'lib') {
         const parent = dirname(entry.path);
 
@@ -235,7 +252,9 @@ export class WorkspaceChecks {
       }
 
       if (
-        !names.some((folder) => entry.path.startsWith(`${folder}/`)) &&
+        !names.some((folder) => {
+          return entry.path.startsWith(`${folder}/`);
+        }) &&
         !otherNames.includes(entry.path)
       ) {
         violations.push(
@@ -260,27 +279,38 @@ export class WorkspaceChecks {
    */
   static checkWorkspacePackages(opts: ICheckContext): IViolation[] {
     const named = new Set(
-      ProjectPackages.resolve({ config: opts.config }).map((entry) =>
-        pathKeyOf({ path: entry.path }),
-      ),
+      ProjectPackages.resolve({ config: opts.config }).map((entry) => {
+        return pathKeyOf({ path: entry.path });
+      }),
     );
     const derived = WorkspacePackages.derive({ root: opts.root });
-    const missing = derived.packages.filter(
-      (entry) =>
+    const missing = derived.packages.filter((entry) => {
+      return (
         !named.has(pathKeyOf({ path: entry.path })) &&
-        !WorkspacePackages.isPrivate({ root: opts.root, folder: entry.path }),
-    );
+        !WorkspacePackages.isPrivate({ root: opts.root, folder: entry.path })
+      );
+    });
     const message = [
       missing.length === 0
         ? undefined
-        : `${missing.length} workspace member(s) of the root package.json are not in packages: ${missing.map((entry) => `${entry.name} (${entry.path})`).join(', ')}. Add them, or delete \`packages\` so it is derived from the workspaces`,
+        : `${missing.length} workspace member(s) of the root package.json are not in packages: ${missing
+            .map((entry) => {
+              return `${entry.name} (${entry.path})`;
+            })
+            .join(', ')}. Add them, or delete \`packages\` so it is derived from the workspaces`,
       derived.skipped.length === 0
         ? undefined
-        : `${derived.skipped.length} workspace member(s) cannot be a package and are left out: ${derived.skipped.map((entry) => `${entry.path} (${entry.reason})`).join('; ')}. Rename the folder or the package, or write \`packages\` with the dir you want`,
+        : `${derived.skipped.length} workspace member(s) cannot be a package and are left out: ${derived.skipped
+            .map((entry) => {
+              return `${entry.path} (${entry.reason})`;
+            })
+            .join(
+              '; ',
+            )}. Rename the folder or the package, or write \`packages\` with the dir you want`,
     ];
 
-    return message.flatMap((text) =>
-      text === undefined
+    return message.flatMap((text) => {
+      return text === undefined
         ? []
         : [
             Violations.createViolation({
@@ -288,8 +318,8 @@ export class WorkspaceChecks {
               file: opts.configFile,
               message: text,
             }),
-          ],
-    );
+          ];
+    });
   }
 
   /**
@@ -377,9 +407,9 @@ export class WorkspaceChecks {
       }
 
       if (existsSync(join(opts.root, formatters))) {
-        for (const file of readdirSync(join(opts.root, formatters)).filter((name) =>
-          DoctorConstants.OXFMT_CONFIG_FILE.test(name),
-        )) {
+        for (const file of readdirSync(join(opts.root, formatters)).filter((name) => {
+          return DoctorConstants.OXFMT_CONFIG_FILE.test(name);
+        })) {
           warnings.push(
             Violations.createViolation({
               check: DoctorChecks.FORMAT,

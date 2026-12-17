@@ -24,7 +24,13 @@ const repository = (files: Record<string, string>): string => {
 
 const run = (root: string, args: string[] = []): { code: number; output: string } => {
   const lines: string[] = [];
-  const code = ConflictMarkers.run({ root, args, write: (text) => lines.push(text) });
+  const code = ConflictMarkers.run({
+    root,
+    args,
+    write: (text) => {
+      return lines.push(text);
+    },
+  });
 
   return { code, output: lines.join('') };
 };

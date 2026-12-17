@@ -19,8 +19,9 @@ const PROJECT = {
   'AGENTS.md': '# x\n',
 };
 
-const git = (opts: { root: string; args: string[] }) =>
-  Bun.spawnSync(['git', ...opts.args], { cwd: opts.root, stdout: 'pipe', stderr: 'pipe' });
+const git = (opts: { root: string; args: string[] }) => {
+  return Bun.spawnSync(['git', ...opts.args], { cwd: opts.root, stdout: 'pipe', stderr: 'pipe' });
+};
 
 const repo = (opts: { files?: Record<string, string> } = {}): string => {
   const root = createProject({ files: { ...PROJECT, ...opts.files } });
@@ -30,17 +31,20 @@ const repo = (opts: { files?: Record<string, string> } = {}): string => {
   return root;
 };
 
-const sync = (opts: { root: string; agents: string }) =>
-  runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+const sync = (opts: { root: string; agents: string }) => {
+  return runCli({ args: ['project', 'sync', '--agents', opts.agents], cwd: opts.root });
+};
 
-const exclude = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+const exclude = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.git/info/exclude'), 'utf8');
+};
 
-const status = (opts: { root: string }): string =>
-  git({
+const status = (opts: { root: string }): string => {
+  return git({
     root: opts.root,
     args: ['status', '--porcelain', '--untracked-files=all'],
   }).stdout.toString();
+};
 
 describe('the chosen agents go to .git/info/exclude', () => {
   test('the files sync wrote for them are ignored in this clone and nowhere else', () => {
@@ -238,7 +242,11 @@ describe('an upgrade from the skill names before vulz-', () => {
     const result = sync({ root, agents: 'claude,omp' });
 
     for (const folder of ['.claude/skills', '.agents/skills']) {
-      expect(readdirSync(join(root, folder)).every((name) => name.startsWith('vulz-'))).toBe(true);
+      expect(
+        readdirSync(join(root, folder)).every((name) => {
+          return name.startsWith('vulz-');
+        }),
+      ).toBe(true);
       expect(result.stderr).toContain(
         `removed   ${folder}/docs-update (a shipped skill this version no longer has)`,
       );

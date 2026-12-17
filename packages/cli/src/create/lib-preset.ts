@@ -109,7 +109,9 @@ export class LibPreset {
 
     if (!parsed.success) {
       const issues = parsed.error.issues
-        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .map((issue) => {
+          return `${issue.path.join('.')} ${issue.message}`;
+        })
         .join('; ');
 
       return { ok: false, error: `${shown}: ${kind} preset: ${issues}` };

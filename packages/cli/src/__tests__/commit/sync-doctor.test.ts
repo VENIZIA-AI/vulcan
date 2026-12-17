@@ -9,8 +9,9 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const CONFIG = (opts: { commit?: string }) =>
-  `export default {${opts.commit === undefined ? '' : ` check: { commit: ${opts.commit} },`} };\n`;
+const CONFIG = (opts: { commit?: string }) => {
+  return `export default {${opts.commit === undefined ? '' : ` check: { commit: ${opts.commit} },`} };\n`;
+};
 
 const DENY = "{ message: { agent: { signature: 'deny' } } }";
 
@@ -24,14 +25,17 @@ const repo = (opts: { commit?: string }): string => {
   return root;
 };
 
-const sync = (opts: { root: string; extra?: string[] }) =>
-  runCli({
+const sync = (opts: { root: string; extra?: string[] }) => {
+  return runCli({
     args: ['project', 'sync', '--agents', 'claude', ...(opts.extra ?? [])],
     cwd: opts.root,
     env: hermeticEnv(),
   });
+};
 
-const hook = (opts: { root: string }): string => join(opts.root, '.git/hooks/commit-msg');
+const hook = (opts: { root: string }): string => {
+  return join(opts.root, '.git/hooks/commit-msg');
+};
 
 describe('vulcan project sync and the commit-msg hook', () => {
   test('a project that denies agent signatures gets the hook and the manifest block', () => {
@@ -99,8 +103,12 @@ describe('vulcan project doctor and the commit-msg hook', () => {
     const warnings = await DoctorRunner.runWarnings({ root: opts.root });
 
     return warnings
-      .filter((warning) => warning.check === DoctorChecks.COMMIT_HOOK)
-      .map((warning) => warning.message);
+      .filter((warning) => {
+        return warning.check === DoctorChecks.COMMIT_HOOK;
+      })
+      .map((warning) => {
+        return warning.message;
+      });
   };
 
   test('a missing hook is a warning that names the fix, and sync clears it', async () => {

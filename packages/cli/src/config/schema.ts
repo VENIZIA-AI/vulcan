@@ -113,4 +113,6 @@ export declare namespace VulcanConfig {
 export type TVulcanConfigOutput = z.output<typeof VulcanConfigSchema>;
 
 /** Identity at run time; gives TS and JS configs their types. The parameter is the options object (V-C-02). */
-export const defineConfig = (config: VulcanConfigType): VulcanConfigType => config;
+export const defineConfig = (config: VulcanConfigType): VulcanConfigType => {
+  return config;
+};

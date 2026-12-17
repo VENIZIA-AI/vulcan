@@ -8,13 +8,14 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const readVersion = (opts: { packageDirectory: string }): string =>
-  JSON.parse(
+const readVersion = (opts: { packageDirectory: string }): string => {
+  return JSON.parse(
     readFileSync(
       join(import.meta.dir, '..', '..', '..', '..', opts.packageDirectory, 'package.json'),
       'utf8',
     ),
   ).version;
+};
 
 describe('vulcan router', () => {
   test('help lists every command, in the bun run form', () => {

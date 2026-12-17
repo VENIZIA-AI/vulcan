@@ -11,7 +11,9 @@ const datagram = (type: number, mark = 0, length = 36): Buffer => {
   return made;
 };
 
-const data = (mark = 0, length?: number): Buffer => datagram(UdpMessageTypes.DATA, mark, length);
+const data = (mark = 0, length?: number): Buffer => {
+  return datagram(UdpMessageTypes.DATA, mark, length);
+};
 
 const drain = async (inbox: UdpInbox): Promise<number[]> => {
   const marks: number[] = [];

@@ -16,17 +16,25 @@ const project = (): string => {
   return root;
 };
 
-const hitsOf = (opts: { root: string; command: string }) =>
-  OutsideGuard.inspect({
+const hitsOf = (opts: { root: string; command: string }) => {
+  return OutsideGuard.inspect({
     input: { tool: 'Bash', command: opts.command, cwd: opts.root, filePath: undefined },
     projectRoot: opts.root,
     env: { HOME: '/nonexistent-home' },
   });
+};
 
 const root = project();
-const isDenied = (command: string): boolean =>
-  hitsOf({ root, command }).some((hit) => hit.isProtected === true);
-const isSilent = (command: string): boolean => hitsOf({ root, command }).length === 0;
+
+const isDenied = (command: string): boolean => {
+  return hitsOf({ root, command }).some((hit) => {
+    return hit.isProtected === true;
+  });
+};
+
+const isSilent = (command: string): boolean => {
+  return hitsOf({ root, command }).length === 0;
+};
 
 /** Folders that hold a file the guards read, with the name of one such file in each. */
 const FOLDERS: [string, string][] = [
@@ -44,8 +52,8 @@ const FOLDERS: [string, string][] = [
 
 describe('a copy, a move, an install or a link into the folder of a protected file names that file', () => {
   test.each(
-    FOLDERS.flatMap(([folder, name]) =>
-      [
+    FOLDERS.flatMap(([folder, name]) => {
+      return [
         `cp y/${name} ${folder}/`,
         `cp y/${name} ${folder}`,
         `cp -f y/${name} ${folder}/`,
@@ -61,8 +69,10 @@ describe('a copy, a move, an install or a link into the folder of a protected fi
         `cp y/${name} dist/../${folder}/`,
         `cd ${folder} && cp ../y/${name} .`,
         `cp y/${name} ${folder.toUpperCase()}/`,
-      ].map((command) => ({ command })),
-    ),
+      ].map((command) => {
+        return { command };
+      });
+    }),
   )('$command is denied', ({ command }) => {
     expect(isDenied(command)).toBe(true);
   });
@@ -84,37 +94,149 @@ describe('a copy, a move, an install or a link into the folder of a protected fi
 
 describe('names this check cannot tell, put into the folder of a protected file', () => {
   const FORMS: [string, (folder: string) => string][] = [
-    ['a variable source', (folder) => `cp $f ${folder}/`],
-    ['a glob source', (folder) => `cp y/* ${folder}/`],
-    ['a command substitution', (folder) => `cp $(ls y) ${folder}/`],
-    ['the contents of a folder, cp -a dir/.', (folder) => `cp -a srcdir/. ${folder}/`],
-    ['a source ending in ..', (folder) => `cp -a srcdir/inner/.. ${folder}/`],
-    ['cp -aT', (folder) => `cp -aT srcdir ${folder}`],
-    ['cp -rT', (folder) => `cp -rT srcdir ${folder}`],
-    ['cp --no-target-directory', (folder) => `cp -a --no-target-directory srcdir ${folder}`],
-    ['rsync of the contents, srcdir/', (folder) => `rsync -a srcdir/ ${folder}/`],
-    ['rsync of the contents, srcdir/.', (folder) => `rsync -a srcdir/. ${folder}`],
-    ['tar -xf with -C', (folder) => `tar -xf a.tar -C ${folder}`],
-    ['tar xf with -C', (folder) => `tar xf a.tar -C ${folder}`],
-    ['tar with --directory=', (folder) => `tar --directory=${folder} -xzf a.tgz`],
-    ['tar --extract', (folder) => `tar --extract --file a.tar --directory ${folder}`],
-    ['tar after a cd', (folder) => `cd ${folder} && tar xf ../a.tar`],
-    ['tar into the project root', () => 'tar -xf a.tar'],
-    ['unzip into the project root', () => 'unzip a.zip'],
-    ['unzip -d', (folder) => `unzip a.zip -d ${folder}`],
-    ['unzip -o -d', (folder) => `unzip -o a.zip -d ${folder}`],
-    ['unzip after a cd', (folder) => `cd ${folder} && unzip ../a.zip`],
-    ['ln -sfn onto the folder', (folder) => `ln -sfn /tmp ${folder}`],
-    ['ln -sT onto the folder', (folder) => `ln -sT /tmp ${folder}`],
+    [
+      'a variable source',
+      (folder) => {
+        return `cp $f ${folder}/`;
+      },
+    ],
+    [
+      'a glob source',
+      (folder) => {
+        return `cp y/* ${folder}/`;
+      },
+    ],
+    [
+      'a command substitution',
+      (folder) => {
+        return `cp $(ls y) ${folder}/`;
+      },
+    ],
+    [
+      'the contents of a folder, cp -a dir/.',
+      (folder) => {
+        return `cp -a srcdir/. ${folder}/`;
+      },
+    ],
+    [
+      'a source ending in ..',
+      (folder) => {
+        return `cp -a srcdir/inner/.. ${folder}/`;
+      },
+    ],
+    [
+      'cp -aT',
+      (folder) => {
+        return `cp -aT srcdir ${folder}`;
+      },
+    ],
+    [
+      'cp -rT',
+      (folder) => {
+        return `cp -rT srcdir ${folder}`;
+      },
+    ],
+    [
+      'cp --no-target-directory',
+      (folder) => {
+        return `cp -a --no-target-directory srcdir ${folder}`;
+      },
+    ],
+    [
+      'rsync of the contents, srcdir/',
+      (folder) => {
+        return `rsync -a srcdir/ ${folder}/`;
+      },
+    ],
+    [
+      'rsync of the contents, srcdir/.',
+      (folder) => {
+        return `rsync -a srcdir/. ${folder}`;
+      },
+    ],
+    [
+      'tar -xf with -C',
+      (folder) => {
+        return `tar -xf a.tar -C ${folder}`;
+      },
+    ],
+    [
+      'tar xf with -C',
+      (folder) => {
+        return `tar xf a.tar -C ${folder}`;
+      },
+    ],
+    [
+      'tar with --directory=',
+      (folder) => {
+        return `tar --directory=${folder} -xzf a.tgz`;
+      },
+    ],
+    [
+      'tar --extract',
+      (folder) => {
+        return `tar --extract --file a.tar --directory ${folder}`;
+      },
+    ],
+    [
+      'tar after a cd',
+      (folder) => {
+        return `cd ${folder} && tar xf ../a.tar`;
+      },
+    ],
+    [
+      'tar into the project root',
+      () => {
+        return 'tar -xf a.tar';
+      },
+    ],
+    [
+      'unzip into the project root',
+      () => {
+        return 'unzip a.zip';
+      },
+    ],
+    [
+      'unzip -d',
+      (folder) => {
+        return `unzip a.zip -d ${folder}`;
+      },
+    ],
+    [
+      'unzip -o -d',
+      (folder) => {
+        return `unzip -o a.zip -d ${folder}`;
+      },
+    ],
+    [
+      'unzip after a cd',
+      (folder) => {
+        return `cd ${folder} && unzip ../a.zip`;
+      },
+    ],
+    [
+      'ln -sfn onto the folder',
+      (folder) => {
+        return `ln -sfn /tmp ${folder}`;
+      },
+    ],
+    [
+      'ln -sT onto the folder',
+      (folder) => {
+        return `ln -sT /tmp ${folder}`;
+      },
+    ],
   ];
 
   test.each(
-    FORMS.flatMap(([form, make]) =>
-      ['.claude', '.configs', '.codex', '.agents'].map((folder) => ({
-        form,
-        command: make(folder),
-      })),
-    ),
+    FORMS.flatMap(([form, make]) => {
+      return ['.claude', '.configs', '.codex', '.agents'].map((folder) => {
+        return {
+          form,
+          command: make(folder),
+        };
+      });
+    }),
   )('$form: $command is denied', ({ command }) => {
     expect(isDenied(command)).toBe(true);
   });
@@ -350,7 +472,12 @@ describe('an in-place edit, an extraction and a git init are writes', () => {
   const outside = (command: string): boolean => {
     const hits = hitsOf({ root, command });
 
-    return hits.length > 0 && hits.every((hit) => hit.isProtected !== true);
+    return (
+      hits.length > 0 &&
+      hits.every((hit) => {
+        return hit.isProtected !== true;
+      })
+    );
   };
 
   test.each([
@@ -422,8 +549,11 @@ describe("Bun's own copy of the installed package, and the bin the owner runs", 
     return base;
   };
 
-  const denied = (opts: { root: string; command: string }): boolean =>
-    hitsOf(opts).some((hit) => hit.isProtected === true);
+  const denied = (opts: { root: string; command: string }): boolean => {
+    return hitsOf(opts).some((hit) => {
+      return hit.isProtected === true;
+    });
+  };
 
   const WRITES = [
     `echo x > ${PACKAGE}/base/hooks/guard-outside.ts`,
@@ -458,7 +588,9 @@ describe("Bun's own copy of the installed package, and the bin the owner runs", 
   });
 
   test.each(
-    WRITES.filter((command) => command.includes('@venizia+vulcan@1') || command.includes('.bin')),
+    WRITES.filter((command) => {
+      return command.includes('@venizia+vulcan@1') || command.includes('.bin');
+    }),
   )('with no link at all, the names still hold: %s is denied', (command) => {
     const bare = createProject({ files: { 'package.json': '{}' } });
 

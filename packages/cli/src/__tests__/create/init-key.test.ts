@@ -13,10 +13,13 @@ const BACKEND = join(import.meta.dir, '..', 'fixtures', 'preset-backend');
 const PROJECT_MODULE = '.configs/vulcan/project.mts';
 const CONFIG = '.configs/vulcan.config.mts';
 
-const app = (name: string, extra: Record<string, string> = {}): string =>
-  createProject({ files: { 'package.json': JSON.stringify({ name }), ...extra } });
-const init = (opts: { root: string; args?: string[] }) =>
-  runCli({ args: ['project', 'init', ...(opts.args ?? [])], cwd: opts.root, env: ENV });
+const app = (name: string, extra: Record<string, string> = {}): string => {
+  return createProject({ files: { 'package.json': JSON.stringify({ name }), ...extra } });
+};
+
+const init = (opts: { root: string; args?: string[] }) => {
+  return runCli({ args: ['project', 'init', ...(opts.args ?? [])], cwd: opts.root, env: ENV });
+};
 
 describe('vulcan project init: the project key', () => {
   test('with no terminal the key is made from the name, said, and written to the config', () => {
@@ -103,10 +106,12 @@ describe.skipIf(!hasScript)('vulcan project init in a terminal asks for the key'
       cwd: root,
       env: { ...ENV, TERM: 'xterm-256color', LANG: 'en_US.UTF-8' },
       steps: [
-        ...opts.send.map((text) => ({
-          waitFor: 'Project key for flow ids',
-          send: `${text}${KEYS.ENTER}`,
-        })),
+        ...opts.send.map((text) => {
+          return {
+            waitFor: 'Project key for flow ids',
+            send: `${text}${KEYS.ENTER}`,
+          };
+        }),
         { waitFor: 'Tell VULCAN how you like to work', send: `n${KEYS.ENTER}` },
       ],
     });

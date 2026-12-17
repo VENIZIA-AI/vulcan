@@ -45,16 +45,24 @@ export class Makefile {
   static parseMakeTargets(opts: { makefile: string }): string[] {
     return opts.makefile
       .split('\n')
-      .map((line) => RULE_TARGET.exec(line)?.[1])
-      .filter((target): target is string => target !== undefined);
+      .map((line) => {
+        return RULE_TARGET.exec(line)?.[1];
+      })
+      .filter((target): target is string => {
+        return target !== undefined;
+      });
   }
 
   /** The paths and globs an `include`, `-include` or `sinclude` line names; one built from a variable is skipped. */
   static parseMakeIncludes(opts: { makefile: string }): string[] {
     return opts.makefile
       .split('\n')
-      .flatMap((line) => INCLUDE_LINE.exec(line)?.[1].split(/\s+/) ?? [])
-      .filter((path) => !path.includes('$('));
+      .flatMap((line) => {
+        return INCLUDE_LINE.exec(line)?.[1].split(/\s+/) ?? [];
+      })
+      .filter((path) => {
+        return !path.includes('$(');
+      });
   }
 
   /**
@@ -82,10 +90,14 @@ export class Makefile {
           continue;
         }
 
-        const words = (call[1] ?? '').split(/\s+/).filter((word) => word !== '');
+        const words = (call[1] ?? '').split(/\s+/).filter((word) => {
+          return word !== '';
+        });
 
         if (
-          words.some((word) => REDIRECTS.has(word) || /^--(?:directory|file|makefile)=/.test(word))
+          words.some((word) => {
+            return REDIRECTS.has(word) || /^--(?:directory|file|makefile)=/.test(word);
+          })
         ) {
           continue;
         }
@@ -111,9 +123,9 @@ export class Makefile {
 
   /** The Makefile make would read: `GNUmakefile`, else `makefile`, else `Makefile`. */
   private static entryOf(opts: { root: string }): string | undefined {
-    return ['GNUmakefile', 'makefile', 'Makefile'].find((name) =>
-      existsSync(join(opts.root, name)),
-    );
+    return ['GNUmakefile', 'makefile', 'Makefile'].find((name) => {
+      return existsSync(join(opts.root, name));
+    });
   }
 
   /** The text of a file inside the project, or `undefined` when it is absent, unreadable or outside it. */
@@ -183,7 +195,9 @@ export class Makefile {
         }
 
         const names = (found[1] ?? '').split(/\s+/);
-        const prerequisites = (found[2] ?? '').split(/[\s|]+/).filter((word) => word !== '');
+        const prerequisites = (found[2] ?? '').split(/[\s|]+/).filter((word) => {
+          return word !== '';
+        });
 
         current = names.map((target) => {
           const rule = rules.get(target) ?? { prerequisites: [], recipe: [] };
@@ -237,11 +251,15 @@ export class Makefile {
 
         seen.add(target);
 
-        const commands = rule.recipe.filter(
-          (line) => !NOT_A_COMMAND.test(line.replace(COMMAND_PREFIX, '')),
-        );
+        const commands = rule.recipe.filter((line) => {
+          return !NOT_A_COMMAND.test(line.replace(COMMAND_PREFIX, ''));
+        });
 
-        if (commands.some((line) => opts.needle.test(line))) {
+        if (
+          commands.some((line) => {
+            return opts.needle.test(line);
+          })
+        ) {
           return true;
         }
 

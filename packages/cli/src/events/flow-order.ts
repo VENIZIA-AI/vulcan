@@ -46,9 +46,15 @@ export class FlowOrder {
   /** The ids of the flows that have a place, in their order. */
   static idsOf(opts: Parameters<typeof FlowOrder.shownOf>[0]): string[] {
     return FlowOrder.shownOf(opts)
-      .filter((flow) => flow.place !== undefined)
-      .sort((left, right) => (left.place ?? 0) - (right.place ?? 0))
-      .map((flow) => flow.id);
+      .filter((flow) => {
+        return flow.place !== undefined;
+      })
+      .sort((left, right) => {
+        return (left.place ?? 0) - (right.place ?? 0);
+      })
+      .map((flow) => {
+        return flow.id;
+      });
   }
 
   /** The order with `id` moved; or why it cannot be. */
@@ -60,13 +66,19 @@ export class FlowOrder {
     key?: string;
   }): TFlowOrder {
     const { ids, command } = opts;
-    const canon = (one: string): string => FlowId.canon({ id: one, key: opts.key });
+
+    const canon = (one: string): string => {
+      return FlowId.canon({ id: one, key: opts.key });
+    };
+
     const id = canon(opts.id);
     const move = {
       ...opts.move,
       ...(opts.move.after === undefined ? {} : { after: canon(opts.move.after) }),
     };
-    const open = ids.filter((one) => one !== id);
+    const open = ids.filter((one) => {
+      return one !== id;
+    });
 
     if (!ids.includes(id)) {
       return {
@@ -116,7 +128,9 @@ export class FlowOrder {
     for (let attempt = 0; attempt < FlowOrder.TRIES; attempt++) {
       // The order lines that were there before this one is worked out and written.
       const seen = new Set(
-        all.flatMap((event) => (event.type === EventTypes.QUEUE ? [event.id] : [])),
+        all.flatMap((event) => {
+          return event.type === EventTypes.QUEUE ? [event.id] : [];
+        }),
       );
 
       result = FlowOrder.moved({
@@ -133,7 +147,9 @@ export class FlowOrder {
           : FlowOrder.unsettled({ written: mine.size, why: result.message });
       }
 
-      const newest = all.findLast((event) => event.type === EventTypes.QUEUE);
+      const newest = all.findLast((event) => {
+        return event.type === EventTypes.QUEUE;
+      });
       const now = EventLog.timeAfter({ now: Date.now(), ts: newest?.ts });
 
       if (!EventLog.isLineTime({ time: now })) {
@@ -159,9 +175,9 @@ export class FlowOrder {
 
       const after = EventStore.readAll({ root }).events;
       // The move holds when no order line it has not worked with is in the log, wherever its time puts it.
-      const isAlone = after.every(
-        (event) => event.type !== EventTypes.QUEUE || mine.has(event.id) || seen.has(event.id),
-      );
+      const isAlone = after.every((event) => {
+        return event.type !== EventTypes.QUEUE || mine.has(event.id) || seen.has(event.id);
+      });
 
       if (isAlone) {
         return result;

@@ -7,12 +7,15 @@ const find = (opts: {
   extra?: string[];
   allow?: string[];
   comment?: ICommentStyle;
-}): string[] =>
-  AgentSignature.find({
+}): string[] => {
+  return AgentSignature.find({
     message: opts.message,
     agents: CommitAgents.read({ extra: opts.extra ?? [], allow: opts.allow }),
     comment: opts.comment,
-  }).map((hit) => hit.text);
+  }).map((hit) => {
+    return hit.text;
+  });
+};
 
 describe('a trailer or a generated line that names an agent is a signature', () => {
   const REJECTED = [
@@ -70,7 +73,11 @@ describe('a trailer or a generated line that names an agent is a signature', () 
       agents: CommitAgents.read({ extra: [] }),
     });
 
-    expect(hits.map((hit) => hit.line)).toEqual([3, 4]);
+    expect(
+      hits.map((hit) => {
+        return hit.line;
+      }),
+    ).toEqual([3, 4]);
   });
 });
 

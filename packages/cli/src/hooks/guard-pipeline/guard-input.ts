@@ -3,11 +3,13 @@ import { AntigravityTools } from '../guard-tools.ts';
 import { GuardAgents, GuardTools } from './common/index.ts';
 import type { TGuardCall, TGuardInput } from './common/index.ts';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
 
-const textOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && value !== '' ? value : undefined;
+const textOf = (value: unknown): string | undefined => {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+};
 
 /** The shell tool under the names the hosts give it. */
 const SHELL_NAMES = new Set(['Bash', 'Shell', 'shell', 'bash']);
@@ -167,14 +169,14 @@ export class GuardInput {
     return {
       isReadable: true,
       cwd,
-      calls: files.map((file) =>
-        GuardInput.call({
+      calls: files.map((file) => {
+        return GuardInput.call({
           tool: file.tool === PatchedTools.WRITE ? GuardTools.WRITE : GuardTools.EDIT,
           filePath: file.path,
           cwd,
           sessionId,
-        }),
-      ),
+        });
+      }),
     };
   }
 

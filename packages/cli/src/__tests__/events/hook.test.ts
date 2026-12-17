@@ -12,8 +12,8 @@ afterAll(removeProjects);
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'event.ts');
 const SESSION = 'abcdef12-3456-7890-abcd-ef1234567890';
 
-const project = (opts: { events?: object; files?: Record<string, string> }): string =>
-  createProject({
+const project = (opts: { events?: object; files?: Record<string, string> }): string => {
+  return createProject({
     files: {
       '.agents/local/vulcan.manifest.json': JSON.stringify({
         project: { key: 'ACME' },
@@ -22,8 +22,11 @@ const project = (opts: { events?: object; files?: Record<string, string> }): str
       ...opts.files,
     },
   });
+};
 
-const eventsOf = (opts: { root: string }) => EventStore.readAll({ root: opts.root }).events;
+const eventsOf = (opts: { root: string }) => {
+  return EventStore.readAll({ root: opts.root }).events;
+};
 
 describe('EventHook.run: who a message went to', () => {
   const sentTo = (to: string): string | undefined => {
@@ -62,7 +65,9 @@ describe('EventHook.run: who a message went to', () => {
 });
 
 describe('EventHook.map', () => {
-  const map = (input: unknown) => EventHook.map({ input: wire(input) });
+  const map = (input: unknown) => {
+    return EventHook.map({ input: wire(input) });
+  };
 
   test('SessionStart: the source and the model', () => {
     expect(
@@ -154,12 +159,13 @@ describe('EventHook.map', () => {
   });
 
   test('a recipient that is an address keeps its scheme and the last part, not the folders of the machine', () => {
-    const refOf = (to: string) =>
-      map({
+    const refOf = (to: string) => {
+      return map({
         hookEventName: 'PostToolUse',
         toolName: 'SendMessage',
         toolInput: { to, summary: 's', message: 'm' },
       })?.ref;
+    };
 
     expect(refOf('veni-forge')).toBe('to:veni-forge');
     expect(refOf('worker [3fa9c1]')).toBe('to:worker [3fa9c1]');
@@ -360,7 +366,9 @@ describe('EventHook.run', () => {
     const lines = db
       .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
       .all()
-      .map((row) => row.line);
+      .map((row) => {
+        return row.line;
+      });
     const text = lines.join('\n');
 
     expect(lines).toHaveLength(3);
@@ -372,8 +380,8 @@ describe('EventHook.run', () => {
 });
 
 describe('the hook script', () => {
-  const run = (opts: { root: string; input: string; env?: Record<string, string> }) =>
-    SpawnUtility.spawnSyncBounded({
+  const run = (opts: { root: string; input: string; env?: Record<string, string> }) => {
+    return SpawnUtility.spawnSyncBounded({
       cmd: [process.execPath, SCRIPT],
       cwd: opts.root,
       env: { ...process.env, CLAUDE_PROJECT_DIR: opts.root, VULCAN_ACTOR: 'a-1', ...opts.env },
@@ -381,6 +389,7 @@ describe('the hook script', () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
+  };
 
   test('writes the line from stdin, prints nothing, exits 0', () => {
     const root = project({ events: { log: true } });
@@ -437,7 +446,9 @@ describe('the hook script', () => {
       times.push(performance.now() - started);
     }
 
-    times.sort((left, right) => left - right);
+    times.sort((left, right) => {
+      return left - right;
+    });
 
     // The target is 50 ms on a developer machine; the number is printed so a slow run can be read, not guessed.
     console.log(`event hook median ${times[10].toFixed(1)} ms, p95 ${times[18].toFixed(1)} ms`);

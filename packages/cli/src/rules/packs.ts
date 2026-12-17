@@ -34,6 +34,8 @@ export class RulePacks {
 
   /** The shipped pack that holds rule `id`, or `undefined`: what `doctor` says when a project cites a rule of a pack it did not turn on. */
   static holderOf(opts: { id: string }): string | undefined {
-    return RulePacks.names().find((name) => RulePacks.rowsOf({ name })[opts.id] !== undefined);
+    return RulePacks.names().find((name) => {
+      return RulePacks.rowsOf({ name })[opts.id] !== undefined;
+    });
   }
 }

@@ -12,8 +12,11 @@ afterAll(removeProjects);
 const PACKAGE_ROOT = join(import.meta.dir, '../../..');
 const SESSION = fixture.context.sessionId;
 const ACTOR = `omp:${SESSION.slice(0, 8)}`;
-const isRecordValue = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null;
+};
+
 const MANIFEST = JSON.stringify({ project: { key: 'ACME' }, events: { log: true } });
 
 interface IContext {
@@ -28,16 +31,26 @@ type THandler = (event: unknown, context: IContext) => unknown;
 const handlersOf = (): Map<string, THandler> => {
   const handlers = new Map<string, THandler>();
 
-  vulcanEvents({ on: (name, handler) => handlers.set(name, handler) });
+  vulcanEvents({
+    on: (name, handler) => {
+      return handlers.set(name, handler);
+    },
+  });
 
   return handlers;
 };
 
-const contextOf = (cwd: string): IContext => ({
-  cwd,
-  sessionManager: { getSessionId: () => SESSION },
-  model: { id: fixture.context.modelId },
-});
+const contextOf = (cwd: string): IContext => {
+  return {
+    cwd,
+    sessionManager: {
+      getSessionId: () => {
+        return SESSION;
+      },
+    },
+    model: { id: fixture.context.modelId },
+  };
+};
 
 const fire = async (opts: {
   handlers: Map<string, THandler>;
@@ -79,15 +92,19 @@ const countingProject = (
 
   return {
     root,
-    count: () =>
-      existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0,
-    records: () =>
-      existsSync(`${log}.stdin`)
+    count: () => {
+      return existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0;
+    },
+    records: () => {
+      return existsSync(`${log}.stdin`)
         ? readFileSync(`${log}.stdin`, 'utf8')
             .split('\n')
             .filter(Boolean)
-            .map((line) => JSON.parse(line))
-        : [],
+            .map((line) => {
+              return JSON.parse(line);
+            })
+        : [];
+    },
   };
 };
 
@@ -95,7 +112,11 @@ const withEnv = async (opts: {
   env: Record<string, string>;
   run: () => Promise<void>;
 }): Promise<void> => {
-  const before = Object.fromEntries(Object.keys(opts.env).map((name) => [name, process.env[name]]));
+  const before = Object.fromEntries(
+    Object.keys(opts.env).map((name) => {
+      return [name, process.env[name]];
+    }),
+  );
 
   Object.assign(process.env, opts.env);
 
@@ -113,8 +134,10 @@ const withEnv = async (opts: {
 };
 
 describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () => {
-  const parse = (payload: Record<string, unknown>) =>
-    EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  const parse = (payload: Record<string, unknown>) => {
+    return EventInput.parse({ agent: 'omp', text: JSON.stringify(payload), hookCwd: '/hook' });
+  };
+
   const base = { sessionId: SESSION, cwd: '/work/project', root: '/work/project' };
 
   test('session_start: a SessionStart with the session, the model, the actor and the project', () => {
@@ -155,9 +178,9 @@ describe('EventInput maps the events of omp 19.0.1 onto the Claude record', () =
   );
 
   test('every other tool, event and text logs nothing; the actor is never a named card', () => {
-    for (const toolName of fixture.tools.filter(
-      (name) => !['bash', 'write', 'edit'].includes(name),
-    )) {
+    for (const toolName of fixture.tools.filter((name) => {
+      return !['bash', 'write', 'edit'].includes(name);
+    })) {
       expect(
         parse({ ...base, event: 'tool_result', toolName, input: {} })?.input,
         toolName,
@@ -187,7 +210,9 @@ describe('the omp events extension', () => {
     await fire({ handlers, name: 'agent_end', event: events.agentEnd, cwd: root });
 
     const lines = EventStore.readAll({ root }).events;
-    const start = lines.find((line) => line.type === 'session-start');
+    const start = lines.find((line) => {
+      return line.type === 'session-start';
+    });
 
     expect(start?.actor).toBe(ACTOR);
     expect(start?.summary).toBe(fixture.context.modelId);
@@ -246,10 +271,16 @@ describe('the omp events extension', () => {
     await fire({ handlers, name: 'tool_result', event: fixture.events.bashResult, cwd: root });
     await fire({ handlers, name: 'agent_end', event: fixture.events.agentEnd, cwd: root });
 
-    const commandOf = (record: Record<string, unknown>): unknown =>
-      isRecordValue(record.input) ? record.input.command : undefined;
-    const named = records().find((record) => commandOf(record) === 'git commit -m x');
-    const plain = records().find((record) => commandOf(record) !== 'git commit -m x');
+    const commandOf = (record: Record<string, unknown>): unknown => {
+      return isRecordValue(record.input) ? record.input.command : undefined;
+    };
+
+    const named = records().find((record) => {
+      return commandOf(record) === 'git commit -m x';
+    });
+    const plain = records().find((record) => {
+      return commandOf(record) !== 'git commit -m x';
+    });
 
     expect(named).toMatchObject({
       cwd: resolve(root, '../dep'),
@@ -401,7 +432,9 @@ process.kill(process.pid, 'SIGKILL');
 
     expect(run.signalCode).toBe('SIGKILL');
     expect(
-      EventStore.readAll({ root }).events.filter((line) => line.type === 'session-start'),
+      EventStore.readAll({ root }).events.filter((line) => {
+        return line.type === 'session-start';
+      }),
     ).toHaveLength(1);
   });
 });
@@ -409,15 +442,21 @@ process.kill(process.pid, 'SIGKILL');
 describe('sync writes the events extension for omp', () => {
   test('the table gives omp an events file beside its guards file, and no other agent one', () => {
     const entries = AgentTable.read();
-    const omp = entries.find((entry) => entry.id === 'omp');
+    const omp = entries.find((entry) => {
+      return entry.id === 'omp';
+    });
 
     expect(omp && AgentTable.eventsExtensionOf({ entry: omp })).toBe(
       '.omp/hooks/pre/vulcan-events.ts',
     );
     expect(
       entries
-        .filter((entry) => entry.id !== 'omp')
-        .map((entry) => AgentTable.eventsExtensionOf({ entry }))
+        .filter((entry) => {
+          return entry.id !== 'omp';
+        })
+        .map((entry) => {
+          return AgentTable.eventsExtensionOf({ entry });
+        })
         .filter(Boolean),
     ).toEqual([]);
   });

@@ -20,9 +20,14 @@ import { Fallback } from '../common/fallback.ts';
 const PresetSchema = z
   .object({
     presetVersion: z.number(),
-    side: z.string().refine((value): value is TAppSide => AppSides.isValid(value), {
-      message: `one of: ${AppSides.values().join(', ')}`,
-    }),
+    side: z.string().refine(
+      (value): value is TAppSide => {
+        return AppSides.isValid(value);
+      },
+      {
+        message: `one of: ${AppSides.values().join(', ')}`,
+      },
+    ),
     summary: z.string(),
     devPort: z.number().int().positive(),
     dependencies: z.record(z.string(), z.string()).default({}),
@@ -78,7 +83,11 @@ export class Preset {
 
     return text === undefined
       ? opts.content
-      : Buffer.from(text.replace(TOKEN, (match, key: string) => opts.tokens[key] ?? match));
+      : Buffer.from(
+          text.replace(TOKEN, (match, key: string) => {
+            return opts.tokens[key] ?? match;
+          }),
+        );
   }
 
   /** A file's text when it is UTF-8 without a NUL byte; undefined for anything else, which is data and is copied as it is. */
@@ -88,7 +97,9 @@ export class Preset {
     }
 
     return Fallback.of({
-      read: () => UTF8.decode(opts.content),
+      read: () => {
+        return UTF8.decode(opts.content);
+      },
       orElse: undefined,
     });
   }
@@ -165,7 +176,9 @@ export class Preset {
 
     if (!parsed.success) {
       const issues = parsed.error.issues
-        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .map((issue) => {
+          return `${issue.path.join('.')} ${issue.message}`;
+        })
         .join('; ');
 
       return { ok: false, error: `${shown}: ${field}: ${issues}` };

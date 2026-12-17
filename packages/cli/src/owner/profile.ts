@@ -27,7 +27,12 @@ export class OwnerProfile {
   static linkedAt(opts: { root: string }): string | undefined {
     return [join(opts.root, OwnerConstants.PROFILE_FILE), join(opts.root, '.agents', 'local')].find(
       (path) => {
-        return Fallback.of({ read: () => lstatSync(path).isSymbolicLink(), orElse: false });
+        return Fallback.of({
+          read: () => {
+            return lstatSync(path).isSymbolicLink();
+          },
+          orElse: false,
+        });
       },
     );
   }
@@ -88,9 +93,9 @@ export class OwnerProfile {
       existsSync(file) &&
       readFileSync(file, 'utf8')
         .split('\n')
-        .some((line) =>
-          ['.agents/local/', '.agents/local', '/.agents/local/'].includes(line.trim()),
-        )
+        .some((line) => {
+          return ['.agents/local/', '.agents/local', '/.agents/local/'].includes(line.trim());
+        })
     );
   }
 
@@ -109,21 +114,39 @@ export class OwnerProfile {
         );
         // A profile `sync` has not moved yet has the old keys: they are read at their new paths, so a reset keeps them.
         const current = RecordValue.isRecord(file) ? ProfileKeys.toNew({ value: file }).value : {};
-        const found = Object.entries(current).filter(([key]) => Object.hasOwn(MACHINE_KEYS, key));
-        const checked = found.map(([key, value]) => ({
-          key,
-          value,
-          isValid:
-            Object.entries(MACHINE_KEYS)
-              .find(([name]) => name === key)?.[1]
-              ?.safeParse(value).success === true,
-        }));
+        const found = Object.entries(current).filter(([key]) => {
+          return Object.hasOwn(MACHINE_KEYS, key);
+        });
+        const checked = found.map(([key, value]) => {
+          return {
+            key,
+            value,
+            isValid:
+              Object.entries(MACHINE_KEYS)
+                .find(([name]) => {
+                  return name === key;
+                })?.[1]
+                ?.safeParse(value).success === true,
+          };
+        });
 
         return {
           kept: Object.fromEntries(
-            checked.filter((item) => item.isValid).map((item) => [item.key, item.value]),
+            checked
+              .filter((item) => {
+                return item.isValid;
+              })
+              .map((item) => {
+                return [item.key, item.value];
+              }),
           ),
-          dropped: checked.filter((item) => !item.isValid).map((item) => item.key),
+          dropped: checked
+            .filter((item) => {
+              return !item.isValid;
+            })
+            .map((item) => {
+              return item.key;
+            }),
         };
       },
       orElse: { kept: {}, dropped: [] },

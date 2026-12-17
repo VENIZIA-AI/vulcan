@@ -8,17 +8,28 @@ import { SkillFrontmatter } from '../../skills/index.ts';
 const RULE_ID = /\bV-[A-Z]-\d\d\b/g;
 const TEXT_FILE = /\.(md|json|ts|mk)$/;
 
-const filesUnder = (opts: { directory: string }): string[] =>
-  readdirSync(opts.directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && TEXT_FILE.test(entry.name))
-    .map((entry) => join(entry.parentPath, entry.name));
+const filesUnder = (opts: { directory: string }): string[] => {
+  return readdirSync(opts.directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => {
+      return entry.isFile() && TEXT_FILE.test(entry.name);
+    })
+    .map((entry) => {
+      return join(entry.parentPath, entry.name);
+    });
+};
 
 const rulesText = Object.values(RuleStore.read()).join('\n');
-const definedRules = new Set(RuleStore.files().map((rule) => rule.id));
+const definedRules = new Set(
+  RuleStore.files().map((rule) => {
+    return rule.id;
+  }),
+);
 
 describe('the base text agrees with the base rules', () => {
   test('the rules define each id once, in the group of its letter', () => {
-    const ids = RuleStore.files().map((rule) => rule.id);
+    const ids = RuleStore.files().map((rule) => {
+      return rule.id;
+    });
 
     expect(ids.length).toBeGreaterThanOrEqual(47);
     expect(new Set(ids).size).toBe(ids.length);

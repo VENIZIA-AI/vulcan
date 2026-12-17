@@ -17,8 +17,12 @@ export class MovedNumbers {
           'SELECT alias, flow_id AS flowId FROM flow_alias',
         )
         .all()
-        .filter(({ alias }) => FlowAliases.isNumber({ id: alias }))
-        .map(({ alias, flowId }) => [alias, flowId]),
+        .filter(({ alias }) => {
+          return FlowAliases.isNumber({ id: alias });
+        })
+        .map(({ alias, flowId }) => {
+          return [alias, flowId];
+        }),
     );
   }
 
@@ -33,7 +37,12 @@ export class MovedNumbers {
       return line;
     }
 
-    const event: unknown = Fallback.of({ read: () => JSON.parse(line), orElse: undefined });
+    const event: unknown = Fallback.of({
+      read: () => {
+        return JSON.parse(line);
+      },
+      orElse: undefined,
+    });
 
     if (!RecordValue.isRecord(event)) {
       return line;
@@ -44,7 +53,10 @@ export class MovedNumbers {
     const id = MovedNumbers.newIdOf({ value: event[key], moved });
     const queue = Array.isArray(event['queue']) ? event['queue'] : [];
     const isQueued =
-      !isAlias && queue.some((one) => MovedNumbers.newIdOf({ value: one, moved }) !== undefined);
+      !isAlias &&
+      queue.some((one) => {
+        return MovedNumbers.newIdOf({ value: one, moved }) !== undefined;
+      });
 
     if (id === undefined && !isQueued) {
       return line;
@@ -56,7 +68,11 @@ export class MovedNumbers {
       ...(isQueued
         ? {
             queue: [
-              ...new Set(queue.map((one) => MovedNumbers.newIdOf({ value: one, moved }) ?? one)),
+              ...new Set(
+                queue.map((one) => {
+                  return MovedNumbers.newIdOf({ value: one, moved }) ?? one;
+                }),
+              ),
             ],
           }
         : {}),

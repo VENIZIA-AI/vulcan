@@ -101,13 +101,21 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
       }
     }
 
-    if (comparison.options.filter((option) => option.recommended === true).length > 1) {
+    if (
+      comparison.options.filter((option) => {
+        return option.recommended === true;
+      }).length > 1
+    ) {
       problems.push('comparison.options: only one option can be recommended');
     }
   }
 
   for (const [index, decision] of (decisions ?? []).entries()) {
-    if (decision.options.filter((option) => option.recommended === true).length !== 1) {
+    if (
+      decision.options.filter((option) => {
+        return option.recommended === true;
+      }).length !== 1
+    ) {
       problems.push(`decisions[${index}]: exactly one option is recommended`);
     }
   }
@@ -115,7 +123,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
   if (architecture !== undefined) {
     const ids = new Set<string>();
 
-    for (const box of architecture.layers.flatMap((layer) => layer.boxes)) {
+    for (const box of architecture.layers.flatMap((layer) => {
+      return layer.boxes;
+    })) {
       if (ids.has(box.id)) {
         problems.push(`architecture: id '${box.id}' is used twice`);
       }
@@ -155,12 +165,21 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
       }
     }
 
-    if (chart.type === 'donut' && chart.parts.every((part) => part.value === 0)) {
+    if (
+      chart.type === 'donut' &&
+      chart.parts.every((part) => {
+        return part.value === 0;
+      })
+    ) {
       problems.push(`findings.charts[${index}]: every part of the donut is zero`);
     }
 
     if (chart.type === 'line' && chart.emphasis !== undefined) {
-      if (!chart.series.some((series) => series.name === chart.emphasis)) {
+      if (
+        !chart.series.some((series) => {
+          return series.name === chart.emphasis;
+        })
+      ) {
         problems.push(
           `findings.charts[${index}]: emphasis '${chart.emphasis}' is not a series name`,
         );
@@ -214,7 +233,9 @@ const checkKinds = (opts: { spec: TVisualizeSpec }): string[] => {
 
   if (
     decisionRecord !== undefined &&
-    decisionRecord.options.filter((option) => option.chosen === true).length > 1
+    decisionRecord.options.filter((option) => {
+      return option.chosen === true;
+    }).length > 1
   ) {
     problems.push('decisionRecord.options: only one option can be chosen');
   }

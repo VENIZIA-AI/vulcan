@@ -3,7 +3,9 @@ import { SpecPage } from '../../visualize/index.ts';
 import { fullSpec } from './spec.fixture.ts';
 import { renderSpec } from './render.helper.ts';
 
-const render = (spec: Record<string, unknown>) => renderSpec(spec);
+const render = (spec: Record<string, unknown>) => {
+  return renderSpec(spec);
+};
 
 const rendered = (spec: Record<string, unknown>): string => {
   const result = render(spec);
@@ -22,23 +24,25 @@ const problems = (spec: Record<string, unknown>): string => {
 };
 
 /** Two ways to release: the second adds a bump before develop, the first has a back-merge the second drops. */
-const compareFixture = () => ({
-  a: 'Machine',
-  b: 'Manual',
-  nodes: [
-    { id: 'bump', label: 'Bump PR', row: 0, col: 0 },
-    { id: 'develop', label: 'develop', sublabel: 'the working branch', row: 1, col: 0 },
-    { id: 'main', label: 'main', row: 1, col: 1 },
-    { id: 'npm', label: 'npm latest', row: 1, col: 2, state: 'waiting' },
-    { id: 'back', label: 'develop again', row: 2, col: 2 },
-  ],
-  edges: [
-    { from: 'develop', to: 'main', label: 'merges' },
-    { from: 'main', to: 'npm', label: 'publishes', in: 'both' },
-    { from: 'bump', to: 'develop', label: 'raises number', in: 'b' },
-    { from: 'npm', to: 'back', label: 'merges back', in: 'a' },
-  ],
-});
+const compareFixture = () => {
+  return {
+    a: 'Machine',
+    b: 'Manual',
+    nodes: [
+      { id: 'bump', label: 'Bump PR', row: 0, col: 0 },
+      { id: 'develop', label: 'develop', sublabel: 'the working branch', row: 1, col: 0 },
+      { id: 'main', label: 'main', row: 1, col: 1 },
+      { id: 'npm', label: 'npm latest', row: 1, col: 2, state: 'waiting' },
+      { id: 'back', label: 'develop again', row: 2, col: 2 },
+    ],
+    edges: [
+      { from: 'develop', to: 'main', label: 'merges' },
+      { from: 'main', to: 'npm', label: 'publishes', in: 'both' },
+      { from: 'bump', to: 'develop', label: 'raises number', in: 'b' },
+      { from: 'npm', to: 'back', label: 'merges back', in: 'a' },
+    ],
+  };
+};
 
 const withCompare = (change?: (compare: ReturnType<typeof compareFixture>) => unknown) => {
   const compare = compareFixture();
@@ -119,114 +123,163 @@ describe('the compare view', () => {
 
   test('without a changed arrow it is refused, with the sentence', () => {
     const text = problems(
-      withCompare((compare) => ({
-        ...compare,
-        edges: compare.edges.map((edge) => ({ ...edge, in: 'both' })),
-      })),
+      withCompare((compare) => {
+        return {
+          ...compare,
+          edges: compare.edges.map((edge) => {
+            return { ...edge, in: 'both' };
+          }),
+        };
+      }),
     );
 
     expect(text).toContain("compare: no edge differs between 'a' and 'b'");
     expect(
       problems(
-        withCompare((compare) => ({
-          ...compare,
-          edges: compare.edges.slice(0, 2).map(({ in: _in, ...edge }) => edge),
-        })),
+        withCompare((compare) => {
+          return {
+            ...compare,
+            edges: compare.edges.slice(0, 2).map(({ in: _in, ...edge }) => {
+              return edge;
+            }),
+          };
+        }),
       ),
     ).toContain("compare: no edge differs between 'a' and 'b'");
   });
 
   test('ids, ends of arrows, cells, blockers, loops and a verbless arrow are refused', () => {
     const base = compareFixture();
-    const check = (change: (compare: ReturnType<typeof compareFixture>) => unknown) =>
-      problems(withCompare(change));
+
+    const check = (change: (compare: ReturnType<typeof compareFixture>) => unknown) => {
+      return problems(withCompare(change));
+    };
 
     expect(
-      check((compare) => ({
-        ...compare,
-        nodes: [...compare.nodes, { id: 'main', label: 'again', row: 3, col: 0 }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          nodes: [...compare.nodes, { id: 'main', label: 'again', row: 3, col: 0 }],
+        };
+      }),
     ).toContain("compare.nodes: id 'main' is used twice");
     expect(
-      check((compare) => ({
-        ...compare,
-        edges: [...compare.edges, { from: 'main', to: 'nowhere', label: 'goes' }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          edges: [...compare.edges, { from: 'main', to: 'nowhere', label: 'goes' }],
+        };
+      }),
     ).toContain("names 'nowhere', which is not a node");
     expect(
-      check((compare) => ({
-        ...compare,
-        nodes: [...compare.nodes, { id: 'twin', label: 'Twin', row: 1, col: 1 }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          nodes: [...compare.nodes, { id: 'twin', label: 'Twin', row: 1, col: 1 }],
+        };
+      }),
     ).toContain("'twin' and 'main' are both in row 1, col 1");
     expect(
-      check((compare) => ({
-        ...compare,
-        edges: [...compare.edges, { from: 'develop', to: 'npm', label: 'skips', in: 'a' }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          edges: [...compare.edges, { from: 'develop', to: 'npm', label: 'skips', in: 'a' }],
+        };
+      }),
     ).toContain("would be drawn through box 'main'");
     expect(
-      check((compare) => ({
-        ...compare,
-        edges: [...compare.edges, { from: 'main', to: 'main', label: 'loops', in: 'a' }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          edges: [...compare.edges, { from: 'main', to: 'main', label: 'loops', in: 'a' }],
+        };
+      }),
     ).toContain('loops to itself');
     expect(
-      check((compare) => ({
-        ...compare,
-        edges: [...compare.edges, { from: 'main', to: 'develop', label: 'back', in: 'a' }],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          edges: [...compare.edges, { from: 'main', to: 'develop', label: 'back', in: 'a' }],
+        };
+      }),
     ).toContain('run on the same line');
     expect(
-      check((compare) => ({
-        ...compare,
-        edges: [{ ...base.edges[2], label: '' }, base.edges[0]],
-      })),
+      check((compare) => {
+        return {
+          ...compare,
+          edges: [{ ...base.edges[2], label: '' }, base.edges[0]],
+        };
+      }),
     ).toContain('compare.edges.0.label');
-    expect(check((compare) => ({ ...compare, edges: [] }))).toContain('compare.edges');
+    expect(
+      check((compare) => {
+        return { ...compare, edges: [] };
+      }),
+    ).toContain('compare.edges');
   });
 
   test('the limits are the flow limits: 25 boxes, 40 arrows, a ten by ten grid', () => {
-    const many = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({
-        id: `n${index}`,
-        label: `N${index}`,
-        row: Math.floor(index / 10),
-        col: index % 10,
-      }));
-    const chain = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({
-        from: `n${index % 9}`,
-        to: `n${(index % 9) + 1}`,
-        label: `v${index}`,
-        in: 'b',
-      }));
+    const many = (count: number) => {
+      return Array.from({ length: count }, (_, index) => {
+        return {
+          id: `n${index}`,
+          label: `N${index}`,
+          row: Math.floor(index / 10),
+          col: index % 10,
+        };
+      });
+    };
 
-    expect(problems(withCompare((compare) => ({ ...compare, nodes: many(26) })))).toContain(
-      'compare.nodes',
-    );
+    const chain = (count: number) => {
+      return Array.from({ length: count }, (_, index) => {
+        return {
+          from: `n${index % 9}`,
+          to: `n${(index % 9) + 1}`,
+          label: `v${index}`,
+          in: 'b',
+        };
+      });
+    };
+
     expect(
-      problems(withCompare((compare) => ({ ...compare, nodes: many(25), edges: chain(41) }))),
+      problems(
+        withCompare((compare) => {
+          return { ...compare, nodes: many(26) };
+        }),
+      ),
+    ).toContain('compare.nodes');
+    expect(
+      problems(
+        withCompare((compare) => {
+          return { ...compare, nodes: many(25), edges: chain(41) };
+        }),
+      ),
     ).toContain('compare.edges');
     expect(
       problems(
-        withCompare((compare) => ({
-          ...compare,
-          nodes: [{ id: 'far', label: 'Far', row: 0, col: 10 }, compare.nodes[1]],
-        })),
+        withCompare((compare) => {
+          return {
+            ...compare,
+            nodes: [{ id: 'far', label: 'Far', row: 0, col: 10 }, compare.nodes[1]],
+          };
+        }),
       ),
     ).toContain('compare.nodes.0.col');
     expect(
       problems(
-        withCompare((compare) => ({
-          ...compare,
-          edges: [{ ...compare.edges[2], label: 'x'.repeat(21) }],
-        })),
+        withCompare((compare) => {
+          return {
+            ...compare,
+            edges: [{ ...compare.edges[2], label: 'x'.repeat(21) }],
+          };
+        }),
       ),
     ).toContain('compare.edges.0.label');
     expect(
       problems(
-        withCompare((compare) => ({ ...compare, edges: [{ ...compare.edges[2], in: 'both-a' }] })),
+        withCompare((compare) => {
+          return { ...compare, edges: [{ ...compare.edges[2], in: 'both-a' }] };
+        }),
       ),
     ).toContain('compare.edges.0.in');
   });
@@ -234,18 +287,20 @@ describe('the compare view', () => {
   test('every text of the view is escaped, never markup', () => {
     const attack = '<img src=x onerror=alert(1)>';
     const html = rendered(
-      withCompare((compare) => ({
-        ...compare,
-        a: '<img src=x onerror=1>',
-        b: '<b>b</b>',
-        caption: attack,
-        nodes: compare.nodes.map((node, index) =>
-          index === 1 ? { ...node, label: attack, sublabel: '<i>sub</i>' } : node,
-        ),
-        edges: compare.edges.map((edge, index) =>
-          index === 2 ? { ...edge, label: '<u>v</u>' } : edge,
-        ),
-      })),
+      withCompare((compare) => {
+        return {
+          ...compare,
+          a: '<img src=x onerror=1>',
+          b: '<b>b</b>',
+          caption: attack,
+          nodes: compare.nodes.map((node, index) => {
+            return index === 1 ? { ...node, label: attack, sublabel: '<i>sub</i>' } : node;
+          }),
+          edges: compare.edges.map((edge, index) => {
+            return index === 2 ? { ...edge, label: '<u>v</u>' } : edge;
+          }),
+        };
+      }),
     );
 
     expect(html).not.toContain('<img src=x');
@@ -295,7 +350,11 @@ describe('the compare view', () => {
       '<figcaption>+ only here Manual (1), - only here Machine (1)</figcaption>',
     );
     expect(
-      rendered(withCompare((compare) => ({ ...compare, caption: 'Two arrows differ.' }))),
+      rendered(
+        withCompare((compare) => {
+          return { ...compare, caption: 'Two arrows differ.' };
+        }),
+      ),
     ).toContain('<figcaption>Two arrows differ.</figcaption>');
   });
 
@@ -317,16 +376,23 @@ describe('replacement patterns in the text of a spec', () => {
 
   test('a label, a side name or a replaced word with a pattern stays text', () => {
     const control = rendered(withCompare());
-    const sections = (html: string): number => html.match(/<section /g)?.length ?? 0;
+
+    const sections = (html: string): number => {
+      return html.match(/<section /g)?.length ?? 0;
+    };
 
     for (const text of hostile) {
       const html = rendered({
-        ...withCompare((compare) => ({
-          ...compare,
-          a: text.slice(0, 24),
-          b: text.slice(0, 24),
-          edges: compare.edges.map((edge) => ({ ...edge, label: text.slice(0, 20) })),
-        })),
+        ...withCompare((compare) => {
+          return {
+            ...compare,
+            a: text.slice(0, 24),
+            b: text.slice(0, 24),
+            edges: compare.edges.map((edge) => {
+              return { ...edge, label: text.slice(0, 20) };
+            }),
+          };
+        }),
         chrome: { onlyHere: text, compareView: text },
       });
 

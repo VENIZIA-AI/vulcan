@@ -8,8 +8,13 @@ import { runCli } from '../helpers/run.helper.ts';
 
 afterAll(removeProjects);
 
-const layer = (name: string, value: Record<string, unknown>): IConfigLayer => ({ name, value });
-const source = (name: string) => ({ name, repo: `org/${name}` });
+const layer = (name: string, value: Record<string, unknown>): IConfigLayer => {
+  return { name, value };
+};
+
+const source = (name: string) => {
+  return { name, repo: `org/${name}` };
+};
 
 describe('ConfigLayers.merge: the rules, the same for every key', () => {
   test('objects merge key by key, and the last layer wins a scalar', () => {
@@ -89,7 +94,11 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     const list = (value as { doctor: { privateValues: { acknowledged: { reason: string }[] } } })
       .doctor.privateValues.acknowledged;
 
-    expect(list.map((entry) => entry.reason)).toEqual(['three', 'two']);
+    expect(
+      list.map((entry) => {
+        return entry.reason;
+      }),
+    ).toEqual(['three', 'two']);
   });
 
   test('an array that is not a layered one is replaced by the later layer, never added to or deduplicated', () => {
@@ -196,8 +205,16 @@ describe('ConfigLayers.merge: remove', () => {
       doctor: { privateValues: { acknowledged: unknown[] } };
     };
 
-    expect(found.presets.map((preset) => preset.spec)).toEqual(['ignis']);
-    expect(found.atlas.sources.map((entry) => entry.name)).toEqual(['ardor', 'own']);
+    expect(
+      found.presets.map((preset) => {
+        return preset.spec;
+      }),
+    ).toEqual(['ignis']);
+    expect(
+      found.atlas.sources.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['ardor', 'own']);
     expect(found.claude.settings.permissions.allow).toEqual(['Bash(ls:*)']);
     expect(found.doctor.privateValues.acknowledged).toEqual([]);
     expect(unmatched).toEqual([]);
@@ -214,9 +231,12 @@ describe('ConfigLayers.merge: remove', () => {
 });
 
 describe('claude.settings.permissions: ask is layered like allow and deny', () => {
-  const permissions = (opts: { allow?: string[]; ask?: string[]; deny?: string[] }) => ({
-    claude: { settings: { permissions: opts } },
-  });
+  const permissions = (opts: { allow?: string[]; ask?: string[]; deny?: string[] }) => {
+    return {
+      claude: { settings: { permissions: opts } },
+    };
+  };
+
   const layers = [
     layer('base', permissions({ allow: ['Bash(ls:*)'], deny: ['Bash(rm:*)'] })),
     layer('pack venizia', permissions({ ask: ['Bash(make deploy:*)', 'Bash(git push:*)'] })),
@@ -228,7 +248,10 @@ describe('claude.settings.permissions: ask is layered like allow and deny', () =
       }),
     ),
   ];
-  const settingsOf = (value: unknown) => VulcanConfigSchema.parse(value).claude.settings;
+
+  const settingsOf = (value: unknown) => {
+    return VulcanConfigSchema.parse(value).claude.settings;
+  };
 
   test('a pack ask and the project ask are both kept, with no duplicate, and allow and deny are as before', () => {
     const { value } = ConfigLayers.merge({ layers });
@@ -309,13 +332,21 @@ describe('the shipped layers', () => {
     const { layers, problems } = ConfigLayers.shipped({ packs: RulePacks.names() });
 
     expect(problems).toEqual([]);
-    expect(layers.map((entry) => entry.name)).toEqual([
+    expect(
+      layers.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual([
       'base',
-      ...RulePacks.names().map((name) => `pack ${name}`),
+      ...RulePacks.names().map((name) => {
+        return `pack ${name}`;
+      }),
     ]);
-    expect(ConfigLayers.shipped({ packs: ['nope'] }).layers.map((entry) => entry.name)).toEqual([
-      'base',
-    ]);
+    expect(
+      ConfigLayers.shipped({ packs: ['nope'] }).layers.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['base']);
   });
 
   test.each([
@@ -366,7 +397,11 @@ describe('the merge and the schema', () => {
     const parsed = VulcanConfigSchema.parse(value);
 
     expect(parsed.name).toBe('acme');
-    expect(parsed.atlas.sources.map((entry) => entry.name)).toEqual(['ignis']);
+    expect(
+      parsed.atlas.sources.map((entry) => {
+        return entry.name;
+      }),
+    ).toEqual(['ignis']);
     expect(from['atlas.sources[ignis]']).toBe('pack venizia');
   });
 
@@ -390,10 +425,13 @@ describe('the merge and the schema', () => {
       name: 'acme',
       packs: ['venizia'],
     });
-    expect(loaded.ok ? loaded.layers.below.map((entry) => entry.name) : []).toEqual([
-      'base',
-      'pack venizia',
-    ]);
+    expect(
+      loaded.ok
+        ? loaded.layers.below.map((entry) => {
+            return entry.name;
+          })
+        : [],
+    ).toEqual(['base', 'pack venizia']);
   });
 });
 
@@ -477,13 +515,14 @@ describe('a broken shipped layer', () => {
 });
 
 describe('vulcan config', () => {
-  const project = () =>
-    createProject({
+  const project = () => {
+    return createProject({
       files: {
         '.configs/vulcan.config.mts':
           "export default { project: { name: 'acme' }, agent: { packs: ['venizia'] }, common: { remove: { 'atlas.sources': ['ghost'] } } };\n",
       },
     });
+  };
 
   test('--effective prints the config, where each value came from, and the remove entries that matched nothing', () => {
     const result = runCli({ args: ['config', 'effective'], cwd: project() });

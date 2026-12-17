@@ -5,8 +5,8 @@ import { DoctorChecks } from './common/index.ts';
 import type { ICheckContext, IViolation } from './common/index.ts';
 
 /** The tag pattern as a regular expression that captures `<dir>`. */
-const tagPatternOf = (opts: { template: string }): RegExp =>
-  new RegExp(
+const tagPatternOf = (opts: { template: string }): RegExp => {
+  return new RegExp(
     `^${opts.template
       .split(/(<(?:dir|version|date)>)/)
       .map((part) => {
@@ -30,6 +30,7 @@ const tagPatternOf = (opts: { template: string }): RegExp =>
       })
       .join('')}$`,
   );
+};
 
 export class TagCheck {
   /**
@@ -52,17 +53,25 @@ export class TagCheck {
     }
 
     const pattern = tagPatternOf({ template });
-    const ignored = (opts.config.atlas.ignoreTags ?? []).map((glob) => new Bun.Glob(glob));
+    const ignored = (opts.config.atlas.ignoreTags ?? []).map((glob) => {
+      return new Bun.Glob(glob);
+    });
     const names = new Set(
-      ProjectPackages.resolve({ config: opts.config }).flatMap((entry) => [
-        entry.dir,
-        ...entry.aliases,
-      ]),
+      ProjectPackages.resolve({ config: opts.config }).flatMap((entry) => {
+        return [entry.dir, ...entry.aliases];
+      }),
     );
 
     return listed.stdout
       .split('\n')
-      .filter((tag) => tag.length > 0 && !ignored.some((glob) => glob.match(tag)))
+      .filter((tag) => {
+        return (
+          tag.length > 0 &&
+          !ignored.some((glob) => {
+            return glob.match(tag);
+          })
+        );
+      })
       .flatMap((tag) => {
         const dir = pattern.exec(tag)?.groups?.dir;
 

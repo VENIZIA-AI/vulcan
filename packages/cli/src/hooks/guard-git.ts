@@ -8,7 +8,9 @@ import { GitQueries } from './git-queries.ts';
 import { ProjectGuards } from './project-guards.ts';
 
 /** `git` and `gh` read-only queries the guard makes, inert (`GitQueries`); `undefined` when the tool is missing, slow or fails. */
-const runQuery: TGitRunner = (opts) => GitQueries.run(opts);
+const runQuery: TGitRunner = (opts) => {
+  return GitQueries.run(opts);
+};
 
 /** Options of `git` before its subcommand, and how many words each takes. */
 /** A word the shell makes several of: `{-f,}`, `{a..c}`. */
@@ -41,8 +43,11 @@ export const gitCall = (opts: {
   return { sub: '', rest: [], dir };
 };
 
-const isProtected = (opts: { name: string }): boolean =>
-  HookConstants.PROTECTED_BRANCHES.has(opts.name.replace(/^\+/, '').replace(/^refs\/heads\//, ''));
+const isProtected = (opts: { name: string }): boolean => {
+  return HookConstants.PROTECTED_BRANCHES.has(
+    opts.name.replace(/^\+/, '').replace(/^refs\/heads\//, ''),
+  );
+};
 
 /** The branch a push refspec writes to: `dst` of `src:dst`, else the name itself. */
 const pushTargetOf = (opts: { refspec: string; current: () => string | undefined }): string => {
@@ -58,30 +63,51 @@ const inspectPush = (opts: {
   run: TGitRunner;
   askPush: string[];
 }): IGitHit[] => {
-  const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '-');
-  const positional = opts.rest.filter((word) => !word.startsWith('-'));
+  const flags = opts.rest.filter((word) => {
+    return word.startsWith('-') && word !== '-';
+  });
+  const positional = opts.rest.filter((word) => {
+    return !word.startsWith('-');
+  });
   const [, ...refspecs] = positional;
   const forced =
-    flags.some((flag) => /^-[a-zA-Z]*f[a-zA-Z]*$/.test(flag) || flag.startsWith('--force')) ||
-    refspecs.some((refspec) => refspec.startsWith('+'));
+    flags.some((flag) => {
+      return /^-[a-zA-Z]*f[a-zA-Z]*$/.test(flag) || flag.startsWith('--force');
+    }) ||
+    refspecs.some((refspec) => {
+      return refspec.startsWith('+');
+    });
   const deleting =
-    flags.some((flag) => /^-[a-zA-Z]*d[a-zA-Z]*$/.test(flag) || flag === '--delete') ||
-    refspecs.some((r) => r.startsWith(':'));
-  const current = (): string | undefined =>
-    opts.run({
+    flags.some((flag) => {
+      return /^-[a-zA-Z]*d[a-zA-Z]*$/.test(flag) || flag === '--delete';
+    }) ||
+    refspecs.some((r) => {
+      return r.startsWith(':');
+    });
+
+  const current = (): string | undefined => {
+    return opts.run({
       program: 'git',
       args: ['rev-parse', '--abbrev-ref', 'HEAD'],
       cwd: opts.cwd,
     });
+  };
+
   const targets = (refspecs.length > 0 ? refspecs : [':current'])
-    .map((refspec) => (refspec === ':current' ? (current() ?? '') : refspec))
-    .map((refspec) =>
-      deleting && !refspec.includes(':') ? refspec : pushTargetOf({ refspec, current }),
-    )
-    .filter((name) => name !== '');
+    .map((refspec) => {
+      return refspec === ':current' ? (current() ?? '') : refspec;
+    })
+    .map((refspec) => {
+      return deleting && !refspec.includes(':') ? refspec : pushTargetOf({ refspec, current });
+    })
+    .filter((name) => {
+      return name !== '';
+    });
   const hits: IGitHit[] = [];
 
-  for (const name of targets.filter((target) => isProtected({ name: target }))) {
+  for (const name of targets.filter((target) => {
+    return isProtected({ name: target });
+  })) {
     if (deleting) {
       hits.push({
         decision: GuardDecisions.DENY,
@@ -120,7 +146,12 @@ const inspectPush = (opts: {
     });
   }
 
-  if (forced && !hits.some((hit) => hit.message.startsWith('force-pushing'))) {
+  if (
+    forced &&
+    !hits.some((hit) => {
+      return hit.message.startsWith('force-pushing');
+    })
+  ) {
     hits.push({
       decision: GuardDecisions.ASK,
       rule: 'V-W-06',
@@ -142,16 +173,27 @@ const inspectStage = (opts: {
   cwd: string | undefined;
   run: TGitRunner;
 }): IGitHit[] => {
-  const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '--');
-  const paths = opts.rest.filter((word) => !word.startsWith('-'));
+  const flags = opts.rest.filter((word) => {
+    return word.startsWith('-') && word !== '--';
+  });
+  const paths = opts.rest.filter((word) => {
+    return !word.startsWith('-');
+  });
   const everything =
     opts.sub === 'add' &&
-    (flags.some((flag) => flag === '--all' || /^-[a-zA-Z]*A[a-zA-Z]*$/.test(flag)) ||
+    (flags.some((flag) => {
+      return flag === '--all' || /^-[a-zA-Z]*A[a-zA-Z]*$/.test(flag);
+    }) ||
       paths.includes('.'));
   const tracked =
-    (opts.sub === 'add' && flags.some((flag) => flag === '-u' || flag === '--update')) ||
+    (opts.sub === 'add' &&
+      flags.some((flag) => {
+        return flag === '-u' || flag === '--update';
+      })) ||
     (opts.sub === 'commit' &&
-      flags.some((flag) => flag === '--all' || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(flag)));
+      flags.some((flag) => {
+        return flag === '--all' || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(flag);
+      }));
 
   if (!everything && !tracked) {
     return [];
@@ -171,8 +213,16 @@ const inspectStage = (opts: {
     return [];
   }
 
-  const lines = status.split('\n').filter((line) => line.length > 0);
-  const count = (everything ? lines : lines.filter((line) => !line.startsWith('??'))).length;
+  const lines = status.split('\n').filter((line) => {
+    return line.length > 0;
+  });
+  const count = (
+    everything
+      ? lines
+      : lines.filter((line) => {
+          return !line.startsWith('??');
+        })
+  ).length;
 
   return count > HookConstants.BLANKET_STAGE_PATHS
     ? [
@@ -191,16 +241,20 @@ const inspectBranch = (opts: {
   cwd: string | undefined;
   run: TGitRunner;
 }): IGitHit[] => {
-  const flags = opts.rest.filter((word) => word.startsWith('-') && word !== '--');
-  const renaming = flags.some(
-    (flag) => flag === '--move' || (/^-[a-zA-Z]+$/.test(flag) && /[mM]/.test(flag)),
-  );
-  const deleting = flags.some(
-    (flag) => flag === '--delete' || (/^-[a-zA-Z]+$/.test(flag) && /[dD]/.test(flag)),
-  );
+  const flags = opts.rest.filter((word) => {
+    return word.startsWith('-') && word !== '--';
+  });
+  const renaming = flags.some((flag) => {
+    return flag === '--move' || (/^-[a-zA-Z]+$/.test(flag) && /[mM]/.test(flag));
+  });
+  const deleting = flags.some((flag) => {
+    return flag === '--delete' || (/^-[a-zA-Z]+$/.test(flag) && /[dD]/.test(flag));
+  });
 
   if (renaming) {
-    const [from] = opts.rest.filter((word) => !word.startsWith('-'));
+    const [from] = opts.rest.filter((word) => {
+      return !word.startsWith('-');
+    });
 
     return from !== undefined && isProtected({ name: from })
       ? [
@@ -217,17 +271,23 @@ const inspectBranch = (opts: {
     return [];
   }
 
-  const names = opts.rest.filter((word) => !word.startsWith('-'));
+  const names = opts.rest.filter((word) => {
+    return !word.startsWith('-');
+  });
   const hits: IGitHit[] = names
-    .filter((name) => isProtected({ name }))
-    .map((name) => ({
-      decision: GuardDecisions.DENY,
-      rule: 'V-W-06',
-      message: `deleting the branch '${name}'`,
-    }));
-  const forced = flags.some(
-    (flag) => /^-[a-zA-Z]*D/.test(flag) || flag === '-f' || flag === '--force',
-  );
+    .filter((name) => {
+      return isProtected({ name });
+    })
+    .map((name) => {
+      return {
+        decision: GuardDecisions.DENY,
+        rule: 'V-W-06',
+        message: `deleting the branch '${name}'`,
+      };
+    });
+  const forced = flags.some((flag) => {
+    return /^-[a-zA-Z]*D/.test(flag) || flag === '-f' || flag === '--force';
+  });
   const merged = opts.run({
     program: 'git',
     args: ['branch', '--format=%(refname:short)', '--merged'],
@@ -235,9 +295,15 @@ const inspectBranch = (opts: {
   });
 
   if (forced && merged !== undefined) {
-    const mergedNames = new Set(merged.split('\n').map((line) => line.trim()));
+    const mergedNames = new Set(
+      merged.split('\n').map((line) => {
+        return line.trim();
+      }),
+    );
 
-    for (const name of names.filter((item) => !isProtected({ name: item }))) {
+    for (const name of names.filter((item) => {
+      return !isProtected({ name: item });
+    })) {
       if (!mergedNames.has(name)) {
         hits.push({
           decision: GuardDecisions.ASK,
@@ -320,24 +386,31 @@ const endpointOf = (opts: { word: string }): string => {
 /** `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>` deletes the branch as `git push --delete` does. */
 const inspectGhApi = (opts: { args: string[] }): IGitHit[] => {
   const { args } = opts;
-  const isDelete = args.some(
-    (word, index) =>
+  const isDelete = args.some((word, index) => {
+    return (
       /^(-X|--method)=?DELETE$/i.test(word) ||
-      (/^(-X|--method)$/.test(word) && (args[index + 1] ?? '').toUpperCase() === 'DELETE'),
-  );
+      (/^(-X|--method)$/.test(word) && (args[index + 1] ?? '').toUpperCase() === 'DELETE')
+    );
+  });
 
   if (ghCall({ args }).group !== 'api' || !isDelete) {
     return [];
   }
 
   return args
-    .map((word) => REF_ENDPOINT.exec(endpointOf({ word }))?.[1])
-    .filter((name): name is string => name !== undefined && isProtected({ name }))
-    .map((name) => ({
-      decision: GuardDecisions.DENY,
-      rule: 'V-W-06',
-      message: `deleting the remote branch '${name}'`,
-    }));
+    .map((word) => {
+      return REF_ENDPOINT.exec(endpointOf({ word }))?.[1];
+    })
+    .filter((name): name is string => {
+      return name !== undefined && isProtected({ name });
+    })
+    .map((name) => {
+      return {
+        decision: GuardDecisions.DENY,
+        rule: 'V-W-06',
+        message: `deleting the remote branch '${name}'`,
+      };
+    });
 };
 
 /** `gh pr merge [<pr>] --delete-branch`: the PR's head branch decides, and `gh` is asked for it. */
@@ -352,13 +425,17 @@ const inspectGhMerge = (opts: {
     return [];
   }
 
-  const deletes = rest.some((word) => word === '--delete-branch' || /^-[a-zA-Z]*d/.test(word));
+  const deletes = rest.some((word) => {
+    return word === '--delete-branch' || /^-[a-zA-Z]*d/.test(word);
+  });
 
   if (!deletes) {
     return [];
   }
 
-  const [target] = rest.filter((word) => !word.startsWith('-'));
+  const [target] = rest.filter((word) => {
+    return !word.startsWith('-');
+  });
   const head = opts.run({
     program: 'gh',
     args: [
@@ -450,9 +527,9 @@ const inspectOne = (opts: {
   if (call.sub === 'push') {
     const hits = inspectPush({ rest: call.rest, cwd, run: opts.run, askPush: opts.askPush });
 
-    const unseen = call.rest.find(
-      (word) => word.includes('$') || word.includes('`') || BRACE_EXPANSION.test(word),
-    );
+    const unseen = call.rest.find((word) => {
+      return word.includes('$') || word.includes('`') || BRACE_EXPANSION.test(word);
+    });
 
     if (unseen !== undefined) {
       hits.push({
@@ -493,16 +570,27 @@ const inspectOne = (opts: {
     return inspectStage({ sub: call.sub, rest: call.rest, cwd, run: opts.run });
   }
 
-  if (call.sub === 'update-ref' && call.rest.some((word) => word === '-d' || word === '--delete')) {
-    const refs = call.rest.filter((word) => !word.startsWith('-'));
+  if (
+    call.sub === 'update-ref' &&
+    call.rest.some((word) => {
+      return word === '-d' || word === '--delete';
+    })
+  ) {
+    const refs = call.rest.filter((word) => {
+      return !word.startsWith('-');
+    });
 
     return refs
-      .filter((ref) => isProtected({ name: ref }))
-      .map((ref) => ({
-        decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
-        message: `deleting the ref '${ref}'`,
-      }));
+      .filter((ref) => {
+        return isProtected({ name: ref });
+      })
+      .map((ref) => {
+        return {
+          decision: GuardDecisions.DENY,
+          rule: 'V-W-06',
+          message: `deleting the ref '${ref}'`,
+        };
+      });
   }
 
   if (call.sub === 'reset' && call.rest.includes('--hard')) {
@@ -548,10 +636,12 @@ export class GitGuard {
     // A call inside a `for` over written words is read once for each of them.
     const loops = ScriptVariables.loopCopiesOf({ commands: parsed.commands });
     const hits = parsed.commands
-      .flatMap((command) => loops.get(command) ?? [command])
-      .flatMap((command) =>
-        inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] }),
-      );
+      .flatMap((command) => {
+        return loops.get(command) ?? [command];
+      })
+      .flatMap((command) => {
+        return inspectOne({ command, cwd: opts.cwd, run: limited, askPush: opts.askPush ?? [] });
+      });
 
     // The lines of a heredoc body that never ends are data to bash: what they would do is asked about, not denied.
     for (const command of parsed.unterminatedHeredocCommands) {

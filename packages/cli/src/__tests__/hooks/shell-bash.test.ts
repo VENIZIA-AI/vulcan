@@ -55,7 +55,9 @@ const ranByBash = (opts: { line: string; folder: string; index: number }): strin
   const ran = existsSync(log)
     ? readFileSync(log, 'utf8')
         .split('\n')
-        .filter((name) => name !== '')
+        .filter((name) => {
+          return name !== '';
+        })
     : [];
 
   return [...new Set(ran)].sort();
@@ -65,18 +67,27 @@ describe('the parser lists every program bash runs, or flags the line', () => {
   test.each(BASH_CASES)('$line', ({ line, ran }) => {
     const { programs, isFlagged } = programsOf(line);
 
-    expect(isFlagged || ran.every((name) => programs.has(name))).toBe(true);
+    expect(
+      isFlagged ||
+        ran.every((name) => {
+          return programs.has(name);
+        }),
+    ).toBe(true);
   });
 
   test.skipIf(!existsSync(BASH))(
     'the recorded programs are what this bash runs',
     () => {
       const folder = mkdtempSync(join(tmpdir(), 'shell-bash-'));
-      const differ = BASH_CASES.map(({ line, ran }, index) => ({
-        line,
-        ran,
-        actual: ranByBash({ line, folder, index }),
-      })).filter(({ ran, actual }) => JSON.stringify(actual) !== JSON.stringify(ran));
+      const differ = BASH_CASES.map(({ line, ran }, index) => {
+        return {
+          line,
+          ran,
+          actual: ranByBash({ line, folder, index }),
+        };
+      }).filter(({ ran, actual }) => {
+        return JSON.stringify(actual) !== JSON.stringify(ran);
+      });
 
       rmSync(folder, { recursive: true, force: true });
 

@@ -14,13 +14,19 @@ export class RuleParser {
   static parseIds(opts: { markdown: string }): string[] {
     return opts.markdown
       .split('\n')
-      .map((line) => RULE_ROW.exec(line)?.[1])
-      .filter((id): id is string => id !== undefined);
+      .map((line) => {
+        return RULE_ROW.exec(line)?.[1];
+      })
+      .filter((id): id is string => {
+        return id !== undefined;
+      });
   }
 
   /** The table rows of every rule, verbatim, in order. */
   static extractRows(opts: { markdown: string }): string[] {
-    return opts.markdown.split('\n').filter((line) => RULE_ROW.test(line));
+    return opts.markdown.split('\n').filter((line) => {
+      return RULE_ROW.test(line);
+    });
   }
 
   /**
@@ -30,9 +36,13 @@ export class RuleParser {
   static parseBaseReferences(opts: { markdown: string }): string[] {
     const references = new Set<string>();
 
-    for (const line of opts.markdown.split('\n').filter((row) => row.startsWith('|'))) {
+    for (const line of opts.markdown.split('\n').filter((row) => {
+      return row.startsWith('|');
+    })) {
       const firstCell = line.split('|')[1] ?? '';
-      const lists = [...line.matchAll(EXTENDS_LIST)].map((match) => match[0]);
+      const lists = [...line.matchAll(EXTENDS_LIST)].map((match) => {
+        return match[0];
+      });
 
       for (const text of [...lists, firstCell]) {
         for (const match of text.matchAll(BASE_ID)) {

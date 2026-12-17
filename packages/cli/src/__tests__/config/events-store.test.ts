@@ -3,12 +3,23 @@ import { ConfigEventsStore } from '../../config/events-store.ts';
 
 const CONFIG = '.configs/vulcan.config.mts';
 const BOARD = '.configs/vulcan/board.mts';
-const run = (opts: { files: Record<string, string> }) =>
-  ConfigEventsStore.run({ root: process.cwd(), read: (path) => opts.files[path] });
-const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined =>
-  opts.result.ok
-    ? opts.result.changes.find((change) => change.path === opts.path)?.text
+
+const run = (opts: { files: Record<string, string> }) => {
+  return ConfigEventsStore.run({
+    root: process.cwd(),
+    read: (path) => {
+      return opts.files[path];
+    },
+  });
+};
+
+const textOf = (opts: { result: ReturnType<typeof run>; path: string }): string | undefined => {
+  return opts.result.ok
+    ? opts.result.changes.find((change) => {
+        return change.path === opts.path;
+      })?.text
     : undefined;
+};
 
 describe('the events-store codemod', () => {
   test('maxFiles of board.events is deleted with its comma, the rest of the file as written', () => {

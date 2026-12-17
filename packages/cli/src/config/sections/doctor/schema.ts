@@ -5,7 +5,9 @@ import { PrivateValueKinds } from '../../../doctor/common/constants.ts';
 import type { TPrivateValueKind } from '../../../doctor/common/types.ts';
 
 const KindSchema = z.custom<TPrivateValueKind>(
-  (value) => typeof value === 'string' && PrivateValueKinds.isValid(value),
+  (value) => {
+    return typeof value === 'string' && PrivateValueKinds.isValid(value);
+  },
   { message: `one of ${PrivateValueKinds.values().join(', ')}` },
 );
 
@@ -15,9 +17,14 @@ const AcknowledgementSchema = z.strictObject({
   path: z
     .string()
     .min(1)
-    .refine((value) => !isAbsolute(value) && !value.split(/[\\/]/).includes('..'), {
-      message: 'a glob relative to the repo root, without ..',
-    }),
+    .refine(
+      (value) => {
+        return !isAbsolute(value) && !value.split(/[\\/]/).includes('..');
+      },
+      {
+        message: 'a glob relative to the repo root, without ..',
+      },
+    ),
   /** Kinds of private value the decision covers: `private-key`, `token`, `url-credentials`, `ipv4` or `machine-path`; at least one, all kinds when absent. */
   types: z.array(KindSchema).min(1).optional(),
   /** Why the private values may stay in these files; trimmed, at least one character. */

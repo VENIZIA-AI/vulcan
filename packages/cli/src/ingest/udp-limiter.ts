@@ -5,13 +5,15 @@ interface IBucket {
   at: number;
 }
 
-const refilled = (opts: { bucket: IBucket; most: number; perSecond: number; now: number }) => ({
-  left: Math.min(
-    opts.most,
-    opts.bucket.left + (Math.max(0, opts.now - opts.bucket.at) / 1000) * opts.perSecond,
-  ),
-  at: opts.now,
-});
+const refilled = (opts: { bucket: IBucket; most: number; perSecond: number; now: number }) => {
+  return {
+    left: Math.min(
+      opts.most,
+      opts.bucket.left + (Math.max(0, opts.now - opts.bucket.at) / 1000) * opts.perSecond,
+    ),
+    at: opts.now,
+  };
+};
 
 /**
  * What a udp server spends on handshakes: so many a second in all, and so many for one source. A sender with more /64s than

@@ -57,8 +57,10 @@ describe('the cookie', () => {
     const cookies = new UdpCookies({ now: 0 });
     const random = Buffer.alloc(16, 1);
     const cookie = cookies.make({ source: SOURCE, random, now: 0 });
-    const holds = (now: number, source = SOURCE) =>
-      cookies.isValid({ cookie, source, random, now });
+
+    const holds = (now: number, source = SOURCE) => {
+      return cookies.isValid({ cookie, source, random, now });
+    };
 
     expect(holds(59_999)).toBe(true);
     expect(holds(60_000)).toBe(true);
@@ -73,8 +75,12 @@ describe('what a listener hands over', () => {
     const short = { address: Buffer.from([127, 0, 0, 1]), port: 1 };
     const datagram = UdpWire.hello0({ random: Buffer.alloc(16, 1) });
 
-    expect(() => door.receive({ datagram, source: short, now: 0 })).toThrow('16 bytes');
-    expect(() => admission({ serverKey: Buffer.alloc(44) })).toThrow('32 bytes');
+    expect(() => {
+      return door.receive({ datagram, source: short, now: 0 });
+    }).toThrow('16 bytes');
+    expect(() => {
+      return admission({ serverKey: Buffer.alloc(44) });
+    }).toThrow('32 bytes');
   });
 });
 
@@ -143,15 +149,23 @@ describe('what comes before a session', () => {
 
   test('five handshakes a source and then one a second; a repeat costs none', () => {
     const { door } = admission();
-    const hellos = Array.from({ length: 7 }, (_, at) => helloAt(door, SOURCE, at + 1));
-    const say = (at: number, now = 0) =>
-      door.receive({ datagram: hellos[at] ?? Buffer.alloc(0), source: SOURCE, now });
+    const hellos = Array.from({ length: 7 }, (_, at) => {
+      return helloAt(door, SOURCE, at + 1);
+    });
+
+    const say = (at: number, now = 0) => {
+      return door.receive({ datagram: hellos[at] ?? Buffer.alloc(0), source: SOURCE, now });
+    };
 
     for (let again = 0; again < 20; again++) {
       expect(say(0)).toBeDefined();
     }
 
-    expect([1, 2, 3, 4].every((at) => say(at) !== undefined)).toBe(true);
+    expect(
+      [1, 2, 3, 4].every((at) => {
+        return say(at) !== undefined;
+      }),
+    ).toBe(true);
     expect(say(5)).toBeUndefined();
     expect(say(5, 1000)).toBeDefined();
     expect(say(6, 1000)).toBeUndefined();

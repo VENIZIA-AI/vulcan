@@ -12,8 +12,9 @@ afterAll(removeProjects);
 
 /** A project folder: the manifest marks it, so a command run in it does not walk up into the repository the test run lives in. */
 /** A line of the log that carries a flow: a flow exists when a line says so, and an id is never made up by hand. */
-const seedLine = (id: string): string =>
-  `${JSON.stringify(EventLog.build({ type: 'commit', summary: 'seed', actor: 'seed', source: 'cli', flowId: id }))}\n`;
+const seedLine = (id: string): string => {
+  return `${JSON.stringify(EventLog.build({ type: 'commit', summary: 'seed', actor: 'seed', source: 'cli', flowId: id }))}\n`;
+};
 
 /**
  * A day file is what an older vulcan left: it seeds the flow counter. The flows are also in the database, where the
@@ -30,7 +31,11 @@ const project = (
       ...(opts.flows === undefined
         ? {}
         : {
-            '.agents/local/events/2026-11-01.jsonl': opts.flows.map((id) => seedLine(id)).join(''),
+            '.agents/local/events/2026-11-01.jsonl': opts.flows
+              .map((id) => {
+                return seedLine(id);
+              })
+              .join(''),
           }),
       ...opts.files,
     },
@@ -40,16 +45,16 @@ const project = (
     VulzLogger.commit({
       source: 'cli',
       root,
-      events: opts.flows.map((id) =>
-        EventLog.build({
+      events: opts.flows.map((id) => {
+        return EventLog.build({
           type: 'commit',
           summary: 'seed',
           actor: 'seed',
           source: 'cli',
           flowId: id,
           now: Date.parse('2026-11-01T00:00:00Z'),
-        }),
-      ),
+        });
+      }),
     });
   }
 
@@ -67,12 +72,13 @@ const insertRaw = (opts: { root: string; lines: string[] }): void => {
   }
 };
 
-const cli = (opts: { root: string; args: string[]; env?: Record<string, string> }) =>
-  runCli({
+const cli = (opts: { root: string; args: string[]; env?: Record<string, string> }) => {
+  return runCli({
     args: ['event', ...opts.args],
     cwd: opts.root,
     env: { ...hermeticEnv(), VULCAN_ACTOR: 'pnt-vulcan-1', ...opts.env },
   });
+};
 
 /** The lines the command wrote to the database: the ones that seed a flow are not its output. */
 const lines = (opts: { root: string }): string[] => {
@@ -85,8 +91,12 @@ const lines = (opts: { root: string }): string[] => {
   return db
     .query<{ line: string }, []>('SELECT line FROM event ORDER BY seq')
     .all()
-    .map((row) => row.line)
-    .filter((line) => !line.includes('"summary":"seed"'));
+    .map((row) => {
+      return row.line;
+    })
+    .filter((line) => {
+      return !line.includes('"summary":"seed"');
+    });
 };
 
 describe('vulcan event --dir', () => {
@@ -311,9 +321,15 @@ describe('vulcan event tail', () => {
     const events = result.stdout
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line));
+      .map((line) => {
+        return JSON.parse(line);
+      });
 
-    expect(events.map((event) => event.summary)).toEqual(['three days ago', 'first', 'second']);
+    expect(
+      events.map((event) => {
+        return event.summary;
+      }),
+    ).toEqual(['three days ago', 'first', 'second']);
     expect(Object.keys(events[0])).toEqual([
       'id',
       'ts',
@@ -459,7 +475,11 @@ describe('vulcan flow add', () => {
       expect(refused.stderr).toContain(`${flag} is ${max + 1} characters, at most ${max}`);
     }
 
-    expect(lines({ root }).filter((line) => line !== '')).toHaveLength(0);
+    expect(
+      lines({ root }).filter((line) => {
+        return line !== '';
+      }),
+    ).toHaveLength(0);
 
     const result = cli({
       root,

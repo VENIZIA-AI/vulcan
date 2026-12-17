@@ -21,8 +21,10 @@ describe('the output gate', () => {
 
   test('a tag that loads something, an inline style, a handler and an address are found', () => {
     const html = page();
-    const bad = (extra: string): string[] =>
-      PageGate.problems({ html: html.replace('<main>', `<main>${extra}`) });
+
+    const bad = (extra: string): string[] => {
+      return PageGate.problems({ html: html.replace('<main>', `<main>${extra}`) });
+    };
 
     expect(bad('<img src="x">').join(' ')).toContain('<img>');
     expect(bad('<div style="color:red"></div>').join(' ')).toContain('attribute style');

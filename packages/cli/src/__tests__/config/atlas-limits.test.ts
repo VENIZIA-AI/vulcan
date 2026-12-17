@@ -8,16 +8,25 @@ afterAll(removeProjects);
 const MIB = 1024 * 1024;
 const root = createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
 
-const parse = (atlas: unknown) => VulcanConfigSchema.safeParse({ atlas });
+const parse = (atlas: unknown) => {
+  return VulcanConfigSchema.safeParse({ atlas });
+};
 
 const messagesOf = (atlas: unknown): string => {
   const result = parse(atlas);
 
-  return result.success ? '' : result.error.issues.map((issue) => issue.message).join('\n');
+  return result.success
+    ? ''
+    : result.error.issues
+        .map((issue) => {
+          return issue.message;
+        })
+        .join('\n');
 };
 
-const render = (atlas: object): { atlas?: Record<string, unknown> } =>
-  JSON.parse(ProjectManifest.render({ root, config: VulcanConfigSchema.parse({ atlas }) }));
+const render = (atlas: object): { atlas?: Record<string, unknown> } => {
+  return JSON.parse(ProjectManifest.render({ root, config: VulcanConfigSchema.parse({ atlas }) }));
+};
 
 describe('atlas.limits.download', () => {
   test('is unset by default, and the manifest then says nothing about it', () => {
@@ -62,7 +71,9 @@ describe('atlas.limits.download', () => {
 });
 
 describe('atlas.sources[].repo', () => {
-  const source = (repo: string) => ({ sources: [{ name: 'ignis', repo, ref: 'develop' }] });
+  const source = (repo: string) => {
+    return { sources: [{ name: 'ignis', repo, ref: 'develop' }] };
+  };
 
   test.each([
     ['http://example.test/a.git', 'http://, which is clear text'],

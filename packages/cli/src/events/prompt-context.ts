@@ -66,7 +66,9 @@ export class PromptContext {
     }
 
     const { steps } = FlowItems.numbered(last);
-    const at = steps.findIndex((step) => !step.done);
+    const at = steps.findIndex((step) => {
+      return !step.done;
+    });
     const step = steps[at];
     const current =
       step === undefined

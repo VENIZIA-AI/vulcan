@@ -30,7 +30,9 @@ const PAGE_CSS = ((): string => {
   return Assets.pageCss({ tokens: ProjectTheme.tokensCss({ theme: resolved.theme }) });
 })();
 
-const render = (spec: Record<string, unknown>) => renderSpec(spec);
+const render = (spec: Record<string, unknown>) => {
+  return renderSpec(spec);
+};
 
 const rendered = (spec: Record<string, unknown>): string => {
   const result = render(spec);
@@ -117,20 +119,24 @@ describe('the spec', () => {
   });
 
   test('too many boxes, too many arrows, too many steps and too many decisions are refused', () => {
-    const nodes = Array.from({ length: VisualizeLimits.MAX_NODES + 1 }, (_, index) => ({
-      id: `n${index}`,
-      label: 'x',
-      row: Math.floor(index / 9),
-      col: index % 9,
-    }));
+    const nodes = Array.from({ length: VisualizeLimits.MAX_NODES + 1 }, (_, index) => {
+      return {
+        id: `n${index}`,
+        label: 'x',
+        row: Math.floor(index / 9),
+        col: index % 9,
+      };
+    });
 
     expect(problems({ ...fullSpec(), flow: { nodes } }).join('\n')).toContain('flow.nodes');
 
-    const edges = Array.from({ length: VisualizeLimits.MAX_EDGES + 1 }, () => ({
-      from: 'n0',
-      to: 'n1',
-      label: 'x',
-    }));
+    const edges = Array.from({ length: VisualizeLimits.MAX_EDGES + 1 }, () => {
+      return {
+        from: 'n0',
+        to: 'n1',
+        label: 'x',
+      };
+    });
 
     expect(
       problems({ ...fullSpec(), flow: { nodes: nodes.slice(0, 3), edges } }).join('\n'),
@@ -138,35 +144,52 @@ describe('the spec', () => {
     expect(
       problems({
         ...fullSpec(),
-        decisions: Array.from({ length: 6 }, () => ({
-          question: 'q',
-          recommended: 'r',
-          changes: 'c',
-        })),
+        decisions: Array.from({ length: 6 }, () => {
+          return {
+            question: 'q',
+            recommended: 'r',
+            changes: 'c',
+          };
+        }),
       }).join('\n'),
     ).toContain('decisions');
   });
 
   test('a repeated id, a shared cell, an edge to nowhere, a loop and a step on nothing are each named', () => {
     const duplicate = problems(
-      withFlow((flow) => flow['nodes']?.push({ id: 'user', label: 'x', row: 3, col: 3 })),
+      withFlow((flow) => {
+        return flow['nodes']?.push({ id: 'user', label: 'x', row: 3, col: 3 });
+      }),
     );
     const shared = problems(
-      withFlow((flow) => flow['nodes']?.push({ id: 'extra', label: 'x', row: 0, col: 0 })),
+      withFlow((flow) => {
+        return flow['nodes']?.push({ id: 'extra', label: 'x', row: 0, col: 0 });
+      }),
     );
     const dangling = problems(
-      withFlow((flow) => flow['edges']?.push({ from: 'user', to: 'nowhere', label: 'x' })),
+      withFlow((flow) => {
+        return flow['edges']?.push({ from: 'user', to: 'nowhere', label: 'x' });
+      }),
     );
     const loop = problems(
-      withFlow((flow) => flow['edges']?.push({ from: 'user', to: 'user', label: 'x' })),
+      withFlow((flow) => {
+        return flow['edges']?.push({ from: 'user', to: 'user', label: 'x' });
+      }),
     );
     const twice = problems(
-      withFlow((flow) => flow['edges']?.push({ from: 'user', to: 'form', label: 'again' })),
+      withFlow((flow) => {
+        return flow['edges']?.push({ from: 'user', to: 'form', label: 'again' });
+      }),
     );
     const step = problems(
-      withFlow((flow) =>
-        flow['steps']?.push({ title: 's', note: 'n', nodes: ['ghost'], edges: ['user>ghost'] }),
-      ),
+      withFlow((flow) => {
+        return flow['steps']?.push({
+          title: 's',
+          note: 'n',
+          nodes: ['ghost'],
+          edges: ['user>ghost'],
+        });
+      }),
     );
 
     expect(duplicate.join('\n')).toContain("id 'user' is used twice");
@@ -179,11 +202,17 @@ describe('the spec', () => {
   });
 
   test('an arrow through a box, a corner on a box, two arrows on one line and a long arrow label are refused', () => {
-    const grid = (nodes: Record<string, unknown>[], edges: Record<string, unknown>[]) => ({
-      ...fullSpec(),
-      flow: { nodes, edges, steps: [] },
-    });
-    const box = (id: string, row: number, col: number) => ({ id, label: id, row, col });
+    const grid = (nodes: Record<string, unknown>[], edges: Record<string, unknown>[]) => {
+      return {
+        ...fullSpec(),
+        flow: { nodes, edges, steps: [] },
+      };
+    };
+
+    const box = (id: string, row: number, col: number) => {
+      return { id, label: id, row, col };
+    };
+
     const through = problems(
       grid([box('a', 0, 0), box('b', 0, 1), box('d', 0, 2)], [{ from: 'a', to: 'd', label: 'x' }]),
     );
@@ -267,8 +296,10 @@ describe('the page is safe by construction', () => {
   test('the policy allows only the page own style and script, by hash, and nothing else', () => {
     const html = rendered(fullSpec());
     const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
-    const hash = (text: string): string =>
-      `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+
+    const hash = (text: string): string => {
+      return `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+    };
 
     expect(policy).toContain('default-src &#39;none&#39;');
     const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
@@ -347,9 +378,14 @@ describe('a step note cannot close the page script block', () => {
 describe('an error arrow', () => {
   test('has its own red arrowhead: a marker does not inherit the arrow colour', () => {
     const html = rendered(
-      withFlow((flow) =>
-        flow['edges']?.push({ from: 'digest', to: 'user', label: 'fails', variant: 'error' }),
-      ),
+      withFlow((flow) => {
+        return flow['edges']?.push({
+          from: 'digest',
+          to: 'user',
+          label: 'fails',
+          variant: 'error',
+        });
+      }),
     );
 
     expect(html).toContain('marker-end="url(#e)"');
@@ -387,7 +423,11 @@ describe('the page words', () => {
 describe('the page reads the answer first', () => {
   test('the header, the contents, your actions, the decisions, the steps, then the rest, and the footer last', () => {
     const html = rendered(fullSpec());
-    const at = (part: string): number => html.indexOf(part);
+
+    const at = (part: string): number => {
+      return html.indexOf(part);
+    };
+
     const order = [
       'class="head"',
       'class="toc"',
@@ -399,8 +439,16 @@ describe('the page reads the answer first', () => {
       'class="foot"',
     ].map(at);
 
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(
+      order.every((index) => {
+        return index >= 0;
+      }),
+    ).toBe(true);
+    expect(
+      [...order].sort((a, b) => {
+        return a - b;
+      }),
+    ).toEqual(order);
     expect(html).toContain('What you need to do');
     expect(html).toContain('<a href="#decisions">Decisions needed <span>· 1</span></a>');
     expect(html).toContain('<a href="#minimap">Steps <span>· 1/3 done</span></a>');
@@ -514,14 +562,24 @@ describe('the size', () => {
     const result = render(fullSpec());
 
     expect(result.ok && result.page.bytes).toBeLessThan(60 * 1024);
-    expect(result.ok && result.page.checks.some((check) => check.startsWith('size '))).toBe(true);
+    expect(
+      result.ok &&
+        result.page.checks.some((check) => {
+          return check.startsWith('size ');
+        }),
+    ).toBe(true);
     expect(result.ok && result.page.warnings).toEqual([]);
   });
 
   test('a page past the cap is refused: two pages, not one dense page', () => {
     const long = 'x'.repeat(VisualizeLimits.MAX_SENTENCE);
-    const rows = <T>(row: T): T[] =>
-      Array.from({ length: VisualizeLimits.MAX_ROWS_PER_TABLE }, () => row);
+
+    const rows = <T>(row: T): T[] => {
+      return Array.from({ length: VisualizeLimits.MAX_ROWS_PER_TABLE }, () => {
+        return row;
+      });
+    };
+
     const result = render({
       ...fullSpec(),
       evidence: rows({ claim: long, probe: long, result: long, label: 'verified' }),
@@ -532,13 +590,15 @@ describe('the size', () => {
         after: { title: 'a', items: rows({ text: long }) },
       },
       flow: {
-        nodes: Array.from({ length: 25 }, (_, index) => ({
-          id: `n${index}`,
-          label: 'x',
-          detail: 'd'.repeat(VisualizeLimits.MAX_DETAIL),
-          row: Math.floor(index / 5),
-          col: index % 5,
-        })),
+        nodes: Array.from({ length: 25 }, (_, index) => {
+          return {
+            id: `n${index}`,
+            label: 'x',
+            detail: 'd'.repeat(VisualizeLimits.MAX_DETAIL),
+            row: Math.floor(index / 5),
+            col: index % 5,
+          };
+        }),
         edges: [],
         steps: [],
       },

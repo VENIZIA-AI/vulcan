@@ -31,7 +31,10 @@ const DAY = 24 * HOUR;
 const NOW = new Date().setHours(12, 0, 0, 0);
 const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'auto-clean.ts');
 const SESSION_START = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
-const day = (ago: number): string => LocalAutoClean.dayOf({ time: NOW - ago * DAY });
+
+const day = (ago: number): string => {
+  return LocalAutoClean.dayOf({ time: NOW - ago * DAY });
+};
 
 /** A git project with a manifest, the local folders and the files of an agent's week. `old` ages a path. */
 const project = (opts: { manifest?: object } = {}): string => {
@@ -61,10 +64,11 @@ const project = (opts: { manifest?: object } = {}): string => {
 };
 
 /** A path of the scan is relative to `.agents/local`, except `tmp/...`, which is the scratch folder `.agents/tmp`. */
-const placeOf = (opts: { root: string; path: string }): string =>
-  opts.path === 'tmp' || opts.path.startsWith('tmp/')
+const placeOf = (opts: { root: string; path: string }): string => {
+  return opts.path === 'tmp' || opts.path.startsWith('tmp/')
     ? join(opts.root, '.agents', opts.path)
     : join(opts.root, '.agents/local', opts.path);
+};
 
 const put = (opts: { root: string; path: string; text?: string; ago?: number }): void => {
   const target = placeOf(opts);
@@ -98,13 +102,20 @@ const ageTree = (opts: { path: string; ago: number }): void => {
   utimesSync(opts.path, then, then);
 };
 
-const has = (opts: { root: string; path: string }): boolean => existsSync(placeOf(opts));
+const has = (opts: { root: string; path: string }): boolean => {
+  return existsSync(placeOf(opts));
+};
 
 describe('LocalAutoClean.tick: once a day, only when asked for', () => {
   const starts = (): { calls: string[]; start: (o: { root: string }) => void } => {
     const calls: string[] = [];
 
-    return { calls, start: (o) => calls.push(o.root) };
+    return {
+      calls,
+      start: (o) => {
+        return calls.push(o.root);
+      },
+    };
   };
 
   test('the first session of a day starts the clean and leaves a stamp; the next ones that day do not', () => {
@@ -486,9 +497,13 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     const root = week();
     const entries = LocalScan.scan({ root, now: NOW, only: ['tmp', 'release-candidates'] });
 
-    expect(new Set(entries.map((entry) => entry.scope))).toEqual(
-      new Set(['tmp', 'release-candidates']),
-    );
+    expect(
+      new Set(
+        entries.map((entry) => {
+          return entry.scope;
+        }),
+      ),
+    ).toEqual(new Set(['tmp', 'release-candidates']));
   });
 
   test('the limits of the project decide the events: maxAgeDays 2 keeps the rows of the last two days', () => {
@@ -502,11 +517,14 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
 
   test('the size limit takes the oldest rows, never the newest queue row or the row that states where a flow is', () => {
     const root = project({ manifest: { events: { log: true, maxSize: '1KB', maxAgeDays: 3650 } } });
-    const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => ({
-      ...EventRows.aged({ ago: opts.ago, now: NOW, type: 'flow', flowId: opts.flowId }),
-      summary: `${opts.flowId}-${opts.state}`,
-      said: { state: opts.state, by: 'a-1', at: new Date(NOW).toISOString() },
-    });
+
+    const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => {
+      return {
+        ...EventRows.aged({ ago: opts.ago, now: NOW, type: 'flow', flowId: opts.flowId }),
+        summary: `${opts.flowId}-${opts.state}`,
+        said: { state: opts.state, by: 'a-1', at: new Date(NOW).toISOString() },
+      };
+    };
 
     EventRows.append({
       root,
@@ -526,7 +544,9 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
 
   test('more rows than one chunk are all removed, and a run over twice the limit leaves the cap marker', () => {
     const root = project({ manifest: { events: { log: true, maxSize: '1KB' } } });
-    const agos = Array.from({ length: 1200 }, () => 60);
+    const agos = Array.from({ length: 1200 }, () => {
+      return 60;
+    });
 
     EventRows.seed({ root, agos, now: NOW });
 
@@ -548,8 +568,18 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
   });
 
   for (const { name, make } of [
-    { name: 'a text file', make: (root: string) => EventRows.damage({ root }) },
-    { name: 'a database of a newer schema', make: (root: string) => EventRows.makeNewer({ root }) },
+    {
+      name: 'a text file',
+      make: (root: string) => {
+        return EventRows.damage({ root });
+      },
+    },
+    {
+      name: 'a database of a newer schema',
+      make: (root: string) => {
+        return EventRows.makeNewer({ root });
+      },
+    },
   ]) {
     test(`${name} as vulz.db: the run does not throw, leaves the file, and writes the stamp`, () => {
       const root = project({ manifest: { events: { log: true, maxAgeDays: 1, maxSize: '1KB' } } });
@@ -694,11 +724,12 @@ describe('the detached script and the session-start hook', () => {
     expect(first.stderr).not.toContain('cleaned');
     expect(existsSync(join(root, LocalAutoClean.STAMP))).toBe(true);
     // The clean is a process of its own: wait for it, then the old folder is gone.
-    const result = await settle(
-      () =>
+    const result = await settle(() => {
+      return (
         !has({ root, path: 'tmp/old' }) &&
-        (LocalAutoClean.readStamp({ root })?.removedBytes ?? 0) > 0,
-    );
+        (LocalAutoClean.readStamp({ root })?.removedBytes ?? 0) > 0
+      );
+    });
     expect(result).toBe(true);
 
     const second = start();

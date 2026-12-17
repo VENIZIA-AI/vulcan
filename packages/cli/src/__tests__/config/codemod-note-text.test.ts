@@ -22,12 +22,15 @@ const project = (
 
   return {
     root,
-    read: (path) =>
-      existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined,
+    read: (path) => {
+      return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+    },
   };
 };
 
-const lines = (...text: string[]): string => `${text.join('\n')}\n`;
+const lines = (...text: string[]): string => {
+  return `${text.join('\n')}\n`;
+};
 
 interface ICase {
   name: string;
@@ -138,8 +141,9 @@ const CASES: ICase[] = [
   },
 ];
 
-const joined = (result: { ok: boolean; notes?: string[]; reason?: string }): string =>
-  [...(result.notes ?? []), result.reason ?? ''].join('\n');
+const joined = (result: { ok: boolean; notes?: string[]; reason?: string }): string => {
+  return [...(result.notes ?? []), result.reason ?? ''].join('\n');
+};
 
 describe('config-types notes give the place and the kind, never the words', () => {
   for (const entry of CASES) {
@@ -175,7 +179,12 @@ describe('config-groups prints the same notes, for a module it keeps', () => {
       expect(text).toContain(`${MODULE} line ${entry.line}: `);
       expect(text).toContain(entry.kind);
       expect(text).not.toContain(FAKE);
-      expect(result.ok && result.changes.every((change) => change.path !== MODULE)).toBe(true);
+      expect(
+        result.ok &&
+          result.changes.every((change) => {
+            return change.path !== MODULE;
+          }),
+      ).toBe(true);
     });
   }
 });

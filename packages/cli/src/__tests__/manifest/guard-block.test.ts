@@ -6,8 +6,10 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const root = createProject({ files: { 'package.json': '{ "name": "@x/acme-workspace" }' } });
-const render = (config: object): string =>
-  ProjectManifest.render({ root, config: VulcanConfigSchema.parse(config) });
+
+const render = (config: object): string => {
+  return ProjectManifest.render({ root, config: VulcanConfigSchema.parse(config) });
+};
 
 const GUARD = {
   writes: {
@@ -71,9 +73,9 @@ describe('the guard block of the manifest', () => {
       JSON.parse(render({ guard: { antigravity: { runWorkflow: { use: false } } } })),
     ).not.toHaveProperty('guard');
     expect(JSON.parse(render({}))).not.toHaveProperty('guard');
-    expect(() =>
-      VulcanConfigSchema.parse({ guard: { antigravity: { runWorkflow: { use: 'yes' } } } }),
-    ).toThrow();
+    expect(() => {
+      return VulcanConfigSchema.parse({ guard: { antigravity: { runWorkflow: { use: 'yes' } } } });
+    }).toThrow();
   });
 
   test('guard.runners.allow is written when it lists a name, and a name that is not one is refused', () => {
@@ -86,7 +88,9 @@ describe('the guard block of the manifest', () => {
     });
 
     for (const name of ['@venizia', '@/x', '@a/b/c', 'a b', '--yes', '*', '']) {
-      expect(() => render({ guard: { runners: { allow: [name] } } })).toThrow();
+      expect(() => {
+        return render({ guard: { runners: { allow: [name] } } });
+      }).toThrow();
     }
   });
 

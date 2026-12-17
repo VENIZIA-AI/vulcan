@@ -13,17 +13,24 @@ afterAll(removeProjects);
 
 const reasonOf = (opts: { files: Record<string, string>; split?: boolean }): string => {
   const root = createProject({ files: opts.files });
-  const read = (path: string): string | undefined =>
-    existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+
+  const read = (path: string): string | undefined => {
+    return existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
+  };
+
   const result = ConfigCodemod.run({ root, read, split: opts.split });
 
   return result.ok ? '' : result.reason;
 };
 
-const lines = (...text: string[]): string => `${text.join('\n')}\n`;
+const lines = (...text: string[]): string => {
+  return `${text.join('\n')}\n`;
+};
 
 /** A config that exports an object with these lines inside. */
-const config = (...inside: string[]): string => lines('export default {', ...inside, '};');
+const config = (...inside: string[]): string => {
+  return lines('export default {', ...inside, '};');
+};
 
 /** A config that takes `agents` from a module of the old split. */
 const FOLDING = lines(

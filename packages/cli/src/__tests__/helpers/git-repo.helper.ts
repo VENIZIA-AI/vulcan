@@ -26,10 +26,9 @@ export class GitTestEnv {
     };
 
     return Object.fromEntries(
-      Object.entries(env).filter(
-        ([name]) =>
-          !GitTestEnv.ALSO_DROPPED.includes(name) && !name.startsWith(GitTestEnv.TRACE_PREFIX),
-      ),
+      Object.entries(env).filter(([name]) => {
+        return !GitTestEnv.ALSO_DROPPED.includes(name) && !name.startsWith(GitTestEnv.TRACE_PREFIX);
+      }),
     );
   }
 }

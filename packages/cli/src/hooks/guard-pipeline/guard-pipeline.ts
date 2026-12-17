@@ -47,7 +47,9 @@ export class GuardPipeline {
     for (const call of opts.input.calls) {
       const guards = GuardPipeline.guardsOf({ call, root: opts.root, policy, env: opts.env });
 
-      for (const guard of guards.filter((item) => !(isOff && item.isSilenced))) {
+      for (const guard of guards.filter((item) => {
+        return !(isOff && item.isSilenced);
+      })) {
         try {
           // eslint-disable-next-line @venizia/no-inline-await -- one guard after the other, in the order of the old scripts
           const outcome = await guard.run();
@@ -83,13 +85,21 @@ export class GuardPipeline {
     const outside: INamedGuard = {
       name: 'outside',
       isSilenced: true,
-      run: () => OutsideVerdict.of({ input: call, projectRoot: root, policy }),
+      run: () => {
+        return OutsideVerdict.of({ input: call, projectRoot: root, policy });
+      },
     };
 
     if (GuardTools.OPAQUE.has(call.tool)) {
       // A write path no guard can read: answered whole, and never silenced, as the writes guard.
       return [
-        { name: 'tool', isSilenced: false, run: () => ToolVerdict.of({ call, policy, env }) },
+        {
+          name: 'tool',
+          isSilenced: false,
+          run: () => {
+            return ToolVerdict.of({ call, policy, env });
+          },
+        },
       ];
     }
 
@@ -103,27 +113,41 @@ export class GuardPipeline {
       {
         name: 'writes',
         isSilenced: false,
-        run: () => WriteVerdict.of({ call: hookCommand, policy }),
+        run: () => {
+          return WriteVerdict.of({ call: hookCommand, policy });
+        },
       },
       {
         name: 'git',
         isSilenced: true,
-        run: () => GitVerdict.of({ call: hookCommand, root, policy, env }),
+        run: () => {
+          return GitVerdict.of({ call: hookCommand, root, policy, env });
+        },
       },
       outside,
     ];
   }
 
   private static combine(opts: { outcomes: IGuardOutcome[] }): IGuardOutcome | undefined {
-    const denies = opts.outcomes.filter((item) => item.decision === GuardDecisions.DENY);
-    const asks = opts.outcomes.filter((item) => item.decision === GuardDecisions.ASK);
+    const denies = opts.outcomes.filter((item) => {
+      return item.decision === GuardDecisions.DENY;
+    });
+    const asks = opts.outcomes.filter((item) => {
+      return item.decision === GuardDecisions.ASK;
+    });
     const chosen = denies.length > 0 ? denies : asks;
 
     return chosen.length === 0
       ? undefined
       : {
           decision: denies.length > 0 ? GuardDecisions.DENY : GuardDecisions.ASK,
-          reason: [...new Set(chosen.map((item) => item.reason))].join('\n\n'),
+          reason: [
+            ...new Set(
+              chosen.map((item) => {
+                return item.reason;
+              }),
+            ),
+          ].join('\n\n'),
         };
   }
 }

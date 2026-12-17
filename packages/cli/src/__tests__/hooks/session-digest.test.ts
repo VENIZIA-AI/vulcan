@@ -169,8 +169,10 @@ describe('the owner cards in the digest', () => {
   test('the digest and the subagent card name the rules layout the project has', async () => {
     const tree = createProject({ files: { '.agents/rules/write/general/W-09.md': 'x' } });
     const file = createProject({ files: { '.agents/rules.md': 'x' } });
-    const cardOf = (root: string): string =>
-      SubagentCard.buildStartOutput({ root }).hookSpecificOutput.additionalContext;
+
+    const cardOf = (root: string): string => {
+      return SubagentCard.buildStartOutput({ root }).hookSpecificOutput.additionalContext;
+    };
 
     const treeDigest = await SessionDigest.build({ projectRoot: tree });
     const fileDigest = await SessionDigest.build({ projectRoot: file });
@@ -194,7 +196,10 @@ describe('the owner cards in the digest', () => {
 
   test('the card, the rule and the rules block all say the scratchpad an agent tool offers is a temp folder to avoid', () => {
     const rules = Object.values(RuleStore.read()).join('\n');
-    const row = rules.split('\n').find((line) => line.startsWith('| V-B-08 |')) ?? '';
+    const row =
+      rules.split('\n').find((line) => {
+        return line.startsWith('| V-B-08 |');
+      }) ?? '';
     const block = RulesBlock.render({
       rows: [],
       slotLines: [],
@@ -211,7 +216,9 @@ describe('the owner cards in the digest', () => {
 
   test('every rule the subagent card cites exists in the base rules, and the safety gates are all there', () => {
     const rules = Object.values(RuleStore.read()).join('\n');
-    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]-\d\d\b/g)].map((match) => match[0]);
+    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]-\d\d\b/g)].map((match) => {
+      return match[0];
+    });
 
     for (const id of cited) {
       expect(rules, id).toContain(`| ${id} |`);

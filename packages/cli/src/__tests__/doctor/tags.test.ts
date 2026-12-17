@@ -34,7 +34,9 @@ const projectWithTags = (opts: { tags: string[]; config?: string }): string => {
 const tagViolations = async (opts: { root: string }) => {
   const checks = await DoctorRunner.runChecks({ root: opts.root });
 
-  return checks.filter((violation) => violation.check === DoctorChecks.TAGS);
+  return checks.filter((violation) => {
+    return violation.check === DoctorChecks.TAGS;
+  });
 };
 
 test('every tag the pattern reads names a declared package - by directory, alias or retired', async () => {
@@ -50,7 +52,11 @@ test('a tag naming no declared package is a violation (positive control)', async
   const root = projectWithTags({ tags: ['core-server-v1.0.0', 'ghost-v1.0.0'] });
   const violations = await tagViolations({ root });
 
-  expect(violations.map((violation) => violation.message)).toEqual([
+  expect(
+    violations.map((violation) => {
+      return violation.message;
+    }),
+  ).toEqual([
     "tag ghost-v1.0.0 reads as a release of 'ghost', which no package declares - declare it (retired: true if it is gone), add it as an alias, or ignore the tag (knowledge.atlas.ignoreTags)",
   ]);
 });
@@ -62,7 +68,11 @@ test('a template with <package> is a config violation that names the placeholder
   });
   const violations = await DoctorRunner.runChecks({ root });
 
-  expect(violations.map((violation) => violation.check)).toEqual([DoctorChecks.CONFIG]);
+  expect(
+    violations.map((violation) => {
+      return violation.check;
+    }),
+  ).toEqual([DoctorChecks.CONFIG]);
   expect(violations[0]?.message).toContain('<package> is not a placeholder of a release template');
   expect(violations[0]?.message).toContain('<dir> replaces <package>');
 });
@@ -77,7 +87,9 @@ test('a nested directory in a tag is read whole: an alias that names it passes, 
 
   const violations = await tagViolations({ root });
 
-  expect(violations.map((violation) => violation.message)).toEqual([
-    expect.stringContaining("tag apps/other-v1.0.0 reads as a release of 'apps/other'"),
-  ]);
+  expect(
+    violations.map((violation) => {
+      return violation.message;
+    }),
+  ).toEqual([expect.stringContaining("tag apps/other-v1.0.0 reads as a release of 'apps/other'")]);
 });

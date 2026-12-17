@@ -16,10 +16,15 @@ interface ISettings {
   hooks: Record<string, { matcher?: string; hooks: { command: string }[] }[]>;
 }
 
-const commandsOf = (settings: ISettings): string[] =>
-  Object.values(settings.hooks).flatMap((entries) =>
-    entries.flatMap((entry) => entry.hooks.map((hook) => hook.command)),
-  );
+const commandsOf = (settings: ISettings): string[] => {
+  return Object.values(settings.hooks).flatMap((entries) => {
+    return entries.flatMap((entry) => {
+      return entry.hooks.map((hook) => {
+        return hook.command;
+      });
+    });
+  });
+};
 
 const syncSettings = (opts: { config: string }): { root: string; settings: ISettings } => {
   const root = createProject({
@@ -140,7 +145,9 @@ describe('agent.hooksFolder', () => {
     rmSync(join(root, FOLDER, 'node_modules'), { recursive: true, force: true });
 
     const wrapper = (script: string): string => {
-      const found = commandsOf(settings).find((command) => command.includes(script));
+      const found = commandsOf(settings).find((command) => {
+        return command.includes(script);
+      });
 
       if (found === undefined) {
         throw new Error(`no ${script} hook in the settings`);
@@ -149,8 +156,8 @@ describe('agent.hooksFolder', () => {
       return found;
     };
 
-    const run = (opts: { script: string; command: string }) =>
-      Bun.spawnSync({
+    const run = (opts: { script: string; command: string }) => {
+      return Bun.spawnSync({
         cmd: ['bash', '-c', wrapper(opts.script)],
         env: { ...process.env, CLAUDE_PROJECT_DIR: root },
         cwd: root,
@@ -160,6 +167,8 @@ describe('agent.hooksFolder', () => {
         stdout: 'pipe',
         stderr: 'pipe',
       });
+    };
+
     const git = run({ script: 'guard.ts', command: 'git status' });
     const writes = run({ script: 'guard.ts', command: 'ls' });
 

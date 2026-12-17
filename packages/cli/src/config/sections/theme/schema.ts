@@ -17,9 +17,14 @@ export const THEME_SECTION = {
       /** The preset the tokens start from: `venizia` (default) or `slate`; a preset fixes every token and the project changes only what it names. */
       preset: z
         .string()
-        .refine((name) => Object.hasOwn(ThemeTokens.PRESETS, name), {
-          message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
-        })
+        .refine(
+          (name) => {
+            return Object.hasOwn(ThemeTokens.PRESETS, name);
+          },
+          {
+            message: `one of ${Object.keys(ThemeTokens.PRESETS).join(', ')}`,
+          },
+        )
         .optional(),
       /** Colour for marks and fills, as a six-digit hex such as `#8a5a20`; absent means the preset's accent. */
       accent: z.string().regex(ProjectTheme.HEX, 'a six-digit hex colour like #8a5a20').optional(),

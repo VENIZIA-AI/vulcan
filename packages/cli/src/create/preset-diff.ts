@@ -37,8 +37,11 @@ const fail = (opts: { message: string }): number => {
 
 /** The side of the app by the layout folder it lives in. */
 const sideOf = (opts: { layout: ILayout; path: string }): TAppSide | undefined => {
-  const isIn = (side: { folders: string[] }): boolean =>
-    side.folders.some((folder) => opts.path.startsWith(`${folder}/`));
+  const isIn = (side: { folders: string[] }): boolean => {
+    return side.folders.some((folder) => {
+      return opts.path.startsWith(`${folder}/`);
+    });
+  };
 
   if (isIn({ folders: LayoutFolder.layoutFoldersOf({ value: opts.layout.backend }) })) {
     return AppSides.BACKEND;
@@ -98,8 +101,13 @@ const printReport = (opts: {
   isFull: boolean;
 }): void => {
   const { reports } = opts;
-  const countOf = (status: string): number =>
-    reports.filter((report) => report.status === status).length;
+
+  const countOf = (status: string): number => {
+    return reports.filter((report) => {
+      return report.status === status;
+    }).length;
+  };
+
   const lines = [
     `vulcan package ${SUBCOMMAND}: ${opts.appPath} against ${opts.located.packageName}@${opts.located.packageVersion} (${opts.source})`,
   ];
@@ -116,7 +124,11 @@ const printReport = (opts: {
       lines.push(
         `    --- ${opts.appPath}/${report.path} (the ${opts.subject})`,
         `    +++ ${report.path} (the preset)`,
-        ...report.diff.hunks.flatMap((hunk) => hunk.split('\n').map((line) => `    ${line}`)),
+        ...report.diff.hunks.flatMap((hunk) => {
+          return hunk.split('\n').map((line) => {
+            return `    ${line}`;
+          });
+        }),
       );
     }
   }
@@ -132,7 +144,9 @@ const readValue = (opts: {
   args: string[];
   flag: string;
 }): { ok: true; value: string | undefined } | { ok: false; error: string } => {
-  const count = opts.args.filter((arg) => arg === opts.flag).length;
+  const count = opts.args.filter((arg) => {
+    return arg === opts.flag;
+  }).length;
 
   if (count === 0) {
     return { ok: true, value: undefined };
@@ -243,10 +257,16 @@ const detectLibraryPreset = (opts: {
 
 /** The refusal for a name that is no package of the config: it lists the apps and the libraries there are. */
 const reportNotFound = (opts: { packages: IProjectPackage[]; packageName: string }): number => {
-  const namesOf = (query: { isLibrary: boolean }): string[] =>
-    opts.packages
-      .filter((entry) => (entry.type === PackageTypes.LIB) === query.isLibrary)
-      .map((entry) => entry.dir);
+  const namesOf = (query: { isLibrary: boolean }): string[] => {
+    return opts.packages
+      .filter((entry) => {
+        return (entry.type === PackageTypes.LIB) === query.isLibrary;
+      })
+      .map((entry) => {
+        return entry.dir;
+      });
+  };
+
   const apps = namesOf({ isLibrary: false });
   const libraries = namesOf({ isLibrary: true });
   const known = [
@@ -315,7 +335,9 @@ export class PresetDiff {
           located,
           files: read.lib.files,
           tokens: { project, [kind]: library.dir, package: library.name },
-        }).filter((file) => file.path !== MANIFEST_FILE);
+        }).filter((file) => {
+          return file.path !== MANIFEST_FILE;
+        });
         const reports = PresetDiff.compareFiles({ rendered, appDirectory: directory });
 
         printReport({
@@ -328,7 +350,9 @@ export class PresetDiff {
         });
 
         return args.includes(CreateFlags.CHECK) &&
-          reports.some((report) => report.status !== PresetDiffStatuses.SAME)
+          reports.some((report) => {
+            return report.status !== PresetDiffStatuses.SAME;
+          })
           ? ExitCodes.FAILURE
           : ExitCodes.OK;
       },
@@ -372,7 +396,9 @@ export class PresetDiff {
     appDirectory: string;
   }): IPresetFileReport[] {
     return [...opts.rendered]
-      .sort((first, second) => first.path.localeCompare(second.path))
+      .sort((first, second) => {
+        return first.path.localeCompare(second.path);
+      })
       .map((file): IPresetFileReport => {
         const target = join(opts.appDirectory, file.path);
 
@@ -405,9 +431,9 @@ export class PresetDiff {
 
   static async run(opts: { cwd: string; args: string[] }): Promise<number> {
     const { cwd, args } = opts;
-    const positionals = args.filter(
-      (arg, index) => !arg.startsWith('-') && !VALUE_FLAGS.includes(args[index - 1] ?? ''),
-    );
+    const positionals = args.filter((arg, index) => {
+      return !arg.startsWith('-') && !VALUE_FLAGS.includes(args[index - 1] ?? '');
+    });
     const [subcommand, packageName] = positionals;
 
     if (subcommand !== SUBCOMMAND || packageName === undefined) {
@@ -434,7 +460,9 @@ export class PresetDiff {
 
     const { config } = loaded;
     const packages = ProjectPackages.resolve({ config });
-    const app = packages.find((entry) => entry.dir === packageName || entry.path === packageName);
+    const app = packages.find((entry) => {
+      return entry.dir === packageName || entry.path === packageName;
+    });
 
     if (app === undefined) {
       return reportNotFound({ packages, packageName });
@@ -503,9 +531,9 @@ export class PresetDiff {
         devPort: String(ownPort ?? located.preset.devPort),
       };
       let rendered = Preset.renderFiles({ located, tokens });
-      const usesApiUrl = rendered.some((file) =>
-        (Preset.decodeText({ content: file.content }) ?? '').includes(API_URL_TOKEN),
-      );
+      const usesApiUrl = rendered.some((file) => {
+        return (Preset.decodeText({ content: file.content }) ?? '').includes(API_URL_TOKEN);
+      });
 
       if (usesApiUrl) {
         const api = await ApiProxyResolver.resolveApiUrl({
@@ -537,7 +565,9 @@ export class PresetDiff {
       });
 
       return args.includes(CreateFlags.CHECK) &&
-        reports.some((report) => report.status !== PresetDiffStatuses.SAME)
+        reports.some((report) => {
+          return report.status !== PresetDiffStatuses.SAME;
+        })
         ? ExitCodes.FAILURE
         : ExitCodes.OK;
     };

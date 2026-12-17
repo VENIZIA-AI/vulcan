@@ -22,8 +22,12 @@ export interface IShipperClock {
 /** What a shipper does for one transport name: hold its lock, send what is past its cursor, and leave when idle. */
 export class Shipper {
   static readonly CLOCK: IShipperClock = {
-    now: () => Date.now(),
-    sleep: (ms) => Bun.sleep(ms),
+    now: () => {
+      return Date.now();
+    },
+    sleep: (ms) => {
+      return Bun.sleep(ms);
+    },
   };
 
   /**
@@ -61,7 +65,11 @@ export class Shipper {
     }
 
     // Whatever ends this run, a throw too, the lock goes with it: it is dropped only while it is this one's.
-    using _lock = { [Symbol.dispose]: () => ShipperLock.drop({ db, name: opts.name, owner }) };
+    using _lock = {
+      [Symbol.dispose]: () => {
+        return ShipperLock.drop({ db, name: opts.name, owner });
+      },
+    };
 
     const full = opts.batch ?? {
       events: TransportLimits.BATCH_EVENTS,
@@ -295,7 +303,9 @@ export class Shipper {
         db: opts.store.database(),
         name: opts.name,
         owner: opts.owner,
-        run: () => opts.store.metaWrite({ key: `${opts.key}:${opts.name}`, value: undefined }),
+        run: () => {
+          return opts.store.metaWrite({ key: `${opts.key}:${opts.name}`, value: undefined });
+        },
       });
     } catch (error) {
       Shipper.noticeOnce({
@@ -358,7 +368,9 @@ export class Shipper {
   }
 
   private static entryOf(opts: { root: string; name: string }): IActiveTransport | undefined {
-    return ActiveTransports.read({ root: opts.root }).active.find((one) => one.name === opts.name);
+    return ActiveTransports.read({ root: opts.root }).active.find((one) => {
+      return one.name === opts.name;
+    });
   }
 
   /** A `--backfill` that was asked while this shipper held the lock: the cursor goes back before the time, once. */
@@ -465,10 +477,11 @@ export class Shipper {
       db: opts.db,
       name: opts.name,
       owner: opts.owner,
-      run: () =>
-        opts.db
+      run: () => {
+        return opts.db
           .prepare('DELETE FROM meta WHERE key IN (?, ?)')
-          .run(`notice:${opts.name}`, `refused:${opts.name}`),
+          .run(`notice:${opts.name}`, `refused:${opts.name}`);
+      },
     });
   }
 }

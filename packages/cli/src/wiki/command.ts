@@ -18,11 +18,16 @@ const valueOf = (opts: { args: string[]; flag: string; fallback?: string }): str
   return value === undefined || value.startsWith('--') ? undefined : value;
 };
 
-const listOf = (opts: { value: string }): string[] =>
-  opts.value
+const listOf = (opts: { value: string }): string[] => {
+  return opts.value
     .split(',')
-    .map((item) => item.trim())
-    .filter((item) => item !== '');
+    .map((item) => {
+      return item.trim();
+    })
+    .filter((item) => {
+      return item !== '';
+    });
+};
 
 /**
  * `wiki-source-links --repo <owner/name>`: every source path the wiki names is tracked by git. Run from the

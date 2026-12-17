@@ -2,9 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { ServerKey } from '../../transports/server-key.ts';
 
-const base64 = (hex: string): string => Buffer.from(hex, 'hex').toString('base64');
-const flipSign = (hex: string): string =>
-  hex.slice(0, 62) + (Number.parseInt(hex.slice(62), 16) ^ 0x80).toString(16).padStart(2, '0');
+const base64 = (hex: string): string => {
+  return Buffer.from(hex, 'hex').toString('base64');
+};
+
+const flipSign = (hex: string): string => {
+  return (
+    hex.slice(0, 62) + (Number.parseInt(hex.slice(62), 16) ^ 0x80).toString(16).padStart(2, '0')
+  );
+};
 
 /** The eight points of small order, canonically encoded (the list libsodium refuses). */
 const CANONICAL = [
@@ -49,12 +55,13 @@ describe('the pinned key of a udp server', () => {
       key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(hex, 'hex').toString('base64url') },
       format: 'jwk',
     });
-    const isForged = Array.from({ length: 64 }, (_, index) => Buffer.from(`message ${index}`)).some(
-      (message) =>
-        CANONICAL.some((point) =>
-          verify(null, message, key, Buffer.from(point + '00'.repeat(32), 'hex')),
-        ),
-    );
+    const isForged = Array.from({ length: 64 }, (_, index) => {
+      return Buffer.from(`message ${index}`);
+    }).some((message) => {
+      return CANONICAL.some((point) => {
+        return verify(null, message, key, Buffer.from(point + '00'.repeat(32), 'hex'));
+      });
+    });
 
     expect(isForged).toBe(true);
   });

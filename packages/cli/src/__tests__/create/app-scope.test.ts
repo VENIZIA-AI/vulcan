@@ -27,11 +27,13 @@ const INIT = [
   'core-api',
 ];
 
-const nameOf = (opts: { root: string; path: string }): string =>
-  JSON.parse(readFileSync(join(opts.root, opts.path, 'package.json'), 'utf8')).name;
+const nameOf = (opts: { root: string; path: string }): string => {
+  return JSON.parse(readFileSync(join(opts.root, opts.path, 'package.json'), 'utf8')).name;
+};
 
-const registered = (opts: { root: string }): string =>
-  readFileSync(join(opts.root, '.configs/vulcan/project.mts'), 'utf8');
+const registered = (opts: { root: string }): string => {
+  return readFileSync(join(opts.root, '.configs/vulcan/project.mts'), 'utf8');
+};
 
 const monorepo = (opts: { scope?: string } = {}): string => {
   const parent = createProject({ files: {} });

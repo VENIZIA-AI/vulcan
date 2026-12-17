@@ -35,7 +35,9 @@ export class PostCommitEvent {
    */
   static run(opts: IPostCommitOptions): IEvent | undefined {
     return Fallback.of({
-      read: () => PostCommitEvent.log(opts),
+      read: () => {
+        return PostCommitEvent.log(opts);
+      },
       orElse: undefined,
     });
   }
@@ -68,7 +70,9 @@ export class PostCommitEvent {
     if (
       flowId === undefined ||
       FlowState.isClosed({ events: known, flowId, key }) ||
-      known.some((entry) => entry.type === EventTypes.COMMIT && entry.ref === sha)
+      known.some((entry) => {
+        return entry.type === EventTypes.COMMIT && entry.ref === sha;
+      })
     ) {
       return undefined;
     }

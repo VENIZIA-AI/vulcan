@@ -59,15 +59,18 @@ const project = (): string => {
   return root;
 };
 
-const log = (root: string): IEvent[] => EventStore.readAll({ root }).events;
+const log = (root: string): IEvent[] => {
+  return EventStore.readAll({ root }).events;
+};
+
 const hook = (opts: {
   root: string;
   session: string;
   call: Record<string, unknown>;
   activity?: TGitActivity;
   now?: number;
-}) =>
-  EventHook.run({
+}) => {
+  return EventHook.run({
     root: opts.root,
     input: wire({
       hookEventName: 'PostToolUse',
@@ -80,28 +83,35 @@ const hook = (opts: {
     now: opts.now ?? T0 + 60_000,
     ...(opts.activity === undefined ? {} : { activity: opts.activity }),
   });
-const context = (opts: { root: string; session: string }): string | undefined =>
-  PromptContext.build({
+};
+
+const context = (opts: { root: string; session: string }): string | undefined => {
+  return PromptContext.build({
     root: opts.root,
     input: wire({ hookEventName: 'UserPromptSubmit', sessionId: opts.session, cwd: opts.root }),
     env: { VULCAN_ACTOR: NAME },
     isOver: FlowState.isClosed,
     now: T0 + 60_000,
   })?.hookSpecificOutput.additionalContext;
+};
+
 const commit = { toolName: 'Bash', toolInput: { command: 'git commit -m x' } };
 const edit = { toolName: 'Edit', toolInput: {} };
 /** More than 30 minutes after both flow lines. */
 const LATE = T0 + 40 * 60_000;
-const stop = (opts: { root: string; session: string }) =>
-  BoardStop.decide({
+
+const stop = (opts: { root: string; session: string }) => {
+  return BoardStop.decide({
     root: opts.root,
     input: wire({ hookEventName: 'Stop', sessionId: opts.session, cwd: opts.root }),
     env: { VULCAN_ACTOR: NAME },
     isOver: FlowState.isClosed,
     now: LATE + 60_000,
   });
-const guard = (opts: { root: string; session?: string; actor?: string }) =>
-  FlowGuard.inspect({
+};
+
+const guard = (opts: { root: string; session?: string; actor?: string }) => {
+  return FlowGuard.inspect({
     root: opts.root,
     command: 'git commit -m x',
     cwd: opts.root,
@@ -110,6 +120,7 @@ const guard = (opts: { root: string; session?: string; actor?: string }) =>
     isOver: FlowState.isOver,
     now: T0 + 60_000,
   });
+};
 
 describe('two sessions with one name, in parallel: a hook reads and writes its own flow only', () => {
   test('the prompt context shows each session its own flow, and a third session none', () => {
@@ -212,7 +223,9 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
           events: log(root),
           cwd: root,
           ...(session === undefined ? {} : { session }),
-          isOver: () => false,
+          isOver: () => {
+            return false;
+          },
         }),
       ).toBeUndefined();
     },

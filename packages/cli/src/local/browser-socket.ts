@@ -19,7 +19,9 @@ export class BrowserSocket {
 
   /** The longest of `NAMES`: a folder that holds it holds every browser's socket. */
   static longest(): string {
-    return BrowserSocket.NAMES.reduce((a, b) => (b.length > a.length ? b : a));
+    return BrowserSocket.NAMES.reduce((a, b) => {
+      return b.length > a.length ? b : a;
+    });
   }
 
   /** The length of the longest socket path a browser would make in `folder`. */

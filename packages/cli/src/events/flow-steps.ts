@@ -22,20 +22,29 @@ export class FlowSteps {
       events: opts.events,
       id: FlowId.canon({ id: opts.flowId, key: opts.key }),
     });
-    const lines = opts.events.filter(
-      (event) =>
+    const lines = opts.events.filter((event) => {
+      return (
         event.type === EventTypes.FLOW &&
         event.flowId !== undefined &&
-        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted,
-    );
+        FlowId.canon({ id: event.flowId, key: opts.key }) === wanted
+      );
+    });
     const last = lines.at(-1);
 
     if (last === undefined) {
       return undefined;
     }
 
-    const steps = last.steps ?? lines.findLast((event) => event.steps !== undefined)?.steps;
-    const order = last.order ?? lines.findLast((event) => event.order !== undefined)?.order;
+    const steps =
+      last.steps ??
+      lines.findLast((event) => {
+        return event.steps !== undefined;
+      })?.steps;
+    const order =
+      last.order ??
+      lines.findLast((event) => {
+        return event.order !== undefined;
+      })?.order;
 
     const said = FlowSteps.newestSaid({ lines });
 
@@ -52,11 +61,9 @@ export class FlowSteps {
    * repeats an older statement, or one written by a release that knows no state, never takes its place.
    */
   static newestSaid(opts: { lines: { said?: IFlowSaid }[] }): IFlowSaid | undefined {
-    return opts.lines.reduce<IFlowSaid | undefined>(
-      (best, { said }) =>
-        said !== undefined && (best === undefined || said.at >= best.at) ? said : best,
-      undefined,
-    );
+    return opts.lines.reduce<IFlowSaid | undefined>((best, { said }) => {
+      return said !== undefined && (best === undefined || said.at >= best.at) ? said : best;
+    }, undefined);
   }
 
   /**
@@ -88,13 +95,14 @@ export class FlowSteps {
   }): string | undefined {
     const { before } = opts;
 
-    return opts.events.findLast(
-      (event) =>
+    return opts.events.findLast((event) => {
+      return (
         event.type === EventTypes.FLOW &&
         event.session === opts.session &&
         event.flowId !== undefined &&
-        (before === undefined || Date.parse(event.ts) <= before),
-    )?.flowId;
+        (before === undefined || Date.parse(event.ts) <= before)
+      );
+    })?.flowId;
   }
 
   /**
@@ -112,7 +120,13 @@ export class FlowSteps {
       return undefined;
     }
 
-    return FlowSteps.newestOpen({ events, isOwn: (event) => event.session === session, isOver });
+    return FlowSteps.newestOpen({
+      events,
+      isOwn: (event) => {
+        return event.session === session;
+      },
+      isOver,
+    });
   }
 
   /**
@@ -127,7 +141,13 @@ export class FlowSteps {
   }): string | undefined {
     const { events, actor, isOver } = opts;
 
-    return FlowSteps.newestOpen({ events, isOwn: (event) => event.actor === actor, isOver });
+    return FlowSteps.newestOpen({
+      events,
+      isOwn: (event) => {
+        return event.actor === actor;
+      },
+      isOver,
+    });
   }
 
   private static newestOpen(opts: {

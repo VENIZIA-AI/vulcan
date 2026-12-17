@@ -16,7 +16,10 @@ import {
 } from '../helpers/udp-handshake.helper.ts';
 
 const serverKey = SERVER_PUBLIC.toString('base64');
-const randomOf = (datagram: Buffer): Buffer => datagram.subarray(2, 18);
+
+const randomOf = (datagram: Buffer): Buffer => {
+  return datagram.subarray(2, 18);
+};
 
 /** An attempt that has its cookie: the HELLO is what it sends. */
 const cookied = (opts: { handshake?: UdpHandshake } = {}) => {
@@ -28,8 +31,9 @@ const cookied = (opts: { handshake?: UdpHandshake } = {}) => {
   return { handshake, random, cookie, answered, hello: handshake.send };
 };
 
-const reply = (hello: Buffer, changes: Partial<Parameters<typeof replyTo>[0]> = {}) =>
-  replyTo({ hello, ephemeral: UdpKeys.ephemeral(), random: randomBytes(16), ...changes });
+const reply = (hello: Buffer, changes: Partial<Parameters<typeof replyTo>[0]> = {}) => {
+  return replyTo({ hello, ephemeral: UdpKeys.ephemeral(), random: randomBytes(16), ...changes });
+};
 
 const connected = (): { session: UdpSession; keys: IUdpSessionKeys } => {
   const { handshake, hello } = cookied();
@@ -100,14 +104,62 @@ describe('the handshake of the client', () => {
   };
 
   test.each<[string, (reply: Buffer) => Buffer, number]>([
-    ['another type', (good) => flipped(good, 0), 0],
-    ['another version', (good) => flipped(good, 1), 0],
-    ['a byte less', (good) => good.subarray(0, 113), 0],
-    ['a byte more', (good) => Buffer.concat([good, Buffer.alloc(1)]), 0],
-    ['a changed ephemeral key', (good) => flipped(good, 2), 1],
-    ['a changed server random', (good) => flipped(good, 34), 1],
-    ['a changed signature point', (good) => flipped(good, 50), 1],
-    ['a changed signature scalar', (good) => flipped(good, 82), 1],
+    [
+      'another type',
+      (good) => {
+        return flipped(good, 0);
+      },
+      0,
+    ],
+    [
+      'another version',
+      (good) => {
+        return flipped(good, 1);
+      },
+      0,
+    ],
+    [
+      'a byte less',
+      (good) => {
+        return good.subarray(0, 113);
+      },
+      0,
+    ],
+    [
+      'a byte more',
+      (good) => {
+        return Buffer.concat([good, Buffer.alloc(1)]);
+      },
+      0,
+    ],
+    [
+      'a changed ephemeral key',
+      (good) => {
+        return flipped(good, 2);
+      },
+      1,
+    ],
+    [
+      'a changed server random',
+      (good) => {
+        return flipped(good, 34);
+      },
+      1,
+    ],
+    [
+      'a changed signature point',
+      (good) => {
+        return flipped(good, 50);
+      },
+      1,
+    ],
+    [
+      'a changed signature scalar',
+      (good) => {
+        return flipped(good, 82);
+      },
+      1,
+    ],
   ])('a REPLY with %s makes no session', (_, change, bad) => {
     const { handshake, hello } = cookied();
     const good = reply(hello).datagram;
@@ -144,7 +196,9 @@ describe('the handshake of the client', () => {
     ['31 bytes', Buffer.alloc(31, 1).toString('base64')],
     ['no base64', 'not a key'],
   ])('no attempt starts with %s for a server key', (_, bad) => {
-    expect(() => new UdpHandshake({ serverKey: bad })).toThrow();
+    expect(() => {
+      return new UdpHandshake({ serverKey: bad });
+    }).toThrow();
   });
 
   test('the transcript and the schedule take inputs of their lengths only', () => {
@@ -160,11 +214,15 @@ describe('the handshake of the client', () => {
     const inputs = { shared: key, clientRandom: random, serverRandom: random, transcript: key };
 
     for (const name of Object.keys(parts)) {
-      expect(() => UdpKeys.transcript({ ...parts, [name]: Buffer.alloc(8) })).toThrow();
+      expect(() => {
+        return UdpKeys.transcript({ ...parts, [name]: Buffer.alloc(8) });
+      }).toThrow();
     }
 
     for (const name of ['shared', 'clientRandom', 'serverRandom']) {
-      expect(() => UdpKeys.schedule({ ...inputs, [name]: Buffer.alloc(8) })).toThrow();
+      expect(() => {
+        return UdpKeys.schedule({ ...inputs, [name]: Buffer.alloc(8) });
+      }).toThrow();
     }
   });
 
@@ -209,15 +267,15 @@ describe('the handshake of the client', () => {
     p - 1n,
     p,
     p + 1n,
-  ].flatMap((u): [string, string][] =>
-    [0, 0x80].map((high) => {
+  ].flatMap((u): [string, string][] => {
+    return [0, 0x80].map((high) => {
       const point = Buffer.from(u.toString(16).padStart(64, '0'), 'hex').reverse();
 
       point[31] = (point[31] ?? 0) | high;
 
       return [`${u.toString(16).slice(0, 8)} bit ${high}`, point.toString('hex')];
-    }),
-  );
+    });
+  });
 
   test.each(lowOrder)('a signed REPLY whose ephemeral key is %s makes no session', (_, hex) => {
     const { handshake, hello } = cookied();
@@ -240,7 +298,11 @@ describe('a session', () => {
   test('it opens a counter once, and a forged datagram moves nothing', () => {
     const { session, keys } = connected();
     const body = Buffer.from([3, 0x7b, 0x7d]);
-    const at = (counter: number): Buffer => serverSeal({ keys, counter, plaintext: body });
+
+    const at = (counter: number): Buffer => {
+      return serverSeal({ keys, counter, plaintext: body });
+    };
+
     const forged = at(1_000_000);
 
     forged[forged.length - 1] = (forged.at(-1) ?? 0) ^ 1;
@@ -337,7 +399,10 @@ const VECTOR = {
 };
 
 describe('the vector', () => {
-  const bytes = (hex: string): Buffer => Buffer.from(hex, 'hex');
+  const bytes = (hex: string): Buffer => {
+    return Buffer.from(hex, 'hex');
+  };
+
   const client = ephemeralOf({
     privateHex: '77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a',
     publicHex: '8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a',

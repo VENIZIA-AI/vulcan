@@ -10,8 +10,9 @@ import { GitQueries } from '../hooks/git-queries.ts';
 import { LayoutConstants, LayoutRules } from './common/index.ts';
 import type { ILayoutFinding, ILayoutFileText } from './common/index.ts';
 
-const isWithin = (opts: { path: string; folder: string }): boolean =>
-  opts.folder === '' || opts.path.startsWith(`${opts.folder}/`);
+const isWithin = (opts: { path: string; folder: string }): boolean => {
+  return opts.folder === '' || opts.path.startsWith(`${opts.folder}/`);
+};
 
 const parentOf = (opts: { path: string }): string => {
   const slash = opts.path.lastIndexOf('/');
@@ -19,14 +20,18 @@ const parentOf = (opts: { path: string }): string => {
   return slash === -1 ? '' : opts.path.slice(0, slash);
 };
 
-const nameOf = (opts: { path: string }): string => opts.path.slice(opts.path.lastIndexOf('/') + 1);
+const nameOf = (opts: { path: string }): string => {
+  return opts.path.slice(opts.path.lastIndexOf('/') + 1);
+};
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|#!)/;
 
 /** The comment lines a file opens with: where a tool says it wrote the file. */
 const headerCommentOf = (opts: { head: string }): string => {
   const lines = opts.head.split('\n');
-  const end = lines.findIndex((line) => !COMMENT_LINE.test(line));
+  const end = lines.findIndex((line) => {
+    return !COMMENT_LINE.test(line);
+  });
 
   return lines.slice(0, end === -1 ? lines.length : end).join('\n');
 };
@@ -64,7 +69,9 @@ export class LayoutCheck {
   }): ILayoutFinding[] {
     const { settings } = opts;
     const allowed = new Set([...LayoutConstants.NOT_PLURAL, ...settings.pluralAllow]);
-    const generated = settings.generated.map((pattern) => new Glob(pattern));
+    const generated = settings.generated.map((pattern) => {
+      return new Glob(pattern);
+    });
     const findings: ILayoutFinding[] = [];
     const folders = new Map<string, { subfolders: Set<string>; loose: string[] }>();
 
@@ -77,7 +84,9 @@ export class LayoutCheck {
     };
 
     for (const file of opts.files) {
-      const root = opts.roots.find((folder) => isWithin({ path: file, folder }));
+      const root = opts.roots.find((folder) => {
+        return isWithin({ path: file, folder });
+      });
 
       if (root === undefined) {
         continue;
@@ -116,7 +125,9 @@ export class LayoutCheck {
         text.lines > settings.maxLines &&
         !LayoutConstants.TEST_FILE.test(file) &&
         !LayoutConstants.GENERATED_HEADER.test(headerCommentOf({ head: text.head })) &&
-        !generated.some((glob) => glob.match(file))
+        !generated.some((glob) => {
+          return glob.match(file);
+        })
       ) {
         findings.push({
           rule: LayoutRules.LONG_FILE,
@@ -136,9 +147,9 @@ export class LayoutCheck {
       }
     }
 
-    return findings.sort(
-      (left, right) => left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule),
-    );
+    return findings.sort((left, right) => {
+      return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
   }
 
   /** A `plural-suffix` finding for each plural role part of a name `<stem>.<role>[.<role>].<extension>`. */
@@ -172,11 +183,15 @@ export class LayoutCheck {
   static roots(opts: { config: TVulcanConfigOutput; files: string[] }): string[] {
     const declared = [
       ...ProjectPackages.resolve({ config: opts.config })
-        .filter((entry) => !entry.retired)
-        .map((entry) => entry.path),
-      ...LayoutKeys.MANAGED.flatMap((key) =>
-        LayoutFolder.valid({ value: opts.config.layout?.[key] }),
-      ),
+        .filter((entry) => {
+          return !entry.retired;
+        })
+        .map((entry) => {
+          return entry.path;
+        }),
+      ...LayoutKeys.MANAGED.flatMap((key) => {
+        return LayoutFolder.valid({ value: opts.config.layout?.[key] });
+      }),
     ];
 
     if (declared.length > 0) {
@@ -218,7 +233,11 @@ export class LayoutCheck {
       ? {
           error: `git ls-files gave no listing in ${opts.root} (git failed, took over ${HookConstants.QUERY_TIMEOUT_MS / 1000} s, or listed over ${LayoutConstants.MAX_LISTING_BYTES / 1024 / 1024} MB)`,
         }
-      : { files: listed.split('\0').filter((file) => file !== '') };
+      : {
+          files: listed.split('\0').filter((file) => {
+            return file !== '';
+          }),
+        };
   }
 
   /** The line count and the first lines of a tracked regular file; `undefined` for a link, a folder or a missing file. */
@@ -259,7 +278,9 @@ export class LayoutCheck {
         files,
         roots: LayoutCheck.roots({ config: opts.config, files }),
         settings: opts.config.doctor.layout,
-        read: ({ file }) => LayoutCheck.readFile({ root: opts.root, file }),
+        read: ({ file }) => {
+          return LayoutCheck.readFile({ root: opts.root, file });
+        },
       }),
     };
   }

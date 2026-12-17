@@ -11,13 +11,19 @@ const SecretRefSchema = z.union([
 /** The host a secret may be sent to; the shipper compares it with the host of the tracked entry. */
 const SendToSchema = z.string().min(1);
 
-const ServerKeySchema = z.string().refine((value) => ServerKey.isValid({ value }), {
-  message:
-    'the 32 raw bytes of the server Ed25519 public key, in base64, and not a weak (small-order) one',
-});
+const ServerKeySchema = z.string().refine(
+  (value) => {
+    return ServerKey.isValid({ value });
+  },
+  {
+    message:
+      'the 32 raw bytes of the server Ed25519 public key, in base64, and not a weak (small-order) one',
+  },
+);
 
-const off = <TType extends TTransportType>(type: TType) =>
-  z.strictObject({ type: z.literal(type), use: z.literal(false) });
+const off = <TType extends TTransportType>(type: TType) => {
+  return z.strictObject({ type: z.literal(type), use: z.literal(false) });
+};
 
 const LocalParentSchema = z.discriminatedUnion('use', [
   off(TransportTypes.PARENT),
@@ -25,14 +31,19 @@ const LocalParentSchema = z.discriminatedUnion('use', [
     type: z.literal(TransportTypes.PARENT),
     use: z.literal(true),
     /** The absolute path of the parent's `vulz.db`, as written: the cursor's destination. */
-    path: z.string().refine((path) => path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path), {
-      message: 'an absolute path to the vulz.db of the parent project',
-    }),
+    path: z.string().refine(
+      (path) => {
+        return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path);
+      },
+      {
+        message: 'an absolute path to the vulz.db of the parent project',
+      },
+    ),
   }),
 ]);
 
-const streamSchema = <TType extends TTransportType>(type: TType) =>
-  z.discriminatedUnion('use', [
+const streamSchema = <TType extends TTransportType>(type: TType) => {
+  return z.discriminatedUnion('use', [
     off(type),
     z.strictObject({
       type: z.literal(type),
@@ -56,6 +67,7 @@ const streamSchema = <TType extends TTransportType>(type: TType) =>
         .default({ use: false }),
     }),
   ]);
+};
 
 const LocalUdpSchema = z.discriminatedUnion('use', [
   off(TransportTypes.UDP),

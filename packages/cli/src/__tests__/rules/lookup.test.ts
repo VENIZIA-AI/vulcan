@@ -33,13 +33,16 @@ const WRITTEN_BLIND: [string, string][] = [
   ['function with many positional arguments', 'V-C-02'],
 ];
 
-const CONFIG = (opts: { packs: string[] }): string =>
-  `export default { agent: { packs: ${JSON.stringify(opts.packs)}, rules: { 'V-W-01': 'read-only' } } };\n`;
-const RULE = (opts: { id: string; text: string }): string =>
-  `---\nid: ${opts.id}\ntitle: "A project rule"\ndescription: "Release notes are written by the owner"\ngroup: write\ntopic: general\n---\n\n# A project rule\n\n${opts.text}\n`;
+const CONFIG = (opts: { packs: string[] }): string => {
+  return `export default { agent: { packs: ${JSON.stringify(opts.packs)}, rules: { 'V-W-01': 'read-only' } } };\n`;
+};
 
-const projectOf = (opts: { packs: string[] }): string =>
-  createProject({
+const RULE = (opts: { id: string; text: string }): string => {
+  return `---\nid: ${opts.id}\ntitle: "A project rule"\ndescription: "Release notes are written by the owner"\ngroup: write\ntopic: general\n---\n\n# A project rule\n\n${opts.text}\n`;
+};
+
+const projectOf = (opts: { packs: string[] }): string => {
+  return createProject({
     files: {
       '.configs/vulcan.config.mts': CONFIG(opts),
       '.agents/rules/write/general/W-09.md': RULE({
@@ -48,6 +51,7 @@ const projectOf = (opts: { packs: string[] }): string =>
       }),
     },
   });
+};
 
 const json = (opts: {
   root: string;
@@ -72,7 +76,9 @@ describe.each([
       packs: ['venizia'],
       shipped: SHIPPED,
       query,
-    }).map((hit) => hit.id);
+    }).map((hit) => {
+      return hit.id;
+    });
 
     expect(ids.slice(0, TOP), query).toContain(id);
   });
@@ -89,8 +95,16 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       args: ['search', 'abstract class interface'],
     });
 
-    expect((without.data as { id: string }[]).map((hit) => hit.id)).not.toContain('V-C-22');
-    expect((withPack.data as { id: string }[]).map((hit) => hit.id)).toContain('V-C-22');
+    expect(
+      (without.data as { id: string }[]).map((hit) => {
+        return hit.id;
+      }),
+    ).not.toContain('V-C-22');
+    expect(
+      (withPack.data as { id: string }[]).map((hit) => {
+        return hit.id;
+      }),
+    ).toContain('V-C-22');
     expect(json({ root: projectOf({ packs: [] }), args: ['get', 'V-C-22'] }).data).toEqual([]);
   });
 
@@ -104,7 +118,11 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       const read = json({ root, args: ['get', 'W-09'] }).data as { id: string; text: string }[];
 
       expect(found[0]?.id).toBe('W-09');
-      expect(listed.map((rule) => rule.id)).toContain('W-09');
+      expect(
+        listed.map((rule) => {
+          return rule.id;
+        }),
+      ).toContain('W-09');
       expect(read[0]?.text).toContain('Release notes are written by the owner.');
     }
   });
@@ -138,10 +156,32 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
     }[];
 
     expect(security.length).toBeGreaterThan(3);
-    expect(security.every((rule) => rule.group === 'security')).toBe(true);
-    expect(security.map((rule) => rule.id)).toEqual([...security.map((rule) => rule.id)].sort());
-    expect(naming.map((rule) => rule.id)).toEqual(expect.arrayContaining(['V-C-04', 'V-C-07']));
-    expect(naming.every((rule) => rule.topic === 'naming')).toBe(true);
+    expect(
+      security.every((rule) => {
+        return rule.group === 'security';
+      }),
+    ).toBe(true);
+    expect(
+      security.map((rule) => {
+        return rule.id;
+      }),
+    ).toEqual(
+      [
+        ...security.map((rule) => {
+          return rule.id;
+        }),
+      ].sort(),
+    );
+    expect(
+      naming.map((rule) => {
+        return rule.id;
+      }),
+    ).toEqual(expect.arrayContaining(['V-C-04', 'V-C-07']));
+    expect(
+      naming.every((rule) => {
+        return rule.topic === 'naming';
+      }),
+    ).toBe(true);
   });
 
   test('get of a slot rule lists its options and the one the project chose', () => {

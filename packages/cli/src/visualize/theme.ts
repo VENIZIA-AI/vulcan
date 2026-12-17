@@ -64,20 +64,23 @@ interface IRgb {
   b: number;
 }
 
-const parse = (hex: string): IRgb => ({
-  r: parseInt(hex.slice(1, 3), 16),
-  g: parseInt(hex.slice(3, 5), 16),
-  b: parseInt(hex.slice(5, 7), 16),
-});
+const parse = (hex: string): IRgb => {
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+  };
+};
 
-const toHex = (rgb: IRgb): string =>
-  `#${[rgb.r, rgb.g, rgb.b]
-    .map((value) =>
-      Math.round(Math.max(0, Math.min(255, value)))
+const toHex = (rgb: IRgb): string => {
+  return `#${[rgb.r, rgb.g, rgb.b]
+    .map((value) => {
+      return Math.round(Math.max(0, Math.min(255, value)))
         .toString(16)
-        .padStart(2, '0'),
-    )
+        .padStart(2, '0');
+    })
     .join('')}`;
+};
 
 /** `amount` of `toward` mixed into `base`. */
 const mix = (opts: { base: string; toward: string; amount: number }): string => {
@@ -138,7 +141,9 @@ const hueGap = (a: number, b: number): number => {
   return gap > 180 ? 360 - gap : gap;
 };
 
-const ratioText = (value: number): string => `${value.toFixed(2)}:1`;
+const ratioText = (value: number): string => {
+  return `${value.toFixed(2)}:1`;
+};
 
 /** The fixed grounds: tinted a little toward the accent, so a page reads as the project's own. */
 const GROUNDS = {
@@ -196,8 +201,10 @@ export class ProjectTheme {
       return { ok: false, problems };
     }
 
-    const tint = (base: string, accent: string): string =>
-      mix({ base, toward: accent, amount: GROUNDS.tint });
+    const tint = (base: string, accent: string): string => {
+      return mix({ base, toward: accent, amount: GROUNDS.tint });
+    };
+
     const lightGrounds = {
       bg: GROUNDS.light.bg,
       bgSoft: tint(GROUNDS.light.bgSoft, given.accent),
@@ -253,10 +260,13 @@ export class ProjectTheme {
       GROUNDS.slabDark.slab,
     ];
     const darkNeeds = [darkGrounds.bg, darkGrounds.bgSoft, ...slabs];
-    const darkPasses = (color: string): boolean =>
-      darkNeeds.every(
-        (ground) => Theme.contrastOf({ foreground: color, background: ground }) >= Theme.TEXT_RATIO,
-      );
+
+    const darkPasses = (color: string): boolean => {
+      return darkNeeds.every((ground) => {
+        return Theme.contrastOf({ foreground: color, background: ground }) >= Theme.TEXT_RATIO;
+      });
+    };
+
     let dark = given.accentDark;
 
     if (dark === undefined) {
@@ -362,9 +372,9 @@ export class ProjectTheme {
   static inkOn(opts: { fill: string }): string | undefined {
     const candidates = ['#ffffff', '#0e0e0f'];
 
-    return candidates.find(
-      (ink) => Theme.contrastOf({ foreground: ink, background: opts.fill }) >= Theme.TEXT_RATIO,
-    );
+    return candidates.find((ink) => {
+      return Theme.contrastOf({ foreground: ink, background: opts.fill }) >= Theme.TEXT_RATIO;
+    });
   }
 
   /** The custom properties of one palette. */
@@ -431,8 +441,12 @@ export class ProjectTheme {
       { directory: join(opts.root, '.agents', 'local'), name: 'vulcan.manifest.json' },
       { directory: join(opts.root, '.agents'), name: 'atlas.manifest.json' },
     ]
-      .map((candidate) => ({ ...candidate, text: ProjectTheme.readSmallFile(candidate) }))
-      .find((candidate) => candidate.text !== undefined);
+      .map((candidate) => {
+        return { ...candidate, text: ProjectTheme.readSmallFile(candidate) };
+      })
+      .find((candidate) => {
+        return candidate.text !== undefined;
+      });
 
     if (found?.text === undefined) {
       return {};
@@ -477,8 +491,10 @@ export class ProjectTheme {
 
     // A manifest that holds only the resolved tokens (a project that set no accent) gives the accent of its preset.
     const tokens: unknown = Reflect.get(theme, 'tokens');
-    const modeOf = (mode: string): unknown =>
-      typeof tokens === 'object' && tokens !== null ? Reflect.get(tokens, mode) : undefined;
+
+    const modeOf = (mode: string): unknown => {
+      return typeof tokens === 'object' && tokens !== null ? Reflect.get(tokens, mode) : undefined;
+    };
 
     const resolvedAccent = (mode: string): unknown => {
       const palette = modeOf(mode);

@@ -11,10 +11,14 @@ export class UdpServerModel {
 
   private readonly ledger: UdpBatchLedger;
 
-  constructor(refuses: (seq: number) => string | undefined = () => undefined) {
+  constructor(
+    refuses: (seq: number) => string | undefined = () => {
+      return undefined;
+    },
+  ) {
     this.ledger = new UdpBatchLedger({
-      store: ({ entries }) =>
-        entries.flatMap(({ seq, line }) => {
+      store: ({ entries }) => {
+        return entries.flatMap(({ seq, line }) => {
           const reason = refuses(seq);
 
           if (reason !== undefined) {
@@ -24,7 +28,8 @@ export class UdpServerModel {
           this.stored.set(seq, line);
 
           return [];
-        }),
+        });
+      },
     });
   }
 

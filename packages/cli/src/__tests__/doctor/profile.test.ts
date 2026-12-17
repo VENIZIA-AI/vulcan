@@ -11,7 +11,9 @@ const CONFIG =
 const profileWarnings = async (opts: { root: string }) => {
   const warnings = await DoctorRunner.runWarnings({ root: opts.root });
 
-  return warnings.filter((entry) => entry.check === 'profile');
+  return warnings.filter((entry) => {
+    return entry.check === 'profile';
+  });
 };
 
 describe('doctor and the personal profile', () => {
@@ -71,10 +73,14 @@ describe('doctor and the personal profile', () => {
     }
 
     const result = await profileWarnings({ root });
-    const messages = result.map((warning) => warning.message);
+    const messages = result.map((warning) => {
+      return warning.message;
+    });
 
     expect(
-      messages.some((message) => message.includes('git rm --cached .agents/local/profile.json')),
+      messages.some((message) => {
+        return message.includes('git rm --cached .agents/local/profile.json');
+      }),
     ).toBe(true);
   });
 });

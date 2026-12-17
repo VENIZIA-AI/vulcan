@@ -31,9 +31,9 @@ export class EventCommandArgs {
 
   /** The first of `--context` and `--next` that is given and blank. */
   static blankFlag(opts: { values: TFlagValues }): string | undefined {
-    return [EventFlags.CONTEXT, EventFlags.NEXT].find(
-      (flag) => opts.values[flag] !== undefined && opts.values[flag].trim() === '',
-    );
+    return [EventFlags.CONTEXT, EventFlags.NEXT].find((flag) => {
+      return opts.values[flag] !== undefined && opts.values[flag].trim() === '';
+    });
   }
 
   /** What replaces a removed command or flag the arguments name; `undefined` when none does. */
@@ -43,9 +43,9 @@ export class EventCommandArgs {
     }
 
     const isFlow = opts.args[opts.args.indexOf(EventFlags.TYPE) + 1] === EventTypes.FLOW;
-    const flag = opts.args.find(
-      (arg) => Object.hasOwn(RemovedFlowForms.OF, arg) && (arg !== EventFlags.FLOW || isFlow),
-    );
+    const flag = opts.args.find((arg) => {
+      return Object.hasOwn(RemovedFlowForms.OF, arg) && (arg !== EventFlags.FLOW || isFlow);
+    });
 
     return flag === undefined
       ? undefined
