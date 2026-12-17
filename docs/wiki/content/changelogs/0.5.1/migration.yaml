@@ -5,7 +5,7 @@ rules-tree:
   upgrade:
     steps:
       - 'Move the project rules into the tree: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod rules-tree . --write`. Each row of `.agents/rules.md` becomes `.agents/rules/<group>/general/<ID>.md` with its text and its enforcement cell as written, the title and the description are its first sentence, and the "Must read first" row of `AGENTS.md` points at `.agents/rules/`.'
-      - 'A file with prose outside its tables, a base ID, an ID whose letter has no group or a rule file that is there already is refused with the lines or the path named and nothing is written: move that part by hand (prose to the knowledge bundle), then run it again.'
+      - 'Prose outside the rule tables is moved, as written, into .agents/rules/README.md; a base ID, an ID whose letter has no group (map it to W, S, P, B or C, or delete it) or a rule file that is there already is refused with the line or the path named and nothing is written: fix that row by hand, then run it again.'
       - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reports the base rules whose statement changed as changed once, which needs no action) and `bun node_modules/.bin/vulcan project doctor`, and commit.'
       - 'Change a link or an instruction that names `base/rules.md` or `base/packs/venizia.md` to `base/rules/`.'
   downgrade:
