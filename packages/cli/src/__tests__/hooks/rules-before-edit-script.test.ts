@@ -1,0 +1,104 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { wire } from '../events/wire.helper.ts';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
+
+afterAll(removeProjects);
+
+const SCRIPT = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'rules-before-edit.ts');
+const MANIFEST = '.agents/local/vulcan.manifest.json';
+const STORE = '.agents/local/vulz.db';
+
+/** A project with the events log on, as `vulcan project sync` writes it. */
+const project = () => {
+  return createProject({ files: { [MANIFEST]: JSON.stringify({ events: { log: true } }) } });
+};
+
+const payload = (opts: { root: string; session: string }) => {
+  return JSON.stringify(
+    wire({
+      toolName: 'Write',
+      toolInput: { filePath: join(opts.root, 'src/a.ts') },
+      sessionId: opts.session,
+    }),
+  );
+};
+
+/** The hook run as Claude Code runs it: a child process in the project, with the environment the hook sees. */
+const run = (opts: { root: string; stdin: string; env?: Record<string, string> }) => {
+  const env: Record<string, string> = {};
+
+  const inherited = Object.entries(process.env);
+
+  for (const [key, value] of inherited) {
+    if (value !== undefined && key !== 'CLAUDE_PROJECT_DIR' && key !== 'VULCAN_GUARDS') {
+      env[key] = value;
+    }
+  }
+
+  return Bun.spawnSync([process.execPath, SCRIPT], {
+    cwd: opts.root,
+    stdin: new TextEncoder().encode(opts.stdin),
+    env: { ...env, ...opts.env },
+  });
+};
+
+describe('base/hooks/rules-before-edit.ts as a child process', () => {
+  const root = project();
+
+  test('the first edit of a kind prints one JSON line of context, no permission, exit 0', () => {
+    const result = run({ root, stdin: payload({ root, session: 'script-1' }) });
+    const lines = result.stdout.toString().split('\n').filter(Boolean);
+
+    expect(result.exitCode).toBe(0);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: expect.stringMatching(/rules search "service class code" --get 3/),
+      },
+    });
+  });
+
+  test('the same payload again prints nothing', () => {
+    const result = run({ root, stdin: payload({ root, session: 'script-1' }) });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+  });
+
+  test('input that is not JSON passes: exit 0, no stdout, a note on stderr', () => {
+    const result = run({ root, stdin: 'not json' });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+    expect(result.stderr.toString()).toContain('the rules hook failed');
+  });
+
+  test('VULCAN_GUARDS=off passes before anything is read: exit 0, no stdout', () => {
+    const result = run({
+      root,
+      stdin: payload({ root, session: 'script-off' }),
+      env: { VULCAN_GUARDS: 'off' },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+  });
+
+  test('a store that cannot open passes: exit 0, no stdout, a note on stderr', () => {
+    const broken = project();
+
+    mkdirSync(join(broken, STORE), { recursive: true });
+
+    const result = run({
+      root: broken,
+      stdin: payload({ root: broken, session: 'script-broken' }),
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('');
+    expect(result.stderr.toString()).toContain('the rules hook failed');
+  });
+});

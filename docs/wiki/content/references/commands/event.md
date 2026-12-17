@@ -202,7 +202,7 @@ It prints nothing and exits `0` whatever happens. A project with `core.hooksPath
 
 ## What the Claude Code hooks log
 
-`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit` and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). `base/hooks/event.ts` reads the payload from stdin and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. `base/hooks/board-stop.ts` (`Stop`) records the tokens and may [remind the session](#the-stop-hook). `base/hooks/board-context.ts` (`UserPromptSubmit` and `SessionStart`) adds [the prompt line](#the-prompt-line).
+`sync` installs the hooks for `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`, `UserPromptSubmit`, `PreToolUse` (only the file-edit tools: `base/hooks/rules-before-edit.ts`, which logs nothing) and `PostToolUse` (only the `SendMessage` and `Bash` tools and the file-edit tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit`). `base/hooks/event.ts` reads the payload from stdin and writes the line of its event; on `SubagentStop` it also records the subagent's tokens as `usage` lines. `base/hooks/board-stop.ts` (`Stop`) records the tokens and may [remind the session](#the-stop-hook). `base/hooks/board-context.ts` (`UserPromptSubmit` and `SessionStart`) adds [the prompt line](#the-prompt-line).
 
 | Claude Code event | Logged as | Summary | Read from the payload |
 |---|---|---|---|

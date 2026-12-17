@@ -15,3 +15,4 @@ export * from './codex-patch.ts';
 export * from './shell.ts';
 export * from './shell-programs.ts';
 export * from './command-view.ts';
+export * from './rules-before-edit.ts';
