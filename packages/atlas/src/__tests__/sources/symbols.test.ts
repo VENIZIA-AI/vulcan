@@ -52,7 +52,9 @@ const serveKernel = () => {
     'package/index.d.ts': 'export declare function boot(): void;\n',
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const packageFiles = Object.entries(files);
+
+  for (const [path, text] of packageFiles) {
     mkdirSync(dirname(join(packed, path)), { recursive: true });
     writeFileSync(join(packed, path), text);
   }

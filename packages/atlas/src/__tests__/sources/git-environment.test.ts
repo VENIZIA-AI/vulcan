@@ -130,10 +130,14 @@ describe('every git call in the atlas source', () => {
     const missing: string[] = [];
     let calls = 0;
 
-    for (const file of sourcesUnder(join(__dirname, '..', '..'))) {
+    const sourceFiles = sourcesUnder(join(__dirname, '..', '..'));
+
+    for (const file of sourceFiles) {
       const text = readFileSync(file, 'utf8');
 
-      for (const match of text.matchAll(/spawnSync\(\s*'git'/g)) {
+      const gitCalls = text.matchAll(/spawnSync\(\s*'git'/g);
+
+      for (const match of gitCalls) {
         calls += 1;
 
         const call = callAt(text, match.index + 'spawnSync'.length);

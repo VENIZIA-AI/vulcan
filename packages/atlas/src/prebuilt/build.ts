@@ -72,9 +72,11 @@ const localTagsFingerprint = (opts: { root: string }): string => {
   });
   const refs = new Map<string, string>();
 
-  for (const line of listed.split('\n').filter((entry) => {
+  const refLines = listed.split('\n').filter((entry) => {
     return entry.length > 0;
-  })) {
+  });
+
+  for (const line of refLines) {
     const [name, object, peeled] = line.split('\t');
 
     refs.set(name, object);

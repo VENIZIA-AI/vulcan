@@ -19,7 +19,9 @@ const temp = (opts: { prefix: string }): string => {
 };
 
 const write = (opts: { root: string; files: Record<string, string> }): void => {
-  for (const [path, text] of Object.entries(opts.files)) {
+  const projectFiles = Object.entries(opts.files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(opts.root, path)), { recursive: true });
     writeFileSync(join(opts.root, path), text);
   }

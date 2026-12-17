@@ -112,7 +112,9 @@ export class NamespaceText {
     const locals: string[] = [];
 
     for (const declaration of declarations) {
-      for (const local of NamespaceText.partsOf({ ...opts, declaration })?.locals ?? []) {
+      const declarationLocals = NamespaceText.partsOf({ ...opts, declaration })?.locals ?? [];
+
+      for (const local of declarationLocals) {
         if (!shown.has(local.statement)) {
           shown.add(local.statement);
           locals.push(NamespaceText.indented({ text: local.text.replace(MODIFIERS, '') }));

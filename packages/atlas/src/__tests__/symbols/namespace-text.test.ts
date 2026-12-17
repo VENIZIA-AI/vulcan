@@ -41,12 +41,16 @@ const recordsOf = (opts: {
     ...opts.files,
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const projectFiles = Object.entries(files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
 
-  for (const [path, target] of Object.entries(opts.links ?? {})) {
+  const linkedPaths = Object.entries(opts.links ?? {});
+
+  for (const [path, target] of linkedPaths) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     symlinkSync(target, join(root, path));
   }

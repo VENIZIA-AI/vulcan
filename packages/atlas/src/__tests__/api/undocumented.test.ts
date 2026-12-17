@@ -45,7 +45,9 @@ const sourceProject = (opts: { source: string; retired?: boolean }): string => {
     'packages/src/src/index.ts': opts.source,
   };
 
-  for (const [path, text] of Object.entries(files)) {
+  const projectFiles = Object.entries(files);
+
+  for (const [path, text] of projectFiles) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }

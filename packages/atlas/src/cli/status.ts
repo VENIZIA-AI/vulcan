@@ -136,7 +136,9 @@ export class AtlasStatus {
     const roots = InstalledPackages.installRootsOf({ cwd: root });
     const installed = InstalledVersions.read({ cwd: root });
 
-    for (const name of Object.keys(installed).sort()) {
+    const installedNames = Object.keys(installed).sort();
+
+    for (const name of installedNames) {
       const [first, ...others] = InstalledPackages.copiesOf({ roots, name }).map((copy) => {
         return {
           path: relative(root, copy.directory) || copy.directory,

@@ -38,6 +38,54 @@ const directionOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): TSte
     : MigrateDirections.UPGRADE;
 };
 
+/** One codemod run in the app: the command line, how it ended, the exit code and everything it printed. */
+const codemodRunOf = (opts: {
+  runner: { bin: string; name: string; words: string[] };
+  codemod: string;
+  direction: ICodemodOutcome['direction'];
+  app: string;
+}): {
+  command: string;
+  status: ICodemodOutcome['status'];
+  exitCode: number | null;
+  text: string;
+} => {
+  const args = [...opts.runner.words, opts.codemod, '.', '--write'];
+
+  if (opts.direction === MigrateDirections.DOWNGRADE) {
+    args.push('--reverse');
+  }
+
+  const ran = spawnSync(opts.runner.bin, args, {
+    cwd: opts.app,
+    encoding: 'utf8',
+    timeout: DEVZ_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  const text = `${ran.stdout ?? ''}${ran.stderr ?? ''}`;
+  const isNotReversible = ran.status === NOT_REVERSIBLE_EXIT && text.includes(NOT_REVERSIBLE_TEXT);
+  const command = [opts.runner.name, ...args].join(' ');
+
+  if (ran.status === 0) {
+    return { command, status: CodemodStatuses.RAN, exitCode: ran.status, text };
+  }
+
+  const status = isNotReversible ? CodemodStatuses.NOT_REVERSIBLE : CodemodStatuses.FAILED;
+
+  return { command, status, exitCode: ran.status, text };
+};
+
+/** One step of the report: its heading, what to change, the data it carries, and a closing blank line. */
+const stepSectionOf = (opts: { step: IMigrationStep }): string[] => {
+  return [
+    `#### ${opts.step.id}`,
+    '',
+    ...MigrateReport.changeLines({ change: opts.step.change }),
+    ...(opts.step.data === undefined ? [] : ['', `Data: ${opts.step.data}`]),
+    '',
+  ];
+};
+
 /** A step of a plan is told apart by its item and its direction: a changed item is undone as it was, then applied as it is. */
 const stepKeyOf = (opts: { step: IMigrationStep; plan: IMigrationPlan }): string => {
   return `${opts.step.entry}#${opts.step.id}#${directionOf(opts)}`;
@@ -220,29 +268,19 @@ const reportOf = (opts: {
       lines.push('### After the codemod, check each place it listed', '');
     }
 
-    for (const step of plan.steps.filter((entry) => {
+    const doneSteps = plan.steps.filter((entry) => {
       return done.has(stepKeyOf({ step: entry, plan }));
-    })) {
-      lines.push(`#### ${step.id}`, '', ...MigrateReport.changeLines({ change: step.change }));
+    });
 
-      if (step.data !== undefined) {
-        lines.push('', `Data: ${step.data}`);
-      }
-
-      lines.push('');
+    for (const step of doneSteps) {
+      lines.push(...stepSectionOf({ step }));
     }
 
     if (manual.length > 0) {
       lines.push('### Still manual', '');
 
       for (const step of manual) {
-        lines.push(`#### ${step.id}`, '', ...MigrateReport.changeLines({ change: step.change }));
-
-        if (step.data !== undefined) {
-          lines.push('', `Data: ${step.data}`);
-        }
-
-        lines.push('');
+        lines.push(...stepSectionOf({ step }));
       }
     }
 
@@ -452,42 +490,29 @@ export class MigrateApply {
           continue;
         }
 
-        const args = [...runner.words, codemod, '.', '--write'];
+        const ran = codemodRunOf({ runner, codemod, direction, app: result.app });
 
-        if (direction === MigrateDirections.DOWNGRADE) {
-          args.push('--reverse');
-        }
+        outcome.command = ran.command;
+        outcome.output = ran.status === CodemodStatuses.RAN ? ran.text.trim() : '';
+        outcome.status = ran.status;
 
-        outcome.command = [runner.name, ...args].join(' ');
+        // A tree that was clean is staged after each codemod; a failed `git add` stops the codemods after it.
+        const isStaging = ran.status === CodemodStatuses.RAN && staging;
+        const isStaged = isStaging && stageAll({ app: result.app });
 
-        const ran = spawnSync(runner.bin, args, {
-          cwd: result.app,
-          encoding: 'utf8',
-          timeout: DEVZ_TIMEOUT_MS,
-          killSignal: 'SIGKILL',
-        });
-        const text = `${ran.stdout ?? ''}${ran.stderr ?? ''}`;
+        staged = staged || isStaged;
 
-        outcome.output = ran.status === 0 ? text.trim() : '';
-
-        if (ran.status === 0) {
-          outcome.status = CodemodStatuses.RAN;
-
-          if (staging && stageAll({ app: result.app })) {
-            staged = true;
-          } else if (staging) {
-            failed = true;
-            opts.err(
-              `vulcan migrate apply: \`git add -A\` failed in ${result.app}; the codemods after ${codemod} were not run\n`,
-            );
-          }
-        } else if (ran.status === NOT_REVERSIBLE_EXIT && text.includes(NOT_REVERSIBLE_TEXT)) {
-          outcome.status = CodemodStatuses.NOT_REVERSIBLE;
-        } else {
-          outcome.status = CodemodStatuses.FAILED;
+        if (isStaging && !isStaged) {
           failed = true;
           opts.err(
-            `vulcan migrate apply: codemod ${codemod} failed (exit ${ran.status ?? 'none'}): ${text.trim()}\n`,
+            `vulcan migrate apply: \`git add -A\` failed in ${result.app}; the codemods after ${codemod} were not run\n`,
+          );
+        }
+
+        if (ran.status === CodemodStatuses.FAILED) {
+          failed = true;
+          opts.err(
+            `vulcan migrate apply: codemod ${codemod} failed (exit ${ran.exitCode ?? 'none'}): ${ran.text.trim()}\n`,
           );
         }
       }

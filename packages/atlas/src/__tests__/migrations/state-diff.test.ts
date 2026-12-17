@@ -392,7 +392,7 @@ const foldedRepo = () => {
   release('kernel-v0.4.7-1');
   release('kernel-v0.4.7');
 
-  for (const [version, items] of [
+  const versionItems = [
     [
       '0.4.6',
       [{ section: 'Breaking', id: 'six-break', packages: '@a/kernel', block: block({ n: 61 }) }],
@@ -401,7 +401,9 @@ const foldedRepo = () => {
       '0.4.7',
       [{ section: 'Breaking', id: 'seven-break', packages: '@a/kernel', block: block({ n: 71 }) }],
     ],
-  ] as const) {
+  ] as const;
+
+  for (const [version, items] of versionItems) {
     mkdirSync(join(root, 'changes', version));
 
     const files = folderOf({ version, released: '2026-11-10', items: [...items] });

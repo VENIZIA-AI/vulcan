@@ -85,7 +85,9 @@ const pruneOlderRefs = (opts: { cacheRoot: string }): void => {
       return right.at - left.at;
     });
 
-  for (const ref of refs.slice(KEPT_REFS)) {
+  const staleRefs = refs.slice(KEPT_REFS);
+
+  for (const ref of staleRefs) {
     rmSync(join(directory, ref.name), { force: true });
   }
 };

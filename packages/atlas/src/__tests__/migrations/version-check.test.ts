@@ -70,7 +70,9 @@ const projectWith = (opts: {
     JSON.stringify({ name: '@a/kernel', version: opts.version ?? '0.4.2-3' }),
   );
 
-  for (const [name, files] of Object.entries(opts.folders ?? {})) {
+  const versionFolders = Object.entries(opts.folders ?? {});
+
+  for (const [name, files] of versionFolders) {
     mkdirSync(join(root, 'changes', name));
     writeFileSync(join(root, 'changes', name, 'log.md'), files.log);
 
@@ -79,7 +81,9 @@ const projectWith = (opts: {
     }
   }
 
-  for (const [file, text] of Object.entries(opts.dated ?? {})) {
+  const datedFiles = Object.entries(opts.dated ?? {});
+
+  for (const [file, text] of datedFiles) {
     writeFileSync(join(root, 'changes', file), text);
   }
 
@@ -1128,7 +1132,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
   });
 
   test('a summary is required, one line, at most 200 characters', () => {
-    for (const summary of [null, 'x'.repeat(201), '"two\\nlines"']) {
+    const summaries = [null, 'x'.repeat(201), '"two\\nlines"'];
+
+    for (const summary of summaries) {
       const problems = found({ log: log({ version: '0.4.2', body: ADDED, summary }) });
 
       expect(
@@ -1144,7 +1150,9 @@ describe('the version folder gate: summary, highlights and upgrade.steps (change
   });
 
   test('highlights are required, five at most, one line of at most 110 characters each', () => {
-    for (const highlights of [null, [], [...FIVE, 'Six'], ['y'.repeat(111)]]) {
+    const highlightLists = [null, [], [...FIVE, 'Six'], ['y'.repeat(111)]];
+
+    for (const highlights of highlightLists) {
       const problems = found({ log: log({ version: '0.4.2', body: ADDED, highlights }) });
 
       expect(

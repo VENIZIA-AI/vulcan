@@ -56,9 +56,11 @@ export class VersionCheck {
     };
 
     for (const item of folder.items) {
-      for (const name of item.packages.filter((entry) => {
+      const foreignNames = item.packages.filter((entry) => {
         return !opts.names.includes(entry);
-      })) {
+      });
+
+      for (const name of foreignNames) {
         fail({
           file: 'log.md',
           message: `'${item.id}' (line ${item.line}) names the package '${name}', which is not a package of this project: write its npm name`,
@@ -84,7 +86,9 @@ export class VersionCheck {
       }
     }
 
-    for (const id of Object.keys(folder.blocks)) {
+    const blockIds = Object.keys(folder.blocks);
+
+    for (const id of blockIds) {
       if (!known.has(id)) {
         fail({ file: 'migration.yaml', message: `'${id}' has a block but no item in log.md` });
       } else if (
@@ -181,7 +185,9 @@ export class VersionCheck {
       }
     }
 
-    for (const [id, block] of Object.entries(folder.blocks)) {
+    const blockEntries = Object.entries(folder.blocks);
+
+    for (const [id, block] of blockEntries) {
       if (!('steps' in block.upgrade)) {
         fail({
           file: 'migration.yaml',
@@ -209,7 +215,9 @@ export class VersionCheck {
       return;
     }
 
-    for (const [id, block] of Object.entries(opts.folder.blocks)) {
+    const declaredBlocks = Object.entries(opts.folder.blocks);
+
+    for (const [id, block] of declaredBlocks) {
       const codemod =
         typeof block === 'object' && block !== null && 'codemod' in block
           ? block.codemod

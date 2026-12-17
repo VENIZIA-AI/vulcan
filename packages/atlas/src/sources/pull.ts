@@ -140,9 +140,11 @@ export class SourcePull {
     releases: IReleaseTable;
     cacheBase: string;
   }): Promise<void> {
-    for (const entry of opts.project.packages.filter((item) => {
+    const activePackages = opts.project.packages.filter((item) => {
       return !item.retired;
-    })) {
+    });
+
+    for (const entry of activePackages) {
       const version = opts.releases.releases[entry.dir]?.[0]?.version;
 
       if (version === undefined) {

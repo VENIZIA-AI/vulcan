@@ -142,7 +142,9 @@ const groupsOf = (opts: {
   patterns: RegExp[];
   tag: string;
 }): { version: string; dir: string | undefined; isLegacy: boolean } | undefined => {
-  for (const [index, pattern] of opts.patterns.entries()) {
+  const indexedPatterns = opts.patterns.entries();
+
+  for (const [index, pattern] of indexedPatterns) {
     const groups = pattern.exec(opts.tag)?.groups;
     const version = groups?.version;
 

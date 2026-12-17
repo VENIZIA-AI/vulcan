@@ -21,7 +21,9 @@ export class InstalledPackages {
       return roots;
     }
 
-    for (const entry of ProjectConfig.readAtlasProject({ root: opts.cwd }).packages) {
+    const declaredPackages = ProjectConfig.readAtlasProject({ root: opts.cwd }).packages;
+
+    for (const entry of declaredPackages) {
       const directory = join(opts.cwd, entry.path);
 
       if (!entry.retired && existsSync(directory) && !roots.includes(directory)) {
