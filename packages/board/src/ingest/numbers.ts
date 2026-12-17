@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { IngestDatabase } from './database.ts';
+import { HTTP } from '@venizia/ignis-helpers/common';
 import { getError } from '@venizia/ignis-helpers/core';
 import { EventConstants } from '@venizia/vulcan/board';
 import type { IIngestRegistered } from './types.ts';
@@ -25,7 +26,7 @@ export class IngestNumbers {
           .get(key);
 
         if (given !== null) {
-          return { status: 409, id: given.id };
+          return { status: HTTP.ResultCodes.RS_4.Conflict, id: given.id };
         }
 
         const number = IngestNumbers.nextOf({ db, project });
@@ -43,7 +44,7 @@ export class IngestNumbers {
           now,
         );
 
-        return { status: 200, id };
+        return { status: HTTP.ResultCodes.RS_2.Ok, id };
       },
     });
   }
@@ -83,11 +84,13 @@ export class IngestNumbers {
           if (to === undefined) {
             const owner = IngestNumbers.ownerOf({ db, project, number });
 
-            if (owner === undefined || owner === origin) {
-              if (owner === undefined) {
-                IngestNumbers.own({ db, project, origin, number });
-              }
+            const isKept = owner === undefined || owner === origin;
 
+            if (isKept && owner === undefined) {
+              IngestNumbers.own({ db, project, origin, number });
+            }
+
+            if (isKept) {
               answer.taken.push(number);
 
               continue;
@@ -229,7 +232,7 @@ export class IngestNumbers {
   }): void {
     if (opts.number > EventConstants.ITEM_NUMBER_MAX) {
       throw getError({
-        statusCode: 500,
+        statusCode: HTTP.ResultCodes.RS_5.InternalServerError,
         message: `no flow number above ${EventConstants.ITEM_NUMBER_MAX} is left for ${opts.project}`,
       });
     }

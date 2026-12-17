@@ -161,7 +161,9 @@ export class BoardCommand {
     // The tokens are keyed by the flow id as the log carries it; the page shows the same id as the flow does.
     const tokens = new Map<string, IFlowTokens>();
 
-    for (const [id, found] of Object.entries(shown.tokens)) {
+    const shownTokens = Object.entries(shown.tokens);
+
+    for (const [id, found] of shownTokens) {
       tokens.set(BoardStore.canonOf({ id, key }), found);
     }
 

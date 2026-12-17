@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { HTTP } from '@venizia/ignis-helpers/common';
 import { getError } from '@venizia/ignis-helpers/core';
 import type { Database } from 'bun:sqlite';
 import { EventStore } from '@venizia/vulcan/ingest';
@@ -43,7 +44,7 @@ export class IngestDatabase {
 
     if (process.platform !== 'win32' && (statSync(folder).mode & 0o077) !== 0) {
       throw getError({
-        statusCode: 500,
+        statusCode: HTTP.ResultCodes.RS_5.InternalServerError,
         message: `the data folder is open to other users: run chmod 700 ${folder}`,
       });
     }

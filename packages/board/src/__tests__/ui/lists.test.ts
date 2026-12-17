@@ -79,7 +79,9 @@ describe('BoardLists.rowsOf: the tabs of the work table', () => {
       ['VULZ-ACME-3', 'VULZ-ACME-6', 'VULZ-ACME-4'],
     ]);
 
-    for (const tab of BoardTabs.values()) {
+    const boardTabs = BoardTabs.values();
+
+    for (const tab of boardTabs) {
       const rows = BoardLists.rowsOf({ views, query: { tab, agent: null, search: '' }, now: NOW });
 
       expect(

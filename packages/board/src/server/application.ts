@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { BaseApplication } from '@venizia/ignis';
 import type { IApplicationInfo } from '@venizia/ignis';
-import { LoggerFactory } from '@venizia/ignis-helpers';
+import { HTTP, LoggerFactory } from '@venizia/ignis-helpers';
 import { BoardServe, VULCAN_VERSION } from '@venizia/vulcan/board';
 import { BoardController } from './board.controller.ts';
 import { BoardGate } from './gate.ts';
@@ -64,7 +64,7 @@ export class BoardApplication extends BaseApplication {
     this.getServer().onError((error) => {
       logger.error(`a request failed: ${error.message}`);
 
-      return new Response(null, { status: 500 });
+      return new Response(null, { status: HTTP.ResultCodes.RS_5.InternalServerError });
     });
   }
 

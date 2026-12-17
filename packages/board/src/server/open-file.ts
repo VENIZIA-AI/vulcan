@@ -86,7 +86,9 @@ export class BoardOpenFile {
     const uid = opts.uid ?? process.getuid?.();
 
     try {
-      for (const entry of readdirSync(opts.folder, { withFileTypes: true })) {
+      const folderEntries = readdirSync(opts.folder, { withFileTypes: true });
+
+      for (const entry of folderEntries) {
         if (!entry.isDirectory() || !entry.name.startsWith(BoardServe.OPEN_DIRECTORY_PREFIX)) {
           continue;
         }

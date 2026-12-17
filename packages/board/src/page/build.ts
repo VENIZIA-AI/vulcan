@@ -117,7 +117,9 @@ export class BoardPageBuild {
     const hash = createHash('sha256');
     const files = new Set([...opts.inputs, 'packages/board/src/ui/index.html', ...OWN_FILES]);
 
-    for (const file of [...files].sort()) {
+    const sortedFiles = [...files].sort();
+
+    for (const file of sortedFiles) {
       hash.update(`${file}\n${readFileSync(join(ROOT, file), 'utf8')}\n`);
     }
 

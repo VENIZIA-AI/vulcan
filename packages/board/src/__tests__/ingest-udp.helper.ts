@@ -34,7 +34,9 @@ export const TIMERS = {
 const closing: { close: () => void }[] = [];
 
 export const cleanUp = async (): Promise<void> => {
-  for (const one of closing.splice(0)) {
+  const pendingClosers = closing.splice(0);
+
+  for (const one of pendingClosers) {
     one.close();
   }
 

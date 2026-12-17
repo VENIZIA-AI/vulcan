@@ -9,7 +9,7 @@ import {
   post,
 } from '@venizia/ignis';
 import type { BaseApplication, TRouteContext } from '@venizia/ignis';
-import { HTTP, LoggerFactory } from '@venizia/ignis-helpers';
+import { AbortSignals, HTTP, LoggerFactory } from '@venizia/ignis-helpers';
 import { BoardServe, TextValue } from '@venizia/vulcan/board';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -91,7 +91,9 @@ export class BoardController extends BaseRestController {
 
     const response = streamSSE(context, async (stream) => {
       const gone = new AbortController();
-      const done = AbortSignal.any([this.stopping, context.req.raw.signal, gone.signal]);
+      const done = AbortSignals.any({
+        signals: [this.stopping, context.req.raw.signal, gone.signal],
+      });
       let writing = false;
 
       const send = async (write: () => Promise<unknown>): Promise<void> => {
@@ -121,14 +123,7 @@ export class BoardController extends BaseRestController {
         });
 
         while (!done.aborted) {
-          // Rejects when `done` aborts, and removes its listener either way.
-          try {
-            await delay(BoardServe.HEARTBEAT_MS, undefined, { signal: done });
-          } catch (error) {
-            if (!done.aborted) {
-              throw error;
-            }
-          }
+          await BoardController.waitBeat({ done });
 
           if (!done.aborted) {
             await send(() => {
@@ -163,5 +158,16 @@ export class BoardController extends BaseRestController {
     }, 0);
 
     return context.body(null, 200);
+  }
+
+  /** Waits one heartbeat, or until `done` aborts: the delay rejects then, and removes its listener either way. */
+  private static async waitBeat(opts: { done: AbortSignal }): Promise<void> {
+    try {
+      await delay(BoardServe.HEARTBEAT_MS, undefined, { signal: opts.done });
+    } catch (error) {
+      if (!opts.done.aborted) {
+        throw error;
+      }
+    }
   }
 }

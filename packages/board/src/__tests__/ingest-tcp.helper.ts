@@ -29,7 +29,9 @@ const listening: IngestTcp[] = [];
 const sockets: TLSSocket[] = [];
 
 export const cleanUp = async (): Promise<void> => {
-  for (const socket of sockets.splice(0)) {
+  const openSockets = sockets.splice(0);
+
+  for (const socket of openSockets) {
     socket.destroy();
   }
 

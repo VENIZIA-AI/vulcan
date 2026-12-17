@@ -109,7 +109,9 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       expect(result.agentCount).toBe(String(REAL_DAY.ACTORS.length));
       expect(result.summary).toStartWith(`${REAL_DAY.ACTORS.length} agents`);
 
-      for (const tab of Object.values(result.tabs)) {
+      const tabViews = Object.values(result.tabs);
+
+      for (const tab of tabViews) {
         expect(tab.ids).not.toContain('Unsorted');
         expect(tab.text).not.toMatch(/no title yet|chưa có tên/);
       }
@@ -143,7 +145,9 @@ describe.skipIf(!hasBrowser)('a busy multi-agent day, in a real browser', () => 
       ).toEqual(['acme-web']);
       expect(rows['acme-web'].now).toContain(REAL_DAY.YOU);
 
-      for (const [name, row] of Object.entries(rows)) {
+      const namedRows = Object.entries(rows);
+
+      for (const [name, row] of namedRows) {
         const count = Number(/^(\d+) pending/.exec(row.counts)?.[1]);
 
         expect(count, name).toBeLessThanOrEqual(REAL_DAY.UNANSWERED);

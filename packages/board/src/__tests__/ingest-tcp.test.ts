@@ -127,7 +127,9 @@ describe('what a frame may be', () => {
 
     length.writeUInt32BE(text.length);
 
-    for (const byte of Buffer.concat([length, text])) {
+    const frameBytes = Buffer.concat([length, text]);
+
+    for (const byte of frameBytes) {
       link.socket.write(Buffer.from([byte]));
     }
 

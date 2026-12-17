@@ -853,7 +853,9 @@ describe('vulcan board serve', () => {
     const holders: string[] = [];
 
     const scan = (folder: string): void => {
-      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const folderEntries = readdirSync(folder, { withFileTypes: true });
+
+      for (const entry of folderEntries) {
         const path = join(folder, entry.name);
 
         if (entry.isDirectory()) {
