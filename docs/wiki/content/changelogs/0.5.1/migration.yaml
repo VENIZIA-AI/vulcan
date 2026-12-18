@@ -55,3 +55,14 @@ quantities:
     steps:
       - "Pin the earlier `@venizia/vulcan` and write the keys back by hand: `maxSize: '50MB'`, `maxAgeDays: 7`, `timeoutMs: 10000` and `rotate: { ms: 600000 }`; the codemod has no `--reverse`."
   data: 'None. The manifest `events` block keeps `maxBytes` (a number of bytes) in place of `maxSize`; `project sync` writes it. Until the first sync, a hook that finds the earlier `maxSize` text prunes by age only. Each transport entry has a new digest once, which ends a halt.'
+
+quantities-atlas:
+  symbols:
+    - ISourceNotice
+  upgrade:
+    steps:
+      - 'If a script or an agent reads `notServed` in an atlas answer, read `building[].elapsed` and `building[].expected` (each `{ value, unit }`, in seconds) in place of `elapsedSeconds` and `expectedSeconds`, and `retryIn` (`{ value, unit }`) in place of `retryInSeconds`: read `.value` for the number.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas`: the answer carries the number fields again.'
+  data: 'None. The fields are in an answer, nothing is stored.'
