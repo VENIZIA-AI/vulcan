@@ -160,3 +160,11 @@ export interface IFlowActivity {
   /** Who a sent message went to, or who a received one came from. */
   peer?: string;
 }
+
+/** Per agent, the sessions told to look the rules up (`shown`), those of them that did (`read`), and every session that read them (`readers`). */
+export interface IRulesShare {
+  agent: string;
+  shown: number;
+  read: number;
+  readers: number;
+}
