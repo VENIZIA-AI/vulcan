@@ -56,7 +56,7 @@ export const runInitCommand = async (opts: ICommandContext): Promise<number> => 
   let installCode: number = ExitCodes.OK;
 
   if (result.install.length > 0) {
-    // Exact versions: V-S-05 pins what a project installs, and a range would drift on the next install.
+    // Exact versions: V-S01-001 pins what a project installs, and a range would drift on the next install.
     const args = ['add', '-d', '--exact', ...result.install];
 
     process.stderr.write(`installing ${result.install.join(' ')}\n`);

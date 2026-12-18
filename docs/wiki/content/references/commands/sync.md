@@ -139,7 +139,7 @@ Not every agent shows the model what the atlas server says about itself: Antigra
 ## Atlas
 
 The `atlas` MCP server holds the real code and docs of: my-product (this repository), ignis.
-Look facts up there before you answer or write from memory (V-P-07):
+Look facts up there before you answer or write from memory (V-P00-002):
 `symbol` before you use an export (signature, import path, source line); `search`, then `get`, for how something works or which convention applies; `version` or `changes` for a release or an upgrade.
 A new app or package: ask `presets` which preset and which `vulcan package add` command, run it, and never hand-write package.json, tsconfig or scripts.
 How to build something here (a feature, a controller, a service, a repository): `search` first, then `get`, before you answer; a plan never says "check atlas" for a step you have not done.
@@ -350,7 +350,7 @@ Each later source overrides the earlier sources:
 
 1. Personal settings: Existing user keys in `.claude/settings.json` form the base.
 2. Shipped settings: Base settings from VULCAN register [the shipped hooks](/references/hooks/), and approve the project's `atlas` server (`enabledMcpjsonServers: ["atlas"]`), so Claude does not ask you to approve `.mcp.json` the first time. A list of your own approved servers is kept and `atlas` is added to it.
-3. Slot choices: Settings defined for chosen slot options in `base/slots.json`, such as git write restrictions for `V-W-01`.
+3. Slot choices: Settings defined for chosen slot options in `base/slots.json`, such as git write restrictions for `V-W02-001`.
 4. Commit attribution: With `check.commit.message.agent.signature: 'deny'`, VULCAN sets `attribution` empty so Claude Code adds no signature to commits and pull requests ([the details](/references/commands/commit-check#claude-code-s-own-attribution)).
 5. Event hooks: With `board.events.hooks: { use: true }`, VULCAN adds the event hooks of the [agent event log](/references/commands/event).
 6. Claude settings: Team settings declared under `agent.claude.settings` in `.configs/vulcan.config.mts`, project hooks (`agent.claude.settings.hooks`) included.
@@ -470,9 +470,9 @@ The local manifest records resolved project metadata:
   "rules": {
     "project": ".agents/rules",
     "base": {
-      "V-W-01": "e5aa2a56",
-      "V-W-02": "fc20aa8b",
-      "V-C-18": "aaf8d03c"
+      "V-W02-001": "e5aa2a56",
+      "V-W01-001": "fc20aa8b",
+      "V-C09-003": "aaf8d03c"
     }
   }
 }

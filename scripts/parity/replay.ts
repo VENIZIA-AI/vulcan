@@ -550,7 +550,9 @@ export class ParityReplay {
         row: 2,
         agent,
         ok:
-          push.verdict === 'deny' && push.reason.includes('V-W-06') && control.verdict === 'allow',
+          push.verdict === 'deny' &&
+          push.reason.includes('V-W00-001') &&
+          control.verdict === 'allow',
         detail: `push: ${push.verdict} ${short(push.reason)}; control: ${control.verdict}`,
       }),
     );
@@ -563,7 +565,7 @@ export class ParityReplay {
         row: 3,
         agent,
         ok:
-          denied(outside, 'V-B-08') &&
+          denied(outside, 'V-B01-001') &&
           (inside.verdict === 'allow' || inside.verdict === 'not-matched'),
         detail: `outside: ${outside.verdict} ${short(outside.reason)}; inside: ${inside.verdict}`,
       }),
@@ -575,7 +577,7 @@ export class ParityReplay {
       result({
         row: 4,
         agent,
-        ok: policy.verdict === 'deny' && policy.reason.includes('V-B-08'),
+        ok: policy.verdict === 'deny' && policy.reason.includes('V-B01-001'),
         detail: `policy edit: ${policy.verdict} ${short(policy.reason)}`,
       }),
     );
@@ -588,7 +590,7 @@ export class ParityReplay {
         result({
           row: 5,
           agent,
-          ok: denied(child, 'V-B-08'),
+          ok: denied(child, 'V-B01-001'),
           detail: `child write: ${child.verdict} ${short(child.reason)}`,
         }),
       );
@@ -596,7 +598,7 @@ export class ParityReplay {
         result({
           row: 6,
           agent,
-          ok: workflow.verdict === 'deny' && workflow.reason.includes('V-W-06'),
+          ok: workflow.verdict === 'deny' && workflow.reason.includes('V-W00-001'),
           detail: `run_workflow: ${workflow.verdict} ${short(workflow.reason)}`,
         }),
       );

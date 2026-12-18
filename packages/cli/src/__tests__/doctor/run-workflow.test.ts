@@ -9,7 +9,7 @@ afterAll(removeProjects);
 const found = async (opts: { use: boolean; agents: string[]; manifestUse?: boolean }) => {
   const root = createProject({
     files: {
-      '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' } }, guard: { antigravity: { runWorkflow: { use: ${opts.use} } } } };\n`,
+      '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W02-001': 'read-only' } }, guard: { antigravity: { runWorkflow: { use: ${opts.use} } } } };\n`,
       '.agents/local/profile.json': LocalChoice.render({ agents: opts.agents }),
       ...(opts.manifestUse === undefined
         ? {}

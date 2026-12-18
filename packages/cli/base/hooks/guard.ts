@@ -1,7 +1,7 @@
 /**
  * One process answers every guard for one tool call: `bun guard.ts <agent>`, with the agent's event on stdin. `<agent>` is `claude`, `antigravity`, `codex`
  * or `omp` (the omp extension hands it the Claude-shaped event it builds). The guards that cover the call run in the order of the three scripts it
- * replaces (writes V-W-02 and V-W-03, git, outside V-B-08), and the answer is printed in the agent's own shape.
+ * replaces (writes V-W01-001 and V-W01-002, git, outside V-B01-001), and the answer is printed in the agent's own shape.
  *
  * It never exits non-zero for a call it started: a guard that threw, or an input it could not read, is answered here (a shell call is denied, a write or
  * an edit asks, and is denied where every ask is held), so a non-zero exit means bun or this file did not get that far, which the agent's wrapper answers
@@ -244,10 +244,10 @@ try {
     decision = undefined;
   } else if (isWorkflow) {
     decision = 'deny';
-    reason = `A VULCAN guard failed (${message}), so run_workflow, which runs Python the guards cannot read, is denied until the guards run. Nothing was run: hand this to the owner (V-W-06).`;
+    reason = `A VULCAN guard failed (${message}), so run_workflow, which runs Python the guards cannot read, is denied until the guards run. Nothing was run: hand this to the owner (V-W00-001).`;
   } else if (isCovered && isShell && command !== undefined) {
     decision = 'deny';
-    reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`;
+    reason = `A VULCAN guard failed (${message}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`;
   } else if (!isRecord(payload) || typeof name !== 'string' || isCovered) {
     decision = isHeld ? 'deny' : 'ask';
     reason = `A VULCAN guard failed (${message}), so this call was not checked. Confirm only if the owner asked for exactly this; run bun install to repair the install.${isHeld ? '\n\nThis project denies every call that would need a human to confirm it (guard.asks: deny). Nothing was run: hand this to the owner.' : ''}`;

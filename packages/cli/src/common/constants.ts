@@ -51,7 +51,7 @@ export class VulcanTools extends ConstClass {
 
 /** What a VULCAN project carries; shared by `init`, which writes it, and `doctor`, which checks it. */
 export class ProjectLayout {
-  /** How everything unattended runs vulcan: the linked bin of this project, never a package fetched by the name `vulcan` (V-S-08). */
+  /** How everything unattended runs vulcan: the linked bin of this project, never a package fetched by the name `vulcan` (V-S01-002). */
   static readonly VULCAN_COMMAND = 'bun node_modules/.bin/vulcan';
 
   /** `vulcan atlas` or `vulcan okf` hands the resolved project config to the tool in these variables; the tools read nothing else. */

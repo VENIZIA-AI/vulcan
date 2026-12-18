@@ -63,7 +63,7 @@ const cellsOf = (opts: { line: string }): string[] => {
 };
 
 /**
- * The code rules for what the wiki shows (V-C-10 and the style of the code this repository writes): a code
+ * The code rules for what the wiki shows (V-C09-002 and the style of the code this repository writes): a code
  * example is a model for whoever copies it, so a fenced ts, tsx or js block holds no explicit cast, no `any`,
  * no conditional spread and no string-literal union. A table is read for its shape: a cell over 120
  * characters, or a continuation row with an empty first cell, is a warning, never a failure.
@@ -323,7 +323,7 @@ export class DocsCodeCheck {
 
       if (cast !== null) {
         problems.push(
-          `${where}an explicit cast (${cast[0].trim()}) - parse or narrow the value instead (V-C-10)`,
+          `${where}an explicit cast (${cast[0].trim()}) - parse or narrow the value instead (V-C09-002)`,
         );
       }
 
@@ -340,7 +340,9 @@ export class DocsCodeCheck {
       }
 
       if (LITERAL_UNION.test(syntax)) {
-        problems.push(`${where}a string-literal union - a const class and its value type (V-C-08)`);
+        problems.push(
+          `${where}a string-literal union - a const class and its value type (V-C09-001)`,
+        );
       }
     }
 

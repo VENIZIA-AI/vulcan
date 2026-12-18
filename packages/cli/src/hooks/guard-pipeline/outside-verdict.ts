@@ -6,7 +6,7 @@ import type { IGuardPolicy } from '../project-guards.ts';
 import { ProjectTmp } from '../project-tmp.ts';
 import type { IGuardOutcome } from './common/index.ts';
 
-/** What the outside guard (V-B-08) says about one call, and the words it says it in. */
+/** What the outside guard (V-B01-001) says about one call, and the words it says it in. */
 export class OutsideVerdict {
   /** `undefined` is allow. */
   static of(opts: {
@@ -55,7 +55,7 @@ export class OutsideVerdict {
         ? []
         : [
             ...(read.length > 0 ? [''] : []),
-            'Part of this call could not be read, so it was not checked for files outside the project (V-B-08):',
+            'Part of this call could not be read, so it was not checked for files outside the project (V-B01-001):',
             ...linesOf(unreadHits),
           ];
     // A link to a path outside the project is a way to write there with a name inside it: denied, as the agent can copy or link inside.
@@ -76,7 +76,7 @@ export class OutsideVerdict {
 
     if (unreadHits.length > 0 && !isScratchpad) {
       reason = [
-        'Part of this call could not be read, so it cannot be checked for files outside the project (V-B-08):',
+        'Part of this call could not be read, so it cannot be checked for files outside the project (V-B01-001):',
         ...linesOf(unreadHits),
         ...(read.length > 0
           ? [
@@ -91,15 +91,15 @@ export class OutsideVerdict {
       ];
     } else if (isScratchpad) {
       reason = [
-        'This would write into the scratchpad folder the agent tool offers (V-B-08):',
+        'This would write into the scratchpad folder the agent tool offers (V-B01-001):',
         ...linesOf(read),
         ...unread,
         '',
-        `That folder is under /tmp, and V-B-08 overrides the tool line that says to use it. Nothing was written. ${places} Read a fetched file through a pipe (for example gh api ... | grep) rather than saving it.`,
+        `That folder is under /tmp, and V-B01-001 overrides the tool line that says to use it. Nothing was written. ${places} Read a fetched file through a pipe (for example gh api ... | grep) rather than saving it.`,
       ];
     } else if (protectedHits.length > 0) {
       reason = [
-        'This would change a file the guards read their policy from (V-B-08):',
+        'This would change a file the guards read their policy from (V-B01-001):',
         ...linesOf(protectedHits),
         ...(read.length > protectedHits.length
           ? [
@@ -118,7 +118,7 @@ export class OutsideVerdict {
       ];
     } else if (linkHits.length > 0) {
       reason = [
-        'This would hard-link a path outside the project (V-B-08); a hard link cannot be told from the file, so a write through it changes that path later too:',
+        'This would hard-link a path outside the project (V-B01-001); a hard link cannot be told from the file, so a write through it changes that path later too:',
         ...linesOf(linkHits),
         ...(read.length > linkHits.length
           ? [
@@ -137,7 +137,7 @@ export class OutsideVerdict {
       ];
     } else if (isDeny) {
       reason = [
-        `This would create files outside the project (V-B-08), and this project denies it (${isHeld ? 'guard.asks' : 'guard.outside'}):`,
+        `This would create files outside the project (V-B01-001), and this project denies it (${isHeld ? 'guard.asks' : 'guard.outside'}):`,
         ...linesOf(read),
         ...unread,
         '',
@@ -147,7 +147,7 @@ export class OutsideVerdict {
       ];
     } else {
       reason = [
-        'This would create files outside the project (V-B-08):',
+        'This would create files outside the project (V-B01-001):',
         ...linesOf(read),
         ...unread,
         '',

@@ -48,10 +48,10 @@ To test a cluster deployment command, run the guard against `kubectl apply`:
 
 ```text
 $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-03: deploying or hot-applying to a cluster\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W01-002: deploying or hot-applying to a cluster\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
 ```
 
-The output is shortened with `...`. The guard matched rule V-W-03 and returned an ask decision. The second pair of keys repeats the first for Copilot.
+The output is shortened with `...`. The guard matched rule V-W01-002 and returned an ask decision. The second pair of keys repeats the first for Copilot.
 
 When Claude Code shows you the ask, you decide whether to allow the run. In an auto mode an ask can be approved with no person answering. Set [`guard.asks: 'deny'`](/references/configuration/#guard-asks) and run `vulcan project sync` to make the guard refuse instead. The guards are not a sandbox.
 
@@ -59,10 +59,10 @@ To test a database write, run the guard against a SQL statement:
 
 ```text
 $ echo '{"tool_name":"Bash","tool_input":{"command":"psql -c \"DELETE FROM invoices\""}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-02: writing to a database\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W01-001: writing to a database\n\nThe rules reject ... hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
 ```
 
-This command matches rule V-W-02 and returns an ask decision.
+This command matches rule V-W01-001 and returns an ask decision.
 
 To test a read-only command, run the guard against `ls -la`:
 

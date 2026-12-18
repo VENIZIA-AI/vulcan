@@ -55,8 +55,8 @@ export default {
   },
   agent: {
     list: ['claude'],
-    rules: { 'V-W-01': 'on-user-word' }, // slot choice: 'on-user-word' | 'read-only'
-    digest: { oftenDropped: ['V-B-03', 'W-00'] }, // repeated at every session start; base or own IDs
+    rules: { 'V-W02-001': 'on-user-word' }, // slot choice: 'on-user-word' | 'read-only'
+    digest: { oftenDropped: ['V-B00-001', 'W-00'] }, // repeated at every session start; base or own IDs
     claude: { settings: { permissions: { allow: ['Bash(make test)'] } } }, // team-shared, committed
   },
   knowledge: {
@@ -70,7 +70,7 @@ An unknown key is an error; every error names the file and the field. The exampl
 ## What ships (`base/`)
 
 - `rules/` - the base rules, one file each: write boundaries, security, process, build, and the coding style V-C-*.
-- `slots.json` - rules a project picks a wording for (V-W-01 today).
+- `slots.json` - rules a project picks a wording for (V-W02-001 today).
 - `skills/` - 11 project-neutral skills, described in `docs/wiki/content/references/skills.md` (a project-specific skill stays in its project).
 - `hooks/` - 16 hook files, described in `docs/wiki/content/references/hooks/index.md`.
 - `claude/settings.json`, `make/vulcan.mk`, `templates/`.
@@ -83,7 +83,7 @@ or shadows a shipped one.
 
 `doctor` runs its checks in order; each is described in `docs/wiki/content/references/commands/doctor.md`.
 
-The session-start digest prints the base write boundaries, the slot choices, the project's own rules (bold `| **W-00** |` rows and `| V-W-02, V-W-03 |` rows that elaborate base rules), the project's `<!-- minimap-shape:start -->` ... `<!-- minimap-shape:end -->` block from `.agents/rules.md` verbatim, and the `digest.oftenDropped` rules.
+The session-start digest prints the base write boundaries, the slot choices, the project's own rules (bold `| **W-00** |` rows and `| V-W01-001, V-W01-002 |` rows that elaborate base rules), the project's `<!-- minimap-shape:start -->` ... `<!-- minimap-shape:end -->` block from `.agents/rules.md` verbatim, and the `digest.oftenDropped` rules.
 
 MIT licensed - see [LICENSE.md](LICENSE.md).
 

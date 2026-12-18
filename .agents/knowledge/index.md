@@ -42,7 +42,7 @@ One release train: the three packages always share a version.
 - [Dependencies](/conventions/dependencies.md) - the catalog, caret runtime ranges, the lockfile
 - [Gotchas](/conventions/gotchas.md) - non-obvious traps and how to avoid them
 - [Agent rules](/conventions/agent-rules.md) - how this repository's own rules are kept, the status map, what is enforced
-- [Reuse index](/conventions/reuse-index.md) - instead of a raw platform call or a second helper, the IGNIS, ARDOR or VULCAN name to use (V-P-15)
+- [Reuse index](/conventions/reuse-index.md) - instead of a raw platform call or a second helper, the IGNIS, ARDOR or VULCAN name to use (V-P00-005)
 
 ## Process
 

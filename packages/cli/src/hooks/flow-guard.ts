@@ -12,7 +12,7 @@ import { GitActivity } from './git-activity.ts';
 import { Fallback } from '../common/fallback.ts';
 
 /**
- * V-P-13, held by the git guard: in a project that logs events, `git commit`, `gh pr create` and `glab mr create` are
+ * V-P02-002, held by the git guard: in a project that logs events, `git commit`, `gh pr create` and `glab mr create` are
  * refused when no flow can be found for the work, and the reason says how to name or make one. A flow is found when the
  * branch names it (`feature/VULZ-ACME-12-...`), when the command carries `Flow: <id>` (in `-m` or a heredoc message or
  * a body given inline; the contents of `-F` or `--body-file` are not read), or when this session (its id, never its
@@ -33,7 +33,7 @@ export class FlowGuard {
     isOver: TIsOver;
     now?: number;
   }): IGitHit[] {
-    // A log that cannot be read is no hit, never a deny: V-P-13 must not block git on a broken log.
+    // A log that cannot be read is no hit, never a deny: V-P02-002 must not block git on a broken log.
     return Fallback.of({
       read: () => {
         const settings = EventSettings.read({ root: opts.root });
@@ -93,7 +93,7 @@ export class FlowGuard {
         return [
           {
             decision: GuardDecisions.DENY,
-            rule: 'V-P-13',
+            rule: 'V-P02-002',
             message: `${detail.activity === GitActivities.COMMIT ? 'a commit' : 'a pull request'} with no flow: the branch does not name one and ${looked} no open flow in doing or ask, so the board cannot place the work`,
             fix: `if this work already has a flow, name the branch with its id (for example feature/<id>-<topic>), or, if you really go on with it, state it first (not just to get a commit through): ${ProjectLayout.VULCAN_COMMAND} flow set ${own ?? '<id>'} doing; otherwise make one first with: ${ProjectLayout.VULCAN_COMMAND} flow add --title '<what this work is>' (it prints the id), then name the branch with that id`,
           },

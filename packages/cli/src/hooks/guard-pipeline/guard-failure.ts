@@ -7,7 +7,7 @@ import type { IGuardOutcome, TGuardCall } from './common/index.ts';
 export class GuardFailure {
   /**
    * `undefined` is allow: a tool no guard covers, or a repair line (`bun install`, `vulcan project sync`), which passes whichever guard threw so a
-   * bug in one guard can never lock a session out of mending the install. A shell call is denied, because the writes guard (V-W-02, V-W-03) may not
+   * bug in one guard can never lock a session out of mending the install. A shell call is denied, because the writes guard (V-W01-001, V-W01-002) may not
    * have run. A write or an edit, and a call that could not be read (`call` undefined), ask, and are denied where every ask is held.
    */
   static decide(opts: {
@@ -24,7 +24,7 @@ export class GuardFailure {
         ? undefined
         : {
             decision: GuardDecisions.DENY,
-            reason: `A VULCAN guard failed (${opts.why}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`,
+            reason: `A VULCAN guard failed (${opts.why}), so this command was not checked, and a shell call is denied until the guards run. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`,
           };
     }
 

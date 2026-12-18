@@ -14,9 +14,9 @@ const render = (config: object): string => {
 const GUARD = {
   writes: {
     commands: [
-      { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' },
+      { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' },
       {
-        rule: 'V-W-02',
+        rule: 'V-W01-001',
         what: 'running a migration',
         pattern: '\\bbun run migrate:',
         ignoreCase: true,
@@ -30,6 +30,7 @@ describe('the guard block of the manifest', () => {
   test('carries the project commands and push targets, where a hook reads them with no config and no zod', () => {
     const manifest = JSON.parse(render({ guard: GUARD }));
 
+    // The manifest names the two rules by their earlier IDs until 0.6.0: hooks pinned to an earlier release read only those.
     expect(manifest.guard).toEqual({
       writes: {
         commands: [
@@ -60,7 +61,7 @@ describe('the guard block of the manifest', () => {
     });
     expect(
       JSON.parse(render({ guard: { writes: { commands: [GUARD.writes.commands[0]] } } })).guard,
-    ).toEqual({ writes: { commands: [GUARD.writes.commands[0]] } });
+    ).toEqual({ writes: { commands: [{ ...GUARD.writes.commands[0], rule: 'V-W-03' }] } });
   });
 
   test('guard.antigravity.runWorkflow is written only when it is on; the default and off write nothing', () => {

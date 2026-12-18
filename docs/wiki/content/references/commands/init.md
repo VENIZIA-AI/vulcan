@@ -240,7 +240,7 @@ import type { VulcanConfig } from '@venizia/vulcan';
 
 export const agent = {
   list: ['claude'],
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
 } satisfies VulcanConfig.AgentType;
 ```
 
@@ -466,7 +466,7 @@ In a project made from a preset, `name` and `key` are in `.configs/vulcan/projec
 
 More on the rows:
 
-- `package.json`: the `catalog` holds every version the preset declares. The `dev` script is `bun run --filter '*' server:dev`, which `make dev` calls: it starts every app that has a `server:dev` script (the name rule `V-B-05` of the `venizia` rule pack asks for) and skips the rest. `@venizia/vulcan` is pinned to the exact running version.
+- `package.json`: the `catalog` holds every version the preset declares. The `dev` script is `bun run --filter '*' server:dev`, which `make dev` calls: it starts every app that has a `server:dev` script (the name rule `V-B02-001` of the `venizia` rule pack asks for) and skips the rest. `@venizia/vulcan` is pinned to the exact running version.
 - `.dockerignore`: it lists `**/node_modules`, `**/dist`, `**/*.tsbuildinfo`, `**/coverage`, `**/*.log`, `.git`, `.claude`, `.agents/plans`, the secrets `**/.env` and `**/.env.*` with `!**/.env.example` kept (in that order, after a comment saying why), and the per-machine files of every coding agent (the ones `sync` keeps in `.git/info/exclude`). The lockfile, every `package.json` and the sources are not listed: the image needs them. Edit it freely; `init` only creates a project, so it never overwrites one.
 - The first `sync` writes the manifest, your choice of agents (when you were asked or gave one), the atlas entry for the agents that read `.mcp.json`, and the Claude adapters.
 

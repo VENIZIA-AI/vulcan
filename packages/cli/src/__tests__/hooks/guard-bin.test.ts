@@ -102,7 +102,7 @@ describe('the one guard process, base/hooks/guard.ts claude', () => {
 
     expect(answer.permissionDecision).toBe('deny');
     expect(answer.permissionDecisionReason).toContain(old.permissionDecisionReason);
-    expect(answer.permissionDecisionReason).toContain('V-B-08');
+    expect(answer.permissionDecisionReason).toContain('V-B01-001');
   });
 
   test('a missing or unknown agent exits 2 and prints nothing', () => {
@@ -248,7 +248,7 @@ describe('the one guard process for the other agents', () => {
           JSON.parse(spawn({ agent, root, env, stdin: line('kubectl apply -f x.yaml') }).stdout),
         ),
         agent,
-      ).toContain('V-W-03');
+      ).toContain('V-W01-002');
     }
 
     const agy = (command: string) => {

@@ -149,7 +149,7 @@ A missing slot choice, an invalid option value, or a non-slot rule key in config
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W-01 needs a choice: rules: { 'V-W-01': on-user-word | read-only }
+  [rule-slots] .configs/vulcan.config.mts: V-W02-001 needs a choice: rules: { 'V-W02-001': on-user-word | read-only }
 vulcan project doctor: 1 violation(s)
 ```
 

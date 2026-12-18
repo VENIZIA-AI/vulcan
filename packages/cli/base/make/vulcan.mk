@@ -18,7 +18,7 @@ vulcan-sync: ## Write the agent adapters, settings, skill links and manifest fro
 vulcan-doctor: ## Check the project against the VULCAN contract
 	@$(VULCAN) project doctor
 
-# V-S-08: no tracked file runs a package by name (bunx, bun x, npx, pnpm dlx). Allow a name with guard.runners.allow.
+# V-S01-002: no tracked file runs a package by name (bunx, bun x, npx, pnpm dlx). Allow a name with guard.runners.allow.
 runners-check: ## Fail when a tracked file runs an unscoped package by name (bunx, bun x, npx, pnpm dlx)
 	@$(VULCAN) check runners
 

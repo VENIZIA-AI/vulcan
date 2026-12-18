@@ -59,7 +59,7 @@ A changed skill or rule is checked by a test or a live run you report.
 
 Present the candidates ranked by severity as a table: the finding, its source, the class and the proposed
 change. Say which were dropped for lack of a source, and which evidence was missing. Apply nothing: a
-change installed without a pick is how good work gets blocked. Ask once, with a recommendation (V-P-10).
+change installed without a pick is how good work gets blocked. Ask once, with a recommendation (V-P01-004).
 
 ## 5. Apply what was picked
 

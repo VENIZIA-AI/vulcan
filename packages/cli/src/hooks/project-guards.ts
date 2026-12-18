@@ -41,8 +41,13 @@ const isRecord = (opts: { value: unknown }): opts is { value: Record<string, unk
   return typeof opts.value === 'object' && opts.value !== null && !Array.isArray(opts.value);
 };
 
-const ruleOf = (opts: { value: unknown }): 'V-W-02' | 'V-W-03' | undefined => {
-  return opts.value === 'V-W-02' || opts.value === 'V-W-03' ? opts.value : undefined;
+const ruleOf = (opts: { value: unknown }): 'V-W01-001' | 'V-W01-002' | undefined => {
+  // The IDs the rules had before 0.5.1 name the same two rules.
+  return opts.value === 'V-W01-001' || opts.value === 'V-W-02'
+    ? 'V-W01-001'
+    : opts.value === 'V-W01-002' || opts.value === 'V-W-03'
+      ? 'V-W01-002'
+      : undefined;
 };
 
 const note = (opts: { message: string }): void => {

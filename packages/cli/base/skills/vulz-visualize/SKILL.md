@@ -111,4 +111,4 @@ Done when you report which checks ran and which did not.
 
 Give the full path of the page and one line on what it shows, with the `vulz-report` skill. Do not publish
 it, upload it or serve it beyond a local check. Pages stay in `.agents/local/prototypes/` until the owner
-deletes them; remove your spec from `.agents/tmp/` when you are done (V-B-08).
+deletes them; remove your spec from `.agents/tmp/` when you are done (V-B01-001).

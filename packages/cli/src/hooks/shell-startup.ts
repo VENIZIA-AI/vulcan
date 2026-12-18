@@ -51,7 +51,7 @@ export class ShellStartup {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `\`${setting.slice(0, 60)}\` makes a shell load commands or aliases the guards do not read. Write the command out`,
       },
     ];

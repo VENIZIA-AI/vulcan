@@ -512,7 +512,7 @@ describe('WriteGuard.inspectCommand', () => {
           return hit.rule;
         })
         .sort(),
-    ).toEqual(['V-W-02', 'V-W-03']);
+    ).toEqual(['V-W01-001', 'V-W01-002']);
   });
 });
 
@@ -541,7 +541,7 @@ describe('the guard-writes hook', () => {
 
     expect(decision.hookEventName).toBe('PreToolUse');
     expect(decision.permissionDecision).toBe('ask');
-    expect(decision.permissionDecisionReason).toContain('V-W-03');
+    expect(decision.permissionDecisionReason).toContain('V-W01-002');
   });
 
   test('stays silent for a read', async () => {
@@ -1118,7 +1118,7 @@ describe('the guard-writes hook, on the deploy, cloud, migration and request too
   test('names the cloud action in the reason', () => {
     const [hit] = WriteGuard.inspectCommand({ command: 'terraform apply' });
 
-    expect(hit?.rule).toBe('V-W-03');
+    expect(hit?.rule).toBe('V-W01-002');
     expect(hit?.message).toBe('deploying or changing cloud resources');
   });
 });
@@ -1256,7 +1256,7 @@ describe('a program name is matched exactly, so an identifier that spells one is
   );
 });
 
-describe('"http" as a word in what a reading command is given is no httpie request (V-W-02)', () => {
+describe('"http" as a word in what a reading command is given is no httpie request (V-W01-001)', () => {
   const hits = (command: string) => {
     return WriteGuard.inspectCommand({ command });
   };

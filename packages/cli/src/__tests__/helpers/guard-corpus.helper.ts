@@ -32,7 +32,7 @@ const MANIFESTS = new Map<TProjectKind, string | undefined>([
       guard: {
         writes: {
           commands: [
-            { rule: 'V-W-03', what: 'a deploy to production', pattern: 'make deploy-prod' },
+            { rule: 'V-W01-002', what: 'a deploy to production', pattern: 'make deploy-prod' },
           ],
         },
       },

@@ -89,7 +89,7 @@ export class ParallelOptions {
 
     return found.map((what) => {
       return {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `what \`parallel\` runs cannot be told from the line: it has ${what}`,
       };
     });

@@ -288,7 +288,7 @@ Both are written in the groups. A shipped layer may set only `project.presets`, 
 
 The project file overrides both.
 
-The base denies no git write: a project that wants that picks the `read-only` choice of rule `V-W-01`, or lists its own denies. What these lists do not cover, stated so no one relies on them:
+The base denies no git write: a project that wants that picks the `read-only` choice of rule `V-W02-001`, or lists its own denies. What these lists do not cover, stated so no one relies on them:
 
 - An allow rule matches the command line as written. A flag glued to its value (`-ofile`), a short flag inside a group (`-uz`), an environment prefix (`GIT_EXTERNAL_DIFF=./x git diff`), quoting and a shell redirect (`jq ... > file`) are not matched by a pattern. Whether Claude Code's own matcher splits an environment prefix or quoting is **not verified** here.
 - What stands behind them are the write guards (`guard-outside`, `guard-writes`, the protected files): they refuse a redirect or a known write form that targets a file outside the project or a protected one. They do not read every flag of every command, and a flag glued to its value is not among the forms they know.

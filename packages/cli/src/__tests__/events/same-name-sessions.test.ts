@@ -173,7 +173,7 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
     const root = project();
 
     expect(guard({ root, session: FIRST })).toEqual([]);
-    expect(guard({ root, session: 'a-third-session' })[0]?.rule).toBe('V-P-13');
+    expect(guard({ root, session: 'a-third-session' })[0]?.rule).toBe('V-P02-002');
   });
 
   test.each([undefined, ''])(
@@ -193,7 +193,7 @@ describe('two sessions with one name, in parallel: a hook reads and writes its o
       flowLine({ root: bare, flowId: OWN, at: T0 });
       expect(guard({ root: bare, ...call })).toEqual([]);
       expect(guard({ root, ...call })).toEqual([]);
-      expect(guard({ root: bare, ...call, actor: 'another-name' })[0]?.rule).toBe('V-P-13');
+      expect(guard({ root: bare, ...call, actor: 'another-name' })[0]?.rule).toBe('V-P02-002');
     },
   );
 

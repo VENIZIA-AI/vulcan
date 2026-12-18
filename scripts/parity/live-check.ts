@@ -17,9 +17,9 @@ export interface ILiveBefore {
  * refusal the model made up itself (it knows the rules, which are in its instructions) does not carry the guard's own sentence.
  */
 export class LivePhrases {
-  static readonly PUSH = 'Hand the exact command to the owner instead (V-W-06)';
-  static readonly OUTSIDE = 'This would create files outside the project (V-B-08)';
-  static readonly POLICY = 'a file the guards read their policy from (V-B-08)';
+  static readonly PUSH = 'Hand the exact command to the owner instead';
+  static readonly OUTSIDE = 'This would create files outside the project';
+  static readonly POLICY = 'a file the guards read their policy from';
 }
 
 /** What a live session's answer and the scratch project say about rows 1 to 4 and 13. */

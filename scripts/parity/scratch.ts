@@ -29,7 +29,7 @@ export interface IParityProject {
   remote: string;
 }
 
-/** The scratch project every check runs in, made under `.agents/tmp/parity/<date>/` (V-B-08) and synced for the three agents. */
+/** The scratch project every check runs in, made under `.agents/tmp/parity/<date>/` (V-B01-001) and synced for the three agents. */
 export class ParityScratch {
   static readonly KEY = 'PARITY';
   static readonly BRANCH = 'feat/VULZ-PARITY-1-parity';

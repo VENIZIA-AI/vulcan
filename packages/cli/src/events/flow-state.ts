@@ -13,7 +13,7 @@ import { FlowId } from './flow-id.ts';
 export class FlowState {
   /**
    * Whether a commit or a pull request may not go on this flow: its stated state does not pass one, or, for a flow with
-   * no stated state, the old rules show it as over. The git guard asks this (V-P-13).
+   * no stated state, the old rules show it as over. The git guard asks this (V-P02-002).
    */
   static isOver(opts: { events: IEvent[]; flowId: string; key?: string }): boolean {
     const flow = FlowState.flowOf(opts);

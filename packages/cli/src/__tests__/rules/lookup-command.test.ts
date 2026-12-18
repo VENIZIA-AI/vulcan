@@ -8,7 +8,7 @@ const describeOf = (command: string) => {
 
 describe('RulesLookupCommand.describe: a shell command that reads the rules', () => {
   test('vulcan rules get is a get', () => {
-    expect(describeOf('bun node_modules/.bin/vulcan rules get V-C-01')).toBe(RulesLookups.GET);
+    expect(describeOf('bun node_modules/.bin/vulcan rules get V-C06-001')).toBe(RulesLookups.GET);
   });
 
   test('vulcan rules search with --get is a search-get', () => {
@@ -28,13 +28,13 @@ describe('RulesLookupCommand.describe: a shell command that reads the rules', ()
   });
 
   test('a lookup chained with && or ; is read at its own step', () => {
-    expect(describeOf('cd /repo && bun node_modules/.bin/vulcan rules get V-C-01')).toBe(
+    expect(describeOf('cd /repo && bun node_modules/.bin/vulcan rules get V-C06-001')).toBe(
       RulesLookups.GET,
     );
     expect(describeOf('cd /repo; bun node_modules/.bin/vulcan rules search "x" --get 3')).toBe(
       RulesLookups.SEARCH_GET,
     );
-    expect(describeOf('git status && vulcan rules get V-B-03')).toBe(RulesLookups.GET);
+    expect(describeOf('git status && vulcan rules get V-B00-001')).toBe(RulesLookups.GET);
   });
 
   test('--get in a command piped after a search is not a lookup of the search', () => {
@@ -42,7 +42,7 @@ describe('RulesLookupCommand.describe: a shell command that reads the rules', ()
   });
 
   test('rules get with no vulcan before it is not a lookup', () => {
-    expect(describeOf('rules get V-C-01')).toBeUndefined();
+    expect(describeOf('rules get V-C06-001')).toBeUndefined();
   });
 
   test.each([
@@ -62,10 +62,10 @@ describe('RulesLookupCommand.describe: a shell command that reads the rules', ()
   });
 
   test.each([
-    ['a quoted program name', '"vulcan" rules get V-C-01'],
+    ['a quoted program name', '"vulcan" rules get V-C06-001'],
     [
       'a script path run by bun',
-      'bun ./node_modules/@venizia/vulcan/bin/vulcan.ts rules get V-C-01',
+      'bun ./node_modules/@venizia/vulcan/bin/vulcan.ts rules get V-C06-001',
     ],
   ])('%s is a get', (_name, command) => {
     expect(describeOf(command)).toBe(RulesLookups.GET);

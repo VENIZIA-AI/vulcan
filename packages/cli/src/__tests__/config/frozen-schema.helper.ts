@@ -169,7 +169,7 @@ const compiles = (value: string): boolean => {
 };
 
 const GUARD_COMMAND = z.strictObject({
-  rule: z.enum(['V-W-02', 'V-W-03']),
+  rule: z.enum(['V-W01-001', 'V-W01-002', 'V-W-02', 'V-W-03']),
   what: z.string().min(1).max(120),
   pattern: z
     .string()

@@ -45,14 +45,14 @@ describe('the Enforced by column says what really enforces a rule', () => {
   test('the cells the review found wrong now say what holds', () => {
     const cell = Object.fromEntries(CELLS);
 
-    expect(cell['V-B-08']).toMatch(/^HARD .*guard-outside.*SOFT for the rest$/);
-    expect(cell['V-W-06']).toMatch(/^HARD .*guard-git.*SOFT for every other action/);
-    expect(cell['V-S-01']).toContain('`vulcan project doctor`');
-    expect(cell['V-C-10']).toContain('consistent-type-assertions');
-    expect(cell['V-C-06']).toContain('no-silent-catch');
-    expect(cell['V-C-20']).toContain('no-await-new-chain');
+    expect(cell['V-B01-001']).toMatch(/^HARD .*guard-outside.*SOFT for the rest$/);
+    expect(cell['V-W00-001']).toMatch(/^HARD .*guard-git.*SOFT for every other action/);
+    expect(cell['V-S03-001']).toContain('`vulcan project doctor`');
+    expect(cell['V-C09-002']).toContain('consistent-type-assertions');
+    expect(cell['V-C03-001']).toContain('no-silent-catch');
+    expect(cell['V-C05-002']).toContain('no-await-new-chain');
 
-    for (const id of ['V-P-07', 'V-P-08', 'V-B-07']) {
+    for (const id of ['V-P00-002', 'V-P00-003', 'V-B00-002']) {
       expect(cell[id], id).toContain('the rules block of AGENTS.md');
     }
   });

@@ -4,10 +4,10 @@ export class GuardDecisions {
   static readonly DENY = 'deny';
 }
 
-/** The base rule a write the guards catch falls under: a database write (V-W-02) or a deploy (V-W-03). */
+/** The base rule a write the guards catch falls under: a database write (V-W01-001) or a deploy (V-W01-002). */
 export class WriteRules {
-  static readonly DATABASE = 'V-W-02';
-  static readonly DEPLOY = 'V-W-03';
+  static readonly DATABASE = 'V-W01-001';
+  static readonly DEPLOY = 'V-W01-002';
 }
 
 /** What a write to a path is judged against: the file itself, a folder removed with what it holds, or a folder written into with names not known. */
@@ -104,7 +104,7 @@ export class HookConstants {
     'node_modules/.bin/vulcan',
   ];
 
-  /** Branches no agent deletes or force-pushes (V-W-06). */
+  /** Branches no agent deletes or force-pushes (V-W00-001). */
   static readonly PROTECTED_BRANCHES = new Set(['develop', 'main']);
   /**
    * Where a session's temporary files go by default, from the project root: `ProjectLayout.TMP_DIRECTORY`.

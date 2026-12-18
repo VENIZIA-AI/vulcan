@@ -70,7 +70,7 @@ describe('FlowGuard: a commit or a pull request needs a flow, in a project that 
     const [hit] = inspect({ root, command });
 
     expect(hit?.decision).toBe('deny');
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
     expect(hit?.fix).toContain('bun node_modules/.bin/vulcan flow add --title');
     expect(hit?.fix).toContain('name the branch with its id');
     expect(hit?.fix).not.toContain('Flow:');
@@ -271,7 +271,7 @@ describe('the git guard script holds the rule', () => {
 
     expect(child.exitCode).toBe(0);
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-P-13');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('V-P02-002');
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain('flow add');
   });
 
@@ -357,6 +357,6 @@ describe('FlowGuard and the temporary flow id', () => {
   ])('%s names no flow', (branch) => {
     const [hit] = inspect({ root: branched(branch), command: 'git commit -m x' });
 
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
   });
 });

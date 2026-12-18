@@ -38,9 +38,13 @@ const readSyncedHashes = (opts: { root: string }): Record<string, unknown> => {
 };
 
 export class BaseRulesDiff {
-  /** V3: each base rule added, changed or removed since the last sync recorded in the manifest. */
+  /** V3: each base rule added, changed or removed since the last sync recorded in the manifest; a manifest keyed by the earlier IDs is read by the IDs the rules go by now. */
   static diff(opts: { root: string; packs?: string[] }): IBaseRuleChange[] {
-    const synced = readSyncedHashes(opts);
+    const synced = Object.fromEntries(
+      Object.entries(readSyncedHashes(opts)).map(([id, hash]) => {
+        return [RuleStore.canonicalOf({ id }), hash];
+      }),
+    );
 
     if (Object.keys(synced).length === 0) {
       return [];

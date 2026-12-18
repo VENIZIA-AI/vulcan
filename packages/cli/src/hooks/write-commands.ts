@@ -612,6 +612,6 @@ export class WriteCommands {
   }
 
   private static hitOf(opts: { message: string }): IWriteHit {
-    return { rule: 'V-W-02', message: opts.message };
+    return { rule: 'V-W01-001', message: opts.message };
   }
 }

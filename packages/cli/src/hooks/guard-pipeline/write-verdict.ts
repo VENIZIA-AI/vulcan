@@ -4,7 +4,7 @@ import type { IHookCommand } from '../common/index.ts';
 import type { IGuardPolicy } from '../project-guards.ts';
 import type { IGuardOutcome } from './common/index.ts';
 
-/** What the guard of V-W-02 and V-W-03 says about one command; it asks, and denies where every ask is held. */
+/** What the guard of V-W01-001 and V-W01-002 says about one command; it asks, and denies where every ask is held. */
 export class WriteVerdict {
   /** `undefined` is allow. */
   static of(opts: { call: IHookCommand; policy: IGuardPolicy }): IGuardOutcome | undefined {

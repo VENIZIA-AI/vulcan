@@ -3,7 +3,7 @@ import { RulePacks } from '../../../rules/packs.ts';
 import { ConfigConstants } from '../../common/index.ts';
 
 export const RULES_SECTION = {
-  /** Choice of each base rule slot, keyed by rule ID (for example `V-W-01`) to the option picked; default `{}`. */
+  /** Choice of each base rule slot, keyed by rule ID (for example `V-W02-001`) to the option picked; default `{}`. */
   rules: z.record(z.string().regex(ConfigConstants.RULE_ID_PATTERN), z.string()).default({}),
   /** The shipped rule packs this project follows, by name (`venizia`): rules for one stack, outside the base rules every project gets. */
   packs: z

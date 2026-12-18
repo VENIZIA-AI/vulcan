@@ -12,7 +12,7 @@ import type { ISimpleCommand } from './common/index.ts';
 
 /** One reason a command is refused: a package run by name. */
 export interface IRunnerHit {
-  rule: 'V-S-08';
+  rule: 'V-S01-002';
   message: string;
   decision: typeof GuardDecisions.DENY;
   /** What the agent does instead; the denial is the agent's to repair, never handed to a person. */
@@ -20,7 +20,7 @@ export interface IRunnerHit {
 }
 
 /**
- * V-S-08 for an agent: a command that runs a package by name (`bunx`, `pnpx`, `bun x`, `npx`, `npm exec`, `pnpm dlx`,
+ * V-S01-002 for an agent: a command that runs a package by name (`bunx`, `pnpx`, `bun x`, `npx`, `npm exec`, `pnpm dlx`,
  * `yarn dlx`, also behind `corepack` or `xargs`) is denied. The name may belong to somebody else on npm, and bun runs a
  * copy an earlier bunx saved even under `--no-install`. A scoped package (`@scope/name`) and the names of
  * `guard.runners.allow` pass, and so does the `--no-install` form of `bun x` when `node_modules/.bin/<bin>` exists in the
@@ -144,7 +144,7 @@ export class RunnerGuard {
     // The create, init and global-add subcommands fetch a package and run or install it: there is no bin of the project to run instead.
     if (/ (?:create|init|add)$/.test(opts.use.runner)) {
       return {
-        rule: 'V-S-08',
+        rule: 'V-S01-002',
         decision: GuardDecisions.DENY,
         fix: 'add the package to the project dependencies and run its bin from node_modules/.bin, or list it in guard.runners.allow',
         message: `\`${opts.use.runner} ${opts.name}\` fetches a package by name and runs or installs it, and npm may give that name to someone else. Add the package you mean to the project's dependencies (bun install links its bin) and run it from node_modules/.bin, or ask the owner to list the name in guard.runners.allow.`,
@@ -152,7 +152,7 @@ export class RunnerGuard {
     }
 
     return {
-      rule: 'V-S-08',
+      rule: 'V-S01-002',
       decision: GuardDecisions.DENY,
       fix: `run bun node_modules/.bin/${bin === '' ? '<bin>' : bin} from the project root, or through a make target`,
       message: `${what}, and npm may give that name to someone else (bun also runs a copy an earlier bunx saved, even with --no-install). Run \`bun node_modules/.bin/${bin === '' ? '<bin>' : bin}\` from the project root (the folder where the bin is linked), or through a make target; \`bun run ${bin === '' ? '<bin>' : bin}\` only as a fallback, because it falls back to $PATH and to a bun cache when the bin is not linked; the --no-install form is accepted only when node_modules/.bin/${bin === '' ? '<bin>' : bin} exists in the folder the command runs in and it has no other flag than --bun and --silent.`,

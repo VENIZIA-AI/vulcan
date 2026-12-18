@@ -24,7 +24,7 @@ tags: [reuse, framework, rules]
 
 <!-- okf:generated:contents end -->
 
-Read this before you write a helper, a type alias or a raw platform call (`V-P-15`).
+Read this before you write a helper, a type alias or a raw platform call (`V-P00-005`).
 
 - Every name below was found in the checkouts on 2026-12-16 (a static walk of each package's `exports` map and `export *` chains), and each name and each member was checked again against the source files named in its row on 2026-12-16. The source file is given so the signature can be read.
 - "Entry" is the shortest browser-safe or narrowest entry that exports the name. `@venizia/ignis-helpers/common` and `/core` are browser-safe; the root `@venizia/ignis-helpers` also exports them. `@venizia/ignis` re-exports all of `@venizia/ignis-kernel` and `@venizia/ignis-connectors/postgres`. `@venizia/ardor` re-exports `ardor-kernel`, `ardor-react` and `ardor-admin`.
@@ -89,7 +89,7 @@ Read this before you write a helper, a type alias or a raw platform call (`V-P-1
 | a typed key for a value | `BindingKeys.build` | `@venizia/ignis` | `BindingKeys.build<IHealthCheckOptions>({ key: '@app/health-check/options' })` | `ignis/packages/inversion/src/modules/binding/common/constants.ts:33` |
 | lifetime | `BindingScopes` | `@venizia/ignis` | `@service({ scope: BindingScopes.SINGLETON })` | same file :5 |
 | stereotype decorators | `model`, `repository`, `service`, `controller`, `datasource`, `component`, `configuration`, `provide` | `@venizia/ignis` | see section 4 | `ignis/packages/kernel/src/metadata/` |
-| a new stereotype | `ArtifactTypes.define` | `@venizia/ignis` | rule `V-C-26` | `ignis/packages/kernel/src/helpers/inversion/common/constants.ts` |
+| a new stereotype | `ArtifactTypes.define` | `@venizia/ignis` | rule `V-C04-001` | `ignis/packages/kernel/src/helpers/inversion/common/constants.ts` |
 | base of a service | `BaseService` | `@venizia/ignis` | `class NoteService extends BaseService` | `ignis/packages/kernel/src/services/base.ts` |
 | base of a component | `BaseComponent` | `@venizia/ignis` | `ignis/packages/core-server/src/components/health-check/component.ts` | `ignis/packages/kernel/src/components/base.ts` |
 | base of a value provider | `BaseProvider` | `@venizia/ignis` | `class DefaultRestDataProvider extends BaseProvider<IDataProvider<TResource>>` | `ignis/packages/kernel` |

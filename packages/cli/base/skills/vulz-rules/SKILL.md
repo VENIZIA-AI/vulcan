@@ -33,10 +33,10 @@ rule at the start of a session costs more than it helps; a lookup costs a few hu
 2. Read a rule the search showed but did not read, or one you know by ID, in one call:
 
    ```bash
-   bun node_modules/.bin/vulcan rules get V-C-04,V-C-21,guide:promise-code
+   bun node_modules/.bin/vulcan rules get V-C08-001,V-C01-001,guide:promise-code
    ```
 
-   A rule with options (`V-W-01`) also gives the options and the one this project chose.
+   A rule with options (`V-W02-001`) also gives the options and the one this project chose.
 
 3. Search again with other words when no hit fits. An empty answer means no followed rule matches those
    words, not that nothing applies.
@@ -57,5 +57,5 @@ The rules this project follows: the shipped base rules of its packs and its own 
 `.agents/rules/`. A project that still has `.agents/rules.md` and no `.agents/rules/` gets a line on stderr
 naming the codemod that moves them; until it runs, read that file directly.
 
-Cite a rule by its ID in what you report (`V-P-08`). The rules that must not be skipped are also in
+Cite a rule by its ID in what you report (`V-P00-003`). The rules that must not be skipped are also in
 `AGENTS.md`; the lookup is for the rest.

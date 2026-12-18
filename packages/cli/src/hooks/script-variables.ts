@@ -138,7 +138,7 @@ export class ScriptVariables {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `bun or node get \`${word}\` outside quotes where the script stands: the shell may make a script and its arguments of it that the line does not show. Write the words out, or put the expansion in double quotes`,
       },
     ];

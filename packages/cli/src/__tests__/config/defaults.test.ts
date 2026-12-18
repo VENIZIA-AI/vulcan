@@ -57,18 +57,18 @@ describe('what the base and the venizia pack ship', () => {
     expect(base.claude.settings.permissions.allow).toHaveLength(42);
     expect(base.claude.settings.permissions.deny).toHaveLength(14);
     expect(base.digest?.oftenDropped).toEqual([
-      'V-C-11',
-      'V-P-08',
-      'V-P-07',
-      'V-B-03',
-      'V-P-05',
-      'V-P-06',
-      'V-B-04',
-      'V-C-02',
-      'V-C-09',
-      'V-C-10',
-      'V-B-07',
-      'V-B-09',
+      'V-C06-002',
+      'V-P00-003',
+      'V-P00-002',
+      'V-B00-001',
+      'V-P01-002',
+      'V-P01-003',
+      'V-B03-002',
+      'V-C05-001',
+      'V-C02-001',
+      'V-C09-002',
+      'V-B00-002',
+      'V-B02-002',
     ]);
     expect(base.doctor?.privateValues.acknowledged).toEqual([
       expect.objectContaining({ path: '**/Dockerfile*', types: ['machine-path'] }),
@@ -241,7 +241,7 @@ describe('the effective config of a project that writes none of it', () => {
   test('a project adds its own, and remove takes any default out, base or pack', async () => {
     const config =
       await effective(`export default { project: { name: 'acme' }, agent: { packs: ['venizia'], digest: { oftenDropped: ['P-02'] }, claude: { settings: { permissions: { allow: ['Bash(make okf-check:*)'] } } } }, common: { remove: {
-        'digest.oftenDropped': ['V-P-07'],
+        'digest.oftenDropped': ['V-P00-002'],
         presets: ['ardor'],
         'atlas.sources': ['vulcan'],
         'claude.settings.permissions.allow': ['Bash(date:*)', 'Bash(bun test:*)'],
@@ -250,7 +250,7 @@ describe('the effective config of a project that writes none of it', () => {
 
     expect(config.digest.oftenDropped).toHaveLength(12);
     expect(config.digest.oftenDropped).toContain('P-02');
-    expect(config.digest.oftenDropped).not.toContain('V-P-07');
+    expect(config.digest.oftenDropped).not.toContain('V-P00-002');
     expect(
       config.presets?.map((preset) => {
         return preset.spec;
