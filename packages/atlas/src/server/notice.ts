@@ -13,7 +13,7 @@ export interface ISourceNotice {
   stale: { source: string; at: string; refreshError?: string }[];
   /** `N of M sources are ready`, the project's own counted in both. */
   ready: { count: number; total: number };
-  /** About how long until the sources that are building should be served; 30 when no duration was recorded. */
+  /** About how long until the sources that are building should be served; 30 seconds when no duration was recorded. */
   retryIn?: IDuration;
   message: string;
 }
@@ -78,17 +78,16 @@ export class SourceNotice {
     const left = building.flatMap((entry) => {
       return entry.expected === undefined ? [] : [entry.expected.value - entry.elapsed.value];
     });
-    const retryInSeconds =
+    const retryIn: IDuration | undefined =
       building.length === 0
         ? undefined
-        : Math.max(
-            MIN_RETRY_SECONDS,
-            left.length === 0 ? DEFAULT_RETRY_SECONDS : Math.max(...left),
-          );
-    const retryIn: IDuration | undefined =
-      retryInSeconds === undefined
-        ? undefined
-        : { value: retryInSeconds, unit: DurationUnits.SECOND };
+        : {
+            value: Math.max(
+              MIN_RETRY_SECONDS,
+              left.length === 0 ? DEFAULT_RETRY_SECONDS : Math.max(...left),
+            ),
+            unit: DurationUnits.SECOND,
+          };
     const total = opts.answeredFrom.length + indexing.length + failed.length;
 
     const describe = (entry: (typeof building)[number]): string => {
@@ -117,7 +116,7 @@ export class SourceNotice {
       building,
       ready: { count: opts.answeredFrom.length, total },
       ...(retryIn === undefined ? {} : { retryIn }),
-      message: `${opts.answeredFrom.length} of ${total} sources are ready; ${parts.join('; ')}${indexing.length === 0 && failed.length === 0 ? '' : `; this answer covers only ${opts.answeredFrom.length === 0 ? 'nothing yet' : listOf({ names: opts.answeredFrom })}`}${retryInSeconds === undefined ? '' : `. Ask again in about ${retryInSeconds} s for the rest`}`,
+      message: `${opts.answeredFrom.length} of ${total} sources are ready; ${parts.join('; ')}${indexing.length === 0 && failed.length === 0 ? '' : `; this answer covers only ${opts.answeredFrom.length === 0 ? 'nothing yet' : listOf({ names: opts.answeredFrom })}`}${retryIn === undefined ? '' : `. Ask again in about ${retryIn.value} s for the rest`}`,
     };
   }
 

@@ -61,8 +61,8 @@ quantities-atlas:
     - ISourceNotice
   upgrade:
     steps:
-      - 'If a script or an agent reads `notServed` in an atlas answer, read `building[].elapsed` and `building[].expected` (each `{ value, unit }`, in seconds) in place of `elapsedSeconds` and `expectedSeconds`, and `retryIn` (`{ value, unit }`) in place of `retryInSeconds`: read `.value` for the number.'
+      - 'If a script or an agent reads `notServed` in an atlas answer, read `building[].elapsed` and `building[].expected` (each `{ value, unit }`, in seconds) in place of `elapsedSeconds` and `expectedSeconds`, and `retryIn` (`{ value, unit }`, in seconds) in place of `retryInSeconds`: read `.value` for the number. The type is `ISourceNotice`.'
   downgrade:
     steps:
-      - 'Pin the earlier `@venizia/vulcan-atlas`: the answer carries the number fields again.'
+      - 'Pin the earlier `@venizia/vulcan-atlas`: `ISourceNotice` carries the number fields again, so switch the readers back to `elapsedSeconds`, `expectedSeconds` and `retryInSeconds`.'
   data: 'None. The fields are in an answer, nothing is stored.'

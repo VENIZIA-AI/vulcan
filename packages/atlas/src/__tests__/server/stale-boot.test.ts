@@ -399,10 +399,12 @@ describe('the notice says how far each source has got', () => {
     });
 
     boot.start();
-    expect(SourceNotice.of({ boot, answeredFrom: [] })?.retryIn).toEqual({
-      value: 30,
-      unit: 'second',
-    });
+
+    const notice = SourceNotice.of({ boot, answeredFrom: [] });
+
+    expect(notice?.retryIn).toEqual({ value: 30, unit: 'second' });
+    expect(notice?.building).toEqual([{ source: 'a', elapsed: { value: 0, unit: 'second' } }]);
+    expect(Object.keys(notice ?? {})).not.toContain('retryInSeconds');
 
     let clock = 0;
     const slow = new SourceBoot({
