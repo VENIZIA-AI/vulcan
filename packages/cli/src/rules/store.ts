@@ -79,6 +79,17 @@ export class RuleStore {
     return cache;
   }
 
+  /** The ID a rule goes by now (the commands never load atlas, so atlas's `RuleAliases` is not used here): the rule that lists `id` as an alias gives its own ID; an ID that no rule lists, or that is current, is returned as it is. `rules` is the shipped ones unless given. */
+  static canonicalOf(opts: { id: string; rules?: IRuleFile[] }): string {
+    const rules = opts.rules ?? RuleStore.files();
+
+    return (
+      rules.find((rule) => {
+        return rule.aliases.includes(opts.id);
+      })?.id ?? opts.id
+    );
+  }
+
   /** The names of the rule packs the shipped rules are tagged with, sorted. */
   static packNames(): string[] {
     return [

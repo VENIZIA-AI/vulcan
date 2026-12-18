@@ -15,6 +15,8 @@ export interface ISlot {
 /** One shipped rule, read from its file `base/rules/<group>/<topic>/<ID>.md`. */
 export interface IRuleFile {
   id: string;
+  /** The IDs the rule had before it moved; each resolves to this rule. */
+  aliases: string[];
   title: string;
   description: string;
   group: string;

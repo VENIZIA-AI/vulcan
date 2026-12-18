@@ -256,6 +256,7 @@ so the two never collide; never give a project rule a \`V-\` ID.
     };
 
     expect(reason('| **V-W-01** | base rule |\n')).toContain('a base rule has no place here');
+    expect(reason('| **V-W01-001** | base rule |\n')).toContain('a base rule has no place here');
     expect(reason('| **Z-01** | x |\n')).toContain('Z-01 has no group');
     expect(reason('| W-01 | a |\n| W-01 | b |\n')).toContain('W-01 is in the file twice');
     expect(reason('| W-01 | a |\n', { '.agents/rules/write/general/W-01.md': 'x' })).toContain(

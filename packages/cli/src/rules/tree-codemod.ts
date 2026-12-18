@@ -19,7 +19,7 @@ const ABBREVIATIONS = ['e.g.', 'i.e.', 'etc.', 'vs.'];
 const CONTENTS_START = '<!-- okf:generated:contents start -->';
 const CONTENTS_END = '<!-- okf:generated:contents end -->';
 const ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(${RuleConstants.PROJECT_ID_SOURCE})(?:\\*\\*)?\\s*\\|`);
-const ANY_ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?(?:[A-Z]+-)?[A-Z]-\\d{2}(?:\\*\\*)?\\s*\\|`);
+const ANY_ROW = new RegExp(`^\\|\\s*(?:\\*\\*)?${RuleConstants.ID_SOURCE}(?:\\*\\*)?\\s*\\|`);
 const GROUP_TITLES: Record<string, string> = {
   W: 'Write boundaries',
   S: 'Security',

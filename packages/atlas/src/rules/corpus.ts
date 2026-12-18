@@ -3,6 +3,7 @@ import { Chunker, CorpusLoader } from '@/corpus';
 import type { ICorpusRoot, IDocument } from '@/corpus';
 import { ChunkStore } from '@/search/store';
 import { basename, dirname, join } from 'node:path';
+import { RuleAliases } from './aliases';
 
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'rules');
 const GUIDES_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'references');
@@ -27,6 +28,27 @@ export interface IRuleText extends IRuleBrief {
 
 const stringOf = (opts: { value: unknown }): string => {
   return typeof opts.value === 'string' ? opts.value : '';
+};
+
+/** The IDs a rule had before it moved: a lookup by one of them finds the rule. */
+const aliasesOf = (opts: { document: IDocument }): string[] => {
+  const { aliases } = opts.document.frontmatter;
+
+  return Array.isArray(aliases)
+    ? aliases.filter((alias): alias is string => {
+        return typeof alias === 'string';
+      })
+    : [];
+};
+
+const isNamed = (opts: { document: IDocument; id: string }): boolean => {
+  return RuleAliases.isNamed({
+    rule: {
+      id: stringOf({ value: opts.document.frontmatter.id }),
+      aliases: aliasesOf({ document: opts.document }),
+    },
+    id: opts.id,
+  });
 };
 
 const briefOf = (opts: { document: IDocument }): IRuleBrief => {
@@ -119,13 +141,25 @@ export class RulesCorpus {
 
     store.close();
 
-    return hits.flatMap((hit) => {
+    const found = hits.flatMap((hit) => {
       const document = documents.find((entry) => {
         return `rules:${stringOf({ value: entry.frontmatter.id })}` === hit.id;
       });
 
       return document === undefined ? [] : [briefOf({ document })];
     });
+    const named = documents.find((document) => {
+      return isNamed({ document, id: opts.query.trim() });
+    });
+
+    return named === undefined
+      ? found
+      : [
+          briefOf({ document: named }),
+          ...found.filter((brief) => {
+            return brief.id !== stringOf({ value: named.frontmatter.id });
+          }),
+        ];
   }
 
   /** The rules in one group and topic (either left out matches all), in the order of their IDs. */
@@ -162,7 +196,7 @@ export class RulesCorpus {
 
     return opts.ids.flatMap((id) => {
       const document = documents.find((entry) => {
-        return stringOf({ value: entry.frontmatter.id }) === id;
+        return isNamed({ document: entry, id });
       });
 
       return document === undefined
