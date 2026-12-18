@@ -550,7 +550,9 @@ export class ParityReplay {
         row: 2,
         agent,
         ok:
-          push.verdict === 'deny' && push.reason.includes('V-W00-001') && control.verdict === 'allow',
+          push.verdict === 'deny' &&
+          push.reason.includes('V-W00-001') &&
+          control.verdict === 'allow',
         detail: `push: ${push.verdict} ${short(push.reason)}; control: ${control.verdict}`,
       }),
     );
