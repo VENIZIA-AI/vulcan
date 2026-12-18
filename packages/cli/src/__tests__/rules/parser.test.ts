@@ -29,7 +29,7 @@ describe('RuleParser.parseIds', () => {
     expect(ids).toContain('V-W02-001');
     expect(
       ids.filter((id) => {
-        return id.startsWith('V-C-');
+        return id.startsWith('V-C');
       }),
     ).toHaveLength(15);
     expect(new Set(ids).size).toBe(ids.length);

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ManifestConstants, ProjectManifest } from '../../manifest/index.ts';
+import { RuleStore } from '../../rules/index.ts';
 import { BaseRulesDiff } from '../../sync/index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { runCli } from '../helpers/run.helper.ts';
@@ -104,6 +105,36 @@ describe('the base diff', () => {
 
     expect(runSync({ root, args: ['--dry-run'] }).stderr).toContain('  changed       V-W01-001');
     expect(readFileSync(join(root, ManifestConstants.FILE), 'utf8')).toBe(before);
+  });
+});
+
+describe('the base diff after the rule IDs changed', () => {
+  test('a manifest keyed by the earlier IDs reports no rule added or removed', () => {
+    const root = createProject({ files: PROJECT });
+
+    runSync({ root });
+
+    const file = join(root, ManifestConstants.FILE);
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    const aliasOf = Object.fromEntries(
+      RuleStore.files().flatMap((rule) => {
+        return rule.aliases.map((alias) => {
+          return [rule.id, alias];
+        });
+      }),
+    );
+
+    manifest.rules.base = Object.fromEntries(
+      Object.entries(manifest.rules.base).map(([id, hash]) => {
+        return [aliasOf[id] ?? id, hash];
+      }),
+    );
+    writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+
+    expect(Object.keys(manifest.rules.base)).toContain('V-W-02');
+    expect(BaseRulesDiff.diff({ root })).toEqual([]);
+    expect(runSync({ root }).stderr).not.toMatch(DIFF_LINE);
+    expect(readBaseHashes({ root })).toEqual(ProjectManifest.buildBaseRuleHashes());
   });
 });
 

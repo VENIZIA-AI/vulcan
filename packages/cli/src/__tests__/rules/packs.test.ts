@@ -37,7 +37,11 @@ const PACK_RULES = [
 describe('RulePacks', () => {
   test('the venizia pack is shipped and holds the five rules that left the base, with their IDs, and the rule that was written for it', () => {
     expect(RulePacks.names()).toEqual(['venizia']);
-    expect(Object.keys(RulePacks.rowsOf({ name: 'venizia' }))).toEqual(PACK_RULES);
+    expect(Object.keys(RulePacks.rowsOf({ name: 'venizia' }))).toEqual(
+      [...PACK_RULES].sort((left, right) => {
+        return left.localeCompare(right);
+      }),
+    );
     expect(bodyOf({ id: 'V-C01-001' })).toContain('XxxHelper');
     expect(bodyOf({ id: 'V-C09-001' })).toContain('TConstValue');
   });

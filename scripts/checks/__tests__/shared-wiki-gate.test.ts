@@ -44,7 +44,7 @@ describe('the shared wiki theme is checked by the release, and the rule that all
 
   test('V-C02-002 allows an exception the project names, and this project names the shared theme as C-21', () => {
     expect(
-      read({ path: 'packages/cli/base/rules/code/docs-style/V-C02-002.md' }).replace(/\s+/g, ' '),
+      read({ path: 'packages/cli/base/rules/code/comments/V-C02-002.md' }).replace(/\s+/g, ' '),
     ).toMatch(
       /no custom components or theme CSS\) unless the project's own rules name an exception/,
     );

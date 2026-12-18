@@ -51,6 +51,15 @@ export class ManifestConstants {
 const HASH_LENGTH = 8;
 
 /**
+ * The IDs a manifest names the two write rules by until 0.6.0: a project whose hooks are pinned to an earlier release reads only
+ * these and ignores a command with an ID it does not know. The current hooks read both forms.
+ */
+const MANIFEST_RULE_IDS: Record<string, string> = {
+  'V-W01-001': 'V-W-02',
+  'V-W01-002': 'V-W-03',
+};
+
+/**
  * The manifest's `guard` block: what the project sets for the guards, as data a hook reads without the config, so a
  * config this VULCAN cannot parse never changes a guard: `outside` and `asks` (when not the default), `toolOwnedPaths`,
  * the commands of guard-writes, the push targets of guard-git, the runners the runner guard accepts, and the modules under
@@ -71,7 +80,7 @@ const guardBlockOf = (opts: {
       : {
           commands: commands.map((command) => {
             return {
-              rule: command.rule,
+              rule: MANIFEST_RULE_IDS[command.rule] ?? command.rule,
               what: command.what,
               pattern: command.pattern,
               ...(command.ignoreCase === true ? { ignoreCase: true } : {}),

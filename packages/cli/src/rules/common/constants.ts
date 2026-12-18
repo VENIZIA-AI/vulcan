@@ -43,6 +43,26 @@ export class RuleConstants {
     C: 'code',
   };
 
+  /** The topic folder of each topic number in a group: `V-C02-001` is in the third (index 2) of `code`. One table, read by the tests and the docs. */
+  static readonly TOPICS_BY_LETTER: Record<string, string[]> = {
+    B: ['evidence', 'scratch', 'scripts', 'tests'],
+    C: [
+      'async',
+      'classes',
+      'comments',
+      'errors',
+      'framework',
+      'functions',
+      'language',
+      'layout',
+      'naming',
+      'types',
+    ],
+    P: ['facts', 'planning', 'reporting', 'ship'],
+    S: ['access', 'dependencies', 'input', 'secrets'],
+    W: ['approval', 'boundaries', 'git'],
+  };
+
   /** The shipped rules folder, under the CLI's `base/`. */
   static readonly RULES_FOLDER = 'rules';
 }

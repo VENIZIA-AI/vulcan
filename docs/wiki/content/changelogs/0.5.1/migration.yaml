@@ -32,9 +32,10 @@ rule-ids:
   codemod: rule-ids
   upgrade:
     steps:
+      - 'If your agent hooks are pinned to an earlier `@venizia/vulcan` release, move that pin to this one first, then run `bun node_modules/.bin/vulcan project sync`: an earlier hook does not know the new IDs.'
       - 'Rewrite the rule IDs: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod rule-ids . --write`. Each earlier base ID (`V-W-02`) in `.configs/` and in `.agents/rules/` becomes the new one (`V-W01-001`), as a whole word; a line in a document, a skill or a script outside those folders is not changed.'
-      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reports every base rule as removed and added once, under the new ID, which needs no action) and `bun node_modules/.bin/vulcan project doctor` (it warns for each earlier ID left in the config), and commit. Rename the earlier IDs in your own documents and scripts before 0.6.0, when the aliases end.'
+      - 'Review the diff with `git diff`, run `bun node_modules/.bin/vulcan project sync` (it reports every base rule as removed and added once, under the new ID, which needs no action) and `bun node_modules/.bin/vulcan project doctor` (it warns for each earlier ID left in the config), and commit. The earlier IDs in the config are read until 0.6.0; the lookup (`rules get`, `rules search`, the doctor citation check) reads them for good.'
   downgrade:
     steps:
       - 'With this version still installed, run `bun node_modules/.bin/vulcan config codemod rule-ids . --write --reverse`; then pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`.'
-  data: 'None. The manifest keeps its keys; `rules.base` is keyed by the new IDs after the next sync.'
+  data: 'None. The first sync reads a manifest keyed by the earlier IDs as the new ones and rewrites `rules.base` under the new IDs; `guard.writes.commands[].rule` stays in the earlier form until 0.6.0.'

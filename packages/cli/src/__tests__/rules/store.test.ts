@@ -63,7 +63,7 @@ describe('RuleStore.files', () => {
     ).toBe(rules.length);
 
     for (const rule of rules) {
-      expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.split('-')[1]]);
+      expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.slice(2, 3)]);
     }
   });
 
@@ -90,8 +90,8 @@ describe('RuleStore.files', () => {
         return rule.id;
       }),
     ).toEqual(base);
-    expect(base.slice(0, 4)).toEqual(['V-W02-001', 'V-W01-001', 'V-W01-002', 'V-W00-001']);
-    expect(base.at(-1)).toBe('V-C06-005');
+    expect(base.slice(0, 4)).toEqual(['V-W00-001', 'V-W01-001', 'V-W01-002', 'V-W01-003']);
+    expect(base.at(-1)).toBe('V-C09-003');
     expect(RuleStore.packNames()).toEqual(['venizia']);
   });
 });
