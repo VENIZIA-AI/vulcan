@@ -1,10 +1,4 @@
-import {
-  EventConstants,
-  EventSizeUnits,
-  EventSources,
-  EventStoreConstants,
-  EventTypes,
-} from './common/index.ts';
+import { EventConstants, EventSources, EventStoreConstants, EventTypes } from './common/index.ts';
 import type { IEventLimits, IEventSettings, IKeepRow } from './common/index.ts';
 import type { Database } from 'bun:sqlite';
 import { Fallback } from '../common/fallback.ts';
@@ -41,23 +35,12 @@ interface IStaying {
 
 /** How much of the event log is kept: rows go by age and by size, oldest first, a few rows of the present state never. */
 export class EventRetention {
-  /** `50MB`, `1.5 GB`, `200mb` as bytes; `undefined` when the text is not a number with KB, MB or GB. */
-  static parseSize(opts: { text: string }): number | undefined {
-    const found = EventSizeUnits.PATTERN.exec(opts.text.trim());
-
-    return found === null
-      ? undefined
-      : Math.floor(Number(found[1]) * (EventSizeUnits.BYTES[found[2].toUpperCase()] ?? 0));
-  }
-
   /** The limits of a project: what the manifest sets, and the defaults for what it does not. */
   static limitsOf(opts: { settings: IEventSettings }): IEventLimits {
     const { settings } = opts;
 
     return {
-      maxBytes:
-        EventRetention.parseSize({ text: settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE }) ??
-        0,
+      maxBytes: settings.maxBytes ?? EventConstants.DEFAULT_MAX_BYTES,
       maxAgeDays: settings.maxAgeDays ?? EventConstants.DEFAULT_MAX_AGE_DAYS,
     };
   }
@@ -66,7 +49,7 @@ export class EventRetention {
   static isActive(opts: { settings: IEventSettings }): boolean {
     const { settings } = opts;
 
-    return settings.log || settings.maxSize !== undefined || settings.maxAgeDays !== undefined;
+    return settings.log || settings.maxBytes !== undefined || settings.maxAgeDays !== undefined;
   }
 
   /** Whether the database of `root` can be opened; a project with none counts as usable. */
@@ -412,7 +395,7 @@ export class EventRetention {
       reason =
         reason === ''
           ? isOld
-            ? `older than ${limits.maxAgeDays} days`
+            ? `older than ${Math.round(limits.maxAgeDays * 10) / 10} days`
             : 'over the size limit'
           : reason;
       seqs.push(row.seq);

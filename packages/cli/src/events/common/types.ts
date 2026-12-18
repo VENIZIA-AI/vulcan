@@ -130,7 +130,7 @@ export interface IEventLimits {
 export interface IEventSettings {
   log: boolean;
   /** The limits the manifest sets; a missing one takes its default when the log is on. */
-  maxSize?: string;
+  maxBytes?: number;
   maxAgeDays?: number;
 }
 

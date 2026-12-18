@@ -17,14 +17,10 @@ export class TransportLimits {
   static readonly RESERVED_NAMES: readonly string[] = ['wake', 'all'];
   /** The most entries in the list, and in the profile map: it bounds the shipper processes (one per entry), not the hook's work. */
   static readonly MAX_ENTRIES = 8;
-  static readonly TIMEOUT_MS = 10_000;
-  static readonly TIMEOUT_MS_MIN = 1000;
-  static readonly TIMEOUT_MS_MAX = 120_000;
   static readonly BATCH_EVENTS = 200;
   static readonly BATCH_EVENTS_MAX = 1000;
   static readonly BATCH_BYTES = 262_144;
   static readonly BATCH_BYTES_MAX = 786_432;
-  static readonly ROTATE_MS = 600_000;
   static readonly ROTATE_PACKETS = 100_000;
   /** Half the counter of a key, so a session is renewed long before its key is spent. */
   static readonly ROTATE_PACKETS_MAX = 2 ** 31;

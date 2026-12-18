@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { RemovedKeySchema } from '../../common/schema.ts';
-import { EventRetention } from '../../../events/retention.ts';
+import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
+import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
 import { EventConstants } from '../../../events/common/constants.ts';
 import { TransportsSchema } from './transports.ts';
 
@@ -30,27 +30,27 @@ export const EVENTS_SECTION = {
         message: `gone: ${EventConstants.DIR_GONE}; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on`,
       }),
       /**
-       * How much of the log is kept, as rows removed oldest first: `maxSize` for what the database holds (`50MB`,
-       * `200MB`, `1GB`), `maxAgeDays` for their age. The defaults, when `hooks.use` is on, are 50MB and 30 days.
+       * How much of the log is kept, as rows removed oldest first: `maxSize` for what the database holds, `maxAge` for
+       * their age. The defaults, when `hooks.use` is on, are `{ value: 50, unit: 'megabyte' }` and `{ value: 30, unit: 'day' }`.
        */
-      maxSize: z
-        .string()
-        .refine(
-          (value) => {
-            return EventRetention.parseSize({ text: value }) !== undefined;
-          },
-          {
-            message: 'a size such as 50MB, 200MB or 1GB',
-          },
-        )
-        .optional(),
+      maxSize: QuantitySchemas.size({
+        example: `{ value: 50, unit: '${SizeUnits.MEGABYTE}' }`,
+      }).optional(),
       /** Gone with the day files: the key is refused with what to do. */
       maxFiles: RemovedKeySchema.of({
         message:
-          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+          'gone: the event log is one database whose rows go by maxSize and maxAge; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
       }),
-      /** Oldest age, in days, a row may reach; at least 1, default 30 when `hooks.use` is on. */
-      maxAgeDays: z.number().int().min(1).optional(),
+      /** Oldest age a row may reach; at least 1 day, default 30 days when `hooks.use` is on. */
+      maxAge: QuantitySchemas.duration({
+        min: { value: 1, unit: DurationUnits.DAY },
+        example: `{ value: 30, unit: '${DurationUnits.DAY}' }`,
+      }).optional(),
+      /** Renamed: the key is refused with what to do. */
+      maxAgeDays: RemovedKeySchema.of({
+        message:
+          "renamed: write `maxAge: { value: <the same number>, unit: 'day' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+      }),
       /**
        * `{ use: true }` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own
        * shell on the flow of its branch, else on the one flow that is `doing`; it needs `hooks.use` on, and it never blocks or slows a commit.

@@ -1959,7 +1959,7 @@ describe('vulcan project clean --events and the configured log', () => {
 
       writeFileSync(
         join(root, '.agents/local/vulcan.manifest.json'),
-        JSON.stringify({ events: { log: true, maxAgeDays: 1, maxSize: '1KB' } }),
+        JSON.stringify({ events: { log: true, maxAgeDays: 1, maxBytes: 1024 } }),
       );
       make(root);
 

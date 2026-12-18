@@ -1,6 +1,18 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
+import { QuantitySchemas, RemovedKeySchema } from '../../common/schema.ts';
 import { TransportLimits, TransportTypes, UdpFamilies } from '../../../transports/constants.ts';
+
+/** The lengths of time of a transport entry, as the config states them: the defaults and the bounds. */
+class TransportDurations {
+  static readonly TIMEOUT: IDuration = { value: 10, unit: DurationUnits.SECOND };
+  static readonly TIMEOUT_MIN: IDuration = { value: 1, unit: DurationUnits.SECOND };
+  static readonly TIMEOUT_MAX: IDuration = { value: 120, unit: DurationUnits.SECOND };
+  static readonly ROTATE: IDuration = { value: 10, unit: DurationUnits.MINUTE };
+  static readonly ROTATE_MIN: IDuration = { value: 1, unit: DurationUnits.MINUTE };
+}
 
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
 const HOSTNAME = new RegExp(`^${LABEL}(?:\\.${LABEL})*$`);
@@ -81,12 +93,17 @@ const BatchSchema = z
   })
   .default({ events: TransportLimits.BATCH_EVENTS, bytes: TransportLimits.BATCH_BYTES });
 
-const TimeoutSchema = z
-  .number()
-  .int()
-  .min(TransportLimits.TIMEOUT_MS_MIN)
-  .max(TransportLimits.TIMEOUT_MS_MAX)
-  .default(TransportLimits.TIMEOUT_MS);
+const TimeoutSchema = QuantitySchemas.duration({
+  min: TransportDurations.TIMEOUT_MIN,
+  max: TransportDurations.TIMEOUT_MAX,
+  example: `{ value: 10, unit: '${DurationUnits.SECOND}' }`,
+}).default(TransportDurations.TIMEOUT);
+
+/** The key it replaces is refused with what to do. */
+const TimeoutMsGone = RemovedKeySchema.of({
+  message:
+    "renamed: write `timeout: { value: <the same number>, unit: 'millisecond' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+});
 
 const HTTPURLSchema = z.string().superRefine((text, context) => {
   const parsed = URL.parse(text);
@@ -181,8 +198,10 @@ const HTTPSchema = entry({
     tls: TlsSchema,
     /** How many events and bytes go in one request. */
     batch: BatchSchema,
-    /** How long one request may take, in milliseconds; default 10000. */
-    timeoutMs: TimeoutSchema,
+    /** How long one request may take, from 1 to 120 seconds; default 10 seconds. */
+    timeout: TimeoutSchema,
+    /** Renamed to `timeout`. */
+    timeoutMs: TimeoutMsGone,
     /** `{ use: true }` makes this entry the one that hands out flow numbers; at most one entry may. */
     allocate: z
       .discriminatedUnion('use', [
@@ -204,8 +223,10 @@ const TcpSchema = entry({
     tls: TlsSchema,
     /** How many events and bytes go in one batch. */
     batch: BatchSchema,
-    /** How long one batch may take, in milliseconds; default 10000. */
-    timeoutMs: TimeoutSchema,
+    /** How long one batch may take, from 1 to 120 seconds; default 10 seconds. */
+    timeout: TimeoutSchema,
+    /** Renamed to `timeout`. */
+    timeoutMs: TimeoutMsGone,
   },
 });
 
@@ -218,12 +239,20 @@ const UdpSchema = entry({
     port: PortSchema,
     /** The address family to send over: `ip4` or `ip6`; an IP literal in `host` must be of this family. */
     family: z.enum([UdpFamilies.IP4, UdpFamilies.IP6]),
-    /** When the session key is renewed: after this many milliseconds or packets, whichever comes first. */
+    /** When the session key is renewed: after this long or this many packets, whichever comes first. */
     rotate: z
       .strictObject(
         {
-          /** Milliseconds between renewals, at least 60000; default 600000. */
-          ms: z.number().int().min(60_000).default(TransportLimits.ROTATE_MS),
+          /** The time between renewals, at least 1 minute; default 10 minutes. */
+          interval: QuantitySchemas.duration({
+            min: TransportDurations.ROTATE_MIN,
+            example: `{ value: 10, unit: '${DurationUnits.MINUTE}' }`,
+          }).default(TransportDurations.ROTATE),
+          /** Renamed to `interval`. */
+          ms: RemovedKeySchema.of({
+            message:
+              "renamed: write `interval: { value: <the same number>, unit: 'millisecond' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+          }),
           /** Packets between renewals, 1000 to 2147483648; default 100000. */
           packets: z
             .number()
@@ -238,7 +267,7 @@ const UdpSchema = entry({
           },
         },
       )
-      .default({ ms: TransportLimits.ROTATE_MS, packets: TransportLimits.ROTATE_PACKETS }),
+      .default({ interval: TransportDurations.ROTATE, packets: TransportLimits.ROTATE_PACKETS }),
     /** How many batches may be on the way at once, 1 to 64; default 32. */
     window: z.number().int().min(1).max(TransportLimits.WINDOW_MAX).default(TransportLimits.WINDOW),
   },

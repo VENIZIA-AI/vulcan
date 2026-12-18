@@ -1,5 +1,11 @@
 import { VulcanError } from './error.ts';
 
+/** The base of a measured quantity: `value` counted in `unit`. Each kind extends it with its own unit type, such as `IDuration`. */
+export interface IUnit<TUnitLabel, TUnitValue = number> {
+  unit: TUnitLabel;
+  value: TUnitValue;
+}
+
 /** The values of a const class's static fields: `TConstValue<typeof Colors>` is `'red' | 'blue'`. */
 export type TConstValue<TClass> = Extract<TClass[keyof TClass], string | number> & {};
 

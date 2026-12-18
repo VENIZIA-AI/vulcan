@@ -5,7 +5,8 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { SiteURL } from '@venizia/vulcan-atlas';
-import { RemovedKeySchema } from '../../config/common/schema.ts';
+import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
+import { QuantitySchemas, RemovedKeySchema } from '../../config/common/schema.ts';
 import { LayoutFolder } from '../../common/layout-folder.ts';
 import { PrivateValueKinds } from '../../doctor/common/constants.ts';
 import type { TPrivateValueKind } from '../../doctor/common/types.ts';
@@ -24,7 +25,6 @@ import { ThemeTokens } from '../../theme/index.ts';
 import { ProjectTheme } from '../../visualize/theme.ts';
 import { BoardLogo } from '../../board/logo.ts';
 import { BoardAgentsSchema } from '../../board/schema.ts';
-import { EventRetention } from '../../events/retention.ts';
 import { TransportsSchema } from '../../config/sections/events/transports.ts';
 import {
   CodingAgents,
@@ -730,22 +730,21 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
         message:
           'gone: the events folder is gone: the event log is the database .agents/local/vulz.db of the project; before you delete the key, copy <dir>/.flow-ids (and the day files, if you want them as an archive) into .agents/local/events/ so the flow numbers go on',
       }),
-      maxSize: z
-        .string()
-        .refine(
-          (value) => {
-            return EventRetention.parseSize({ text: value }) !== undefined;
-          },
-          {
-            message: 'a size such as 50MB, 200MB or 1GB',
-          },
-        )
-        .optional(),
+      maxSize: QuantitySchemas.size({
+        example: `{ value: 50, unit: '${SizeUnits.MEGABYTE}' }`,
+      }).optional(),
       maxFiles: RemovedKeySchema.of({
         message:
-          'gone: the event log is one database whose rows go by maxSize and maxAgeDays; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
+          'gone: the event log is one database whose rows go by maxSize and maxAge; `bun node_modules/.bin/vulcan config codemod events-store . --write` (or `bun node_modules/.bin/vulcan migrate apply`) deletes the key',
       }),
-      maxAgeDays: z.number().int().min(1).optional(),
+      maxAge: QuantitySchemas.duration({
+        min: { value: 1, unit: DurationUnits.DAY },
+        example: `{ value: 30, unit: '${DurationUnits.DAY}' }`,
+      }).optional(),
+      maxAgeDays: RemovedKeySchema.of({
+        message:
+          "renamed: write `maxAge: { value: <the same number>, unit: 'day' }`; `bun node_modules/.bin/vulcan config codemod quantities . --write` (or `bun node_modules/.bin/vulcan migrate apply`) rewrites the file",
+      }),
       postCommit: z.strictObject({ use: z.boolean() }).default({ use: false }),
       transports: TransportsSchema,
     })

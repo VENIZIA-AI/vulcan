@@ -77,8 +77,8 @@ Each line is one write, so sessions that write at the same moment do not mix the
 
 The log does not grow for ever. Rows are removed, oldest first, once either limit is passed:
 
-- `maxAgeDays`: 30 days by default.
-- `maxSize`: `50MB` for what the database holds by default (the pages in use, not the file's size on disk).
+- `maxAge`: 30 days by default, as `{ value: 30, unit: 'day' }`.
+- `maxSize`: `{ value: 50, unit: 'megabyte' }` for what the database holds by default (the pages in use, not the file's size on disk).
 
 The removal runs when `board.events.hooks.use` is on, or when you set a limit.
 
@@ -352,7 +352,7 @@ With `board.events.hooks.use` on, the tokens a session and its subagents use are
     Lines copied into a file from another session, or carrying `forkedFrom`, are not counted again.
     The same rule applies to a file that is shorter than its mark (rewritten).
     A longer transcript, or one whose first line is older than the log's retention window and that has no mark left, is marked at its end and its earlier tokens are not counted (a session that began long before the hook existed).
-    The mark is looked up over the whole retention window (`board.events.maxAgeDays`, 30 days by default), so a session idle for days and then resumed counts only what is new.
+    The mark is looked up over the whole retention window (`board.events.maxAge`, 30 days by default), so a session idle for days and then resumed counts only what is new.
 - **Known gaps.**
     - After the retention window removes a transcript's marks and the transcript is still younger than the window, it is read from its start once.
     - Codex, Antigravity, omp and pi are not covered: they have no such hook.

@@ -106,7 +106,7 @@ The hook reads the stamp `auto-clean.json` and a manifest, and it also writes th
 |---|---|
 | Entries in the configured scratch folder (`.agents/tmp` by default) and in `local/tmp/` | older than a day, unless it holds a repository, its scratch folder is one (see below), or git tracks it or a file in it |
 | `com.google.Chrome.*` and `org.chromium.Chromium.*` folders directly under `.agents/local/` | older than an hour |
-| Event rows in `vulz.db` | past `maxAgeDays` or `maxSize`; never the exempt rows (aliases, the newest queue row, an open flow's newest row) |
+| Event rows in `vulz.db` | past `maxAge` or `maxSize`; never the exempt rows (aliases, the newest queue row, an open flow's newest row) |
 | `release-candidates/` folders | whose version is tagged |
 
 The clean also keeps a release candidate folder that is or holds a file git tracks, and it keeps both kinds when git cannot give a clear answer for a repository. See [the automatic clean](/references/commands/clean#the-automatic-clean) for the limits and the details.

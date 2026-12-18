@@ -15,6 +15,7 @@ import type { TCodemodResult } from '../config/common/index.ts';
 import { ConfigConstants, ConfigGroups, ConfigLayers, ConfigLoader } from '../config/index.ts';
 import { ConfigCodemod } from '../config/codemod.ts';
 import { ConfigEventsStore } from '../config/events-store.ts';
+import { ConfigQuantities } from '../config/quantities.ts';
 import { ConfigEventsUse } from '../config/events-use.ts';
 import { ConfigTypeNames } from '../config/type-names.ts';
 import { ConfigTypesCodemod } from '../config/config-types.ts';
@@ -34,6 +35,7 @@ const CODEMOD_NAMES: readonly string[] = [
   ConfigTypesCodemod.NAME,
   ConfigEventsUse.NAME,
   ConfigEventsStore.NAME,
+  ConfigQuantities.NAME,
   RulesTreeCodemod.NAME,
   RuleIdsCodemod.NAME,
 ];
@@ -277,6 +279,9 @@ const runCodemod = (opts: ICommandContext): number => {
     },
     [ConfigEventsStore.NAME]: () => {
       return ConfigEventsStore.run({ root, read });
+    },
+    [ConfigQuantities.NAME]: () => {
+      return ConfigQuantities.run({ root, read });
     },
     [RuleIdsCodemod.NAME]: () => {
       return RuleIdsCodemod.run({

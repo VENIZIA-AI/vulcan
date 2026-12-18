@@ -16,7 +16,7 @@ const EXAMPLE = [
     url: 'https://board.example.com/ingest',
     tls: { pins: [PIN] },
     batch: { events: 200, bytes: 262144 },
-    timeoutMs: 10000,
+    timeout: { value: 10, unit: 'second' },
   },
   {
     name: 'audit',
@@ -65,14 +65,14 @@ describe('events.transports', () => {
     ).toMatchObject({
       allocate: { use: false },
       batch: { events: 200, bytes: 262144 },
-      timeoutMs: 10000,
+      timeout: { value: 10, unit: 'second' },
     });
     expect(
       list.find((one) => {
         return one.name === 'edge-udp-1';
       }),
     ).toMatchObject({
-      rotate: { ms: 600000, packets: 100000 },
+      rotate: { interval: { value: 10, unit: 'minute' }, packets: 100000 },
       window: 32,
     });
   });
