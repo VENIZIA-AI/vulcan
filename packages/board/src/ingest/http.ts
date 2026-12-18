@@ -1,5 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { LoggerFactory } from '@venizia/ignis-helpers';
+import { DurationMultipliers } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { EventConstants, EventStoreConstants, RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import { ProjectKey, TransportLimits } from '@venizia/vulcan/ingest';
@@ -53,18 +55,22 @@ export class IngestHTTP {
   static said(opts: {
     status: number;
     body?: Record<string, unknown>;
-    retryMs?: number;
+    retry?: IDuration;
   }): Response {
-    const { status, retryMs } = opts;
+    const { status, retry } = opts;
 
     return Response.json(
       { v: IngestConstants.VERSION, status, ...opts.body },
       {
         status,
         headers:
-          retryMs === undefined
+          retry === undefined
             ? {}
-            : { 'retry-after': String(Math.max(1, Math.ceil(retryMs / 1000))) },
+            : {
+                'retry-after': String(
+                  Math.max(1, Math.ceil(DurationMultipliers.toMilliseconds(retry) / 1000)),
+                ),
+              },
       },
     );
   }
@@ -153,7 +159,7 @@ export class IngestHTTP {
     if (answer.status !== IngestStatuses.OK) {
       return IngestHTTP.said({
         status: answer.status,
-        retryMs: answer.retryMs,
+        retry: answer.retry,
       });
     }
 
@@ -198,7 +204,7 @@ export class IngestHTTP {
 
     // A flow call writes rows that stay for good, so it takes from the day like a line does.
     if (room.isFull) {
-      return IngestHTTP.said({ status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs });
+      return IngestHTTP.said({ status: IngestStatuses.SLOW_DOWN, retry: room.retry });
     }
 
     room.count();

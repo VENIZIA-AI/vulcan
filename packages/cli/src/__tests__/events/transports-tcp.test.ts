@@ -175,10 +175,10 @@ describe('a batch over tcp', () => {
     expect(server.frames).toHaveLength(1);
   });
 
-  test('429 waits as long as retryMs says', async () => {
+  test('429 waits as long as retry says', async () => {
     const server = await listen({
       answer: () => {
-        return { v: 1, status: 429, retryMs: 7000 };
+        return { v: 1, status: 429, retry: { value: 7, unit: 'second' } };
       },
     });
     const sent = await sender({ port: server.port }).send({ rows });
@@ -360,7 +360,7 @@ describe('an answer to the auth frame is about the sender, never about the event
   test.each([500, 503])('status %i is tried again with the usual backoff', async (status) => {
     const server = await listen({
       answer: () => {
-        return { v: 1, status, retryMs: 120_000 };
+        return { v: 1, status, retry: { value: 120, unit: 'second' } };
       },
     });
     const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
@@ -382,10 +382,10 @@ describe('an answer to the auth frame is about the sender, never about the event
     expect(server.frames).toHaveLength(1);
   });
 
-  test('429 waits as long as retryMs says', async () => {
+  test('429 waits as long as retry says', async () => {
     const server = await listen({
       answer: () => {
-        return { v: 1, status: 429, retryMs: 7000 };
+        return { v: 1, status: 429, retry: { value: 7, unit: 'second' } };
       },
     });
     const sent = await sender({ port: server.port, token: 'T0KEN' }).send({ rows });
@@ -475,11 +475,11 @@ describe('only the ack of this batch moves the cursor', () => {
     });
   });
 
-  test('retryMs counts only with 429', async () => {
+  test('retry counts only with 429', async () => {
     // With no token the first answer is the one to the batch.
     const server = await listen({
       answer: () => {
-        return { v: 1, status: 503, retryMs: 120_000 };
+        return { v: 1, status: 503, retry: { value: 120, unit: 'second' } };
       },
     });
     const sent = await sender({ port: server.port }).send({ rows });

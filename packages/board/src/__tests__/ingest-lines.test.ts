@@ -404,7 +404,10 @@ describe('the quota of a token', () => {
     };
 
     expect(send(first, NOW)).toEqual(ok());
-    expect(send(line(), NOW)).toEqual({ status: 429, retryMs: 12 * 60 * 60 * 1000 });
+    expect(send(line(), NOW)).toEqual({
+      status: 429,
+      retry: { value: 12 * 60 * 60 * 1000, unit: 'millisecond' },
+    });
     expect(send(line(), NOW + 12 * 60 * 60 * 1000)).toEqual(ok());
     expect(IngestConstants.QUOTA_BYTES).toBe(256 * 1024 * 1024);
   });

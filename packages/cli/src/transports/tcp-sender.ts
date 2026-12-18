@@ -205,14 +205,12 @@ export class TcpSender implements IShipSender {
 
   private refused(opts: { status: number; body: Record<string, unknown> }): TShipOutcome {
     const { status } = opts;
-    const { retryMs } = opts.body;
+    const retry = status === 429 ? BatchAck.RETRY_SCHEMA.safeParse(opts.body.retry) : undefined;
 
     return BatchAck.refused({
       status,
       said: `status ${status}`,
-      ...(status === 429 && typeof retryMs === 'number' && retryMs > 0
-        ? { retryMs: BatchAck.clampWait({ ms: retryMs }) }
-        : {}),
+      ...(retry?.success === true ? BatchAck.waitOf({ retry: retry.data }) : {}),
     });
   }
 

@@ -1,3 +1,5 @@
+import type { IDuration } from '@venizia/vulcan-okf';
+
 /** A config file as a server runs it: every default filled, `data` absolute. */
 export interface IIngestConfig {
   data: string;
@@ -60,12 +62,12 @@ export interface IIngestRejected {
   reason: string;
 }
 
-/** The answer to a batch: `rejected` with 200, `retryMs` with 429. */
+/** The answer to a batch: `rejected` with 200, `retry` with 429. */
 export interface IIngestAnswer {
   status: number;
   rejected?: IIngestRejected[];
-  retryMs?: number;
+  retry?: IDuration;
 }
 
-/** Whether bytes fit the day of a token: `count` takes them, or `retryMs` says when the next day starts. */
-export type TIngestRoom = { isFull: true; retryMs: number } | { isFull: false; count: () => void };
+/** Whether bytes fit the day of a token: `count` takes them, or `retry` says when the next day starts. */
+export type TIngestRoom = { isFull: true; retry: IDuration } | { isFull: false; count: () => void };

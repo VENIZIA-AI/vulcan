@@ -1,4 +1,6 @@
 import { ConstClass, type TConstValue } from '@venizia/ignis-helpers/common';
+import { DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 
 /** The bounds and names of an ingest server. */
 export class IngestConstants {
@@ -50,7 +52,7 @@ export class IngestConstants {
   /** Bytes of lines and of flow calls one token may send in one UTC day. */
   static readonly QUOTA_BYTES = 256 * 1024 * 1024;
   /** When to ask again for a udp session of a server that holds all it may. */
-  static readonly UDP_FULL_RETRY_MS = 30_000;
+  static readonly UDP_FULL_RETRY: IDuration = { value: 30, unit: DurationUnits.SECOND };
 }
 
 /** What a server answers a batch, as the status of the contract. */
