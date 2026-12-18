@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeclarationProgram } from '@/common/declaration-program';
+import { DeclarationProgram } from '#src/common/declaration-program';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-program-'));
 

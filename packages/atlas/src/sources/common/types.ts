@@ -1,6 +1,6 @@
-import type { IAtlasProject } from '@/common/project-config';
-import type { TConstValue, TSourcePin } from '@/common/types';
-import type { SourceModes } from './constants';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { TConstValue, TSourcePin } from '#src/common/types';
+import type { SourceModes } from './constants.ts';
 
 export type { TSourcePin };
 

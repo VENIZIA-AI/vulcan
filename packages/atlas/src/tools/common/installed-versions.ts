@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import { InstalledPackages } from '@/sources/installed';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import { InstalledPackages } from '#src/sources/installed';
 
 const SCOPE_PREFIX = '@venizia/';
 

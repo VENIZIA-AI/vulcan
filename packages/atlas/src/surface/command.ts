@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { PublicSurface, SurfaceVerdicts } from './generator';
+import { PublicSurface, SurfaceVerdicts } from './generator.ts';
 
 /** `vulcan atlas surface gen|check`: writes the public surface, or says whether the committed one is fresh. */
 export class SurfaceCommand {

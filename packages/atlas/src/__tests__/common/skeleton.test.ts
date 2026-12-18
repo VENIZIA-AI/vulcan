@@ -1,4 +1,4 @@
-import { AtlasConstants } from '@/common';
+import { AtlasConstants } from '#src/common/index';
 import { describe, expect, test } from 'bun:test';
 
 describe('atlas skeleton', () => {

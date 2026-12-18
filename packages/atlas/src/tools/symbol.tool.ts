@@ -1,12 +1,12 @@
-import { AtlasConstants } from '@/common';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IChunkIndex } from '@/search/common';
-import type { ISymbolIndex, ISymbolRecord } from '@/symbols';
+import { AtlasConstants } from '#src/common/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IChunkIndex } from '#src/search/common/index';
+import type { ISymbolIndex, ISymbolRecord } from '#src/symbols/index';
 import { z } from 'zod';
-import { SymbolInputSchema, ToolInput, ToolTriggers } from './common';
-import { DeclarationReply } from './declaration-reply';
-import type { IDeclarationReply } from './declaration-reply';
+import { SymbolInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
+import { DeclarationReply } from './declaration-reply.ts';
+import type { IDeclarationReply } from './declaration-reply.ts';
 
 const DESCRIPTION =
   'Locate one exported symbol by name: which package and import specifier it comes from, its ' +

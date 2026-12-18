@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { IDeclarationEntry, IPackageEntries, IPackageManifest } from './types';
+import type { IDeclarationEntry, IPackageEntries, IPackageManifest } from './types.ts';
 
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 /** A TypeScript source file that is not a declaration file. */

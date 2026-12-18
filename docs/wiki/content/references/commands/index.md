@@ -59,7 +59,7 @@ package: the apps and libraries of a monorepo
       later leaves the files.
   vulcan package codemod src-imports [<dir>] [--write]
       Move the imports of one app or package from the @/ alias to #src subpath imports, with no
-      tsc-alias: @/common/x becomes #src/common/x (a folder names its index), a relative import gets
+      alias rewrite at build: @/common/x becomes #src/common/x (a folder names its index), a relative import gets
       the extension of the file it names, package.json gets "imports": { "#src/*": "./src/*.js" }
       and tsconfig loses the paths of @/*. Reads src/, package.json and the tsconfig files; running
       it again changes nothing. Without --write it lists what it would write.

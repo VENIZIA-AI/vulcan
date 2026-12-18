@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
 import type TypeScript from 'typescript';
-import { PROJECT_ROOT } from './project';
-import { ProjectConfig } from './project-config';
+import { PROJECT_ROOT } from './project.ts';
+import { ProjectConfig } from './project-config.ts';
 
 /** TypeScript 7's main export is its version and nothing else: a compiler is what carries the API atlas calls. */
 const hasCompilerAPI = (candidate: unknown): candidate is typeof TypeScript => {

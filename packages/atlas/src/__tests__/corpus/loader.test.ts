@@ -1,6 +1,6 @@
-import { Corpora } from '@/common';
-import { CorpusLoader } from '@/corpus';
-import type { IDocument } from '@/corpus';
+import { Corpora } from '#src/common/index';
+import { CorpusLoader } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

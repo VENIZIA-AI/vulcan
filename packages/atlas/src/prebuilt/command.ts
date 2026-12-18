@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
+import { AtlasGit } from '#src/common/constants';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ModeArguments, ModeUsageError } from '@/cli/modes';
+import { ModeArguments, ModeUsageError } from '#src/cli/modes';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { IndexPair } from './build';
-import { IndexPublish } from './publish';
-import { PrebuiltConstants } from './constants';
-import { PrebuiltKeys } from './keys';
+import { IndexPair } from './build.ts';
+import { IndexPublish } from './publish.ts';
+import { PrebuiltConstants } from './constants.ts';
+import { PrebuiltKeys } from './keys.ts';
 
 export class IndexKeygen {
   /**

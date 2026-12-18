@@ -1,5 +1,5 @@
-import { ProjectConfig } from '@/common/project-config';
-import type { IAtlasPackage, IAtlasProject } from '@/common/project-config';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IAtlasPackage, IAtlasProject } from '#src/common/project-config';
 
 /**
  * IGNIS's packages as its project config lists them (Task 8 commits the same list to IGNIS): live

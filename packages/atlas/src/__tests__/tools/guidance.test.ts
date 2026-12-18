@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { ChangesTool, GetTool, SearchTool, SymbolTool, VersionTool } from '@/tools';
-import { ReleaseStore } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { SymbolStore } from '@/symbols';
+import { ChangesTool, GetTool, SearchTool, SymbolTool, VersionTool } from '#src/tools/index';
+import { ReleaseStore } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { SymbolStore } from '#src/symbols/index';
 
 // The descriptions are the only text an agent reads before it chooses a tool: each names when to call it.
 // None of the builders runs a tool here, so the stores are empty.

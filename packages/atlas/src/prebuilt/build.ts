@@ -3,15 +3,15 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { AtlasConstants, AtlasGit } from '@/common/constants';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { ReleaseCompute } from '@/releases/compute';
-import { GitRepository } from '@/sources/git';
-import { IndexBuild } from '@/sources/index-build';
+import { AtlasConstants, AtlasGit } from '#src/common/constants';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import { ReleaseCompute } from '#src/releases/compute';
+import { GitRepository } from '#src/sources/git';
+import { IndexBuild } from '#src/sources/index-build';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { PrebuiltConstants, PairNames } from './constants';
-import { Envelope } from './envelope';
-import type { IIndexPayload } from './envelope';
+import { PrebuiltConstants, PairNames } from './constants.ts';
+import { Envelope } from './envelope.ts';
+import type { IIndexPayload } from './envelope.ts';
 
 export interface IBuiltPair {
   sha: string;

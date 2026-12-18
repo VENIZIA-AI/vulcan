@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 
 describe('CorpusFrontmatter.parse', () => {
   test('a page saved with CRLF line endings keeps its frontmatter', () => {

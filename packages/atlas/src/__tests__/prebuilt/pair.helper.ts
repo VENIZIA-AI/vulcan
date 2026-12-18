@@ -2,8 +2,8 @@ import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { Envelope, IndexPair, PrebuiltKeys } from '@/prebuilt';
-import type { IIndexKeyPair, IIndexPayload } from '@/prebuilt';
+import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
+import type { IIndexKeyPair, IIndexPayload } from '#src/prebuilt/index';
 import {
   commitAll,
   git,

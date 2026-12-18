@@ -1,4 +1,4 @@
-import type { IAtlasProject } from '@/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
 
 const FLAG = '--package';
 

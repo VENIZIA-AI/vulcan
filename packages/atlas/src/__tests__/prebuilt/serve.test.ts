@@ -2,10 +2,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { PrebuiltKeys } from '@/prebuilt';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IResolvedSource } from '@/sources';
+import { PrebuiltKeys } from '#src/prebuilt/index';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IResolvedSource } from '#src/sources/index';
 import {
   git,
   makeSourceRepository,

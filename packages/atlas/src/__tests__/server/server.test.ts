@@ -1,4 +1,4 @@
-import { RpcError } from '@/protocol/common';
+import { RpcError } from '#src/protocol/common/index';
 import { buildRepositoryServer } from '../helpers/server.helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

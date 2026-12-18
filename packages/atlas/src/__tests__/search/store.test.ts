@@ -1,8 +1,8 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import type { IChunk } from '@/corpus';
-import { Authorities } from '@/search/common';
-import { ChunkStore } from '@/search/store';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import type { IChunk } from '#src/corpus/index';
+import { Authorities } from '#src/search/common/index';
+import { ChunkStore } from '#src/search/store';
 import { describe, expect, test } from 'bun:test';
 
 const buildChunk = (opts: {

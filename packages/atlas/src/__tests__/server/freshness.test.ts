@@ -1,8 +1,8 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages';
-import { Corpora } from '@/common';
-import { CorpusLoader, RepositoryRoots } from '@/corpus';
-import type { ICorpusRoot } from '@/corpus';
-import { FreshnessGuard } from '@/server/index';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
+import { Corpora } from '#src/common/index';
+import { CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import type { ICorpusRoot } from '#src/corpus/index';
+import { FreshnessGuard } from '#src/server/index';
 import {
   cpSync,
   mkdirSync,

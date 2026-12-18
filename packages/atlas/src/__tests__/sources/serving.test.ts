@@ -1,12 +1,12 @@
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import type { IChunk } from '@/corpus';
-import { Transport } from '@/protocol';
-import { RpcErrorCodes } from '@/protocol/common';
-import { ReleaseStore } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { SourceChunks, SourceReleases, SourceSymbols } from '@/sources';
-import { SymbolStore } from '@/symbols';
-import { ChangesTool, SearchTool } from '@/tools';
+import type { IChunk } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { RpcErrorCodes } from '#src/protocol/common/index';
+import { ReleaseStore } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { SourceChunks, SourceReleases, SourceSymbols } from '#src/sources/index';
+import { SymbolStore } from '#src/symbols/index';
+import { ChangesTool, SearchTool } from '#src/tools/index';
 import { CapturedStderr } from '../helpers/stderr.helper';
 
 let stderr: CapturedStderr;

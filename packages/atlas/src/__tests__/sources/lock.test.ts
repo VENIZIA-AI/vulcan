@@ -2,7 +2,7 @@ import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from '
 import * as fs from 'node:fs';
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PullLock } from '@/sources/lock';
+import { PullLock } from '#src/sources/lock';
 import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
 import { CapturedStderr } from '../helpers/stderr.helper';
 

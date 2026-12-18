@@ -1,6 +1,6 @@
-import { PackageEntries } from '@/common/package-entries';
-import { AtlasSymbols } from '@/symbols/generator';
-import type { ISymbolRecord } from '@/symbols';
+import { PackageEntries } from '#src/common/package-entries';
+import { AtlasSymbols } from '#src/symbols/generator';
+import type { ISymbolRecord } from '#src/symbols/index';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';

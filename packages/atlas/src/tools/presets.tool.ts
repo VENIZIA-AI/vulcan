@@ -1,7 +1,7 @@
-import { LibraryTypes, PackageTypes } from '@/common/constants';
-import type { IAtlasPreset, IAtlasProject } from '@/common/project-config';
-import type { TLibraryType } from '@/common/types';
-import type { IToolHandler } from '@/protocol/common';
+import { LibraryTypes, PackageTypes } from '#src/common/constants';
+import type { IAtlasPreset, IAtlasProject } from '#src/common/project-config';
+import type { TLibraryType } from '#src/common/types';
+import type { IToolHandler } from '#src/protocol/common/index';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import {
@@ -10,8 +10,8 @@ import {
   PresetsInputSchema,
   ToolInput,
   ToolTriggers,
-} from './common';
-import type { IOfficialPreset } from './common';
+} from './common/index.ts';
+import type { IOfficialPreset } from './common/index.ts';
 
 const DESCRIPTION =
   'Lists the presets this project can create from, the folder each one lands in and the exact ' +

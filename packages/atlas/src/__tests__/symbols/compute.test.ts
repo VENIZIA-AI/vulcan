@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SymbolCompute } from '@/symbols';
+import { SymbolCompute } from '#src/symbols/index';
 import { restoreVariable } from '../helpers/env.helper';
 
 const roots: string[] = [];

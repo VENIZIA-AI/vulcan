@@ -16,8 +16,8 @@ const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
 /**
  * The imports of one app or package, moved from the `@/` alias to Node subpath imports: `@/common/x` becomes `#src/common/x` (a
  * folder names its `index`), a relative import gets the extension of the file it names (`./x` becomes `./x.ts`, a folder
- * `./y/index.ts`), `package.json` gets `"imports": { "#src/*": "./src/*.js" }` and `tsconfig` loses the `paths` of `@/*`, so no
- * `tsc-alias` is needed. It reads `src/`, `package.json`, `tsconfig.json` and the tsconfig files of `.configs/`. Running it again
+ * `./y/index.ts`), `package.json` gets `"imports": { "#src/*": "./src/*.js" }` and `tsconfig` loses the `paths` of `@/*`, so the
+ * build rewrites no alias. It reads `src/`, `package.json`, `tsconfig.json` and the tsconfig files of `.configs/`. Running it again
  * changes nothing. The mapping ends in `.js`, which TypeScript, Bun and Vite find as the `.ts` or `.tsx` file.
  */
 export class SrcImportsCodemod {

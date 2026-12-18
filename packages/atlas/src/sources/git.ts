@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { GitArgument } from '@/common/git-argument';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { GitArgument } from '#src/common/git-argument';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { VulcanError } from '@venizia/vulcan-okf';
-import type { IRemoteRef } from './common';
+import type { IRemoteRef } from './common/index.ts';
 
 const GIT_BUFFER = 64 * 1024 * 1024;
 /** A commit named by its hash: all 40 characters, or the 7 or more git abbreviates it to. */

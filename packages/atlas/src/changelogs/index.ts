@@ -1,2 +1,2 @@
-export * from './version-folder';
-export * from './notes';
+export * from './version-folder.ts';
+export * from './notes.ts';

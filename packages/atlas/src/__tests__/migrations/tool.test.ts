@@ -2,14 +2,14 @@ import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:tes
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MigrateReport, MigratePlan } from '@/migrations';
-import { MigrateApply, MigrateRegistry } from '@/migrations';
-import type { IMigrationResult, IMigrationTouch, TPublishedLookup } from '@/migrations';
-import { Transport } from '@/protocol';
-import { ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import { SourceReleases } from '@/sources';
-import { MigrateTool } from '@/tools';
+import { MigrateReport, MigratePlan } from '#src/migrations/index';
+import { MigrateApply, MigrateRegistry } from '#src/migrations/index';
+import type { IMigrationResult, IMigrationTouch, TPublishedLookup } from '#src/migrations/index';
+import { Transport } from '#src/protocol/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import { SourceReleases } from '#src/sources/index';
+import { MigrateTool } from '#src/tools/index';
 import { CapturedStderr } from '../helpers/stderr.helper';
 
 let stderr: CapturedStderr;

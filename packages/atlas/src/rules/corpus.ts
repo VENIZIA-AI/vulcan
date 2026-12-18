@@ -1,9 +1,9 @@
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
-import type { ICorpusRoot, IDocument } from '@/corpus';
-import { ChunkStore } from '@/search/store';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
+import type { ICorpusRoot, IDocument } from '#src/corpus/index';
+import { ChunkStore } from '#src/search/store';
 import { basename, dirname, join } from 'node:path';
-import { RuleAliases } from './aliases';
+import { RuleAliases } from './aliases.ts';
 
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'rules');
 const GUIDES_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'references');

@@ -1,4 +1,4 @@
-import { ReleaseTemplate } from '@/releases';
+import { ReleaseTemplate } from '#src/releases/index';
 import { describe, expect, test } from 'bun:test';
 
 const groupsOf = (opts: { template: string; subject: string }) => {

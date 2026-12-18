@@ -9,15 +9,15 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import { SourceCache } from '@/sources/cache';
-import { PinPolicy } from '@/sources/pin';
-import { SourcePins } from '@/common/constants';
-import { TextValue } from '@/common/text';
-import { ProcessProbe } from '@/common/process';
-import { InstalledPackages } from '@/sources/installed';
-import { SourceResolver } from '@/sources/resolver';
-import type { IAtlasSource, IResolvedSource } from '@/sources/common';
-import type { TConstValue } from '@/common/types';
+import { SourceCache } from '#src/sources/cache';
+import { PinPolicy } from '#src/sources/pin';
+import { SourcePins } from '#src/common/constants';
+import { TextValue } from '#src/common/text';
+import { ProcessProbe } from '#src/common/process';
+import { InstalledPackages } from '#src/sources/installed';
+import { SourceResolver } from '#src/sources/resolver';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/common/index';
+import type { TConstValue } from '#src/common/types';
 
 /** The state of one source in the record. */
 export class SourceRecordStates {

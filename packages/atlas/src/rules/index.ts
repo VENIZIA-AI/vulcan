@@ -1,2 +1,2 @@
-export * from './aliases';
-export * from './corpus';
+export * from './aliases.ts';
+export * from './corpus.ts';

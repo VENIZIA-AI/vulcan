@@ -1,7 +1,7 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { Stopwords } from './common';
-import type { IQueryPlan } from './common';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { Stopwords } from './common/index.ts';
+import type { IQueryPlan } from './common/index.ts';
 
 const TOKEN_PATTERN = /"([^"]*)"|(\S+)/g;
 const CORPUS_PREFIX_PATTERN = /^corpus:(.+)$/;

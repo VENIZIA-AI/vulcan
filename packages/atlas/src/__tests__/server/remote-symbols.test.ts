@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { RemoteSymbols } from '@/server/remote-symbols';
-import { SymbolCompute } from '@/symbols';
+import { ProjectConfig } from '#src/common/project-config';
+import { RemoteSymbols } from '#src/server/remote-symbols';
+import { SymbolCompute } from '#src/symbols/index';
 
 const roots: string[] = [];
 

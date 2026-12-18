@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { APIReference } from '@/api';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import type { ISymbolRecord } from '@/symbols';
+import { APIReference } from '#src/api/index';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import type { ISymbolRecord } from '#src/symbols/index';
 
 const roots: string[] = [];
 

@@ -1,9 +1,9 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { Chunker, CorpusFrontmatter, CorpusLoader } from '@/corpus';
-import type { IDocument } from '@/corpus';
-import { Authorities } from '@/search/common';
-import { ChunkStore } from '@/search';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { Chunker, CorpusFrontmatter, CorpusLoader } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
+import { Authorities } from '#src/search/common/index';
+import { ChunkStore } from '#src/search/index';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

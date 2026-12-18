@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { PullLock } from '@/sources/lock';
+import { PullLock } from '#src/sources/lock';
 
 /**
  * One waiter of the pull lock, run as its own process by lock.test.ts: it waits for the common start time, then takes

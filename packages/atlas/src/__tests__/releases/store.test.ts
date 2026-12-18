@@ -1,5 +1,5 @@
-import { ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
+import { ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
 import { describe, expect, test } from 'bun:test';
 
 const TABLE: IReleaseTable = {

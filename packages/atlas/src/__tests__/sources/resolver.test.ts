@@ -9,9 +9,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { AtlasConstants } from '@/common';
-import { SourcesServer } from '@/server/index';
-import { SourceCache, SourceResolver } from '@/sources';
+import { AtlasConstants } from '#src/common/index';
+import { SourcesServer } from '#src/server/index';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import {
   commitAll,
   git,

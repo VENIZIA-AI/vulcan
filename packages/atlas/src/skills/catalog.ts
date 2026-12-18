@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { SkillSources } from '@/common/constants';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { SkillSources } from '#src/common/constants';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { TSkillSource } from '@/common/types';
+import type { TSkillSource } from '#src/common/types';
 
 const SKILL_FILE = 'SKILL.md';
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'skills');

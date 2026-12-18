@@ -1,4 +1,4 @@
-import type { IAtlasPreset } from '@/common/project-config';
+import type { IAtlasPreset } from '#src/common/project-config';
 
 // The registry of the presets VENIZIA publishes: data the `presets` tool answers with. It is the one
 // file of VULCAN's source that names the frameworks, and the project-names gate exempts it by name.

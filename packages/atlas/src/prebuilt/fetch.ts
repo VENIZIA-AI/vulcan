@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import { AtlasConstants, AtlasTimeouts } from '@/common/constants';
-import { BoundedBody } from '@/common/limits';
-import { TextValue } from '@/common/text';
-import { ChunkStore } from '@/search/store';
-import { MissReasons, PrebuiltConstants, PairNames } from './constants';
-import { Envelope } from './envelope';
-import type { IIndexPayload } from './envelope';
-import { WireValue } from '@/common/wire';
+import { AtlasConstants, AtlasTimeouts } from '#src/common/constants';
+import { BoundedBody } from '#src/common/limits';
+import { TextValue } from '#src/common/text';
+import { ChunkStore } from '#src/search/store';
+import { MissReasons, PrebuiltConstants, PairNames } from './constants.ts';
+import { Envelope } from './envelope.ts';
+import type { IIndexPayload } from './envelope.ts';
+import { WireValue } from '#src/common/wire';
 
 export interface IPrebuiltHit {
   hit: true;

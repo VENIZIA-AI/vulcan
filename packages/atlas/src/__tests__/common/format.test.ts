@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BunFormatter } from '@/common/format';
+import { BunFormatter } from '#src/common/format';
 
 describe('BunFormatter.format', () => {
   test('lays JSON out the way bun fmt does: short arrays of scalars on one line', () => {

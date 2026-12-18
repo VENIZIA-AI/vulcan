@@ -1,8 +1,8 @@
-import { Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { Chunker } from '@/corpus';
-import type { IDocument } from '@/corpus';
-import { ChunkStore } from '@/search';
+import { Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { Chunker } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
+import { ChunkStore } from '#src/search/index';
 import { describe, expect, test } from 'bun:test';
 
 // Pushes a section past the 200-character tiny-merge threshold without changing its topic.

@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceCache, SourceResolver } from '@/sources';
+import { SourcesServer } from '#src/server/index';
+import { SourceCache, SourceResolver } from '#src/sources/index';
 import {
   commitAll,
   git,

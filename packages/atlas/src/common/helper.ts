@@ -1,5 +1,5 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { ILogger } from './types';
+import type { ILogger } from './types.ts';
 
 /** A class that logs under its own scope, `[Scope-method] message`, to stderr. */
 export abstract class BaseHelper {

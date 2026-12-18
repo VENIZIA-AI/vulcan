@@ -1,2 +1,2 @@
-export * from './exclusion';
-export * from './types';
+export * from './exclusion.ts';
+export * from './types.ts';

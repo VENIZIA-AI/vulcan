@@ -1,11 +1,11 @@
 import type TypeScript from 'typescript';
-import { TypeScriptCompiler } from '@/common/compiler';
-import type { ISymbolRecord } from './common';
-import { DeclarationText } from './declaration-text';
-import type { IDeclarationParts } from './declaration-text';
-import { SymbolShape } from './shape';
-import { SourceSignature } from './source-signature';
-import { ThirdParty } from './third-party';
+import { TypeScriptCompiler } from '#src/common/compiler';
+import type { ISymbolRecord } from './common/index.ts';
+import { DeclarationText } from './declaration-text.ts';
+import type { IDeclarationParts } from './declaration-text.ts';
+import { SymbolShape } from './shape.ts';
+import { SourceSignature } from './source-signature.ts';
+import { ThirdParty } from './third-party.ts';
 
 interface IWalk {
   checker: TypeScript.TypeChecker;

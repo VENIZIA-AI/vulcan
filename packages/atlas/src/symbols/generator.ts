@@ -5,25 +5,25 @@
  * of the declaration in `src/`. Read from the built `.d.ts`, so the packages must be built first.
  * Usage: vulcan atlas symbols
  */
-import { TypeScriptCompiler } from '@/common/compiler';
-import { DeclarationProgram } from '@/common/declaration-program';
-import { BunFormatter } from '@/common/format';
-import { TextValue } from '@/common/text';
+import { TypeScriptCompiler } from '#src/common/compiler';
+import { DeclarationProgram } from '#src/common/declaration-program';
+import { BunFormatter } from '#src/common/format';
+import { TextValue } from '#src/common/text';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import { PackageEntries } from '@/common/package-entries';
-import type { IPackageEntries } from '@/common/types';
-import { ProjectConfig } from '@/common/project-config';
-import { PROJECT_ROOT } from '@/common/project';
+import { PackageEntries } from '#src/common/package-entries';
+import type { IPackageEntries } from '#src/common/types';
+import { ProjectConfig } from '#src/common/project-config';
+import { PROJECT_ROOT } from '#src/common/project';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import type TypeScript from 'typescript';
-import { PublicSurface } from '@/surface';
-import type { ISymbolRecord, ISymbolTable } from './common';
-import { DeclarationText } from './declaration-text';
-import { NamespaceText } from './namespace-text';
-import { SymbolShape } from './shape';
-import { SourceSignature } from './source-signature';
-import { ThirdParty } from './third-party';
+import { PublicSurface } from '#src/surface/index';
+import type { ISymbolRecord, ISymbolTable } from './common/index.ts';
+import { DeclarationText } from './declaration-text.ts';
+import { NamespaceText } from './namespace-text.ts';
+import { SymbolShape } from './shape.ts';
+import { SourceSignature } from './source-signature.ts';
+import { ThirdParty } from './third-party.ts';
 
 const SIGNATURE_MAX_CHARS = 300;
 

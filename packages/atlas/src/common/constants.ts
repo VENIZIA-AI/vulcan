@@ -1,4 +1,4 @@
-import { ConstClass } from './types';
+import { ConstClass } from './types.ts';
 
 export class AtlasConstants {
   static readonly SERVER_NAME = 'vulcan-atlas';

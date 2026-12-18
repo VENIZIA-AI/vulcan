@@ -10,17 +10,17 @@ import {
 } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { AtlasConstants } from '@/common/constants';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import { AtlasConstants } from '#src/common/constants';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases/common';
-import { SourceCache } from './cache';
-import { ChangelogGuard } from './changelog-guard';
-import type { IAtlasSource, IResolvedSource, TSourceMode } from './common';
-import { SourceSetFiles } from './common';
-import { GitRepository } from './git';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { SourceCache } from './cache.ts';
+import { ChangelogGuard } from './changelog-guard.ts';
+import type { IAtlasSource, IResolvedSource, TSourceMode } from './common/index.ts';
+import { SourceSetFiles } from './common/index.ts';
+import { GitRepository } from './git.ts';
 
 /** A source's newest SHAs the cache keeps - each one a checkout and an index - so it never grows unbounded. */
 const KEPT_SHAS = 3;

@@ -7,10 +7,10 @@ import {
   SourceNotice,
   SourceStatus,
   SourcesServer,
-} from '@/server/index';
-import type { ISourceMemory, ISourceRecord } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IAtlasSource, IResolvedSource } from '@/sources';
+} from '#src/server/index';
+import type { ISourceMemory, ISourceRecord } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/index';
 import {
   commitAll,
   git,

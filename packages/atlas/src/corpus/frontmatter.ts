@@ -1,5 +1,5 @@
-import { RecordValue } from '@/common/record';
-import { TextValue } from '@/common/text';
+import { RecordValue } from '#src/common/record';
+import { TextValue } from '#src/common/text';
 import { OkfFrontmatter, VulcanError } from '@venizia/vulcan-okf';
 
 export class CorpusFrontmatter {

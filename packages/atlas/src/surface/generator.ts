@@ -5,12 +5,12 @@
  * signature is unchanged. `check` fails when a symbol appears, disappears or changes kind. Usage:
  * vulcan atlas surface gen|check
  */
-import { TypeScriptCompiler } from '@/common/compiler';
-import { DeclarationProgram } from '@/common/declaration-program';
-import { PackageEntries } from '@/common/package-entries';
-import { ProjectConfig } from '@/common/project-config';
-import { PROJECT_ROOT } from '@/common/project';
-import type { IPackageEntries } from '@/common/types';
+import { TypeScriptCompiler } from '#src/common/compiler';
+import { DeclarationProgram } from '#src/common/declaration-program';
+import { PackageEntries } from '#src/common/package-entries';
+import { ProjectConfig } from '#src/common/project-config';
+import { PROJECT_ROOT } from '#src/common/project';
+import type { IPackageEntries } from '#src/common/types';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type TypeScript from 'typescript';

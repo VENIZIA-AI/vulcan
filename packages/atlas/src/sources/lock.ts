@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { ProcessProbe } from '@/common/process';
+import { ProcessProbe } from '#src/common/process';
 
 const LOCK = 'pull.lock';
 const OWNER = 'owner.json';

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { VulcanError } from '@venizia/vulcan-okf';
 import type TypeScript from 'typescript';
-import { TypeScriptCompiler } from './compiler';
+import { TypeScriptCompiler } from './compiler.ts';
 
 /** An entry's module symbol and the checker that resolves it. */
 interface IDeclarationModule {

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DEFAULT_CACHE_DIRECTORY, SourceCache, SourceResolver } from '@/sources';
+import { DEFAULT_CACHE_DIRECTORY, SourceCache, SourceResolver } from '#src/sources/index';
 import {
   makeSourceRepository,
   makeTempDirectory,

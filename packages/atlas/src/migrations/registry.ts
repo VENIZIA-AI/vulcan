@@ -1,8 +1,8 @@
-import { AtlasTimeouts } from '@/common/constants';
-import type { IReleaseIndex } from '@/releases';
-import { ToolErrors } from '@/tools/common';
+import { AtlasTimeouts } from '#src/common/constants';
+import type { IReleaseIndex } from '#src/releases/index';
+import { ToolErrors } from '#src/tools/common/index';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { IMigrationPlan, IMigrationResult } from './plan';
+import type { IMigrationPlan, IMigrationResult } from './plan.ts';
 
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
 const ABBREVIATED = 'application/vnd.npm.install-v1+json';

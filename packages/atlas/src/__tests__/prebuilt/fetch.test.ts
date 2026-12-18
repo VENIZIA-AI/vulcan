@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { Database } from 'bun:sqlite';
 import { rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { PrebuiltAttempt, PrebuiltFetch, PrebuiltKeys } from '@/prebuilt';
-import type { IPrebuiltHit, IPrebuiltMiss } from '@/prebuilt';
+import { PrebuiltAttempt, PrebuiltFetch, PrebuiltKeys } from '#src/prebuilt/index';
+import type { IPrebuiltHit, IPrebuiltMiss } from '#src/prebuilt/index';
 import { TEMP_DIRECTORIES } from '../sources/source-repo.helper';
 import { startFakeGithub } from './fake-github.helper';
 import type { IFakeGithub } from './fake-github.helper';

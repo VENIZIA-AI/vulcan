@@ -1,4 +1,4 @@
-import { ConstClass } from '../../common/types';
+import { ConstClass } from '../../common/types.ts';
 
 /** How a source was reached this start: the working repository, the cache, a fresh pull, or the cache when offline. */
 export class SourceModes extends ConstClass {

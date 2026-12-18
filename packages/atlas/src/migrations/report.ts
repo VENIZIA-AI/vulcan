@@ -1,9 +1,9 @@
-import { MigrateDirections } from './directions';
-import { MigrateTargets } from './plan';
-import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan';
-import { TouchReaches } from './scan';
-import type { IMigrationTouch, TTouchReach } from './scan';
-import type { TMigrationDirection } from './schema';
+import { MigrateDirections } from './directions.ts';
+import { MigrateTargets } from './plan.ts';
+import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan.ts';
+import { TouchReaches } from './scan.ts';
+import type { IMigrationTouch, TTouchReach } from './scan.ts';
+import type { TMigrationDirection } from './schema.ts';
 
 const ofReach = (opts: { touches: IMigrationTouch[]; reach: TTouchReach }): IMigrationTouch[] => {
   return opts.touches.filter((touch) => {

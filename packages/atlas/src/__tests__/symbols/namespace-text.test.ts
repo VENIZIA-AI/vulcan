@@ -2,12 +2,12 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { APIReference } from '@/api';
-import { PackageEntries } from '@/common/package-entries';
-import type { ISymbolRecord } from '@/symbols';
-import { DeclarationText } from '@/symbols/declaration-text';
-import { AtlasSymbols } from '@/symbols/generator';
-import { NamespaceText } from '@/symbols/namespace-text';
+import { APIReference } from '#src/api/index';
+import { PackageEntries } from '#src/common/package-entries';
+import type { ISymbolRecord } from '#src/symbols/index';
+import { DeclarationText } from '#src/symbols/declaration-text';
+import { AtlasSymbols } from '#src/symbols/generator';
+import { NamespaceText } from '#src/symbols/namespace-text';
 
 const roots: string[] = [];
 

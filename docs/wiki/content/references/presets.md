@@ -87,7 +87,7 @@ A preset without them ends `init` with `[style] package.json: add @venizia/dev-c
 - `urls` (array of paths, optional): Paths to open on the dev port, each starting with `/` (`/api/hello`).
     - `init` and `add` end with one `open http://localhost:<port><path>` line per path. With none, they print the root.
     - They are recorded in the app's `package.json` under `vulcan.urls`, so a later `add` prints them too.
-- `imports` (object of strings, optional): Node subpath imports for the app, written to its `package.json` as `imports` exactly as given, so code can import `#src/...` with no `tsconfig` `paths`, `tsc-alias` or Vite alias.
+- `imports` (object of strings, optional): Node subpath imports for the app, written to its `package.json` as `imports` exactly as given, so code can import `#src/...` with no `tsconfig` `paths` or Vite alias.
     - Every key must start with `#`, or the preset is refused and the message names the key. Every value is a string.
     - The [tokens](#tokens-in-files) are not replaced here.
     - VULCAN 0.3.3 and older ignore the key.

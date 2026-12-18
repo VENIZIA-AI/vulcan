@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, test } from 'bun:test';
 import { RejectionUtility } from '@venizia/dev-configs/testing';
-import { runIndexCommand } from '@/prebuilt/command';
+import { runIndexCommand } from '#src/prebuilt/command';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-index-command-'));
 

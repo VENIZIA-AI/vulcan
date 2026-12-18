@@ -1,13 +1,13 @@
-import { BaseHelper } from '@/common/helper';
-import { DirectoryPath } from '@/common/paths';
-import { TextValue } from '@/common/text';
+import { BaseHelper } from '#src/common/helper';
+import { DirectoryPath } from '#src/common/paths';
+import { TextValue } from '#src/common/text';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { Corpora } from '@/common';
+import { Corpora } from '#src/common/index';
 import { join } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { CorpusFrontmatter } from './frontmatter';
-import { CorpusExclusion } from './common';
-import type { ICorpusRoot, IDocument, ISkippedDocument } from './common';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { CorpusFrontmatter } from './frontmatter.ts';
+import { CorpusExclusion } from './common/index.ts';
+import type { ICorpusRoot, IDocument, ISkippedDocument } from './common/index.ts';
 
 const H1_PATTERN = /^#\s+(.+?)\s*$/m;
 

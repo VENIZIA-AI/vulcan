@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { VersionNotes } from '@/changelogs/notes';
-import { ProjectConfig } from '@/common/project-config';
-import { ChangelogCheck } from './check';
-import { ChangelogHistory } from './history';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { VersionNotes } from '#src/changelogs/notes';
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogCheck } from './check.ts';
+import { ChangelogHistory } from './history.ts';
 
 const USAGE =
   'usage: vulcan atlas changelogs check [--history --base <ref>] | notes --version <X.Y.Z> [--migration]';

@@ -1,9 +1,14 @@
-import { BaseHelper } from '@/common/helper';
-import { PackageMap } from '@/common/package-map';
-import type { IPackageMapEntry } from '@/common/package-map';
-import { TextValue } from '@/common/text';
-import { ChangelogLayouts } from './common';
-import type { IChangelogRecord, IFolderHistory, IReleaseRecord, IReleaseTable } from './common';
+import { BaseHelper } from '#src/common/helper';
+import { PackageMap } from '#src/common/package-map';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import { TextValue } from '#src/common/text';
+import { ChangelogLayouts } from './common/index.ts';
+import type {
+  IChangelogRecord,
+  IFolderHistory,
+  IReleaseRecord,
+  IReleaseTable,
+} from './common/index.ts';
 
 /**
  * The generated release table in memory: which versions of a package exist, when each shipped, and

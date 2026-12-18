@@ -1,4 +1,4 @@
-import type { SourceBoot } from './boot';
+import type { SourceBoot } from './boot.ts';
 
 /** What a tool answer says about the sources it did not read. */
 export interface ISourceNotice {

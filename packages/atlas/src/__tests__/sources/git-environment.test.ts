@@ -1,9 +1,9 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasGit } from '@/common/constants';
-import { GitRepository } from '@/sources/git';
-import { GithubTarball } from '@/sources/tarball';
+import { AtlasGit } from '#src/common/constants';
+import { GitRepository } from '#src/sources/git';
+import { GithubTarball } from '#src/sources/tarball';
 import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
 
 afterAll(() => {

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
-import { SourceResolver } from '@/sources';
+import { SourceResolver } from '#src/sources/index';
 import {
   commitAll,
   git,

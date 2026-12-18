@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CodemodRunner } from '@/common/codemod-runner';
+import { CodemodRunner } from '#src/common/codemod-runner';
 
 const roots: string[] = [];
 

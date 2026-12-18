@@ -1,17 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
+import { AtlasGit } from '#src/common/constants';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { AtlasConstants } from '@/common';
-import { RepositoryRoots } from '@/corpus';
-import { RpcError, Transport } from '@/protocol';
-import type { IToolHandler } from '@/protocol/common';
-import { ReleaseCompute } from '@/releases';
-import type { ReleaseStore } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { SourceResolver } from '@/sources/resolver';
-import { SourceChunks, SourceReleases, SourceSymbols } from '@/sources/serving';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
-import { SymbolCompute, SymbolStore } from '@/symbols';
+import { AtlasConstants } from '#src/common/index';
+import { RepositoryRoots } from '#src/corpus/index';
+import { RpcError, Transport } from '#src/protocol/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import { ReleaseCompute } from '#src/releases/index';
+import type { ReleaseStore } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { SourceResolver } from '#src/sources/resolver';
+import { SourceChunks, SourceReleases, SourceSymbols } from '#src/sources/serving';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
+import { SymbolCompute, SymbolStore } from '#src/symbols/index';
 import {
   ChangesTool,
   GetTool,
@@ -20,17 +20,17 @@ import {
   SearchTool,
   SymbolTool,
   VersionTool,
-} from '@/tools';
-import { SkillCatalog } from '@/skills';
+} from '#src/tools/index';
+import { SkillCatalog } from '#src/skills/index';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { FreshnessGuard } from './freshness';
-import { ServerGuidance } from './guidance';
-import { SourceBoot } from './boot';
-import { SourceNotice } from './notice';
-import { Refresher } from './refresh';
-import { RemoteSymbols } from './remote-symbols';
-import { ServedReleases } from './served-releases';
-import type { IRefreshTarget } from './refresh';
+import { FreshnessGuard } from './freshness.ts';
+import { ServerGuidance } from './guidance.ts';
+import { SourceBoot } from './boot.ts';
+import { SourceNotice } from './notice.ts';
+import { Refresher } from './refresh.ts';
+import { RemoteSymbols } from './remote-symbols.ts';
+import { ServedReleases } from './served-releases.ts';
+import type { IRefreshTarget } from './refresh.ts';
 
 const packageMapOf = (opts: { source: IResolvedSource }) => {
   return opts.source.project.packages.map((entry) => {

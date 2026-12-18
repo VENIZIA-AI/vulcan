@@ -1,4 +1,4 @@
-export * from './common';
+export * from './common/index.ts';
 export * from './changes.tool';
 export * from './get.tool';
 export * from './search.tool';

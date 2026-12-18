@@ -1,4 +1,4 @@
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 
 const KNOWN_VALUES_MAX = 10;
 

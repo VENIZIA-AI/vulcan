@@ -1,4 +1,4 @@
-import { WireValue } from '@/common/wire';
+import { WireValue } from '#src/common/wire';
 
 /** One request the fake saw: which of its two servers, the method, the path and whether it carried a credential. */
 export interface IFakeRequest {

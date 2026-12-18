@@ -1,11 +1,11 @@
 ---
 title: vulcan package codemod
-description: Move the imports of one app or package from the @/ alias to #src subpath imports, so the build needs no tsc-alias; it lists what it would write and writes only with --write.
+description: Move the imports of one app or package from the @/ alias to #src subpath imports, so the build needs no alias rewrite; it lists what it would write and writes only with --write.
 ---
 
 # vulcan package codemod
 
-This page helps you move an app or a package off the `@/` import alias. You need it when your code imports `@/common/x` and you want the build to need no `tsc-alias`.
+This page helps you move an app or a package off the `@/` import alias. You need it when your code imports `@/common/x` and you want the build to rewrite no alias.
 
 `#src/*` is a Node subpath import: the `imports` field of the package's `package.json` maps `#src/common/x` to `./src/common/x.js`, and TypeScript, Bun and Vite find the `.ts` or `.tsx` file behind it. The same field in the `package.json` that the build writes into `dist` maps it to the emitted files, so the emitted code resolves with no rewrite step.
 

@@ -10,8 +10,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ChangelogCheck } from '@/migrations';
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogCheck } from '#src/migrations/index';
 
 const roots: string[] = [];
 

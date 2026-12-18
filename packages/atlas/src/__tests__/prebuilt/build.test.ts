@@ -2,10 +2,10 @@ import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:tes
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { AtlasConstants } from '@/common';
-import { Envelope, IndexPair, PrebuiltKeys } from '@/prebuilt';
-import { GitRepository } from '@/sources/git';
-import { SourceResolver } from '@/sources';
+import { AtlasConstants } from '#src/common/index';
+import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
+import { GitRepository } from '#src/sources/git';
+import { SourceResolver } from '#src/sources/index';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import { payloadOf, rowsOf } from './pair.helper';
 import {

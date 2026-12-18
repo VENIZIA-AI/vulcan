@@ -1,10 +1,10 @@
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
-import type { IChunk } from '@/corpus';
-import { Transport } from '@/protocol';
-import { Authorities } from '@/search/common';
-import { ChunkStore } from '@/search/store';
-import { GetTool } from '@/tools/get.tool';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
+import type { IChunk } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { Authorities } from '#src/search/common/index';
+import { ChunkStore } from '#src/search/store';
+import { GetTool } from '#src/tools/get.tool';
 import { join } from 'node:path';
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
 import { BrokenPage } from '../helpers/broken-page.helper';

@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import type { IAtlasProject } from '@/common/project-config';
-import { ReleaseCompute } from '@/releases/compute';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import type { IAtlasProject } from '#src/common/project-config';
+import { ReleaseCompute } from '#src/releases/compute';
 import { OkfFrontmatter, StderrLogger } from '@venizia/vulcan-okf';
-import type { IChangelogProblem } from './check';
+import type { IChangelogProblem } from './check.ts';
 
 /** A git answer from the project root; `undefined` when the command fails (a ref that is not there, no repository). */
 const git = (opts: { root: string; args: string[] }): string | undefined => {

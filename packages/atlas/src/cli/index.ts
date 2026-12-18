@@ -1,2 +1,2 @@
-export * from './modes';
-export * from './sources';
+export * from './modes.ts';
+export * from './sources.ts';

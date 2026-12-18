@@ -1,11 +1,11 @@
-import { Corpora } from '@/common';
-import { FenceTracker } from '@/common/fence-tracker';
-import type { TCorpus } from '@/common';
-import { Authorities, Stopwords } from '@/search/common';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { BaseHelper } from '@/common/helper';
+import { Corpora } from '#src/common/index';
+import { FenceTracker } from '#src/common/fence-tracker';
+import type { TCorpus } from '#src/common/index';
+import { Authorities, Stopwords } from '#src/search/common/index';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { BaseHelper } from '#src/common/helper';
 import { VulcanError } from '@venizia/vulcan-okf';
-import type { IChunk, IDocument } from './common';
+import type { IChunk, IDocument } from './common/index.ts';
 
 const TINY_CHUNK_MAX_CHARS = 200;
 const OVERSIZED_CHUNK_MAX_CHARS = 6000;

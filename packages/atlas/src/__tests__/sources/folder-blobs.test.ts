@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
-import { GitLocal } from '@/common/git-local';
+import { GitLocal } from '#src/common/git-local';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MigrateApply, MigratePlan } from '@/migrations';
-import { ProjectConfig } from '@/common/project-config';
-import { FolderHistory, ReleaseCompute, ReleaseStore } from '@/releases';
-import { FolderBlobs } from '@/sources/folder-blobs';
-import { GitRepository } from '@/sources/git';
+import { MigrateApply, MigratePlan } from '#src/migrations/index';
+import { ProjectConfig } from '#src/common/project-config';
+import { FolderHistory, ReleaseCompute, ReleaseStore } from '#src/releases/index';
+import { FolderBlobs } from '#src/sources/folder-blobs';
+import { GitRepository } from '#src/sources/git';
 import { rmSync } from 'node:fs';
 import {
   commitAll,

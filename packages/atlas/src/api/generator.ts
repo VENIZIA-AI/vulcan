@@ -6,8 +6,8 @@
  */
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ISymbolRecord } from '@/symbols';
-import { DeclarationText } from '@/symbols/declaration-text';
+import type { ISymbolRecord } from '#src/symbols/index';
+import { DeclarationText } from '#src/symbols/declaration-text';
 
 /** A further page of a long entry. */
 export interface IAPIPart {

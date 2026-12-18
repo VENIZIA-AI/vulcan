@@ -1,15 +1,15 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import type { TConstValue } from '@/common/types';
-import { FenceTracker } from '@/common/fence-tracker';
-import { DirectoryPath } from '@/common/paths';
-import { RecordValue } from '@/common/record';
-import { TextValue } from '@/common/text';
-import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '@/migrations/schema';
+import type { TConstValue } from '#src/common/types';
+import { FenceTracker } from '#src/common/fence-tracker';
+import { DirectoryPath } from '#src/common/paths';
+import { RecordValue } from '#src/common/record';
+import { TextValue } from '#src/common/text';
+import { MIGRATION_NAME_PATTERN, MigrationItemSchema } from '#src/migrations/schema';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import type { TMigrationItem } from '@/migrations/schema';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
+import type { TMigrationItem } from '#src/migrations/schema';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
 
 /** The names of the sections of a version's `log.md`. */
 export class VersionSectionNames {
