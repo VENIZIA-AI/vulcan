@@ -419,7 +419,7 @@ An identifier the base drops is never given to another rule. The five rules that
 
 ## Identifiers can carry aliases
 
-A base ID is `V-<group>-<2 digits>` today. The form `V-<group><2-digit topic>-<3-digit order>` (`V-W01-001`) is read everywhere an ID is read, and a rule file may list the IDs it had before in `aliases: [V-W-02]` in its frontmatter. A lookup by an alias (`vulcan rules get V-W-02`, `vulcan rules search V-W-02`) finds the rule, and `vulcan project doctor` accepts a citation of an alias. No shipped rule has an alias yet.
+A base ID is `V-<group>-<2 digits>` today. The form `V-<group><2-digit topic>-<3-digit order>` (`V-W01-001`) is accepted in a rule file's `id`, in the rule tables and citations of a project (`vulcan project doctor`), and in the config's rule keys. A rule file may list the IDs it had before in `aliases: [V-W-02]` in its frontmatter. These places resolve an alias to the rule: `vulcan rules get V-W-02`, `vulcan rules search` when the whole query is the alias (a query with more words finds a rule by its text, not by its aliases), and the citation check of `vulcan project doctor`. The config keys `rules` and `digest.oftenDropped` accept the new form but do not resolve an alias, and `guard.commands[].rule` takes the earlier form only. No shipped rule has an alias yet.
 
 ## Slots
 

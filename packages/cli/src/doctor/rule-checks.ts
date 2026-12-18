@@ -122,11 +122,14 @@ export class RuleChecks {
     return RuleParser.parseBaseReferences({
       markdown: ProjectRules.textOf({ root: opts.root }),
     })
-      .filter((id) => {
-        return base[RuleStore.canonicalOf({ id })] === undefined;
-      })
       .map((id) => {
-        const pack = RulePacks.holderOf({ id });
+        return { id, canonical: RuleStore.canonicalOf({ id }) };
+      })
+      .filter((rule) => {
+        return base[rule.canonical] === undefined;
+      })
+      .map(({ id, canonical }) => {
+        const pack = RulePacks.holderOf({ id: canonical });
 
         return Violations.createViolation({
           check: DoctorChecks.RULE_IDS,

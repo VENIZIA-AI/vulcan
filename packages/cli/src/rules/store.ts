@@ -1,3 +1,4 @@
+import { RuleAliases } from '@venizia/vulcan-atlas';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_DIRECTORY } from '../common/index.ts';
@@ -81,13 +82,7 @@ export class RuleStore {
 
   /** The ID a rule goes by now: the rule that lists `id` as an alias gives its own ID; an ID that no rule lists, or that is current, is returned as it is. `rules` is the shipped ones unless given. */
   static canonicalOf(opts: { id: string; rules?: IRuleFile[] }): string {
-    const rules = opts.rules ?? RuleStore.files();
-
-    return (
-      rules.find((rule) => {
-        return rule.aliases.includes(opts.id);
-      })?.id ?? opts.id
-    );
+    return RuleAliases.canonicalOf({ id: opts.id, rules: opts.rules ?? RuleStore.files() });
   }
 
   /** The names of the rule packs the shipped rules are tagged with, sorted. */

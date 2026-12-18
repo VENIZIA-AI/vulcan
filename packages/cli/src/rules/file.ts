@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { RuleConstants } from './common/constants.ts';
 import type { IRuleFile } from './common/index.ts';
 
-const ID_LETTER = /([A-Z])(?:\d{2}-\d{3}|-\d{2})$/;
+const ID_LETTER = new RegExp(RuleConstants.ID_LETTER_SOURCE);
 
 const frontmatterSchemaOf = (opts: { idPattern: RegExp; isEnforcementRequired: boolean }) => {
   return z.strictObject({

@@ -3,6 +3,7 @@ import { Chunker, CorpusLoader } from '@/corpus';
 import type { ICorpusRoot, IDocument } from '@/corpus';
 import { ChunkStore } from '@/search/store';
 import { basename, dirname, join } from 'node:path';
+import { RuleAliases } from './aliases';
 
 const SHIPPED_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'rules');
 const GUIDES_DIRECTORY = join('node_modules', '@venizia', 'vulcan', 'base', 'references');
@@ -41,10 +42,13 @@ const aliasesOf = (opts: { document: IDocument }): string[] => {
 };
 
 const isNamed = (opts: { document: IDocument; id: string }): boolean => {
-  return (
-    stringOf({ value: opts.document.frontmatter.id }) === opts.id ||
-    aliasesOf({ document: opts.document }).includes(opts.id)
-  );
+  return RuleAliases.isNamed({
+    rule: {
+      id: stringOf({ value: opts.document.frontmatter.id }),
+      aliases: aliasesOf({ document: opts.document }),
+    },
+    id: opts.id,
+  });
 };
 
 const briefOf = (opts: { document: IDocument }): IRuleBrief => {

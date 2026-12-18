@@ -1,8 +1,7 @@
 import { RulesCorpus } from '@venizia/vulcan-atlas';
-import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { ConfigConstants } from '../../config/common/constants.ts';
 import { RuleConstants, RuleFiles, RuleParser, RuleStore } from '../../rules/index.ts';
 import type { IRuleFile } from '../../rules/index.ts';
@@ -24,20 +23,15 @@ const ruleOf = (opts: { id: string; aliases?: string[] }): IRuleFile => {
   };
 };
 
+afterAll(removeProjects);
+
 const writeRule = (opts: { id: string; extra?: string; folder: string[] }): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'rule-ids-'));
-  const folder = join(directory, ...opts.folder);
-
-  mkdirSync(folder, { recursive: true });
-
-  const file = join(folder, `${opts.id}.md`);
-
-  writeFileSync(
-    file,
-    `---\nid: ${opts.id}\ntitle: T\ndescription: D\ngroup: write\ntopic: boundaries\nenforcement: HARD\n${opts.extra ?? ''}---\n\n# T\n\nA sentence.\n`,
-  );
-
-  return directory;
+  return createProject({
+    files: {
+      [join(...opts.folder, `${opts.id}.md`)]:
+        `---\nid: ${opts.id}\ntitle: T\ndescription: D\ngroup: write\ntopic: boundaries\nenforcement: HARD\n${opts.extra ?? ''}---\n\n# T\n\nA sentence.\n`,
+    },
+  });
 };
 
 describe('rule ID patterns', () => {
