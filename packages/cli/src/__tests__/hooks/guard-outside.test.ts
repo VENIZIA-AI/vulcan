@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OutsideGuard } from '../../hooks/index.ts';
+import { WriteTargets } from '../../hooks/write-targets.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 
 afterAll(removeProjects);
@@ -684,6 +685,38 @@ describe('OutsideGuard.inspect follows a link before a .. and sees more write ta
     'cp -- a /etc/dest',
   ])('%s asks', (command) => {
     expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  // A `[user@]host:path` operand of rsync is on another machine; a local operand keeps every check.
+  test.each([
+    'rsync -a src/ nx-p1-g5:veni-forge/bana-check/',
+    'rsync -a src/ nx-p1-g5:/home/x/veni-forge/bana-check/',
+    'rsync -a src/ user@host:/srv/x/',
+    'rsync -a host:/etc/x dest',
+  ])('%s stays silent: the other side is a machine', (command) => {
+    expect(bash({ command })).toEqual([]);
+  });
+
+  test.each([
+    'rsync -a src/ /etc/dest/',
+    'rsync -a src/ ../host:path',
+    'rsync -a src/ /tmp/a:b',
+    'rsync -a src/ host:x /etc/dest/',
+  ])('%s asks: the destination is a local path outside', (command) => {
+    expect(bash({ command }).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    ['host:path', true],
+    ['user@host:/srv/x/', true],
+    ['./host:path', false],
+    ['/a:b', false],
+    ['C:\\Users\\x', false],
+    ['C:/x', false],
+    ['$HOST:path', false],
+    ['plain', false],
+  ])('%s as an rsync operand is remote: %p', (word, expected) => {
+    expect(WriteTargets.isRemoteOperand({ word })).toBe(expected);
   });
 
   test.each([

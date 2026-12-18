@@ -168,6 +168,17 @@ export class WriteTargets {
     return [];
   }
 
+  /**
+   * An operand of `rsync` that names a machine, `[user@]host:path`, so it writes nowhere on this one. A path (`./host:path`, `/a:b`), a
+   * Windows drive (`C:\x`) and anything with an expansion in the host part stay local.
+   */
+  static isRemoteOperand(opts: { word: string }): boolean {
+    return (
+      !/^[A-Za-z]:[\\/]/.test(opts.word) &&
+      /^(?:[^\s/@:$`*?[{(~]+@)?[A-Za-z0-9_][A-Za-z0-9._-]*:/.test(opts.word)
+    );
+  }
+
   /** A source word whose name this check cannot tell: a pattern, an expansion, `.`, `..`, or (for `rsync`) a trailing slash, which copies what is inside. */
   private static isUnknownName(opts: { word: string; isRsync: boolean }): boolean {
     const bare = opts.word.replace(/\/+$/, '');
