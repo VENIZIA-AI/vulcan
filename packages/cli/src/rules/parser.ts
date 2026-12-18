@@ -10,7 +10,7 @@ const EXTENDS_LIST = new RegExp(
 );
 
 export class RuleParser {
-  /** Rule IDs in table order, from rows whose first cell is `W-01`, `V-W-01` or either in bold. */
+  /** Rule IDs in table order, from rows whose first cell is `W-01`, `V-W02-001` or either in bold. */
   static parseIds(opts: { markdown: string }): string[] {
     return opts.markdown
       .split('\n')

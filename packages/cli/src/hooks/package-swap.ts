@@ -9,7 +9,7 @@ import { ShellPrograms } from './shell-programs.ts';
 import { Fallback } from '../common/fallback.ts';
 
 const NAME = '@venizia/vulcan';
-const RULE = 'V-S-05';
+const RULE = 'V-S01-001';
 const MANAGERS = new Set(['bun', 'npm', 'pnpm', 'yarn']);
 const INSTALL_VERBS = new Set([
   'add',

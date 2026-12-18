@@ -131,7 +131,7 @@ export const ProfileSchema = z.strictObject({
   /** Working habits the agent follows with this person; both default to `false`. */
   habits: z
     .strictObject({
-      /** Ask before a reversible choice; false means state a default and continue (V-P-10). */
+      /** Ask before a reversible choice; false means state a default and continue (V-P01-004). */
       askBeforeReversible: z.boolean().default(false),
       /** Whether the agent is told to propose commits; default `false`. */
       proposeCommits: z.boolean().default(false),

@@ -512,7 +512,7 @@ describe('the hook answers with a deny, whatever the project sets', () => {
     });
 
     expect(result.decision).toBe('deny');
-    expect(result.text).toContain('V-B-08');
+    expect(result.text).toContain('V-B01-001');
   });
 
   test('with guard.outside and guard.asks both set to ask, it is still a deny', () => {

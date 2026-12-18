@@ -79,11 +79,11 @@ describe('this repository asks before an agent approves a deployment or writes a
       'with the flag first and mixed case',
       'GH API -x delete repos/o/r/rulesets/5'.replace('GH API', 'gh api'),
     ],
-  ])('%s asks, and names V-W-03', (_label, command) => {
+  ])('%s asks, and names V-W01-002', (_label, command) => {
     const answer = decide({ command });
 
     expect(answer.decision).toBe('ask');
-    expect(answer.reason).toContain('V-W-03');
+    expect(answer.reason).toContain('V-W01-002');
   });
 
   test.each([

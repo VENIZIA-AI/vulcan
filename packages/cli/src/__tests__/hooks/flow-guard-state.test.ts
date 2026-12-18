@@ -68,7 +68,7 @@ const inspect = (
   });
 };
 
-describe('V-P-13 with a stated state', () => {
+describe('V-P02-002 with a stated state', () => {
   test('every state is covered', () => {
     expect([...PASS, ...REFUSE].sort()).toEqual([...FlowStates.values()].sort());
   });
@@ -92,7 +92,7 @@ describe('V-P-13 with a stated state', () => {
     const [hit] = inspect(root);
 
     expect(hit?.decision).toBe('deny');
-    expect(hit?.rule).toBe('V-P-13');
+    expect(hit?.rule).toBe('V-P02-002');
     // A flow that is over is not offered as a ready command to state `doing` on.
     const named = FlowStateRules.OF[state].isClosed ? '<id>' : FLOW;
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { RuleConstants, RuleStore } from '../../rules/index.ts';
 
-const ROW = '| V-W-02 | **Never write to a database.** | HARD |';
+const ROW = '| V-W01-001 | **Never write to a database.** | HARD |';
 
 describe('RuleStore.textOf', () => {
   test('is the rule without its ID: the sentence, a bar, the enforcement', () => {
@@ -10,14 +10,14 @@ describe('RuleStore.textOf', () => {
 
   test('collapses runs of whitespace, so the text does not depend on how the row is padded', () => {
     expect(
-      RuleStore.textOf({ row: '|  V-W-02  |  **Never   write  to a database.**  |   HARD   |' }),
+      RuleStore.textOf({ row: '|  V-W01-001  |  **Never   write  to a database.**  |   HARD   |' }),
     ).toBe(RuleStore.textOf({ row: ROW }));
   });
 });
 
 describe('RuleStore.hashOf', () => {
   test('is the same for the same rule however the row is padded, and for another ID cell', () => {
-    expect(RuleStore.hashOf({ row: '|V-W-02|  **Never write to a database.**|HARD|' })).toBe(
+    expect(RuleStore.hashOf({ row: '|V-W01-001|  **Never write to a database.**|HARD|' })).toBe(
       RuleStore.hashOf({ row: ROW }),
     );
   });
@@ -25,11 +25,11 @@ describe('RuleStore.hashOf', () => {
   test('changes when the sentence or the enforcement changes', () => {
     const hash = RuleStore.hashOf({ row: ROW });
 
-    expect(RuleStore.hashOf({ row: '| V-W-02 | **Never write to a cache.** | HARD |' })).not.toBe(
-      hash,
-    );
     expect(
-      RuleStore.hashOf({ row: '| V-W-02 | **Never write to a database.** | SOFT |' }),
+      RuleStore.hashOf({ row: '| V-W01-001 | **Never write to a cache.** | HARD |' }),
+    ).not.toBe(hash);
+    expect(
+      RuleStore.hashOf({ row: '| V-W01-001 | **Never write to a database.** | SOFT |' }),
     ).not.toBe(hash);
   });
 
@@ -43,9 +43,9 @@ describe('RuleStore.read', () => {
     const base = RuleStore.read();
     const withPack = RuleStore.read({ packs: ['venizia'] });
 
-    expect(Object.keys(base)).toContain('V-W-02');
-    expect(Object.keys(base)).not.toContain('V-C-21');
-    expect(Object.keys(withPack)).toContain('V-C-21');
+    expect(Object.keys(base)).toContain('V-W01-001');
+    expect(Object.keys(base)).not.toContain('V-C01-001');
+    expect(Object.keys(withPack)).toContain('V-C01-001');
   });
 });
 
@@ -63,7 +63,7 @@ describe('RuleStore.files', () => {
     ).toBe(rules.length);
 
     for (const rule of rules) {
-      expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.split('-')[1]]);
+      expect(rule.group, rule.id).toBe(RuleConstants.GROUP_BY_LETTER[rule.id.slice(2, 3)]);
     }
   });
 
@@ -90,8 +90,8 @@ describe('RuleStore.files', () => {
         return rule.id;
       }),
     ).toEqual(base);
-    expect(base.slice(0, 4)).toEqual(['V-W-01', 'V-W-02', 'V-W-03', 'V-W-06']);
-    expect(base.at(-1)).toBe('V-C-55');
+    expect(base.slice(0, 4)).toEqual(['V-W00-001', 'V-W01-001', 'V-W01-002', 'V-W01-003']);
+    expect(base.at(-1)).toBe('V-C09-003');
     expect(RuleStore.packNames()).toEqual(['venizia']);
   });
 });

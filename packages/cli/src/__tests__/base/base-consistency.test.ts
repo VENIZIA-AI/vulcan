@@ -5,7 +5,7 @@ import { BASE_DIRECTORY } from '../../common/index.ts';
 import { RuleStore } from '../../rules/index.ts';
 import { SkillFrontmatter } from '../../skills/index.ts';
 
-const RULE_ID = /\bV-[A-Z]-\d\d\b/g;
+const RULE_ID = /\bV-[A-Z]\d{2}-\d{3}\b/g;
 const TEXT_FILE = /\.(md|json|ts|mk)$/;
 
 const filesUnder = (opts: { directory: string }): string[] => {
@@ -43,7 +43,7 @@ describe('the base text agrees with the base rules', () => {
 
     for (const file of baseFiles) {
       // The rules file also lists, on purpose, the ids it does not carry: a bullet that opens with one.
-      const text = readFileSync(file, 'utf8').replace(/^- `V-[A-Z]-\d\d`.*$/gm, '');
+      const text = readFileSync(file, 'utf8').replace(/^- `V-[A-Z]\d{2}-\d{3}`.*$/gm, '');
 
       const ruleIdMatches = text.matchAll(RULE_ID);
 

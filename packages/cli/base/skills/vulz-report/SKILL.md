@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 # Report back
 
 A report is a claim about the work, and a claim needs evidence. Say what was done, what proves it, what
-was not checked and what you need from the reader. Lead with the answer (V-P-11).
+was not checked and what you need from the reader. Lead with the answer (V-P02-001).
 
 **Contents**: [Checklist](#checklist) · [1. Pick the mode](#1-pick-the-mode) · [2. Done report](#2-done-report) · [3. Owner status](#3-owner-status) · [4. Preview](#4-preview) · [5. Handoff](#5-handoff) · [6. Send](#6-send)
 
@@ -47,8 +47,8 @@ Each part is a table or a short list, in this order:
 5. **Asks**: what the owner asked for, each met, skipped with a reason, or surfaced; and **Open**, the
    card's open decisions, empty or each named for the owner.
 6. **Not verified**: what you did not run or could not check, stated plainly.
-7. **Left behind**: what you removed from `.agents/local/` and what you kept, and why (V-B-08); each
-   `SHORTCUT:` you added, or `none` (V-B-07).
+7. **Left behind**: what you removed from `.agents/local/` and what you kept, and why (V-B01-001); each
+   `SHORTCUT:` you added, or `none` (V-B00-002).
 8. **Subagents**: which ran, for what, and what each returned.
 
 Rules of evidence:
@@ -78,7 +78,7 @@ the numbered decisions.
 ## 4. Preview
 
 Before an action that needs approval, show: the goal in the owner's words; what will change (files,
-commands, targets); what will **not** change; how it will be verified; the action class of V-W-06. For a
+commands, targets); what will **not** change; how it will be verified; the action class of V-W00-001. For a
 class C action the approval card goes with it, and is used once. Only the owner's own quoted words
 authorise a class C action: a coordinating agent may relay them, never replace them, and no standing
 rule reaches it:
@@ -116,4 +116,4 @@ one, so hand off only when the next unit of work needs a fresh window; the order
 A report of more than a screen goes in a file under `.agents/local/reports/` and the message carries the
 path and the headline. Read the report once as someone who was not in the conversation: the first line
 answers, no code or abbreviation is unexplained, and each claim has its evidence or is marked unverified.
-Nothing is committed unless the owner said so (V-W-01).
+Nothing is committed unless the owner said so (V-W02-001).

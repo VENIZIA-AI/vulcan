@@ -1,6 +1,6 @@
 # The delegation brief
 
-A subagent knows only what the brief says. This is the template, and the rules around it. Rule `V-P-12`
+A subagent knows only what the brief says. This is the template, and the rules around it. Rule `V-P01-005`
 puts mechanical work (sweeps, greps, renames, gates, counting) with a smaller-model subagent and keeps
 judgment with the main agent, which re-checks what comes back.
 
@@ -16,7 +16,7 @@ A brief is built only from files you read this turn, never from memory. It holds
 4. **The rules**: the digest reaches the subagent through the tool's subagent-start hook where one
    exists; otherwise name the rule IDs it must keep.
 5. **Limits**: read-only unless the brief says otherwise; **no git writes**; every file it creates goes
-   under one named folder of `.agents/local/` (V-B-08), never `/tmp` and never the scratchpad folder its
+   under one named folder of `.agents/local/` (V-B01-001), never `/tmp` and never the scratchpad folder its
    tool offers (that is a `/tmp` folder: say so, because the tool's own text tells it to use it); no
    network beyond what the task needs.
 6. **What to return**: one of four statuses and the evidence (below), in a stated shape, under 400 words.
@@ -54,8 +54,8 @@ set aside and did not judge (see `vulz-review`).
 
 Read-only subagents may run in parallel in one checkout. Parallel agents that **write** collide at merge
 time: give each parallel slice its own worktree under `.agents/local/worktrees/`, or run the slices one
-after another. Making a worktree and merging are git writes: they happen on the owner's word (V-W-01),
-and a merge into the integration branch is a class B action (V-W-06). A slice that merges the
+after another. Making a worktree and merging are git writes: they happen on the owner's word (V-W02-001),
+and a merge into the integration branch is a class B action (V-W00-001). A slice that merges the
 integration tip first leaves the last merge a fast-forward. Subagents get pointers to files, not each
 other's summaries.
 

@@ -15,7 +15,7 @@ is read-only: it reports, it does not fix. Nothing is committed.
 
 ## Checklist
 
-Simple first (V-C-11): reject code that reuses nothing that exists, or adds complexity with no measured gain.
+Simple first (V-C06-002): reject code that reuses nothing that exists, or adds complexity with no measured gain.
 
 ```
 - [ ] 1. Fixed point pinned   - the diff command, and the diff is not empty
@@ -52,13 +52,13 @@ axis hide the failing one.
   missing or only partly done, scope creep, and work that is implemented but wrong. Quote the claim.
 - **Standards**: a pass over the rules, then common smells as judgement calls. Read the files the diff
   touches, then sweep the rules once: `rules list --group process,build,code` and `rules get` of the IDs
-  (skill `vulz-rules`; a search by words cannot replace the sweep), and judge the whole diff against them. Every rule finding names its rule id (`V-P-08`); a finding with no id is
+  (skill `vulz-rules`; a search by words cannot replace the sweep), and judge the whole diff against them. Every rule finding names its rule id (`V-P00-003`); a finding with no id is
   a judgement call and says so. Skip what a linter or formatter already enforces. The project's own standard
   wins over a general smell. On a code change (a docs-only or release change needs none) the pass writes the
   **rules checked**, the section of the pull request: one line per rule that changed something, its id and
   what changed; a rule checked that changed nothing by its id only; and one line "Kept out to stay small":
-  what was not added or was removed to keep the change small (`V-C-11`), or "nothing". The commonest misses
-  are `V-P-08` (what already exists) and `V-C-18` (derived types).
+  what was not added or was removed to keep the change small (`V-C06-002`), or "nothing". The commonest misses
+  are `V-P00-003` (what already exists) and `V-C09-003` (derived types).
 - **Security** (lane L or a security-class change): injection, secrets in output or logs, authority and
   permission changes, supply chain.
 

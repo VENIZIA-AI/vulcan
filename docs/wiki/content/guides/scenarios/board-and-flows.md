@@ -98,7 +98,7 @@ This writes the file to `.agents/local/reports/board.html`.
 
 | You see | Fix |
 | --- | --- |
-| `V-P-13: a commit with no flow: ...` | Make or find the flow and state it doing, or name the branch with its id. |
+| `V-P02-002: a commit with no flow: ...` | Make or find the flow and state it doing, or name the branch with its id. |
 | `board: cannot serve`, with `--port` | The port is busy and a board may already run there. Drop `--port`. |
 | `ask` without `--next` is refused | Pass `--next` with your question. |
 | `done` with open steps is refused | Mark the steps with `--done` in the same command. |

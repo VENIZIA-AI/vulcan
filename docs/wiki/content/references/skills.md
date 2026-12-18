@@ -89,7 +89,7 @@ Detail that several skills share lives in `node_modules/@venizia/vulcan/base/ref
 | `design-pass.md` | The decisions worth writing down, designing an interface twice, what becomes knowledge | `vulz-plan`, `vulz-build` |
 | `testing.md` | Where a test lives, the red-green loop, anti-patterns, mocking, fixtures, blast radius | `vulz-build` step 4, `vulz-fix`, `vulz-review`, `vulz-plan` |
 | `evidence.md` | The evidence each kind of claim needs, and the probe kinds a card names | `vulz-plan`, `vulz-report`, `vulz-ship`, `vulz-research` |
-| `delegation-brief.md` | The brief a subagent gets, the four statuses, liveness, parallel work | the delegation rule `V-P-12`, `vulz-plan`, `vulz-build`, `vulz-review`, `vulz-report`, `vulz-research` |
+| `delegation-brief.md` | The brief a subagent gets, the four statuses, liveness, parallel work | the delegation rule `V-P01-005`, `vulz-plan`, `vulz-build`, `vulz-review`, `vulz-report`, `vulz-research` |
 | `phase-boundaries.md` | Continue, clear, hand off, subagent or compact: the order of questions | `vulz-report` |
 | `work-item.md` | The work item template, the writing rules, the self-check for "ready for an agent" | `vulz-plan`, `vulz-report`, the delegation brief |
 
@@ -99,7 +99,7 @@ The work item template is tracker-neutral: nine fixed English headings, the body
 
 ## What they do not do
 
-- No skill commits, pushes or publishes: git writes follow rule `V-W-01`, and a release follows `V-W-06`.
-- A skill that changes files works only inside the project; scratch goes under `.agents/tmp/` (`V-B-08`).
+- No skill commits, pushes or publishes: git writes follow rule `V-W02-001`, and a release follows `V-W00-001`.
+- A skill that changes files works only inside the project; scratch goes under `.agents/tmp/` (`V-B01-001`).
 - `vulz-plan` ends on the plan, and `vulz-review` is read-only: a reviewer reports, it does not fix.
 - `vulz-report` does not restate the reply shape: the session digest carries it in Claude Code, and `vulcan profile reply` prints it for any agent; both build it from the [`owner` block](/references/configuration/#agent-owner) and the developer's [profile](/references/configuration/#the-personal-profile).

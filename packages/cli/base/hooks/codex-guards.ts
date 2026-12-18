@@ -96,7 +96,7 @@ if (why === undefined && isAllow) {
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
-          permissionDecisionReason: `The VULCAN guards could not run (${why ?? 'guard.ts printed something that is not an answer'}), so this call was not checked, and every call is denied until they do. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W-06).`,
+          permissionDecisionReason: `The VULCAN guards could not run (${why ?? 'guard.ts printed something that is not an answer'}), so this call was not checked, and every call is denied until they do. Nothing was run: run bun install to repair the install, or hand this to the owner (V-W00-001).`,
         },
       }),
     );

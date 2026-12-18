@@ -1,5 +1,5 @@
 /**
- * A PreToolUse event as Claude Code sends it: its own snake_case keys, written through string keys (V-C-14), as a string for a
+ * A PreToolUse event as Claude Code sends it: its own snake_case keys, written through string keys (V-C08-003), as a string for a
  * hook's stdin.
  */
 export const toolEvent = (opts: {

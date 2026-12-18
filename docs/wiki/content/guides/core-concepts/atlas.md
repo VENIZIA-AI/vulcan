@@ -22,7 +22,7 @@ atlas is an MCP server: a server that speaks the Model Context Protocol (MCP). I
 
 The agent receives seven tools: `search`, `get`, `symbol`, `version`, `changes`, `migrate` and `presets`.
 
-You do not need to tell the agent to use them. The server's instructions and the tool descriptions say when to call each one. The instructions name this project and every source it reads. `AGENTS.md` also holds an atlas block. The base rule `V-P-07` says facts come from atlas, not from memory.
+You do not need to tell the agent to use them. The server's instructions and the tool descriptions say when to call each one. The instructions name this project and every source it reads. `AGENTS.md` also holds an atlas block. The base rule `V-P00-002` says facts come from atlas, not from memory.
 
 ## Before you start
 

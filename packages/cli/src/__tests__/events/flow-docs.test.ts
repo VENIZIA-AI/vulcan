@@ -17,7 +17,7 @@ const read = (path: string): string => {
 };
 
 const PAGE = read('docs/wiki/content/references/commands/flow.md');
-const RULE = bodyOf({ id: 'V-P-13' });
+const RULE = bodyOf({ id: 'V-P02-002' });
 
 const words = (line: string): string[] => {
   return (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => {
@@ -25,7 +25,7 @@ const words = (line: string): string[] => {
   });
 };
 
-describe('the flow page and V-P-13 say what the code does', () => {
+describe('the flow page and V-P02-002 say what the code does', () => {
   test('the table of states is the list in the code', () => {
     const rows = [...PAGE.matchAll(/^\| `(\w+)` \| ([^|]+) \| (yes|no) \| (yes|no) \|$/gm)].map(
       ([, state, meaning, commit, over]) => {
@@ -93,7 +93,7 @@ describe('the flow page and V-P-13 say what the code does', () => {
   });
 });
 
-describe('the options V-P-13 names', () => {
+describe('the options V-P02-002 names', () => {
   const FILL: Record<string, string> = {
     '<number>': '1',
     '<id>': 'VULZ-ACME-2',

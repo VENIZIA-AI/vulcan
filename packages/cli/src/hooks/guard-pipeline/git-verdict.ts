@@ -6,11 +6,11 @@ import { PackageSwap } from '../package-swap.ts';
 import type { IGuardPolicy } from '../project-guards.ts';
 import type { IGuardOutcome } from './common/index.ts';
 
-/** What the git guards (git and gh actions, the runner and package-swap checks, V-P-13) say about one command, and the words they say it in. */
+/** What the git guards (git and gh actions, the runner and package-swap checks, V-P02-002) say about one command, and the words they say it in. */
 export class GitVerdict {
   /**
    * `undefined` is allow.
-   * V-P-13 exists only in a project that logs events, and only for a line that names git, gh or glab: a project with the log off never
+   * V-P02-002 exists only in a project that logs events, and only for a line that names git, gh or glab: a project with the log off never
    * loads the events module or the flow fold, and a rule that cannot load is no hit, never an ask.
    */
   static async of(opts: {
@@ -75,13 +75,13 @@ export class GitVerdict {
             ...(fixes.length > 0 ? [`Nothing was run. Write it again: ${fixes.join('; ')}.`] : []),
             ...(isOwners || fixes.length === 0
               ? [
-                  'Hand the exact command to the owner instead (V-W-06); VULCAN_GUARDS=off switches the guards off for a session.',
+                  'Hand the exact command to the owner instead (V-W00-001); VULCAN_GUARDS=off switches the guards off for a session.',
                 ]
               : []),
           ]
         : isHeld
           ? [
-              'Nothing was run. Hand the exact command to the owner instead (V-W-06).',
+              'Nothing was run. Hand the exact command to the owner instead (V-W00-001).',
               ...(policy.asksNote === undefined ? [] : [policy.asksNote]),
             ]
           : ['Confirm only if the owner asked for exactly this.']),
@@ -120,7 +120,7 @@ export class GitVerdict {
         env: opts.env,
         isOver: state.FlowState.isOver,
       });
-      // eslint-disable-next-line @venizia/no-silent-catch -- a flow rule that cannot load is no hit, never an ask (V-P-13 is advisory); the hook speaks only its protocol
+      // eslint-disable-next-line @venizia/no-silent-catch -- a flow rule that cannot load is no hit, never an ask (V-P02-002 is advisory); the hook speaks only its protocol
     } catch {
       return [];
     }

@@ -67,7 +67,7 @@ Most of these rules hold because agents look them up. Only these have tooling be
 | The rules of this repository | `AGENTS.md` names the lookup and the rules folder                                                                                                                                                                                                              | Reminds, never blocks                                                      |
 | everything else              | the rule files                                                                                                                                                                                                                                                 | No                                                                         |
 
-Git is deliberately not blocked: W-01 is a rule about _when_, not a deny list (`V-W-01` is
+Git is deliberately not blocked: W-01 is a rule about _when_, not a deny list (`V-W02-001` is
 `on-user-word` in `.configs/vulcan.config.mts`). Treat the hooks and gates above as the ceiling of what tooling
 will do.
 

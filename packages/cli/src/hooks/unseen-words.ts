@@ -52,7 +52,7 @@ export class UnseenWords {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `\`${command.words.join(' ').slice(0, 80)}\` runs words the line does not show: they come from the input or from the files found. Write the command out`,
       },
     ];

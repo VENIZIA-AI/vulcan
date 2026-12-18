@@ -124,7 +124,7 @@ export class LayoutCheck {
         findings.push({
           rule: LayoutRules.UTILITY_NAME,
           path: file,
-          message: `\`Utility\` says nothing about what the class holds (${utility}): name the class for what it is (V-C-21)`,
+          message: `\`Utility\` says nothing about what the class holds (${utility}): name the class for what it is (V-C01-001)`,
         });
       }
 
@@ -135,7 +135,7 @@ export class LayoutCheck {
         findings.push({
           rule: LayoutRules.ACRONYM_NAME,
           path: file,
-          message: `an acronym is upper case in a name (V-C-04): ${acronyms
+          message: `an acronym is upper case in a name (V-C08-001): ${acronyms
             .map((entry) => {
               return `${entry.name} -> ${entry.fixed}`;
             })

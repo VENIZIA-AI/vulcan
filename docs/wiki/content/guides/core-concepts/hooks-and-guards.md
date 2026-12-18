@@ -9,7 +9,7 @@ A rule written in a file can be forgotten mid-session. A guard is a hook that ru
 
 ```bash
 $ echo '{"tool_name":"Bash","tool_input":{"command":"kubectl apply -f deploy.yaml"}}' | bun node_modules/@venizia/vulcan/base/hooks/guard.ts claude
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W-03: deploying or hot-applying to a cluster\n\nThe rules reject \"it is only dev\", \"it is only a test row\" and \"it is reversible\".\nProduce the script, the SQL or the manifest and hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"This command looks like an action the base rules reserve for a human:\n  - V-W01-002: deploying or hot-applying to a cluster\n\nThe rules reject \"it is only dev\", \"it is only a test row\" and \"it is reversible\".\nProduce the script, the SQL or the manifest and hand it over instead of running it."},"permissionDecision":"ask","permissionDecisionReason":"..."}
 ```
 
 The reason is shown to you. This answer carries `permissionDecision` twice, under `hookSpecificOutput` for Claude Code and at the top level for Copilot.
@@ -24,7 +24,7 @@ The reason is shown to you. This answer carries `permissionDecision` twice, unde
 - It does not read the scripts a command runs.
 - How unreadable input is handled depends on the agent integration; do not rely on an ask.
 
-The rule IDs are `V-W-02` and `V-W-03`. The [guard-writes reference](/references/hooks/#guard-writes) has more.
+The rule IDs are `V-W01-001` and `V-W01-002`. The [guard-writes reference](/references/hooks/#guard-writes) has more.
 
 ### guard-git
 
@@ -37,7 +37,7 @@ It refuses, for example:
 - a blanket stage, such as `git add -A`, of more than 50 changed paths;
 - some commands that fetch a package by name, and commands that change or replace the installed guard package;
 - a command line it cannot read in full;
-- in a project that logs events and has a `project.key`, some commits and pull requests with no flow (`V-P-13`).
+- in a project that logs events and has a `project.key`, some commits and pull requests with no flow (`V-P02-002`).
 
 It asks about, for example, `reset --hard`, `branch -D` of an unmerged branch, other force-pushes, `git push --mirror` and a push to a branch listed in `guard.git.askPush`.
 
@@ -47,7 +47,7 @@ The [guard-git reference](/references/hooks/#guard-git) has more.
 
 `guard-outside` guards against files, worktrees and clones created outside the project.
 
-- It asks (`V-B-08`), or denies when `guard.outside` or `guard.asks` is `deny`.
+- It asks (`V-B01-001`), or denies when `guard.outside` or `guard.asks` is `deny`.
 - It denies, for example, a part of a call that it reports as unreadable, a recognised write into the agent tool's scratchpad folder, and a write it reads to a file the guards take their policy from.
 - How unreadable input is handled depends on the agent integration; do not rely on an ask.
 
@@ -81,7 +81,7 @@ They are meant for accidental and drifting commands: a force-push because a flag
 
 When `guard-git` or `guard-outside` cannot read a line in full, it denies the command. `guard-writes` asks only for the commands it can name.
 
-Permission rules (`permissions.deny`) and the `read-only` option of `V-W-01` add layers, but none of them is complete. For anything that must never happen, use a control the agent cannot change, such as branch protection on the remote.
+Permission rules (`permissions.deny`) and the `read-only` option of `V-W02-001` add layers, but none of them is complete. For anything that must never happen, use a control the agent cannot change, such as branch protection on the remote.
 
 ## When a hook cannot run
 
@@ -91,7 +91,7 @@ Run `vulcan project doctor` after an install, a sync or an upgrade. Read what it
 
 The [Hooks reference](/references/hooks/) has sections for [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/references/hooks/#the-guards-on-antigravity) and [Codex, Cursor and Copilot](/references/hooks/#the-guards-on-codex-cursor-and-copilot). Some failure details depend on the agent and may be out of date, so do not rely on them for protection. Behaviour marked **NOT VERIFIED** has not been checked.
 
-`VULCAN_GUARDS=off` switches off the git, outside, runner and flow guards for a session, on every agent; it does not switch off the guard on database writes and deploys (`V-W-02`, `V-W-03`). Do not rely on the other guards while it is set. Set it only for the command that needs it.
+`VULCAN_GUARDS=off` switches off the git, outside, runner and flow guards for a session, on every agent; it does not switch off the guard on database writes and deploys (`V-W01-001`, `V-W01-002`). Do not rely on the other guards while it is set. Set it only for the command that needs it.
 
 ## Which agents run them
 

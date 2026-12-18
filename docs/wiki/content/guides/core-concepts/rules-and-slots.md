@@ -25,13 +25,13 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 export default {
   agent: {
     rules: {
-      'V-W-01': 'on-user-word',
+      'V-W02-001': 'on-user-word',
     },
   },
 } satisfies VulcanConfigType;
 ```
 
-Rule `V-W-01` defines git write boundaries and provides two options:
+Rule `V-W02-001` defines git write boundaries and provides two options:
 
 | Option         | Meaning                                                                                 |
 | -------------- | --------------------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ If you omit the slot choice, `vulcan project doctor` reports a violation and exi
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W-01 needs a choice: rules: { 'V-W-01': on-user-word | read-only }
+  [rule-slots] .configs/vulcan.config.mts: V-W02-001 needs a choice: rules: { 'V-W02-001': on-user-word | read-only }
 vulcan project doctor: 1 violation(s)
 ```
 
@@ -62,7 +62,7 @@ Add a project rule as a row in the markdown table:
 | ---- | ------------------------------------------------- | ----------- |
 | C-19 | ISO dates (2026-10-17) in every durable artifact. | SOFT        |
 
-A project rule may point at a base rule or a rule of a pack you turned on (`Extends V-W-01`). If it points at a `V-` ID that is neither, `vulcan project doctor` reports a violation and exits with code 1:
+A project rule may point at a base rule or a rule of a pack you turned on (`Extends V-W02-001`). If it points at a `V-` ID that is neither, `vulcan project doctor` reports a violation and exits with code 1:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
@@ -76,7 +76,7 @@ vulcan project doctor: 1 violation(s)
 
 - where the full rules are, and the instruction to run `sync` first
 - your slot choices and the packs you follow
-- the write boundaries (`V-W-02`, `V-W-03`, `V-W-06`) and where scratch files go
+- the write boundaries (`V-W01-001`, `V-W01-002`, `V-W00-001`) and where scratch files go
 - the rules agents most often drop (`agent.digest.oftenDropped`)
 
 A rule line is the first sentence of the rule, plus the second when the first is under 40 characters. To stay within 6 KB, `sync` leaves out `oftenDropped` rules from the end of the list. It is built from the rule files and the config, holds no path of one machine, and is the same for every developer.

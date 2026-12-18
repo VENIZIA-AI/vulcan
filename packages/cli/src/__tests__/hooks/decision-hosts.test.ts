@@ -67,7 +67,7 @@ describe('forHost', () => {
   test('every builder of a PreToolUse decision goes through it', () => {
     const outputs = [
       HookDecision.buildTool({ decision: 'ask', reason: ['x'] }),
-      WriteGuard.buildDecision({ hits: [{ rule: 'V-W-03', message: 'deploy' }] }),
+      WriteGuard.buildDecision({ hits: [{ rule: 'V-W01-002', message: 'deploy' }] }),
     ];
 
     for (const output of outputs) {
@@ -80,7 +80,7 @@ describe('forHost', () => {
       HookDecision.buildTool({ decision: 'ask', reason: ['x'], asks: 'deny' }).permissionDecision,
     ).toBe('deny');
     expect(
-      WriteGuard.buildDecision({ hits: [{ rule: 'V-W-03', message: 'deploy' }], asks: 'deny' })
+      WriteGuard.buildDecision({ hits: [{ rule: 'V-W01-002', message: 'deploy' }], asks: 'deny' })
         .permissionDecision,
     ).toBe('deny');
   });

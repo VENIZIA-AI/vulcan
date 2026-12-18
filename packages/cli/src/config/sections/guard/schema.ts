@@ -12,10 +12,10 @@ const compiles = (value: string): boolean => {
   });
 };
 
-/** A command the project says is a database write (V-W-02) or a deploy (V-W-03): guard-writes asks when its pattern matches. */
+/** A command the project says is a database write (V-W01-001) or a deploy (V-W01-002): guard-writes asks when its pattern matches. */
 const GuardCommandSchema = z.strictObject({
-  /** Which rule the command falls under: `V-W-02` for a database write, `V-W-03` for a deploy. */
-  rule: z.enum(['V-W-02', 'V-W-03']),
+  /** Which rule the command falls under: `V-W01-001` for a database write, `V-W01-002` for a deploy; the earlier IDs `V-W-02` and `V-W-03` are read until 0.6.0. */
+  rule: z.enum(['V-W01-001', 'V-W01-002', 'V-W-02', 'V-W-03']),
   /** Short name of the action, shown when guard-writes asks; 1 to 120 characters. */
   what: z.string().min(1).max(120),
   /** JavaScript regular expression, 1 to 500 characters, matched against a shell command; guard-writes asks when it matches. */
@@ -61,10 +61,10 @@ export const GUARD_SECTION = {
       outside: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
       /** What every guard does with a call that needs a human to confirm it: `ask` or `deny`; default `ask`. Set `deny` where the agent runs in an auto mode; `VULCAN_GUARD_ASKS=deny` in the launch environment holds it where the project cannot. */
       asks: z.enum([GuardDecisions.ASK, GuardDecisions.DENY]).default(GuardDecisions.ASK),
-      /** Antigravity: `runWorkflow` lets its `run_workflow` tool (a Python script the guards cannot read, V-W-06) through when `{ use: true }`; default `{ use: false }`, which denies it. A launch environment that holds deny (`VULCAN_GUARD_ASKS=deny`, `VULCAN_GUARD_OUTSIDE=deny`) ignores it. */
+      /** Antigravity: `runWorkflow` lets its `run_workflow` tool (a Python script the guards cannot read, V-W00-001) through when `{ use: true }`; default `{ use: false }`, which denies it. A launch environment that holds deny (`VULCAN_GUARD_ASKS=deny`, `VULCAN_GUARD_OUTSIDE=deny`) ignores it. */
       antigravity: z
         .strictObject({
-          /** `{ use: true }` lets `run_workflow` through; `{ use: false }`, the default, denies it (V-W-06). Ignored where the launch environment holds deny. */
+          /** `{ use: true }` lets `run_workflow` through; `{ use: false }`, the default, denies it (V-W00-001). Ignored where the launch environment holds deny. */
           runWorkflow: z
             .discriminatedUnion('use', [
               z.strictObject({ use: z.literal(false) }),

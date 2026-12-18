@@ -99,7 +99,7 @@ export class GitHookWrites {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'the line writes into `.git`, installs a git hook or changes which hooks git runs (`core.hooksPath`, an included config, another git folder or template): git runs them on a later command. The owner writes hooks and the config',
       },

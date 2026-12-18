@@ -57,7 +57,7 @@ export class ShellAliases {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'the line defines a shell alias for more than a plain reader, or turns aliases on: the guards read the alias, not what it runs. Write the command out',
       },

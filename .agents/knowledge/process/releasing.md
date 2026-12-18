@@ -127,7 +127,7 @@ The wiki site deploys with the `docs` job of the workflow `Docs` (`deploy-docs.y
 
 ## Who does what on the release path
 
-Agents prepare and verify; the owner writes. An agent never approves a deployment and never writes a secret, an environment, a ruleset, a branch protection, a collaborator role or the Actions permissions (`W-08`, `V-W-06` class D, whoever relays the owner's word); it reads them back with `gh api` GET and reports. `guard.writes.commands` in `.configs/vulcan.config.mts` lists the commands and guard-writes asks before them; `scripts/checks/__tests__/release-guards-config.test.ts` holds the list. A guard against drift, not a sandbox.
+Agents prepare and verify; the owner writes. An agent never approves a deployment and never writes a secret, an environment, a ruleset, a branch protection, a collaborator role or the Actions permissions (`W-08`, `V-W00-001` class D, whoever relays the owner's word); it reads them back with `gh api` GET and reports. `guard.writes.commands` in `.configs/vulcan.config.mts` lists the commands and guard-writes asks before them; `scripts/checks/__tests__/release-guards-config.test.ts` holds the list. A guard against drift, not a sandbox.
 
 ## Publishing the atlas index
 

@@ -11,7 +11,7 @@ const FLAT = {
   name: 'demo',
   project: { key: 'DEMO' },
   agents: ['claude', 'omp'],
-  rules: { 'V-W-01': 'read-only' },
+  rules: { 'V-W02-001': 'read-only' },
   packs: ['venizia'],
   layout: { backend: 'apps/backends' },
   presets: [{ spec: 'ignis', side: 'backend', summary: 'an app', lib: 'a lib' }],

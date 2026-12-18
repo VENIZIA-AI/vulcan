@@ -23,12 +23,12 @@ interface IAskSource {
 
 const SOURCES: IAskSource[] = [
   {
-    name: 'a deploy of the writes table (V-W-03)',
+    name: 'a deploy of the writes table (V-W01-002)',
     hook: 'guard-writes',
     command: 'kubectl apply -f deploy.yaml',
   },
   {
-    name: 'a database write of the writes table (V-W-02)',
+    name: 'a database write of the writes table (V-W01-001)',
     hook: 'guard-writes',
     command: 'psql -c "DROP TABLE users"',
   },
@@ -37,7 +37,7 @@ const SOURCES: IAskSource[] = [
     hook: 'guard-writes',
     command: 'make deploy-prod',
     guard: {
-      writes: { commands: [{ rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' }] },
+      writes: { commands: [{ rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' }] },
     },
   },
   {

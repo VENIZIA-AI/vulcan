@@ -128,7 +128,7 @@ describe('ProjectManifest.render', () => {
     const root = createProject({ files: {} });
     const { base } = JSON.parse(render({ root, config: {} })).rules;
 
-    expect(Object.keys(base)).toContain('V-W-01');
+    expect(Object.keys(base)).toContain('V-W02-001');
     expect(
       Object.values(base).every((hash) => {
         return /^[0-9a-f]{8}$/.test(String(hash));

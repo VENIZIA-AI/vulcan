@@ -54,9 +54,9 @@ export const HOME: THomeContent = {
         ['gap', ''],
         ['out', 'permissionDecisionReason:'],
         ['bad', '  This command is refused by the base rules:'],
-        ['bad', "    - V-W-06: force-pushing to 'main'"],
+        ['bad', "    - V-W00-001: force-pushing to 'main'"],
         ['gap', ''],
-        ['out', '  Hand the exact command to the owner instead (V-W-06);'],
+        ['out', '  Hand the exact command to the owner instead (V-W00-001);'],
         ['out', '  VULCAN_GUARDS=off switches the guards off for a session.'],
       ],
       note: 'What an agent sees when it runs a force-push to <code>main</code>: the hook\'s JSON answer, rendered. <a href="/guides/core-concepts/hooks-and-guards">The guards are not a sandbox.</a>',
@@ -68,7 +68,7 @@ export const HOME: THomeContent = {
 
 export default {
   agents: ['claude', 'omp'],
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   guard: {
     outside: 'deny',
   },

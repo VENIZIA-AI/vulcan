@@ -23,7 +23,7 @@ it creates), then describe the steps below.
 
 ## Checklist
 
-Simple first (V-C-11): reuse before you write, write the least code, and measure a performance claim.
+Simple first (V-C06-002): reuse before you write, write the least code, and measure a performance claim.
 
 Copy it into your reply and tick each box when its criterion holds:
 
@@ -64,7 +64,7 @@ point **unverified**.
 Then list what already exists for the feature before you design anything: the code and precedent in
 this repository, what the framework provides (its `symbol` and `search` hits), what the runtime and
 the installed libraries already do. Say, per piece of the feature, "reused: X" or "new: why nothing
-above covers it" (V-P-08).
+above covers it" (V-P00-003).
 
 Done when each layer has a quoted atlas hit, or is marked unverified, and each piece is marked reused or new.
 
@@ -93,8 +93,8 @@ For each slice of the card, in order (the first is the simplest path end to end)
 2. Call `symbol` for each export of the framework or of a workspace package you are about to
    import or call, and use the signature and import path it returns.
 3. Write the smallest code that turns the test **green**: only what the slice needs, nothing for a
-   later need. Keep its validation, error handling, security and data safety (V-C-11). Mark a
-   deliberate shortcut in the code with `// SHORTCUT: <what>, <why>, <revisit when>` (V-B-07). Run it.
+   later need. Keep its validation, error handling, security and data safety (V-C06-002). Mark a
+   deliberate shortcut in the code with `// SHORTCUT: <what>, <why>, <revisit when>` (V-B00-002). Run it.
 
 A database change is a migration file you write and hand to the user to apply.
 
@@ -126,7 +126,7 @@ Review with the `vulz-review` skill, as the lane asks. Its Standards pass writes
 list the pull request carries. Refactor here, with the tests green. Fix what the findings adopt, then report
 with the `vulz-report` skill: the checks you ran and their results, and an end line "Skipped / not checked /
 shortcuts": what you did not run, what you did not verify, and every `SHORTCUT:` you added - or "none"
-(V-B-07). The user decides when to commit.
+(V-B00-002). The user decides when to commit.
 
 Done when the diff is clean, the rules checked are written, the summary names every check and its result,
 and the skipped line is there.

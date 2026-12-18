@@ -54,7 +54,7 @@ changelog step.
 4. Write plain, short sentences: [references/plain-writing.md](references/plain-writing.md).
 5. Every code sample compiles against the real source (read the source even for a pure prose edit) and
    imports what app code imports; prose names the canonical name and lists its aliases. File links point at
-   a file, never a line. The house rules are the base rules (V-C-01 English, V-C-04 no abbreviations, V-C-13
+   a file, never a line. The house rules are the base rules (V-C06-001 English, V-C08-001 no abbreviations, V-C02-002
    no em-dash) and the project's own rules (`vulcan rules search`).
 
 Read the page once, top to bottom, as its reader. A sentence that needs a second read is rewritten.

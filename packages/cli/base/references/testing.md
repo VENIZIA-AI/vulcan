@@ -36,10 +36,10 @@ layout you would choose. The level follows the claim:
 - Horizontal slicing: all the tests first, then all the code. Work in vertical slices.
 - A hand-written state in place of the transition: a test of a state machine edge must produce the edge.
   The check: remove the one line that sets the flag, in a copy of the file under `.agents/tmp/` or
-  by hand and put it back by hand (never with a git command that discards edits, V-W-01), and run the
+  by hand and put it back by hand (never with a git command that discards edits, V-W02-001), and run the
   test again; if it is still green, the test is decoration.
 - A test that cannot go red.
-- Widening or weakening an assertion to make it pass (V-B-04).
+- Widening or weakening an assertion to make it pass (V-B03-002).
 
 ## Mocking
 
@@ -55,7 +55,7 @@ machine. Anything a test writes beyond its temp folder (a log, telemetry, state)
 variable says, and the test sets that variable to its own temp folder, so test output never lands in real
 telemetry. No retries, no sleeps (wait on the condition), no fixed ports (use port 0), and a slow test
 is explained, not given a longer timeout. A flaky test is named in a tracking note and fixed; it is
-never skipped or retried without the owner's word (V-B-04).
+never skipped or retried without the owner's word (V-B03-002).
 
 ## Blast radius
 

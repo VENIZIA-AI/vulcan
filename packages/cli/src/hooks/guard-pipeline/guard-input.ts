@@ -46,7 +46,7 @@ export class GuardInput {
   /** Claude's event, and the one the omp extension builds from its own. */
   private static claude(opts: { payload: Record<string, unknown> }): TGuardInput {
     const { payload } = opts;
-    // The wire names are snake_case; they stay behind string-literal access here, at the boundary (V-C-14).
+    // The wire names are snake_case; they stay behind string-literal access here, at the boundary (V-C08-003).
     const toolInput = payload['tool_input'];
     const input = isRecord(toolInput) ? toolInput : {};
     const name = textOf(payload['tool_name']);

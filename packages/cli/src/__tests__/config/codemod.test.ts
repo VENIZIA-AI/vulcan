@@ -20,7 +20,7 @@ export default {
   project: { key: 'DEMO' },
   name: 'demo',
   agents: ['claude'], // the agents
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   packs: ['venizia'],
   board: {
     // The page.
@@ -280,7 +280,7 @@ import { claude, doctor, okf, packages } from './vulcan/index.mts';
 export default {
   project: { key: 'DEMO' },
   agents: ['claude'],
-  rules: { 'V-W-01': 'on-user-word' },
+  rules: { 'V-W02-001': 'on-user-word' },
   packages,
   okf,
   claude,
@@ -377,7 +377,7 @@ describe('config-groups: a split of the 0.5.0 scaffold', () => {
       'export default { project, agent, knowledge, check } satisfies VulcanConfigType;',
     );
     expect(textOf({ changes, path: '.configs/vulcan/agent.mts' })).toContain(
-      "export const agent = {\n  list: ['claude'],\n  rules: { 'V-W-01': 'on-user-word' },\n  // What Claude may run.\n  claude: {\n    settings: { env: {} },\n  },\n} satisfies VulcanConfig.AgentType;",
+      "export const agent = {\n  list: ['claude'],\n  rules: { 'V-W02-001': 'on-user-word' },\n  // What Claude may run.\n  claude: {\n    settings: { env: {} },\n  },\n} satisfies VulcanConfig.AgentType;",
     );
     expect(textOf({ changes, path: '.configs/vulcan/knowledge.mts' })).toContain(
       "okf: { brand: 'Demo' }",

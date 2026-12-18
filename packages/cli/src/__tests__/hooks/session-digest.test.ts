@@ -17,7 +17,7 @@ const SUBAGENT_CARD_MAX_CHARACTERS = 1600;
 const HOOK = join(import.meta.dir, '..', '..', '..', 'base', 'hooks', 'session-start.ts');
 
 describe('SessionDigest.build', () => {
-  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
   test('prints what only the session knows and points to the rules, which are in AGENTS.md', async () => {
     const digest = await SessionDigest.build({
@@ -101,7 +101,7 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
   const root = createProject({
     files: {
       '.configs/vulcan.config.mts':
-        "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+        "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
     },
   });
   const child = SpawnUtility.spawnSyncBounded({
@@ -117,7 +117,7 @@ test('the session-start hook prints the digest for CLAUDE_PROJECT_DIR', () => {
 });
 
 describe('the owner cards in the digest', () => {
-  const CONFIG = "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n";
+  const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n";
 
   test('every session gets the English shape card, with no profile card', async () => {
     const root = createProject({ files: { '.configs/vulcan.config.mts': CONFIG } });
@@ -132,7 +132,7 @@ describe('the owner cards in the digest', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'on-user-word' }, owner: { report: { enforce: 'off' } } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'on-user-word' }, owner: { report: { enforce: 'off' } } } };\n",
         '.agents/local/profile.json': JSON.stringify({
           schemaVersion: 1,
           address: { you: 'Sam' },
@@ -198,7 +198,7 @@ describe('the owner cards in the digest', () => {
     const rules = Object.values(RuleStore.read()).join('\n');
     const row =
       rules.split('\n').find((line) => {
-        return line.startsWith('| V-B-08 |');
+        return line.startsWith('| V-B01-001 |');
       }) ?? '';
     const block = RulesBlock.render({
       rows: [],
@@ -216,7 +216,7 @@ describe('the owner cards in the digest', () => {
 
   test('every rule the subagent card cites exists in the base rules, and the safety gates are all there', () => {
     const rules = Object.values(RuleStore.read()).join('\n');
-    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]-\d\d\b/g)].map((match) => {
+    const cited = [...SUBAGENT_CARD.matchAll(/\bV-[A-Z]\d{2}-\d{3}\b/g)].map((match) => {
       return match[0];
     });
 
@@ -224,7 +224,14 @@ describe('the owner cards in the digest', () => {
       expect(rules, id).toContain(`| ${id} |`);
     }
 
-    for (const id of ['V-B-08', 'V-W-01', 'V-P-08', 'V-C-11', 'V-B-07', 'V-P-11']) {
+    for (const id of [
+      'V-B01-001',
+      'V-W02-001',
+      'V-P00-003',
+      'V-C06-002',
+      'V-B00-002',
+      'V-P02-001',
+    ]) {
       expect(cited, id).toContain(id);
     }
   });

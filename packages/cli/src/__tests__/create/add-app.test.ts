@@ -1059,7 +1059,7 @@ describe('the vulcan:apps block of a split monorepo', () => {
         '  packages: apps.packages,',
         '  presets: apps.presets,',
         '  atlas: { sources: apps.sources },',
-        "  rules: { 'V-W-01': 'on-user-word' },",
+        "  rules: { 'V-W02-001': 'on-user-word' },",
         '} satisfies VulcanConfig;',
         '',
       ].join('\n'),

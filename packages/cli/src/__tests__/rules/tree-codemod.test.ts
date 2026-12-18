@@ -26,7 +26,7 @@ const RULES = `# Agent rules
 
 | ID | Rule | Enforced by |
 |---|---|---|
-| C-01 | Extends V-C-02. A bare ID of the project. | lint |
+| C-01 | Extends V-C05-001. A bare ID of the project. | lint |
 `;
 const AGENTS = `# x
 
@@ -34,7 +34,7 @@ const AGENTS = `# x
 |---|---|
 | [\`.agents/rules.md\`](.agents/rules.md) | this project's own rules |
 `;
-const CONFIG = "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+const CONFIG = "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
 
 const files = (opts: { rules?: string } = {}): Record<string, string> => {
   return {
@@ -181,7 +181,7 @@ so the two never collide; never give a project rule a \`V-\` ID.
   });
 
   test('a table whose first header cell is not ID is prose: it moves to the README and its IDs are no rules', () => {
-    const rules = `${RULES}\n## What is enforced\n\n| Rule | Enforced by |\n|---|---|\n| C-01 | lint |\n| V-W-01 | a hook |\n`;
+    const rules = `${RULES}\n## What is enforced\n\n| Rule | Enforced by |\n|---|---|\n| C-01 | lint |\n| V-W02-001 | a hook |\n`;
     const result = run({ read: files({ rules }), readme: '# Rules - x\n' });
     const changes = result.ok ? result.changes : [];
     const readme =
@@ -195,7 +195,7 @@ so the two never collide; never give a project rule a \`V-\` ID.
         return change.path.endsWith('/C-01.md');
       }),
     ).toHaveLength(1);
-    expect(readme).toContain('| V-W-01 | a hook |');
+    expect(readme).toContain('| V-W02-001 | a hook |');
   });
 
   test('a file with no rule row is deleted and the README is the template', () => {
@@ -241,7 +241,7 @@ so the two never collide; never give a project rule a \`V-\` ID.
 
   test('a first sentence is not cut at an abbreviation and skips a leading Extends', () => {
     const result = run({
-      read: files({ rules: '| C-09 | Extends V-C-02. Use e.g. a name that says it. More. |\n' }),
+      read: files({ rules: '| C-09 | Extends V-C05-001. Use e.g. a name that says it. More. |\n' }),
     });
     const text = result.ok ? (result.changes[0]?.text ?? '') : '';
 
@@ -305,7 +305,7 @@ describe('the rules-tree codemod, reverse', () => {
     ).toEqual([
       '| **W-00** | **Never sign a commit.** No trailer; a pipe \\| in text stays. | |',
       "| **W-01** | **Git writes happen on the user's word.** Approval for one task never carries over. | |",
-      '| **C-01** | Extends V-C-02. A bare ID of the project. | lint |',
+      '| **C-01** | Extends V-C05-001. A bare ID of the project. | lint |',
     ]);
     expect(
       result.find((change) => {

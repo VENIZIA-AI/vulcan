@@ -41,7 +41,7 @@ Where the work has a work item, the pull request names it and its acceptance cri
 ## 3. Approval
 
 Pushing, opening or merging a pull request, releasing and publishing are action classes of the approval
-rule (V-W-06):
+rule (V-W00-001):
 
 - **B, shared and reversible** (push a branch, open or merge a pull request): the user's word, or a standing
   rule that names the action.

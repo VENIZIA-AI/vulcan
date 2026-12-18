@@ -10,14 +10,14 @@ import { GitAnswer } from '../common/index.ts';
 
 /** A hook that calls the check: the old text (`commit-check`) and the one sync writes now (`vulcan" check commit`). */
 const CALL = /vulcan["']?\s+(?:commit-check|check\s+commit)/;
-/** The call sync wrote before V-S-08, and the `bunx` forms of it: they can run a copy bunx cached, so a hook that has one is stale. */
+/** The call sync wrote before V-S01-002, and the `bunx` forms of it: they can run a copy bunx cached, so a hook that has one is stale. */
 const LEGACY_CALL = /\bbun(?:x|\s+x)\s+(?:--?[\w-]+\s+)*vulcan\s+(?:commit-check|check\s+commit)/;
 /** A line break, or any other control character: a folder name that holds one cannot be written into the hook text. */
 const CONTROL_CHARACTER = /\p{Cc}/u;
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
 /** The escapes the marker line holds: `%` and `]`, and a control character as two hex digits. */
 const ESCAPE = /%(25|5D|[01][0-9A-F]|7F|[89][0-9A-F])/g;
-/** The linked bin of the folder the loop above found, by path: nothing is fetched and no `$PATH` is searched (V-S-08). */
+/** The linked bin of the folder the loop above found, by path: nothing is fetched and no `$PATH` is searched (V-S01-002). */
 const COMMAND = 'bun "$dir/node_modules/.bin/vulcan" check commit "$1"';
 /** What a developer adds to a hook of their own, run from the project folder. */
 const ADVICE_COMMAND = 'bun node_modules/.bin/vulcan check commit "$1"';
