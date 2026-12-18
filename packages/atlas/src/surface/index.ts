@@ -1,2 +1,2 @@
-export * from './command';
-export * from './generator';
+export * from './command.ts';
+export * from './generator.ts';

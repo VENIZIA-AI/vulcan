@@ -1,10 +1,10 @@
 import { isAbsolute, relative } from 'node:path';
-import type { IPackageMapEntry } from '@/common/package-map';
-import type { IAtlasProject } from '@/common/project-config';
-import { InstalledPackages } from '@/sources/installed';
-import type { IInstalledCopy } from '@/sources/installed';
-import { SymbolCompute, SymbolStore } from '@/symbols';
-import type { ISymbolOrigin, ISymbolRecord } from '@/symbols';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import type { IAtlasProject } from '#src/common/project-config';
+import { InstalledPackages } from '#src/sources/installed';
+import type { IInstalledCopy } from '#src/sources/installed';
+import { SymbolCompute, SymbolStore } from '#src/symbols/index';
+import type { ISymbolOrigin, ISymbolRecord } from '#src/symbols/index';
 
 /** What the symbols of a source need to know of its releases: the newest one. */
 interface INewestRelease {

@@ -1,19 +1,24 @@
 import { readFileSync, rmSync } from 'node:fs';
-import { ProjectConfig } from '@/common/project-config';
-import { SourcePins } from '@/common/constants';
-import { TextValue } from '@/common/text';
+import { ProjectConfig } from '#src/common/project-config';
+import { SourcePins } from '#src/common/constants';
+import { TextValue } from '#src/common/text';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { SourceCache } from './cache';
-import { CacheSets } from './cache-sets';
-import type { IAtlasSource, IRemoteRef, IResolvedSource, IUnavailableSource } from './common';
-import { SourceModes } from './common';
-import { GithubCredentials } from './credentials';
-import { GitRepository } from './git';
-import { PullLock } from './lock';
-import { InstalledPackages } from './installed';
-import { PinPolicy } from './pin';
-import { SourcePull } from './pull';
-import { GithubTarball } from './tarball';
+import { SourceCache } from './cache.ts';
+import { CacheSets } from './cache-sets.ts';
+import type {
+  IAtlasSource,
+  IRemoteRef,
+  IResolvedSource,
+  IUnavailableSource,
+} from './common/index.ts';
+import { SourceModes } from './common/index.ts';
+import { GithubCredentials } from './credentials.ts';
+import { GitRepository } from './git.ts';
+import { PullLock } from './lock.ts';
+import { InstalledPackages } from './installed.ts';
+import { PinPolicy } from './pin.ts';
+import { SourcePull } from './pull.ts';
+import { GithubTarball } from './tarball.ts';
 
 /**
  * The commit the source's ref names now. A commit hash is one already - a short one is expanded

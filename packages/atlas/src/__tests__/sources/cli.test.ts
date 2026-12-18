@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourceArguments } from '@/cli/sources';
+import { SourceArguments } from '#src/cli/sources';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 import {
   git,
@@ -10,7 +10,7 @@ import {
   NO_REGISTRY,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
+} from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

@@ -1,11 +1,16 @@
-import type { IChunk } from '@/corpus';
-import { PackageMap } from '@/common/package-map';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IChangelogRecord, IFolderHistory, IReleaseRecord, ReleaseStore } from '@/releases';
-import type { IHit } from '@/search/common';
-import type { ChunkStore } from '@/search/store';
-import type { ISymbolRecord, SymbolStore } from '@/symbols';
-import { TextValue } from '@/common/text';
+import type { IChunk } from '#src/corpus/index';
+import { PackageMap } from '#src/common/package-map';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type {
+  IChangelogRecord,
+  IFolderHistory,
+  IReleaseRecord,
+  ReleaseStore,
+} from '#src/releases/index';
+import type { IHit } from '#src/search/common/index';
+import type { ChunkStore } from '#src/search/store';
+import type { ISymbolRecord, SymbolStore } from '#src/symbols/index';
+import { TextValue } from '#src/common/text';
 
 /** `undefined` when exactly one candidate holds it; an error naming them when several do. */
 const onlyOne = <T>(opts: { id: string; found: { source: string; value: T }[] }): T | undefined => {

@@ -1,10 +1,14 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { ReleaseCompute } from '@/releases/compute';
-import { ReleasesCommand } from '@/releases/command';
-import { AtlasReleases } from '@/releases/generator';
-import { ProjectConfig } from '@/common/project-config';
-import { IGNIS_PACKAGES } from '../fixtures/ignis-packages';
-import { ignisCommittedFileOf, IGNIS_HAS_HISTORY, IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import { ReleaseCompute } from '#src/releases/compute';
+import { ReleasesCommand } from '#src/releases/command';
+import { AtlasReleases } from '#src/releases/generator';
+import { ProjectConfig } from '#src/common/project-config';
+import { IGNIS_PACKAGES } from '../fixtures/ignis-packages.ts';
+import {
+  ignisCommittedFileOf,
+  IGNIS_HAS_HISTORY,
+  IGNIS_ROOT,
+} from '../helpers/ignis-root.helper.ts';
 
 const withFrontmatter = (opts: { frontmatter: string; body: string }): string => {
   return `---\n${opts.frontmatter}\n---\n\n${opts.body}\n`;

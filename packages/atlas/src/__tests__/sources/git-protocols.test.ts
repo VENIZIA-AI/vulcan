@@ -2,16 +2,16 @@ import { afterAll, afterEach, describe, expect, test, beforeEach } from 'bun:tes
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { AtlasGit } from '@/common/constants';
-import { GitRepository } from '@/sources/git';
-import { SourceResolver } from '@/sources';
+import { AtlasGit } from '#src/common/constants';
+import { GitRepository } from '#src/sources/git';
+import { SourceResolver } from '#src/sources/index';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

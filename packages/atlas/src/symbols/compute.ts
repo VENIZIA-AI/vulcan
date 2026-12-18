@@ -10,14 +10,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AtlasTimeouts } from '@/common/constants';
-import { AtlasLimits, BoundedBody } from '@/common/limits';
-import { PackageEntries } from '@/common/package-entries';
-import { ProjectConfig } from '@/common/project-config';
+import { AtlasTimeouts } from '#src/common/constants';
+import { AtlasLimits, BoundedBody } from '#src/common/limits';
+import { PackageEntries } from '#src/common/package-entries';
+import { ProjectConfig } from '#src/common/project-config';
 import { VulcanError } from '@venizia/vulcan-okf';
-import type { IAtlasProject } from '@/common/project-config';
-import type { ISymbolRecord } from './common';
-import { AtlasSymbols } from './generator';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { ISymbolRecord } from './common/index.ts';
+import { AtlasSymbols } from './generator.ts';
 
 /** The cache layout this atlas reads and writes (V4); a cache from another layout is never read. */
 const SYMBOLS_SCHEMA_VERSION = 4;

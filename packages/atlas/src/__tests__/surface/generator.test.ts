@@ -2,8 +2,8 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PublicSurface, SurfaceCommand, SurfaceVerdicts } from '@/surface';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
+import { PublicSurface, SurfaceCommand, SurfaceVerdicts } from '#src/surface/index';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const tmpDirs: string[] = [];
 

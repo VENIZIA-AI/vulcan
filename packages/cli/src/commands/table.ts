@@ -100,6 +100,23 @@ export class CommandTable {
       exits:
         '0 on success; 1 on a refusal, before the first write; after writing, the code of the step that failed.',
     },
+    [VulcanCommands.CODEMOD]: {
+      usage: [
+        {
+          command: 'package codemod',
+          args: 'src-imports [<dir>] [--write]',
+          text: 'Move the imports of one app or package from the @/ alias to #src subpath imports, with no alias rewrite at build: @/common/x becomes #src/common/x (a folder names its index), a relative import gets the extension of the file it names, package.json gets "imports": { "#src/*": "./src/*.js" } and tsconfig loses the paths of @/*. Reads src/, package.json and the tsconfig files; running it again changes nothing. Without --write it lists what it would write.',
+        },
+        { command: 'package codemod', args: '--list', text: 'Name the codemods.' },
+      ],
+      flags: {
+        '--write': 'write the files (without it, list them)',
+        '--list': 'name the codemods',
+      },
+      positionals: 2,
+      exits:
+        '0 on success, with the files it would write or wrote; 1 on an argument it does not know; 2 on an unknown codemod or a folder that does not exist.',
+    },
     [VulcanCommands.PRESET]: {
       usage: [
         {

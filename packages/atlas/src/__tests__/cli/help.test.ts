@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MANIFEST_FILE } from '@/common/project-config';
+import { MANIFEST_FILE } from '#src/common/project-config';
 import { SpawnUtility } from '@venizia/dev-configs/testing';
 
 const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');

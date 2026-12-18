@@ -1,4 +1,4 @@
-import type { TConstValue } from '@/common/types';
+import type { TConstValue } from '#src/common/types';
 
 export class MigrateDirections {
   static readonly UPGRADE = 'upgrade';

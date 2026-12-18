@@ -2,15 +2,15 @@ import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import {
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

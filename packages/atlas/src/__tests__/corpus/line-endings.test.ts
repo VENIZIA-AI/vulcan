@@ -1,6 +1,6 @@
-import { VersionFolders } from '@/changelogs/version-folder';
-import { Corpora } from '@/common';
-import { Chunker, CorpusLoader } from '@/corpus';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { Corpora } from '#src/common/index';
+import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

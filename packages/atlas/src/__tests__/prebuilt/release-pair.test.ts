@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { IndexPair, IndexPublish, PrebuiltKeys } from '@/prebuilt';
+import { IndexPair, IndexPublish, PrebuiltKeys } from '#src/prebuilt/index';
 import {
   commitAll,
   git,
@@ -9,9 +9,9 @@ import {
   makeTempDirectory,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

@@ -1,14 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { CodemodRunner } from '@/common/codemod-runner';
-import { AtlasGit } from '@/common/constants';
-import { TextValue } from '@/common/text';
-import { MigrateDirections } from './directions';
-import type { TStepDirection } from './directions';
-import { MIGRATION_NAME_PATTERN } from './schema';
-import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan';
-import { MigrateReport } from './report';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import { AtlasGit } from '#src/common/constants';
+import { TextValue } from '#src/common/text';
+import { MigrateDirections } from './directions.ts';
+import type { TStepDirection } from './directions.ts';
+import { MIGRATION_NAME_PATTERN } from './schema.ts';
+import type { IMigrationPlan, IMigrationResult, IMigrationStep } from './plan.ts';
+import { MigrateReport } from './report.ts';
 
 const DEVZ_TIMEOUT_MS = 10 * 60 * 1000;
 const NOT_REVERSIBLE_EXIT = 2;

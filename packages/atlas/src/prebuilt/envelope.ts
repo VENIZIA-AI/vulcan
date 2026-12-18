@@ -1,8 +1,8 @@
 import { createHash, sign, verify } from 'node:crypto';
 import { z } from 'zod';
-import type { IReleaseTable } from '@/releases/common';
-import { MissReasons, PrebuiltConstants } from './constants';
-import { PrebuiltKeys } from './keys';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { MissReasons, PrebuiltConstants } from './constants.ts';
+import { PrebuiltKeys } from './keys.ts';
 
 /** What a pair says about itself. Signed as the exact bytes it is serialised to, never re-encoded. */
 export interface IIndexPayload {

@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { InstalledPackages } from '@/sources/installed';
+import { InstalledPackages } from '#src/sources/installed';
 import {
   install,
   makeTempDirectory,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
+} from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

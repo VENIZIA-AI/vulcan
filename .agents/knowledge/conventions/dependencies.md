@@ -22,5 +22,6 @@ tags: [conventions, dependencies, catalog]
 - **What the packages share lives in okf**, which has no dependencies: `VulcanError`, `TNullable` and `TConstValue`.
   atlas and cli depend on it as `workspace:*`, so it publishes first (`PUBLISH_ORDER`), and `make smoke-atlas` and
   `make smoke-cli` install the packed okf. atlas keeps its own public `TConstValue`.
-- **atlas is published as ESM** (`dist/esm/`). Its source imports carry no extension, so the build runs
-  `tsc-alias --resolve-full-paths`: without it a `nodenext` consumer silently loses the types.
+- **atlas is published as ESM** (`dist/esm/`). Its relative imports end in `.ts` and its own files are imported as `#src/...`: `tsc` writes `.js` (`rewriteRelativeImportExtensions`), and
+  the build writes `dist/esm/package.json` with `imports` (`scripts/build/esm-marker.ts`), so no alias tool runs and a `nodenext` consumer
+  keeps the types.

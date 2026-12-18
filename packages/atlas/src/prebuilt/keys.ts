@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import type { KeyObject } from 'node:crypto';
-import { PrebuiltConstants } from './constants';
+import { PrebuiltConstants } from './constants.ts';
 
 export interface IIndexKeyPair {
   /** Base64 of the PKCS8 DER private key: the Actions secret. */

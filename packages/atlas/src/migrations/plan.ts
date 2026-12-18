@@ -1,26 +1,26 @@
 import { existsSync, statSync } from 'node:fs';
-import { RpcError } from '@/protocol/common';
-import { InstalledVersions, ToolErrors } from '@/tools/common';
-import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '@/releases';
-import { VersionFolders } from '@/changelogs/version-folder';
-import { AppScan } from './scan';
-import { CodemodRunner } from '@/common/codemod-runner';
-import { BreakingBadge } from './badges';
-import type { TMigrationItem } from './schema';
-import { MigrateDirections } from './directions';
-import type { TStepDirection } from './directions';
-import { MigrateTargets } from './plan-result';
+import { RpcError } from '#src/protocol/common/index';
+import { InstalledVersions, ToolErrors } from '#src/tools/common/index';
+import type { IChangelogRecord, IFolderHistory, IReleaseIndex } from '#src/releases/index';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { AppScan } from './scan.ts';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import { BreakingBadge } from './badges.ts';
+import type { TMigrationItem } from './schema.ts';
+import { MigrateDirections } from './directions.ts';
+import type { TStepDirection } from './directions.ts';
+import { MigrateTargets } from './plan-result.ts';
 import type {
   IMigrationPlan,
   IMigrationResult,
   IMigrationStep,
   TMigrateTarget,
-} from './plan-result';
-import { FolderStates } from './states';
-import type { IStateMove } from './states';
+} from './plan-result.ts';
+import { FolderStates } from './states.ts';
+import type { IStateMove } from './states.ts';
 
-export * from './directions';
-export * from './plan-result';
+export * from './directions.ts';
+export * from './plan-result.ts';
 
 const LATEST = 'latest';
 const NEXT = 'next';

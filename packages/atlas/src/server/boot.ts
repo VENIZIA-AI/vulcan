@@ -3,10 +3,10 @@ import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { StderrLogger } from '@venizia/vulcan-okf';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { TextValue } from '@/common/text';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
-import type { TConstValue } from '@/common/types';
-import type { ISourceMemory } from './status';
+import { TextValue } from '#src/common/text';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
+import type { TConstValue } from '#src/common/types';
+import type { ISourceMemory } from './status.ts';
 
 /** What one index build holds at its peak (460 MB measured on the largest source of a real project, rounded up); the builds at once are capped by free memory over it. */
 const SIGNAL_EXIT_CODES = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 } as const;

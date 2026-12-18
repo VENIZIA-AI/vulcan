@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases';
-import { ChangelogGuard } from '@/sources/changelog-guard';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IReleaseTable } from '#src/releases/index';
+import { ChangelogGuard } from '#src/sources/changelog-guard';
 
 const roots: string[] = [];
 

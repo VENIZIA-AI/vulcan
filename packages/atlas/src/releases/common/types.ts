@@ -1,7 +1,7 @@
-import type { IPackageMapEntry } from '@/common/package-map';
-import type { IVersionFolder, TVersionSection } from '@/changelogs/version-folder';
-import type { TConstValue } from '@/common/types';
-import type { TMigrationItem } from '@/migrations/schema';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import type { IVersionFolder, TVersionSection } from '#src/changelogs/version-folder';
+import type { TConstValue } from '#src/common/types';
+import type { TMigrationItem } from '#src/migrations/schema';
 
 /** Where a changelog record was read from. */
 export class ChangelogLayouts {

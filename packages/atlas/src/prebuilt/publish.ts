@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasGit, AtlasTimeouts } from '@/common/constants';
-import { IndexPair } from './build';
-import { PrebuiltConstants, PublishConstants, PairNames } from './constants';
-import { WireValue } from '@/common/wire';
+import { AtlasGit, AtlasTimeouts } from '#src/common/constants';
+import { IndexPair } from './build.ts';
+import { PrebuiltConstants, PublishConstants, PairNames } from './constants.ts';
+import { WireValue } from '#src/common/wire';
 import { VulcanError } from '@venizia/vulcan-okf';
 import { StderrLogger } from '@venizia/vulcan-okf';
 

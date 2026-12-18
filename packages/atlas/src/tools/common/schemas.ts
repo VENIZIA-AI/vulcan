@@ -1,5 +1,5 @@
-import { Corpora } from '@/common';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
+import { Corpora } from '#src/common/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 import { z } from 'zod';
 
 export const SearchInputSchema = z.object({

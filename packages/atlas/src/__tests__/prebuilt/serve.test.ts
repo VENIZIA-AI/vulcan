@@ -2,23 +2,23 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { PrebuiltKeys } from '@/prebuilt';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IResolvedSource } from '@/sources';
+import { PrebuiltKeys } from '#src/prebuilt/index';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IResolvedSource } from '#src/sources/index';
 import {
   git,
   makeSourceRepository,
   makeTempDirectory,
   NO_REGISTRY,
   TEMP_DIRECTORIES,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
-import { makePrebuiltSource, resigned, rowsOf } from './pair.helper';
-import type { IFixturePair } from './pair.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from '../sources/symbol-fetches.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
+import { makePrebuiltSource, resigned, rowsOf } from './pair.helper.ts';
+import type { IFixturePair } from './pair.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 

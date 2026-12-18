@@ -1,11 +1,11 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasLimits, BoundedBody } from '@/common/limits';
-import { ProjectConfig } from '@/common/project-config';
-import { GithubTarball } from '@/sources/tarball';
-import { SymbolCompute } from '@/symbols/compute';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { AtlasLimits, BoundedBody } from '#src/common/limits';
+import { ProjectConfig } from '#src/common/project-config';
+import { GithubTarball } from '#src/sources/tarball';
+import { SymbolCompute } from '#src/symbols/compute';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

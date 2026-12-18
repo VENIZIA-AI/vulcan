@@ -31,6 +31,9 @@
   "sideEffects": false,
   "main": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
+  "imports": {
+    "#src/*": "./src/*.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/esm/index.d.ts",
@@ -56,8 +59,7 @@
     "@venizia/dev-configs": "catalog:",
     "eslint": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
-    "tsc-alias": "catalog:"
+    "oxlint-tsgolint": "catalog:"
   },
   "engines": {
     "bun": ">=1.4"

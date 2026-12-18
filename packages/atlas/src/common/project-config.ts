@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { VulcanError } from '@venizia/vulcan-okf';
-import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
-import { GitArgument } from './git-argument';
-import { AtlasLimits } from './limits';
-import { SiteURL } from './site-url';
-import { WireValue } from './wire';
-import { LibraryTypes, PackageTypes, SourcePins } from './constants';
-import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types';
+import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner.ts';
+import { GitArgument } from './git-argument.ts';
+import { AtlasLimits } from './limits.ts';
+import { SiteURL } from './site-url.ts';
+import { WireValue } from './wire.ts';
+import { LibraryTypes, PackageTypes, SourcePins } from './constants.ts';
+import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types.ts';
 
 /** The project's descriptor (Project Contract v1, C1): committed and generated, it holds what atlas reads, and nothing else. */
 export const MANIFEST_FILE = '.agents/atlas.manifest.json';

@@ -1,10 +1,10 @@
-import { VersionFolders, VersionSectionNames } from '@/changelogs/version-folder';
-import type { IVersionFolder } from '@/changelogs/version-folder';
-import { PackageMap } from '@/common/package-map';
-import type { IAtlasProject } from '@/common/project-config';
-import { BreakingBadge } from '@/migrations/badges';
-import { ChangelogLayouts } from './common';
-import type { IChangelogRecord, IReleaseRecord } from './common';
+import { VersionFolders, VersionSectionNames } from '#src/changelogs/version-folder';
+import type { IVersionFolder } from '#src/changelogs/version-folder';
+import { PackageMap } from '#src/common/package-map';
+import type { IAtlasProject } from '#src/common/project-config';
+import { BreakingBadge } from '#src/migrations/badges';
+import { ChangelogLayouts } from './common/index.ts';
+import type { IChangelogRecord, IReleaseRecord } from './common/index.ts';
 
 /** The release commits a version line spans: `from` is open, `to` is closed. A folded dated file inside it stands for a folder item. */
 export interface IFolderLine {

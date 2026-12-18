@@ -31,6 +31,7 @@ export class CommandScopes {
     { scope: 'project', action: 'upgrade', command: VulcanCommands.UPGRADE },
     { scope: 'project', action: 'clean', command: VulcanCommands.CLEAN },
     { scope: 'package', action: 'add', command: VulcanCommands.ADD },
+    { scope: 'package', action: 'codemod', command: VulcanCommands.CODEMOD },
     { scope: 'package', action: 'diff', command: VulcanCommands.PRESET, prefix: ['diff'] },
     { scope: 'agent', action: 'list', command: VulcanCommands.AGENTS, prefix: ['list'] },
     { scope: 'agent', action: 'add', command: VulcanCommands.AGENTS, prefix: ['add'] },

@@ -1,7 +1,7 @@
 import { relative } from 'node:path';
-import { FolderHistory, ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import type { IResolvedSource } from '@/sources/common';
+import { FolderHistory, ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import type { IResolvedSource } from '#src/sources/common/index';
 
 /** What a source says about itself, as the release store needs it. */
 type TServedSource = Pick<IResolvedSource, 'name' | 'history' | 'project' | 'refProject'>;

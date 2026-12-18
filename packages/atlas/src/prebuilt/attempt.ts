@@ -1,9 +1,9 @@
 import { StderrLogger } from '@venizia/vulcan-okf';
-import { GithubCredentials } from '@/sources/credentials';
-import { GithubTarball } from '@/sources/tarball';
-import type { IAtlasSource } from '@/sources/common';
-import { PrebuiltFetch } from './fetch';
-import type { IPrebuiltHit } from './fetch';
+import { GithubCredentials } from '#src/sources/credentials';
+import { GithubTarball } from '#src/sources/tarball';
+import type { IAtlasSource } from '#src/sources/common/index';
+import { PrebuiltFetch } from './fetch.ts';
+import type { IPrebuiltHit } from './fetch.ts';
 
 export class PrebuiltAttempt {
   /**

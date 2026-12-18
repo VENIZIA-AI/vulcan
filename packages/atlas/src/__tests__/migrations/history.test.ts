@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { ChangelogHistory } from '@/migrations';
+import { ProjectConfig } from '#src/common/project-config';
+import { ChangelogHistory } from '#src/migrations/index';
 
 const roots: string[] = [];
 

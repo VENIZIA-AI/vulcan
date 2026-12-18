@@ -1,6 +1,6 @@
-import { VersionFolders } from '@/changelogs/version-folder';
-import { Corpora } from '@/common';
-import { Chunker } from '@/corpus';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import { Corpora } from '#src/common/index';
+import { Chunker } from '#src/corpus/index';
 import { describe, expect, test } from 'bun:test';
 
 /** Long enough that the section holding it is not merged into the one before. */

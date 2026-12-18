@@ -1,12 +1,12 @@
-import { AtlasConstants, Corpora } from '@/common';
-import type { TCorpus } from '@/common';
-import { VersionFolders } from '@/changelogs/version-folder';
-import type { IChunk } from '@/corpus';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
-import type { IToolHandler } from '@/protocol/common';
-import type { IChunkIndex } from '@/search/common';
+import { AtlasConstants, Corpora } from '#src/common/index';
+import type { TCorpus } from '#src/common/index';
+import { VersionFolders } from '#src/changelogs/version-folder';
+import type { IChunk } from '#src/corpus/index';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
+import type { IToolHandler } from '#src/protocol/common/index';
+import type { IChunkIndex } from '#src/search/common/index';
 import { z } from 'zod';
-import { GetInputSchema, ToolInput, ToolTriggers } from './common';
+import { GetInputSchema, ToolInput, ToolTriggers } from './common/index.ts';
 
 const DESCRIPTION =
   "Read one chunk's body by the id a search hit returned, or a whole document by the same id " +

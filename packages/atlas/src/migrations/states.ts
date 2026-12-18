@@ -1,10 +1,10 @@
-import { PRERELEASE_PART, VersionSections } from '@/changelogs/version-folder';
-import { MigrateDirections } from './directions';
-import type { TStepDirection } from './directions';
-import type { IVersionFolder, TVersionSection } from '@/changelogs/version-folder';
-import type { TMigrationBlock } from '@/changelogs/version-folder';
-import { FolderAtStatuses } from '@/releases/common';
-import type { IFolderHistory } from '@/releases/common';
+import { PRERELEASE_PART, VersionSections } from '#src/changelogs/version-folder';
+import { MigrateDirections } from './directions.ts';
+import type { TStepDirection } from './directions.ts';
+import type { IVersionFolder, TVersionSection } from '#src/changelogs/version-folder';
+import type { TMigrationBlock } from '#src/changelogs/version-folder';
+import { FolderAtStatuses } from '#src/releases/common/index';
+import type { IFolderHistory } from '#src/releases/common/index';
 
 /** One item of a version folder as a package sees it at a version: what the plan diffs. */
 export interface IStateItem {

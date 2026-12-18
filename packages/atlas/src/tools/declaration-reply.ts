@@ -1,5 +1,5 @@
-import type { ISymbolIndex, ISymbolRecord } from '@/symbols';
-import { DeclarationText } from '@/symbols/declaration-text';
+import type { ISymbolIndex, ISymbolRecord } from '#src/symbols/index';
+import { DeclarationText } from '#src/symbols/declaration-text';
 
 /** The declaration text of one match of `symbol`, with the exported symbols it uses. */
 export interface IDeclarationReply {

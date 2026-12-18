@@ -2,14 +2,14 @@ import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { Envelope, IndexPair, PrebuiltKeys } from '@/prebuilt';
-import type { IIndexKeyPair, IIndexPayload } from '@/prebuilt';
+import { Envelope, IndexPair, PrebuiltKeys } from '#src/prebuilt/index';
+import type { IIndexKeyPair, IIndexPayload } from '#src/prebuilt/index';
 import {
   commitAll,
   git,
   makeSourceRepository,
   writeSourceFile,
-} from '../sources/source-repo.helper';
+} from '../sources/source-repo.helper.ts';
 
 export interface IFixturePair {
   sha: string;

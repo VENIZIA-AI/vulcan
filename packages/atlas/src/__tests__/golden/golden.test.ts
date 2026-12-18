@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { IGNIS_IS_BUILT } from '../helpers/ignis-root.helper';
-import { GOLDEN_QUESTIONS } from './golden-questions';
-import { GoldenProjects, GoldenRunner, GoldenVerdicts } from './golden.helper';
-import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper';
+import { IGNIS_IS_BUILT } from '../helpers/ignis-root.helper.ts';
+import { GOLDEN_QUESTIONS } from './golden-questions.ts';
+import { GoldenProjects, GoldenRunner, GoldenVerdicts } from './golden.helper.ts';
+import type { IGoldenQuestion, TGoldenVerdict } from './golden.helper.ts';
 
 const FLYWHEEL_SEARCH = { tool: 'search', args: { query: 'flywheel', limit: 10 } };
 

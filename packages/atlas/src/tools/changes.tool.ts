@@ -1,10 +1,10 @@
-import { AtlasConstants } from '@/common';
-import type { IToolHandler, RpcError } from '@/protocol/common';
-import { ChangelogLayouts } from '@/releases';
-import type { IChangelogRecord, IReleaseIndex } from '@/releases';
-import type { TMigrationItem } from '@/migrations/schema';
+import { AtlasConstants } from '#src/common/index';
+import type { IToolHandler, RpcError } from '#src/protocol/common/index';
+import { ChangelogLayouts } from '#src/releases/index';
+import type { IChangelogRecord, IReleaseIndex } from '#src/releases/index';
+import type { TMigrationItem } from '#src/migrations/schema';
 import { z } from 'zod';
-import { ChangesInputSchema, ToolErrors, ToolInput, ToolTriggers } from './common';
+import { ChangesInputSchema, ToolErrors, ToolInput, ToolTriggers } from './common/index.ts';
 
 const DESCRIPTION =
   'List the changelog entries between two releases: a package with two of its versions, or no ' +

@@ -1,8 +1,8 @@
-import { BaseHelper } from '@/common/helper';
-import { PackageMap } from '@/common/package-map';
-import type { IPackageMapEntry } from '@/common/package-map';
-import { TextValue } from '@/common/text';
-import type { ISymbolRecord } from './common';
+import { BaseHelper } from '#src/common/helper';
+import { PackageMap } from '#src/common/package-map';
+import type { IPackageMapEntry } from '#src/common/package-map';
+import { TextValue } from '#src/common/text';
+import type { ISymbolRecord } from './common/index.ts';
 
 const DEFAULT_SUGGESTION_LIMIT = 5;
 const MAX_SUGGESTION_DISTANCE = 2;

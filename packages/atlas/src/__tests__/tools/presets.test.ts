@@ -1,10 +1,10 @@
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { ProjectConfig } from '@/common/project-config';
-import type { IAtlasProject } from '@/common/project-config';
-import { Transport } from '@/protocol';
-import { PresetsTool } from '@/tools';
-import type { IOfficialPreset } from '@/tools/common';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { ProjectConfig } from '#src/common/project-config';
+import type { IAtlasProject } from '#src/common/project-config';
+import { Transport } from '#src/protocol/index';
+import { PresetsTool } from '#src/tools/index';
+import type { IOfficialPreset } from '#src/tools/common/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

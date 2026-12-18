@@ -1,6 +1,6 @@
-import { ProjectConfig } from '@/common/project-config';
-import { SourcesServer } from '@/server/index';
-import { SourceModes } from '@/sources/common';
+import { ProjectConfig } from '#src/common/project-config';
+import { SourcesServer } from '#src/server/index';
+import { SourceModes } from '#src/sources/common/index';
 
 /**
  * The MCP transport for one project read from its own manifest, live: the one-source case of

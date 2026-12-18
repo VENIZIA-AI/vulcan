@@ -11,10 +11,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { MigratePlan } from '@/migrations';
-import type { TMigrationItem } from '@/migrations';
-import { ReleaseStore } from '@/releases';
-import type { IChangelogRecord, IReleaseTable } from '@/releases';
+import { MigratePlan } from '#src/migrations/index';
+import type { TMigrationItem } from '#src/migrations/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IChangelogRecord, IReleaseTable } from '#src/releases/index';
 
 const roots: string[] = [];
 

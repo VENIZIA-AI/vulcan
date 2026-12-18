@@ -1,5 +1,5 @@
-import { TextValue } from '@/common/text';
-import { RpcError, RpcErrorCodes } from '@/protocol/common';
+import { TextValue } from '#src/common/text';
+import { RpcError, RpcErrorCodes } from '#src/protocol/common/index';
 
 /** One package as the generated tables record it: its directory, its npm name, its other names. */
 export interface IPackageMapEntry {

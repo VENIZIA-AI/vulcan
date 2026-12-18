@@ -2,11 +2,11 @@ import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:tes
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MigrateCommand } from '@/migrations';
-import { Transport } from '@/protocol';
-import { ReleaseStore } from '@/releases';
-import { MigrateTool } from '@/tools';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { MigrateCommand } from '#src/migrations/index';
+import { Transport } from '#src/protocol/index';
+import { ReleaseStore } from '#src/releases/index';
+import { MigrateTool } from '#src/tools/index';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -1,6 +1,6 @@
-import { SourcePins } from '@/common/constants';
-import { SkillCatalog } from '@/skills/catalog';
-import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '@/sources/common';
+import { SourcePins } from '#src/common/constants';
+import { SkillCatalog } from '#src/skills/catalog';
+import type { IAtlasSource, IResolvedSource, IUnavailableSource } from '#src/sources/common/index';
 
 const TRIGGER_MAX = 110;
 

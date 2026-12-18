@@ -1,6 +1,6 @@
-import { Chunker, CorpusLoader, RepositoryRoots } from '@/corpus';
-import type { IAtlasProject } from '@/common/project-config';
-import { ChunkStore } from '@/search/store';
+import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import type { IAtlasProject } from '#src/common/project-config';
+import { ChunkStore } from '#src/search/store';
 
 export class IndexBuild {
   /**

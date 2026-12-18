@@ -9,13 +9,14 @@
 # Every tool comes from the package's node_modules/.bin, by absolute path: a recipe never depends on
 # PATH (a shell script once died at `tsc-alias: not found` with half the output emitted).
 
+ESM_MARKER := bun $(dir $(lastword $(MAKEFILE_LIST)))../scripts/build/esm-marker.ts
+
 BIN := $(CURDIR)/node_modules/.bin
 
 # The compile cache of the Node tools lives in the repository, not the system temp (the root Makefile sets
 # the same path; a package built alone gets it here).
 export NODE_COMPILE_CACHE ?= $(abspath $(CURDIR)/../../.agents/local/cache/node-compile)
 TSC := $(BIN)/tsc
-TSC_ALIAS := $(BIN)/tsc-alias
 
 # Type-checking and formatting run through Bun (>= 1.4.4): `bun check` reports what tsc reports (tsc
 # stays only where it emits), `bun fmt` formats with the [fmt] section of the root bunfig.toml.
@@ -44,17 +45,15 @@ typecheck:
 	@$(TYPECHECK) -p tsconfig.json
 	@for config in $(filter-out tsconfig.json,$(EMIT_TSCONFIGS)); do $(TYPECHECK) -p $$config || exit 1; done
 
-# --resolve-full-paths writes the file extension on every relative import: without it a nodenext consumer
-# of the declarations silently loses the types.
-# tsc-alias reads the ROOT tsconfig: pointed at a .configs/ file it resolves `paths` against
-# .configs/ and leaves every `@/` import unrewritten.
+# Relative imports are written with their extension and `rewriteRelativeImportExtensions` makes tsc emit `.js`; `#src/*` is
+# resolved by the `imports` of the package.json the marker writes into the emitted folder, so no alias tool runs.
 build:
 	@echo "START | Building $(notdir $(CURDIR))..."
 	@$(TYPECHECK) -p tsconfig.json
 ifneq ($(filter esm,$(FORMATS)),)
 	@echo ">>> Building ESM..."
 	@$(TSC) -p $(ESM_TSCONFIG) --extendedDiagnostics
-	@$(TSC_ALIAS) -p tsconfig.json --resolve-full-paths $(if $(ESM_OUT),--outDir $(ESM_OUT))
+	@$(ESM_MARKER) $(or $(ESM_OUT),dist)
 endif
 	$(if $(POST_BUILD),@$(POST_BUILD))
 	@echo "DONE | Build completed."

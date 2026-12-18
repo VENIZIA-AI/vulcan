@@ -1,12 +1,12 @@
-import { Corpora } from '@/common';
-import { CorpusLoader } from '@/corpus';
-import type { IDocument } from '@/corpus';
+import { Corpora } from '#src/common/index';
+import { CorpusLoader } from '#src/corpus/index';
+import type { IDocument } from '#src/corpus/index';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -1,8 +1,8 @@
-import { AtlasConstants } from '@/common';
-import { Transport } from '@/protocol';
-import type { IToolHandler } from '@/protocol';
+import { AtlasConstants } from '#src/common/index';
+import { Transport } from '#src/protocol/index';
+import type { IToolHandler } from '#src/protocol/index';
 import { describe, expect, spyOn, test, afterEach, beforeEach } from 'bun:test';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

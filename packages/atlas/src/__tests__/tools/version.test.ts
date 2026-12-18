@@ -1,13 +1,13 @@
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages';
-import { Transport } from '@/protocol';
-import { ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import { VersionTool } from '@/tools/version.tool';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
+import { Transport } from '#src/protocol/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import { VersionTool } from '#src/tools/version.tool';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

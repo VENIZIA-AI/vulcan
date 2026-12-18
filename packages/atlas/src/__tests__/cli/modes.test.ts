@@ -1,5 +1,5 @@
-import { ModeArguments, ModeUsageError } from '@/cli/index';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
+import { ModeArguments, ModeUsageError } from '#src/cli/index';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { AtlasTimeouts } from '@/common/constants';
-import { SourcesServer } from '@/server/index';
-import { SourceResolver } from '@/sources';
+import { AtlasTimeouts } from '#src/common/constants';
+import { SourcesServer } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
 import {
   commitAll,
   git,
@@ -14,8 +14,8 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -1,17 +1,17 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { SourceCache } from '@/sources';
+import { SourceCache } from '#src/sources/index';
 import {
   makeTempDirectory,
   NO_REGISTRY,
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
-import { makePrebuiltSource } from './pair.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
+import { makePrebuiltSource } from './pair.helper.ts';
 
 const CLI = join(__dirname, '..', '..', 'cli', 'main.ts');
 

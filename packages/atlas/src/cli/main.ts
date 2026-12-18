@@ -1,27 +1,27 @@
 #!/usr/bin/env bun
 import { StderrLogger, VulcanError } from '@venizia/vulcan-okf';
-import { AtlasCommands, AtlasConstants } from '../common';
-import { ModeArguments, ModeUsageError, SourceArguments } from './index';
-import { AtlasStatus } from './status';
-import { ReleasesCommand } from '../releases/command';
+import { AtlasCommands, AtlasConstants } from '../common/index.ts';
+import { ModeArguments, ModeUsageError, SourceArguments } from './index.ts';
+import { AtlasStatus } from './status.ts';
+import { ReleasesCommand } from '../releases/command.ts';
 import {
   FileSourceMemory,
   Refresher,
   SourceBoot,
   SourcesServer,
   SourceStatus,
-} from '../server/index';
-import type { Transport } from '../protocol/index';
-import { AtlasLimits } from '../common/limits';
-import { ProjectConfig } from '../common/project-config';
-import { TextValue } from '../common/text';
-import { runIndexCommand } from '../prebuilt/index';
-import { SourceCache, SourceResolver } from '../sources/index';
-import type { IAtlasSource } from '../sources/index';
-import { APICommand } from '../api/index';
-import { SurfaceCommand } from '../surface/index';
-import { SymbolsCommand } from '../symbols/command';
-import { MigrateCommand, runChangelogsCommand } from '../migrations/index';
+} from '../server/index.ts';
+import type { Transport } from '../protocol/index.ts';
+import { AtlasLimits } from '../common/limits.ts';
+import { ProjectConfig } from '../common/project-config.ts';
+import { TextValue } from '../common/text.ts';
+import { runIndexCommand } from '../prebuilt/index.ts';
+import { SourceCache, SourceResolver } from '../sources/index.ts';
+import type { IAtlasSource } from '../sources/index.ts';
+import { APICommand } from '../api/index.ts';
+import { SurfaceCommand } from '../surface/index.ts';
+import { SymbolsCommand } from '../symbols/command.ts';
+import { MigrateCommand, runChangelogsCommand } from '../migrations/index.ts';
 
 const USAGE = `usage: ${AtlasConstants.SERVER_NAME} [mcp] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] | pull [--source <name>] [--cache-dir <dir>] [--no-prebuilt] [--warm] | index --out <dir> [--key-env <name>] [--repo <owner/name>] [--root <dir>] | index keygen | index publish [--key-env <name>] | tools [--root <dir>] | status [--root <dir>] | <surface|api|symbols|releases|changelogs check|changelogs notes> | migrate plan [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--format md|json] [--verbose] [--root <dir>] [--source <owner/repo>@<ref>]... [--cache-dir <dir>] [--no-prebuilt] | migrate apply [--package <name>] [--from <version>] --to <version|latest|next> [--app <dir>] [--force] | help`;
 

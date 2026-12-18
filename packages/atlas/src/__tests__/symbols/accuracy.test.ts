@@ -1,10 +1,10 @@
-import { PackageEntries } from '@/common/package-entries';
-import { AtlasSymbols } from '@/symbols/generator';
-import type { ISymbolRecord } from '@/symbols';
+import { PackageEntries } from '#src/common/package-entries';
+import { AtlasSymbols } from '#src/symbols/generator';
+import type { ISymbolRecord } from '#src/symbols/index';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { SymbolWorkspace } from '../helpers/symbol-workspace.helper';
+import { SymbolWorkspace } from '../helpers/symbol-workspace.helper.ts';
 
 // A workspace the test builds itself: sources, declarations and declaration maps, the same on every machine.
 const workspace = SymbolWorkspace.create();

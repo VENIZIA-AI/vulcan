@@ -8,24 +8,24 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { AtlasConstants } from '@/common/constants';
-import { TextValue } from '@/common/text';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseTable } from '@/releases/common';
-import { ReleaseCompute } from '@/releases/compute';
+import { AtlasConstants } from '#src/common/constants';
+import { TextValue } from '#src/common/text';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { IReleaseTable } from '#src/releases/common/index';
+import { ReleaseCompute } from '#src/releases/compute';
 import { StderrLogger } from '@venizia/vulcan-okf';
-import { PrebuiltAttempt } from '@/prebuilt/attempt';
-import { SymbolCompute } from '@/symbols/compute';
-import { SourceCache } from './cache';
-import { CacheSets } from './cache-sets';
-import { ChangelogGuard } from './changelog-guard';
-import type { IAtlasSource } from './common';
-import { SourceSetFiles } from './common';
-import { FolderBlobs } from './folder-blobs';
-import { GitRepository } from './git';
-import { IndexBuild } from './index-build';
-import { PullLock } from './lock';
-import { GithubTarball } from './tarball';
+import { PrebuiltAttempt } from '#src/prebuilt/attempt';
+import { SymbolCompute } from '#src/symbols/compute';
+import { SourceCache } from './cache.ts';
+import { CacheSets } from './cache-sets.ts';
+import { ChangelogGuard } from './changelog-guard.ts';
+import type { IAtlasSource } from './common/index.ts';
+import { SourceSetFiles } from './common/index.ts';
+import { FolderBlobs } from './folder-blobs.ts';
+import { GitRepository } from './git.ts';
+import { IndexBuild } from './index-build.ts';
+import { PullLock } from './lock.ts';
+import { GithubTarball } from './tarball.ts';
 
 /**
  * The knowledge paths a manifest declares, from the checkout's root, each once: a path inside another

@@ -1,4 +1,4 @@
-import type { TCorpus } from '@/common';
+import type { TCorpus } from '#src/common/index';
 
 /** One markdown file after its frontmatter has been split from the body. */
 export interface IDocument {

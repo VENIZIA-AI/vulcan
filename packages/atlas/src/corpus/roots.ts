@@ -1,7 +1,7 @@
-import { Corpora } from '@/common';
-import type { IAtlasProject } from '@/common/project-config';
+import { Corpora } from '#src/common/index';
+import type { IAtlasProject } from '#src/common/project-config';
 import { relative } from 'node:path';
-import type { ICorpusRoot } from './common';
+import type { ICorpusRoot } from './common/index.ts';
 
 export class RepositoryRoots {
   /**

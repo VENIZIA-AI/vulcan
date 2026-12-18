@@ -1,8 +1,8 @@
-import type { TConstValue } from '@/common';
+import type { TConstValue } from '#src/common/index';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { IGNIS_ROOT } from '../helpers/ignis-root.helper';
-import { buildRepositoryServer } from '../helpers/server.helper';
+import { IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 
 /** The projects a golden question runs against. */
 export class GoldenProjects {

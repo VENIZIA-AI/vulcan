@@ -1,18 +1,18 @@
-import { ignisProjectAt } from '../fixtures/ignis-packages';
-import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages';
-import { AtlasConstants } from '@/common';
-import { Chunker, CorpusLoader, RepositoryRoots } from '@/corpus';
-import { Transport } from '@/protocol';
-import { ReleaseStore } from '@/releases';
-import type { IReleaseTable } from '@/releases';
-import { ChunkStore } from '@/search/store';
-import { ChangesTool } from '@/tools/changes.tool';
-import { GetTool } from '@/tools/get.tool';
+import { ignisProjectAt } from '../fixtures/ignis-packages.ts';
+import { IGNIS_PACKAGE_MAP } from '../fixtures/ignis-packages.ts';
+import { AtlasConstants } from '#src/common/index';
+import { Chunker, CorpusLoader, RepositoryRoots } from '#src/corpus/index';
+import { Transport } from '#src/protocol/index';
+import { ReleaseStore } from '#src/releases/index';
+import type { IReleaseTable } from '#src/releases/index';
+import { ChunkStore } from '#src/search/store';
+import { ChangesTool } from '#src/tools/changes.tool';
+import { GetTool } from '#src/tools/get.tool';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { ignisCommittedFileOf, IGNIS_ROOT } from '../helpers/ignis-root.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { ignisCommittedFileOf, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -1,4 +1,4 @@
-import { TypeScriptCompiler } from '@/common/compiler';
+import { TypeScriptCompiler } from '#src/common/compiler';
 import type TypeScript from 'typescript';
 
 /** What a symbol record keeps of its declaration. */

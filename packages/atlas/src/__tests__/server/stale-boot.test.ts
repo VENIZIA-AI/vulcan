@@ -7,10 +7,10 @@ import {
   SourceNotice,
   SourceStatus,
   SourcesServer,
-} from '@/server/index';
-import type { ISourceMemory, ISourceRecord } from '@/server/index';
-import { SourceResolver } from '@/sources';
-import type { IAtlasSource, IResolvedSource } from '@/sources';
+} from '#src/server/index';
+import type { ISourceMemory, ISourceRecord } from '#src/server/index';
+import { SourceResolver } from '#src/sources/index';
+import type { IAtlasSource, IResolvedSource } from '#src/sources/index';
 import {
   commitAll,
   git,
@@ -21,9 +21,9 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from '../sources/source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
-import { SymbolFetches } from '../sources/symbol-fetches.helper';
+} from '../sources/source-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
+import { SymbolFetches } from '../sources/symbol-fetches.helper.ts';
 
 let stderr: CapturedStderr;
 

@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ProjectConfig } from '@/common/project-config';
-import { SymbolCompute } from '@/symbols/compute';
-import { APIReference } from './generator';
-import { APIPackages } from './packages';
+import { ProjectConfig } from '#src/common/project-config';
+import { SymbolCompute } from '#src/symbols/compute';
+import { APIReference } from './generator.ts';
+import { APIPackages } from './packages.ts';
 
 /** `vulcan atlas api gen|check|undocumented`: runs the API reference and prints what it found. */
 export class APICommand {

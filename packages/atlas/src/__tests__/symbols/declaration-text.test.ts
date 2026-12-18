@@ -2,11 +2,11 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { TypeScriptCompiler } from '@/common/compiler';
-import { PackageEntries } from '@/common/package-entries';
-import type { ISymbolRecord } from '@/symbols';
-import { AtlasSymbols } from '@/symbols/generator';
-import { DeclarationText } from '@/symbols/declaration-text';
+import { TypeScriptCompiler } from '#src/common/compiler';
+import { PackageEntries } from '#src/common/package-entries';
+import type { ISymbolRecord } from '#src/symbols/index';
+import { AtlasSymbols } from '#src/symbols/generator';
+import { DeclarationText } from '#src/symbols/declaration-text';
 
 const roots: string[] = [];
 

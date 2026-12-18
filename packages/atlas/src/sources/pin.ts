@@ -1,9 +1,9 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { sep } from 'node:path';
-import type { IAtlasProject } from '@/common/project-config';
-import type { IReleaseRecord, IReleaseTable } from '@/releases/common';
-import { ReleaseTemplate } from '@/releases/template';
-import { InstalledPackages } from './installed';
+import type { IAtlasProject } from '#src/common/project-config';
+import type { IReleaseRecord, IReleaseTable } from '#src/releases/common/index';
+import { ReleaseTemplate } from '#src/releases/template';
+import { InstalledPackages } from './installed.ts';
 
 type TPinDecision =
   | { pinned: true; tag: string; basis: string }

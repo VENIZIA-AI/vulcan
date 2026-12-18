@@ -1,14 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CorpusFrontmatter } from '@/corpus/frontmatter';
-import { DATED_ENTRY, VersionFolders } from '@/changelogs/version-folder';
-import type { IAtlasPackage, IAtlasProject } from '@/common/project-config';
-import { CodemodRunner } from '@/common/codemod-runner';
-import { TextValue } from '@/common/text';
-import { BreakingBadge } from './badges';
-import { MigrationSchema } from './schema';
-import { VersionCheck } from './version-check';
+import { CorpusFrontmatter } from '#src/corpus/frontmatter';
+import { DATED_ENTRY, VersionFolders } from '#src/changelogs/version-folder';
+import type { IAtlasPackage, IAtlasProject } from '#src/common/project-config';
+import { CodemodRunner } from '#src/common/codemod-runner';
+import { TextValue } from '#src/common/text';
+import { BreakingBadge } from './badges.ts';
+import { MigrationSchema } from './schema.ts';
+import { VersionCheck } from './version-check.ts';
 
 const BREAKING = BreakingBadge.CANONICAL;
 const BREAKING_SHORT = BreakingBadge.SHORT;

@@ -57,6 +57,15 @@ package: the apps and libraries of a monorepo
       shared package; --scope names the package @scope/<name>. A terminal asks for the kind and
       every name the flags leave out. A refusal writes nothing; an install or a check that fails
       later leaves the files.
+  vulcan package codemod src-imports [<dir>] [--write]
+      Move the imports of one app or package from the @/ alias to #src subpath imports, with no
+      alias rewrite at build: @/common/x becomes #src/common/x (a folder names its index), a
+      relative import gets the extension of the file it names, package.json gets "imports": {
+      "#src/*": "./src/*.js" } and tsconfig loses the paths of @/*. Reads src/, package.json and the
+      tsconfig files; running it again changes nothing. Without --write it lists what it would
+      write.
+  vulcan package codemod --list
+      Name the codemods.
   vulcan package diff <package> [--preset <name|file:path>] [--api <app> | --no-api] [--full]
       [--check]
       Set each file the preset makes now against the file the package has (same, differs, missing),
@@ -346,6 +355,12 @@ The following list gives each command, its purpose, its exit codes, and its refe
   - `0` on success.
   - `1` on a refusal, a missing name flag or unknown argument.
   - Otherwise the exit code of the failing install, sync or check.
+
+- `codemod` ([vulcan package codemod](/references/commands/codemod)): `package codemod src-imports [<dir>]`: move the imports of one app or package from `@/` to `#src` subpath imports; lists what it would write, and writes only with `--write`.
+  Exit codes:
+  - `0` on success.
+  - `1` on an unknown argument.
+  - `2` on an unknown codemod or a folder that does not exist.
 
 - `preset` ([vulcan package diff](/references/commands/preset)): `package diff <package>`: read-only report of each file the preset of an app, a library or a shared package makes now against the file the package has.
   Exit codes:

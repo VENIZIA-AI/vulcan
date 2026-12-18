@@ -1,18 +1,18 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MANIFEST_FILE, ProjectConfig } from '@/common/project-config';
-import { Envelope, IndexPublish, PrebuiltFetch, PrebuiltKeys } from '@/prebuilt';
-import type { IAssetInfo } from '@/prebuilt';
-import { ReleaseCompute } from '@/releases/compute';
+import { MANIFEST_FILE, ProjectConfig } from '#src/common/project-config';
+import { Envelope, IndexPublish, PrebuiltFetch, PrebuiltKeys } from '#src/prebuilt/index';
+import type { IAssetInfo } from '#src/prebuilt/index';
+import { ReleaseCompute } from '#src/releases/compute';
 import {
   git,
   makeSourceRepository,
   makeTempDirectory,
   TEMP_DIRECTORIES,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {
