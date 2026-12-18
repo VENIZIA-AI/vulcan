@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { DurationUnits } from '@venizia/vulcan-okf';
 import { UdpBatchLedger, UdpEventsPayload, UdpReassembly } from '../../ingest/index.ts';
 import type { IUdpEntry, TUdpStore } from '../../ingest/index.ts';
 import type { IUdpPart } from '../../transports/types.ts';
@@ -123,7 +124,9 @@ describe('a store that will not take a batch', () => {
         }),
       });
 
-      return asked.length > refusals ? [] : { status, retryMs: 7 };
+      return asked.length > refusals
+        ? []
+        : { status, retry: { value: 7, unit: DurationUnits.MILLISECOND } };
     };
 
     return { store, asked };
@@ -141,7 +144,7 @@ describe('a store that will not take a batch', () => {
       got: [],
       flagged: [],
       rejected: [],
-      retryMs: 7,
+      retry: { value: 7, unit: 'millisecond' },
     });
     expect(ledger.receive({ origin: ORIGIN, batch: 1, unit: events(1) })).toMatchObject({
       status: 200,
@@ -166,7 +169,7 @@ describe('a store that will not take a batch', () => {
     };
 
     const [first = 1, completing = 2] = order;
-    const refusal = { status: 409, base: 0, got: [], retryMs: 7 };
+    const refusal = { status: 409, base: 0, got: [], retry: { value: 7, unit: 'millisecond' } };
 
     send(first, first);
 

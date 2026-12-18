@@ -134,7 +134,7 @@ describe('a udp section of the config', () => {
 
   test('is served beside http, over one database and one quota', async () => {
     // Room for one of these lines and not for two.
-    const { root, file } = configured(udp, { quotaBytes: 250 });
+    const { root, file } = configured(udp, { quota: { value: 250, unit: 'byte' } });
     const store = IngestDatabase.open({ folder: join(root, 'data') });
     const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
     const serverKey = IngestUdpKey.make({ file: join(root, 'udp.key') });

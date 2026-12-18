@@ -198,7 +198,7 @@ export class IngestTcpPeer {
     if (answer.status !== IngestStatuses.OK) {
       this.refuse({
         status: answer.status,
-        body: answer.retryMs === undefined ? {} : { retryMs: answer.retryMs },
+        body: answer.retry === undefined ? {} : { retry: answer.retry },
       });
 
       return;
@@ -208,7 +208,6 @@ export class IngestTcpPeer {
       status: IngestStatuses.OK,
       body: {
         ...IngestBatchWire.ack({ batch: sent.batch, rejected: answer.rejected ?? [] }),
-        retryMs: 0,
       },
     });
   }

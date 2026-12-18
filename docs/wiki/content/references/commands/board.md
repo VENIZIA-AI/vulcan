@@ -134,8 +134,12 @@ The server takes one JSON file, not a project's config:
   "http": { "port": 8787, "base": "/ingest" },
   "tcp": { "host": "0.0.0.0", "port": 8788, "certificate": "tls/cert.pem", "key": "tls/key.pem" },
   "udp": { "host": "0.0.0.0", "port": 8789, "key": "udp.key" },
-  "retention": { "use": true, "maxAgeDays": 90, "maxBytes": 2147483648 },
-  "quotaBytes": 268435456
+  "retention": {
+    "use": true,
+    "maxAge": { "value": 90, "unit": "day" },
+    "maxSize": { "value": 2, "unit": "gigabyte" }
+  },
+  "quota": { "value": 256, "unit": "megabyte" }
 }
 ```
 
@@ -143,13 +147,13 @@ The server takes one JSON file, not a project's config:
 - `http`: required, also for a server meant for `tcp` or `udp` only. `http.port`: the port. `http.base`: the path the `url` of a client ends with, such as `/ingest`, with no empty, `.` or `..` segment; default `/`.
 - `tcp`: leave it out for no tcp listener. `host` and `port` are where it listens; `certificate` and `key` are PEM files, relative to the config file, and a key its group or others can read is refused. Each is a PEM file of at most 1 MiB, and a link to it is followed. `clientCa`: with it a client also shows a certificate that CA signed; the token is needed all the same. `perSource`: the connections one source may hold (an IPv4 address, or the /64 of an IPv6 one), default 8; raise it when many machines share one address.
 - `udp`: leave it out for no udp listener. `host` is an IP address (`0.0.0.0`, or `::` for IPv6 and IPv4 both) and `port` where it listens. `key` is the server's Ed25519 private key, made by `ingest key new`, its path relative to the config file: a plain file, not a link, that no one else can read.
-- `retention`: how long a line is kept (`maxAgeDays`, by when it was received) and how much is kept (`maxBytes`); over that, the oldest lines of the projects that hold the most go first. It runs before the port opens and then once an hour. Left out, it is on with 90 days and 2 GiB; `{ "use": false }` keeps everything.
+- `retention`: how long a line is kept (`maxAge`, by when it was received) and how much is kept (`maxSize`); each is `{ "value": <number>, "unit": <unit> }`, a `maxAge` unit is `millisecond`, `second`, `minute`, `hour` or `day` (at least one day), a size unit is `byte`, `kilobyte`, `megabyte`, `gigabyte` or `terabyte`; over that, the oldest lines of the projects that hold the most go first. It runs before the port opens and then once an hour. Left out, it is on with 90 days and 2 GiB; `{ "use": false }` keeps everything.
   - Kept whatever the limits: moves of flow ids, the newest work order of a project, and of each flow the line that says where it is (an open flow also its newest line). The flow numbers a server holds are kept for good too.
-  - `maxBytes` bounds the bytes of the lines that can be removed. What is kept and the database's indexes are not counted, so the file is larger than `maxBytes`. This differs from the [`maxSize` of a project's event log](/references/commands/event), which counts the pages of the file, indexes included. The server logs a warning when the file is more than twice `maxBytes`. Only `quotaBytes` bounds how fast the kept part grows: one byte of a flow call can become about 8 bytes of database. The file on disk stays at its largest size; its space is used again.
-  - A line that arrives already older than `maxAgeDays` is answered as received and not stored, unless it is a `flow`, `queue` or move line. A line removed for size and sent again is stored again.
-- `quotaBytes`: the bytes one token may send in one UTC day, lines and the bodies of flow calls together; over that the server answers 429 until the next day. Default 256 MiB. It is counted in memory, so a restart starts it again.
+  - `maxSize` bounds the bytes of the lines that can be removed. What is kept and the database's indexes are not counted, so the file is larger than `maxSize`. This differs from the [`maxSize` of a project's event log](/references/commands/event), which counts the pages of the file, indexes included. The server logs a warning when the file is more than twice `maxSize`. Only `quota` bounds how fast the kept part grows: one byte of a flow call can become about 8 bytes of database. The file on disk stays at its largest size; its space is used again.
+  - A line that arrives already older than `maxAge` is answered as received and not stored, unless it is a `flow`, `queue` or move line. A line removed for size and sent again is stored again.
+- `quota`: the size one token may send in one UTC day, lines and the bodies of flow calls together; over that the server answers 429 until the next day. Default 256 MiB. It is counted in memory, so a restart starts it again.
 
-The file must be a plain file, not a link, of at most 64 KiB, that only its owner can write (`chmod 600 ingest.json`). A key the server does not know is refused. The `token` and `key` commands are for you to run: the guards refuse them to an agent.
+The file must be a plain file, not a link, of at most 64 KiB, that only its owner can write (`chmod 600 ingest.json`). A key the server does not know is refused; the earlier `maxAgeDays`, `maxBytes` and `quotaBytes` are refused with the key to write instead. The `token` and `key` commands are for you to run: the guards refuse them to an agent.
 
 ```bash
 vulcan board ingest key new --config ingest.json                           # for udp: makes udp.key and prints the serverKey

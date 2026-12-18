@@ -207,7 +207,7 @@ export class UdpLink {
         return answer.outcome;
       }
 
-      const { status, retryMs, batch } = answer.ack;
+      const { status, retry, batch } = answer.ack;
 
       // Number 0 is the ack of the token, and nothing else is.
       if (batch !== 0) {
@@ -229,7 +229,7 @@ export class UdpLink {
       return {
         status: ShipStatuses.RETRY,
         error: `status ${status}`,
-        ...(status === 429 && retryMs > 0 ? { retryMs: BatchAck.clampWait({ ms: retryMs }) } : {}),
+        ...(status === 429 ? BatchAck.waitOf({ retry }) : {}),
       };
     }
 

@@ -3,6 +3,7 @@ import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
 import { isIPv6 } from 'node:net';
 import { LoggerFactory } from '@venizia/ignis-helpers';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { RecordValue, TextValue } from '@venizia/vulcan/board';
 import { Fallback } from '@venizia/vulcan/board/shared';
 import {
@@ -218,16 +219,14 @@ export class IngestUdp {
         one.answer({
           status,
           batch: 0,
-          ...(status === IngestStatuses.SLOW_DOWN
-            ? { retryMs: IngestConstants.UDP_FULL_RETRY_MS }
-            : {}),
+          ...(status === IngestStatuses.SLOW_DOWN ? { retry: IngestConstants.UDP_FULL_RETRY } : {}),
         });
       }
 
       return;
     }
 
-    one.answer({ status, batch: 0, base: 0, got: [], flagged: [], rejected: [], retryMs: 0 });
+    one.answer({ status, batch: 0, base: 0, got: [], flagged: [], rejected: [] });
   }
 
   /** What a token gives its session; `undefined` for one the server does not have. */
@@ -287,7 +286,7 @@ export class IngestUdp {
     tokenId: string;
     origin?: string;
     bytes?: number;
-  }): { status: number; retryMs?: number } | undefined {
+  }): { status: number; retry?: IDuration } | undefined {
     const { db, batches } = this.opts;
     const { tokenId: id, origin, bytes } = opts;
 
@@ -305,7 +304,7 @@ export class IngestUdp {
       const room =
         bytes === undefined ? undefined : batches.roomFor({ id, bytes, now: Date.now() });
 
-      return room?.isFull ? { status: IngestStatuses.SLOW_DOWN, retryMs: room.retryMs } : undefined;
+      return room?.isFull ? { status: IngestStatuses.SLOW_DOWN, retry: room.retry } : undefined;
     } catch (error) {
       return { status: IngestFailure.statusOf({ error, what: 'a udp batch' }) };
     }

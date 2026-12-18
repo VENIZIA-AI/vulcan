@@ -360,7 +360,7 @@ describe('a server with a tcp listener in its config', () => {
 
   test('listens on both, over one database and one quota', async () => {
     // Room for one of these lines and not for two.
-    const { root, file } = configured(tcp, { quotaBytes: 250 });
+    const { root, file } = configured(tcp, { quota: { value: 250, unit: 'byte' } });
     const store = IngestDatabase.open({ folder: join(root, 'data') });
     const { token } = IngestTokens.add({ db: store.database(), projects: ['ACME'] });
 

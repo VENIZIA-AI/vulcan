@@ -238,7 +238,7 @@ export class UdpBatchLedger {
       got: [],
       flagged: [],
       rejected: [],
-      retryMs: opts.retryMs ?? 0,
+      ...(opts.retry === undefined ? {} : { retry: opts.retry }),
     };
   }
 
@@ -302,7 +302,6 @@ export class UdpBatchLedger {
           return one <= top;
         }),
         rejected: opts.rejected,
-        retryMs: 0,
       };
 
       if (top <= floor || Buffer.byteLength(JSON.stringify(ack)) <= ACK_BYTES) {

@@ -66,3 +66,16 @@ quantities-atlas:
     steps:
       - 'Pin the earlier `@venizia/vulcan-atlas`: `ISourceNotice` carries the number fields again, so switch the readers back to `elapsedSeconds`, `expectedSeconds` and `retryInSeconds`.'
   data: 'None. The fields are in an answer, nothing is stored.'
+
+quantities-board:
+  symbols:
+    - IUdpRefusal
+  upgrade:
+    steps:
+      - 'Update the ingest server and every client of it together: the answers that said `retryMs` (a number of milliseconds) now say `retry`, `{ value, unit }`, in the tcp body and the udp ack. A client of an earlier release reads no wait from a newer server, and the other way round, and falls back to its own backoff.'
+      - 'Edit the server config file (`ingest.json`): `retention.maxAgeDays: 90` is `retention.maxAge: { "value": 90, "unit": "day" }`, `retention.maxBytes: 2147483648` is `retention.maxSize: { "value": 2, "unit": "gigabyte" }` and `quotaBytes: 268435456` is `quota: { "value": 256, "unit": "megabyte" }`. The server refuses the earlier keys and names the one to write.'
+      - 'If your code reads `IUdpRefusal` from `@venizia/vulcan/ingest`, read `retry` ({ value, unit }) in place of `retryMs`.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and `@venizia/vulcan-board`, write `maxAgeDays`, `maxBytes` and `quotaBytes` back into `ingest.json`, and downgrade every client with the server.'
+  data: 'None. The server config file is read at start; the database is unchanged.'
