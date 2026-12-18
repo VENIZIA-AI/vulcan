@@ -65,6 +65,17 @@ const WRITTEN_BLIND: [string, string][] = [
   ['repair data in batches', 'V-W-02'],
   ['move a table and copy its data', 'V-W-02'],
   ['seed rows that may already exist', 'V-W-02'],
+  // Slice 1 of the layer rules, written from the situation before the rule text was drafted.
+  ['hide a column from api responses', 'V-C-29'],
+  ['default and maximum page size of a model', 'V-C-29'],
+  ['created and updated timestamp columns', 'V-C-29'],
+  ['status values of an entity as a const class', 'V-C-29'],
+  ['validation schema made from the table', 'V-C-18'],
+  ['request and response schema file names', 'V-C-49'],
+  ['where do the route request schemas live', 'V-C-49'],
+  ['a validation schema that repeats the table fields', 'V-C-18'],
+  ['write zod fields again for a database table', 'V-C-18'],
+  ['where to put the zod schema of a route', 'V-C-49'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
