@@ -55,6 +55,12 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 4 of the layer rules: controller and lists.
+  ['endpoint that returns a page of rows', 'V-C-32'],
+  ['list endpoint total in the response header', 'V-C-32'],
+  ['paginated listing response contract', 'V-C-32'],
+  ['rows plus a total for a table view', 'V-C-32'],
+  ['fluent route binding configs then handler', 'V-C-32'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
