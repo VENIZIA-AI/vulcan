@@ -53,8 +53,8 @@ export class AddFlagGuard {
       return `missing ${folder.flag} (${folder.question}${listed.length > 1 ? `; ${LayoutFolder.listedNote({ folders: listed })}` : ''}) - names are never chosen for you`;
     }
 
-    const hasApi = opts.args.includes(CreateFlags.API) || opts.args.includes(CreateFlags.NO_API);
+    const hasAPI = opts.args.includes(CreateFlags.API) || opts.args.includes(CreateFlags.NO_API);
 
-    return side === AppSides.FRONTEND && !hasApi ? AddConstants.MISSING_API : undefined;
+    return side === AppSides.FRONTEND && !hasAPI ? AddConstants.MISSING_API : undefined;
   }
 }

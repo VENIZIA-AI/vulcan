@@ -26,7 +26,7 @@ const INSERT_SQL = `
 
 // Column order matches CREATE_TABLE_SQL; the score itself is the bm25 result multiplied by the
 // document's authority. No `snippet()` here - ranking must see every matching row, but a snippet
-// is only ever fetched for the page `search()` actually returns (see `snippetSql`).
+// is only ever fetched for the page `search()` actually returns (see `snippetSQL`).
 const RANK_SQL = `
   SELECT id, corpus, document, anchor, heading_path AS headingPath, title,
     bm25(chunks, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.UNINDEXED}, ${RankingWeights.HEADING_PATH}, ${RankingWeights.TITLE}, ${RankingWeights.BODY}, ${RankingWeights.SYMBOLS}, ${RankingWeights.METADATA}, ${RankingWeights.UNINDEXED}) * authority AS score
@@ -38,7 +38,7 @@ const RANK_SQL = `
 
 // `id` is UNINDEXED, so this filters after FTS5 has already matched - the same `MATCH` a row's
 // score came from must be repeated, since `snippet()` reads the matched-phrase state of this query.
-const snippetSql = (opts: { idCount: number }): string => {
+const snippetSQL = (opts: { idCount: number }): string => {
   return `
   SELECT id, snippet(chunks, 6, '', '', ' ... ', 12) AS snippet
   FROM chunks
@@ -274,7 +274,7 @@ export class ChunkStore extends BaseHelper {
     }
 
     const rows = this.database
-      .query<ISnippetRow, TSnippetParams>(snippetSql({ idCount: ids.length }))
+      .query<ISnippetRow, TSnippetParams>(snippetSQL({ idCount: ids.length }))
       .all(match, ...ids);
 
     return new Map(

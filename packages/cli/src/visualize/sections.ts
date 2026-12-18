@@ -195,7 +195,7 @@ export class SpecSections {
       }),
     };
     // The script reads the step's note whole: its source goes after it there, and in the markup it is its own element.
-    const stepsJson = steps.map((step) => {
+    const stepsJSON = steps.map((step) => {
       return step.source === undefined
         ? step
         : {
@@ -219,7 +219,7 @@ export class SpecSections {
         : ''
     }<div class="say js-only"><p id="say" aria-live="polite">${plain ? '' : FigureLayout.escapeText({ value: chrome.detailHint })}</p><div class="ctl">${play}${all}</div></div>${
       steps.length > 0
-        ? `<script type="application/json" id="steps">${jsonForScript({ value: stepsJson })}</script>`
+        ? `<script type="application/json" id="steps">${jsonForScript({ value: stepsJSON })}</script>`
         : ''
     }</figure>`;
   }

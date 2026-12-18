@@ -34,9 +34,24 @@ export class LayoutConstants {
   static readonly UTILITY_WORDS = ['utility', 'utilities', 'util', 'utils'];
   /** The acronyms a name spells in upper case (`HTTPSender`); `Sqlite` is a proper name, not `SQL` plus a word, and `Id` is an abbreviation, not listed. */
   static readonly ACRONYMS = ['API', 'GRPC', 'HTTP', 'IPC', 'JSON', 'SQL', 'UID', 'URL'];
+
+  /** Each acronym with the pattern of its mixed-case spelling: `Http` or `Urls`, but not `Httpx`; the plural keeps a lower-case `s` (`URLs`). */
+  static readonly ACRONYM_SPELLINGS = this.ACRONYMS.map((acronym) => {
+    return {
+      acronym,
+      mixed: new RegExp(
+        `${acronym.slice(0, 1)}${acronym.slice(1).toLowerCase()}(s?)(?![a-z])`,
+        'g',
+      ),
+    };
+  });
+
   /** The declarations whose name a file exports. */
   static readonly EXPORT_DECLARATION =
-    /^\s*export\s+(?:declare\s+)?(?:abstract\s+)?(?:const\s+enum|class|interface|type|const|let|enum|function\*?)\s+([A-Za-z0-9_$]+)/gm;
+    /^\s*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const\s+enum|class|interface|type|const|let|var|enum|namespace|function\*?)\s+([A-Za-z0-9_$]+)/gm;
+
+  /** An export list, `export { A, B as C }`; the names it holds are read from the braces. */
+  static readonly EXPORT_LIST = /^\s*export\s+(?:type\s+)?\{([^}]*)\}/gm;
 
   /** A header comment that marks a file as written by a tool. */
   static readonly GENERATED_HEADER = /generated|do not edit/i;

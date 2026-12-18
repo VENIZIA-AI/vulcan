@@ -187,7 +187,7 @@ const dedupe = (values: string[]): string[] => {
 };
 
 /** A whitespace-delimited word that is a URL, not an identifier: `://` anywhere, or a leading `http`. */
-const isUrlShaped = (word: string): boolean => {
+const isURLShaped = (word: string): boolean => {
   return word.includes('://') || word.startsWith('http');
 };
 
@@ -206,7 +206,7 @@ const isIdentifierShaped = (token: string): boolean => {
 const identifiersOf = (text: string): string[] => {
   const tokens: string[] = [];
   const words = text.split(/\s+/).filter((word) => {
-    return !isUrlShaped(word);
+    return !isURLShaped(word);
   });
   const matches = words.join(' ').match(IDENTIFIER_PATTERN) ?? [];
 

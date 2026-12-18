@@ -55,7 +55,7 @@ const addLib = (opts: { root: string; args: string[]; preset?: string }) => {
   });
 };
 
-const readJson = (opts: { root: string; path: string }) => {
+const readJSON = (opts: { root: string; path: string }) => {
   return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
 };
 
@@ -87,7 +87,7 @@ describe('vulcan package add --lib', () => {
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' })).toEqual({
+    expect(readJSON({ root, path: 'libs/billing/package.json' })).toEqual({
       name: 'billing',
       version: '0.0.0',
       private: true,
@@ -104,14 +104,14 @@ describe('vulcan package add --lib', () => {
 
   test('the ranges join the root catalog, and a version the monorepo already pins wins', () => {
     const root = monorepo();
-    const manifest = readJson({ root, path: 'package.json' });
+    const manifest = readJSON({ root, path: 'package.json' });
     const catalog = manifest.workspaces.catalog;
 
     expect(catalog.typescript).toBe('^6.0.3');
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    const after = readJson({ root, path: 'package.json' }).workspaces.catalog;
+    const after = readJSON({ root, path: 'package.json' }).workspaces.catalog;
 
     expect(after.zod).toBe('^4.0.0');
     expect(after.typescript).toBe('^6.0.3');
@@ -124,7 +124,7 @@ describe('vulcan package add --lib', () => {
     addLib({ root, args: ['--lib', 'billing'] });
     runCli({ args: ['project', 'sync', '--agents', 'none'], cwd: root });
 
-    const manifest = readJson({ root, path: '.agents/local/vulcan.manifest.json' });
+    const manifest = readJSON({ root, path: '.agents/local/vulcan.manifest.json' });
 
     expect(
       manifest.packages.find((item: { dir: string }) => {
@@ -180,7 +180,7 @@ describe('where it goes', () => {
 
     expect(result.code).toBe(0);
     expect(existsSync(join(root, 'frontends/features/merchant/package.json'))).toBe(true);
-    expect(readJson({ root, path: 'package.json' }).workspaces.packages).toContain(
+    expect(readJSON({ root, path: 'package.json' }).workspaces.packages).toContain(
       'frontends/features/*',
     );
   });
@@ -255,7 +255,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' }).name).toBe('billing');
+    expect(readJSON({ root, path: 'libs/billing/package.json' }).name).toBe('billing');
   });
 
   test('the scope the sibling packages agree on', () => {
@@ -263,7 +263,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'merchant'] });
 
-    expect(readJson({ root, path: 'libs/merchant/package.json' }).name).toBe(
+    expect(readJSON({ root, path: 'libs/merchant/package.json' }).name).toBe(
       '@nx-feature/merchant',
     );
   });
@@ -284,7 +284,7 @@ describe('the package name', () => {
 
     addLib({ root, args: ['--lib', 'merchant', '--scope', '@c'] });
 
-    expect(readJson({ root, path: 'libs/merchant/package.json' }).name).toBe('@c/merchant');
+    expect(readJSON({ root, path: 'libs/merchant/package.json' }).name).toBe('@c/merchant');
   });
 
   test("the project's own scope when the folder has no siblings", () => {
@@ -293,11 +293,11 @@ describe('the package name', () => {
 
     writeFileSync(
       file,
-      JSON.stringify({ ...readJson({ root, path: 'package.json' }), name: '@acme/p-workspace' }),
+      JSON.stringify({ ...readJSON({ root, path: 'package.json' }), name: '@acme/p-workspace' }),
     );
     addLib({ root, args: ['--lib', 'billing'] });
 
-    expect(readJson({ root, path: 'libs/billing/package.json' }).name).toBe('@acme/billing');
+    expect(readJSON({ root, path: 'libs/billing/package.json' }).name).toBe('@acme/billing');
   });
 
   test('a scope that is not @name is refused', () => {

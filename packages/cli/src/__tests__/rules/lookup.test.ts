@@ -56,10 +56,24 @@ const WRITTEN_BLIND: [string, string][] = [
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
   // Acronyms are upper case in a name.
-  ['name a class for an http client', 'V-C-04'],
+  ['spell http inside a class name', 'V-C-04'],
   ['uppercase acronym in a class name', 'V-C-04'],
   ['sql or Sql in an exported constant', 'V-C-04'],
-  ['how to spell url in an interface name', 'V-C-04'],
+  ['plural of url in a function name', 'V-C-04'],
+  // Slice 4 of the layer rules: controller and lists.
+  ['endpoint that returns a page of rows', 'V-C-32'],
+  ['list endpoint total in the response header', 'V-C-32'],
+  ['paginated listing response contract', 'V-C-32'],
+  ['rows plus a total for a table view', 'V-C-32'],
+  ['decorator or method call to add an endpoint', 'V-C-32'],
+  ['add a custom endpoint to a controller', 'V-C-32'],
+  // Slice 3 of the layer rules: service and errors.
+  ['read an environment variable in a service', 'V-C-51'],
+  ['log an error inside a service', 'V-C-51'],
+  ['bind a repository by its class in a service', 'V-C-51'],
+  ['the code of an error the client branches on', 'V-C-23'],
+  ['generic message for an internal failure', 'V-C-23'],
+  ['an error with a status code and a message code', 'V-C-23'],
   // Slice 2 of the layer rules: repository, transactions and migrations.
   ['run several writes in one transaction', 'V-C-30'],
   ['lock a row for update before changing it', 'V-C-30'],

@@ -43,11 +43,11 @@ describe('ProjectFileReader', () => {
     expect(read('none.json')).toBeUndefined();
   });
 
-  test('loggedJson gives what the file holds and says nothing about a missing one', () => {
+  test('loggedJSON gives what the file holds and says nothing about a missing one', () => {
     const root = project();
 
     const read = (name: string) => {
-      return ProjectFileReader.loggedJson<unknown>({ file: join(root, name) });
+      return ProjectFileReader.loggedJSON<unknown>({ file: join(root, name) });
     };
 
     expect(read('object.json')).toEqual({ a: 1 });
@@ -55,12 +55,12 @@ describe('ProjectFileReader', () => {
     expect(read('none.json')).toBeUndefined();
   });
 
-  test('loggedJson notes a file it cannot parse, with the note after its name', () => {
+  test('loggedJSON notes a file it cannot parse, with the note after its name', () => {
     const file = join(project(), 'broken.json');
 
-    expect(ProjectFileReader.loggedJson({ file })).toBeUndefined();
-    stderr.claim({ parts: [`[ProjectFileReader.loggedJson] ${file} | `] });
-    expect(ProjectFileReader.loggedJson({ file, note: 'is not valid JSON' })).toBeUndefined();
-    stderr.claim({ parts: [`[ProjectFileReader.loggedJson] ${file} is not valid JSON | `] });
+    expect(ProjectFileReader.loggedJSON({ file })).toBeUndefined();
+    stderr.claim({ parts: [`[ProjectFileReader.loggedJSON] ${file} | `] });
+    expect(ProjectFileReader.loggedJSON({ file, note: 'is not valid JSON' })).toBeUndefined();
+    stderr.claim({ parts: [`[ProjectFileReader.loggedJSON] ${file} is not valid JSON | `] });
   });
 });

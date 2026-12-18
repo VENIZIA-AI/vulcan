@@ -92,7 +92,7 @@ export class FlowShow {
         return result.isUnknownId ? ExitCodes.USAGE : ExitCodes.FAILURE;
       }
 
-      process.stdout.write(FlowShow.render({ view: result.view, isJson: parsed.isJson }));
+      process.stdout.write(FlowShow.render({ view: result.view, isJSON: parsed.isJSON }));
 
       return ExitCodes.OK;
     } catch (error) {
@@ -179,10 +179,10 @@ export class FlowShow {
       : { isFound: true, view: FlowShow.viewOf({ flow, count: opts.events }) };
   }
 
-  static render(opts: { view: IFlowView; isJson: boolean }): string {
+  static render(opts: { view: IFlowView; isJSON: boolean }): string {
     const { view } = opts;
 
-    if (opts.isJson) {
+    if (opts.isJSON) {
       return `${JSON.stringify(view)}\n`;
     }
 
@@ -254,16 +254,16 @@ export class FlowShow {
   /** The words of the command: at most one flow id, `--json`, `--events <n>`; `undefined` for anything else. */
   private static parse(opts: {
     args: string[];
-  }): { id?: string; isJson: boolean; events: number } | undefined {
+  }): { id?: string; isJSON: boolean; events: number } | undefined {
     let id: string | undefined;
-    let isJson = false;
+    let isJSON = false;
     let events = DEFAULT_EVENTS;
 
     for (let index = 0; index < opts.args.length; index++) {
       const arg = opts.args[index];
 
       if (arg === EventFlags.JSON) {
-        isJson = true;
+        isJSON = true;
       } else if (arg === EventFlags.EVENTS) {
         const value = opts.args[++index] ?? '';
 
@@ -279,6 +279,6 @@ export class FlowShow {
       }
     }
 
-    return { ...(id === undefined ? {} : { id }), isJson, events };
+    return { ...(id === undefined ? {} : { id }), isJSON, events };
   }
 }

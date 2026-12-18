@@ -127,7 +127,7 @@ export class Preset {
       opts.spec.packageName === undefined
         ? opts.spec.range.slice(CreateConstants.PRESET_FILE_PREFIX.length)
         : join(opts.root, 'node_modules', opts.spec.packageName);
-    const manifest = ProjectFileReader.loggedJson({ file: join(packageRoot, 'package.json') });
+    const manifest = ProjectFileReader.loggedJSON({ file: join(packageRoot, 'package.json') });
 
     if (manifest === undefined) {
       return { ok: false, error: `no package at ${packageRoot} - was it installed?` };
@@ -161,7 +161,7 @@ export class Preset {
       };
     }
 
-    const raw = ProjectFileReader.loggedJson({ file: presetFile });
+    const raw = ProjectFileReader.loggedJSON({ file: presetFile });
 
     if (raw === undefined) {
       return { ok: false, error: `${shown}: ${field} is missing or not JSON` };

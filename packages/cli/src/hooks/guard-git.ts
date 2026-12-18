@@ -388,7 +388,7 @@ const endpointOf = (opts: { word: string }): string => {
 };
 
 /** `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>` deletes the branch as `git push --delete` does. */
-const inspectGhApi = (opts: { args: string[] }): IGitHit[] => {
+const inspectGhAPI = (opts: { args: string[] }): IGitHit[] => {
   const { args } = opts;
   const isDelete = args.some((word, index) => {
     return (
@@ -517,7 +517,7 @@ const inspectOne = (opts: {
     return [
       ...inspectGhMerge({ args: program.args, cwd: opts.cwd, run: opts.run }),
       ...inspectGhCreate({ args: program.args }),
-      ...inspectGhApi({ args: program.args }),
+      ...inspectGhAPI({ args: program.args }),
     ];
   }
 

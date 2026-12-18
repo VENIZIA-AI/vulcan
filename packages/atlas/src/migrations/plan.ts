@@ -284,7 +284,7 @@ export class MigratePlan {
         });
     };
 
-    const siteUrl = releases.siteUrlOf({ package: opts.package });
+    const siteUrl = releases.siteURLOf({ package: opts.package });
 
     const stateStep = (move: IStateMove): IMigrationStep | undefined => {
       const { block } = move.item;

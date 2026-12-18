@@ -11,7 +11,7 @@ const NO_BACKEND = ':none';
 /** The backend app a frontend proxies to. */
 export class APIProxyResolver {
   /** A frontend's proxy target: the chosen backend app's port, or nothing when it has no backend. */
-  static async resolveApiUrl(opts: {
+  static async resolveAPIURL(opts: {
     root: string;
     args: string[];
     interactive: boolean;

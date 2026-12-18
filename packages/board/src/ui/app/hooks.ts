@@ -6,7 +6,7 @@ import type { TLiveState } from '../common/types.ts';
 import { BoardSnapshot } from './snapshot.ts';
 
 /** The JSON of a text, or `undefined` when it is not JSON. */
-const toJson = (opts: { text: string }): unknown => {
+const toJSON = (opts: { text: string }): unknown => {
   return Fallback.of<unknown, undefined>({
     read: () => {
       return JSON.parse(opts.text);
@@ -62,7 +62,7 @@ export const useLive = (opts: { stream: string | undefined }): TLiveState => {
 
       source.onmessage = (message: MessageEvent<string>) => {
         failures = 0;
-        const next = toJson({ text: message.data });
+        const next = toJSON({ text: message.data });
 
         if (Parser.isPlainRecord(next) && next['tooLarge'] === true) {
           setState('big');

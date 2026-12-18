@@ -753,7 +753,7 @@ describe('LayoutCheck.check: acronym-name', () => {
     expect(
       findingsOf({
         files: ['src/a/sender.ts'],
-        texts: exported(['HttpSender', 'IApiPart', 'ManifestJson', 'TSqlClient']),
+        texts: exported(['HttpSender', 'IApiPart', 'ManifestJson', 'TSqlClient', 'getUrls']),
       }),
     ).toEqual(['acronym-name src/a/sender.ts']);
   });
@@ -762,7 +762,16 @@ describe('LayoutCheck.check: acronym-name', () => {
     expect(
       findingsOf({
         files: ['src/a/sender.ts'],
-        texts: exported(['HTTPSender', 'httpClient', 'apiBase', 'SqliteStore', 'Apiary', 'Curl']),
+        texts: exported([
+          'HTTPSender',
+          'httpClient',
+          'apiBase',
+          'SqliteStore',
+          'Apiary',
+          'Curl',
+          'getURLs',
+          'IAPIs',
+        ]),
       }),
     ).toEqual([]);
   });
@@ -789,6 +798,44 @@ describe('LayoutCheck.check: acronym-name', () => {
     expect(finding?.message).toContain('HttpSender');
     expect(finding?.message).toContain('HTTPSender');
     expect(finding?.message).toContain('JSONValue');
+  });
+
+  test('a plural keeps a lower-case s: Urls is a finding that asks for URLs', () => {
+    const [finding] = LayoutCheck.check({
+      files: ['src/a/sender.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 10, head: '', exported: ['getUrls'] };
+      },
+    });
+
+    expect(finding?.message).toContain('getUrls -> getURLs');
+  });
+
+  test('the reader lists async functions, defaults, vars, namespaces and export lists', () => {
+    expect(
+      LayoutCheck.exportedNames({
+        text: [
+          'export async function loadJson() {}',
+          'export default class HttpSender {}',
+          'export var apiKey = 1;',
+          'export namespace SqlTools {}',
+          'export { IApiPart, type TUrlOf, Inner as ManifestJson } from "./x";',
+          'export type { JsonValue };',
+          '',
+        ].join('\n'),
+      }),
+    ).toEqual([
+      'loadJson',
+      'HttpSender',
+      'apiKey',
+      'SqlTools',
+      'IApiPart',
+      'TUrlOf',
+      'ManifestJson',
+      'JsonValue',
+    ]);
   });
 
   test('the reader lists what a file exports: classes, interfaces, types, consts, functions, enums', () => {

@@ -39,9 +39,9 @@ describe('the release store of a served source', () => {
   test('carries what the source project says: its wiki, its packages', () => {
     const store = storeWith({ siteUrl: 'https://wiki.example.com/' });
 
-    expect(store.siteUrlOf()).toBe('https://wiki.example.com');
+    expect(store.siteURLOf()).toBe('https://wiki.example.com');
     expect(store.codemodPackagesOf()).toEqual(['@a/kernel']);
-    expect(storeWith({}).siteUrlOf()).toBeUndefined();
+    expect(storeWith({}).siteURLOf()).toBeUndefined();
   });
 
   test('every store of a source is built there: the repository store, the cached store and the one a refresh makes', () => {
