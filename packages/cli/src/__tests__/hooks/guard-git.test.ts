@@ -238,7 +238,7 @@ describe('GitGuard.inspect passes', () => {
 
     expect(
       hits.every((hit) => {
-        return /^V-[WP]-\d{2}$/.test(hit.rule);
+        return /^V-[WP]\d{2}-\d{3}$/.test(hit.rule);
       }),
     ).toBe(true);
   });

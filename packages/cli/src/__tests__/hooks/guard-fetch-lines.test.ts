@@ -66,7 +66,7 @@ describe('a project that allows the program as a runner: the writes guard still 
     const result = answer({ root: allowing, command });
 
     expect(result.decision).toBe('ask');
-    expect(result.text).toMatch(/V-W-0[23]/);
+    expect(result.text).toMatch(/V-W01-00[12]/);
   });
 
   test.each(SILENT)('%p passes', (command) => {

@@ -126,7 +126,7 @@ describe('GuardPipeline.run', () => {
     expect(plain?.decision).toBe('deny');
     expect(plain?.reason).toContain('git: boom');
     expect(both?.decision).toBe('deny');
-    expect(both?.reason).toContain('V-W-0');
+    expect(both?.reason).toContain('V-W01-002');
   });
 
   test('a guard that throws on a write asks, and denies where every ask is held', async () => {
