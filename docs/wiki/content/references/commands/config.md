@@ -197,7 +197,7 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 ### rule-ids
 
-`vulcan config codemod rule-ids` rewrites the rule IDs that a rule lists as an alias (`V-W-02`) to the ID it goes by now (`V-W01-001`), as whole words: in the config files under `.configs/` (the keys of `rules`, `digest.oftenDropped`, the `rule` of a guard command) and in the project's own rules, `.agents/rules/` and `.agents/rules.md`. Changelogs, migration files and test fixtures are outside those folders and are not read. The map is the aliases the shipped rules list, so a release whose rules list none changes nothing. `--reverse` puts the earlier IDs back; without `--write` it lists what it would write. `migrate apply` runs it when a release renumbers the rules.
+`vulcan config codemod rule-ids` rewrites the rule IDs that a rule lists as an alias (`V-W-02`) to the ID it goes by now (`V-W01-001`), as whole words: in the config files under `.configs/` (the keys of `rules`, `agent.digest.oftenDropped`, the `rule` of a guard command) and in the project's own rules, `.agents/rules/` and `.agents/rules.md`. Changelogs, migration files and test fixtures are outside those folders and are not read. The map is the aliases the shipped rules list, so a release whose rules list none changes nothing. `--reverse` puts the earlier IDs back; without `--write` it lists what it would write. `migrate apply` runs it when a release renumbers the rules.
 
 ### config-types
 
