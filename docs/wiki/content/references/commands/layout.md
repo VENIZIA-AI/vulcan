@@ -51,7 +51,7 @@ The check looks inside two sets of folders, called the source roots.
 |---|---|---|
 | `plural-suffix` | A file name has a plural role part, like `user.helpers.ts` or `order.services.test.ts` | Use the singular the message gives, like `user.helper.ts` |
 | `mixed-folder` | A folder holds subfolders with loose source files beside them | Move the loose files into a subfolder |
-| `utility-name` | A source file is named `utility.ts` or `utilities.ts`, has the role part `utility` or `utilities` (`record.utility.ts`), or sits in a folder named `utility` or `utilities`, in any case, once per file | Name the class for what it is (V-C-21), or add the finding to the baseline |
+| `utility-name` | A source file is named `utility`, `utilities`, `util` or `utils` (`utils.ts`), has one of them as its role part (`record.util.ts`), or sits in a folder of that name, in any case, once per file | Name the class for what it is (V-C-21), or add the finding to the baseline |
 | `long-file` | A source file is over the line limit | Split it by concern |
 
 ### Mixed folder

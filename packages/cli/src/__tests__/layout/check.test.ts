@@ -144,6 +144,30 @@ describe('LayoutCheck.check: utility-name', () => {
     expect(messages[1]).toContain('the folder src/utilities');
   });
 
+  test('util and utils are Utility words too: the role part, the stem, a folder, in any case', () => {
+    expect(findingsOf({ files: ['src/a/record.util.ts'] })).toEqual([
+      'utility-name src/a/record.util.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/record.utils.ts'] })).toEqual([
+      'plural-suffix src/a/record.utils.ts',
+      'utility-name src/a/record.utils.ts',
+    ]);
+    expect(findingsOf({ files: ['src/a/util.ts', 'src/a/Utils.ts'] })).toEqual([
+      'utility-name src/a/util.ts',
+      'utility-name src/a/Utils.ts',
+    ]);
+    expect(findingsOf({ files: ['src/utils/parse.ts', 'src/a/Util/x.ts'] })).toEqual([
+      'utility-name src/a/Util/x.ts',
+      'utility-name src/utils/parse.ts',
+    ]);
+  });
+
+  test('a name that only contains util or utils, and a file that is not source, pass', () => {
+    expect(
+      findingsOf({ files: ['src/a/utils-config.ts', 'src/a/utilize.ts', 'src/utils/README.md'] }),
+    ).toEqual([]);
+  });
+
   test('a name that only contains the word, and a file that is not source, pass', () => {
     expect(
       findingsOf({
@@ -517,7 +541,7 @@ describe('vulcan check layout', () => {
       file,
       JSON.stringify([...entries, { rule: 'plural-suffix', path: 'src/gone.helpers.ts' }]),
     );
-    writeFileSync(join(root, 'src/new.utils.ts'), '');
+    writeFileSync(join(root, 'src/new.items.ts'), '');
     spawnSync('git', ['add', '-A'], { cwd: root });
 
     const plain = runCli({ args: ['check', 'layout'], cwd: root });
@@ -533,7 +557,7 @@ describe('vulcan check layout', () => {
       'pruned 1 stale entry from .configs/vulcan/layout/baseline.json, 3 kept',
     );
     expect(prune.stderr).toContain('1 new, 3 in the baseline, 0 stale baseline entries');
-    expect(prune.stderr).toContain('warning [plural-suffix] src/new.utils.ts');
+    expect(prune.stderr).toContain('warning [plural-suffix] src/new.items.ts');
     expect(prune.code).toBe(1);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(entries);
 
