@@ -55,6 +55,14 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 2 of the layer rules: repository, transactions and migrations.
+  ['run several writes in one transaction', 'V-C-30'],
+  ['lock a row for update before changing it', 'V-C-30'],
+  ['send an email only after the data is saved', 'V-C-30'],
+  ['raw sql with a table name', 'V-C-30'],
+  ['generate a migration file for a schema change', 'V-W-02'],
+  ['move a table and copy its data', 'V-W-02'],
+  ['seed rows that may already exist', 'V-W-02'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
