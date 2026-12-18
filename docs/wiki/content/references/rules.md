@@ -517,7 +517,7 @@ Projects define project-specific rules in `.agents/rules/`.
 # Rules - demo-app (extensions)
 
 The base rules ship with VULCAN (`node_modules/@venizia/vulcan/base/rules/`). Add this project's
-own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W-01`),
+own rules below with bare IDs (`W-01`, `C-19`, ...). Base IDs carry the `V-` namespace (`V-W02-001`),
 so the two never collide; never give a project rule a `V-` ID.
 ```
 

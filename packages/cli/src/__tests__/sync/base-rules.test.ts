@@ -116,17 +116,22 @@ describe('the base diff after the rule IDs changed', () => {
 
     const file = join(root, ManifestConstants.FILE);
     const manifest = JSON.parse(readFileSync(file, 'utf8'));
-    const aliasOf = Object.fromEntries(
+    // An earlier release hashed the row it wrote with the earlier ID in it.
+    const earlier = Object.fromEntries(
       RuleStore.files().flatMap((rule) => {
         return rule.aliases.map((alias) => {
-          return [rule.id, alias];
+          const row = `| ${alias} | ${rule.sentence} | ${rule.enforcement} |`;
+
+          return [rule.id, [alias, RuleStore.hashOf({ row })]];
         });
       }),
     );
 
     manifest.rules.base = Object.fromEntries(
       Object.entries(manifest.rules.base).map(([id, hash]) => {
-        return [aliasOf[id] ?? id, hash];
+        const [alias, full] = earlier[id] ?? [id, String(hash)];
+
+        return [alias, full.slice(0, String(hash).length)];
       }),
     );
     writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
