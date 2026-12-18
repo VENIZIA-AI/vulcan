@@ -40,22 +40,6 @@ const capMarker = (opts: { root: string }): string | undefined => {
   return store.metaRead({ key: EventStoreConstants.RETENTION_CAP_KEY });
 };
 
-describe('EventRetention.parseSize', () => {
-  test('a number with KB, MB or GB, in any case and with or without a space', () => {
-    expect(EventRetention.parseSize({ text: '50MB' })).toBe(50 * MB);
-    expect(EventRetention.parseSize({ text: '200 mb' })).toBe(200 * MB);
-    expect(EventRetention.parseSize({ text: '1GB' })).toBe(1024 * MB);
-    expect(EventRetention.parseSize({ text: '1.5kb' })).toBe(1536);
-    expect(EventRetention.parseSize({ text: ' 10MB ' })).toBe(10 * MB);
-  });
-
-  test('anything else is no size', () => {
-    for (const text of ['', '50', 'MB', '50TB', '50 megabytes', '-5MB', '5MB5', 'fifty MB']) {
-      expect(EventRetention.parseSize({ text }), text).toBeUndefined();
-    }
-  });
-});
-
 describe('EventRetention.limitsOf and isActive', () => {
   test('the defaults when the log is on: 50MB and 30 days; what the project sets wins', () => {
     expect(EventRetention.limitsOf({ settings: { log: true } })).toEqual({
@@ -64,7 +48,7 @@ describe('EventRetention.limitsOf and isActive', () => {
     });
     expect(
       EventRetention.limitsOf({
-        settings: { log: true, maxSize: '200MB', maxAgeDays: 3 },
+        settings: { log: true, maxBytes: 200 * MB, maxAgeDays: 3 },
       }),
     ).toEqual({
       maxBytes: 200 * MB,
@@ -75,7 +59,7 @@ describe('EventRetention.limitsOf and isActive', () => {
   test('a project is kept within limits when the log is on or it set a size or an age', () => {
     expect(EventRetention.isActive({ settings: { log: false } })).toBe(false);
     expect(EventRetention.isActive({ settings: { log: true } })).toBe(true);
-    expect(EventRetention.isActive({ settings: { log: false, maxSize: '1GB' } })).toBe(true);
+    expect(EventRetention.isActive({ settings: { log: false, maxBytes: 1024 * MB } })).toBe(true);
     expect(EventRetention.isActive({ settings: { log: false, maxAgeDays: 9 } })).toBe(true);
   });
 });

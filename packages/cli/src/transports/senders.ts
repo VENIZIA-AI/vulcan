@@ -1,5 +1,6 @@
 import { X509Certificate, createHash, createPrivateKey } from 'node:crypto';
 import type { Database } from 'bun:sqlite';
+import { DurationMultipliers } from '@venizia/vulcan-okf';
 import { Fallback } from '../common/fallback.ts';
 import { RecordValue } from '../common/record.ts';
 import { ConfigLoader } from '../config/index.ts';
@@ -157,7 +158,10 @@ export class TransportSenders {
       port: tracked.port,
       family: tracked.family,
       window: tracked.window,
-      rotate: tracked.rotate,
+      rotate: {
+        ms: DurationMultipliers.toMilliseconds(tracked.rotate.interval),
+        packets: tracked.rotate.packets,
+      },
       origin: opts.origin,
       token: found.text,
       serverKey: local.serverKey,
@@ -297,7 +301,7 @@ export class TransportSenders {
 
     const shared = {
       origin: opts.origin,
-      timeoutMs: tracked.timeoutMs,
+      timeoutMs: DurationMultipliers.toMilliseconds(tracked.timeout),
       ...(token === undefined ? {} : { token }),
       tls: {
         ...(ca === undefined ? {} : { ca }),

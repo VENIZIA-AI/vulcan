@@ -9,6 +9,10 @@ export { LogLevels, StderrLogger } from './common/stderr-logger.ts';
 export type { ILogger, TLogLevel } from './common/stderr-logger.ts';
 export { ConstClass } from './common/types.ts';
 export type { TConstValue, TNullable } from './common/types.ts';
+export { DurationMultipliers, DurationUnits } from './common/duration.ts';
+export type { IDuration, TDurationUnit } from './common/duration.ts';
+export { SizeMultipliers, SizeUnits } from './common/size.ts';
+export type { ISize, TSizeUnit } from './common/size.ts';
 
 /** The renderer API a project module builds on (`okf.renderers[].module`). */
 export { defineRenderer } from './generate/define.ts';

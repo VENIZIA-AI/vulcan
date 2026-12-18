@@ -520,7 +520,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
   });
 
   test('the size limit takes the oldest rows, never the newest queue row or the row that states where a flow is', () => {
-    const root = project({ manifest: { events: { log: true, maxSize: '1KB', maxAgeDays: 3650 } } });
+    const root = project({ manifest: { events: { log: true, maxBytes: 1024, maxAgeDays: 3650 } } });
 
     const flow = (opts: { ago: number; flowId: string; state: 'doing' | 'done' }): IEvent => {
       return {
@@ -547,7 +547,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
   });
 
   test('more rows than one chunk are all removed, and a run over twice the limit leaves the cap marker', () => {
-    const root = project({ manifest: { events: { log: true, maxSize: '1KB' } } });
+    const root = project({ manifest: { events: { log: true, maxBytes: 1024 } } });
     const agos = Array.from({ length: 1200 }, () => {
       return 60;
     });
@@ -586,7 +586,7 @@ describe('AutoCleanRun.run: the safe part, and nothing else', () => {
     },
   ]) {
     test(`${name} as vulz.db: the run does not throw, leaves the file, and writes the stamp`, () => {
-      const root = project({ manifest: { events: { log: true, maxAgeDays: 1, maxSize: '1KB' } } });
+      const root = project({ manifest: { events: { log: true, maxAgeDays: 1, maxBytes: 1024 } } });
 
       make(root);
 

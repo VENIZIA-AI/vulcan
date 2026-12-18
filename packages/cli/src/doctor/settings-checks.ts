@@ -5,7 +5,8 @@ import { ProjectLayout, TextValue } from '../common/index.ts';
 import { ConfigGroups, ConfigLayers } from '../config/index.ts';
 import { ConfigImports } from '../config/imports.ts';
 import { ProjectKey } from '../events/project-key.ts';
-import { EventConstants, EventStoreConstants } from '../events/common/index.ts';
+import { EventLimitsConfig } from '../config/sections/events/limits.ts';
+import { EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
 import { EventSettings } from '../events/settings.ts';
 import { EventStoreError } from '../events/store-error.ts';
@@ -93,7 +94,12 @@ export class SettingsChecks {
    * with the automatic clean, once a day; `vulcan project clean --events --yes` runs it now. A warning.
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
-    const settings = EventSettings.fromConfig({ events: opts.config.events });
+    const settings = EventSettings.fromConfig({
+      events: {
+        hooks: opts.config.events.hooks,
+        ...EventLimitsConfig.settingsOf({ events: opts.config.events }),
+      },
+    });
 
     if (!EventRetention.isActive({ settings }) || !EventStore.exists(opts)) {
       return [];
@@ -105,7 +111,7 @@ export class SettingsChecks {
     const file = relative(opts.root, EventStore.fileOf(opts));
     // Read only when the file is over: it takes a pass over every row.
     const kept = live > limits.maxBytes ? EventRetention.keptBytes(opts) : 0;
-    const maxSize = settings.maxSize ?? EventConstants.DEFAULT_MAX_SIZE;
+    const maxSize = LocalFormat.formatBytes({ bytes: limits.maxBytes });
 
     return [
       ...(kept > limits.maxBytes

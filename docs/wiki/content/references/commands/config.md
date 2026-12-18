@@ -9,7 +9,7 @@ description: Show the config as the commands read it, merged from the shipped de
 vulcan config effective
 vulcan config diff
 vulcan config format [--check]
-vulcan config codemod <config-groups|type-names|config-types|events-use|events-store|rules-tree|rule-ids> [<dir>] [--write] [--split] [--reverse]
+vulcan config codemod <config-groups|type-names|config-types|events-use|events-store|quantities|rules-tree|rule-ids> [<dir>] [--write] [--split] [--reverse]
 vulcan config codemod --list
 ```
 
@@ -183,7 +183,11 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 
 ### events-store
 
-`vulcan config codemod events-store` deletes `board.events.maxFiles`, which is gone: the event log is one database whose rows go by `maxSize` and `maxAgeDays`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, takes the key with its comma (and its line, when it stands alone), and keeps every other key and comment as written. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file. `--reverse` is refused: the value of a deleted key is not known. Run it once; a second run changes nothing.
+`vulcan config codemod events-store` deletes `board.events.maxFiles`, which is gone: the event log is one database whose rows go by `maxSize` and `maxAge`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, takes the key with its comma (and its line, when it stands alone), and keeps every other key and comment as written. It writes nothing, and says which line and why, for a `board` or an `events` that is not an object written out in the file. `--reverse` is refused: the value of a deleted key is not known. Run it once; a second run changes nothing.
+
+### quantities
+
+`vulcan config codemod quantities` rewrites the keys of `board.events` that hold a quantity with a unit as `{ value, unit }`: `maxSize: '50MB'` is `maxSize: { value: 50, unit: 'megabyte' }`, `maxAgeDays: 7` is `maxAge: { value: 7, unit: 'day' }`, and in each transport entry `timeoutMs: 10000` is `timeout: { value: 10, unit: 'second' }` (in milliseconds when it is not a whole number of seconds) and `rotate: { ms: 600000 }` is `rotate: { interval: { value: 10, unit: 'minute' } }`. It reads `.configs/vulcan.config.mts` and the modules of `.configs/vulcan/`, keeps every other key and comment as written, and names the line and the reason for a value that is not written out as a literal, with nothing of the file changed. `--reverse` is refused. Run it once; a second run changes nothing.
 
 ### rules-tree
 

@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { SizeUnits } from '@venizia/vulcan-okf';
 import { ConfigGroups, ConfigLoader } from '../../config/index.ts';
 import type { VulcanConfig } from '../../index.ts';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
@@ -28,7 +29,7 @@ const FLAT = {
   owner: { language: 'en' },
   guard: { outside: 'deny' },
   commit: { message: {} },
-  events: { hooks: { use: true }, maxSize: '50MB' },
+  events: { hooks: { use: true }, maxSize: { value: 50, unit: SizeUnits.MEGABYTE } as const },
   local: { autoClean: false },
   remove: { 'atlas.sources': ['ignis'] },
 };

@@ -860,8 +860,8 @@ The `events` object configures the agent event log ([vulcan event](/references/c
 | Option           | Type      | Default  | Meaning                                                                                                                                                                                                                  |
 | ---------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `hooks.use`      | `boolean` | `false`  | `true` makes `vulcan project sync` install the Claude Code hooks that write the log                                                                                                                                      |
-| `maxSize`        | `string`  | `'50MB'` | The most the event database may hold: a number with `KB`, `MB` or `GB` (`'200MB'`, `'1GB'`). Checked in the schema                                                                                                       |
-| `maxAgeDays`     | `number`  | `30`     | The oldest a row may be                                                                                                                                                                                                  |
+| `maxSize`        | `{ value, unit }` | `{ value: 50, unit: 'megabyte' }` | The most the event database may hold. `unit` is `byte`, `kilobyte`, `megabyte`, `gigabyte` or `terabyte`; the value is zero or more. A text such as `'50MB'` is refused |
+| `maxAge`         | `{ value, unit }` | `{ value: 30, unit: 'day' }` | The oldest a row may be, at least one day. `unit` is `millisecond`, `second`, `minute`, `hour` or `day`. `maxAgeDays` is renamed to it |
 | `postCommit.use` | `boolean` | `false`  | `true` makes `vulcan project sync` install a git `post-commit` hook that logs a commit you make in your own shell, with `hooks.use` on ([vulcan event commit-hook](/references/commands/event#vulcan-event-commit-hook)) |
 
 `vulcan event add` and `tail` work whatever `hooks.use` says.
@@ -870,7 +870,7 @@ The two limits apply when `hooks.use` is `true`, or when you set one of them.
 
 Past either of them, rows are removed, oldest first:
 
-- First those older than `maxAgeDays`.
+- First those older than `maxAge`.
 - Then the oldest until what the database holds is within `maxSize`.
 
 The `flow-alias` rows, the newest `queue` row and the newest `flow` row of each open flow are kept. `maxFiles` is gone (the config refuses it; `vulcan config codemod events-store . --write` deletes it). When the database holds more than twice `maxSize`, `vulcan project doctor` warns.
@@ -884,7 +884,7 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 
 export default {
   board: {
-    events: { hooks: { use: true }, maxSize: '200MB' },
+    events: { hooks: { use: true }, maxSize: { value: 200, unit: 'megabyte' } },
   },
 } satisfies VulcanConfigType;
 ```
@@ -896,8 +896,8 @@ A list of places the event log is also sent to, at most 8 entries. An entry is `
 | `type`   | Sends to                         | Fields, when `use` is `true`                                           |
 | -------- | -------------------------------- | ---------------------------------------------------------------------- |
 | `parent` | another project's event database | none                                                                   |
-| `http`   | an `https://` address            | `url`; optional `tls`, `batch`, `timeoutMs`, `allocate`                |
-| `tcp`    | a server                         | `host`, `port`; optional `tls`, `batch`, `timeoutMs`                   |
+| `http`   | an `https://` address            | `url`; optional `tls`, `batch`, `timeout`, `allocate`                |
+| `tcp`    | a server                         | `host`, `port`; optional `tls`, `batch`, `timeout`                     |
 | `udp`    | a server                         | `host`, `port`, `family` (`ip4` or `ip6`); optional `rotate`, `window` |
 
 | Field       | Default                   | Meaning                                                                                                  |
@@ -905,9 +905,9 @@ A list of places the event log is also sent to, at most 8 entries. An entry is `
 | `name`      | required                  | `a-z`, `0-9` and `-`, up to 24 characters, starting with a letter; unique; not `wake` or `all`           |
 | `tls`       | `{}`                      | `ca.file`, a CA file inside the project trusted instead of the system's; `pins`, up to 4 sha256 key pins |
 | `batch`     | 200 events, 262144 bytes  | The most in one request                                                                                  |
-| `timeoutMs` | `10000`                   | How long one request may take, 1000 to 120000                                                            |
+| `timeout`   | `{ value: 10, unit: 'second' }` | How long one request may take, 1 to 120 seconds; `{ value, unit }` with a `DurationUnits` unit. `timeoutMs` is renamed to it |
 | `allocate`  | `{ use: false }`          | `{ use: true }` makes this `http` entry hand out flow numbers; at most one                               |
-| `rotate`    | 600000 ms, 100000 packets | When a `udp` session key is renewed                                                                      |
+| `rotate`    | every 10 minutes or 100000 packets | When a `udp` session key is renewed: `interval`, at least 1 minute, as `{ value, unit }` (`rotate.ms` is renamed to it), and `packets` |
 | `window`    | `32`                      | `udp` batches on the way at once, 1 to 64                                                                |
 
 [`vulcan project doctor`](/references/commands/doctor#transports) checks the config against the profile.

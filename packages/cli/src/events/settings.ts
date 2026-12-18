@@ -4,7 +4,6 @@ import { RecordValue } from '../common/record.ts';
 import { ProjectKey } from './project-key.ts';
 import { EventConstants } from './common/index.ts';
 import type { IEventSettings } from './common/index.ts';
-import { EventRetention } from './retention.ts';
 import { Fallback } from '../common/fallback.ts';
 
 /** A folder at or under a checkout the project itself keeps under `.agents/local`: its `.git` is not a project of its own. */
@@ -16,15 +15,15 @@ export class EventSettings {
   static fromConfig(opts: {
     events: {
       hooks: { use: boolean };
-      maxSize?: string | undefined;
+      maxBytes?: number | undefined;
       maxAgeDays?: number | undefined;
     };
   }): IEventSettings {
-    const { hooks, maxSize, maxAgeDays } = opts.events;
+    const { hooks, maxBytes, maxAgeDays } = opts.events;
 
     return {
       log: hooks.use,
-      ...(maxSize === undefined ? {} : { maxSize }),
+      ...(maxBytes === undefined ? {} : { maxBytes }),
       ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
     };
   }
@@ -46,15 +45,14 @@ export class EventSettings {
           return { log: false };
         }
 
-        const { maxSize, maxAgeDays } = block;
+        const { maxBytes, maxAgeDays } = block;
 
         return {
           log: block.log === true,
-          ...(typeof maxSize === 'string' &&
-          EventRetention.parseSize({ text: maxSize }) !== undefined
-            ? { maxSize }
+          ...(typeof maxBytes === 'number' && Number.isInteger(maxBytes) && maxBytes >= 0
+            ? { maxBytes }
             : {}),
-          ...(typeof maxAgeDays === 'number' && Number.isInteger(maxAgeDays) && maxAgeDays >= 1
+          ...(typeof maxAgeDays === 'number' && Number.isFinite(maxAgeDays) && maxAgeDays >= 1
             ? { maxAgeDays }
             : {}),
         };

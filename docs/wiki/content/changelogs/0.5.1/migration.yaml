@@ -39,3 +39,20 @@ rule-ids:
     steps:
       - 'With this version still installed, run `bun node_modules/.bin/vulcan config codemod rule-ids . --write --reverse`; then pin the earlier `@venizia/vulcan` and run `bun node_modules/.bin/vulcan project sync`.'
   data: 'None. The first sync reads a manifest keyed by the earlier IDs as the new ones and rewrites `rules.base` under the new IDs; `guard.writes.commands[].rule` stays in the earlier form until 0.6.0.'
+
+quantities:
+  symbols:
+    - ConfigQuantities
+    - QuantitySchemas
+    - DurationUnits
+    - SizeUnits
+  codemod: quantities
+  upgrade:
+    steps:
+      - 'If your agent hooks are pinned to an earlier `@venizia/vulcan` release, move that pin to this one first, then run `bun node_modules/.bin/vulcan project sync`: the manifest now keeps `maxBytes` in place of `maxSize`, and an earlier hook would use the default limits.'
+      - 'Rewrite the config: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod quantities . --write`. In `board.events`: `maxSize: ''50MB''` is `maxSize: { value: 50, unit: ''megabyte'' }`, `maxAgeDays: 7` is `maxAge: { value: 7, unit: ''day'' }`; in each transport entry `timeoutMs: 10000` is `timeout: { value: 10, unit: ''second'' }` and `rotate: { ms: 600000 }` is `rotate: { interval: { value: 10, unit: ''minute'' } }`. A value that is not a literal is refused with its line: write it by hand.'
+      - 'Review the diff with `git diff`, then run `bun node_modules/.bin/vulcan project sync` and `bun node_modules/.bin/vulcan project doctor`. The defaults are the same real values: 50 megabytes, 30 days, 10 seconds and 10 minutes.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan` and write the keys back by hand: `maxSize: ''50MB''`, `maxAgeDays: 7`, `timeoutMs: 10000` and `rotate: { ms: 600000 }`; the codemod has no `--reverse`.'
+  data: 'None. The manifest `events` block keeps `maxBytes` (a number of bytes) in place of `maxSize`; `project sync` writes it.'

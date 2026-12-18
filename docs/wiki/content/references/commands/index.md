@@ -112,9 +112,15 @@ config: the config file
       back.
   vulcan config codemod events-store [<dir>] [--write]
       Delete board.events.maxFiles, which is gone: the event log is one database whose rows go by
-      maxSize and maxAgeDays. Reads the config and the standard modules of .configs/vulcan/. Without
+      maxSize and maxAge. Reads the config and the standard modules of .configs/vulcan/. Without
       --write it lists what it would write. Exit 2, with nothing written, for an events that is not
       written out in the file. --reverse says the change is not reversible.
+  vulcan config codemod quantities [<dir>] [--write]
+      Rewrite the quantities of board.events as { value, unit }: maxSize '50MB' is { value: 50,
+      unit: 'megabyte' }, maxAgeDays is maxAge, timeoutMs is timeout and rotate.ms is
+      rotate.interval of a transport entry, in the config and the standard modules of
+      .configs/vulcan/. Exit 2, with nothing written, for a value that is not a literal. Without
+      --write it lists what it would change.
   vulcan config codemod config-types [<dir>] [--write] [--reverse]
       Rename the config types imported from @venizia/vulcan, in the config and the modules of
       .configs/vulcan/: VulcanConfig as the type of the file to VulcanConfigType,

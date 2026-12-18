@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ProviderTypes } from '../board/common/constants.ts';
+import { EventLimitsConfig } from '../config/sections/events/limits.ts';
 import { BunFormatter, EnvVariables } from '../common/index.ts';
 import { AgentSignaturePolicies } from '../commit/common/index.ts';
 import { ProjectPackages } from '../config/index.ts';
@@ -130,7 +131,7 @@ const commitBlockOf = (opts: {
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, maxSize, maxAgeDays, transports } = opts.config.events;
+  const { hooks, transports } = opts.config.events;
   const log = hooks.use;
   // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination, the host and a digest of the entry; no secret.
   const listed = transports.map((entry) => {
@@ -147,8 +148,7 @@ const eventsBlockOf = (opts: {
     };
   });
   const limits = {
-    ...(maxSize === undefined ? {} : { maxSize }),
-    ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
+    ...EventLimitsConfig.settingsOf({ events: opts.config.events }),
     ...(listed.length === 0 ? {} : { transports: listed }),
   };
 

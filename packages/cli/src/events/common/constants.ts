@@ -371,21 +371,10 @@ export class ClaudeHookEvents {
   ]);
 }
 
-/** The size units of `events.maxSize`: a number and one of these, such as `50MB`. */
-export class EventSizeUnits {
-  static readonly BYTES: Record<string, number> = {
-    KB: 1024,
-    MB: 1024 * 1024,
-    GB: 1024 * 1024 * 1024,
-  };
-
-  static readonly PATTERN = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
-}
-
 /** The limits, names and patterns of the event log and its flows. */
 export class EventConstants {
   /** What the log keeps when `board.events.hooks.use` is on and the project sets no limit. */
-  static readonly DEFAULT_MAX_SIZE = '50MB';
+  static readonly DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
   static readonly DEFAULT_MAX_AGE_DAYS = 30;
   /** Relative to the project root; the default place of the log. */
   static readonly DEFAULT_DIRECTORY = '.agents/local/events';
