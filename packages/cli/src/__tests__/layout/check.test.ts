@@ -420,7 +420,7 @@ describe('LayoutBaseline', () => {
     const result = LayoutBaseline.read({ root: broken });
 
     expect('error' in result && result.error).toContain(
-      'one of plural-suffix, mixed-folder, utility-name, long-file',
+      'one of plural-suffix, mixed-folder, utility-name, acronym-name, long-file',
     );
   });
 });
@@ -740,6 +740,130 @@ describe('vulcan check layout', () => {
 
     expect(ofLayout(adoptedNotes)).toEqual([
       '.configs/vulcan/layout/baseline.json: 3 layout finding(s) accepted in the baseline',
+    ]);
+  });
+});
+
+describe('LayoutCheck.check: acronym-name', () => {
+  const exported = (names: string[]): Record<string, ILayoutFileText> => {
+    return { 'src/a/sender.ts': { lines: 10, head: '', exported: names } };
+  };
+
+  test('an exported name that spells an acronym in mixed case is a finding, once per file', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.ts'],
+        texts: exported(['HttpSender', 'IApiPart', 'ManifestJson', 'TSqlClient', 'getUrls']),
+      }),
+    ).toEqual(['acronym-name src/a/sender.ts']);
+  });
+
+  test('upper case, a lower-case start, Sqlite and a word that only contains one pass', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.ts'],
+        texts: exported([
+          'HTTPSender',
+          'httpClient',
+          'apiBase',
+          'SqliteStore',
+          'Apiary',
+          'Curl',
+          'getURLs',
+          'IAPIs',
+        ]),
+      }),
+    ).toEqual([]);
+  });
+
+  test('a test file and a file with no exports are not read', () => {
+    expect(
+      findingsOf({
+        files: ['src/a/sender.test.ts', 'src/a/plain.ts'],
+        texts: { 'src/a/sender.test.ts': { lines: 10, head: '', exported: ['HttpSender'] } },
+      }),
+    ).toEqual([]);
+  });
+
+  test('the message names the identifiers and how to spell them', () => {
+    const [finding] = LayoutCheck.check({
+      files: ['src/a/sender.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 10, head: '', exported: ['HttpSender', 'JsonValue'] };
+      },
+    });
+
+    expect(finding?.message).toContain('HttpSender');
+    expect(finding?.message).toContain('HTTPSender');
+    expect(finding?.message).toContain('JSONValue');
+  });
+
+  test('a plural keeps a lower-case s: Urls is a finding that asks for URLs', () => {
+    const [finding] = LayoutCheck.check({
+      files: ['src/a/sender.ts'],
+      roots: ['src'],
+      settings: SETTINGS,
+      read: () => {
+        return { lines: 10, head: '', exported: ['getUrls'] };
+      },
+    });
+
+    expect(finding?.message).toContain('getUrls -> getURLs');
+  });
+
+  test('the reader lists async functions, defaults, vars, namespaces and export lists', () => {
+    expect(
+      LayoutCheck.exportedNames({
+        text: [
+          'export async function loadJson() {}',
+          'export default class HttpSender {}',
+          'export var apiKey = 1;',
+          'export namespace SqlTools {}',
+          'export { IApiPart, type TUrlOf, Inner as ManifestJson } from "./x";',
+          'export type { JsonValue };',
+          '',
+        ].join('\n'),
+      }),
+    ).toEqual([
+      'loadJson',
+      'HttpSender',
+      'apiKey',
+      'SqlTools',
+      'IApiPart',
+      'TUrlOf',
+      'ManifestJson',
+      'JsonValue',
+    ]);
+  });
+
+  test('the reader lists what a file exports: classes, interfaces, types, consts, functions, enums', () => {
+    const root = createProject({
+      files: {
+        'src/a.ts': [
+          'export class HttpSender {}',
+          'export interface IApiPart {}',
+          'export type TUrlOf = string;',
+          'export const jsonOf = 1;',
+          'export abstract class BaseJson {}',
+          'export function urlOf() {}',
+          'export declare const enum SqlMode {}',
+          'class Hidden {}',
+          'const apiBase = 1;',
+          '',
+        ].join('\n'),
+      },
+    });
+
+    expect(LayoutCheck.readFile({ root, file: 'src/a.ts' })?.exported).toEqual([
+      'HttpSender',
+      'IApiPart',
+      'TUrlOf',
+      'jsonOf',
+      'BaseJson',
+      'urlOf',
+      'SqlMode',
     ]);
   });
 });

@@ -26,7 +26,7 @@ export class ProjectFileReader {
    * What a JSON file holds, its shape not checked; undefined when there is no file, and when it cannot be
    * parsed, which is also noted on stderr, with `note` after the file name.
    */
-  static loggedJson<TValue = Record<string, unknown>>(opts: {
+  static loggedJSON<TValue = Record<string, unknown>>(opts: {
     file: string;
     note?: string;
   }): TValue | undefined {
@@ -42,7 +42,7 @@ export class ProjectFileReader {
       const note = opts.note === undefined ? '' : ` ${opts.note}`;
 
       StderrLogger.note(
-        `[ProjectFileReader.loggedJson] ${opts.file}${note} | ${TextValue.messageOf({ error })}`,
+        `[ProjectFileReader.loggedJSON] ${opts.file}${note} | ${TextValue.messageOf({ error })}`,
       );
 
       return undefined;

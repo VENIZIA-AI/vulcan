@@ -6,10 +6,10 @@ import { ConfigLoader } from '../config/index.ts';
 import { OwnerProfile } from '../owner/profile.ts';
 import { ActiveTransports } from './active.ts';
 import { HaltFingerprint } from './fingerprint.ts';
-import { HttpSender } from './http-sender.ts';
+import { HTTPSender } from './http-sender.ts';
 import { TcpSender } from './tcp-sender.ts';
 import { UdpSender } from './udp-sender.ts';
-import type { IHttpSenderOptions } from './http-sender.ts';
+import type { IHTTPSenderOptions } from './http-sender.ts';
 import { ShipStatuses, TransportLimits, TransportTypes } from './constants.ts';
 import { TransportResolver } from './resolver.ts';
 import type { IResolvedTransport } from './resolver.ts';
@@ -202,7 +202,7 @@ export class TransportSenders {
     entry: IResolvedTransport;
     origin: string;
     /** A test replaces the network of an http entry. */
-    fetcher?: IHttpSenderOptions['fetcher'];
+    fetcher?: IHTTPSenderOptions['fetcher'];
   }): IBuiltSender | undefined {
     const { entry } = opts;
     const { tracked, local } = entry;
@@ -307,7 +307,7 @@ export class TransportSenders {
     };
     const sender =
       tracked.type === TransportTypes.HTTP
-        ? new HttpSender({
+        ? new HTTPSender({
             ...shared,
             url: tracked.url,
             ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),

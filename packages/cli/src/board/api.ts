@@ -5,7 +5,7 @@ export { BoardSettings } from './settings.ts';
 export type { IBoardSettings } from './settings.ts';
 export { VULCAN_VERSION } from '../common/paths.ts';
 export { ExitCodes } from '../common/constants.ts';
-export { JsonValue } from '../common/json.ts';
+export { JSONValue } from '../common/json.ts';
 export { RecordValue } from '../common/record.ts';
 export { TextValue } from '../common/text.ts';
 export { EventConstants, EventStoreConstants } from '../events/common/index.ts';

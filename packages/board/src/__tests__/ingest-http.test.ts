@@ -5,10 +5,10 @@ import {
   createProject,
   removeProjects,
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
-import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
+import { HTTPSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestDatabase } from '../ingest/database.ts';
-import { IngestHttp } from '../ingest/http.ts';
+import { IngestHTTP } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
 
@@ -54,7 +54,7 @@ const server = (
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
   const batches = new IngestBatches({ db, quotaBytes: opts.quotaBytes });
-  const http = new IngestHttp({
+  const http = new IngestHTTP({
     db,
     batches,
     now: () => {
@@ -82,7 +82,7 @@ const server = (
   };
 
   const sender = (origin: string, url = URL_BASE) => {
-    return new HttpSender({
+    return new HTTPSender({
       url,
       origin,
       token,

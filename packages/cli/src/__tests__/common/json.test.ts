@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { JsonValue } from '../../common/json.ts';
+import { JSONValue } from '../../common/json.ts';
 
-describe('JsonValue.parse', () => {
+describe('JSONValue.parse', () => {
   test('reads JSON and answers undefined for text that is not JSON', () => {
-    expect(JsonValue.parse({ text: '{"a":1}' })).toEqual({ a: 1 });
-    expect(JsonValue.parse({ text: 'null' })).toBeNull();
-    expect(JsonValue.parse({ text: '{"a":' })).toBeUndefined();
-    expect(JsonValue.parse({ text: '' })).toBeUndefined();
+    expect(JSONValue.parse({ text: '{"a":1}' })).toEqual({ a: 1 });
+    expect(JSONValue.parse({ text: 'null' })).toBeNull();
+    expect(JSONValue.parse({ text: '{"a":' })).toBeUndefined();
+    expect(JSONValue.parse({ text: '' })).toBeUndefined();
   });
 });

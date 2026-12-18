@@ -59,7 +59,7 @@ export class GithubTarball {
    * The commit `ref` names, from the repository's smart-HTTP ref advertisement - what `git ls-remote`
    * reads, over plain HTTP. Never the GitHub REST API (60 requests an hour, unauthenticated).
    */
-  static async lsRemoteByHttp(opts: {
+  static async lsRemoteByHTTP(opts: {
     owner: string;
     repo: string;
     ref: string;

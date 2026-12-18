@@ -184,7 +184,7 @@ export class WritePatterns {
 }
 
 /** Why the SQL a database client runs cannot be seen. */
-export class SqlUnseen {
+export class SQLUnseen {
   static readonly INPUT =
     'writing to a database through SQL that comes from a pipe or a file, which this check cannot see';
 

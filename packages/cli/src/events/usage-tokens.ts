@@ -1,4 +1,4 @@
-import { JsonValue } from '../common/json.ts';
+import { JSONValue } from '../common/json.ts';
 import { RecordValue } from '../common/record.ts';
 import { EventConstants } from './common/index.ts';
 import type { TTranscriptSide } from './common/index.ts';
@@ -89,7 +89,7 @@ export class UsageTokens {
       return undefined;
     }
 
-    const value = JsonValue.parse({ text: opts.line });
+    const value = JSONValue.parse({ text: opts.line });
 
     if (value === undefined) {
       return undefined;

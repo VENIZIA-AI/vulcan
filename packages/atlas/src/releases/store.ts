@@ -270,7 +270,7 @@ export class ReleaseStore extends BaseHelper {
   }
 
   /** The address of the source project's wiki, or `undefined` when it names none. */
-  siteUrlOf(): string | undefined {
+  siteURLOf(): string | undefined {
     return this.siteUrl;
   }
 

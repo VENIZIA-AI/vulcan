@@ -12,3 +12,16 @@ rules-tree:
     steps:
       - 'Pin the earlier `@venizia/vulcan`, run `bun node_modules/.bin/vulcan config codemod rules-tree . --write --reverse` to rebuild `.agents/rules.md` and the "Must read first" row, then run `bun node_modules/.bin/vulcan project sync`.'
   data: 'None. The manifest keeps its keys; `rules.project` names `.agents/rules` after the move and `.agents/rules.md` before it. The reverse puts every rule in one table per group, with an empty enforcement cell where a group mixes rules with and without one.'
+
+acronym-names:
+  symbols:
+    - SiteUrl
+    - JsonValue
+  upgrade:
+    steps:
+      - 'Rename `SiteUrl` to `SiteURL` where you import it from `@venizia/vulcan-atlas`, and `JsonValue` to `JSONValue` where you import it from `@venizia/vulcan/board`: `rg -w "SiteUrl|JsonValue"` finds each use.'
+      - 'Run `bun node_modules/.bin/vulcan check layout`. It exits 1 on each `acronym-name` finding, one per file, for an exported name such as `HttpClient` or `getUrls`: rename the names to `HTTPClient` and `getURLs`, or run `bun node_modules/.bin/vulcan check layout --write-baseline` to accept them and keep the check green.'
+  downgrade:
+    steps:
+      - 'Pin the earlier `@venizia/vulcan-atlas` and `@venizia/vulcan` and rename `SiteURL` back to `SiteUrl` and `JSONValue` back to `JsonValue`; remove the `acronym-name` entries from `.configs/vulcan/layout/baseline.json` if you added them.'
+  data: 'None. The baseline file keeps its shape; its `rule` field gains the value `acronym-name`.'

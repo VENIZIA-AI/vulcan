@@ -15,4 +15,6 @@ export interface ILayoutFinding {
 export interface ILayoutFileText {
   lines: number;
   head: string;
+  /** The names the file exports, for the acronym check; none when the reader does not list them. */
+  exported?: string[];
 }

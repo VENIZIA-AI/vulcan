@@ -1,5 +1,5 @@
 /** JSON text read without a throw. */
-export class JsonValue {
+export class JSONValue {
   /** The value of `text`, or undefined when it is not JSON. No dependencies, so guard hooks may import it. */
   static parse(opts: { text: string }): unknown {
     try {

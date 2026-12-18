@@ -104,11 +104,11 @@ const tagCommitsOf = (opts: { root: string }): Set<string> => {
   );
 };
 
-const safeJson = (opts: { text: string }): unknown => {
+const safeJSON = (opts: { text: string }): unknown => {
   try {
     return JSON.parse(opts.text);
   } catch (error) {
-    StderrLogger.get('safeJson').debug('a reply that is not JSON | error: %s', error);
+    StderrLogger.get('safeJSON').debug('a reply that is not JSON | error: %s', error);
 
     return undefined;
   }
@@ -123,12 +123,12 @@ const expectOk = (opts: { reply: IReply; what: string }): void => {
 };
 
 /** The id and upload URL of a release as GitHub describes it; `undefined` when either is missing. */
-const releaseOf = (opts: { json: unknown }): { id: number; uploadUrl: string } | undefined => {
+const releaseOf = (opts: { json: unknown }): { id: number; uploadURL: string } | undefined => {
   const record = WireValue.recordOf({ value: opts.json });
   const id = WireValue.numberOf({ value: record['id'] });
-  const uploadUrl = WireValue.stringOf({ value: record['upload_url'] });
+  const uploadURL = WireValue.stringOf({ value: record['upload_url'] });
 
-  return id === undefined || uploadUrl === undefined ? undefined : { id, uploadUrl };
+  return id === undefined || uploadURL === undefined ? undefined : { id, uploadURL };
 };
 
 /** The release `atlas-index`, made once if it is not there; a lost race for it reads the winner's. */
@@ -136,8 +136,8 @@ const ensureRelease = async (opts: {
   call: TCall;
   base: string;
   sha: string;
-}): Promise<{ id: number; uploadUrl: string }> => {
-  const read = async (): Promise<{ id: number; uploadUrl: string } | undefined> => {
+}): Promise<{ id: number; uploadURL: string }> => {
+  const read = async (): Promise<{ id: number; uploadURL: string } | undefined> => {
     const reply = await opts.call({
       method: 'GET',
       url: `${opts.base}/releases/tags/${PrebuiltConstants.RELEASE_TAG}`,
@@ -519,7 +519,7 @@ export class IndexPublish {
       });
       const text = await response.text();
 
-      return { status: response.status, json: text.length > 0 ? safeJson({ text }) : undefined };
+      return { status: response.status, json: text.length > 0 ? safeJSON({ text }) : undefined };
     };
 
     const out = join(opts.root, PublishConstants.SCRATCH_OUT);
@@ -558,7 +558,7 @@ export class IndexPublish {
         deleted.push(asset.name);
       }
 
-      const uploadBase = new URL(release.uploadUrl.replace(/\{.*$/, ''));
+      const uploadBase = new URL(release.uploadURL.replace(/\{.*$/, ''));
 
       if (
         uploadBase.host !== uploadHost ||

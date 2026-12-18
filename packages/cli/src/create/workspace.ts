@@ -3,7 +3,7 @@ import { ProjectLayout } from '../common/constants.ts';
 import { RecordValue } from '../common/record.ts';
 import { ProjectScaffold } from '../init/index.ts';
 import { CreateConstants } from './common/index.ts';
-import { ManifestJson } from './manifest-json.ts';
+import { ManifestJSON } from './manifest-json.ts';
 import type { IAppsBlock, IPreset, IRecordedPreset } from './common/index.ts';
 
 const ENV_PORT = /^[A-Z0-9_]*PORT=(\d+)\s*$/m;
@@ -35,7 +35,7 @@ export class WorkspaceManifest {
     catalog: Record<string, string>;
     vulcanVersion: string;
   }): string {
-    return ManifestJson.render({
+    return ManifestJSON.render({
       value: {
         name: opts.project,
         private: true,
@@ -172,7 +172,7 @@ export class WorkspaceManifest {
     preset: IPreset;
     presetPackage: { name: string; version: string };
   }): string {
-    return ManifestJson.render({
+    return ManifestJSON.render({
       value: {
         name: opts.name ?? opts.app,
         version: '0.0.0',
@@ -212,7 +212,7 @@ export class WorkspaceManifest {
       return Object.keys(value).length === 0 ? {} : { [key]: value };
     };
 
-    return ManifestJson.render({
+    return ManifestJSON.render({
       value: {
         name: opts.name,
         version: '0.0.0',

@@ -1,6 +1,6 @@
 import { BunFormatter } from '../common/index.ts';
 
-export class ManifestJson {
+export class ManifestJSON {
   /** A package.json as `bun fmt` wants it: Bun's own key order (name, version, ... scripts, dependencies A to Z). */
   static render(opts: { value: unknown }): string {
     return BunFormatter.format({

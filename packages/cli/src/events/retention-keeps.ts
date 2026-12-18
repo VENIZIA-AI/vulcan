@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { JsonValue } from '../common/json.ts';
+import { JSONValue } from '../common/json.ts';
 import { AliasStore } from './alias-store.ts';
 import { EventTypes, FlowStates } from './common/index.ts';
 import type { IKeepRow, IKeptRow } from './common/index.ts';
@@ -53,7 +53,7 @@ export class RetentionKeeps {
 
       // A statement is what the log reader takes for one: any other `said` is not there.
       const said = EventLog.saidOf({
-        value: row.said === null ? undefined : JsonValue.parse({ text: row.said }),
+        value: row.said === null ? undefined : JSONValue.parse({ text: row.said }),
       });
 
       if (

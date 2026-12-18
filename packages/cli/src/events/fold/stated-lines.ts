@@ -1,4 +1,4 @@
-import { JsonValue } from '../../common/index.ts';
+import { JSONValue } from '../../common/index.ts';
 import { RecordValue } from '../../common/record.ts';
 import { EventTypes } from '../common/index.ts';
 import type { IEvent } from '../common/index.ts';
@@ -94,7 +94,7 @@ export class StatedLines {
     const olderLines = opts.store.olderLines({ before: opts.since });
 
     for (const text of olderLines) {
-      const raw = JsonValue.parse({ text });
+      const raw = JSONValue.parse({ text });
 
       if (!RecordValue.isRecord(raw)) {
         continue;

@@ -7,7 +7,7 @@ import type { EventStore } from '@venizia/vulcan/ingest';
 import { IngestBindings } from './bindings.ts';
 import { IngestConstants, IngestStatuses } from './constants.ts';
 import { IngestController } from './controller.ts';
-import { IngestHttp } from './http.ts';
+import { IngestHTTP } from './http.ts';
 import type { IngestSweeper } from './sweeper.ts';
 import type { IngestTcp } from './tcp.ts';
 import type { IngestUdp } from './udp.ts';
@@ -20,7 +20,7 @@ const logger = LoggerFactory.getLogger(['ingest']);
  * the retention run in flight has ended.
  */
 export class IngestApplication extends BaseApplication {
-  private readonly http: IngestHttp;
+  private readonly http: IngestHTTP;
   private readonly store: EventStore;
   private readonly sweeper: IngestSweeper | undefined;
   private readonly tcp: IngestTcp | undefined;
@@ -34,7 +34,7 @@ export class IngestApplication extends BaseApplication {
   constructor(opts: {
     port: number;
     base: string;
-    http: IngestHttp;
+    http: IngestHTTP;
     store: EventStore;
     /** `undefined` when retention is off. */
     sweeper?: IngestSweeper;
@@ -125,12 +125,12 @@ export class IngestApplication extends BaseApplication {
     const server = this.getServer();
 
     server.notFound(() => {
-      return IngestHttp.said({ status: IngestStatuses.NOT_FOUND });
+      return IngestHTTP.said({ status: IngestStatuses.NOT_FOUND });
     });
     server.onError((error) => {
       logger.error(`a request failed: ${error.message}`);
 
-      return IngestHttp.said({ status: IngestStatuses.FAILED });
+      return IngestHTTP.said({ status: IngestStatuses.FAILED });
     });
   }
 

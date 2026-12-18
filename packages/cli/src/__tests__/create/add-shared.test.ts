@@ -66,7 +66,7 @@ const blockOf = (opts: { root: string }) => {
   return parsed.block;
 };
 
-const readJson = (opts: { root: string; path: string }) => {
+const readJSON = (opts: { root: string; path: string }) => {
   return JSON.parse(readFileSync(join(opts.root, opts.path), 'utf8'));
 };
 
@@ -80,7 +80,7 @@ describe('vulcan package add --shared', () => {
       "export const name = 'common';\nexport const shared = 'common';\nexport const project = 'p';\n",
     );
     expect(readFileSync(join(root, 'libs/common/README.md'), 'utf8')).toBe('# common (shared)\n');
-    expect(readJson({ root, path: 'libs/common/package.json' })).toMatchObject({
+    expect(readJSON({ root, path: 'libs/common/package.json' })).toMatchObject({
       name: 'common',
       dependencies: { zod: 'catalog:' },
       devDependencies: { typescript: 'catalog:' },

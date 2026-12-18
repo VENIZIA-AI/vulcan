@@ -98,7 +98,7 @@ type TResolved =
 /** A version that makes a package the project's own code: a folder, a link or a member of the workspace. */
 const LOCAL_PROTOCOL = /^(?:file|link|workspace|portal):/;
 
-const readJson = (opts: { path: string }): unknown => {
+const readJSON = (opts: { path: string }): unknown => {
   return Fallback.of({
     read: () => {
       return JSON.parse(readFileSync(opts.path, 'utf8'));
@@ -277,14 +277,14 @@ export class ConfigImports {
   }
 
   private static aliasesOf(opts: { root: string }): IAliases {
-    const tsconfig = readJson({ path: join(opts.root, 'tsconfig.json') });
+    const tsconfig = readJSON({ path: join(opts.root, 'tsconfig.json') });
     const compiler = RecordValue.isRecord(tsconfig) ? tsconfig['compilerOptions'] : undefined;
     const paths = RecordValue.isRecord(compiler) ? compiler['paths'] : undefined;
     const baseUrl =
       RecordValue.isRecord(compiler) && typeof compiler['baseUrl'] === 'string'
         ? compiler['baseUrl']
         : '.';
-    const manifest = readJson({ path: join(opts.root, 'package.json') });
+    const manifest = readJSON({ path: join(opts.root, 'package.json') });
     const imports = RecordValue.isRecord(manifest) ? manifest['imports'] : undefined;
 
     return {

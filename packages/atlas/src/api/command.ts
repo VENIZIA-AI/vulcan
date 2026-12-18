@@ -2,17 +2,17 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ProjectConfig } from '@/common/project-config';
 import { SymbolCompute } from '@/symbols/compute';
-import { ApiReference } from './generator';
-import { ApiPackages } from './packages';
+import { APIReference } from './generator';
+import { APIPackages } from './packages';
 
 /** `vulcan atlas api gen|check|undocumented`: runs the API reference and prints what it found. */
-export class ApiCommand {
+export class APICommand {
   private static readonly USAGE =
     'usage: vulcan atlas api gen|check | undocumented [--package <dir, name or path>]...';
 
   static run(opts: { command?: string; args?: string[] }): number {
     if (opts.command !== 'gen' && opts.command !== 'check' && opts.command !== 'undocumented') {
-      console.error(ApiCommand.USAGE);
+      console.error(APICommand.USAGE);
 
       return 2;
     }
@@ -28,7 +28,7 @@ export class ApiCommand {
       return 1;
     }
 
-    const { names: only, unmatched } = ApiPackages.resolve({ args: opts.args ?? [], project });
+    const { names: only, unmatched } = APIPackages.resolve({ args: opts.args ?? [], project });
 
     if (unmatched.length > 0) {
       console.error(
@@ -63,7 +63,7 @@ export class ApiCommand {
     }
 
     if (opts.command === 'undocumented') {
-      const gaps = ApiReference.undocumentedOf({
+      const gaps = APIReference.undocumentedOf({
         records,
         packages: project.packages.map((item) => {
           return { name: item.name, path: item.path };
@@ -92,20 +92,20 @@ export class ApiCommand {
     const packages = project.packages.map((item) => {
       return { name: item.name, path: item.path };
     });
-    const expected = ApiReference.filesOf({ records, packages });
-    const directory = join(wiki, ApiReference.DIRECTORY);
+    const expected = APIReference.filesOf({ records, packages });
+    const directory = join(wiki, APIReference.DIRECTORY);
 
     if (opts.command === 'check') {
-      const stale = ApiReference.staleOf({ expected, directory });
+      const stale = APIReference.staleOf({ expected, directory });
 
       if (stale.length === 0) {
-        console.log(`fresh ${ApiReference.DIRECTORY} (${expected.size} files)`);
+        console.log(`fresh ${APIReference.DIRECTORY} (${expected.size} files)`);
 
         return 0;
       }
 
       console.error(
-        `stale ${ApiReference.DIRECTORY}: ${stale.join(', ')} - the public API or its TSDoc changed; run \`vulcan atlas api gen\``,
+        `stale ${APIReference.DIRECTORY}: ${stale.join(', ')} - the public API or its TSDoc changed; run \`vulcan atlas api gen\``,
       );
 
       return 1;
@@ -113,7 +113,7 @@ export class ApiCommand {
 
     mkdirSync(directory, { recursive: true });
 
-    const staleNames = ApiReference.staleOf({ expected, directory });
+    const staleNames = APIReference.staleOf({ expected, directory });
 
     for (const name of staleNames) {
       if (!expected.has(name)) {
@@ -125,7 +125,7 @@ export class ApiCommand {
       writeFileSync(join(directory, file), text);
     }
 
-    console.log(`wrote ${expected.size} files to ${ApiReference.DIRECTORY}`);
+    console.log(`wrote ${expected.size} files to ${APIReference.DIRECTORY}`);
 
     return 0;
   }

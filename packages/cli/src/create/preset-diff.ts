@@ -7,7 +7,7 @@ import type { ILayout } from '../common/layout-folder.ts';
 import { ConfigLoader, LibraryTypes, PackageTypes, ProjectPackages } from '../config/index.ts';
 import type { IProjectPackage, TLibraryType } from '../config/index.ts';
 import { AppScaffold } from './add-app.ts';
-import { ApiProxyResolver } from './api-proxy.ts';
+import { APIProxyResolver } from './api-proxy.ts';
 import { AppSides, CreateConstants, CreateFlags, PresetDiffStatuses } from './common/index.ts';
 import type { ILocatedPreset, IRecordedPreset, IPresetSpec, TAppSide } from './common/index.ts';
 import { LineDiff } from './diff.ts';
@@ -60,7 +60,7 @@ const packageNameOf = (opts: { spec: string; root: string }): string | undefined
     return parsed.packageName;
   }
 
-  const name = ProjectFileReader.loggedJson({
+  const name = ProjectFileReader.loggedJSON({
     file: join(parsed.range.slice(CreateConstants.PRESET_FILE_PREFIX.length), 'package.json'),
   })?.['name'];
 
@@ -313,7 +313,7 @@ export class PresetDiff {
       return fail({ message: detected.error });
     }
 
-    const rootManifest = ProjectFileReader.loggedJson({ file: join(cwd, MANIFEST_FILE) });
+    const rootManifest = ProjectFileReader.loggedJSON({ file: join(cwd, MANIFEST_FILE) });
     const rootName = rootManifest?.['name'];
     const project = opts.configName ?? (typeof rootName === 'string' ? rootName : library.dir);
     const directory = join(cwd, library.path);
@@ -491,7 +491,7 @@ export class PresetDiff {
     }
 
     const appDirectory = join(cwd, app.path);
-    const appManifest = ProjectFileReader.loggedJson({ file: join(appDirectory, 'package.json') });
+    const appManifest = ProjectFileReader.loggedJSON({ file: join(appDirectory, 'package.json') });
 
     if (appManifest === undefined) {
       return fail({ message: `${app.path}/package.json is missing or not JSON` });
@@ -514,7 +514,7 @@ export class PresetDiff {
       return fail({ message: detected.error });
     }
 
-    const rootManifest = ProjectFileReader.loggedJson({ file: join(cwd, 'package.json') });
+    const rootManifest = ProjectFileReader.loggedJSON({ file: join(cwd, 'package.json') });
     const project =
       config.name ?? (typeof rootManifest?.['name'] === 'string' ? rootManifest['name'] : app.dir);
     const envFile = join(appDirectory, '.env.example');
@@ -536,7 +536,7 @@ export class PresetDiff {
       });
 
       if (usesApiUrl) {
-        const api = await ApiProxyResolver.resolveApiUrl({
+        const api = await APIProxyResolver.resolveAPIURL({
           root: cwd,
           args,
           interactive: false,

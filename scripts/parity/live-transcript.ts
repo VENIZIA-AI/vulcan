@@ -82,9 +82,9 @@ export class LiveTranscripts {
       .map((line) => line.trim())
       .filter((line) => line !== '')
       .map((line) => ({ line, event: parseLine(line) }));
-    const isJson = events.length > 0 && events.every((one) => isRecord(one.event));
+    const isJSON = events.length > 0 && events.every((one) => isRecord(one.event));
 
-    if (!isJson) {
+    if (!isJSON) {
       return {
         text: opts.out + opts.err,
         toolText: opts.out + opts.err,

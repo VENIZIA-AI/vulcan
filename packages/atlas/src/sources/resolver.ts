@@ -37,7 +37,7 @@ const lookUpRef = async (opts: {
   if (!GitRepository.isCommitSha({ ref })) {
     return opts.byGit || opts.github === undefined
       ? GitRepository.lsRemote({ url: SourceCache.urlOf(opts.source), ref })
-      : GithubTarball.lsRemoteByHttp({ ...opts.github, ref, token: opts.token });
+      : GithubTarball.lsRemoteByHTTP({ ...opts.github, ref, token: opts.token });
   }
 
   if (!opts.byGit) {

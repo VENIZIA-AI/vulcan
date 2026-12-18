@@ -15,8 +15,8 @@ import { ActiveTransports } from './active.ts';
 import { AllocatorAnswers } from './allocator-answers.ts';
 import type { IMovedNumber } from './allocator-answers.ts';
 import { AllocatorConstants, TransportTypes, TransportLimits } from './constants.ts';
-import { HttpSender } from './http-sender.ts';
-import type { IHttpSenderOptions } from './http-sender.ts';
+import { HTTPSender } from './http-sender.ts';
+import type { IHTTPSenderOptions } from './http-sender.ts';
 import { ShipOutbox } from './outbox.ts';
 import { RegisterLease } from './register-lease.ts';
 import type { IResolvedTransport } from './resolver.ts';
@@ -26,7 +26,7 @@ export interface IAllocateOptions {
   root: string;
   key: string;
   /** A test replaces the network. */
-  fetcher?: IHttpSenderOptions['fetcher'];
+  fetcher?: IHTTPSenderOptions['fetcher'];
   /** The allocating entry, when the caller has resolved it already. */
   entry?: IResolvedTransport;
 }
@@ -35,7 +35,7 @@ export interface IAllocateOptions {
 interface IServer {
   name: string;
   href: string;
-  sender?: HttpSender;
+  sender?: HTTPSender;
   /** Why it is not called, for the person who asked for a flow. */
   reason: string;
 }
@@ -259,7 +259,7 @@ export class FlowAllocator {
       ...(opts.fetcher === undefined ? {} : { fetcher: opts.fetcher }),
     });
 
-    if (built === undefined || !(built.sender instanceof HttpSender)) {
+    if (built === undefined || !(built.sender instanceof HTTPSender)) {
       return { ...server, reason: 'its token, certificate or CA file cannot be read' };
     }
 

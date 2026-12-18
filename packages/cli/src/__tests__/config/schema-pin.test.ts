@@ -18,12 +18,12 @@ const OUTPUT_UNCHANGED: TIsEqual<TVulcanConfigOutput, z.output<typeof FROZEN_CON
 const REPO_ROOT = join(import.meta.dir, '..', '..', '..', '..', '..');
 const BASE = join(import.meta.dir, '..', '..', '..', 'base');
 
-const readJson = (opts: { path: string }): unknown => {
+const readJSON = (opts: { path: string }): unknown => {
   return JSON.parse(readFileSync(opts.path, 'utf8'));
 };
 
 const flatOf = (opts: { path: string }): unknown => {
-  return ConfigGroups.toFlat({ value: readJson({ path: opts.path }) as Record<string, unknown> })
+  return ConfigGroups.toFlat({ value: readJSON({ path: opts.path }) as Record<string, unknown> })
     .flat;
 };
 
