@@ -35,7 +35,7 @@ export class IngestConfig {
       value: root,
       name: '',
       keys: ['data', 'http', 'tcp', 'udp', 'retention', 'quota'],
-      renamed: { quotaBytes: "quota: { value: <size>, unit: 'megabyte' }" },
+      renamed: { quotaBytes: '"quota": { "value": <size>, "unit": "megabyte" }' },
     });
     const http = IngestConfig.section({ value: top.http, name: 'http.', keys: ['port', 'base'] });
     const base = http.base ?? '/';
@@ -175,8 +175,8 @@ export class IngestConfig {
       name: 'retention.',
       keys: ['use', 'maxAge', 'maxSize'],
       renamed: {
-        maxAgeDays: "maxAge: { value: <days>, unit: 'day' }",
-        maxBytes: "maxSize: { value: <size>, unit: 'megabyte' }",
+        maxAgeDays: '"maxAge": { "value": <days>, "unit": "day" }',
+        maxBytes: '"maxSize": { "value": <size>, "unit": "megabyte" }',
       },
     });
 
@@ -222,7 +222,7 @@ export class IngestConfig {
 
     const milliseconds = DurationMultipliers.toMilliseconds({ value, unit });
 
-    if (milliseconds < EventConstants.DAY_MS) {
+    if (!Number.isSafeInteger(milliseconds) || milliseconds < EventConstants.DAY_MS) {
       throw getError({ message: `${opts.name} is at least one day` });
     }
 
@@ -240,7 +240,7 @@ export class IngestConfig {
     const bytes = SizeMultipliers.toBytes({ value, unit });
 
     if (!Number.isSafeInteger(bytes) || bytes < 1) {
-      throw getError({ message: `${opts.name} is at least one byte` });
+      throw getError({ message: `${opts.name} is a whole number of bytes, at least one` });
     }
 
     return bytes;
@@ -279,7 +279,10 @@ export class IngestConfig {
     });
 
     if (unknown !== undefined) {
-      const renamed = opts.renamed?.[unknown];
+      const renamed =
+        opts.renamed !== undefined && Object.hasOwn(opts.renamed, unknown)
+          ? opts.renamed[unknown]
+          : undefined;
 
       throw getError({
         message:

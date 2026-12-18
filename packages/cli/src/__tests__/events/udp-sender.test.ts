@@ -1,3 +1,5 @@
+import { DurationUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -283,7 +285,7 @@ describe('what the reviews of #1388 found', () => {
   test.each<[string, NonNullable<IUdpPeerBehaviour['auth']>, object]>([
     [
       '429 with its wait',
-      { status: 429, retry: { value: 5, unit: 'second' } },
+      { status: 429, retry: { value: 5, unit: DurationUnits.SECOND } },
       { status: 'retry', retryMs: 5000 },
     ],
     [
@@ -396,12 +398,10 @@ describe('a udp send that does not go through', () => {
     expect(result3).toMatchObject({ status: ShipStatuses.RETRY });
   });
 
+  const FIVE_SECONDS: IDuration = { value: 5, unit: DurationUnits.SECOND };
+
   test.each([
-    [
-      '429',
-      { status: 429, retry: { value: 5, unit: 'second' } },
-      { status: ShipStatuses.RETRY, retryMs: 5000 },
-    ],
+    ['429', { status: 429, retry: FIVE_SECONDS }, { status: ShipStatuses.RETRY, retryMs: 5000 }],
     ['500', { status: 500 }, { status: ShipStatuses.RETRY }],
     ['401', { status: 401 }, { status: ShipStatuses.HALT }],
     ['426, in its own version', { status: 426, v: 2 }, { status: ShipStatuses.HALT }],

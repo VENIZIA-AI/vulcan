@@ -2,8 +2,6 @@ import { randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
 import { connect } from 'node:tls';
 import type { TLSSocket } from 'node:tls';
-import { DurationUnits } from '@venizia/vulcan-okf';
-import { QuantitySchemas } from '../config/common/schema.ts';
 import { RecordValue } from '../common/record.ts';
 import { BatchAck } from './batch-ack.ts';
 import type { IShipBatch } from './batch-ack.ts';
@@ -207,15 +205,12 @@ export class TcpSender implements IShipSender {
 
   private refused(opts: { status: number; body: Record<string, unknown> }): TShipOutcome {
     const { status } = opts;
-    const retry = QuantitySchemas.duration({
-      min: { value: 0, unit: DurationUnits.MILLISECOND },
-      example: "{ value: 30, unit: 'second' }",
-    }).safeParse(opts.body.retry);
+    const retry = status === 429 ? BatchAck.RETRY_SCHEMA.safeParse(opts.body.retry) : undefined;
 
     return BatchAck.refused({
       status,
       said: `status ${status}`,
-      ...(status === 429 && retry.success ? BatchAck.waitOf({ retry: retry.data }) : {}),
+      ...(retry?.success === true ? BatchAck.waitOf({ retry: retry.data }) : {}),
     });
   }
 

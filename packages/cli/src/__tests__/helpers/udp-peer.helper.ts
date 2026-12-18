@@ -2,6 +2,7 @@ import { createSocket } from 'node:dgram';
 import type { RemoteInfo, Socket } from 'node:dgram';
 import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { Fallback } from '../../common/fallback.ts';
 import { UdpAdmission, UdpEventsPayload, UdpSessionTable, UdpWire } from '../../ingest/index.ts';
 import type { TUdpStore } from '../../ingest/index.ts';
@@ -18,9 +19,9 @@ export interface IUdpPeerBehaviour {
   loses?: () => boolean;
   refuses?: (seq: number) => string | undefined;
   /** What answers EVENTS in place of the ack: its status, the version it speaks, the batch it names. */
-  answer?: { status: number; v?: number; retry?: { value: number; unit: string }; batch?: number };
+  answer?: { status: number; v?: number; retry?: IDuration; batch?: number };
   /** What answers the token in place of its ack. */
-  auth?: { status: number; retry?: { value: number; unit: string }; batch?: number };
+  auth?: { status: number; retry?: IDuration; batch?: number };
   /** Takes no part this holds for: it is neither stored nor answered. */
   ignores?: (part: { index: number; round: number }) => boolean;
   /** Sends a COOKIE of its own making ahead of the real one, from the server's own port. */

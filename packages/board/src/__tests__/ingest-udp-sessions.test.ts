@@ -87,6 +87,7 @@ describe('a session whose token may no longer send', () => {
     const said = await client.say(client.part(1));
 
     expect(said).toMatchObject({ status: 429, batch: 1 });
+    expect(RecordValue.isRecord(said?.['retry']) ? said['retry'].unit : '').toBe('millisecond');
     expect(Number(RecordValue.isRecord(said?.['retry']) ? said['retry'].value : 0)).toBeGreaterThan(
       0,
     );
@@ -103,9 +104,7 @@ describe('what a refused AUTH says', () => {
 
     full.mockRestore();
     expect(said).toMatchObject({ status: 429, batch: 0 });
-    expect(Number(RecordValue.isRecord(said?.['retry']) ? said['retry'].value : 0)).toBeGreaterThan(
-      0,
-    );
+    expect(said?.['retry']).toEqual({ value: 30, unit: 'second' });
   });
 
   test('another version is told with the batch of an AUTH', async () => {

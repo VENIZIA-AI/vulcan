@@ -200,6 +200,54 @@ describe('the config of a server', () => {
       "maxAgeDays' is renamed",
     ],
     [
+      'the earlier size key',
+      { data: 'd', http: { port: 1 }, retention: { use: true, maxBytes: 9 } },
+      "maxBytes' is renamed",
+    ],
+    [
+      'a key that is only on the prototype',
+      { data: 'd', http: { port: 1 }, toString: 1 },
+      "'toString' is not a key",
+    ],
+    [
+      'a duration with a unit it does not know',
+      {
+        data: 'd',
+        http: { port: 1 },
+        retention: { use: true, maxAge: { value: 9, unit: 'week' } },
+      },
+      'retention.maxAge.unit',
+    ],
+    [
+      'a duration too large to count',
+      {
+        data: 'd',
+        http: { port: 1 },
+        retention: { use: true, maxAge: { value: 1e308, unit: 'day' } },
+      },
+      'at least one day',
+    ],
+    [
+      'a size with a unit it does not know',
+      { data: 'd', http: { port: 1 }, quota: { value: 9, unit: 'bit' } },
+      'quota.unit',
+    ],
+    [
+      'a size of zero',
+      { data: 'd', http: { port: 1 }, quota: { value: 0, unit: 'byte' } },
+      'a whole number of bytes',
+    ],
+    [
+      'a size that rounds to no byte',
+      { data: 'd', http: { port: 1 }, quota: { value: 0.4, unit: 'byte' } },
+      'a whole number of bytes',
+    ],
+    [
+      'a value below zero',
+      { data: 'd', http: { port: 1 }, quota: { value: -1, unit: 'byte' } },
+      'quota.value',
+    ],
+    [
       'the earlier quota key',
       { data: 'd', http: { port: 1 }, quotaBytes: 9 },
       "quotaBytes' is renamed",
