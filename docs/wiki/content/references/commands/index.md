@@ -113,6 +113,7 @@ config: the config file
       TResolvedConfig to TVulcanConfigOutput. --reverse puts the earlier names back. Without --write
       it lists what it would write.
   vulcan config codemod rules-tree [<dir>] [--write] [--reverse]
+  vulcan config codemod rule-ids [<dir>] [--write] [--reverse]
       Move the project rules from the file of tables .agents/rules.md into one file per rule,
       .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the
       AGENTS.md row at the folder. Prose outside the rule tables moves, as written, into

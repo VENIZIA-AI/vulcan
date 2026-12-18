@@ -9,7 +9,7 @@ description: Show the config as the commands read it, merged from the shipped de
 vulcan config effective
 vulcan config diff
 vulcan config format [--check]
-vulcan config codemod <config-groups|type-names|config-types|events-use|events-store|rules-tree> [<dir>] [--write] [--split] [--reverse]
+vulcan config codemod <config-groups|type-names|config-types|events-use|events-store|rules-tree|rule-ids> [<dir>] [--write] [--split] [--reverse]
 vulcan config codemod --list
 ```
 
@@ -194,6 +194,10 @@ There is no way back: the downgrade is to restore the earlier config from git. W
 - It writes nothing, and names the lines, for prose outside the rule tables (only headings, the table header and the generated contents block are dropped), a row with a base ID (`V-...`), an ID whose letter has no group, an ID twice, and a rule file that is there already.
 - `--reverse` rebuilds `.agents/rules.md` from the tree, one table per group, and deletes the rule files. A group that mixes rules with and without an enforcement cell gets an empty cell for the ones without.
 - A project that has both layouts reads the tree. Run it once; a second run changes nothing.
+
+### rule-ids
+
+`vulcan config codemod rule-ids` rewrites the rule IDs that a rule lists as an alias (`V-W-02`) to the ID it goes by now (`V-W01-001`), as whole words: in the config files under `.configs/` (the keys of `rules`, `digest.oftenDropped`, the `rule` of a guard command) and in the project's own rules, `.agents/rules/` and `.agents/rules.md`. Changelogs, migration files and test fixtures are outside those folders and are not read. The map is the aliases the shipped rules list, so a release whose rules list none changes nothing. `--reverse` puts the earlier IDs back; without `--write` it lists what it would write. `migrate apply` runs it when a release renumbers the rules.
 
 ### config-types
 

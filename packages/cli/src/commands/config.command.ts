@@ -21,7 +21,7 @@ import { ConfigTypesCodemod } from '../config/config-types.ts';
 import { ConfigFormat } from '../config/format.ts';
 import { GitFiles } from '../common/git-files.ts';
 import { ProjectScaffold } from '../init/scaffold.ts';
-import { ProjectRules, RulesTreeCodemod } from '../rules/index.ts';
+import { ProjectRules, RuleIdsCodemod, RulesTreeCodemod } from '../rules/index.ts';
 
 const EFFECTIVE_FLAG = '--effective';
 const DIFF_FLAG = '--diff';
@@ -35,6 +35,7 @@ const CODEMOD_NAMES: readonly string[] = [
   ConfigEventsUse.NAME,
   ConfigEventsStore.NAME,
   RulesTreeCodemod.NAME,
+  RuleIdsCodemod.NAME,
 ];
 
 /** What a codemod reads, writes and deletes, from the project root: a folder (with a slash) or a file; the config codemods keep to `.configs/`. */
@@ -213,7 +214,12 @@ const runCodemod = (opts: ICommandContext): number => {
 
   if (
     isReverse &&
-    ![ConfigTypesCodemod.NAME, ConfigEventsUse.NAME, RulesTreeCodemod.NAME].includes(name)
+    ![
+      ConfigTypesCodemod.NAME,
+      ConfigEventsUse.NAME,
+      RulesTreeCodemod.NAME,
+      RuleIdsCodemod.NAME,
+    ].includes(name)
   ) {
     process.stdout.write('not reversible: restore the config from git\n');
 
@@ -230,7 +236,13 @@ const runCodemod = (opts: ICommandContext): number => {
 
   const root = resolve(opts.cwd, directory);
   // A file whose real path is outside the folder it is read from (a link out of `.configs/`) is not read.
-  const isRules = name === RulesTreeCodemod.NAME;
+  const reach =
+    name === RulesTreeCodemod.NAME
+      ? RULES_TREE_ACCESS
+      : name === RuleIdsCodemod.NAME
+        ? RuleIdsCodemod.ACCESS
+        : undefined;
+  const isRules = reach !== undefined;
 
   const isAllowed = (access: { path: string; allowed: string[] }): boolean => {
     return access.allowed.some((entry) => {
@@ -243,7 +255,7 @@ const runCodemod = (opts: ICommandContext): number => {
   const read = (path: string): string | undefined => {
     return existsSync(join(root, path)) &&
       (isRules
-        ? isAllowed({ path, allowed: RULES_TREE_ACCESS.read })
+        ? isAllowed({ path, allowed: reach?.read ?? [] })
         : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
       ? readFileSync(join(root, path), 'utf8')
       : undefined;
@@ -264,6 +276,15 @@ const runCodemod = (opts: ICommandContext): number => {
     },
     [ConfigEventsStore.NAME]: () => {
       return ConfigEventsStore.run({ root, read });
+    },
+    [RuleIdsCodemod.NAME]: () => {
+      return RuleIdsCodemod.run({
+        read,
+        list: () => {
+          return RuleIdsCodemod.filesOf({ root });
+        },
+        map: RuleIdsCodemod.mapOf({ isReverse }),
+      });
     },
     [RulesTreeCodemod.NAME]: () => {
       return RulesTreeCodemod.run({
@@ -290,7 +311,7 @@ const runCodemod = (opts: ICommandContext): number => {
     return isRules
       ? !isAllowed({
           path: change.path,
-          allowed: change.text === undefined ? RULES_TREE_ACCESS.remove : RULES_TREE_ACCESS.write,
+          allowed: change.text === undefined ? (reach?.remove ?? []) : (reach?.write ?? []),
         })
       : !isInside({
           root,
@@ -335,7 +356,7 @@ const runCodemod = (opts: ICommandContext): number => {
     }
   }
 
-  if (isWriting && isRules && !isReverse) {
+  if (isWriting && name === RulesTreeCodemod.NAME && !isReverse) {
     unignoreRules({
       root,
       written: result.changes.flatMap((change) => {
