@@ -61,7 +61,7 @@ const WRITTEN_BLIND: [string, string][] = [
   ['bind a repository by its class in a service', 'V-C-51'],
   ['the code of an error the client branches on', 'V-C-23'],
   ['generic message for an internal failure', 'V-C-23'],
-  ['reuse one error definition in many places', 'V-C-23'],
+  ['an error with a status code and a message code', 'V-C-23'],
   // Slice 2 of the layer rules: repository, transactions and migrations.
   ['run several writes in one transaction', 'V-C-30'],
   ['lock a row for update before changing it', 'V-C-30'],
