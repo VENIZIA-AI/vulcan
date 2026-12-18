@@ -118,9 +118,12 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
   test('duplicates inside one layer are kept, and only the earlier layers are compared', () => {
     const { value } = ConfigLayers.merge({
       layers: [
-        layer('base', { digest: { oftenDropped: ['V-P-07'] }, atlas: { sources: [source('a')] } }),
+        layer('base', {
+          digest: { oftenDropped: ['V-P00-002'] },
+          atlas: { sources: [source('a')] },
+        }),
         layer('project', {
-          digest: { oftenDropped: ['V-P-07', 'V-B-03', 'V-B-03'] },
+          digest: { oftenDropped: ['V-P00-002', 'V-B00-001', 'V-B00-001'] },
           atlas: {
             sources: [
               { name: 'a', repo: 'mine/a' },
@@ -132,7 +135,7 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     });
 
     expect(value).toEqual({
-      digest: { oftenDropped: ['V-P-07', 'V-B-03', 'V-B-03'] },
+      digest: { oftenDropped: ['V-P00-002', 'V-B00-001', 'V-B00-001'] },
       atlas: {
         sources: [
           { name: 'a', repo: 'mine/a' },
@@ -164,7 +167,7 @@ describe('ConfigLayers.merge: the rules, the same for every key', () => {
     expect(
       ConfigLayers.merge({
         layers: [
-          layer('base', { digest: { oftenDropped: ['V-P-07'] } }),
+          layer('base', { digest: { oftenDropped: ['V-P00-002'] } }),
           layer('project', { digest: 'x' }),
         ],
       }).value,
@@ -352,7 +355,7 @@ describe('the shipped layers', () => {
   test.each([
     [{ name: 'x' }, 'cannot be set by shipped defaults'],
     [{ layout: { backend: 'a' } }, 'layout'],
-    [{ digest: { oftenDropped: 'V-P-07' } }, 'digest'],
+    [{ digest: { oftenDropped: 'V-P00-002' } }, 'digest'],
     [{ guard: { outside: 'maybe' } }, 'guard'],
     [{ atlas: { sources: [{ name: 'a' }] } }, 'atlas'],
   ])('%j is refused by name', (value, word) => {
@@ -363,7 +366,7 @@ describe('the shipped layers', () => {
     expect(ConfigLayers.checkShipped({ value: [] })).toContain('must be an object');
     expect(
       ConfigLayers.checkShipped({
-        value: { agent: { digest: { oftenDropped: ['V-P-07'] } }, project: { presets: [] } },
+        value: { agent: { digest: { oftenDropped: ['V-P00-002'] } }, project: { presets: [] } },
       }),
     ).toBeUndefined();
     // A project's own facts are not defaults: the stray keys are named by their grouped path.
@@ -449,7 +452,7 @@ describe('a project object alone, through the merge, is exactly what the schema 
         { dir: 'shared-contracts', name: '@x/contracts', path: 'shared/contracts' },
         { dir: 'umbras-core', name: '@x/core', path: 'umbras/core' },
       ],
-      digest: { oftenDropped: ['P-02', 'V-P-07'] },
+      digest: { oftenDropped: ['P-02', 'V-P00-002'] },
       atlas: { tagPattern: '<date>_v<version>', sources: [{ name: 'ignis', repo: 'o/ignis' }] },
       claude: {
         settings: {
@@ -468,7 +471,7 @@ describe('a project object alone, through the merge, is exactly what the schema 
       events: { hooks: { use: true } },
     },
     'duplicate arrays, hooks and atlas sources': {
-      digest: { oftenDropped: ['V-P-07', 'V-P-07'] },
+      digest: { oftenDropped: ['V-P00-002', 'V-P00-002'] },
       presets: [
         { spec: 'ignis', side: 'backend', summary: 'first' },
         { spec: 'ignis', side: 'backend', summary: 'second' },
@@ -544,7 +547,7 @@ describe('vulcan config', () => {
     expect(out.config.check.doctor.layout).toBeUndefined();
     expect(out.config.check.layout).toBeDefined();
     expect(Object.keys(out.config.common.remove)).toEqual(['knowledge.atlas.sources']);
-    expect(out.from['agent.digest.oftenDropped[V-P-07]']).toBe('base');
+    expect(out.from['agent.digest.oftenDropped[V-P00-002]']).toBe('base');
     expect(out.from['project.name']).toBe('project');
     expect(out.unmatchedRemove).toEqual(['knowledge.atlas.sources: ghost']);
   });

@@ -9,7 +9,8 @@ import { runCli } from '../helpers/run.helper.ts';
 afterAll(removeProjects);
 
 const PROJECT = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'AGENTS.md': '# x\n',
 };
 const DIFF_LINE = /^ {2}(?:added|changed|removed) +V-/m;
@@ -22,7 +23,7 @@ const readBaseHashes = (opts: { root: string }): Record<string, string> => {
   return JSON.parse(readFileSync(join(opts.root, ManifestConstants.FILE), 'utf8')).rules.base;
 };
 
-/** A project synced against an older base: V-C-02 is new, V-W-02 reworded, V-W-99 no longer in the base. */
+/** A project synced against an older base: V-C05-001 is new, V-W01-001 reworded, V-W-99 no longer in the base. */
 const createUpgradedProject = (): string => {
   const root = createProject({ files: PROJECT });
 
@@ -31,12 +32,12 @@ const createUpgradedProject = (): string => {
   const file = join(root, ManifestConstants.FILE);
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   const base = Object.entries(manifest.rules.base).filter(([id]) => {
-    return id !== 'V-C-02';
+    return id !== 'V-C05-001';
   });
 
   manifest.rules.base = {
     ...Object.fromEntries(base),
-    'V-W-02': '00000000',
+    'V-W01-001': '00000000',
     'V-W-99': 'ffffffff',
   };
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -53,7 +54,7 @@ describe('the base diff after an upgrade, when only the manifest of the earlier 
     const file = join(root, ManifestConstants.FILE);
     const manifest = JSON.parse(readFileSync(file, 'utf8'));
 
-    manifest.rules.base = { 'V-W-02': '00000000', 'V-W-99': 'ffffffff' };
+    manifest.rules.base = { 'V-W01-001': '00000000', 'V-W-99': 'ffffffff' };
     mkdirSync(join(root, '.agents'), { recursive: true });
     writeFileSync(join(root, ManifestConstants.LEGACY_FILE), JSON.stringify(manifest));
     rmSync(file);
@@ -62,9 +63,9 @@ describe('the base diff after an upgrade, when only the manifest of the earlier 
       return change.id;
     });
 
-    expect(changes).toContain('V-W-02');
+    expect(changes).toContain('V-W01-001');
     expect(changes).toContain('V-W-99');
-    expect(changes).toContain('V-C-02');
+    expect(changes).toContain('V-C05-001');
   });
 });
 
@@ -82,9 +83,9 @@ describe('the base diff', () => {
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain(
-      '  added     V-C-02 **One options object first, at most 5 parameters.**',
+      '  added     V-C05-001 **One options object first, at most 5 parameters.**',
     );
-    expect(result.stderr).toContain('  changed   V-W-02 Never write to a database.');
+    expect(result.stderr).toContain('  changed   V-W01-001 Never write to a database.');
     expect(result.stderr).toContain('  removed   V-W-99\n');
     expect(result.stderr.match(new RegExp(DIFF_LINE.source, 'gm'))).toHaveLength(3);
     expect(readBaseHashes({ root })).toEqual(ProjectManifest.buildBaseRuleHashes());
@@ -101,7 +102,7 @@ describe('the base diff', () => {
     const root = createUpgradedProject();
     const before = readFileSync(join(root, ManifestConstants.FILE), 'utf8');
 
-    expect(runSync({ root, args: ['--dry-run'] }).stderr).toContain('  changed       V-W-02');
+    expect(runSync({ root, args: ['--dry-run'] }).stderr).toContain('  changed       V-W01-001');
     expect(readFileSync(join(root, ManifestConstants.FILE), 'utf8')).toBe(before);
   });
 });
@@ -111,12 +112,12 @@ describe('rule packs in the manifest hashes and the sync report', () => {
     return createProject({
       files: {
         ...PROJECT,
-        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W-01': 'read-only' }${opts.packs ? ", packs: ['venizia']" : ''} } };\n`,
+        '.configs/vulcan.config.mts': `export default { agent: { rules: { 'V-W02-001': 'read-only' }${opts.packs ? ", packs: ['venizia']" : ''} } };\n`,
       },
     });
   };
 
-  const MOVED = ['V-B-05', 'V-B-09', 'V-C-07', 'V-C-08', 'V-C-20'];
+  const MOVED = ['V-B02-001', 'V-B02-002', 'V-C08-002', 'V-C09-001', 'V-C05-002'];
 
   test('the pack rules are hashed only when the project turns the pack on', () => {
     const off = withPack({ packs: false });
@@ -137,7 +138,7 @@ describe('rule packs in the manifest hashes and the sync report', () => {
     runSync({ root });
     writeFileSync(
       join(root, '.configs/vulcan.config.mts'),
-      "export default { agent: { rules: { 'V-W-01': 'read-only' }, packs: ['venizia'] } };\n",
+      "export default { agent: { rules: { 'V-W02-001': 'read-only' }, packs: ['venizia'] } };\n",
     );
 
     const first = runSync({ root });

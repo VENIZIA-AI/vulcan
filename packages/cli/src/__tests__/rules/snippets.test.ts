@@ -8,9 +8,9 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const FILES = [
-  'rules/code/async/V-C-56.md',
-  'rules/code/async/V-C-57.md',
-  'rules/code/async/V-C-59.md',
+  'rules/code/async/V-C00-001.md',
+  'rules/code/async/V-C00-002.md',
+  'rules/code/async/V-C00-003.md',
   'references/promise-code.md',
 ];
 
@@ -124,7 +124,7 @@ const lintOf = (opts: {
   return report;
 };
 
-/** A React snippet runs under reactHouseConfigs, so the rules of V-C-57 run; the rest under houseConfigs. */
+/** A React snippet runs under reactHouseConfigs, so the rules of V-C00-002 run; the rest under houseConfigs. */
 const reportOf = (opts: { segments: ISegment[] }): Map<string, string[]> => {
   const react = opts.segments.filter((segment) => {
     return segment.isReact;

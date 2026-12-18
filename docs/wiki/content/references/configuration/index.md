@@ -24,7 +24,7 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 export default {
   agent: {
     list: ['claude'],
-    rules: { 'V-W-01': 'on-user-word' },
+    rules: { 'V-W02-001': 'on-user-word' },
   },
 } satisfies VulcanConfigType;
 ```
@@ -35,7 +35,7 @@ import { defineConfig } from '@venizia/vulcan';
 export default defineConfig({
   agent: {
     list: ['claude'],
-    rules: { 'V-W-01': 'on-user-word' },
+    rules: { 'V-W02-001': 'on-user-word' },
   },
 });
 ```
@@ -441,7 +441,7 @@ export default {
 
 The `rules` map assigns choices to base rule slots. `vulcan project sync` updates generated assistant settings and session digests from these choices.
 
-The SessionStart hook reads your choices and displays them during session startup. The base defines the `V-W-01` slot with two choices:
+The SessionStart hook reads your choices and displays them during session startup. The base defines the `V-W02-001` slot with two choices:
 
 - `on-user-word`: Git operations occur only when you request them in conversation.
 - `read-only`: Git operations are read-only for the agent. `vulcan project sync` writes a `permissions.deny` list to `.claude/settings.json`. It denies all 30 git write verbs and takes no exception; a project that needs one chooses `on-user-word` and writes its own deny list ([the slot reference](/references/rules#read-only-takes-no-exceptions)).
@@ -450,25 +450,25 @@ The SessionStart hook reads your choices and displays them during session startu
 | ------------- | ------------------------ | ------- | --------------------------------------------- |
 | `agent.rules` | `Record<string, string>` | `{}`    | Map of base rule slot IDs to selected choices |
 
-Every slot key must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
+Every slot key must match the rule ID regular expression `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2})$/`.
 
 The `vulcan project doctor` command validates rule slots under the `[rule-slots]` label. The check reports when a key is not a recognized slot:
 
 ```text
-bogus is not a slot - only V-W-01 take a choice
+bogus is not a slot - only V-W02-001 take a choice
 ```
 
 It reports when a choice is not an available option:
 
 ```text
-V-W-01: 'invalid' is not an option (on-user-word | read-only)
+V-W02-001: 'invalid' is not an option (on-user-word | read-only)
 ```
 
 It also reports when a slot has no choice configured:
 
 ```text
 $ bun node_modules/.bin/vulcan project doctor
-  [rule-slots] .configs/vulcan.config.mts: V-W-01 needs a choice: rules: { 'V-W-01': on-user-word | read-only }
+  [rule-slots] .configs/vulcan.config.mts: V-W02-001 needs a choice: rules: { 'V-W02-001': on-user-word | read-only }
 vulcan project doctor: 1 violation(s)
 ```
 
@@ -480,7 +480,7 @@ import type { VulcanConfigType } from '@venizia/vulcan';
 export default {
   agent: {
     rules: {
-      'V-W-01': 'on-user-word',
+      'V-W02-001': 'on-user-word',
     },
   },
 } satisfies VulcanConfigType;
@@ -496,11 +496,11 @@ The `digest` object configures which rule IDs `vulcan project sync` names, one l
 
 About `oftenDropped`:
 
-- The shipped list it is added to is `['V-C-11', 'V-P-08', 'V-P-07', 'V-B-03', 'V-P-05', 'V-P-06', 'V-B-04', 'V-C-02', 'V-C-09', 'V-C-10', 'V-B-07', 'V-B-09']`.
+- The shipped list it is added to is `['V-C06-002', 'V-P00-003', 'V-P00-002', 'V-B00-001', 'V-P01-002', 'V-P01-003', 'V-B03-002', 'V-C05-001', 'V-C02-001', 'V-C09-002', 'V-B00-002', 'V-B02-002']`.
 - Yours come after the shipped ones.
 - `common: { remove: { 'agent.digest.oftenDropped': [...] } }` takes ids out.
 
-Every rule ID in `oftenDropped` must match the rule ID regular expression `/^(?:[A-Z]+-)?[A-Z]-\d{2}$/`.
+Every rule ID in `oftenDropped` must match the rule ID regular expression `/^(?:V-[A-Z]\d{2}-\d{3}|(?:[A-Z]+-)?[A-Z]-\d{2})$/`.
 
 ```ts
 import type { VulcanConfigType } from '@venizia/vulcan';
@@ -512,7 +512,7 @@ export default {
     },
   },
   common: {
-    remove: { 'agent.digest.oftenDropped': ['V-C-02'] },
+    remove: { 'agent.digest.oftenDropped': ['V-C05-001'] },
   },
 } satisfies VulcanConfigType;
 ```
@@ -629,7 +629,7 @@ The profile changes style and defaults only. It never changes the project's shap
 | `address.formality`                                   | `informal`, `neutral` or `formal`                                                                                |
 | `tone`                                                | `terse`, `neutral` or `friendly`                                                                                 |
 | `reportDetail`                                        | `headline` or `tables`                                                                                           |
-| `habits.askBeforeReversible`, `habits.proposeCommits` | Ask before a reversible choice, or state a default and continue (V-P-10); whether to propose commits             |
+| `habits.askBeforeReversible`, `habits.proposeCommits` | Ask before a reversible choice, or state a default and continue (V-P01-004); whether to propose commits             |
 | `about`, `codeTaste`                                  | Free text, recorded as written; never scored or used to infer traits                                             |
 | `enforce`                                             | `off`, `advise` or `block`; counts only when stricter than the project's                                         |
 | `labels`                                              | A label set per language code, in the same shape as `report.minimapColumns`, `report.status` and `report.labels` |
@@ -659,7 +659,7 @@ The `guard` object configures the write guards.
 | Option                    | Type                                          | Default                                   | Meaning                                                                                                          |
 | ------------------------- | --------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `toolOwnedPaths`          | `string[]`                                    | `[]`                                      | Stores a tool in this project manages itself                                                                     |
-| `outside`                 | `'ask'` or `'deny'`                           | `'ask'`; `'deny'` with the `venizia` pack | What `guard-outside` does with a write outside the project (`V-B-08`)                                            |
+| `outside`                 | `'ask'` or `'deny'`                           | `'ask'`; `'deny'` with the `venizia` pack | What `guard-outside` does with a write outside the project (`V-B01-001`)                                            |
 | `asks`                    | `'ask'` or `'deny'`                           | `'ask'`                                   | What every guard does with a call that would ask a person: ask, or refuse                                        |
 | `writes.commands`         | `Array<{ rule, what, pattern, ignoreCase? }>` | `[]`                                      | Commands of this project that `guard-writes` asks about                                                          |
 | `git.askPush`             | `string[]`                                    | `[]`                                      | Branches that a plain `git push` asks about in `guard-git`                                                       |
@@ -717,7 +717,7 @@ It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.con
 - `ask` leaves the call to the owner, as each guard does by default.
 - `deny` refuses every call that would ask. The refusal keeps the same reason and adds one line that says the project denies asks. It covers:
 
-  - the commands of `guard-writes` (`V-W-02`, `V-W-03`)
+  - the commands of `guard-writes` (`V-W01-001`, `V-W01-002`)
   - the commands of `guard.writes.commands`
   - a push to a branch of `git.askPush`
   - `git push --mirror`
@@ -755,7 +755,7 @@ It is a drift guard, not a boundary. An agent that can edit `.configs/vulcan.con
 
 These are commands of this project that `guard-writes` asks about beside its fixed list.
 
-- `rule` is `V-W-02` (a database write, a migration) or `V-W-03` (a deploy).
+- `rule` is `V-W01-001` (a database write, a migration) or `V-W01-002` (a deploy).
 - `what` names the action (1 to 120 characters).
 - `pattern` is a JavaScript regular expression (1 to 500 characters, case-sensitive unless `ignoreCase` is `true`). A pattern that does not compile fails the config.
 
@@ -769,13 +769,13 @@ A name is lower-case letters, digits, `.`, `_` and `-`, or a scoped name. A scop
 
 The name may be followed by a version or a tag (`shadcn@latest`). It may never be followed by another package (`shadcn@npm:ardor`).
 
-Everything else is refused by `vulcan check runners`. For an agent, it is refused by `guard-git` (rule `V-S-08`).
+Everything else is refused by `vulcan check runners`. For an agent, it is refused by `guard-git` (rule `V-S01-002`).
 
 `vulcan project sync` writes it to the manifest.
 
 ### guard.antigravity.runWorkflow
 
-`{ use: false }` (the default) makes the guards deny Antigravity's `run_workflow` tool: it runs a Python script the guards cannot read (`V-W-06`). `{ use: true }` lets it through.
+`{ use: false }` (the default) makes the guards deny Antigravity's `run_workflow` tool: it runs a Python script the guards cannot read (`V-W00-001`). `{ use: true }` lets it through.
 
 The launch environment wins: with `VULCAN_GUARD_ASKS=deny` or `VULCAN_GUARD_OUTSIDE=deny` the switch is ignored and the tool stays denied. With the switch on, the Python can change any file, the guard policy included, so `vulcan project doctor` warns (`run-workflow`).
 
@@ -795,7 +795,7 @@ export default {
     toolOwnedPaths: ['/srv/build-cache/**', '~/.cache/my-tool/**'],
     outside: 'deny',
     writes: {
-      commands: [{ rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' }],
+      commands: [{ rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' }],
     },
     git: { askPush: ['develop', 'main'] },
   },
@@ -1305,10 +1305,10 @@ export default {
   agent: {
     list: ['claude'],
     rules: {
-      'V-W-01': 'on-user-word',
+      'V-W02-001': 'on-user-word',
     },
     digest: {
-      oftenDropped: ['V-B-03', 'V-P-06', 'V-B-07'],
+      oftenDropped: ['V-B00-001', 'V-P01-003', 'V-B00-002'],
     },
     claude: {
       settings: {

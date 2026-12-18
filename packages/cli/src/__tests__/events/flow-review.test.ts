@@ -288,7 +288,7 @@ describe('a text the log would have to cut is refused', () => {
   );
 });
 
-describe('V-P-13: what the guard script and the message do', () => {
+describe('V-P02-002: what the guard script and the message do', () => {
   const guard = (root: string): string => {
     return quiet({
       stdout: SpawnUtility.spawnSyncBounded({
@@ -318,7 +318,7 @@ describe('V-P-13: what the guard script and the message do', () => {
       const root = project();
 
       append(root, { ago: 1000, said: stated(state, Date.now() - 1000) });
-      expect(guard(root)).toContain('V-P-13');
+      expect(guard(root)).toContain('V-P02-002');
       expect(guard(root)).toContain(`flow set ${ID} doing`);
     },
   );

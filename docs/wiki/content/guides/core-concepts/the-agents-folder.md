@@ -5,7 +5,7 @@ description: What lives in .agents, which parts git tracks, which parts are loca
 
 # The .agents folder
 
-`.agents/` holds what the coding agents of a project read and what they leave behind. Part of it is committed, part of it is yours alone. Scratch goes to `.agents/tmp` by default (`common.local.tmp` moves it), not to `local/`. Rule `V-B-08` tells agents to keep everything they make inside the project.
+`.agents/` holds what the coding agents of a project read and what they leave behind. Part of it is committed, part of it is yours alone. Scratch goes to `.agents/tmp` by default (`common.local.tmp` moves it), not to `local/`. Rule `V-B01-001` tells agents to keep everything they make inside the project.
 
 ```text
 .agents/

@@ -42,12 +42,12 @@ describe('the one process on lines that more than one guard reads', () => {
   const plain = createProject({ files: { [MANIFEST]: JSON.stringify({ schemaVersion: 1 }) } });
 
   test.each([...ASKED, ...SILENT])(
-    'in a project that allows no runner, %p is stopped by the runner guard (V-S-08)',
+    'in a project that allows no runner, %p is stopped by the runner guard (V-S01-002)',
     (command) => {
       const result = answer({ root: plain, command });
 
       expect(result.decision).toBe('deny');
-      expect(result.text).toContain('V-S-08');
+      expect(result.text).toContain('V-S01-002');
     },
   );
 });
@@ -75,16 +75,16 @@ describe('a project that allows the program as a runner: the writes guard still 
 });
 
 describe('find over the policy files', () => {
-  test('a find that removes what it finds is read by the outside guard (V-B-08) in this project', () => {
+  test('a find that removes what it finds is read by the outside guard (V-B01-001) in this project', () => {
     const root = createProject({ files: { [MANIFEST]: JSON.stringify({ schemaVersion: 1 }) } });
     const result = answer({ root, command: 'find . -type f -exec rm {} +' });
 
     expect(result.decision).toBe('deny');
-    expect(result.text).toContain('V-B-08');
+    expect(result.text).toContain('V-B01-001');
   });
 });
 
-// These lines also meet another guard in the one process (V-S-08 refuses a package fetched by name, V-B-08 a `find` over the policy files), whose deny wins; the writes guard's own verdict is held here.
+// These lines also meet another guard in the one process (V-S01-002 refuses a package fetched by name, V-B01-001 a `find` over the policy files), whose deny wins; the writes guard's own verdict is held here.
 describe('the writes guard alone, on lines another guard also answers', () => {
   test.each([
     'bunx prisma migrate deploy',

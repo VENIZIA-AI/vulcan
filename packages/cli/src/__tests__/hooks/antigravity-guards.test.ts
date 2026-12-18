@@ -14,7 +14,7 @@ const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'antigravity-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -106,7 +106,7 @@ describe('the Antigravity hook command runs the real guards', () => {
     const outside = command({ root, text: 'echo x > /var/tmp/vulcan-guard-probe-never-created' });
 
     expect(outside.answer.decision).toBe('deny');
-    expect(outside.answer.reason).toContain('V-B-08');
+    expect(outside.answer.reason).toContain('V-B01-001');
     expect(outside.answer.reason).toContain('guard.outside');
   });
 
@@ -116,9 +116,9 @@ describe('the Antigravity hook command runs the real guards', () => {
     const deploy = command({ root, text: 'kubectl apply -f deploy.yaml' });
 
     expect(outside.answer.decision).toBe('ask');
-    expect(outside.answer.reason).toContain('V-B-08');
+    expect(outside.answer.reason).toContain('V-B01-001');
     expect(deploy.answer.decision).toBe('ask');
-    expect(deploy.answer.reason).toContain('V-W-03');
+    expect(deploy.answer.reason).toContain('V-W01-002');
   });
 
   test('the file tools are mapped: a write outside the project is asked about', () => {
@@ -132,7 +132,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       });
 
       expect(result.answer.decision, name).toBe('ask');
-      expect(result.answer.reason, name).toContain('V-B-08');
+      expect(result.answer.reason, name).toContain('V-B01-001');
     }
   });
 
@@ -152,7 +152,7 @@ describe('the Antigravity hook command runs the real guards', () => {
       const inside = run({ root, stdin: recorded({ name, root }) });
 
       expect(away.answer.decision, name).toBe('ask');
-      expect(away.answer.reason, name).toContain('V-B-08');
+      expect(away.answer.reason, name).toContain('V-B01-001');
       expect(policy.answer.decision, name).toBe('deny');
       expect(inside.answer, name).toEqual({ decision: 'allow' });
     }

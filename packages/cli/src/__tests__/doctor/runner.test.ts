@@ -27,7 +27,8 @@ const LINT_CONFIGS = {
     "import { namingConventionConfigs } from '@venizia/dev-configs/linters';\n\nexport default namingConventionConfigs;\n",
 };
 const CONFORMANT: Record<string, string> = {
-  '.configs/vulcan.config.mts': "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+  '.configs/vulcan.config.mts':
+    "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
   'package.json': '{ "name": "demo", "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
   'AGENTS.md': '# x\n',
   '.agents/rules/README.md': '# Rules\n',
@@ -157,7 +158,7 @@ describe('doctor', () => {
     const root = createSyncedProject({
       files: {
         ...OLD_LAYOUT,
-        '.agents/rules.md': '| **W-06** | **Extends V-W-06 and V-Z-99.** stay | SOFT |\n',
+        '.agents/rules.md': '| **W-06** | **Extends V-W00-001 and V-Z-99.** stay | SOFT |\n',
       },
     });
     const result = runCli({ args: ['project', 'doctor'], cwd: root });
@@ -166,17 +167,17 @@ describe('doctor', () => {
     expect(result.stderr).toContain(
       `[${DoctorChecks.RULE_IDS}] .agents/rules.md: V-Z-99 is not a base rule`,
     );
-    expect(result.stderr).not.toContain('V-W-06');
+    expect(result.stderr).not.toContain('V-W00-001');
   });
 
   test('a rule of a pack the project did not turn on says which pack holds it; with the pack on, it is known', async () => {
-    const rules = '| **C-30** | **Extends V-C-08.** mine | SOFT |\n';
+    const rules = '| **C-30** | **Extends V-C09-001.** mine | SOFT |\n';
     const off = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': rules } });
     const on = createSyncedProject({
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only' }, packs: ['venizia'] } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only' }, packs: ['venizia'] } };\n",
         '.agents/rules.md': rules,
       },
     });
@@ -186,7 +187,7 @@ describe('doctor', () => {
       result.map((item) => {
         return item.message;
       }),
-    ).toEqual(["V-C-08 is in the venizia pack - add 'venizia' to agent.packs in the config"]);
+    ).toEqual(["V-C09-001 is in the venizia pack - add 'venizia' to agent.packs in the config"]);
     const result2 = await findChecks({ root: on });
     expect(result2).toEqual([]);
   });
@@ -215,10 +216,10 @@ describe('doctor', () => {
     const markdown = [
       '| ID | Rule |',
       '|---|---|',
-      '| **W-00** | **Extends V-W-01 (slot `read-only`).** mine |',
-      '| **S-01** | **Extends V-S-01 and V-S-06.** mine |',
-      '| V-W-02, V-W-03 | the guard-writes hook asks |',
-      '| **V-C-04** | quoted from the base |',
+      '| **W-00** | **Extends V-W02-001 (slot `read-only`).** mine |',
+      '| **S-01** | **Extends V-S03-001 and V-S03-002.** mine |',
+      '| V-W01-001, V-W01-002 | the guard-writes hook asks |',
+      '| **V-C08-001** | quoted from the base |',
     ].join('\n');
     const root = createSyncedProject({ files: { ...OLD_LAYOUT, '.agents/rules.md': markdown } });
 
@@ -248,8 +249,34 @@ describe('doctor', () => {
     });
 
     expect(runCli({ args: ['project', 'doctor'], cwd: root }).stderr).toContain(
-      'W-01 is not a slot - only V-W-01 take a choice',
+      'W-01 is not a slot - only V-W02-001 take a choice',
     );
+  });
+
+  test('a slot choice keyed by the earlier ID is read as the current one, and doctor warns once', async () => {
+    const root = createSyncedProject({
+      files: {
+        ...CONFORMANT,
+        '.configs/vulcan.config.mts':
+          "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+      },
+    });
+
+    const checks = await findChecks({ root });
+
+    expect(checks).toEqual([]);
+
+    const warnings = await DoctorRunner.runWarnings({ root });
+
+    expect(
+      warnings
+        .filter((warning) => {
+          return warning.check === DoctorChecks.RULE_IDS;
+        })
+        .map((warning) => {
+          return warning.message;
+        }),
+    ).toEqual(['rules: V-W-01 is now V-W02-001 - write the new ID']);
   });
 
   test('a missing slot choice', async () => {
@@ -266,7 +293,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'sometimes' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'sometimes' } } };\n",
       },
     });
 
@@ -279,7 +306,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only', 'V-P-02': 'x' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only', 'V-P01-001': 'x' } } };\n",
       },
     });
 
@@ -483,7 +510,7 @@ describe('doctor', () => {
       files: {
         ...CONFORMANT,
         '.configs/vulcan.config.mts':
-          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { packages: [{ dir: 'kit', name: '@demo/kit', path: 'backends/kit' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
         'backends/kit/package.json': '{ "name": "@demo/kit" }',
         'backends/kit/.configs/lints/oxlint.config.mts': 'export default {};\n',
       },
@@ -571,7 +598,7 @@ describe('doctor: the scaffold is filled in', () => {
         ...CONFORMANT,
         'package.json': WORKSPACES_PACKAGE,
         '.configs/vulcan.config.mts':
-          "export default { project: { packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { packages: [{ dir: 'api', name: '@demo/api', path: 'apps/api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
 
@@ -613,7 +640,7 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { project: { layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { layout: { backend: 'services', frontend: 'web' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'apps/core-api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
     const violations = await DoctorRunner.runChecks({ root });
@@ -637,7 +664,7 @@ describe('doctor: apps', () => {
         ...CONFORMANT,
         'package.json': `{ "name": "demo", "workspaces": ${opts.workspaces}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
         '.configs/vulcan.config.mts':
-          "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'merchant', name: '@nx/merchant', path: 'frontends/features/merchant', type: 'lib' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       };
     };
 
@@ -669,7 +696,7 @@ describe('doctor: apps', () => {
           ...CONFORMANT,
           'package.json': `{ "name": "demo", "workspaces": ${JSON.stringify(globs)}, "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }`,
           '.configs/vulcan.config.mts':
-            "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+            "export default { project: { layout: { backend: 'services' }, packages: [{ dir: 'core-api', name: 'core-api', path: 'services/core-api' }] }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
         },
       });
 
@@ -685,7 +712,7 @@ describe('doctor: apps', () => {
         'package.json':
           '{ "name": "demo", "workspaces": ["./other/**"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
         '.configs/vulcan.config.mts':
-          "export default { project: { layout: { backend: 'services' } }, agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { project: { layout: { backend: 'services' } }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
     const result = await DoctorRunner.runChecks({ root });
@@ -826,7 +853,7 @@ describe('doctor: bun fmt (warnings)', () => {
           ...CONFORMANT,
           'package.json':
             '{ "name": "demo", "workspaces": ["services/*"], "devDependencies": { "@venizia/dev-configs": "0.3.1-0" } }',
-          '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W-01': 'read-only' } } };\n`,
+          '.configs/vulcan.config.mts': `export default { project: { layout: { backend: 'services' }, packages: ${PACKAGES} }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n`,
           'services/api/package.json': JSON.stringify({ name: 'api', scripts: { lint: 'x' } }),
           ...opts.files,
         }).filter((entry): entry is [string, string] => {
@@ -1163,7 +1190,7 @@ describe('the owner reply switch', () => {
     const root = createProject({
       files: {
         '.configs/vulcan.config.mts':
-          "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n",
+          "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n",
       },
     });
 
@@ -1190,7 +1217,7 @@ describe('the owner reply switch', () => {
   });
 
   test('a warning says when a Claude Code settings file of the project sets the switch in env', async () => {
-    const config = "export default { agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+    const config = "export default { agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
     const flagged = createProject({
       files: {
         '.configs/vulcan.config.mts': config,

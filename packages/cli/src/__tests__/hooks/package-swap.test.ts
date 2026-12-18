@@ -163,7 +163,7 @@ describe('the hook refuses the attack that was proven', () => {
       const answer = answerOf(command);
 
       expect(answer, command).toContain('"permissionDecision":"deny"');
-      expect(answer, command).toContain('V-S-05');
+      expect(answer, command).toContain('V-S01-001');
       expect(answer, command).toContain('registry');
     }
   });

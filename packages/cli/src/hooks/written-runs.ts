@@ -89,7 +89,7 @@ export class WrittenRuns {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `\`${run.words.join(' ').slice(0, 80)}\` runs a script the guard does not read: made on this line from another file, or for a shell it does not know. Write it in one command and run it in the next`,
       },
     ];

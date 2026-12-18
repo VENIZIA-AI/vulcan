@@ -18,7 +18,7 @@ const MCP = JSON.stringify({
 const CONFIG = [
   'export default {',
   "  project: { name: 'acme' },",
-  "  agent: { rules: { 'V-W-01': 'read-only' } },",
+  "  agent: { rules: { 'V-W02-001': 'read-only' } },",
   "  knowledge: { atlas: { sources: [{ name: 'ignis', repo: 'VENIZIA-AI/ignis', ref: 'develop' }] } },",
   '};',
   '',
@@ -96,7 +96,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
 
     expect(text.indexOf('vulcan:rules:start')).toBeLessThan(text.indexOf('vulcan:atlas:start'));
     expect(text.indexOf('vulcan:atlas:end')).toBeLessThan(text.indexOf('## Commands'));
-    expect(block).toContain('- V-W-01: this project: `read-only`');
+    expect(block).toContain('- V-W02-001: this project: `read-only`');
     expect(block).toContain('`.agents/tmp`');
     expect(block).not.toContain(root);
     expect(Buffer.byteLength(block)).toBeLessThanOrEqual(RulesBlock.MAX_BYTES);
@@ -110,7 +110,7 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
       join(root, '.configs/vulcan.config.mts'),
       CONFIG.replace("'read-only'", "'on-user-word'").replace(
         '  knowledge:',
-        "  common: { remove: { 'agent.digest.oftenDropped': ['V-P-07'] } },\n  knowledge:",
+        "  common: { remove: { 'agent.digest.oftenDropped': ['V-P00-002'] } },\n  knowledge:",
       ),
     );
     sync({ root });
@@ -121,9 +121,9 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
       text.indexOf('<!-- vulcan:rules:end'),
     );
 
-    expect(block).toContain('- V-W-01: this project: `on-user-word`');
-    expect(block).toContain('- V-B-03:');
-    expect(block).not.toContain('- V-P-07:');
+    expect(block).toContain('- V-W02-001: this project: `on-user-word`');
+    expect(block).toContain('- V-B00-001:');
+    expect(block).not.toContain('- V-P00-002:');
     expect(text).toContain('acme (this repository), ignis');
   });
 
@@ -142,10 +142,10 @@ describe('the Atlas and rules blocks in AGENTS.md', () => {
     const without = readFileSync(join(off, 'AGENTS.md'), 'utf8');
 
     expect(withPack).toContain('- Pack `venizia` (`node_modules/@venizia/vulcan/base/rules`)');
-    expect(withPack).toContain('V-B-05, V-B-09, V-B-12, V-C-07, V-C-08, V-C-20');
-    expect(withPack).toContain('- V-B-09: Agent scripting uses bun by default.');
+    expect(withPack).toContain('V-B02-001, V-B02-002, V-B03-004, V-C08-002, V-C09-001, V-C05-002');
+    expect(withPack).toContain('- V-B02-002: Agent scripting uses bun by default.');
     expect(without).not.toContain('Pack `venizia`');
-    expect(without).not.toContain('- V-B-09:');
+    expect(without).not.toContain('- V-B02-002:');
   });
 
   test('doctor says the rules block is out of date after the config changes', async () => {

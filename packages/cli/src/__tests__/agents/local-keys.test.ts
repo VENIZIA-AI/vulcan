@@ -17,7 +17,7 @@ afterAll(removeProjects);
 const MANIFEST = '.agents/local/vulcan.manifest.json';
 const ROSTER = { aurora: { shape: 'flame', role: 'Frontend' } };
 const CONFIG =
-  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
 
 const projectWith = (opts: {
   local?: unknown;

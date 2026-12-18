@@ -103,8 +103,8 @@ test('what VULCAN ships under base/ names no project either', () => {
 test('the venizia pack may name the frameworks; another file under base/ still fails', () => {
   const root = plant({
     files: {
-      'packages/cli/base/rules/process/facts/V-P-14.md':
-        '---\nid: V-P-14\npacks: [venizia]\n---\n\nUse IGNIS and ARDOR fully.\n',
+      'packages/cli/base/rules/process/facts/V-P00-004.md':
+        '---\nid: V-P00-004\npacks: [venizia]\n---\n\nUse IGNIS and ARDOR fully.\n',
       'packages/cli/base/rules/process/facts/V-P-99.md':
         '---\nid: V-P-99\n---\n\nUse IGNIS fully.\n',
       'packages/cli/base/packs/other.md': 'Use IGNIS fully.\n',
@@ -115,5 +115,5 @@ test('the venizia pack may name the frameworks; another file under base/ still f
   expect(result.code).toBe(1);
   expect(result.stderr).toContain('packages/cli/base/packs/other.md:1');
   expect(result.stderr).toContain('packages/cli/base/rules/process/facts/V-P-99.md');
-  expect(result.stderr).not.toContain('V-P-14');
+  expect(result.stderr).not.toContain('V-P00-004');
 });

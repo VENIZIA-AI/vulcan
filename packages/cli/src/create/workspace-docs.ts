@@ -330,7 +330,7 @@ export class WorkspaceDocs {
       },
       {
         path: '.configs/vulcan/agent.mts',
-        content: `${head}export const agent = {\n  rules: { 'V-W-01': 'on-user-word' },\n} satisfies VulcanConfig.AgentType;\n`,
+        content: `${head}export const agent = {\n  rules: { 'V-W02-001': 'on-user-word' },\n} satisfies VulcanConfig.AgentType;\n`,
       },
       {
         path: '.configs/vulcan/knowledge.mts',

@@ -155,7 +155,7 @@ export class FetchedRun {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `the line fetches to disk (${FetchedRun.shown({ command: fetch })}) and also runs a command that is not a plain reader (${FetchedRun.shown({ command: other })}): what runs may be what was fetched. Fetch in one command, read it, run it in the next`,
       },
     ];

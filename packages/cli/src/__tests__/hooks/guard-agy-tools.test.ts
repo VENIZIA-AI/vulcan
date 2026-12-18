@@ -204,11 +204,11 @@ describe('ToolVerdict', () => {
   };
   const unknown = { ...workflow, tool: GuardTools.UNKNOWN, toolName: 'apply_edit' };
 
-  test('run_workflow is denied by default, naming V-W-06 and the switch', () => {
+  test('run_workflow is denied by default, naming V-W00-001 and the switch', () => {
     const outcome = ToolVerdict.of({ call: workflow, policy: POLICY });
 
     expect(outcome?.decision).toBe('deny');
-    expect(outcome?.reason).toContain('V-W-06');
+    expect(outcome?.reason).toContain('V-W00-001');
     expect(outcome?.reason).toContain('guard.antigravity.runWorkflow: { use: true }');
     expect(outcome?.reason).not.toMatch(/python through the shell|python3|shell/i);
   });
@@ -278,7 +278,7 @@ describe('the whole Antigravity hook on the new tools', () => {
     });
 
     expect(answer.decision).toBe('deny');
-    expect(answer.reason).toContain('V-W-06');
+    expect(answer.reason).toContain('V-W00-001');
   });
 
   test('VULCAN_GUARDS=off does not silence it', () => {

@@ -13,7 +13,7 @@ const PACKAGE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(PACKAGE_ROOT, 'base', 'hooks', 'codex-guards.ts');
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -93,7 +93,7 @@ describe('the Codex hook command runs the real guards', () => {
     );
   });
 
-  test('a package run by name is denied with V-S-08 (the git guard script runs the runner check too); bun run is not', () => {
+  test('a package run by name is denied with V-S01-002 (the git guard script runs the runner check too); bun run is not', () => {
     const root = installedProject();
     const bunx = run({
       root,
@@ -101,7 +101,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(bunx.output)).toBe('deny');
-    expect(bunx.text).toContain('V-S-08');
+    expect(bunx.text).toContain('V-S01-002');
     expect(bunx.text).toContain('bun node_modules/.bin/ardor');
     expect(
       run({ root, stdin: eventOf({ root, tool: 'Bash', command: 'bun run ardor' }) }).text,
@@ -116,7 +116,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(deploy.output)).toBe('deny');
-    expect(deploy.text).toContain('V-W-03');
+    expect(deploy.text).toContain('V-W01-002');
     expect(deploy.text).toContain('Codex cannot ask about a tool call');
   });
 
@@ -166,7 +166,7 @@ describe('the Codex hook command runs the real guards', () => {
     });
 
     expect(decisionOf(outside.output)).toBe('deny');
-    expect(outside.text).toContain('V-B-08');
+    expect(outside.text).toContain('V-B01-001');
     expect(inside.text).toBe('');
   });
 

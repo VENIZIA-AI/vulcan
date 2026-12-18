@@ -39,7 +39,7 @@ The table below is the content of `base/agents.json`, the table `sync` is driven
 
 ### The rules and the Atlas block
 
-- Every agent reads `AGENTS.md`. It routes to the rules and the knowledge bundle, and it carries the [Atlas block](/references/commands/sync#the-atlas-block-in-agents-md) (the corpora, rule `V-P-07`, the four triggers: `symbol`, `search` then `get`, `version` or `changes`, `presets`).
+- Every agent reads `AGENTS.md`. It routes to the rules and the knowledge bundle, and it carries the [Atlas block](/references/commands/sync#the-atlas-block-in-agents-md) (the corpora, rule `V-P00-002`, the four triggers: `symbol`, `search` then `get`, `version` or `changes`, `presets`).
 - The block exists because not every agent shows the model what the atlas server says about itself, as the last column shows.
 
 ### Atlas
@@ -81,7 +81,7 @@ See [omp and pi](/references/hooks/#the-guards-on-omp-and-pi), [Antigravity](/re
 
 Cursor and both Copilots read the Claude hooks of `.claude/settings.json` themselves, so `sync` writes nothing for them. For those the rules in `AGENTS.md` are still written, and the guards run only as far as the section on Cursor and Copilot says.
 
-For the other agents the rules in `AGENTS.md` are still written, but nothing enforces `V-W-02`, `V-W-03`, `V-W-06` or the package guard yet.
+For the other agents the rules in `AGENTS.md` are still written, but nothing enforces `V-W01-001`, `V-W01-002`, `V-W00-001` or the package guard yet.
 
 ## Things only you can do
 
@@ -95,7 +95,7 @@ For the other agents the rules in `AGENTS.md` are still written, but nothing enf
 
 ### The rule
 
-Rule `V-B-08` keeps everything an agent makes inside the project, in `.agents/tmp/`, or in the folder `common.local.tmp` names (read `tmp/` below as that folder). A command that makes a temporary file (`mktemp`, a script, bun, node) uses the folder in `TMPDIR`, so that variable is what moves the files.
+Rule `V-B01-001` keeps everything an agent makes inside the project, in `.agents/tmp/`, or in the folder `common.local.tmp` names (read `tmp/` below as that folder). A command that makes a temporary file (`mktemp`, a script, bun, node) uses the folder in `TMPDIR`, so that variable is what moves the files.
 
 ### Where `TMPDIR` can come from
 

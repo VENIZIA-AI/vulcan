@@ -13,7 +13,7 @@ const keyOf = (key: unknown) => {
 };
 
 const CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, board: { events: { hooks: { use: true } } }";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, board: { events: { hooks: { use: true } } }";
 
 describe('project.key: the key a flow is named by', () => {
   test.each(['ACME', 'AB', 'A1', 'ABCDEFGH', '12', 'X9Y8Z7'])('%s is accepted', (key) => {
@@ -100,7 +100,7 @@ describe('vulcan project doctor: the project key', () => {
 
   test('the log is off: a key is no concern', async () => {
     const result = await warningsOf(
-      "export default { agent: { rules: { 'V-W-01': 'on-user-word' } } };\n",
+      "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } } };\n",
     );
     expect(result).toEqual([]);
   });

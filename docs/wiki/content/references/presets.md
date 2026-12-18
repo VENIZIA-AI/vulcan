@@ -80,7 +80,7 @@ A preset without them ends `init` with `[style] package.json: add @venizia/dev-c
     - A catalog pin that is not a plain version, such as `workspace:*` or a git URL, is refused.
     - A pin equal to the version this preset lists for that package in `dependencies` or `devDependencies` is accepted without the comparison, a prerelease included.
 - `scripts` (object, optional): The `scripts` of the app's `package.json`.
-    - Use the standard seven (`server:dev`, `compile`, `typecheck`, `lint`, `lint:fix`, `test`, `clean`; rule `V-B-05`).
+    - Use the standard seven (`server:dev`, `compile`, `typecheck`, `lint`, `lint:fix`, `test`, `clean`; rule `V-B02-001`).
     - The root `dev` script runs `server:dev` in every app.
     - `vulcan project doctor` notes an app that lacks one or carries `dev`, `start`, `build`, `rebuild`, `preview` or `server:prod`.
 - `checks` (array of script names, optional): Scripts that `init` and `add` run in the app after install, in order. Each entry must be a key of `scripts`, or the preset is refused

@@ -7,8 +7,8 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 
 # Plan a change
 
-A plan ends with the plan: nothing runs before the owner approves it (V-P-02). Facts are looked up, not
-asked (V-P-07, V-P-10). The owner's own words are the goal; the card never rewrites them.
+A plan ends with the plan: nothing runs before the owner approves it (V-P01-001). Facts are looked up, not
+asked (V-P00-002, V-P01-004). The owner's own words are the goal; the card never rewrites them.
 
 The request names the change. With none, ask what to plan.
 
@@ -16,7 +16,7 @@ The request names the change. With none, ask what to plan.
 
 ## Checklist
 
-Simple first (V-C-11): pick the simplest option that changes what already exists.
+Simple first (V-C06-002): pick the simplest option that changes what already exists.
 
 Copy it into your reply and tick each box when its criterion holds:
 
@@ -50,7 +50,7 @@ When two lanes fit, take the larger. Done when the lane and its reason are in yo
    worded so that "yes" accepts it. Lane M asks at most three; "proceed" accepts the defaults. In lane L
    an answer can open a new question: ask those in the next round, and so on until none is left, then
    ask for one confirmation.
-4. For a reversible choice, state the default in one line and continue (V-P-10).
+4. For a reversible choice, state the default in one line and continue (V-P01-004).
 
 Done when no decision is open.
 
@@ -90,7 +90,7 @@ project's own tracker, or as files next to the card; this skill names no tracker
 reference before an item is marked ready for an agent: the point of an item is that a person on the team
 can read it and a fresh agent can do it from the item and the knowledge bundle alone.
 
-A slice boundary is a proposed commit point; the commit stays the owner's word (V-W-01). More than one
+A slice boundary is a proposed commit point; the commit stays the owner's word (V-W02-001). More than one
 slice or session: keep a small ledger next to the card - slice, state, evidence stub - so a fresh context
 resumes from the file, not from the conversation.
 

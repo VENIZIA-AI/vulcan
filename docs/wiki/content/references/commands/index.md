@@ -436,7 +436,7 @@ The following list gives each command, its purpose, its exit codes, and its refe
   - `1` when the config cannot be read.
   - `2` on bad arguments.
 
-- `check runners` ([vulcan check runners](/references/commands/runners)): `check runners` lists every tracked file that runs an unscoped package fetched by name (rule `V-S-08`).
+- `check runners` ([vulcan check runners](/references/commands/runners)): `check runners` lists every tracked file that runs an unscoped package fetched by name (rule `V-S01-002`).
   Exit codes:
   - `0` when there is none.
   - `1` when a file runs one.

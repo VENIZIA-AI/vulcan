@@ -186,11 +186,11 @@ check: OK - OKF v0.2 + house rules - 2 files, 1 concepts
 8. Code in the wiki: The fenced `ts`, `tsx`, `typescript`, `js`, `jsx`, `javascript`, `mts`, `cts` and `mjs` blocks of every page under `knowledge.wiki` follow the code rules.
    Changelogs are excluded.
    A reader copies these examples, so the rules apply to them:
-   - `docs-code: <file>:<line>: an explicit cast (<as ...>) - parse or narrow the value instead (V-C-10)`
+   - `docs-code: <file>:<line>: an explicit cast (<as ...>) - parse or narrow the value instead (V-C09-002)`
    - ``docs-code: <file>:<line>: `any` or `AnyType` as a type - type it, or take unknown and narrow it``
    - ``docs-code: <file>:<line>: `AnyType` is imported or exported - type the value, or take unknown and narrow it``
    - `docs-code: <file>:<line>: a conditional spread - build the object, then assign the optional key`
-   - `docs-code: <file>:<line>: a string-literal union - a const class and its value type (V-C-08)`
+   - `docs-code: <file>:<line>: a string-literal union - a const class and its value type (V-C09-001)`
 
    `as const`, `import { A as B }`, `export { A as B }` and `import * as ns` are not casts.
    The check takes strings, template literals and comments out before the rules run.

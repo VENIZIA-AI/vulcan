@@ -14,9 +14,9 @@ const render = (config: object): string => {
 const GUARD = {
   writes: {
     commands: [
-      { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' },
+      { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' },
       {
-        rule: 'V-W-02',
+        rule: 'V-W01-001',
         what: 'running a migration',
         pattern: '\\bbun run migrate:',
         ignoreCase: true,
@@ -33,9 +33,9 @@ describe('the guard block of the manifest', () => {
     expect(manifest.guard).toEqual({
       writes: {
         commands: [
-          { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-' },
+          { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-' },
           {
-            rule: 'V-W-02',
+            rule: 'V-W01-001',
             what: 'running a migration',
             pattern: '\\bbun run migrate:',
             ignoreCase: true,

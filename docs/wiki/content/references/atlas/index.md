@@ -238,7 +238,7 @@ Adding and describing skills works as follows:
 - Start a skill's `description` with what it does, then a `Use when ...` sentence.
 - `vulcan project doctor` warns, without failing, about one with no such sentence.
 
-The lines after them say how each source was reached; a source that is offline or unavailable is named there. `vulcan project sync` writes an "Atlas" block into `AGENTS.md` that names the sources and the rule, and the base rule `V-P-07` states it ([Rules](/references/rules)).
+The lines after them say how each source was reached; a source that is offline or unavailable is named there. `vulcan project sync` writes an "Atlas" block into `AGENTS.md` that names the sources and the rule, and the base rule `V-P00-002` states it ([Rules](/references/rules)).
 
 For tool arguments and reply schemas, see the [atlas tools reference](/references/atlas/tools).
 

@@ -77,10 +77,10 @@ describe('GuardPipeline.run', () => {
     });
 
     expect(deny?.decision).toBe('deny');
-    expect(deny?.reason).toContain('V-W-06');
+    expect(deny?.reason).toContain('V-W00-001');
     expect(asks?.decision).toBe('ask');
-    expect(asks?.reason).toContain('V-W-06');
-    expect(asks?.reason).toContain('V-B-08');
+    expect(asks?.reason).toContain('V-W00-001');
+    expect(asks?.reason).toContain('V-B01-001');
   });
 
   test('where every ask is held each ask is a deny, once', async () => {
@@ -201,6 +201,6 @@ describe('GuardPipeline.run', () => {
       env,
     });
 
-    expect(deploy?.reason).toContain('V-W-03');
+    expect(deploy?.reason).toContain('V-W01-002');
   });
 });

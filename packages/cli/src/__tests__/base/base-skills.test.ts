@@ -195,8 +195,8 @@ describe('the shipped agent-work skills', () => {
 
     expect(text).toContain('How to answer the owner');
     expect(text).toContain('vulcan profile reply');
-    expect(text).toContain('V-P-11');
-    expect(text).toContain('V-W-06');
+    expect(text).toContain('V-P02-001');
+    expect(text).toContain('V-W00-001');
     expect(text).not.toMatch(/Blocked:|Decisions needed|Nothing needed yet/);
   });
 

@@ -56,7 +56,7 @@ echo '{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "This command is refused by the base rules:\n  - V-W-06: force-pushing to 'main'\n\nHand the exact command to the owner instead (V-W-06); VULCAN_GUARDS=off switches the guards off for a session."
+    "permissionDecisionReason": "This command is refused by the base rules:\n  - V-W00-001: force-pushing to 'main'\n\nHand the exact command to the owner instead (V-W00-001); VULCAN_GUARDS=off switches the guards off for a session."
   },
   "permissionDecision": "deny",
   "permissionDecisionReason": "..."

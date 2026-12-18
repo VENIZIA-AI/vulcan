@@ -399,7 +399,7 @@ describe('GitGuard.inspect asks before a blanket stage that is large', () => {
   test('the denial names the rule of the shared write and carries the fix, which the hook says instead of handing it to the owner', () => {
     const { hits } = answer({ command: 'git add -A', tracked: 161 });
 
-    expect(hits[0].rule).toBe('V-W-06');
+    expect(hits[0].rule).toBe('V-W00-001');
     expect(
       hits.every((hit) => {
         return hit.decision === 'deny' && hit.fix !== undefined;
@@ -586,7 +586,7 @@ describe('GitGuard.inspect and gh pr create', () => {
   test('the hit cites a rule and names the flag to pass', () => {
     const [hit] = GitGuard.inspect({ command: 'gh pr create', cwd: '/p', run: runner({}) });
 
-    expect(hit.rule).toBe('V-W-06');
+    expect(hit.rule).toBe('V-W00-001');
     expect(hit.message).toContain('--base');
   });
 });

@@ -25,7 +25,7 @@ interface IInspectOptions {
 
 export class WriteGuard {
   /**
-   * Every reason `command` looks like a write the base rules reserve for a human (V-W-02, V-W-03): a command of
+   * Every reason `command` looks like a write the base rules reserve for a human (V-W01-001, V-W01-002): a command of
    * the table (`WriteCommands`) or of the project's own list, in each simple command the shell parser finds, and
    * what a database client is given that the line does not show.
    */

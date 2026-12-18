@@ -244,7 +244,7 @@ describe('a call is judged in the folder omp runs it in', () => {
 
     for (const result of [direct, named, absolute]) {
       expect(result?.block).toBe(true);
-      expect(result?.reason).toContain('V-B-08');
+      expect(result?.reason).toContain('V-B01-001');
     }
   });
 
@@ -272,7 +272,7 @@ describe('a call is judged in the folder omp runs it in', () => {
       });
 
       expect(protectedFile?.block, tool).toBe(true);
-      expect(protectedFile?.reason, tool).toContain('V-B-08');
+      expect(protectedFile?.reason, tool).toContain('V-B01-001');
     }
 
     // The same relative name from a folder of the project is a file of the project: it passes.
@@ -310,7 +310,7 @@ describe('a call is judged in the folder omp runs it in', () => {
       const blocked = await call({ root, tool: 'write', input: { path, content: 'x' } });
 
       expect(blocked?.block, path).toBe(true);
-      expect(blocked?.reason, path).toContain('V-B-08');
+      expect(blocked?.reason, path).toContain('V-B01-001');
     }
   });
 });

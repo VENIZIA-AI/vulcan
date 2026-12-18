@@ -85,14 +85,14 @@ export class RulesBlock {
         ...(opts.packs ?? []).map((pack) => {
           return `- Pack \`${pack.name}\` (\`${pack.path}\`): this project follows it - ${pack.ids.join(', ')}.`;
         }),
-        ...['V-W-02', 'V-W-03', 'V-W-06']
+        ...['V-W01-001', 'V-W01-002', 'V-W00-001']
           .map((id) => {
             return bullet(id);
           })
           .filter((line) => {
             return line !== undefined;
           }),
-        `- V-B-08: Scratch and temporary files go in \`${opts.tmp}\`, never /tmp or the scratchpad folder a tool offers. Claude Code sets \`TMPDIR\` to it; elsewhere \`export TMPDIR="$PWD/${opts.tmp}"\` from the project root.`,
+        `- V-B01-001: Scratch and temporary files go in \`${opts.tmp}\`, never /tmp or the scratchpad folder a tool offers. Claude Code sets \`TMPDIR\` to it; elsewhere \`export TMPDIR="$PWD/${opts.tmp}"\` from the project root.`,
         ...dropped.slice(0, count),
         '',
         RULES_BLOCK_END,

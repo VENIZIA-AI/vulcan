@@ -24,7 +24,7 @@ const ROUTING = [
 ].join('\n');
 
 describe('AtlasBlock.render', () => {
-  test('is marked as generated, names the corpora and the three triggers and cites V-P-07', () => {
+  test('is marked as generated, names the corpora and the three triggers and cites V-P00-002', () => {
     expect(BLOCK.startsWith(`${ATLAS_BLOCK_START}`)).toBe(true);
     expect(BLOCK.trimEnd().endsWith(ATLAS_BLOCK_END)).toBe(true);
     expect(BLOCK).toContain(
@@ -32,7 +32,7 @@ describe('AtlasBlock.render', () => {
     );
     expect(BLOCK).toContain('## Atlas');
     expect(BLOCK).toContain('acme (this repository), ignis, ardor');
-    expect(BLOCK).toContain('(V-P-07)');
+    expect(BLOCK).toContain('(V-P00-002)');
     expect(BLOCK).toContain(
       '`symbol` before you use an export (signature, import path, source line)',
     );

@@ -6,7 +6,7 @@
 
 # Node keeps a compile cache for the tools make runs (ESLint, the type checker), by default in the system
 # temp (/tmp/node-compile-cache). It goes in the repository instead, gitignored, like every other scratch
-# file (V-B-08); the packages inherit it, and their own Makefile sets the same path when run alone.
+# file (V-B01-001); the packages inherit it, and their own Makefile sets the same path when run alone.
 export NODE_COMPILE_CACHE ?= $(CURDIR)/.agents/local/cache/node-compile
 
 # Every package directory under packages/. Each per-package target (`<pkg>`, `update-<pkg>`,

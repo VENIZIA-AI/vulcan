@@ -9,7 +9,7 @@ const MAX_WIDTH = 100;
 const RULES_DIRECTORY = join(BASE_DIRECTORY, 'rules');
 const RULE_FILES = readdirSync(RULES_DIRECTORY, { recursive: true, withFileTypes: true })
   .filter((entry) => {
-    return entry.isFile() && /^V-[A-Z]-\d{2}\.md$/.test(entry.name);
+    return entry.isFile() && /^V-[A-Z]\d{2}-\d{3}\.md$/.test(entry.name);
   })
   .map((entry) => {
     return join(entry.parentPath, entry.name);

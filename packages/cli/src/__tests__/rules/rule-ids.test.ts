@@ -125,8 +125,9 @@ describe('RuleStore.canonicalOf', () => {
     expect(RuleStore.canonicalOf({ id: 'V-X-99', rules })).toBe('V-X-99');
   });
 
-  test('without rules it reads the shipped ones, which have no alias yet', () => {
-    expect(RuleStore.canonicalOf({ id: 'V-W-02' })).toBe('V-W-02');
+  test('without rules it reads the shipped ones, whose aliases are the earlier IDs', () => {
+    expect(RuleStore.canonicalOf({ id: 'V-W-02' })).toBe('V-W01-001');
+    expect(RuleStore.canonicalOf({ id: 'V-W01-001' })).toBe('V-W01-001');
   });
 });
 

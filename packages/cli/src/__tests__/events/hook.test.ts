@@ -447,7 +447,9 @@ describe('the hook script', () => {
           toolName: 'Bash',
           sessionId: SESSION,
           cwd: root,
-          toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C-01 # SECRET-COMMAND' },
+          toolInput: {
+            command: 'bun node_modules/.bin/vulcan rules get V-C06-001 # SECRET-COMMAND',
+          },
         }),
       ),
     });
@@ -601,7 +603,7 @@ describe('EventHook.run: a shell call that reads the rules', () => {
       toolName: 'Bash',
       sessionId: SESSION,
       cwd: opts.root,
-      toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C-01 # SECRET-COMMAND' },
+      toolInput: { command: 'bun node_modules/.bin/vulcan rules get V-C06-001 # SECRET-COMMAND' },
       ...(opts.result === undefined ? {} : { toolResponse: opts.result }),
     });
   };

@@ -170,7 +170,7 @@ export class RuleStore {
 
   /**
    * The text of a rule without its ID, as `<sentence> | <enforcement>` with runs of whitespace collapsed:
-   * `| V-W-02 | Never write ... | HARD |` gives `Never write ... | HARD`. It does not depend on how the rule is stored,
+   * `| V-W01-001 | Never write ... | HARD |` gives `Never write ... | HARD`. It does not depend on how the rule is stored,
    * so a rule keeps its text and its hash when the file layout changes.
    */
   static textOf(opts: { row: string }): string {

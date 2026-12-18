@@ -3,14 +3,14 @@ title: "Writing async code"
 description: >-
   Writing async code with before and after examples: Promise.all, a cap, a time limit, a hook with an AbortController
 packs: [venizia]
-rules: [V-C-56, V-C-57, V-C-59]
+rules: [V-C00-001, V-C00-002, V-C00-003]
 ---
 
 # Writing async code
 
 **Contents**: [Independent work](#independent-work-promiseall) · [At most N at once](#at-most-n-at-once-executionwithlimit) · [A time limit](#a-time-limit-executionwithtimeout) · [Wait](#wait-executionsleep) · [Background work](#background-work-executionfireandforget) · [A hook](#a-hook-then-catch-and-an-abortcontroller)
 
-Read this with the rules V-C-56, V-C-57 and V-C-59. Every example follows the house rules: arrows
+Read this with the rules V-C00-001, V-C00-002 and V-C00-003. Every example follows the house rules: arrows
 return in a block, functions take an options object, blocks nest at most 3 deep, and no loop head
 holds a call. Code is `async` and `await` by default.
 
@@ -61,7 +61,7 @@ const pagesOf = async (opts: { ids: string[] }): Promise<IPage[]> => {
 
 It rejects with an `ApplicationError` of status 504 after `timeoutMs`; the call itself keeps running,
 a promise cannot be cancelled. `message?` sets the error text. The helper takes milliseconds: your own
-timeout option stays an `IDuration` (V-C-27), converted at the call.
+timeout option stays an `IDuration` (V-C09-005), converted at the call.
 
 ```ts
 import { Execution } from '@venizia/ignis-helpers/core';

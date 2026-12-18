@@ -8,7 +8,7 @@ export class LayoutRules extends ConstClass {
   static readonly MIXED_FOLDER = 'mixed-folder';
   /** A source file named `utility`, `utilities`, `util` or `utils` (`utils.ts`), with one of them as its role part (`x.util.ts`), or inside a folder of that name, in any case: the name says nothing about what is in it. */
   static readonly UTILITY_NAME = 'utility-name';
-  /** A source file that exports a name spelling an acronym in mixed case, `HttpSender`: an acronym is upper case in a name (V-C-04). */
+  /** A source file that exports a name spelling an acronym in mixed case, `HttpSender`: an acronym is upper case in a name (V-C08-001). */
   static readonly ACRONYM_NAME = 'acronym-name';
   /** A source file longer than `check.layout.maxLines`, not generated and not a test. */
   static readonly LONG_FILE = 'long-file';

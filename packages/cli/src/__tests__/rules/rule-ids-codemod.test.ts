@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RuleIdsCodemod } from '../../rules/index.ts';
 import type { IRuleFile } from '../../rules/index.ts';
@@ -81,8 +81,12 @@ describe('RuleIdsCodemod.mapOf', () => {
     });
   });
 
-  test('the shipped rules have no alias yet, so the map is empty', () => {
-    expect(RuleIdsCodemod.mapOf({})).toEqual({});
+  test('the shipped rules list the earlier ID of each rule as an alias', () => {
+    const map = RuleIdsCodemod.mapOf({});
+
+    expect(Object.keys(map)).toHaveLength(75);
+    expect(map['V-W-02']).toBe('V-W01-001');
+    expect(map['V-C-29']).toBe('V-C04-002');
   });
 });
 
@@ -132,27 +136,48 @@ describe('RuleIdsCodemod.run', () => {
 });
 
 describe('vulcan config codemod rule-ids', () => {
-  test('is listed, and with no alias shipped it writes nothing', () => {
+  const read = (opts: { root: string; path: string }): string => {
+    return readFileSync(join(opts.root, opts.path), 'utf8');
+  };
+
+  test('is listed, lists what it would write and writes nothing without --write', () => {
     const root = createProject({ files: FILES });
 
     expect(runCli({ args: ['config', 'codemod', '--list'], cwd: root }).stdout).toContain(
       'rule-ids',
     );
 
+    const dry = runCli({ args: ['config', 'codemod', 'rule-ids', '.'], cwd: root });
+
+    expect(dry.code, dry.stderr).toBe(0);
+    expect(dry.stdout).toContain('would write  .agents/rules/code/general/C-01.md');
+    expect(read({ root, path: '.agents/rules/code/general/C-01.md' })).toBe(
+      FILES['.agents/rules/code/general/C-01.md'],
+    );
+  });
+
+  test('--write rewrites the earlier IDs of the shipped rules, in the config and the rules', () => {
+    const root = createProject({ files: FILES });
     const result = runCli({ args: ['config', 'codemod', 'rule-ids', '.', '--write'], cwd: root });
 
     expect(result.code, result.stderr).toBe(0);
-    expect(readFileSync(join(root, '.agents/rules/code/general/C-01.md'), 'utf8')).toBe(
-      FILES['.agents/rules/code/general/C-01.md'],
+    expect(read({ root, path: '.agents/rules/code/general/C-01.md' })).toBe(
+      'Extends V-C04-002 and V-W01-002, not V-W-02x or V-W-020, and keeps V-W01-001.\n',
     );
-    expect(existsSync(join(root, '.agents/rules/code/general/C-02.md'))).toBe(true);
+    expect(read({ root, path: '.configs/vulcan.config.mts' })).toContain("'V-W02-001': 'x'");
+    expect(
+      runCli({ args: ['config', 'codemod', 'rule-ids', '.', '--write'], cwd: root }).stdout,
+    ).toBe('');
   });
 
-  test('--reverse is accepted', () => {
+  test('--reverse puts them back', () => {
     const root = createProject({ files: FILES });
 
-    expect(
-      runCli({ args: ['config', 'codemod', 'rule-ids', '.', '--reverse'], cwd: root }).code,
-    ).toBe(0);
+    runCli({ args: ['config', 'codemod', 'rule-ids', '.', '--write'], cwd: root });
+    runCli({ args: ['config', 'codemod', 'rule-ids', '.', '--write', '--reverse'], cwd: root });
+
+    expect(read({ root, path: '.agents/rules/code/general/C-01.md' })).toBe(
+      'Extends V-C-29 and V-W-03, not V-W-02x or V-W-020, and keeps V-W-02.\n',
+    );
   });
 });

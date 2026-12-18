@@ -113,13 +113,13 @@ const inspectPush = (opts: {
     if (deleting) {
       hits.push({
         decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `deleting the remote branch '${name}'`,
       });
     } else if (forced) {
       hits.push({
         decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `force-pushing to '${name}'`,
       });
     }
@@ -133,7 +133,7 @@ const inspectPush = (opts: {
       if (ProjectGuards.matchesBranch({ name: branch, patterns: opts.askPush })) {
         hits.push({
           decision: GuardDecisions.ASK,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: `pushing to '${branch}', a target this project lists in guard.git.askPush`,
         });
       }
@@ -143,7 +143,7 @@ const inspectPush = (opts: {
   if (flags.includes('--mirror')) {
     hits.push({
       decision: GuardDecisions.ASK,
-      rule: 'V-W-06',
+      rule: 'V-W00-001',
       message: 'git push --mirror overwrites and deletes remote branches to match this clone',
     });
   }
@@ -156,7 +156,7 @@ const inspectPush = (opts: {
   ) {
     hits.push({
       decision: GuardDecisions.ASK,
-      rule: 'V-W-06',
+      rule: 'V-W00-001',
       message: 'a force-push rewrites history others may have pulled',
     });
   }
@@ -230,7 +230,7 @@ const inspectStage = (opts: {
     ? [
         {
           decision: GuardDecisions.DENY,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: `this stages ${count} changed paths at once (more than ${HookConstants.BLANKET_STAGE_PATHS}), a formatter's or a generator's included`,
           fix: 'name the files you mean (git add <path> ...), or stage a folder you own',
         },
@@ -262,7 +262,7 @@ const inspectBranch = (opts: {
       ? [
           {
             decision: GuardDecisions.DENY,
-            rule: 'V-W-06',
+            rule: 'V-W00-001',
             message: `renaming the branch '${from}'`,
           },
         ]
@@ -283,7 +283,7 @@ const inspectBranch = (opts: {
     .map((name) => {
       return {
         decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `deleting the branch '${name}'`,
       };
     });
@@ -311,7 +311,7 @@ const inspectBranch = (opts: {
       if (!mergedNames.has(name)) {
         hits.push({
           decision: GuardDecisions.ASK,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: `'${name}' is not merged into the current branch; force-deleting it loses its commits`,
         });
       }
@@ -411,7 +411,7 @@ const inspectGhAPI = (opts: { args: string[] }): IGitHit[] => {
     .map((name) => {
       return {
         decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `deleting the remote branch '${name}'`,
       };
     });
@@ -458,7 +458,7 @@ const inspectGhMerge = (opts: {
     ? [
         {
           decision: GuardDecisions.DENY,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: `'gh pr merge --delete-branch' would delete '${head}', the head branch of this pull request`,
         },
       ]
@@ -497,7 +497,7 @@ const inspectGhCreate = (opts: { args: string[] }): IGitHit[] => {
     : [
         {
           decision: GuardDecisions.DENY,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: "'gh pr create' names no --base, so the pull request targets the default branch",
           fix: 'pass --base <branch>, the branch the project takes its changes on',
         },
@@ -538,7 +538,7 @@ const inspectOne = (opts: {
     if (unseen !== undefined) {
       hits.push({
         decision: GuardDecisions.ASK,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `a git push with \`${unseen}\`: the line does not show the branch or whether it forces. Write the words out`,
       });
     }
@@ -547,7 +547,7 @@ const inspectOne = (opts: {
     if (WriteCommands.feederOf({ command: opts.command, index: program.index }) !== '') {
       hits.push({
         decision: GuardDecisions.ASK,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'a git push that xargs or parallel gives its words: the branch or a force flag is not shown by the line',
       });
@@ -560,7 +560,7 @@ const inspectOne = (opts: {
     return [
       {
         decision: GuardDecisions.ASK,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: `git with \`${call.sub}\`: the shell makes the subcommand and its words of it. Write them out`,
       },
     ];
@@ -591,7 +591,7 @@ const inspectOne = (opts: {
       .map((ref) => {
         return {
           decision: GuardDecisions.DENY,
-          rule: 'V-W-06',
+          rule: 'V-W00-001',
           message: `deleting the ref '${ref}'`,
         };
       });
@@ -601,7 +601,7 @@ const inspectOne = (opts: {
     return [
       {
         decision: GuardDecisions.ASK,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: 'git reset --hard discards every uncommitted change',
       },
     ];
@@ -672,7 +672,7 @@ export class GitGuard {
     if (unread !== undefined) {
       hits.push({
         decision: GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message: unread,
         fix: 'write the line again with literal program names and paths, and quotes and substitutions that close',
       });
@@ -682,7 +682,7 @@ export class GitGuard {
       hits.push({
         // A loop read once for each word needs more queries than the line as written: a person decides then.
         decision: loops.size > 0 ? GuardDecisions.ASK : GuardDecisions.DENY,
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'this command line needs more git or gh queries than the guard runs, so part of it could not be checked',
         fix: 'run the git or gh commands in separate calls',

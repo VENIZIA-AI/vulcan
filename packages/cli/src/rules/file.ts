@@ -31,7 +31,7 @@ export class RuleFiles {
 
   /**
    * The rule in `file`, which must sit at `<directory>/<group>/<topic>/<ID>.md` with the group of its ID letter. The ID pattern is the
-   * one difference between a base rule (`V-W-01`) and a project's own (`W-01`); a project rule may leave out its enforcement.
+   * one difference between a base rule (`V-W02-001`) and a project's own (`W-01`); a project rule may leave out its enforcement.
    * A file that is not a rule throws, naming the file and what to fix.
    */
   static parse(opts: {

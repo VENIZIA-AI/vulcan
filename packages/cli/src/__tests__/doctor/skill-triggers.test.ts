@@ -8,7 +8,7 @@ import { createProject, removeProjects } from '../helpers/project.helper.ts';
 afterAll(removeProjects);
 
 const CONFIG =
-  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W-01': 'read-only' } } };\n";
+  "export default { project: { name: 'acme' }, agent: { rules: { 'V-W02-001': 'read-only' } } };\n";
 
 const skill = (opts: { name: string; description: string }): string => {
   return `---\nname: ${opts.name}\ndescription: ${opts.description}\n---\n\n# ${opts.name}\n`;

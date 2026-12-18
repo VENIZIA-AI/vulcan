@@ -12,93 +12,93 @@ const TOP = 3;
 
 /** Queries written for this test by the author of the descriptions: a situation and the rule that answers it. */
 const WRITTEN_WITH_THE_DESCRIPTIONS: [string, string][] = [
-  ['commit and push changes', 'V-W-01'],
-  ['run migration on database', 'V-W-02'],
-  ['install package with bunx', 'V-S-08'],
-  ['write failing test first', 'V-B-04'],
-  ['throw an error with message', 'V-C-23'],
-  ['options object parameters', 'V-C-02'],
-  ['name a class Helper or Utility', 'V-C-21'],
-  ['fetch data in useEffect', 'V-C-57'],
-  ['run tasks with limited concurrency', 'V-C-59'],
-  ['add a timeout to a call', 'V-C-59'],
-  ['fire and forget a task', 'V-C-59'],
-  ['two independent requests', 'V-C-56'],
+  ['commit and push changes', 'V-W02-001'],
+  ['run migration on database', 'V-W01-001'],
+  ['install package with bunx', 'V-S01-002'],
+  ['write failing test first', 'V-B03-002'],
+  ['throw an error with message', 'V-C03-002'],
+  ['options object parameters', 'V-C05-001'],
+  ['name a class Helper or Utility', 'V-C01-001'],
+  ['fetch data in useEffect', 'V-C00-002'],
+  ['run tasks with limited concurrency', 'V-C00-003'],
+  ['add a timeout to a call', 'V-C00-003'],
+  ['fire and forget a task', 'V-C00-003'],
+  ['two independent requests', 'V-C00-001'],
   // The three misses of the first blind round and the three queries of the reviewer: the descriptions of
-  // V-C-56, V-C-58 and V-C-59 were then written for their meaning, so these are fitted, not blind.
-  ['run several requests at once', 'V-C-56'],
-  ['pause code for a few seconds', 'V-C-59'],
-  ['call apis in parallel', 'V-C-56'],
-  ['concurrent fetches in a service', 'V-C-56'],
-  ['wait before retrying a request', 'V-C-59'],
+  // V-C00-001, V-C-58 and V-C00-003 were then written for their meaning, so these are fitted, not blind.
+  ['run several requests at once', 'V-C00-001'],
+  ['pause code for a few seconds', 'V-C00-003'],
+  ['call apis in parallel', 'V-C00-001'],
+  ['concurrent fetches in a service', 'V-C00-001'],
+  ['wait before retrying a request', 'V-C00-003'],
 ];
 
 /** Queries written by a second agent that had read the rules' statements but not their descriptions. */
 const WRITTEN_BLIND: [string, string][] = [
-  ['insert rows into live table', 'V-W-02'],
-  ['bring up containers for testing', 'V-W-03'],
-  ['hardcode api key in source', 'V-S-01'],
-  ['try a cli tool once', 'V-S-08'],
-  ['check framework method signature first', 'V-P-07'],
-  ['quick helper to transform files', 'V-B-09'],
-  ['shorter name for repository variable', 'V-C-04'],
-  ['function with many positional arguments', 'V-C-02'],
-  // Written by a haiku subagent that had read only the titles and statements of V-C-56, V-C-57 and V-C-59:
+  ['insert rows into live table', 'V-W01-001'],
+  ['bring up containers for testing', 'V-W01-002'],
+  ['hardcode api key in source', 'V-S03-001'],
+  ['try a cli tool once', 'V-S01-002'],
+  ['check framework method signature first', 'V-P00-002'],
+  ['quick helper to transform files', 'V-B02-002'],
+  ['shorter name for repository variable', 'V-C08-001'],
+  ['function with many positional arguments', 'V-C05-001'],
+  // Written by a haiku subagent that had read only the titles and statements of V-C00-001, V-C00-002 and V-C00-003:
   // three queries of the first round, then a fresh round after the rules were rewritten (V-C-58 is gone).
-  ['effect callback fetching data cleanup', 'V-C-57'],
-  ['component request stop on unmount', 'V-C-57'],
-  ['cap parallel jobs or add timeout', 'V-C-59'],
-  ['run several independent calls at the same time', 'V-C-56'],
-  ['async callback inside a React useEffect', 'V-C-57'],
-  ['using await inside a hook callback', 'V-C-57'],
-  ['cancel a fetch when the component unmounts', 'V-C-57'],
-  ['my own sleep or timeout helper', 'V-C-59'],
-  ['cap how many jobs run concurrently', 'V-C-59'],
-  ['hand-written retry with delay and timeout', 'V-C-59'],
+  ['effect callback fetching data cleanup', 'V-C00-002'],
+  ['component request stop on unmount', 'V-C00-002'],
+  ['cap parallel jobs or add timeout', 'V-C00-003'],
+  ['run several independent calls at the same time', 'V-C00-001'],
+  ['async callback inside a React useEffect', 'V-C00-002'],
+  ['using await inside a hook callback', 'V-C00-002'],
+  ['cancel a fetch when the component unmounts', 'V-C00-002'],
+  ['my own sleep or timeout helper', 'V-C00-003'],
+  ['cap how many jobs run concurrently', 'V-C00-003'],
+  ['hand-written retry with delay and timeout', 'V-C00-003'],
   // Acronyms are upper case in a name.
-  ['spell http inside a class name', 'V-C-04'],
-  ['uppercase acronym in a class name', 'V-C-04'],
-  ['sql or Sql in an exported constant', 'V-C-04'],
-  ['plural of url in a function name', 'V-C-04'],
+  ['spell http inside a class name', 'V-C08-001'],
+  ['uppercase acronym in a class name', 'V-C08-001'],
+  ['sql or Sql in an exported constant', 'V-C08-001'],
+  ['plural of url in a function name', 'V-C08-001'],
   // Slice 4 of the layer rules: controller and lists.
-  ['endpoint that returns a page of rows', 'V-C-32'],
-  ['list endpoint total in the response header', 'V-C-32'],
-  ['paginated listing response contract', 'V-C-32'],
-  ['rows plus a total for a table view', 'V-C-32'],
-  ['decorator or method call to add an endpoint', 'V-C-32'],
-  ['add a custom endpoint to a controller', 'V-C-32'],
+  ['endpoint that returns a page of rows', 'V-C04-004'],
+  ['list endpoint total in the response header', 'V-C04-004'],
+  ['paginated listing response contract', 'V-C04-004'],
+  ['rows plus a total for a table view', 'V-C04-004'],
+  ['decorator or method call to add an endpoint', 'V-C04-004'],
+  ['add a custom endpoint to a controller', 'V-C04-004'],
   // Slice 3 of the layer rules: service and errors.
-  ['read an environment variable in a service', 'V-C-51'],
-  ['log an error inside a service', 'V-C-51'],
-  ['bind a repository by its class in a service', 'V-C-51'],
-  ['the code of an error the client branches on', 'V-C-23'],
-  ['generic message for an internal failure', 'V-C-23'],
-  ['an error with a status code and a message code', 'V-C-23'],
+  ['read an environment variable in a service', 'V-C04-005'],
+  ['log an error inside a service', 'V-C04-005'],
+  ['bind a repository by its class in a service', 'V-C04-005'],
+  ['the code of an error the client branches on', 'V-C03-002'],
+  ['generic message for an internal failure', 'V-C03-002'],
+  ['an error with a status code and a message code', 'V-C03-002'],
   // Slice 2 of the layer rules: repository, transactions and migrations.
-  ['run several writes in one transaction', 'V-C-30'],
-  ['lock a row for update before changing it', 'V-C-30'],
-  ['send an email only after the data is saved', 'V-C-30'],
-  ['raw sql in a transaction', 'V-C-30'],
-  ['insert many rows at once', 'V-C-30'],
-  ['regenerate a migration after editing the schema', 'V-W-02'],
-  ['repair data in batches', 'V-W-02'],
-  ['move a table and copy its data', 'V-W-02'],
-  ['seed rows that may already exist', 'V-W-02'],
+  ['run several writes in one transaction', 'V-C04-003'],
+  ['lock a row for update before changing it', 'V-C04-003'],
+  ['send an email only after the data is saved', 'V-C04-003'],
+  ['raw sql in a transaction', 'V-C04-003'],
+  ['insert many rows at once', 'V-C04-003'],
+  ['regenerate a migration after editing the schema', 'V-W01-001'],
+  ['repair data in batches', 'V-W01-001'],
+  ['move a table and copy its data', 'V-W01-001'],
+  ['seed rows that may already exist', 'V-W01-001'],
   // Slice 1 of the layer rules, written from the situation before the rule text was drafted.
-  ['hide a column from api responses', 'V-C-29'],
-  ['default and maximum page size of a model', 'V-C-29'],
-  ['created and updated timestamp columns', 'V-C-29'],
-  ['status values of an entity as a const class', 'V-C-29'],
-  ['validation schema made from the table', 'V-C-18'],
-  ['request and response schema file names', 'V-C-49'],
-  ['where do the route request schemas live', 'V-C-49'],
-  ['a validation schema that repeats the table fields', 'V-C-18'],
-  ['write zod fields again for a database table', 'V-C-18'],
-  ['where to put the zod schema of a route', 'V-C-49'],
+  ['hide a column from api responses', 'V-C04-002'],
+  ['default and maximum page size of a model', 'V-C04-002'],
+  ['created and updated timestamp columns', 'V-C04-002'],
+  ['status values of an entity as a const class', 'V-C04-002'],
+  ['validation schema made from the table', 'V-C09-003'],
+  ['request and response schema file names', 'V-C07-002'],
+  ['where do the route request schemas live', 'V-C07-002'],
+  ['a validation schema that repeats the table fields', 'V-C09-003'],
+  ['write zod fields again for a database table', 'V-C09-003'],
+  ['where to put the zod schema of a route', 'V-C07-002'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
-  return `export default { agent: { packs: ${JSON.stringify(opts.packs)}, rules: { 'V-W-01': 'read-only' } } };\n`;
+  return `export default { agent: { packs: ${JSON.stringify(opts.packs)}, rules: { 'V-W02-001': 'read-only' } } };\n`;
 };
 
 const RULE = (opts: { id: string; text: string }): string => {
@@ -163,13 +163,13 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       (without.data as { id: string }[]).map((hit) => {
         return hit.id;
       }),
-    ).not.toContain('V-C-22');
+    ).not.toContain('V-C01-002');
     expect(
       (withPack.data as { id: string }[]).map((hit) => {
         return hit.id;
       }),
-    ).toContain('V-C-22');
-    expect(json({ root: projectOf({ packs: [] }), args: ['get', 'V-C-22'] }).data).toEqual([]);
+    ).toContain('V-C01-002');
+    expect(json({ root: projectOf({ packs: [] }), args: ['get', 'V-C01-002'] }).data).toEqual([]);
   });
 
   test('plain search keeps its answer: one line of JSON, each hit only its four fields', () => {
@@ -218,7 +218,7 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       }).stdout,
     );
     const slot = read.hits.find((hit) => {
-      return hit.id === 'V-W-01';
+      return hit.id === 'V-W02-001';
     });
 
     expect(Object.keys(slot?.options ?? {}).sort()).toEqual(['on-user-word', 'read-only']);
@@ -235,7 +235,7 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       ['search', 'a', '--get', '0x2'],
       ['search', 'a', '--get', ' 2'],
       ['search', 'a', '--get', '-1'],
-      ['get', 'V-C-22', '--get', '2'],
+      ['get', 'V-C01-002', '--get', '2'],
       ['list', '--get', '2'],
     ];
 
@@ -361,7 +361,7 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
       naming.map((rule) => {
         return rule.id;
       }),
-    ).toEqual(expect.arrayContaining(['V-C-04', 'V-C-07']));
+    ).toEqual(expect.arrayContaining(['V-C08-001', 'V-C08-002']));
     expect(
       naming.every((rule) => {
         return rule.topic === 'naming';
@@ -370,7 +370,7 @@ describe('rules search, get and list follow what the project follows (A5, A6, A1
   });
 
   test('get of a slot rule lists its options and the one the project chose', () => {
-    const [rule] = json({ root: projectOf({ packs: [] }), args: ['get', 'V-W-01'] }).data as {
+    const [rule] = json({ root: projectOf({ packs: [] }), args: ['get', 'V-W02-001'] }).data as {
       options: Record<string, string>;
       chosen: string;
     }[];

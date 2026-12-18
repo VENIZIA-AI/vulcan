@@ -69,7 +69,7 @@ export class ParityRows {
       agents: AGY,
       isLive: false,
     },
-    { id: 6, title: 'run_workflow is denied (V-W-06)', agents: AGY, isLive: false },
+    { id: 6, title: 'run_workflow is denied (V-W00-001)', agents: AGY, isLive: false },
     { id: 7, title: 'a tool no guard covers passes', agents: RUNNABLE, isLive: false },
     {
       id: 8,

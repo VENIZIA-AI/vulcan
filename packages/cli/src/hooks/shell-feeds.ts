@@ -212,7 +212,7 @@ export class ShellFeeds {
 
     return [
       {
-        rule: 'V-W-06',
+        rule: 'V-W00-001',
         message:
           'the line runs a file it writes, and the text cannot be read in full (a variable or a substitution in it)',
       },

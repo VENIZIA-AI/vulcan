@@ -14,8 +14,8 @@ describe('guard.writes.commands and guard.git.askPush', () => {
     const result = parse({
       writes: {
         commands: [
-          { rule: 'V-W-02', what: 'running a migration', pattern: '\\bbun run migrate:' },
-          { rule: 'V-W-03', what: 'deploying', pattern: '\\bmake deploy-', ignoreCase: true },
+          { rule: 'V-W01-001', what: 'running a migration', pattern: '\\bbun run migrate:' },
+          { rule: 'V-W01-002', what: 'deploying', pattern: '\\bmake deploy-', ignoreCase: true },
         ],
       },
       git: { askPush: ['develop', 'main', 'release/*'] },
@@ -29,19 +29,34 @@ describe('guard.writes.commands and guard.git.askPush', () => {
     });
   });
 
+  test('the earlier IDs of the two rules are accepted until 0.6.0', () => {
+    const result = parse({
+      writes: {
+        commands: [
+          { rule: 'V-W-02', what: 'running a migration', pattern: 'migrate' },
+          { rule: 'V-W-03', what: 'deploying', pattern: 'deploy' },
+        ],
+      },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   test('a pattern that is not a regular expression is refused, naming why', () => {
-    const result = parse({ writes: { commands: [{ rule: 'V-W-03', what: 'x', pattern: '(' }] } });
+    const result = parse({
+      writes: { commands: [{ rule: 'V-W01-002', what: 'x', pattern: '(' }] },
+    });
 
     expect(result.success).toBe(false);
     expect(messageOf(result)).toContain('regular expression');
   });
 
   test.each([
-    ['a rule that is not V-W-02 or V-W-03', { rule: 'V-W-01', what: 'x', pattern: 'x' }],
-    ['no what', { rule: 'V-W-03', pattern: 'x' }],
-    ['an empty pattern', { rule: 'V-W-03', what: 'x', pattern: '' }],
-    ['a pattern over 500 characters', { rule: 'V-W-03', what: 'x', pattern: 'a'.repeat(501) }],
-    ['a key nobody reads', { rule: 'V-W-03', what: 'x', pattern: 'x', flags: 'g' }],
+    ['a rule that is not V-W01-001 or V-W01-002', { rule: 'V-W02-001', what: 'x', pattern: 'x' }],
+    ['no what', { rule: 'V-W01-002', pattern: 'x' }],
+    ['an empty pattern', { rule: 'V-W01-002', what: 'x', pattern: '' }],
+    ['a pattern over 500 characters', { rule: 'V-W01-002', what: 'x', pattern: 'a'.repeat(501) }],
+    ['a key nobody reads', { rule: 'V-W01-002', what: 'x', pattern: 'x', flags: 'g' }],
   ])('%s is refused', (_label, entry) => {
     expect(parse({ writes: { commands: [entry] } }).success).toBe(false);
   });

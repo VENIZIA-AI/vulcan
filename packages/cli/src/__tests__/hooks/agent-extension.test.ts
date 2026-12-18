@@ -57,7 +57,7 @@ const bash = (command: string): TEvent => {
 };
 
 const DENY_OUTSIDE_CONFIG =
-  "export default { agent: { rules: { 'V-W-01': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
+  "export default { agent: { rules: { 'V-W02-001': 'on-user-word' } }, guard: { outside: 'deny' } };\n";
 /** What `vulcan project sync` renders from it: the hooks read this, not the config. */
 const DENY_OUTSIDE_MANIFEST = guardManifest({ guard: { outside: 'deny' } });
 
@@ -131,11 +131,11 @@ describe('the omp and pi extension runs the real guards', () => {
     );
 
     expect(deploy?.block).toBe(true);
-    expect(deploy?.reason).toContain('V-W-03');
+    expect(deploy?.reason).toContain('V-W01-002');
     expect(outside?.block).toBe(true);
-    expect(outside?.reason).toContain('V-B-08');
+    expect(outside?.reason).toContain('V-B01-001');
     expect(edit?.block).toBe(true);
-    expect(edit?.reason).toContain('V-B-08');
+    expect(edit?.reason).toContain('V-B01-001');
   });
 
   test('with guard.outside set to deny, a write outside the project is blocked even when the owner would confirm', async () => {
@@ -228,7 +228,7 @@ describe('the omp and pi extension runs the real guards', () => {
     const no = await handle(outside, contextOf({ cwd: root, hasUI: true, answer: false }));
 
     expect(noUi?.block).toBe(true);
-    expect(noUi?.reason).toContain('V-B-08');
+    expect(noUi?.reason).toContain('V-B01-001');
     expect(noUi?.reason).toContain('no UI to confirm');
     expect(yes).toBeUndefined();
     expect(no).toEqual({ block: true, reason: 'declined by the owner' });
@@ -264,7 +264,7 @@ describe('the omp and pi extension runs the real guards', () => {
 
       expect(result).toBeUndefined();
       expect(deploy?.block).toBe(true);
-      expect(deploy?.reason).toContain('V-W-03');
+      expect(deploy?.reason).toContain('V-W01-002');
     } finally {
       if (before === undefined) {
         delete process.env.VULCAN_GUARDS;

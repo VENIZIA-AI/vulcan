@@ -108,7 +108,7 @@ export class CloneChecks {
 
   /**
    * `guard.antigravity.runWorkflow` is on and Antigravity is in use: `run_workflow` runs Python the guards cannot read, so with the switch on every guard of
-   * the project is advisory for it (V-W-06). A warning that says so, never a violation: the owner chose it.
+   * the project is advisory for it (V-W00-001). A warning that says so, never a violation: the owner chose it.
    */
   static checkRunWorkflow(opts: ICheckContext): IViolation[] {
     const antigravity = AgentTable.read().find((entry) => {
