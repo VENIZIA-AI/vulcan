@@ -192,6 +192,7 @@ export class BoardCommand {
         }),
       decisions,
       agents: shown.agents,
+      ...(shown.rules.length === 0 ? {} : { rules: shown.rules }),
       sources: [
         `event log: ${read.count} line(s) in ${BoardStore.fileOf({ root: opts.root })}${read.skipped > 0 ? `, ${read.skipped} skipped` : ''}`,
         github.note,

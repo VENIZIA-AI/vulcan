@@ -51,6 +51,7 @@ The check looks inside two sets of folders, called the source roots.
 |---|---|---|
 | `plural-suffix` | A file name has a plural role part, like `user.helpers.ts` or `order.services.test.ts` | Use the singular the message gives, like `user.helper.ts` |
 | `mixed-folder` | A folder holds subfolders with loose source files beside them | Move the loose files into a subfolder |
+| `utility-name` | A source file is named `utility`, `utilities`, `util` or `utils` (`utils.ts`), has one of them as its role part (`record.util.ts`), or sits in a folder of that name, in any case, once per file | Name the class for what it is (V-C-21), or add the finding to the baseline |
 | `long-file` | A source file is over the line limit | Split it by concern |
 
 ### Mixed folder
@@ -124,7 +125,7 @@ mkdir -p .configs/vulcan/layout && mv .configs/layout-baseline.json .configs/vul
   - Or `--write-baseline` wrote the baseline.
   - A stale entry never changes the exit code, and neither does `--prune-baseline` that removed it.
 - `1`:
-  - At least one `plural-suffix` or `mixed-folder` finding the baseline does not hold.
+  - At least one `plural-suffix`, `mixed-folder` or `utility-name` finding the baseline does not hold.
   - Or the check cannot run:
     - The config cannot be loaded.
     - The baseline is not valid.

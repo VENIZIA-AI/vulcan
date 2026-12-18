@@ -222,6 +222,13 @@ button:disabled {
   padding-right: 8px;
 }
 
+.side .rules {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .dockhead .all {
   flex: 1;
   min-width: 0;

@@ -2,9 +2,11 @@ import { EventStatuses, FlowStateRules, FlowStates } from '../common/index.ts';
 import type { IEvent, IFlowSaid, TFlowState } from '../common/index.ts';
 import { FlowSteps } from '../flow-steps.ts';
 import { FlowLineReader } from './line-reader.ts';
+import { RulesShare } from './rules-share.ts';
 import { FlowTokens } from './tokens.ts';
 import { FlowActions, FlowFoldConstants, FlowOutcomes, FlowSources } from './constants.ts';
 import type {
+  IRulesShare,
   IFlowAgent,
   IFlowDecision,
   IFlowEvent,
@@ -55,6 +57,7 @@ export class FlowFold {
     agents: Record<string, IFlowAgent>;
     /** The tokens by flow id as the lines carry it (`Unsorted` for a line with none): see `FlowTokens`. */
     tokens: Record<string, IFlowTokens>;
+    rules: IRulesShare[];
     /** The newest work order the log states; absent when none does. */
     queue?: string[];
   } {
@@ -82,6 +85,7 @@ export class FlowFold {
       events,
       agents,
       tokens: FlowTokens.of({ events: opts.events, unflowed: FlowFoldConstants.UNSORTED }),
+      rules: RulesShare.of({ events: opts.events }),
       ...(queue === undefined ? {} : { queue }),
     };
   }
