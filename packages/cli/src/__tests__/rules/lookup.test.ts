@@ -59,8 +59,10 @@ const WRITTEN_BLIND: [string, string][] = [
   ['run several writes in one transaction', 'V-C-30'],
   ['lock a row for update before changing it', 'V-C-30'],
   ['send an email only after the data is saved', 'V-C-30'],
-  ['raw sql with a table name', 'V-C-30'],
-  ['generate a migration file for a schema change', 'V-W-02'],
+  ['raw sql in a transaction', 'V-C-30'],
+  ['insert many rows at once', 'V-C-30'],
+  ['regenerate a migration after editing the schema', 'V-W-02'],
+  ['repair data in batches', 'V-W-02'],
   ['move a table and copy its data', 'V-W-02'],
   ['seed rows that may already exist', 'V-W-02'],
 ];
