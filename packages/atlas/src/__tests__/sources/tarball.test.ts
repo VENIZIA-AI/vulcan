@@ -14,8 +14,8 @@ import {
   SOURCE_MANIFEST,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+} from './source-repo.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

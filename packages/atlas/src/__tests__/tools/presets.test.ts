@@ -4,7 +4,7 @@ import type { IAtlasProject } from '#src/common/project-config';
 import { Transport } from '#src/protocol/index';
 import { PresetsTool } from '#src/tools/index';
 import type { IOfficialPreset } from '#src/tools/common/index';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

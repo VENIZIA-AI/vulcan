@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProjectConfig } from '#src/common/project-config';
 import { AtlasReleases } from '#src/releases/generator';
-import { isFormatted } from '../helpers/format.helper';
+import { isFormatted } from '../helpers/format.helper.ts';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'atlas-order-'));
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { AtlasConstants, Corpora } from '#src/common/index';
 import { Chunker, CorpusLoader } from '#src/corpus/index';
 import { ChunkStore } from '#src/search/store';
-import { makeTempDirectory, TEMP_DIRECTORIES, writeSourceFile } from './source-repo.helper';
+import { makeTempDirectory, TEMP_DIRECTORIES, writeSourceFile } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

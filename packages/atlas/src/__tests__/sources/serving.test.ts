@@ -7,7 +7,7 @@ import { ChunkStore } from '#src/search/store';
 import { SourceChunks, SourceReleases, SourceSymbols } from '#src/sources/index';
 import { SymbolStore } from '#src/symbols/index';
 import { ChangesTool, SearchTool } from '#src/tools/index';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

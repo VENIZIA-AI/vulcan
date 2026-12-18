@@ -6,7 +6,7 @@ import { MigrateCommand } from '#src/migrations/index';
 import { Transport } from '#src/protocol/index';
 import { ReleaseStore } from '#src/releases/index';
 import { MigrateTool } from '#src/tools/index';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

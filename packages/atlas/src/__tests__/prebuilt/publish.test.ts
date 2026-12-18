@@ -10,9 +10,9 @@ import {
   makeSourceRepository,
   makeTempDirectory,
   TEMP_DIRECTORIES,
-} from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
+} from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

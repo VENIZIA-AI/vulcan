@@ -1,5 +1,5 @@
 import { RpcError } from '#src/protocol/common/index';
-import { buildRepositoryServer } from '../helpers/server.helper';
+import { buildRepositoryServer } from '../helpers/server.helper.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

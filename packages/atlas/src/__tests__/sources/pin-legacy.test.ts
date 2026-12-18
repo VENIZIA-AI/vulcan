@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { ProjectConfig } from '#src/common/project-config';
 import type { IReleaseTable } from '#src/releases/common/index';
 import { PinPolicy } from '#src/sources/pin';
-import { install, makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { install, makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

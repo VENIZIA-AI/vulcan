@@ -7,8 +7,8 @@ import { SymbolStore } from '#src/symbols/index';
 import { SearchTool } from '#src/tools/search.tool';
 import { join } from 'node:path';
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

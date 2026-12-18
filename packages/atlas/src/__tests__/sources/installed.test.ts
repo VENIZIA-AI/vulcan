@@ -7,7 +7,7 @@ import {
   makeTempDirectory,
   TEMP_DIRECTORIES,
   writeSourceFile,
-} from './source-repo.helper';
+} from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

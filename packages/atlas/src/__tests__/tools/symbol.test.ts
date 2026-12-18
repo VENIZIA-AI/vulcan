@@ -8,8 +8,8 @@ import type { ISymbolRecord } from '#src/symbols/index';
 import { SymbolTool } from '#src/tools/symbol.tool';
 import { join } from 'node:path';
 import { describe, expect, test, afterEach, beforeEach } from 'bun:test';
-import { BrokenPage } from '../helpers/broken-page.helper';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { BrokenPage } from '../helpers/broken-page.helper.ts';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

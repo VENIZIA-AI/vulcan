@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Envelope, IndexKeygen } from '#src/prebuilt/index';
 import type { IIndexPayload } from '#src/prebuilt/index';
 import { gzipSync } from 'node:zlib';
-import { git, makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper';
+import { git, makeTempDirectory, TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

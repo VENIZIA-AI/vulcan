@@ -213,7 +213,7 @@ describe('vulcan package diff', () => {
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain('usage: vulcan package diff <package>');
     expect(wrong.code).toBe(2);
-    expect(wrong.stderr).toContain("unknown action 'list' - one of: add, diff");
+    expect(wrong.stderr).toContain("unknown action 'list' - one of: add, codemod, diff");
     expect(bare.code).toBe(1);
     expect(bare.stderr).toContain('run it at the root of a monorepo');
     expect(notPreset.code).toBe(1);

@@ -10,7 +10,7 @@ import { ReleaseStore } from '#src/releases/index';
 import type { IReleaseTable } from '#src/releases/index';
 import { SourceReleases } from '#src/sources/index';
 import { MigrateTool } from '#src/tools/index';
-import { CapturedStderr } from '../helpers/stderr.helper';
+import { CapturedStderr } from '../helpers/stderr.helper.ts';
 
 let stderr: CapturedStderr;
 

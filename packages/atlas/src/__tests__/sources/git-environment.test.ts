@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { AtlasGit } from '#src/common/constants';
 import { GitRepository } from '#src/sources/git';
 import { GithubTarball } from '#src/sources/tarball';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

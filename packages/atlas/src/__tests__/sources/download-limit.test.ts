@@ -5,7 +5,7 @@ import { AtlasLimits, BoundedBody } from '#src/common/limits';
 import { ProjectConfig } from '#src/common/project-config';
 import { GithubTarball } from '#src/sources/tarball';
 import { SymbolCompute } from '#src/symbols/compute';
-import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper';
+import { makeTempDirectory, TEMP_DIRECTORIES } from './source-repo.helper.ts';
 
 afterAll(() => {
   for (const directory of TEMP_DIRECTORIES) {

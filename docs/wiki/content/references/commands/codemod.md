@@ -27,7 +27,7 @@ Without `--write` it lists the files it would change and writes nothing.
 | `package.json` | `"imports": { "#src/*": "./src/*.js" }` after `type`, unless `#src/*` is there already |
 | `tsconfig.json`, `.configs/**/tsconfig*.json` | The `paths` entry of `@/*` is removed, and `rewriteRelativeImportExtensions` is turned on so `tsc` writes `.js` for the `.ts` imports |
 
-An `@/` import that names no file under `src/` stays as it is. Running the command again changes nothing.
+An `@/` import that names no file under `src/` stays as it is, and so does an import written inside a string, a comment or a template. `rewriteRelativeImportExtensions` is turned on whenever a relative import was rewritten. When a tsconfig keeps other `paths` entries, the command names the file: move them to `imports` by hand. Running the command again changes nothing.
 
 ## Options
 

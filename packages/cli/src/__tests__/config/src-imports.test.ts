@@ -112,6 +112,70 @@ describe('SrcImportsCodemod.run', () => {
   });
 });
 
+describe('SrcImportsCodemod.run, the cases of a real package', () => {
+  const REAL: Record<string, string> = {
+    'package.json':
+      '{\n\t"name": "x",\n\t"imports": { "#other/*": "./o/*.js" },\n\t"version": "1.0.0"\n}',
+    'tsconfig.json': '{\n  "compilerOptions": {\n    "strict": true\n  }\n}\n',
+    '.configs/tsconfig.esm.json':
+      '{\n  "compilerOptions": {\n    "paths": { "a/*": ["./a/*"], "@/*": ["./src/*"] }\n  }\n}\n',
+    'src/index.ts': "export * from './changes.tool';\n",
+    'src/sub/y.ts': "export { H } from '../x.helper';\n",
+    'src/changes.tool.ts': 'export const T = 1;\n',
+    'src/x.helper.ts': 'export const H = 1;\n',
+    'src/b.ts': [
+      "export { Z } from '@/z';",
+      "import '@/side';",
+      "// import { Y } from '@/z';",
+      "/* import { Y } from './z'; */",
+      'const text = "import { Y } from \'@/z\'";',
+      "const tpl = `import { Y } from '@/z'`;",
+      "const re = /from '@\\/z'/;",
+      "import { W } from './z';",
+      '',
+    ].join('\n'),
+    'src/z.ts': 'export const Z = 1;\n',
+    'src/side.ts': 'export {};\n',
+  };
+  const after = textsOf({ files: REAL });
+
+  test('a file name with a dot is not taken for an extension', () => {
+    expect(after['src/index.ts']).toBe("export * from './changes.tool.ts';\n");
+    expect(after['src/sub/y.ts']).toBe("export { H } from '../x.helper.ts';\n");
+  });
+
+  test('an import in a comment, a string, a template or a regular expression stays as it is', () => {
+    const lines = after['src/b.ts'].split('\n');
+
+    expect(lines.slice(0, 2)).toEqual(["export { Z } from '#src/z';", "import '#src/side';"]);
+    expect(lines.slice(2, 7)).toEqual(REAL['src/b.ts'].split('\n').slice(2, 7));
+    expect(lines[7]).toBe("import { W } from './z.ts';");
+  });
+
+  test('an existing imports field keeps its place and its other entries, and the indent is kept', () => {
+    expect(after['package.json']).toBe(
+      '{\n\t"name": "x",\n\t"imports": {\n\t\t"#other/*": "./o/*.js",\n\t\t"#src/*": "./src/*.js"\n\t},\n\t"version": "1.0.0"\n}',
+    );
+  });
+
+  test('a tsconfig of .configs loses only the @/* entry, and the rewrite is turned on in each', () => {
+    expect(after['.configs/tsconfig.esm.json']).toContain('"a/*": ["./a/*"]');
+    expect(after['.configs/tsconfig.esm.json']).not.toContain('@/*');
+    expect(after['.configs/tsconfig.esm.json']).toContain(
+      '"rewriteRelativeImportExtensions": true',
+    );
+    expect(after['tsconfig.json']).toContain('"rewriteRelativeImportExtensions": true');
+  });
+
+  test('a paths entry that is left is named', () => {
+    const result = run({ files: REAL });
+
+    expect(result.ok && result.notes).toContain(
+      'src-imports: .configs/tsconfig.esm.json still has paths entries: move them to imports by hand',
+    );
+  });
+});
+
 describe('vulcan package codemod src-imports', () => {
   const PROJECT = {
     ...FILES,

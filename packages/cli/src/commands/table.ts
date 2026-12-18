@@ -115,7 +115,7 @@ export class CommandTable {
       },
       positionals: 2,
       exits:
-        '0 on success, with the files it would write or wrote; 2 on an unknown codemod or a bad option.',
+        '0 on success, with the files it would write or wrote; 1 on an argument it does not know; 2 on an unknown codemod or a folder that does not exist.',
     },
     [VulcanCommands.PRESET]: {
       usage: [

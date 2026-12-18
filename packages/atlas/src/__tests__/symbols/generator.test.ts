@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SymbolsCommand } from '#src/symbols/command';
 import { AtlasSymbols } from '#src/symbols/generator';
-import { IGNIS_IS_BUILT, IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import { IGNIS_IS_BUILT, IGNIS_ROOT } from '../helpers/ignis-root.helper.ts';
 
 describe('AtlasSymbols.sourcePathOf', () => {
   test('maps a dist/cjs declaration back to its source file', () => {

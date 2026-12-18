@@ -9,7 +9,7 @@ import {
   git,
   makeSourceRepository,
   writeSourceFile,
-} from '../sources/source-repo.helper';
+} from '../sources/source-repo.helper.ts';
 
 export interface IFixturePair {
   sha: string;

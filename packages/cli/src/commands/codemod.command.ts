@@ -1,25 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { SrcImportsCodemod } from '../config/src-imports.ts';
+import { isAllowed } from './config.command.ts';
 
 const WRITE_FLAG = '--write';
 const LIST_FLAG = '--list';
-
-/** Whether `path` (from `root`) is a file the codemod may reach: inside a folder or one of the named files, by real path. */
-const isReachable = (opts: { root: string; path: string }): boolean => {
-  const allowed = SrcImportsCodemod.ACCESS.read;
-  const absolute = join(opts.root, opts.path);
-  const real = existsSync(absolute) ? realpathSync(absolute) : absolute;
-  const base = realpathSync(opts.root);
-
-  return allowed.some((entry) => {
-    return entry.endsWith('/')
-      ? real.startsWith(join(base, entry.slice(0, -1)) + sep)
-      : real === join(base, entry);
-  });
-};
 
 /**
  * `vulcan package codemod src-imports [<dir>] [--write]`: the codemods over the source of one app or package, not the config.
@@ -59,7 +46,8 @@ export const runCodemodCommand = async (opts: ICommandContext): Promise<number> 
 
   const result = SrcImportsCodemod.run({
     read: (path) => {
-      return isReachable({ root, path }) && existsSync(join(root, path))
+      return isAllowed({ root, path, allowed: SrcImportsCodemod.ACCESS.read }) &&
+        existsSync(join(root, path))
         ? readFileSync(join(root, path), 'utf8')
         : undefined;
     },

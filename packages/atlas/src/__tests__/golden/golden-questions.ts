@@ -1,5 +1,5 @@
-import { GoldenProjects } from './golden.helper';
-import type { IGoldenQuestion } from './golden.helper';
+import { GoldenProjects } from './golden.helper.ts';
+import type { IGoldenQuestion } from './golden.helper.ts';
 
 /** The improvements that answer a question that is open. */
 export class GoldenImprovements {

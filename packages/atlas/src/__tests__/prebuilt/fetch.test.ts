@@ -4,11 +4,11 @@ import { rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { PrebuiltAttempt, PrebuiltFetch, PrebuiltKeys } from '#src/prebuilt/index';
 import type { IPrebuiltHit, IPrebuiltMiss } from '#src/prebuilt/index';
-import { TEMP_DIRECTORIES } from '../sources/source-repo.helper';
-import { startFakeGithub } from './fake-github.helper';
-import type { IFakeGithub } from './fake-github.helper';
-import { makeFixturePair, resigned, withIndex } from './pair.helper';
-import type { IFixturePair } from './pair.helper';
+import { TEMP_DIRECTORIES } from '../sources/source-repo.helper.ts';
+import { startFakeGithub } from './fake-github.helper.ts';
+import type { IFakeGithub } from './fake-github.helper.ts';
+import { makeFixturePair, resigned, withIndex } from './pair.helper.ts';
+import type { IFixturePair } from './pair.helper.ts';
 
 const GITHUB = { owner: 'acme', repo: 'src' };
 const TOKEN = 'test-token-value';

@@ -9,7 +9,10 @@ const TSCONFIG_FILE = /^tsconfig[^/]*\.json$/;
 const ALIAS_IMPORT = /(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])@\/([^'"]+)\2/g;
 const RELATIVE_IMPORT =
   /(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
-const ALIAS_PATHS = /\n[ \t]*"paths"\s*:\s*\{\s*"@\/\*"\s*:\s*\[[^\]]*\]\s*\},?/;
+const ALIAS_PATHS_ENTRY = /\s*"@\/\*"\s*:\s*\[[^\]]*\]\s*,?/;
+const EMPTY_PATHS = /\n[ \t]*"paths"\s*:\s*\{\s*\},?/;
+const ANY_PATHS = /"paths"\s*:/;
+const REGEX_PRECEDERS = '(,=:[!&|?{};';
 const COMPILER_OPTIONS = /("compilerOptions"\s*:\s*\{)/;
 const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
 
@@ -17,17 +20,15 @@ const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
  * The imports of one app or package, moved from the `@/` alias to Node subpath imports: `@/common/x` becomes `#src/common/x` (a
  * folder names its `index`), a relative import gets the extension of the file it names (`./x` becomes `./x.ts`, a folder
  * `./y/index.ts`), `package.json` gets `"imports": { "#src/*": "./src/*.js" }` and `tsconfig` loses the `paths` of `@/*`, so the
- * build rewrites no alias. It reads `src/`, `package.json`, `tsconfig.json` and the tsconfig files of `.configs/`. Running it again
+ * build rewrites no alias. An import inside a string, a comment or a template is left alone. It reads `src/`, `package.json`, `tsconfig.json` and the tsconfig files of `.configs/`. Running it again
  * changes nothing. The mapping ends in `.js`, which TypeScript, Bun and Vite find as the `.ts` or `.tsx` file.
  */
 export class SrcImportsCodemod {
   static readonly NAME = 'src-imports';
 
-  /** What the codemod reads and writes, from the root of the app or package: a folder (with a slash) or a file. */
+  /** What the codemod reads, from the root of the app or package: a folder (with a slash) or a file. It writes only what it read. */
   static readonly ACCESS = {
     read: ['src/', 'package.json', 'tsconfig.json', `${ConfigConstants.DIRECTORY}/`],
-    write: ['src/', 'package.json', 'tsconfig.json', `${ConfigConstants.DIRECTORY}/`],
-    remove: [],
   };
 
   /** The files it reads, from `root`: the source of `src/`, `package.json` and the tsconfig files. */
@@ -73,13 +74,22 @@ export class SrcImportsCodemod {
       });
     };
 
+    const isSetting = (path: string): boolean => {
+      return path === 'package.json' || TSCONFIG_FILE.test(posix.basename(path));
+    };
+
+    const code = files.filter((file) => {
+      return !isSetting(file);
+    });
     let aliasCount = 0;
     let relativeCount = 0;
-    const changes = files.flatMap((path) => {
+    const changes: { path: string; text: string }[] = [];
+
+    for (const path of code) {
       const text = opts.read(path);
 
       if (text === undefined) {
-        return [];
+        continue;
       }
 
       const result = SrcImportsCodemod.rewrite({ path, text, resolve: fileOrFolder });
@@ -87,19 +97,120 @@ export class SrcImportsCodemod {
       aliasCount += result.aliases;
       relativeCount += result.relatives;
 
-      return result.text === text ? [] : [{ path, text: result.text }];
-    });
+      if (result.text !== text) {
+        changes.push({ path, text: result.text });
+      }
+    }
+
+    const settings = files.filter(isSetting);
+    const leftovers: string[] = [];
+
+    for (const path of settings) {
+      const text = opts.read(path);
+
+      if (text === undefined) {
+        continue;
+      }
+
+      const result =
+        path === 'package.json'
+          ? { text: SrcImportsCodemod.packageJson({ text }), isLeftover: false }
+          : SrcImportsCodemod.tsconfig({ text, isRewriting: relativeCount > 0 });
+
+      if (result.isLeftover) {
+        leftovers.push(
+          `src-imports: ${path} still has paths entries: move them to imports by hand`,
+        );
+      }
+
+      if (result.text !== text) {
+        changes.push({ path, text: result.text });
+      }
+    }
 
     return {
       ok: true,
       changes,
-      notes:
-        changes.length === 0
+      notes: [
+        ...(changes.length === 0
           ? []
           : [
               `src-imports: ${aliasCount} alias imports and ${relativeCount} relative imports in ${changes.length} files`,
-            ],
+            ]),
+        ...leftovers,
+      ],
     };
+  }
+
+  /** 1 at each character of `text` that is code, 0 inside a comment, a string, a template or a regular expression. */
+  private static codeMask(opts: { text: string }): Uint8Array {
+    const { text } = opts;
+    const mask = new Uint8Array(text.length);
+    let previous = '';
+    let at = 0;
+
+    const skip = (skipping: {
+      from: number;
+      closer: string;
+      isEscaped: boolean;
+      isLine: boolean;
+    }): number => {
+      let end = skipping.from;
+
+      while (end < text.length) {
+        if (skipping.isEscaped && text[end] === '\\') {
+          end += 2;
+          continue;
+        }
+
+        if (skipping.isLine && text[end] === '\n') {
+          return end;
+        }
+
+        if (text.startsWith(skipping.closer, end)) {
+          return end + skipping.closer.length;
+        }
+
+        end += 1;
+      }
+
+      return text.length;
+    };
+
+    while (at < text.length) {
+      const char = text[at];
+      const pair = text.slice(at, at + 2);
+      let next = at + 1;
+      let isCode = false;
+
+      if (pair === '//') {
+        next = skip({ from: at + 2, closer: '\n', isEscaped: false, isLine: false });
+      } else if (pair === '/*') {
+        next = skip({ from: at + 2, closer: '*/', isEscaped: false, isLine: false });
+      } else if (char === "'" || char === '"') {
+        next = skip({ from: at + 1, closer: char, isEscaped: true, isLine: true });
+      } else if (char === '`') {
+        next = skip({ from: at + 1, closer: '`', isEscaped: true, isLine: false });
+      } else if (char === '/' && (previous === '' || REGEX_PRECEDERS.includes(previous))) {
+        next = skip({ from: at + 1, closer: '/', isEscaped: true, isLine: true });
+      } else {
+        isCode = true;
+      }
+
+      if (isCode) {
+        mask[at] = 1;
+
+        if (!/\s/.test(char)) {
+          previous = char;
+        }
+      } else {
+        previous = 'x';
+      }
+
+      at = next;
+    }
+
+    return mask;
   }
 
   private static rewrite(opts: {
@@ -107,21 +218,14 @@ export class SrcImportsCodemod {
     text: string;
     resolve: (base: string) => string | undefined;
   }): { text: string; aliases: number; relatives: number } {
-    if (opts.path === 'package.json') {
-      return { text: SrcImportsCodemod.packageJson({ text: opts.text }), aliases: 0, relatives: 0 };
-    }
-
-    if (TSCONFIG_FILE.test(posix.basename(opts.path))) {
-      return { text: SrcImportsCodemod.tsconfig({ text: opts.text }), aliases: 0, relatives: 0 };
-    }
-
     const folder = dirname(opts.path);
+    const mask = SrcImportsCodemod.codeMask({ text: opts.text });
     let aliases = 0;
     let relatives = 0;
     const aliased = opts.text.replace(
       ALIAS_IMPORT,
-      (whole, lead: string, quote: string, spec: string) => {
-        const target = opts.resolve(`src/${spec}`);
+      (whole, lead: string, quote: string, spec: string, offset: number) => {
+        const target = mask[offset] === 1 ? opts.resolve(`src/${spec}`) : undefined;
 
         if (target === undefined) {
           return whole;
@@ -132,10 +236,12 @@ export class SrcImportsCodemod {
         return `${lead}${quote}#src/${target.slice('src/'.length).replace(SOURCE_FILE, '')}${quote}`;
       },
     );
+    const aliasedMask = SrcImportsCodemod.codeMask({ text: aliased });
     const text = aliased.replace(
       RELATIVE_IMPORT,
-      (whole, lead: string, quote: string, spec: string) => {
-        const target = /\.[a-z]+$/.test(spec) ? undefined : opts.resolve(posix.join(folder, spec));
+      (whole, lead: string, quote: string, spec: string, offset: number) => {
+        const target =
+          aliasedMask[offset] === 1 ? opts.resolve(posix.join(folder, spec)) : undefined;
 
         if (target === undefined) {
           return whole;
@@ -150,42 +256,54 @@ export class SrcImportsCodemod {
     return { text, aliases, relatives };
   }
 
-  /** `"imports": { "#src/*": "./src/*.js" }` after `type`, unless `package.json` names `#src/*` already. */
+  /** `"imports": { "#src/*": "./src/*.js" }` after `type` (in place when `imports` exists), unless `package.json` names `#src/*` already. */
   private static packageJson(opts: { text: string }): string {
     const parsed: Record<string, unknown> = JSON.parse(opts.text);
     const imports = parsed.imports;
+    const existing = typeof imports === 'object' && imports !== null ? imports : undefined;
 
-    if (typeof imports === 'object' && imports !== null && '#src/*' in imports) {
+    if (existing !== undefined && '#src/*' in existing) {
       return opts.text;
     }
 
-    const entries = Object.entries(parsed);
-    const at = entries.findIndex(([key]) => {
-      return key === 'type';
-    });
-    const added: [string, unknown] = [
-      'imports',
-      {
-        ...(typeof imports === 'object' && imports !== null ? imports : {}),
-        '#src/*': './src/*.js',
-      },
-    ];
-    const rest = entries.filter(([key]) => {
-      return key !== 'imports';
-    });
-    const position = at === -1 ? rest.length : at + 1;
+    const indent = /^([ \t]+)"/m.exec(opts.text)?.[1] ?? '  ';
+    const ending = opts.text.endsWith('\n') ? '\n' : '';
+    const merged = { ...existing, '#src/*': './src/*.js' };
 
-    return `${JSON.stringify(Object.fromEntries([...rest.slice(0, position), added, ...rest.slice(position)]), null, 2)}\n`;
-  }
-
-  /** Removes the `paths` of `@/*` and turns `rewriteRelativeImportExtensions` on, so `tsc` writes the `.js` of the `.ts` imports. */
-  private static tsconfig(opts: { text: string }): string {
-    const withoutPaths = opts.text.replace(ALIAS_PATHS, '');
-
-    if (withoutPaths === opts.text || withoutPaths.includes(REWRITE_OPTION)) {
-      return withoutPaths;
+    if (existing !== undefined) {
+      return `${JSON.stringify({ ...parsed, imports: merged }, null, indent)}${ending}`;
     }
 
-    return withoutPaths.replace(COMPILER_OPTIONS, `$1\n    "${REWRITE_OPTION}": true,`);
+    const rest = Object.entries(parsed);
+    const at = rest.findIndex(([key]) => {
+      return key === 'type';
+    });
+    const position = at === -1 ? rest.length : at + 1;
+    const entries = [...rest.slice(0, position), ['imports', merged], ...rest.slice(position)];
+
+    return `${JSON.stringify(Object.fromEntries(entries), null, indent)}${ending}`;
+  }
+
+  /**
+   * Removes the `@/*` entry of `paths` (and `paths` when it is empty) and turns `rewriteRelativeImportExtensions` on when the
+   * imports were rewritten, so `tsc` writes the `.js` of the `.ts` imports. `isLeftover` says `paths` still has entries.
+   */
+  private static tsconfig(opts: { text: string; isRewriting: boolean }): {
+    text: string;
+    isLeftover: boolean;
+  } {
+    const withoutEntry = opts.text.replace(ALIAS_PATHS_ENTRY, '');
+    const withoutPaths = withoutEntry.replace(EMPTY_PATHS, '');
+    const isRewriting = opts.isRewriting || withoutEntry !== opts.text;
+    const isLeftover = ANY_PATHS.test(withoutPaths);
+
+    if (!isRewriting || withoutPaths.includes(REWRITE_OPTION)) {
+      return { text: withoutPaths, isLeftover };
+    }
+
+    return {
+      text: withoutPaths.replace(COMPILER_OPTIONS, `$1\n    "${REWRITE_OPTION}": true,`),
+      isLeftover,
+    };
   }
 }

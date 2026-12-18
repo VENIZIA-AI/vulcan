@@ -150,7 +150,7 @@ const runFormat = async (opts: ICommandContext): Promise<number> => {
  * folder, and deletes only under `.configs/vulcan/`: a path that leaves them, by `..` or by a link, is refused before a file is touched.
  */
 /** Whether `path` of `root`, with every link in it followed, is inside `folder` of `root` (a path that does not exist yet counts by its nearest folder). */
-const isInside = (opts: { root: string; path: string; folder: string }): boolean => {
+export const isInside = (opts: { root: string; path: string; folder: string }): boolean => {
   const base = join(opts.root, opts.folder);
   let at = resolve(opts.root, opts.path);
 
@@ -169,6 +169,15 @@ const isInside = (opts: { root: string; path: string; folder: string }): boolean
     resolve(opts.root, opts.path).startsWith(`${resolve(base)}${sep}`) &&
     (real === folder || real.startsWith(`${folder}${sep}`))
   );
+};
+
+/** Whether `path` of `root` is one of the `allowed` files, or inside one of its folders (an entry ending in a slash). */
+export const isAllowed = (opts: { root: string; path: string; allowed: string[] }): boolean => {
+  return opts.allowed.some((entry) => {
+    return entry.endsWith('/')
+      ? isInside({ root: opts.root, path: opts.path, folder: entry.slice(0, -1) })
+      : opts.path === entry;
+  });
 };
 
 const runCodemod = (opts: ICommandContext): number => {
@@ -244,18 +253,10 @@ const runCodemod = (opts: ICommandContext): number => {
         : undefined;
   const isRules = reach !== undefined;
 
-  const isAllowed = (access: { path: string; allowed: string[] }): boolean => {
-    return access.allowed.some((entry) => {
-      return entry.endsWith('/')
-        ? isInside({ root, path: access.path, folder: entry.slice(0, -1) })
-        : access.path === entry;
-    });
-  };
-
   const read = (path: string): string | undefined => {
     return existsSync(join(root, path)) &&
       (isRules
-        ? isAllowed({ path, allowed: reach?.read ?? [] })
+        ? isAllowed({ root, path, allowed: reach?.read ?? [] })
         : isInside({ root, path, folder: ConfigConstants.DIRECTORY }))
       ? readFileSync(join(root, path), 'utf8')
       : undefined;
@@ -310,6 +311,7 @@ const runCodemod = (opts: ICommandContext): number => {
   const outside = result.changes.find((change) => {
     return isRules
       ? !isAllowed({
+          root,
           path: change.path,
           allowed: change.text === undefined ? (reach?.remove ?? []) : (reach?.write ?? []),
         })

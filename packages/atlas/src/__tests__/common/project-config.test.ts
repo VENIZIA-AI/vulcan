@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProjectConfig } from '#src/common/project-config';
 import { PackageMap } from '#src/common/package-map';
-import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper';
+import { clearAtlasProject, useAtlasProject } from '../helpers/project.helper.ts';
 
 const roots: string[] = [];
 

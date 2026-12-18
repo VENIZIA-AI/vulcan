@@ -7,7 +7,7 @@
 #   POST_BUILD   a shell step only this package has, run after the emit
 #
 # Every tool comes from the package's node_modules/.bin, by absolute path: a recipe never depends on
-# PATH (a shell script once died at `tsc: not found` with half the output emitted).
+# PATH (a shell script once died at `tsc-alias: not found` with half the output emitted).
 
 ESM_MARKER := bun $(dir $(lastword $(MAKEFILE_LIST)))../scripts/build/esm-marker.ts
 

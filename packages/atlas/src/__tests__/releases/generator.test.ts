@@ -4,7 +4,11 @@ import { ReleasesCommand } from '#src/releases/command';
 import { AtlasReleases } from '#src/releases/generator';
 import { ProjectConfig } from '#src/common/project-config';
 import { IGNIS_PACKAGES } from '../fixtures/ignis-packages.ts';
-import { ignisCommittedFileOf, IGNIS_HAS_HISTORY, IGNIS_ROOT } from '../helpers/ignis-root.helper';
+import {
+  ignisCommittedFileOf,
+  IGNIS_HAS_HISTORY,
+  IGNIS_ROOT,
+} from '../helpers/ignis-root.helper.ts';
 
 const withFrontmatter = (opts: { frontmatter: string; body: string }): string => {
   return `---\n${opts.frontmatter}\n---\n\n${opts.body}\n`;
