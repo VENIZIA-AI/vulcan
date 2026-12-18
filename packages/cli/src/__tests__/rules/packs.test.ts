@@ -67,7 +67,10 @@ describe('RulePacks', () => {
     expect(rows['V-C09-004']).toContain('`IIPCChannel`');
     expect(rows['V-C04-001']).toContain('ArtifactTypes.define');
     expect(rows['V-C09-005']).toContain('`IDuration`');
-    expect(rows['V-C09-005']).toContain('`windowMs`');
+    expect(rows['V-C09-005']).toContain('`timeoutMs`');
+    expect(rows['V-C09-005']).toContain('`ISize`');
+    expect(rows['V-C09-005']).toContain('`maxBytes`');
+    expect(rows['V-C09-005']).toContain('`<Kind>Units extends ConstClass`');
     expect(rows['V-C04-002']).toContain('ModelFactory.defineEntity');
     expect(rows['V-C04-003']).toContain('only models, datasources and repositories import the ORM');
     expect(rows['V-C04-004']).toContain('RouteConfigs');

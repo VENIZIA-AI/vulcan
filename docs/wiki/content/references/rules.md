@@ -379,8 +379,8 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 - `V-C04-001` - A new artifact type (a stereotype decorator) is made only with IGNIS `ArtifactTypes.define({ type, namespace, scope })`, never hand-rolled on `injectable`.
   - Enforced by: SOFT
   - Reuse an existing stereotype first: `@controller` with a transport covers most new surfaces.
-- `V-C09-005` - A length of time in an option or a public API is IGNIS `IDuration` `{ value, unit }`, with `unit` from `DurationUnits` (`@venizia/ignis-helpers/common`, browser-safe), never a bare number whose unit sits in its name (`windowMs`, `timeoutMs`, `delayMs`).
-  - Enforced by: SOFT - review; grep for `Ms`, `Seconds` and `Minutes` suffixes on option fields
+- `V-C09-005` - A quantity with a unit, in an option or a public API, is an object `{ value, unit }` with the unit from a `ConstClass` of units, never a bare number with the unit in its name (`timeoutMs`, `maxBytes`, `rateKbps`) or computed inline. Shipped: `IDuration` with `DurationUnits`, `ISize` with `SizeUnits`; a missing kind is defined once in the same shape.
+  - Enforced by: SOFT - review; grep for unit suffixes (`Ms`, `Bytes`, `Px`) and `* 1024` in config
 - `V-C04-002` - A model file `<entity>.model.ts` holds the table const `<entity>Table`, the `@model()` class that extends `ModelFactory.defineEntity({ table, relations })`, and `export type T<Entity>`, in that order.
   - Enforced by: SOFT - review; grep `static override schema = pgTable` finds the old form
 - `V-C04-003` - A repository is `@repository({ model, dataSource }) class <Entity>Repository extends <framework base><typeof <entity>Table>` with no constructor, and only models, datasources and repositories import the ORM.
