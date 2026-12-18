@@ -55,6 +55,16 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 2 of the layer rules: repository, transactions and migrations.
+  ['run several writes in one transaction', 'V-C-30'],
+  ['lock a row for update before changing it', 'V-C-30'],
+  ['send an email only after the data is saved', 'V-C-30'],
+  ['raw sql in a transaction', 'V-C-30'],
+  ['insert many rows at once', 'V-C-30'],
+  ['regenerate a migration after editing the schema', 'V-W-02'],
+  ['repair data in batches', 'V-W-02'],
+  ['move a table and copy its data', 'V-W-02'],
+  ['seed rows that may already exist', 'V-W-02'],
   // Slice 1 of the layer rules, written from the situation before the rule text was drafted.
   ['hide a column from api responses', 'V-C-29'],
   ['default and maximum page size of a model', 'V-C-29'],
