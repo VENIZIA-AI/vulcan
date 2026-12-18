@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { ConfigConstants } from '../../config/common/constants.ts';
 import { RuleConstants, RuleFiles, RuleParser, RuleStore } from '../../rules/index.ts';
+import { RuleChecks } from '../../doctor/rule-checks.ts';
 import type { IRuleFile } from '../../rules/index.ts';
 
 const BASE_ID = new RegExp(`^${RuleConstants.BASE_ID_SOURCE}$`);
@@ -146,5 +147,48 @@ describe('a lookup by an old ID finds the rule that moved', () => {
 
   test('search for an old ID alone finds the rule first', () => {
     expect(RulesCorpus.search({ ...query, query: 'V-W-02' })[0]?.id).toBe('V-W01-001');
+  });
+});
+
+describe('a config that names an alias', () => {
+  const rules = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02'] }), ruleOf({ id: 'V-C-29' })];
+
+  test('canonicalChoices moves an alias key to its rule, and the current key wins over an alias', () => {
+    expect(RuleStore.canonicalChoices({ chosen: { 'V-W-02': 'a', 'V-C-29': 'b' }, rules })).toEqual(
+      {
+        'V-W01-001': 'a',
+        'V-C-29': 'b',
+      },
+    );
+    expect(
+      RuleStore.canonicalChoices({ chosen: { 'V-W01-001': 'new', 'V-W-02': 'old' }, rules }),
+    ).toEqual({ 'V-W01-001': 'new' });
+  });
+
+  test('aliasesIn lists only the IDs that are aliases, with the ID to write', () => {
+    expect(RuleStore.aliasesIn({ ids: ['V-W-02', 'V-W01-001', 'V-C-29', 'X-01'], rules })).toEqual([
+      { id: 'V-W-02', canonical: 'V-W01-001' },
+    ]);
+  });
+
+  test('doctor warns for an alias in rules, digest.oftenDropped and guard.writes.commands, and for nothing else', () => {
+    const config = {
+      rules: { 'V-W-02': 'x', 'V-C-29': 'y' },
+      digest: { oftenDropped: ['V-W-02', 'V-C-29'] },
+      guard: { writes: { commands: [{ rule: 'V-W-02' }] } },
+    };
+    const messages = RuleChecks.checkConfigRuleAliases({
+      configFile: 'c',
+      config,
+      rules,
+    }).map((violation) => {
+      return violation.message;
+    });
+
+    expect(messages).toEqual([
+      'rules: V-W-02 is now V-W01-001 - write the new ID',
+      'digest.oftenDropped: V-W-02 is now V-W01-001 - write the new ID',
+      'guard.writes.commands: V-W-02 is now V-W01-001 - write the new ID',
+    ]);
   });
 });

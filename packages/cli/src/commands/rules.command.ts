@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { BASE_DIRECTORY, ExitCodes } from '../common/index.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { ConfigLoader } from '../config/index.ts';
-import { ProjectRules, RuleConstants, RuleLayout, RuleSlots } from '../rules/index.ts';
+import { ProjectRules, RuleConstants, RuleLayout, RuleSlots, RuleStore } from '../rules/index.ts';
 
 const USAGE = [
   'usage: vulcan rules search "<2-5 words>" [--get <n>]',
@@ -100,7 +100,7 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
             hits: readRules({
               lookup,
               slots,
-              chosen: loaded.config.rules,
+              chosen: RuleStore.canonicalChoices({ chosen: loaded.config.rules }),
               ids: RulesCorpus.search({ ...lookup, query: first })
                 .slice(0, Number(getCount))
                 .map((hit) => {
@@ -113,7 +113,7 @@ export const runRulesCommand = async (opts: ICommandContext): Promise<number> =>
         ? readRules({
             lookup,
             slots,
-            chosen: loaded.config.rules,
+            chosen: RuleStore.canonicalChoices({ chosen: loaded.config.rules }),
             ids: first.split(',').filter((id) => {
               return id !== '';
             }),

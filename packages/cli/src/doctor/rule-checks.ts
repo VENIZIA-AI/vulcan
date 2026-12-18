@@ -11,6 +11,7 @@ import {
   RuleParser,
   RuleSlots,
 } from '../rules/index.ts';
+import type { IRuleFile } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
@@ -142,6 +143,38 @@ export class RuleChecks {
       });
   }
 
+  /** A warning for each rule ID the config writes in an earlier form: `rules`, `digest.oftenDropped` and `guard.writes.commands`; it still works, and the line says the ID to write. */
+  static checkConfigRuleAliases(opts: {
+    configFile: string;
+    config: {
+      rules: Record<string, string>;
+      digest: { oftenDropped: string[] };
+      guard: { writes: { commands: { rule: string }[] } };
+    };
+    rules?: IRuleFile[];
+  }): IViolation[] {
+    const keys: [string, string[]][] = [
+      ['rules', Object.keys(opts.config.rules)],
+      ['digest.oftenDropped', opts.config.digest.oftenDropped],
+      [
+        'guard.writes.commands',
+        opts.config.guard.writes.commands.map((command) => {
+          return command.rule;
+        }),
+      ],
+    ];
+
+    return keys.flatMap(([key, ids]) => {
+      return RuleStore.aliasesIn({ ids, rules: opts.rules }).map((alias) => {
+        return Violations.createViolation({
+          check: DoctorChecks.RULE_IDS,
+          file: opts.configFile,
+          message: `${key}: ${alias.id} is now ${alias.canonical} - write the new ID`,
+        });
+      });
+    });
+  }
+
   static checkRuleSlots(opts: ICheckContext): IViolation[] {
     const slots = RuleSlots.read();
     const violations: IViolation[] = [];
@@ -149,7 +182,7 @@ export class RuleChecks {
     const slotEntries = Object.entries(slots);
 
     for (const [id, slot] of slotEntries) {
-      const choice = opts.config.rules[id];
+      const choice = RuleStore.canonicalChoices({ chosen: opts.config.rules })[id];
       const options = Object.keys(slot.options).join(' | ');
 
       if (choice === undefined) {
@@ -174,7 +207,9 @@ export class RuleChecks {
       }
     }
 
-    const unknownRuleIds = Object.keys(opts.config.rules).filter((ruleId) => {
+    const unknownRuleIds = Object.keys(
+      RuleStore.canonicalChoices({ chosen: opts.config.rules }),
+    ).filter((ruleId) => {
       return slots[ruleId] === undefined;
     });
 

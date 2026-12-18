@@ -35,12 +35,14 @@ export class AgentsBlockPlan {
       }),
       slotLines: RulesBlock.slotLinesOf({
         slots: RuleSlots.read(),
-        choices: opts.config.rules,
+        choices: RuleStore.canonicalChoices({ chosen: opts.config.rules }),
         command: ProjectLayout.VULCAN_COMMAND,
       }),
       ownRules: RuleLayout.documentOf({ root: opts.root }),
       tmp: ProjectTmp.configuredOf({ tmp: opts.config.local.tmp }),
-      oftenDropped: opts.config.digest.oftenDropped,
+      oftenDropped: opts.config.digest.oftenDropped.map((id) => {
+        return RuleStore.canonicalOf({ id });
+      }),
     });
   }
 

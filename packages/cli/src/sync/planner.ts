@@ -17,7 +17,7 @@ import { AgentSignaturePolicies } from '../commit/common/index.ts';
 import { CodingAgents } from '../config/index.ts';
 import type { TVulcanConfigOutput } from '../config/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
-import { RuleSlots } from '../rules/index.ts';
+import { RuleSlots, RuleStore } from '../rules/index.ts';
 import { AgentFiles } from './agent-files.ts';
 import { SyncActions, SyncConstants, SyncLinks, SyncStatuses } from './common/index.ts';
 import type { ISyncAction, TSettings } from './common/index.ts';
@@ -91,8 +91,10 @@ const buildManagedOverlay = (opts: {
 
   const slotEntries = Object.entries(RuleSlots.read());
 
+  const chosen = RuleStore.canonicalChoices({ chosen: opts.config.rules });
+
   for (const [id, slot] of slotEntries) {
-    const choice = opts.config.rules[id];
+    const choice = chosen[id];
     const settings = choice === undefined ? undefined : slot.options[choice]?.settings;
 
     if (settings !== undefined) {
