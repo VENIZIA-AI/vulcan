@@ -1,3 +1,5 @@
+import { DurationMultipliers } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { RecordValue } from '../common/record.ts';
 import { ShipDeadReasons, ShipStatuses, ShipperConstants, TransportLimits } from './constants.ts';
 import type { IShipDead, IShipRow, TShipDeadReason, TShipOutcome } from './types.ts';
@@ -71,6 +73,14 @@ export class BatchAck {
       Math.max(opts.ms, TransportLimits.RETRY_AFTER_MIN_MS),
       ShipperConstants.BACKOFF_CAP_MS,
     );
+  }
+
+  /** The `retryMs` of an outcome from the `retry` a server answered, or nothing when it asked for no wait. */
+  static waitOf(opts: { retry: IDuration | undefined }): { retryMs?: number } {
+    const milliseconds =
+      opts.retry === undefined ? 0 : DurationMultipliers.toMilliseconds(opts.retry);
+
+    return milliseconds > 0 ? { retryMs: BatchAck.clampWait({ ms: milliseconds }) } : {};
   }
 
   /** An error text as it may be kept: without the token. */

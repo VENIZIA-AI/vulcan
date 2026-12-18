@@ -281,8 +281,16 @@ describe('what the reviews of #1388 found', () => {
   }, 30_000);
 
   test.each<[string, NonNullable<IUdpPeerBehaviour['auth']>, object]>([
-    ['429 with its wait', { status: 429, retryMs: 5000 }, { status: 'retry', retryMs: 5000 }],
-    ['500, whose wait is not read', { status: 500, retryMs: 5000 }, { status: 'retry' }],
+    [
+      '429 with its wait',
+      { status: 429, retry: { value: 5, unit: 'second' } },
+      { status: 'retry', retryMs: 5000 },
+    ],
+    [
+      '500, whose wait is not read',
+      { status: 500, retry: { value: 5, unit: 'second' } },
+      { status: 'retry' },
+    ],
     ['200 of another batch', { status: 200, batch: 3 }, { status: 'retry' }],
     ['426', { status: 426 }, { status: 'halt' }],
   ])('the token answered with %s', async (_, auth, expected) => {
@@ -389,7 +397,11 @@ describe('a udp send that does not go through', () => {
   });
 
   test.each([
-    ['429', { status: 429, retryMs: 5000 }, { status: ShipStatuses.RETRY, retryMs: 5000 }],
+    [
+      '429',
+      { status: 429, retry: { value: 5, unit: 'second' } },
+      { status: ShipStatuses.RETRY, retryMs: 5000 },
+    ],
     ['500', { status: 500 }, { status: ShipStatuses.RETRY }],
     ['401', { status: 401 }, { status: ShipStatuses.HALT }],
     ['426, in its own version', { status: 426, v: 2 }, { status: ShipStatuses.HALT }],

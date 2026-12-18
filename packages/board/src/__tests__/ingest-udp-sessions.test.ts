@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { RecordValue } from '@venizia/vulcan/board';
 import { UdpSessionTable } from '@venizia/vulcan/ingest';
 import { removeProjects } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
@@ -86,7 +87,9 @@ describe('a session whose token may no longer send', () => {
     const said = await client.say(client.part(1));
 
     expect(said).toMatchObject({ status: 429, batch: 1 });
-    expect(Number(said?.['retryMs'])).toBeGreaterThan(0);
+    expect(Number(RecordValue.isRecord(said?.['retry']) ? said['retry'].value : 0)).toBeGreaterThan(
+      0,
+    );
   });
 });
 
@@ -100,7 +103,9 @@ describe('what a refused AUTH says', () => {
 
     full.mockRestore();
     expect(said).toMatchObject({ status: 429, batch: 0 });
-    expect(Number(said?.['retryMs'])).toBeGreaterThan(0);
+    expect(Number(RecordValue.isRecord(said?.['retry']) ? said['retry'].value : 0)).toBeGreaterThan(
+      0,
+    );
   });
 
   test('another version is told with the batch of an AUTH', async () => {

@@ -150,6 +150,23 @@ describe('the config of a server', () => {
     });
   });
 
+  test('reads retention and the quota as { value, unit }', () => {
+    const { file } = configured({
+      data: 'd',
+      http: { port: 1 },
+      retention: {
+        use: true,
+        maxAge: { value: 36, unit: 'hour' },
+        maxSize: { value: 3, unit: 'megabyte' },
+      },
+      quota: { value: 2, unit: 'kilobyte' },
+    });
+    const config = IngestConfig.read({ file });
+
+    expect(config.retention).toEqual({ use: true, maxAgeDays: 1.5, maxBytes: 3 * 1024 * 1024 });
+    expect(config.quotaBytes).toBe(2048);
+  });
+
   test.each([
     ['not JSON', '{', 'is not a JSON object'],
     ['a key it does not know', { data: 'd', http: { port: 1 }, retnetion: {} }, "'retnetion'"],
@@ -163,16 +180,30 @@ describe('the config of a server', () => {
     ['a base with an empty segment', { data: 'd', http: { port: 1, base: '//in' } }, 'http.base'],
     [
       'no days of retention',
-      { data: 'd', http: { port: 1 }, retention: { use: true, maxAgeDays: 0 } },
-      'retention.maxAgeDays',
+      { data: 'd', http: { port: 1 }, retention: { use: true, maxAge: { value: 0, unit: 'day' } } },
+      'retention.maxAge',
     ],
     ['retention with no use', { data: 'd', http: { port: 1 }, retention: {} }, 'retention.use'],
     [
       'limits of a retention that is off',
-      { data: 'd', http: { port: 1 }, retention: { use: false, maxAgeDays: 9 } },
-      'retention.maxAgeDays',
+      {
+        data: 'd',
+        http: { port: 1 },
+        retention: { use: false, maxAge: { value: 9, unit: 'day' } },
+      },
+      'retention.maxAge',
     ],
-    ['a quota that is text', { data: 'd', http: { port: 1 }, quotaBytes: '9' }, 'quotaBytes'],
+    ['a quota that is text', { data: 'd', http: { port: 1 }, quota: '9' }, 'quota'],
+    [
+      'the earlier retention key',
+      { data: 'd', http: { port: 1 }, retention: { use: true, maxAgeDays: 9 } },
+      "maxAgeDays' is renamed",
+    ],
+    [
+      'the earlier quota key',
+      { data: 'd', http: { port: 1 }, quotaBytes: 9 },
+      "quotaBytes' is renamed",
+    ],
   ])('refuses %s', (_name, config, said) => {
     const { file } = configured(config);
 
@@ -452,7 +483,7 @@ describe('the retention of a running server', () => {
   });
 
   test.each([
-    ['keeps 365 days', { use: true, maxAgeDays: 36_500 }],
+    ['keeps 365 days', { use: true, maxAge: { value: 36_500, unit: 'day' } }],
     ['is off', { use: false }],
   ])('that %s stores a line older than the default days', async (_name, retention) => {
     const { root, file } = configured({ data: 'data', http: { port: 0 }, retention });

@@ -18,9 +18,9 @@ export interface IUdpPeerBehaviour {
   loses?: () => boolean;
   refuses?: (seq: number) => string | undefined;
   /** What answers EVENTS in place of the ack: its status, the version it speaks, the batch it names. */
-  answer?: { status: number; v?: number; retryMs?: number; batch?: number };
+  answer?: { status: number; v?: number; retry?: { value: number; unit: string }; batch?: number };
   /** What answers the token in place of its ack. */
-  auth?: { status: number; retryMs?: number; batch?: number };
+  auth?: { status: number; retry?: { value: number; unit: string }; batch?: number };
   /** Takes no part this holds for: it is neither stored nor answered. */
   ignores?: (part: { index: number; round: number }) => boolean;
   /** Sends a COOKIE of its own making ahead of the real one, from the server's own port. */

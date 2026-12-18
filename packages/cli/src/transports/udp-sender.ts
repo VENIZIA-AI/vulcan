@@ -233,7 +233,7 @@ export class UdpSender implements IShipSender {
           outcome: BatchAck.refused({
             status: ack.status,
             said: `status ${ack.status}`,
-            ...(ack.retryMs > 0 ? { retryMs: BatchAck.clampWait({ ms: ack.retryMs }) } : {}),
+            ...BatchAck.waitOf({ retry: ack.retry }),
           }),
         };
       }

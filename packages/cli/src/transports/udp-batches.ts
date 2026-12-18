@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { z } from 'zod';
+import { DurationUnits } from '@venizia/vulcan-okf';
+import { QuantitySchemas } from '../config/common/schema.ts';
 import { ShipRejectReasons, TransportLimits, UdpConstants } from './constants.ts';
 import type { IUdpPart, TShipRejectReason, TUdpUnit } from './types.ts';
 
@@ -17,7 +19,10 @@ export const UdpAckSchema = z
     got: z.array(CountSchema).default([]),
     flagged: z.array(CountSchema).default([]),
     rejected: z.array(z.object({ seq: CountSchema, reason: z.string() })).default([]),
-    retryMs: CountSchema.default(0),
+    retry: QuantitySchemas.duration({
+      min: { value: 0, unit: DurationUnits.MILLISECOND },
+      example: "{ value: 30, unit: 'second' }",
+    }).optional(),
   })
   .refine((ack) => {
     return ack.v === UdpConstants.VERSION || ack.status === 426;

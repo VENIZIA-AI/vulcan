@@ -427,7 +427,7 @@ test('parts are cut from the event as it would go whole, not from the stored lin
 describe('the bounds', () => {
   test.each([
     ['a 426 in the version of the server', { v: 2, status: 426, supported: [1] }, true],
-    ['a 429 to the token', { v: 1, status: 429, retryMs: 5000 }, true],
+    ['a 429 to the token', { v: 1, status: 429, retry: { value: 5, unit: 'second' } }, true],
     ['an ack of another version', { v: 2, status: 200, batch: 1 }, false],
   ])('the ack schema takes %s: %o', (_, body, isTaken) => {
     expect(UdpAckSchema.safeParse(body).success).toBe(isTaken);

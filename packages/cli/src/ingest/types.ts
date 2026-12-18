@@ -1,3 +1,4 @@
+import type { IDuration } from '@venizia/vulcan-okf';
 import type { TConstValue } from '../common/types.ts';
 import type { PartAnswers } from './constants.ts';
 import type { UdpBatchLedger } from './udp-ledger.ts';
@@ -20,7 +21,7 @@ export interface IUdpRejected {
 /** A store that took nothing: the status its ack says, such as 409 or 429, and when to try again. */
 export interface IUdpRefusal {
   status: number;
-  retryMs?: number;
+  retry?: IDuration;
 }
 
 /**
