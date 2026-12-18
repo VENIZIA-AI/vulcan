@@ -331,7 +331,7 @@ export class CommandTable {
         {
           command: 'config codemod',
           args: 'rule-ids [<dir>] [--write] [--reverse]',
-          text: 'Rewrite the rule IDs a rule lists as an alias (V-W-02) to the ID it goes by now (V-W01-001), as whole words, in the config under .configs/ (the keys of rules, digest.oftenDropped, the rule of a guard command) and in the project rules, .agents/rules/ and .agents/rules.md; changelogs, migration files and fixtures are not read. A project whose rules list no alias changes nothing. Without --write it lists what it would write. --reverse puts the earlier IDs back.',
+          text: 'Rewrite the rule IDs a rule lists as an alias (V-W-02) to the ID it goes by now (V-W01-001), as whole words, in the config under .configs/ (the keys of rules, agent.digest.oftenDropped, the rule of a guard command) and in the project rules, .agents/rules/ and .agents/rules.md; changelogs, migration files and fixtures are not read. A project whose rules list no alias changes nothing. Without --write it lists what it would write. --reverse puts the earlier IDs back.',
         },
         { command: 'config codemod', args: '--list', text: 'Name the codemods.' },
         {

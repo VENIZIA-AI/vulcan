@@ -113,7 +113,6 @@ config: the config file
       TResolvedConfig to TVulcanConfigOutput. --reverse puts the earlier names back. Without --write
       it lists what it would write.
   vulcan config codemod rules-tree [<dir>] [--write] [--reverse]
-  vulcan config codemod rule-ids [<dir>] [--write] [--reverse]
       Move the project rules from the file of tables .agents/rules.md into one file per rule,
       .agents/rules/<group>/general/<ID>.md, with the text and the enforcement kept, and point the
       AGENTS.md row at the folder. Prose outside the rule tables moves, as written, into
@@ -121,6 +120,13 @@ config: the config file
       template. Exit 2, with nothing written, for a base ID, a letter without a group (map it to W,
       S, P, B or C, or delete it) or a rule file that is there already. Without --write it lists
       what it would write. --reverse rebuilds the file.
+  vulcan config codemod rule-ids [<dir>] [--write] [--reverse]
+      Rewrite the rule IDs a rule lists as an alias (V-W-02) to the ID it goes by now (V-W01-001),
+      as whole words, in the config under .configs/ (the keys of rules, agent.digest.oftenDropped,
+      the rule of a guard command) and in the project rules, .agents/rules/ and .agents/rules.md;
+      changelogs, migration files and fixtures are not read. A project whose rules list no alias
+      changes nothing. Without --write it lists what it would write. --reverse puts the earlier IDs
+      back.
   vulcan config codemod --list
       Name the codemods.
   vulcan config format [--check]
