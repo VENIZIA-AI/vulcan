@@ -118,6 +118,16 @@ export class LayoutCheck {
 
       findings.push(...LayoutCheck.checkName({ file, name, allowed }));
 
+      const utility = LayoutCheck.utilityHit({ file, name, root });
+
+      if (utility !== undefined) {
+        findings.push({
+          rule: LayoutRules.UTILITY_NAME,
+          path: file,
+          message: `\`Utility\` says nothing about what the class holds (${utility}): name the class for what it is (V-C-21)`,
+        });
+      }
+
       const text = opts.read({ file });
 
       if (
@@ -150,6 +160,32 @@ export class LayoutCheck {
     return findings.sort((left, right) => {
       return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
     });
+  }
+
+  /** Where a Utility word is, in any case: the stem, a role part of the name, or a folder between the `root` and the file; `undefined` when nowhere. */
+  private static utilityHit(opts: {
+    file: string;
+    name: string;
+    root: string;
+  }): string | undefined {
+    const isWord = (word: string): boolean => {
+      return LayoutConstants.UTILITY_WORDS.includes(word.toLowerCase());
+    };
+
+    const parent = parentOf({ path: opts.file });
+    const folder = parent.slice(opts.root.length).split('/').findIndex(isWord);
+
+    if (folder >= 0) {
+      const parts = parent.slice(opts.root.length).split('/');
+
+      return `the folder ${parent.slice(0, opts.root.length)}${parts.slice(0, folder + 1).join('/')}`;
+    }
+
+    const parts = opts.name.split('.');
+
+    return isWord(parts[0] ?? '') || parts.slice(1, -1).some(isWord)
+      ? `the file name ${opts.file}`
+      : undefined;
   }
 
   /** A `plural-suffix` finding for each plural role part of a name `<stem>.<role>[.<role>].<extension>`. */
