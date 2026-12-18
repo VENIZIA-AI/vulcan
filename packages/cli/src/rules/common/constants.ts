@@ -10,11 +10,17 @@ export class RuleConstants {
   /** VULCAN's base rules carry it; a project's own rules never do, so the two can never collide. */
   static readonly BASE_NAMESPACE = 'V-';
 
-  /** `W-01` (a project's own) or `V-W-01` (namespaced). */
-  static readonly ID_SOURCE = '(?:[A-Z]+-)?[A-Z]-\\d{2}';
+  /** `V-W01-001`: the form of a base ID, `V-<group><2-digit topic>-<3-digit order>`. */
+  static readonly TOPIC_ID_SOURCE = '[A-Z]+-[A-Z]\\d{2}-\\d{3}';
 
-  /** `V-W-01`: an ID in the base namespace, defined in the base or pointing at it. */
-  static readonly BASE_ID_SOURCE = `${this.BASE_NAMESPACE}[A-Z]-\\d{2}`;
+  /** `V-W-01`: the form a base ID had before the topic numbers; read while aliases live. */
+  static readonly SEQUENCE_ID_SOURCE = '(?:[A-Z]+-)?[A-Z]-\\d{2}';
+
+  /** Any rule ID: a project's own `W-01`, an old `V-W-01` or a new `V-W01-001`. */
+  static readonly ID_SOURCE = `(?:${this.TOPIC_ID_SOURCE}|${this.SEQUENCE_ID_SOURCE})`;
+
+  /** An ID in the base namespace, old or new, defined in the base or pointing at it. */
+  static readonly BASE_ID_SOURCE = `${this.BASE_NAMESPACE}(?:[A-Z]\\d{2}-\\d{3}|[A-Z]-\\d{2})`;
 
   /** `W-01`: the ID of a project's own rule, which never has the base namespace. */
   static readonly PROJECT_ID_SOURCE = '[A-Z]-\\d{2}';

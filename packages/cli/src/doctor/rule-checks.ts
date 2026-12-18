@@ -123,7 +123,7 @@ export class RuleChecks {
       markdown: ProjectRules.textOf({ root: opts.root }),
     })
       .filter((id) => {
-        return base[id] === undefined;
+        return base[RuleStore.canonicalOf({ id })] === undefined;
       })
       .map((id) => {
         const pack = RulePacks.holderOf({ id });

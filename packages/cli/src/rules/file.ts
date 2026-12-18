@@ -5,11 +5,13 @@ import { z } from 'zod';
 import { RuleConstants } from './common/constants.ts';
 import type { IRuleFile } from './common/index.ts';
 
-const ID_LETTER = /([A-Z])-\d{2}$/;
+const ID_LETTER = /([A-Z])(?:\d{2}-\d{3}|-\d{2})$/;
 
 const frontmatterSchemaOf = (opts: { idPattern: RegExp; isEnforcementRequired: boolean }) => {
   return z.strictObject({
     id: z.string().regex(opts.idPattern),
+    /** The IDs the rule had before: a lookup of one finds this rule. */
+    aliases: z.array(z.string().regex(opts.idPattern)).default([]),
     title: z.string().min(1),
     description: z.string().min(1).max(160),
     group: z.string(),

@@ -1,4 +1,5 @@
 import { ConstClass } from '../../common/types.ts';
+import { RuleConstants } from '../../rules/common/constants.ts';
 import { ConfigGroups } from '../groups.ts';
 
 /** What a package of the project is: an app, or a library other apps import. */
@@ -51,7 +52,7 @@ export class ConfigConstants {
   ];
 
   static readonly DEFAULT_KNOWLEDGE_BUNDLE = '.agents/knowledge';
-  static readonly RULE_ID_PATTERN = /^(?:[A-Z]+-)?[A-Z]-\d{2}$/;
+  static readonly RULE_ID_PATTERN = new RegExp(`^${RuleConstants.ID_SOURCE}$`);
   /**
    * The arrays a shipped layer may add to and a project may `remove` from, each with the field that names an item of an array
    * of objects, or the fields that together name it (an acknowledgement is its `path` and its `types`, written `path|kind,kind`); `undefined`: the items are strings, named by themselves. One list for the merge and for the schema.

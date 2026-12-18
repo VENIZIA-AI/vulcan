@@ -417,6 +417,10 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
 
 An identifier the base drops is never given to another rule. The five rules that moved to the `venizia` pack keep theirs; each is a file in the folder of its group, tagged with the pack.
 
+## Identifiers can carry aliases
+
+A base ID is `V-<group>-<2 digits>` today. The form `V-<group><2-digit topic>-<3-digit order>` (`V-W01-001`) is read everywhere an ID is read, and a rule file may list the IDs it had before in `aliases: [V-W-02]` in its frontmatter. A lookup by an alias (`vulcan rules get V-W-02`, `vulcan rules search V-W-02`) finds the rule, and `vulcan project doctor` accepts a citation of an alias. No shipped rule has an alias yet.
+
 ## Slots
 
 A slot is a base rule that requires the project configuration to select an enforcement option.
