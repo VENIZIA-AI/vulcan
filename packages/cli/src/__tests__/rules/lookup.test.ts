@@ -60,7 +60,36 @@ const WRITTEN_BLIND: [string, string][] = [
   ['list endpoint total in the response header', 'V-C-32'],
   ['paginated listing response contract', 'V-C-32'],
   ['rows plus a total for a table view', 'V-C-32'],
-  ['fluent route binding configs then handler', 'V-C-32'],
+  ['decorator or method call to add an endpoint', 'V-C-32'],
+  ['add a custom endpoint to a controller', 'V-C-32'],
+  // Slice 3 of the layer rules: service and errors.
+  ['read an environment variable in a service', 'V-C-51'],
+  ['log an error inside a service', 'V-C-51'],
+  ['bind a repository by its class in a service', 'V-C-51'],
+  ['the code of an error the client branches on', 'V-C-23'],
+  ['generic message for an internal failure', 'V-C-23'],
+  ['an error with a status code and a message code', 'V-C-23'],
+  // Slice 2 of the layer rules: repository, transactions and migrations.
+  ['run several writes in one transaction', 'V-C-30'],
+  ['lock a row for update before changing it', 'V-C-30'],
+  ['send an email only after the data is saved', 'V-C-30'],
+  ['raw sql in a transaction', 'V-C-30'],
+  ['insert many rows at once', 'V-C-30'],
+  ['regenerate a migration after editing the schema', 'V-W-02'],
+  ['repair data in batches', 'V-W-02'],
+  ['move a table and copy its data', 'V-W-02'],
+  ['seed rows that may already exist', 'V-W-02'],
+  // Slice 1 of the layer rules, written from the situation before the rule text was drafted.
+  ['hide a column from api responses', 'V-C-29'],
+  ['default and maximum page size of a model', 'V-C-29'],
+  ['created and updated timestamp columns', 'V-C-29'],
+  ['status values of an entity as a const class', 'V-C-29'],
+  ['validation schema made from the table', 'V-C-18'],
+  ['request and response schema file names', 'V-C-49'],
+  ['where do the route request schemas live', 'V-C-49'],
+  ['a validation schema that repeats the table fields', 'V-C-18'],
+  ['write zod fields again for a database table', 'V-C-18'],
+  ['where to put the zod schema of a route', 'V-C-49'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
