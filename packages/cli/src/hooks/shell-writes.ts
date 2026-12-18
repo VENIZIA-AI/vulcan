@@ -376,9 +376,14 @@ export class ShellWrites {
 
       const before = targets.length;
 
+      // A `host:path` operand of `rsync` is on another machine: it is neither written nor read here.
+      const isRemote = (word: string): boolean => {
+        return name === 'rsync' && WriteTargets.isRemoteOperand({ word });
+      };
+
       if (directory !== undefined) {
         add(directory, `${name} writes into ${directory}`);
-      } else if (last !== undefined) {
+      } else if (last !== undefined && !isRemote(last)) {
         add(last, `${name} writes ${last}`);
       }
 
@@ -403,7 +408,7 @@ export class ShellWrites {
         values === undefined ? [] : ShellArguments.wordsBeforeUnknownOptions({ args, values });
 
       for (const word of wordsBeforeOptions) {
-        if (word !== last) {
+        if (word !== last && !isRemote(word)) {
           add(
             word,
             `${name} may write ${word}: an option it does not know could take what follows`,
@@ -423,10 +428,18 @@ export class ShellWrites {
 
       // What the command reads may be a link the line made: a copy or a move carries a relative link somewhere else.
       const words = ShellArguments.positional({ args, values });
-      const readFrom = directory !== undefined || words.length < 2 ? words : words.slice(0, -1);
+      const readFrom = (
+        directory !== undefined || words.length < 2 ? words : words.slice(0, -1)
+      ).filter((word) => {
+        return !isRemote(word);
+      });
       const destination = directory ?? last;
 
-      if (destination !== undefined && (directory !== undefined || words.length >= 2)) {
+      if (
+        destination !== undefined &&
+        !isRemote(destination) &&
+        (directory !== undefined || words.length >= 2)
+      ) {
         WriteTargets.addPutInto({ name, args, destination, sources: readFrom, base, targets });
       }
 
