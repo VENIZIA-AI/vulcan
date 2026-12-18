@@ -380,7 +380,9 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - Enforced by: SOFT
   - Reuse an existing stereotype first: `@controller` with a transport covers most new surfaces.
 - `V-C09-005` - A quantity with a unit, in an option or a public API, is an object `{ value, unit }` with the unit from a `ConstClass` of units, never a bare number with the unit in its name (`timeoutMs`, `maxBytes`, `rateKbps`) or computed inline. Shipped: `IDuration` with `DurationUnits`, `ISize` with `SizeUnits`; a missing kind is defined once in the same shape.
-  - Enforced by: SOFT - review; grep for unit suffixes (`Ms`, `Bytes`, `Px`) and `* 1024` in config
+  - Enforced by: LINT (`@venizia/no-unit-suffixed-quantity`) in a project that enables the house configs of `@venizia/dev-configs` 0.5.1-4, + SOFT - review; grep for unit suffixes (`Ms`, `Bytes`, `Px`) and `* 1024` in config
+- `V-C09-006` - A type that is a value or a promise, a value or a resolver, nullable or a class uses `TValueOrPromise`, `TValueOrResolver`, `TNullable` or `TClass` of IGNIS, never the union written by hand.
+  - Enforced by: LINT (`@venizia/prefer-shared-value-types`, `@venizia/prefer-tnullable`) in a project that enables the house configs of `@venizia/dev-configs` 0.5.1-4, + SOFT
 - `V-C04-002` - A model file `<entity>.model.ts` holds the table const `<entity>Table`, the `@model()` class that extends `ModelFactory.defineEntity({ table, relations })`, and `export type T<Entity>`, in that order.
   - Enforced by: SOFT - review; grep `static override schema = pgTable` finds the old form
 - `V-C04-003` - A repository is `@repository({ model, dataSource }) class <Entity>Repository extends <framework base><typeof <entity>Table>` with no constructor, and only models, datasources and repositories import the ORM.
@@ -393,6 +395,8 @@ The `venizia` pack holds the rules that bind the Venizia stack (Bun, `devz`, the
   - Enforced by: SOFT - `vulcan check layout` (plural suffix); review for the rest
 - `V-C04-005` - Every constructor parameter of a container-instantiated class carries `@inject`. Options the class needs go in the options object passed to its base class, not in an undecorated parameter.
   - Enforced by: SOFT
+- `V-C04-006` - A package's public surface is what an app author writes in the docs and examples; an export, option or constant with no use outside its own file and its tests is deleted; nothing ships for a feature that is not built; one namespace per side or role.
+  - Enforced by: SOFT - review; the public-surface check of a repo that has one
 - `V-C02-003` - Every export reachable from a published package's `exports` entry, except one marked `@internal`, carries TSDoc in the format of `V-C02-001`.
   - Enforced by: SOFT - a project's own API gate may list public exports with no TSDoc; review for the rest
 - `V-C00-001` - Write async code with `async` and `await`. Calls that do not depend on each other run together with `Promise.all`. An `await` in a loop is for steps whose order matters; a loop of independent calls uses `Promise.all`, or `Execution.withLimit` when it needs a cap (V-C00-003).
