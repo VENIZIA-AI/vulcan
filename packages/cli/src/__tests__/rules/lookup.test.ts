@@ -62,6 +62,10 @@ const WRITTEN_BLIND: [string, string][] = [
   ['status values of an entity as a const class', 'V-C-29'],
   ['validation schema made from the table', 'V-C-18'],
   ['request and response schema file names', 'V-C-49'],
+  ['where do the route request schemas live', 'V-C-49'],
+  ['a validation schema that repeats the table fields', 'V-C-18'],
+  ['write zod fields again for a database table', 'V-C-18'],
+  ['where to put the zod schema of a route', 'V-C-49'],
 ];
 
 const CONFIG = (opts: { packs: string[] }): string => {
