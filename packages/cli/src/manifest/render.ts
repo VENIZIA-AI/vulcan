@@ -131,8 +131,8 @@ const commitBlockOf = (opts: {
 const eventsBlockOf = (opts: {
   config: TVulcanConfigOutput;
 }): { events?: Record<string, unknown> } => {
-  const { hooks, transports } = opts.config.events;
-  const log = hooks.use;
+  const { transports } = opts.config.events;
+  const { log, ...limits } = EventLimitsConfig.settingsOf({ events: opts.config.events });
   // What a hook needs to bind a cursor and to check a profile entry's `sendTo`: name, type, use, the cursor's destination, the host and a digest of the entry; no secret.
   const listed = transports.map((entry) => {
     return {
@@ -147,12 +147,12 @@ const eventsBlockOf = (opts: {
       ...('tls' in entry && entry.tls.ca !== undefined ? { ca: entry.tls.ca.file } : {}),
     };
   });
-  const limits = {
-    ...EventLimitsConfig.settingsOf({ events: opts.config.events }),
+  const block = {
+    ...limits,
     ...(listed.length === 0 ? {} : { transports: listed }),
   };
 
-  return log || Object.keys(limits).length > 0 ? { events: { log, ...limits } } : {};
+  return log || Object.keys(block).length > 0 ? { events: { log, ...block } } : {};
 };
 
 /** The manifest's `local` block, which the hooks and `vulcan project clean` read: when the automatic clean is off or the project names its tmp folder. */

@@ -8,7 +8,6 @@ import { ProjectKey } from '../events/project-key.ts';
 import { EventLimitsConfig } from '../config/sections/events/limits.ts';
 import { EventStoreConstants } from '../events/common/index.ts';
 import { EventRetention } from '../events/retention.ts';
-import { EventSettings } from '../events/settings.ts';
 import { EventStoreError } from '../events/store-error.ts';
 import { EventStore } from '../events/store.ts';
 import { LocalFormat } from '../local/index.ts';
@@ -94,12 +93,7 @@ export class SettingsChecks {
    * with the automatic clean, once a day; `vulcan project clean --events --yes` runs it now. A warning.
    */
   static checkEventsSize(opts: ICheckContext): IViolation[] {
-    const settings = EventSettings.fromConfig({
-      events: {
-        hooks: opts.config.events.hooks,
-        ...EventLimitsConfig.settingsOf({ events: opts.config.events }),
-      },
-    });
+    const settings = EventLimitsConfig.settingsOf({ events: opts.config.events });
 
     if (!EventRetention.isActive({ settings }) || !EventStore.exists(opts)) {
       return [];

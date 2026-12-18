@@ -43,16 +43,15 @@ rule-ids:
 quantities:
   symbols:
     - ConfigQuantities
-    - QuantitySchemas
-    - DurationUnits
-    - SizeUnits
+    - TransportLimits
   codemod: quantities
   upgrade:
     steps:
       - 'If your agent hooks are pinned to an earlier `@venizia/vulcan` release, move that pin to this one first, then run `bun node_modules/.bin/vulcan project sync`: the manifest now keeps `maxBytes` in place of `maxSize`, and an earlier hook would use the default limits.'
-      - 'Rewrite the config: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod quantities . --write`. In `board.events`: `maxSize: ''50MB''` is `maxSize: { value: 50, unit: ''megabyte'' }`, `maxAgeDays: 7` is `maxAge: { value: 7, unit: ''day'' }`; in each transport entry `timeoutMs: 10000` is `timeout: { value: 10, unit: ''second'' }` and `rotate: { ms: 600000 }` is `rotate: { interval: { value: 10, unit: ''minute'' } }`. A value that is not a literal is refused with its line: write it by hand.'
+      - "Rewrite the config: `migrate apply` has run the codemod already, or run `bun node_modules/.bin/vulcan config codemod quantities . --write`. In `board.events`: `maxSize: '50MB'` is `maxSize: { value: 50, unit: 'megabyte' }`, `maxAgeDays: 7` is `maxAge: { value: 7, unit: 'day' }`; in each transport entry `timeoutMs: 10000` is `timeout: { value: 10, unit: 'second' }` and `rotate: { ms: 600000 }` is `rotate: { interval: { value: 10, unit: 'minute' } }`. A value that is not a literal is refused with its line: write it by hand."
+      - 'If your code imports `TransportLimits` from `@venizia/vulcan/ingest`, move off `TIMEOUT_MS`, `TIMEOUT_MS_MIN`, `TIMEOUT_MS_MAX` and `ROTATE_MS`: they are gone, and the limits are now `{ value, unit }` objects (`TIMEOUT`, `TIMEOUT_MIN`, `TIMEOUT_MAX`, `ROTATE`, `ROTATE_MIN`).'
       - 'Review the diff with `git diff`, then run `bun node_modules/.bin/vulcan project sync` and `bun node_modules/.bin/vulcan project doctor`. The defaults are the same real values: 50 megabytes, 30 days, 10 seconds and 10 minutes.'
   downgrade:
     steps:
-      - 'Pin the earlier `@venizia/vulcan` and write the keys back by hand: `maxSize: ''50MB''`, `maxAgeDays: 7`, `timeoutMs: 10000` and `rotate: { ms: 600000 }`; the codemod has no `--reverse`.'
-  data: 'None. The manifest `events` block keeps `maxBytes` (a number of bytes) in place of `maxSize`; `project sync` writes it.'
+      - "Pin the earlier `@venizia/vulcan` and write the keys back by hand: `maxSize: '50MB'`, `maxAgeDays: 7`, `timeoutMs: 10000` and `rotate: { ms: 600000 }`; the codemod has no `--reverse`."
+  data: 'None. The manifest `events` block keeps `maxBytes` (a number of bytes) in place of `maxSize`; `project sync` writes it. Until the first sync, a hook that finds the earlier `maxSize` text prunes by age only. Each transport entry has a new digest once, which ends a halt.'

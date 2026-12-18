@@ -20,13 +20,16 @@ describe('DurationMultipliers.toMilliseconds', () => {
     ).toBe(1500);
   });
 
-  test('keeps a fraction of a larger unit and drops one of a millisecond', () => {
+  test('keeps a fraction of a larger unit and rounds one of a millisecond', () => {
     expect(DurationMultipliers.toMilliseconds({ value: 1.5, unit: DurationUnits.DAY })).toBe(
       129_600_000,
     );
     expect(
-      DurationMultipliers.toMilliseconds({ value: 0.5, unit: DurationUnits.MILLISECOND }),
+      DurationMultipliers.toMilliseconds({ value: 0.4, unit: DurationUnits.MILLISECOND }),
     ).toBe(0);
+    expect(
+      DurationMultipliers.toMilliseconds({ value: 0.5, unit: DurationUnits.MILLISECOND }),
+    ).toBe(1);
   });
 
   test('the units are the five a config accepts', () => {
@@ -43,8 +46,9 @@ describe('SizeMultipliers.toBytes', () => {
     expect(SizeMultipliers.toBytes({ value: 1, unit: SizeUnits.TERABYTE })).toBe(1024 ** 4);
   });
 
-  test('a fraction of a byte is dropped', () => {
+  test('a fraction of a byte is rounded', () => {
     expect(SizeMultipliers.toBytes({ value: 1.5, unit: SizeUnits.KILOBYTE })).toBe(1536);
-    expect(SizeMultipliers.toBytes({ value: 0.5, unit: SizeUnits.BYTE })).toBe(0);
+    expect(SizeMultipliers.toBytes({ value: 0.4, unit: SizeUnits.BYTE })).toBe(0);
+    expect(SizeMultipliers.toBytes({ value: 0.5, unit: SizeUnits.BYTE })).toBe(1);
   });
 });

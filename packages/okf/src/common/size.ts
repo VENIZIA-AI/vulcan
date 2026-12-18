@@ -1,5 +1,5 @@
 import { ConstClass } from './types.ts';
-import type { TConstValue } from './types.ts';
+import type { IUnit, TConstValue } from './types.ts';
 
 /** The size units, smallest first; each is 1024 times the one before. */
 export class SizeUnits extends ConstClass {
@@ -14,10 +14,7 @@ export class SizeUnits extends ConstClass {
 export type TSizeUnit = TConstValue<typeof SizeUnits>;
 
 /** A size: `value` counted in `unit`. The value may be fractional. */
-export interface ISize {
-  unit: TSizeUnit;
-  value: number;
-}
+export interface ISize extends IUnit<TSizeUnit> {}
 
 /** Converts an `ISize` to bytes. */
 export class SizeMultipliers {
@@ -29,8 +26,8 @@ export class SizeMultipliers {
     [SizeUnits.TERABYTE]: 1024 ** 4,
   };
 
-  /** Whole bytes; a fraction of a byte is dropped. */
+  /** Whole bytes, rounded as `SizeMultipliers.toBytes` of IGNIS rounds. */
   static toBytes(opts: ISize): number {
-    return Math.floor(opts.value * SizeMultipliers.BYTES[opts.unit]);
+    return Math.round(opts.value * SizeMultipliers.BYTES[opts.unit]);
   }
 }

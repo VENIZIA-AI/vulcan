@@ -395,7 +395,7 @@ export class EventRetention {
       reason =
         reason === ''
           ? isOld
-            ? `older than ${limits.maxAgeDays} days`
+            ? `older than ${Math.round(limits.maxAgeDays * 10) / 10} days`
             : 'over the size limit'
           : reason;
       seqs.push(row.seq);

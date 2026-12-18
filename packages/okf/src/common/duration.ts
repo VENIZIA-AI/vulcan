@@ -1,5 +1,5 @@
 import { ConstClass } from './types.ts';
-import type { TConstValue } from './types.ts';
+import type { IUnit, TConstValue } from './types.ts';
 
 /** The time units of a length of time, smallest first. */
 export class DurationUnits extends ConstClass {
@@ -14,10 +14,7 @@ export class DurationUnits extends ConstClass {
 export type TDurationUnit = TConstValue<typeof DurationUnits>;
 
 /** A length of time: `value` counted in `unit`. The value may be fractional. */
-export interface IDuration {
-  unit: TDurationUnit;
-  value: number;
-}
+export interface IDuration extends IUnit<TDurationUnit> {}
 
 /** Converts an `IDuration` to milliseconds. */
 export class DurationMultipliers {
@@ -29,8 +26,8 @@ export class DurationMultipliers {
     [DurationUnits.DAY]: 86_400_000,
   };
 
-  /** Whole milliseconds; a fraction of a millisecond is dropped. */
+  /** Whole milliseconds, rounded as `DurationMultipliers.toMilliseconds` of IGNIS rounds. */
   static toMilliseconds(opts: IDuration): number {
-    return Math.floor(opts.value * DurationMultipliers.MILLISECONDS[opts.unit]);
+    return Math.round(opts.value * DurationMultipliers.MILLISECONDS[opts.unit]);
   }
 }

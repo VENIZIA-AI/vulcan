@@ -119,6 +119,12 @@ describe('the limits of the event log in the config', () => {
     expect(read({ log: true, maxBytes: 'huge', maxFiles: 9, maxAgeDays: 0.5 })).toEqual({
       log: true,
     });
+    // A manifest of 0.5.0 keeps the size as text and no maxBytes: the hook prunes by age only until the next sync.
+    expect(read({ log: true, maxSize: '200MB', maxAgeDays: 4 })).toEqual({
+      log: true,
+      maxBytes: Number.MAX_SAFE_INTEGER,
+      maxAgeDays: 4,
+    });
   });
 });
 

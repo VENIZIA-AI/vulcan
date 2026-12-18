@@ -1,4 +1,5 @@
 import { TypeScriptCompiler } from '@venizia/vulcan-atlas';
+import { DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
 import { CodemodConstants } from './common/index.ts';
 import type { IFileChange, TCodemodResult } from './common/index.ts';
 import { ConfigEventsUse } from './events-use.ts';
@@ -16,15 +17,20 @@ interface IPass {
 }
 
 /** The size units `board.events.maxSize` was written in, as the unit of `{ value, unit }`. */
-const SIZE_UNITS: Record<string, string> = { KB: 'kilobyte', MB: 'megabyte', GB: 'gigabyte' };
+const SIZE_UNITS: Record<string, string> = {
+  KB: SizeUnits.KILOBYTE,
+  MB: SizeUnits.MEGABYTE,
+  GB: SizeUnits.GIGABYTE,
+};
 const SIZE_TEXT = /^(\d+(?:\.\d+)?)\s?(KB|MB|GB)$/i;
 
 /**
  * The codemod `quantities`: a quantity with a unit is `{ value, unit }`. In `board.events` it rewrites `maxSize: '50MB'` to
  * `maxSize: { value: 50, unit: 'megabyte' }`, `maxAgeDays: 7` to `maxAge: { value: 7, unit: 'day' }`, and in each transport
  * entry `timeoutMs: 10000` to `timeout: { value: 10, unit: 'second' }` (milliseconds when it is not a whole number of
- * seconds) and `rotate: { ms: 600000 }` to `rotate: { interval: { value: 10, unit: 'minute' } }`. A value that is not a literal is
- * refused with its line and nothing of the file is written. There is no `--reverse`.
+ * seconds) and `rotate: { ms: 600000 }` to `rotate: { interval: { value: 10, unit: 'minute' } }`. A form it cannot read (a value that is not a
+ * literal, a shorthand or a spread, an imported list) is said with its line and left for the user to write by hand; the
+ * rest is still rewritten. There is no `--reverse`.
  */
 export class ConfigQuantities {
   static readonly NAME = 'quantities';
@@ -63,22 +69,18 @@ export class ConfigQuantities {
       }
 
       const pass: IPass = { typescript, source, path, edits: [], notes: [] };
-      const refusal = ConfigQuantities.eventsOf({ pass, events: found.events });
-
-      if (refusal !== undefined) {
-        return { ok: false, reason: refusal };
-      }
+      ConfigQuantities.eventsOf({ pass, events: found.events });
+      notes.push(...pass.notes);
 
       if (pass.edits.length > 0) {
         changes.push({ path, text: ConfigQuantities.apply({ text, edits: pass.edits }) });
-        notes.push(...pass.notes);
       }
     }
 
     return {
       ok: true,
       changes,
-      notes: changes.length === 0 ? ['no quantity to rewrite: nothing to do'] : notes,
+      notes: notes.length === 0 ? ['no quantity to rewrite: nothing to do'] : notes,
     };
   }
 
@@ -124,10 +126,13 @@ export class ConfigQuantities {
     return source.getLineAndCharacterOfPosition(opts.node.getStart(source)).line + 1;
   }
 
-  private static refuse(opts: { pass: IPass; property: TNode; why: string }): string {
-    const line = ConfigQuantities.lineOf({ pass: opts.pass, node: opts.property });
+  /** A form the codemod cannot rewrite: said with its line, never skipped in silence; the rest of the file is still rewritten. */
+  private static skip(opts: { pass: IPass; node: TNode; why: string }): void {
+    const { pass, node } = opts;
 
-    return `${opts.pass.path}:${line}: ${opts.why}: write it by hand, then run this again, so nothing of the file is changed`;
+    pass.notes.push(
+      `${pass.path}:${ConfigQuantities.lineOf({ pass, node })}: ${opts.why}: not rewritten, write it by hand`,
+    );
   }
 
   private static replace(opts: {
@@ -151,59 +156,99 @@ export class ConfigQuantities {
   private static duration(opts: { milliseconds: number; wholeUnit: number; unit: string }): string {
     return opts.milliseconds % opts.wholeUnit === 0
       ? `{ value: ${opts.milliseconds / opts.wholeUnit}, unit: '${opts.unit}' }`
-      : `{ value: ${opts.milliseconds}, unit: 'millisecond' }`;
+      : `{ value: ${opts.milliseconds}, unit: '${DurationUnits.MILLISECOND}' }`;
   }
 
-  /** The refusal of the first value it cannot read, or `undefined` when every `events` object is read. */
-  private static eventsOf(opts: { pass: IPass; events: TNode[] }): string | undefined {
-    const { pass } = opts;
-    const objects = opts.events.filter((events) => {
-      return pass.typescript.isObjectLiteralExpression(events);
-    });
+  /** The key of a property written as a name, whatever its form: `a: 1`, a shorthand `a`, a spread `...a` has none. */
+  private static anyNameOf(opts: { pass: IPass; property: TNode }): string | undefined {
+    const { typescript } = opts.pass;
+    const { property } = opts;
 
-    for (const events of objects) {
-      const refusal = ConfigQuantities.propertiesOf({ pass, events });
+    return (typescript.isPropertyAssignment(property) ||
+      typescript.isShorthandPropertyAssignment(property)) &&
+      (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
+      ? property.name.text
+      : undefined;
+  }
 
-      if (refusal !== undefined) {
-        return refusal;
-      }
+  /** True for a key of `names` whose value is not written out (a shorthand), said once with its line. */
+  private static isUnreadable(opts: { pass: IPass; property: TNode; names: string[] }): boolean {
+    const { pass, property } = opts;
+    const name = ConfigQuantities.anyNameOf({ pass, property });
+
+    if (pass.typescript.isSpreadAssignment(property)) {
+      ConfigQuantities.skip({
+        pass,
+        node: property,
+        why: `a spread may hold ${opts.names.join(', ')}`,
+      });
+
+      return true;
     }
 
-    return undefined;
+    if (
+      name !== undefined &&
+      opts.names.includes(name) &&
+      pass.typescript.isShorthandPropertyAssignment(property)
+    ) {
+      ConfigQuantities.skip({
+        pass,
+        node: property,
+        why: `${name} is a shorthand for a value written elsewhere`,
+      });
+
+      return true;
+    }
+
+    return false;
   }
 
-  private static propertiesOf(opts: { pass: IPass; events: TNode }): string | undefined {
+  private static eventsOf(opts: { pass: IPass; events: TNode[] }): void {
+    const { pass } = opts;
+
+    for (const events of opts.events) {
+      if (pass.typescript.isObjectLiteralExpression(events)) {
+        ConfigQuantities.propertiesOf({ pass, events });
+      }
+    }
+  }
+
+  private static propertiesOf(opts: { pass: IPass; events: TNode }): void {
     const { pass, events } = opts;
 
     if (!pass.typescript.isObjectLiteralExpression(events)) {
-      return undefined;
+      return;
     }
 
     for (const property of events.properties) {
-      const name = ConfigQuantities.nameOf({ pass, property });
-      const refusal =
-        name === 'maxSize'
-          ? ConfigQuantities.sizeOf({ pass, property })
-          : name === 'maxAgeDays'
-            ? ConfigQuantities.ageOf({ pass, property })
-            : name === 'transports'
-              ? ConfigQuantities.transportsOf({ pass, property })
-              : undefined;
+      if (
+        ConfigQuantities.isUnreadable({
+          pass,
+          property,
+          names: ['maxSize', 'maxAgeDays', 'transports'],
+        })
+      ) {
+        continue;
+      }
 
-      if (refusal !== undefined) {
-        return refusal;
+      const name = ConfigQuantities.nameOf({ pass, property });
+
+      if (name === 'maxSize') {
+        ConfigQuantities.sizeOf({ pass, property });
+      } else if (name === 'maxAgeDays') {
+        ConfigQuantities.ageOf({ pass, property });
+      } else if (name === 'transports') {
+        ConfigQuantities.transportsOf({ pass, property });
       }
     }
-
-    return undefined;
   }
 
-  private static sizeOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static sizeOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const value = ConfigQuantities.valueOf({ pass, property });
 
     if (value === undefined || pass.typescript.isObjectLiteralExpression(value)) {
-      return undefined;
+      return;
     }
 
     const match = pass.typescript.isStringLiteralLike(value)
@@ -211,11 +256,13 @@ export class ConfigQuantities {
       : null;
 
     if (match === null) {
-      return ConfigQuantities.refuse({
+      ConfigQuantities.skip({
         pass,
-        property,
+        node: property,
         why: 'maxSize is not a text such as 50MB written out',
       });
+
+      return;
     }
 
     const written = `{ value: ${Number(match[1])}, unit: '${SIZE_UNITS[match[2].toUpperCase()]}' }`;
@@ -226,148 +273,139 @@ export class ConfigQuantities {
       written: `maxSize: ${written}`,
       note: `maxSize ${value.getText(pass.source)} is ${written}`,
     });
-
-    return undefined;
   }
 
-  private static ageOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static ageOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const days = ConfigQuantities.numberOf({ pass, property });
 
     if (days === undefined) {
-      return ConfigQuantities.refuse({
+      ConfigQuantities.skip({
         pass,
-        property,
+        node: property,
         why: 'maxAgeDays is not a number written out',
       });
+
+      return;
     }
+
+    const written = `{ value: ${days}, unit: '${DurationUnits.DAY}' }`;
 
     ConfigQuantities.replace({
       pass,
       property,
-      written: `maxAge: { value: ${days}, unit: 'day' }`,
-      note: `maxAgeDays ${days} is maxAge { value: ${days}, unit: 'day' }`,
+      written: `maxAge: ${written}`,
+      note: `maxAgeDays ${days} is maxAge ${written}`,
     });
-
-    return undefined;
   }
 
-  private static transportsOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static transportsOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const list = ConfigQuantities.valueOf({ pass, property });
 
     if (list === undefined || !pass.typescript.isArrayLiteralExpression(list)) {
-      return ConfigQuantities.refuse({
+      ConfigQuantities.skip({
         pass,
-        property,
-        why: 'transports is not a list written out',
+        node: property,
+        why: 'transports is not a list written out (a list with no timeoutMs and no rotate.ms needs nothing)',
       });
+
+      return;
     }
 
     for (const entry of list.elements) {
-      const refusal = pass.typescript.isObjectLiteralExpression(entry)
-        ? ConfigQuantities.entryOf({ pass, entry })
-        : ConfigQuantities.refuse({
-            pass,
-            property,
-            why: 'a transports entry is not an object written out',
-          });
-
-      if (refusal !== undefined) {
-        return refusal;
+      if (pass.typescript.isObjectLiteralExpression(entry)) {
+        ConfigQuantities.entryOf({ pass, entry });
+      } else {
+        ConfigQuantities.skip({
+          pass,
+          node: entry,
+          why: 'a transports entry is not an object written out',
+        });
       }
     }
-
-    return undefined;
   }
 
-  private static entryOf(opts: { pass: IPass; entry: TNode }): string | undefined {
+  private static entryOf(opts: { pass: IPass; entry: TNode }): void {
     const { pass, entry } = opts;
 
     if (!pass.typescript.isObjectLiteralExpression(entry)) {
-      return undefined;
+      return;
     }
 
     for (const property of entry.properties) {
-      const name = ConfigQuantities.nameOf({ pass, property });
-      const refusal =
-        name === 'timeoutMs'
-          ? ConfigQuantities.timeoutOf({ pass, property })
-          : name === 'rotate'
-            ? ConfigQuantities.rotateOf({ pass, property })
-            : undefined;
+      if (ConfigQuantities.isUnreadable({ pass, property, names: ['timeoutMs', 'rotate'] })) {
+        continue;
+      }
 
-      if (refusal !== undefined) {
-        return refusal;
+      const name = ConfigQuantities.nameOf({ pass, property });
+
+      if (name === 'timeoutMs') {
+        ConfigQuantities.timeoutOf({ pass, property });
+      } else if (name === 'rotate') {
+        ConfigQuantities.rotateOf({ pass, property });
       }
     }
-
-    return undefined;
   }
 
-  private static timeoutOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static timeoutOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const milliseconds = ConfigQuantities.numberOf({ pass, property });
 
     if (milliseconds === undefined) {
-      return ConfigQuantities.refuse({
-        pass,
-        property,
-        why: 'timeoutMs is not a number written out',
-      });
+      ConfigQuantities.skip({ pass, node: property, why: 'timeoutMs is not a number written out' });
+
+      return;
     }
 
     ConfigQuantities.replace({
       pass,
       property,
-      written: `timeout: ${ConfigQuantities.duration({ milliseconds, wholeUnit: 1000, unit: 'second' })}`,
+      written: `timeout: ${ConfigQuantities.duration({ milliseconds, wholeUnit: 1000, unit: DurationUnits.SECOND })}`,
       note: `timeoutMs ${milliseconds} is timeout`,
     });
-
-    return undefined;
   }
 
-  private static rotateOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static rotateOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const value = ConfigQuantities.valueOf({ pass, property });
 
     if (value === undefined || !pass.typescript.isObjectLiteralExpression(value)) {
-      return undefined;
+      ConfigQuantities.skip({
+        pass,
+        node: property,
+        why: 'rotate is not an object written out (it needs nothing when it has no ms)',
+      });
+
+      return;
     }
 
     for (const inner of value.properties) {
-      const refusal =
-        ConfigQuantities.nameOf({ pass, property: inner }) === 'ms'
-          ? ConfigQuantities.rotateMsOf({ pass, property: inner })
-          : undefined;
+      if (ConfigQuantities.isUnreadable({ pass, property: inner, names: ['ms'] })) {
+        continue;
+      }
 
-      if (refusal !== undefined) {
-        return refusal;
+      if (ConfigQuantities.nameOf({ pass, property: inner }) === 'ms') {
+        ConfigQuantities.rotateMsOf({ pass, property: inner });
       }
     }
-
-    return undefined;
   }
 
-  private static rotateMsOf(opts: { pass: IPass; property: TNode }): string | undefined {
+  private static rotateMsOf(opts: { pass: IPass; property: TNode }): void {
     const { pass, property } = opts;
     const milliseconds = ConfigQuantities.numberOf({ pass, property });
 
     if (milliseconds === undefined) {
-      return ConfigQuantities.refuse({
-        pass,
-        property,
-        why: 'rotate.ms is not a number written out',
-      });
+      ConfigQuantities.skip({ pass, node: property, why: 'rotate.ms is not a number written out' });
+
+      return;
     }
 
     ConfigQuantities.replace({
       pass,
       property,
-      written: `interval: ${ConfigQuantities.duration({ milliseconds, wholeUnit: 60_000, unit: 'minute' })}`,
+      written: `interval: ${ConfigQuantities.duration({ milliseconds, wholeUnit: 60_000, unit: DurationUnits.MINUTE })}`,
       note: `rotate.ms ${milliseconds} is rotate.interval`,
     });
-
-    return undefined;
   }
 }

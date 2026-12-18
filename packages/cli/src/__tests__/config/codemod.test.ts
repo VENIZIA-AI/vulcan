@@ -463,7 +463,7 @@ describe('vulcan config codemod', () => {
     const root = createProject({ files: {} });
 
     expect(run(root, ['--list']).stdout).toBe(
-      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\nrules-tree\nrule-ids\n',
+      'config-groups\ntype-names\nconfig-types\nevents-use\nevents-store\nquantities\nrules-tree\nrule-ids\n',
     );
     expect(run(root, ['nope']).code).toBe(2);
     expect(run(root, ['type-names', '--split']).code).toBe(2);

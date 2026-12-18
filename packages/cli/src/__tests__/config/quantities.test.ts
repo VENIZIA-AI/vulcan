@@ -67,14 +67,53 @@ describe('the quantities codemod', () => {
     );
   });
 
-  test('a value that is not a literal is refused with its line, and nothing is written', () => {
+  test('a form it cannot read is said with its line and left, and the rest is rewritten', () => {
     const files = {
-      [CONFIG]: 'const days = 7;\nexport default { board: { events: { maxAgeDays: days } } };\n',
+      [CONFIG]: `const days = 7;
+const maxSize = '1GB';
+export default {
+  board: {
+    events: {
+      maxAgeDays: days,
+      maxSize,
+      transports: [
+        { name: 'a', type: 'http', timeoutMs: 10000, rotate: ROTATE },
+        { name: 'b', type: 'tcp', ...EXTRA, timeoutMs: 2000 },
+      ],
+    },
+  },
+};
+`,
     };
     const result = run({ files });
 
-    expect(result.ok).toBe(false);
-    expect(result.ok ? '' : result.reason).toContain(`${CONFIG}:2: maxAgeDays is not a number`);
+    expect(textOf({ result, path: CONFIG })).toContain(
+      "{ name: 'b', type: 'tcp', ...EXTRA, timeout: { value: 2, unit: 'second' } }",
+    );
+    expect(textOf({ result, path: CONFIG })).toContain('maxAgeDays: days');
+    expect(result.ok ? result.notes.join('\n') : '').toContain(
+      `${CONFIG}:6: maxAgeDays is not a number written out: not rewritten, write it by hand`,
+    );
+    expect(result.ok ? result.notes.join('\n') : '').toContain(
+      `${CONFIG}:7: maxSize is a shorthand`,
+    );
+    expect(result.ok ? result.notes.join('\n') : '').toContain(
+      `${CONFIG}:9: rotate is not an object written out`,
+    );
+    expect(result.ok ? result.notes.join('\n') : '').toContain(`${CONFIG}:10: a spread may hold`);
+  });
+
+  test('an imported transports list is said, and the rest of the file is still rewritten', () => {
+    const files = {
+      [CONFIG]:
+        'export default { board: { events: { maxAgeDays: 7, transports: TRANSPORTS } } };\n',
+    };
+    const result = run({ files });
+
+    expect(textOf({ result, path: CONFIG })).toContain("maxAge: { value: 7, unit: 'day' }");
+    expect(result.ok ? result.notes.join('\n') : '').toContain(
+      'transports is not a list written out',
+    );
   });
 
   test('a config already written as { value, unit } is left alone', () => {

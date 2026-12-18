@@ -8,7 +8,7 @@ export { VulcanError } from './common/error.ts';
 export { LogLevels, StderrLogger } from './common/stderr-logger.ts';
 export type { ILogger, TLogLevel } from './common/stderr-logger.ts';
 export { ConstClass } from './common/types.ts';
-export type { TConstValue, TNullable } from './common/types.ts';
+export type { IUnit, TConstValue, TNullable } from './common/types.ts';
 export { DurationMultipliers, DurationUnits } from './common/duration.ts';
 export type { IDuration, TDurationUnit } from './common/duration.ts';
 export { SizeMultipliers, SizeUnits } from './common/size.ts';

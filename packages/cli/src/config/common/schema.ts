@@ -1,11 +1,6 @@
 import { z } from 'zod';
-import {
-  DurationMultipliers,
-  DurationUnits,
-  SizeMultipliers,
-  SizeUnits,
-} from '@venizia/vulcan-okf';
-import type { IDuration, ISize } from '@venizia/vulcan-okf';
+import { DurationMultipliers, DurationUnits, SizeUnits } from '@venizia/vulcan-okf';
+import type { IDuration } from '@venizia/vulcan-okf';
 import { LayoutFolder } from '../../common/layout-folder.ts';
 
 export class RemovedKeySchema {
@@ -57,28 +52,21 @@ export class QuantitySchemas {
 
   /** `{ value, unit }` with a unit of `SizeUnits`; `example` is what a refused value is told to be. */
   static size(opts: { example: string }) {
-    return z
-      .strictObject(
-        {
-          /** How many of the unit; zero or more. */
-          value: z.number().min(0),
-          /** One of the size units. */
-          unit: z.enum(SizeUnits.values()),
+    return z.strictObject(
+      {
+        /** How many of the unit; zero or more. */
+        value: z.number().min(0),
+        /** One of the size units. */
+        unit: z.enum(SizeUnits.values()),
+      },
+      {
+        error: (issue) => {
+          return typeof issue.input === 'object' && issue.input !== null
+            ? undefined
+            : `a size is { value, unit }, such as ${opts.example}; unit is one of ${SizeUnits.values().join(', ')}`;
         },
-        {
-          error: (issue) => {
-            return typeof issue.input === 'object' && issue.input !== null
-              ? undefined
-              : `a size is { value, unit }, such as ${opts.example}; unit is one of ${SizeUnits.values().join(', ')}`;
-          },
-        },
-      )
-      .refine(
-        (size: ISize) => {
-          return SizeMultipliers.toBytes(size) >= 0;
-        },
-        { message: 'a size of zero or more' },
-      );
+      },
+    );
   }
 }
 
