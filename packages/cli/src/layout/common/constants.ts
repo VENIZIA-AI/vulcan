@@ -8,6 +8,8 @@ export class LayoutRules extends ConstClass {
   static readonly MIXED_FOLDER = 'mixed-folder';
   /** A source file named `utility`, `utilities`, `util` or `utils` (`utils.ts`), with one of them as its role part (`x.util.ts`), or inside a folder of that name, in any case: the name says nothing about what is in it. */
   static readonly UTILITY_NAME = 'utility-name';
+  /** A source file that exports a name spelling an acronym in mixed case, `HttpSender`: an acronym is upper case in a name (V-C-04). */
+  static readonly ACRONYM_NAME = 'acronym-name';
   /** A source file longer than `check.layout.maxLines`, not generated and not a test. */
   static readonly LONG_FILE = 'long-file';
 }
@@ -30,6 +32,12 @@ export class LayoutConstants {
   static readonly TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[^./]+$/;
   /** The role words and folder names of a Utility. */
   static readonly UTILITY_WORDS = ['utility', 'utilities', 'util', 'utils'];
+  /** The acronyms a name spells in upper case (`HTTPSender`); `Sqlite` is a proper name, not `SQL` plus a word, and `Id` is an abbreviation, not listed. */
+  static readonly ACRONYMS = ['API', 'GRPC', 'HTTP', 'IPC', 'JSON', 'SQL', 'UID', 'URL'];
+  /** The declarations whose name a file exports. */
+  static readonly EXPORT_DECLARATION =
+    /^\s*export\s+(?:declare\s+)?(?:abstract\s+)?(?:const\s+enum|class|interface|type|const|let|enum|function\*?)\s+([A-Za-z0-9_$]+)/gm;
+
   /** A header comment that marks a file as written by a tool. */
   static readonly GENERATED_HEADER = /generated|do not edit/i;
   /** How many lines from the top are read as the header. */

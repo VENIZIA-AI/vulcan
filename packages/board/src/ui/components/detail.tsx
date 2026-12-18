@@ -7,7 +7,7 @@ import { BoardAgentInfo } from '../state/agent-info.ts';
 import { BoardCards } from '../state/cards.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 import { BoardFace, Mascot } from './face.tsx';
 import { CI_WORDS } from './work.tsx';
 import { BoardFlowChanges } from '../state/flow-changes.ts';
@@ -163,7 +163,7 @@ const FlowBody = (props: {
             <div key={`${pr.repo}#${pr.n}`} className="prh">
               <a
                 className="pa"
-                href={BoardUrl.safe({ value: BoardAgentInfo.prHref({ pr }) })}
+                href={BoardURL.safe({ value: BoardAgentInfo.prHref({ pr }) })}
                 target="_blank"
                 rel="noopener"
                 translate="no"

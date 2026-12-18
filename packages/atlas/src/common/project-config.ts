@@ -4,7 +4,7 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
 import { GitArgument } from './git-argument';
 import { AtlasLimits } from './limits';
-import { SiteUrl } from './site-url';
+import { SiteURL } from './site-url';
 import { WireValue } from './wire';
 import { LibraryTypes, PackageTypes, SourcePins } from './constants';
 import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types';
@@ -262,7 +262,7 @@ export class ProjectConfig {
     const rawSiteUrl = WireValue.stringOf({ value: knowledge.siteUrl });
     // a fetched manifest is data from elsewhere: only a plain web address becomes a link, normalized here once
     const parsedSiteUrl =
-      rawSiteUrl === undefined ? undefined : SiteUrl.parse({ value: rawSiteUrl });
+      rawSiteUrl === undefined ? undefined : SiteURL.parse({ value: rawSiteUrl });
 
     if (parsedSiteUrl !== undefined && 'problem' in parsedSiteUrl) {
       throw VulcanError.of({

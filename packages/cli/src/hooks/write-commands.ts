@@ -1,6 +1,6 @@
 import type { TConstValue } from '../common/types.ts';
 import type { ISimpleCommand, IWriteCheck, IWriteCommandRow, IWriteHit } from './common/index.ts';
-import { SqlUnseen, WritePatterns } from './common/index.ts';
+import { SQLUnseen, WritePatterns } from './common/index.ts';
 import { ParallelOptions } from './parallel-options.ts';
 import { ShellPrograms } from './shell-programs.ts';
 import { WriteCommandRows } from './write-command-rows.ts';
@@ -12,7 +12,7 @@ const OPTIONS = String.raw`(?:\s+-\S+(?:\s+[^\s-]\S*)?)*`;
 const PROGRAM_START = String.raw`(?:^|[^\w.-])`;
 
 /** Where a database client takes what it runs. */
-class SqlClientModes {
+class SQLClientModes {
   /** An option carries the SQL (`psql -c`, `mysql -e`). */
   static readonly INLINE = 'inline';
   /** The words after the database file are SQL, and dot-commands (`sqlite3`). */
@@ -21,10 +21,10 @@ class SqlClientModes {
   static readonly MONGO = 'mongo';
 }
 
-type TSqlClientMode = TConstValue<typeof SqlClientModes>;
+type TSQLClientMode = TConstValue<typeof SQLClientModes>;
 
-interface ISqlClient {
-  mode: TSqlClientMode;
+interface ISQLClient {
+  mode: TSQLClientMode;
   /** The option that carries code on the line; the group is a value attached to it. */
   inline: RegExp;
 }
@@ -43,22 +43,22 @@ export class WriteCommands {
    * its value attached or the next word; with none (and no heredoc) a client reads SQL from its input.
    * `sqlite3` takes SQL as the words after the database file; `mongosh` takes `--eval`, `--file` or a file.
    */
-  static readonly SQL_CLIENTS: Readonly<Record<string, ISqlClient>> = {
+  static readonly SQL_CLIENTS: Readonly<Record<string, ISQLClient>> = {
     psql: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[aAbeEHlnqsStwWxX0-9z]*c|--command(?:=|$))([\s\S]*)$/,
     },
     mysql: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[BNnqrstvX]*e|--execute(?:=|$))([\s\S]*)$/,
     },
     mariadb: {
-      mode: SqlClientModes.INLINE,
+      mode: SQLClientModes.INLINE,
       inline: /^(?:-[BNnqrstvX]*e|--execute(?:=|$))([\s\S]*)$/,
     },
-    sqlite3: { mode: SqlClientModes.SQLITE, inline: /^--?cmd(?:=|$)([\s\S]*)$/ },
-    mongosh: { mode: SqlClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
-    mongo: { mode: SqlClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
+    sqlite3: { mode: SQLClientModes.SQLITE, inline: /^--?cmd(?:=|$)([\s\S]*)$/ },
+    mongosh: { mode: SQLClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
+    mongo: { mode: SQLClientModes.MONGO, inline: /^--eval(?:=|$)([\s\S]*)$/ },
   };
 
   /** The options that make a database client only print something and read nothing. */
@@ -246,14 +246,14 @@ export class WriteCommands {
     const hasHeredoc = opts.command.heredoc !== undefined;
 
     switch (client.mode) {
-      case SqlClientModes.SQLITE: {
+      case SQLClientModes.SQLITE: {
         return WriteCommands.sqliteHitsOf({
           args,
           values,
           hasHeredoc,
         });
       }
-      case SqlClientModes.MONGO: {
+      case SQLClientModes.MONGO: {
         const hasFile = args.some((word, index) => {
           return (
             /^(?:--file(?:=|$)|-f$)/.test(word) ||
@@ -262,16 +262,16 @@ export class WriteCommands {
         });
 
         if (hasFile) {
-          return [WriteCommands.hitOf({ message: SqlUnseen.FILE })];
+          return [WriteCommands.hitOf({ message: SQLUnseen.FILE })];
         }
 
         return values.length === 0 && !hasHeredoc
-          ? [WriteCommands.hitOf({ message: SqlUnseen.INPUT })]
+          ? [WriteCommands.hitOf({ message: SQLUnseen.INPUT })]
           : [];
       }
       default: {
         if (values.length === 0) {
-          return hasHeredoc ? [] : [WriteCommands.hitOf({ message: SqlUnseen.INPUT })];
+          return hasHeredoc ? [] : [WriteCommands.hitOf({ message: SQLUnseen.INPUT })];
         }
 
         return WriteCommands.valueHitsOf({ values });
@@ -303,13 +303,13 @@ export class WriteCommands {
     }
 
     if (hasInit) {
-      return [WriteCommands.hitOf({ message: SqlUnseen.FILE })];
+      return [WriteCommands.hitOf({ message: SQLUnseen.FILE })];
     }
 
     const sql = [...positional.slice(1), ...opts.values];
 
     if (sql.length === 0) {
-      return opts.hasHeredoc ? [] : [WriteCommands.hitOf({ message: SqlUnseen.INPUT })];
+      return opts.hasHeredoc ? [] : [WriteCommands.hitOf({ message: SQLUnseen.INPUT })];
     }
 
     return WriteCommands.valueHitsOf({ values: sql });
@@ -324,7 +324,7 @@ export class WriteCommands {
         return /[$`]/.test(value);
       })
     ) {
-      hits.push(WriteCommands.hitOf({ message: SqlUnseen.BUILT }));
+      hits.push(WriteCommands.hitOf({ message: SQLUnseen.BUILT }));
     }
 
     if (
@@ -332,7 +332,7 @@ export class WriteCommands {
         return WriteCommands.SQL_FILE_COMMAND.test(value);
       })
     ) {
-      hits.push(WriteCommands.hitOf({ message: SqlUnseen.FILE }));
+      hits.push(WriteCommands.hitOf({ message: SQLUnseen.FILE }));
     }
 
     return hits;
@@ -370,7 +370,7 @@ export class WriteCommands {
   private static isValueAt(opts: {
     args: readonly string[];
     index: number;
-    client: ISqlClient;
+    client: ISQLClient;
   }): boolean {
     const previous = opts.args[opts.index - 1];
 

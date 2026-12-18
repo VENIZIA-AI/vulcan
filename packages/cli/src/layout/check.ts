@@ -129,6 +129,19 @@ export class LayoutCheck {
       }
 
       const text = opts.read({ file });
+      const acronyms = LayoutCheck.acronymNames({ names: text?.exported ?? [] });
+
+      if (acronyms.length > 0 && !LayoutConstants.TEST_FILE.test(file)) {
+        findings.push({
+          rule: LayoutRules.ACRONYM_NAME,
+          path: file,
+          message: `an acronym is upper case in a name (V-C-04): ${acronyms
+            .map((entry) => {
+              return `${entry.name} -> ${entry.fixed}`;
+            })
+            .join(', ')}`,
+        });
+      }
 
       if (
         text !== undefined &&
@@ -159,6 +172,19 @@ export class LayoutCheck {
 
     return findings.sort((left, right) => {
       return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
+  }
+
+  /** Each of `names` that spells an acronym of the list in mixed case, with the spelling it should have; a lower-case start (`httpClient`) and a longer word (`Sqlite`) are not one. */
+  private static acronymNames(opts: { names: string[] }): { name: string; fixed: string }[] {
+    return opts.names.flatMap((name) => {
+      const fixed = LayoutConstants.ACRONYMS.reduce((spelled, acronym) => {
+        const mixed = `${acronym.slice(0, 1)}${acronym.slice(1).toLowerCase()}`;
+
+        return spelled.replace(new RegExp(`${mixed}(?![a-z])`, 'g'), acronym);
+      }, name);
+
+      return fixed === name ? [] : [{ name, fixed }];
     });
   }
 
@@ -293,6 +319,9 @@ export class LayoutCheck {
     return {
       lines: lines.length,
       head: lines.slice(0, LayoutConstants.HEADER_LINES).join('\n'),
+      exported: [...lines.join('\n').matchAll(LayoutConstants.EXPORT_DECLARATION)].map((match) => {
+        return match[1] ?? '';
+      }),
     };
   }
 

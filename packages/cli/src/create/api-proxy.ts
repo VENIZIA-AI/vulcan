@@ -9,7 +9,7 @@ import { PortRegistry } from './workspace.ts';
 const NO_BACKEND = ':none';
 
 /** The backend app a frontend proxies to. */
-export class ApiProxyResolver {
+export class APIProxyResolver {
   /** A frontend's proxy target: the chosen backend app's port, or nothing when it has no backend. */
   static async resolveApiUrl(opts: {
     root: string;

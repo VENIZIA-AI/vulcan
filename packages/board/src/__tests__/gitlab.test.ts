@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { BoardGitlab } from '../hosts/gitlab.ts';
 import { BoardSettings } from '../../../cli/src/board/settings.ts';
 import { BoardAgentInfo } from '../ui/state/agent-info.ts';
-import { BoardUrl } from '../ui/app/url.ts';
+import { BoardURL } from '../ui/app/url.ts';
 import type { IFlowEvent } from '../../../cli/src/events/fold/types.ts';
 import { VulcanConfigSchema } from '../../../cli/src/config/index.ts';
 import { ProjectManifest } from '../../../cli/src/manifest/index.ts';
@@ -592,7 +592,7 @@ describe('the page', () => {
   test('a merge request on a plain http server keeps its own link', () => {
     const link = 'http://git.internal.example/group/sub/shop/-/merge_requests/7';
 
-    expect(BoardUrl.safe({ value: link })).toBe(link);
+    expect(BoardURL.safe({ value: link })).toBe(link);
     expect(BoardAgentInfo.prHref({ pr: pull({ source: 'gitlab', link }) })).toBe(link);
   });
 
@@ -604,10 +604,10 @@ describe('the page', () => {
   });
 
   test('only http and https make a link; an image is https or inline', () => {
-    expect(BoardUrl.safe({ value: 'javascript:alert(1)' })).toBeUndefined();
-    expect(BoardUrl.safe({ value: 'ftp://example.com/x' })).toBeUndefined();
-    expect(BoardUrl.safe({ value: 'http://example.com/logo.svg', image: true })).toBeUndefined();
-    expect(BoardUrl.safe({ value: 'https://example.com/logo.svg', image: true })).toBe(
+    expect(BoardURL.safe({ value: 'javascript:alert(1)' })).toBeUndefined();
+    expect(BoardURL.safe({ value: 'ftp://example.com/x' })).toBeUndefined();
+    expect(BoardURL.safe({ value: 'http://example.com/logo.svg', image: true })).toBeUndefined();
+    expect(BoardURL.safe({ value: 'https://example.com/logo.svg', image: true })).toBe(
       'https://example.com/logo.svg',
     );
   });

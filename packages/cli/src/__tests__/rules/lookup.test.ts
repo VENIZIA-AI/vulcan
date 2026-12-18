@@ -55,6 +55,11 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Acronyms are upper case in a name.
+  ['name a class for an http client', 'V-C-04'],
+  ['uppercase acronym in a class name', 'V-C-04'],
+  ['sql or Sql in an exported constant', 'V-C-04'],
+  ['how to spell url in an interface name', 'V-C-04'],
   // Slice 2 of the layer rules: repository, transactions and migrations.
   ['run several writes in one transaction', 'V-C-30'],
   ['lock a row for update before changing it', 'V-C-30'],

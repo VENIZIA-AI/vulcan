@@ -6,7 +6,7 @@ import {
   FlowFoldConstants,
   FlowOutcomes,
   FlowSources,
-  JsonValue,
+  JSONValue,
   RecordValue,
 } from '@venizia/vulcan/board';
 import type { IFlowEvent } from '@venizia/vulcan/board';
@@ -123,7 +123,7 @@ export class BoardGitlab {
       return { problem: (result.stderr ?? '').trim().split('\n')[0] || 'glab failed' };
     }
 
-    const data = JsonValue.parse({ text: result.stdout });
+    const data = JSONValue.parse({ text: result.stdout });
 
     return data === undefined ? { problem: 'glab did not answer with JSON' } : { data };
   }

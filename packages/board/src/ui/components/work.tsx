@@ -4,7 +4,7 @@ import { useUi } from '../i18n/context.ts';
 import { BoardTabs, TAB_LABELS } from '../state/lists.ts';
 import type { IWorkRow, TBoardTab } from '../state/lists.ts';
 import { BoardTime } from '../state/time.ts';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 import { BOARD_LIST, BoardResources } from '../app/data.provider.ts';
 import { toShortCount } from './agents.tsx';
 
@@ -71,13 +71,13 @@ const PrLink = (props: { pr: NonNullable<IWorkRow['pr']> }) => {
     </>
   );
 
-  return BoardUrl.safe({ value: pr.href }) === undefined ? (
+  return BoardURL.safe({ value: pr.href }) === undefined ? (
     <span className="nolink" translate="no" title={pr.full}>
       {inner}
     </span>
   ) : (
     <a
-      href={BoardUrl.safe({ value: pr.href })}
+      href={BoardURL.safe({ value: pr.href })}
       target="_blank"
       rel="noopener"
       translate="no"

@@ -9,7 +9,7 @@ import { ProjectScaffold } from '../init/index.ts';
 import { AddFlagGuard } from './add-flag-guard.ts';
 import { AddKindRegistry } from './add-kind.ts';
 import { LibraryScaffold } from './add-lib.ts';
-import { ApiProxyResolver } from './api-proxy.ts';
+import { APIProxyResolver } from './api-proxy.ts';
 import { AppChecks } from './checks.ts';
 import { ClosingWrites } from './closing-writes.ts';
 import { AddFailure, AddKinds, AppSides, AppsBlockProblems, CreateFlags } from './common/index.ts';
@@ -338,7 +338,7 @@ export class AppScaffold {
     let apiUrl = '';
 
     if (side === AppSides.FRONTEND) {
-      const api = await ApiProxyResolver.resolveApiUrl({
+      const api = await APIProxyResolver.resolveApiUrl({
         root: cwd,
         args: opts.args,
         interactive,

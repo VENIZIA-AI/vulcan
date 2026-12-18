@@ -5,7 +5,7 @@ const UNPRINTABLE =
 const NOT_ASCII_PRINTABLE = /[^\u0021-\u007e]/g;
 
 /** The address of a project's wiki (`knowledge.siteUrl`): a link base the plan prints, so it is a plain web address or nothing. */
-export class SiteUrl {
+export class SiteURL {
   private static isLoopback(opts: { hostname: string }): boolean {
     return (
       opts.hostname === 'localhost' ||
@@ -36,7 +36,7 @@ export class SiteUrl {
   static parse(opts: { value: string }): { href: string } | { problem: string } {
     const refuse = (reason: string): { problem: string } => {
       return {
-        problem: `${SiteUrl.shown({ value: opts.value })} is not a usable address: ${reason}`,
+        problem: `${SiteURL.shown({ value: opts.value })} is not a usable address: ${reason}`,
       };
     };
 
@@ -56,7 +56,7 @@ export class SiteUrl {
       return refuse('it does not parse as an address');
     }
 
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && SiteUrl.isLoopback(url))) {
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && SiteURL.isLoopback(url))) {
       return refuse('it must be https (http only for localhost)');
     }
 

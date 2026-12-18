@@ -9,7 +9,7 @@ import { VulcanConfigSchema } from '../../config/index.ts';
 import { EventLog, EventStore } from '../../events/index.ts';
 import { ActiveTransports } from '../../transports/active.ts';
 import { ShipStatuses } from '../../transports/constants.ts';
-import { HttpSender } from '../../transports/http-sender.ts';
+import { HTTPSender } from '../../transports/http-sender.ts';
 import { TransportResolver } from '../../transports/resolver.ts';
 import { HaltFingerprint } from '../../transports/fingerprint.ts';
 import { TransportSecrets } from '../../transports/secrets.ts';
@@ -63,7 +63,7 @@ describe('the http sender answers every status of the contract', () => {
     });
 
     try {
-      const sender = new HttpSender({
+      const sender = new HTTPSender({
         url: `http://127.0.0.1:${server.port}/in`,
         origin: 'abc',
         timeoutMs: 5000,
@@ -205,7 +205,7 @@ describe('the http sender answers every status of the contract', () => {
 
   test('batch numbers count up, an unreadable line is a dead letter without a request, and a failure never prints the token', async () => {
     const calls: number[] = [];
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url: 'http://127.0.0.1:1/in',
       origin: 'abc',
       timeoutMs: 5000,
@@ -250,7 +250,7 @@ describe('how the server is trusted', () => {
     const url = `https://localhost:${server.port}/in`;
 
     const send = (tls: { ca?: string; pins?: string[] }) => {
-      return new HttpSender({ url, origin: 'abc', timeoutMs: 5000, tls }).send({ rows: rowsOf(1) });
+      return new HTTPSender({ url, origin: 'abc', timeoutMs: 5000, tls }).send({ rows: rowsOf(1) });
     };
 
     try {
@@ -293,7 +293,7 @@ describe('how the server is trusted', () => {
     const url = `https://localhost:${server.port}/in`;
 
     const send = (tls: { cert?: string; key?: string }) => {
-      return new HttpSender({
+      return new HTTPSender({
         url,
         origin: 'abc',
         timeoutMs: 5000,
@@ -588,7 +588,7 @@ describe('what the environment and the server cannot talk the sender into', () =
     const port = typeof address === 'object' && address !== null ? address.port : 0;
 
     const send = (tls: { ca?: string; pins?: string[] }) => {
-      return new HttpSender({
+      return new HTTPSender({
         url: `https://localhost:${port}/in`,
         origin: 'abc',
         timeoutMs: 5000,
@@ -662,7 +662,7 @@ describe('what the environment and the server cannot talk the sender into', () =
     'an answer longer than an ack is dropped, not held (%#)',
     async (headers) => {
       let pulled = 0;
-      const sender = new HttpSender({
+      const sender = new HTTPSender({
         url: 'https://localhost/in',
         origin: 'abc',
         timeoutMs: 5000,
@@ -691,7 +691,7 @@ describe('what the environment and the server cannot talk the sender into', () =
   );
 
   test('a Retry-After under a second waits a second', async () => {
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url: 'https://localhost/in',
       origin: 'abc',
       timeoutMs: 5000,
@@ -824,7 +824,7 @@ describe('an entry the shipper cannot use halts with one note', () => {
   test('the same config as the sync saw is built', async () => {
     const { built } = await build(setup());
 
-    expect(built.sender).toBeInstanceOf(HttpSender);
+    expect(built.sender).toBeInstanceOf(HTTPSender);
   });
 
   test('a config that cannot be loaded', async () => {
@@ -1126,7 +1126,7 @@ describe('the digest of a real sync', () => {
       origin: 'o',
     });
 
-    expect(built.sender).toBeInstanceOf(HttpSender);
+    expect(built.sender).toBeInstanceOf(HTTPSender);
   });
 });
 

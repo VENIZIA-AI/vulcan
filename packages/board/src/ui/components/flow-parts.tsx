@@ -13,7 +13,7 @@ import { useUi } from '../i18n/context.ts';
 import { BoardTime } from '../state/time.ts';
 import { BoardWork } from '../state/work.ts';
 import { BoardFlowChanges } from '../state/flow-changes.ts';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 import { toShortCount } from './agents.tsx';
 
 const MILESTONES: Record<string, string> = {
@@ -241,7 +241,7 @@ export const EventLine = (props: { event: IFlowEvent }) => {
   const { t } = useUi();
   const { event } = props;
   const approx = BoardTime.isApproximate({ source: event.source });
-  const link = BoardUrl.safe({ value: event.link });
+  const link = BoardURL.safe({ value: event.link });
   const word = BoardTables.KIND_TEXT[event.action];
   const hosts: Record<string, string> = {
     [FlowSources.GITHUB]: 'GitHub',
@@ -268,7 +268,7 @@ export const EventLine = (props: { event: IFlowEvent }) => {
       {link ? (
         <a
           className="lk"
-          href={BoardUrl.safe({ value: event.link })}
+          href={BoardURL.safe({ value: event.link })}
           target="_blank"
           rel="noopener"
         >

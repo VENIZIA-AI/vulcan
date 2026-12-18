@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ApiReference } from '@/api';
+import { APIReference } from '@/api';
 import { PackageEntries } from '@/common/package-entries';
 import type { ISymbolRecord } from '@/symbols';
 import { DeclarationText } from '@/symbols/declaration-text';
@@ -181,10 +181,10 @@ describe('a re-exported namespace', () => {
 
   test('the API page shows the members, and TSDoc is not owed by the namespace', () => {
     const all = [...records.values()];
-    const page = ApiReference.filesOf({ records: all }).get('x-web.md') ?? '';
+    const page = APIReference.filesOf({ records: all }).get('x-web.md') ?? '';
 
     expect(page).toContain('const Methods: {');
-    expect(ApiReference.undocumentedOf({ records: all })).toEqual([]);
+    expect(APIReference.undocumentedOf({ records: all })).toEqual([]);
   });
 });
 
@@ -202,7 +202,7 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
       },
     });
     const declaration = records.get('Headers')?.declaration ?? '';
-    const files = ApiReference.filesOf({ records: [...records.values()] });
+    const files = APIReference.filesOf({ records: [...records.values()] });
 
     expect(declaration.length).toBeLessThanOrEqual(DeclarationText.RECORD_MAX_CHARS);
     expect(declaration.endsWith(DeclarationText.CUT_MARK)).toBe(true);
@@ -213,7 +213,7 @@ describe('a re-exported namespace that is large, deep or partly foreign', () => 
       return record === undefined ? [] : [{ ...record, name: `${record.name}${at}`, line: at + 1 }];
     });
 
-    expect([...ApiReference.filesOf({ records: long }).keys()]).toContain('x-web--part-2.md');
+    expect([...APIReference.filesOf({ records: long }).keys()]).toContain('x-web--part-2.md');
     expect(files.get('x-web.md')).toContain('## `Headers`');
   });
 
