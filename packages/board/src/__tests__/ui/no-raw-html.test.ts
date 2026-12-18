@@ -8,9 +8,9 @@ const RAW_HTML =
   /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcDoc|createContextualFragment|parseFromString|document\.write|\beval\s*\(|\bFunction\s*\(/;
 /**
  * A link or a source built from data: React blocks only a `javascript:` address, not every other one data can hold. The
- * value of these attributes is a text or goes through `BoardUrl.safe`, which lets only an `https://` address pass.
+ * value of these attributes is a text or goes through `BoardURL.safe`, which lets only an `https://` address pass.
  */
-const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardUrl\.safe\()/;
+const UNSAFE_URL = /\b(?:href|src|action|formAction|xlinkHref)\s*=\s*\{(?!\s*BoardURL\.safe\()/;
 
 const sources = (opts: { folder: string }): string[] => {
   return readdirSync(opts.folder, { withFileTypes: true }).flatMap((entry) => {
@@ -33,7 +33,7 @@ describe('the board UI source', () => {
     }
   });
 
-  test('no link or source takes data that did not go through BoardUrl.safe', () => {
+  test('no link or source takes data that did not go through BoardURL.safe', () => {
     const uiFiles = sources({ folder: UI });
 
     for (const file of uiFiles) {
@@ -52,8 +52,8 @@ describe('the board UI source', () => {
     }
 
     for (const good of [
-      '<a href={BoardUrl.safe({ value: link })}>',
-      '<a href={ BoardUrl.safe({ value: link }) }>',
+      '<a href={BoardURL.safe({ value: link })}>',
+      '<a href={ BoardURL.safe({ value: link }) }>',
       '<a href="https://x.example">',
     ]) {
       expect(UNSAFE_URL.test(good), good).toBe(false);

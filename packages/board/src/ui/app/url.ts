@@ -1,5 +1,5 @@
 /** The only way an address from data gets into a link or a source. A link may be `http://` (a self-hosted GitLab); an image may not. */
-export class BoardUrl {
+export class BoardURL {
   /** The address when it is `https://` (or `http://` for a link), or, for an image, a `data:image/` one; otherwise nothing. */
   static safe(opts: { value: string | undefined; image?: boolean }): string | undefined {
     const { value } = opts;

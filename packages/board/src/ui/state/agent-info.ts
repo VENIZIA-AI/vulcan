@@ -1,6 +1,6 @@
 import { BoardConstants, FlowFoldConstants, FlowSources } from '@venizia/vulcan/board/shared';
 import type { IBoardData, IFlowEvent } from '@venizia/vulcan/board/shared';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 import { BoardView } from './view.ts';
 
 export interface IOpenPr {
@@ -40,7 +40,7 @@ export class BoardAgentInfo {
   static prHref(opts: { pr: IOpenPr }): string | undefined {
     const { pr } = opts;
 
-    if (BoardUrl.safe({ value: pr.link ?? undefined })) {
+    if (BoardURL.safe({ value: pr.link ?? undefined })) {
       return pr.link ?? undefined;
     }
 

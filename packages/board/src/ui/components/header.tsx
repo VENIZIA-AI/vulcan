@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { BoardLanguages } from '../common/constants.ts';
 import type { TLiveState } from '../common/types.ts';
 import { useUi } from '../i18n/context.ts';
-import { BoardUrl } from '../app/url.ts';
+import { BoardURL } from '../app/url.ts';
 
 /** One line, as a terminal would print it: the name, the counts, the search and the switches, each in brackets. */
 export const Header = (props: {
@@ -28,7 +28,7 @@ export const Header = (props: {
     <header className="bar">
       {props.logo ? (
         <span className="mark" id="mark">
-          <img src={BoardUrl.safe({ value: props.logo, image: true })} alt="" />
+          <img src={BoardURL.safe({ value: props.logo, image: true })} alt="" />
         </span>
       ) : null}
       <h1 id="boardTitle">{props.title}</h1>

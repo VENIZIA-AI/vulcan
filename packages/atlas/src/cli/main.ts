@@ -18,7 +18,7 @@ import { TextValue } from '../common/text';
 import { runIndexCommand } from '../prebuilt/index';
 import { SourceCache, SourceResolver } from '../sources/index';
 import type { IAtlasSource } from '../sources/index';
-import { ApiCommand } from '../api/index';
+import { APICommand } from '../api/index';
 import { SurfaceCommand } from '../surface/index';
 import { SymbolsCommand } from '../symbols/command';
 import { MigrateCommand, runChangelogsCommand } from '../migrations/index';
@@ -65,7 +65,7 @@ const GENERATOR_BY_COMMAND: Record<
   (opts: { command?: string; args?: string[] }) => number
 > = {
   [AtlasCommands.SURFACE]: SurfaceCommand.run,
-  [AtlasCommands.API]: ApiCommand.run,
+  [AtlasCommands.API]: APICommand.run,
   [AtlasCommands.SYMBOLS]: SymbolsCommand.run,
   [AtlasCommands.RELEASES]: ReleasesCommand.run,
   [AtlasCommands.CHANGELOGS]: runChangelogsCommand,

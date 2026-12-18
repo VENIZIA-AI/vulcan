@@ -4,7 +4,7 @@ import { ExitCodes } from '../common/constants.ts';
 import type { ICommandContext } from '../common/index.ts';
 import { VULCAN_VERSION } from '../common/paths.ts';
 import { Fallback } from '../common/fallback.ts';
-import { JsonValue } from '../common/json.ts';
+import { JSONValue } from '../common/json.ts';
 import { RecordValue } from '../common/record.ts';
 
 /** The package that holds the board; the cli never imports it, so it runs it as a child process. */
@@ -79,7 +79,7 @@ export class BoardDispatch {
       return `${PACKAGE} is not installed: ${install}`;
     }
 
-    const manifest = JsonValue.parse({ text: readFileSync(manifestPath, 'utf8') });
+    const manifest = JSONValue.parse({ text: readFileSync(manifestPath, 'utf8') });
 
     if (!RecordValue.isRecord(manifest)) {
       return `${PACKAGE} has a package.json that is not JSON: ${install}`;

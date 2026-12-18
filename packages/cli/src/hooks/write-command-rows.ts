@@ -1,5 +1,5 @@
 import type { IWriteCommandRow } from './common/index.ts';
-import { SqlUnseen, WritePatterns } from './common/index.ts';
+import { SQLUnseen, WritePatterns } from './common/index.ts';
 
 /** curl's short options that take no value: in a cluster such as `-sd x`, the letters before the one that does. */
 const CURL_SWITCHES = '0-9:#aBfgGhiIjJklLMnNOpqRsSvVZ';
@@ -439,7 +439,7 @@ export class WriteCommandRows {
     },
     {
       rule: 'V-W-02',
-      what: SqlUnseen.FILE,
+      what: SQLUnseen.FILE,
       programs: [],
       pattern: String.raw`\b(psql|mysql|mariadb)\b[^|]*\s-f\s|\bpsql\b[^|]*\s(?:-[aAbeEHlnqsStwWxX0-9z]*f|--file\b)`,
     },

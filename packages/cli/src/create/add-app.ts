@@ -9,7 +9,7 @@ import { ProjectScaffold } from '../init/index.ts';
 import { AddFlagGuard } from './add-flag-guard.ts';
 import { AddKindRegistry } from './add-kind.ts';
 import { LibraryScaffold } from './add-lib.ts';
-import { ApiProxyResolver } from './api-proxy.ts';
+import { APIProxyResolver } from './api-proxy.ts';
 import { AppChecks } from './checks.ts';
 import { ClosingWrites } from './closing-writes.ts';
 import { AddFailure, AddKinds, AppSides, AppsBlockProblems, CreateFlags } from './common/index.ts';
@@ -113,7 +113,7 @@ export class AppScaffold {
     const config: TVulcanConfigOutput = loaded.config;
     const configPath = relative(cwd, loaded.file);
     const manifestPath = join(cwd, 'package.json');
-    const manifest = ProjectFileReader.loggedJson({ file: manifestPath });
+    const manifest = ProjectFileReader.loggedJSON({ file: manifestPath });
 
     if (config.layout === undefined || manifest === undefined) {
       return AddFailure.fail({ message: ROOT_HINT });
@@ -338,7 +338,7 @@ export class AppScaffold {
     let apiUrl = '';
 
     if (side === AppSides.FRONTEND) {
-      const api = await ApiProxyResolver.resolveApiUrl({
+      const api = await APIProxyResolver.resolveAPIURL({
         root: cwd,
         args: opts.args,
         interactive,

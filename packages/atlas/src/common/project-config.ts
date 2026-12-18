@@ -4,7 +4,7 @@ import { VulcanError } from '@venizia/vulcan-okf';
 import { CodemodRunner, NPM_NAME_PATTERN } from './codemod-runner';
 import { GitArgument } from './git-argument';
 import { AtlasLimits } from './limits';
-import { SiteUrl } from './site-url';
+import { SiteURL } from './site-url';
 import { WireValue } from './wire';
 import { LibraryTypes, PackageTypes, SourcePins } from './constants';
 import type { TAppSide, TLibraryType, TPackageType, TSourcePin } from './types';
@@ -259,18 +259,18 @@ export class ProjectConfig {
       });
     }
 
-    const rawSiteUrl = WireValue.stringOf({ value: knowledge.siteUrl });
+    const rawSiteURL = WireValue.stringOf({ value: knowledge.siteUrl });
     // a fetched manifest is data from elsewhere: only a plain web address becomes a link, normalized here once
-    const parsedSiteUrl =
-      rawSiteUrl === undefined ? undefined : SiteUrl.parse({ value: rawSiteUrl });
+    const parsedSiteURL =
+      rawSiteURL === undefined ? undefined : SiteURL.parse({ value: rawSiteURL });
 
-    if (parsedSiteUrl !== undefined && 'problem' in parsedSiteUrl) {
+    if (parsedSiteURL !== undefined && 'problem' in parsedSiteURL) {
       throw VulcanError.of({
-        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteUrl.problem}`,
+        message: `atlas: ${opts.source ?? `project '${projectName}'`} - knowledge.siteUrl ${parsedSiteURL.problem}`,
       });
     }
 
-    const siteUrl = parsedSiteUrl?.href;
+    const siteUrl = parsedSiteURL?.href;
 
     const codemodCommand = CodemodRunner.wordsOf({
       value: knowledge.codemodCommand,

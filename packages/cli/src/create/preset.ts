@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { JsonValue, ProjectFileReader } from '../common/index.ts';
+import { JSONValue, ProjectFileReader } from '../common/index.ts';
 import { AppSides, CreateConstants, PresetPath } from './common/index.ts';
 import type { ILocatedPreset, IPresetSpec, TAppSide, TPresetResult } from './common/index.ts';
 import { PresetSchemaChecks } from './preset-schema-checks.ts';
@@ -127,7 +127,7 @@ export class Preset {
       opts.spec.packageName === undefined
         ? opts.spec.range.slice(CreateConstants.PRESET_FILE_PREFIX.length)
         : join(opts.root, 'node_modules', opts.spec.packageName);
-    const manifest = ProjectFileReader.loggedJson({ file: join(packageRoot, 'package.json') });
+    const manifest = ProjectFileReader.loggedJSON({ file: join(packageRoot, 'package.json') });
 
     if (manifest === undefined) {
       return { ok: false, error: `no package at ${packageRoot} - was it installed?` };
@@ -137,10 +137,10 @@ export class Preset {
     const packageVersion = String(manifest.version);
     const shown = `${packageName}@${packageVersion}`;
     const vulcan = manifest[CreateConstants.PRESET_FIELD];
-    const presets = JsonValue.readProperty({ value: vulcan, key: 'presets' });
-    const field = JsonValue.readProperty({ value: presets, key: 'app' });
-    const libField = JsonValue.readProperty({ value: presets, key: 'lib' });
-    const sharedField = JsonValue.readProperty({ value: presets, key: 'shared' });
+    const presets = JSONValue.readProperty({ value: vulcan, key: 'presets' });
+    const field = JSONValue.readProperty({ value: presets, key: 'app' });
+    const libField = JSONValue.readProperty({ value: presets, key: 'lib' });
+    const sharedField = JSONValue.readProperty({ value: presets, key: 'shared' });
 
     if (typeof field !== 'string') {
       return {
@@ -161,7 +161,7 @@ export class Preset {
       };
     }
 
-    const raw = ProjectFileReader.loggedJson({ file: presetFile });
+    const raw = ProjectFileReader.loggedJSON({ file: presetFile });
 
     if (raw === undefined) {
       return { ok: false, error: `${shown}: ${field} is missing or not JSON` };

@@ -7,7 +7,7 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
-import { IngestHttp } from '../ingest/http.ts';
+import { IngestHTTP } from '../ingest/http.ts';
 import { BOARD_DIST } from './board.helper.ts';
 import { IngestRetention } from '../ingest/retention.ts';
 import { IngestSweeper } from '../ingest/sweeper.ts';
@@ -396,7 +396,7 @@ describe('a running server', () => {
   test('says only the version and the status when a route throws', async () => {
     const { file } = configured();
     const url = await listening({ config: IngestConfig.read({ file }) });
-    const answer = spyOn(IngestHttp.prototype, 'answer').mockImplementation(() => {
+    const answer = spyOn(IngestHTTP.prototype, 'answer').mockImplementation(() => {
       return Promise.reject(new Error('a line of a project'));
     });
     const response = await fetch(url, { method: 'POST' });

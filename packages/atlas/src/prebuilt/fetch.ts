@@ -77,13 +77,13 @@ const get = async (opts: {
   let url = new URL(opts.url);
 
   for (let hop = 0; hop <= PrebuiltConstants.MAX_REDIRECTS; hop += 1) {
-    const toApi = url.host === opts.apiBase.host;
+    const toAPI = url.host === opts.apiBase.host;
     const response = await fetch(url, {
       headers: {
         accept: opts.accept,
         'user-agent': 'vulcan-atlas',
         'x-github-api-version': '2022-11-28',
-        ...(toApi && opts.token !== undefined ? { authorization: `Bearer ${opts.token}` } : {}),
+        ...(toAPI && opts.token !== undefined ? { authorization: `Bearer ${opts.token}` } : {}),
       },
       redirect: 'manual',
       signal: AbortSignal.timeout(opts.timeoutMs),

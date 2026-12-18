@@ -191,7 +191,7 @@ export class AgentFiles {
    * The guard hook in an agent's hooks file (Antigravity): one entry under a key of VULCAN's own, merged into
    * what is there, every other hook left as written. A file that is not JSON, or that git tracks, is left alone.
    */
-  private static planGuardHooksJson(opts: {
+  private static planGuardHooksJSON(opts: {
     root: string;
     entry: TAgentEntry;
     hooksFolder?: string | undefined;
@@ -330,7 +330,7 @@ export class AgentFiles {
   }): ISyncAction[] {
     return opts.entry.guards?.kind === AgentGuardKinds.HOOKS_JSON ||
       opts.entry.guards?.kind === AgentGuardKinds.CODEX_HOOKS
-      ? AgentFiles.planGuardHooksJson(opts)
+      ? AgentFiles.planGuardHooksJSON(opts)
       : AgentFiles.planGuardExtension(opts);
   }
 

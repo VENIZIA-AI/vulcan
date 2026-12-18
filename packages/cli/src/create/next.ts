@@ -10,9 +10,9 @@ interface INextApp {
 }
 
 /** The urls the preset recorded in the app's package.json at creation; none for an app made before. */
-const readRecordedUrls = (opts: { directory: string }): string[] => {
+const readRecordedURLs = (opts: { directory: string }): string[] => {
   const file = join(opts.directory, 'package.json');
-  const recorded = ProjectFileReader.loggedJson({ file })?.vulcan;
+  const recorded = ProjectFileReader.loggedJSON({ file })?.vulcan;
   const urls = RecordValue.isRecord(recorded) ? recorded.urls : undefined;
 
   return Array.isArray(urls)
@@ -32,7 +32,7 @@ export class NextStep {
         ? PortRegistry.read({ envExample: readFileSync(envFile, 'utf8') })
         : undefined;
 
-      return port === undefined ? [] : [{ port, urls: readRecordedUrls({ directory }) }];
+      return port === undefined ? [] : [{ port, urls: readRecordedURLs({ directory }) }];
     });
   }
 

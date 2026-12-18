@@ -88,7 +88,7 @@ const TimeoutSchema = z
   .max(TransportLimits.TIMEOUT_MS_MAX)
   .default(TransportLimits.TIMEOUT_MS);
 
-const HttpUrlSchema = z.string().superRefine((text, context) => {
+const HTTPURLSchema = z.string().superRefine((text, context) => {
   const parsed = URL.parse(text);
 
   if (parsed === null || parsed.protocol !== 'https:') {
@@ -172,11 +172,11 @@ const entry = <TType extends string, TShape extends z.ZodRawShape>(opts: {
 
 const ParentSchema = entry({ type: TransportTypes.PARENT, shape: {} });
 
-const HttpSchema = entry({
+const HTTPSchema = entry({
   type: TransportTypes.HTTP,
   shape: {
     /** The address events are posted to: `https://` only, no user, password or `#fragment`; a query is part of the address and must not hold a secret. */
-    url: HttpUrlSchema,
+    url: HTTPURLSchema,
     /** How the server is trusted: a CA file inside the project and, or, pinned keys. */
     tls: TlsSchema,
     /** How many events and bytes go in one request. */
@@ -246,7 +246,7 @@ const UdpSchema = entry({
 
 const TrackedEntrySchema = z.discriminatedUnion('type', [
   ParentSchema,
-  HttpSchema,
+  HTTPSchema,
   TcpSchema,
   UdpSchema,
 ]);

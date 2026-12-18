@@ -4,7 +4,7 @@
  */
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { SiteUrl } from '@venizia/vulcan-atlas';
+import { SiteURL } from '@venizia/vulcan-atlas';
 import { RemovedKeySchema } from '../../config/common/schema.ts';
 import { LayoutFolder } from '../../common/layout-folder.ts';
 import { PrivateValueKinds } from '../../doctor/common/constants.ts';
@@ -391,7 +391,7 @@ export const FROZEN_CONFIG_SCHEMA = z.strictObject({
       siteUrl: z
         .string()
         .transform((value, context) => {
-          const parsed = SiteUrl.parse({ value });
+          const parsed = SiteURL.parse({ value });
 
           if ('problem' in parsed) {
             context.addIssue({ code: 'custom', message: parsed.problem });

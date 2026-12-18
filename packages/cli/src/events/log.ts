@@ -1,4 +1,4 @@
-import { JsonValue } from '../common/json.ts';
+import { JSONValue } from '../common/json.ts';
 import { RecordValue } from '../common/record.ts';
 import {
   ClaudeHookEvents,
@@ -362,7 +362,7 @@ export class EventLog {
 
   /** One line as an event, or `undefined` when it is not the shape this writes. */
   static parse(opts: { line: string }): IEvent | undefined {
-    const value = JsonValue.parse({ text: opts.line });
+    const value = JSONValue.parse({ text: opts.line });
 
     if (value === undefined) {
       return undefined;

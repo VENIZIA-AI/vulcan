@@ -172,7 +172,7 @@ The complete, generated list of ARDOR exports is `ardor/.agents/knowledge/refere
 | Need | Use | Source |
 |---|---|---|
 | a set of allowed strings | `ConstClass` (own copy), `TConstValue` from `@venizia/vulcan-okf` | `vulcan/packages/cli/src/common/types.ts:10` |
-| parse JSON safely, read a property | `JsonValue.parse({ text })`, `JsonValue.readProperty({ value, key })` | `vulcan/packages/cli/src/common/json.ts` |
+| parse JSON safely, read a property | `JSONValue.parse({ text })`, `JSONValue.readProperty({ value, key })` | `vulcan/packages/cli/src/common/json.ts` |
 | message of an unknown error | `TextValue.messageOf({ error })` | `vulcan/packages/cli/src/common/text.ts` |
 | is it a record | `RecordValue.isRecord(value)` | `vulcan/packages/cli/src/common/record.ts` |
 | a read that may throw, with a fallback | `Fallback.of({ read, orElse })` | `vulcan/packages/cli/src/common/fallback.ts` |

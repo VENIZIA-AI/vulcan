@@ -41,7 +41,7 @@ interface IRootManifest {
 }
 
 const readManifest = (opts: { root: string }): IRootManifest | undefined => {
-  return ProjectFileReader.loggedJson<IRootManifest>({
+  return ProjectFileReader.loggedJSON<IRootManifest>({
     file: join(opts.root, 'package.json'),
     note: 'is not valid JSON - using the directory name',
   });

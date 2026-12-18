@@ -4,7 +4,7 @@ import { HTTP } from '@venizia/ignis-helpers';
 import { AllocatorConstants } from '@venizia/vulcan/ingest';
 import { IngestBindings } from './bindings.ts';
 import { IngestRoutes } from './constants.ts';
-import type { IngestHttp } from './http.ts';
+import type { IngestHTTP } from './http.ts';
 
 /** What the three routes share: the handler reads the body itself, so the token is judged before any of it is read. */
 const ROUTE = {
@@ -12,10 +12,10 @@ const ROUTE = {
   responses: { [HTTP.ResultCodes.RS_2.Ok]: { description: 'Taken' } },
 };
 
-/** The routes of an ingest server, under the base path of its config; `IngestHttp` answers each. */
+/** The routes of an ingest server, under the base path of its config; `IngestHTTP` answers each. */
 @controller({ path: '/' })
 export class IngestController extends BaseRestController {
-  constructor(@inject({ key: IngestBindings.HTTP }) private readonly http: IngestHttp) {
+  constructor(@inject({ key: IngestBindings.HTTP }) private readonly http: IngestHTTP) {
     super({ scope: IngestController.name });
   }
 

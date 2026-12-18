@@ -129,6 +129,19 @@ export class LayoutCheck {
       }
 
       const text = opts.read({ file });
+      const acronyms = LayoutCheck.acronymNames({ names: text?.exported ?? [] });
+
+      if (acronyms.length > 0 && !LayoutConstants.TEST_FILE.test(file)) {
+        findings.push({
+          rule: LayoutRules.ACRONYM_NAME,
+          path: file,
+          message: `an acronym is upper case in a name (V-C-04): ${acronyms
+            .map((entry) => {
+              return `${entry.name} -> ${entry.fixed}`;
+            })
+            .join(', ')}`,
+        });
+      }
 
       if (
         text !== undefined &&
@@ -159,6 +172,17 @@ export class LayoutCheck {
 
     return findings.sort((left, right) => {
       return left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule);
+    });
+  }
+
+  /** Each of `names` that spells an acronym of the list in mixed case, with the spelling it should have; a lower-case start (`httpClient`) and a longer word (`Sqlite`) are not one. */
+  private static acronymNames(opts: { names: string[] }): { name: string; fixed: string }[] {
+    return opts.names.flatMap((name) => {
+      const fixed = LayoutConstants.ACRONYM_SPELLINGS.reduce((spelled, entry) => {
+        return spelled.replace(entry.mixed, `${entry.acronym}$1`);
+      }, name);
+
+      return fixed === name ? [] : [{ name, fixed }];
     });
   }
 
@@ -276,6 +300,27 @@ export class LayoutCheck {
         };
   }
 
+  /** The names a source text exports: its declarations and the names of its export lists (`export { A as B }` gives `B`). */
+  static exportedNames(opts: { text: string }): string[] {
+    const declared = [...opts.text.matchAll(LayoutConstants.EXPORT_DECLARATION)].map((match) => {
+      return match[1] ?? '';
+    });
+    const listed = [...opts.text.matchAll(LayoutConstants.EXPORT_LIST)].flatMap((match) => {
+      return (match[1] ?? '').split(',').flatMap((entry) => {
+        const name =
+          entry
+            .trim()
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)
+            .pop() ?? '';
+
+        return name === '' ? [] : [name];
+      });
+    });
+
+    return [...declared, ...listed];
+  }
+
   /** The line count and the first lines of a tracked regular file; `undefined` for a link, a folder or a missing file. */
   static readFile(opts: { root: string; file: string }): ILayoutFileText | undefined {
     const path = join(opts.root, opts.file);
@@ -284,7 +329,8 @@ export class LayoutCheck {
       return undefined;
     }
 
-    const lines = readFileSync(path, 'utf8').split('\n');
+    const text = readFileSync(path, 'utf8');
+    const lines = text.split('\n');
 
     if (lines[lines.length - 1] === '') {
       lines.pop();
@@ -293,6 +339,7 @@ export class LayoutCheck {
     return {
       lines: lines.length,
       head: lines.slice(0, LayoutConstants.HEADER_LINES).join('\n'),
+      exported: LayoutCheck.exportedNames({ text }),
     };
   }
 

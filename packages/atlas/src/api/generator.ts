@@ -10,14 +10,14 @@ import type { ISymbolRecord } from '@/symbols';
 import { DeclarationText } from '@/symbols/declaration-text';
 
 /** A further page of a long entry. */
-export interface IApiPart {
+export interface IAPIPart {
   file: string;
   text: string;
 }
 
 /** The page of an entry: the file it is written to and the text, and the parts a long one is split into. */
-export interface IApiPage {
-  parts: IApiPart[];
+export interface IAPIPage {
+  parts: IAPIPart[];
   file: string;
   specifier: string;
   text: string;
@@ -26,7 +26,7 @@ export interface IApiPage {
 }
 
 /** A package of the project: its npm name and its folder, as the manifest has them. */
-export interface IApiPackage {
+export interface IAPIPackage {
   name: string;
   path: string;
 }
@@ -37,7 +37,7 @@ interface IReexport {
   home: string;
 }
 
-export class ApiReference {
+export class APIReference {
   /** Under the wiki content directory. */
   static readonly DIRECTORY = 'references/api';
   static readonly INDEX_FILE = 'index.md';
@@ -55,7 +55,7 @@ export class ApiReference {
 
   /** A file this command wrote carries its note; a page someone wrote by hand in the same folder does not. */
   static isGenerated(opts: { text: string }): boolean {
-    return opts.text.includes(ApiReference.GENERATED_NOTE);
+    return opts.text.includes(APIReference.GENERATED_NOTE);
   }
 
   /**
@@ -64,9 +64,9 @@ export class ApiReference {
    */
   static undocumentedOf(opts: {
     records: ISymbolRecord[];
-    packages?: IApiPackage[];
+    packages?: IAPIPackage[];
   }): { specifier: string; names: string[] }[] {
-    return ApiReference.pagesOf(opts)
+    return APIReference.pagesOf(opts)
       .filter((page) => {
         return page.undocumented.length > 0;
       })
@@ -87,7 +87,7 @@ export class ApiReference {
    */
   static homesOf(opts: {
     records: ISymbolRecord[];
-    packages?: IApiPackage[];
+    packages?: IAPIPackage[];
   }): Map<ISymbolRecord, string> {
     const groups = new Map<string, ISymbolRecord[]>();
 
@@ -134,11 +134,11 @@ export class ApiReference {
    * A page for each entry (package and subpath) the records name, sorted by specifier. An export is listed once, on
    * its home entry; an entry that only re-exports it names the home.
    */
-  static pagesOf(opts: { records: ISymbolRecord[]; packages?: IApiPackage[] }): IApiPage[] {
+  static pagesOf(opts: { records: ISymbolRecord[]; packages?: IAPIPackage[] }): IAPIPage[] {
     const records = opts.records.filter((item) => {
-      return !ApiReference.isInternal({ record: item });
+      return !APIReference.isInternal({ record: item });
     });
-    const homes = ApiReference.homesOf({ records, packages: opts.packages });
+    const homes = APIReference.homesOf({ records, packages: opts.packages });
     const own = new Map<string, ISymbolRecord[]>();
     const reexported = new Map<string, IReexport[]>();
 
@@ -162,7 +162,7 @@ export class ApiReference {
         return left < right ? -1 : 1;
       })
       .map(([specifier, entryRecords]) => {
-        return ApiReference.pageOf({
+        return APIReference.pageOf({
           specifier,
           records: entryRecords,
           reexports: reexported.get(specifier) ?? [],
@@ -175,11 +175,11 @@ export class ApiReference {
     return `${opts.specifier.replace(/^@/, '').replaceAll('/', '-')}.md`;
   }
 
-  static indexOf(opts: { pages: IApiPage[] }): string {
+  static indexOf(opts: { pages: IAPIPage[] }): string {
     const rows = opts.pages.map((page) => {
       const documented = page.total - page.undocumented.length;
 
-      return `| [\`${page.specifier}\`](/${ApiReference.DIRECTORY}/${page.file.replace(/\.md$/, '')}) | ${page.total} | ${documented} |`;
+      return `| [\`${page.specifier}\`](/${APIReference.DIRECTORY}/${page.file.replace(/\.md$/, '')}) | ${page.total} | ${documented} |`;
     });
 
     return [
@@ -190,7 +190,7 @@ export class ApiReference {
       '',
       '# API reference',
       '',
-      `> ${ApiReference.GENERATED_NOTE}`,
+      `> ${APIReference.GENERATED_NOTE}`,
       '',
       '| Entry | Exports | With TSDoc |',
       '|---|---|---|',
@@ -202,9 +202,9 @@ export class ApiReference {
   /** What `gen` writes: the entry pages and the index, by file name. */
   static filesOf(opts: {
     records: ISymbolRecord[];
-    packages?: IApiPackage[];
+    packages?: IAPIPackage[];
   }): Map<string, string> {
-    const pages = ApiReference.pagesOf(opts);
+    const pages = APIReference.pagesOf(opts);
 
     return new Map<string, string>([
       ...pages.flatMap((page): [string, string][] => {
@@ -212,7 +212,7 @@ export class ApiReference {
           return [file.file, file.text];
         });
       }),
-      [ApiReference.INDEX_FILE, ApiReference.indexOf({ pages })],
+      [APIReference.INDEX_FILE, APIReference.indexOf({ pages })],
     ]);
   }
 
@@ -237,7 +237,7 @@ export class ApiReference {
     const removed = present.filter((name) => {
       return (
         !opts.expected.has(name) &&
-        ApiReference.isGenerated({ text: readFileSync(join(opts.directory, name), 'utf8') })
+        APIReference.isGenerated({ text: readFileSync(join(opts.directory, name), 'utf8') })
       );
     });
 
@@ -262,7 +262,7 @@ export class ApiReference {
         }
 
         // Odd parts of a split on backtick runs are code spans, left as they are.
-        return ApiReference.labelOf({ line })
+        return APIReference.labelOf({ line })
           .split(/(`+[^`]*`+)/)
           .map((part, at) => {
             return at % 2 === 1
@@ -309,7 +309,7 @@ export class ApiReference {
     specifier: string;
     records: ISymbolRecord[];
     reexports: IReexport[];
-  }): IApiPage {
+  }): IAPIPage {
     const records = [...opts.records].sort((left, right) => {
       return left.name.localeCompare(right.name, 'en');
     });
@@ -327,7 +327,7 @@ export class ApiReference {
     const sections = records.map((record) => {
       return {
         record,
-        lines: ApiReference.sectionOf({ record }),
+        lines: APIReference.sectionOf({ record }),
       };
     });
     const gap =
@@ -341,14 +341,14 @@ export class ApiReference {
               .join(', ')}.`,
             '',
           ];
-    const file = ApiReference.fileOf({ specifier: opts.specifier });
+    const file = APIReference.fileOf({ specifier: opts.specifier });
     const head = [
-      ...ApiReference.headOf({ title: opts.specifier, specifier: opts.specifier }),
+      ...APIReference.headOf({ title: opts.specifier, specifier: opts.specifier }),
       `${records.length} exports, ${records.length - undocumented.length} with TSDoc.${opts.reexports.length === 0 ? '' : ` ${opts.reexports.length} more are re-exported from other entries (listed at the end).`}`,
       '',
       ...gap,
     ];
-    const tail = ApiReference.reexportsOf({ reexports: opts.reexports });
+    const tail = APIReference.reexportsOf({ reexports: opts.reexports });
     const whole = [
       ...head,
       ...sections.flatMap((section) => {
@@ -358,20 +358,20 @@ export class ApiReference {
     ].join('\n');
     const page = { file, specifier: opts.specifier, total: records.length, undocumented };
 
-    if (whole.length <= ApiReference.MAX_PAGE_CHARS) {
+    if (whole.length <= APIReference.MAX_PAGE_CHARS) {
       return { ...page, text: whole, parts: [] };
     }
 
     const stem = file.replace(/\.md$/, '');
-    const groups = ApiReference.groupsOf({ sections });
-    const parts = groups.map((group, at): IApiPart => {
+    const groups = APIReference.groupsOf({ sections });
+    const parts = groups.map((group, at): IAPIPart => {
       const title = `${opts.specifier} (${at + 1} of ${groups.length})`;
 
       return {
-        file: `${stem}${ApiReference.PART_SEPARATOR}${at + 1}.md`,
+        file: `${stem}${APIReference.PART_SEPARATOR}${at + 1}.md`,
         text: [
-          ...ApiReference.headOf({ title, specifier: opts.specifier }),
-          `Part ${at + 1} of ${groups.length} of [\`${opts.specifier}\`](/${ApiReference.DIRECTORY}/${stem}).`,
+          ...APIReference.headOf({ title, specifier: opts.specifier }),
+          `Part ${at + 1} of ${groups.length} of [\`${opts.specifier}\`](/${APIReference.DIRECTORY}/${stem}).`,
           '',
           ...group.flatMap((section) => {
             return section.lines;
@@ -380,12 +380,12 @@ export class ApiReference {
       };
     });
     const listed = groups.flatMap((group, at) => {
-      const anchors = ApiReference.anchorsOf({
+      const anchors = APIReference.anchorsOf({
         names: group.map(({ record }) => {
           return record.name;
         }),
       });
-      const part = `/${ApiReference.DIRECTORY}/${stem}${ApiReference.PART_SEPARATOR}${at + 1}`;
+      const part = `/${APIReference.DIRECTORY}/${stem}${APIReference.PART_SEPARATOR}${at + 1}`;
 
       return group.flatMap(({ record }, index) => {
         return [
@@ -415,7 +415,7 @@ export class ApiReference {
     const taken = new Set<string>();
 
     return opts.names.map((name) => {
-      const slug = ApiReference.slugOf({ name });
+      const slug = APIReference.slugOf({ name });
 
       if (slug === '') {
         return '';
@@ -455,7 +455,7 @@ export class ApiReference {
       '',
       `# \`${opts.title}\``,
       '',
-      `> ${ApiReference.GENERATED_NOTE}`,
+      `> ${APIReference.GENERATED_NOTE}`,
       '',
     ];
   }
@@ -464,7 +464,7 @@ export class ApiReference {
   private static groupsOf<Section extends { lines: string[] }>(opts: {
     sections: Section[];
   }): Section[][] {
-    const budget = ApiReference.MAX_PAGE_CHARS - ApiReference.PART_HEAD_CHARS;
+    const budget = APIReference.MAX_PAGE_CHARS - APIReference.PART_HEAD_CHARS;
     const groups: Section[][] = [];
     let size = 0;
 
@@ -495,9 +495,9 @@ export class ApiReference {
         return left.name.localeCompare(right.name, 'en');
       })
       .map((item) => {
-        const page = ApiReference.fileOf({ specifier: item.home }).replace(/\.md$/, '');
+        const page = APIReference.fileOf({ specifier: item.home }).replace(/\.md$/, '');
 
-        return `- \`${item.name}\` from [\`${item.home}\`](/${ApiReference.DIRECTORY}/${page})`;
+        return `- \`${item.name}\` from [\`${item.home}\`](/${APIReference.DIRECTORY}/${page})`;
       });
 
     return ['## Re-exported', '', ...lines, ''];
@@ -509,7 +509,7 @@ export class ApiReference {
       record.declaration === undefined
         ? record.signature
         : DeclarationText.withoutDoc({ declaration: record.declaration });
-    const fence = ApiReference.fenceOf({ text: code });
+    const fence = APIReference.fenceOf({ text: code });
     // No line number: a line moves with any edit above it, and the freshness check would fail for nothing.
     const source = record.external ? [] : [`Source: \`${record.file}\``, ''];
 
@@ -518,7 +518,7 @@ export class ApiReference {
       '',
       `*${record.category}*`,
       '',
-      ...((record.doc ?? '') === '' ? [] : [ApiReference.proseOf({ text: record.doc ?? '' }), '']),
+      ...((record.doc ?? '') === '' ? [] : [APIReference.proseOf({ text: record.doc ?? '' }), '']),
       `${fence}ts`,
       code,
       fence,

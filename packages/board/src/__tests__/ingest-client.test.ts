@@ -8,11 +8,11 @@ import {
 } from '../../../cli/src/__tests__/helpers/project.helper.ts';
 import { FlowId } from '../../../cli/src/events/flow-id.ts';
 import { FlowAllocator } from '../../../cli/src/transports/allocator.ts';
-import { HttpSender } from '../../../cli/src/transports/http-sender.ts';
+import { HTTPSender } from '../../../cli/src/transports/http-sender.ts';
 import { IngestBatches } from '../ingest/batches.ts';
 import { IngestConfig } from '../ingest/config.ts';
 import { IngestDatabase } from '../ingest/database.ts';
-import { IngestHttp } from '../ingest/http.ts';
+import { IngestHTTP } from '../ingest/http.ts';
 import { IngestNumbers } from '../ingest/numbers.ts';
 import { IngestServer } from '../ingest/server.ts';
 import { IngestTokens } from '../ingest/tokens.ts';
@@ -23,7 +23,7 @@ afterAll(removeProjects);
 const answering = () => {
   const store = IngestDatabase.open({ folder: join(createProject({ files: {} }), 'data') });
   const db = store.database();
-  const http = new IngestHttp({ db, batches: new IngestBatches({ db }) });
+  const http = new IngestHTTP({ db, batches: new IngestBatches({ db }) });
   const { token } = IngestTokens.add({ db, projects: [KEY] });
   const answers: unknown[] = [];
 
@@ -153,7 +153,7 @@ describe('the urls a client joins, against the routes of a listening server', ()
 
     expect(given.id).toBe('VULZ-ACME-2');
 
-    const sender = new HttpSender({
+    const sender = new HTTPSender({
       url,
       origin: 'aaaaaaaaaaaaaaaa',
       timeoutMs: 1000,

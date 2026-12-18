@@ -245,8 +245,8 @@ export class SourceReleases {
     return this.ownerOf(opts)?.releases.codemodCommandOf();
   }
 
-  siteUrlOf(opts: { package: string }): string | undefined {
-    return this.ownerOf(opts)?.releases.siteUrlOf();
+  siteURLOf(opts: { package: string }): string | undefined {
+    return this.ownerOf(opts)?.releases.siteURLOf();
   }
 
   folderHistoryOf(opts: { package: string }): IFolderHistory | undefined {

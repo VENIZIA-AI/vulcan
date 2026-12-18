@@ -55,6 +55,11 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Acronyms are upper case in a name.
+  ['spell http inside a class name', 'V-C-04'],
+  ['uppercase acronym in a class name', 'V-C-04'],
+  ['sql or Sql in an exported constant', 'V-C-04'],
+  ['plural of url in a function name', 'V-C-04'],
   // Slice 4 of the layer rules: controller and lists.
   ['endpoint that returns a page of rows', 'V-C-32'],
   ['list endpoint total in the response header', 'V-C-32'],

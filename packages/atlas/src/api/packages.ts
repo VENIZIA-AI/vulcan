@@ -3,7 +3,7 @@ import type { IAtlasProject } from '@/common/project-config';
 const FLAG = '--package';
 
 /** The packages a `--package` value can stand for: a directory id, an npm name or the path from the project root. */
-export class ApiPackages {
+export class APIPackages {
   /** A path as the manifest writes it: no leading `./`, no trailing slash. */
   private static pathOf(opts: { value: string }): string {
     return opts.value.replace(/^\.\//, '').replace(/\/+$/, '');
@@ -31,7 +31,7 @@ export class ApiPackages {
     names?: string[];
     unmatched: string[];
   } {
-    const wanted = ApiPackages.valuesOf({ args: opts.args });
+    const wanted = APIPackages.valuesOf({ args: opts.args });
 
     if (wanted.length === 0) {
       return { unmatched: [] };
@@ -46,7 +46,7 @@ export class ApiPackages {
         return (
           entry.dir === value ||
           entry.name === value ||
-          entry.path === ApiPackages.pathOf({ value })
+          entry.path === APIPackages.pathOf({ value })
         );
       });
     };
