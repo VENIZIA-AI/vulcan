@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createProject, removeProjects } from '../helpers/project.helper.ts';
 import { ConfigConstants } from '../../config/common/constants.ts';
 import { RuleConstants, RuleFiles, RuleParser, RuleStore } from '../../rules/index.ts';
+import { RuleChecks } from '../../doctor/rule-checks.ts';
 import type { IRuleFile } from '../../rules/index.ts';
 
 const BASE_ID = new RegExp(`^${RuleConstants.BASE_ID_SOURCE}$`);
@@ -146,5 +147,82 @@ describe('a lookup by an old ID finds the rule that moved', () => {
 
   test('search for an old ID alone finds the rule first', () => {
     expect(RulesCorpus.search({ ...query, query: 'V-W-02' })[0]?.id).toBe('V-W01-001');
+  });
+});
+
+describe('a config that names an alias', () => {
+  const rules = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02'] }), ruleOf({ id: 'V-C-29' })];
+
+  test('canonicalChoices moves an alias key to its rule, and the current key wins over an alias', () => {
+    expect(RuleStore.canonicalChoices({ chosen: { 'V-W-02': 'a', 'V-C-29': 'b' }, rules })).toEqual(
+      {
+        'V-W01-001': 'a',
+        'V-C-29': 'b',
+      },
+    );
+    expect(
+      RuleStore.canonicalChoices({ chosen: { 'V-W01-001': 'new', 'V-W-02': 'old' }, rules }),
+    ).toEqual({ 'V-W01-001': 'new' });
+  });
+
+  test('canonicalChoices keeps the first of two aliases of one rule only when the later one overwrites it', () => {
+    const two = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02', 'V-W-09'] })];
+
+    expect(
+      RuleStore.canonicalChoices({ chosen: { 'V-W-02': 'a', 'V-W-09': 'b' }, rules: two }),
+    ).toEqual({ 'V-W01-001': 'b' });
+  });
+
+  test('doctor says an alias is ignored when the rule is set by its new ID or by another alias', () => {
+    const both = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02', 'V-W-09'] })];
+
+    const messages = (chosen: Record<string, string>) => {
+      return RuleChecks.checkConfigRuleAliases({
+        configFile: 'c',
+        config: {
+          rules: chosen,
+          digest: { oftenDropped: [] },
+          guard: { writes: { commands: [] } },
+        },
+        rules: both,
+      }).map((violation) => {
+        return violation.message;
+      });
+    };
+
+    expect(messages({ 'V-W-02': 'a', 'V-W01-001': 'b' })).toEqual([
+      'rules: V-W-02 is ignored - V-W01-001 is set; remove V-W-02',
+    ]);
+    expect(messages({ 'V-W-02': 'a', 'V-W-09': 'b' })).toEqual([
+      'rules: V-W-02 is ignored - V-W-09 names V-W01-001 too; remove V-W-02',
+      'rules: V-W-09 is now V-W01-001 - write the new ID',
+    ]);
+  });
+
+  test('aliasesIn lists only the IDs that are aliases, with the ID to write', () => {
+    expect(RuleStore.aliasesIn({ ids: ['V-W-02', 'V-W01-001', 'V-C-29', 'X-01'], rules })).toEqual([
+      { id: 'V-W-02', canonical: 'V-W01-001' },
+    ]);
+  });
+
+  test('doctor warns for an alias in rules, digest.oftenDropped and guard.writes.commands, and for nothing else', () => {
+    const config = {
+      rules: { 'V-W-02': 'x', 'V-C-29': 'y' },
+      digest: { oftenDropped: ['V-W-02', 'V-C-29'] },
+      guard: { writes: { commands: [{ rule: 'V-W-02' }] } },
+    };
+    const messages = RuleChecks.checkConfigRuleAliases({
+      configFile: 'c',
+      config,
+      rules,
+    }).map((violation) => {
+      return violation.message;
+    });
+
+    expect(messages).toEqual([
+      'rules: V-W-02 is now V-W01-001 - write the new ID',
+      'digest.oftenDropped: V-W-02 is now V-W01-001 - write the new ID',
+      'guard.writes.commands: V-W-02 is now V-W01-001 - write the new ID',
+    ]);
   });
 });

@@ -11,6 +11,7 @@ import {
   RuleParser,
   RuleSlots,
 } from '../rules/index.ts';
+import type { IRuleFile } from '../rules/index.ts';
 import { ManifestConstants, ProjectManifest } from '../manifest/index.ts';
 import { SyncConstants, SyncPlanner, SyncStatuses } from '../sync/index.ts';
 import { SkillCatalog, VersionFolders } from '@venizia/vulcan-atlas';
@@ -142,14 +143,60 @@ export class RuleChecks {
       });
   }
 
+  /** A warning for each rule ID the config writes in an earlier form: `rules`, `digest.oftenDropped` and `guard.writes.commands`; it still works, and the line says the ID to write. */
+  static checkConfigRuleAliases(opts: {
+    configFile: string;
+    config: {
+      rules: Record<string, string>;
+      digest: { oftenDropped: string[] };
+      guard: { writes: { commands: { rule: string }[] } };
+    };
+    rules?: IRuleFile[];
+  }): IViolation[] {
+    const keys: [string, string[]][] = [
+      ['rules', Object.keys(opts.config.rules)],
+      ['digest.oftenDropped', opts.config.digest.oftenDropped],
+      [
+        'guard.writes.commands',
+        opts.config.guard.writes.commands.map((command) => {
+          return command.rule;
+        }),
+      ],
+    ];
+
+    return keys.flatMap(([key, ids]) => {
+      const aliases = RuleStore.aliasesIn({ ids, rules: opts.rules });
+
+      return aliases.map((alias, index) => {
+        const isRules = key === 'rules';
+        const later = aliases.slice(index + 1).find((other) => {
+          return other.canonical === alias.canonical;
+        });
+        const message =
+          isRules && opts.config.rules[alias.canonical] !== undefined
+            ? `${key}: ${alias.id} is ignored - ${alias.canonical} is set; remove ${alias.id}`
+            : isRules && later !== undefined
+              ? `${key}: ${alias.id} is ignored - ${later.id} names ${alias.canonical} too; remove ${alias.id}`
+              : `${key}: ${alias.id} is now ${alias.canonical} - write the new ID`;
+
+        return Violations.createViolation({
+          check: DoctorChecks.RULE_IDS,
+          file: opts.configFile,
+          message,
+        });
+      });
+    });
+  }
+
   static checkRuleSlots(opts: ICheckContext): IViolation[] {
     const slots = RuleSlots.read();
     const violations: IViolation[] = [];
 
     const slotEntries = Object.entries(slots);
+    const chosen = RuleStore.canonicalChoices({ chosen: opts.config.rules });
 
     for (const [id, slot] of slotEntries) {
-      const choice = opts.config.rules[id];
+      const choice = chosen[id];
       const options = Object.keys(slot.options).join(' | ');
 
       if (choice === undefined) {
@@ -174,7 +221,7 @@ export class RuleChecks {
       }
     }
 
-    const unknownRuleIds = Object.keys(opts.config.rules).filter((ruleId) => {
+    const unknownRuleIds = Object.keys(chosen).filter((ruleId) => {
       return slots[ruleId] === undefined;
     });
 

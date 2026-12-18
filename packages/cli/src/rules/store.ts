@@ -90,6 +90,38 @@ export class RuleStore {
     );
   }
 
+  /** The choices of a config keyed by the IDs the rules go by now: a key that is an alias moves to its rule, and a key that is current wins over an alias of the same rule. */
+  static canonicalChoices(opts: {
+    chosen: Record<string, string>;
+    rules?: IRuleFile[];
+  }): Record<string, string> {
+    const result: Record<string, string> = {};
+
+    const entries = Object.entries(opts.chosen);
+
+    for (const [id, choice] of entries) {
+      const current = RuleStore.canonicalOf({ id, rules: opts.rules });
+
+      if (current === id || opts.chosen[current] === undefined) {
+        result[current] = choice;
+      }
+    }
+
+    return result;
+  }
+
+  /** Each of `ids` that is an alias, with the ID its rule goes by now. */
+  static aliasesIn(opts: {
+    ids: string[];
+    rules?: IRuleFile[];
+  }): { id: string; canonical: string }[] {
+    return opts.ids.flatMap((id) => {
+      const canonical = RuleStore.canonicalOf({ id, rules: opts.rules });
+
+      return canonical === id ? [] : [{ id, canonical }];
+    });
+  }
+
   /** The names of the rule packs the shipped rules are tagged with, sorted. */
   static packNames(): string[] {
     return [

@@ -146,6 +146,7 @@ export class DoctorRunner {
     const { context } = opts;
 
     return [
+      ...RuleChecks.checkConfigRuleAliases(context),
       ...CloneChecks.checkGuardsPin(context),
       ...CloneChecks.checkRunWorkflow(context),
       ...SettingsChecks.checkStaleRemove(context),
