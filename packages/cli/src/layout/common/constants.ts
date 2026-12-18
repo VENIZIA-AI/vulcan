@@ -6,7 +6,7 @@ export class LayoutRules extends ConstClass {
   static readonly PLURAL_SUFFIX = 'plural-suffix';
   /** A folder with many subfolders and loose source files beside them. */
   static readonly MIXED_FOLDER = 'mixed-folder';
-  /** A source file named `utility.ts` or `utilities.ts`, with the role part `.utility.` or `.utilities.`, or inside a `utility/` or `utilities/` folder, in any case: the name says nothing about what is in it. */
+  /** A source file named `utility`, `utilities`, `util` or `utils` (`utils.ts`), with one of them as its role part (`x.util.ts`), or inside a folder of that name, in any case: the name says nothing about what is in it. */
   static readonly UTILITY_NAME = 'utility-name';
   /** A source file longer than `check.layout.maxLines`, not generated and not a test. */
   static readonly LONG_FILE = 'long-file';
@@ -29,7 +29,7 @@ export class LayoutConstants {
   /** A test file, which has no length limit: under a `__tests__` folder, or named `<stem>.test.<extension>` or `.spec.`. */
   static readonly TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[^./]+$/;
   /** The role words and folder names of a Utility. */
-  static readonly UTILITY_WORDS = ['utility', 'utilities'];
+  static readonly UTILITY_WORDS = ['utility', 'utilities', 'util', 'utils'];
   /** A header comment that marks a file as written by a tool. */
   static readonly GENERATED_HEADER = /generated|do not edit/i;
   /** How many lines from the top are read as the header. */
