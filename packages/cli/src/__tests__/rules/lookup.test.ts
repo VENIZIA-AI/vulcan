@@ -55,6 +55,13 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 4 of the layer rules: controller and lists.
+  ['endpoint that returns a page of rows', 'V-C-32'],
+  ['list endpoint total in the response header', 'V-C-32'],
+  ['paginated listing response contract', 'V-C-32'],
+  ['rows plus a total for a table view', 'V-C-32'],
+  ['decorator or method call to add an endpoint', 'V-C-32'],
+  ['add a custom endpoint to a controller', 'V-C-32'],
   // Slice 3 of the layer rules: service and errors.
   ['read an environment variable in a service', 'V-C-51'],
   ['log an error inside a service', 'V-C-51'],
