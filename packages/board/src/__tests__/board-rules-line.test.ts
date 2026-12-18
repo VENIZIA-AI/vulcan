@@ -38,9 +38,9 @@ describe.skipIf(!hasBrowser)('the agents panel line of rules looked up, in a rea
   test(
     'shows read over shown per agent, and n/a for the agent with no rules-shown',
     async () => {
-      expect(await lineOf({ data, width: 1440 })).toBe(
-        'Rules looked up: claude 3/4 (75%) · omp 1/2 (50%) · antigravity n/a',
-      );
+      const line = await lineOf({ data, width: 1440 });
+
+      expect(line).toBe('Rules looked up: claude 3/4 (75%) · omp 1/2 (50%) · antigravity n/a');
     },
     BROWSER_MS,
   );
@@ -48,7 +48,9 @@ describe.skipIf(!hasBrowser)('the agents panel line of rules looked up, in a rea
   test(
     'is not drawn for a log with no such line',
     async () => {
-      expect(await lineOf({ data: { ...data, rules: [] }, width: 1440 })).toBe('none');
+      const line = await lineOf({ data: { ...data, rules: [] }, width: 1440 });
+
+      expect(line).toBe('none');
     },
     BROWSER_MS,
   );
