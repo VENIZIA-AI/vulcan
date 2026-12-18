@@ -1,5 +1,10 @@
 import type { TConstValue } from '../../common/index.ts';
-import type { IFlowAgent, IFlowDecision, IFoldedFlow } from '../../events/fold/types.ts';
+import type {
+  IFlowAgent,
+  IFlowDecision,
+  IFoldedFlow,
+  IRulesShare,
+} from '../../events/fold/types.ts';
 import type {
   AutoStartOutcomes,
   BoardRoutes,
@@ -53,6 +58,8 @@ export interface IBoardData {
   flows: IFoldedFlow[];
   decisions: Record<string, IFlowDecision>;
   agents: Record<string, IFlowAgent>;
+  /** Per agent, the sessions told to look the rules up and the ones that did; absent when the log has no such line. */
+  rules?: IRulesShare[];
   /** What each source gave, in words: `event log: 12 lines`, `github: skipped, gh is not installed`. */
   sources: string[];
 }
