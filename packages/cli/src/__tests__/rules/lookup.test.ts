@@ -55,6 +55,13 @@ const WRITTEN_BLIND: [string, string][] = [
   ['my own sleep or timeout helper', 'V-C-59'],
   ['cap how many jobs run concurrently', 'V-C-59'],
   ['hand-written retry with delay and timeout', 'V-C-59'],
+  // Slice 3 of the layer rules: service and errors.
+  ['read an environment variable in a service', 'V-C-51'],
+  ['log an error inside a service', 'V-C-51'],
+  ['bind a repository by its class in a service', 'V-C-51'],
+  ['the code of an error the client branches on', 'V-C-23'],
+  ['generic message for an internal failure', 'V-C-23'],
+  ['an error with a status code and a message code', 'V-C-23'],
   // Slice 2 of the layer rules: repository, transactions and migrations.
   ['run several writes in one transaction', 'V-C-30'],
   ['lock a row for update before changing it', 'V-C-30'],
