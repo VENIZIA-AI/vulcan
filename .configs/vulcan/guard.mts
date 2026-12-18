@@ -7,18 +7,18 @@ import type { VulcanConfig } from '@venizia/vulcan';
 export const guard = {
   // modern-web-guidance: the web-platform guides the board redesign reads (its search and retrieve commands).
   runners: { allow: ['modern-web-guidance'] },
-  // A write outside the project (V-B-08) is refused, not asked about (`outside: 'deny'`, from the venizia pack): an ask interrupts the owner, or is approved unseen in an auto mode.
+  // A write outside the project (V-B01-001) is refused, not asked about (`outside: 'deny'`, from the venizia pack): an ask interrupts the owner, or is approved unseen in an auto mode.
   writes: {
     commands: [
       {
-        rule: 'V-W-03',
+        rule: 'V-W01-002',
         what: 'writing a GitHub environment, secret, ruleset, protection or permission, or approving a deployment',
         pattern:
           '\\bgh\\s+api\\b(?=[^\\n]*\\b(?:environments|actions/secrets|actions/variables|actions/permissions|rulesets|branches/\\S+/protection|collaborators|pending_deployments)\\b)(?=[^\\n]*\\s(?:-X\\s*(?:POST|PUT|PATCH|DELETE)|-f|-F|--field|--raw-field|--input)\\b)',
         ignoreCase: true,
       },
       {
-        rule: 'V-W-03',
+        rule: 'V-W01-002',
         what: 'writing a GitHub Actions secret or variable',
         pattern: '\\bgh\\s+(?:secret|variable)\\s+(?:set|delete|remove)\\b',
       },

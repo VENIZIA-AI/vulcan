@@ -23,6 +23,8 @@ release/
 build/
 # The build group of the base rules is source, not build output.
 !packages/cli/base/rules/build/
+# So is the build group of this repository's own rules.
+!/.agents/rules/build/
 app_data/
 *.tsbuildinfo
 .lock-wscript
