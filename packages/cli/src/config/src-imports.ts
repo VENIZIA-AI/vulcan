@@ -6,12 +6,14 @@ import type { TCodemodResult } from './common/index.ts';
 const SOURCE_FILE = /\.(?:ts|tsx)$/;
 const DECLARATION_FILE = /\.d\.ts$/;
 const TSCONFIG_FILE = /^tsconfig[^/]*\.json$/;
-const ALIAS_IMPORT = /(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])@\/([^'"]+)\2/g;
+const ALIAS_IMPORT =
+  /(?<![\w$.])(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])@\/([^'"]+)\2/g;
 const RELATIVE_IMPORT =
-  /(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
+  /(?<![\w$.])(from\s+|import\(\s*|mock\.module\(\s*|import\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
 const ALIAS_PATHS_ENTRY = /\s*"@\/\*"\s*:\s*\[[^\]]*\]\s*,?/;
 const EMPTY_PATHS = /\n[ \t]*"paths"\s*:\s*\{\s*\},?/;
 const ANY_PATHS = /"paths"\s*:/;
+const WITH_EXTENSION = /\.(?:ts|tsx|js|jsx|mjs|cjs|json)$/;
 const REGEX_PRECEDERS = '(,=:[!&|?{};';
 const COMPILER_OPTIONS = /("compilerOptions"\s*:\s*\{)/;
 const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
@@ -20,8 +22,9 @@ const REWRITE_OPTION = 'rewriteRelativeImportExtensions';
  * The imports of one app or package, moved from the `@/` alias to Node subpath imports: `@/common/x` becomes `#src/common/x` (a
  * folder names its `index`), a relative import gets the extension of the file it names (`./x` becomes `./x.ts`, a folder
  * `./y/index.ts`), `package.json` gets `"imports": { "#src/*": "./src/*.js" }` and `tsconfig` loses the `paths` of `@/*`, so the
- * build rewrites no alias. An import inside a string, a comment or a template is left alone. It reads `src/`, `package.json`, `tsconfig.json` and the tsconfig files of `.configs/`. Running it again
- * changes nothing. The mapping ends in `.js`, which TypeScript, Bun and Vite find as the `.ts` or `.tsx` file.
+ * build rewrites no alias. An import inside a string, a comment or a template is left alone. It reads `src/`, `package.json`,
+ * `tsconfig.json` and the tsconfig files of `.configs/`. A relative import that still has no extension afterwards (the scanner
+ * can misread a regular expression after a keyword, or a template's `${}`) is named in a note. Running it again changes nothing. The mapping ends in `.js`, which TypeScript, Bun and Vite find as the `.ts` or `.tsx` file.
  */
 export class SrcImportsCodemod {
   static readonly NAME = 'src-imports';
@@ -83,6 +86,7 @@ export class SrcImportsCodemod {
     });
     let aliasCount = 0;
     let relativeCount = 0;
+    const missed: string[] = [];
     const changes: { path: string; text: string }[] = [];
 
     for (const path of code) {
@@ -97,13 +101,27 @@ export class SrcImportsCodemod {
       aliasCount += result.aliases;
       relativeCount += result.relatives;
 
+      const left = [...result.text.matchAll(RELATIVE_IMPORT)]
+        .map((match) => {
+          return match[3];
+        })
+        .filter((spec) => {
+          return !WITH_EXTENSION.test(spec);
+        });
+
+      if (left.length > 0) {
+        missed.push(
+          `src-imports: ${path} still has relative imports without an extension: ${left.join(', ')}`,
+        );
+      }
+
       if (result.text !== text) {
         changes.push({ path, text: result.text });
       }
     }
 
     const settings = files.filter(isSetting);
-    const leftovers: string[] = [];
+    const leftovers: string[] = [...missed];
 
     for (const path of settings) {
       const text = opts.read(path);

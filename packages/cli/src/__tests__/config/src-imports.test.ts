@@ -167,6 +167,28 @@ describe('SrcImportsCodemod.run, the cases of a real package', () => {
     expect(after['tsconfig.json']).toContain('"rewriteRelativeImportExtensions": true');
   });
 
+  test('a call that only ends in import is not an import', () => {
+    const files = {
+      'src/a.ts': "reimport('./z');\nx.import('./z');\n",
+      'src/z.ts': 'export {};\n',
+    };
+
+    expect(run({ files })).toEqual({ ok: true, changes: [], notes: [] });
+  });
+
+  test('a relative import the scanner could not reach is named, not skipped', () => {
+    const files = {
+      'src/a.ts':
+        "export const t = (s: string) => { return /`/.test(s); };\nimport { Z } from './z';\n",
+      'src/z.ts': 'export const Z = 1;\n',
+    };
+    const result = run({ files });
+
+    expect(result.ok && result.notes).toEqual([
+      'src-imports: src/a.ts still has relative imports without an extension: ./z',
+    ]);
+  });
+
   test('a paths entry that is left is named', () => {
     const result = run({ files: REAL });
 
