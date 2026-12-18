@@ -18,12 +18,14 @@ const PACK_RULES = [
   'V-C09-004',
   'V-C04-001',
   'V-C09-005',
+  'V-C09-006',
   'V-C04-002',
   'V-C04-003',
   'V-C04-004',
   'V-C07-001',
   'V-C07-002',
   'V-C04-005',
+  'V-C04-006',
   'V-C02-003',
   'V-C00-001',
   'V-C00-002',
@@ -66,6 +68,11 @@ describe('RulePacks', () => {
     expect(rows['V-C05-003']).toContain('invoke({ command, args })');
     expect(rows['V-C09-004']).toContain('`IIPCChannel`');
     expect(rows['V-C04-001']).toContain('ArtifactTypes.define');
+    expect(rows['V-C09-005']).toContain('`@venizia/no-unit-suffixed-quantity`');
+    expect(rows['V-C09-005']).toContain('`requireMilliseconds`');
+    expect(rows['V-C09-006']).toContain('`TValueOrPromise<T>`');
+    expect(rows['V-C09-006']).toContain('`@venizia/prefer-shared-value-types`');
+    expect(rows['V-C04-006']).toContain('V-P03-002');
     expect(rows['V-C09-005']).toContain('`IDuration`');
     expect(rows['V-C09-005']).toContain('`timeoutMs`');
     expect(rows['V-C09-005']).toContain('`ISize`');
