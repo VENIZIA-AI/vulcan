@@ -371,10 +371,18 @@ describe('the notice says how far each source has got', () => {
     const notice = SourceNotice.of({ boot, answeredFrom: ['own'] });
 
     expect(notice?.building).toEqual([
-      { source: 'a', elapsedSeconds: 10, expectedSeconds: 25 },
-      { source: 'b', elapsedSeconds: 10, expectedSeconds: 25 },
+      {
+        source: 'a',
+        elapsed: { value: 10, unit: 'second' },
+        expected: { value: 25, unit: 'second' },
+      },
+      {
+        source: 'b',
+        elapsed: { value: 10, unit: 'second' },
+        expected: { value: 25, unit: 'second' },
+      },
     ]);
-    expect(notice?.retryInSeconds).toBe(15);
+    expect(notice?.retryIn).toEqual({ value: 15, unit: 'second' });
     expect(notice?.message).toContain('a is being indexed (10 s so far, usually about 25 s)');
     held.release({ name: 'x' } as IResolvedSource);
     await boot.fresh;
@@ -391,7 +399,12 @@ describe('the notice says how far each source has got', () => {
     });
 
     boot.start();
-    expect(SourceNotice.of({ boot, answeredFrom: [] })?.retryInSeconds).toBe(30);
+
+    const notice = SourceNotice.of({ boot, answeredFrom: [] });
+
+    expect(notice?.retryIn).toEqual({ value: 30, unit: 'second' });
+    expect(notice?.building).toEqual([{ source: 'a', elapsed: { value: 0, unit: 'second' } }]);
+    expect(Object.keys(notice ?? {})).not.toContain('retryInSeconds');
 
     let clock = 0;
     const slow = new SourceBoot({
@@ -409,7 +422,10 @@ describe('the notice says how far each source has got', () => {
 
     slow.start();
     clock = 60_000;
-    expect(SourceNotice.of({ boot: slow, answeredFrom: [] })?.retryInSeconds).toBe(5);
+    expect(SourceNotice.of({ boot: slow, answeredFrom: [] })?.retryIn).toEqual({
+      value: 5,
+      unit: 'second',
+    });
   });
 
   test('a source served from an older index is named while it refreshes', () => {

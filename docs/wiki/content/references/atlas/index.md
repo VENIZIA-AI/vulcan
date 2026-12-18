@@ -78,9 +78,9 @@ The server answers `initialize` and `tools/list` as soon as it starts, whether o
   - A call that names a `source` waits only for that one.
   - The answer carries `notServed`:
     - It says how many sources are ready (`ready: { count, total }`, the project counted on both sides).
-    - It gives, for each source that is building, the seconds spent and the seconds a build usually takes (`building`).
+    - It gives, for each source that is building, the time spent and the time a build usually takes (`building`: `elapsed` and `expected`, each `{ value, unit }` in seconds).
     - It names the ones served from an older commit or tag while they refresh, or that could not be refreshed (`stale`).
-    - It lists the ones that failed with the reason, what the answer covers, and `retryInSeconds` (the time left by the usual duration, 30 when none was recorded, never under 5).
+    - It lists the ones that failed with the reason, what the answer covers, and `retryIn` (`{ value, unit }` in seconds: the time left by the usual duration, 30 when none was recorded, never under 5).
   - A source that failed never stops the others or the server.
   - An error from a call names it too.
   - `presets` needs no source and never waits.
