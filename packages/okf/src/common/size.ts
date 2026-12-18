@@ -26,7 +26,7 @@ export class SizeMultipliers {
     [SizeUnits.TERABYTE]: 1024 ** 4,
   };
 
-  /** Whole bytes, rounded as `SizeMultipliers.toBytes` of IGNIS rounds. */
+  /** Whole bytes: a fraction of a byte is rounded to the nearest byte. */
   static toBytes(opts: ISize): number {
     return Math.round(opts.value * SizeMultipliers.BYTES[opts.unit]);
   }

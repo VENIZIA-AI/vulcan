@@ -26,7 +26,7 @@ export class DurationMultipliers {
     [DurationUnits.DAY]: 86_400_000,
   };
 
-  /** Whole milliseconds, rounded as `DurationMultipliers.toMilliseconds` of IGNIS rounds. */
+  /** Whole milliseconds: a fraction of a millisecond is rounded to the nearest one. */
   static toMilliseconds(opts: IDuration): number {
     return Math.round(opts.value * DurationMultipliers.MILLISECONDS[opts.unit]);
   }
