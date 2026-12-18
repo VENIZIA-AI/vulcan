@@ -12,6 +12,7 @@ export class VulcanCommands {
   static readonly CLEAN = 'clean';
   static readonly PROFILE = 'profile';
   static readonly PRESET = 'preset';
+  static readonly CODEMOD = 'codemod';
   static readonly VISUALIZE = 'visualize';
   static readonly COMMIT_CHECK = 'commit-check';
   static readonly BOARD = 'board';

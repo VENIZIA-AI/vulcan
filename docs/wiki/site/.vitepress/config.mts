@@ -82,6 +82,7 @@ const referencesSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'rules', link: '/references/commands/rules' },
       { text: 'runners', link: '/references/commands/runners' },
       { text: 'layout', link: '/references/commands/layout' },
+      { text: 'codemod', link: '/references/commands/codemod' },
       { text: 'preset', link: '/references/commands/preset' },
       { text: 'profile', link: '/references/commands/profile' },
       { text: 'visualize', link: '/references/commands/visualize' },

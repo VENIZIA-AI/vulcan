@@ -78,6 +78,11 @@ export const COMMAND_LOADERS: Record<string, () => Promise<TCommandHandler>> = {
       return module.runInitCommand;
     });
   },
+  [VulcanCommands.CODEMOD]: () => {
+    return import('./codemod.command.ts').then((module) => {
+      return module.runCodemodCommand;
+    });
+  },
   [VulcanCommands.PRESET]: () => {
     return import('./preset.command.ts').then((module) => {
       return module.runPresetCommand;
