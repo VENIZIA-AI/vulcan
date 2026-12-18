@@ -40,9 +40,13 @@ export class AgentsBlockPlan {
       }),
       ownRules: RuleLayout.documentOf({ root: opts.root }),
       tmp: ProjectTmp.configuredOf({ tmp: opts.config.local.tmp }),
-      oftenDropped: opts.config.digest.oftenDropped.map((id) => {
-        return RuleStore.canonicalOf({ id });
-      }),
+      oftenDropped: [
+        ...new Set(
+          opts.config.digest.oftenDropped.map((id) => {
+            return RuleStore.canonicalOf({ id });
+          }),
+        ),
+      ],
     });
   }
 

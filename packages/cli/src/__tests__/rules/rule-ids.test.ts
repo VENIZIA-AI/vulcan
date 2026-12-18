@@ -165,6 +165,40 @@ describe('a config that names an alias', () => {
     ).toEqual({ 'V-W01-001': 'new' });
   });
 
+  test('canonicalChoices keeps the first of two aliases of one rule only when the later one overwrites it', () => {
+    const two = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02', 'V-W-09'] })];
+
+    expect(
+      RuleStore.canonicalChoices({ chosen: { 'V-W-02': 'a', 'V-W-09': 'b' }, rules: two }),
+    ).toEqual({ 'V-W01-001': 'b' });
+  });
+
+  test('doctor says an alias is ignored when the rule is set by its new ID or by another alias', () => {
+    const both = [ruleOf({ id: 'V-W01-001', aliases: ['V-W-02', 'V-W-09'] })];
+
+    const messages = (chosen: Record<string, string>) => {
+      return RuleChecks.checkConfigRuleAliases({
+        configFile: 'c',
+        config: {
+          rules: chosen,
+          digest: { oftenDropped: [] },
+          guard: { writes: { commands: [] } },
+        },
+        rules: both,
+      }).map((violation) => {
+        return violation.message;
+      });
+    };
+
+    expect(messages({ 'V-W-02': 'a', 'V-W01-001': 'b' })).toEqual([
+      'rules: V-W-02 is ignored - V-W01-001 is set; remove V-W-02',
+    ]);
+    expect(messages({ 'V-W-02': 'a', 'V-W-09': 'b' })).toEqual([
+      'rules: V-W-02 is ignored - V-W-09 names V-W01-001 too; remove V-W-02',
+      'rules: V-W-09 is now V-W01-001 - write the new ID',
+    ]);
+  });
+
   test('aliasesIn lists only the IDs that are aliases, with the ID to write', () => {
     expect(RuleStore.aliasesIn({ ids: ['V-W-02', 'V-W01-001', 'V-C-29', 'X-01'], rules })).toEqual([
       { id: 'V-W-02', canonical: 'V-W01-001' },

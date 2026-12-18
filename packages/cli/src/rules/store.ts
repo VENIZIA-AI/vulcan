@@ -95,24 +95,19 @@ export class RuleStore {
     chosen: Record<string, string>;
     rules?: IRuleFile[];
   }): Record<string, string> {
+    const result: Record<string, string> = {};
+
     const entries = Object.entries(opts.chosen);
 
-    const canonical = (id: string): string => {
-      return RuleStore.canonicalOf({ id, rules: opts.rules });
-    };
+    for (const [id, choice] of entries) {
+      const current = RuleStore.canonicalOf({ id, rules: opts.rules });
 
-    return Object.fromEntries(
-      [
-        ...entries.filter(([id]) => {
-          return canonical(id) !== id;
-        }),
-        ...entries.filter(([id]) => {
-          return canonical(id) === id;
-        }),
-      ].map(([id, choice]) => {
-        return [canonical(id), choice];
-      }),
-    );
+      if (current === id || opts.chosen[current] === undefined) {
+        result[current] = choice;
+      }
+    }
+
+    return result;
   }
 
   /** Each of `ids` that is an alias, with the ID its rule goes by now. */
